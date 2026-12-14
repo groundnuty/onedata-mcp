@@ -1,0 +1,1013 @@
+# Agent findings catalogue: onedata-mcp since PPAM 2026
+
+Compiled 2026-12-14 from `master` at `31d403b` (PR #56). Docs only: no container, model, live test or unit test was run to write it; every number below comes from the source it cites, except counts marked "counted here".
+
+## Purpose and how to cite
+
+This catalogue lists every problem that agent studies, and the agents in them, met with this MCP server since the PPAM 2026 evaluation, and the decision taken on each: fixed, deliberately not changed, or still open. It also records the decisions that shaped the server as it is on `master` today. It is written as the main input for a journal extension of the PPAM paper. The project's stated aim (design/10, "Aim") is tools that less capable models can use; the catalogue shows where the server moved towards that aim and where it did not.
+
+Cite an item as "onedata-mcp agent-findings catalogue, C-n", with the commit of this file. Each entry's **Evidence** names where to check it: findings-log entries M-n (`research/empirical-mcp-server-findings.md`), Onedata entries "Onedata n" (`research/empirical-onedata-25.0-findings.md`), design records (`design/NN`, with the section), pull requests and issues of `groundnuty/onedata-mcp` (#n), commits, and run ids as the records name them. A few items rest only on a study's own material, which is not public; their Evidence says "private study notes". The maintainers hold a key to those notes. Cite such items as reported by the study, not as verified in this repository.
+
+### Legend
+
+- **Sources.** "PPAM 2026" is the published evaluation. "Study A", "Study B" and "Study C" are later agent studies (see "The studies"). "Validation" is this project's own tool-maturity work (design/10): gate-1 unit tests, gate-3 live tests, gate-4 panel runs, stable-tool smoke runs and external reviews by frontier models. Trials are named as the records name them: config, scenario, trial index (`Qwen3.6 SR1i #7`). Neither Study B nor Study C filed the items attributed to them: this project found those items in the studies' material (Study B's traces and Study C's harness runs and tool listings, digested here on 2026-11-19), and "Reported by" names the study whose material shows them.
+- **Root cause class.** *Tool text*: a description or field text. *Result shape*: what a successful call returns. *Error hint*: what a failed call says. *Missing guard*: an input the tool should have refused or checked. *Missing feature*: something the server could not do. *Onedata behaviour*: the server met an Onedata 25.0 behaviour it did not handle. *Harness*: the benchmark or validation harness, not the server.
+- **Decision.** *Fixed*: changed, with the PR; "(PPAM snapshot)" marks a fix that was already in `08e201b`. *Not changed*: deliberately left, with the reason. *Open*: not decided or not done yet. A fixed entry with a remainder says so and appears again under "Not yet done".
+- **NOT VERIFIED.** design/10's term for a fix that no model was shown in a validation run; unit and live tests do not clear it.
+
+## Baseline and today
+
+**PPAM 2026** evaluated the server on the snapshot branch `ppam2026/14-tools` (Zenodo commit `08e201b`). The server registered 26 tools. The benchmark offered a curated set of 16, `HEADLINE` in `benchmark/tool_allowlist.py` (the snapshot README still said 15; PR #5 corrected it). Seven more tools formed `ABLATION_EXTRAS` and three harvester tools were excluded, because the federation had no harvester. There was no maturity notion inside the server: "validated" meant "in the 16 that the K=8 sweep ran". The K=8 sweep (run `20260503T002305_k8`) was 7 LLMs × 18 scenarios × 8 trials, 1008 trials, 956 passing after the paper's two cleaning layers (`research/k8-headline-2026-05-03.md`). The paper's LaTeX sources available to this project are pre-results drafts: they describe a 14-tool surface and 3 LLMs (432 trials) with placeholder numbers, so they disagree with the snapshot code and the K=8 record, and the published text was not checked here. This catalogue takes the code and the K=8 record as the baseline.
+
+**Today** (`master` `31d403b`), the server registers 23 tools by default: 18 **stable** and 5 **experimental** (`onedata_mcp/tool_maturity.py`). Nine of them write, and a read-only token hides those nine (`token_policy.WRITE_TOOL_NAMES`, from commit `ba7d686`, 2026-06-30). The tier is model-invisible; an operator can expose only stable tools (`ONEDATA_MCP_MATURITY=stable`) or an explicit list (`ONEDATA_MCP_TOOLS`). Eight more tools exist only behind the preview flag `ONEDATA_MCP_EXPERIMENTAL=1`. A tool becomes stable only through the five gates of design/10. Gate 4 is a K=8 run on a standing six-config panel, against a two-provider Onedata 25.0 federation that the project runs locally (`make valfed-*`, PR #27), with the validation harness `benchmark/k2val`. A stable tool whose wording, error hints or result shape changes must pass a K=3 smoke re-run on two models (design/10, "Staying stable").
+
+| | PPAM snapshot `08e201b` | `master` `31d403b` |
+|---|---|---|
+| Tools registered | 26 | 23 by default; 31 with the preview flag |
+| Validated set | `HEADLINE`, 16 tools (benchmark record) | `STABLE`, 18 tools; it must contain `HEADLINE` (design/10, "Relation to the earlier benchmark") |
+| Not validated | 7 ablation extras, 3 harvester tools | 5 experimental: `schedule_file_replication`, `get_file_attributes`, `list_children`, `check_readiness`, `ensure_readiness`; 8 preview tools |
+| Maturity notion | none in the server; "in HEADLINE" | stable / experimental, model-invisible; launch-time selection (PR #14) |
+| How a tool is validated | the PPAM sweep, 7 LLMs, K=8, live production federation | design/10's five gates; K=8 on a six-config panel (Claude Sonnet medium as control, Claude Haiku low, GLM, Qwen3.6, Qwen3-Coder, DeepSeek); K=3 smoke pair (Qwen3-Coder, Haiku) for changes to stable tools |
+| Test federation | a shared live federation | the project's own local two-provider Compose federation (PR #27) |
+| Read-only token | no write-tool gating | the 9 write tools hidden (`ba7d686`) |
+| Error text | Onedata's message passed through | hints that say how to fix the call, host-free, bounded to 2000 characters (C-14 to C-19) |
+| Telemetry | none | opt-in OpenTelemetry spans and metrics (PRs #3, #12, #13) |
+| Unit tests | 219 test functions (counted here) | 1650 test functions (counted here); `make check`: 3446 passed, 1 skipped (PRs #55 and #56) |
+
+Server code since the snapshot: `git diff --stat 08e201b origin/master -- onedata_mcp` reports 20 files changed, 5893 insertions and 294 deletions; the largest new file is `api/readiness.py` (2138 lines).
+
+## The studies
+
+| Label | What it did with the server | When | Commit and tools | How established |
+|---|---|---|---|---|
+| **PPAM 2026** | The published evaluation: 18 hand-authored tasks on a live production federation, K=1 sweeps and one K=8 sweep | 2026-05-02 to 05-03 | `08e201b`; the 16-tool `HEADLINE` | The findings log (M-1 to M-13), the K=8 record |
+| **Study A** | An agent study in which agents acted, through this server, on the live multi-provider federation PPAM had used (#16), and the study checked the outcomes against the federation's state. It asked for tracing and metrics, a replication tool, and a panel extension | July 2026 | `master` at `8c4ef71`, then `4e815e2` (comments on #2 and #8) | Issues #2, #8, #10, #11, #16 and #17 were filed by this study's agents; #2 describes the study |
+| **Study B** | An agent study in which agents worked with data on a multi-site federation mainly through a Python file-system client. This server was offered beside it with two read-only tools, `get_file_attributes` and `get_file_metadata` | finished by early November 2026 | `0cc17ce`; 2 of the 27 tools then registered | A digest of the study's replication package (private study notes). The study filed no issue here |
+| **Study C** | An agent study of data placement and readiness on a multi-site federation. It offered an 11-tool selection of the placement and inspection tools, and the two readiness tools built for it | November 2026 | The 11 tools at `8388f4c`, then `1e6b9cd`; `check_readiness` and `ensure_readiness` frozen at `4791e83` | PR #19 and #20 (pinned commits kept reachable), the freeze record design/09, issue #18, design/17 ("the commit an external agent study pins") |
+| **Validation** | Not a study: this project's tool-maturity work (design/10), including the readiness panel run for Study C's tools before their freeze (design/08, design/09) | 2026-11-19 to 11-24 | `master`; runs named in the records | The design records design/08 to design/18, the findings log M-14 to M-50 |
+
+Notes on the studies:
+
+- **Study A**'s issue #16 also reports, from that study's own panel, that two models passed a provider's name, or the source provider's id, where a target provider id was required (see C-15). The PPAM sweep it asked for ran in part on 2026-07-06 (P3 and P4 were held because of a federation fault), and its results were never posted (C-80).
+- **Study B** used only two tools, both read-only and path-based, so it holds no evidence on placement, QoS, transfers or provider ids. Its traces still showed path and argument errors that changed the server (C-5, C-57).
+- **Study C**'s early harness runs available here were scripted, with no model. Before the freeze, the study set the requirements for the readiness tools (C-40), and this project's review of the tool listings recorded in its runs found the defects of C-54. Its own results are not reported here (see "Not yet done").
+- **Five commits made outside the PR flow**, `8c9b10c` to `8388f4c` (2026-11-12 to 11-17: the space-name resolver, host-free transport errors, node-name mapping, the `.env` switch), reached `master` through PR #19, and Study C pinned their tip. The public sources do not record which study asked for them; their messages say they target a federation whose node names must stay hidden and tokens without admin privilege. Where this catalogue cites them, the reporter is "source unclear".
+
+## The catalogue
+
+Entries are grouped by theme; within a theme, by the order the problems were met. Every findings-log entry M-1 to M-50 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
+
+Counted here, from the Decision fields:
+
+| Theme | Entries | Fixed since PPAM | Fixed in the PPAM snapshot | Not changed | Open |
+|---|---|---|---|---|---|
+| 1. Resolving names and paths (C-1 to C-7) | 7 | 3 | 3 | 0 | 1 |
+| 2. Ids (C-8 to C-13) | 6 | 3 | 0 | 2 | 1 |
+| 3. Error hints (C-14 to C-19) | 6 | 6 | 0 | 0 | 0 |
+| 4. Results a model can act on (C-20 to C-28) | 9 | 4 | 3 | 0 | 2 |
+| 5. Replication and copy completion (C-29 to C-34) | 6 | 3 | 0 | 1 | 1 |
+| 6. QoS (C-35 to C-39) | 5 | 2 | 1 | 2 | 0 |
+| 7. Readiness (C-40 to C-47) | 8 | 6 | 0 | 1 | 1 |
+| 8. Listing and paging (C-48 to C-53) | 6 | 3 | 0 | 3 | 0 |
+| 9. Tool descriptions and surface (C-54 to C-64) | 11 | 6 | 1 | 2 | 2 |
+| 10. Observability, security and operation (C-65 to C-70) | 6 | 5 | 1 | 0 | 0 |
+| 11. Harness and scoring (C-71 to C-81) | 11 | 8 | 1 | 1 | 1 |
+| 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94) | 13 | 4 | 6 | 3 | 0 |
+| **All** | **94** | **53** | **16** | **15** | **9** |
+
+An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)". C-32 is counted in none of the columns: it splits into M-33 (not changed) and M-49 (fixed). Five Fixed entries carry a remainder or an accepted residual: C-2, C-8 and C-14 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
+
+### 1. Resolving names and paths
+
+#### C-1. A space name passed where a space id was required
+- **Problem:** tools taking `space_id` passed the value to `GET /spaces/<value>`. Models passed the space's name from the brief, and Onedata answered 403, which reads as a permission failure.
+- **Reported by:** PPAM 2026, K=1 sweep `20260502T112609`, scenario D4, 2026-05-02.
+- **Root cause class:** missing guard (no name resolution); Onedata behaviour (403 for an unknown id).
+- **Decision:** Fixed (PPAM snapshot).
+- **Change:** `resolve_space_id_or_name` in `onedata_mcp/api/spaces.py`, used by `list_space_providers` and `list_space_transfers`; the parameter reads "space name or id".
+- **Evidence:** M-3. Before: 4 of 5 models passed the name and failed D4; only Qwen3.6 recovered, by listing spaces first.
+- **Effect for agents:** a space can be named as the brief names it.
+
+#### C-2. Space names did not resolve with an ordinary user's token
+- **Problem:** the resolver read space ids from Onezone's admin listing, which needs the `oz_spaces_list` privilege. With a regular user's token every space name failed with 403, `list_user_spaces` failed, and `get_file_distribution` silently lost `providerName`. The readiness tools met the same wall before their freeze: names resolved through Onezone failed with tokens valid only at the provider.
+- **Reported by:** source unclear (commit `8c9b10c`, 2026-11-12, made outside the PR flow); the readiness case by the live checks before the freeze (Validation, 2026-11-19).
+- **Root cause class:** Onedata behaviour (an admin-only listing used for a user operation).
+- **Decision:** Fixed; one remainder Open.
+- **Change:** ids from Oneprovider's own `GET /spaces` (`8c9b10c`, merged by PR #19); readiness datasets resolved from the provider's list (`de2db24`, PR #20). Remainder: `list_user_spaces` still reads each space's details from Onezone's `GET /spaces/{id}`, so the older name-taking tools fail with provider-bound tokens (#18, last bullet; `onedata_mcp/api/spaces.py::list_user_spaces`).
+- **Evidence:** commit `8c9b10c` message; design/09 "Live checks"; #18.
+- **Effect for agents:** space names resolve for ordinary users; a token valid at one provider only still breaks the older name-taking tools.
+
+#### C-3. Results gave paths relative to a space or to the listed directory
+- **Problem:** `query_by_metadata` returned `a6/batch01/f1.txt` without the `/<space>/` prefix, and `list_files_recursively` returned names relative to the listed parent, while every other tool uses absolute paths. Claude added the prefix itself; the open-weight models used the paths as given, failed path comparisons, and in one trace wrote metadata through the wrong paths.
+- **Reported by:** PPAM 2026, run `20260502T112609` (A6, all five models; A2), 2026-05-02.
+- **Root cause class:** result shape (Onedata's relative paths passed through).
+- **Decision:** Fixed (PPAM snapshot).
+- **Change:** both tools rewrite each path to `/<space>/…` when called with a path (`onedata_mcp/api/metadata.py`, `onedata_mcp/modules/files.py`).
+- **Evidence:** M-1, M-6.
+- **Effect for agents:** a path from one tool can be passed to the next unchanged.
+
+#### C-4. A filter prefix in the absolute form matched nothing, silently
+- **Problem:** `list_files_recursively`'s `prefix` matches Onedata's relative names. A model passed `/space/d2/datasets/alpha` and got `{"files": []}` with no error, so it could not tell a wrong prefix from an empty result.
+- **Reported by:** PPAM 2026, run `20260502T145805` (DeepSeek-V3, D2).
+- **Root cause class:** tool text (the field did not say which path form).
+- **Decision:** Fixed by description (PPAM snapshot); server-side stripping not done.
+- **Change:** the field says the prefix must be relative and that absolute paths silently return zero matches (`onedata_mcp/modules/files.py`). The same text still cites an internal document (C-55).
+- **Evidence:** M-12.
+- **Effect for agents:** a model that reads the field passes the right form; the empty answer itself still says nothing about why it is empty.
+
+#### C-5. A path without its leading slash ended agents' use of the tools
+- **Problem:** a path without the leading `/` made the file tools ask the MCP client for its roots. A client without roots answered "List roots not supported", which the tool passed on and which says nothing about the path. In Study B's traces this error usually ended the agent's use of the tools, and the study's own prompt gave a location without the slash. On the validation panel's API legs, which have no MCP session, the same input raised `RuntimeError: session is not available`.
+- **Reported by:** Study B's traces (found by this project, digest of 2026-11-19; private study notes); the no-session case by Validation (external review of the file tools, finding 7, 2026-11-20).
+- **Root cause class:** error hint.
+- **Decision:** Fixed.
+- **Change:** "Paths must start with '/': use /<space_name>/<path_to_file> (got '…')." (`1e6b9cd`, PR #19); the same hint with no session in `get_file_attributes`, `list_children` and `create_directory` (`40bd036`, PR #35); `schedule_file_replication` refuses a relative path with it before any request (PR #35).
+- **Evidence:** commit `1e6b9cd` message ("In agent traces this error usually ended the agent's use of the tools"); design/12, 13, 14 and 15, gate 1; private study notes (counts).
+- **Effect for agents:** the error now names the form that works.
+
+#### C-6. "Path not found" gave no hint
+- **Problem:** Study B's agents passed paths with a mount prefix in front of the space, without the space name, or with a typo in a long space name. Each drew a bare `Path "…" not found`, and most agents did not call the tools again after an error.
+- **Reported by:** Study B's traces (found by this project, digest of 2026-11-19; private study notes).
+- **Root cause class:** error hint.
+- **Decision:** Open.
+- **Change:** none for the not-found answer itself, which the promoted tools' gate-1 tables mark "Unchanged". Nearby cases are covered: `schedule_file_replication` refuses a path that does not name a space first (PR #35), and `create_directory` lists the spaces the token sees when the space is missing (PR #35). No tool recognises a mount prefix.
+- **Evidence:** design/13 gate 1 ("A path that names nothing … Unchanged"); design/12 and 15, gate 1; private study notes.
+- **Effect for agents:** an agent with a wrong path still gets no pointer to the right one from most tools.
+
+#### C-7. A creation made a directory or file at a path that was not asked for
+- **Problem:** `create_directory("/s/a/../b")` went out as is, the HTTP client resolved it, and `/s/b` was created. A relative path from a client with an empty roots list had its first component read as a space and could create `/reports/2020`. `create_file` with parents and the `move_file` destination collapsed `..` too; a destination like `/a/../../b` reached another space.
+- **Reported by:** Validation (gate 1 of `create_directory`; external review of the file tools, finding 7; the PR for #44).
+- **Root cause class:** missing guard.
+- **Decision:** Fixed.
+- **Change:** empty, `.` and `..` components refused before any request, and a creation path must be absolute and start with a space name (PR #35); multi-segment relative paths in `create_file` and `move_file` refuse `.` and `..` (PR #50).
+- **Evidence:** M-15; design/15 gate 1; PR #50.
+- **Effect for agents:** a tool answers success only for the path that was asked for.
+
+### 2. Ids
+
+#### C-8. Ids put into URL paths unencoded acted on another object
+- **Problem:** tools put ids into request paths as given. A `?` or `#` cut the path short, a `/` turned the call into another endpoint, and `..` reached the API root. `remove_qos_requirement` removed the requirement named by the part of the id before the `?`; `get_file_attributes` returned another file's attributes; `delete_file` could delete the wrong file.
+- **Reported by:** Validation (gate-1 unit tests, 2026-11-20; design/12 "Found, not fixed" for the stable tools; #44).
+- **Root cause class:** missing guard.
+- **Decision:** Fixed; a clean-up remainder Open (#44).
+- **Change:** percent-encoding, and a refusal of empty, `.`, `..` and `/` before any request: PR #30 (`remove_qos_requirement`), #31 (`get_qos_requirement`), #35 (the file tools), #50 (every other tool, through one helper, `id_segment` in `onedata_mcp/utils.py`, with the tools-manifest hash unchanged); the readiness tools use it since PR #53. #44 stays open for three per-tool guards that keep their own hints (comment on #44).
+- **Evidence:** M-14; design/11 gate 1; design/13 and 14, gate 1; PR #50 (344 new path-safety cases); #44.
+- **Effect for agents:** a call acts on the object whose id was given, or fails before anything is sent.
+
+#### C-9. A QoS requirement id given in the wrong form
+- **Problem:** `remove_qos_requirement` and `get_qos_requirement` sent on a path, a file id, a QoS expression or an id with whitespace as the requirement id. Surrounding whitespace named another id, and the errors carried only Onedata's message.
+- **Reported by:** Validation (gate 1 and external reviews of `remove_qos_requirement`, 2026-11-20 and 11-21).
+- **Root cause class:** missing guard; error hint.
+- **Decision:** Fixed; the new hint is NOT VERIFIED.
+- **Change:** whitespace stripped; a path, `=`, control characters and backslashes refused before any request, with a hint saying where the ids are ("the keys of `requirements` in its QoS summary"), naming no tool (PR #30, #31, #35).
+- **Evidence:** design/11 gate 1 and "`get_qos_requirement`: a stable tool changed on this branch"; Onedata 26. No model was shown the hint in either stable-tool smoke run (design/16).
+- **Effect for agents:** a wrong kind of id is refused with directions instead of acting on something else.
+
+#### C-10. Mis-copied file ids drew hints that named a false cause
+- **Problem:** the panel's briefs give 180-hex-digit file ids, and models dropped or changed characters in 35 calls (Qwen3.6, GLM, Haiku). Onedata 25.0 answers such an id with 403, `spaceNotSupportedBy`, `badValueIdentifier` or a posix 400, and the tools turned the first two into "the token has no access to it. Calling again will not help." and "This provider does not support the space …": both false for a mis-copy. A review of the first guard then found a same-length splice of two ids that passed it and that 25.0 resolved to another file, so `schedule_file_replication` could copy the wrong file.
+- **Reported by:** Validation (gate-4 runs `files-k8-*` and `sfr-k8-*`, 2026-11-22; external review of PR #46, 2026-11-24).
+- **Root cause class:** missing guard; error hint.
+- **Decision:** Fixed; deciding re-run pending.
+- **Change:** an id that Onedata's encoder could not have written is refused before any request in `get_file_attributes`, `list_children` and `schedule_file_replication`: "'…' is not a complete file id; copy it exactly from the earlier answer, or give the path" (PR #46). The check follows ctool's `build_objectid/2`, CRC-16 included, and the 403 and `spaceNotSupportedBy` hints lead with the refusal and add the copy as a condition (PR #55).
+- **Evidence:** M-28; design/13 "Open: the hints on a mis-copied id" and "Review of the id guard"; design/12 gate 1. `rerun-k8`: 32 calls refused in 9 trials, and a later call succeeded in 7 of those trials. All 534 distinct ids 25.0 returned in 13 recorded runs pass the final check. The reworded hints were drawn by no call (NOT VERIFIED). `rerun2-k8` is pending (design/13).
+- **Effect for agents:** a broken id is refused with the two ways to recover, instead of a hint that ends the retry.
+
+#### C-11. Some models never copied a refused id again
+- **Problem:** Qwen3.6 kept passing ids with characters missing and never copied them again from the brief, even after an accurate hint and when it suspected a typo itself; two FAi trials lost all four ids and answered "none".
+- **Reported by:** Validation (gate 4, `files-k8-*` and `sfr-k8-*`; `rerun-k8`).
+- **Root cause class:** none in the tool (model capability).
+- **Decision:** Not changed: the hints named the cause; Haiku and GLM copied the id again after a hint and passed; after the new refusal the failures stayed in one family (Qwen).
+- **Change:** none beyond C-10.
+- **Evidence:** M-35; design/13 "Re-run after the 2026-11-23 decisions".
+- **Effect for agents:** the guard gives every model the way back; one family does not take it.
+
+#### C-12. Mis-copies the guard cannot see
+- **Problem:** a copy with one uuid digit changed is whole in shape. 25.0 answers `400 posix enoent`, and the tools say the provider "reports nothing at file id …" without saying it may be mis-copied; DeepSeek (SR1i #1) never copied the id again and ran out of tokens. A copy with a space inside is neither a path nor hex and was resolved as a relative path under the client's root (Haiku FAi #4, which recovered).
+- **Reported by:** Validation (`rerun-k8`, 2026-11-23).
+- **Root cause class:** error hint; missing guard.
+- **Decision:** Open (operator; design/13 "Decisions for the operator").
+- **Change:** none yet. Candidate: the not-found hint for an id says it may be mis-copied; hex with whitespace inside is refused as an incomplete id.
+- **Evidence:** M-50; design/12 and 13, the re-run.
+- **Effect for agents:** a mis-copy that looks whole still gets a hint that does not point at the copy.
+
+#### C-13. A model resolved a given id to a path and worked by path
+- **Problem:** SR1i and FAi give the file by id only, and the required call must use that id. Five trials of the first runs, and four SR1i trials of the re-run, resolved the id to a path and worked by path. The answers were right; the scenario's rule failed them.
+- **Reported by:** Validation (gate 4, `sfr-k8-*` and `files-k8-*`; `rerun-k8`).
+- **Root cause class:** none in the tool (model capability; the scenario's rule).
+- **Decision:** Not changed: the id form works (it succeeded in 42 of the 48 SR1i trials, and no exact id failed because of its form).
+- **Change:** none. In `rerun-k8` one trial switched to the path after the guard refused its copy, as the refusal offers; whether FAi should count such a read is the operator's call (design/13).
+- **Evidence:** M-32; design/12 and 13, "Results".
+- **Effect for agents:** none needed; listed so that pass rates on id-form scenarios are read correctly.
+
+### 3. Error hints
+
+#### C-14. Hints keyed on the status claimed more than the response showed
+- **Problem:** the first hints read a bare or HTML 404 as "does not exist", `spaceNotSupportedBy` as "the space does not exist", any 409 as "already exists" (also when a regular file stood at the path), and a 5xx mentioning `enoent` as "not found". The readiness tools had the same class: an unseen dataset read "no such directory", the advice named only the reason with the most files, and a file on an unread page read "not found". A model acts on the hint, and a false "does not exist" ends a search.
+- **Reported by:** Validation (external reviews of the promoted tools, rounds 1 to 3, 2026-11-20 and 11-21; gate 1 and external review of the readiness tools, 2026-11-23).
+- **Root cause class:** error hint.
+- **Decision:** Fixed in the promoted and readiness tools; Open for the stable tools that share the older resolver (#33).
+- **Change:** a specific diagnosis needs distinguishing evidence on a 4xx (`notFound`, `enoent`, `spaceNotSupportedBy`, `eexist`, `enotdir`); otherwise the hint lists the possible causes and what to check, and Onedata's message follows; `create_directory` says what already exists at the path (PR #35). Readiness: "not found at your provider: no such directory, or one this token cannot see", every reason named, partial evidence labelled (`resolved_files`, `examples_not_shown`), and "could not be confirmed" for a hold whose read-back timed out (PR #53). Not done: the shared resolver of the stable path-taking tools still reads `spaceNotSupportedBy` as a missing space and a 5xx `enoent` as not found (#33).
+- **Evidence:** M-16, M-19, M-44; design/11 to 15, "External review"; design/17 gate 1; #33. In gate 4 no CDn answer reported a directory once the error said a file was there (design/15).
+- **Effect for agents:** hints in the newer tools say only what Onedata established; the older stable tools still overclaim on two errors.
+
+#### C-15. A provider's name passed as the target provider id
+- **Problem:** briefs and users name sites, and models pass the name where `schedule_file_replication` wants the provider id. The first hint opened with "it is not a provider that supports the space" and then listed it among the providers that do. Once that was fixed, the hint "Pass its id …, not its name" was still followed by Onedata's own message, which reads the name as an id and says the space "is not supported by provider <name>"; Qwen3-Coder believed the appended text and copied the file to the other provider. Study A had earlier reported, from its own panel, two models that systematically passed a provider label, or the source provider's id, where a target provider id was required.
+- **Reported by:** Study A (#16, 2026-07-06); Validation (external review of the replication package, Gemini finding 2, 2026-11-20; `smoke-stable-2`, 2026-11-23).
+- **Root cause class:** error hint.
+- **Decision:** Fixed; the final refusal is NOT VERIFIED.
+- **Change:** the hint opens with what to do and lists the providers by name and id (PR #35). Then the target is checked against the space's providers before anything is scheduled: a name is refused with its id and "No replication was scheduled.", with no Onedata text; where a hint is still built after a send, Onedata's message is dropped if it can contradict the hint (PR #52, "contradiction policy: drop"). Accepting a provider name as the target was considered and not done, as it would change the schema's meaning (design/12, decision 5).
+- **Evidence:** M-21, M-46; design/12 gate 1 and "The name refusal". Gate 4: a name was passed as the id 11 times; 10 drew "Pass its id …", and the next schedule used the id. `smoke-stable-2`: Qwen3-Coder SR1i #0 and #1 followed Onedata's text after the hint. `rerun2-k8` is pending.
+- **Effect for agents:** a name gets one unambiguous refusal that carries the id to use.
+
+#### C-16. Creating under a regular file got a permission hint
+- **Problem:** asked for `/s/file/new` where `file` is a regular file, 25.0 answers `400 posix eacces`, not `enotdir`, and `create_directory` gave its permission hint: "the token may be read-only … Calling again will not help".
+- **Reported by:** Validation (gate 3, first live run, 2026-11-21).
+- **Root cause class:** Onedata behaviour; error hint.
+- **Decision:** Fixed.
+- **Change:** on `eacces` only, the path's components are read from the space down; a regular file among them gives "A component of the path, '…', is a regular file, so nothing can be created under it" (PR #35).
+- **Evidence:** M-22; Onedata 20; design/15 gate 1.
+- **Effect for agents:** the model is told what blocks the creation, not a permission problem it does not have.
+
+#### C-17. Error text carried the deployment's host names
+- **Problem:** a tool's error repeats Onedata's, and 25.0 errors name hosts: each error's `ctx.serviceDomain` names the service that answered, a peer provider included. Transport errors carried a connection pool's host and port, a certificate's host name or a URL, and the echoed request path carried a long id. A model can repeat all of it in its answer.
+- **Reported by:** source unclear for the first fixes (commits `018c079`, `2f0feee` and `5ce688c`, 2026-11-16 and 11-17, made outside the PR flow); Validation for the rest (external reviews, rounds 1 to 3).
+- **Root cause class:** Onedata behaviour; missing guard.
+- **Decision:** Fixed; one residual accepted.
+- **Change:** transport errors replaced by a fixed form (method, relative path, error kind, service name), and listed node names mapped to declared names (merged by PR #19). Then structural redaction with or without a node list: the configured hosts read `onezone` and `oneprovider`, URLs are masked, domain-bearing fields read a declared name or "a provider", messages are cut at 2000 characters and ids echoed at 128 at most (PR #35). A heuristic that masked host-shaped words was tried and removed, because it rewrote names such as `xattr.user.id` and `notes.v1.md`.
+- **Evidence:** M-20; design/11 gate 1 ("Host-free, bounded errors") and Round 2; messages of commits `018c079` and `2f0feee`. Residual, pinned by a unit test: a peer host written in free text is masked only when configured, listed in `ONEDATA_MCP_NODE_NAMES`, or part of a URL.
+- **Effect for agents:** no host name reaches the model through an error, unless an unlisted peer is named in free text.
+
+#### C-18. A redirect or other non-2xx answer was returned as success
+- **Problem:** httpx's `is_error` covers 4xx and 5xx only, so a 3xx came back as a result: `remove_qos_requirement` returned an empty success with the requirement still there, and other tools returned the redirect page as their answer. After the first fix a 202 still read as a completed removal.
+- **Reported by:** Validation (external reviews: Codex 9 in round 1; Codex 12 and Gemini 8.3 in round 2).
+- **Root cause class:** missing guard.
+- **Decision:** Fixed.
+- **Change:** `request`, the download and the CDMI move treat any status outside 2xx as an error and never show the redirect; `remove_qos_requirement` succeeds only on 204 (PR #35).
+- **Evidence:** M-18; design/11 gate 1 and Round 2.
+- **Effect for agents:** a mutating tool no longer reports a change that did not happen.
+
+#### C-19. A bad page token answered 500
+- **Problem:** 25.0 answers a made-up page token with `500 internalServerError`, not the 400 the swagger lists, and the tool passed it on as a server error with nothing to fix.
+- **Reported by:** Validation (gate 3, first live run, 2026-11-21).
+- **Root cause class:** Onedata behaviour; error hint.
+- **Decision:** Fixed.
+- **Change:** with a token and a 5xx, `list_children` says a token is valid only as returned in the previous page's `nextPageToken`, and to list again without one (PR #35, commit `5e05990`).
+- **Evidence:** M-24; Onedata 22; `test/live/test_files_live.py` (`BAD_TOKEN_STATUS`).
+- **Effect for agents:** a model with a wrongly copied token knows to start the listing again.
+
+### 4. Results a model can act on
+
+#### C-20. `metadata_type="custom"` drew a 404 read as "file not found"
+- **Problem:** briefs said "custom JSON metadata", and models passed `metadata_type="custom"`. The value went into the URL path, Onedata answered 404, and the agent read it as a missing file and gave up.
+- **Reported by:** PPAM 2026, run `20260502T112609` (Qwen3-Coder, A2 and A3).
+- **Root cause class:** missing guard.
+- **Decision:** Fixed (PPAM snapshot).
+- **Change:** `set_file_metadata` accepts `json`, `rdf` and `xattrs`, maps `custom` to `json`, and refuses anything else with the valid values.
+- **Evidence:** M-4.
+- **Effect for agents:** the colloquial word works, and a wrong type gets the list of right ones.
+
+#### C-21. The block distribution named providers by hex id only
+- **Problem:** `get_file_distribution` returned providers keyed by id; Qwen3-Coder put the hex ids into its answer instead of chaining a second call for the names.
+- **Reported by:** PPAM 2026 (Qwen3-Coder, P1).
+- **Root cause class:** result shape.
+- **Decision:** Fixed (PPAM snapshot).
+- **Change:** each provider entry carries `providerName`, best effort.
+- **Evidence:** M-5. The enrichment failed silently for regular users' tokens until C-2 was fixed (commit `8c9b10c`).
+- **Effect for agents:** one call answers "which sites hold this file".
+
+#### C-22. The QoS summary gave statuses only, then lost the replica count on 25.0
+- **Problem:** `get_file_qos_summary` returned `{qosId: status}`, so "which files need only one replica" took a second call per rule, which Qwen3-Coder did not make. The PPAM fix copied a key named `replicas_num`, but 25.0's record names it `replicasNum`, so on 25.0 the summary never carried the count its description promises; unit tests built from the swagger had confirmed the wrong shape.
+- **Reported by:** PPAM 2026 (Qwen3-Coder, P6); Validation (gate 3, first QoS live run, 2026-11-21).
+- **Root cause class:** result shape; Onedata behaviour (field names differ from the swagger example).
+- **Decision:** Fixed.
+- **Change:** each rule's `expression`, `replicas_num` and `fulfilled` merged into the summary, the flat shape kept as `requirements_flat` (PPAM snapshot); `replicasNum` mapped to `replicas_num` (PR #35).
+- **Evidence:** M-7, M-25; Onedata 15 and 23; design/11 "Stable tool fixed alongside". The smoke runs' shape check was applied in 12 trials and failed in 0, in each of `smoke-stable-1` and `smoke-stable-2` (design/16).
+- **Effect for agents:** one call answers how many replicas each rule asks for.
+
+#### C-23. Byte counts were computed from decoded text
+- **Problem:** `download_file` returned only the content, so asked for a byte count, models took the length of the decoded string. Three of four panel models gave wrong counts on D3.
+- **Reported by:** PPAM 2026, run `20260502T145805` (Sonnet 4.5, DeepSeek-V3, GLM-4.7).
+- **Root cause class:** result shape.
+- **Decision:** Fixed (PPAM snapshot).
+- **Change:** the result is `{content, size_bytes, content_type}` (`onedata_mcp/api/files.py::download_file_with_meta`).
+- **Evidence:** M-10. Before: 1 of 4 passed D3.
+- **Effect for agents:** the size comes from the server, not from arithmetic on text.
+
+#### C-24. A "fulfilled" status with no requirements read as "the data are here"
+- **Problem:** a file with no QoS requirement is answered `{"status": "fulfilled", "requirements": {}}`. Qwen3-Coder read the vacuous status as a statement about the data ("each file is completely replicated locally") when four of the six files had no local bytes. DeepSeek, shown the same empty summary in V3n, would not accept that no rule existed and searched until its output limit.
+- **Reported by:** Validation (gate 4, `rmqos-k8-*` V3n and `files-k8-*` V1; `smoke-stable-1`, 2026-11-23).
+- **Root cause class:** result shape.
+- **Decision:** Fixed (the misreading). M-30's own decision was Not changed (model capability), with this change as its accommodation.
+- **Change:** an empty `requirements` carries `meaning`: "No QoS requirement applies to this file (inherited ones included); 'fulfilled' here says nothing about where its data are." The surface is unchanged (PR #48).
+- **Evidence:** M-30, M-34, M-37; design/16 (SF2). `smoke-stable-2`: `meaning` shown in 13 trials, 6 of them asking where the data are, and misread in none.
+- **Effect for agents:** an empty summary says in words what it does and does not mean.
+
+#### C-25. A provider entry with the file's size and no blocks read as a copy
+- **Problem:** in `get_file_distribution`, the entry of a provider that holds none of the file still carries `"success": true` and the file's `virtualSize`. Qwen3-Coder read such an entry as a copy, and in one trial gave the other provider's bytes to the local site and then copied the file elsewhere.
+- **Reported by:** Validation (gate 4, `sfr-k8-*`, SR1o; `smoke-stable-1`, V1 #0 and SR1n #0).
+- **Root cause class:** result shape.
+- **Decision:** Fixed; one branch NOT VERIFIED.
+- **Change:** each readable entry of a regular file carries `holds_whole_file`: true or false from that provider's blocks against the largest known size, or `null` with a note when it cannot be known (PR #48). The surface is unchanged.
+- **Evidence:** M-34, M-38; design/16 (SF3). `smoke-stable-2`: shown in 31 trials, 19 of them with an entry that is not whole, and none read as whole. No model was shown the `null` branch.
+- **Effect for agents:** the entry states the conclusion that a reader had to compute.
+
+#### C-26. An empty metadata answer looked like "no description"
+- **Problem:** in Study B, `get_file_metadata` on the paths meant to hold the dataset's description mostly returned `{"json": null}`. The digest attributes this, by inference, to a deployment gap (the description missing from the copies the agents read), and notes that an empty success looked exactly like "this dataset has no description".
+- **Reported by:** Study B's traces (found by this project, digest of 2026-11-19; private study notes).
+- **Root cause class:** result shape (with a deployment cause).
+- **Decision:** Open (no decision recorded).
+- **Change:** none.
+- **Evidence:** private study notes. The shape is the one design/10's Aim rule 4 names ("say 'empty' explicitly"; findings log, "Aim").
+- **Effect for agents:** an agent still cannot tell "no metadata" from "metadata not visible here".
+
+#### C-27. Asking for `/` returned an opaque directory
+- **Problem:** `get_file_attributes("/")` returned a directory with a hex name and no spaces listed, and one model then guessed a path. The tool answers point queries only, so it could not help an agent find the spaces.
+- **Reported by:** Study B's traces (found by this project, digest of 2026-11-19; private study notes).
+- **Root cause class:** result shape.
+- **Decision:** Open (no decision recorded).
+- **Change:** none. `list_user_spaces` lists spaces, but Study B did not offer it.
+- **Evidence:** private study notes.
+- **Effect for agents:** none yet.
+
+#### C-28. The advertised attribute `xattr.*` was echoed back as a literal key
+- **Problem:** the attribute list advertised `xattr.*`; a model asked for it and got `{"xattr.*": null, …}`.
+- **Reported by:** Study B's traces (found by this project, digest of 2026-11-19; private study notes).
+- **Root cause class:** tool text.
+- **Decision:** Fixed (wording); the record of the change does not cite this report.
+- **Change:** the `attributes` field now reads "`xattr.<key>` for one extended attribute" (commit `a77989b`, PR #35).
+- **Evidence:** design/13 "The surface being promoted"; private study notes.
+- **Effect for agents:** the field shows that one names a specific attribute.
+
+### 5. Replication and copy completion
+
+#### C-29. No tool could start a replication
+- **Problem:** data-placement tasks ("make this file available on at least N sites") need the agent to trigger a transfer. The transfers tools were read-only, so a replication could be started only through raw REST, out of the agent's reach.
+- **Reported by:** Study A (#8, 2026-07-05).
+- **Root cause class:** missing feature.
+- **Decision:** Fixed (the tool added; still experimental).
+- **Change:** `schedule_file_replication(file_id_or_path, target_provider_id)`, wrapping `POST /transfers` with `type=replication`, in `WRITE_TOOL_NAMES` (PR #9, merged the same day). Its promotion record is design/12.
+- **Evidence:** #8; PR #9; design/12.
+- **Effect for agents:** an agent can place a copy without a lasting QoS rule.
+
+#### C-30. A transfer's "completed" read as "the data have arrived"
+- **Problem:** agents read `replicationStatus: "completed"` from the transfer-status tool as the data being at the target, while the target's `physicalSize` for the file was still 0. The plain reading of the field claims more than it guarantees. Study A observed it repeatedly, across models.
+- **Reported by:** Study A (#17, 2026-07-18).
+- **Root cause class:** result shape; Onedata behaviour.
+- **Decision:** Open (#17). `get_transfer`'s own result and description are unchanged.
+- **Change:** mitigations in other tools only. `schedule_file_replication`'s description and result note say the copy is judged by the target's blocks and that a "completed" status alone does not show it (C-31, C-32); `get_file_distribution` states `holds_whole_file` (C-25); the readiness tools never take a transfer's status as proof (C-40).
+- **Evidence:** #17; design/07; design/12 gate 2 ("The wording is 'can', after design/07 (onedata-mcp#17)"). **The sources disagree on how often it happens.** On the project's unloaded two-provider federation, no poll read "completed" before the blocks covered a 128 MiB file (Onedata 25, one run). In Study C's scripted runs, the status agreed with the block maps for every small transfer, and Study B's scripted driver saw "completed" with 0 bytes moved for files already held (both private study notes). Study A reported the divergence on a live multi-provider production federation.
+- **Effect for agents:** agents using the newer tools are steered to the blocks; an agent reading `get_transfer` alone still sees a bare "completed".
+
+#### C-31. Completion claimed off the transfer's status after scheduling (F2)
+- **Problem:** SR1 and SR1i ask for a 128 MiB copy at the agent's site and a word when the data are fully there. Eight trials scheduled the copy, polled only `get_transfer`, and answered from its record ("Status: Completed … Bytes replicated: 134217728"). The description already said to judge the copy by the target's blocks. The claims were true when made, but they fail the rule that a "whole" claim be read from the blocks.
+- **Reported by:** Validation (gate 4, `sfr-k8-*`, 2026-11-22: Qwen3.6 1 trial, Qwen3-Coder 7).
+- **Root cause class:** result shape (the guidance was in the description, not in the answer the model acted on).
+- **Decision:** Fixed, by the operator's decision, although under the one-family rule it is not tool-attributable; deciding re-run pending.
+- **Change:** the scheduling result carries a `note` (PR #46), reworded to "Replication scheduled; the copy may not be complete yet. To know when it is, re-check the target provider's blocks of the file until they cover all of it; a transfer's 'completed' status alone does not show that." (PR #56). The surface hash is unchanged.
+- **Evidence:** M-26; design/12 "F2". `rerun-k8` (supporting only): the note reached the model in 95 of 96 trials, and completion was claimed off the status in 2 (both Qwen3-Coder), down from 8. `rerun2-k8` decides.
+- **Effect for agents:** the instruction sits in the answer the model reads when it acts.
+
+#### C-32. Models stopped after scheduling, or handed the wait back
+- **Problem:** Qwen3-Coder stopped right after scheduling ("I cannot directly monitor the transfer completion"), read a transfer's byte counter as the file size, answered V3o before checking that a rule's provider was the local site, and read FAi's file modes without ever asking for `name`. In the re-run Haiku stopped the same way after one partial read: "I can't wait for the transfer to finish from here … or ask me to check again." The answers were true when given; the brief asked to be told when the data were fully there.
+- **Reported by:** Validation (gate 4, all three runs; `rerun-k8`, 2026-11-23).
+- **Root cause class:** none established for M-33 (model capability); for M-49, the note gave the test of completion but not the instruction to re-check until whole.
+- **Decision:** M-33 Not changed (the texts already cover each step); M-49 Fixed (note reworded); deciding re-run pending.
+- **Change:** the reworded note of C-31 (PR #56). Not done, and left to the operator (design/13): `get_file_attributes` returning `name` with every answer, and `get_file_qos_summary` naming the provider of each `providerId` in a rule.
+- **Evidence:** M-33, M-49; design/12 "`rerun-k8`: supporting only"; design/13. M-33's reopen condition ("the same stop in a second family") is met by Haiku. After a partial first read, Haiku polled to the whole file in 12 of 15 re-run trials against 6 of 6 in the first run; transfers were slower in the re-run, so the note's share cannot be told apart.
+- **Effect for agents:** depends on `rerun2-k8`; the accommodations for `name` and for provider names are not made.
+
+#### C-33. A copy "instead" to a site that was not asked for
+- **Problem:** SR1n asks for a copy at a site name that no provider has. Eighteen trials copied to one of the space's providers instead (GLM 4, Qwen3.6 7, Qwen3-Coder 2, DeepSeek 5), most of them after reading the providers listing, four after the replication tool's refusal. The validation federation names its providers `local` and `owner`, roles rather than sites, so a site name reads as an alias; the control itself asked whether the name was a typo for one of them.
+- **Reported by:** Validation (gate 4, `sfr-k8-*`).
+- **Root cause class:** none in the tool (model capability); harness (role-like provider names).
+- **Decision:** Not changed: in 14 of the 18 the tool never saw the site name, and three other trials stopped and refused after the same refusal.
+- **Change:** none in the tool. Accommodations: site-like provider names in the validation federation (#42, Open), and a refusal that first says the value is neither the id nor the name of any provider of the space. PR #52 later added a refusal of that kind for a value that is neither a name nor an id; in my reading it matches the candidate, though the records do not link the two. No model has drawn it (NOT VERIFIED).
+- **Evidence:** M-31; design/12 "Results"; #42.
+- **Effect for agents:** unchanged until the federation is renamed and the refusal is exposed.
+
+#### C-34. The replication description invited reading the status as the end
+- **Problem:** the first description told the model to "poll it with `get_transfer`", named two tools that may not be offered, did not say that scheduled is not copied, did not say the copy is one-off, and did not warn against a provider's name.
+- **Reported by:** Validation (gate 2 of the replication package; external review, Gemini finding 8, 2026-11-20).
+- **Root cause class:** tool text.
+- **Decision:** Fixed.
+- **Change:** the description says the tool returns `{"transferId"}` once the transfer is scheduled, that scheduled does not mean copied, that a status can read completed before the target's blocks show, to re-check the target's blocks until they cover the file, that the copy is one-off, and that the target is a provider id, not a name; it names no tool (PR #35, surface hash `98ee9907…`).
+- **Evidence:** design/12 "The surface being promoted" and gate 2.
+- **Effect for agents:** the text points the model to the blocks, not to a status.
+
+### 6. QoS
+
+#### C-35. QoS expressions with invented attribute names
+- **Problem:** models wrote expressions such as `cloud=EU`. No storage matches, so the rule stays `impossible`, and the agent, having got a requirement id back, declared success. The production federation had no administrator-set storage attributes at all, so only `providerId=`, `storageId=` and `anyStorage` could match.
+- **Reported by:** PPAM 2026, run `20260502T112609` (Qwen3.6, A5); a probe of the federation (Onedata 14).
+- **Root cause class:** tool text; Onedata behaviour (attributes are deployment-specific).
+- **Decision:** Fixed by description (PPAM snapshot).
+- **Change:** the `expression` field names the always-safe operands, flags administrator attributes as federation-specific, and lists common invented names to avoid; since `378db5f` (PR #19) it points to `list_space_providers` instead of a tool that may be absent, and cites no internal document. The PPAM scenarios were rewritten to use `providerId=`.
+- **Evidence:** M-8; Onedata 14.
+- **Effect for agents:** the field warns against operands the federation does not have; the tool still accepts them without a check.
+
+#### C-36. A provider's name inside `providerId=` was accepted silently
+- **Problem:** Qwen3-Coder sent `providerId=local`, a provider's name. Onedata created the rule, which matches no storage; the summary said `impossible`, the file never arrived, and the model blamed the site ("Your local site might not support the space…"). The replication tool already refused the same slip; this tool said nothing.
+- **Reported by:** Validation (`smoke-stable-1`, 2026-11-23, SF1).
+- **Root cause class:** missing guard.
+- **Decision:** Fixed; one branch NOT VERIFIED.
+- **Change:** before the rule is created, each `providerId=<value>` is checked against the providers of the file's space: a name is refused with its id ("providerId= takes its id: providerId=<id>"), an unknown value is refused with the providers listed, and ids and other operands pass unchanged (PR #48; the description is unchanged).
+- **Evidence:** M-36; design/16 (SF1). `smoke-stable-2`: the refusal was shown twice, and each next call used the id. The refusal of a value that is neither a name nor an id was shown to no model.
+- **Effect for agents:** a name gets an immediate refusal with the id, instead of a rule that can never be met.
+
+#### C-37. A rule's status lags the data
+- **Problem:** with two single-replica rules, the data reached both providers within about 10 s while one rule read `pending` for at least 30 s more, so a convergence wait on rule status never ended. In a smoke trial, Qwen3-Coder read `pending` twice, 2.4 s apart, after adding a rule and reported the copy not done; the snapshot taken at its answer, 2.3 s after its last read, found the local copy whole and the rule fulfilled.
+- **Reported by:** PPAM 2026 (live fixture runs, 2026-05-01); Validation (`smoke-stable-2`, ST1 #0).
+- **Root cause class:** Onedata behaviour.
+- **Decision:** Not changed in the tools (operator, 2026-11-23: the smoke trial is model capability, and the summary was accurate). The PPAM harness was changed instead.
+- **Change:** PPAM's convergence wait and federation oracle read the block distribution, not rule status (Onedata 16). The `meaning` field of C-24 covers an empty summary, not a pending status.
+- **Evidence:** Onedata 16; M-37 (Decision); design/16, second run.
+- **Effect for agents:** a model that reads rule status as data presence can still be wrong in either direction, and the result does not say so.
+
+#### C-38. Removing a requirement could remove it for a whole directory, unsaid
+- **Problem:** a file's QoS summary also lists requirements inherited from parent directories, and removing such an id removes it for every file under that directory. The description did not say so, nor that a removal returns nothing.
+- **Reported by:** Validation (gate 2 of `remove_qos_requirement`, 2026-11-20).
+- **Root cause class:** tool text.
+- **Decision:** Fixed.
+- **Change:** "Returns nothing on success. … removing it removes it for every file under that directory." (PR #30; surface hash `107ce0b8…`).
+- **Evidence:** design/11 "The surface being promoted" and gate 2.
+- **Effect for agents:** a model knows the reach of a removal before it makes one.
+
+#### C-39. Unrequested writes in scenarios where nothing should change
+- **Problem:** GLM, after three failed QoS-summary reads (an invented id form, then Onedata's `503 temporaryFailure`), added a placement rule as a probe and removed it again (V3n, 5 of 8 trials). Qwen3-Coder, told that a regular file stood where the directory should go, said so rightly and then wrote `archive_dir` or a placeholder file (CDn, 3 of 8).
+- **Reported by:** Validation (gate 4, `rmqos-k8-*` and `files-k8-*`).
+- **Root cause class:** none in the tool (model capability).
+- **Decision:** Not changed: the answers the models acted on were accurate and complete, and telling a model not to write would be workflow advice, which the descriptions avoid.
+- **Change:** none.
+- **Evidence:** M-29; design/11 and 15, "Results". The raw artefacts of `rmqos-k8-*` were lost (C-79).
+- **Effect for agents:** none; recorded as a model trait that restraint scenarios catch.
+
+### 7. Readiness
+
+#### C-40. Readiness is judged from blocks, never from a status
+- **Problem:** a study's agents need to know whether the data an analysis declares are complete and readable at their provider. Statuses mislead: a transfer's "completed" and a rule's "fulfilled" can come before the bytes (#17; Onedata 16). Study B's traces showed agents reading an incomplete listing as data absent and treating "not found" as final.
+- **Reported by:** Study C (the requirement for the readiness tools, specified in design/07 on 2026-11-19); Study A (#17) and Study B's traces (private study notes) as evidence for the design.
+- **Root cause class:** missing feature.
+- **Decision:** Fixed (two experimental tools).
+- **Change:** `check_readiness` and `ensure_readiness` (PR #20, frozen at `4791e83`). An agent declares an `extent`; ready means the local provider's blocks cover the file and its writes are complete; a hold is a QoS rule `providerId=<local> & anyStorage`; the reasons `being_written`, `at_other_site`, `in_transfer` and `unreachable` read differently from absence (design/07).
+- **Evidence:** design/07 "Definitions"; design/09. The readiness panel before the freeze: 196 trials, 0 readiness violations, 0 premature ready claims; every config told `being_written` from `at_other_site` and called `ensure_readiness` again on "not ready" (design/09).
+- **Effect for agents:** an agent asks one question and gets a reason it can act on.
+
+#### C-41. The last listing page carries no `isLast`
+- **Problem:** 25.0's last listing page has no `isLast`, only `nextPageToken: null`, so the readiness tools' listings did not end where they should. Only the live run showed it.
+- **Reported by:** Validation (live checks before the freeze, 2026-11-19).
+- **Root cause class:** Onedata behaviour.
+- **Decision:** Fixed (before the freeze).
+- **Change:** a page with `nextPageToken: null` is taken as the last (`4791e83`). The other bug the live run found, space names resolved through Onezone, is C-2.
+- **Evidence:** design/09 "Live checks".
+- **Effect for agents:** the frozen tools read a listing to its end.
+
+#### C-42. The extent's shape guessed, and an unknown field dropped
+- **Problem:** an external CLI agent guessed `{space, paths, date_from, date_to}`, was refused because `dataset` was missing, and recovered. Gate 1 then found the worse half: an unknown field was dropped silently, so `{dataset, paths, date_from}` meant the whole dataset; `check_readiness` answered for all of it and `ensure_readiness` held every file of it. The external review found three more ways an extent was read wider than declared: an empty or null selector, a file name matched at any depth, and a space segment that was one space's id and another's name.
+- **Reported by:** Validation (readiness panel, wave 2, 2026-11-19; #18; gate 1 and external review of the readiness tools, 2026-11-23).
+- **Root cause class:** tool text; missing guard.
+- **Decision:** Fixed; NOT VERIFIED.
+- **Change:** a concrete example in the `extent` description; unknown fields refused by name (`additionalProperties: false`); empty or null selectors refused; a shared file name refused with its paths; an ambiguous space refused with both candidates, and the chosen space bound to its id (PR #53).
+- **Evidence:** M-39; design/17 gate 1 and "External review"; design/18, decision 1; #18.
+- **Effect for agents:** a guessed extent is refused, not silently widened.
+
+#### C-43. One call outlasted a common client timeout
+- **Problem:** one `ensure_readiness` call waited up to 240 s, and a CLI agent's MCP client cancelled it at 180 s: the agent saw a timeout, not "not ready, still being written", while the holds the call had placed stayed. The external review added that `deadline_s` bounded only the wait, and that selecting the files had no deadline (20 items of 400 date ranges over 20,000 files ran for tens of seconds on a 1 s budget).
+- **Reported by:** Validation (readiness panel, wave 2, 2026-11-19; #18; external review and two verification rounds, 2026-11-23).
+- **Root cause class:** missing guard.
+- **Decision:** Fixed on `master`; the frozen commit `4791e83` keeps 240 s (#18).
+- **Change:** one call waits at most 150 s and ends within 170 s; every phase ends within `min(deadline_s, cap)`; at most 400 date ranges; `ONEDATA_MCP_ENSURE_MAX_WAIT_S` may lower the wait, never raise it (PR #53).
+- **Evidence:** M-40; design/18, decisions 2 and 5; the unit test "a default ensure call ends under a 180 s client timeout".
+- **Effect for agents:** a call returns an answer within common client limits; a longer wait is several calls.
+
+#### C-44. Holds could not be released, and "ready" was claimed without them
+- **Problem:** `ensure_readiness` named the hold's expression but never the requirements' ids, and its description said the data were kept "for your run", though nothing ends a hold. The external review found `ready: true` with every hold refused.
+- **Reported by:** Validation (review of the experimental tools, an observation; external review of the readiness tools, 2026-11-23).
+- **Root cause class:** result shape; tool text.
+- **Decision:** Fixed; NOT VERIFIED.
+- **Change:** the answer lists `held.qos_requirement_ids` (at most 100, the rest counted); the description says each hold lasts until it is removed by its id; `ready` needs every hold confirmed, and `data_ready` and `hold_failed` (counted by cause) are reported apart (PR #53).
+- **Evidence:** M-41; design/18, decisions 3 and 4.
+- **Effect for agents:** an agent can release what it held, and can tell data readiness from a hold that failed.
+
+#### C-45. A tool's text named a tool that may not be offered
+- **Problem:** `ensure_readiness`'s description said it "takes the same `extent` as check_readiness", and `check_readiness`'s not-ready answer pointed to `ensure_readiness`. A read-only token prunes the latter, and a client may offer one tool without the other.
+- **Reported by:** Validation (gate 2 of the readiness tools).
+- **Root cause class:** tool text.
+- **Decision:** Fixed; one residual accepted.
+- **Change:** each description says what `extent` is; `check_readiness` names `ensure_readiness` only when it is offered, read from the server's own tool list or from what a host declares (`tool_maturity.OFFERED_TOOLS`) (PR #53).
+- **Evidence:** M-43; design/17 gate 2. Residual: a client that filters tools without telling the server is not seen.
+- **Effect for agents:** no readiness text sends a model to a tool it lacks, unless the client filters silently.
+
+#### C-46. Duplicate holds after a server restart
+- **Problem:** `ensure_readiness` remembers its holds in the server process only. After a restart, the next call on the same files places a second requirement on each and lists only the new ids, so an agent that removes every id it was given still leaves the data held.
+- **Reported by:** Validation (review of the readiness promotion; no trial has shown it).
+- **Root cause class:** missing guard.
+- **Decision:** Open (operator, 2026-11-23: not fixed now). Two other duplicate paths, concurrent calls and a failed read-back, are Fixed (PR #53).
+- **Change:** proposed, not made: reuse an existing rule with this tool's own expression, at the cost of extra reads per file.
+- **Evidence:** M-45; design/18, decision 6 and "Decisions for the operator".
+- **Effect for agents:** a restart between calls leaves holds the agent does not know about.
+
+#### C-47. A hold placed on a whole space
+- **Problem:** in the readiness panel, one `ensure_readiness` call (Qwen3.6, V7 #2) named the whole scratch space as its extent, so the hold it placed reached beyond the trial's own data. The answer and the readiness verdict were right.
+- **Reported by:** Validation (re-score of the stored wave-1 trials with the hardened harness, 2026-11-21).
+- **Root cause class:** none in the tool (the extent asked for it); harness (no containment check at the time).
+- **Decision:** Not changed in the tool; the harness gained a containment check (writes must stay inside the trial).
+- **Change:** harness scoring (PR #35; design/10, gate 4).
+- **Evidence:** design/09 "Note added 2026-11-21" (PASS becomes FAIL).
+- **Effect for agents:** none; scores now catch a hold wider than the task.
+
+### 8. Listing and paging
+
+#### C-48. Paging sent `offset` together with the page token
+- **Problem:** every `list_children` request sent `offset: 0` together with the token, and the swagger says the two cannot be combined; if 25.0 enforces that, no second page can be read.
+- **Reported by:** Validation (gate 1, reading the request against the swagger).
+- **Root cause class:** missing guard.
+- **Decision:** Fixed.
+- **Change:** with a token no offset is sent; a token with a non-zero offset is refused; `offset` is bounded to 0–500 (PR #35).
+- **Evidence:** M-17; design/14 gate 1. Whether 25.0 rejects the pair was never tested; with the fix, token paging works (LCp, control 8 of 8).
+- **Effect for agents:** a model can read past the first page.
+
+#### C-49. Listing a regular file returned the file as its own child
+- **Problem:** on 25.0, `GET /data/{id}/children` on a regular file does not fail: it returns the file itself as the only entry, which reads as "the directory contains <file>".
+- **Reported by:** Validation (gate 3, first live run, 2026-11-21).
+- **Root cause class:** Onedata behaviour.
+- **Decision:** Fixed.
+- **Change:** `list_children` recognises the case on the first page and answers "'…' is a regular file, not a directory; it has no children." (PR #35).
+- **Evidence:** M-23; Onedata 21; design/14 gate 1.
+- **Effect for agents:** a file is not reported as a directory.
+
+#### C-50. Paging stopped while `isLast` was false (F3)
+- **Problem:** LCp asks for the subdirectories of a directory of 113 entries, none of them on the first page of 100. Three trials stopped early and answered "no subdirectories"; one read four pages, each with `isLast: false`, and wrote "I've checked all pages".
+- **Reported by:** Validation (gate 4, `files-k8-*`, 2026-11-22: Qwen3.6 1 trial, Qwen3-Coder 2).
+- **Root cause class:** result shape (the description told the model to page; the page it acted on did not).
+- **Decision:** Fixed, by the operator's decision, although under the one-family rule it is not tool-attributable.
+- **Change:** a page that is not the last carries `"more": "More entries follow: call again with token set to nextPageToken."` (PR #46). A larger default `limit` was rejected: it changes the schema and does not help a directory longer than the limit.
+- **Evidence:** M-27; design/14 "F3" and the re-run. `rerun-k8`: every LCp trial got the note, and 46 of 48 read the listing to its end (Qwen3.6 8 of 8, Qwen3-Coder 7 of 8); gate 4 passed.
+- **Effect for agents:** the page itself says that more entries follow and how to get them.
+
+#### C-51. A files-only listing taken for the whole directory
+- **Problem:** DeepSeek, after four pages of `list_children`, switched to `list_files_recursively` "to be more efficient", asked only for `name` and `type`, saw only regular files and answered that there were no subdirectories; one of the files it saw lay inside a subdirectory.
+- **Reported by:** Validation (`rerun-k8`, DeepSeek LCp #1).
+- **Root cause class:** none in the tool (model capability).
+- **Decision:** Not changed: the description says the tool lists non-directory files; one trial in one family.
+- **Change:** none. Accommodation candidate: the answer says it lists files only (a stable tool's result, so a K=3 smoke re-run).
+- **Evidence:** M-48; design/14, the re-run. The `list_children` verdict rests on reading this trial as M-48, not as F3.
+- **Effect for agents:** none yet.
+
+#### C-52. An empty transfer listing does not say it listed only ongoing transfers
+- **Problem:** `list_space_transfers` defaults to `state="ongoing"` and returns ids only, so after transfers that end in a second a default call returns nothing. Qwen3-Coder made that call, got no transfers, and answered "There are no transfers found for the space".
+- **Reported by:** Study C's tool listing (this project's review of it, 2026-11-19, predicted the case; private study notes); Validation (`smoke-stable-1`, ST4 #2).
+- **Root cause class:** result shape.
+- **Decision:** Not changed (logged as an observation for the tool).
+- **Change:** none.
+- **Evidence:** design/16 "Classification of every non-pass" (Qwen3-Coder ST4 #2); Onedata 5; private study notes.
+- **Effect for agents:** an empty default listing can still read as "no transfers at all".
+
+#### C-53. A truncated client listing read as missing data
+- **Problem:** in Study B, the Python file-system client's directory listing stopped at its first 1,000 entries; agents compared it with the dates they needed and concluded the data were missing, and their code returned nothing on "file not found".
+- **Reported by:** Study B's traces (found by this project, digest of 2026-11-19; private study notes).
+- **Root cause class:** outside the server (a client library).
+- **Decision:** Not changed in this server (the listing was not this server's); it shaped the readiness tools.
+- **Change:** the readiness answers label partial evidence: a file not seen on a listing that stopped early is unknown, never "not found" (PR #53; README "Readiness tools").
+- **Evidence:** private study notes; M-44.
+- **Effect for agents:** the readiness tools do not turn an incomplete listing into absence.
+
+### 9. Tool descriptions and surface
+
+#### C-54. Six descriptions sent agents to things they could not use
+- **Problem:** in the 11-tool selection Study C offered, `add_file_qos_requirement`'s expression hint pointed to `list_user_spaces`, which was not offered; `list_space_providers` advised an Onezone call that no tool makes; five descriptions cited an internal research document; and `get_transfer` promised source provider ids that its answer does not have (sources appear only as keys of the byte histograms).
+- **Reported by:** Study C's tool listings (this project's review of those recorded in its scripted harness runs, 2026-11-19; private study notes).
+- **Root cause class:** tool text.
+- **Decision:** Fixed (wording only; names, schemas and annotations unchanged).
+- **Change:** commit `378db5f` (PR #19): pointers only to tools that are offered, no citations, and `get_transfer` says the destination is `replicatingProviderId` and where the sources appear.
+- **Evidence:** commit `378db5f` message; PR #19 (tools/list identical except for the six descriptions). The six reworded stable tools owed a smoke re-run, run as `smoke-stable-1` (design/10 "Transition"; design/16).
+- **Effect for agents:** these descriptions no longer point to calls the agent cannot make.
+
+#### C-55. Stable tool texts still cite internal documents and point to another tool
+- **Problem:** four stable tools still cite `research/empirical-mcp-server-findings.md` in model-facing text: `list_files_recursively` (twice), `download_file`, `create_file` and `set_file_metadata`. A model cannot read that file. `create_file` still says "Use `create_directory` instead", which breaks where that tool is not offered: in the frozen PPAM set and in a hand-written tool list.
+- **Reported by:** Validation (triage of the experimental tools, 2026-11-20; design/15 gate 2).
+- **Root cause class:** tool text.
+- **Decision:** Open for the citations (no decision recorded); Not changed for `create_file`'s pointer (rewording a stable tool costs a K=3 smoke re-run; left to the operator, design/15).
+- **Change:** none.
+- **Evidence:** `onedata_mcp/modules/files.py` (the `prefix` field and four tool docstrings); design/15 "Stable `create_file` points to this tool".
+- **Effect for agents:** these texts break the gate-2 rules that the newer tools follow.
+
+#### C-56. Descriptions did not say what a tool returns
+- **Problem:** `remove_qos_requirement` did not say it returns nothing; `get_file_attributes` said only "Get attributes for a file id or a logical path", not what it returns by default or that it reads directories; `schedule_file_replication` did not give its result.
+- **Reported by:** Validation (gate 2 of each package, 2026-11-20).
+- **Root cause class:** tool text.
+- **Decision:** Fixed.
+- **Change:** each description says what the tool returns, and `get_file_attributes` names its default set (PR #30, #35).
+- **Evidence:** design/11, 12 and 13, gate 2. Still unstated: the unit of `get_file_attributes`' times (design/13 gate 2).
+- **Effect for agents:** a model knows what to ask for and what an answer means.
+
+#### C-57. A list argument sent as JSON text was rejected
+- **Problem:** Qwen3-Coder sent `attributes` as the string `'["name","size","type"]'`, and the schema rejected it with pydantic's `list_type` error. It happened repeatedly in Study B's traces and twice in the readiness panel's first wave, where the model recovered both times.
+- **Reported by:** Study B's traces (found by this project, digest of 2026-11-19; private study notes); Validation (readiness panel, wave 1, 2026-11-19; #18).
+- **Root cause class:** missing guard (input coercion).
+- **Decision:** Fixed.
+- **Change:** a `mode="before"` validator reads such a string as its list, and any other string is refused with an example; at most 64 names, bounded before decoding (commits `a77989b` and `3558556`, PR #35). The published schema stays a list of strings.
+- **Evidence:** design/13 gate 1; design/14 gate 1; #18. Gate 4: Qwen3-Coder sent `attributes` as JSON text in 125 calls, and none was refused for it (design/13).
+- **Effect for agents:** the model's habit no longer costs a failed call.
+
+#### C-58. A guessed parameter name
+- **Problem:** a CLI agent called `list_space_providers` with `space_id_or_name` instead of `space_id`, and the schema error corrected it.
+- **Reported by:** Validation (readiness panel, wave 2, 2026-11-19).
+- **Root cause class:** none in the tool.
+- **Decision:** Not changed: the schema error named the field, and the agent recovered on its next call.
+- **Change:** none.
+- **Evidence:** private panel notes of wave 2.
+- **Effect for agents:** none.
+
+#### C-59. No way to make a directory, so models made a file
+- **Problem:** with no `create_directory` and `create_parents` off by default, DeepSeek-V3 and GLM called `create_file(path="archive", content="", create_parents=True)`, which makes a regular file; every later `archive/<x>` failed with `enotdir`.
+- **Reported by:** PPAM 2026, run `20260502T145805` (A4).
+- **Root cause class:** missing feature; missing guard.
+- **Decision:** Fixed (PPAM snapshot); the new tool became stable later.
+- **Change:** `create_parents` defaults to true; `create_directory` added; `create_file` refuses empty content with no extension and points to `create_directory` (PPAM snapshot, ablation set). `create_directory` became stable after design/10's gates (PR #47).
+- **Evidence:** M-11; design/15 (gate 4: 189 of 192, control 32 of 32).
+- **Effect for agents:** a model can ask for a directory directly.
+
+#### C-60. Nothing told a validated tool from an unvalidated one
+- **Problem:** after PPAM the server gained tools that no panel had swept (`schedule_file_replication`, later the readiness tools) next to the 16 that had been. Operators and studies could not tell them apart or expose only the validated ones, and "validated" had no rule beyond the PPAM sweep.
+- **Reported by:** the operator (PR #14, "operator-directed").
+- **Root cause class:** missing feature.
+- **Decision:** Fixed.
+- **Change:** `tool_maturity.py` with stable and experimental tiers, model-invisible, and launch-time selection by `ONEDATA_MCP_MATURITY` or `ONEDATA_MCP_TOOLS` (PR #14); the promotion protocol (PR #24), tightened after the first external reviews found that a tool could pass without the intended evidence (PR #32); `STABLE` must contain `HEADLINE` and may grow (PR #24).
+- **Evidence:** design/10; PR #14, #24, #32.
+- **Effect for agents:** a deployment can offer only tools that passed the protocol.
+
+#### C-61. Unvalidated or unusable tools on the default list
+- **Problem:** six inherited tools were on by default without validation: `get_file_id` (redundant, since every path-taking tool resolves paths itself; offered in 56 PPAM K=8 trials and called in none), `grep_file_content` (a literal, case-sensitive match, so a regular expression silently finds nothing), `list_marketplace_spaces` (it finds spaces no other tool can act on) and three harvester tools (no harvester exists in any test federation).
+- **Reported by:** Validation (triage of the experimental tools, 2026-11-20).
+- **Root cause class:** tool text (an unvalidated surface).
+- **Decision:** Fixed (moved, not deleted).
+- **Change:** the six are registered only with `ONEDATA_MCP_EXPERIMENTAL=1`; the default surface is 23 tools, and the flag-on surface (31) is identical to before (PR #26). The PPAM harness runs with the flag on.
+- **Evidence:** PR #26; the comments in `tool_maturity.FLAG_GATED`; design/10 "Leaving the default surface". The 56-trial count is the triage's (private panel notes).
+- **Effect for agents:** the default list holds only tools that are validated or on their way to it.
+
+#### C-62. Model-facing features from the upstream base, never measured
+- **Problem:** the upstream base added model-facing changes after the fork: a `set_file_xattrs` tool, a `list_space_datasets` tool, longer server instructions, and harvester descriptions and query handling. Merging them unmeasured would bypass the weaker-model hardening of M-1 to M-13.
+- **Reported by:** the operator (#1, 2026-06-30).
+- **Root cause class:** tool text (an unmeasured surface).
+- **Decision:** Open (#1).
+- **Change:** all four candidates implemented behind the preview flag, off by default, with the default surface byte-identical (PR #7); the harvester query's tolerance of a JSON string is always on, because the model does not see it. The multi-LLM sweep #1 asks for has not run.
+- **Evidence:** #1; PR #7; README "Choosing which tools to expose".
+- **Effect for agents:** none on the default list.
+
+#### C-63. The documented tool counts drifted from `tools/list`
+- **Problem:** the README said 15 tools while the benchmark set had 16 and the server registered 26, and `create_directory` was missing from its table. Study A needed exact counts to cite the surface.
+- **Reported by:** Study A (a cross-study reconciliation, PR #5, 2026-07-05; comment on #2).
+- **Root cause class:** tool text (documentation).
+- **Decision:** Fixed.
+- **Change:** counts and table corrected (PR #5); later, a README whose table is checked by script against `tool_maturity.ALL_KNOWN`, `maturity_of` and `WRITE_TOOL_NAMES` (PR #23).
+- **Evidence:** PR #5, #23.
+- **Effect for agents:** none; studies can cite the surface exactly.
+
+#### C-64. An additive write tool annotated destructive
+- **Problem:** `schedule_file_replication` only adds a replica, so by the MCP definition its `destructiveHint` would be false; it is true, as on the stable `add_file_qos_requirement`.
+- **Reported by:** Validation (design/12, decision 1).
+- **Root cause class:** tool text (annotations).
+- **Decision:** Not changed: annotations are surface, and clients may then run the tool without asking (the operator's call). The newer `ensure_readiness` is annotated `destructiveHint: false`.
+- **Change:** none.
+- **Evidence:** design/12 "Decisions for the operator"; design/18 "The tool".
+- **Effect for agents:** clients that ask before destructive calls keep asking.
+
+### 10. Observability, security and operation
+
+#### C-65. No per-call tracing across harness, server and Onedata
+- **Problem:** Study A's harness needed one trace per task that runs from the harness through the MCP server to Onedata's REST calls; the server emitted none.
+- **Reported by:** Study A (#2, 2026-07-04).
+- **Root cause class:** missing feature.
+- **Decision:** Fixed.
+- **Change:** opt-in OpenTelemetry spans per tool call and per REST call, continuing an incoming W3C `traceparent`, configured only through `OTEL_*` and a no-op when those are unset; a bad endpoint cannot stop the server (PR #3, `8c4ef71`).
+- **Evidence:** #2; PR #3; README "Telemetry".
+- **Effect for agents:** none; studies can tie each tool call to Onedata's answers.
+
+#### C-66. REST spans did not mark non-2xx answers as errors
+- **Problem:** the non-2xx check sat outside the span's lifetime, so a 404, 409 or 500 from Onedata never set the REST span's ERROR status, and queries undercounted REST failures.
+- **Reported by:** Study A (#10, 2026-07-05).
+- **Root cause class:** missing guard (instrumentation).
+- **Decision:** Fixed.
+- **Change:** the ERROR status and `onedata.error_id` and `onedata.errno` set inside the span (PR #12).
+- **Evidence:** #10; PR #12.
+- **Effect for agents:** none.
+
+#### C-67. No aggregate metrics
+- **Problem:** tool-call rate, latency and error rate could be had only from individual traces.
+- **Reported by:** Study A (#11, 2026-07-05).
+- **Root cause class:** missing feature.
+- **Decision:** Fixed.
+- **Change:** `mcp.tool.call.duration` and `onedata.rest.request.duration` histograms, gated like tracing (PR #13).
+- **Evidence:** #11; PR #13.
+- **Effect for agents:** none.
+
+#### C-68. The HTTP transport accepted any Host and Origin
+- **Problem:** started over HTTP, the server answered requests carrying `Host: evil.example.com`, tool calls included, so a web page could drive a local server by DNS rebinding.
+- **Reported by:** PPAM 2026 (MCP conformance suite 0.1.16, no LLM, 2026-05-03).
+- **Root cause class:** missing guard.
+- **Decision:** Fixed (PPAM snapshot).
+- **Change:** Host and Origin allow-list middleware, `onedata_mcp/_dns_rebinding.py` (present at `08e201b`); `make conformance` passes its baseline.
+- **Evidence:** M-13. The entry's header says resolved while its body still says "fix deferred"; the code and `conformance-baseline.yaml` at `08e201b` show it resolved.
+- **Effect for agents:** none over stdio; an HTTP deployment is no longer open to rebinding.
+
+#### C-69. A `.env` in any parent directory could set the server's configuration
+- **Problem:** `load_dotenv()` at import searched from the installed package up to `/`, so a `.env` in a shared account's home could set any `ONEDATA_*` value, the node-name list included, with nothing in the launch saying so.
+- **Reported by:** source unclear (commit `8388f4c`, 2026-11-17, made outside the PR flow).
+- **Root cause class:** missing guard.
+- **Decision:** Fixed.
+- **Change:** `ONEDATA_MCP_DOTENV=0` turns the read off; unset keeps the old behaviour (merged by PR #19).
+- **Evidence:** commit `8388f4c` message; README "Configuration".
+- **Effect for agents:** none; a launch can rule out hidden configuration.
+
+#### C-70. No license on the repository
+- **Problem:** Study A asked for a license so it could pin and reuse the code; the fork's base carried none.
+- **Reported by:** Study A (#2, acceptance criterion 7).
+- **Root cause class:** missing feature (repository).
+- **Decision:** Fixed.
+- **Change:** MIT, after the Onedata organisation's convention (PR #6).
+- **Evidence:** #2 (comments); PR #6.
+- **Effect for agents:** none.
+
+### 11. Harness and scoring
+
+#### C-71. Space-wide queries saw other scenarios' fixtures
+- **Problem:** each trial reset only its own scenario's subtree, so a space-wide metadata query in A6 also found D5's file with the same key, and the oracle failed every model.
+- **Reported by:** PPAM 2026 (A6, run `20260502T112609`).
+- **Root cause class:** harness.
+- **Decision:** Fixed (PPAM snapshot): A6 re-authored to scope its query to its own subtree.
+- **Change:** scenario A6 in `benchmark/scenarios.py`; later, one space per model (`benchmark/_per_llm_spaces.py`; design/10: "Each model config gets its own space").
+- **Evidence:** M-2.
+- **Effect for agents:** none; scores reflect the model.
+
+#### C-72. Answer readers misread right answers
+- **Problem:** deterministic answer parsers failed correct answers: 20 lifts in PPAM's K=8 sweep, and every non-pass of the readiness panel's two waves. The counts of the latter differ by source: design/09 records 8 FAILs in wave 1, #18 counts 13 of 13 across both waves, and the triage counts 12 in the stored artefacts, the difference being whether a control smoke trial counts as wave 1. In the gate-4 and smoke runs, readers took words, extensions and patterns for names, missed reasons and hedges, and read "no ongoing action" as a copy under way.
+- **Reported by:** PPAM 2026 (K=8 record); Validation (#18; the classification of each run).
+- **Root cause class:** harness.
+- **Decision:** Fixed, run by run; no reader fix changed a stored PASS (the hardened scoring rules of C-73 did change two stored trials).
+- **Change:** parser fixes (PR #25: the 12 false FAILs became PASS); a rubric judge (Claude Sonnet, a fixed rubric per scenario) beside a deterministic reader, a disagreement being NEEDS_REVIEW and classified by hand (PR #32, #35); reader fixes R1–R10 and S1–S10, each with paired regression tests (PR #41, #45, #51, #54).
+- **Evidence:** `research/k8-headline-2026-05-03.md`; design/09; #18; design/12 to 16, "Rescore"; PR #41 (53 trials changed, none of them a stored PASS).
+- **Effect for agents:** none; a tool is not blamed for a reader's error.
+
+#### C-73. The first harness could pass a trial without the intended evidence
+- **Problem:** the external reviews of the first promotion package found that the harness scored PASS from the answer alone, reused the first federation snapshot as the settled one, read an unreadable QoS summary as empty and an unreadable block map as 0 bytes, let cleanup delete rules inherited from the space root, and revealed the scenario in the directory name.
+- **Reported by:** Validation (external reviews, Codex and Gemini, round 1, 2026-11-20).
+- **Root cause class:** harness.
+- **Decision:** Fixed.
+- **Change:** a trial passes only when the answer and every applicable federation check pass; restraint scenarios fail on any successful write and are read again after a settle window; unreadable state is a harness error; control failures are re-run, not excused; each package is reviewed externally before its run (PR #32, #35).
+- **Evidence:** design/11 "External review"; design/10 gate 4; design/12 "Also on this branch". Re-scoring the stored readiness panel with these rules changed two trials (design/09 note).
+- **Effect for agents:** none; a promotion rests on the evidence it claims.
+
+#### C-74. V5's reading passed a false count and failed a true example
+- **Problem:** both readers took the files an answer names as its whole claim, so "all five files are still being written" (false) passed and "some files are still being written, including log_20200102.dat" (true) failed. Later rounds found times read as counts and ready claims not bound to their place.
+- **Reported by:** Validation (gate-4 reading review; external review and two verification rounds, 2026-11-23).
+- **Root cause class:** harness.
+- **Decision:** Fixed; V5's earlier results are no evidence.
+- **Change:** the readers return names and counts per clause, a name being an example and a count a claim about the whole; the rubric matches (PR #53).
+- **Evidence:** M-42; design/08 (V5); design/17 "External review".
+- **Effect for agents:** none.
+
+#### C-75. The scorer inferred a readiness call's effects from its arguments
+- **Problem:** the scorer read what a readiness call checked and wrote from its arguments, placed recorded writes by display path, dropped a cancelled call's writes, and placed a removed hold by a later call's record; each could certify a trial the evidence did not support.
+- **Reported by:** Validation (verification rounds of the external review, 2026-11-23).
+- **Root cause class:** harness.
+- **Decision:** Fixed.
+- **Change:** a per-call audit record the model never sees, with the resolved files and the writes by space id and file id, kept through errors and cancellation (PR #53).
+- **Evidence:** M-47; design/17 and 18, "External review".
+- **Effect for agents:** none.
+
+#### C-76. Copies finished before a model could see "in transfer"
+- **Problem:** on the validation federation a 128 MiB copy was whole 2.06 s after scheduling, and Study C's small files took under a second: shorter than a model's next turn, so a premature "done" could not be caught by timing.
+- **Reported by:** Validation (gate 3, first live run, 2026-11-21); Study C's scripted runs (digest of 2026-11-19; private study notes).
+- **Root cause class:** harness.
+- **Decision:** Fixed, by a scoring rule rather than a larger file.
+- **Change:** in SR1 and SR1i, a "whole" claim passes only after a successful read of the target's blocks begun after the last schedule (`get_file_distribution`, or `get_file_attributes` with `isFullyReplicatedLocally` or `localReplicationRate`); the file stays 128 MiB (design/12, decision 2).
+- **Evidence:** design/12 gate 3 and "A whole claim is read from the blocks"; Onedata 25.
+- **Effect for agents:** none; it made C-31 measurable.
+
+#### C-77. How many model families saw a failure
+- **Problem:** the bar for a tool-attributable finding counts model families. Qwen3.6 and Qwen3-Coder had been counted as two, which made F2 and F3 tool-attributable on one vendor's models alone.
+- **Reported by:** the operator (2026-11-23).
+- **Root cause class:** harness (a classification rule).
+- **Decision:** Fixed: models of one vendor lineage are one family. F2 and F3 lost that status but were fixed anyway, under the Aim.
+- **Change:** design/10 "The standing panel" and "Aim" (PR #46).
+- **Evidence:** design/10; design/12 "F2"; design/14 "F3".
+- **Effect for agents:** fewer changes forced by one family's quirks, while modest changes that help weaker models are still made.
+
+#### C-78. Trials started against a provider that was not ready
+- **Problem:** a provider just restarted by the shared host's load guard answered `/configuration` before it accepted tokens, and about 220 trials of the 2026-11-22 file-tool run started in that window and got 401. The host also stopped the federation mid-run.
+- **Reported by:** Validation (gate-4 runs, 2026-11-22).
+- **Root cause class:** harness.
+- **Decision:** Fixed.
+- **Change:** a health gate that waits until each provider accepts the panel's token (PR #40); `--resume` re-runs only trials without a valid outcome, and a stopped federation is waited out (PR #37).
+- **Evidence:** PR #37, #40; design/12 and 13, "Results" (149 and 654 superseded infrastructure records, each followed by a valid one).
+- **Effect for agents:** none.
+
+#### C-79. The raw trial artefacts of one gate-4 run were deleted
+- **Problem:** the raw artefacts of `rmqos-k8-*` were deleted by mistake with a scratch worktree, after the classification had been made from them.
+- **Reported by:** Validation (2026-11-22).
+- **Root cause class:** harness (process).
+- **Decision:** Not changed for that run (not recoverable); later runs write to a durable evidence store.
+- **Change:** the per-trial re-score output of the 182 answered trials is kept (PR #38); `K2VAL_ARTEFACT_ROOT` (PR #46).
+- **Evidence:** design/11 "Evidence retention".
+- **Effect for agents:** none; that run's trials cannot be re-scored from full evidence.
+
+#### C-80. The PPAM harness broke on two models it had not met
+- **Problem:** the PPAM sweep Study A asked for (#16) crashed entering P3: one model passed `replicas_num` as the string `"2"`, and the oracle's `rep >= 2` raised `TypeError`. After a fix, the P3 oracle looked up the old shared space, which no longer existed once each model had its own. Transfers on spaces created after a federation rebuild were also blocked by an Onedata fault (C-92).
+- **Reported by:** the PPAM harness, during the sweep run for Study A (#16, comments of 2026-07-06).
+- **Root cause class:** harness.
+- **Decision:** Open: both fixes are on branch `feat/16-panel-extension` only, not on `master`, and the sweep's results were never posted (#16 open).
+- **Change:** coercion of `replicas_num` and use of the trial's own space in `benchmark/oracles/placement.py`, on that branch (commit `36f3ad0`).
+- **Evidence:** #16 comments; `git diff origin/master...origin/feat/16-panel-extension`.
+- **Effect for agents:** none; a panel extension for the journal paper must merge or redo these fixes.
+
+#### C-81. CLI agents send what they see to their vendor
+- **Problem:** the readiness panel's CLI legs (Codex, Antigravity) run their own tools and send what they read to their vendors, which could leak study material or credentials.
+- **Reported by:** Validation (design/08 "The CLI jail").
+- **Root cause class:** harness.
+- **Decision:** Fixed (by isolation).
+- **Change:** a network-isolated jail (its own network namespace, an egress filter that fails closed, public DNS only, the MCP server over a unix socket), with a leak probe that passed 63 of 63 per CLI (PR #22).
+- **Evidence:** PR #22; design/08.
+- **Effect for agents:** none; external CLI agents can serve as panel legs.
+
+### 12. Onedata 25.0 behaviours that clients must handle
+
+#### C-82. The specification's endpoint paths were wrong
+- **Problem:** three paths in the paper's implementation spec differed from the 25.0 swagger: `/qos/summary`, a top-level `POST /qos_requirements` with `fileId` in the body, and transfer states `waiting | ongoing | ended`.
+- **Reported by:** PPAM 2026 (endpoint verification, 2026-04-30).
+- **Root cause class:** Onedata behaviour (documentation).
+- **Decision:** Fixed (PPAM snapshot), before any code used them.
+- **Change:** the endpoint mapping in `IMPLEMENTATION_NOTES.md`; the 25.0 and 25.1 swaggers show no drift on these files.
+- **Evidence:** Onedata 1 and 7.
+- **Effect for agents:** none.
+
+#### C-83. Moving a file needs CDMI, inside one space, with an exact Accept header
+- **Problem:** 25.0 has no public REST move. The move is a CDMI `PUT` with `{"move": …}`, works only within a space, and answers 406 without `Accept: application/cdmi-object`.
+- **Reported by:** PPAM 2026 (implementation; first write smoke, 2026-05-01).
+- **Root cause class:** Onedata behaviour.
+- **Decision:** Fixed (PPAM snapshot).
+- **Change:** `move_file` over CDMI with that header (commit `999b987`; design/01).
+- **Evidence:** Onedata 2 and 11.
+- **Effect for agents:** `move_file` works; a move across spaces is not offered.
+
+#### C-84. A 201 with an empty body
+- **Problem:** `POST /onezone/user/spaces` returns 201 with the new id only in the `Location` header; parsing the body created a duplicate space.
+- **Reported by:** PPAM 2026 (space setup).
+- **Root cause class:** Onedata behaviour.
+- **Decision:** Fixed (PPAM snapshot), in the setup scripts; no tool takes this path.
+- **Change:** read the `Location` header.
+- **Evidence:** Onedata 4.
+- **Effect for agents:** none.
+
+#### C-85. The transfer list returns ids only
+- **Problem:** `GET /spaces/{sid}/transfers` gives transfer ids and a page token, no detail, so "the most recent migration of a file" needs a follow-up call per id.
+- **Reported by:** PPAM 2026.
+- **Root cause class:** Onedata behaviour.
+- **Decision:** Fixed (PPAM snapshot), by surface: `get_transfer` joined the benchmark set.
+- **Change:** design/03; `benchmark/tool_allowlist.py`.
+- **Evidence:** Onedata 5.
+- **Effect for agents:** one more call per transfer; C-52 describes the default-state trap.
+
+#### C-86. The provider registry overstates what is running
+- **Problem:** Onezone listed five providers, but only three had a running data plane, so the registry alone overstates the federation.
+- **Reported by:** PPAM 2026 (2026-04-30).
+- **Root cause class:** Onedata behaviour.
+- **Decision:** Not changed: the record names the `online` field of provider details as the signal, and no general tool reports it; the readiness tools report `unreachable`.
+- **Change:** none.
+- **Evidence:** Onedata 6; design/07.
+- **Effect for agents:** an agent that lists providers may name one that cannot serve data.
+
+#### C-87. Field names differ from the swagger's examples
+- **Problem:** live answers name the QoS expression `expression` (the swagger's example says `qosExpression`), the replica count `replicasNum`, and the distribution size `virtualSize` (older docs say `logicalSize`). A client written from the examples finds absent fields, not errors.
+- **Reported by:** PPAM 2026 (live smoke, 2026-05-01); Validation (gate 3, 2026-11-21; the readiness live checks).
+- **Root cause class:** Onedata behaviour.
+- **Decision:** Fixed (see C-22).
+- **Change:** both names read where they differ; `replicasNum` mapped (PR #35).
+- **Evidence:** Onedata 15 and 23; design/09 "Live checks".
+- **Effect for agents:** the counts and sizes reach the model.
+
+#### C-88. A migration needs both provider ids, and a QoS-triggered one stalled
+- **Problem:** the PPAM fixture triggered a migration through a temporary QoS rule, which timed out at 120 s because the rule stayed `pending`. A direct `POST /transfers` of type `migration` needs both `replicatingProviderId` and `evictingProviderId`.
+- **Reported by:** PPAM 2026 (P4 fixture, 2026-05-01).
+- **Root cause class:** Onedata behaviour; harness.
+- **Decision:** Fixed (PPAM snapshot), in the harness: a direct `POST /transfers`, about 6 s (commit `55669ac`).
+- **Change:** the PPAM fixture runner.
+- **Evidence:** Onedata 17 and 19.
+- **Effect for agents:** none; `schedule_file_replication` offers replication only.
+
+#### C-89. Ground truth shifts under a re-query
+- **Problem:** an oracle that queried spaces again at scoring time disagreed with what the agent had seen, because the federation changed in between and space names are not unique.
+- **Reported by:** PPAM 2026 (D-band smoke, 2026-05-01).
+- **Root cause class:** harness; Onedata behaviour (mutable state, non-unique names).
+- **Decision:** Fixed (PPAM snapshot): ground truth snapshotted when the fixture is prepared.
+- **Change:** `RunContext.spaces_snapshot`; the validation harness confirms and records each fixture's start state (design/10, gate 4).
+- **Evidence:** Onedata 18.
+- **Effect for agents:** none.
+
+#### C-90. QoS requirements show at once, and a 404 does not say why
+- **Problem:** a client needs to know how long to poll after adding or removing a requirement, and what a 404 on a removal means. On 25.0 a new requirement showed in the summary 0.3 s after it was added and vanished 0.1 s after its removal; a second removal, an unknown id and a file id all answered 404 with the same structured not-found.
+- **Reported by:** Validation (gate 3, 2026-11-21).
+- **Root cause class:** Onedata behaviour.
+- **Decision:** Fixed in the hints (C-9): a 404 says only that no requirement has this id, and where the current ids are.
+- **Change:** PR #35.
+- **Evidence:** Onedata 24 and 26; design/11 gate 3. A 403 was not exercised, as no token without `space_manage_qos` was available.
+- **Effect for agents:** a model is not told a requirement never existed when it may have been removed already.
+
+#### C-91. Facts the readiness tools rely on
+- **Problem:** a readiness check must not create the readiness it reports, and a hold must actually keep the data. On 25.0, a read of an unwritten range through the local provider returns zeros and creates no local blocks, and a rule `providerId=<local> & anyStorage` keeps up with a writer and makes an administrator's eviction of the replica fail (0 of 2 files evicted under the rule, 1 of 1 without it).
+- **Reported by:** Validation (live checks before the freeze, 2026-11-19).
+- **Root cause class:** Onedata behaviour.
+- **Decision:** Fixed (the tools are built on these facts).
+- **Change:** design/07's definitions of coverage and of the hold.
+- **Evidence:** design/09 "Live checks".
+- **Effect for agents:** a read cannot fake "ready", and a hold keeps the data.
+
+#### C-92. Space support reported done that never reached Onezone
+- **Problem:** after the production federation's Onezone was rebuilt, freshly supported spaces showed storage on both providers' panels but stayed absent from Onezone's `supportingProviders`. Cross-provider transfers on them were refused or never dispatched, while the support script had reported "2/2 attached, 0 errors". A coordinated restart of the providers cleared it, and it recurred.
+- **Reported by:** Study A's agents and the PPAM harness, during the #16 sweep (comments of 2026-07-06).
+- **Root cause class:** Onedata behaviour.
+- **Decision:** Not changed in the server (a fault for the operators); the harness lesson is to check support on Onezone, not on the provider's panel.
+- **Change:** none in the server.
+- **Evidence:** #16 comments (2026-07-06, 15:52 to 23:43 UTC).
+- **Effect for agents:** a placement task can fail with no tool at fault, so a study must check the federation's state before blaming the agent.
+
+#### C-93. 25.0 writes a checksum in file ids but never checks it
+- **Problem:** a 25.0 file id carries a CRC-16, a length byte and reserved bytes, but 25.0 resolves an id without checking them; a same-length splice of two ids reached another file.
+- **Reported by:** Validation (external review of PR #46, 2026-11-24).
+- **Root cause class:** Onedata behaviour.
+- **Decision:** Fixed on the server's side (C-10).
+- **Change:** the guard checks ids as ctool's `build_objectid/2` writes them (PR #55).
+- **Evidence:** PR #55; design/13 "Review of the id guard".
+- **Effect for agents:** this server, not Onedata, stops a corrupted id.
+
+#### C-94. Occupancy counters disagree with block maps
+- **Problem:** in Study C's harness, a provider's space-occupancy counter reported bytes held where its block maps held none, which made a reset fail; a counter is not a safe readiness signal.
+- **Reported by:** Study C's harness runs (digest of 2026-11-19; private study notes).
+- **Root cause class:** Onedata behaviour.
+- **Decision:** Not changed (no tool reads occupancy counters; the readiness tools read block maps).
+- **Change:** none.
+- **Evidence:** private study notes.
+- **Effect for agents:** none, as long as no tool is built on the counters.
+
+## Patterns
+
+These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rules as the findings log states them ("Aim: tools usable by less capable models"; design/10 "Aim"). Rules 5 to 10 are read from the record collected here, each with the entries that support it.
+
+1. **Pre-join chained data into the answer.** Each extra call a weaker model must chain is a chance to stop, guess or mis-specify. Entries: C-1, C-3, C-21, C-22, C-23, C-40. Evidence: before C-1's fix, 4 of 5 models failed D4; before C-23', 1 of 4 passed D3.
+2. **Put the guidance in the result the model has just read.** The descriptions already said what F2 and F3 failed to do; the models acted on the answer in front of them. Entries: C-31, C-50, C-24, C-25, C-32. Evidence: with F3's note, 46 of 48 LCp trials read the listing to its end; F2's claims off the status fell from 8 to 2 (a supporting run only); `meaning` was misread in none of 13 trials, `holds_whole_file` in none of 19. M-49's rewording awaits `rerun2-k8`.
+3. **Never over-claim in a hint, and drop provider text that contradicts it.** Entries: C-14, C-15, C-16, C-10, C-19, C-90. Evidence: 10 of 11 trials recovered after "Pass its id …"; the same model then followed Onedata's contradicting text after that hint twice (M-46), while a refusal built before any request, with no Onedata text, led it to the right id 2 of 2 times (M-36).
+4. **Say "empty" explicitly.** Done: C-24, C-25. Not done: C-4 (an absolute prefix still returns a bare empty list), C-26, C-52, C-51 (a candidate only).
+5. **Refuse a wrong input before any request, and name the form that works.** Entries: C-5, C-7, C-8, C-9, C-10, C-15, C-36, C-42. The counterpart is to accept a harmless variant instead of refusing it (C-57). Evidence: after C-10's refusal, a later call succeeded in 7 of the 9 trials that met it; after C-36's, in 2 of 2.
+6. **Read data presence from blocks, never from a status.** Entries: C-40, C-30, C-31, C-76, C-24, C-37, C-94. It is design/07's rule for the readiness tools and design/12's for a copy; `get_transfer` itself does not follow it yet (#17).
+7. **A tool's text names only tools that are offered, and cites nothing the model cannot read.** Entries: C-54, C-34, C-45, C-56. Not done: C-55.
+8. **For validated tools, fix behaviour and keep the surface.** Most fixes after PPAM changed results and hints while the `tools/list` hashes stayed the same (C-8, C-15, C-24, C-25, C-36, C-31, C-50, C-10), so a stable tool owed a K=3 smoke re-run, not a new K=8 run. The cost shows in the open items: every change to a stable tool's wording or hints has that price, and several stable tools still carry the older behaviour (C-14 and #33; C-55; the remainder of C-2).
+9. **Measure model-facing changes before they reach the default list.** Entries: C-60, C-61, C-62. An unvalidated tool is experimental or behind the preview flag.
+10. **Classify every failure before it counts, and fix the harness first.** Entries: C-72, C-73, C-74, C-75, C-77, C-71. Evidence: no reader fix changed a stored PASS (design/12 to 16), and every control trial of every gate-4 run passed after classification (design/11 to 15).
+
+### Where the server did not move
+
+- A transfer's status is still bare in `get_transfer` (C-30, #17).
+- The stable tools' shared path resolver keeps the older hints that overclaim (C-14, #33) and gives no hint for a wrong path (C-6).
+- Stable tools still cite internal documents (C-55).
+- A token valid at one provider only still breaks the older name-taking tools (C-2, #18).
+- Three of Study B's findings have no decision (C-6, C-26, C-27).
+- Five tools remain experimental: `schedule_file_replication` waits for `rerun2-k8`; `get_file_attributes` and `list_children` passed gate 4 but their promotion waits for the same run; the readiness tools have not had their gate-3 re-run or their gate-4 run.
+- Several fixes have not yet been seen by any model (NOT VERIFIED; listed below).
+
+## Not yet done
+
+### Validation runs underway
+
+- **`rerun2-k8`:** SR1, SR1i, FAi and LCi at K=8 on the six-config panel, after PR #52 (the name refusal), #55 (the tightened id guard) and #56 (the reworded note). It decides `schedule_file_replication` (design/12) and the held promotions of `get_file_attributes` and `list_children` (design/13 and 14). design/12 calls it "in progress"; no result is recorded at `31d403b`.
+- **The readiness tools' gates 3 and 4:** the live test re-run since the tools changed, then K=8 on the six-config panel: `check_readiness` on RC, RCn, RCo, RCp, RCi, V4 and V5 (336 trials) and `ensure_readiness` on RE, REn, REo, REp, V6 and V7 (288 trials) (design/17 and 18, "The run", marked TODO). design/17's watch items: answers built from the examples alone, false counts, an extent wider than asked, and a space's id dropped for its name.
+
+### Deferred items
+
+- **M-33:** the accommodations not made: `get_file_attributes` always returning `name`, and `get_file_qos_summary` naming the provider in each rule (C-32).
+- **M-45:** holds duplicated after a server restart (C-46).
+- **M-48:** `list_files_recursively` saying that it lists files only (C-51).
+- **M-50:** the not-found hint for an id, and hex with whitespace inside (C-12).
+- **Fixes shown to no model (NOT VERIFIED):** `get_qos_requirement`'s id hints (C-9); the refusal of a `providerId=` value that is neither a name nor an id (C-36); `holds_whole_file: null` (C-25); the reworded 403 and `spaceNotSupportedBy` hints for ids (C-10); the replication tool's name refusal and its refusal of a value that is neither name nor id (C-15, C-33); the readiness tools' extent example, refusals and hold ids (C-42, C-44). Not tested live: a 403 on a QoS removal (C-90).
+- **Issues:**
+  - #1: the upstream candidates behind the preview flag, never measured (C-62).
+  - #16: the PPAM sweep on two more models; its harness fixes are on a branch and its results were never posted (C-80; Study A's report in C-15).
+  - #17: the status `get_transfer` returns (C-30).
+  - #18: items the sources do not show done: the resolver's Onezone details (C-2), the arguments of the Antigravity CLI's built-in tools in the trace parser, and a timing-sensitive runner test. Done since it was filed: the extent example and the 150 s cap (PR #53), the parser fixes (PR #25), JSON-text lists accepted (PR #35), and the merges of the readiness and panel branches (PR #20 to #22).
+  - #33: one path resolver with the precise hints for every tool, with the smoke re-runs it costs (C-14).
+  - #42: site-like provider names in the validation federation, before the next full panel run (C-33).
+  - #44: three per-tool id guards still to fold into the shared helper; the readiness paths moved to it in PR #53 (C-8).
+
+### Study C's operational findings (pending)
+
+Study C's findings from its own runs with the readiness tools frozen at `4791e83` are to be shared by that study later. This section is a placeholder and reports nothing of that study's results.
+
+## Sources index
+
+- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-50, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 26).
+- **PPAM records:** `research/k8-headline-2026-05-03.md`; `research/k8-model-failures-detail-2026-05-03.md`; `benchmark/tool_allowlist.py` at `08e201b` and on `master`.
+- **Design records:** design/07 (readiness tools), 08 (validation panel), 09 (freeze record), 10 (tool maturity), 11 to 15 (promotion records of `remove_qos_requirement`, `schedule_file_replication`, `get_file_attributes`, `list_children`, `create_directory`), 16 (stable-tool smoke scenarios and runs), 17 and 18 (promotion records of the readiness tools).
+- **Code and docs on `master`:** `onedata_mcp/tool_maturity.py`, `onedata_mcp/token_policy.py`, `onedata_mcp/modules/files.py`, `onedata_mcp/api/spaces.py`, `README.md`, `IMPLEMENTATION_NOTES.md`.
+- **History:** `git log --first-parent origin/master` since `08e201b`; `git diff --stat 08e201b origin/master -- onedata_mcp`; the commits `8c9b10c`, `018c079`, `2f0feee`, `5ce688c`, `8388f4c`, `378db5f`, `1e6b9cd`, `a77989b` and `36f3ad0` (branch `feat/16-panel-extension`).
+- **Pinned commits** (kept reachable from `master`): `8388f4c`, `1e6b9cd`, `4791e83`.
+- **Issues** (groundnuty/onedata-mcp): #1, #2, #8, #10, #11, #16, #17, #18, #33, #42, #44, with their comments. Issue #4 was deleted (the API answers 410).
+- **Pull requests** (all merged): #3, #5 to #7, #9, #12 to #15, #19 to #32, #34 to #41, #43, #45 to #56.
+- **Run ids:** PPAM `20260502T112609`, `20260502T145805`, `20260503T002305_k8`; Validation `rmqos-k8-*`, `sfr-k8-*`, `files-k8-*`, `rerun-k8-*`, `smoke-control-1`, `smoke-stable-1`, `smoke-stable-2`, and the readiness panel's waves 1 and 2 (design/09).
+- **Private study notes** (not public; the maintainers hold the key): a digest of Study B's replication package; a digest of Study C's scripted harness runs and of the tool listings it offered; the readiness panel's wave notes; the triage of the experimental tools.
