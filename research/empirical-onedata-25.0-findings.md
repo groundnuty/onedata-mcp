@@ -58,16 +58,16 @@ two admin accounts on every OnePanel:
 ```yaml
 onepanel_emergency_account:
   name: onepanel
-  password: SP!CEPLATF@RM
+  password: <redacted: in the deployment's secrets>
 main_onezone_admin:        # only on the onezone helm values
   name: admin
-  password: SP!CEPLATF@RM
+  password: <redacted: in the deployment's secrets>
 ```
 
 In practice:
 
 - **Onezone OnePanel** (port via `data.spice-platform.eu/api/v3/onepanel/`): both `admin` and `onepanel` work.
-- **Per-provider OnePanels** (`cloud-pl.../onepanel/`, `cloud-sk.../onepanel/`, `uibk.../onepanel/`): **only `onepanel` works**. `admin:SP!CEPLATF@RM` returns `unauthorized / badBasicCredentials`.
+- **Per-provider OnePanels** (`cloud-pl.../onepanel/`, `cloud-sk.../onepanel/`, `uibk.../onepanel/`): **only `onepanel` works**. `admin:<password>` returns `unauthorized / badBasicCredentials`.
 
 Discovered while listing storages on cloud-pl + Cloud-SK before
 supporting `ppam_2026_mcp_tests`. Probably an artefact of how the
@@ -75,7 +75,7 @@ deployment provisions accounts — the `main_onezone_admin` clause only
 appears in the onezone helm values, not the per-provider values.
 
 **Operational implication:** all per-provider OnePanel curls must use
-`onepanel:SP!CEPLATF@RM`. The mcp-side code only talks to `/api/v3/oneprovider/`,
+`onepanel:<password>`. The mcp-side code only talks to `/api/v3/oneprovider/`,
 not `/api/v3/onepanel/`, so this quirk doesn't affect the MCP server
 itself — but it matters for any space-support / federation-state
 maintenance scripts.
