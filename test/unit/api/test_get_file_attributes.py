@@ -454,7 +454,8 @@ async def test_a_list_sent_as_json_text_is_read_as_that_list(
 
     assert is_error is False, text
     (sent,) = attrs_requests(httpx_mock)
-    assert json.loads(sent.content) == {"attributes": ["size", "mtime"]}
+    # The tool asks for `name` beside the attributes asked for (M-33).
+    assert json.loads(sent.content) == {"attributes": ["size", "mtime", "name"]}
 
 
 @pytest.mark.asyncio
@@ -470,7 +471,8 @@ async def test_the_panels_direct_call_path_reads_json_text_too(
 
     assert result.structured_content == {"size": 3}
     (sent,) = attrs_requests(httpx_mock)
-    assert json.loads(sent.content) == {"attributes": ["size"]}
+    # The tool asks for `name` beside the attributes asked for (M-33).
+    assert json.loads(sent.content) == {"attributes": ["size", "name"]}
 
 
 @pytest.mark.asyncio

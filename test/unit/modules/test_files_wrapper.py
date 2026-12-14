@@ -15,13 +15,17 @@ introduced for M-10 / M-11 / M-12:
 
 from __future__ import annotations
 
+import json
 import re
 from urllib.parse import quote
 
+import httpx
 import pytest
 from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
 
+from onedata_mcp.api.files import DEFAULT_FILE_ATTRIBUTE_KEYS
+from onedata_mcp.api.files import get_file_attributes as api_get_file_attributes
 from onedata_mcp.modules import files as files_module
 from test.unit.object_ids import file_id
 
@@ -540,6 +544,113 @@ async def test_a_damaged_copy_is_checked_as_an_id_not_looked_up_under_the_root(
     text = result.content[0].text
     assert "is not a complete file id; copy it exactly from the earlier answer" in text, text
     assert httpx_mock.get_requests() == []  # no lookup under the root, nothing sent as an id
+
+
+# ---------------------------------------------------------------------------
+# get_file_attributes answers with the file's name beside what was asked for (M-33): in FAi,
+# Qwen3-Coder read each id's mode without `name` and could not say which file differed.
+# ---------------------------------------------------------------------------
+
+ATTRS = {
+    "name": "log_20200102.dat",
+    "posixPermissions": "600",
+    "size": 3,
+    "mtime": 1,
+    "type": "REG",
+}
+
+
+def _echo_attributes(request: httpx.Request) -> httpx.Response:
+    """Onedata's answer: the attributes the request asked for, and only those."""
+    asked = json.loads(request.content)["attributes"]
+    return httpx.Response(200, json={a: ATTRS[a] for a in asked if a in ATTRS})
+
+
+def _attribute_bodies(httpx_mock: HTTPXMock) -> list[list[str]]:
+    return [
+        json.loads(r.content)["attributes"]
+        for r in httpx_mock.get_requests()
+        if r.method == "GET" and r.url.path.endswith(f"/data/{COPIED_ID}")
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("asked", "sent"),
+    [
+        (["posixPermissions"], ["posixPermissions", "name"]),
+        (["size", "mtime"], ["size", "mtime", "name"]),
+        ('["posixPermissions"]', ["posixPermissions", "name"]),  # a list sent as its JSON text
+        (["name", "size"], ["name", "size"]),
+        (["posixPermissions", "name"], ["posixPermissions", "name"]),
+    ],
+)
+async def test_the_name_comes_back_beside_the_attributes_asked_for(
+    monkeypatch: pytest.MonkeyPatch,
+    files_mcp: FastMCP,
+    httpx_mock: HTTPXMock,
+    asked: list[str] | str,
+    sent: list[str],
+) -> None:
+    _set_env(monkeypatch)
+    httpx_mock.add_callback(_echo_attributes, method="GET", url=re.compile(rf"{DATA}{COPIED_ID}$"))
+    async with Client(files_mcp) as client:
+        result = await client.call_tool(
+            "get_file_attributes", {"file_id_or_path": COPIED_ID, "attributes": asked}
+        )
+    assert _attribute_bodies(httpx_mock) == [sent]
+    assert result.data["name"] == "log_20200102.dat"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("asked", [None, []])
+async def test_without_attributes_the_default_set_is_asked_for_unchanged(
+    monkeypatch: pytest.MonkeyPatch,
+    files_mcp: FastMCP,
+    httpx_mock: HTTPXMock,
+    asked: list[str] | None,
+) -> None:
+    """The default set already has `name`; nothing is added to it."""
+    _set_env(monkeypatch)
+    httpx_mock.add_callback(_echo_attributes, method="GET", url=re.compile(rf"{DATA}{COPIED_ID}$"))
+    arguments: dict = {"file_id_or_path": COPIED_ID}
+    if asked is not None:
+        arguments["attributes"] = asked
+    async with Client(files_mcp) as client:
+        result = await client.call_tool("get_file_attributes", arguments)
+    assert _attribute_bodies(httpx_mock) == [list(DEFAULT_FILE_ATTRIBUTE_KEYS)]
+    assert result.data["name"] == "log_20200102.dat"
+
+
+@pytest.mark.asyncio
+async def test_the_api_functions_other_callers_keep_the_attributes_they_ask_for(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    """Only the MCP tool adds `name`: readiness polls and the type probe call the API function
+    with their own short lists, which stay as they are."""
+    _set_env(monkeypatch)
+    httpx_mock.add_callback(_echo_attributes, method="GET", url=re.compile(rf"{DATA}{COPIED_ID}$"))
+
+    answer = await api_get_file_attributes(COPIED_ID, attributes=["type"])
+
+    assert _attribute_bodies(httpx_mock) == [["type"]]
+    assert answer == {"type": "REG"}
+
+
+@pytest.mark.asyncio
+async def test_a_deprecated_name_is_still_refused_before_any_request_with_name_added(
+    monkeypatch: pytest.MonkeyPatch, files_mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    _set_env(monkeypatch)
+    async with Client(files_mcp) as client:
+        result = await client.call_tool(
+            "get_file_attributes",
+            {"file_id_or_path": COPIED_ID, "attributes": ["mode"]},
+            raise_on_error=False,
+        )
+    assert result.is_error
+    assert "mode->posixPermissions" in result.content[0].text
+    assert _attribute_bodies(httpx_mock) == []
 
 
 # ---------------------------------------------------------------------------

@@ -134,6 +134,20 @@ AttributeNames = Annotated[
     BeforeValidator(_attribute_list),
 ]
 
+
+def _with_name(attributes: list[str] | None) -> list[str] | None:
+    """`attributes` with `name` among them, for get_file_attributes' answer (M-33).
+
+    A model that asks a file's attributes by id for other attributes only (its mode, say) gets
+    no name back and then cannot say which file it means: Qwen3-Coder did so in 4 of 8 FAi
+    trials. So `name` is asked for beside whatever the caller asked for, even when the caller
+    left it out. No attributes (or an empty list) means the default set, which has it. Only the
+    MCP tool does this: the API function's other callers keep the attributes they ask for."""
+    if not attributes or "name" in attributes:
+        return attributes
+    return [*attributes, "name"]
+
+
 GET_FILE_ATTRIBUTES_DOC = (
     "Get the attributes of a file or directory, given by path or file id.\n\n"
     "Returns an object that maps each requested attribute name to its value. Without "
@@ -306,7 +320,9 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         file_id_or_path = await _resolve_or_hint(
             file_id_or_path, ctx, "/<space_name>/<path_to_file>", copied_ids=True
         )
-        return await get_file_attributes(file_id_or_path, attributes=attributes, copied_id=True)
+        return await get_file_attributes(
+            file_id_or_path, attributes=_with_name(attributes), copied_id=True
+        )
 
     @mcp.tool(
         name="list_children",

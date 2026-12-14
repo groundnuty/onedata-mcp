@@ -1434,6 +1434,18 @@ without `name` (4 of 8 trials) and stopped after scheduling (SR1 #1,
 read (SR1 #3, #5; SR1i #6): a second family, so the reopen condition
 is met for the stop after scheduling (M-49). Returning `name` with
 every answer is the operator's call (design/13).
+**FAi, changed 2026-12-14** (the Aim, design/10; branch
+`feat/deferred-accommodations`): `get_file_attributes` asks for `name`
+beside the attributes the caller asked for, adding it when the
+caller's list leaves it out; without attributes, the default set
+already has it. Only the MCP tool does this: the API function's other
+callers (`download_file`, the readiness tools, `create_directory`'s
+type probe) keep their own lists. The description, schema and
+annotations are unchanged, and so is the surface hash. The result's
+shape changed, so the tool's scenarios re-run on the smoke pair at K=3
+once it is stable (design/16, "Smoke re-run after the deferred
+accommodations"). The other stops (after scheduling, V3o, FA) are not
+changed by it.
 
 **Accommodation candidate:**
 - After scheduling: F2's result note (M-26) also says the job is not
@@ -1441,7 +1453,7 @@ every answer is the operator's call (design/13).
   whether it changes these stops.
 - FAi: `get_file_attributes` always returns `name` alongside the
   attributes asked for, so a model reading modes by id also gets the
-  names. Free (experimental).
+  names. Done (2026-12-14), above.
 - V3o: `get_file_qos_summary` names the provider of each `providerId`
   in a rule's expression, as M-5 does for the distribution, so "is
   this my site?" needs no second call. Cost: a stable tool's result,
