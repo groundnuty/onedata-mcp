@@ -2388,6 +2388,17 @@ def test_m57_sizes_are_said_in_binary_units(n: int, said: str) -> None:
     assert readiness._size(n) == said
 
 
+def test_m57_the_bytes_still_missing_are_said_only_when_every_size_is_known() -> None:
+    """A size not known would understate what is still to come: then nothing is said."""
+
+    def f(size: int, local: int, known: bool = True) -> readiness.FileInfo:
+        return readiness.FileInfo("id", "/s/x", "s", size=size, size_known=known, local_bytes=local)
+
+    assert readiness._missing_bytes([f(100, 40), f(50, 50), f(10, 99)]) == 60
+    assert readiness._missing_bytes([f(100, 40), f(0, 0, known=False)]) == 0
+    assert readiness._missing_bytes([]) == 0
+
+
 @pytest.mark.asyncio
 async def test_ensure_the_wait_cap_comes_from_the_environment(
     fed: Fed, monkeypatch: pytest.MonkeyPatch

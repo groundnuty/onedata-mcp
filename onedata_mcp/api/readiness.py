@@ -1718,6 +1718,14 @@ def _time_used(waited_s: int, deadline_s: int, cap_s: float) -> str:
     )
 
 
+def _missing_bytes(files: Sequence[FileInfo]) -> int:
+    """The bytes of these files not yet at the local provider; 0 (nothing said) when any of
+    their sizes is not known, so that the advice never understates what is still to come."""
+    if not all(f.size_known for f in files):
+        return 0
+    return sum(max(0, f.size - min(f.local_bytes, f.size)) for f in files)
+
+
 def _still_to_come(counts: Mapping[str, int], missing_bytes: int) -> list[str]:
     """What waiting longer would still have to wait for, as far as it is known (M-57): never a
     time. A file being written ends when its owner stops writing, which nothing here tells; of
@@ -1920,10 +1928,8 @@ def _answer(
         ensure_offered=ensure_offered and hold is None,
         deadline_s=deadline_s,
         cap_s=cap_s,
-        missing_bytes=sum(
-            max(0, f.size - min(f.local_bytes, f.size))
-            for reason in _COMPLETE_ELSEWHERE
-            for f in by_reason.get(reason, [])
+        missing_bytes=_missing_bytes(
+            [f for r in _COMPLETE_ELSEWHERE for f in by_reason.get(r, [])]
         ),
     )
     if hold is not None:

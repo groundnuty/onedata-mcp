@@ -1,6 +1,6 @@
 # Agent findings catalogue: onedata-mcp since PPAM 2026
 
-Compiled 2026-12-14 from `master` at `31d403b` (PR #56). Docs only: no container, model, live test or unit test was run to write it; every number below comes from the source it cites, except counts marked "counted here". Updated 2026-12-15 with the classification of the validation run `rerun2-k8` (design/12 to 14): C-6, C-10 to C-13, C-15, C-19, C-29, C-31, C-32, "Patterns" and "Not yet done"; and with the readiness tools' gates 3 and 4, run `rd-k8` (design/17 and 18): C-40, C-42 to C-46, C-57, C-72, C-74, the new entries C-95 to C-100, the counts, "Patterns", "Where the server did not move" and "Not yet done". Updated 2026-12-15 again with the fix of C-95 and C-96 (M-57, M-58; design/18, "After `rd-k8`: the fix"), its re-run `rd2-k8` pending: C-95, C-96, "Patterns" 7 and "Not yet done".
+Compiled 2026-12-14 from `master` at `31d403b` (PR #56). Docs only: no container, model, live test or unit test was run to write it; every number below comes from the source it cites, except counts marked "counted here". Updated 2026-12-15 with the classification of the validation run `rerun2-k8` (design/12 to 14): C-6, C-10 to C-13, C-15, C-19, C-29, C-31, C-32, "Patterns" and "Not yet done"; and with the readiness tools' gates 3 and 4, run `rd-k8` (design/17 and 18): C-40, C-42 to C-46, C-57, C-72, C-74, the new entries C-95 to C-100, the counts, "Patterns", "Where the server did not move" and "Not yet done". Updated 2026-12-15 again with the fix of C-95 and C-96 (M-57, M-58; design/18, "After `rd-k8`: the fix"), its re-run `rd2-k8` pending: C-95, C-96, the counts, "Patterns" 7, "Where the server did not move" and "Not yet done".
 
 ## Purpose and how to cite
 
@@ -67,13 +67,13 @@ Counted here, from the Decision fields:
 | 4. Results a model can act on (C-20 to C-28) | 9 | 4 | 3 | 0 | 2 |
 | 5. Replication and copy completion (C-29 to C-34) | 6 | 3 | 0 | 1 | 1 |
 | 6. QoS (C-35 to C-39) | 5 | 2 | 1 | 2 | 0 |
-| 7. Readiness (C-40 to C-47, C-95 to C-99) | 13 | 7 | 0 | 3 | 3 |
+| 7. Readiness (C-40 to C-47, C-95 to C-99) | 13 | 9 | 0 | 3 | 1 |
 | 8. Listing and paging (C-48 to C-53) | 6 | 3 | 0 | 3 | 0 |
 | 9. Tool descriptions and surface (C-54 to C-64) | 11 | 6 | 1 | 2 | 2 |
 | 10. Observability, security and operation (C-65 to C-70) | 6 | 5 | 1 | 0 | 0 |
 | 11. Harness and scoring (C-71 to C-81, C-100) | 12 | 9 | 1 | 1 | 1 |
 | 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94) | 13 | 4 | 6 | 3 | 0 |
-| **All** | **100** | **56** | **16** | **17** | **10** |
+| **All** | **100** | **58** | **16** | **17** | **8** |
 
 An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)". C-32 is counted in none of the columns: it splits into M-33 (not changed) and M-49 (open since `rerun2-k8`). Seven Fixed entries carry a remainder or an accepted residual: C-2, C-8, C-10, C-14 and C-46 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
 
@@ -1023,7 +1023,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - Stable tools still cite internal documents (C-55).
 - A token valid at one provider only still breaks the older name-taking tools (C-2, #18).
 - Three of Study B's findings have no decision (C-6, C-26, C-27).
-- Two tools remain experimental: `schedule_file_replication` did not pass gate 4 in `rerun2-k8` (C-32), and `ensure_readiness` did not pass it in `rd-k8` (C-95, C-96). `list_children` and `get_file_attributes` were promoted on `rerun2-k8`'s evidence (design/14 and 13), and `check_readiness` on `rd-k8`'s (design/17).
+- Two tools remain experimental: `schedule_file_replication` did not pass gate 4 in `rerun2-k8` (C-32), and `ensure_readiness` did not pass it in `rd-k8` (C-95, C-96; both fixed since, the re-run `rd2-k8` pending). `list_children` and `get_file_attributes` were promoted on `rerun2-k8`'s evidence (design/14 and 13), and `check_readiness` on `rd-k8`'s (design/17).
 - Several fixes have not yet been seen by any model (NOT VERIFIED; listed below).
 
 ## Not yet done
