@@ -1185,6 +1185,25 @@ shown in 308 calls of the run, two of them in SR trials (Haiku, both
 PASS), so it is shown but not yet tested against the misreading
 (design/16).
 
+**A replication still running (the polish round, 2026-12-15, branch
+`feat/polish-round`):** that `replicating` answer is where the run's one
+claim off the status came from, with no note. `get_transfer`'s answer
+whose overall status reads `scheduled`, `enqueued` or `replicating` now
+carries a note too: "This transfer reads <status>, not completed: the
+copy to the destination provider (replicatingProviderId) is still in
+progress. That provider's blocks of the file show when it is complete:
+they then cover all of it (for a directory, those of each file in it)."
+(without the field name when the answer has no
+`replicatingProviderId`). It states what shows completion, not an
+instruction to re-check (an instruction was relayed to the user in M-63),
+and never says the data are absent. An eviction, a skipped replication
+phase, and an evicting, aborting, cancelled or failed transfer still get
+no note: the status says what happened, and nothing about the data at the
+destination follows from it. A stable tool's result: ST4 and ST4i on the
+smoke pair at K=3 (design/16, "Smoke re-run after the polish round"),
+where the fixture's transfers have ended, so the new note is drawn only
+by a transfer still running when read; NOT VERIFIED until one is.
+
 ---
 
 ## M-27. F3: paging stopped while `isLast` was false

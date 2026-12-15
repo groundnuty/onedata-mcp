@@ -66,7 +66,8 @@ def register_module(mcp: FastMCP) -> None:
         as the keys of the per-provider byte histograms (`minHist`,
         `hrHist`, `dyHist`, `mthHist`).
         """
-        # A completed replication says, in the answer, how to tell the data have arrived (#17).
+        # A completed replication says, in the answer, how to tell the data have arrived (#17),
+        # and one still running that its copy is in progress and what shows it complete.
         return with_completion_note(await get_transfer(transfer_id))
 
     @mcp.tool(
