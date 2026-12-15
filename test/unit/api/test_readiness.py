@@ -1731,6 +1731,314 @@ async def test_ensure_found_hold_ids_beyond_100_are_counted(fed: Fed) -> None:
     assert held["files"] == 0 and len(fed.rules) == 102
 
 
+# --- M-45, the review of 2026-12-15 -------------------------------------------------------
+# Finding 1 (decision 1): a hold the provider reports impossible is never counted as held.
+
+
+def impossible_on_create(fed: Fed) -> None:
+    """Every rule the call places is reported impossible from the start."""
+    original = fed._qos_post
+
+    def post(body: dict) -> httpx.Response:
+        response = original(body)
+        fed.rules[response.json()["qosRequirementId"]]["status"] = "impossible"
+        return response
+
+    fed._qos_post = post  # type: ignore[method-assign]
+
+
+@pytest.mark.asyncio
+async def test_ensure_a_remembered_hold_reported_impossible_is_a_hold_failure(fed: Fed) -> None:
+    fed.add("a.nc", 100, local="full", owner="full")
+    first = await ensure()
+    (own,) = first["held"]["qos_requirement_ids"]
+    fed.rules[own]["status"] = "impossible"
+
+    result = await ensure()
+
+    assert result["ready"] is False and result["data_ready"] is True
+    assert result["held"]["files"] == 0 and result["held"]["qos_requirement_ids"] == []
+    assert result["hold_failed"]["causes"] == {"impossible": 1}
+    assert result["hold_failed"]["impossible_qos_requirement_ids"] == [own]
+    assert "existing_note" not in result["hold_failed"]
+    assert "impossible" in result["advice"] and result["advice"].startswith("Not ready")
+    assert len(fed.rules) == 1  # no second rule beside it
+
+
+@pytest.mark.asyncio
+async def test_ensure_a_hold_it_placed_that_is_reported_impossible_is_a_hold_failure(
+    fed: Fed,
+) -> None:
+    fed.add("a.nc", 100, local="full", owner="full")
+    impossible_on_create(fed)
+
+    result = await ensure()
+
+    (placed,) = fed.rules
+    assert result["ready"] is False
+    assert result["hold_failed"]["causes"] == {"impossible": 1}
+    assert result["hold_failed"]["impossible_qos_requirement_ids"] == [placed]
+    assert result["held"]["qos_requirement_ids"] == []
+
+
+@pytest.mark.asyncio
+async def test_ensure_a_found_hold_reported_impossible_is_a_hold_failure_listed_apart(
+    fed: Fed,
+) -> None:
+    a = fed.add("a.nc", 100, local="full", owner="full")
+    existing = fed.add_rule(a.fid, HOLD, status="impossible")
+
+    result = await ensure()
+
+    assert len(fed.rules) == 1  # nothing placed beside it
+    assert result["ready"] is False and result["data_ready"] is True
+    assert result["hold_failed"]["causes"] == {"impossible": 1}
+    assert result["hold_failed"]["impossible_existing_qos_requirement_ids"] == [existing]
+    assert result["hold_failed"]["existing_note"] == readiness.FOUND_FAILED_NOTE
+    assert "impossible_qos_requirement_ids" not in result["hold_failed"]
+    assert "already_held_by_existing_requirement" not in result["held"]
+
+
+@pytest.mark.asyncio
+async def test_ensure_a_usable_found_hold_wins_over_an_impossible_one(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Impossible entries are read last, so they neither block nor use up the reads."""
+    monkeypatch.setattr(readiness, "MAX_RULES_READ", 1)
+    a = fed.add("a.nc", 100, local="full", owner="full")
+    fed.add_rule(a.fid, HOLD, status="impossible")  # sorts first by id
+    usable = fed.add_rule(a.fid, HOLD, status="fulfilled")
+
+    result = await ensure()
+
+    assert result["ready"] is True
+    assert result["held"]["existing_qos_requirement_ids"] == [usable]
+    assert "hold_failed" not in result
+
+
+# Finding 2 (decision 2): a found hold that cannot be re-confirmed stays apart from the call's own.
+
+
+@pytest.mark.asyncio
+async def test_ensure_a_found_hold_not_confirmed_for_the_answer_is_listed_apart(
+    fed: Fed,
+) -> None:
+    a = fed.add("a.nc", 100, local="full", owner="full")
+    existing = fed.add_rule(a.fid, HOLD)
+    reads = {"n": 0}
+
+    def unreadable_after_the_first(qid: str) -> httpx.Response:
+        reads["n"] += 1
+        return rule_record(fed, qid) if reads["n"] == 1 else _error(500, "internalServerError")
+
+    fed.qos_get_override = unreadable_after_the_first
+
+    result = await ensure()
+
+    failed = result["hold_failed"]
+    assert result["ready"] is False and failed["causes"] == {"not_confirmed": 1}
+    assert failed["unconfirmed_existing_qos_requirement_ids"] == [existing]
+    assert "unconfirmed_qos_requirement_ids" not in failed  # never mixed with the call's own
+    assert failed["existing_note"] == readiness.FOUND_FAILED_NOTE
+    assert len(fed.rules) == 1
+
+
+def test_the_found_failed_note_says_whose_they_may_be_and_names_no_tool() -> None:
+    note = readiness.FOUND_FAILED_NOTE
+    assert "not placed by this call" in note and "not this call's to release" in note
+    assert not any(name in note for name in ("ensure_readiness", "remove_qos_requirement"))
+
+
+# Finding 4 (decision 4): a file id that differs only in case is the same file, everywhere.
+
+
+def upper_file_ids(fed: Fed) -> None:
+    def read(qid: str) -> httpx.Response:
+        body = rule_record(fed, qid).json()
+        return httpx.Response(200, json={**body, "fileId": body["fileId"].upper()})
+
+    fed.qos_get_override = read
+
+
+@pytest.mark.asyncio
+async def test_ensure_a_found_hold_whose_file_id_differs_in_case_is_confirmed(fed: Fed) -> None:
+    a = fed.add("a.nc", 100, local="full", owner="full")
+    existing = fed.add_rule(a.fid, HOLD)
+    upper_file_ids(fed)
+
+    result = await ensure()
+
+    assert result["ready"] is True, result
+    assert result["held"]["existing_qos_requirement_ids"] == [existing]
+    assert len(fed.rules) == 1
+
+
+@pytest.mark.asyncio
+async def test_ensure_its_own_hold_whose_file_id_reads_back_in_another_case_is_confirmed(
+    fed: Fed,
+) -> None:
+    fed.add("a.nc", 100, local="full", owner="full")
+    upper_file_ids(fed)
+
+    first = await ensure()
+    second = await ensure()
+
+    assert first["ready"] is True and second["ready"] is True, second
+    assert second["held"]["qos_requirement_ids"] == first["held"]["qos_requirement_ids"]
+    assert len(fed.rules) == 1
+
+
+# Finding 5 (decision 5): once a remembered hold is gone, the file is looked at before placing.
+
+
+@pytest.mark.asyncio
+async def test_ensure_after_its_remembered_hold_is_gone_finds_another_identical_one(
+    fed: Fed,
+) -> None:
+    a = fed.add("a.nc", 100, local="full", owner="full")
+    first = await ensure()
+    (own,) = first["held"]["qos_requirement_ids"]
+    other = fed.add_rule(a.fid, HOLD)  # an identical hold, placed elsewhere (or an orphan)
+    del fed.rules[own]  # the agent removed this call's hold
+
+    result = await ensure()
+
+    assert list(fed.rules) == [other]  # no third hold beside it
+    assert result["ready"] is True
+    assert result["held"]["existing_qos_requirement_ids"] == [other]
+    assert result["held"]["qos_requirement_ids"] == []
+
+
+# Finding 6: the look-up's bound in flight, and its other branches.
+
+
+@pytest.mark.asyncio
+async def test_ensure_a_hanging_summary_is_cut_off_at_half_the_budget_in_flight(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On real time: the summary never answers (the fake sleeps 10 s), and the look-up is cut
+    off in flight at half the budget, not at its end, leaving time to place the hold."""
+    import time
+
+    monkeypatch.setattr(readiness, "_monotonic", time.monotonic)
+    monkeypatch.setenv(readiness.MAX_WAIT_ENV, "2")
+    a = fed.add("a.nc", 100, local="full", owner="full")
+    fed.add_rule(a.fid, HOLD)  # there, but the summary that would show it never answers
+    fed.hang.add("qos_summary")
+    posted: list[float] = []
+    original = fed._qos_post
+
+    def post(body: dict) -> httpx.Response:
+        posted.append(time.monotonic())
+        return original(body)
+
+    fed._qos_post = post  # type: ignore[method-assign]
+
+    started = time.monotonic()
+    result = await ensure(deadline_s=60)  # the budget is the cap: 2 s
+
+    assert len(posted) == 1, result
+    assert 0.8 <= posted[0] - started < 1.5  # cut at about 1 s (half of 2), not at 2 s
+    assert (
+        result["held"]["files"] == 1
+        and "already_held_by_existing_requirement" not in (result["held"])
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("limit", "found"), [(2, False), (3, True)])
+async def test_ensure_reads_at_most_max_rules_read_requirements_of_a_file(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch, limit: int, found: bool
+) -> None:
+    monkeypatch.setattr(readiness, "MAX_RULES_READ", limit)
+    a = fed.add("a.nc", 100, local="full", owner="full")
+    first, second = fed.add_rule(a.fid, "anyStorage"), fed.add_rule(a.fid, "anyStorage")
+    existing = fed.add_rule(a.fid, HOLD)  # sorts third
+
+    result = await ensure()
+
+    assert rule_reads(fed, first) >= 1 and rule_reads(fed, second) >= 1
+    if found:
+        assert result["held"]["existing_qos_requirement_ids"] == [existing]
+        assert len(fed.rules) == 3
+    else:
+        assert rule_reads(fed, existing) == 0  # past the limit: never read
+        assert len(fed.rules) == 4 and result["held"]["files"] == 1
+
+
+@pytest.mark.asyncio
+async def test_ensure_a_record_naming_another_requirement_is_not_adopted(fed: Fed) -> None:
+    a = fed.add("a.nc", 100, local="full", owner="full")
+    existing = fed.add_rule(a.fid, HOLD)
+    fed.qos_get_override = lambda qid: (
+        httpx.Response(200, json={**rule_record(fed, qid).json(), "qosRequirementId": "q-else"})
+        if qid == existing
+        else rule_record(fed, qid)
+    )
+
+    result = await ensure()
+
+    assert len(fed.rules) == 2 and result["held"]["files"] == 1
+    assert "already_held_by_existing_requirement" not in result["held"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("replicas", [True, 1.0, "1", 0], ids=["true", "1.0", "'1'", "0"])
+async def test_ensure_a_record_whose_count_is_not_exactly_one_is_not_adopted(
+    fed: Fed, replicas: object
+) -> None:
+    a = fed.add("a.nc", 100, local="full", owner="full")
+    fed.add_rule(a.fid, HOLD, replicas)  # type: ignore[arg-type]
+
+    result = await ensure()
+
+    assert len(fed.rules) == 2 and result["held"]["files"] == 1
+    assert "already_held_by_existing_requirement" not in result["held"]
+
+
+@pytest.mark.asyncio
+async def test_ensure_skips_a_listed_id_that_cannot_be_one_and_reads_the_others(
+    fed: Fed,
+) -> None:
+    a = fed.add("a.nc", 100, local="full", owner="full")
+    existing = fed.add_rule(a.fid, HOLD)
+    fed.summary_override = lambda fid: httpx.Response(
+        200,
+        json={
+            "requirements": {"a/b": "fulfilled", "..": "fulfilled", existing: "fulfilled"},
+            "status": "fulfilled",
+        },
+    )
+
+    result = await ensure()
+
+    assert result["held"]["existing_qos_requirement_ids"] == [existing]
+    assert not any("/qos_requirements/a" in path for _, path in fed.requests)
+    assert len(fed.rules) == 1
+
+
+@pytest.mark.asyncio
+async def test_ensure_a_found_hold_on_a_file_not_yet_here_waits_for_it(
+    fed: Fed, clock: Clock
+) -> None:
+    a = fed.add("a.nc", 100, owner="full")  # at another site only
+    existing = fed.add_rule(a.fid, HOLD, status="pending")
+
+    def arrive(n: int) -> None:
+        if n == 1:
+            a.blocks[LOCAL] = [[0, 100]]
+            fed.rules[existing]["status"] = "fulfilled"
+
+    clock.after_sleep = arrive
+
+    result = await ensure()
+
+    assert clock.sleeps >= 1
+    assert result["ready"] is True and result["ready_files"] == 1
+    assert result["held"]["existing_qos_requirement_ids"] == [existing]
+    assert len(fed.rules) == 1  # nothing placed beside it
+
+
 @pytest.mark.asyncio
 async def test_ensure_returns_not_ready_at_the_wait_cap_with_the_reason(
     fed: Fed, clock: Clock, monkeypatch: pytest.MonkeyPatch
