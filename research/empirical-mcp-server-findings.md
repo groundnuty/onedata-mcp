@@ -1142,12 +1142,14 @@ model in 95 of the 96 SR1 and SR1i trials, and completion was still
 claimed off the transfer's status in 2 (Qwen3-Coder SR1i #2, #7),
 down from 8; both claims were true at the answer, and Qwen3.6 made
 none. One family, as before. `rerun2-k8` decides (design/12).
-The `get_transfer` side (issue #17), 2026-12-14: a completed
-replication's answer carries a note, in the replication note's words,
-saying the status alone does not show the data at the destination
-provider and to re-check its blocks of the file until they cover all
-of it (design/16, "Smoke re-run after the deferred accommodations").
-Refs #17.
+The `get_transfer` side (issue #17), 2026-12-14: an answer whose
+overall status (`transferStatus`) reads completed carries a note, in
+the replication note's words, saying the status alone does not show
+the data at the destination provider and to re-check its blocks of the
+file until they cover all of it. A migration still evicting, or failed,
+cancelled or aborting, gets none, though its replication phase reads
+completed (review of 2026-12-15) (design/16, "Smoke re-run after the
+deferred accommodations"). Refs #17.
 
 ---
 
@@ -2081,9 +2083,10 @@ the fix if a deployment restarts its server while agents hold data,
 or a trial shows a released hold still keeping its file.
 **After a restart: changed 2026-12-14** (branch
 `feat/deferred-accommodations`), as proposed above, with these limits:
-- **When.** Before placing a hold on a file it has no rule for, the
-  tool reads the file's QoS summary, then each requirement it lists
-  (at most 20), until one is exactly a hold it places.
+- **When.** Before placing a hold on a file it has no rule for, or
+  whose remembered rule the provider says is gone, the tool reads the
+  file's QoS summary, then each requirement it lists (at most 20),
+  until one is exactly a hold it places.
 - **What counts.** The requirement's record must name this file itself
   (not a directory it inherits from), ask for one replica, and carry
   one of the tool's two expressions for this provider (`providerId=<id>
@@ -2091,7 +2094,8 @@ or a trial shows a released hold still keeping its file.
   is forgotten on a restart too). Anything less is no evidence: an
   unreadable summary or record, another expression, file or count.
   The hold is then placed as before, since a second hold is safer than
-  a file left unheld.
+  a file left unheld. A file id is compared without regard to case,
+  here and when a hold is read back.
 - **The answer.** Such a file is not held a second time. It counts as
   held for `ready`, and is listed apart in `held`:
   `already_held_by_existing_requirement` (the count),
@@ -2100,7 +2104,19 @@ or a trial shows a released hold still keeping its file.
   says the requirement may have been placed by someone else and is not
   this call's to release. It names no tool. `held.files` and
   `qos_requirement_ids` stay this call's own. A found hold is read
-  again for the answer, as the call's own are.
+  again for the answer, as the call's own are. One that cannot be
+  confirmed then is listed under `hold_failed` as
+  `unconfirmed_existing_qos_requirement_ids`, with `existing_note`
+  (not placed by this call, not its to release), never under
+  `unconfirmed_qos_requirement_ids`.
+- **Impossible.** A hold the provider reports `impossible` is never
+  counted as held, whether this call placed it, remembers it or found
+  it. It is a hold failure with cause `impossible`, and `ready` is
+  false. Its id is listed under `hold_failed` as
+  `impossible_qos_requirement_ids`, or `impossible_existing_qos_requirement_ids`
+  for a found one. A found match that is impossible is reported, and
+  none is placed beside it. A usable match wins over an impossible
+  one, and impossible entries are read last.
 - **Memory.** A found requirement is kept out of the process's own
   record, so the next call looks again. The readiness check's
   `in_transfer` test still counts only this process's rules.
@@ -2121,6 +2137,16 @@ or a trial shows a released hold still keeping its file.
   - The gate-3 live test owes a re-run (design/16).
 - **Residual.** A requirement someone else made with exactly this rule
   on the file is taken as the hold, though not as this call's own.
+- **Review of 2026-12-15** (external, jailed; 3 BLOCKING, 3 MAJOR).
+  Each finding was reproduced as a failing unit test, then fixed. An
+  impossible requirement had been adopted as a hold. An unconfirmed
+  found id had been listed among the call's own. The file id had been
+  compared case-sensitively when read back. The look-up had been
+  skipped after a remembered rule was gone. The `get_transfer` finding
+  is under M-26. Tests were added for the look-up's bound in flight,
+  the read limit, a record naming another requirement, a count that is
+  not exactly 1, an id that cannot be one, and a found hold on a file
+  that arrives during the wait.
 
 ---
 

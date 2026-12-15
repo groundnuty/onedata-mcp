@@ -407,7 +407,7 @@ Status: built 2026-12-14 on branch `feat/deferred-accommodations`, in code and u
 
 ### What changed, and what each change owes
 
-The short ids are branch commits; the anchor is the surface hash (below).
+The short ids are branch commits; the anchor is the surface hash (below). Changes 5 and 6 were corrected after an external review of 2026-12-15 (each finding reproduced as a failing unit test first; findings log M-26 and M-45); the rows describe them as corrected.
 
 | # | Commit | Tool | Change (findings log) | Kind | Smoke scenarios | Drawn when |
 |---|---|---|---|---|---|---|
@@ -415,8 +415,8 @@ The short ids are branch commits; the anchor is the surface hash (below).
 | 2 | `6b9d2f0` | `get_file_attributes`, `list_children`, `schedule_file_replication` | for an id: a not-found gives the provider's refusal first, then a conditional "copy that file's id exactly, or give the path"; a copied id with spaces is told to remove them (M-50) | error hints | FAi, LCi, SR1i (the id variants) | only when a model sends such an id |
 | 3 | `bad4069` | `get_file_attributes`, `list_children` | `_id_in_path` folded into the shared `id_segment` (issue #44, M-14) | none a model reads | none: gates 1 and 3 only (design/10) | — |
 | 4 | `98e7cd4` | `list_files_recursively` | `note`: files only, directories walked but not listed (M-48) | result shape | LCo (natural use; no scenario requires it), and LC, LCp, LCi offer it | every call |
-| 5 | `d7d2662` | `get_transfer` | `note` on a completed replication: the status alone does not show the data at the destination provider; re-check its blocks (issue #17, M-26) | result shape | ST4, ST4i (direct: their fixture transfers have ended); SR1, SR1i (supporting: where F2 polled `get_transfer`) | every call on a completed replication |
-| 6 | `79be6ad` | `ensure_readiness` | before placing a hold on a file it has no rule for, it looks for one exactly like its own and, if found, places none and lists it apart (M-45) | behaviour; result keys only when found | RE, REn | the look-up on every file; the found branch never (below) |
+| 5 | `d7d2662` | `get_transfer` | `note` when the overall status reads completed (not on a migration still evicting, or failed, cancelled or aborting, whose replication phase reads completed): the status alone does not show the data at the destination provider; re-check its blocks (issue #17, M-26) | result shape | ST4, ST4i (direct: their fixture transfers have ended); SR1, SR1i (supporting: where F2 polled `get_transfer`) | every call on a transfer whose overall status reads completed |
+| 6 | `79be6ad` | `ensure_readiness` | before placing a hold on a file it has no rule for (or whose remembered rule is gone), it looks for one exactly like its own and, if found, places none and lists it apart; a hold the provider reports impossible is a hold failure, never held (M-45) | behaviour; result keys only when found, failed or impossible | RE, REn | the look-up on every file; the found branch never (below) |
 
 LC and LCp run on `list_children` by path: they cover change 4's note when a model lists recursively, and change 2 shows only in LCi.
 
