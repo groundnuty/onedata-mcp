@@ -42,6 +42,7 @@ logger = logging.getLogger(__name__)
 STABLE: frozenset[str] = frozenset(
     {
         "add_file_qos_requirement",
+        "check_readiness",  # promoted 2026-12-16, design/17
         "create_directory",  # promoted 2026-11-23, design/15
         "create_file",
         "delete_file",
@@ -69,8 +70,8 @@ EXPERIMENTAL: frozenset[str] = frozenset(
     {
         # ours, not yet validated
         "schedule_file_replication",
-        # ours, the readiness tools (design/07-readiness-tools.md)
-        "check_readiness",
+        # ours, the readiness tool that holds data (design/07-readiness-tools.md;
+        # gate 4 not passed, design/18)
         "ensure_readiness",
     }
 )
