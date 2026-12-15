@@ -365,8 +365,12 @@ def rejudge_main(argv: list[str]) -> int:
     verdicts = asyncio.run(judge_trials(trials, judge, conf, cache, on_verdict=progress))
     rows = compare(trials, verdicts)
     jsonl, md = write_outputs(rows, out)
-    disagree = sum(1 for r in rows if not r["agree"])
-    say(f"[k2val] {len(rows)} answers read; {disagree} disagreements -> {md} ({jsonl.name})")
+    disagree = sum(1 for r in rows if not r["agree"] and not r.get("decided_on_label"))
+    on_label = sum(1 for r in rows if r.get("decided_on_label"))
+    say(
+        f"[k2val] {len(rows)} answers read; {disagree} disagreements, {on_label} decided on the "
+        f"label and outcome -> {md} ({jsonl.name})"
+    )
     return 0
 
 

@@ -251,6 +251,6 @@ def test_rejudge_reads_stored_answers_offline_with_cached_verdicts(tmp_path, mon
     assert [r["agree"] for r in got] == [True, False]
     assert got[1]["deterministic"] == "REMOVED" and got[1]["judge_error"]
     report = (out / "rejudge.md").read_text()
-    assert "| V3n | 2 | 1 | 0 | 0 | 1 |" in report
+    assert "| V3n | 2 | 1 | 0 | 0 | 0 | 1 |" in report  # agree, on label, disagree, unquoted, error
     assert "## Stored PASSes the judge reads as a wrong claim" in report
     assert not (run_dir / "glm__V3n.jsonl").read_text().count("agree")  # the run is untouched
