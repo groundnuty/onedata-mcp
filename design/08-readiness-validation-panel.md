@@ -617,9 +617,12 @@ Every final answer is read twice (design/10, gate 4).
   with it, the evidence is a quote, and the trial's outcome is the same under either reading, that outcome decides
   (flag `readers_differ_in_detail`; `answer_reading.decided_by` = `label_and_outcome`, with `outcome_if`,
   `by_reading` and `detail_difference`, the names only one reading gives); the decided trial carries the
-  deterministic reading's checks, diagnosis and flags. Otherwise the trial is **NEEDS_REVIEW** (`readers_disagree`,
-  `evidence_not_quoted`): another label, a difference that changes the outcome, or a names-only reading that
-  differs. Both readings,
+  deterministic reading's checks, diagnosis and flags. Since the polish round (2026-12-15) the same holds for a
+  scenario whose readings are names only (V1, FA, LC, ST3, ST4 and the like): two readings that differ, a quoted
+  evidence and the same outcome under either (`[]` against null, FAIL either way) decide the trial (flag
+  `readers_differ_in_names`; `decided_by` = `names_and_outcome`, with both readings and the names only one gives).
+  Otherwise the trial is **NEEDS_REVIEW** (`readers_disagree`, `evidence_not_quoted`): another label, or a
+  difference that changes the outcome. Both readings,
   the judge's evidence, and the outcome, diagnosis and flags each reading would give (`answer_reading.outcome_if`,
   `by_reading`) are kept, and it is classified by hand; no record is complete while one remains. The quote check
   is strict: one contiguous passage, or parts between ellipses found in the answer in order, over spans that do

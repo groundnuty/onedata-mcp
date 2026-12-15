@@ -709,12 +709,22 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
     its side detail (the names that go with it, `rubrics.same_label`), the evidence is a quote,
     and the trial's outcome is the same under either reading: that outcome stands, flagged
     `readers_differ_in_detail`, and the record keeps both readings, the outcome each gives and
-    what differs (`answer_reading.detail_difference`). Otherwise the trial is NEEDS_REVIEW, and
-    the outcome, diagnosis and flags each reading would give are kept for the hand
-    classification: a different label, a difference that changes the outcome, an unquoted
+    what differs (`answer_reading.detail_difference`). Since the polish round (2026-12-15) the
+    same holds for a scenario whose readings are names only (`AnswerSpec.kind` "names": a set of
+    names, or none): two such readings that differ, a quoted evidence and the same outcome
+    under either (`[]` against null, FAIL either way) decide the trial, flagged
+    `readers_differ_in_names` (`decided_by` "names_and_outcome"). Otherwise the trial is
+    NEEDS_REVIEW, and the outcome, diagnosis and flags each reading would give are kept for the
+    hand classification: a different label, a difference that changes the outcome, an unquoted
     evidence, or a judge failure."""
     from benchmark.k2val.reading import read_in_context
-    from benchmark.k2val.rubrics import detail_difference, reading_to_json, same_label, same_reading
+    from benchmark.k2val.rubrics import (
+        ANSWER_SPECS,
+        detail_difference,
+        reading_to_json,
+        same_label,
+        same_reading,
+    )
 
     det = read_in_context(scenario.id, trace.final_answer, ctx)
     error = "no judge" if verdict is None else verdict.error
@@ -727,6 +737,8 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
     agree = error is None and same_reading(det, verdict.value)
     quoted = error is None and verdict.evidence_quoted is True
     labels_agree = error is None and not agree and same_label(det, verdict.value)
+    spec = ANSWER_SPECS.get(scenario.id)
+    names_only = error is None and not agree and spec is not None and spec.kind == "names"
     if agree and quoted:
         ctx.reading = det
         scored = score(scenario, ctx, trace)
@@ -766,6 +778,21 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
         ctx.flags.extend(det_ctx.flags)
         ctx.reading = det
         scored.flags.append("readers_differ_in_detail")
+        scored.answer_reading = reading
+        return scored
+    if names_only and quoted and outcome_if["deterministic"] == outcome_if.get("judge"):
+        # Readings that are names only (or none) and differ, with the same outcome under either:
+        # the outcome stands, as for the label rule above, with the deterministic reading's
+        # checks, diagnosis and flags; both readings, and the names only one of them gives,
+        # stay in the record.
+        reading.update(
+            decided={"outcome": scored.outcome},
+            decided_by="names_and_outcome",
+            detail_difference=detail_difference(det, verdict.value),
+        )
+        ctx.flags.extend(det_ctx.flags)
+        ctx.reading = det
+        scored.flags.append("readers_differ_in_names")
         scored.answer_reading = reading
         return scored
     if error is None:
@@ -922,7 +949,8 @@ def rescore_stored(row: dict[str, Any], verdict: Any = None) -> dict[str, Any] |
     if scored.outcome == "NEEDS_REVIEW":
         out["outcome_if"] = reading.get("outcome_if")
     elif reading.get("decided_by"):
-        # decided on the label and the outcome, a side detail differing (score_dual)
+        # decided on the outcome: the same label, a side detail differing, or readings that are
+        # names only and differ (score_dual)
         out["decided_by"] = reading["decided_by"]
         out["outcome_if"] = reading.get("outcome_if")
         out["detail_difference"] = reading.get("detail_difference")

@@ -116,13 +116,23 @@ def same_label(a: Reading, b: Reading) -> bool:
     return False
 
 
+def _names_of(reading: Reading) -> frozenset[str]:
+    """The names a reading gives: a label-with-names reading's names, a names reading itself;
+    none for a plain label or no reading (null)."""
+    if isinstance(reading, tuple):
+        return normalise_names(list(reading[1])) or frozenset()
+    if isinstance(reading, frozenset | set):
+        return normalise_names(list(reading)) or frozenset()
+    return frozenset()
+
+
 def detail_difference(a: Reading, b: Reading) -> dict[str, list[str]]:
-    """What the side detail of two label-with-names readings differs in: the names only the
-    first (`deterministic_only`) or only the second (`judge_only`) gives, compared as
-    `same_reading` compares them."""
-    first = normalise_names(list(a[1])) if isinstance(a, tuple) else frozenset()
-    second = normalise_names(list(b[1])) if isinstance(b, tuple) else frozenset()
-    first, second = first or frozenset(), second or frozenset()
+    """What two readings' names differ in: the names only the first (`deterministic_only`) or
+    only the second (`judge_only`) gives, compared as `same_reading` compares them. For two
+    label-with-names readings, the side detail of the label; for two names readings (the
+    polish round), the readings themselves, null giving no name (so `[]` against null differs in
+    no name: the readings, kept beside it, show which was null)."""
+    first, second = _names_of(a), _names_of(b)
     return {"deterministic_only": sorted(first - second), "judge_only": sorted(second - first)}
 
 

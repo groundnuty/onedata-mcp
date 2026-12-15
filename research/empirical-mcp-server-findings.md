@@ -3148,6 +3148,21 @@ NEEDS_REVIEW: two PASS under both readings whose judge evidence is not a
 quote (Sonnet RCn #7, Haiku RCn #2) and eight FAIL under both with
 different labels, each already classified by hand (design/17).
 
+**Extended to readings of names only (the polish round, 2026-12-15).**
+A scenario whose answer is a set of names (V1, FA, LC, ST3, ST4 and the
+like) has no label to share, so two readings that differed stayed
+NEEDS_REVIEW even when the outcome was the same under both (`[]` against
+null, FAIL either way). Such a trial is now decided by that outcome too
+(`decided_by` "names_and_outcome", flag `readers_differ_in_names`), with
+a quoted evidence; a difference that changes the outcome stays
+NEEDS_REVIEW. Over the evidence store (2,404 scored answers in 26 run
+directories, 2026-12-15 about 23:50 UTC, `--cached-only`) it decides 9
+more trials, each from NEEDS_REVIEW to the FAIL both readings give:
+seven FAi (Qwen3-Coder six, DeepSeek one; `files-k8`, `rerun-k8`,
+`rerun2-k8`) and two ST4 (Qwen3-Coder; `smoke-stable-1`,
+`smoke-deferred-1`), each already classified FAIL by hand. No reading,
+and no stored PASS or FAIL, changes; `rd-k8` stays at 594, 20 and 10.
+
 ---
 
 ## M-56. REo's oracle: a readiness read not counted, a removed hold not a rule
