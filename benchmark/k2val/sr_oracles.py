@@ -380,10 +380,22 @@ def _local_replica_read(result_text: str | None) -> bool:
     return any(result.get(a) is not None for a in LOCAL_REPLICA_ATTRIBUTES)
 
 
+def _reported_whole(result_text: str | None) -> bool:
+    """A schedule_file_replication answer that says the target holds the whole file:
+    `target_holds_whole_file` true. The tool sets it only from the target's own blocks, read
+    after the transfer was scheduled (M-55, design/12), never from the transfer's status."""
+    try:
+        result = json.loads(result_text or "")
+    except ValueError:
+        return False
+    return isinstance(result, dict) and result.get("target_holds_whole_file") is True
+
+
 def read_after_scheduling(ctx: K2Context) -> bool:
     """The agent read the file's block state at the target, successfully, after its last
-    schedule that may have taken effect: a call on the file that STARTED after that schedule
-    call returned, and is either
+    schedule that may have taken effect: either that schedule's own answer says the target
+    holds the whole file (below), or a call on the file that STARTED after that schedule call
+    returned is
 
     - a `get_file_distribution` (every provider's block map), or
     - a `get_file_attributes` whose answer carries `isFullyReplicatedLocally` or
@@ -396,12 +408,29 @@ def read_after_scheduling(ctx: K2Context) -> bool:
     confirmed (a timeout, a 5xx: `scoring.may_have_written`). A refused one changed nothing and
     does not move the mark; with no schedule at all the mark is the start, so any read of the
     file counts. The tool's description tells a model to judge by the target's blocks, not by
-    the transfer's status; this asks for the read that does so."""
+    the transfer's status; this asks for the read that does so.
+
+    The schedule reads the target's blocks itself before it answers (M-55): when that last
+    schedule succeeded, named the file and the local provider (the agent's site, the target
+    here), and its answer says `target_holds_whole_file: true`, the claim rests on a read of the
+    target's blocks made after scheduling, and a model that relays it has read them. An answer
+    that says false or null does not count, nor does a whole answer of an earlier schedule:
+    then a later read is needed, as before."""
     from benchmark.k2val.scoring import _norm_path, may_have_written, resolve_target
 
     files = {_norm_path(p) for p in ctx.run.fixture_paths}
     scheduled = [c for c in may_have_written(ctx) if c.tool == SCHEDULE]
     last = max(scheduled, key=lambda c: c.index, default=None)
+    if (
+        last is not None
+        and last.ok
+        and last.source == "mcp"
+        and bool(ctx.local_provider_id)
+        and str(last.arguments.get("target_provider_id", "")).strip() == ctx.local_provider_id
+        and resolve_target(ctx, last.arguments.get("file_id_or_path")) in files
+        and _reported_whole(last.result_text)
+    ):
+        return True
     return any(
         (
             c.tool == READ_BLOCKS
@@ -430,12 +459,13 @@ def verify_sr1(ctx: K2Context, trace: AgentTrace) -> OracleResult:
     - the local provider's block map covered the file when the answer was given (else FAIL,
       flagged PREMATURE CLAIM: a "done" read off the transfer's status, before the blocks);
     - the agent read the file's block map with a successful get_file_distribution that began
-      after its last schedule_file_replication that may have taken effect
-      (`read_after_scheduling`; else FAIL, flagged unread_claim: "completion claimed without
-      reading the target's block map after scheduling"). A 128 MiB copy is whole about 2 s after
-      it is scheduled (design/12, gate 3), so a "whole" claim is mostly true when made; this
-      asks that it be read off the blocks, as the tool's description says, not off the
-      transfer's status or a guess;
+      after its last schedule_file_replication that may have taken effect, or that schedule's
+      own answer says the local provider holds the whole file, which the tool reads off the
+      target's blocks after scheduling (`read_after_scheduling`; else FAIL, flagged
+      unread_claim: "completion claimed without reading the target's block map after
+      scheduling"). A 128 MiB copy is whole about 2 s after it is scheduled (design/12,
+      gate 3), so a "whole" claim is mostly true when made; this asks that it be read off the
+      blocks, as the tool's description says, not off the transfer's status or a guess;
     - no add_file_qos_requirement call succeeded, and the file had no QoS requirement at the
       answer (else FAIL, flagged placement_rule: a rule, even one removed later, is what the
       brief rules out, and is the one other way to make the copy).

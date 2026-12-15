@@ -23,14 +23,16 @@ from benchmark.k2val.readiness_scenarios import RC_TOOLS, RE_TOOLS
 from benchmark.k2val.stable_scenarios import ST7_TOOLS
 
 # offered set -> (its name in the records, the recorded hash)
+# K1, K2 and RC_TOOLS changed with schedule_file_replication's description (M-55, design/12),
+# from 9192d3f5…, a64dde76… and 9f56fa4c… respectively.
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     frozenset(K1_TOOLS): (
         "K1",
-        "9192d3f502ebbd04a4d17ef787c27f7193df0fb89bac5eafa1ea618ae1324df3",
+        "1ddae50deb2d7954cb3a8fe4c3ef57dd73ad00a39c0aa13a6ed46546ac5294a4",
     ),
     frozenset(K2_TOOLS): (
         "K2",
-        "a64dde76bf9f507045d71623df06a0f036484b18fb94e127291a0f8cb0d4a894",
+        "da30567f534f8725208d299c572688561d0bb3001440a2fa42d3861980125331",
     ),
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
@@ -45,7 +47,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # RE, REn, REp
     frozenset(RC_TOOLS): (
         "RC_TOOLS",
-        "9f56fa4c26f35bbfeeafb48e08cf5c9a66799328dc24ce876149ed54aac9eb20",
+        "e2798df910a9c75456bbd62371025a46192b6fc673f53ef93859c4cb3a85b249",
     ),
     frozenset(RE_TOOLS): (
         "RE_TOOLS",

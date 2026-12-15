@@ -5,6 +5,7 @@ Endpoints (Onedata 25.0, oneprovider-swagger):
 - GET /spaces/{sid}/transfers      -> get_all_transfers (returns IDs only)
 - GET /transfers/{tid}             -> get_transfer (per-transfer detail)
 - POST /transfers                  -> create_transfer (schedule_file_replication)
+- GET /data/{id}/distribution      -> after a schedule, what the target holds (report_target)
 
 Note: list_space_transfers requires the `space_view_transfers` privilege on
 the calling token. State filter values are: 'waiting', 'ongoing', 'ended'
@@ -17,7 +18,12 @@ to keep the cost of the list call bounded.
 
 from __future__ import annotations
 
+import asyncio
+import logging
+import math
+import os
 import re
+import time
 from typing import Any, Literal
 from urllib.parse import quote
 
@@ -27,10 +33,13 @@ from onedata_mcp.api.files import (
     _incomplete_file_id_message,
     _is_unconfirmed_not_found,
     _unconfirmed_hint,
+    get_file_distribution,
 )
 from onedata_mcp.api.spaces import resolve_space_id_or_name
 from onedata_mcp.config import get_oneprovider_config
 from onedata_mcp.utils import OnedataApiError, bound_message, id_segment, redact_endpoints, request
+
+logger = logging.getLogger(__name__)
 
 TransferState = Literal["waiting", "ongoing", "ended"]
 
@@ -237,17 +246,204 @@ async def create_transfer(
 # ---------------------------------------------------------------------------
 
 _SHOWN_MAX = 80
-# In the result of a schedule (F2, design/12): gate 4 had models answer "done" from the
-# transfer's status, and some stop right after scheduling or hand the waiting back to the user
-# (M-33, M-49). So it says what to do next and when the copy is complete, in the words of the
-# description's own instruction. It does not say the copy has not happened: the target may
-# already hold every block, or the copy may finish before the reply is read. It names no tool:
-# the tool that reads the blocks may not be offered.
+# In the result of a schedule made without the report below (F2, design/12): gate 4 had models
+# answer "done" from the transfer's status. It says what to do next and when the copy is
+# complete, in the words of the description's own instruction, and names no tool. The MCP tool
+# no longer returns it: since M-55 it reads the target's blocks itself and returns what they
+# hold (`_target_report`), because this instruction was relayed to the user instead of carried
+# out (M-33, M-49).
 SCHEDULED_NOTE = (
     "Replication scheduled; the copy may not be complete yet. To know when it is, re-check the "
     "target provider's blocks of the file until they cover all of it; a transfer's 'completed' "
     "status alone does not show that."
 )
+
+# ---------------------------------------------------------------------------
+# What the target holds after a schedule (M-55, design/12)
+#
+# Gate 4 had models stop right after scheduling and tell the user how to check later, though the
+# file was by then almost always whole at the target (M-33, M-49): the result's instruction to
+# re-check the target's blocks was relayed to the user, not carried out. So the MCP tool reads the
+# target's blocks itself (`report_target`): at once, then every REPORT_POLL_S until they cover the
+# file or the wait ends, and returns what the target holds. Completion is said only from the
+# target's own blocks, read with `parse_distribution` (the reader the readiness tools use), never
+# from the transfer's status. Nothing is guessed: an unreadable answer, a target the answer does
+# not list, a file whose size is not reported, and a directory (no blocks of its own) each give
+# `target_holds_whole_file: null` with the reason. A failed read never fails the call: the
+# transfer is scheduled whatever the read says, and an error would invite a second schedule.
+# ---------------------------------------------------------------------------
+
+# The whole report (its reads and the waits between them) ends within this, well under the time
+# a common MCP client allows a call. The env below may lower it, never raise it: the description
+# says "at most about 30 s". 0 means one read and no waiting.
+REPORT_WAIT_DEFAULT_S = 30.0
+REPORT_WAIT_CAP_S = 30.0
+REPORT_WAIT_ENV = "ONEDATA_MCP_REPLICATION_WAIT_S"
+REPORT_POLL_S = 1.0
+# The first read is always made, and may take this long even when the wait is lower.
+REPORT_FIRST_READ_S = 5.0
+
+# One clock and one sleeper, so tests can run a whole wait on a fake clock.
+_monotonic = time.monotonic
+_sleep = asyncio.sleep
+
+
+def report_wait_s() -> float:
+    """How long the report after a schedule may take: the env value, else 30 s; never above
+    30 s. 0 is allowed: one read, no waiting."""
+    raw = os.environ.get(REPORT_WAIT_ENV, "").strip()
+    if not raw:
+        return REPORT_WAIT_DEFAULT_S
+    try:
+        value = float(raw)
+    except ValueError:
+        value = math.nan
+    if not value >= 0:  # a negative value, or not a number
+        logger.warning(
+            "%s is not a number of seconds from 0 up; using %s s",
+            REPORT_WAIT_ENV,
+            REPORT_WAIT_DEFAULT_S,
+        )
+        return REPORT_WAIT_DEFAULT_S
+    if value > REPORT_WAIT_CAP_S:
+        logger.warning(
+            "%s above %s s is cut to %s s", REPORT_WAIT_ENV, REPORT_WAIT_CAP_S, REPORT_WAIT_CAP_S
+        )
+    return min(value, REPORT_WAIT_CAP_S)
+
+
+# The notes. Each says what the target holds, never what the transfer did, so a file the target
+# already held is reported as truly as one just copied. None names a tool.
+def _whole_note(at: float, held: int, size: int) -> str:
+    return (
+        f"The copy at the target is complete: the target provider's blocks of the file, read "
+        f"{at} s after scheduling, cover all of it ({held} of {size} bytes)."
+    )
+
+
+def _partial_note(at: float, held: int, size: int) -> str:
+    return (
+        f"The copy at the target is not complete yet: the target provider's blocks of the file, "
+        f"read {at} s after scheduling, cover {held} of {size} bytes. The copy continues; "
+        "re-checking the target provider's blocks of the file will show when they cover all of "
+        "it. A transfer's 'completed' status alone does not show that."
+    )
+
+
+UNREAD_NOTE = (
+    "Replication scheduled, but the target provider's blocks of the file could not be read, so "
+    "whether the copy is complete was not checked. Re-checking the target provider's blocks of "
+    "the file will show when they cover all of it; a transfer's 'completed' status alone does "
+    "not show that."
+)
+SIZE_UNKNOWN_NOTE = (
+    "Replication scheduled, but the file's size is 0 or not reported, so whether the target "
+    "holds all of it cannot be told from its blocks."
+)
+DIRECTORY_NOTE = (
+    "Replication of a directory scheduled. A directory has no blocks of its own, so the copy was "
+    "not checked here: re-checking the target provider's blocks of each file in it will show "
+    "when they cover all of each file."
+)
+
+_WHOLE, _PARTIAL, _UNREAD, _SIZE_UNKNOWN, _DIRECTORY = (
+    "whole",
+    "partial",
+    "unread",
+    "size_unknown",
+    "directory",
+)
+
+
+def _target_holdings(body: Any, target: str) -> tuple[str, int | None, int | None]:
+    """(what one distribution answer shows of the target, bytes held, file size).
+
+    `_WHOLE` and `_PARTIAL` come with the bytes of the file the target's blocks cover and the
+    file's size, both as `parse_distribution` reads them (the size is the largest any readable
+    provider reports, or a block's end if that is larger, so a stale size cannot make a partial
+    replica look whole). `_UNREAD`: this answer does not show the target's blocks (not an
+    answer, the target not listed, its entry or a storage of it unreadable). `_SIZE_UNKNOWN`:
+    no provider reports a size above 0. `_DIRECTORY`: a directory has no blocks of its own."""
+    # api/readiness imports this module when it loads, so its reader is imported when used.
+    from onedata_mcp.api.readiness import parse_distribution
+
+    if not isinstance(body, dict):
+        return _UNREAD, None, None
+    if body.get("type") == "DIR":
+        return _DIRECTORY, None, None
+    per_provider = body.get("distributionPerProvider")
+    if not isinstance(per_provider, dict) or target not in per_provider:
+        return _UNREAD, None, None
+    dist = parse_distribution(body)
+    if target in dist.covering:
+        return _WHOLE, dist.covered.get(target, dist.size), dist.size
+    if target in dist.failed:
+        return _UNREAD, None, None
+    if not dist.known:
+        return _SIZE_UNKNOWN, None, None
+    return _PARTIAL, dist.covered.get(target, 0), dist.size
+
+
+def _report(kind: str, held: int | None, size: int | None, at: float | None) -> dict[str, Any]:
+    """The fields added to a schedule's result. `checked_after_s` is when the reported read
+    returned, in seconds after the transfer was scheduled; it and the byte counts are null when
+    nothing could be told."""
+    verdict: bool | None = None
+    if kind == _WHOLE and held is not None and size is not None and at is not None:
+        verdict, note = True, _whole_note(at, held, size)
+    elif kind == _PARTIAL and held is not None and size is not None and at is not None:
+        verdict, note = False, _partial_note(at, held, size)
+    else:
+        held = size = at = None
+        note = {_SIZE_UNKNOWN: SIZE_UNKNOWN_NOTE, _DIRECTORY: DIRECTORY_NOTE}.get(kind, UNREAD_NOTE)
+    return {
+        "target_holds_whole_file": verdict,
+        "bytes_at_target": held,
+        "file_size": size,
+        "checked_after_s": at,
+        "note": note,
+    }
+
+
+async def report_target(file_id: str, target: str) -> dict[str, Any]:
+    """Read the target's blocks of the file until they cover it or the wait ends, and say what
+    the target holds (`_report`'s fields).
+
+    One read at once (it may take up to REPORT_FIRST_READ_S however low the wait is), then one
+    every REPORT_POLL_S while the wait (`report_wait_s`) lasts; no read starts after it, and each
+    is cut off when it ends. It stops early when the target covers the file, and at a directory
+    or a file whose size is not reported, which waiting does not change. A read that fails, or
+    that does not show the target's blocks, is skipped: the last read that showed them is
+    reported, and if none did, that they could not be read."""
+    start = _monotonic()
+    deadline = start + report_wait_s()
+    last: tuple[int | None, int | None, float] | None = None  # the last partial read
+    first = True
+    while True:
+        remaining = deadline - _monotonic()
+        if not first and remaining <= 0:
+            break
+        timeout = max(remaining, REPORT_FIRST_READ_S) if first else remaining
+        first = False
+        try:
+            body = await asyncio.wait_for(get_file_distribution(file_id), timeout)
+        except Exception:  # noqa: BLE001 - best-effort: the transfer is scheduled either way
+            body = None
+        at = round(_monotonic() - start, 1)
+        kind, held, size = _target_holdings(body, target)
+        if kind in (_WHOLE, _SIZE_UNKNOWN, _DIRECTORY):
+            return _report(kind, held, size, at)
+        if kind == _PARTIAL:
+            last = (held, size, at)
+        remaining = deadline - _monotonic()
+        if remaining <= 0:
+            break
+        await _sleep(min(REPORT_POLL_S, remaining))
+    if last is not None:
+        return _report(_PARTIAL, *last)
+    return _report(_UNREAD, None, None, None)
+
+
 _PATH_FORM = "a path starting with '/': /<space_name>/<path_to_file>"
 _ID_RE = re.compile(r"[A-Za-z0-9_-]{1,128}")
 _PROVIDER_FIELDS = {"replicatingProviderId", "replicating_provider_id", "providerId"}
@@ -702,13 +898,14 @@ async def schedule_file_replication(
     target_provider_id: str,
     *,
     check_providers: bool = False,
+    report: bool = False,
 ) -> dict[str, Any]:
     """Schedule a replication transfer of a file to a target provider.
 
     Replication-only wrapper over :func:`create_transfer`: resolves the file
     (logical path or opaque id) and POSTs a ``type=replication`` transfer that
-    copies the data TO ``target_provider_id``. Returns as soon as the transfer
-    is scheduled, before any data is copied.
+    copies the data TO ``target_provider_id``. Without `report` it returns as soon
+    as the transfer is scheduled; with it, after reading what the target holds.
 
     Neither argument goes into a URL path: the file id and the provider id travel
     in the JSON body, and a path is percent-encoded whole into the lookup
@@ -729,10 +926,17 @@ async def schedule_file_replication(
             file's space, before any transfer is scheduled (`_refuse_unusable_target`). Off by
             default: the MCP tool turns it on. The argument checks and the error hints apply
             either way.
+        report: after the transfer is scheduled, read the target's blocks of the file until
+            they cover it, for at most `report_wait_s()` (30 s, or less by the env), and return
+            what the target holds (`report_target`, M-55). Off by default: the MCP tool turns
+            it on. Every check and refusal above runs before the transfer is scheduled, so
+            before this read, either way.
 
-    Returns: ``{"transferId": "<id>", "note": SCHEDULED_NOTE}``. The note repeats, where a
-    model reads the result, what the tool's description says: scheduling is not copying, and
-    the target's blocks, re-checked until they cover the file, show when the copy is complete.
+    Returns: without `report`, ``{"transferId": "<id>", "note": SCHEDULED_NOTE}``: the note
+    says that scheduling is not copying, and that the target's blocks, re-checked until they
+    cover the file, show when the copy is complete. With it, ``{"transferId": "<id>",
+    "target_holds_whole_file": true | false | null, "bytes_at_target", "file_size",
+    "checked_after_s", "note"}``, the note saying what the target's blocks showed.
     """
     file_arg, target = file_id_or_path.strip(), target_provider_id.strip()
     _check_replication_args(file_arg, target)
@@ -752,4 +956,8 @@ async def schedule_file_replication(
         if hint is None:
             raise
         raise _hinted(hint, error) from error
-    return {**scheduled, "note": SCHEDULED_NOTE} if isinstance(scheduled, dict) else scheduled
+    if not isinstance(scheduled, dict):
+        return scheduled
+    if report:
+        return {**scheduled, **await report_target(file_id, target)}
+    return {**scheduled, "note": SCHEDULED_NOTE}

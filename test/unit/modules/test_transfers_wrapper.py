@@ -1,20 +1,24 @@
 """`schedule_file_replication` as a model sees it: through the MCP client, errors included.
 
-The API-level error paths are in `test/unit/api/test_transfers.py`; these check that the text a
-model receives tells it how to fix the call and holds no host, and what a success answers.
+The API-level error paths are in `test/unit/api/test_transfers.py`, and what the tool reports of
+the target after scheduling in `test/unit/api/test_transfer_report.py`; these check that the text
+a model receives tells it how to fix the call and holds no host, and what a success answers.
 """
 
 from __future__ import annotations
 
+import asyncio
 import re
 
 import pytest
 from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
 
+from onedata_mcp.api import transfers as transfers_api
 from onedata_mcp.api.transfers import (
     COMPLETED_NOTE,
     COMPLETED_NOTE_GENERIC,
+    REPORT_WAIT_CAP_S,
     SCHEDULED_NOTE,
     with_completion_note,
 )
@@ -51,11 +55,60 @@ def _the_spaces_are_read_if_asked(httpx_mock: HTTPXMock) -> None:
     )
 
 
+OWNER = "pOwner0123456789abcdef"
+SIZE = 134217728
+
+
+def _dist(held: int) -> dict:
+    """A distribution answer: the owner holds the whole file, the target `held` bytes."""
+
+    def entry(n: int) -> dict:
+        blocks = [[0, n]] if n else []
+        return {
+            "success": True,
+            "logicalSize": SIZE,
+            "distributionPerStorageBackend": {
+                "st": {"success": True, "blocks": blocks, "physicalSize": n}
+            },
+        }
+
+    return {"type": "REG", "distributionPerProvider": {OWNER: entry(SIZE), TARGET: entry(held)}}
+
+
+def _the_target_reads(httpx_mock: HTTPXMock, *held: int) -> None:
+    """The file's distribution after scheduling: one answer per read, the last one again."""
+    for i, n in enumerate(held):
+        httpx_mock.add_response(
+            method="GET",
+            url=f"{BASE}/data/{FILE_ID}/distribution",
+            json=_dist(n),
+            is_reusable=i == len(held) - 1,
+        )
+
+
+class _Clock:
+    """A fake clock for the tool's wait: a sleep moves it on at once."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    async def sleep(self, seconds: float) -> None:
+        self.now += seconds
+        await asyncio.sleep(0)
+
+
 @pytest.fixture
 def transfers_mcp(monkeypatch: pytest.MonkeyPatch) -> FastMCP:
     monkeypatch.setenv("ONEDATA_ONEPROVIDER_HOST", f"https://{HOST}")
     monkeypatch.setenv("ONEDATA_ONEPROVIDER_TOKEN", "token")
     monkeypatch.setenv("ONEDATA_ALLOW_INSECURE_TLS", "false")
+    monkeypatch.delenv(transfers_api.REPORT_WAIT_ENV, raising=False)
+    clock = _Clock()  # the tool's wait after a schedule runs on it, never in real time
+    monkeypatch.setattr(transfers_api, "_monotonic", clock)
+    monkeypatch.setattr(transfers_api, "_sleep", clock.sleep)
     mcp = FastMCP(name="onedata-mcp-test")
     transfers_module.register_module(mcp)
     return mcp
@@ -86,20 +139,36 @@ async def test_it_is_a_write_tool_annotated_as_such_with_no_list_input(
 
 @pytest.mark.asyncio
 async def test_the_description_follows_the_surface_rules(transfers_mcp: FastMCP) -> None:
-    """design/10, gate 2: it says what it returns and what "scheduled" does not mean, names no
-    other tool (one may not be offered alongside it) and cites no document the model cannot
-    read."""
+    """design/10, gate 2: it says what it returns and how long it may take, names no other tool
+    (one may not be offered alongside it) and cites no document the model cannot read. Since
+    M-55 the tool reads the target's blocks itself after scheduling: the description says so,
+    and no longer says that no data has moved (which the result now reports)."""
     async with Client(transfers_mcp) as client:
         tool = next(t for t in await client.list_tools() if t.name == TOOL)
     fields = " ".join(p["description"] for p in tool.inputSchema["properties"].values())
     text = " ".join(f"{tool.description} {fields}".split())  # one line, as a model reads it
 
-    assert '`{"transferId": "<id>"}`' in text  # what it returns
-    assert "Scheduled does not mean copied" in text and "the data arrive later" in text
-    # the done-signal: the blocks at the target, not the transfer's status
-    assert "can read completed before the copied blocks show" in text
+    # what it does after scheduling, and its bound, which is the report's own cap
+    assert "After scheduling, it reads the target provider's blocks of the file" in text
+    bound = f"returns as soon as they do, or after at most about {REPORT_WAIT_CAP_S:.0f} s, with"
+    assert f"{bound} what the target holds" in text
+    # what it returns
+    for field in (
+        "transferId",
+        "target_holds_whole_file",
+        "bytes_at_target",
+        "file_size",
+        "checked_after_s",
+    ):
+        assert f"`{field}`" in text
+    assert "true when the target's blocks cover the whole file" in text
+    assert "null when that could not be read" in text
+    assert "false when they do not cover it yet: the copy then continues" in text
+    # what to do when it is not whole yet, and the done-signal: the blocks, not the status
     assert "re-check the target provider's blocks of the file until they cover all of it" in text
+    assert "can read completed before the copied blocks show" in text
     assert "not by the transfer's status" in text
+    assert "no data has moved yet" not in text
     assert "nothing keeps the data at the target afterwards" in text  # a copy, not a rule
     assert "given by its provider id, not its name" in text
     others = (ALL_KNOWN | FLAG_GATED) - {TOOL}
@@ -108,51 +177,67 @@ async def test_the_description_follows_the_surface_rules(transfers_mcp: FastMCP)
 
 
 @pytest.mark.asyncio
-async def test_a_schedule_answers_the_transfer_id(
+async def test_a_schedule_answers_the_transfer_id_and_what_the_target_holds(
     transfers_mcp: FastMCP, httpx_mock: HTTPXMock
 ) -> None:
     _the_spaces_are_read_if_asked(httpx_mock)
     httpx_mock.add_response(method="POST", url=f"{BASE}/transfers", json={"transferId": "t1"})
+    _the_target_reads(httpx_mock, SIZE)
 
     result, text = await _call(transfers_mcp, FILE_ID)
 
     assert result.is_error is False
-    assert result.structured_content == {"transferId": "t1", "note": SCHEDULED_NOTE}
+    assert result.structured_content == {
+        "transferId": "t1",
+        "target_holds_whole_file": True,
+        "bytes_at_target": SIZE,
+        "file_size": SIZE,
+        "checked_after_s": 0.0,
+        "note": (
+            "The copy at the target is complete: the target provider's blocks of the file, read "
+            f"0.0 s after scheduling, cover all of it ({SIZE} of {SIZE} bytes)."
+        ),
+    }
+    assert "target_holds_whole_file" in text and "The copy at the target is complete" in text
+    assert SCHEDULED_NOTE not in text
 
 
 @pytest.mark.asyncio
-async def test_the_schedule_answer_says_how_to_tell_the_copy_is_complete_and_names_no_tool(
+async def test_the_answer_says_what_the_target_holds_and_names_no_tool(
     transfers_mcp: FastMCP, httpx_mock: HTTPXMock
 ) -> None:
-    """F2, M-33 and M-49 (design/12): models answered "done" from the transfer's status, stopped
-    right after scheduling, or handed the waiting back to the user. The result says what to do
-    next (re-check the target's blocks) and when the copy is complete (they cover all of the
-    file), where the model reads it at the moment it acts. It does not say the copy has not
-    happened, which can be false (the target may already hold every block). It names no tool,
-    as the description does not: the one that reads the blocks may not be offered."""
+    """F2, M-33, M-49 and M-55 (design/12): models answered "done" from the transfer's status,
+    stopped right after scheduling, or relayed to the user the instruction to re-check the
+    target's blocks. The tool now reads them itself, until they cover the file or the wait ends,
+    and the answer says what they hold. Not whole by then: the bytes held, that the copy
+    continues, and the description's own instruction. It names no tool."""
     _the_spaces_are_read_if_asked(httpx_mock)
     httpx_mock.add_response(method="POST", url=f"{BASE}/transfers", json={"transferId": "t1"})
+    _the_target_reads(httpx_mock, 0, 34414802)
 
     result, text = await _call(transfers_mcp, FILE_ID)
-    note = result.structured_content["note"]
+    answer = result.structured_content
+    note = answer["note"]
 
-    # neutral: the copy may or may not be complete by the time the reply is read
-    assert note.startswith("Replication scheduled; the copy may not be complete yet.")
-    assert "not yet copied" not in note
-    # what to do next, and when to stop
-    assert "re-check the target provider's blocks of the file until they cover all of it" in note
-    # the transfer's status alone is not the signal
-    assert "a transfer's 'completed' status alone does not show that" in note
-    assert "note" in text and "Replication scheduled;" in text  # in the text a client shows too
+    assert answer["target_holds_whole_file"] is False
+    assert (answer["bytes_at_target"], answer["file_size"]) == (34414802, SIZE)
+    assert answer["checked_after_s"] == REPORT_WAIT_CAP_S - 1  # the last read before the end
+    assert note.startswith("The copy at the target is not complete yet:")
+    assert f"cover 34414802 of {SIZE} bytes. The copy continues" in note
+    assert note.endswith("A transfer's 'completed' status alone does not show that.")
     assert [name for name in (ALL_KNOWN | FLAG_GATED) if name in note] == []
-    # consistent with the description: the same instruction, in the same words, and the same
-    # reason that a transfer's status is not the signal
+    # consistent with the description: the same blocks, the same words for "all of it"
     async with Client(transfers_mcp) as client:
         tool = next(t for t in await client.list_tools() if t.name == TOOL)
     description = " ".join(tool.description.split())
-    instruction = "re-check the target provider's blocks of the file until they cover all of it"
-    assert instruction in description and instruction in note
-    assert "can read completed before the copied blocks show" in description
+    assert "re-check the target provider's blocks of the file until they cover all of it" in (
+        description
+    )
+    assert "the target provider's blocks of the file will show when they cover all of it" in note
+    # one read at once, then one a second for the whole wait, of this file only
+    reads = [r for r in httpx_mock.get_requests() if r.method == "GET" and "/data/" in r.url.path]
+    assert len(reads) == REPORT_WAIT_CAP_S
+    assert {r.url.path for r in reads} == {f"/api/v3/oneprovider/data/{FILE_ID}/distribution"}
 
 
 @pytest.mark.asyncio
@@ -173,6 +258,7 @@ async def test_a_providers_name_is_refused_before_any_transfer_and_without_oneda
     assert "not supported by provider" not in text and "Onedata" not in text
     assert HOST not in text
     assert [r for r in httpx_mock.get_requests() if r.method == "POST"] == []
+    assert not any("/data/" in r.url.path for r in httpx_mock.get_requests())  # nothing read
 
 
 @pytest.mark.asyncio
@@ -187,6 +273,19 @@ async def test_a_value_that_is_neither_a_name_nor_an_id_is_refused_before_any_tr
     assert "Cannot replicate to 'site-z': no provider with that id supports" in text
     assert f"site-a (id '{TARGET}')" in text and "Pass its id" not in text
     assert [r for r in httpx_mock.get_requests() if r.method == "POST"] == []
+    assert not any("/data/" in r.url.path for r in httpx_mock.get_requests())  # nothing read
+
+
+@pytest.mark.asyncio
+async def test_an_id_that_cannot_be_one_is_refused_before_any_request(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    """The id guard runs before the transfer is scheduled, so before any read of the target."""
+    result, text = await _call(transfers_mcp, FILE_ID[:-6])
+
+    assert result.is_error is True
+    assert "is not a valid Onedata file id as given" in text
+    assert httpx_mock.get_requests() == []
 
 
 @pytest.mark.asyncio
