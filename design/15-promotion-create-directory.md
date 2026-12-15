@@ -211,6 +211,17 @@ Two further external reviews (Codex and Gemini, round 2) of the whole promotion 
 
 **Done 2026-11-23:** all five gates passed (external reviews in every round, findings in the log as M-15, M-16 and M-22). Promoted in the PR that carries this line. The steps were: fill in the TODOs of gates 2 to 4; then, in the same PR, move `create_directory` from `EXPERIMENTAL` to `STABLE` in `onedata_mcp/tool_maturity.py`, change its tier in README's tool table, and update `test/unit/test_tool_maturity.py`, which lists it as experimental.
 
+**Changed after the promotion (polish round, 2026-12-15, `feat/polish-round`).** Two follow-ups of #33 (design/16, "Smoke re-run after the shared resolver (#33)", Follow-ups), both on the MCP side (`_resolve_with_mcp_root`):
+
+| Path | As validated | Now |
+|---|---|---|
+| A relative path, client without MCP roots | `Paths must start with '/': use /<space_name>/<path_to_file> (got '…').` (the shared file form) | `Paths must start with '/': use /<space_name>/<path_to_directory> (got '…').`, the form this tool already gave with no MCP session and for an empty list of roots. `list_children`, which also gives the directory form with no session, keeps the file form here: it was outside this round's scope (a stable tool's hint; noted in design/16). |
+| A value of 20 or more letters and digits, under an MCP root (`quarterlyreportsarchive2020`) | Taken for an id and passed on as given, so refused: `Paths must start with '/': use /<space_name>/<path_to_directory> …` | A name: looked up under the root and created there, as every other tool resolves it. The id is decided by its shape (`_starts_as_file_id`: hex digits only, at least 30, after surrounding quotes, backticks, whitespace and a trailing full stop), as in every other tool since #33. |
+| A copied file id in quotes or backticks, under an MCP root | Not 20 plain letters and digits, so looked up under the root as a name and created: a directory named `` `0000…` `` | An id: passed on as given, and refused before any request with the directory form above. No directory is made of it. |
+| A bare copied file id (any roots) | Refused with the directory form | Unchanged |
+
+A stable tool's hint and resolution, with no surface change (the tool's hash is `e9ff8118…` before and after): CD, CDn and CDp on the smoke pair at K=3 (design/16, "Smoke re-run after the polish round"). No CD scenario gives a relative path or an id, so each row stays NOT VERIFIED unless a model sends one.
+
 ## Decisions for the operator
 
 - **`create_file`'s pointer** (gate 2): leave it, or reword it and re-run its scenarios on the smoke pair at K=3.

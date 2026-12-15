@@ -673,6 +673,66 @@ async def test_a_relative_path_with_an_empty_list_of_roots_says_paths_start_with
     assert httpx_mock.get_requests() == []
 
 
+# --- create_directory: the directory form, and the id's shape (the polish round) ----------------
+#
+# It said "/<space_name>/<path_to_file>" to a client that offers no roots, and took any value of
+# 20 or more letters and digits for an id (design/15): a long directory name under a root was
+# refused as a relative path, and a copied id in quotes or backticks was looked up under the root
+# and made a directory name. It now decides as every tool does (`_starts_as_file_id`).
+
+DIRECTORY = "/<space_name>/<path_to_directory>"
+
+
+@pytest.mark.asyncio
+async def test_create_directory_names_the_directory_form_to_a_client_with_no_roots(
+    server: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    text = await _error_text(server, "create_directory", {"path": "reports/2020"})
+
+    assert text == f"Paths must start with '/': use {DIRECTORY} (got 'reports/2020')."
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+async def test_list_children_keeps_the_file_form_for_a_client_with_no_roots(
+    server: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    """Not changed by the polish round (a stable tool's hint, out of its scope): the file form
+    without roots, the directory form with no session."""
+    text = await _error_text(server, "list_children", {"parent_id_or_path": "Alpha/d"})
+
+    assert text == f"Paths must start with '/': use {FILE} (got 'Alpha/d')."
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+async def test_create_directory_makes_a_long_directory_name_under_the_root(
+    server: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_callback(_ok, is_reusable=True)
+
+    await _call(server, "create_directory", {"path": "quarterlyreportsarchive2020"}, roots=[ROOT])
+
+    assert _sent(httpx_mock) == [
+        ("POST", "/lookup-file-id/%2FAlpha"),
+        ("PUT", "/data/FID/path/quarterlyreportsarchive2020?type=DIR&create_parents=true"),
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("roots", [None, [ROOT]], ids=["no roots offered", "a root mounted"])
+@pytest.mark.parametrize(
+    "value", [f"`{FID}`", f"'{FID}'", FID], ids=["backticks", "quotes", "bare"]
+)
+async def test_create_directory_refuses_an_id_and_never_makes_a_directory_of_it(
+    server: FastMCP, httpx_mock: HTTPXMock, value: str, roots: Any
+) -> None:
+    text = await _error_text(server, "create_directory", {"path": value}, roots=roots)
+
+    assert text == f"Paths must start with '/': use {DIRECTORY} (got {_shown(value)})."
+    assert httpx_mock.get_requests() == []
+
+
 ID_FOR_A_PATH = {
     "create_file": (
         {"path": FID, "content": "x"},
