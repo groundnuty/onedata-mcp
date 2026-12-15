@@ -20,8 +20,8 @@ The server registers 23 tools by default. **Access** `W` marks the 9 tools that 
 | `list_space_providers` | List the providers supporting a space (by name or id) | R | stable |
 | **Files and directories** | | | |
 | `list_files_recursively` | List all files under a directory | R | stable |
-| `list_children` | List the direct children of a directory | R | experimental |
-| `get_file_attributes` | Read a file's attributes (size, type, replication state, …) | R | experimental |
+| `list_children` | List the direct children of a directory | R | stable |
+| `get_file_attributes` | Read a file's attributes (size, type, replication state, …) | R | stable |
 | `download_file` | Read a file's content | R | stable |
 | `create_file` | Create a file with given content | W | stable |
 | `create_directory` | Create a directory | W | stable |

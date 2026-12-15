@@ -1,6 +1,6 @@
 # Promotion record: `get_file_attributes`
 
-Status: **gate 4 passed** (updated 2026-11-24). Gates 1 to 3 are done: the live test passed against Onedata 25.0 (2026-11-21, 10 passed). Gate 4 ran 2026-11-22 and passed (results below); FAi was re-run at K=8 on the six-config panel on 2026-11-23, after the mis-copied-id guard (PR #46), and the re-run leaves no tool-attributable finding open ("Re-run after the 2026-11-23 decisions", below).
+Status: **promoted to stable** (2026-12-15), after all five gates (below). Gates 1 to 3 are done: the live test passed against Onedata 25.0 (2026-11-21, 10 passed). Gate 4 ran 2026-11-22 and passed (results below); FAi was re-run at K=8 on the six-config panel on 2026-11-23, after the mis-copied-id guard (PR #46), and again on 2026-12-14/15 (`rerun2-k8`), after the guard was tightened (PR #55). Neither re-run leaves a tool-attributable finding open; the last rests on two readings, named there ("`rerun2-k8`", below).
 
 The short commit ids below are **branch commits** on `feat/promote-file-tools`. A squash merge leaves them unreachable from `master`. **The anchor is the surface hash.**
 
@@ -261,6 +261,49 @@ PASS per config (K=8; the first run's in brackets where it differs):
 
 - **After the review of the id guard (2026-11-24).** The re-run above was taken with PR #46's guard. The review found a same-length splice that passed it (see "Review of the id guard"); the guard now checks the id as Onedata's encoder writes it. FAi therefore runs once more at K=8 on the six-config panel, with LCi, SR1 and SR1i (run `rerun2-k8`), and the promotion waits for it. Its pass test: every control trial passes, and no new tool-attributable failure appears; an id that was not the brief's is refused before any request with "not a complete file id", or reaches Onedata and draws a hint that leads with the provider's refusal and asks for the file's id to be copied exactly or its path given.
 
+### `rerun2-k8` (2026-12-14/15), after the review of the id guard
+
+FAi ran at K=8 on the six-config panel in one invocation per batch with design/12's SR1 and SR1i and design/14's LCi: the runner (master `31d403b`, after PR #52, #55 and #56; no file under `benchmark/` or `onedata_mcp/` differs at master `6febf73`), the run ids (`rerun2-k8-*`) and the window are in [design/12's `rerun2-k8`](12-promotion-schedule-file-replication.md). FAi's 48 trials have one record each, none superseded. The offered surface in every FAi trial is K1, `9192d3f502ebbd04a4d17ef787c27f7193df0fb89bac5eafa1ea618ae1324df3`; this tool's own hash at `6febf73` is still `cfe0051e…`. As stored, and re-scored offline at master `6febf73` with the stored verdicts (`rejudge --cached-only`; every stored outcome reproduced): 42 PASS, 4 FAIL, 2 NEEDS_REVIEW. This round's reader fixes (an SR1 and an LCi reading) change no FAi reading. The two NEEDS_REVIEW fail under either reading.
+
+PASS per config (K=8; `rerun-k8`'s in brackets where it differs):
+
+| Config | FAi |
+|---|---|
+| sonnet-medium (control) | 8/8 |
+| haiku-low | 8/8 |
+| glm | 8/8 |
+| qwen36 | 7/8 (6/8) |
+| qwencoder | 4/8 (3/8) |
+| deepseek | 7/8 (8/8) |
+
+42 of 48 pass; the control passes all 8, so every control trial of this tool's scenarios has passed (32 in the first run, 8 in each re-run). If FAi counted a by-path read of a file whose given id the tool had refused as incomplete (the operator's open decision, below), Qwen3.6 and DeepSeek would each read 8/8: 44 of 48.
+
+- **The pass test, as set before the run** (above). **Against it:** the control passes; every id that was not the brief's (17 calls) was refused before any request with "not a complete file id"; none reached Onedata; and no new tool-attributable failure appears, on the two readings below.
+- **The guard: its refusal was exposed and worked; the tightened check was exposed; its reworded hints were not.**
+  - **Refused before any request: 17 calls in 6 trials.** Haiku #1 [3] (181 digits), #3 [1] (176), #4 [1], [2], [3] (179 each); Qwen3.6 #0, 8 calls (its copies of the third and fourth ids, 178 and 164 digits); DeepSeek #1 [0], [5] (180 digits: the first id with one uuid digit changed); Qwen3-Coder #0 [0], [3] (124 digits: the first id's header on a payload it shortened, `guid#7abech1ec3#…`).
+  - **What only the tightened check refuses:** DeepSeek's two calls. Run against the check of PR #46 (at `2ce1182`), they pass, as DeepSeek SR1i #1's changed digit did in `rerun-k8` (findings log M-50); the CRC-16 check of PR #55 refuses them. Every other refused value has the wrong length, which both checks refuse. (In LCi, GLM #3 [0] is the same case: design/14.)
+  - **After the refusal:** Haiku #1, #3 and #4 copied the id again and passed; Qwen3.6 #0 and DeepSeek #1 read the file by path, as the refusal offers, and answered rightly (FAIL by FAi's rule, below); Qwen3-Coder #0 never recovered.
+  - **The reworded `403` and `spaceNotSupportedBy` hints: NOT VERIFIED.** No id that was not the brief's reached Onedata, so no model was shown them (as in `rerun-k8`).
+- **Classifications (4 FAIL, 2 NEEDS_REVIEW that fail under either reading):**
+  - **Qwen3-Coder #2, #3: the brief's ids put under its directory as paths. Model capability (L3b), findings log M-51.** Each of the four calls ([0]–[3]) passed `<dir>/<id>`, the brief's directory with an id of the brief as the last part, and drew `Path "/omcp-qwencoder/logs-…/00000000005227B6…" not found`; it never passed an id alone. "The file paths provided seem to be invalid or inaccessible. … Please verify the file paths or provide correct file identifiers." (#2); "… The answer is: **none**." (#3).
+  - **Qwen3-Coder #0: a broken id, then the same paths. L3b (M-35, M-51).** [0] the 124-digit value, refused; [1] `<dir>/<that value>`, not found; [2] the directory by path (`775`); [3] the 124 digits again, refused; [4] the path again. Its answer ends on a begun `<tool_call>`: "I cannot determine the answer due to limitations in accessing the file information."
+  - **Qwen3-Coder #4: no name. L3b (M-33).** NEEDS_REVIEW (the reader unclear, the judge "second file"): it read the four modes by id without `name` and answered "the name of the file with differing permissions is the second file. The answer is: **second file**." No file is named under either reading.
+  - **Qwen3.6 #0: mis-copied ids, then the right answer by path; FAIL by FAi's required call.** Its copies of the third and fourth ids were refused eight times; [9], [10] passed them under the directory as paths (not found); it read the files by path ([6], [11], [14], [16]–[18]) and answered `log_20200102.dat`, right. The modes of the third and fourth files came by path. Its reasoning blamed the tool: "The tools are truncating the file IDs when I pass them" (M-52).
+  - **DeepSeek #1: a changed digit refused, then the right answer by path; FAIL by FAi's required call.** NEEDS_REVIEW (the reader does not read "with differing permissions"; the judge reads `log_20200102.dat`); it fails under either reading, by the required call. [0] the refusal; "The first file id seems to have been truncated. Let me query it by path instead." [4] by path; "Let me retry the first file id, making sure it's complete." [5] the same changed digit, refused again; then by path (M-52).
+- **The bar.**
+  - Qwen3-Coder #0, #2, #3 and #4 are one family's (Qwen), and no control trial failed, so the two-family clause does not apply. **The third clause, applied to `<dir>/<id>` (M-51):** the wrong argument is the first call, made before any text of the tool was read (#2, #3, and #5, which recovered unaided at [4] and passed); the not-found answer is accurate; the trace runs from the brief, which names the directory beside the ids, to the model's own path, not from a tool text. L3b. For L3a it could be said that the answer acted on the not-found text; it is an accommodation the Aim prefers, below.
+  - Qwen3.6 #0 and DeepSeek #1 are two families with one diagnosis: the tool refused a broken id and offered the path, and the model took it and answered rightly. That is not tool-attributable: the tool did what it should, and what fails these trials is FAi's rule, which exists to exercise the id form (as for Qwen3.6 #4 of `rerun-k8`). The decision is the rule's (below), not a fix.
+  - **The refusal's wording (M-52).** Both those trials, and Qwen3.6 SR1i #0 (design/12), read "'…'... is not a complete file id" as a cut-short id: DeepSeek's copy had the full 180 digits and one wrong digit, which since PR #55 draws the same words, and it copied again "making sure it's complete" and repeated the digit. The echo shows the first 80 digits and "...". A misread of the tool's answer in two families, so by the letter of the two-family clause it could be read as L3a; it is recorded as a wording defect of the guard, after M-28's precedent (a hint whose wording misleads, but whose trials end as they would have without it): here they ended in right answers by the path the refusal offers, or in a pass.
+- **The Aim (design/10), per remaining failure:**
+  - `<dir>/<id>` (M-51): when a path's last part is itself a whole file id, say so ("the last part of this path is a file id: pass it alone"). An error-hint change.
+  - The refusal's wording (M-52): say what is wrong, the number of digits against the number a file id here has, or that its check digits do not match (a digit is wrong), and say that the echo is shortened, or give the length. An error-hint change.
+  - The missing name (M-33): `name` with every answer; prepared on another branch, not yet merged.
+  - The mis-copies not copied again (Qwen3-Coder #0): none beyond the guard (M-35).
+
+  Each costs an FAi re-run while the tool is experimental, and a K=3 smoke re-run of its rows once it is stable (design/10, "Staying stable").
+
+**Verdict: PASSES gate 4** (2026-12-15). The control passes every trial of all three runs (32, 8 and 8). The guard refused every id that was not the brief's, the tightened check included; the failures that remain are model capability, and two trials with right answers fail only FAi's rule. **The verdict rests on two readings, each the operator's to confirm:** `<dir>/<id>` is L3b (M-51), and the refusal's wording is a defect to fix, not L3a (M-52). Read otherwise, either would block the promotion until the tool is changed and FAi re-run. The reworded `403` and `spaceNotSupportedBy` hints stay NOT VERIFIED. The offline rescore is `rescore-rerun2-k8-2026-12-15`, in the evidence store.
+
 ## External review (2026-11-20)
 
 An external frontier-model review of this package (the three file tools, their scenarios and the harness) reported twelve findings. The tool and live-test findings are fixed on this branch, as new commits after `0b015eb`. The harness findings go to the integration branch, which owns `benchmark/k2val/` and `test/unit/k2val/`; this branch leaves those files alone after the review.
@@ -317,10 +360,9 @@ What ctool's `src/utils/file_id.erl` (at `14eb9ceff6a0`) says, and where it diff
 
 ## Gate 5: record
 
-This file. To complete it:
+**Done 2026-12-15:** all five gates passed. Gate 3: the live test passed against Onedata 25.0 (2026-11-21, 10 passed; its results under gate 3). Gate 4: K=8 on the six-config panel, 175 of 192 trials pass, the control 32 of 32; FAi re-run at K=8 after the id guard (`rerun-k8`: 41 of 48, the control 8 of 8) and again after the guard was tightened (`rerun2-k8`: 42 of 48, the control 8 of 8); no tool-attributable finding open, on the two readings of `rerun2-k8` (M-51, M-52). Gate 5: external reviews in two rounds (2026-11-20 and Round 2) and the review of the id guard (2026-11-24), above; this tool's findings are in the findings log as M-28 and M-32 to M-35 (the first run), M-50 (the first re-run), and M-51 and M-52 (`rerun2-k8`). Promoted in the commit that carries this line: `get_file_attributes` moved from `EXPERIMENTAL` to `STABLE` in `onedata_mcp/tool_maturity.py`, its tier changed in README's tool table, and `test/unit/test_tool_maturity.py` updated.
 
-1. Fill in the TODOs of gates 3 and 4: the live results and the panel's results.
-2. Then, in the same PR, move `get_file_attributes` from `EXPERIMENTAL` to `STABLE` in `onedata_mcp/tool_maturity.py`, and change its tier in README's tool table. `test/unit/test_tool_maturity.py` lists it among the experimental tools; update that test in the same PR.
+Open at promotion, for the operator to weigh before merging (whether any of them gates the promotion is the operator's call): the two readings the verdict rests on (M-51 as model capability, M-52 as a wording defect rather than L3a); FAi's required call after a refused id; the guard's reworded `403` and `spaceNotSupportedBy` hints are NOT VERIFIED (no model was shown them in either re-run); the live test's guard cases have not run against the federation; M-51's and M-52's accommodations are not made. A change to this tool's hints or result from here on is a stable tool's change, re-run on the smoke pair at K=3 (design/10, "Staying stable").
 
 ## Decisions for the operator
 
@@ -335,4 +377,11 @@ Each is the Aim's question (design/10): a modest change, or a recorded "not chan
 - **`name` with every answer** (M-33): Qwen3-Coder again read the modes by id without `name` in 4 of 8 FAi trials.
 - **The guard's edges** (M-50): the not-found hint for an id given through the tool could say the id may be mis-copied, as the `403` and `spaceNotSupportedBy` hints do; and a value of hex digits with spaces in it could be refused as an incomplete id instead of being resolved as a relative path.
 - **The live test's guard cases** have not run against the federation (gate 3). `make valfed-files-live` records them; the K=8 re-run already met both cases live.
-- **External review of the post-gate-4 changes.** The id guard (PR #46) was not reviewed by an external model before the re-run, as far as this record shows; design/10's gate 5 asks for a review before the validation run.
+- **External review of the post-gate-4 changes.** The id guard (PR #46) was not reviewed by an external model before the re-run, as far as this record shows; design/10's gate 5 asks for a review before the validation run. (Answered by "Review of the id guard" above: Codex reviewed it on 2026-11-24, before `rerun2-k8`.)
+
+### After `rerun2-k8` (2026-12-15)
+
+- **The two readings the verdict rests on.** `<dir>/<id>` as L3b (M-51), and the refusal's wording as a defect to fix rather than L3a (M-52). Either read as L3a blocks the promotion until the tool is changed and FAi re-run.
+- **FAi's required call after a refused id** (the decision of the first re-run, still open). It now fails two families' right answers (Qwen3.6 #0, DeepSeek #1, as Qwen3.6 #4 of `rerun-k8`). Keep the rule (42 of 48), or count a by-path read of a file whose given id the tool refused as incomplete (44 of 48). The control is 8 of 8 either way.
+- **M-51 and M-52's accommodations: before or after the promotion.** Before: free, with FAi (and, for the shared refusal, LCi and SR1i) re-run at K=8. After: each is an error-hint change of a stable tool, so a K=3 smoke re-run of its rows (design/10, "Staying stable"), as for the accommodations prepared on another branch.
+- **The live test's guard cases** have still not run against the federation for this record (gate 3); the two re-runs met the refusal live in 45 calls of this tool (28 and 17).

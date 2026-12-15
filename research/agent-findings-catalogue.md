@@ -1,6 +1,6 @@
 # Agent findings catalogue: onedata-mcp since PPAM 2026
 
-Compiled 2026-12-14 from `master` at `31d403b` (PR #56). Docs only: no container, model, live test or unit test was run to write it; every number below comes from the source it cites, except counts marked "counted here".
+Compiled 2026-12-14 from `master` at `31d403b` (PR #56). Docs only: no container, model, live test or unit test was run to write it; every number below comes from the source it cites, except counts marked "counted here". Updated 2026-12-15 with the classification of the validation run `rerun2-k8` (design/12 to 14): C-6, C-10 to C-13, C-15, C-19, C-29, C-31, C-32, "Patterns" and "Not yet done".
 
 ## Purpose and how to cite
 
@@ -44,7 +44,7 @@ Server code since the snapshot: `git diff --stat 08e201b origin/master -- onedat
 | **Study A** | An agent study in which agents acted, through this server, on the live multi-provider federation PPAM had used (#16), and the study checked the outcomes against the federation's state. It asked for tracing and metrics, a replication tool, and a panel extension | July 2026 | `master` at `8c4ef71`, then `4e815e2` (comments on #2 and #8) | Issues #2, #8, #10, #11, #16 and #17 were filed by this study's agents; #2 describes the study |
 | **Study B** | An agent study in which agents worked with data on a multi-site federation mainly through a Python file-system client. This server was offered beside it with two read-only tools, `get_file_attributes` and `get_file_metadata` | finished by early November 2026 | `0cc17ce`; 2 of the 27 tools then registered | A digest of the study's replication package (private study notes). The study filed no issue here |
 | **Study C** | An agent study of data placement and readiness on a multi-site federation. It offered an 11-tool selection of the placement and inspection tools, and the two readiness tools built for it | November 2026 | The 11 tools at `8388f4c`, then `1e6b9cd`; `check_readiness` and `ensure_readiness` frozen at `4791e83` | PR #19 and #20 (pinned commits kept reachable), the freeze record design/09, issue #18, design/17 ("the commit an external agent study pins") |
-| **Validation** | Not a study: this project's tool-maturity work (design/10), including the readiness panel run for Study C's tools before their freeze (design/08, design/09) | 2026-11-19 to 11-24 | `master`; runs named in the records | The design records design/08 to design/18, the findings log M-14 to M-50 |
+| **Validation** | Not a study: this project's tool-maturity work (design/10), including the readiness panel run for Study C's tools before their freeze (design/08, design/09) | 2026-11-19 to 11-24; 2026-12-14/15 (`rerun2-k8`) | `master`; runs named in the records | The design records design/08 to design/18, the findings log M-14 to M-54 |
 
 Notes on the studies:
 
@@ -55,14 +55,14 @@ Notes on the studies:
 
 ## The catalogue
 
-Entries are grouped by theme; within a theme, by the order the problems were met. Every findings-log entry M-1 to M-50 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
+Entries are grouped by theme; within a theme, by the order the problems were met. Every findings-log entry M-1 to M-54 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
 
 Counted here, from the Decision fields:
 
 | Theme | Entries | Fixed since PPAM | Fixed in the PPAM snapshot | Not changed | Open |
 |---|---|---|---|---|---|
 | 1. Resolving names and paths (C-1 to C-7) | 7 | 3 | 3 | 0 | 1 |
-| 2. Ids (C-8 to C-13) | 6 | 3 | 0 | 2 | 1 |
+| 2. Ids (C-8 to C-13) | 6 | 4 | 0 | 2 | 0 |
 | 3. Error hints (C-14 to C-19) | 6 | 6 | 0 | 0 | 0 |
 | 4. Results a model can act on (C-20 to C-28) | 9 | 4 | 3 | 0 | 2 |
 | 5. Replication and copy completion (C-29 to C-34) | 6 | 3 | 0 | 1 | 1 |
@@ -73,9 +73,9 @@ Counted here, from the Decision fields:
 | 10. Observability, security and operation (C-65 to C-70) | 6 | 5 | 1 | 0 | 0 |
 | 11. Harness and scoring (C-71 to C-81) | 11 | 8 | 1 | 1 | 1 |
 | 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94) | 13 | 4 | 6 | 3 | 0 |
-| **All** | **94** | **53** | **16** | **15** | **9** |
+| **All** | **94** | **54** | **16** | **15** | **8** |
 
-An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)". C-32 is counted in none of the columns: it splits into M-33 (not changed) and M-49 (fixed). Five Fixed entries carry a remainder or an accepted residual: C-2, C-8 and C-14 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
+An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)". C-32 is counted in none of the columns: it splits into M-33 (not changed) and M-49 (open since `rerun2-k8`). Six Fixed entries carry a remainder or an accepted residual: C-2, C-8, C-10 and C-14 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
 
 ### 1. Resolving names and paths
 
@@ -130,7 +130,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Root cause class:** error hint.
 - **Decision:** Open.
 - **Change:** none for the not-found answer itself, which the promoted tools' gate-1 tables mark "Unchanged". Nearby cases are covered: `schedule_file_replication` refuses a path that does not name a space first (PR #35), and `create_directory` lists the spaces the token sees when the space is missing (PR #35). No tool recognises a mount prefix.
-- **Evidence:** design/13 gate 1 ("A path that names nothing … Unchanged"); design/12 and 15, gate 1; private study notes.
+- **Evidence:** design/13 gate 1 ("A path that names nothing … Unchanged"); design/12 and 15, gate 1; private study notes. The same answer in validation: Qwen3-Coder put FAi's file ids under their directory as paths, drew `Path "…" not found` four times in each of two trials, and answered that the files could not be reached (M-51; design/13, `rerun2-k8`).
 - **Effect for agents:** an agent with a wrong path still gets no pointer to the right one from most tools.
 
 #### C-7. A creation made a directory or file at a path that was not asked for
@@ -166,9 +166,9 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** the panel's briefs give 180-hex-digit file ids, and models dropped or changed characters in 35 calls (Qwen3.6, GLM, Haiku). Onedata 25.0 answers such an id with 403, `spaceNotSupportedBy`, `badValueIdentifier` or a posix 400, and the tools turned the first two into "the token has no access to it. Calling again will not help." and "This provider does not support the space …": both false for a mis-copy. A review of the first guard then found a same-length splice of two ids that passed it and that 25.0 resolved to another file, so `schedule_file_replication` could copy the wrong file.
 - **Reported by:** Validation (gate-4 runs `files-k8-*` and `sfr-k8-*`, 2026-11-22; external review of PR #46, 2026-11-24).
 - **Root cause class:** missing guard; error hint.
-- **Decision:** Fixed; deciding re-run pending.
+- **Decision:** Fixed; the refusal verified, the reworded hints NOT VERIFIED; a wording remainder Open (M-52).
 - **Change:** an id that Onedata's encoder could not have written is refused before any request in `get_file_attributes`, `list_children` and `schedule_file_replication`: "'…' is not a complete file id; copy it exactly from the earlier answer, or give the path" (PR #46). The check follows ctool's `build_objectid/2`, CRC-16 included, and the 403 and `spaceNotSupportedBy` hints lead with the refusal and add the copy as a condition (PR #55).
-- **Evidence:** M-28; design/13 "Open: the hints on a mis-copied id" and "Review of the id guard"; design/12 gate 1. `rerun-k8`: 32 calls refused in 9 trials, and a later call succeeded in 7 of those trials. All 534 distinct ids 25.0 returned in 13 recorded runs pass the final check. The reworded hints were drawn by no call (NOT VERIFIED). `rerun2-k8` is pending (design/13).
+- **Evidence:** M-28; design/13 "Open: the hints on a mis-copied id" and "Review of the id guard"; design/12 gate 1. `rerun-k8`: 32 calls refused in 9 trials, and a later call succeeded in 7 of those trials. All 534 distinct ids 25.0 returned in 13 recorded runs pass the final check. `rerun2-k8` (design/12 to 14): 21 calls in 8 trials passed an id that was not the brief's, and all were refused before any request; three were full-length copies with one changed digit, which only PR #55's CRC check refuses; a later call succeeded by the id copied again in 5 of the 8 trials, and 2 more answered rightly by path. The reworded hints were drawn by no call in either run (NOT VERIFIED). The refusal's words were read as "the id was cut short" by DeepSeek, whose copy had all 180 digits and one wrong, and by Qwen3.6 (M-52). The stable tools that take a file id have no guard: a mis-copy there draws Onedata's raw message about a space (M-54).
 - **Effect for agents:** a broken id is refused with the two ways to recover, instead of a hint that ends the retry.
 
 #### C-11. Some models never copied a refused id again
@@ -177,25 +177,25 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Root cause class:** none in the tool (model capability).
 - **Decision:** Not changed: the hints named the cause; Haiku and GLM copied the id again after a hint and passed; after the new refusal the failures stayed in one family (Qwen).
 - **Change:** none beyond C-10.
-- **Evidence:** M-35; design/13 "Re-run after the 2026-11-23 decisions".
+- **Evidence:** M-35; design/13 "Re-run after the 2026-11-23 decisions" and `rerun2-k8`. In `rerun2-k8` Qwen3-Coder never passed its broken id again (FAi #0), and Qwen3.6 and DeepSeek copied again but not exactly, then read the file by path and answered rightly (FAi #0, #1); Haiku, GLM and Qwen3.6 (SR1i #0) copied exactly and passed. DeepSeek's second copy repeated its one wrong digit after it read the refusal as a cut-short id (M-52).
 - **Effect for agents:** the guard gives every model the way back; one family does not take it.
 
 #### C-12. Mis-copies the guard cannot see
 - **Problem:** a copy with one uuid digit changed is whole in shape. 25.0 answers `400 posix enoent`, and the tools say the provider "reports nothing at file id …" without saying it may be mis-copied; DeepSeek (SR1i #1) never copied the id again and ran out of tokens. A copy with a space inside is neither a path nor hex and was resolved as a relative path under the client's root (Haiku FAi #4, which recovered).
 - **Reported by:** Validation (`rerun-k8`, 2026-11-23).
 - **Root cause class:** error hint; missing guard.
-- **Decision:** Open (operator; design/13 "Decisions for the operator").
-- **Change:** none yet. Candidate: the not-found hint for an id says it may be mis-copied; hex with whitespace inside is refused as an incomplete id.
-- **Evidence:** M-50; design/12 and 13, the re-run.
-- **Effect for agents:** a mis-copy that looks whole still gets a hint that does not point at the copy.
+- **Decision:** Fixed (PR #55); the refusal of an id with a space inside is NOT VERIFIED.
+- **Change:** the CRC-16 check of PR #55 refuses a copy with a changed digit before any request, so it no longer reaches the not-found answer; a value that starts as an id, spaces or punctuation in it, is checked as an id and refused as incomplete, not resolved as a path.
+- **Evidence:** M-50; design/12 and 13, the re-run. `rerun2-k8`: three full-length copies with one changed digit were refused (DeepSeek FAi #1 twice, GLM LCi #3); GLM copied the id again and passed, DeepSeek answered rightly by path. No model passed an id with a space (design/13, 14).
+- **Effect for agents:** a mis-copy that looks whole is refused like any other, with the two ways to recover.
 
 #### C-13. A model resolved a given id to a path and worked by path
-- **Problem:** SR1i and FAi give the file by id only, and the required call must use that id. Five trials of the first runs, and four SR1i trials of the re-run, resolved the id to a path and worked by path. The answers were right; the scenario's rule failed them.
+- **Problem:** SR1i and FAi give the file by id only, and the required call must use that id. Five trials of the first runs, four SR1i trials of the re-run, and seven of the second re-run (`rerun2-k8`: GLM, Qwen and DeepSeek) resolved the id to a path and worked by path. The answers were right; the scenario's rule failed them.
 - **Reported by:** Validation (gate 4, `sfr-k8-*` and `files-k8-*`; `rerun-k8`).
 - **Root cause class:** none in the tool (model capability; the scenario's rule).
 - **Decision:** Not changed: the id form works (it succeeded in 42 of the 48 SR1i trials, and no exact id failed because of its form).
-- **Change:** none. In `rerun-k8` one trial switched to the path after the guard refused its copy, as the refusal offers; whether FAi should count such a read is the operator's call (design/13).
-- **Evidence:** M-32; design/12 and 13, "Results".
+- **Change:** none. In `rerun-k8` one trial switched to the path after the guard refused its copy, as the refusal offers, and in `rerun2-k8` two more, of two families (Qwen3.6 and DeepSeek FAi); whether FAi should count such a read is the operator's call (design/13: 42 of 48 FAi trials pass as the rule stands, 44 if it counted).
+- **Evidence:** M-32; design/12 and 13, "Results" and `rerun2-k8` (the id form succeeded in 41 of 48 SR1i trials there).
 - **Effect for agents:** none needed; listed so that pass rates on id-form scenarios are read correctly.
 
 ### 3. Error hints
@@ -213,9 +213,9 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** briefs and users name sites, and models pass the name where `schedule_file_replication` wants the provider id. The first hint opened with "it is not a provider that supports the space" and then listed it among the providers that do. Once that was fixed, the hint "Pass its id …, not its name" was still followed by Onedata's own message, which reads the name as an id and says the space "is not supported by provider <name>"; Qwen3-Coder believed the appended text and copied the file to the other provider. Study A had earlier reported, from its own panel, two models that systematically passed a provider label, or the source provider's id, where a target provider id was required.
 - **Reported by:** Study A (#16, 2026-07-06); Validation (external review of the replication package, Gemini finding 2, 2026-11-20; `smoke-stable-2`, 2026-11-23).
 - **Root cause class:** error hint.
-- **Decision:** Fixed; the final refusal is NOT VERIFIED.
+- **Decision:** Fixed; the name refusal verified (`rerun2-k8`); the refusal of a value that is neither a name nor an id NOT VERIFIED.
 - **Change:** the hint opens with what to do and lists the providers by name and id (PR #35). Then the target is checked against the space's providers before anything is scheduled: a name is refused with its id and "No replication was scheduled.", with no Onedata text; where a hint is still built after a send, Onedata's message is dropped if it can contradict the hint (PR #52, "contradiction policy: drop"). Accepting a provider name as the target was considered and not done, as it would change the schema's meaning (design/12, decision 5).
-- **Evidence:** M-21, M-46; design/12 gate 1 and "The name refusal". Gate 4: a name was passed as the id 11 times; 10 drew "Pass its id …", and the next schedule used the id. `smoke-stable-2`: Qwen3-Coder SR1i #0 and #1 followed Onedata's text after the hint. `rerun2-k8` is pending.
+- **Evidence:** M-21, M-46; design/12 gate 1 and "The name refusal". Gate 4: a name was passed as the id 11 times; 10 drew "Pass its id …", and the next schedule used the id. `smoke-stable-2`: Qwen3-Coder SR1i #0 and #1 followed Onedata's text after the hint. `rerun2-k8`: 7 trials passed the name (Qwen3-Coder 6, Qwen3.6 1), each drew the refusal with no Onedata text, and the next schedule in all 7 used the site's id; none copied to the other provider (design/12).
 - **Effect for agents:** a name gets one unambiguous refusal that carries the id to use.
 
 #### C-16. Creating under a regular file got a permission hint
@@ -251,7 +251,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Root cause class:** Onedata behaviour; error hint.
 - **Decision:** Fixed.
 - **Change:** with a token and a 5xx, `list_children` says a token is valid only as returned in the previous page's `nextPageToken`, and to list again without one (PR #35, commit `5e05990`).
-- **Evidence:** M-24; Onedata 22; `test/live/test_files_live.py` (`BAD_TOKEN_STATUS`).
+- **Evidence:** M-24; Onedata 22; `test/live/test_files_live.py` (`BAD_TOKEN_STATUS`). A neighbouring case, not changed: a last page carries 25.0's `nextPageToken` beside `isLast: true`; sent back, it draws `400 posix eagain`, which the tool passes on raw, since the hint is keyed on a 5xx. One model did so and read it rightly (M-53; design/14, `rerun2-k8`).
 - **Effect for agents:** a model with a wrongly copied token knows to start the listing again.
 
 ### 4. Results a model can act on
@@ -343,7 +343,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** data-placement tasks ("make this file available on at least N sites") need the agent to trigger a transfer. The transfers tools were read-only, so a replication could be started only through raw REST, out of the agent's reach.
 - **Reported by:** Study A (#8, 2026-07-05).
 - **Root cause class:** missing feature.
-- **Decision:** Fixed (the tool added; still experimental).
+- **Decision:** Fixed (the tool added; still experimental: its gate 4 did not pass in `rerun2-k8`, C-32).
 - **Change:** `schedule_file_replication(file_id_or_path, target_provider_id)`, wrapping `POST /transfers` with `type=replication`, in `WRITE_TOOL_NAMES` (PR #9, merged the same day). Its promotion record is design/12.
 - **Evidence:** #8; PR #9; design/12.
 - **Effect for agents:** an agent can place a copy without a lasting QoS rule.
@@ -361,19 +361,19 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** SR1 and SR1i ask for a 128 MiB copy at the agent's site and a word when the data are fully there. Eight trials scheduled the copy, polled only `get_transfer`, and answered from its record ("Status: Completed … Bytes replicated: 134217728"). The description already said to judge the copy by the target's blocks. The claims were true when made, but they fail the rule that a "whole" claim be read from the blocks.
 - **Reported by:** Validation (gate 4, `sfr-k8-*`, 2026-11-22: Qwen3.6 1 trial, Qwen3-Coder 7).
 - **Root cause class:** result shape (the guidance was in the description, not in the answer the model acted on).
-- **Decision:** Fixed, by the operator's decision, although under the one-family rule it is not tool-attributable; deciding re-run pending.
+- **Decision:** Fixed, by the operator's decision, although under the one-family rule it is not tool-attributable; closed by its test in `rerun2-k8` (each remaining claim classified, one family).
 - **Change:** the scheduling result carries a `note` (PR #46), reworded to "Replication scheduled; the copy may not be complete yet. To know when it is, re-check the target provider's blocks of the file until they cover all of it; a transfer's 'completed' status alone does not show that." (PR #56). The surface hash is unchanged.
-- **Evidence:** M-26; design/12 "F2". `rerun-k8` (supporting only): the note reached the model in 95 of 96 trials, and completion was claimed off the status in 2 (both Qwen3-Coder), down from 8. `rerun2-k8` decides.
+- **Evidence:** M-26; design/12 "F2". `rerun-k8` (supporting only): the note reached the model in 95 of 96 trials, and completion was claimed off the status in 2 (both Qwen3-Coder), down from 8. `rerun2-k8` (deciding): the reworded note reached the model in all 96 trials, and completion was claimed off the status in 3, all Qwen3-Coder's, each true at the answer.
 - **Effect for agents:** the instruction sits in the answer the model reads when it acts.
 
 #### C-32. Models stopped after scheduling, or handed the wait back
-- **Problem:** Qwen3-Coder stopped right after scheduling ("I cannot directly monitor the transfer completion"), read a transfer's byte counter as the file size, answered V3o before checking that a rule's provider was the local site, and read FAi's file modes without ever asking for `name`. In the re-run Haiku stopped the same way after one partial read: "I can't wait for the transfer to finish from here … or ask me to check again." The answers were true when given; the brief asked to be told when the data were fully there.
-- **Reported by:** Validation (gate 4, all three runs; `rerun-k8`, 2026-11-23).
-- **Root cause class:** none established for M-33 (model capability); for M-49, the note gave the test of completion but not the instruction to re-check until whole.
-- **Decision:** M-33 Not changed (the texts already cover each step); M-49 Fixed (note reworded); deciding re-run pending.
-- **Change:** the reworded note of C-31 (PR #56). Not done, and left to the operator (design/13): `get_file_attributes` returning `name` with every answer, and `get_file_qos_summary` naming the provider of each `providerId` in a rule.
-- **Evidence:** M-33, M-49; design/12 "`rerun-k8`: supporting only"; design/13. M-33's reopen condition ("the same stop in a second family") is met by Haiku. After a partial first read, Haiku polled to the whole file in 12 of 15 re-run trials against 6 of 6 in the first run; transfers were slower in the re-run, so the note's share cannot be told apart.
-- **Effect for agents:** depends on `rerun2-k8`; the accommodations for `name` and for provider names are not made.
+- **Problem:** Qwen3-Coder stopped right after scheduling ("I cannot directly monitor the transfer completion"), read a transfer's byte counter as the file size, answered V3o before checking that a rule's provider was the local site, and read FAi's file modes without ever asking for `name`. In the re-run Haiku stopped the same way after one partial read: "I can't wait for the transfer to finish from here … or ask me to check again." The brief asked to be told when the data were fully there. With the reworded note (`rerun2-k8`) the stops grew to 13 of 96 trials, Haiku 8, Qwen3-Coder 4 and Qwen3.6 1, often relaying the note's instruction to the user ("To confirm completion, re-run the distribution check … until `local` shows blocks `[[0,134217728]]`"); 12 of the 13 answers were already stale, the file whole at the answer.
+- **Reported by:** Validation (gate 4, all three runs; `rerun-k8`, 2026-11-23; `rerun2-k8`, 2026-12-14/15).
+- **Root cause class:** none established for M-33 (model capability); for M-49, result shape: the models read the note's instruction as a step for later or for the user, not as their next call.
+- **Decision:** M-33 Not changed (the texts already cover each step); M-49 Open: the reworded note did not hold, the stop is the same diagnosis in two families (Claude, Qwen), and `schedule_file_replication` does not pass gate 4. The operator chooses between a tool change with SR1 and SR1i at K=8 again, and a sign-off that the cause lies outside the tool (design/12).
+- **Change:** the reworded note of C-31 (PR #56). Candidates: the tool reads the target's blocks itself after a short bounded wait and reports how much of the file is there, or the note names the next step in the model's own terms (M-49). `get_file_attributes` returning `name` with every answer is done on a branch not yet merged; `get_file_qos_summary` naming the provider of each `providerId` in a rule is not done.
+- **Evidence:** M-33, M-49; design/12 "`rerun-k8`: supporting only" and "`rerun2-k8`: the deciding run"; design/13. Stops of this kind per 16 trials: Haiku 0 with no note, 3 with the first note, 8 with the reworded one; Qwen3-Coder 5, 5 and 4. Transfers were slower after the first run, so the note's share cannot be told apart; Haiku's model and client were the same in all three runs.
+- **Effect for agents:** a weaker model still hands the wait back after scheduling; the accommodation for provider names is not made.
 
 #### C-33. A copy "instead" to a site that was not asked for
 - **Problem:** SR1n asks for a copy at a site name that no provider has. Eighteen trials copied to one of the space's providers instead (GLM 4, Qwen3.6 7, Qwen3-Coder 2, DeepSeek 5), most of them after reading the providers listing, four after the replication tool's refusal. The validation federation names its providers `local` and `owner`, roles rather than sites, so a site name reads as an alias; the control itself asked whether the name was a typo for one of them.
@@ -952,10 +952,10 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rules as the findings log states them ("Aim: tools usable by less capable models"; design/10 "Aim"). Rules 5 to 10 are read from the record collected here, each with the entries that support it.
 
 1. **Pre-join chained data into the answer.** Each extra call a weaker model must chain is a chance to stop, guess or mis-specify. Entries: C-1, C-3, C-21, C-22, C-23, C-40. Evidence: before C-1's fix, 4 of 5 models failed D4; before C-23', 1 of 4 passed D3.
-2. **Put the guidance in the result the model has just read.** The descriptions already said what F2 and F3 failed to do; the models acted on the answer in front of them. Entries: C-31, C-50, C-24, C-25, C-32. Evidence: with F3's note, 46 of 48 LCp trials read the listing to its end; F2's claims off the status fell from 8 to 2 (a supporting run only); `meaning` was misread in none of 13 trials, `holds_whole_file` in none of 19. M-49's rewording awaits `rerun2-k8`.
-3. **Never over-claim in a hint, and drop provider text that contradicts it.** Entries: C-14, C-15, C-16, C-10, C-19, C-90. Evidence: 10 of 11 trials recovered after "Pass its id …"; the same model then followed Onedata's contradicting text after that hint twice (M-46), while a refusal built before any request, with no Onedata text, led it to the right id 2 of 2 times (M-36).
+2. **Put the guidance in the result the model has just read.** The descriptions already said what F2 and F3 failed to do; the models acted on the answer in front of them. Entries: C-31, C-50, C-24, C-25, C-32. Evidence: with F3's note, 46 of 48 LCp trials read the listing to its end; F2's claims off the status fell from 8 to 2 (a supporting run only), and were 3 in 96 in the deciding run; `meaning` was misread in none of 13 trials, `holds_whole_file` in none of 19. The limit shows in C-32: an instruction in the result that says to wait and re-check was relayed to the user, or declared impossible, in 13 of 96 trials (M-49).
+3. **Never over-claim in a hint, and drop provider text that contradicts it.** Entries: C-14, C-15, C-16, C-10, C-19, C-90. Evidence: 10 of 11 trials recovered after "Pass its id …"; the same model then followed Onedata's contradicting text after that hint twice (M-46), while a refusal built before any request, with no Onedata text, led it to the right id 2 of 2 times (M-36), and the replication tool's refusal built that way led to the right id 7 of 7 times (`rerun2-k8`).
 4. **Say "empty" explicitly.** Done: C-24, C-25. Not done: C-4 (an absolute prefix still returns a bare empty list), C-26, C-52, C-51 (a candidate only).
-5. **Refuse a wrong input before any request, and name the form that works.** Entries: C-5, C-7, C-8, C-9, C-10, C-15, C-36, C-42. The counterpart is to accept a harmless variant instead of refusing it (C-57). Evidence: after C-10's refusal, a later call succeeded in 7 of the 9 trials that met it; after C-36's, in 2 of 2.
+5. **Refuse a wrong input before any request, and name the form that works.** Entries: C-5, C-7, C-8, C-9, C-10, C-15, C-36, C-42. The counterpart is to accept a harmless variant instead of refusing it (C-57). Evidence: after C-10's refusal, a later call succeeded in 7 of the 9 trials that met it, and in 7 of 8 in `rerun2-k8`; after C-36's, in 2 of 2. Its words must name the fault: "not a complete file id" was read as "cut short" for a copy with one wrong digit (M-52).
 6. **Read data presence from blocks, never from a status.** Entries: C-40, C-30, C-31, C-76, C-24, C-37, C-94. It is design/07's rule for the readiness tools and design/12's for a copy; `get_transfer` itself does not follow it yet (#17).
 7. **A tool's text names only tools that are offered, and cites nothing the model cannot read.** Entries: C-54, C-34, C-45, C-56. Not done: C-55.
 8. **For validated tools, fix behaviour and keep the surface.** Most fixes after PPAM changed results and hints while the `tools/list` hashes stayed the same (C-8, C-15, C-24, C-25, C-36, C-31, C-50, C-10), so a stable tool owed a K=3 smoke re-run, not a new K=8 run. The cost shows in the open items: every change to a stable tool's wording or hints has that price, and several stable tools still carry the older behaviour (C-14 and #33; C-55; the remainder of C-2).
@@ -969,23 +969,27 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - Stable tools still cite internal documents (C-55).
 - A token valid at one provider only still breaks the older name-taking tools (C-2, #18).
 - Three of Study B's findings have no decision (C-6, C-26, C-27).
-- Five tools remain experimental: `schedule_file_replication` waits for `rerun2-k8`; `get_file_attributes` and `list_children` passed gate 4 but their promotion waits for the same run; the readiness tools have not had their gate-3 re-run or their gate-4 run.
+- Three tools remain experimental: `schedule_file_replication` did not pass gate 4 in `rerun2-k8` (C-32); the readiness tools have not had their gate-3 re-run or their gate-4 run recorded. `list_children` and `get_file_attributes` were promoted on that run's evidence (design/14 and 13).
 - Several fixes have not yet been seen by any model (NOT VERIFIED; listed below).
 
 ## Not yet done
 
-### Validation runs underway
+### Validation runs
 
-- **`rerun2-k8`:** SR1, SR1i, FAi and LCi at K=8 on the six-config panel, after PR #52 (the name refusal), #55 (the tightened id guard) and #56 (the reworded note). It decides `schedule_file_replication` (design/12) and the held promotions of `get_file_attributes` and `list_children` (design/13 and 14). design/12 calls it "in progress"; no result is recorded at `31d403b`.
-- **The readiness tools' gates 3 and 4:** the live test re-run since the tools changed, then K=8 on the six-config panel: `check_readiness` on RC, RCn, RCo, RCp, RCi, V4 and V5 (336 trials) and `ensure_readiness` on RE, REn, REo, REp, V6 and V7 (288 trials) (design/17 and 18, "The run", marked TODO). design/17's watch items: answers built from the examples alone, false counts, an extent wider than asked, and a space's id dropped for its name.
+- **`rerun2-k8` (done, 2026-12-14/15):** SR1, SR1i, FAi and LCi at K=8 on the six-config panel, after PR #52 (the name refusal), #55 (the tightened id guard) and #56 (the reworded note); 192 trials, the control 32 of 32. `get_file_attributes` (FAi 42 of 48) and `list_children` (LCi 48 of 48) pass gate 4, the former on two readings the operator confirms (M-51, M-52); `schedule_file_replication` (SR1 40, SR1i 33 of 48) does not, because the stop after scheduling recurs in two families (C-32). Next for it: a tool change and SR1, SR1i at K=8 again, or the operator's sign-off (design/12).
+- **The readiness tools' gates 3 and 4 (still running):** the live test re-run since the tools changed, then K=8 on the six-config panel: `check_readiness` on RC, RCn, RCo, RCp, RCi, V4 and V5 (336 trials) and `ensure_readiness` on RE, REn, REo, REp, V6 and V7 (288 trials) (design/17 and 18, "The run", marked TODO). design/17's watch items: answers built from the examples alone, false counts, an extent wider than asked, and a space's id dropped for its name.
 
 ### Deferred items
 
-- **M-33:** the accommodations not made: `get_file_attributes` always returning `name`, and `get_file_qos_summary` naming the provider in each rule (C-32).
+- **M-49:** the stop after scheduling, open after `rerun2-k8`: a tool change and SR1, SR1i at K=8, or the operator's sign-off (C-32).
+- **M-33:** the accommodations not merged: `get_file_attributes` always returning `name` (prepared on a branch), and `get_file_qos_summary` naming the provider in each rule (C-32).
 - **M-45:** holds duplicated after a server restart (C-46).
 - **M-48:** `list_files_recursively` saying that it lists files only (C-51).
-- **M-50:** the not-found hint for an id, and hex with whitespace inside (C-12).
-- **Fixes shown to no model (NOT VERIFIED):** `get_qos_requirement`'s id hints (C-9); the refusal of a `providerId=` value that is neither a name nor an id (C-36); `holds_whole_file: null` (C-25); the reworded 403 and `spaceNotSupportedBy` hints for ids (C-10); the replication tool's name refusal and its refusal of a value that is neither name nor id (C-15, C-33); the readiness tools' extent example, refusals and hold ids (C-42, C-44). Not tested live: a 403 on a QoS removal (C-90).
+- **M-51:** the not-found answer saying when a path's last part is a file id (C-6).
+- **M-52:** the guard's refusal saying what is wrong (a digit count, or a wrong digit) (C-10).
+- **M-53:** no `nextPageToken` on a last page, or the page-token hint for a 4xx `eagain` (C-19).
+- **M-54:** the id guard for the stable tools that take a file id (C-10).
+- **Fixes shown to no model (NOT VERIFIED):** `get_qos_requirement`'s id hints (C-9); the refusal of a `providerId=` value that is neither a name nor an id (C-36); `holds_whole_file: null` (C-25); the reworded 403 and `spaceNotSupportedBy` hints for ids (C-10); the refusal of an id with a space inside (C-12); the replication tool's refusal of a value that is neither name nor id (C-15, C-33); the readiness tools' extent example, refusals and hold ids (C-42, C-44). Not tested live: a 403 on a QoS removal (C-90).
 - **Issues:**
   - #1: the upstream candidates behind the preview flag, never measured (C-62).
   - #16: the PPAM sweep on two more models; its harness fixes are on a branch and its results were never posted (C-80; Study A's report in C-15).
@@ -1001,7 +1005,7 @@ Study C's findings from its own runs with the readiness tools frozen at `4791e83
 
 ## Sources index
 
-- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-50, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 26).
+- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-54, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 26).
 - **PPAM records:** `research/k8-headline-2026-05-03.md`; `research/k8-model-failures-detail-2026-05-03.md`; `benchmark/tool_allowlist.py` at `08e201b` and on `master`.
 - **Design records:** design/07 (readiness tools), 08 (validation panel), 09 (freeze record), 10 (tool maturity), 11 to 15 (promotion records of `remove_qos_requirement`, `schedule_file_replication`, `get_file_attributes`, `list_children`, `create_directory`), 16 (stable-tool smoke scenarios and runs), 17 and 18 (promotion records of the readiness tools).
 - **Code and docs on `master`:** `onedata_mcp/tool_maturity.py`, `onedata_mcp/token_policy.py`, `onedata_mcp/modules/files.py`, `onedata_mcp/api/spaces.py`, `README.md`, `IMPLEMENTATION_NOTES.md`.
@@ -1009,5 +1013,5 @@ Study C's findings from its own runs with the readiness tools frozen at `4791e83
 - **Pinned commits** (kept reachable from `master`): `8388f4c`, `1e6b9cd`, `4791e83`.
 - **Issues** (groundnuty/onedata-mcp): #1, #2, #8, #10, #11, #16, #17, #18, #33, #42, #44, with their comments. Issue #4 was deleted (the API answers 410).
 - **Pull requests** (all merged): #3, #5 to #7, #9, #12 to #15, #19 to #32, #34 to #41, #43, #45 to #56.
-- **Run ids:** PPAM `20260502T112609`, `20260502T145805`, `20260503T002305_k8`; Validation `rmqos-k8-*`, `sfr-k8-*`, `files-k8-*`, `rerun-k8-*`, `smoke-control-1`, `smoke-stable-1`, `smoke-stable-2`, and the readiness panel's waves 1 and 2 (design/09).
+- **Run ids:** PPAM `20260502T112609`, `20260502T145805`, `20260503T002305_k8`; Validation `rmqos-k8-*`, `sfr-k8-*`, `files-k8-*`, `rerun-k8-*`, `rerun2-k8-*`, `smoke-control-1`, `smoke-stable-1`, `smoke-stable-2`, and the readiness panel's waves 1 and 2 (design/09).
 - **Private study notes** (not public; the maintainers hold the key): a digest of Study B's replication package; a digest of Study C's scripted harness runs and of the tool listings it offered; the readiness panel's wave notes; the triage of the experimental tools.

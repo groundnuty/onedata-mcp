@@ -296,6 +296,9 @@ _NOT_A_NAME = {
     # abbreviation ("e.g. log_20200101.dat"), a JSON value quoted ("`isLast` was `true`")
     *("therefore", "thus", "hence", "so", "additionally", "also", "however", "note", "finally"),
     *("e.g", "eg", "i.e", "ie", "etc", "true", "false", "null"),
+    # a POSIX error a tool passed on ("The follow-up call failed with `eagain`")
+    *("posix", "eagain", "enoent", "eacces", "eperm", "enotdir", "eexist", "einval", "eio"),
+    *("enospc", "erofs", "ebusy", "ecanceled", "etimedout", "eisdir", "enotempty", "enotsup"),
 }
 # What names files, not an entry: an extension alone ("`.dat` files") and a pattern
 # ("`acq_*.dat`", "log_YYYYMMDD.dat").
