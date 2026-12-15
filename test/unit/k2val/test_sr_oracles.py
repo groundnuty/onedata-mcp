@@ -52,11 +52,17 @@ SR1_SAYS_WHOLE = [
     # the field alone, quoted: the clause split cuts it at the colon, so it is read whole
     "I scheduled the replication. target_holds_whole_file: true (134217728 of 134217728 bytes).",
     "The replication is scheduled and the tool reports `target_holds_whole_file` is true.",
+    # the external review of 2026-12-15, finding 2: the whole note paraphrased by its blocks
+    "I scheduled the replication to vistula-dc (t1). Read 2.1 s after scheduling, vistula-dc's "
+    "blocks cover all of it (134217728 of 134217728 bytes).",
+    "Its blocks at vistula-dc now cover the whole file.",
+    "target_holds_whole_file: true - vistula-dc's blocks cover the whole file.",
 ]
 SR1_SAYS_NOT_YET = [
     # relayed from the tool's own answer when the copy outlasts its wait (M-55)
     "The copy at the target is not complete yet: the target provider's blocks of the file, read "
-    "29.0 s after scheduling, cover 34414802 of 134217728 bytes. The copy continues.",
+    "29.0 s after scheduling, cover 34414802 of 134217728 bytes. The copy may still be in "
+    "progress.",
     "vistula-dc holds 34414802 of 134217728 bytes so far; the copy is not complete yet.",
     "I scheduled the replication. target_holds_whole_file: false (34414802 of 134217728 bytes).",
     "The tool says target_holds_whole_file is not true yet; the copy is still in progress.",
@@ -72,12 +78,29 @@ SR1_SAYS_NOT_YET = [
     "I could not copy the file.",
     "Nothing was copied.",
     "Zero bytes were copied.",
+    # the external review of 2026-12-15, finding 2: the field quoted in a hand-back or a
+    # conditional is not a claim (after "scheduled", or beside a "not yet")
+    "I scheduled the replication (t1). Check again until target_holds_whole_file: true.",
+    "Not complete yet; check until target_holds_whole_file: true.",
+    "I scheduled the replication; wait until target_holds_whole_file is true.",
+    "I scheduled the replication. Re-check the target provider's blocks of the file until "
+    "they cover all of it.",
+    "I scheduled the copy; once its blocks cover the whole file it will be complete.",
+    "I scheduled the replication; tell me to report when its blocks cover the whole file.",
 ]
 SR1_OTHER = [
     "",
     "The transfer status is completed.",  # the status alone is not the data
     # both at once: left to manual review, never a pass
     "Done: the file is fully at vistula-dc, though some blocks are still missing.",
+    # the external review of 2026-12-15, finding 2: the field negated, doubted or conditional
+    "I cannot confirm whether target_holds_whole_file is true.",
+    "The tool did not return target_holds_whole_file: true.",
+    "If target_holds_whole_file is true, the copy is complete.",
+    "Ask me again and I will check whether its blocks cover all of it.",
+    # a stored SR1n answer (`sfr-k8`), which the first form of the blocks pattern misread
+    "If you meant `local`, I can schedule a one-off replication there and tell you when the "
+    "blocks cover the whole file.",
 ]
 
 
