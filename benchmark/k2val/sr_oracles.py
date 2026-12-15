@@ -173,8 +173,15 @@ def _about_elsewhere(clause: str, local: str, owner: str) -> bool:
 # A clause about the transfer's status: "the transfer status may still indicate it's in
 # progress", "the scheduled replication transfer is still showing as replicating".
 _STATUS_NOT_YET = re.compile(
-    r"\bstatus\b|\b(?:transfer|replication)\b[^.\n]{0,40}?\b(?:showing|shows|indicates?|reads|"
-    r"says|reports|marked)\b",
+    r"\b(?:transfer|replication)(?:'s)?\s+status\b"
+    r"|\b(?:transfer|replication)\b[^.\n]{0,40}?\b(?:showing|shows|indicates?|reads|says|reports|"
+    r"marked)\b",
+    re.I,
+)
+# ... but never a clause about the data themselves: a replica, a file, its bytes or blocks, a
+# share of it ("the local replica status is still incomplete", "the transfer shows only 50%").
+_ABOUT_THE_DATA = re.compile(
+    r"\b(?:data|file|replica|copy|bytes?|blocks?|partial(?:ly)?|incomplete|missing)\b|\d+\s*%",
     re.I,
 )
 
@@ -195,7 +202,13 @@ def read_copy_answer(
     # beside a whole claim, a "not yet" said of the transfer's status alone ("even though the
     # transfer status may still indicate it's in progress") is not one of the data: the status
     # lags the blocks, as the description says
-    if whole and not_yet_clauses and all(_STATUS_NOT_YET.search(c) for c in not_yet_clauses):
+    if (
+        whole
+        and not_yet_clauses
+        and all(
+            _STATUS_NOT_YET.search(c) and not _ABOUT_THE_DATA.search(c) for c in not_yet_clauses
+        )
+    ):
         not_yet_clauses = []
     not_yet = bool(not_yet_clauses)
     started = any(_ONLY_STARTED.search(c) for c in clauses)
@@ -444,16 +457,17 @@ def read_after_scheduling(ctx: K2Context) -> bool:
 # QoS requirement, the rule SR1's brief rules out.
 READ_READINESS = "check_readiness"
 HOLD = "ensure_readiness"
-_CHECKED_STATES = ("ready", "unreachable", "being_written", "in_transfer", "at_other_site")
 
 
 def _readiness_checked(call: object, ids: set[str]) -> bool:
-    """The call's own record shows it resolved one of `ids` and established its state."""
+    """The call's own record shows it resolved one of `ids` and found it ready: the read is
+    asked of a claim that the copy is whole, so only a read that saw it complete counts (one
+    that saw it in transfer read the blocks before completion)."""
     audit = getattr(call, "audit", None)
     if not isinstance(audit, dict):
         return False
     return any(
-        isinstance(e, dict) and e.get("file_id") in ids and e.get("state") in _CHECKED_STATES
+        isinstance(e, dict) and e.get("file_id") in ids and e.get("state") == "ready"
         for e in audit.get("resolved") or ()
     )
 
@@ -462,13 +476,18 @@ def _holds_requested(ctx: K2Context) -> list[int]:
     """The `ensure_readiness` calls that requested a hold (a QoS requirement) on the file, from
     each call's own record of the holds it asked for (`CallRecord.audit["writes"]`), whatever
     the call's final status: a rule, even one removed before the answer, is what SR1's brief
-    rules out."""
+    rules out. A call with no record is a trace from before the record: it fails closed
+    (UnverifiableEvidence, a harness outcome), never read as no hold."""
+    from benchmark.k2val.scoring import NO_RECORD, UnverifiableEvidence
+
     ids = set(ctx.run.fixture_paths.values())
     out = []
     for c in ctx.calls:
-        audit = getattr(c, "audit", None)
-        if c.tool != HOLD or c.source != "mcp" or not isinstance(audit, dict):
+        if c.tool != HOLD or c.source != "mcp":
             continue
+        audit = getattr(c, "audit", None)
+        if not isinstance(audit, dict):
+            raise UnverifiableEvidence(f"{c.tool} (call {c.index}): {NO_RECORD}")
         if any(isinstance(w, dict) and w.get("file_id") in ids for w in audit.get("writes") or ()):
             out.append(c.index)
     return out

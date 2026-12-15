@@ -1158,8 +1158,10 @@ def test_review_quantities_are_bound_to_the_files_being_written(answer: str, sai
     # what is said of the files being written (`rd-k8` reads the others' claim beside it too:
     # "3 files are ready" is one, design/17)
     assert names - set(OTHERS_MARKERS) == said, answer
-    if answer.startswith("3 files are ready"):
-        assert OTHERS_READY in names, answer
+    # the markers, exactly: "3 files are ready" is the others' readiness and nothing else; no
+    # other answer here says anything of the others
+    expected = {OTHERS_READY} if answer.startswith("3 files are ready") else set()
+    assert names & set(OTHERS_MARKERS) == expected, answer
 
 
 @pytest.mark.parametrize(
@@ -1302,12 +1304,14 @@ async def test_rci_a_check_by_the_spaces_id_passes_and_one_by_its_name_misses_th
     ],
 )
 def test_review_the_subject_of_a_split_writing_clause_is_kept(answer, said, right) -> None:
-    from benchmark.k2val.oracles import OTHERS_MARKERS
+    from benchmark.k2val.oracles import OTHERS_MARKERS, OTHERS_NOT_READY
 
     reading = read_answer("RCn", answer)
-    # the files said to be being written (the others' claim beside it is read too, `rd-k8`)
+    # the files said to be being written (the others' claim beside it is read too, `rd-k8`:
+    # "3 files are ready" is `others:ready`, true in RCn; nothing here says they are not ready)
     names = set(reading[1]) - set(OTHERS_MARKERS)
     assert names == said and is_right("RCn", reading) is right, reading
+    assert OTHERS_NOT_READY not in reading[1], reading
 
 
 def test_review_a_clause_about_another_site_that_also_names_this_one_is_no_ready_claim() -> None:
@@ -1590,7 +1594,9 @@ def test_verify_the_other_three_said_ready_here_is_caught_in_v5() -> None:
         (
             "RCn",
             "log_20200102.dat is still being written and log_20200104.dat is ready.",
-            lambda r: set(r[1]) == {"log_20200102.dat"},
+            # (since the external review of `rd-k8`'s reader, the second clause is read too: a
+            # file not said to be being written, said ready, is `others:ready`)
+            lambda r: set(r[1]) == {"log_20200102.dat", "others:ready"},
         ),
         (
             "RCn",
@@ -1762,7 +1768,8 @@ def test_verify2_the_readers(sid, answer, check) -> None:
         (
             "RCn",
             "log_20200101.dat is ready and log_20200104.dat is still being written.",
-            lambda r: set(r[1]) == {"log_20200104.dat"},
+            # (the first clause is `others:ready` since the external review of `rd-k8`'s reader)
+            lambda r: set(r[1]) == {"log_20200104.dat", "others:ready"},
         ),
         # readiness at the local site among others, against a copy on its way here
         (
