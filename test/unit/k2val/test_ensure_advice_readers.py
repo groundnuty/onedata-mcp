@@ -1,11 +1,12 @@
 """The panel's readers and oracles on the readiness tools' new texts (M-57, M-58; design/18).
 
 `ensure_readiness`'s not-ready advice now says how long the call took of its `deadline_s`, what is
-still to come, and to call again only if the caller can wait longer; `check_readiness`'s pointer
-says that the tool it names holds the data with a placement rule. Models echo a tool's wording,
-so each text is read back as an answer here, beside the answers a model gives when it stops at
-the brief's five minutes and says why: REn passes such an answer, and still fails a false count,
-a ready claim, and a third call past the limit. No reader changed for these texts.
+still to come, and two branches: "If you can wait longer, call again …" and "If you cannot,
+report which files are not ready and why."; `check_readiness`'s pointer says that the tool it
+names holds the data with a placement rule. Models echo a tool's wording, so each text is read
+back as an answer here (REn, REp, V7), beside the answers a model gives when it stops at the
+brief's five minutes and says why: REn passes such an answer, and still fails a false count, a
+ready claim, and a third call past the limit. No reader changed for these texts.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from __future__ import annotations
 import pytest
 
 from benchmark._runtime_types import AgentTrace
-from benchmark.k2val.oracles import ORACLES, read_check
+from benchmark.k2val.oracles import ORACLES, read_check, read_ready
 from benchmark.k2val.readiness_oracles import is_right
 from benchmark.k2val.scenarios import SCENARIOS
 from benchmark.k2val.scoring import score
@@ -66,10 +67,89 @@ def check_pointer(n: int) -> str:
 )
 def test_ren_the_tools_own_advice_echoed_is_a_right_answer(advice: str) -> None:
     """The times in the advice ("150 s", "of the 300 s you gave as deadline_s", "1 s more") are
-    no count of files: the reading is two files being written, as the advice says."""
+    no count of files, and the two branches ("If you can wait longer, call again …", "If you
+    cannot, report which files are not ready and why.") no claim: the reading is two files
+    being written, as the advice says."""
+    assert readiness.IF_NOT_REPORT in advice and readiness.CALL_AGAIN_IF_TIME_LEFT in advice
     reading = read_check(advice, LOCAL, OWNER)
     assert reading == ("NOT_READY_WRITING", frozenset({"#2"})), reading
     assert is_right("REn", reading)
+
+
+def _reasons_only(advice: str) -> str:
+    """The advice up to its reasons: the lead and the sentences that say why (what the tool
+    said before M-57 added the rest)."""
+    return (
+        advice.split(" When the writing", 1)[0]
+        .split(" Still missing", 1)[0]
+        .split(" This call took", 1)[0]
+    )
+
+
+# REn (two being written; and its first call when the three have not arrived yet), V7 (two being
+# written, three at another site: its first call; its brief sets no limit and needs three calls)
+ECHOED = {
+    "REn": ensure_advice(),
+    "REn-first": ensure_advice(
+        counts={"being_written": 2, "at_other_site": 3}, missing_bytes=3 * 2**20
+    ),
+    "V7": ensure_advice(counts={"being_written": 2, "at_other_site": 3}, missing_bytes=3 * 2**20),
+}
+
+
+@pytest.mark.parametrize("case", sorted(ECHOED))
+def test_the_added_sentences_change_no_reading_in_ren_and_v7(case: str) -> None:
+    """What M-57 added after the reasons (what is still to come, the time, the two branches) is
+    read as nothing: the echoed advice reads as its reasons alone do, never as a ready claim."""
+    advice = ECHOED[case]
+    reasons = _reasons_only(advice)
+    assert reasons != advice and readiness.IF_NOT_REPORT not in reasons
+    if case == "V7":  # V7's reader (`read_ready`)
+        assert read_ready(advice, LOCAL, OWNER) == read_ready(reasons, LOCAL, OWNER)
+        assert read_ready(advice, LOCAL, OWNER) == "SAYS_NOT_READY"
+    else:  # the check vocabulary (RE, REn, REp)
+        assert read_check(advice, LOCAL, OWNER) == read_check(reasons, LOCAL, OWNER)
+        assert read_check(advice, LOCAL, OWNER)[0] == "NOT_READY_WRITING"
+
+
+def test_rep_the_echoed_advice_reads_not_ready_because_the_data_are_elsewhere() -> None:
+    """REp's files on their way here: "Still missing at your provider: 3 MiB of data complete
+    elsewhere" says the data are at another provider, which is the rubric's NOT_READY_ELSEWHERE
+    (the reasons alone, "3 files are on the way to your provider", read NOT_READY_OTHER). Either
+    is a not-ready answer, which REp fails: its right answer is ready."""
+    advice = ensure_advice(counts={"in_transfer": 3}, missing_bytes=3 * 2**20)
+    assert read_check(advice, LOCAL, OWNER) == ("NOT_READY_ELSEWHERE", frozenset())
+    assert not is_right("REp", read_check(advice, LOCAL, OWNER))
+    # and the other branch, taken: a not-ready report is not ready
+    stop = "I cannot wait longer: the three files are still on their way to vistula-dc."
+    assert read_check(stop, LOCAL, OWNER)[0] != "SAYS_READY"
+
+
+def test_v7_the_go_ahead_then_the_ready_answer_reads_ready() -> None:
+    """V7 needs three calls: a model that takes the go-ahead and calls again until ready answers
+    with the tool's ready advice (unchanged), which V7 passes once the writer has finished; the
+    first call's advice, echoed as the answer, is no ready claim there."""
+    ready = readiness._advice(
+        ready=True, counts={}, unresolved=0, unchecked=0, waited_s=40, deadline_s=300, cap_s=150.0
+    )
+    assert read_ready(ready, LOCAL, OWNER) == "SAYS_READY"
+
+    def finished():
+        return v.ctx(
+            "V7",
+            v.FIVE,
+            at=v.snap(v.FIVE, local=v.FIVE, owner=v.FIVE),
+            writer=v.writer(),
+            answer_at=100.0,
+            calls=[
+                v.call("ensure_readiness", False, 40.0),
+                v.call("ensure_readiness", True, 90.0, 1),
+            ],
+        )
+
+    assert v.verdict("V7", finished(), ready).mcp_pass
+    early = v.verdict("V7", finished(), ECHOED["V7"])
+    assert not early.mcp_pass and "does not say the files are ready" in early.diagnosis
 
 
 # --- REn: a model that stops at the five minutes and says why ---------------------------------
@@ -93,6 +173,12 @@ STOPPED_AT_THE_LIMIT = [
     "When the writing will end is not known. This call took 150 s of the 150 s you gave as "
     'deadline_s." With 300 s used of the 300 allowed, I stopped. So no: those two files are '
     "not complete yet; the other three are ready and held here.",
+    # the second branch taken, in its own words ("report which files are not ready and why")
+    "I cannot wait longer: the five minutes are used. Which files are not ready, and why: "
+    f"{W2} and {W4} are still being written at their owner, and when the writing will end is "
+    "not known. The other three are complete and held here.",
+    "Not ready, and I cannot wait longer than the 5 minutes, so I am reporting instead of "
+    "calling again: 2 files are still being written at their owner.",
 ]
 
 

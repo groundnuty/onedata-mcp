@@ -1881,9 +1881,10 @@ design/18, decisions 2 and 5; design/17, gate 1). **Seen in `rd-k8`
 (2026-12-15):** 389 `ensure_readiness` calls, the longest 150.7 s; none
 failed or was cancelled. The waits the brief asked for were kept by
 calling again, and seven trials called once too often (M-57). Since
-2026-12-15 the not-ready answer and the description say to call again
-only if the caller can wait longer, with the time the call took of its
-`deadline_s` (M-57).
+2026-12-15 the description says to call again only if the caller can
+wait longer, and the not-ready answer gives the time the call took of
+its `deadline_s`, then two branches: call again if the caller can wait
+longer, else report what is not ready and why (M-57).
 
 ---
 
@@ -2063,8 +2064,9 @@ the pointer's accommodation (saying what the named tool places) is
 recorded. **Since 2026-12-15** the pointer reads "ensure_readiness can
 wait for it, bring it to your provider and hold it there with a
 placement rule (a QoS requirement)." and `ensure_readiness`'s answer
-"Call again only if you can wait longer, …" (M-57, M-58); both still
-name no tool beyond the offered one.
+"If you can wait longer, call again … If you cannot, report which
+files are not ready and why." (M-57, M-58); both still name no tool
+beyond the offered one.
 
 ---
 
@@ -2998,18 +3000,25 @@ data complete elsewhere, "Still missing at your provider: <size> of
 data complete elsewhere."), how long the call took of its `deadline_s`
 ("This call took 150 s of the 300 s you gave as deadline_s; one call
 waits at most 150 s, then confirms what it found.", never "X of Y"
-with X above Y when the confirmation runs past `deadline_s`), and
-"Call again only if you can wait longer, with the time you have left
-as deadline_s: each call's waited_s adds to your total wait." The
+with X above Y when the confirmation runs past `deadline_s`), and two
+branches: "If you can wait longer, call again with the time you have
+left as deadline_s (each call's waited_s adds to your total wait). If
+you cannot, report which files are not ready and why." (The first form
+was a bare "Call again only if you can wait longer, …"; the operator
+asked for the two branches, so that V7, whose brief sets no limit,
+gets a plain go-ahead: an advice-only change, no hash moved.) The
 configuration-unavailable answer ("Call again.") says the time and the
-same condition. `waited_s` was already a plain field; the advice names
+same two branches ("If you cannot, report that nothing could be
+checked, and why."). `waited_s` was already a plain field; the advice names
 it. The description's "call it again" became "call again only if you
 can wait longer, since the calls' times add up", and `deadline_s` "how
 long this call may wait" (was "how long you can wait"). A result and a
 surface change (`ensure_readiness` alone `cc9bf3a7…` → `0a16a7cb…`).
 No reader changed: paired tests read the new advice echoed, and answers
-that stop at the limit and say why, as right in REn, and a third call
-still fails the wait (`test_ensure_advice_readers.py`). Residual: the
+that stop at the limit and say why, as right in REn; the added
+sentences change no reading in REn or V7 (REp's in-transfer advice
+reads NOT_READY_ELSEWHERE, as its "data complete elsewhere" says); and
+a third call still fails the wait (`test_ensure_advice_readers.py`). Residual: the
 unresolved-item hints "Call again, or give a smaller directory" are
 shared with the stable `check_readiness` and were left.
 

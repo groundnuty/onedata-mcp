@@ -107,13 +107,18 @@ ENSURE_POINTER = (
     "ensure_readiness can wait for {them}, bring {them} to your provider and hold {them} there "
     "with a placement rule (a QoS requirement)."
 )
-# The end of an ensure answer that speaks of calling again (M-57). Never "call again to keep
-# waiting" alone: models followed that past a limit on their total wait, which the tool cannot
-# know. Each call's `waited_s` is a plain field, so a caller can keep the total.
+# The end of an ensure answer that speaks of calling again (M-57): two branches, the caller's to
+# choose. Never "call again to keep waiting" alone: models followed that past a limit on their
+# total wait, which the tool cannot know. Nor a bare condition: a caller with no limit (V7's
+# brief sets none) needs a plain go-ahead. Each call's `waited_s` is a plain field, so a caller
+# can keep the total.
 CALL_AGAIN_IF_TIME_LEFT = (
-    "Call again only if you can wait longer, with the time you have left as deadline_s: each "
-    "call's waited_s adds to your total wait."
+    "If you can wait longer, call again with the time you have left as deadline_s (each call's "
+    "waited_s adds to your total wait)."
 )
+IF_NOT_REPORT = "If you cannot, report which files are not ready and why."
+# The configuration-unavailable answer checked no file, so its second branch says that.
+IF_NOT_REPORT_UNCHECKED = "If you cannot, report that nothing could be checked, and why."
 
 # The fixed expression form is the tag that marks this tool's placement rules.
 HOLD_EXPRESSION = "providerId={provider_id} & anyStorage"
@@ -1761,8 +1766,9 @@ def _advice(
     (`ensure_offered`), for files whose reason ensure_readiness can act on.
 
     Where ensure's data could still come by waiting, it says what is still to come, how long
-    this call took of its `deadline_s` (given `deadline_s` and the cap), and to call again only
-    if the caller can wait longer (M-57): never an unconditional "call again to keep waiting".
+    this call took of its `deadline_s` (given `deadline_s` and the cap), and two branches: call
+    again if the caller can wait longer, else report what is not ready and why (M-57); never an
+    unconditional "call again to keep waiting".
 
     Never advice on what the agent does with the data.
     """
@@ -1801,7 +1807,7 @@ def _advice(
         sentences.extend(_still_to_come(counts, missing_bytes))
         if waited_s is not None and deadline_s is not None and cap_s is not None:
             sentences.append(_time_used(waited_s, deadline_s, cap_s))
-        sentences.append(CALL_AGAIN_IF_TIME_LEFT)
+        sentences.extend((CALL_AGAIN_IF_TIME_LEFT, IF_NOT_REPORT))
     elif ensure_offered and waitable:
         sentences.append(ENSURE_POINTER.format(them="it" if waitable == 1 else "them"))
     lead = f"Not ready after {waited_s} s:" if ensure else "Not ready:"
@@ -1981,8 +1987,8 @@ def _config_unavailable(
     waited_s: int | None = None, deadline_s: int | None = None, cap_s: float | None = None
 ) -> dict[str, Any]:
     """The answer when the provider's own id could not be read in time: nothing was checked.
-    ensure's says how long the call took of its `deadline_s`, and to call again only if the
-    caller can wait longer (M-57)."""
+    ensure's says how long the call took of its `deadline_s`, then the same two branches: call
+    again if the caller can wait longer, else report that nothing could be checked (M-57)."""
     answer: dict[str, Any] = {"ready": False}
     if waited_s is not None:
         answer["data_ready"] = False
@@ -1999,7 +2005,7 @@ def _config_unavailable(
     ]
     if deadline_s is not None and cap_s is not None:
         sentences.append(_time_used(waited_s, deadline_s, cap_s))
-    sentences.append(CALL_AGAIN_IF_TIME_LEFT)
+    sentences.extend((CALL_AGAIN_IF_TIME_LEFT, IF_NOT_REPORT_UNCHECKED))
     answer["advice"] = " ".join(sentences)
     answer["waited_s"] = waited_s
     answer["held"] = {

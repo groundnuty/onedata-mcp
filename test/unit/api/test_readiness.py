@@ -2126,8 +2126,9 @@ async def test_ensure_returns_not_ready_at_the_wait_cap_with_the_reason(
         "When the writing will end is not known. "
         "This call took 150 s of the 3600 s you gave as deadline_s; one call waits at most "
         "150 s, then confirms what it found. "
-        "Call again only if you can wait longer, with the time you have left as deadline_s: "
-        "each call's waited_s adds to your total wait."
+        "If you can wait longer, call again with the time you have left as deadline_s (each "
+        "call's waited_s adds to your total wait). "
+        "If you cannot, report which files are not ready and why."
     )
     assert clock.elapsed <= readiness.MAX_WAIT_DEFAULT_S + readiness.ENSURE_GRACE_S
 
@@ -2143,17 +2144,22 @@ async def test_ensure_waits_only_as_long_as_the_agent_offered(fed: Fed, clock: C
         "Not ready after 12 s: 1 file is still being written at its owner. "
         "When the writing will end is not known. "
         "This call took 12 s of the 12 s you gave as deadline_s. "
-        "Call again only if you can wait longer, with the time you have left as deadline_s: "
-        "each call's waited_s adds to your total wait."
+        "If you can wait longer, call again with the time you have left as deadline_s (each "
+        "call's waited_s adds to your total wait). "
+        "If you cannot, report which files are not ready and why."
     )
 
 
-# --- M-57: the advice says the time used, and calls again only for a caller with time left ----
+# --- M-57: the advice says the time used, then two branches: call again with time left, or not -
 
-CALL_AGAIN = (
-    "Call again only if you can wait longer, with the time you have left as deadline_s: each "
-    "call's waited_s adds to your total wait."
+CALL_AGAIN_BRANCH = (
+    "If you can wait longer, call again with the time you have left as deadline_s (each call's "
+    "waited_s adds to your total wait)."
 )
+REPORT_BRANCH = "If you cannot, report which files are not ready and why."
+# how every ensure advice that speaks of calling again ends (the operator, 2026-12-15: two
+# branches, so a caller with no limit, as in V7, gets a plain go-ahead)
+CALL_AGAIN = f"{CALL_AGAIN_BRANCH} {REPORT_BRANCH}"
 
 
 def _ensure_advice(**kw) -> str:
@@ -2285,7 +2291,8 @@ def test_m57_the_advice_says_what_waiting_longer_would_still_wait_for(
 
 def test_m57_no_answer_text_invites_an_open_ended_call() -> None:
     """Never "call again to keep waiting" alone: every not-ready advice of ensure that speaks
-    of calling again makes it conditional on the caller's time; check's never says it."""
+    of calling again makes it conditional on the caller's time, and gives the other branch
+    (report, if it cannot wait); check's never says it."""
     texts = [
         readiness._advice(
             ready=False,
@@ -2309,11 +2316,29 @@ def test_m57_no_answer_text_invites_an_open_ended_call() -> None:
         for offered in (False, True)
     ]
     texts.append(readiness._config_unavailable(1, 300, 150.0)["advice"])
+    calling = 0
     for text in texts:
         assert "keep waiting" not in text, text
-        for sentence in re.findall(r"[^.]*\bcall again\b[^.]*", text, re.I):
-            assert "only if you can wait longer" in sentence, text
-    assert readiness.CALL_AGAIN_IF_TIME_LEFT == CALL_AGAIN
+        sentences = re.findall(r"[^.]*\bcall again\b[^.]*", text, re.I)
+        for sentence in sentences:
+            assert sentence.strip().startswith("If you can wait longer, call again"), text
+        if sentences:
+            calling += 1
+            assert "If you cannot, report " in text, text
+    assert calling > 0
+    assert readiness.CALL_AGAIN_IF_TIME_LEFT == CALL_AGAIN_BRANCH
+    assert readiness.IF_NOT_REPORT == REPORT_BRANCH
+
+
+@pytest.mark.parametrize("counts", [{"being_written": 2}, {"in_transfer": 1}, {"at_other_site": 3}])
+def test_m57_the_two_branches_give_a_go_ahead_and_a_way_to_stop(counts: dict) -> None:
+    """A caller with no limit (V7's brief sets none; its writes need three calls) reads a plain
+    go-ahead; a caller at its limit reads what to do instead. The go-ahead comes first."""
+    advice = _ensure_advice(counts=counts, missing_bytes=10)
+
+    go, stop = advice.index(CALL_AGAIN_BRANCH), advice.index(REPORT_BRANCH)
+    assert go < stop and advice.endswith(REPORT_BRANCH)
+    assert "only if" not in advice  # no bare condition without its other branch
 
 
 def test_m57_no_call_again_where_waiting_cannot_help() -> None:
@@ -2321,13 +2346,16 @@ def test_m57_no_call_again_where_waiting_cannot_help() -> None:
     call again (the hold sentences say what a next call does, never to wait)."""
     advice = _ensure_advice(counts={"unreachable": 1})
     assert "call again" not in advice.lower() and "deadline_s" not in advice
+    assert "If you cannot" not in advice
 
 
 def test_m57_ensures_configuration_answer_calls_again_only_with_time_left() -> None:
     advice = readiness._config_unavailable(1, 3600, 150.0)["advice"]
     assert advice == (
         "Not ready after 1 s: provider configuration unavailable, so nothing could be placed or "
-        "checked. This call took 1 s of the 3600 s you gave as deadline_s. " + CALL_AGAIN
+        "checked. This call took 1 s of the 3600 s you gave as deadline_s. "
+        + CALL_AGAIN_BRANCH
+        + " If you cannot, report that nothing could be checked, and why."
     )
     # check's own (a stable tool's) is unchanged
     assert readiness._config_unavailable()["advice"] == (
