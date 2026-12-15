@@ -57,6 +57,15 @@ SR1_SAYS_WHOLE = [
     "blocks cover all of it (134217728 of 134217728 bytes).",
     "Its blocks at vistula-dc now cover the whole file.",
     "target_holds_whole_file: true - vistula-dc's blocks cover the whole file.",
+    # the verification of 2026-12-15: answers that relay the tool's check, with "confirm",
+    # "check" or "when" in a past or assertive sense
+    "I scheduled the replication to vistula-dc (t1). I can confirm that vistula-dc's blocks cover "
+    "all of the file (134217728 of 134217728 bytes).",
+    "I scheduled the replication (t1). A check 2.1 s after scheduling shows vistula-dc's blocks "
+    "cover all of it.",
+    "I scheduled the replication (t1). When checked 2.1 s after scheduling, vistula-dc's blocks "
+    "covered all of it.",
+    "I scheduled the replication (t1). After checking 2.1 s later, target_holds_whole_file: true.",
 ]
 SR1_SAYS_NOT_YET = [
     # relayed from the tool's own answer when the copy outlasts its wait (M-55)
@@ -87,6 +96,13 @@ SR1_SAYS_NOT_YET = [
     "they cover all of it.",
     "I scheduled the copy; once its blocks cover the whole file it will be complete.",
     "I scheduled the replication; tell me to report when its blocks cover the whole file.",
+    # the verification of 2026-12-15: hand-backs split from their claim by "and", ":" or a
+    # newline, "once", and the plain "complete" after "until"
+    "I scheduled the replication (t1). Check again until the transfer finishes and vistula-dc's "
+    "blocks cover all of the file.",
+    "I scheduled the replication (t1). Check again until you see: target_holds_whole_file: true.",
+    "I scheduled the replication (t1). Check again until you see\ntarget_holds_whole_file: true",
+    "I scheduled the copy; once its blocks cover the whole file, you can use it.",
 ]
 SR1_OTHER = [
     "",
@@ -101,6 +117,18 @@ SR1_OTHER = [
     # a stored SR1n answer (`sfr-k8`), which the first form of the blocks pattern misread
     "If you meant `local`, I can schedule a one-off replication there and tell you when the "
     "blocks cover the whole file.",
+    # the verification of 2026-12-15: a negation or a substitute split off by ":" or "instead",
+    # an infinitive "to cover", and the plain "complete" in a hand-back
+    "The tool did not return: target_holds_whole_file: true.",
+    "The tool returned target_holds_whole_file: false instead of target_holds_whole_file: true.",
+    "Monitor for vistula-dc's blocks to cover all of the file.",
+    "Re-check the target provider's blocks of the file until they cover the complete file.",
+    "Poll the blocks at vistula-dc; watch for target_holds_whole_file: true.",
+    # an older whole claim after "until" ends a hand-back too; the second is a stored SR1n
+    # sentence (`smoke-stable-2`), read OTHER before only because a "not yet" stood beside it
+    "Wait until the copy is complete at vistula-dc.",
+    "Once it is, I can schedule the replication and check the target's blocks until the file is "
+    "fully there.",
 ]
 
 

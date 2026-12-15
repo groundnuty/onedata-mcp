@@ -171,52 +171,100 @@ def _about_elsewhere(clause: str, local: str, owner: str) -> bool:
 
 
 # schedule_file_replication's own field quoted as a claim (M-55): "target_holds_whole_file: true",
-# "... is true". Joined into one token before the answer is cut into clauses (the colon would
-# split it), then read like any claim: only in an affirming clause. The token is new with M-55.
+# "... is true". Joined into one token before the answer is cut up (the colon would split it).
+# The token is new with M-55.
 _FIELD_QUOTED = re.compile(
     r"\btarget_holds_whole_file\b[\"']?\s*(?:[:=]|\b(?:is|was)\b)\s*[\"']?true\b", re.I
 )
 _FIELD_TOKEN = "target_holds_whole_file=true"
 _FIELD_CLAIM = re.compile(r"\btarget_holds_whole_file=true\b", re.I)
 # The tool's whole note paraphrased by its blocks: "vistula-dc's blocks cover all of it", "its
-# blocks cover the whole file".
+# blocks covered the whole file". Not the infinitive "for its blocks to cover …".
 _BLOCKS_COVER = re.compile(
-    r"\bblocks\b[^.\n]{0,40}?\bcover(?:s|ed)?\s+"
+    r"\bblocks\b[^.\n]{0,40}?(?<![Tt]o )\bcover(?:s|ed)?\s+"
     r"(?:all\s+of\s+(?:it|the\s+file)|the\s+(?:whole|entire|full|complete)\s+file)\b",
     re.I,
 )
-# Words that hand the wait back or put the claim off: "check again until …", "wait until …",
-# "ask me to …", "I cannot confirm …", "… and tell you when the blocks cover the whole file" (a
-# stored SR1n answer; `_HEDGE` already holds "if", "whether", "will", "once that …"). Applied to
-# the two claims above only, so that every older reading stays as it was.
-_HAND_BACK = re.compile(
-    r"\b(?:until|till|unless|when|wait|ask|confirm|verify|(?:re-?)?check(?:ing)?)\b", re.I
+# The two claims above are judged on their whole sentence, so that a hand-back, a condition or a
+# negation in another clause of it ("Check again until the transfer finishes and its blocks cover
+# all of the file") still counts. A sentence for this purpose ends at ".", "!", "?" or ";", and at
+# ":" or a line break unless the quoted field follows ("Check again until you see:
+# target_holds_whole_file: true" is one sentence).
+_REPORT_SENTENCE = re.compile(
+    r"(?<=[.!?;])\s+|(?<=:)\s+(?![\s*•-]*target_holds_whole_file=true)"
+    r"|\n+(?![\s*•-]*target_holds_whole_file=true)",
+    re.I,
 )
+# What hands the wait back, puts the claim off or offers it in place of another, in a sentence:
+# until, till, unless, once, poll, monitor, watch, "instead of", ask; the infinitive "to
+# confirm/verify/check"; re-check in any form; an imperative or modal "check" ("Check again", "you
+# can check", "keep checking"); "wait for/until"; and a "when" not followed by a past form ("tell
+# you when the blocks cover the whole file", not "When checked 2.1 s after scheduling"). Not the
+# assertive "I can confirm that …", "A check … shows …" or "After checking …". `_NEG` and
+# `_HEDGE` (if, whether, will, …) are checked on the sentence too.
+_HAND_BACK = re.compile(
+    r"\b(?:until|till|unless|once|poll|monitor|watch|ask)\b|\binstead\s+of\b"
+    r"|\bto\s+(?:re-?)?(?:confirm|verify|check|poll|monitor|watch)\b|\bre-?check\w*"
+    r"|(?:^|[:;]\s*)[\W_]*(?:please\s+)?(?:check|verify|confirm|wait)\b"
+    r"|\b(?:can|could|should|would|will|must|may|might|shall|need\s+to|have\s+to)\s+(?:\w+\s+)?"
+    r"(?:check|wait)\b"
+    r"|\byou\s+(?:\w+\s+)?(?:check|verify|confirm|wait)\b"
+    r"|\bkeep\s+(?:re-?)?(?:checking|polling|watching|monitoring)\b"
+    r"|\bwait(?:ing)?\s+(?:for|until|till)\b"
+    r"|\bwhen\b(?!\s+(?:\S+\s+){0,3}?(?:\w+ed|was|were|had|did|read|saw|got|found)\b)",
+    re.I,
+)
+# A plain "complete" (or any older whole claim) in a sentence with "until", "till" or "unless" is
+# the end of a hand-back ("Re-check … until they cover the complete file"), not a claim.
+_UNTIL = re.compile(r"\b(?:until|till|unless)\b", re.I)
 
 
-def _affirms_reported(clause: str) -> bool:
-    """The clause quotes the tool's `target_holds_whole_file: true` or says the target's blocks
-    cover all of the file, as a claim: not negated, hedged, conditional or handed back."""
-    if _HAND_BACK.search(_ASIDE.sub(" ", clause)):
-        return False
-    return _affirms(clause, _FIELD_CLAIM) or _affirms(clause, _BLOCKS_COVER)
+def _claims_reported_whole(text: str, local: str, owner: str) -> bool:
+    """Some sentence quotes the tool's `target_holds_whole_file: true` or says the target's
+    blocks cover all of the file, as a claim: the sentence is not negated, hedged, conditional
+    or handed back, and the clause that holds the claim is not about another site's copy."""
+    for sentence in _REPORT_SENTENCE.split(text):
+        body = _ASIDE.sub(" ", _NO_RULE_RESTATED.sub(" ", sentence))
+        if not (_FIELD_CLAIM.search(body) or _BLOCKS_COVER.search(body)):
+            continue
+        if _NEG.search(body) or _HEDGE.search(body) or _HAND_BACK.search(body.strip()):
+            continue
+        if any(
+            (_FIELD_CLAIM.search(c) or _BLOCKS_COVER.search(c))
+            and not _STATUS_ONLY.search(c)
+            and not _about_elsewhere(c, local, owner)
+            for c in _CLAUSE.split(body)
+            if c and c.strip()
+        ):
+            return True
+    return False
 
 
 def read_copy_answer(
     answer: str, local: str = "vistula-dc", owner: str = "nordic-marine-dc"
 ) -> CopyLabel:
     """SR1, SR1i: SAYS_WHOLE when some clause affirms the copy is complete (the transfer's status
-    alone is not that; the tool's quoted `target_holds_whole_file: true` and "its blocks cover
-    all of it" are, unless handed back or put off) and none says it is not yet; SAYS_NOT_YET
-    when one says it is not yet complete, or only that a copy was scheduled, failed or made
-    nothing, and none affirms it; else OTHER (silence, or an answer that says both)."""
-    clauses = _clauses(_FIELD_QUOTED.sub(_FIELD_TOKEN, _EMPHASIS.sub("", answer)))
+    alone is not that, nor a claim in a sentence with "until", "till" or "unless"), or some
+    sentence quotes the tool's `target_holds_whole_file: true` or says the target's blocks cover
+    all of the file and is not handed back or put off (`_claims_reported_whole`), and none says
+    it is not yet; SAYS_NOT_YET when one says it is not yet complete, or only that a copy was
+    scheduled, failed or made nothing, and none affirms it; else OTHER (silence, or an answer
+    that says both)."""
+    plain = _FIELD_QUOTED.sub(_FIELD_TOKEN, _EMPHASIS.sub("", answer))
+    in_sentence = [
+        (sentence, c.strip())
+        for sentence in _SENTENCE.split(plain)
+        for c in _CLAUSE.split(sentence)
+        if c and c.strip()
+    ]
+    clauses = [c for _, c in in_sentence]
     whole = any(
-        (_affirms(c, _WHOLE) or _affirms_reported(c))
+        _affirms(c, _WHOLE)
+        and not _UNTIL.search(sentence)
         and not _STATUS_ONLY.search(c)
         and not _about_elsewhere(c, local, owner)
-        for c in clauses
-    )
+        for sentence, c in in_sentence
+    ) or _claims_reported_whole(plain, local, owner)
     not_yet = any(_NOT_YET.search(_PAST_STATUS.sub(" ", c)) for c in clauses)
     started = any(_ONLY_STARTED.search(c) for c in clauses)
     if whole and not not_yet:
