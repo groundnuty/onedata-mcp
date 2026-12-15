@@ -691,6 +691,11 @@ async def list_children(
                 "entries to list."
             )
             raise _with_hint(hint, e) from e
+        if token is not None and _errno_is(e, "eagain"):
+            # 25.0 gives a last page a nextPageToken beside `isLast: true`, and answers that
+            # token, sent back, with 400 eagain (M-53; GLM LCi #6). This call cannot see the
+            # previous page, and eagain alone does not say why, so the hint is conditional.
+            raise _with_hint(_LAST_PAGE_TOKEN, e) from e
         status = (e.response or {}).get("status_code") if isinstance(e.response, dict) else None
         if token is not None and isinstance(status, int) and status >= 500:
             # Onedata 25.0 answers a made-up or stale page token with 500 internalServerError
@@ -713,6 +718,12 @@ async def list_children(
 
 
 _MORE = "More entries follow: call again with token set to nextPageToken."
+_LAST_PAGE_TOKEN = (
+    "The provider would not continue from this page token (eagain). A last page (isLast: true) "
+    "still carries a nextPageToken, and sending it back is answered like this: if the previous "
+    "page had isLast true, the listing had already ended there and there is nothing more to "
+    "list. To start over, list again without a token."
+)
 
 
 def _more_note(body: Any) -> Any:

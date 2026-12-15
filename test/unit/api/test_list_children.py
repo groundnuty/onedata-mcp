@@ -839,6 +839,55 @@ async def test_a_server_error_on_a_page_token_says_how_to_start_over(httpx_mock:
     assert "without a token" in text and "internalServerError" in text
 
 
+# M-53: 25.0 gives a last page (`isLast: true`) a `nextPageToken` too, and answers that token,
+# sent back, with `400 posix eagain` (GLM LCi #6, `rerun2-k8`). The tool cannot see the previous
+# page, and `eagain` alone does not say why, so the hint is conditional.
+EAGAIN = onedata_error(400, "posix", "eagain")
+LAST_PAGE_HINT = (
+    "The provider would not continue from this page token (eagain). A last page (isLast: true) "
+    "still carries a nextPageToken, and sending it back is answered like this: if the previous "
+    "page had isLast true, the listing had already ended there and there is nothing more to "
+    "list. To start over, list again without a token."
+)
+
+
+@pytest.mark.asyncio
+async def test_a_last_pages_token_sent_back_gets_a_conditional_hint(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(method="GET", url=f"{API}/data/{DIR}/children", **EAGAIN)
+
+    with pytest.raises(OnedataApiError) as caught:
+        await files.list_children(DIR, limit=10, offset=0, token="g2gEZAAQ-last-page")
+
+    hint, onedata = str(caught.value).split(" [", 1)
+    assert hint == LAST_PAGE_HINT
+    assert "eagain" in onedata  # Onedata's own message follows, and says no more
+
+
+@pytest.mark.asyncio
+async def test_the_last_page_hint_reaches_the_model(mcp: FastMCP, httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(method="GET", url=f"{API}/data/{DIR}/children", **EAGAIN)
+
+    async with Client(mcp) as client:
+        result = await client.call_tool(
+            "list_children",
+            {"parent_id_or_path": DIR, "token": "g2gEZAAQ-last-page"},
+            raise_on_error=False,
+        )
+
+    assert result.is_error is True
+    assert LAST_PAGE_HINT in result.content[0].text
+
+
+@pytest.mark.asyncio
+async def test_an_eagain_without_a_token_gets_no_page_token_hint(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(method="GET", url=f"{API}/data/{DIR}/children", **EAGAIN)
+
+    with pytest.raises(OnedataApiError) as caught:
+        await files.list_children(DIR, limit=10, offset=0)
+
+    assert "nextPageToken" not in str(caught.value) and "eagain" in str(caught.value)
+
+
 @pytest.mark.asyncio
 async def test_a_server_error_without_a_token_gets_no_token_hint(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(
