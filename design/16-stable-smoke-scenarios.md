@@ -437,6 +437,8 @@ No tool's name, description, input schema or annotations changed. `make -s tools
 
 The recorded sets, K1, K2, FILE_TOOLS, ST7_TOOLS, RC_TOOLS and RE_TOOLS, still hash to `surfaces.RECORDED_SURFACES`.
 
+*Superseded since 2026-12-15 (M-55, design/12):* `schedule_file_replication`'s description changed, so its own hash (now `8ed78bb5…`), the default list's (`b4dd71ee…`), and K1's, K2's and RC_TOOLS's (`1ddae50d…`, `da30567f…`, `e2798df9…`, recorded in `surfaces.RECORDED_SURFACES`) differ from those above. A later smoke run that offers K1 (ST1–ST6, ST4i) offers `1ddae50d…`; FILE_TOOLS and ST7_TOOLS are unchanged.
+
 ### The command
 
 Check `$VALFED_HOME/HOLD` and the study coordinator's limits first: the host is shared.

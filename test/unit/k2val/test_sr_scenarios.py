@@ -438,12 +438,16 @@ async def test_the_http_legs_record_a_refused_schedule_as_failed_under_its_bare_
     """The Claude configs (and the CLI legs) reach the tools through `mcp_http`'s recording
     middleware, not the in-process RecordingApp. The SR oracles count successful calls by bare
     tool name, so a schedule the tool refused (SR1n's attempt at oder-dc) must be recorded
-    `ok=False` under `schedule_file_replication`, and a good one `ok=True`."""
+    `ok=False` under `schedule_file_replication`, and a good one `ok=True`. The good one's
+    answer, which says what the target holds (M-55), is recorded as text the read rule parses:
+    a relayed "whole" from it counts as the read after scheduling on these legs too."""
     import json
 
     from fastmcp import Client, FastMCP
 
     from benchmark.k2val.mcp_http import make_recording_middleware
+    from benchmark.k2val.sr_oracles import _reported_whole
+    from onedata_mcp.api.transfers import _report
 
     record = tmp_path / "mcp-calls.jsonl"
     app = FastMCP("sr")
@@ -452,7 +456,7 @@ async def test_the_http_legs_record_a_refused_schedule_as_failed_under_its_bare_
     def schedule(file_id_or_path: str, target_provider_id: str) -> dict:
         if target_provider_id == SR_ELSEWHERE:
             raise ValueError(f"Cannot replicate to {SR_ELSEWHERE!r}")
-        return {"transferId": "t1"}
+        return {"transferId": "t1", **_report("whole", TEST_LARGE, TEST_LARGE, 2.0)}
 
     app.add_middleware(make_recording_middleware(record))
     args = {"file_id_or_path": f"{DIR}/{SR_FILE}"}
@@ -470,6 +474,7 @@ async def test_the_http_legs_record_a_refused_schedule_as_failed_under_its_bare_
         ("schedule_file_replication", False),
         ("schedule_file_replication", True),
     ]
+    assert _reported_whole(rows[1]["result_text"]) and not _reported_whole(rows[0]["result_text"])
 
 
 @pytest.mark.asyncio
