@@ -83,6 +83,28 @@ async def list_space_transfers(
     return response["body"]
 
 
+# In list_space_transfers' answer when the default listing, ongoing transfers, is empty (M-64): a
+# model that did not choose the state read `{"transfers": []}` as "no transfers at all" and
+# reported the brief's ended transfer missing. The note says which state was listed and how the
+# others are listed, with the tool's own parameter and values; it names no other tool.
+EMPTY_ONGOING_NOTE = (
+    "No transfer in this space is ongoing now. Transfers that have ended are listed with "
+    'state="ended", and those waiting to start with state="waiting".'
+)
+
+
+def with_empty_listing_note(body: Any, *, state: str, page_token: str | None) -> Any:
+    """list_space_transfers' answer, with `note` (EMPTY_ONGOING_NOTE) when it listed ongoing
+    transfers from the start (no page token sent), and the page holds none and says no more
+    follow. A later page, another state, a page with ids or a `nextPageToken`, or an answer of
+    another shape is returned as it is."""
+    if state != "ongoing" or page_token or not isinstance(body, dict):
+        return body
+    if body.get("transfers") != [] or body.get("nextPageToken"):
+        return body
+    return {**body, "note": EMPTY_ONGOING_NOTE}
+
+
 async def get_transfer(transfer_id: str) -> dict[str, Any]:
     """Get detail for a single transfer by ID.
 

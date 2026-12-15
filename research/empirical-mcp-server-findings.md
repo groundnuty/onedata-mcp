@@ -3503,15 +3503,28 @@ schema says it: `state`, one of `waiting`, `ongoing` and `ended`,
 **Root cause:** the result shape. The answer does not say which state
 it listed.
 
-**Fix:** none.
+**Fix:** the accommodation below, made in the polish round
+(2026-12-15, branch `feat/polish-round`). When the tool lists ongoing
+transfers from the start (no page token sent) and the page holds none
+and no `nextPageToken`, the answer carries a `note`: "No transfer in
+this space is ongoing now. Transfers that have ended are listed with
+state="ended", and those waiting to start with state="waiting"." It
+uses the tool's own parameter and values and names no other tool. A
+page with ids, another state, a later page or a page with a token
+comes as Onedata gave it. The description and the input schema are
+unchanged (the surface hash is the same).
 
-**Decision:** Not changed: model capability. One family, and the
-schema names the default; the tool's answer is true. It would
-reopen if a second family made the same stop.
+**Decision:** Fixed as the Aim's accommodation (design/10), NOT
+VERIFIED. First decided "Not changed: model capability" (one family,
+the schema names the default, the answer is true); the polish round
+made the accommodation instead. A stable tool's result:
+ST4 on the smoke pair at K=3 (design/16, "Smoke re-run after the polish
+round").
 
 **Accommodation candidate:** an empty answer that says it listed
 ongoing transfers only and that ended ones are listed with
 `state="ended"`. A stable tool's result, so a K=3 smoke re-run of ST4.
+Made (above).
 
 ---
 

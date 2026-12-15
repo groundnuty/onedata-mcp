@@ -601,10 +601,10 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** `list_space_transfers` defaults to `state="ongoing"` and returns ids only, so after transfers that end in a second a default call returns nothing. Qwen3-Coder made that call, got no transfers, and answered "There are no transfers found for the space".
 - **Reported by:** Study C's tool listing (this project's review of it, 2026-11-19, predicted the case; private study notes); Validation (`smoke-stable-1`, ST4 #2).
 - **Root cause class:** result shape.
-- **Decision:** Not changed: model capability, one family (M-64).
-- **Change:** none. Accommodation candidate: an empty answer that says it listed ongoing transfers only, and how to list ended ones (a stable tool's result, so a K=3 smoke re-run).
+- **Decision:** Fixed as the Aim's accommodation in the polish round, NOT VERIFIED; first not changed: model capability, one family (M-64).
+- **Change:** an empty first page of ongoing transfers carries a note: none is ongoing now, ended ones are listed with `state="ended"` and waiting ones with `state="waiting"`; it names no other tool, and the surface is unchanged (polish round, 2026-12-15). A stable tool's result, so ST4 on the smoke pair at K=3 (design/16).
 - **Evidence:** M-64; design/16 "Classification of every non-pass" (Qwen3-Coder ST4 #2) and `smoke-deferred-1` (Qwen3-Coder ST4 #1, #2: 2 of 3); Onedata 5; private study notes.
-- **Effect for agents:** an empty default listing can still read as "no transfers at all".
+- **Effect for agents:** an empty default listing says that only ongoing transfers were listed, and how to list the others.
 
 #### C-53. A truncated client listing read as missing data
 - **Problem:** in Study B, the Python file-system client's directory listing stopped at its first 1,000 entries; agents compared it with the dates they needed and concluded the data were missing, and their code returned nothing on "file not found".
@@ -1046,7 +1046,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-52:** the refusal's "from the earlier answer" for an id that came from the request (design/12, decision 9): reworded in the polish round, NOT VERIFIED until the smoke run (design/16, "Smoke re-run after the polish round") (C-10).
 - **M-53:** the page-token hint for a 4xx `eagain` (PR #60) shown to no model (C-19).
 - **M-54:** the id guard for the stable tools that take a file id (C-10): Fixed (this PR, with #33); drawn by no call in `smoke-resolver-1` (NOT VERIFIED).
-- **M-64:** `list_space_transfers`' empty answer saying it listed ongoing transfers only (C-52).
+- **M-64:** `list_space_transfers`' empty answer saying it listed ongoing transfers only: made in the polish round, NOT VERIFIED until the smoke run (design/16) (C-52).
 - **Fixes shown to no model (NOT VERIFIED):** `get_qos_requirement`'s id hints (C-9); the refusal of a `providerId=` value that is neither a name nor an id (C-36); `holds_whole_file: null` (C-25); the reworded 403 and `spaceNotSupportedBy` hints for ids (C-10); the refusal of an id with a space inside (C-12); the replication tool's refusal of a value that is neither name nor id (C-15, C-33); the readiness tools' extent refusals and `hold_failed` (C-42, C-44; the hold ids were used in `rd-k8`); the replication tool's report when the copy outlasts its wait, or the blocks cannot be read (C-32, M-63; its whole report was shown in all 95 schedules of `sfr3-k8`); M-50's two hints and M-53's page-token hint (C-10, C-19); `get_transfer`'s note against the misreading it targets (C-30); the found hold of M-45 (C-46); the shared resolver's hints, rows 1 to 17 of design/16, for every tool #33 changed (C-14). Not tested live: a 403 on a QoS removal (C-90).
 - **Issues:**
   - #1: the upstream candidates behind the preview flag, never measured (C-62).

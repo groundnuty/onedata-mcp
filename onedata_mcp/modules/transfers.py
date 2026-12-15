@@ -12,6 +12,7 @@ from onedata_mcp.api.transfers import (
     list_space_transfers,
     schedule_file_replication,
     with_completion_note,
+    with_empty_listing_note,
 )
 
 
@@ -47,7 +48,11 @@ def register_module(mcp: FastMCP) -> None:
         Note: requires the `space_view_transfers` privilege on the calling token.
         """
         resolved = await resolve_space_id_or_name(space_id)
-        return await list_space_transfers(resolved, state=state, limit=limit, page_token=page_token)
+        listed = await list_space_transfers(
+            resolved, state=state, limit=limit, page_token=page_token
+        )
+        # An empty default listing says that it listed ongoing transfers only (M-64).
+        return with_empty_listing_note(listed, state=state, page_token=page_token)
 
     @mcp.tool(name="get_transfer", annotations=ToolAnnotations(readOnlyHint=True))
     async def mcp_get_transfer(

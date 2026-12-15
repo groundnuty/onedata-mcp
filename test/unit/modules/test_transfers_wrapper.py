@@ -483,3 +483,85 @@ def test_the_note_is_added_without_changing_the_answer_it_was_given() -> None:
 
     assert "note" not in body and noted["note"] == COMPLETED_NOTE
     assert with_completion_note(["not", "a", "dict"]) == ["not", "a", "dict"]
+
+
+# --- list_space_transfers: an empty default listing says what it listed (M-64) -------------------
+#
+# ST4's fixture transfers have ended; Qwen3-Coder listed with the default state, `ongoing`, got
+# `{"transfers": [], "nextPageToken": null}` and reported the brief's transfer missing (design/16,
+# `smoke-stable-1` and `smoke-deferred-1`).
+
+LISTED_SPACE = "fb519d81146bcc635b890ff03a5da0fdch34fe"  # an id: no name lookup
+
+
+def _listing_url(query: str) -> str:
+    return f"{BASE}/spaces/{LISTED_SPACE}/transfers?{query}"
+
+
+async def _list(mcp: FastMCP, **arguments: object) -> dict:
+    async with Client(mcp) as client:
+        result = await client.call_tool(
+            "list_space_transfers", {"space_id": LISTED_SPACE, **arguments}
+        )
+    return result.data
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("arguments", "query"),
+    [({}, "state=ongoing&limit=100"), ({"state": "ongoing"}, "state=ongoing&limit=100")],
+    ids=["the default state", "ongoing asked for"],
+)
+async def test_an_empty_ongoing_listing_says_how_ended_transfers_are_listed(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, arguments: dict, query: str
+) -> None:
+    body = {"transfers": [], "nextPageToken": None}
+    httpx_mock.add_response(method="GET", url=_listing_url(query), json=body)
+
+    answer = await _list(transfers_mcp, **arguments)
+
+    assert answer == {**body, "note": transfers_api.EMPTY_ONGOING_NOTE}
+    note = answer["note"]
+    assert note.startswith("No transfer in this space is ongoing now.")
+    # the tool's own parameter and values, in the form a call passes them
+    assert 'state="ended"' in note and 'state="waiting"' in note
+    # it names no tool, and does not say there are no transfers at all
+    async with Client(transfers_mcp) as client:
+        tools = [t.name for t in await client.list_tools()]
+    assert not any(name in note for name in tools)
+    assert "no transfers" not in note.lower()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("arguments", "query", "body"),
+    [
+        ({}, "state=ongoing&limit=100", {"transfers": ["t1"], "nextPageToken": None}),
+        ({"state": "ended"}, "state=ended&limit=100", {"transfers": [], "nextPageToken": None}),
+        ({"state": "waiting"}, "state=waiting&limit=100", {"transfers": [], "nextPageToken": None}),
+        (
+            {"page_token": "757136151113c2f"},
+            "state=ongoing&limit=100&page_token=757136151113c2f",
+            {"transfers": [], "nextPageToken": None},
+        ),
+        ({}, "state=ongoing&limit=100", {"transfers": [], "nextPageToken": "8471726779817b3a"}),
+    ],
+    ids=["ids listed", "ended", "waiting", "a later page", "a page token to follow"],
+)
+async def test_any_other_listing_is_returned_as_onedata_gave_it(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, arguments: dict, query: str, body: dict
+) -> None:
+    httpx_mock.add_response(method="GET", url=_listing_url(query), json=body)
+
+    assert await _list(transfers_mcp, **arguments) == body
+
+
+def test_the_listing_note_is_added_without_changing_the_answer_it_was_given() -> None:
+    body = {"transfers": [], "nextPageToken": None}
+
+    noted = transfers_api.with_empty_listing_note(body, state="ongoing", page_token=None)
+
+    assert "note" not in body and noted["note"] == transfers_api.EMPTY_ONGOING_NOTE
+    assert transfers_api.with_empty_listing_note(
+        ["not", "a", "dict"], state="ongoing", page_token=None
+    ) == ["not", "a", "dict"]
