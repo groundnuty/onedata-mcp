@@ -135,8 +135,10 @@ async def get_file_id(path: str) -> str:
 #
 # Used by get_file_attributes, list_children and create_directory (design/13-15). They keep
 # their own refusals and answers. Every tool puts a file id into the path through
-# `_file_id_segment` (`utils.id_segment`, issue #44), the id a path lookup returned included:
-# the id is encoded, and an empty id, `.`, `..` or a `/` is refused before any request.
+# `_file_id_segment` (`utils.id_segment`, issue #44), and nothing else: the id a path lookup
+# returned included, and the type probe's (`_kind_of`). The id is encoded, and an empty id, `.`,
+# `..` or a `/` is refused before any request. The copy check (`_require_complete_id`), which
+# the MCP tools run on the caller's own value first, is a separate refusal with its own words.
 
 _SHOWN_MAX = 80
 _HOW_TO_NAME_A_FILE = "Give a path, /<space_name>/<path>, or a file id."
@@ -162,26 +164,15 @@ def _target(file_id_or_path: str) -> str:
     return f"{kind} {_shown(file_id_or_path)}"
 
 
-def _refuse_unusable_id(file_id: str, file_id_or_path: str) -> None:
-    """An empty id, `.` or `..` is refused before any request: the HTTP client resolves dot
-    segments to another URL (`/data/..` is the API root)."""
-    if not file_id.strip():
+def _refuse_unusable_value(value: str) -> None:
+    """For the copy check (`_require_complete_id`), which the MCP tools run on the caller's
+    value before anything else: an empty value, `.` or `..` names neither a file nor a path, and
+    the answer says so in those words. The request path itself is guarded by
+    `_file_id_segment`."""
+    if not value.strip():
         raise ValueError(f"The file id or path is empty. {_HOW_TO_NAME_A_FILE}")
-    if file_id.strip() in {".", ".."}:
-        raise ValueError(
-            f"{_shown(file_id_or_path)} is not a file id or path. {_HOW_TO_NAME_A_FILE}"
-        )
-
-
-def _id_in_path(file_id: str, file_id_or_path: str) -> str:
-    """The file id as one percent-encoded path segment, through the shared guard
-    (`_file_id_segment`): whether the caller gave it or a path lookup returned it.
-
-    Unencoded, a `?` or `#` in an id cuts the request path short; a `/` would add segments, and
-    is refused. An empty id, `.` or `..` is refused first with the caller's value echoed
-    (`_refuse_unusable_id`)."""
-    _refuse_unusable_id(file_id, file_id_or_path)
-    return _file_id_segment(file_id)
+    if value.strip() in {".", ".."}:
+        raise ValueError(f"{_shown(value)} is not a file id or path. {_HOW_TO_NAME_A_FILE}")
 
 
 # --- A complete file id, and a refusal that may only mean a bad copy ----------------------------
@@ -205,6 +196,42 @@ _NOT_THE_FILE = (
 # The payload of the id of an older Onedata: the Erlang term {guid, Uuid, SpaceId}, as
 # `83 h 03 d 00 04 "guid"` and two binaries (`m`, a 4-byte length, the bytes).
 _TERM_GUID = b"\x83h\x03d\x00\x04guid"
+
+# How a file id starts, in hex (ctool `file_id:build_objectid/2`): the header's first five bytes,
+# which the encoder writes as zeros, and, after the header, the start of the payload (`guid#`,
+# `shareGuid#`, or the older id's Erlang term).
+_ID_HEADER_ZEROS = "0" * 10
+_ID_PAYLOAD_STARTS = tuple(start.hex() for start in (b"guid#", b"shareGuid#", _TERM_GUID))
+_ID_HEAD_CHARS = 48  # the header and the payload's start, with room for a few digits lost or added
+
+
+def _starts_as_file_id(value: str) -> bool:
+    """Whether `value`, which has no `/`, starts as a file id does, by its own start rather than
+    its length: so a copied id is sent on as an id, to be checked as one, and anything else
+    is a name to resolve under an MCP root.
+
+    Its first characters, punctuation and spaces left out, must be the header's ten zeros and
+    sixteen hex digits in all, or hold the hex of a payload's start (`guid#`, ...): a copy with
+    a digit lost from the header, quotes around it, a space or a full stop in it, or without its
+    header is still an id. A name (`quarterlyreportsarchive`, `log_20200101.dat`, a hash) is
+    not, whatever its length."""
+    if "/" in value:
+        return False
+    head = re.sub(r"[^0-9A-Za-z]", "", value[:_ID_HEAD_CHARS]).lower()
+    if head.startswith(_ID_HEADER_ZEROS) and re.fullmatch(r"[0-9a-f]{16}", head[:16]):
+        return True
+    return any(start in head for start in _ID_PAYLOAD_STARTS)
+
+
+# Hex digits split by whitespace (M-50: Haiku copied `00000000005 2D11F...`).
+_SPACED_HEX = re.compile(r"[0-9A-Fa-f]+(?:\s+[0-9A-Fa-f]+)+")
+
+
+def _is_spaced_file_id(value: str) -> bool:
+    """`value` is hex digits split by whitespace and starts as a file id does
+    (`_starts_as_file_id`): a copied id with spaces put into it. A name of hex-looking words
+    (`beef 2020`, `2020 01 15`) does not start as one."""
+    return bool(_SPACED_HEX.fullmatch(value.strip())) and _starts_as_file_id(value)
 
 
 def _crc16(data: bytes) -> int:
@@ -296,23 +323,51 @@ def _file_id_parts(value: str) -> tuple[str, str] | None:
     return uuid, space_id
 
 
+_ID_ECHO_MAX = 200  # a 25.0 file id is 180 characters: echoed whole
+
+
+def _shown_id(value: str) -> str:
+    """A refused copy of an id as the refusal echoes it: whole up to _ID_ECHO_MAX characters, so
+    it can be compared with the id it was copied from (a 25.0 id is 180), and no "..." can be
+    read as the id having been cut short (M-52). A longer value shows its start and its end, its
+    length, and that the echo is shortened."""
+    if len(value) <= _ID_ECHO_MAX:
+        return repr(value)
+    return (
+        f"'{value[:40]}' ... '{value[-20:]}' ({len(value)} characters, shortened in this message)"
+    )
+
+
 def _incomplete_file_id_message(value: str) -> str:
-    """What to tell the caller about a value that is not a path and cannot be a whole id."""
+    """What to tell the caller about a value that is not a path and cannot be a whole id.
+
+    Shared by get_file_attributes, list_children and schedule_file_replication. Since PR #55 the
+    check refuses a copy of the right length with one changed digit too, so the refusal does not
+    say the copy is short ("not a complete file id" was read as a cut, M-52): it says a
+    character may be missing, extra or changed. A copied id with spaces put into it
+    (`_is_spaced_file_id`) is told to remove them (M-50)."""
     if "/" in value:  # a relative path
         return (
             f"Paths must start with '/': use /<space_name>/<path> (got {_shown(value)}), "
             "or give a file id."
         )
+    if _is_spaced_file_id(value):
+        return (
+            f"{_shown_id(value)} is not a valid Onedata file id as given; remove the spaces: an "
+            "Onedata file id has none. If it is still refused, copy it exactly from the earlier "
+            "answer, or give the path, /<space_name>/<path>."
+        )
     return (
-        f"{_shown(value)} is not a complete file id; copy it exactly from the earlier answer, "
-        "or give the path, /<space_name>/<path>."
+        f"{_shown_id(value)} is not a valid Onedata file id as given: a character may be missing, "
+        "extra or changed. Copy the id exactly from the earlier answer, or give the path, "
+        "/<space_name>/<path>."
     )
 
 
 def _require_complete_id(value: str) -> None:
     """Refuse, before any request, an id that cannot be whole (`_file_id_parts`). A path is not
     checked."""
-    _refuse_unusable_id(value, value)
+    _refuse_unusable_value(value)
     if _file_id_parts(value) is None:
         raise ValueError(_incomplete_file_id_message(value))
 
@@ -456,8 +511,9 @@ async def _file_error(
     rejected as such. A bare 404 gets the possible causes, not one of them. `lookup`: the error
     came from resolving the path. `copied_id`: the caller typed the id from an earlier answer.
     Such an id passed `_require_complete_id`, so it is one Onedata wrote, but it may be another
-    file's: for an id, a 403 or `spaceNotSupportedBy` gives the provider's refusal first and then,
-    as a condition, what to do if it is not the file meant (a path keeps the diagnoses above)."""
+    file's: for an id, a 403, `spaceNotSupportedBy` or a structured not-found (M-50) gives the
+    provider's refusal first and then, as a condition, what to do if it is not the file meant (a
+    path keeps the diagnoses above)."""
     target = _target(file_id_or_path)
     copied = copied_id and not lookup and not file_id_or_path.startswith("/")
     if _is_forbidden(error) and copied:
@@ -488,6 +544,12 @@ async def _file_error(
         )
     elif lookup and _is_not_found(error):
         return FileNotFoundError(f'Path "{file_id_or_path}" not found')
+    elif _is_not_found(error) and copied:
+        # M-50: the id passed `_require_complete_id`, so it is one Onedata wrote; it is not
+        # called "not a file id", and the copy is a condition after the refusal.
+        hint = (
+            f"This provider reports nothing at {target}: it may have been deleted. {_NOT_THE_FILE}"
+        )
     elif _is_not_found(error):
         hint = (
             f"This provider reports nothing at {target}: it may have been deleted, or the value "
@@ -562,7 +624,7 @@ async def get_file_attributes(
         response = await request(
             config,
             "GET",
-            f"/data/{_id_in_path(file_id, file_id_or_path)}",
+            f"/data/{_file_id_segment(file_id)}",
             json_body={"attributes": list(requested_attributes)},
         )
     except OnedataApiError as e:
@@ -619,7 +681,7 @@ async def list_children(
         response = await request(
             config,
             "GET",
-            f"/data/{_id_in_path(parent_id, parent_id_or_path)}/children",
+            f"/data/{_file_id_segment(parent_id)}/children",
             json_body=request_body,
         )
     except OnedataApiError as e:
@@ -629,6 +691,11 @@ async def list_children(
                 "entries to list."
             )
             raise _with_hint(hint, e) from e
+        if token is not None and _errno_is(e, "eagain"):
+            # 25.0 gives a last page a nextPageToken beside `isLast: true`, and answers that
+            # token, sent back, with 400 eagain (M-53; GLM LCi #6). This call cannot see the
+            # previous page, and eagain alone does not say why, so the hint is conditional.
+            raise _with_hint(_LAST_PAGE_TOKEN, e) from e
         status = (e.response or {}).get("status_code") if isinstance(e.response, dict) else None
         if token is not None and isinstance(status, int) and status >= 500:
             # Onedata 25.0 answers a made-up or stale page token with 500 internalServerError
@@ -651,6 +718,12 @@ async def list_children(
 
 
 _MORE = "More entries follow: call again with token set to nextPageToken."
+_LAST_PAGE_TOKEN = (
+    "The provider would not continue from this page token (eagain). A last page (isLast: true) "
+    "still carries a nextPageToken, and sending it back is answered like this: if the previous "
+    "page had isLast true, the listing had already ended there and there is nothing more to "
+    "list. To start over, list again without a token."
+)
 
 
 def _more_note(body: Any) -> Any:

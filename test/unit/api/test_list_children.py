@@ -124,18 +124,52 @@ async def test_a_token_with_a_nonzero_offset_is_refused_before_any_request(
 # --- the id goes into the path percent-encoded -----------------------------------------------
 
 
+# Since issue #44's remainder the listing's id goes through `_file_id_segment` (the shared
+# `utils.id_segment`) alone: the per-tool `_id_in_path` is gone, so these call the shared guard.
+
+
 @pytest.mark.parametrize(("value", "encoded"), [("ab?c", "ab%3Fc"), ("ab#c", "ab%23c")])
 def test_an_id_is_percent_encoded_into_its_path_segment(value: str, encoded: str) -> None:
     """The last defence: `?` and `#` would cut the request path short. No such value reaches it
     through the tool, which refuses it first (below)."""
-    assert files._id_in_path(value, value) == encoded
+    assert files._file_id_segment(value) == encoded
 
 
 def test_an_id_with_a_slash_is_refused_by_the_shared_segment_guard() -> None:
     """`/` would add segments; the shared guard (`utils.id_segment`) refuses it, as the stable
     tools' ids are refused (issue #44)."""
     with pytest.raises(ValueError, match="contains '/'"):
-        files._id_in_path("ab/x", "/Alpha/x")
+        files._file_id_segment("ab/x")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["", "   ", ".", ".."])
+async def test_the_api_without_the_copy_check_refuses_an_empty_or_dot_id_in_the_shared_words(
+    httpx_mock: HTTPXMock, value: str
+) -> None:
+    """A caller that skips the copy check (the readiness tools, the stable download tool, with
+    get_file_attributes) meets the shared guard's refusal, with the file tools' own advice."""
+    with pytest.raises(ValueError) as caught:
+        await files.get_file_attributes(value)
+
+    text = str(caught.value)
+    assert text.startswith("file id ")
+    assert "is empty" in text or "cannot name an object" in text
+    assert text.endswith("Give a path, /<space_name>/<path>, or a file id.")
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["", ".", ".."])
+async def test_the_tool_s_copy_check_keeps_its_own_words_for_an_empty_or_dot_value(
+    httpx_mock: HTTPXMock, value: str
+) -> None:
+    """The MCP tools run the copy check first, whose refusal names "file id or path" (the field
+    takes either): the fold changed nothing a model reads."""
+    with pytest.raises(ValueError, match=r"file id or path|is not a file id or path"):
+        await files.list_children(value, limit=10, offset=0)
+
+    assert httpx_mock.get_requests() == []
 
 
 @pytest.mark.asyncio
@@ -165,7 +199,7 @@ async def test_the_type_probe_goes_through_the_shared_segment_guard(httpx_mock: 
 async def test_an_id_with_url_characters_is_refused_before_any_request(
     httpx_mock: HTTPXMock, value: str
 ) -> None:
-    with pytest.raises(ValueError, match=r"is not a complete file id|Paths must start with"):
+    with pytest.raises(ValueError, match=r"is not a valid Onedata file id|Paths must start with"):
         await files.list_children(value, limit=10, offset=0)
 
     assert httpx_mock.get_requests() == []
@@ -196,8 +230,8 @@ async def test_an_id_that_cannot_be_whole_is_refused_before_any_request(
     is_error, text = await call(mcp, {"parent_id_or_path": copied})
 
     for shown in (str(caught.value), text):
-        assert files._shown(copied) in shown
-        assert "is not a complete file id; copy it exactly from the earlier answer" in shown
+        assert files._shown_id(copied) in shown
+        assert "not a valid Onedata file id as given: a character may be missing" in shown
         assert "or give the path" in shown
     assert is_error is True
     assert httpx_mock.get_requests() == []
@@ -805,6 +839,55 @@ async def test_a_server_error_on_a_page_token_says_how_to_start_over(httpx_mock:
     assert "without a token" in text and "internalServerError" in text
 
 
+# M-53: 25.0 gives a last page (`isLast: true`) a `nextPageToken` too, and answers that token,
+# sent back, with `400 posix eagain` (GLM LCi #6, `rerun2-k8`). The tool cannot see the previous
+# page, and `eagain` alone does not say why, so the hint is conditional.
+EAGAIN = onedata_error(400, "posix", "eagain")
+LAST_PAGE_HINT = (
+    "The provider would not continue from this page token (eagain). A last page (isLast: true) "
+    "still carries a nextPageToken, and sending it back is answered like this: if the previous "
+    "page had isLast true, the listing had already ended there and there is nothing more to "
+    "list. To start over, list again without a token."
+)
+
+
+@pytest.mark.asyncio
+async def test_a_last_pages_token_sent_back_gets_a_conditional_hint(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(method="GET", url=f"{API}/data/{DIR}/children", **EAGAIN)
+
+    with pytest.raises(OnedataApiError) as caught:
+        await files.list_children(DIR, limit=10, offset=0, token="g2gEZAAQ-last-page")
+
+    hint, onedata = str(caught.value).split(" [", 1)
+    assert hint == LAST_PAGE_HINT
+    assert "eagain" in onedata  # Onedata's own message follows, and says no more
+
+
+@pytest.mark.asyncio
+async def test_the_last_page_hint_reaches_the_model(mcp: FastMCP, httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(method="GET", url=f"{API}/data/{DIR}/children", **EAGAIN)
+
+    async with Client(mcp) as client:
+        result = await client.call_tool(
+            "list_children",
+            {"parent_id_or_path": DIR, "token": "g2gEZAAQ-last-page"},
+            raise_on_error=False,
+        )
+
+    assert result.is_error is True
+    assert LAST_PAGE_HINT in result.content[0].text
+
+
+@pytest.mark.asyncio
+async def test_an_eagain_without_a_token_gets_no_page_token_hint(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(method="GET", url=f"{API}/data/{DIR}/children", **EAGAIN)
+
+    with pytest.raises(OnedataApiError) as caught:
+        await files.list_children(DIR, limit=10, offset=0)
+
+    assert "nextPageToken" not in str(caught.value) and "eagain" in str(caught.value)
+
+
 @pytest.mark.asyncio
 async def test_a_server_error_without_a_token_gets_no_token_hint(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(
@@ -900,3 +983,40 @@ async def test_the_description_follows_the_surface_rules(mcp: FastMCP) -> None:
     assert (props["offset"]["minimum"], props["offset"]["maximum"]) == (0, 500)
     assert props["attributes"]["anyOf"][0]["maxItems"] == 64
     assert tool.annotations.readOnlyHint is True
+
+
+# --- M-50: a whole id that names nothing, and a copied id with spaces in it -------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error", [onedata_error(404, "notFound"), onedata_error(400, "posix", "enoent")]
+)
+async def test_a_directory_id_that_names_nothing_gets_the_refusal_then_a_conditional_copy_hint(
+    httpx_mock: HTTPXMock, error: dict
+) -> None:
+    """M-50: the provider's refusal first, then what to do if it is not the directory meant;
+    the id passed the whole-id check, so the hint does not call it "not a file id"."""
+    httpx_mock.add_response(method="GET", url=f"{API}/data/{DIR}/children", **error)
+
+    with pytest.raises(OnedataApiError) as caught:
+        await files.list_children(DIR, limit=10, offset=0)
+
+    hint, onedata = str(caught.value).split(" [", 1)
+    assert hint == (
+        f"This provider reports nothing at file id {files._shown(DIR)}: it may have been "
+        "deleted. If it is not the id of the file you mean, copy that file's id exactly from "
+        "the earlier answer, or give the path, /<space_name>/<path>."
+    )
+    assert "not a file id" not in hint
+    assert "(Onedata's own text)" in onedata
+
+
+@pytest.mark.asyncio
+async def test_a_directory_id_with_spaces_in_it_is_refused_with_remove_the_spaces(
+    httpx_mock: HTTPXMock,
+) -> None:
+    with pytest.raises(ValueError, match="remove the spaces: an Onedata file id has none"):
+        await files.list_children(DIR[:11] + " " + DIR[11:], limit=10, offset=0)
+
+    assert listings(httpx_mock) == []

@@ -12,7 +12,12 @@ import pytest
 from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
 
-from onedata_mcp.api.transfers import SCHEDULED_NOTE
+from onedata_mcp.api.transfers import (
+    COMPLETED_NOTE,
+    COMPLETED_NOTE_GENERIC,
+    SCHEDULED_NOTE,
+    with_completion_note,
+)
 from onedata_mcp.modules import transfers as transfers_module
 from onedata_mcp.token_policy import WRITE_TOOL_NAMES
 from onedata_mcp.tool_maturity import ALL_KNOWN, FLAG_GATED
@@ -233,3 +238,148 @@ async def test_an_error_reaches_the_model_with_its_hint_and_no_host(
     assert result.is_error is True
     assert needle in text
     assert HOST not in text
+
+
+# ---------------------------------------------------------------------------
+# get_transfer: a completed replication says how to tell the data have arrived (issue #17)
+# ---------------------------------------------------------------------------
+
+TRANSFER_ID = "t0123456789abcdef"
+
+
+def _transfer(**fields: object) -> dict:
+    """A transfer as 25.0's swagger shows it (definitions/transfer/transfer_status.yaml)."""
+    return {
+        "type": "replication",
+        "fileId": FILE_ID,
+        "filePath": "/k2val-x/logs/log_20200116.dat",
+        "replicatingProviderId": TARGET,
+        "evictingProviderId": None,
+        "bytesReplicated": 262144,
+        **fields,
+    }
+
+
+async def _get_transfer(mcp: FastMCP, httpx_mock: HTTPXMock, body: dict) -> dict:
+    httpx_mock.add_response(method="GET", url=f"{BASE}/transfers/{TRANSFER_ID}", json=body)
+    async with Client(mcp) as client:
+        result = await client.call_tool("get_transfer", {"transfer_id": TRANSFER_ID})
+    return result.data
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"transferStatus": "completed", "replicationStatus": "completed"},
+        {"transferStatus": "completed"},
+        {"transferStatus": "completed", "replicationStatus": "completed", "type": "migration"},
+        {"transferState": "completed"},  # the name this module's older records use
+    ],
+    ids=["both", "transferStatus", "a completed migration", "transferState"],
+)
+async def test_a_completed_transfer_carries_the_note(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, fields: dict
+) -> None:
+    body = _transfer(**fields)
+
+    answer = await _get_transfer(transfers_mcp, httpx_mock, body)
+
+    assert answer["note"] == COMPLETED_NOTE
+    assert {k: v for k, v in answer.items() if k != "note"} == body  # the rest as Onedata said
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"transferStatus": "replicating", "replicationStatus": "active"},
+        {"transferStatus": "enqueued", "replicationStatus": "enqueued"},
+        {"transferStatus": "failed", "replicationStatus": "failed"},
+        {"transferStatus": "cancelled"},
+        # an eviction copies nothing to a destination: no note claiming a copy to check
+        {"type": "eviction", "transferStatus": "completed", "replicationStatus": "skipped"},
+        {"transferStatus": "completed", "replicationStatus": "skipped"},
+        {},  # no status at all
+        # a migration whose replication phase is done but which has not completed overall
+        # (review of 2026-12-15, finding 3): only the overall status says the transfer is done
+        {"type": "migration", "transferStatus": "evicting", "replicationStatus": "completed"},
+        {"type": "migration", "transferStatus": "failed", "replicationStatus": "completed"},
+        {"type": "migration", "transferStatus": "cancelled", "replicationStatus": "completed"},
+        {"type": "migration", "transferStatus": "aborting", "replicationStatus": "completed"},
+        {"replicationStatus": "completed"},  # the phase alone, no overall status
+    ],
+    ids=[
+        "replicating",
+        "enqueued",
+        "failed",
+        "cancelled",
+        "eviction",
+        "skipped",
+        "none",
+        "migration evicting",
+        "migration failed",
+        "migration cancelled",
+        "migration aborting",
+        "phase only",
+    ],
+)
+async def test_a_transfer_that_is_not_a_completed_replication_has_no_note(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, fields: dict
+) -> None:
+    body = _transfer(**fields)
+
+    answer = await _get_transfer(transfers_mcp, httpx_mock, body)
+
+    assert answer == body
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("missing", ["absent", None, ""])
+async def test_without_a_destination_id_the_note_names_no_field(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, missing: str | None
+) -> None:
+    """The note points at `replicatingProviderId` only when the answer carries one."""
+    body = _transfer(transferStatus="completed")
+    if missing == "absent":
+        del body["replicatingProviderId"]
+    else:
+        body["replicatingProviderId"] = missing
+
+    answer = await _get_transfer(transfers_mcp, httpx_mock, body)
+
+    assert answer["note"] == COMPLETED_NOTE_GENERIC
+    assert "replicatingProviderId" not in answer["note"]
+    assert "the destination provider" in answer["note"]
+
+
+@pytest.mark.asyncio
+async def test_the_completed_note_mirrors_the_replication_note_and_the_description(
+    transfers_mcp: FastMCP,
+) -> None:
+    async with Client(transfers_mcp) as client:
+        tools = await client.list_tools()
+    description = next(t for t in tools if t.name == "get_transfer").description or ""
+
+    # The replication tool's note: the status alone does not show the copy; re-check the blocks.
+    assert "a transfer's 'completed' status alone does not show" in SCHEDULED_NOTE
+    assert "a transfer's 'completed' status alone does not show" in COMPLETED_NOTE
+    assert "blocks of the file until they cover all of it" in SCHEDULED_NOTE
+    assert "blocks of the file until they cover all of it" in COMPLETED_NOTE
+    # get_transfer's own words for the provider the data go to.
+    assert "destination provider id (`replicatingProviderId`)" in description
+    assert "destination provider (replicatingProviderId)" in COMPLETED_NOTE
+    assert not any(t.name in COMPLETED_NOTE for t in tools)
+    # it says what the status reads and what that does not show, not that the data are not
+    # there yet
+    assert COMPLETED_NOTE.startswith("This transfer reads completed, but")
+    assert "finished" not in COMPLETED_NOTE and "not yet" not in COMPLETED_NOTE
+
+
+def test_the_note_is_added_without_changing_the_answer_it_was_given() -> None:
+    body = _transfer(transferStatus="completed")
+
+    noted = with_completion_note(body)
+
+    assert "note" not in body and noted["note"] == COMPLETED_NOTE
+    assert with_completion_note(["not", "a", "dict"]) == ["not", "a", "dict"]

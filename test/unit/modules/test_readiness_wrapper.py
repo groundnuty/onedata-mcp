@@ -322,6 +322,11 @@ async def test_ensure_readiness_through_the_mcp_client(
     readiness_mcp: FastMCP, httpx_mock: HTTPXMock
 ) -> None:
     _mock_one_ready_file(httpx_mock)
+    httpx_mock.add_response(  # looked at before placing (M-45): nothing there yet
+        method="GET",
+        url=f"{PROVIDER}/data/f1/qos/summary",
+        json={"requirements": {}, "status": "fulfilled"},
+    )
     httpx_mock.add_response(
         method="POST",
         url=f"{PROVIDER}/qos_requirements",

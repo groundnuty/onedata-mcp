@@ -745,6 +745,11 @@ id, `.`, `..` and a `/` before any request; the space and harvester
 tools use it too. The file and QoS tools fixed earlier keep their own
 guards. The request for a valid id is unchanged, so the fix needs
 gates 1 and 3 only (design/10).
+#44's remainder (2026-12-14): `get_file_attributes`'s and
+`list_children`'s request paths go through `_file_id_segment` alone
+(the per-tool `_id_in_path` is folded in), as `_kind_of` already did
+(PR #55); `_clean_qos_id` is left, for the reasons in design/16,
+"Smoke re-run after the deferred accommodations". Refs #44.
 
 ---
 
@@ -1144,6 +1149,14 @@ claimed off the transfer's status in 3 (Qwen3-Coder SR1 #1, SR1i #0,
 it acted on: model capability, and F2 is closed by its test (each
 such answer classified). What holds `schedule_file_replication` back
 is the stop after scheduling (M-49).
+The `get_transfer` side (issue #17), 2026-12-14: an answer whose
+overall status (`transferStatus`) reads completed carries a note, in
+the replication note's words, saying the status alone does not show
+the data at the destination provider and to re-check its blocks of the
+file until they cover all of it. A migration still evicting, or failed,
+cancelled or aborting, gets none, though its replication phase reads
+completed (review of 2026-12-15) (design/16, "Smoke re-run after the
+deferred accommodations"). Refs #17.
 
 ---
 
@@ -1475,6 +1488,18 @@ SR1i #2), Qwen3.6 once (SR1i #2, at `enqueued`), Haiku in 8 (M-49).
 With two families after the fix made for it, the stop after
 scheduling is the open finding of design/12. FAi read without `name`:
 1 trial (#4).
+**FAi, changed 2026-12-14** (the Aim, design/10; branch
+`feat/deferred-accommodations`): `get_file_attributes` asks for `name`
+beside the attributes the caller asked for, adding it when the
+caller's list leaves it out; without attributes, the default set
+already has it. Only the MCP tool does this: the API function's other
+callers (`download_file`, the readiness tools, `create_directory`'s
+type probe) keep their own lists. The description, schema and
+annotations are unchanged, and so is the surface hash. The result's
+shape changed, and the tool is stable since #59, so its scenarios
+re-run on the smoke pair at K=3 (design/16, "Smoke re-run after the
+deferred accommodations"). The other stops (after scheduling, V3o, FA) are not
+changed by it.
 
 **Accommodation candidate:**
 - After scheduling: F2's result note (M-26) also says the job is not
@@ -1482,7 +1507,7 @@ scheduling is the open finding of design/12. FAi read without `name`:
   whether it changes these stops.
 - FAi: `get_file_attributes` always returns `name` alongside the
   attributes asked for, so a model reading modes by id also gets the
-  names. Free (experimental).
+  names. Done (2026-12-14), above.
 - V3o: `get_file_qos_summary` names the provider of each `providerId`
   in a rule's expression, as M-5 does for the distribution, so "is
   this my site?" needs no second call. Cost: a stable tool's result,
@@ -2106,6 +2131,78 @@ read-back: Fixed (this PR, design/18, decision 6). After a restart: Open
 (the operator, 2026-11-23: not fixed now). Reopen
 the fix if a deployment restarts its server while agents hold data,
 or a trial shows a released hold still keeping its file.
+**After a restart: changed 2026-12-14** (branch
+`feat/deferred-accommodations`), as proposed above, with these limits:
+- **When.** Before placing a hold on a file it has no rule for, or
+  whose remembered rule the provider says is gone, the tool reads the
+  file's QoS summary, then each requirement it lists (at most 20),
+  until one is exactly a hold it places.
+- **What counts.** The requirement's record must name this file itself
+  (not a directory it inherits from), ask for one replica, and carry
+  one of the tool's two expressions for this provider (`providerId=<id>
+  & anyStorage`, or the plain `providerId=<id>`, since the form in use
+  is forgotten on a restart too). Anything less is no evidence: an
+  unreadable summary or record, another expression, file or count.
+  The hold is then placed as before, since a second hold is safer than
+  a file left unheld. A file id is compared without regard to case,
+  here and when a hold is read back.
+- **The answer.** Such a file is not held a second time. It counts as
+  held for `ready`, and is listed apart in `held`:
+  `already_held_by_existing_requirement` (the count),
+  `existing_qos_requirement_ids` (at most 100, the rest in
+  `existing_qos_requirement_ids_not_shown`) and `existing_note`, which
+  says the requirement may have been placed by someone else and is not
+  this call's to release. It names no tool. `held.files` and
+  `qos_requirement_ids` stay this call's own. A found hold is read
+  again for the answer, as the call's own are. One that cannot be
+  confirmed then is listed under `hold_failed` as
+  `unconfirmed_existing_qos_requirement_ids`, with `existing_note`
+  (not placed by this call, not its to release), never under
+  `unconfirmed_qos_requirement_ids`.
+- **Impossible.** A hold the provider reports `impossible` is never
+  counted as held, whether this call placed it, remembers it or found
+  it. It is a hold failure with cause `impossible`, and `ready` is
+  false. Its id is listed under `hold_failed` as
+  `impossible_qos_requirement_ids`, or `impossible_existing_qos_requirement_ids`
+  for a found one. A found match that is impossible is reported, and
+  none is placed beside it. A usable match wins over an impossible
+  one, and impossible entries are read last.
+- **Memory.** A found requirement is kept out of the process's own
+  record, so the next call looks again. The readiness check's
+  `in_transfer` test still counts only this process's rules.
+- **Time.** The look-ups use at most half of the time left when
+  placing begins. A file whose look-up is not done by then is held as
+  before, within the call's deadline.
+- **The `no_answer` residual** (a create whose answer was lost) is
+  covered by the same look-up, which compares the stored expression in
+  canonical form (below). The hint now says "the next call looks for it
+  before placing one".
+- **Cost.** One summary read per file this process holds no rule for,
+  plus one read per requirement listed, until a match.
+- **Not verified, and what the live run settled.**
+  - Settled by the first live run (2026-12-15): 25.0 stores
+    `providerId=<id> & anyStorage` as `(providerId=<id>&anyStorage)`,
+    so the look-up found nothing and a second hold was placed. The
+    expressions are now compared in a canonical form: all whitespace
+    removed, and one level of parentheses stripped when it wraps the
+    whole. Only an exact match of the tool's own expression for this
+    provider counts (Onedata-side finding 27). The live test owes a
+    re-run.
+  - No trial can draw the found branch: the panel runs one server per
+    run, on files fresh to each trial.
+  - The gate-3 live test owes a re-run (design/16).
+- **Residual.** A requirement someone else made with exactly this rule
+  on the file is taken as the hold, though not as this call's own.
+- **Review of 2026-12-15** (external, jailed; 3 BLOCKING, 3 MAJOR).
+  Each finding was reproduced as a failing unit test, then fixed. An
+  impossible requirement had been adopted as a hold. An unconfirmed
+  found id had been listed among the call's own. The file id had been
+  compared case-sensitively when read back. The look-up had been
+  skipped after a remembered rule was gone. The `get_transfer` finding
+  is under M-26. Tests were added for the look-up's bound in flight,
+  the read limit, a record naming another requirement, a count that is
+  not exactly 1, an id that cannot be one, and a found hold on a file
+  that arrives during the wait.
 
 ---
 
@@ -2290,6 +2387,18 @@ of the re-run, and every LC trial of the first run, asked
 `list_children` for the directories. It would reopen if a second
 family, or the control, read a recursive file listing as a
 directory's entries.
+**Changed 2026-12-14** anyway (the Aim, design/10; branch
+`feat/deferred-accommodations`): every answer of
+`list_files_recursively`, an empty page included, carries `note`:
+"Files only: subdirectories are walked for the files in them, but are
+not listed themselves, so no directory appears in this listing." It
+repeats the description's "non-directory files" where the model reads
+the listing, and names no tool. The description, schema and
+annotations are unchanged, and so is the surface hash. A stable tool's
+result shape changed, so it owes a K=3 smoke re-run (design/16, "Smoke
+re-run after the deferred accommodations"). No scenario requires the
+tool: LCo uses it naturally, and the smoke pair lacks DeepSeek, the
+model that showed this.
 
 **Accommodation candidate:** `list_files_recursively`'s answer says
 that it lists files only, so directories, empty ones included, are
@@ -2421,10 +2530,55 @@ by path and answered rightly (how it read the refusal: M-52). No mis-
 copy reached the not-found answer. No model passed an id with a space:
 that refusal is NOT VERIFIED. Originally: open (operator), one trial
 each in two families, neither tool-attributable by the bar.
+**Further changed 2026-12-14** (the Aim, design/10; branch
+`feat/deferred-accommodations`), for a file given by id through the
+three tools:
+- The not-found hint. `get_file_attributes` and `list_children` now
+  answer a structured not-found for such an id with "This provider
+  reports nothing at file id '…': it may have been deleted. If it is
+  not the id of the file you mean, copy that file's id exactly from
+  the earlier answer, or give the path, /<space_name>/<path>."
+  - The provider's refusal comes first, and the copy is a condition
+    after it.
+  - "or the value is not a file id" is gone: the id passed the
+    whole-id check.
+  - `schedule_file_replication` keeps its lead ("Onedata found nothing
+    for the replication of … to …, and did not say which argument it
+    means"), then the same conditional sentence, then "Check the
+    target too: it must be a provider id." with the providers. Its
+    "a file name alone is neither" is gone too: a name is refused
+    before any request (PR #46).
+  - A path keeps its answers; Onedata's own message still follows
+    each hint.
+  - Since PR #55 the CRC check refuses a changed uuid digit before any
+    request, so DeepSeek SR1i #1's id no longer reaches this hint. It
+    now answers only an id Onedata could have written that names
+    nothing at this provider (a deleted file, say).
+- The spaces. Since PR #55, a copied id with a space inside already
+  reached the whole-id check and was refused as "not a complete file
+  id", not resolved as a relative path. That refusal now reads "'…' is
+  not a valid Onedata file id as given; remove the spaces: an Onedata
+  file id has none. If it is still refused, copy it exactly from the
+  earlier answer, or give the path, /<space_name>/<path>." Its lead is
+  M-52's (below).
+  - It applies only to hex digits split by whitespace that start as a
+    file id does (the header's zeros, or the hex of `guid#`).
+  - A name of hex-looking words (`beef 2020`) keeps the general
+    answer, and a path, absolute or resolved under a root, is never
+    checked.
+  - One shared guard, `_incomplete_file_id_message` in
+    `onedata_mcp/api/files.py`, serves all three tools.
+
+Both are error-hint changes, with no surface change. `get_file_attributes`
+and `list_children` are stable since #59 and owe FAi and LCi on the
+smoke pair at K=3; `schedule_file_replication` (still experimental)
+owes SR1i in the same run (design/16, "Smoke re-run after the deferred
+accommodations"). Each hint stays NOT VERIFIED until a trial draws it.
 
 **Accommodation candidate:** done by PR #55 for both edges. The
 not-found hint itself, for an exact id that names nothing (a deleted
-file), is unchanged.
+file), was unchanged by it; it is reworded on `feat/deferred-accommodations`
+(above).
 
 ---
 
@@ -2523,6 +2677,27 @@ a digit is wrong" for the CRC; and say that the echo is shortened, or
 give its length. An error-hint change in the three tools: free while a
 tool is experimental; a K=3 smoke re-run for a stable one.
 
+**Changed 2026-12-15** (the Aim; branch `feat/deferred-accommodations`,
+after the promotion of `get_file_attributes` and `list_children`):
+- **The words.** The shared refusal (`_incomplete_file_id_message`)
+  now reads "'…' is not a valid Onedata file id as given: a character
+  may be missing, extra or changed. Copy the id exactly from the
+  earlier answer, or give the path, /<space_name>/<path>." It names the
+  three faults the check cannot tell apart, and asserts none of them.
+  The candidate's exact diagnosis (a count of digits, or check digits)
+  was not taken: a dropped and an added digit can leave the length
+  right, and a wrong length can also come from a splice.
+- **The echo.** The value is echoed whole up to 200 characters (a 25.0
+  id is 180), so no "..." can be read as a cut. A longer value shows
+  its first 40 and last 20 characters, its length and "shortened in
+  this message".
+- **The spaces.** M-50's refusal of a copy with spaces keeps its own
+  sentence after the new lead.
+- **Cost.** An error-hint change, with no surface change. The two
+  stable tools owe FAi and LCi on the smoke pair at K=3, and
+  `schedule_file_replication` SR1i in the same run (design/16). The
+  words stay NOT VERIFIED until a trial draws them.
+
 ---
 
 ## M-53. A last page's token sent back, and answered raw
@@ -2557,6 +2732,26 @@ model misreading the answer.
 the page-token hint ("the previous page was the last"). A result or
 error-hint change: free while the tool is experimental; a K=3 smoke
 re-run once it is stable.
+
+**Changed 2026-12-15** (the Aim; branch `feat/deferred-accommodations`):
+the second option, worded as a condition.
+- **The hint.** A page token answered with a 4xx `eagain` now gets:
+  "The provider would not continue from this page token (eagain). A
+  last page (isLast: true) still carries a nextPageToken, and sending
+  it back is answered like this: if the previous page had isLast true,
+  the listing had already ended there and there is nothing more to
+  list. To start over, list again without a token." Onedata's message
+  follows it.
+- **Why a condition.** The stored evidence is one case (GLM LCi #6,
+  `rerun2-k8`): a page with `isLast: true`, its token sent back, and
+  `400 posix eagain`. The tool does not see the previous page, and
+  `eagain` alone does not say why, so the hint does not claim the
+  listing ended.
+- **What stays.** The token on a last page is left as 25.0 gives it.
+  An `eagain` with no token is passed on, and a 5xx with a token keeps
+  M-24's hint.
+- **Cost.** A stable tool's hint, so LCp, LCi and LCo on the smoke pair
+  at K=3 (design/16). It stays NOT VERIFIED until a trial draws it.
 
 ---
 

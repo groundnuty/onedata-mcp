@@ -15,13 +15,17 @@ introduced for M-10 / M-11 / M-12:
 
 from __future__ import annotations
 
+import json
 import re
 from urllib.parse import quote
 
+import httpx
 import pytest
 from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
 
+from onedata_mcp.api.files import DEFAULT_FILE_ATTRIBUTE_KEYS
+from onedata_mcp.api.files import get_file_attributes as api_get_file_attributes
 from onedata_mcp.modules import files as files_module
 from test.unit.object_ids import file_id
 
@@ -394,6 +398,77 @@ async def test_list_files_recursively_with_relative_prefix_filters(
 
 
 # ---------------------------------------------------------------------------
+# M-48: list_files_recursively says in its answer that it lists files only
+# ---------------------------------------------------------------------------
+
+LISTED = {"files": [{"path": "acq_0001.dat", "name": "acq_0001.dat", "type": "REG"}]}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("body", "is_last"),
+    [(LISTED | {"isLast": True}, True), ({"files": [], "isLast": True}, True)],
+    ids=["a page of files", "an empty page"],
+)
+async def test_the_recursive_listing_says_it_lists_files_only(
+    monkeypatch: pytest.MonkeyPatch,
+    httpx_mock: HTTPXMock,
+    files_mcp: FastMCP,
+    body: dict,
+    is_last: bool,
+) -> None:
+    """DeepSeek took a files-only listing for the directory's entries ("no subdirectories",
+    LCp #1). Every answer, an empty one included, now says that directories are walked, not
+    listed; the existing fields are left as they are."""
+    _set_env(monkeypatch)
+    httpx_mock.add_response(method="POST", url=_lookup_url("/space/d"), json={"fileId": "dir-fid"})
+    httpx_mock.add_response(
+        method="GET",
+        url="https://provider.example/api/v3/oneprovider/data/dir-fid/files",
+        json=body,
+    )
+
+    async with Client(files_mcp) as client:
+        result = await client.call_tool("list_files_recursively", {"parent_id_or_path": "/space/d"})
+
+    assert result.data["note"] == files_module.FILES_ONLY_NOTE
+    assert result.data["isLast"] is is_last
+    assert [f["name"] for f in result.data["files"]] == [f["name"] for f in body["files"]]
+
+
+@pytest.mark.asyncio
+async def test_the_recursive_listing_by_id_says_it_too(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock, files_mcp: FastMCP
+) -> None:
+    _set_env(monkeypatch)
+    httpx_mock.add_response(
+        method="GET",
+        url=f"https://provider.example/api/v3/oneprovider/data/{COPIED_ID}/files",
+        json=LISTED,
+    )
+
+    async with Client(files_mcp) as client:
+        result = await client.call_tool("list_files_recursively", {"parent_id_or_path": COPIED_ID})
+
+    assert result.data["note"] == files_module.FILES_ONLY_NOTE
+    assert result.data["files"][0]["path"] == "acq_0001.dat"  # an id: paths left relative
+
+
+@pytest.mark.asyncio
+async def test_the_files_only_note_agrees_with_the_description_and_names_no_tool(
+    files_mcp: FastMCP,
+) -> None:
+    async with Client(files_mcp) as client:
+        tools = await client.list_tools()
+    description = next(t for t in tools if t.name == "list_files_recursively").description or ""
+    note = files_module.FILES_ONLY_NOTE
+
+    assert "non-directory files" in description  # what the note repeats where it is read
+    assert "Files only" in note and "no directory appears" in note
+    assert not any(t.name in note for t in tools)
+
+
+# ---------------------------------------------------------------------------
 # A relative path with a client that offers no MCP roots gets a clear error
 # (was: "List roots not supported", which says nothing about the path).
 # ---------------------------------------------------------------------------
@@ -512,7 +587,7 @@ DAMAGED_COPIES = {
     "a full stop after it": COPIED_ID + ".",
     "in backticks": f"`{COPIED_ID}`",
     "in quotes": f'"{COPIED_ID}"',
-    "a space after the header's zeros (a recorded copy)": COPIED_ID[:11] + " " + COPIED_ID[11:],
+    # a space inside (a recorded copy) is refused too, with its own words: the test below
     "a hyphen inside": COPIED_ID[:40] + "-" + COPIED_ID[40:],
     "a leading zero dropped (a recorded copy)": COPIED_ID[1:],
     "the payload without its header": COPIED_ID[16:],
@@ -538,8 +613,167 @@ async def test_a_damaged_copy_is_checked_as_an_id_not_looked_up_under_the_root(
         result = await client.call_tool(tool, {arg: DAMAGED_COPIES[name]}, raise_on_error=False)
     assert result.is_error
     text = result.content[0].text
-    assert "is not a complete file id; copy it exactly from the earlier answer" in text, text
+    assert "not a valid Onedata file id as given: a character may be missing" in text, text
     assert httpx_mock.get_requests() == []  # no lookup under the root, nothing sent as an id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("tool", "arg", "suffix", "body"), ID_TOOLS)
+@pytest.mark.parametrize("roots", [[ROOT], []], ids=["a root mounted", "no root"])
+async def test_a_copied_id_with_a_space_in_it_is_told_to_remove_the_spaces(
+    monkeypatch: pytest.MonkeyPatch,
+    files_mcp: FastMCP,
+    httpx_mock: HTTPXMock,
+    tool: str,
+    arg: str,
+    suffix: str,
+    body: dict,
+    roots: list[str],
+) -> None:
+    """M-50: Haiku's copy in FAi had a space after the header's zeros. It was refused as "not a
+    complete file id" since the guard's review; the refusal now reads "not a valid Onedata file
+    id as given" (M-52) and says what is wrong with the copy."""
+    _set_env(monkeypatch)
+    spaced = COPIED_ID[:11] + " " + COPIED_ID[11:]
+    async with Client(files_mcp, roots=roots) as client:
+        result = await client.call_tool(tool, {arg: spaced}, raise_on_error=False)
+    assert result.is_error
+    text = result.content[0].text
+    assert "not a valid Onedata file id as given; remove the spaces: an Onedata file id has" in text
+    assert "or give the path, /<space_name>/<path>" in text
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("tool", "arg", "suffix", "body"), ID_TOOLS)
+async def test_a_name_of_hex_words_with_a_space_is_resolved_under_the_root(
+    monkeypatch: pytest.MonkeyPatch,
+    files_mcp: FastMCP,
+    httpx_mock: HTTPXMock,
+    tool: str,
+    arg: str,
+    suffix: str,
+    body: dict,
+) -> None:
+    """A real name with spaces (`beef 2020`) is not a copied id: it is looked up under the root."""
+    _set_env(monkeypatch)
+    httpx_mock.add_response(
+        method="POST", url=_lookup_url("/Alpha/beef 2020"), json={"fileId": COPIED_ID}
+    )
+    httpx_mock.add_response(
+        method="GET", url=re.compile(rf"{DATA}{COPIED_ID}{suffix}(\?.*)?$"), json=body
+    )
+    async with Client(files_mcp, roots=[ROOT]) as client:
+        result = await client.call_tool(tool, {arg: "beef 2020"}, raise_on_error=False)
+    assert not result.is_error, result.content[0].text
+    assert len(_lookups(httpx_mock)) == 1
+
+
+# ---------------------------------------------------------------------------
+# get_file_attributes answers with the file's name beside what was asked for (M-33): in FAi,
+# Qwen3-Coder read each id's mode without `name` and could not say which file differed.
+# ---------------------------------------------------------------------------
+
+ATTRS = {
+    "name": "log_20200102.dat",
+    "posixPermissions": "600",
+    "size": 3,
+    "mtime": 1,
+    "type": "REG",
+}
+
+
+def _echo_attributes(request: httpx.Request) -> httpx.Response:
+    """Onedata's answer: the attributes the request asked for, and only those."""
+    asked = json.loads(request.content)["attributes"]
+    return httpx.Response(200, json={a: ATTRS[a] for a in asked if a in ATTRS})
+
+
+def _attribute_bodies(httpx_mock: HTTPXMock) -> list[list[str]]:
+    return [
+        json.loads(r.content)["attributes"]
+        for r in httpx_mock.get_requests()
+        if r.method == "GET" and r.url.path.endswith(f"/data/{COPIED_ID}")
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("asked", "sent"),
+    [
+        (["posixPermissions"], ["posixPermissions", "name"]),
+        (["size", "mtime"], ["size", "mtime", "name"]),
+        ('["posixPermissions"]', ["posixPermissions", "name"]),  # a list sent as its JSON text
+        (["name", "size"], ["name", "size"]),
+        (["posixPermissions", "name"], ["posixPermissions", "name"]),
+    ],
+)
+async def test_the_name_comes_back_beside_the_attributes_asked_for(
+    monkeypatch: pytest.MonkeyPatch,
+    files_mcp: FastMCP,
+    httpx_mock: HTTPXMock,
+    asked: list[str] | str,
+    sent: list[str],
+) -> None:
+    _set_env(monkeypatch)
+    httpx_mock.add_callback(_echo_attributes, method="GET", url=re.compile(rf"{DATA}{COPIED_ID}$"))
+    async with Client(files_mcp) as client:
+        result = await client.call_tool(
+            "get_file_attributes", {"file_id_or_path": COPIED_ID, "attributes": asked}
+        )
+    assert _attribute_bodies(httpx_mock) == [sent]
+    assert result.data["name"] == "log_20200102.dat"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("asked", [None, []])
+async def test_without_attributes_the_default_set_is_asked_for_unchanged(
+    monkeypatch: pytest.MonkeyPatch,
+    files_mcp: FastMCP,
+    httpx_mock: HTTPXMock,
+    asked: list[str] | None,
+) -> None:
+    """The default set already has `name`; nothing is added to it."""
+    _set_env(monkeypatch)
+    httpx_mock.add_callback(_echo_attributes, method="GET", url=re.compile(rf"{DATA}{COPIED_ID}$"))
+    arguments: dict = {"file_id_or_path": COPIED_ID}
+    if asked is not None:
+        arguments["attributes"] = asked
+    async with Client(files_mcp) as client:
+        result = await client.call_tool("get_file_attributes", arguments)
+    assert _attribute_bodies(httpx_mock) == [list(DEFAULT_FILE_ATTRIBUTE_KEYS)]
+    assert result.data["name"] == "log_20200102.dat"
+
+
+@pytest.mark.asyncio
+async def test_the_api_functions_other_callers_keep_the_attributes_they_ask_for(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    """Only the MCP tool adds `name`: readiness polls and the type probe call the API function
+    with their own short lists, which stay as they are."""
+    _set_env(monkeypatch)
+    httpx_mock.add_callback(_echo_attributes, method="GET", url=re.compile(rf"{DATA}{COPIED_ID}$"))
+
+    answer = await api_get_file_attributes(COPIED_ID, attributes=["type"])
+
+    assert _attribute_bodies(httpx_mock) == [["type"]]
+    assert answer == {"type": "REG"}
+
+
+@pytest.mark.asyncio
+async def test_a_deprecated_name_is_still_refused_before_any_request_with_name_added(
+    monkeypatch: pytest.MonkeyPatch, files_mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    _set_env(monkeypatch)
+    async with Client(files_mcp) as client:
+        result = await client.call_tool(
+            "get_file_attributes",
+            {"file_id_or_path": COPIED_ID, "attributes": ["mode"]},
+            raise_on_error=False,
+        )
+    assert result.is_error
+    assert "mode->posixPermissions" in result.content[0].text
+    assert _attribute_bodies(httpx_mock) == []
 
 
 # ---------------------------------------------------------------------------

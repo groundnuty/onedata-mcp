@@ -454,7 +454,8 @@ async def test_a_list_sent_as_json_text_is_read_as_that_list(
 
     assert is_error is False, text
     (sent,) = attrs_requests(httpx_mock)
-    assert json.loads(sent.content) == {"attributes": ["size", "mtime"]}
+    # The tool asks for `name` beside the attributes asked for (M-33).
+    assert json.loads(sent.content) == {"attributes": ["size", "mtime", "name"]}
 
 
 @pytest.mark.asyncio
@@ -470,7 +471,8 @@ async def test_the_panels_direct_call_path_reads_json_text_too(
 
     assert result.structured_content == {"size": 3}
     (sent,) = attrs_requests(httpx_mock)
-    assert json.loads(sent.content) == {"attributes": ["size"]}
+    # The tool asks for `name` beside the attributes asked for (M-33).
+    assert json.loads(sent.content) == {"attributes": ["size", "name"]}
 
 
 @pytest.mark.asyncio
@@ -576,8 +578,8 @@ async def test_an_id_that_cannot_be_whole_is_refused_before_any_request(
         await files.get_file_attributes(copied, copied_id=True)
 
     for shown in (text, str(caught.value)):
-        assert files._shown(copied) in shown
-        assert "is not a complete file id; copy it exactly from the earlier answer" in shown
+        assert files._shown_id(copied) in shown
+        assert "not a valid Onedata file id as given: a character may be missing" in shown
         assert "or give the path" in shown
     assert is_error is True
     assert provider_requests(httpx_mock) == []  # no lookup, no read
@@ -733,3 +735,111 @@ async def test_the_description_follows_the_surface_rules(mcp: FastMCP) -> None:
     assert [name for name in others if re.search(rf"\b{name}\b", text)] == []
     assert not re.search(r"\.md\b|design/|research/|https?://|§|\bM-\d", text)
     assert tool.annotations.readOnlyHint is True
+
+
+# --- M-50: a whole id that names nothing, and a copied id with spaces in it -------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error",
+    [
+        onedata_error(404, "notFound"),
+        onedata_error(400, "posix", "enoent"),
+        onedata_error(404, "posix", "enoent"),
+    ],
+)
+async def test_a_copied_id_that_names_nothing_gets_the_refusal_then_a_conditional_copy_hint(
+    httpx_mock: HTTPXMock, error: dict
+) -> None:
+    """M-50: the provider's refusal first, then what to do if it is not the file meant. The id
+    passed the whole-id check, so the hint does not call it "not a file id" or wrong."""
+    httpx_mock.add_response(method="GET", url=f"{API}/data/{WHOLE}", **error)
+
+    with pytest.raises(OnedataApiError) as caught:
+        await files.get_file_attributes(WHOLE, copied_id=True)
+
+    text = str(caught.value)
+    hint, onedata = text.split(" [", 1)
+    assert hint == (
+        f"This provider reports nothing at file id {files._shown(WHOLE)}: it may have been "
+        "deleted. If it is not the id of the file you mean, copy that file's id exactly from "
+        "the earlier answer, or give the path, /<space_name>/<path>."
+    )
+    assert "not a file id" not in hint and "mis-copied" not in hint and "wrong" not in hint
+    assert "(Onedata's own text)" in onedata  # Onedata's message follows, and says no more
+
+
+@pytest.mark.asyncio
+async def test_the_conditional_copy_hint_reaches_the_model(
+    mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_response(
+        method="GET", url=f"{API}/data/{WHOLE}", **onedata_error(400, "posix", "enoent")
+    )
+
+    is_error, text = await call(mcp, {"file_id_or_path": WHOLE})
+
+    assert is_error is True
+    assert f"This provider reports nothing at file id {files._shown(WHOLE)}: it may have" in text
+    assert "If it is not the id of the file you mean, copy that file's id exactly" in text
+
+
+@pytest.mark.asyncio
+async def test_a_path_that_names_nothing_keeps_its_answer(httpx_mock: HTTPXMock) -> None:
+    """The conditional sentence is for an id: a path's not-found is unchanged."""
+    httpx_mock.add_response(
+        method="POST", url=lookup_url("/Alpha/nope.dat"), **onedata_error(400, "posix", "enoent")
+    )
+
+    with pytest.raises(FileNotFoundError, match=r'Path "/Alpha/nope.dat" not found'):
+        await files.get_file_attributes("/Alpha/nope.dat", copied_id=True)
+
+
+SPACED = WHOLE[:11] + " " + WHOLE[11:]  # a recorded copy (Haiku FAi #4): a space after the zeros
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "value",
+    [SPACED, WHOLE[:40] + " " + WHOLE[40:90] + "  " + WHOLE[90:], WHOLE[:20] + "\t" + WHOLE[20:]],
+    ids=["one space", "two runs of spaces", "a tab"],
+)
+async def test_a_copied_id_with_spaces_in_it_is_refused_with_remove_the_spaces(
+    httpx_mock: HTTPXMock, value: str
+) -> None:
+    with pytest.raises(ValueError) as caught:
+        await files.get_file_attributes(value, copied_id=True)
+
+    text = str(caught.value)
+    assert text.startswith(f"{files._shown_id(value)} is not a valid Onedata file id as given;")
+    assert "remove the spaces: an Onedata file id has none" in text
+    assert "or give the path, /<space_name>/<path>" in text
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["beef 2020", "2020 01 15", "cafe babe dead beef"])
+async def test_hex_words_with_spaces_that_do_not_start_as_an_id_keep_the_general_answer(
+    httpx_mock: HTTPXMock, value: str
+) -> None:
+    """A name made of hex-looking words is not taken for a copied id: no "remove the spaces"."""
+    with pytest.raises(ValueError) as caught:
+        await files.get_file_attributes(value, copied_id=True)
+
+    text = str(caught.value)
+    assert "is not a valid Onedata file id as given" in text and "remove the spaces" not in text
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+async def test_a_path_with_hex_and_spaces_in_it_is_looked_up_not_refused(
+    httpx_mock: HTTPXMock,
+) -> None:
+    path = "/Alpha/" + WHOLE[:11] + " " + WHOLE[11:30] + "/a b.dat"
+    httpx_mock.add_response(method="POST", url=lookup_url(path), json={"fileId": "0000ab"})
+    httpx_mock.add_response(method="GET", url=f"{API}/data/0000ab", json={"name": "a b.dat"})
+
+    assert await files.get_file_attributes(path, attributes=["name"], copied_id=True) == {
+        "name": "a b.dat"
+    }

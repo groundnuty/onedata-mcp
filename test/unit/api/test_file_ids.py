@@ -235,22 +235,47 @@ def test_a_payload_of_320_bytes_is_whole_and_its_length_byte_is_modulo_256() -> 
     assert _file_id_parts(object_id(bytes.fromhex(value[16:]), length=320 % 256 + 1)) is None
 
 
-def test_the_message_for_an_incomplete_id_says_what_to_do() -> None:
-    text = _incomplete_file_id_message(WHOLE[:-3])
-    assert text.startswith("'" + WHOLE[:80] + "'...")  # echoed cut short, as an id is long
-    assert "is not a complete file id; copy it exactly from the earlier answer" in text
-    assert "or give the path, /<space_name>/<path>." in text
+# M-52: "not a complete file id", with the echo cut at 80 characters and "...", was read as a
+# cut-short id, though since PR #55 it also answers a whole-length id with one changed digit.
+
+REFUSAL = "is not a valid Onedata file id as given: a character may be missing, extra or changed"
 
 
-def test_a_long_value_is_echoed_cut_short() -> None:
-    text = _incomplete_file_id_message("a" * 300)
-    assert "a" * 80 in text and "a" * 81 not in text and "..." in text
+@pytest.mark.parametrize(
+    "value",
+    [WHOLE[:-3], WHOLE[:90] + ("5" if WHOLE[90] != "5" else "6") + WHOLE[91:], WHOLE + "00"],
+    ids=["short", "one digit changed, whole length", "extra digits"],
+)
+def test_the_refusal_does_not_say_the_id_was_cut_short(value: str) -> None:
+    text = _incomplete_file_id_message(value)
+    assert REFUSAL in text
+    assert (
+        "Copy the id exactly from the earlier answer, or give the path, /<space_name>/<path>."
+        in text
+    )
+    assert "complete" not in text and "truncat" not in text
+
+
+def test_a_copied_id_is_echoed_whole_so_it_is_recognisable() -> None:
+    """A 25.0 id is 180 characters: echoed in full, with no "..." that looks like a cut."""
+    value = WHOLE[:-3]
+    text = _incomplete_file_id_message(value)
+    assert text.startswith(repr(value) + " " + REFUSAL)
+    assert "..." not in text
+
+
+def test_a_value_too_long_to_echo_says_its_length_and_that_the_echo_is_shortened() -> None:
+    value = "a" * 300
+    text = _incomplete_file_id_message(value)
+    assert "'" + "a" * 40 + "' ... '" + "a" * 20 + "'" in text
+    assert "(300 characters, shortened in this message)" in text
+    assert "a" * 41 not in text
 
 
 def test_a_relative_path_is_told_apart_from_a_bad_copy() -> None:
     text = _incomplete_file_id_message("space/dir/file.dat")
     assert text.startswith("Paths must start with '/'")
-    assert "not a complete file id" not in text
+    assert "not a valid Onedata file id" not in text
 
 
 # --- the evidence store --------------------------------------------------------------------------

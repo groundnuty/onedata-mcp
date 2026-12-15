@@ -109,6 +109,48 @@ async def get_transfer(transfer_id: str) -> dict[str, Any]:
     return response["body"]
 
 
+# In get_transfer's answer for a finished replication (issue #17): models answered "done" from a
+# transfer that read completed, without reading the destination's blocks (F2, design/12). It
+# mirrors the replication tool's note (SCHEDULED_NOTE) and calls the provider what get_transfer's
+# description calls it, the destination (`replicatingProviderId`). It names no tool: the tool
+# that reads the blocks may not be offered.
+COMPLETED_NOTE = (
+    "This transfer reads completed, but a transfer's 'completed' status alone does not show "
+    "that the data are at the destination provider (replicatingProviderId). To know that they "
+    "are, re-check that provider's blocks of the file until they cover all of it (for a "
+    "directory, those of each file in it)."
+)
+# When the answer names no destination provider id, the note does not point at the field.
+COMPLETED_NOTE_GENERIC = (
+    "This transfer reads completed, but a transfer's 'completed' status alone does not show "
+    "that the data are at the destination provider. To know that they are, re-check that "
+    "provider's blocks of the file until they cover all of it (for a directory, those of each "
+    "file in it)."
+)
+# 25.0's swagger names the overall status `transferStatus`; this module's docstring and older
+# records `transferState`. Only the overall status says the transfer is done: a migration's
+# `replicationStatus` reads completed while it still evicts, or after its eviction failed.
+_OVERALL_STATUS = ("transferStatus", "transferState")
+
+
+def with_completion_note(body: Any) -> Any:
+    """get_transfer's answer, with `note` when its overall status (`transferStatus`, else
+    `transferState`) is completed and it had a replication phase: COMPLETED_NOTE, or
+    COMPLETED_NOTE_GENERIC when the answer names no `replicatingProviderId`. An eviction, or a
+    transfer whose replication phase was skipped, copied nothing to a destination; an evicting,
+    failed, cancelled or aborting transfer has not completed. None of them gets a note (the
+    review of 2026-12-15, decision 3). Anything else is returned as it is."""
+    if not isinstance(body, dict) or body.get("type") == "eviction":
+        return body
+    if body.get("replicationStatus") == "skipped":
+        return body
+    overall = next((body[name] for name in _OVERALL_STATUS if name in body), None)
+    if overall != "completed":
+        return body
+    note = COMPLETED_NOTE if body.get("replicatingProviderId") else COMPLETED_NOTE_GENERIC
+    return {**body, "note": note}
+
+
 TransferType = Literal["replication", "eviction", "migration"]
 
 
@@ -635,11 +677,12 @@ async def _replication_error_hint(
             "A file name alone is neither."
         )
     if not_found and not from_path:  # an id: Onedata did not say which argument it means
+        # M-50: the id passed the check on a whole id (a file name never gets this far), so the
+        # file half is the conditional copy sentence, after Onedata's answer.
         return (
             f"Onedata found nothing for the replication of {shown_file} to {shown_target}, and "
-            f"did not say which argument it means. Check both: the file is a file id, or "
-            f"{_PATH_FORM} (a file name alone is neither); the target is a provider id. "
-            f"{_providers_sentence(providers)}"
+            f"did not say which argument it means. {_NOT_THE_FILE} Check the target too: it "
+            f"must be a provider id. {_providers_sentence(providers)}"
         )
     if not_found:  # a path that resolved: the file is known, so look at the target
         return (

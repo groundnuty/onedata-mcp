@@ -210,7 +210,9 @@ async def test_attributes_given_as_json_text_reach_onedata_as_a_list(
     )
 
     assert result.is_error is False, text
-    assert set(_payload(result, text)) == {"size", "mtime"}
+    # The JSON-text list reached Onedata as a list: exactly its names came back, plus `name`,
+    # which the tool asks for beside any list (M-33).
+    assert set(_payload(result, text)) == {"size", "mtime", "name"}
 
 
 @pytest.mark.asyncio
@@ -230,7 +232,7 @@ async def test_attribute_errors_as_the_model_reads_them(files_mcp: FastMCP, prob
     result, text = await _call(files_mcp, "get_file_attributes", {"file_id_or_path": truncated})
     print(f"truncated id answered: {text}")
     assert result.is_error is True
-    assert "is not a complete file id; copy it exactly from the earlier answer" in text
+    assert "not a valid Onedata file id as given: a character may be missing" in text
 
     # A whole id that names nothing: one digit of its uuid changed. The shape check cannot see
     # it, so Onedata answers; the answer is printed.
