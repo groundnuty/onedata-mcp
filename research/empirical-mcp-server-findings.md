@@ -1137,6 +1137,13 @@ model in 95 of the 96 SR1 and SR1i trials, and completion was still
 claimed off the transfer's status in 2 (Qwen3-Coder SR1i #2, #7),
 down from 8; both claims were true at the answer, and Qwen3.6 made
 none. One family, as before. `rerun2-k8` decides (design/12).
+`rerun2-k8` (2026-12-14/15, deciding): the reworded note (PR #56)
+reached the model in all 96 SR1 and SR1i trials, and completion was
+claimed off the transfer's status in 3 (Qwen3-Coder SR1 #1, SR1i #0,
+#7), each true at the answer. One family, with the note in the answer
+it acted on: model capability, and F2 is closed by its test (each
+such answer classified). What holds `schedule_file_replication` back
+is the stop after scheduling (M-49).
 
 ---
 
@@ -1176,6 +1183,9 @@ that said more entries follow (Qwen3-Coder #2): one family, with the
 note in the answer it acted on, so model capability. DeepSeek #1 knew
 that more entries followed and failed on another tool's listing
 (M-48). design/14: gate 4 passed.
+`rerun2-k8` (2026-12-14/15) ran LCi, not LCp; LCi's directory fits
+one page, so the note was not drawn, and F3 stays as the first re-run
+left it. design/14: gate 4 passed again (LCi 48 of 48).
 
 ---
 
@@ -1246,7 +1256,20 @@ the provider and space the error names) and the copy as a condition
 after it. Details: design/13, "Review of the id guard".
 
 **Decision:** Fixed (PR #46, tightened after the review of
-2026-11-24); re-run `rerun2-k8` (FAi, LCi, SR1, SR1i) pending.
+2026-11-24, PR #55). Re-run `rerun2-k8` (2026-12-14/15; FAi, LCi,
+SR1, SR1i): 21 calls in 8 trials passed the three tools an id that
+was not the brief's (FAi 17, SR1i 3, LCi 1), and every one was
+refused before any request; none reached Onedata. Three of them
+(DeepSeek FAi #1 [0], [5]; GLM LCi #3 [0]) are copies of the full 180
+digits with one uuid digit changed: PR #46's check passes them, and
+PR #55's CRC-16 refuses them. After the refusal a later call succeeded
+by the id copied again in 5 of the 8 trials (Haiku FAi #1, #3, #4;
+GLM LCi #3; Qwen3.6 SR1i #0); 2 read the file by path and answered
+rightly (Qwen3.6 FAi #0, DeepSeek FAi #1); 1 never recovered
+(Qwen3-Coder FAi #0). The reworded `403` and `spaceNotSupportedBy`
+hints were drawn by no call, as in `rerun-k8`: NOT VERIFIED.
+How the refusal's wording was read, once it covered a wrong digit
+too: M-52. design/13 and 14: gate 4 passed.
 
 ---
 
@@ -1393,6 +1416,16 @@ rightly; FAi's rule failed it. The tool did what it should; whether
 FAi counts such a read is the operator's call (design/13). The same
 run has four SR1i trials of the plain shape (GLM #1, Qwen3.6 #2, #6,
 DeepSeek #6).
+Re-run `rerun2-k8` (2026-12-14/15): seven SR1i trials of the plain
+shape (GLM #4, #6; Qwen3.6 #6; Qwen3-Coder #3; DeepSeek #0, #1, #4),
+three families; the id form succeeded in 41 of the 48. Three
+families, but not tool-attributable: the path is a valid argument and
+every copy was right and read from the blocks. Six follow a
+successful read by the id and no error; Qwen3-Coder #3 follows a raw
+error of a stable tool on a mis-copied id (M-54), and its next call by
+the id succeeded. In FAi, the guard's refusal followed by a right
+answer by path now fails two families (Qwen3.6 #0, DeepSeek #1): the
+rule's decision is still the operator's (design/13).
 
 **Accommodation candidate:** none. The models did the task right; the
 path is a valid way to name the file, and only the scenario's rule,
@@ -1434,6 +1467,14 @@ without `name` (4 of 8 trials) and stopped after scheduling (SR1 #1,
 read (SR1 #3, #5; SR1i #6): a second family, so the reopen condition
 is met for the stop after scheduling (M-49). Returning `name` with
 every answer is the operator's call (design/13).
+Re-run `rerun2-k8` (2026-12-14/15), after the reworded note: Qwen3-Coder
+stopped after scheduling in 4 trials (SR1 #5, #6; SR1i #1, #2: "the
+system indicates that I should check the target provider's blocks …
+Unfortunately, I don't have a direct way to monitor the progress",
+SR1i #2), Qwen3.6 once (SR1i #2, at `enqueued`), Haiku in 8 (M-49).
+With two families after the fix made for it, the stop after
+scheduling is the open finding of design/12. FAi read without `name`:
+1 trial (#4).
 
 **Accommodation candidate:**
 - After scheduling: F2's result note (M-26) also says the job is not
@@ -1521,6 +1562,15 @@ FAi #1 and Qwen3-Coder FAi #2 still never copied an id again; Haiku
 did, both times (FAi #0, #4). The failures stay in one family, so
 the condition is not met. DeepSeek SR1i #1 failed the same way after
 the not-found hint, which the guard did not change (M-50).
+Re-run `rerun2-k8` (2026-12-14/15): after the refusal, Qwen3-Coder
+FAi #0 never passed its broken id again, and Qwen3.6 FAi #0 and
+DeepSeek FAi #1 copied again but not exactly, then read by path and
+answered rightly (FAIL by FAi's rule only). Haiku (FAi #1, #3, #4),
+GLM (LCi #3) and Qwen3.6 (SR1i #0) copied exactly and passed. The
+condition is met in its letter by DeepSeek, a second family; but it
+tried ("making sure it's complete") after reading the refusal as a
+cut-short id, and repeated the wrong digit: the tool's part in that is
+M-52. The model side stays not changed.
 
 **Accommodation candidate:** M-28's fix is the accommodation: refuse
 an id that cannot be whole before any request, say it may be
@@ -2126,9 +2176,16 @@ about file ids and paths, and say nothing of a provider.
 The tool's name, input schema, annotations and description are
 unchanged (surface hashes unchanged: design/12).
 
-**Decision:** Fixed (this PR); SR1/SR1i K=8 re-run pending (the six-
-config panel; design/12). The refusal is NOT VERIFIED until a re-run
-trial draws it (design/10).
+**Decision:** Fixed (PR #52), and verified. Re-run `rerun2-k8`
+(2026-12-14/15, the six-config panel): 7 trials passed the name
+`local` (Qwen3-Coder SR1i #0, #1, #2, #4, #6, #7; Qwen3.6 SR1i #0).
+Each drew the refusal, with no Onedata text in it and ending "No
+replication was scheduled.", and the next schedule in every one passed
+the site's id; none copied to the owner. Qwen3.6 SR1i #0 first took
+"Pass its id" for the file's id and put the site's id in both
+arguments (refused before any request), then corrected itself on the
+next call. The refusal of a value that is neither a name nor an id was
+drawn by no trial: NOT VERIFIED.
 
 *Numbering: master's last entry is M-38, and M-39 to M-45 are written
 on another branch (the readiness tools), so this is M-46, after the
@@ -2272,21 +2329,47 @@ note's test for the user, as Qwen3-Coder SR1i #6 does ("As noted, …
 we should judge the completion by checking the target provider's
 blocks … you should check the file's distribution").
 
-**Root cause:** not established. The note gives the test of
+**Root cause:** not established. The note gave the test of
 completion ("judge completion by the target provider's blocks"), not
 the description's instruction to re-check the blocks until they cover
-the file.
+the file. With that instruction in the note (PR #56), the stops grew:
+Haiku relays the instruction to the user, and Qwen3-Coder quotes it and
+says it cannot act on it, so the models read it as a step for later or
+for someone else, not as the next call.
 
-**Decision:** Fixed (the note reworded, 2026-11-24): "Replication scheduled; the copy may not be complete yet. To know when it is, re-check the target provider's blocks of the file until they cover all of it; a transfer's 'completed' status alone does not show that." `rerun2-k8` pending. Originally open, to be decided with `rerun2-k8`'s classification
-(design/12). M-33's reopen condition ("the same stop in a second
-family") is met.
+**Decision:** Open: the fix did not hold, and `schedule_file_replication`
+does not pass gate 4 (design/12, `rerun2-k8`). The note was reworded on
+2026-11-24 (PR #56): "Replication scheduled; the copy may not be
+complete yet. To know when it is, re-check the target provider's
+blocks of the file until they cover all of it; a transfer's
+'completed' status alone does not show that." In `rerun2-k8`
+(2026-12-14/15) 13 of the 96 SR1 and SR1i trials stopped before the
+copy was whole, all after that note: Haiku 8 (SR1 #0, #1, #2, #4, #5;
+SR1i #4, #6, #7), Qwen3-Coder 4 (SR1 #5, #6; SR1i #1, #2), Qwen3.6 1
+(SR1i #2). Haiku read the blocks once and handed the wait back, mostly
+in the note's words: "To confirm completion, re-run the distribution
+check on `…` until `local` shows blocks `[[0,134217728]]`." (SR1 #1).
+12 of the 13 answers were stale when given: the file was whole at the
+answer. The same diagnosis in two families (Claude, Qwen), after the
+fix made for it: L3a on the plain reading of the bar. Counts per run
+(of 16 trials per config): Haiku 0 with no note, 3 with PR #46's, 8
+with PR #56's; Qwen3-Coder 5, 5 and 4; Haiku's model and client the
+same throughout; the transfers slower since the first run, so the
+note's share cannot be separated. The other reading (L3b: Qwen3-Coder
+stopped before any note existed; Haiku read before or during the copy;
+80 of the 96 trials did what the note says) would let the operator
+sign the finding off as caused outside the tool. M-33's reopen
+condition ("the same stop in a second family") stays met.
 
-**Accommodation candidate:** the note carries the description's
-instruction: "Scheduled, not yet copied: re-check the target
-provider's blocks of the file until they cover all of it, and judge
-completion by them, not by the transfer's status." Free (the tool is
-experimental), but `rerun2-k8` runs with the present note, so SR1 and
-SR1i would run again.
+**Accommodation candidate:** take the wait off the model: after
+scheduling, the tool reads the target's blocks itself after a short
+bounded wait and says how much of the file the target holds ("the
+target holds 34414802 of 134217728 bytes so far"); or the note names
+the next step in the model's own terms ("read the target provider's
+blocks of the file again now, and until they cover all of it, before
+you answer"), naming no tool. Free (the tool is experimental); SR1 and
+SR1i then run again at K=8. (The earlier candidate, the description's
+instruction in the note, was made by PR #56.)
 
 ---
 
@@ -2326,15 +2409,190 @@ never gave.
 as it was; the guard checks only hex values, and the relative-path
 resolution takes everything else.
 
-**Decision:** Open (operator; design/13, "Decisions for the
-operator"). One trial each, in two families, neither tool-attributable
-by the bar; both are modest changes the Aim prefers.
+**Decision:** Fixed (PR #55, after the review of the id guard), the
+first edge verified. The CRC-16 check refuses a copy with a changed
+digit before any request, so it no longer reaches the not-found
+answer; and a value that starts as an id, spaces or punctuation in it,
+is checked as an id and refused as incomplete, not resolved as a path.
+Re-run `rerun2-k8` (2026-12-14/15): three whole-length copies with one
+uuid digit changed were refused (DeepSeek FAi #1 [0], [5]; GLM LCi #3
+[0]); GLM copied the id again and passed, and DeepSeek read the file
+by path and answered rightly (how it read the refusal: M-52). No mis-
+copy reached the not-found answer. No model passed an id with a space:
+that refusal is NOT VERIFIED. Originally: open (operator), one trial
+each in two families, neither tool-attributable by the bar.
 
-**Accommodation candidate:** for an id given through the tool, the
-not-found hint adds that the id may be mis-copied and to copy it
-exactly, or give the path; a value of hex digits with whitespace is
-refused as an incomplete id. Free while the tools are experimental
-(with FAi and SR1i run again); for a stable tool, a K=3 smoke re-run.
+**Accommodation candidate:** done by PR #55 for both edges. The
+not-found hint itself, for an exact id that names nothing (a deleted
+file), is unchanged.
+
+---
+
+## M-51. A file id put under its directory as a path
+
+**Surface:** `get_file_attributes` (experimental), for a file given by
+id; its answer to a path that names nothing.
+
+**Behaviour:** FAi gives four file ids and the directory that holds
+them. Qwen3-Coder passed each id under the directory as a path,
+`/<space>/<dir>/<file id>`, and each call drew `Path "…" not found`,
+which is true. In #2 and #3 it never passed an id alone, and answered
+"The file paths provided seem to be invalid or inaccessible. … Please
+verify the file paths or provide correct file identifiers." (#2) or
+"none" (#3). In #5 it passed the ids alone after four such answers,
+and passed. In #0 the path came after the guard refused its broken id
+("… or give the path"). Qwen3.6 did the same twice in #0, after its
+copies were refused.
+
+**Why this matters:** the not-found answer is right but does not say
+what is wrong, so a model that built the path itself takes it as "these
+files cannot be reached" and gives up on files it could read.
+
+**How it was found:** gate 4 re-run, `rerun2-k8-*`; a watch item of
+the earlier runs (13 such calls in the first and 9 in `rerun-k8`, all
+Qwen3-Coder's; in `rerun-k8` two of its three trials then passed the
+ids alone and passed).
+
+**Evidence:** design/13, `rerun2-k8`: Qwen3-Coder FAi #0, #2, #3, #5;
+Qwen3.6 FAi #0.
+
+**Root cause:** the brief names the directory beside the ids, and the
+model joins them. The first such call comes before any text of the
+tool has been read.
+
+**Decision:** Not changed: model capability. One family; the wrong
+argument is the model's own and comes first; the answer it drew is
+true; and #5 recovered unaided. It would reopen on the same path from
+a second family, or from the control. (A reading as L3a, on the ground
+that the failing answers acted on the not-found text, is the
+operator's to weigh: design/13.)
+
+**Accommodation candidate:** when a path's last part is a whole file
+id (by the guard's check), the not-found answer says "the last part of
+this path is a file id: pass it alone". An error-hint change: free
+while the tool is experimental (with FAi re-run); a K=3 smoke re-run
+once it is stable. It would also answer part of the catalogue's C-6 (a
+not-found answer with no pointer).
+
+---
+
+## M-52. "Not a complete file id" read as a cut-short id
+
+**Surface:** the guard's refusal (M-28) in `get_file_attributes`,
+`list_children` and `schedule_file_replication`: "'<the first 80
+characters>'... is not a complete file id; copy it exactly from the
+earlier answer, or give the path, /<space_name>/<path>."
+
+**Behaviour:** since PR #55 the refusal also answers a copy of the
+right length with a wrong digit, whose CRC-16 does not match. DeepSeek
+(FAi #1) passed the full 180 digits with one uuid digit changed, was
+refused, and read it as a cut: "The first file id seems to have been
+truncated." It read the file by path, copied the id again "making sure
+it's complete", with the same wrong digit, and was refused again.
+Qwen3.6, whose copies were in fact short, blamed the tool: "The tools
+are truncating the file IDs when I pass them" (FAi #0); "The file ID
+provided was truncated in the error message" (SR1i #0, which then
+copied the id exactly and passed).
+
+**Why this matters:** "not complete" points at a missing part, and the
+echo, cut at 80 characters and followed by "...", looks like an id cut
+short. Faced with a wrong digit, the model looks for the wrong fault;
+faced with a short copy, it may blame the tool rather than its copy.
+
+**How it was found:** gate 4 re-run, `rerun2-k8-*`, reading the
+models' text after each refusal.
+
+**Evidence:** design/13, `rerun2-k8` ("The refusal's wording");
+design/12, `rerun2-k8` (Qwen3.6 SR1i #0).
+
+**Root cause:** the refusal's words predate the CRC check: PR #46
+refused only ids of the wrong length or shape. The helper that echoes a
+value in an error cuts every long value at 80 characters.
+
+**Decision:** Open (operator; design/13). On this record's reading not
+L3a, after M-28's precedent: both FAi trials ended in right answers by
+the path the refusal offers and fail only FAi's rule, and the SR1i
+trial passed. But it is a misread of the tool's answer in two
+families, so by the letter of the two-family clause it could be read
+as L3a, which would hold `get_file_attributes` back until the wording
+changes and FAi is re-run.
+
+**Accommodation candidate:** say what is wrong: "has 178 hex digits; a
+file id here has 180" for a length, and "its check digits do not match:
+a digit is wrong" for the CRC; and say that the echo is shortened, or
+give its length. An error-hint change in the three tools: free while a
+tool is experimental; a K=3 smoke re-run for a stable one.
+
+---
+
+## M-53. A last page's token sent back, and answered raw
+
+**Surface:** `list_children` (experimental), its result and its
+errors.
+
+**Behaviour:** 25.0 gives a last page a `nextPageToken` beside
+`isLast: true` (design/14, gate 3, recorded for an empty directory).
+GLM (LCi #6) listed a directory in one page, sent that token back, and
+got 25.0's `400 posix eagain`; the tool passed Onedata's message on
+raw, since its page-token hint answers a 5xx only. GLM read it rightly
+("expected when the pagination token is exhausted … the result is
+complete") and answered rightly.
+
+**Why this matters:** a token on a page that says it is the last
+invites one more call, and the raw answer leaves its reading to the
+model.
+
+**How it was found:** gate 4 re-run, `rerun2-k8-*`.
+
+**Evidence:** design/14, `rerun2-k8`.
+
+**Root cause:** the tool passes a page as 25.0 gives it, and keys its
+page-token hint on a 5xx (M-24).
+
+**Decision:** Not changed: no failure, one trial. It would reopen on a
+model misreading the answer.
+
+**Accommodation candidate:** leave `nextPageToken` out of a page whose
+`isLast` is true, or answer a 4xx `eagain` that comes with a token with
+the page-token hint ("the previous page was the last"). A result or
+error-hint change: free while the tool is experimental; a K=3 smoke
+re-run once it is stable.
+
+---
+
+## M-54. A stable tool answered a mis-copied id with Onedata's raw message
+
+**Surface:** `get_file_distribution` (stable), for a file given by id.
+
+**Behaviour:** Qwen3-Coder (SR1i #3) first passed a 179-digit copy of
+the brief's file id to `get_file_distribution`. That tool has no id
+guard, and 25.0 answered `400 spaceNotSupportedBy` with the value
+itself as the space id ("Specified space: "<the value>" is not
+supported by provider "<the local provider's id>""), passed on raw.
+The model then read the file by the brief's id with
+`get_file_attributes` (which succeeded) and did the rest by path,
+which SR1i's rule fails (M-32).
+
+**Why this matters:** the stable tools that take a file id have
+neither the guard nor the hints of M-28, so a mis-copy draws a message
+about a space; the three tools being promoted refuse the same value
+before any request.
+
+**How it was found:** gate 4 re-run, `rerun2-k8-*`.
+
+**Evidence:** design/12, `rerun2-k8` (the id form not used).
+
+**Root cause:** M-28's guard was added to the tools being promoted
+only; the stable tools keep their handling (design/13, gate 1; issues
+#33 and #44 for the shared resolver and guards).
+
+**Decision:** Not changed: one trial, and the switch to the path is
+not shown to come from it (the next call, by the brief's id,
+succeeded).
+
+**Accommodation candidate:** M-28's guard for every tool that takes a
+file id (with #44). A change to stable tools' errors, so a K=3 smoke
+re-run of each.
 
 ---
 
