@@ -3734,8 +3734,9 @@ async def test_a_4xx_saying_the_directory_is_not_there_is_still_no_such_director
     ],
     ids=["lookup-enoent", "lookup-spaceNotSupportedBy", "listing-spaceNotSupportedBy"],
 )
+@pytest.mark.parametrize("tool", ["check", "ensure"])
 async def test_a_5xx_is_the_providers_failure_not_a_missing_directory(
-    fed: Fed, where: str, response: httpx.Response
+    fed: Fed, where: str, response: httpx.Response, tool: str
 ) -> None:
     """Changed by #33. The resolver the stable tools shared turned these into a missing path
     (FileNotFoundError) or a missing space, which readiness read as "no such directory". A 5xx
@@ -3749,8 +3750,11 @@ async def test_a_5xx_is_the_providers_failure_not_a_missing_directory(
     else:
         fed._listing = lambda root_id, body: response  # type: ignore[method-assign]
 
-    with pytest.raises(OnedataApiError):
-        await check()
+    with pytest.raises(OnedataApiError) as caught:
+        await (check() if tool == "check" else ensure())
+    # Readiness takes a dataset (a space or a directory), never a file id: the hint names none
+    # (the external review of 2026-12-15).
+    assert "or id" not in str(caught.value)
 
 
 # --- E. time and repeated declarations --------------------------------------------------------

@@ -577,6 +577,12 @@ async def test_an_id_that_cannot_be_whole_is_refused_before_any_request(
     with pytest.raises(ValueError) as caught:
         await files.get_file_attributes(copied, copied_id=True)
 
+    # The external review of 2026-12-15 (issue #33): a non-hex character inside leaves no
+    # id's shape, so the tool, from a client that offers no roots, reads it as a relative path
+    # and says paths start with '/'. Called with the copy check, the API still refuses it so.
+    if name == "a character changed to a non-hex one":
+        assert "Paths must start with '/'" in text and "not a valid Onedata file id" not in text
+        text = str(caught.value)
     for shown in (text, str(caught.value)):
         assert files._shown_id(copied) in shown
         assert "not a valid Onedata file id as given: a character may be missing" in shown

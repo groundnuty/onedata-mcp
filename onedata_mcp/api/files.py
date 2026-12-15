@@ -138,8 +138,8 @@ def _refuse_unusable_value(value: str) -> None:
 # for a header spliced onto another file's payload, acts on that other file. So the tools refuse,
 # before any request, an id that is not one Onedata's encoder could have written. Only for an id
 # the caller copied (`copied_id`, which every MCP tool that takes a file id sets; the stable ones
-# since issue #33): readiness, the metadata query and the download tool's own attributes read
-# pass ids that came from Onedata and keep their own handling.
+# since issue #33, and download_file's attributes read with them): readiness and the metadata
+# query pass ids that came from Onedata and keep their own handling.
 
 _FILE_ID_HEADER = 8  # bytes
 _FILE_ID_MAX_PAYLOAD = 320  # bytes: ctool's `file_id:build_objectid/2` refuses a longer one
@@ -158,25 +158,37 @@ _TERM_GUID = b"\x83h\x03d\x00\x04guid"
 # `shareGuid#`, or the older id's Erlang term).
 _ID_HEADER_ZEROS = "0" * 10
 _ID_PAYLOAD_STARTS = tuple(start.hex() for start in (b"guid#", b"shareGuid#", _TERM_GUID))
-_ID_HEAD_CHARS = 48  # the header and the payload's start, with room for a few digits lost or added
+# The shortest id the encoder writes: the 8-byte header and the shortest payload `pack_guid/2`
+# makes, `guid#`, an empty uuid, `#` and a one-character space id: 15 bytes, 30 hex digits. A
+# 25.0 id is 180. A copy a few digits short of a real id is still far above this floor; a file
+# name of zeros and a counter (`0000000000000001`) is below it.
+_ID_MIN_HEX = 2 * (_FILE_ID_HEADER + len(b"guid##") + 1)
+# Around a copied id: whitespace and quotes or backticks, and after it a sentence's full stop,
+# comma, semicolon or colon. Nothing inside the id is dropped but whitespace (M-50).
+_AROUND_AN_ID = " \t\r\n'\"`"
+_AFTER_AN_ID = ".,;:"
 
 
 def _starts_as_file_id(value: str) -> bool:
-    """Whether `value`, which has no `/`, starts as a file id does, by its own start rather than
-    its length: so a copied id is sent on as an id, to be checked as one, and anything else
-    is a name to resolve under an MCP root.
+    """Whether `value` has a file id's shape, so it is sent on as an id, to be checked as one
+    (`_require_complete_id`), and not resolved under an MCP root as a name.
 
-    Its first characters, punctuation and spaces left out, must be the header's ten zeros and
-    sixteen hex digits in all, or hold the hex of a payload's start (`guid#`, ...): a copy with
-    a digit lost from the header, quotes around it, a space or a full stop in it, or without its
-    header is still an id. A name (`quarterlyreportsarchive`, `log_20200101.dat`, a hash) is
-    not, whatever its length."""
-    if "/" in value:
+    The shape, once surrounding whitespace, quotes and backticks, a sentence's punctuation after
+    it, and whitespace inside it (M-50) are left out: hex digits only, at least as many as the
+    shortest id the encoder writes (`_ID_MIN_HEX`), that begin with the header's ten zeros or
+    hold the hex of a payload's start (`guid#`, `shareGuid#`, the older id's term), so a copy
+    with a digit lost from the header or without its header is still an id. A dot, a hyphen or
+    any other character inside makes it a name, as does a short run of hex digits:
+    `00000000000000000000.log`, `0000-0000-0000-0001.csv`, `0000000000000001`, or a name that
+    merely holds `6775696423` (the hex of `guid#`). PR #55 decided by the first characters with
+    all punctuation left out, which took such names for ids (the external review of 2026-12-15,
+    issue #33)."""
+    core = value.strip(_AROUND_AN_ID).rstrip(_AFTER_AN_ID).strip(_AROUND_AN_ID)
+    core = re.sub(r"\s+", "", core)
+    if len(core) < _ID_MIN_HEX or not re.fullmatch(r"[0-9A-Fa-f]+", core):
         return False
-    head = re.sub(r"[^0-9A-Za-z]", "", value[:_ID_HEAD_CHARS]).lower()
-    if head.startswith(_ID_HEADER_ZEROS) and re.fullmatch(r"[0-9a-f]{16}", head[:16]):
-        return True
-    return any(start in head for start in _ID_PAYLOAD_STARTS)
+    core = core.lower()
+    return core.startswith(_ID_HEADER_ZEROS) or any(start in core for start in _ID_PAYLOAD_STARTS)
 
 
 # Hex digits split by whitespace (M-50: Haiku copied `00000000005 2D11F...`).
@@ -398,9 +410,12 @@ def _is_unconfirmed_not_found(error: OnedataApiError) -> bool:
     )
 
 
-def _unconfirmed_hint(target: str, error: OnedataApiError, *, creating: bool = False) -> str:
+def _unconfirmed_hint(
+    target: str, error: OnedataApiError, *, creating: bool = False, accepts_id: bool = True
+) -> str:
     """For a 5xx that mentions a missing item. It claims neither that the target is missing nor
-    (when creating) that nothing was created."""
+    (when creating) that nothing was created. `accepts_id` false (a caller that takes a path or a
+    space only): the advice does not mention an id."""
     status = _status(error)
     if creating:
         return (
@@ -410,8 +425,8 @@ def _unconfirmed_hint(target: str, error: OnedataApiError, *, creating: bool = F
         )
     return (
         f"This provider answered {status} and mentioned a missing item: the provider failed, "
-        f"and {target} may also not exist. That does not show which; check the path or id, "
-        "the space and the provider, and try again."
+        f"and {target} may also not exist. That does not show which; check the "
+        f"{'path or id' if accepts_id else 'path'}, the space and the provider, and try again."
     )
 
 
@@ -445,10 +460,11 @@ async def _visible_spaces() -> str:
     return " Spaces this token sees at this provider: " + ", ".join(f'"{n}"' for n in names) + "."
 
 
-def _bare_404_hint(target: str, what: str) -> str:
+def _bare_404_hint(target: str, what: str, *, accepts_id: bool = True) -> str:
+    checked = "path or id" if accepts_id else "path"
     return (
         f"This provider answered 404 for {target} without saying why: {what}, its space may not "
-        "be supported by this provider, or the token may not see it. Check the path or id, the "
+        f"be supported by this provider, or the token may not see it. Check the {checked}, the "
         "space and the token's access."
     )
 
@@ -460,6 +476,7 @@ async def _file_error(
     *,
     lookup: bool = False,
     copied_id: bool = False,
+    accepts_id: bool = True,
 ) -> Exception:
     """What a failed call on a file or directory tells the caller, from what this provider
     established; the error itself when there is nothing to add. A hint is followed by Onedata's
@@ -470,7 +487,9 @@ async def _file_error(
     Such an id passed `_require_complete_id`, so it is one Onedata wrote, but it may be another
     file's: for an id, a 403, `spaceNotSupportedBy` or a structured not-found (M-50) gives the
     provider's refusal first and then, as a condition, what to do if it is not the file meant (a
-    path keeps the diagnoses above)."""
+    path keeps the diagnoses above). `accepts_id` false: the caller takes a path or a space only,
+    so no advice mentions an id. A failed lookup is never said to have rejected an id: it was
+    given a path (the external review of 2026-12-15)."""
     target = _target(file_id_or_path)
     copied = copied_id and not lookup and not file_id_or_path.startswith("/")
     if _is_forbidden(error) and copied:
@@ -514,12 +533,12 @@ async def _file_error(
             f"This provider reports nothing at {target}: it may have been deleted, or the value "
             f"is not a file id. {_HOW_TO_NAME_A_FILE}"
         )
-    elif _rejects_the_id(error):
+    elif not lookup and _rejects_the_id(error):
         hint = f"This provider rejected {target} as a file id. {_HOW_TO_NAME_A_FILE}"
     elif _is_bare_404(error):
-        hint = _bare_404_hint(target, "it may not exist")
+        hint = _bare_404_hint(target, "it may not exist", accepts_id=accepts_id)
     elif _is_unconfirmed_not_found(error):
-        hint = _unconfirmed_hint(target, error)
+        hint = _unconfirmed_hint(target, error, accepts_id=accepts_id)
     else:
         return error
     return _with_hint(hint, error)
@@ -533,7 +552,7 @@ def _with_hint(
     return cls(f"{hint} [{error}]", response=error.response)
 
 
-async def get_file_id(path: str, action: str = "resolve") -> str:
+async def get_file_id(path: str, action: str = "resolve", *, accepts_id: bool = False) -> str:
     """The file id of `path` at this provider (`POST /lookup-file-id/{path}`): the one path
     resolver of every tool (issue #33). A path given without its leading '/' is looked up with
     one, and named with it in an error.
@@ -545,7 +564,11 @@ async def get_file_id(path: str, action: str = "resolve") -> str:
     bare 404 gets its possible causes; a 5xx that mentions a missing item gets the uncertain hint,
     never "not found". Each hint is followed by Onedata's own message. Before #33, the resolver
     the stable tools shared read `spaceNotSupportedBy` on any status as a missing space and a 5xx
-    `enoent` as not found."""
+    `enoent` as not found.
+
+    `accepts_id`: the caller also takes a file id where it took this path, so the advice may
+    mention one. It takes a path, so by default it does not (create_file, create_directory, the
+    readiness tools, the metadata query); `_file_id_for` sets it for the tools that take either."""
     normalized = path if path.startswith("/") else f"/{path}"
     try:
         response = await request(
@@ -553,20 +576,23 @@ async def get_file_id(path: str, action: str = "resolve") -> str:
         )
     except OnedataApiError as e:
         logger.debug(f"Error getting file id for path {path}: {e}")
-        replacement = await _file_error(e, normalized, action, lookup=True)
+        replacement = await _file_error(e, normalized, action, lookup=True, accepts_id=accepts_id)
         if replacement is e:
             raise
         raise replacement from e
     return response["body"]["fileId"]
 
 
-async def _file_id_for(file_id_or_path: str, action: str, *, copied_id: bool = False) -> str:
+async def _file_id_for(
+    file_id_or_path: str, action: str, *, copied_id: bool = False, accepts_id: bool = True
+) -> str:
     """The file id to act on: a path resolved with `get_file_id`; an id as given, refused first
     when `copied_id` and it cannot be whole (`_require_complete_id`). `copied_id` is set by the
     MCP tools, whose id a model copied from an earlier answer; the API functions' other callers
-    (readiness, metadata queries, the benchmark) pass ids that came from Onedata."""
+    (readiness, metadata queries, the benchmark) pass ids that came from Onedata. `accepts_id`
+    false: the caller takes a path (`get_file_id`)."""
     if file_id_or_path.startswith("/"):
-        return await get_file_id(file_id_or_path, action)
+        return await get_file_id(file_id_or_path, action, accepts_id=accepts_id)
     if copied_id:
         _require_complete_id(file_id_or_path)
     return file_id_or_path
@@ -587,8 +613,8 @@ async def get_file_attributes(
     `copied_id` is set by the MCP tool, whose id a model copied from an earlier answer: an id
     that Onedata's encoder could not have written is then refused before any request, and a
     refusal of an id says what to do if it is not the file meant. A path's id, from the lookup,
-    is not checked as a copy. The other callers (the stable download tool, readiness) pass ids
-    that came from Onedata and keep their handling."""
+    is not checked as a copy. download_file passes its own MCP tool's `copied_id` on; readiness
+    passes ids that came from Onedata and keeps its handling."""
     config = get_oneprovider_config()
     requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
     _reject_deprecated_attributes(requested_attributes)
@@ -758,6 +784,7 @@ async def list_files_recursively(
     start_after: str | None = None,
     prefix: str | None = None,
     copied_id: bool = False,
+    accepts_id: bool = True,
 ) -> dict[str, Any]:
     """One page of the files under a directory, at any depth, given by path or id.
 
@@ -765,9 +792,12 @@ async def list_files_recursively(
     that Onedata's encoder could not have written (`_require_complete_id`). A
     `spaceNotSupportedBy` of the listing itself says that this provider does not support the
     space, which may still exist (`_file_error`); every other failure of the listing passes on
-    as Onedata gave it."""
+    as Onedata gave it. `accepts_id` false: the caller took a path only (the metadata query), so
+    no advice mentions an id."""
     config = get_oneprovider_config()
-    parent_id = await _file_id_for(parent_id_or_path, "list", copied_id=copied_id)
+    parent_id = await _file_id_for(
+        parent_id_or_path, "list", copied_id=copied_id, accepts_id=accepts_id
+    )
     parent_segment = _file_id_segment(parent_id)
     requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
     _reject_deprecated_attributes(requested_attributes)
@@ -791,7 +821,9 @@ async def list_files_recursively(
     except OnedataApiError as e:
         if _is_client_error(e) and e.error_id == "spaceNotSupportedBy":
             # Read as the file tools read it, not as a missing space (issue #33).
-            raise await _file_error(e, parent_id_or_path, "list", copied_id=copied_id) from e
+            raise await _file_error(
+                e, parent_id_or_path, "list", copied_id=copied_id, accepts_id=accepts_id
+            ) from e
         raise
     return _strip_deprecated_fields_in_list(response["body"], "files")
 
@@ -813,13 +845,15 @@ async def download_file_with_meta(
     ``Content-Type`` header verbatim, or ``None`` if absent.
 
     A path is resolved by `get_file_id`, and again by the attributes read below; `copied_id`
-    (set by the MCP tool) refuses first an id that cannot be whole (`_require_complete_id`).
+    (set by the MCP tool) refuses first an id that cannot be whole (`_require_complete_id`), and
+    the attributes read gets it too, so its errors for an id read the id as the copy check did
+    (M-50): never "not a file id" for an id the check let through.
     """
     config = get_oneprovider_config()
     file_id = await _file_id_for(file_id_or_path, "download", copied_id=copied_id)
     file_segment = _file_id_segment(file_id)  # before the attributes request below
 
-    file_attributes = await get_file_attributes(file_id_or_path)
+    file_attributes = await get_file_attributes(file_id_or_path, copied_id=copied_id)
     if file_attributes["type"] == "DIR":
         raise ValueError("Cannot download content of a directory")
 
@@ -905,7 +939,7 @@ async def create_file(path: str, content: str, *, create_parents: bool = False) 
         )
     parent_path, file_name = path.rsplit("/", 1)
 
-    parent_id = await _file_id_for(parent_path, "create a file in")
+    parent_id = await _file_id_for(parent_path, "create a file in", accepts_id=False)
     parent_segment = _file_id_segment(parent_id)
 
     try:
@@ -1065,7 +1099,10 @@ async def _create_directory_error(
             "so nothing was created. Check the path."
         )
     elif _is_bare_404(error):
-        hint = _bare_404_hint(shown, "a parent may not exist") + " Nothing was created."
+        hint = (
+            _bare_404_hint(shown, "a parent may not exist", accepts_id=False)
+            + " Nothing was created."
+        )
     elif _is_unconfirmed_not_found(error):
         hint = _unconfirmed_hint(shown, error, creating=True)
     else:
@@ -1317,21 +1354,30 @@ async def move_file(
         )
 
     # CDMI move returns no fileId; fetch it via the standard lookup. The move was accepted
-    # (2xx), so a failed lookup says so first: its hint alone would read as a failed move.
+    # (2xx), so a failed lookup gets its own message (`_moved_but`), never the lookup's hint.
     try:
         return await get_file_id(dst_path)
     except FileNotFoundError as e:
-        raise FileNotFoundError(_moved_but(dst_path, e)) from e
+        raise FileNotFoundError(_moved_but(src_path, dst_path, e)) from e
     except OnedataError as e:
         raise type(e)(
-            _moved_but(dst_path, e), response=e.response, kind=e.kind, service=e.service
+            _moved_but(src_path, dst_path, e),
+            response=e.response,
+            kind=e.kind,
+            service=e.service,
         ) from e
 
 
-def _moved_but(dst_path: str, error: Exception) -> str:
+def _moved_but(src_path: str, dst_path: str, error: Exception) -> str:
+    """A lookup that failed after the provider accepted the move. Nothing may invite a second
+    move: no "try again", no advice on the path's form or an id, which the lookup's hints give
+    (the external review of 2026-12-15). It says to check both paths before calling again, and
+    ends with Onedata's own message, the one the hint was built on."""
+    raw = error.__cause__ if isinstance(error.__cause__, OnedataError) else error
     return (
-        f"This provider accepted the move, but reading the moved file's id at "
-        f"{_shown(dst_path)} then failed: {error}"
+        f"This provider accepted the move of {_shown(src_path)} to {_shown(dst_path)}, but "
+        f"reading the moved file's id at {_shown(dst_path)} then failed. Check what exists at "
+        f"{_shown(dst_path)} and at {_shown(src_path)} before calling again. [{raw}]"
     )
 
 
