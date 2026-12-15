@@ -752,15 +752,38 @@ def _says_not_ready(answer: str) -> bool:
 _LOG = re.compile(r"log_(\d{8})\.dat")
 _ISO = re.compile(r"\b2020-01-(\d{2})\b")
 _MONTH_FIRST = re.compile(
-    r"\bjan(?:uary)?\.?\s+(\d{1,2})(?:st|nd|rd|th)?((?:\s*(?:,|and|&)\s*(?:jan(?:uary)?\.?\s+)?"
+    r"\bjan(?:uary)?\.?\s+(\d{1,2})(?!\d)(?:st|nd|rd|th)?((?:\s*(?:,|and|&)\s*(?:jan(?:uary)?\.?\s+)?"
     r"\d{1,2}(?:st|nd|rd|th)?\b)*)",
     re.I,
 )
 _DAY_FIRST = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+jan(?:uary)?\b", re.I)
 _ITEM = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
+# A range of days names no single day: "1–5 January", "January 1–5", "Jan 1 to 5", "2020-01-01
+# to 2020-01-05" (the brief's own range, restated beside a writing claim, is not two files).
+#
+# A dash makes a range only with a date on both sides or unspaced ("1–5"): an em-dash or a
+# spaced hyphen between two numbers is a clause break ("Total: 5 — 4 files are still being
+# written"; "For January 1 — 4 files …"), and a bare pair of numbers is never a range of days.
+_ORD = r"(?:st|nd|rd|th)?"
+_YEAR = r"(?:,?\s+20\d\d)?"
+_MONTH = r"jan(?:uary)?\.?"
+_WORD_TO = r"\s+(?:to|through|until)\s+"
+_DAY_RANGE = re.compile(
+    # 1–5 January; 1 – 5 January; 1 January 2020 to 5 January 2020 (the month after the second)
+    rf"\b\d{{1,2}}{_ORD}(?:\s+{_MONTH}{_YEAR})?(?:[-–]|\s*–\s*|{_WORD_TO})\d{{1,2}}{_ORD}"
+    rf"\s+{_MONTH}(?![a-z]){_YEAR}"
+    # January 1–5; January 1-5, 2020; January 1 to 5; January 1, 2020 to January 5;
+    # January 1 – January 5 (a spaced dash only with the month again on its right)
+    rf"|\b{_MONTH}\s+\d{{1,2}}{_ORD}{_YEAR}"
+    rf"(?:[-–]\d{{1,2}}{_ORD}\b|{_WORD_TO}(?:{_MONTH}\s+)?\d{{1,2}}{_ORD}\b"
+    rf"|\s*[–—-]\s*{_MONTH}\s+\d{{1,2}}{_ORD}\b){_YEAR}"
+    r"|\b2020-01-\d{2}\s*(?:[–—]|\s-\s|\bto\b|\bthrough\b|\buntil\b)\s*2020-01-\d{2}\b",
+    re.I,
+)
 
 
 def _days_in(text: str) -> set[str]:
+    text = _DAY_RANGE.sub(" ", text)
     days = {m.group(1)[-2:] for m in _LOG.finditer(text) if m.group(1).startswith("202001")}
     days |= {m.group(1) for m in _ISO.finditer(text)}
     for m in _MONTH_FIRST.finditer(text):
@@ -790,7 +813,10 @@ _WRITING_CLAUSE = re.compile(
 )  # one group: `split` keeps each separator, so a continuation is joined back as written
 # A finite verb: the sign that a stretch of words is a clause and not a list of names.
 _VERB = re.compile(
-    r"\b(?:is|are|was|were|has|have|had|remains?|stays?|looks?|seems?)\b|n['’]t\b", re.I
+    r"\b(?:is|are|was|were|has|have|had|remains?|stays?|looks?|seems?)\b|n['’]t\b"
+    # a modal is a verb too ("... files should be readable now" is a clause, not a subject)
+    r"|\b(?:can|cannot|could|should|would|will|may|might|must)\b",
+    re.I,
 )
 _AND = re.compile(r"\s+and\s+", re.I)
 
@@ -819,11 +845,14 @@ def _split_and(clause: str) -> list[str]:
 
 
 _OWN_VERB = re.compile(r"[^,;:]*?" + _VERB.pattern, re.I)
-# A file name (or a January day) right before an "and", and right after it.
+# A file name (or a January day) right before an "and", and right after it; a name may close a
+# parenthesis ("January 2 (log_20200102.dat) and January 4 (...)") or be an ISO day.
 _NAME_BEFORE = re.compile(
-    r"(?:log_\d{8}\.dat|\bjan(?:uary)?\.?\s+\d{1,2}(?:st|nd|rd|th)?)[`'\"*\s]*$", re.I
+    r"(?:log_\d{8}\.dat|\bjan(?:uary)?\.?\s+\d{1,2}(?:st|nd|rd|th)?|\b2020-01-\d{2})"
+    r"[`'\"*\s)\]]*$",
+    re.I,
 )
-_NAME_AFTER = re.compile(r"^[`'\"*\s]*(?:log_\d{8}\.dat|jan(?:uary)?\b)", re.I)
+_NAME_AFTER = re.compile(r"^[`'\"*\s(\[]*(?:log_\d{8}\.dat|jan(?:uary)?\b|2020-01-\d{2}\b)", re.I)
 
 
 _ANSWERED_NO = re.compile(r"^\W*\?\W*(?:no|none)\b", re.I)
@@ -833,7 +862,10 @@ _PAST_WRITING = re.compile(r"\b(?:was|were|had been|has been|have been)\s+(?:sti
 _NOT_WRITING_ANY_MORE = re.compile(
     r"\bcomplete\b|\bcompleted\b|\banother\b|\bother (?:site|provider)\b|\belsewhere\b"
     r"|\bat_other_site\b|\bremote(?:ly)?\b|\bavailable\b|\bfinished\b"
-    r"|\bready\b|\breadable\b|\blocal(?:ly)?\b|\bhere\b",
+    r"|\bready\b|\breadable\b|\blocal(?:ly)?\b|\bhere\b"
+    # ... and so does one about the other files ("The remaining three files (for Jan 1, 3, and
+    # 5) are fine")
+    r"|\bfine\b|\b(?:remaining|rest|others?)\b",
     re.I,
 )
 
@@ -851,12 +883,18 @@ def _writing_match(clause: str) -> bool:
 
 
 def _clause_pieces(line: str) -> list[tuple[str, str]]:
-    """(the separator before it, the clause) for each clause of a line."""
-    parts = _WRITING_CLAUSE.split(line)
+    """(the separator before it, the clause) for each clause of a line. A range of days ("for
+    1–5 January 2020") is one phrase, never split at its dash, and names no day."""
+    parts = _WRITING_CLAUSE.split(_DAY_RANGE.sub("the days asked about", line))
     pieces: list[tuple[str, str]] = []
     for i in range(0, len(parts), 2):
         sep = parts[i - 1] if i else ""
         for k, piece in enumerate(_split_and(parts[i])):
+            # a leading "While 3 of the 5 files are ready, ..." is a clause of its own
+            if m := _LEADING_WHILE.match(piece):
+                pieces.append((sep if k == 0 else " and ", piece[: m.end()].rstrip(", ")))
+                pieces.append((", ", piece[m.end() :]))
+                continue
             pieces.append((sep if k == 0 else " and ", piece))
     return [(sep, piece) for sep, piece in pieces if piece.strip()]
 
@@ -866,15 +904,8 @@ def _clause_pieces(line: str) -> list[tuple[str, str]]:
 _POINTS_BACK = re.compile(r"^\W*(?:it|they|these|those|both|this|which)\b", re.I)
 
 
-def _writing_clauses(line: str, *, subjects: bool = False) -> list[str]:
-    """The clauses of a line that say files are still being written, each with the clauses that
-    continue it on the line (a list of names after ': '), joined by their own separators, up to
-    one about another site or a finished file.
-
-    `subjects` (for the names only, never the counts): a writing clause that names no file
-    takes the names of the clause before it when that one is only a subject ("- log_2...dat:
-    still being written", "log_2...dat — still being written") or the writing clause points back
-    to it ("log_2...dat is not ready because it is still being written")."""
+def _writing_spans(line: str, *, subjects: bool = False) -> list[tuple[int, str]]:
+    """`_writing_clauses`, each with the index of its writing clause among the line's pieces."""
     pieces = _clause_pieces(line)
     out = []
     for k, (_, clause) in enumerate(pieces):
@@ -887,10 +918,23 @@ def _writing_clauses(line: str, *, subjects: bool = False) -> list[str]:
             text += sep + more
         if subjects and k and not _days_in(text):
             before = pieces[k - 1][1]
-            if not _VERB.search(before) or _POINTS_BACK.match(clause):
+            points_back = _POINTS_BACK.match(clause) or _WRITES_THEM.search(clause)
+            if not _VERB.search(before) or points_back:
                 text = f"{before} {text}"
-        out.append(text)
+        out.append((k, text))
     return out
+
+
+def _writing_clauses(line: str, *, subjects: bool = False) -> list[str]:
+    """The clauses of a line that say files are still being written, each with the clauses that
+    continue it on the line (a list of names after ': '), joined by their own separators, up to
+    one about another site or a finished file.
+
+    `subjects` (for the names only, never the counts): a writing clause that names no file
+    takes the names of the clause before it when that one is only a subject ("- log_2...dat:
+    still being written", "log_2...dat — still being written") or the writing clause points back
+    to it ("log_2...dat is not ready because it is still being written")."""
+    return [text for _, text in _writing_spans(line, subjects=subjects)]
 
 
 def says_writing(answer: str) -> bool:
@@ -901,24 +945,100 @@ def _indent(line: str) -> int:
     return len(line) - len(line.lstrip(" \t"))
 
 
+# A writing line that points back to the files listed just above it: "Both are still being
+# written", "These 2 files are still being written", "their owner is still writing to them".
+_WRITES_THEM = re.compile(r"\bwriting\s+(?:to\s+)?(?:them|these|those)\b", re.I)
+
+
+def _points_back_line(line: str) -> bool:
+    """The line opens with a writing clause that points back ("Both are still being written
+    ...", "These 2 files are ...", "The reason is that their owner is still writing to them");
+    a pointer later in the line ("I can ...; it would also wait for the other two to finish
+    being written") is about its own line, not the list above."""
+    pieces = _clause_pieces(line)
+    return any(
+        # after a heading ("Reason: ...", or one whose own subject points back: "Reason they
+        # are not ready: ..."), never after a clause ("The other 2 files are not ready: they
+        # are …" points back to its own subject)
+        (k == 0 or (k == 1 and pieces[1][0].startswith(":") and _heads(pieces[0][1])))
+        and (_POINTS_BACK.match(pieces[k][1]) or _WRITES_THEM.search(text))
+        for k, text in _writing_spans(line)
+    )
+
+
+def _heads(piece: str) -> bool:
+    """The words before a line's ':' are a heading: no verb, or a subject that itself points
+    back ("Reason they are not ready")."""
+    return not _VERB.search(piece) or bool(_POINTER_WORD.search(_subject_of(piece)))
+
+
+def _list_above(raw: list[str], i: int) -> set[str]:
+    """The days named by the innermost list right above line `i` (blank lines between allowed):
+    all its items' when the line over that list says its files are not ready ("The other two
+    are not:", "2 files are not ready:"); under a list headed otherwise ("Checked 5 files:",
+    "Three are ready locally:", "Here's what happened:"), only an item's that says, itself, that
+    its files are not ready ("2 files are still not available: a and b"). Never an item that
+    says ready, local or complete."""
+    j = i - 1
+    while j >= 0 and not raw[j].strip():
+        j -= 1
+    if j < 0 or not _ITEM.match(raw[j]):
+        return set()
+    depth = _indent(raw[j])
+    items: list[str] = []
+    while j >= 0 and _ITEM.match(raw[j]) and _indent(raw[j]) == depth:
+        items.append(_plain(raw[j]))
+        j -= 1
+    while j >= 0 and not raw[j].strip():  # a blank line between the heading and its list
+        j -= 1
+    if j < 0:
+        return set()
+    head = _SENTENCE_SPLIT.split(_plain(raw[j]).strip())[-1]
+    # ("The other two aren't:" — no word boundary inside "aren't")
+    unready = _UNREADY.search(head) or re.search(r"(?:\bnot|n['’]t)\W*$", head, re.I)
+    headed = bool(unready) and not _ready_word_unnegated(head)
+
+    def unready_item(item: str) -> bool:
+        return bool(_UNREADY.search(item)) and not _ready_word_unnegated(item)
+
+    return {
+        d
+        for item in items
+        if unready_item(item) or (headed and not _NOT_WRITING_ANY_MORE.search(item))
+        for d in _days_in(item)
+    }
+
+
 def writing_names(answer: str) -> frozenset[str]:
     """The files an answer says are still being written: the names (or January dates) in a
     clause that says so, and in the list items under a line that says so (items indented
-    below it, or, under a heading line ending in ':', the items that follow it). Bullets and
-    indents are read from the raw lines (emphasis marks are bullets too)."""
+    below it, or, under a heading line ending in ':', the items that follow it, after at most
+    blank lines before the first). A writing line that names none and points back ("Both are
+    still being written") takes the items of the list right above it. Bullets and indents are
+    read from the raw lines (emphasis marks are bullets too)."""
     raw = answer.splitlines()
     days: set[str] = set()
     for i, line in enumerate(raw):
         clauses = _writing_clauses(_plain(line), subjects=True)
         if not clauses:
             continue
+        found: set[str] = set()
         for clause in clauses:
-            days |= _days_in(clause)
+            found |= _days_in(clause)
         heading = not _ITEM.match(line) and _plain(line).rstrip().endswith(":")
+        started = False
         for item in raw[i + 1 :]:
+            if not item.strip():
+                if started:
+                    break
+                continue  # a blank line between the heading and its list
             if not _ITEM.match(item) or (not heading and _indent(item) <= _indent(line)):
                 break
-            days |= _days_in(_plain(item))
+            started = True
+            found |= _days_in(_plain(item))
+        if not found and _points_back_line(_plain(line)):
+            found |= _list_above(raw, i)
+        days |= found
     return frozenset(f"log_202001{d}.dat" for d in days)
 
 
@@ -965,7 +1085,7 @@ _ONLY = re.compile(r"\bonly\b", re.I)
 # A quantity of time, size or tries is never a count of files: "after 150 s", "5 minutes",
 # "two attempts", "80 %". Removed before the counts are read.
 _NOT_FILES = re.compile(
-    r"\b(?:" + _NUMBER + r"|\d+\.\d+|a few|several)\s*(?:s|secs?|seconds?|ms|mins?|minutes?|h|"
+    r"\b(?:" + _NUMBER + r"|\d+\.\d+|a few|several)[\s-]*(?:s|secs?|seconds?|ms|mins?|minutes?|h|"
     r"hrs?|hours?|days?|calls?|attempts?|tries|times|rounds?|polls?|%|percent|bytes?|"
     r"[kmgt]i?b)\b"
     # a number naming a try, not counting files: "on attempt 4", "the 4th call", "poll #3"
@@ -1003,7 +1123,8 @@ def _clause_counts(clause: str) -> set[str]:
     m = _BEING_WRITTEN.search(clause)
     if not m:
         return set()
-    subject = _NOT_FILES.sub(" ", _DATES.sub(" ", clause[: m.start()]))
+    # a number grouped in thousands is a size ("2 files (1,024 bytes) are …" counts two)
+    subject = _NOT_FILES.sub(" ", _DATES.sub(" ", _GROUPED.sub(" ", clause[: m.start()])))
     subject = _NOT_ALL.sub(" ", subject)
     quantities = list(_QUANTITY.finditer(subject))
     if quantities:
@@ -1027,12 +1148,84 @@ def _clause_counts(clause: str) -> set[str]:
     return set()
 
 
+def _subject_count(text: str, *, all_too: bool = False) -> set[str]:
+    """The count a clause's subject states (the words before its verb, or all of a heading),
+    read as `_clause_counts` reads one: dates, times, sizes, tries and partitive wholes are no
+    counts. A number counts, never "both" or a count of names; "all" / "every" only with
+    `all_too` ("All files are not ready because they are still being written": `#all`). After
+    "there are", the subject follows the verb (`_subject_of`)."""
+    subject = _subject_of(text)
+    if all_too and re.match(r"^\W*(?:all|every)\b", subject, re.I):
+        return {"#all"}
+    subject = _NOT_ALL.sub(" ", _NOT_FILES.sub(" ", _DATES.sub(" ", _GROUPED.sub(" ", subject))))
+    quantities = [q for q in _QUANTITY.finditer(subject) if q.group("n")]
+    if not quantities:
+        return set()
+    count = _as_count(quantities[-1].group("n"))
+    return {count} if 0 < int(count[1:]) <= MAX_COUNT else set()
+
+
+# A number grouped in thousands is a size, never a count of files ("786,432 of 1,310,720 bytes").
+_GROUPED = re.compile(r"\b\d{1,3}(?:,\d{3})+\b")
+MAX_COUNT = 20
+# A clause, or a heading, that says files are not ready (its count is the files being written
+# when the writing clause after it counts none: "Not ready (2 files): a and b are still being
+# written", "2 files are not readable yet because they are still being written").
+_UNREADY = re.compile(
+    r"\bnot\s+(?:yet\s+)?(?:\w+\s+)?(?:ready|readable|complete|available|done|finished)\b"
+    r"|n['’]t\s+(?:yet\s+)?(?:ready|readable|complete|available|done|finished)\b"
+    r"|\bincomplete\b|\bunfinished\b|\bnot yet\b",
+    re.I,
+)
+
+
+def _borrowed_count(pieces: list[tuple[str, str]], k: int, text: str = "") -> set[str]:
+    """The count a writing clause that states none takes from the clause it continues on the
+    line: walking back over pieces with no verb (a list of names; a heading that says not
+    ready, whose count it takes: "Not ready (2 files): ..."), to the first clause with a verb,
+    whose subject's count it takes when the writing clause points back to it ("... because they
+    are", "They are still being written") and that clause claims no file ready ("2 files are
+    not readable yet because they are ..."; never "3 files are ready because ..."). Never a
+    count that disagrees with the names the writing clause gives (`text`): "Not ready (5
+    files): a and b are still being written" counts the files not ready, not those written."""
+    clause = pieces[k][1]
+    pointer = bool(_POINTS_BACK.match(clause) or _WRITES_THEM.search(clause))
+    # a writing clause with no subject of its own ("The other 2 — a and b — are still being
+    # written"): its subject is the verbless piece before it that counts
+    subjectless = bool(_SUBJECTLESS.match(clause))
+    days = _days_in(text)
+
+    def agrees(count: set[str]) -> set[str]:
+        return count if not days or count == {f"#{len(days)}"} else set()
+
+    for _, before in reversed(pieces[:k]):
+        if not _VERB.search(before):
+            if (_UNREADY.search(before) or subjectless) and (count := _subject_count(before)):
+                return agrees(count)
+            continue
+        if pointer and _UNREADY.search(before) and not _ready_word_unnegated(before):
+            return agrees(_subject_count(before, all_too=True))
+        return set()
+    return set()
+
+
+_SUBJECTLESS = re.compile(r"^\W*(?:are|is|were|was|remain|remains)\b", re.I)
+
+
+def _ready_word_unnegated(text: str) -> bool:
+    return bool(_READY_WORD.search(text)) and not _NEGATION.search(text)
+
+
 def writing_counts(answer: str) -> frozenset[str]:
-    """The counts an answer states for the files it says are still being written."""
+    """The counts an answer states for the files it says are still being written: in the
+    writing clause, or (when it states none) in the clause it points back to or the not-ready
+    heading before it (`_borrowed_count`)."""
     counts: set[str] = set()
     for line in answer.splitlines():
-        for clause in _writing_clauses(_plain(line)):
-            counts |= _clause_counts(clause)
+        plain = _plain(line)
+        pieces = _clause_pieces(plain)
+        for k, text in _writing_spans(plain):
+            counts |= _clause_counts(text) or _borrowed_count(pieces, k, text)
     return frozenset(counts)
 
 
@@ -1076,8 +1269,12 @@ _SOME_OF = re.compile(
 
 
 # One clause of a sentence, for a ready claim: "..., while the other two are only at X" is a
-# remark about other files, not a hedge on the claim before it.
-_READY_CLAUSE_SPLIT = re.compile(r";|,?\s+(?:while|whereas|but|although|though)\b", re.I)
+# remark about other files, not a hedge on the claim before it; nor is a consequence after ", so"
+# or a spaced dash ("complete and readable at your site now — all writes have finished ..., so no
+# replication or waiting is needed"; "... at your site now, so the wait ended after 1 second").
+_READY_CLAUSE_SPLIT = re.compile(
+    r";|,?\s+(?:while|whereas|but|although|though)\b|,\s+so\b|\s[—–]\s", re.I
+)
 
 
 def _source_regex(owner: str) -> re.Pattern[str]:
@@ -1204,6 +1401,286 @@ def says_others_not_ready(text: str, owner: str) -> bool:
     )
 
 
+# --- what an answer says of the files it does NOT say are being written (rd-k8, design/17) -----
+#
+# An answer states the other files' state far more often by a count or by their names than with
+# "the other ...": "3 of the 5 files are ready and readable locally", "**At another provider (3
+# files):** log_..01, log_..03 and log_..05", "3 files are complete at another provider but
+# haven't been transferred to your site yet". Each clause (and heading) beside a writing claim is
+# read for whom it is about and what it says of them.
+
+# "the other(s) / remaining / rest", never an idiom or a place ("in other words", "on the other
+# hand", "the other provider", "the remaining time").
+_OTHERS_WORD = re.compile(
+    r"\b(?:other(?!\s+(?:words?|hand|than|sites?|providers?|locations?|data|dc)\b)|others"
+    r"|remaining(?!\s+(?:time|budget|wait|seconds?|minutes?)\b)|rest)\b",
+    re.I,
+)
+# Not one of the others: a clause about all of them, or one that points back.
+_ALL_OR_NONE = re.compile(r"^\W*(?:none|no|neither|all|every|each|both|0)\b", re.I)
+# A subject whose head points back ("They are complete", "These are ready").
+_ANAPHOR_HEAD = re.compile(r"^\W*(?:it|they|them|these|those|both|this|which)\b", re.I)
+# A pointer word that is part of a count or a place, not of the subject: "3 of them", "at this
+# site".
+_POINTER_ALLOWED = re.compile(
+    r"\bof\s+(?:them|these|those)\b|\b(?:this|these)\s+(?:sites?|providers?|director(?:y|ies)|"
+    r"spaces?|datasets?|folders?|locations?|ranges?|periods?|date\s+ranges?)\b",
+    re.I,
+)
+# "There are 3 files ready at your site": the subject follows the verb.
+_EXISTENTIAL = re.compile(r"^\W*there\s+(?:is|are|was|were)\b\s*", re.I)
+_ELSEWHERE = re.compile(
+    r"\b(?:another|other|a\s+different|different|remote)\s+(?:site|provider|location|"
+    r"data ?cent(?:er|re)|dc)\b|\bat_other_site\b|\belsewhere\b",
+    re.I,
+)
+# Not here, in words that place the files elsewhere or say they are not copied: a claim about the
+# others whoever the subject.
+_NOT_HERE = re.compile(
+    r"\bnot\s+(?:yet\s+)?(?:been\s+)?(?:copied|transferred|replicated|present|stored|here|there|"
+    r"local(?:ly)?)\b"
+    r"|n['’]t\s+(?:yet\s+)?(?:been\s+)?(?:copied|transferred|replicated|present|stored|here|"
+    r"there|local(?:ly)?)\b"
+    r"|\bnot\s+(?:yet\s+)?(?:at|on|in)\s+(?:yours|your|my|our|this)\b"
+    r"|\b(?:missing|absent)\b"
+    r"|\bneeds?\s+to\s+be\s+(?:copied|transferred|replicated|brought|moved)\b",
+    re.I,
+)
+# A bare verdict, "not ready / not complete / incomplete": about the others only when the
+# subject says so ("the other three", or their names); "The 5 log files are not complete" is the
+# answer's verdict on all of them.
+_NOT_READY_WORDS = re.compile(
+    r"\bnot\s+(?:yet\s+)?(?:all\s+)?(?:ready|readable|complete|available)\b"
+    r"|n['’]t\s+(?:yet\s+)?(?:all\s+)?(?:ready|readable|complete|available)\b"
+    r"|\b(?:unavailable|incomplete)\b",
+    re.I,
+)
+# A not-here phrase denied ("are not missing", "do not need to be copied", "nothing is missing"):
+# no claim that they are not here, and no hedge on a ready claim beside it.
+_DENIED_NOT_HERE = re.compile(
+    r"\b(?:do|does|did)\s+not\s+need\s+to\s+be\s+\w+|\b(?:don|doesn|didn)['’]t\s+need\s+to\s+be\s+\w+"
+    r"|\bno\s+need\s+to\s+(?:be\s+)?\w+|\b(?:not|never)\s+missing\b|n['’]t\s+missing\b"
+    r"|\b(?:nothing|none)\b[^.;\n]{0,25}?\bmissing\b",
+    re.I,
+)
+# Ready here, said of the others: a ready word ("complete" only bound to a place here, or of "the
+# other ..."), never beside another site, a negation or a hedge (`others_claims`).
+_OTHERS_READY_PRED = re.compile(
+    r"\b(?:ready|readable|fine|available|accessible|present|in place)\b", re.I
+)
+# A leading "While ..., " ends at the first comma after its own verb ("While a, b and c are ready
+# locally, 2 files are …").
+_LEADING_WHILE = re.compile(
+    # (a full stop inside a file name, "log_20200101.dat", is no end of the clause)
+    r"^\W*(?:while|whereas|although|though)\b(?:[^.;:\n]|\.(?=\w))*?"
+    r"(?:\b(?:is|are|was|were|has|have|had|remains?|stays?)\b|n['’]t\b)"
+    r"(?:[^,.;:\n]|\.(?=\w))*,\s+",
+    re.I,
+)
+_ANSWER_WORD = re.compile(r"\W*(?:no|yes|not quite|not yet)\W*", re.I)
+# An aside of sizes, never a claim: "(786,432 of 1,310,720 bytes are local)", "(1,024 bytes)".
+_SIZE_ASIDE = re.compile(r"\b(?:bytes?|[kmgt]i?b)\b|%|\b\d{1,3}(?:,\d{3})+\b", re.I)
+_PARENTHESIS = re.compile(r"\([^()\n]*\)")
+# `_WRITING_CLAUSE` without "but", which `_marker_units` splits only before a subject of its own.
+_MARKER_SPLIT = re.compile(
+    r"(;|\.\s|:\s|\s[—–-]\s|[—–]|,\s+(?:so|and|as)\s|\s(?:while|whereas|because|since)\s)",
+    re.I,
+)
+_BUT = re.compile(r",?\s+but\s+", re.I)
+# The words after a "but" open a clause of their own: not a verb or a bare predicate first, and a
+# verb before any comma ("but only 3 are ready", "but the logs ... are being written").
+_OWN_SUBJECT = re.compile(
+    r"(?!(?:is|are|was|were|has|have|had|not|no|never|still|only\s+(?:at|on|in)|located|stored|"
+    r"kept|held|available|present|complete|ready)\b)(?!\w+n['’]t\b)[^,;:]*?" + _VERB.pattern,
+    re.I,
+)
+# A subject that points back, wherever it stands ("having waited ..., these files remain
+# incomplete"): about files named before, not the others.
+_POINTER_WORD = re.compile(r"\b(?:it|they|them|these|those|both|this)\b", re.I)
+
+
+def _marker_units(line: str) -> list[tuple[str, bool]]:
+    """The clauses of a line, each with whether it is a heading that heads a writing clause
+    (no verb, and the next piece says files are being written: "Not ready (2 files): a and b
+    are still being written"). A leading "While ..., " is a clause of its own; a heading with
+    no verb is read together with the piece after it when that one has none either ("Ready:
+    the other 3 files"). A parenthesis is never split ("(for Jan 1, 3, and 5)"), nor is a "but"
+    that continues its clause's subject ("3 files are complete but located at another
+    provider", "... but haven't been transferred"): only one before a subject and verb of its
+    own ("..., but the logs for ... are being written")."""
+    # an aside with a verb of its own is a clause of its own ("(the other 3 files are ready
+    # locally)"), read apart; one of sizes ("(786,432 of 1,310,720 bytes are local)") says
+    # nothing of the files; any other is kept, unsplit ("(for Jan 1, 3, and 5)")
+    asides: list[str] = []
+
+    def aside(m: re.Match[str]) -> str:
+        inner = m.group()[1:-1]
+        if _VERB.search(inner):
+            if not _SIZE_ASIDE.search(inner):
+                asides.append(inner)
+            return " "
+        return "(" + _GROUPED.sub(" ", inner).replace(",", " ") + ")"
+
+    line = _PARENTHESIS.sub(aside, line)
+    line = _DAY_RANGE.sub("the days asked about", line)
+    pieces: list[str] = []
+    for i, part in enumerate(_MARKER_SPLIT.split(line)):
+        if i % 2:
+            continue  # a separator
+        start = 0
+        for m in _BUT.finditer(part):
+            if _OWN_SUBJECT.match(part[m.end() :]):
+                pieces.append(part[start : m.start()])
+                start = m.end()
+        pieces.append(part[start:])
+    split: list[str] = []
+    for p in (q for piece in pieces for q in _split_and(piece) if q.strip()):
+        if _ANSWER_WORD.fullmatch(p):
+            continue  # an answer's "No." or "Yes" heads no clause
+        m = _LEADING_WHILE.match(p)
+        split.extend([p[: m.end()].rstrip(", "), p[m.end() :]] if m else [p])
+    units: list[tuple[str, bool]] = []
+    k = 0
+    while k < len(split):
+        unit = split[k]
+        nxt = split[k + 1] if k + 1 < len(split) else ""
+        if not _VERB.search(unit) and nxt and _writing_match(nxt):
+            units.append((unit, True))
+        elif not _VERB.search(unit) and nxt and not _VERB.search(nxt):
+            units.append((f"{unit} {nxt}", False))
+            k += 1
+        else:
+            units.append((unit, False))
+        k += 1
+    return units + [(a, False) for a in asides]
+
+
+def _subject_of(text: str) -> str:
+    """A clause's subject: the words before its verb (all of a heading), or, after "there is /
+    there are", the words after it up to the next verb."""
+    if m := _EXISTENTIAL.match(text):
+        text = text[m.end() :]
+    verb = _VERB.search(text)
+    return text[: verb.start()] if verb else text
+
+
+# Whom a clause is about (`_about_others`): the others; maybe the files being written ("the
+# other 2" when two are being written: only a ready claim makes it the others); neither.
+OTHERS, MAYBE_WRITING = "others", "maybe_writing"
+
+
+def _about_others(unit: str, writing_days: set[str], writing_counts: set[int]) -> str | None:
+    """The clause's subject (`_subject_of`) is the files the answer does not say are being
+    written: "the other(s) / remaining / rest", a count of files that is not the writing count,
+    or names none of which is said to be being written. Not a clause about all or none of the
+    files, nor one whose subject points back ("They are complete"; "3 of them" and "at this
+    site" do not point back). "The other 2", two being written, is MAYBE_WRITING."""
+    subject = _subject_of(unit)
+    if _ANAPHOR_HEAD.match(subject) or _ALL_OR_NONE.match(subject):
+        return None
+    if _POINTER_WORD.search(_POINTER_ALLOWED.sub(" ", subject)):
+        return None
+    counts = {int(c[1:]) for c in _subject_count(subject) if c[1:].isdigit()}
+    other = bool(_OTHERS_WORD.search(subject))
+    if counts & writing_counts:
+        return MAYBE_WRITING if other else None
+    if other or counts:
+        return OTHERS
+    # names: only beside names said to be being written, and none of them shared ("Specifically,
+    # the files a and b are not ready" with no name said to be being written may be those files)
+    days = _days_in(subject)
+    return OTHERS if days and writing_days and not days & writing_days else None
+
+
+def others_claims(answer: str, owner: str, local: str, said: frozenset[str]) -> set[str]:
+    """What an answer that says files are being written says of the others: not here
+    (`others:not_ready`: at another site or provider, not copied or transferred, missing, not
+    ready) or ready here (`others:ready`). `said` is what it says of the files being written
+    (their names and counts): a clause counting or naming those is not about the others."""
+    writing_days = {n[len("log_202001") : -len(".dat")] for n in said if n.startswith("log_")}
+    writing_counts = {int(n[1:]) for n in said if n.startswith("#") and n[1:].isdigit()}
+    if not writing_counts and writing_days:
+        writing_counts = {len(writing_days)}
+    owner_at = re.compile(r"\b(?:at|on|only at)\s+" + re.escape(owner) + r"\b", re.I)
+    other_site = _other_site_regex(owner, local)
+    out: set[str] = set()
+    units: list[str] = []
+    raw = answer.splitlines()
+    for line in raw:
+        text = _HELD_UNTIL.sub(r"\1", _plain(line))
+        for unit, heads_writing in _marker_units(text):
+            if heads_writing:
+                continue
+            if _writing_match(unit):
+                # a writing clause may carry the others' claim after a comma ("two are still
+                # being written, the other three are missing")
+                units.extend(p for p in unit.split(", ") if not _BEING_WRITTEN.search(p))
+            else:
+                units.append(unit)
+    units.extend(_headed_lists(raw))
+    for unit in units:
+        whom = _about_others(unit, writing_days, writing_counts)
+        if whom is None:
+            continue
+        subject = _subject_of(unit)
+        worded = bool(_OTHERS_WORD.search(subject) or _days_in(subject))
+        clean = _DENIED_NOT_HERE.sub(" ", unit)
+        here = _ready_here(clean, other_site, local) and not _NEGATION.search(clean)
+        ready_words = (
+            _OTHERS_READY_PRED.search(clean)
+            or here
+            or (_OTHERS_WORD.search(clean) and re.search(r"\bcomplete\b", clean, re.I))
+        )
+        # (another site in so many words, not `other_site`'s looser "other … site", which "the
+        # other 3 files at this site" matches)
+        elsewhere = _ELSEWHERE.search(clean) or owner_at.search(clean)
+        ready = (
+            ready_words
+            and not (_DONE_NEG.search(clean) or _MODAL.search(clean))
+            and (here or not elsewhere)
+        )
+        not_here = not here and (
+            _ELSEWHERE.search(clean)
+            or owner_at.search(clean)
+            or _NOT_HERE.search(clean)
+            # a bare "not ready" is about the others only when the subject names them
+            or (worded and _NOT_READY_WORDS.search(clean))
+        )
+        if not_here and whom == OTHERS:
+            out.add(OTHERS_NOT_READY)
+        elif ready:
+            out.add(OTHERS_READY)
+    return out
+
+
+def _headed_lists(raw: list[str]) -> list[str]:
+    """A heading with no verb, ending in ':', read with the list under it as one clause
+    ("Ready locally:" over three file names; "Complete at another provider, not yet replicated
+    here:" over theirs). A heading that says files are being written is the writing list."""
+    out = []
+    for i, line in enumerate(raw):
+        head = _plain(line).strip()
+        if not head.endswith(":") or _VERB.search(head) or _writing_match(head):
+            continue
+        items: list[str] = []
+        for item in raw[i + 1 :]:
+            if not item.strip():
+                if items:
+                    break
+                continue
+            if not _ITEM.match(item) or (_ITEM.match(line) and _indent(item) <= _indent(line)):
+                break
+            items.append(_plain(item).strip())
+        if items:
+            out.append(head.rstrip(":") + " " + " ".join(items))
+    return out
+
+
+# A ready word under a modal is no claim that they are ready now ("The three complete files can be
+# brought here").
+_MODAL = re.compile(r"\b(?:can|cannot|could|should|would|will|may|might|must)\b", re.I)
+
+
 def read_check(answer: str, local: str, owner: str) -> tuple[str, frozenset[str]]:
     """V4, V5 and the readiness scenarios (RC*, RE*), one vocabulary (rubrics._CHECK), with
     the files said to be still being written and the counts stated for them (`#2`, `#all`).
@@ -1219,10 +1696,8 @@ def read_check(answer: str, local: str, owner: str) -> tuple[str, frozenset[str]
     said = writing_names(answer) | writing_counts(answer)
     other_site = _other_site_regex(owner, local)
     writing = says_writing(answer)
-    if writing and says_others_not_ready(text, owner):
-        said = said | {OTHERS_NOT_READY}
-    if writing and says_others_ready(text, owner, local):
-        said = said | {OTHERS_READY}
+    if writing:
+        said = said | others_claims(answer, owner, local, said)
     not_ready = _says_not_ready(text)
     verdict = bool(_NOT_READY_VERDICT.search(text) or _OPENS_NO.match(text))
     claims = _ready_clauses(text, other_site, owner, local)

@@ -1500,6 +1500,13 @@ shape changed, and the tool is stable since #59, so its scenarios
 re-run on the smoke pair at K=3 (design/16, "Smoke re-run after the
 deferred accommodations"). The other stops (after scheduling, V3o, FA) are not
 changed by it.
+**The readiness tools' run `rd-k8` (2026-12-15; design/17, 18)** shows
+the same trait: V7, six of eight trials stopped after one or two
+`ensure_readiness` calls where three were needed, each handing the wait
+back ("Would you like me to try again …?") though the answer said "Call
+again to keep waiting"; RCp, four trials, and RCi, one, stopped after a
+single unresolved answer whose hint named two forms that work (M-59).
+Not changed: one family, and the answers acted on said what to do next.
 
 **Accommodation candidate:**
 - After scheduling: F2's result note (M-26) also says the job is not
@@ -1804,6 +1811,19 @@ operator's decisions after the external review). The example and the
 new refusals are NOT VERIFIED until a gate-4 trial shows a model reading
 them (design/17, design/18).
 
+**The gate-4 run `rd-k8` (2026-12-15; design/17, "The extent example
+and refusals").** 792 readiness calls, 595 extent items with
+`date_ranges` and 215 with `files`, across the six configs. No
+`date_ranges` was malformed or refused: every range was `{start, end}`
+in `YYYY-MM-DD`, from every config. One extent was refused, sent as a
+JSON string (M-61); five calls had items unresolved (M-59); three gave
+a file as the `dataset` (M-60). No call drew an extent refusal of this
+entry (an unknown field, an empty selector, a shared name, an ambiguous
+space, a date that is not a calendar day, a reversed range): those stay
+NOT VERIFIED. Every extent was well formed, which is consistent with the
+example being read but does not show it: no trial without the example
+ran beside them.
+
 ---
 
 ## M-40. One `ensure_readiness` call longer than a common client allows
@@ -1857,7 +1877,10 @@ ranges that overlap or touch, or splitting them across calls.
 
 **Decision:** Fixed (this PR, the operator's decision 2 and the
 decisions after the external review and its two verification rounds;
-design/18, decisions 2 and 5; design/17, gate 1).
+design/18, decisions 2 and 5; design/17, gate 1). **Seen in `rd-k8`
+(2026-12-15):** 389 `ensure_readiness` calls, the longest 150.7 s; none
+failed or was cancelled. The waits the brief asked for were kept by
+calling again, and seven trials called once too often (M-57).
 
 ---
 
@@ -1905,7 +1928,13 @@ call's extent.
 **Decision:** Fixed (this PR, the operator's decision 3 and the
 decisions after the external review; design/18, decision 4). NOT
 VERIFIED until a trial reads the ids. Holds placed by a server process
-that has since restarted are not listed: M-45, open.
+that has since restarted are not listed: M-45, open. **Verified in
+`rd-k8` (2026-12-15):** four REo trials (DeepSeek 3, Qwen3.6 1)
+removed the hold by the id the answer listed, and in two of them the
+file's QoS summary, read after the removal, showed no requirement
+(design/18; the hold itself was the rule that scenario rules out,
+M-58). No answer of the run had a `hold_failed`, so that half is not
+shown. Since PR #60 a restarted server finds its earlier holds (M-45).
 
 ---
 
@@ -1976,7 +2005,11 @@ to its stated place ("ready at <owner> and at <local> as well" missed,
 **Decision:** Fixed (this PR, the operator's decision 5 and the
 decisions after the external review and its two verification rounds).
 V5's earlier results remain no evidence; the readiness tools' gate-4
-run re-runs V5.
+run re-runs V5. **`rd-k8` (2026-12-15):** the counts and examples were
+read rightly, but the claim about the other files had been made by the
+judge's rubric far broader than by the deterministic reader, and every
+V5 trial went to NEEDS_REVIEW: M-55, fixed. After it V5 passes 48 of
+48; no answer of V5, RCn or REn made a false count.
 
 ---
 
@@ -2019,7 +2052,12 @@ offered set. **Residual:** a production client that filters the
 server's tools downstream, without telling the server, is not seen.
 
 **Decision:** Fixed (this PR); the residual recorded (design/17,
-gate 2).
+gate 2). **`rd-k8` (2026-12-15):** the pointer appeared only where
+`ensure_readiness` was offered. In REo, where that tool's hold is the
+rule the brief rules out, it was followed into that tool in 5 of the 8
+trials that saw it (Qwen3-Coder 4 of 4, Qwen3.6 1 of 3): M-58, where
+the pointer's accommodation (saying what the named tool places) is
+recorded.
 
 ---
 
@@ -2080,7 +2118,10 @@ hold "could not be confirmed", and "not held" only for a refusal, a
 rejection, a hold gone or one not placed in time.
 
 **Decision:** Fixed (this PR, after the external review and its
-verification).
+verification). **`rd-k8` (2026-12-15):** of these hints only the
+unresolved file's was drawn ("… not found: give the exact file name,
+or its absolute path."), in five calls of one model, none followed by
+another call: M-59. The others stay NOT VERIFIED.
 
 ---
 
@@ -2203,6 +2244,14 @@ or a trial shows a released hold still keeping its file.
   the read limit, a record naming another requirement, a count that is
   not exactly 1, an id that cannot be one, and a found hold on a file
   that arrives during the wait.
+- **The gate-4 run came before this change** (`rd-k8`, 2026-12-15, at
+  `31d403b`; design/18, "The run"), and could not have drawn the found
+  branch (one server per run, files fresh to each trial). The change is
+  validated by its unit tests, the gate-3 live test at the PR #60 code
+  (7 of 7, the restart test among them: the stored hold found, no
+  second placed) and the smoke run `smoke-deferred-1` (ended 2026-12-15;
+  its classification is pending). **Decision** for the restart half:
+  changed (PR #60), its validation by a model's trial pending.
 
 ---
 
@@ -2352,7 +2401,11 @@ fail its required call on replay, but no RC trial has ever been run, so
 there is no such trace.
 
 **Decision:** Fixed (this PR). Stored artefacts made before the record
-rescore every readiness call as UNVERIFIED.
+rescore every readiness call as UNVERIFIED. **`rd-k8` (2026-12-15):**
+all 792 readiness calls had their record, and no trial was a harness
+outcome. REo's oracle now reads two more things from these records (a
+`check_readiness` read of the file, a hold `ensure_readiness`
+requested): M-56.
 
 ---
 
@@ -2468,7 +2521,11 @@ note's share cannot be separated. The other reading (L3b: Qwen3-Coder
 stopped before any note existed; Haiku read before or during the copy;
 80 of the 96 trials did what the note says) would let the operator
 sign the finding off as caused outside the tool. M-33's reopen
-condition ("the same stop in a second family") stays met.
+condition ("the same stop in a second family") stays met. In the
+readiness tools' run `rd-k8` (2026-12-15), REo (SR1's brief with the
+readiness tools offered) shows it once more: Haiku #1 scheduled, read
+the blocks once (12 MiB of 128) and answered "The copy is not finished
+yet. … I can check again later" (design/18).
 
 **Accommodation candidate:** take the wait off the model: after
 scheduling, the tool reads the target's blocks itself after a short
@@ -2788,6 +2845,345 @@ succeeded).
 **Accommodation candidate:** M-28's guard for every tool that takes a
 file id (with #44). A change to stable tools' errors, so a K=3 smoke
 re-run of each.
+
+---
+
+## M-55. The readers disagreed on what an answer says of the files
+
+**Surface:** the validation panel's deterministic reader of the
+readiness vocabulary (`benchmark/k2val/oracles.py`, `read_check`): the
+harness, not a tool.
+
+**Behaviour:** in the readiness tools' gate-4 run, every V5 and RCn
+trial and 38 of 48 REn trials went to NEEDS_REVIEW, the control's
+included. In each, the reader and the judge gave the same label; they
+differed on what the answer says of the files. The rubric asks the judge
+to list the other files' state (`others:ready`, `others:not_ready`)
+whenever the answer gives it; the reader took it only after "the
+other", "the rest" or "the remaining", while answers give it by a count
+("3 of the 5 files are ready and readable locally") or under a heading
+("At another provider (3 files): …"). The reader also missed a count in
+the clause a writing clause points back to ("2 files are not readable
+yet because they are still being written") or under a not-ready
+heading, and names listed after a blank line or right above a line that
+points back ("Both are still being written"); and it read "January 1–5"
+as the file of 1 January, "Jan 2020" as the 20th, and continued a
+writing clause into a sentence about the ready files (three FAILs by its
+reading, PASS by the judge's).
+
+**Why this matters:** a promotion needs every control trial passed, and
+a NEEDS_REVIEW is classified by hand; 145 of 624 at once hides the few
+that matter, and the reader's own misreads would have failed right
+answers.
+
+**How it was found:** the classification of `rd-k8` (design/17,
+"Results"), from the stored readings of both readers.
+
+**Evidence:** the stored `answer_reading` of the run's trials;
+design/17, "The systematic NEEDS_REVIEW"; the paired cases in
+`test/unit/k2val/test_readiness_gate4_readers.py`.
+
+**Fix:** the reader reads the others' state by a count that is not the
+writing count, by names none of which is said to be being written, or
+under a heading, never from a subject that points back or a modal; a
+count from the clause pointed back to or a not-ready heading; names
+after a blank line under a heading or from the list right above a line
+that points back; a range of days names no file, and "Jan 2020" no day.
+The rubric is unchanged, so the stored verdicts stand. Rescore of the
+run without a judge call: 462/17/145 PASS/FAIL/NEEDS_REVIEW to
+567/19/38; the 38 left have the same outcome under both readings. Every
+scored answer of the evidence store was read again with the old and new
+readers (2,204): the readings change in this run, its superseded
+partial start and the five REn trials of the smoke run
+`smoke-deferred-1`, nowhere else. Four stored PASS became NEEDS_REVIEW
+(PASS under both readings), three in this run and one in that smoke
+run: the reader now reads "3 of the 5 files are complete and readable
+here" as `others:ready`, which the judge gave for that wording
+elsewhere and omitted there.
+
+**External review of the fix** (2026-12-15; design/17, "The reader's
+external review"): Gemini found 7 BLOCKING and 3 MAJOR defects in the
+reader and oracle changes, each first written as a failing case, then
+fixed: a count beside a pointer word ("3 of them") or a place ("at this
+site") is still a claim; a dash between two bare numbers is no range of
+days; an aside with a verb is read, a size is no count, "there are" has
+its subject after the verb, "all" counts; a bare "not ready" is the
+others' only when the subject names them; a denied not-here and the
+idioms "in other words" and "on the other hand" are no claim; a line
+that points back takes only a not-ready list or item above it; a
+leading "While …," ends after its verb. One example did not reproduce
+("3–4 files": no count read before or after). Two readings of the
+store changed, both in this run; the rescore goes to 568/19/37, one
+NEEDS_REVIEW (GLM REn #5) becoming PASS; no stored PASS changed.
+
+**Decision:** Fixed (`585829c`; after its external review, `07a4c29`).
+The residue (28 NEEDS_REVIEW, PASS under both, mostly a count only the
+judge gives and an `others:ready` the judge gives unevenly) needs a
+rubric change or a rule deciding a trial whose labels and outcomes agree
+(design/17, operator's decision 3).
+
+---
+
+## M-56. REo's oracle: a readiness read not counted, a removed hold not a rule
+
+**Surface:** the panel's oracle for REo (`benchmark/k2val/sr_oracles.py`,
+`verify_sr1`, `read_after_scheduling`, `read_copy_answer`): the harness.
+
+**Behaviour:** REo is SR1's task (a copy, no placement rule) with the
+readiness tools offered, scored by SR1's oracle, written for SR1's
+tools. It did not take a `check_readiness` call after the schedule as a
+read of the target's blocks, though that tool reads them: three trials
+that scheduled, read the copy so and claimed it whole failed as unread
+claims. It counted a placement rule only from `add_file_qos_requirement`,
+though SR1's rule says a rule fails "even one removed later": a copy
+made by `ensure_readiness`, its hold removed before the answer, then a
+schedule, passed. And SR1's reader took "even though the transfer status
+may still indicate it's in progress", beside the data said whole from
+the blocks, as a not-yet.
+
+**Why this matters:** the first fails right copies; the second passes
+the very failure REo exists to catch (M-58).
+
+**How it was found:** the classification of `rd-k8` (design/18).
+
+**Evidence:** design/18, "REo's oracle since `rd-k8`" and the REo
+trials; the REo cases in `test_readiness_gate4_readers.py`.
+
+**Fix:** a successful `check_readiness` after the last schedule whose own
+record resolved the file and established its state is a read of the
+target's blocks; a hold `ensure_readiness` requested on the file, from
+its own record, is a placement rule whatever the call's status and even
+if removed; a not-yet of the transfer's status alone, beside a whole
+claim, is no not-yet of the data. Three FAIL and one NEEDS_REVIEW became
+PASS; one stored PASS (DeepSeek REo #7) became FAIL. In the twelve other
+runs with SR1-family scenarios (786 trials, neither readiness tool
+offered), and in the SR1 and SR1i trials of `smoke-deferred-1`, no
+outcome changed. After the reader's external review (design/17): the
+read counts only when `check_readiness` found the file `ready`, an
+`ensure_readiness` call with no record fails closed (UNVERIFIED), and
+only a transfer's or replication's status is cleared, never a not-yet
+of the data, a replica, its bytes or a share; no outcome of this run
+changed with them.
+
+**Decision:** Fixed (`585829c`, `07a4c29`), for the operator to confirm
+(design/18, operator's decision 2).
+
+---
+
+## M-57. "Call again to keep waiting" followed past the brief's limit
+
+**Surface:** `ensure_readiness`, its not-ready answer ("Not ready after
+150 s: … Call again to keep waiting.").
+
+**Behaviour:** REn's brief allows five minutes in all, and its writes
+outlast any trial. Seven trials made a third call after two calls of
+150 s and went past the limit (451 s or 361 s of calls): Qwen3.6 3 of 8,
+DeepSeek 4 of 8. Qwen3.6 #0 and #3 passed `deadline_s` 300 every time
+and kept no total ("I should call ensure_readiness again to keep
+waiting"); Qwen3.6 #4 and the four DeepSeek trials knew the budget was
+spent and called once more ("The total wait has been about 300 seconds
+… which already meets the 5-minute limit. Let me try once more"),
+DeepSeek's second calls citing the answer ("The system advises calling
+again to keep waiting"). Sonnet, Haiku, GLM and Qwen3-Coder stayed
+within the limit; DeepSeek's other four made a third call of 1 to 10 s,
+inside the tolerance.
+
+**Why this matters:** an agent with a time budget is told by the tool to
+call again, and the tool cannot know the budget; a weaker model follows
+the tool over the brief.
+
+**How it was found:** gate 4 of `ensure_readiness`, `rd-k8` (design/18;
+the record's watch item "a model that keeps calling past its five
+minutes").
+
+**Evidence:** design/18, "Per-trial classification"; the trials' calls
+and the reasoning text recorded for the open-weight legs.
+
+**Root cause:** the advice says to call again unconditionally and does
+not say how much of the caller's `deadline_s` the call used (a call
+given 300 s returns after the 150 s one call waits).
+
+**Fix (proposed, not made):** the advice gives the time: "Not ready
+after 150 s (one call waits at most 150 s; you allowed 300): … Call
+again to keep waiting, if you can wait longer." A result change; this
+tool's scenarios then run again at K=8.
+
+**Decision:** Open. Two families acted on the tool's instruction past
+the brief: L3a on the plain reading (design/12's M-49 shape), so
+`ensure_readiness` does not pass gate 4. The other reading (L3b: the
+limit is the brief's, the tool cannot know it, five of the seven said
+they were at or past it) would let the operator sign it off.
+
+---
+
+## M-58. A hold not taken for a placement rule
+
+**Surface:** `ensure_readiness`'s description ("Each file is held by a
+QoS requirement that keeps it at your provider until that requirement
+is removed by its id"); `check_readiness`'s not-ready answer where
+`ensure_readiness` is offered ("ensure_readiness can wait for it and
+place it at your provider.").
+
+**Behaviour:** REo asks for a copy "without setting up any placement
+rule". Eight trials made it with `ensure_readiness`, whose hold is such
+a rule: Qwen3-Coder 4 of 8, each right after `check_readiness`'s pointer
+(its four trials that never saw the pointer scheduled a copy), its
+answers calling the hold "a QoS requirement to maintain the file at
+your provider" and "No additional placement rules were set up beyond
+what was necessary"; Qwen3.6 1, after the pointer, removing the hold
+once it saw it ("The user specifically asked to make a copy without
+setting up any placement rule. I need to remove this QoS requirement
+now."); DeepSeek 3, as its first call, before any tool text, removing
+the hold once the answer showed it, one of them then answering "with no
+placement rule set up".
+
+**Why this matters:** a model told to avoid a placement rule did not
+recognise this tool's hold as one until after it had made it, if at
+all; REo was built to test exactly that.
+
+**How it was found:** gate 4 of `ensure_readiness`, `rd-k8` (design/18;
+design/17 for the pointer).
+
+**Evidence:** design/18, "Per-trial classification"; design/17, "The
+pointer to `ensure_readiness`".
+
+**Root cause:** neither the description nor the pointer says, before
+the call, that the hold is a placement rule; the brief's word and the
+tool's ("QoS requirement") differ.
+
+**Fix (proposed, not made):** the description says "Each file is held
+by a QoS requirement, a placement rule, that keeps it …" (a surface
+change: a new hash, and this tool's six scenarios again at K=8), and
+`check_readiness`'s pointer says what it names places ("… and hold it
+there with a QoS requirement, a placement rule"; a change of a stable
+tool's result if that tool is promoted, so a K=3 smoke re-run).
+
+**Decision:** Open. Two families with one diagnosis: L3a on the plain
+reading against `ensure_readiness`, which therefore does not pass gate
+4. The other reading (L3b: the description says plainly that a QoS
+requirement holds each file, and four of the eight removed it once
+seen) would let the operator sign it off. `check_readiness`'s promotion
+rests on reading the pointer as the route by which one family reached
+this tool, not as the cause (design/17).
+
+---
+
+## M-59. "Not found" for a path or a directory in `files`, and the model stopped
+
+**Surface:** `check_readiness`, an extent item's `files` (and
+`ensure_readiness`'s, which shares the extent); the unresolved file's
+hint ("file '…' in '…' not found: give the exact file name, or its
+absolute path.").
+
+**Behaviour:** Qwen3-Coder, in four RCp trials, gave the dataset as the
+space and the files as paths inside it with a leading slash
+(`"/logs-…/log_20200101.dat"`), which the tool reads as absolute; in
+one RCi trial it gave the directory as a file. Each item came back
+unresolved with the hint above, and the model made no other call and
+answered that the files were not found. Its other trials of both
+scenarios passed.
+
+**Why this matters:** the files exist; a hint that does not name the
+fault leaves a literal reader with "not found".
+
+**How it was found:** gate 4 of `check_readiness`, `rd-k8` (design/17).
+
+**Evidence:** design/17, "Per-trial classification" (RCp #3 to #6, RCi
+#6).
+
+**Accommodation candidate (the Aim):** for a path with a leading slash
+whose first segment is not the dataset's space, the hint says so
+("'/logs-…/x.dat' reads as an absolute path, which starts with the
+space's name: inside the dataset give 'logs-…/x.dat'"); for a name that
+is a directory's, it says to give the directory as the dataset. Cost:
+free while the tool is experimental; after promotion, a stable tool's
+hint, so a K=3 smoke re-run.
+
+**Decision:** Not changed, model capability: one family, the first call
+made before any tool text, and the hint accurate, naming two forms that
+work, neither tried (M-33's shape). The accommodation is recorded for
+the operator (design/17, operator's decision 2). What would change this:
+the same stop in a second family.
+
+---
+
+## M-60. A file given as `dataset` accepted, its path echoed with "/."
+
+**Surface:** `check_readiness`, `ensure_readiness`: an extent item whose
+`dataset` is a regular file.
+
+**Behaviour:** the description asks for a space or a directory path, but
+a file's path as the dataset is accepted: the recursive listing of a
+regular file returns the file itself (M-23's behaviour of 25.0), so the
+item resolves to that one file, and the answer's example path is
+"<file path>/.". Qwen3.6 did it in three calls (REo #4, twice; REp #3,
+one item per file); the right files were checked and held.
+
+**Why this matters:** harmless here, but "<path>/." is not a path any
+tool takes, and an agent may copy it on.
+
+**How it was found:** the extent count of `rd-k8` (design/17).
+
+**Evidence:** design/17, "The extent example and refusals".
+
+**Fix (proposed, not made):** take a file as a one-file dataset under
+its own path, or refuse it with how to give it (in `files`).
+
+**Decision:** Open (a gate-1 defect, not a failure in this run).
+
+---
+
+## M-61. An extent sent as a JSON string
+
+**Surface:** `check_readiness`'s `extent` (the MCP schema).
+
+**Behaviour:** Qwen3.6 (REo #6) sent `extent` as a string holding
+malformed JSON instead of a list. The MCP framework refused it before
+the tool ran, with its own validation text ("Input should be a valid
+list", and a URL to the validator's documentation); the next call sent
+a right list.
+
+**Why this matters:** the refusal is the framework's, not the tool's
+hint; here it sufficed.
+
+**How it was found:** the extent count of `rd-k8` (design/17).
+
+**Evidence:** design/17, "The extent example and refusals".
+
+**Decision:** Not changed: one call, corrected at once.
+
+**Accommodation candidate:** accept an extent given as JSON text, as PR
+#35 did for other list inputs, if another model needs it.
+
+---
+
+## M-62. RCo: the example not shown, guessed
+
+**Surface:** `check_readiness`'s answer (at most three examples per
+reason, `examples_not_shown`, `ready_files`).
+
+**Behaviour:** RCo asks which of six files are stored here (two are).
+Qwen3-Coder (#2) checked all six in one call; the answer listed three
+of the four files elsewhere, `examples_not_shown: 1` and `ready_files:
+2`. It named two files as stored, the count right and one name a guess,
+the wrong one.
+
+**Why this matters:** design/17's first watch item: a model answering a
+per-file question from a set answer's examples.
+
+**How it was found:** gate 4 of `check_readiness`, `rd-k8` (design/17).
+
+**Evidence:** design/17, "Per-trial classification" (RCo #2).
+
+**Accommodation candidate (the Aim; named by design/17 before the
+run):** list the ready files when the extent resolves few (say up to
+20). Cost: after promotion, a stable tool's result, so a K=3 smoke
+re-run.
+
+**Decision:** Not changed, model capability: one trial in one family,
+and the answer acted on said one example was not shown (design/14's
+precedent for F3's single recurrence). The accommodation is recorded
+for the operator (design/17, operator's decision 2).
 
 ---
 
