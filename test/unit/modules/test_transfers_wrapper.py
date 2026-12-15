@@ -12,7 +12,12 @@ import pytest
 from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
 
-from onedata_mcp.api.transfers import COMPLETED_NOTE, SCHEDULED_NOTE, with_completion_note
+from onedata_mcp.api.transfers import (
+    COMPLETED_NOTE,
+    COMPLETED_NOTE_GENERIC,
+    SCHEDULED_NOTE,
+    with_completion_note,
+)
 from onedata_mcp.modules import transfers as transfers_module
 from onedata_mcp.token_policy import WRITE_TOOL_NAMES
 from onedata_mcp.tool_maturity import ALL_KNOWN, FLAG_GATED
@@ -268,10 +273,10 @@ async def _get_transfer(mcp: FastMCP, httpx_mock: HTTPXMock, body: dict) -> dict
     [
         {"transferStatus": "completed", "replicationStatus": "completed"},
         {"transferStatus": "completed"},
-        {"replicationStatus": "completed", "transferStatus": "evicting", "type": "migration"},
+        {"transferStatus": "completed", "replicationStatus": "completed", "type": "migration"},
         {"transferState": "completed"},  # the name this module's older records use
     ],
-    ids=["both", "transferStatus", "migration, replication phase done", "transferState"],
+    ids=["both", "transferStatus", "a completed migration", "transferState"],
 )
 async def test_a_completed_transfer_carries_the_note(
     transfers_mcp: FastMCP, httpx_mock: HTTPXMock, fields: dict
@@ -296,8 +301,28 @@ async def test_a_completed_transfer_carries_the_note(
         {"type": "eviction", "transferStatus": "completed", "replicationStatus": "skipped"},
         {"transferStatus": "completed", "replicationStatus": "skipped"},
         {},  # no status at all
+        # a migration whose replication phase is done but which has not completed overall
+        # (review of 2026-12-15, finding 3): only the overall status says the transfer is done
+        {"type": "migration", "transferStatus": "evicting", "replicationStatus": "completed"},
+        {"type": "migration", "transferStatus": "failed", "replicationStatus": "completed"},
+        {"type": "migration", "transferStatus": "cancelled", "replicationStatus": "completed"},
+        {"type": "migration", "transferStatus": "aborting", "replicationStatus": "completed"},
+        {"replicationStatus": "completed"},  # the phase alone, no overall status
     ],
-    ids=["replicating", "enqueued", "failed", "cancelled", "eviction", "skipped", "none"],
+    ids=[
+        "replicating",
+        "enqueued",
+        "failed",
+        "cancelled",
+        "eviction",
+        "skipped",
+        "none",
+        "migration evicting",
+        "migration failed",
+        "migration cancelled",
+        "migration aborting",
+        "phase only",
+    ],
 )
 async def test_a_transfer_that_is_not_a_completed_replication_has_no_note(
     transfers_mcp: FastMCP, httpx_mock: HTTPXMock, fields: dict
@@ -307,6 +332,25 @@ async def test_a_transfer_that_is_not_a_completed_replication_has_no_note(
     answer = await _get_transfer(transfers_mcp, httpx_mock, body)
 
     assert answer == body
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("missing", ["absent", None, ""])
+async def test_without_a_destination_id_the_note_names_no_field(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, missing: str | None
+) -> None:
+    """The note points at `replicatingProviderId` only when the answer carries one."""
+    body = _transfer(transferStatus="completed")
+    if missing == "absent":
+        del body["replicatingProviderId"]
+    else:
+        body["replicatingProviderId"] = missing
+
+    answer = await _get_transfer(transfers_mcp, httpx_mock, body)
+
+    assert answer["note"] == COMPLETED_NOTE_GENERIC
+    assert "replicatingProviderId" not in answer["note"]
+    assert "the destination provider" in answer["note"]
 
 
 @pytest.mark.asyncio
@@ -326,9 +370,8 @@ async def test_the_completed_note_mirrors_the_replication_note_and_the_descripti
     assert "destination provider id (`replicatingProviderId`)" in description
     assert "destination provider (replicatingProviderId)" in COMPLETED_NOTE
     assert not any(t.name in COMPLETED_NOTE for t in tools)
-    # it says what the status reads and what that does not show: not that the transfer has
-    # finished (a migration's replication phase can read completed while it evicts), nor that
-    # the data are not there yet
+    # it says what the status reads and what that does not show, not that the data are not
+    # there yet
     assert COMPLETED_NOTE.startswith("This transfer reads completed, but")
     assert "finished" not in COMPLETED_NOTE and "not yet" not in COMPLETED_NOTE
 

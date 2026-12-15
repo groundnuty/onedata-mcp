@@ -120,23 +120,35 @@ COMPLETED_NOTE = (
     "are, re-check that provider's blocks of the file until they cover all of it (for a "
     "directory, those of each file in it)."
 )
+# When the answer names no destination provider id, the note does not point at the field.
+COMPLETED_NOTE_GENERIC = (
+    "This transfer reads completed, but a transfer's 'completed' status alone does not show "
+    "that the data are at the destination provider. To know that they are, re-check that "
+    "provider's blocks of the file until they cover all of it (for a directory, those of each "
+    "file in it)."
+)
 # 25.0's swagger names the overall status `transferStatus`; this module's docstring and older
-# records `transferState`. `replicationStatus` is the replication phase's own.
-_COMPLETED_FIELDS = ("transferStatus", "transferState", "replicationStatus")
+# records `transferState`. Only the overall status says the transfer is done: a migration's
+# `replicationStatus` reads completed while it still evicts, or after its eviction failed.
+_OVERALL_STATUS = ("transferStatus", "transferState")
 
 
 def with_completion_note(body: Any) -> Any:
-    """get_transfer's answer, with `note` (COMPLETED_NOTE) when it reports completed and has a
-    replication phase. An eviction (or any transfer whose replication phase was skipped) copied
-    nothing to a destination, so it gets no note: the note would claim a copy to check. Anything
-    else is returned as it is."""
+    """get_transfer's answer, with `note` when its overall status (`transferStatus`, else
+    `transferState`) is completed and it had a replication phase: COMPLETED_NOTE, or
+    COMPLETED_NOTE_GENERIC when the answer names no `replicatingProviderId`. An eviction, or a
+    transfer whose replication phase was skipped, copied nothing to a destination; an evicting,
+    failed, cancelled or aborting transfer has not completed. None of them gets a note (the
+    review of 2026-12-15, decision 3). Anything else is returned as it is."""
     if not isinstance(body, dict) or body.get("type") == "eviction":
         return body
     if body.get("replicationStatus") == "skipped":
         return body
-    if any(body.get(name) == "completed" for name in _COMPLETED_FIELDS):
-        return {**body, "note": COMPLETED_NOTE}
-    return body
+    overall = next((body[name] for name in _OVERALL_STATUS if name in body), None)
+    if overall != "completed":
+        return body
+    note = COMPLETED_NOTE if body.get("replicatingProviderId") else COMPLETED_NOTE_GENERIC
+    return {**body, "note": note}
 
 
 TransferType = Literal["replication", "eviction", "migration"]
