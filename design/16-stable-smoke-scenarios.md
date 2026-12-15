@@ -401,6 +401,82 @@ The other rows this run touches:
   - The owner-id slip above: fixed in a separate PR; SR1 and SR1i are re-run at K=8 after it.
   - F2 recurred in front of its note (SR1i #2; the same claim in SR1n #1), for that re-run to watch.
 
+## Smoke re-run after the deferred accommodations
+
+Status: built 2026-12-14 on branch `feat/deferred-accommodations`, in code and unit tests only (no container, live test or model call). Not run. The branch merges after the pending promotions (design/12, 13, 14, 17 and 18). `get_file_attributes`, `list_children`, `schedule_file_replication` and `ensure_readiness` are stable by then, and this run is what their changes owe under design/10, "Staying stable". `list_files_recursively` and `get_transfer` are stable already. The changes are design/10's Aim: results a model can act on, refusals that say how to fix the call, nothing that over-claims, and no hint followed by provider text that contradicts it.
+
+### What changed, and what each change owes
+
+The short ids are branch commits; the anchor is the surface hash (below).
+
+| # | Commit | Tool | Change (findings log) | Kind | Smoke scenarios | Drawn when |
+|---|---|---|---|---|---|---|
+| 1 | `84c4171` | `get_file_attributes` | `name` asked for beside the attributes the caller asked for (M-33) | result shape | FA, FAi (direct) | every call that asks for attributes without `name`; FAi is where its absence failed |
+| 2 | `6b9d2f0` | `get_file_attributes`, `list_children`, `schedule_file_replication` | for an id: a not-found gives the provider's refusal first, then a conditional "copy that file's id exactly, or give the path"; a copied id with spaces is told to remove them (M-50) | error hints | FAi, LCi, SR1i (the id variants) | only when a model sends such an id |
+| 3 | `bad4069` | `get_file_attributes`, `list_children` | `_id_in_path` folded into the shared `id_segment` (issue #44, M-14) | none a model reads | none: gates 1 and 3 only (design/10) | — |
+| 4 | `98e7cd4` | `list_files_recursively` | `note`: files only, directories walked but not listed (M-48) | result shape | LCo (natural use; no scenario requires it), and LC, LCp, LCi offer it | every call |
+| 5 | `d7d2662` | `get_transfer` | `note` on a completed replication: the status alone does not show the data at the destination provider; re-check its blocks (issue #17, M-26) | result shape | ST4, ST4i (direct: their fixture transfers have ended); SR1, SR1i (supporting: where F2 polled `get_transfer`) | every call on a completed replication |
+| 6 | `79be6ad` | `ensure_readiness` | before placing a hold on a file it has no rule for, it looks for one exactly like its own and, if found, places none and lists it apart (M-45) | behaviour; result keys only when found | RE, REn | the look-up on every file; the found branch never (below) |
+
+Scenarios LC and LCp, which the task list names, run on `list_children` by path. They cover change 4's note when a model lists recursively. Change 2 shows only in LCi.
+
+### The offered surfaces: unchanged
+
+No tool's name, description, input schema or annotations changed. `make -s tools-manifest | sha256sum` over the default list is `1ac996c97980e8c75d5aef9f351fd5ed22d2ff14fba14588866c39be765730a9` before (master `31d403b`) and after (`79be6ad`). Each touched tool alone hashes as before:
+
+| Tool | Hash, before and after |
+|---|---|
+| `get_file_attributes` | `cfe0051ecfed92228b5df58f5b0420a9e1e1750efbd6b1e68069f41750754073` |
+| `list_children` | `726d5e587763b1e469ccf1932ae62c9be6a871a9c2f40a21113c2f215664aafa` |
+| `schedule_file_replication` | `98ee99077b84235a4e5c48c883ec8b5e5f57738af76dad7b5b44299ebe5c2489` |
+| `list_files_recursively` | `795b8d63bd841ef5abed5d7d7e91af4961b527a4ee2789242cc106a8379dc352` |
+| `get_transfer` | `ae44b5130ffcc7a27c84d4ccc7fc708047829a738159eeabbdd02d2958bd7b27` |
+| `ensure_readiness` | `cc9bf3a7d21c8ced285c7ee0ca6b6ecbe36daf2549c99a10e692cf96a214e4f5` |
+
+The recorded sets, K1, K2, FILE_TOOLS, ST7_TOOLS, RC_TOOLS and RE_TOOLS, still hash to `surfaces.RECORDED_SURFACES`.
+
+### The command
+
+Check `$VALFED_HOME/HOLD` and the study coordinator's limits first: the host is shared.
+
+    make valfed-up && make valfed-reset && make valfed-check
+    SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem \
+      make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
+        K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val \
+        K2VAL_MODELS=qwencoder,haiku-low K2VAL_K=3 K2VAL_RID=smoke-deferred-1 \
+        K2VAL_SCENARIOS=FA,FAi,LC,LCp,LCi,LCo,SR1,SR1i,ST4,ST4i,RE,REn
+
+That is 12 scenarios × 2 configs × 3 = 72 trials. `make -n` expands it to `--scenarios FA,FAi,LC,LCp,LCi,LCo,SR1,SR1i,ST4,ST4i,RE,REn --k 3 --run-id smoke-deferred-1 --artefact-root $VALFED_HOME/evidence/k2val`. Every scenario exists in `benchmark/k2val/scenarios.py`. LCo and ST4i are added to the list the task named, for changes 4 and 5. The map in `stable_scenarios.py` (`SMOKE`) and the Makefile's `K2VAL_SMOKE_SCENARIOS` are not changed: `list_files_recursively`, the readiness tools and the file tools have no row there.
+
+### Coverage, and what no scenario can show
+
+- **`list_files_recursively` (change 4).** No scenario requires it. LCo is answered most naturally by one call of it (design/14), but LCo has no required call, so the note is exposed only in trials that call the tool. Exposure is read off the recorded calls, as for the hint row above. The smoke pair lacks DeepSeek, the one model that showed M-48. A run with no recursive listing leaves the note NOT VERIFIED.
+- **`get_transfer`'s note (change 5).** ST4 and ST4i require `get_transfer` on transfers that have ended, so every successful call on a completed one shows the note. The misreading the note targets, a "done" claimed off the status, arises only in SR1 and SR1i, and only when a model polls `get_transfer` after scheduling (F2).
+- **The M-50 hints (change 2).** Since PR #55 the CRC check refuses a changed id before any request. A copied id that names nothing now reaches Onedata only when it is one Onedata could have written (a deleted file's id, say), so FAi, LCi and SR1i are unlikely to draw the conditional not-found sentence. The spaces refusal is drawn only by a copy with spaces in it (one Haiku trial in FAi so far). Each stays NOT VERIFIED until a trial draws it; unit tests do not clear it (design/10).
+- **`ensure_readiness`'s found hold (change 6).** No scenario can reach the found branch. The panel runs one server per run, on files fresh to each trial, so no file ever carries a hold the server does not remember. RE and REn show only that the look-up (an empty summary per file) does not break the normal path, the wait or the scoring. The found branch stays NOT VERIFIED. Its evidence is the unit tests and the live test below.
+- **The fold (change 3)** changes nothing a model reads: the MCP tools' copy check runs first and keeps its words. It needs gates 1 and 3, not a smoke run.
+
+### Live checks owed (gate 3)
+
+- `make valfed-readiness-live`: `ensure_readiness` now reads the file's QoS summary and requirements before placing. The live test should also show whether 25.0 returns `providerId=<id> & anyStorage` exactly as sent, which the look-up's match depends on. If it reformats the expression, nothing is found and a hold is placed as before.
+- `make valfed-files-live` and `make valfed-transfer-live`: the fold and the reworded hints, through the real 25.0 bodies.
+
+### The #44 remainder: what was folded, what was left
+
+- **`_id_in_path` (`get_file_attributes`, `list_children`): folded.** Both request paths go through `_file_id_segment`, the shared `utils.id_segment`, with the file tools' own advice as its `hint`. The per-tool empty-or-dot refusal that ran first is gone from the path. The MCP tools' copy check, which runs on the caller's value before anything else, keeps its own refusal ("The file id or path is empty", "is not a file id or path"), so nothing a model reads changed. A direct API caller that skips the copy check (the readiness tools, `download_file` with an id, the type probe) meets `id_segment`'s words, "file id is empty" and "cannot name an object", with the same advice. `download_file` refuses such an id through `_file_id_segment` before it gets there anyway.
+- **`_kind_of` (the type probe of `list_children`): already folded** by PR #55. It calls `_file_id_segment`, and a refusal there is read as "type unknown", as any failed probe is.
+- **`_clean_qos_id` (`get_qos_requirement`, `remove_qos_requirement`): left.** It is not a clean drop-in:
+  - It strips the id, and has four refusals `id_segment` lacks (whitespace inside, a control character, `=`, a backslash).
+  - Its `/` refusal says "is a path, not a QoS requirement id". `id_segment`'s "a path must start with '/'" would invite a path where the tool takes none.
+  - Its dot refusal reads "is not a QoS requirement id". Rewording a stable tool's hint would cost ST2's smoke re-run, and that tool's hint row is already NOT VERIFIED.
+  - Its texts are pinned in `test_qos.py`, `test_qos_wrapper.py` and `test_stable_scenarios.py`, where the harness recognises the hint.
+  - Its requests already go through `id_segment` after it, so the encoding is shared.
+- **The `/` → `%2F` tests.** No test pins a `/` encoded into an id any more: since PR #55 those tests pin the refusal ("no `/data/ab%2Fcd`"), and they pass unchanged. The two that called `_id_in_path` directly (`test_list_children.py`) now call `_file_id_segment`, with the reason in the file.
+
+### The pass rule
+
+The rule is "The pass rule" above (design/10, "Staying stable"). Each tool stays stable if no new tool-attributable failure appears in its scenarios. A finding is fixed and its scenarios re-run at K=3, and the tool is demoted only if the fix fails or needs a change of name, schema or annotations. Classify every non-pass as gate 4 lists. Each change above whose "Drawn when" did not happen in the run stays NOT VERIFIED, as an open item.
+
 ## Review of 2026-11-22 (external, jailed)
 
 An external frontier-model review of the first version answered "not ready". Each finding and its resolution:
