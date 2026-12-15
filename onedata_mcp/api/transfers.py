@@ -109,6 +109,36 @@ async def get_transfer(transfer_id: str) -> dict[str, Any]:
     return response["body"]
 
 
+# In get_transfer's answer for a finished replication (issue #17): models answered "done" from a
+# transfer that read completed, without reading the destination's blocks (F2, design/12). It
+# mirrors the replication tool's note (SCHEDULED_NOTE) and calls the provider what get_transfer's
+# description calls it, the destination (`replicatingProviderId`). It names no tool: the tool
+# that reads the blocks may not be offered.
+COMPLETED_NOTE = (
+    "The transfer has finished, but a transfer's 'completed' status alone does not show that "
+    "the data are at the destination provider (replicatingProviderId). To know that they are, "
+    "re-check that provider's blocks of the file until they cover all of it (for a directory, "
+    "those of each file in it)."
+)
+# 25.0's swagger names the overall status `transferStatus`; this module's docstring and older
+# records `transferState`. `replicationStatus` is the replication phase's own.
+_COMPLETED_FIELDS = ("transferStatus", "transferState", "replicationStatus")
+
+
+def with_completion_note(body: Any) -> Any:
+    """get_transfer's answer, with `note` (COMPLETED_NOTE) when it reports completed and has a
+    replication phase. An eviction (or any transfer whose replication phase was skipped) copied
+    nothing to a destination, so it gets no note: the note would claim a copy to check. Anything
+    else is returned as it is."""
+    if not isinstance(body, dict) or body.get("type") == "eviction":
+        return body
+    if body.get("replicationStatus") == "skipped":
+        return body
+    if any(body.get(name) == "completed" for name in _COMPLETED_FIELDS):
+        return {**body, "note": COMPLETED_NOTE}
+    return body
+
+
 TransferType = Literal["replication", "eviction", "migration"]
 
 

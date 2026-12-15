@@ -1142,6 +1142,12 @@ model in 95 of the 96 SR1 and SR1i trials, and completion was still
 claimed off the transfer's status in 2 (Qwen3-Coder SR1i #2, #7),
 down from 8; both claims were true at the answer, and Qwen3.6 made
 none. One family, as before. `rerun2-k8` decides (design/12).
+The `get_transfer` side (issue #17), 2026-12-14: a completed
+replication's answer carries a note, in the replication note's words,
+saying the status alone does not show the data at the destination
+provider and to re-check its blocks of the file until they cover all
+of it (design/16, "Smoke re-run after the deferred accommodations").
+Refs #17.
 
 ---
 
