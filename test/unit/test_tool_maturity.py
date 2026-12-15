@@ -122,13 +122,10 @@ def test_default_server_exposes_all_23() -> None:
     assert len(_registered()) == len(tm.ALL_KNOWN) == 23
 
 
-def test_readiness_tools_are_ours_and_check_readiness_is_stable() -> None:
-    """The readiness tools are new, not from upstream. check_readiness passed the protocol
-    (design/17); ensure_readiness did not pass gate 4 and stays experimental (design/18)."""
+def test_readiness_tools_are_experimental_and_ours() -> None:
+    """The readiness tools are new: not panel-validated, not from upstream."""
     for name in ("check_readiness", "ensure_readiness"):
+        assert name in tm.EXPERIMENTAL
+        assert tm.maturity_of(name) == "experimental"
         assert tm.origin_of(name) == "ours"
         assert name not in tm.UPSTREAM
-    assert "check_readiness" in tm.STABLE
-    assert tm.maturity_of("check_readiness") == "stable"
-    assert "ensure_readiness" in tm.EXPERIMENTAL
-    assert tm.maturity_of("ensure_readiness") == "experimental"
