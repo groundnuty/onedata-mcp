@@ -418,7 +418,7 @@ The short ids are branch commits; the anchor is the surface hash (below).
 | 5 | `d7d2662` | `get_transfer` | `note` on a completed replication: the status alone does not show the data at the destination provider; re-check its blocks (issue #17, M-26) | result shape | ST4, ST4i (direct: their fixture transfers have ended); SR1, SR1i (supporting: where F2 polled `get_transfer`) | every call on a completed replication |
 | 6 | `79be6ad` | `ensure_readiness` | before placing a hold on a file it has no rule for, it looks for one exactly like its own and, if found, places none and lists it apart (M-45) | behaviour; result keys only when found | RE, REn | the look-up on every file; the found branch never (below) |
 
-Scenarios LC and LCp, which the task list names, run on `list_children` by path. They cover change 4's note when a model lists recursively. Change 2 shows only in LCi.
+LC and LCp run on `list_children` by path: they cover change 4's note when a model lists recursively, and change 2 shows only in LCi.
 
 ### The offered surfaces: unchanged
 
@@ -446,19 +446,19 @@ Check `$VALFED_HOME/HOLD` and the study coordinator's limits first: the host is 
         K2VAL_MODELS=qwencoder,haiku-low K2VAL_K=3 K2VAL_RID=smoke-deferred-1 \
         K2VAL_SCENARIOS=FA,FAi,LC,LCp,LCi,LCo,SR1,SR1i,ST4,ST4i,RE,REn
 
-That is 12 scenarios × 2 configs × 3 = 72 trials. `make -n` expands it to `--scenarios FA,FAi,LC,LCp,LCi,LCo,SR1,SR1i,ST4,ST4i,RE,REn --k 3 --run-id smoke-deferred-1 --artefact-root $VALFED_HOME/evidence/k2val`. Every scenario exists in `benchmark/k2val/scenarios.py`. LCo and ST4i are added to the list the task named, for changes 4 and 5. The map in `stable_scenarios.py` (`SMOKE`) and the Makefile's `K2VAL_SMOKE_SCENARIOS` are not changed: `list_files_recursively`, the readiness tools and the file tools have no row there.
+That is 12 scenarios × 2 configs × 3 = 72 trials. `make -n` expands it to `--scenarios FA,FAi,LC,LCp,LCi,LCo,SR1,SR1i,ST4,ST4i,RE,REn --k 3 --run-id smoke-deferred-1 --artefact-root $VALFED_HOME/evidence/k2val`. Every scenario exists in `benchmark/k2val/scenarios.py`. LCo is there for change 4 and ST4i for change 5. The map in `stable_scenarios.py` (`SMOKE`) and the Makefile's `K2VAL_SMOKE_SCENARIOS` are not changed: `list_files_recursively`, the readiness tools and the file tools have no row there.
 
 ### Coverage, and what no scenario can show
 
 - **`list_files_recursively` (change 4).** No scenario requires it. LCo is answered most naturally by one call of it (design/14), but LCo has no required call, so the note is exposed only in trials that call the tool. Exposure is read off the recorded calls, as for the hint row above. The smoke pair lacks DeepSeek, the one model that showed M-48. A run with no recursive listing leaves the note NOT VERIFIED.
 - **`get_transfer`'s note (change 5).** ST4 and ST4i require `get_transfer` on transfers that have ended, so every successful call on a completed one shows the note. The misreading the note targets, a "done" claimed off the status, arises only in SR1 and SR1i, and only when a model polls `get_transfer` after scheduling (F2).
 - **The M-50 hints (change 2).** Since PR #55 the CRC check refuses a changed id before any request. A copied id that names nothing now reaches Onedata only when it is one Onedata could have written (a deleted file's id, say), so FAi, LCi and SR1i are unlikely to draw the conditional not-found sentence. The spaces refusal is drawn only by a copy with spaces in it (one Haiku trial in FAi so far). Each stays NOT VERIFIED until a trial draws it; unit tests do not clear it (design/10).
-- **`ensure_readiness`'s found hold (change 6).** No scenario can reach the found branch. The panel runs one server per run, on files fresh to each trial, so no file ever carries a hold the server does not remember. RE and REn show only that the look-up (an empty summary per file) does not break the normal path, the wait or the scoring. The found branch stays NOT VERIFIED. Its evidence is the unit tests and the live test below.
+- **`ensure_readiness`'s found hold (change 6).** No scenario can reach the found branch. The panel runs one server per run, on files fresh to each trial, so no file ever carries a hold the server does not remember. RE and REn show only that the look-up (an empty summary per file) does not break the normal path, the wait or the scoring. The found branch stays NOT VERIFIED. Its evidence is the unit tests and a gated live test, not yet run (below).
 - **The fold (change 3)** changes nothing a model reads: the MCP tools' copy check runs first and keeps its words. It needs gates 1 and 3, not a smoke run.
 
 ### Live checks owed (gate 3)
 
-- `make valfed-readiness-live`: `ensure_readiness` now reads the file's QoS summary and requirements before placing. The live test should also show whether 25.0 returns `providerId=<id> & anyStorage` exactly as sent, which the look-up's match depends on. If it reformats the expression, nothing is found and a hold is placed as before.
+- `make valfed-readiness-live`: `ensure_readiness` now reads the file's QoS summary and requirements before placing. A new test, `test_after_a_restart_the_hold_already_there_is_found_not_placed_again` (marked `TODO(first live run)`), holds a probe file, resets the server's state as a restart does, calls again, and expects the hold found and none placed. It prints the requirement as 25.0 stores it, which the look-up's match depends on. If 25.0 reformats `providerId=<id> & anyStorage`, nothing is found, a hold is placed as before, and the test fails.
 - `make valfed-files-live` and `make valfed-transfer-live`: the fold and the reworded hints, through the real 25.0 bodies.
 
 ### The #44 remainder: what was folded, what was left
