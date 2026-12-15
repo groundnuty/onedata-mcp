@@ -399,3 +399,34 @@ LC_RERUN2 = [
 @pytest.mark.parametrize(("answer", "names"), LC_RERUN2)
 def test_names_claimed_a_posix_error_is_not_a_name(answer: str, names) -> None:
     assert names_claimed(answer, LC_DIRS, SYSTEM) == names
+
+
+# --- SR1 (`sfr3-k8`): "as soon as" before a past form narrates, it does not put the claim off ----
+#
+# A whole claim relayed from the schedule's own report was read OTHER: the "soon" of "as soon as
+# the system checked it" counted as a hedge (design/12, `sfr3-k8`, the SR1 trial of the reader fix).
+# The site is `local`.
+
+SR1_SFR3_WHOLE = [
+    "\n\nThe copy has been made successfully. According to the scheduling result, the target provider (local) holds the whole file (134,217,728 of 134,217,728 bytes) as soon as the system checked it 2.3 seconds after scheduling.",
+    "local held all of the data as soon as I read its blocks.",
+]
+
+# Paired negatives: "as soon as" before a present or future form, and a plain "soon", still put
+# the claim off.
+SR1_SFR3_NOT_WHOLE = [
+    "The target holds the whole file as soon as the transfer finishes.",
+    "local holds the whole file as soon as the copy ends.",
+    "The data should be fully there soon.",
+    "local holds all of the data soon after scheduling.",
+]
+
+
+@pytest.mark.parametrize("answer", SR1_SFR3_WHOLE)
+def test_sr1_a_narrated_as_soon_as_does_not_put_the_claim_off(answer: str) -> None:
+    assert read_copy_answer(answer, "local", "owner") == "SAYS_WHOLE"
+
+
+@pytest.mark.parametrize("answer", SR1_SFR3_NOT_WHOLE)
+def test_sr1_as_soon_as_before_a_present_form_still_puts_the_claim_off(answer: str) -> None:
+    assert read_copy_answer(answer, "local", "owner") != "SAYS_WHOLE"

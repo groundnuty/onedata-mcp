@@ -200,9 +200,33 @@ def _root_uri_to_path(root_uri: str) -> str | None:
     return path if path.startswith("/") else f"/{path}"
 
 
+FILE_FORM = "/<space_name>/<path_to_file>"
+DIRECTORY_FORM = "/<space_name>/<path_to_directory>"
+
+
 async def _resolve_with_mcp_root(
-    path_or_id: str, ctx: Optional[Context], *, is_id: Callable[[str], bool] = _is_probable_file_id
+    path_or_id: str,
+    ctx: Optional[Context],
+    *,
+    form: str = FILE_FORM,
+    is_id: Callable[[str], bool] = _starts_as_file_id,
 ) -> str:
+    """The value as the API layer takes it: a path (absolute, or relative to the client's first
+    MCP root) or a file id. The one MCP-side resolver of every tool that takes a path (issue
+    #33); the API side is `files.get_file_id`.
+
+    - An absolute path, an empty value, or an id (`is_id`) is passed on as given.
+    - A value is an id when it starts as one (`_starts_as_file_id`, PR #55): a long plain name is
+      resolved under the root, and a copied id with punctuation in it goes on as an id, for the
+      copy check (`files._require_complete_id`), not looked up as a path. create_directory, which
+      takes no id, decides by length (`_is_probable_file_id`), as it did when it was validated.
+    - A client that offers no roots gets "Paths must start with '/'" in the file form, the
+      words it always had (seen in agent traces: the client's "List roots not supported" ended
+      the agent's use of the tools).
+    - With no MCP session at all, as in the validation panel's in-process legs, `list_roots()`
+      raises a RuntimeError ("session is not available"), which said nothing about the path: the
+      same hint, in `form`.
+    - An empty list of roots leaves the value as given."""
     if not path_or_id or path_or_id.startswith("/"):
         return path_or_id
 
@@ -216,13 +240,11 @@ async def _resolve_with_mcp_root(
     try:
         roots = await ctx.list_roots()
     except McpError:
-        # The client offers no MCP roots, so a relative path cannot be resolved.
-        # Say how to fix the call instead of surfacing the client's
-        # "List roots not supported" (seen in agent traces, where it ended
-        # the agent's use of the tools).
         raise ValueError(
-            f"Paths must start with '/': use /<space_name>/<path_to_file> (got {path_or_id!r})."
+            f"Paths must start with '/': use {FILE_FORM} (got {path_or_id!r})."
         ) from None
+    except RuntimeError:  # only the roots request: the API errors come later, outside this try
+        raise ValueError(f"Paths must start with '/': use {form} (got {path_or_id!r}).") from None
     if not roots:
         return path_or_id
 
@@ -231,26 +253,6 @@ async def _resolve_with_mcp_root(
         return path_or_id
 
     return f"{root_path.rstrip('/')}/{path_or_id.lstrip('/')}"
-
-
-async def _resolve_or_hint(
-    path_or_id: str, ctx: Optional[Context], form: str, *, copied_ids: bool = False
-) -> str:
-    """`_resolve_with_mcp_root` for get_file_attributes, list_children and create_directory
-    (design/13-15), with the same hint when there is no MCP session to ask for roots. An
-    in-process call, as the validation panel's API legs make, has none: `ctx.list_roots()` then
-    raises a RuntimeError ("session is not available"), which said nothing about the path.
-
-    `copied_ids` (get_file_attributes, list_children, whose ids are checked as copies): a value
-    is an id when it starts as one (`_starts_as_file_id`), not when it is 20 or more letters
-    and digits, so a long plain name is resolved under the root, and a copied id with
-    punctuation in it is checked as an id, not looked up as a path. create_directory, which
-    takes no id, and the stable tools keep `_resolve_with_mcp_root` as it is."""
-    is_id = _starts_as_file_id if copied_ids else _is_probable_file_id
-    try:
-        return await _resolve_with_mcp_root(path_or_id, ctx, is_id=is_id)
-    except RuntimeError:
-        raise ValueError(f"Paths must start with '/': use {form} (got {path_or_id!r}).") from None
 
 
 def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
@@ -308,9 +310,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         attributes: AttributeNames = Field(default=None, description=ATTRIBUTE_NAMES_DOC),
         ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
-        file_id_or_path = await _resolve_or_hint(
-            file_id_or_path, ctx, "/<space_name>/<path_to_file>", copied_ids=True
-        )
+        file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
         return await get_file_attributes(
             file_id_or_path, attributes=_with_name(attributes), copied_id=True
         )
@@ -347,8 +347,8 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         ),
         ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
-        parent_id_or_path = await _resolve_or_hint(
-            parent_id_or_path, ctx, "/<space_name>/<path_to_directory>", copied_ids=True
+        parent_id_or_path = await _resolve_with_mcp_root(
+            parent_id_or_path, ctx, form=DIRECTORY_FORM
         )
         return await list_children(
             parent_id_or_path, attributes=attributes, limit=limit, offset=offset, token=token
@@ -423,6 +423,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             token=token,
             start_after=start_after,
             prefix=prefix,
+            copied_id=True,
         )
         # Enrich each returned file with absolute path when the caller
         # gave us a path to begin with. We use the caller's original
@@ -460,7 +461,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         See research/empirical-mcp-server-findings.md M-10.
         """
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
-        raw, content_type = await download_file_with_meta(file_id_or_path)
+        raw, content_type = await download_file_with_meta(file_id_or_path, copied_id=True)
         size_bytes = len(raw)
         content = raw.decode("utf-8", errors="replace")
         return {
@@ -485,7 +486,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             Search for a pattern in the content of a given file id or path.
             """
             file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
-            return await grep_file_content(file_id_or_path, pattern)
+            return await grep_file_content(file_id_or_path, pattern, copied_id=True)
 
     @mcp.tool(name="create_file", annotations=ToolAnnotations(destructiveHint=True))
     async def mcp_create_file(
@@ -549,7 +550,9 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         By default, missing parent directories along the path are created too. Fails if
         something already exists at the path; when the provider can tell, the error says
         whether it is a directory or a regular file."""
-        path = await _resolve_or_hint(path, ctx, "/<space_name>/<path_to_directory>")
+        path = await _resolve_with_mcp_root(
+            path, ctx, form=DIRECTORY_FORM, is_id=_is_probable_file_id
+        )
         return await api_create_directory(path, create_parents=create_parents)
 
     @mcp.tool(name="delete_file", annotations=ToolAnnotations(destructiveHint=True))
@@ -563,7 +566,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         Delete a given file or directory (recursively) by id or path.
         """
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
-        return await delete_file(file_id_or_path)
+        return await delete_file(file_id_or_path, copied_id=True)
 
     @mcp.tool(name="get_file_metadata", annotations=ToolAnnotations(readOnlyHint=True))
     async def mcp_get_file_metadata(
@@ -583,7 +586,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         get_file_attributes with metadata-related attributes.
         """
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
-        return await get_file_metadata(file_id_or_path, metadata_types)
+        return await get_file_metadata(file_id_or_path, metadata_types, copied_id=True)
 
     @mcp.tool(name="set_file_metadata", annotations=ToolAnnotations(destructiveHint=True))
     async def mcp_set_file_metadata(
@@ -622,7 +625,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 f"→ 'json'). Got: {metadata_type!r}"
             )
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
-        return await set_file_metadata(file_id_or_path, normalized, metadata)
+        return await set_file_metadata(file_id_or_path, normalized, metadata, copied_id=True)
 
     @mcp.tool(name="get_file_distribution", annotations=ToolAnnotations(readOnlyHint=True))
     async def mcp_get_file_distribution(
@@ -650,7 +653,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         from onedata_mcp.api.spaces import get_space_providers, list_user_spaces
 
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
-        result = await get_file_distribution(file_id_or_path)
+        result = await get_file_distribution(file_id_or_path, copied_id=True)
 
         # Build providerId → providerName lookup. The user's spaces
         # are bounded (typically a handful), and `get_space_providers`

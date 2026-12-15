@@ -4159,6 +4159,72 @@ async def test_check_another_error_from_the_root_lookup_still_escapes(fed: Fed) 
         await check()
 
 
+# Issue #33: the root lookup and the listing go through the one path resolver, whose hints say
+# only what the provider established. These readings did not change: a 4xx that shows the
+# directory is not there, or that this provider does not support its space, is "no such
+# directory", as before.
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "response",
+    [
+        _error(400, "posix", "enoent"),
+        _error(400, "spaceNotSupportedBy"),
+        httpx.Response(404, json={"error": {}}),
+    ],
+    ids=["enoent", "spaceNotSupportedBy", "bare-404"],
+)
+@pytest.mark.parametrize("where", ["root lookup", "listing"])
+async def test_a_4xx_saying_the_directory_is_not_there_is_still_no_such_directory(
+    fed: Fed, response: httpx.Response, where: str
+) -> None:
+    fed.add("a.nc", 100, local="full", owner="full")
+    if where == "root lookup":
+        fed._lookup = lambda path: response  # type: ignore[method-assign]
+    else:
+        fed._listing = lambda root_id, body: response  # type: ignore[method-assign]
+
+    result = await check()
+
+    assert result["resolved_files"] == 0
+    assert result["unresolved"] == [no_such_directory(SPACE)]
+    # The hint's best-effort list of spaces reads each space's name from Onezone, as the stable
+    # tools' resolver did before #33; this fake federation does not serve that read.
+    fed.unexpected[:] = [u for u in fed.unexpected if "/onezone/spaces/" not in u]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("where", "response"),
+    [
+        ("root lookup", _error(500, "posix", "enoent")),
+        ("root lookup", _error(503, "spaceNotSupportedBy")),
+        ("listing", _error(503, "spaceNotSupportedBy")),
+    ],
+    ids=["lookup-enoent", "lookup-spaceNotSupportedBy", "listing-spaceNotSupportedBy"],
+)
+@pytest.mark.parametrize("tool", ["check", "ensure"])
+async def test_a_5xx_is_the_providers_failure_not_a_missing_directory(
+    fed: Fed, where: str, response: httpx.Response, tool: str
+) -> None:
+    """Changed by #33. The resolver the stable tools shared turned these into a missing path
+    (FileNotFoundError) or a missing space, which readiness read as "no such directory". A 5xx
+    says the provider failed (readiness's own rule, `_is_gone`), so the failure now escapes, as
+    a 5xx of the listing that names `enoent` already did."""
+    from onedata_mcp.utils import OnedataApiError
+
+    fed.add("a.nc", 100, local="full", owner="full")
+    if where == "root lookup":
+        fed._lookup = lambda path: response  # type: ignore[method-assign]
+    else:
+        fed._listing = lambda root_id, body: response  # type: ignore[method-assign]
+
+    with pytest.raises(OnedataApiError) as caught:
+        await (check() if tool == "check" else ensure())
+    # Readiness takes a dataset (a space or a directory), never a file id: the hint names none
+    # (the external review of 2026-12-15).
+    assert "or id" not in str(caught.value)
+
+
 # --- E. time and repeated declarations --------------------------------------------------------
 
 

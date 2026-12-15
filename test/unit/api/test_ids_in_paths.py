@@ -118,7 +118,7 @@ class Site(NamedTuple):
 
 
 SITES = [
-    # files: the stable tools that share `_normalize_path_to_file_id`
+    # files: the stable tools that resolve through `_file_id_for` (the one resolver, #33)
     Site(
         "delete_file",
         "DELETE",

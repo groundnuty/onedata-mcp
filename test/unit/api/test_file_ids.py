@@ -18,7 +18,12 @@ import re
 
 import pytest
 
-from onedata_mcp.api.files import _crc16, _file_id_parts, _incomplete_file_id_message
+from onedata_mcp.api.files import (
+    _crc16,
+    _file_id_parts,
+    _incomplete_file_id_message,
+    _starts_as_file_id,
+)
 from test.unit.object_ids import (
     file_id,
     object_id,
@@ -106,6 +111,8 @@ def test_the_reference_and_recorded_ids_are_whole(value: str) -> None:
     """Ids Onedata wrote: the swagger's and its README's examples, and ids 25.0 returned."""
     assert _file_id_parts(value) is not None
     assert _file_id_parts(value.lower()) is not None
+    # and each has an id's shape, so the MCP tools send it on as an id (the review of 2026-12-15)
+    assert _starts_as_file_id(value) and _starts_as_file_id(value.lower())
 
 
 @pytest.mark.parametrize(
@@ -307,3 +314,6 @@ def test_every_id_in_the_recorded_results_is_whole() -> None:
     assert ids, f"no ids found under {root}"
     refused = sorted(value for value in ids if _file_id_parts(value) is None)
     assert refused == [], f"{len(refused)} of {len(ids)} recorded ids refused"
+    # The id's shape (the external review of 2026-12-15): every recorded id still counts as one.
+    not_ids = sorted(value for value in ids if not _starts_as_file_id(value))
+    assert not_ids == [], f"{len(not_ids)} of {len(ids)} recorded ids not taken for ids"

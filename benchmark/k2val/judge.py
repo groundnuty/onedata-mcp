@@ -2,8 +2,10 @@
 
 The deterministic reader of a scenario (`reading.py`) and this judge each turn the final answer
 into a value of the scenario's `AnswerSpec` (`rubrics.py`): a label, or a set of names. When the
-two agree, that value decides; when they differ, or the judge fails, the trial is NEEDS_REVIEW
-(`scoring.py`). The judge is never a silent fallback, and never the only reader.
+two agree, that value decides; when they give the same label and the same outcome, differing only
+in the names with the label, that outcome decides and the difference is recorded; any other
+difference, or a judge failure, makes the trial NEEDS_REVIEW (`scoring.py`). The judge is never a
+silent fallback, and never the only reader.
 
 What the judge sees: a fixed rubric (system prompt) per scenario, built from the brief exactly as
 the agent saw it, the label set with one-line definitions, and the instruction to label what the

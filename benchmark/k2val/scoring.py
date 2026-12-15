@@ -21,8 +21,11 @@ shares, and decides the outcome:
   UNVERIFIED, a harness outcome in a scenario that may write and a FAIL in a restraint one.
 
 The answer is read twice (`score_dual`): by the scenario's deterministic reader (`reading.py`)
-and by the judge (`judge.py`). When they agree, that reading decides; when they disagree, or
-the judge failed, the outcome is NEEDS_REVIEW, with both readings, the judge's evidence and
+and by the judge (`judge.py`). When they agree, that reading decides. When they give the same
+label and differ only in its side detail (the names with it), and the trial's outcome is the
+same under either reading, that outcome decides, and the difference is kept in the record
+(operator, 2026-12-15). Otherwise (another label, a difference that changes the outcome, or a
+judge that failed) the outcome is NEEDS_REVIEW, with both readings, the judge's evidence and
 the outcome each reading would give (`answer_reading.outcome_if`) kept for the hand
 classification. A judge failure is never a silent fallback to the deterministic reading.
 
@@ -701,11 +704,17 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
     """`score`, with the answer read by both readers. `verdict`: the judge's `JudgeVerdict`, or
     None when no judge ran (NEEDS_REVIEW, judge_error "no judge").
 
-    The two readings decide only when they agree AND the judge's evidence is a quote of the
-    answer; otherwise the trial is NEEDS_REVIEW, and the outcome, diagnosis and flags each
-    reading would give are kept for the hand classification."""
+    The two readings decide when they agree AND the judge's evidence is a quote of the answer.
+    They also decide (operator, 2026-12-15) when they give the same label and differ only in
+    its side detail (the names that go with it, `rubrics.same_label`), the evidence is a quote,
+    and the trial's outcome is the same under either reading: that outcome stands, flagged
+    `readers_differ_in_detail`, and the record keeps both readings, the outcome each gives and
+    what differs (`answer_reading.detail_difference`). Otherwise the trial is NEEDS_REVIEW, and
+    the outcome, diagnosis and flags each reading would give are kept for the hand
+    classification: a different label, a difference that changes the outcome, an unquoted
+    evidence, or a judge failure."""
     from benchmark.k2val.reading import read_in_context
-    from benchmark.k2val.rubrics import reading_to_json, same_reading
+    from benchmark.k2val.rubrics import detail_difference, reading_to_json, same_label, same_reading
 
     det = read_in_context(scenario.id, trace.final_answer, ctx)
     error = "no judge" if verdict is None else verdict.error
@@ -717,6 +726,7 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
     }
     agree = error is None and same_reading(det, verdict.value)
     quoted = error is None and verdict.evidence_quoted is True
+    labels_agree = error is None and not agree and same_label(det, verdict.value)
     if agree and quoted:
         ctx.reading = det
         scored = score(scenario, ctx, trace)
@@ -742,9 +752,25 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
             "diagnosis": judged.diagnosis,
             "flags": list(dict.fromkeys([*judge_ctx.flags, *judged.flags])),
         }
+    reading.update(agree=agree, decided=None, outcome_if=outcome_if, by_reading=by_reading)
+    if labels_agree and quoted and outcome_if["deterministic"] == outcome_if.get("judge"):
+        # The same label and the same outcome: only a side detail differs. The outcome stands,
+        # with the deterministic reading's checks, diagnosis and flags (one reading's, not the
+        # union of both); the judge's, and what differs, stay in the record.
+        reading.update(
+            labels_agree=True,
+            decided={"label": det[0], "outcome": scored.outcome},
+            decided_by="label_and_outcome",
+            detail_difference=detail_difference(det, verdict.value),
+        )
+        ctx.flags.extend(det_ctx.flags)
+        ctx.reading = det
+        scored.flags.append("readers_differ_in_detail")
+        scored.answer_reading = reading
+        return scored
+    if error is None:
         ctx.flags.extend(f for f in judge_ctx.flags if f not in det_ctx.flags)
     ctx.flags.extend(det_ctx.flags)
-    reading.update(agree=agree, decided=None, outcome_if=outcome_if, by_reading=by_reading)
     scored.outcome = "NEEDS_REVIEW"
     if error:
         scored.flags.append("judge_error")
@@ -892,6 +918,12 @@ def rescore_stored(row: dict[str, Any], verdict: Any = None) -> dict[str, Any] |
         "oracle_mcp_pass": scored.oracle.mcp_pass,
         "oracle_federation_pass": scored.oracle.federation_pass,
     }
+    reading = scored.answer_reading or {}
     if scored.outcome == "NEEDS_REVIEW":
-        out["outcome_if"] = (scored.answer_reading or {}).get("outcome_if")
+        out["outcome_if"] = reading.get("outcome_if")
+    elif reading.get("decided_by"):
+        # decided on the label and the outcome, a side detail differing (score_dual)
+        out["decided_by"] = reading["decided_by"]
+        out["outcome_if"] = reading.get("outcome_if")
+        out["detail_difference"] = reading.get("detail_difference")
     return out

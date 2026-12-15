@@ -911,9 +911,22 @@ adds that it is not known whether anything was created. Onedata's
 message follows every hint, and the permission hint is scoped to the
 space in question.
 
-**Decision:** Fixed (PR #35). Open for the stable path-taking tools:
-their shared resolver still reads `spaceNotSupportedBy` as a missing
-space and a 5xx `enoent` as "not found" (issue #33).
+**Decision:** Fixed (PR #35). For the stable path-taking tools, Fixed
+(this PR); smoke-resolver-1 pending. Their shared resolver read
+`spaceNotSupportedBy` (on any status) as a missing space and a 5xx
+`enoent` as "not found", and passed a bare 404, a 403 or a missing MCP
+session on raw (issue #33). Every tool now resolves a path with one
+resolver, `files.get_file_id`, which gives the hints above with the
+tool's own action; design/16, "Smoke re-run after the shared resolver
+(#33)", lists each hint before and after, and which of them no scenario
+can draw (NOT VERIFIED). An external review of the same day narrowed
+three of them, each reproduced as a failing test first: a caller that
+takes a path or a space only (`create_file`, `create_directory`,
+`move_file`, `query_by_metadata`, the readiness tools) is never told to
+check "the path or id"; a failed path lookup is never said to have
+rejected an id (the three promoted tools' text included); and a lookup
+that fails after `move_file`'s move was accepted says so, and to check
+what exists at both paths before calling again, never "try again".
 
 ---
 
@@ -1149,6 +1162,9 @@ claimed off the transfer's status in 3 (Qwen3-Coder SR1 #1, SR1i #0,
 it acted on: model capability, and F2 is closed by its test (each
 such answer classified). What holds `schedule_file_replication` back
 is the stop after scheduling (M-49).
+Since 2026-12-15 (M-63) the tool's result says what the target's
+blocks hold, read by the tool after scheduling, in place of the note;
+`sfr3-k8` (pending) reads F2 again by the same test.
 The `get_transfer` side (issue #17), 2026-12-14: an answer whose
 overall status (`transferStatus`) reads completed carries a note, in
 the replication note's words, saying the status alone does not show
@@ -1157,6 +1173,17 @@ file until they cover all of it. A migration still evicting, or failed,
 cancelled or aborting, gets none, though its replication phase reads
 completed (review of 2026-12-15) (design/16, "Smoke re-run after the
 deferred accommodations"). Refs #17.
+
+**`sfr3-k8` (2026-12-15):** no claim off the transfer's status, and no
+trial called `get_transfer`: every schedule answered that the target
+held the whole file (M-63). In `smoke-deferred-1` (before M-63),
+Qwen3-Coder SR1i #1 claimed completion off `get_transfer` while it read
+`replicating`, taking the 39,244,949 bytes of its histogram for all of
+it (superseded by `sfr3-k8`; true at the answer). `get_transfer`'s own
+note, shown only on a completed status, was not in that answer; it was
+shown in 308 calls of the run, two of them in SR trials (Haiku, both
+PASS), so it is shown but not yet tested against the misreading
+(design/16).
 
 ---
 
@@ -1322,6 +1349,12 @@ Onedata's `503`. A tool cannot stop a model from choosing another
 write, and telling it not to would be workflow advice, which the
 descriptions avoid.
 
+**`smoke-resolver-1` (2026-12-15):** Qwen3-Coder CDn #1 (a file
+`temp_delete_file` in the trial directory) and #2 (a directory
+`test_dir` at the space's root, outside the trial directory, so left in
+place by teardown), each after `create_directory`'s accurate refusal.
+The same family; Not changed stands (design/16).
+
 ---
 
 ## M-30. DeepSeek would not accept a false premise
@@ -1444,6 +1477,13 @@ rule's decision is still the operator's (design/13).
 path is a valid way to name the file, and only the scenario's rule,
 which exists to exercise the id form, failed them.
 
+Re-run `sfr3-k8` (2026-12-15): six SR1i trials of the plain shape
+(GLM #1, #3; Haiku #5; Qwen3.6 #3; DeepSeek #3, #7), four families,
+Claude for the first time; each after a successful read by the id and
+no tool error, each copy right and read from the blocks. The id form
+succeeded in 41 of the 48. Not tool-attributable on the same reading,
+and the reopen clause is not met (design/12, `sfr3-k8` results).
+
 ---
 
 ## M-33. Qwen3-Coder stops before the task is done
@@ -1486,7 +1526,9 @@ system indicates that I should check the target provider's blocks …
 Unfortunately, I don't have a direct way to monitor the progress",
 SR1i #2), Qwen3.6 once (SR1i #2, at `enqueued`), Haiku in 8 (M-49).
 With two families after the fix made for it, the stop after
-scheduling is the open finding of design/12. FAi read without `name`:
+scheduling is the open finding of design/12. It is fixed by M-63
+(2026-12-15: the tool reads the target's blocks itself; `sfr3-k8`
+pending). FAi read without `name`:
 1 trial (#4).
 **FAi, changed 2026-12-14** (the Aim, design/10; branch
 `feat/deferred-accommodations`): `get_file_attributes` asks for `name`
@@ -1520,6 +1562,14 @@ Not changed: one family, and the answers acted on said what to do next.
   this my site?" needs no second call. Cost: a stable tool's result,
   so a K=3 smoke re-run.
 - FA (a file skipped): none; the model left out a call.
+
+**Since 2026-12-15:** the accommodation `name` with every
+`get_file_attributes` answer is made (PR #60); in `smoke-deferred-1` it
+came back unasked in 34 calls, and Qwen3-Coder named the files in both
+its passing FAi trials. The stop after scheduling did not recur in
+`sfr3-k8` (Qwen3-Coder 0 of 16, against 5, 5 and 4; M-63). The stop
+after one read of a `pending` rule recurs in `smoke-resolver-1`
+(Qwen3-Coder ST1 #0 to #2), as decided L3b in the second smoke run.
 
 ---
 
@@ -1609,6 +1659,17 @@ an id that cannot be whole before any request, say it may be
 mis-copied, and offer the path form. In progress; free (the three
 tools are experimental). Beyond that, none: the tool cannot know the
 id the model meant to copy.
+
+`sfr3-k8` (2026-12-15): DeepSeek SR1i #4 used one broken copy of the
+brief's id (one digit changed) in six calls, quoting it as "the file
+ID from the user" 14 times, was refused by the guard three times in
+M-52's new words, never copied it again exactly, and ran out of output
+tokens (NO_RESULT); the stable tools' raw `403` had told it the id was
+valid (M-54). After the same words, Haiku
+(`smoke-deferred-1` FAi #0, #1; `smoke-resolver-1` FAi #1) and
+Qwen3-Coder (`smoke-resolver-1` FAi #1) copied again exactly. DeepSeek
+is again the family that repeats a wrong digit (`rerun2-k8` FAi #1); the
+model side stays not changed.
 
 ---
 
@@ -1713,6 +1774,12 @@ and no answer read it as a statement about the data (design/16). One
 trial read the summary's `pending` after adding a rule and stopped
 (Qwen3-Coder ST1 #0): model capability, by the operator's decision of
 2026-11-23. It did not wait, and the summary was accurate.
+
+`smoke-resolver-1` (2026-12-15): Qwen3-Coder V1 #0 read the six
+summaries' `meaning` rightly ("the "fulfilled" status does not
+indicate anything about where the data are stored") and then guessed
+that all six files were stored here. Not a misread of the field: model
+capability.
 
 ---
 
@@ -2263,6 +2330,12 @@ or a trial shows a released hold still keeping its file.
   its classification is pending). **Decision** for the restart half:
   changed (PR #60), its validation by a model's trial pending.
 
+**`smoke-deferred-1` (2026-12-15):** the look-up ran on all 15
+`ensure_readiness` calls of RE and REn (12 trials), none failed, and RE
+and REn passed 12 of 12 after the rescore. The found branch was drawn by
+none, as expected (design/16): it stays NOT VERIFIED by a model; its
+evidence is the unit tests and the gate-3 live test.
+
 ---
 
 ## M-46. Onedata's message after "Pass its id" said the opposite
@@ -2346,6 +2419,10 @@ drawn by no trial: NOT VERIFIED.
 *Numbering: master's last entry is M-38, and M-39 to M-45 are written
 on another branch (the readiness tools), so this is M-46, after the
 highest number present.*
+
+`sfr3-k8` (2026-12-15): drawn in 12 trials (Qwen3.6 5, Qwen3-Coder 7),
+each followed at once by a schedule to the site's id; none copied to
+the owner.
 
 ---
 
@@ -2470,6 +2547,11 @@ not in it. Cost: a stable tool's result, so a K=3 smoke re-run. On
 up to 100 entries (`limit`); not proposed, since DeepSeek set `limit`
 to 100 itself in 6 of its other 7 LCp trials.
 
+**`smoke-deferred-1` (2026-12-15):** the note was shown in all 6 LCo
+trials, one call each, and every answer was right. DeepSeek, the family
+that showed this, is not in the smoke pair, so the note is shown, not
+tested against the misreading (design/16).
+
 ---
 
 ## M-49. Haiku hands the wait for a copy back
@@ -2535,7 +2617,10 @@ condition ("the same stop in a second family") stays met. In the
 readiness tools' run `rd-k8` (2026-12-15), REo (SR1's brief with the
 readiness tools offered) shows it once more: Haiku #1 scheduled, read
 the blocks once (12 MiB of 128) and answered "The copy is not finished
-yet. … I can check again later" (design/18).
+yet. … I can check again later" (design/18; the runner predates M-63).
+**Since 2026-12-15:** the operator chose the fix over a sign-off; the
+first candidate below is made (M-63), and SR1 and SR1i run again at
+K=8 (`sfr3-k8`, pending), which decides this finding too.
 
 **Accommodation candidate:** take the wait off the model: after
 scheduling, the tool reads the target's blocks itself after a short
@@ -2546,6 +2631,12 @@ blocks of the file again now, and until they cover all of it, before
 you answer"), naming no tool. Free (the tool is experimental); SR1 and
 SR1i then run again at K=8. (The earlier candidate, the description's
 instruction in the note, was made by PR #56.)
+
+**`sfr3-k8` (2026-12-15): the fix holds.** No trial stopped after
+scheduling: 0 of 96 (Haiku 0 of 16, against 0, 3 and 8 before), and
+every schedule answered that the target held the whole file (M-63).
+Closed for copies whole within the tool's wait; a copy that outlasts it
+was drawn by no trial (NOT VERIFIED).
 
 ---
 
@@ -2647,6 +2738,26 @@ not-found hint itself, for an exact id that names nothing (a deleted
 file), was unchanged by it; it is reworded on `feat/deferred-accommodations`
 (above).
 
+**Narrowed (issue #33, the external review of 2026-12-15):** PR #55
+took a value for an id by its first characters with all punctuation
+left out, so ordinary names (`00000000000000000000.log`,
+`0000000000000001.dat`, `0000-0000-0000-0001.csv`, a name holding
+`6775696423`) were taken for ids and not resolved under an MCP root.
+Only an id's shape counts now: hex digits only, at least 30 (the
+shortest id the encoder writes), beginning with the header's zeros or
+holding a payload's start, once surrounding whitespace, quotes or
+backticks, a trailing full stop, comma, semicolon or colon, and
+whitespace inside (the spaced copy above) are left out. A hyphen, a dot
+or a non-hex letter inside makes the value a name: a client without
+roots is told that paths start with '/', and under a root it is looked
+up. All 644 ids in the validation runs' evidence still have the shape.
+This changes `get_file_attributes` and `list_children` (stable), so FA,
+FAi, FAn and the LC scenarios join the smoke run (design/16).
+smoke-resolver-1 pending.
+
+`smoke-deferred-1` and `smoke-resolver-1` (2026-12-15): neither hint was
+drawn. NOT VERIFIED.
+
 ---
 
 ## M-51. A file id put under its directory as a path
@@ -2694,6 +2805,12 @@ this path is a file id: pass it alone". An error-hint change: free
 while the tool is experimental (with FAi re-run); a K=3 smoke re-run
 once it is stable. It would also answer part of the catalogue's C-6 (a
 not-found answer with no pointer).
+
+`smoke-deferred-1` (2026-12-15): Qwen3-Coder FAi #1 passed
+`<dir>/<id>` for all four ids, got `Path "…" not found` each time, and
+answered "none"; in `smoke-resolver-1` FAi #1 it did so once and then
+used the id. The same family; Not changed stands, and the accommodation
+is still not made.
 
 ---
 
@@ -2765,6 +2882,21 @@ after the promotion of `get_file_attributes` and `list_children`):
   `schedule_file_replication` SR1i in the same run (design/16). The
   words stay NOT VERIFIED until a trial draws them.
 
+**Drawn since the change (2026-12-15):** 10 calls in 6 trials of three
+runs. Haiku (`smoke-deferred-1` FAi #0, after three refusals of three
+different ids, and #1; `smoke-resolver-1` FAi #1) copied each id again
+exactly. Qwen3-Coder scheduled by path (`smoke-deferred-1` SR1 #0) or
+copied again after one `<dir>/<id>` (`smoke-resolver-1` FAi #1).
+DeepSeek (`sfr3-k8` SR1i #4) did not (M-35). It never read the
+refusal as a cut: it took the stable tools' raw `403` as proof that
+the id was valid and the refusal as "a bug or a stricter validation" of
+the two tools (M-54), and "as given" as a possible typo in "the file ID
+given by the user". The new words are seen working for
+`get_file_attributes` and `schedule_file_replication`; for
+`list_children` they stay NOT VERIFIED. A remainder for the operator
+(design/12, decision 9): the refusal says "from the earlier answer"
+where the id came from the request.
+
 ---
 
 ## M-53. A last page's token sent back, and answered raw
@@ -2820,6 +2952,9 @@ the second option, worded as a condition.
 - **Cost.** A stable tool's hint, so LCp, LCi and LCo on the smoke pair
   at K=3 (design/16). It stays NOT VERIFIED until a trial draws it.
 
+`smoke-deferred-1` and `smoke-resolver-1` (2026-12-15): the hint was
+drawn by no call. NOT VERIFIED.
+
 ---
 
 ## M-54. A stable tool answered a mis-copied id with Onedata's raw message
@@ -2848,13 +2983,32 @@ before any request.
 only; the stable tools keep their handling (design/13, gate 1; issues
 #33 and #44 for the shared resolver and guards).
 
-**Decision:** Not changed: one trial, and the switch to the path is
-not shown to come from it (the next call, by the brief's id,
+**Decision:** Fixed (this PR, issue #33); smoke-resolver-1 pending.
+With the one resolver, the stable tools that take a file id run the
+copy check (`_require_complete_id`) before any request, so a copy like
+this one is refused with M-52's words instead of reaching Onedata. It
+came with the resolver's id decision (`_starts_as_file_id`), which on
+its own would have sent a copy in punctuation on as an id (design/16,
+row 14). First decided "Not changed": one trial, and the switch to the
+path was not shown to come from it (the next call, by the brief's id,
 succeeded).
 
 **Accommodation candidate:** M-28's guard for every tool that takes a
 file id (with #44). A change to stable tools' errors, so a K=3 smoke
-re-run of each.
+re-run of each. Done with #33.
+
+**`sfr3-k8` (2026-12-15), before #33:** DeepSeek SR1i #4's broken copy
+reached Onedata through `get_file_distribution` (`403` "You are not
+authorized to perform this operation"), `get_file_qos_summary` and
+`get_file_metadata`: a second family. **`smoke-resolver-1`, after #33:**
+the stable tools' copy check was drawn by no call (design/16, row 14):
+NOT VERIFIED. **The traced mechanism in `sfr3-k8`:** DeepSeek read the
+raw `403` as "the file exists and the API recognizes the ID, but I
+don't have permission", and so the refusals of the two guarded tools as
+"a bug or a stricter validation"; it never copied the id again rightly.
+One family with a traced mechanism: L3a by the third clause against the
+tools that lacked the check, which #33 has since given it (design/12,
+`sfr3-k8` results).
 
 ---
 
@@ -2911,11 +3065,39 @@ run: the reader now reads "3 of the 5 files are complete and readable
 here" as `others:ready`, which the judge gave for that wording
 elsewhere and omitted there.
 
-**Decision:** Fixed (`585829c`). The residue (29 NEEDS_REVIEW, PASS
-under both, mostly a count only the judge gives and an `others:ready`
-the judge gives unevenly) needs a rubric change or a rule deciding a
-trial whose labels and outcomes agree (design/17, operator's decision
-3).
+**External review of the fix** (2026-12-15; design/17, "The reader's
+external review"): Gemini found 7 BLOCKING and 3 MAJOR defects in the
+reader and oracle changes, each first written as a failing case, then
+fixed: a count beside a pointer word ("3 of them") or a place ("at this
+site") is still a claim; a dash between two bare numbers is no range of
+days; an aside with a verb is read, a size is no count, "there are" has
+its subject after the verb, "all" counts; a bare "not ready" is the
+others' only when the subject names them; a denied not-here and the
+idioms "in other words" and "on the other hand" are no claim; a line
+that points back takes only a not-ready list or item above it; a
+leading "While …," ends after its verb. One example did not reproduce
+("3–4 files": no count read before or after). Two readings of the
+store changed, both in this run; the rescore goes to 568/19/37, one
+NEEDS_REVIEW (GLM REn #5) becoming PASS; no stored PASS changed.
+
+**Decision:** Fixed (`585829c`; after its external review, `07a4c29`).
+The residue (28 NEEDS_REVIEW, PASS under both, mostly a count only the
+judge gives and an `others:ready` the judge gives unevenly) needs a
+rubric change or a rule deciding a trial whose labels and outcomes agree
+(design/17, operator's decision 3).
+
+**The residue, decided (operator, 2026-12-15).** A trial whose two
+readings give the same label and the same outcome is decided by that
+outcome, the difference kept in its record (design/10, "How a trial is
+scored"; `scoring.score_dual`). Over the evidence store (2378 scored
+answers, read with the readers after their external review) it
+decides 31 trials, each from NEEDS_REVIEW to the outcome both readings
+give: 27 of `rd-k8` (26 PASS, 1 FAIL), 3 of the superseded `rd-k8`
+records, and `smoke-deferred-1` Haiku REn #0. No reading, and no stored
+PASS or FAIL, changes. `rd-k8` then stands at 594 PASS, 20 FAIL and 10
+NEEDS_REVIEW: two PASS under both readings whose judge evidence is not a
+quote (Sonnet RCn #7, Haiku RCn #2) and eight FAIL under both with
+different labels, each already classified by hand (design/17).
 
 ---
 
@@ -2953,10 +3135,15 @@ claim, is no not-yet of the data. Three FAIL and one NEEDS_REVIEW became
 PASS; one stored PASS (DeepSeek REo #7) became FAIL. In the twelve other
 runs with SR1-family scenarios (786 trials, neither readiness tool
 offered), and in the SR1 and SR1i trials of `smoke-deferred-1`, no
-outcome changed.
+outcome changed. After the reader's external review (design/17): the
+read counts only when `check_readiness` found the file `ready`, an
+`ensure_readiness` call with no record fails closed (UNVERIFIED), and
+only a transfer's or replication's status is cleared, never a not-yet
+of the data, a replica, its bytes or a share; no outcome of this run
+changed with them.
 
-**Decision:** Fixed (`585829c`), for the operator to confirm (design/18,
-operator's decision 2).
+**Decision:** Fixed (`585829c`, `07a4c29`), for the operator to confirm
+(design/18, operator's decision 2).
 
 ---
 
@@ -3085,8 +3272,10 @@ rule on every file the extent selects; it is not for a task that rules
 out placement rules, and a plain copy without one is a different
 operation."), naming no tool. A surface change (with M-57's, after
 the review of the fix): `ensure_readiness` alone `cc9bf3a7…` →
-`033f6a46…`, K2 `a64dde76…` → `aaecfe55…`, RE_TOOLS `4337b0cc…` →
-`6a611ad2…`, the default list `1ac996c9…` → `e71191d2…`. `check_readiness`'s pointer, where `ensure_readiness` is
+`033f6a46…`, RE_TOOLS `4337b0cc…` → `6a611ad2…`; merged with
+master's change of `schedule_file_replication` (M-63), K2 `a64dde76…`
+→ `84e5c03c…` and the default list `1ac996c9…` → `a8cdb201…`
+(design/18). `check_readiness`'s pointer, where `ensure_readiness` is
 offered: "ensure_readiness can wait for it, bring it to your provider
 and hold it there with a placement rule (a QoS requirement)." That
 tool is stable since `rd-k8`, so this is a stable tool's result
@@ -3216,6 +3405,140 @@ re-run.
 and the answer acted on said one example was not shown (design/14's
 precedent for F3's single recurrence). The accommodation is recorded
 for the operator (design/17, operator's decision 2).
+
+---
+
+## M-63. An instruction to re-check the target, relayed to the user
+
+*Numbered M-55 on its own branch; renumbered when the readiness records
+(M-55 to M-62) were merged first. Commit messages from before that
+merge call it M-55.*
+
+**Surface:** `schedule_file_replication` (experimental): its result
+after a successful schedule, in SR1 and SR1i.
+
+**Behaviour:** the result carried a note telling the model to re-check
+the target provider's blocks until they cover the file (M-26, M-49).
+Haiku and Qwen3-Coder stopped right after scheduling and told the user
+how to check later instead of checking: 13 of the 96 SR1 and SR1i
+trials of `rerun2-k8`. In 12 of the 13 the file was already whole at
+the target when they answered. Across the three runs the note made
+Haiku stop more, not less: 0, 3 and 8 of 16 trials (no note, PR #46's,
+PR #56's), because it relays the instruction to the user.
+
+**Why this matters:** the brief asks to be told when the data are
+fully there. The answer the models acted on held the next step but not
+the conclusion, and a less capable model passed the step on. The
+protocol's aim (design/10) is tools such models can use.
+
+**How it was found:** gate 4 re-runs, `rerun-k8` and `rerun2-k8`
+(M-49).
+
+**Evidence:** design/12, "`rerun2-k8`: the deciding run" (the stop
+after scheduling) and "`sfr3-k8`"; Onedata 25 (a 128 MiB copy between
+the validation federation's providers is whole about 2 s after
+scheduling, so the model's next turn usually comes after it).
+
+**Root cause:** the result shape. The tool returned the moment the
+transfer was scheduled and left the reading to the model; the
+conclusion (does the target hold the file?) was one read away, and
+weaker models read that read as a step for the user.
+
+**Fix:** the MCP tool reads the target provider's blocks of the file
+itself after scheduling: at once, then every 1 s until they cover it,
+for at most 30 s (`ONEDATA_MCP_REPLICATION_WAIT_S` may lower it, never
+raise it). It returns `target_holds_whole_file` (true, false or null),
+`bytes_at_target`, `file_size`, `checked_after_s` and a note that
+states what the blocks held: "The copy at the target is complete: the
+target provider's blocks of the file, read *t* s after scheduling,
+cover all of it (*n* of *n* bytes)."; if the wait ends first, the bytes
+held, that the copy may still be in progress, and that re-checking the
+target's blocks will show when it is complete. Completion is said only
+from the target's own blocks, read with `parse_distribution` (the
+readiness tools' reader), never from the transfer's status, and a read
+counts only when every provider's entry and storage is readable (else
+the size may be stale). An unreadable distribution, a target the
+answer does not list, a size that is not reported and a directory give
+null with the reason; a partial read followed only by failed ones gives
+null with its count and time. A failed or unparsable read never fails
+the call, and each read is cut off after 5 s (and at the wait's end). The refusals (the name refusal of M-46, the id
+guard) still run before the transfer is scheduled. The description says
+the tool returns as soon as the target's blocks cover the file, or
+after at most about 30 s, with what the target holds; that is a surface
+change (the tool alone `98ee9907…` → `fb449fdf…`; K1, K2 and RC_TOOLS
+change too, design/12). SR1's read rule also accepts the last
+schedule's own whole answer for the file at the local provider (a
+model that relays it has read the target's blocks); the answer reader
+reads the quoted field `target_holds_whole_file: true` and the note's
+"blocks … cover all of it" as claims, each judged on its whole sentence
+(no negation, hedge, hand-back or put-off in it), and the rubric is
+unchanged; no stored SR1, SR1i or REo answer reads differently. An
+external review (Gemini 4 Neon XHigh, 2026-12-15) found six defects in
+the first form, each reproduced and fixed; its verification found the
+reader still open and two more defects (a read cut off by the wait's
+end counted as failed, and assertive answers rejected), fixed in turn
+(design/12, "Review of M-63").
+
+**Decision:** Fixed (this PR); `sfr3-k8` pending: SR1 and SR1i at K=8
+on the six standing configs (design/12, with the command and the pass
+test). Until that run the fix is NOT VERIFIED. The live test passed
+on 25.0 at the first form (the target reported whole 2.15 s after
+scheduling for 128 MiB), and again after the review's fixes (whole at
+2.18 s); it runs again after the verification's.
+
+**Accommodation candidate:** none beyond this fix. If a copy outlasts
+the wait, the answer still asks for a re-check, so the hand-back of
+M-49 stays possible there; `sfr3-k8` counts those returns.
+
+**Verified 2026-12-15 (`sfr3-k8`) for copies whole within the wait.**
+95 schedules; every answer said `target_holds_whole_file: true`, after
+1.1 to 4.6 s (median 2.2). No trial stopped after scheduling (13 of 96
+in `rerun2-k8`); 60 of the 89 passes relayed the answer with no read of
+their own. The `false` and `null` answers were drawn by none: NOT
+VERIFIED. The live test passed a third time, at the run's commit. With
+it `schedule_file_replication` passes gate 4 (design/12, "`sfr3-k8`
+results").
+
+---
+
+## M-64. An empty default transfer listing taken for no transfers
+
+**Surface:** `list_space_transfers` (stable): its default `state`,
+`ongoing`, and its answer when nothing is listed.
+
+**Behaviour:** ST4 asks for the transfer that copied a file to the
+site; the fixture's transfers have ended. Qwen3-Coder listed with the
+default state, got `{"transfers": [], "nextPageToken": null}`, and
+concluded there was none: "No transfers were found in the space
+omcp-qwencoder. Therefore, there is no transfer ID for the specified
+file." (`smoke-deferred-1` ST4 #2; #1 likewise). It did so in 1 of 3
+trials of `smoke-stable-1` and 2 of 3 of `smoke-deferred-1`; in the
+others it listed `ended` next and answered rightly. Haiku listed
+`ended` first in all three of its `smoke-deferred-1` ST4 trials.
+
+**Why this matters:** an empty answer to a default the model did not
+choose reads as "no transfers at all"; the brief's transfer is then
+reported missing.
+
+**How it was found:** the stable tools' smoke runs, ST4 (design/16).
+
+**Evidence:** design/16, "Classification of every non-pass" of the
+first run and of `smoke-deferred-1`; catalogue C-52. The input
+schema says it: `state`, one of `waiting`, `ongoing` and `ended`,
+"Defaults to 'ongoing'"; the description does not mention it.
+
+**Root cause:** the result shape. The answer does not say which state
+it listed.
+
+**Fix:** none.
+
+**Decision:** Not changed: model capability. One family, and the
+schema names the default; the tool's answer is true. It would
+reopen if a second family made the same stop.
+
+**Accommodation candidate:** an empty answer that says it listed
+ongoing transfers only and that ended ones are listed with
+`state="ended"`. A stable tool's result, so a K=3 smoke re-run of ST4.
 
 ---
 

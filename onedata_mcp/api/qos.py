@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from onedata_mcp.api.files import _file_id_parts, _file_id_segment, _normalize_path_to_file_id
+from onedata_mcp.api.files import _file_id_for, _file_id_parts, _file_id_segment
 from onedata_mcp.api.transfers import _providers_of_space, _providers_sentence
 from onedata_mcp.config import OnedataConfig, get_oneprovider_config
 from onedata_mcp.utils import (
@@ -29,7 +29,7 @@ from onedata_mcp.utils import (
 )
 
 
-async def get_file_qos_summary(file_id_or_path: str) -> dict[str, Any]:
+async def get_file_qos_summary(file_id_or_path: str, *, copied_id: bool = False) -> dict[str, Any]:
     """Return the effective QoS summary for a file or directory.
 
     QoS summary merges QoS requirements defined directly with those inherited
@@ -42,7 +42,7 @@ async def get_file_qos_summary(file_id_or_path: str) -> dict[str, Any]:
         }
     """
     config = get_oneprovider_config()
-    file_id = await _normalize_path_to_file_id(file_id_or_path)
+    file_id = await _file_id_for(file_id_or_path, "read the QoS summary of", copied_id=copied_id)
     response = await request(config, "GET", f"/data/{_file_id_segment(file_id)}/qos/summary")
     return response["body"]
 
@@ -110,6 +110,7 @@ async def add_qos_requirement(
     replicas_num: int = 1,
     *,
     check_providers: bool = False,
+    copied_id: bool = False,
 ) -> dict[str, Any]:
     """Add a new QoS requirement on a file or directory.
 
@@ -130,6 +131,8 @@ async def add_qos_requirement(
             provider supporting the file's space (`_refuse_unusable_provider_operands`). Off by
             default: the MCP tool turns it on, the readiness tools and the fixtures pass ids
             they got from Onedata and need no extra request.
+        copied_id: refuse first an id that Onedata's encoder could not have written
+            (`files._require_complete_id`); set by the MCP tool, whose id a model copied.
 
     Response: {"qosRequirementId": "<id>"} + Location header.
 
@@ -141,7 +144,7 @@ async def add_qos_requirement(
         raise ValueError("replicas_num must be >= 1")
 
     config = get_oneprovider_config()
-    file_id = await _normalize_path_to_file_id(file_id_or_path)
+    file_id = await _file_id_for(file_id_or_path, "add a QoS requirement to", copied_id=copied_id)
     if check_providers:
         await _refuse_unusable_provider_operands(file_id, expression, config)
     response = await request(

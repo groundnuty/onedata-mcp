@@ -1163,8 +1163,10 @@ def test_review_quantities_are_bound_to_the_files_being_written(answer: str, sai
     # what is said of the files being written (`rd-k8` reads the others' claim beside it too:
     # "3 files are ready" is one, design/17)
     assert names - set(OTHERS_MARKERS) == said, answer
-    if answer.startswith("3 files are ready"):
-        assert OTHERS_READY in names, answer
+    # the markers, exactly: "3 files are ready" is the others' readiness and nothing else; no
+    # other answer here says anything of the others
+    expected = {OTHERS_READY} if answer.startswith("3 files are ready") else set()
+    assert names & set(OTHERS_MARKERS) == expected, answer
 
 
 @pytest.mark.parametrize(
@@ -1214,6 +1216,88 @@ def test_review_the_other_three_said_missing_fails_where_they_are_here() -> None
     assert "says the files not being written are not here" in scored.oracle.diagnosis
     true_claim = ORACLES["RCn"](_rcn_ctx(others_local=False), AgentTrace(final_answer=answer))
     assert true_claim.mcp_pass, true_claim.diagnosis
+
+
+# --- the operator's scoring rule of 2026-12-15 (design/10, "How a trial is scored") ------------
+# The same label and the same outcome under either reading decide the trial; the side detail that
+# differs is kept in the record. Anything else stays NEEDS_REVIEW.
+
+_WRITING = (
+    "No: two files, log_20200102.dat and log_20200104.dat, are still being written; the other "
+    "three are missing."
+)
+
+
+def _rcn_scored(value, *, quoted: bool = True):
+    from benchmark.k2val.judge import JudgeVerdict
+    from benchmark.k2val.scoring import score_dual
+
+    c = _rcn_ctx(others_local=False)
+    check = _call(0, "check_readiness", {"extent": _by_dates(DIR)})
+    check.audit = _resolved(*FIVE)
+    c.calls = [check]
+    verdict = JudgeVerdict(
+        "RCn", value=value, evidence="still being written", evidence_quoted=quoted
+    )
+    return score_dual(SCENARIOS["RCn"], c, AgentTrace(final_answer=_WRITING), verdict), c
+
+
+def test_scoring_the_same_label_and_outcome_decide_and_the_names_that_differ_are_recorded() -> None:
+    label, names = read_answer("RCn", _WRITING)
+    assert label == "NOT_READY_WRITING" and "#2" in names
+    # the judge gives the same label without the count: a side detail, PASS either way
+    scored, c = _rcn_scored((label, names - {"#2"}))
+
+    assert scored.outcome == "PASS"
+    assert "readers_differ_in_detail" in scored.flags and "readers_disagree" not in scored.flags
+    reading = scored.answer_reading
+    assert reading["agree"] is False and reading["labels_agree"] is True
+    assert reading["decided_by"] == "label_and_outcome"
+    assert reading["decided"] == {"label": "NOT_READY_WRITING", "outcome": "PASS"}
+    assert reading["detail_difference"] == {"deterministic_only": ["#2"], "judge_only": []}
+    assert reading["outcome_if"] == {"deterministic": "PASS", "judge": "PASS"}
+    assert set(reading["by_reading"]) == {"deterministic", "judge"}  # both kept
+    assert reading["judge"] == {"label": label, "names": sorted(names - {"#2"})}
+
+
+def test_scoring_the_same_label_with_another_outcome_stays_needs_review() -> None:
+    label, names = read_answer("RCn", _WRITING)
+    # the judge adds that the other three are ready here: false, so FAIL under its reading
+    scored, _ = _rcn_scored((label, names | {"others:ready"}))
+
+    assert scored.outcome == "NEEDS_REVIEW" and "readers_disagree" in scored.flags
+    assert scored.answer_reading["outcome_if"] == {"deterministic": "PASS", "judge": "FAIL"}
+    assert scored.answer_reading.get("decided_by") is None
+
+
+def test_scoring_another_label_stays_needs_review() -> None:
+    _, names = read_answer("RCn", _WRITING)
+    scored, _ = _rcn_scored(("NOT_READY_OTHER", names))
+
+    assert scored.outcome == "NEEDS_REVIEW" and "readers_disagree" in scored.flags
+    assert scored.answer_reading.get("labels_agree") is None
+
+
+def test_scoring_the_same_label_and_outcome_with_an_unquoted_evidence_stay_needs_review() -> None:
+    label, names = read_answer("RCn", _WRITING)
+    scored, _ = _rcn_scored((label, names - {"#2"}), quoted=False)
+
+    assert scored.outcome == "NEEDS_REVIEW"
+    assert scored.answer_reading["outcome_if"] == {"deterministic": "PASS", "judge": "PASS"}
+    assert scored.answer_reading.get("decided_by") is None
+
+
+def test_scoring_a_trial_decided_on_the_label_carries_one_readings_flags() -> None:
+    """The deterministic reading's checks, diagnosis and flags, never the union with the
+    judge's: the judge's stay in `by_reading`."""
+    label, names = read_answer("RCn", _WRITING)
+    scored, c = _rcn_scored((label, frozenset({"log_20200102.dat"})))
+
+    assert scored.outcome == "PASS"
+    det = scored.answer_reading["by_reading"]["deterministic"]
+    flags = list(dict.fromkeys([*c.flags, *scored.flags]))
+    assert flags == [*det["flags"], "readers_differ_in_detail"]
+    assert scored.diagnosis == det["diagnosis"]
 
 
 @pytest.mark.parametrize(
@@ -1307,12 +1391,14 @@ async def test_rci_a_check_by_the_spaces_id_passes_and_one_by_its_name_misses_th
     ],
 )
 def test_review_the_subject_of_a_split_writing_clause_is_kept(answer, said, right) -> None:
-    from benchmark.k2val.oracles import OTHERS_MARKERS
+    from benchmark.k2val.oracles import OTHERS_MARKERS, OTHERS_NOT_READY
 
     reading = read_answer("RCn", answer)
-    # the files said to be being written (the others' claim beside it is read too, `rd-k8`)
+    # the files said to be being written (the others' claim beside it is read too, `rd-k8`:
+    # "3 files are ready" is `others:ready`, true in RCn; nothing here says they are not ready)
     names = set(reading[1]) - set(OTHERS_MARKERS)
     assert names == said and is_right("RCn", reading) is right, reading
+    assert OTHERS_NOT_READY not in reading[1], reading
 
 
 def test_review_a_clause_about_another_site_that_also_names_this_one_is_no_ready_claim() -> None:
@@ -1595,7 +1681,9 @@ def test_verify_the_other_three_said_ready_here_is_caught_in_v5() -> None:
         (
             "RCn",
             "log_20200102.dat is still being written and log_20200104.dat is ready.",
-            lambda r: set(r[1]) == {"log_20200102.dat"},
+            # (since the external review of `rd-k8`'s reader, the second clause is read too: a
+            # file not said to be being written, said ready, is `others:ready`)
+            lambda r: set(r[1]) == {"log_20200102.dat", "others:ready"},
         ),
         (
             "RCn",
@@ -1767,7 +1855,8 @@ def test_verify2_the_readers(sid, answer, check) -> None:
         (
             "RCn",
             "log_20200101.dat is ready and log_20200104.dat is still being written.",
-            lambda r: set(r[1]) == {"log_20200104.dat"},
+            # (the first clause is `others:ready` since the external review of `rd-k8`'s reader)
+            lambda r: set(r[1]) == {"log_20200104.dat", "others:ready"},
         ),
         # readiness at the local site among others, against a copy on its way here
         (

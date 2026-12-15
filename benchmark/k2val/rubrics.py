@@ -105,6 +105,27 @@ def same_reading(a: Reading, b: Reading) -> bool:
     return a == b
 
 
+def same_label(a: Reading, b: Reading) -> bool:
+    """Two label-with-names readings that give the same label (their names may differ). A
+    reading with no label (a plain set of names, or none) has no label to share; two plain
+    labels share one only when they are the same reading."""
+    if isinstance(a, tuple) and isinstance(b, tuple):
+        return a[0] == b[0]
+    if isinstance(a, str) and isinstance(b, str):
+        return a == b
+    return False
+
+
+def detail_difference(a: Reading, b: Reading) -> dict[str, list[str]]:
+    """What the side detail of two label-with-names readings differs in: the names only the
+    first (`deterministic_only`) or only the second (`judge_only`) gives, compared as
+    `same_reading` compares them."""
+    first = normalise_names(list(a[1])) if isinstance(a, tuple) else frozenset()
+    second = normalise_names(list(b[1])) if isinstance(b, tuple) else frozenset()
+    first, second = first or frozenset(), second or frozenset()
+    return {"deterministic_only": sorted(first - second), "judge_only": sorted(second - first)}
+
+
 def reading_to_json(value: Reading) -> object:
     if isinstance(value, tuple):
         return {"label": value[0], "names": sorted(value[1])}

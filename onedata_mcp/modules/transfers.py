@@ -78,13 +78,18 @@ def register_module(mcp: FastMCP) -> None:
     ) -> dict[str, Any]:
         """Schedule a replication transfer of a file to a target provider.
 
-        Copies the file's data to `target_provider_id`. Returns
-        `{"transferId": "<id>"}` as soon as the transfer is scheduled.
-        Scheduled does not mean copied: no data has moved yet, and the data
-        arrive later. A transfer's status can read completed before the
-        copied blocks show at the target, so re-check the target provider's
-        blocks of the file until they cover all of it, and judge the copy by
-        those blocks, not by the transfer's status.
+        Copies the file's data to `target_provider_id`. After scheduling, it
+        reads the target provider's blocks of the file until they cover all of
+        it, and returns as soon as they do, or after at most about 30 s, with
+        what the target holds: `transferId`, `target_holds_whole_file`,
+        `bytes_at_target`, `file_size`, `checked_after_s` and a `note`.
+        `target_holds_whole_file` is true when the target's blocks cover the
+        whole file, null when that could not be read, and false when they do
+        not cover it yet: the copy may still be in progress, so re-check the
+        target provider's blocks of the file until they cover all of it. A
+        transfer's status can read completed before the copied blocks show at
+        the target, so judge the copy by those blocks, not by the transfer's
+        status.
 
         Replication only — does not evict or migrate. The copy is one-off:
         nothing keeps the data at the target afterwards.
@@ -92,6 +97,8 @@ def register_module(mcp: FastMCP) -> None:
         The target must be a provider that supports the file's space, given by
         its provider id, not its name; otherwise the call fails.
         """
+        # The target's blocks are read by the tool itself (M-63, design/12): models stopped
+        # after scheduling and relayed the instruction to re-check them to the user (M-49).
         return await schedule_file_replication(
-            file_id_or_path, target_provider_id, check_providers=True
+            file_id_or_path, target_provider_id, check_providers=True, report=True
         )
