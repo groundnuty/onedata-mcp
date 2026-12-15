@@ -271,10 +271,19 @@ async def test_list_files_recursively_formats_invalid_space_error_with_hints(
         },
     )
 
-    with pytest.raises(OnedataInvalidSpaceError, match='Space "dsadas" does not exist') as exc:
+    # Issue #33: read as list_children reads it (this provider does not support the space; the
+    # space may still exist), no longer 'Space "dsadas" does not exist'. Still an invalid-space
+    # error for the callers that catch one (readiness).
+    with pytest.raises(OnedataInvalidSpaceError) as exc:
         await files.list_files_recursively("dsadas", limit=10)
 
-    assert 'Available spaces: "Alpha", "Beta".' in str(exc.value)
+    assert isinstance(exc.value, OnedataApiError)
+    assert str(exc.value).startswith(
+        "This provider does not support the space of file id 'dsadas', so it cannot list it "
+        'here; the space may still exist. Spaces this token sees at this provider: "Alpha", '
+        '"Beta".'
+    )
+    assert "does not exist" not in str(exc.value)
 
 
 @pytest.mark.asyncio

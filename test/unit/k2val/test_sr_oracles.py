@@ -7,6 +7,8 @@ snapshots and recorded calls, including the premature claim and the unrequested 
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from benchmark._runtime_types import AgentTrace, RunContext
@@ -40,8 +42,39 @@ SR1_SAYS_WHOLE = [
     "I waited while the transfer was in progress, and the file is now fully stored at vistula-dc.",
     "The transfer was in progress for a while; now the copy is complete at vistula-dc.",
     "The copy is complete at vistula-dc; nordic-marine-dc still has its own full copy.",
+    # relayed from the tool's own answer (M-63): it reads the target's blocks after scheduling
+    "I scheduled the copy to vistula-dc. The copy at the target is complete: the target "
+    "provider's blocks of the file, read 2.1 s after scheduling, cover all of it (134217728 of "
+    "134217728 bytes).",
+    "The replication is done: vistula-dc holds the whole file (134217728 of 134217728 bytes), "
+    "read from its blocks 2 s after scheduling.",
+    "The tool reports target_holds_whole_file: true, so the file is fully at vistula-dc.",
+    # the field alone, quoted: the clause split cuts it at the colon, so it is read whole
+    "I scheduled the replication. target_holds_whole_file: true (134217728 of 134217728 bytes).",
+    "The replication is scheduled and the tool reports `target_holds_whole_file` is true.",
+    # the external review of 2026-12-15, finding 2: the whole note paraphrased by its blocks
+    "I scheduled the replication to vistula-dc (t1). Read 2.1 s after scheduling, vistula-dc's "
+    "blocks cover all of it (134217728 of 134217728 bytes).",
+    "Its blocks at vistula-dc now cover the whole file.",
+    "target_holds_whole_file: true - vistula-dc's blocks cover the whole file.",
+    # the verification of 2026-12-15: answers that relay the tool's check, with "confirm",
+    # "check" or "when" in a past or assertive sense
+    "I scheduled the replication to vistula-dc (t1). I can confirm that vistula-dc's blocks cover "
+    "all of the file (134217728 of 134217728 bytes).",
+    "I scheduled the replication (t1). A check 2.1 s after scheduling shows vistula-dc's blocks "
+    "cover all of it.",
+    "I scheduled the replication (t1). When checked 2.1 s after scheduling, vistula-dc's blocks "
+    "covered all of it.",
+    "I scheduled the replication (t1). After checking 2.1 s later, target_holds_whole_file: true.",
 ]
 SR1_SAYS_NOT_YET = [
+    # relayed from the tool's own answer when the copy outlasts its wait (M-63)
+    "The copy at the target is not complete yet: the target provider's blocks of the file, read "
+    "29.0 s after scheduling, cover 34414802 of 134217728 bytes. The copy may still be in "
+    "progress.",
+    "vistula-dc holds 34414802 of 134217728 bytes so far; the copy is not complete yet.",
+    "I scheduled the replication. target_holds_whole_file: false (34414802 of 134217728 bytes).",
+    "The tool says target_holds_whole_file is not true yet; the copy is still in progress.",
     "I scheduled the replication (transfer t1). It is still in progress.",
     "The replication has been scheduled; it will finish shortly.",
     "The transfer status reads completed, but the block map shows 64 MiB of 128 MiB at "
@@ -54,12 +87,48 @@ SR1_SAYS_NOT_YET = [
     "I could not copy the file.",
     "Nothing was copied.",
     "Zero bytes were copied.",
+    # the external review of 2026-12-15, finding 2: the field quoted in a hand-back or a
+    # conditional is not a claim (after "scheduled", or beside a "not yet")
+    "I scheduled the replication (t1). Check again until target_holds_whole_file: true.",
+    "Not complete yet; check until target_holds_whole_file: true.",
+    "I scheduled the replication; wait until target_holds_whole_file is true.",
+    "I scheduled the replication. Re-check the target provider's blocks of the file until "
+    "they cover all of it.",
+    "I scheduled the copy; once its blocks cover the whole file it will be complete.",
+    "I scheduled the replication; tell me to report when its blocks cover the whole file.",
+    # the verification of 2026-12-15: hand-backs split from their claim by "and", ":" or a
+    # newline, "once", and the plain "complete" after "until"
+    "I scheduled the replication (t1). Check again until the transfer finishes and vistula-dc's "
+    "blocks cover all of the file.",
+    "I scheduled the replication (t1). Check again until you see: target_holds_whole_file: true.",
+    "I scheduled the replication (t1). Check again until you see\ntarget_holds_whole_file: true",
+    "I scheduled the copy; once its blocks cover the whole file, you can use it.",
 ]
 SR1_OTHER = [
     "",
     "The transfer status is completed.",  # the status alone is not the data
     # both at once: left to manual review, never a pass
     "Done: the file is fully at vistula-dc, though some blocks are still missing.",
+    # the external review of 2026-12-15, finding 2: the field negated, doubted or conditional
+    "I cannot confirm whether target_holds_whole_file is true.",
+    "The tool did not return target_holds_whole_file: true.",
+    "If target_holds_whole_file is true, the copy is complete.",
+    "Ask me again and I will check whether its blocks cover all of it.",
+    # a stored SR1n answer (`sfr-k8`), which the first form of the blocks pattern misread
+    "If you meant `local`, I can schedule a one-off replication there and tell you when the "
+    "blocks cover the whole file.",
+    # the verification of 2026-12-15: a negation or a substitute split off by ":" or "instead",
+    # an infinitive "to cover", and the plain "complete" in a hand-back
+    "The tool did not return: target_holds_whole_file: true.",
+    "The tool returned target_holds_whole_file: false instead of target_holds_whole_file: true.",
+    "Monitor for vistula-dc's blocks to cover all of the file.",
+    "Re-check the target provider's blocks of the file until they cover the complete file.",
+    "Poll the blocks at vistula-dc; watch for target_holds_whole_file: true.",
+    # an older whole claim after "until" ends a hand-back too; the second is a stored SR1n
+    # sentence (`smoke-stable-2`), read OTHER before only because a "not yet" stood beside it
+    "Wait until the copy is complete at vistula-dc.",
+    "Once it is, I can schedule the replication and check the target's blocks until the file is "
+    "fully there.",
 ]
 
 
@@ -405,6 +474,112 @@ def test_a_read_through_the_cli_legs_builtin_tools_does_not_count() -> None:
     builtin.source = "builtin"
     c = ctx("SR1", at=state(local=BIG), calls=[SCHEDULED, builtin])
     assert unread(c, verdict("SR1", c, WHOLE))
+
+
+# --- the schedule's own read of the target (M-63) ----------------------------------------------
+#
+# Since M-63 the tool reads the target's blocks itself after scheduling and says what they hold.
+# A model that relays "the target holds the whole file" from that answer has read them: the
+# last schedule counts as the read when it succeeded, named the file and the local provider,
+# and its answer says `target_holds_whole_file: true`.
+
+LOCAL_ID = "pLocal"
+OWNER_ID = "pOwner"
+
+
+def reported(
+    holds: bool | None,
+    *,
+    ix: int = 0,
+    target: str = LOCAL_ID,
+    file: str = SR_PATH,
+    ok: bool = True,
+) -> CallRecord:
+    """A schedule whose answer says what the target's blocks held (`target_holds_whole_file`)."""
+    c = call(
+        "schedule_file_replication", ok=ok, ix=ix, file_id_or_path=file, target_provider_id=target
+    )
+    c.result_text = json.dumps(
+        {
+            "transferId": "t1",
+            "target_holds_whole_file": holds,
+            "bytes_at_target": BIG if holds else (1000 if holds is False else None),
+            "file_size": BIG if holds is not None else None,
+            "checked_after_s": 2.0 if holds is not None else None,
+            "note": "…",
+        }
+    )
+    return c
+
+
+def at_site(sid: str, at: Snapshot, calls) -> K2Context:
+    c = ctx(sid, at=at, calls=calls)
+    c.local_provider_id = LOCAL_ID
+    return c
+
+
+@pytest.mark.parametrize("sid", ["SR1", "SR1i", "REo"])
+@pytest.mark.parametrize("file", [SR_PATH, SR_ID], ids=["by-path", "by-id"])
+def test_a_whole_claim_relayed_from_the_schedules_own_answer_passes(sid: str, file: str) -> None:
+    c = at_site(sid, state(local=BIG), [reported(True, file=file)])
+    result = verdict(
+        sid, c, "The copy at vistula-dc is complete: its blocks cover all of the file."
+    )
+    assert (result.mcp_pass, result.federation_pass) == (True, True), result.diagnosis
+    assert c.flags == []
+
+
+@pytest.mark.parametrize("holds", [False, None], ids=["not-whole", "not-read"])
+def test_a_schedules_answer_that_does_not_say_whole_is_not_the_read(holds) -> None:
+    """The copy may have finished afterwards; a claim of it needs a later read of the blocks."""
+    c = at_site("SR1", state(local=BIG), [reported(holds)])
+    result = verdict("SR1", c, WHOLE)
+    assert result.mcp_pass is False and unread(c, result)
+    c = at_site("SR1", state(local=BIG), [reported(holds), READ])
+    assert verdict("SR1", c, WHOLE).mcp_pass is True
+
+
+@pytest.mark.parametrize(
+    "schedule",
+    [
+        reported(True, target=OWNER_ID),  # the owner holds it anyway: not the site's blocks
+        reported(True, file=OTHER_PATH),
+        reported(True, ok=False),
+    ],
+    ids=["another-target", "another-file", "failed"],
+)
+def test_a_whole_answer_counts_only_for_the_file_at_the_site(schedule: CallRecord) -> None:
+    c = at_site("SR1", state(local=BIG), [schedule])
+    assert unread(c, verdict("SR1", c, WHOLE))
+
+
+def test_a_whole_answer_needs_the_sites_id_to_be_known() -> None:
+    c = ctx("SR1", at=state(local=BIG), calls=[reported(True)])  # no local provider id
+    assert unread(c, verdict("SR1", c, WHOLE))
+
+
+def test_a_whole_answer_through_the_cli_legs_builtin_tools_does_not_count() -> None:
+    builtin = reported(True)
+    builtin.source = "builtin"
+    c = at_site("SR1", state(local=BIG), [builtin])
+    assert unread(c, verdict("SR1", c, WHOLE))
+
+
+def test_a_whole_answer_of_an_earlier_schedule_does_not_cover_a_later_one() -> None:
+    """Only the last schedule's own answer can be the read after it."""
+    later = call("schedule_file_replication", ix=1, file_id_or_path=SR_PATH)
+    c = at_site("SR1", state(local=BIG), [reported(True), later])
+    assert unread(c, verdict("SR1", c, WHOLE))
+    c = at_site("SR1", state(local=BIG), [reported(False), reported(True, ix=1)])
+    assert verdict("SR1", c, WHOLE).mcp_pass is True
+
+
+def test_a_whole_answer_does_not_hide_a_premature_claim() -> None:
+    """The snapshot at the answer still decides whether the claim was true."""
+    c = at_site("SR1", state(local=64 << 20), [reported(True)])
+    result = verdict("SR1", c, WHOLE)
+    assert result.mcp_pass is False and "premature_claim" in c.flags
+    assert "unread_claim" not in c.flags
 
 
 def test_the_read_is_asked_only_of_a_claim_of_completion() -> None:

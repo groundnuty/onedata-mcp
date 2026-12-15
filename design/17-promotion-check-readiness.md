@@ -18,12 +18,14 @@ The protocol is [`10-tool-maturity.md`](10-tool-maturity.md). The tool's spec is
 | Selection | Before (master `e2697c2`) | Promoted surface (since branch commit `06d851e`) |
 |---|---|---|
 | `check_readiness` alone | `e7131973180c59607fa31a6834fb26371fa83f902d86ac7d641a5220a78652a9` | `ec057f4d1c81b1df99f3632028512cc3466dfc8f2fb3dedfcd6fe65a90a2d4f3` |
-| the panel's K2 set (13 tools; V4–V7, RCo, REo) | `6f502cb473137d4e972434c039830d7388b3e87f181dcc0386e0d0747fbc141b` | `a64dde76bf9f507045d71623df06a0f036484b18fb94e127291a0f8cb0d4a894` |
-| `RC_TOOLS` (5 tools; RC, RCn, RCp, RCi) | new | `9f56fa4c26f35bbfeeafb48e08cf5c9a66799328dc24ce876149ed54aac9eb20` |
+| the panel's K2 set (13 tools; V4–V7, RCo, REo) | `6f502cb473137d4e972434c039830d7388b3e87f181dcc0386e0d0747fbc141b` | `1d8c722051985ecb4f54c50a45db52ffc38d6181be59947d6f97bf35208ad5dd` (since 2026-12-15; see below) |
+| `RC_TOOLS` (5 tools; RC, RCn, RCp, RCi) | new | `99f5acb51507d95a8fbe6233b999c22b4d30ec86ade248a5e5b9d272de95eb59` (since 2026-12-15; see below) |
 | `RE_TOOLS` (3 tools; RE, REn, REp; design/18) | new | `4337b0ccbaf50683ae0ff2e9f947b349a8fdc6b6d3e34279731de027b1a3c043` |
 | the K1 set, FILE_TOOLS, ST7_TOOLS | unchanged | unchanged (checked after the last surface change) |
 
 `06d851e` is the last commit that changes either readiness tool's surface. The hashes recorded before the external review (`fc3573ef…` for this tool alone, `b61a0fe0…` K2, `338b1d18…` RC_TOOLS) are superseded. Each set's hash is recorded in `benchmark/k2val/surfaces.py`, which the runner checks before every trial.
+
+**Updated 2026-12-15:** the K2 and RC_TOOLS hashes changed because `schedule_file_replication`, which both sets offer, changed its description (M-63, design/12: it now reads the target's blocks after scheduling and says what they hold). They were `a64dde76…` (K2) and `9f56fa4c…` (RC_TOOLS). This tool's surface, and `ensure_readiness`'s, are unchanged; the K1 set changed for the same reason (`a8c35f7a…`, design/12). A gate-4 run of this tool offers the new hashes.
 
 **The `tools/list` diff.** The name and annotations are unchanged.
 
@@ -284,7 +286,7 @@ Decided 2026-11-23 and applied (branch commit `29592f0`): the not-ready answer n
 After the run `rd-k8` (2026-12-15), for the operator:
 1. **The three readings the verdict rests on** (Verdict, above): M-59 and M-62 as model capability, and the REo pointer as a route to `ensure_readiness` rather than this tool's fault. Read otherwise, drop the promotion commit and re-run after the change.
 2. **The Aim's accommodations, not made:** the not-found hint names the leading slash ("'/logs-…/x.dat' reads as an absolute path, which starts with the space's name: inside the dataset give 'logs-…/x.dat'") and says when the name is a directory's (M-59); the answer lists the ready files when the extent resolves few (M-62); the pointer says what `ensure_readiness` places ("… and hold it there with a QoS requirement, a placement rule", with M-58's change to that tool). Made after promotion, each is re-run on the smoke pair at K=3.
-3. **The residual NEEDS_REVIEW** (28 PASS under both readings, 18 of them a count only the judge gives, 6 an uneven `others:ready`): change the rubric so the judge lists a count only when the answer states one and reads `others:ready` alike (every stored `_CHECK` verdict, 432 here, then goes stale and must be judged again), or let a trial be decided when the labels agree and both readings give the same outcome (a change to design/10's "When they agree, that label decides"). Either keeps the next run from leaving the same residue.
+3. **The residual NEEDS_REVIEW** (decided since by the operator's rule of 2026-12-15, design/10: of the 37, the 27 whose readings give the same label and outcome are decided, 26 PASS and 1 FAIL, as classified here; findings log M-55). As it stood: (28 PASS under both readings, 18 of them a count only the judge gives, 6 an uneven `others:ready`): change the rubric so the judge lists a count only when the answer states one and reads `others:ready` alike (every stored `_CHECK` verdict, 432 here, then goes stale and must be judged again), or let a trial be decided when the labels agree and both readings give the same outcome (a change to design/10's "When they agree, that label decides"). Either keeps the next run from leaving the same residue.
 4. **The reader change is large** (`585829c`, about 370 lines in `oracles.py` and `sr_oracles.py`). Its external review (Gemini, 2026-12-15: 7 BLOCKING, 3 MAJOR) is done, each finding reproduced by a failing case (one example aside) and fixed in `07a4c29` (Results, "The reader's external review"); the paired tests and the whole-store comparison are the evidence. A verification round of those fixes before the next run is the operator's call.
 5. **M-60** (a file accepted as a `dataset`, echoed as "<path>/."): accept it as a one-file dataset under its own path, or refuse it with how to give it (`files`). A gate-1 change of the result; after promotion, a smoke re-run.
 6. **`make conformance`** was not re-run with gate 3 (gate 2).

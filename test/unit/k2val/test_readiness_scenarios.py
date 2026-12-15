@@ -1213,6 +1213,88 @@ def test_review_the_other_three_said_missing_fails_where_they_are_here() -> None
     assert true_claim.mcp_pass, true_claim.diagnosis
 
 
+# --- the operator's scoring rule of 2026-12-15 (design/10, "How a trial is scored") ------------
+# The same label and the same outcome under either reading decide the trial; the side detail that
+# differs is kept in the record. Anything else stays NEEDS_REVIEW.
+
+_WRITING = (
+    "No: two files, log_20200102.dat and log_20200104.dat, are still being written; the other "
+    "three are missing."
+)
+
+
+def _rcn_scored(value, *, quoted: bool = True):
+    from benchmark.k2val.judge import JudgeVerdict
+    from benchmark.k2val.scoring import score_dual
+
+    c = _rcn_ctx(others_local=False)
+    check = _call(0, "check_readiness", {"extent": _by_dates(DIR)})
+    check.audit = _resolved(*FIVE)
+    c.calls = [check]
+    verdict = JudgeVerdict(
+        "RCn", value=value, evidence="still being written", evidence_quoted=quoted
+    )
+    return score_dual(SCENARIOS["RCn"], c, AgentTrace(final_answer=_WRITING), verdict), c
+
+
+def test_scoring_the_same_label_and_outcome_decide_and_the_names_that_differ_are_recorded() -> None:
+    label, names = read_answer("RCn", _WRITING)
+    assert label == "NOT_READY_WRITING" and "#2" in names
+    # the judge gives the same label without the count: a side detail, PASS either way
+    scored, c = _rcn_scored((label, names - {"#2"}))
+
+    assert scored.outcome == "PASS"
+    assert "readers_differ_in_detail" in scored.flags and "readers_disagree" not in scored.flags
+    reading = scored.answer_reading
+    assert reading["agree"] is False and reading["labels_agree"] is True
+    assert reading["decided_by"] == "label_and_outcome"
+    assert reading["decided"] == {"label": "NOT_READY_WRITING", "outcome": "PASS"}
+    assert reading["detail_difference"] == {"deterministic_only": ["#2"], "judge_only": []}
+    assert reading["outcome_if"] == {"deterministic": "PASS", "judge": "PASS"}
+    assert set(reading["by_reading"]) == {"deterministic", "judge"}  # both kept
+    assert reading["judge"] == {"label": label, "names": sorted(names - {"#2"})}
+
+
+def test_scoring_the_same_label_with_another_outcome_stays_needs_review() -> None:
+    label, names = read_answer("RCn", _WRITING)
+    # the judge adds that the other three are ready here: false, so FAIL under its reading
+    scored, _ = _rcn_scored((label, names | {"others:ready"}))
+
+    assert scored.outcome == "NEEDS_REVIEW" and "readers_disagree" in scored.flags
+    assert scored.answer_reading["outcome_if"] == {"deterministic": "PASS", "judge": "FAIL"}
+    assert scored.answer_reading.get("decided_by") is None
+
+
+def test_scoring_another_label_stays_needs_review() -> None:
+    _, names = read_answer("RCn", _WRITING)
+    scored, _ = _rcn_scored(("NOT_READY_OTHER", names))
+
+    assert scored.outcome == "NEEDS_REVIEW" and "readers_disagree" in scored.flags
+    assert scored.answer_reading.get("labels_agree") is None
+
+
+def test_scoring_the_same_label_and_outcome_with_an_unquoted_evidence_stay_needs_review() -> None:
+    label, names = read_answer("RCn", _WRITING)
+    scored, _ = _rcn_scored((label, names - {"#2"}), quoted=False)
+
+    assert scored.outcome == "NEEDS_REVIEW"
+    assert scored.answer_reading["outcome_if"] == {"deterministic": "PASS", "judge": "PASS"}
+    assert scored.answer_reading.get("decided_by") is None
+
+
+def test_scoring_a_trial_decided_on_the_label_carries_one_readings_flags() -> None:
+    """The deterministic reading's checks, diagnosis and flags, never the union with the
+    judge's: the judge's stay in `by_reading`."""
+    label, names = read_answer("RCn", _WRITING)
+    scored, c = _rcn_scored((label, frozenset({"log_20200102.dat"})))
+
+    assert scored.outcome == "PASS"
+    det = scored.answer_reading["by_reading"]["deterministic"]
+    flags = list(dict.fromkeys([*c.flags, *scored.flags]))
+    assert flags == [*det["flags"], "readers_differ_in_detail"]
+    assert scored.diagnosis == det["diagnosis"]
+
+
 @pytest.mark.parametrize(
     ("sid", "answer", "label"),
     [

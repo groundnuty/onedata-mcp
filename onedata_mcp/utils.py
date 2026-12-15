@@ -98,6 +98,14 @@ class OnedataInvalidSpaceError(OnedataError):
     """Raised when a space does not exist or is not supported by provider."""
 
 
+class OnedataSpaceNotSupportedError(OnedataApiError, OnedataInvalidSpaceError):
+    """A provider's `spaceNotSupportedBy` answer, with a hint that the space may still exist.
+
+    An API error like any other, and an invalid space for the callers that catch one (the
+    readiness tools read it as a path that is not there), as the stable tools' resolver raised
+    one before issue #33."""
+
+
 def _format_body_for_log(body: Any) -> str:
     if isinstance(body, str):
         return body

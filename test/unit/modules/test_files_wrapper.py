@@ -588,7 +588,7 @@ DAMAGED_COPIES = {
     "in backticks": f"`{COPIED_ID}`",
     "in quotes": f'"{COPIED_ID}"',
     # a space inside (a recorded copy) is refused too, with its own words: the test below
-    "a hyphen inside": COPIED_ID[:40] + "-" + COPIED_ID[40:],
+    # a hyphen inside: no id's shape since the external review of 2026-12-15 (the test below)
     "a leading zero dropped (a recorded copy)": COPIED_ID[1:],
     "the payload without its header": COPIED_ID[16:],
     "a header spliced onto it": "000000000052FFFF" + COPIED_ID[16:],
@@ -615,6 +615,36 @@ async def test_a_damaged_copy_is_checked_as_an_id_not_looked_up_under_the_root(
     text = result.content[0].text
     assert "not a valid Onedata file id as given: a character may be missing" in text, text
     assert httpx_mock.get_requests() == []  # no lookup under the root, nothing sent as an id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("tool", "arg", "suffix", "body"), ID_TOOLS)
+async def test_a_copy_with_a_hyphen_inside_is_a_name_under_the_root(
+    monkeypatch: pytest.MonkeyPatch,
+    files_mcp: FastMCP,
+    httpx_mock: HTTPXMock,
+    tool: str,
+    arg: str,
+    suffix: str,
+    body: dict,
+) -> None:
+    """The external review of 2026-12-15 (issue #33): only hex digits make an id's shape, so
+    `0000-0000-0000-0001.csv` is a file name. A copied id with a hyphen inside is read the same
+    way: looked up under the root, where Onedata says whether such a name exists. Before, it was
+    refused as an id that cannot be whole, with no request."""
+    _set_env(monkeypatch)
+    value = COPIED_ID[:40] + "-" + COPIED_ID[40:]
+    httpx_mock.add_response(
+        method="POST",
+        url=_lookup_url(f"/Alpha/{value}"),
+        status_code=400,
+        json={"error": {"id": "posix", "details": {"errno": "enoent"}}},
+    )
+    async with Client(files_mcp, roots=[ROOT]) as client:
+        result = await client.call_tool(tool, {arg: value}, raise_on_error=False)
+    assert result.is_error
+    assert result.content[0].text.endswith(f'Path "/Alpha/{value}" not found')
+    assert len(_lookups(httpx_mock)) == 1
 
 
 @pytest.mark.asyncio
@@ -926,7 +956,7 @@ def test_no_provider_mapping_is_not_an_error() -> None:
 async def test_the_tool_answers_with_the_field_beside_the_existing_ones(
     monkeypatch: pytest.MonkeyPatch, files_mcp: FastMCP
 ) -> None:
-    async def distribution(_: str) -> dict:
+    async def distribution(_: str, **__: object) -> dict:  # copied_id=True from the tool (#33)
         return _distribution(owner=_entry([[0, SIZE]], physicalSize=SIZE), local=_entry([]))
 
     async def no_spaces() -> list:

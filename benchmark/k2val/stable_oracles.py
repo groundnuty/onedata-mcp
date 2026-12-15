@@ -8,7 +8,7 @@ Each scenario's brief, fixture, right answer and rules are in `stable_scenarios.
   `read_rule_task` (ST1), `read_copies` (ST2), `read_single_copy` (ST3), `read_transfer_ids`
   (ST4), `read_which_file` (ST4i), `read_rules_answer` (ST5), `read_shares` (ST6) and
   `read_sites` (ST7). They are regular expressions on purpose and will misread some answers; a
-  disagreement with the judge is NEEDS_REVIEW, never a decision. The tables in
+  disagreement with the judge in label or outcome is NEEDS_REVIEW, never a decision. The tables in
   `test/unit/k2val/test_stable_scenarios.py` pin what each one reads.
 - the ORACLES (`ST_ORACLES`): pure functions of a `K2Context` and the trace. ST1, the one that
   writes, judges the end state at the answer (a premature claim) and after the whole settle

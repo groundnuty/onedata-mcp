@@ -371,6 +371,12 @@ Open at promotion, for the operator to weigh before merging (whether any of them
 
 **Changed after the promotion (2026-12-15, `feat/deferred-accommodations`).** M-33 (`name` beside the attributes asked for), M-50 (the not-found hint for a copied id; the spaced copy's words) and M-52 (the refusal no longer says "not a complete file id", and echoes the value whole up to 200 characters) are made: gate 1, the rows changed after the promotion. They are a stable tool's result and hints, so FAi re-runs on the smoke pair at K=3 (design/16, "Smoke re-run after the deferred accommodations"). The pass tests above quote the refusal as it read at their runs ("not a complete file id"); a later run's test quotes it as it now reads ("not a valid Onedata file id as given"). M-51's accommodation is not made.
 
+**The smoke re-runs after the promotion (2026-12-15): the tool stays stable** (design/10, "Staying stable"; detail in design/16).
+- **`smoke-deferred-1`** (master `c804ec0`, the changes above; FA and FAi on the smoke pair at K=3): FA 6 of 6, FAi 5 of 6. `name` came back unasked in 34 calls of 13 trials; in FAi Qwen3-Coder named the files in both its passing trials, and M-33's "the second file" did not recur. The new refusal (M-52's words) was drawn in 4 calls of 2 Haiku FAi trials, each followed by an exact copy and a pass. The one failure, Qwen3-Coder FAi #1, passed `<dir>/<id>` as a path four times, got `Path "…" not found` each time (text unchanged by these changes) and answered "none": model capability, M-51, one family. M-50's two hints were drawn by no call (**NOT VERIFIED**).
+- **`smoke-resolver-1`** (`9ef4b10`, the shared resolver #33 with the replication fix; FA, FAi and FAn at K=3): 18 of 18. The copy check was drawn twice (Haiku FAi #1, Qwen3-Coder FAi #1), each recovered by an exact copy, Qwen3-Coder's after one `<dir>/<id>`. The id's new shape rule (a hyphen, a dot or a non-hex letter inside) was drawn by no call (**NOT VERIFIED**).
+
+No failure in either run comes from a changed hint or result.
+
 ## Decisions for the operator
 
 - **Run order and the K1 hash.** This promotion changes the K1 set's surface (`dc1d10dc…` → `21aef26a…`), which design/11 records as the surface for V3, V3n and V3o. Run design/11's gate 4 before this branch merges, or record its run against the new K1 hash. The parallel package of `schedule_file_replication` uses the K1 set too.

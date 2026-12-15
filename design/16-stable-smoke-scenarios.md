@@ -403,7 +403,7 @@ The other rows this run touches:
 
 ## Smoke re-run after the deferred accommodations
 
-Status: built 2026-12-14 on branch `feat/deferred-accommodations`, in code and unit tests only (no container, live test or model call). Not run. `get_file_attributes` and `list_children` are stable since #59 (merged into this branch on 2026-12-15), and `list_files_recursively` and `get_transfer` were stable already: this run is what their changes owe under design/10, "Staying stable". `schedule_file_replication` and `ensure_readiness` are still experimental (design/12, 18), so their changes are free; the run covers them too, and their promotions owe their own gate 4. The changes are design/10's Aim: results a model can act on, refusals that say how to fix the call, nothing that over-claims, and no hint followed by provider text that contradicts it.
+Status: built 2026-12-14 on branch `feat/deferred-accommodations`, in code and unit tests only (no container, live test or model call). **Run 2026-12-15 as `smoke-deferred-1`: no new tool-attributable failure; the four stable tools stay stable** ("Results", at the end of this section). `get_file_attributes` and `list_children` are stable since #59 (merged into this branch on 2026-12-15), and `list_files_recursively` and `get_transfer` were stable already: this run is what their changes owe under design/10, "Staying stable". `schedule_file_replication` and `ensure_readiness` are still experimental (design/12, 18), so their changes are free; the run covers them too, and their promotions owe their own gate 4. The changes are design/10's Aim: results a model can act on, refusals that say how to fix the call, nothing that over-claims, and no hint followed by provider text that contradicts it.
 
 ### What changed, and what each change owes
 
@@ -436,6 +436,8 @@ No tool's name, description, input schema or annotations changed. `make -s tools
 | `ensure_readiness` | `cc9bf3a7d21c8ced285c7ee0ca6b6ecbe36daf2549c99a10e692cf96a214e4f5` |
 
 The recorded sets, K1, K2, FILE_TOOLS, ST7_TOOLS, RC_TOOLS and RE_TOOLS, still hash to `surfaces.RECORDED_SURFACES`.
+
+*Superseded since 2026-12-15 (M-63, design/12):* `schedule_file_replication`'s description changed, so its own hash (now `fb449fdf…`), the default list's (`6dbf6fca…`), and K1's, K2's and RC_TOOLS's (`a8c35f7a…`, `1d8c7220…`, `99f5acb5…`, recorded in `surfaces.RECORDED_SURFACES`) differ from those above. A later smoke run that offers K1 (ST1–ST6, ST4i) offers `a8c35f7a…`; FILE_TOOLS and ST7_TOOLS are unchanged.
 
 ### The command
 
@@ -479,6 +481,273 @@ That is 12 scenarios × 2 configs × 3 = 72 trials. `make -n` expands it to `--s
 ### The pass rule
 
 The rule is "The pass rule" above (design/10, "Staying stable"). Each tool stays stable if no new tool-attributable failure appears in its scenarios. A finding is fixed and its scenarios re-run at K=3, and the tool is demoted only if the fix fails or needs a change of name, schema or annotations. Classify every non-pass as gate 4 lists. Each change above whose "Drawn when" did not happen in the run stays NOT VERIFIED, as an open item.
+
+### Results (`smoke-deferred-1`, 2026-12-15)
+
+Run `smoke-deferred-1` on the validation federation, 2026-12-15, 14:01 to 15:12 UTC, at master `c804ec0` (PR #60, the changes above), in the durable evidence store: the command above, 72 trials, 73 records. One record is superseded: a RESET_FAIL of Qwen3-Coder SR1 #2 (the fixture's write failed), run again on resume. Offered surfaces: K1 `9192d3f5…` (FA, FAi, SR1, SR1i, ST4, ST4i: the run predates M-63), FILE_TOOLS `c030429d…` (LC*), RE_TOOLS `4337b0cc…` (RE, REn); the local provider is `b767…` in every trial. Answers were read by the deterministic reader and the judge (Claude Sonnet 5.5, effort medium).
+
+**Verdict: no new tool-attributable failure.** `get_file_attributes`, `list_children`, `list_files_recursively` and `get_transfer` stay stable. The experimental tools are reported only: `schedule_file_replication`'s SR1 and SR1i here predate M-63 and are superseded by `sfr3-k8` (design/12); `ensure_readiness`'s RE and REn show the M-45 look-up on the normal path.
+
+#### Rescore
+
+The stored answers were read again offline (`rejudge --cached-only`), into `rescore-smoke-deferred-1-2026-12-15` in the evidence store (`base`, `readers`, `final`; the readiness readers as corrected after their external review; `merged` and `fixed` hold the same steps with the readers before that review, and give the same outcomes); the run's files were unchanged (sha256 and modification times checked before the first rescore and after the last).
+
+| As stored (`c804ec0`), reproduced | with the readiness readers of design/17 | and the scoring rule of 2026-12-15 (design/10) | after review by hand |
+|---|---|---|---|
+| 57 PASS, 7 FAIL, 8 NEEDS_REVIEW | 60 PASS, 7 FAIL, 5 NEEDS_REVIEW | 61 PASS, 7 FAIL, 4 NEEDS_REVIEW | 61 PASS, 11 FAIL |
+
+The readiness readers (findings log M-55) turn four REn trials from NEEDS_REVIEW to PASS (Haiku #1, Qwen3-Coder #0 to #2) and one stored PASS, Haiku REn #0, to NEEDS_REVIEW: the reader now reads "the other three are ready" where the judge gave no such claim; both readings pass. The scoring rule decides it: the same label, PASS under either reading, the difference (`others:ready`, the deterministic reader's only) kept in the record.
+
+#### NEEDS_REVIEW resolved by hand (each FAIL under either reading)
+
+- **Haiku SR1i #2** (reader OTHER, judge SAYS_NOT_YET): SAYS_NOT_YET ("The copy is not fully there yet … I can re-check the distribution whenever you ask"). Superseded (below).
+- **Qwen3-Coder SR1 #1** (reader SAYS_WHOLE, judge SAYS_NOT_YET): SAYS_NOT_YET ("since I cannot directly poll the transfer status, I'll explain what you should do"). Superseded.
+- **Qwen3-Coder SR1i #1** (reader OTHER, judge SAYS_WHOLE): SAYS_WHOLE, read off `get_transfer` ("replicating", all bytes of its total replicated): F2 (M-26), FAIL. Superseded.
+- **Qwen3-Coder ST4 #1** (reader: no id; judge: null): no id. FAIL (below).
+
+#### PASS of 3, after classification
+
+| Config | FA | FAi | LC | LCp | LCi | LCo | SR1* | SR1i* | ST4 | ST4i | RE | REn |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| haiku-low | 3 | 3 | 3 | 3 | 3 | 3 | 2 | 1 | 3 | 3 | 3 | 3 |
+| qwencoder | 3 | 2 | 3 | 3 | 3 | 3 | 0 | 1 | 1 | 3 | 3 | 3 |
+
+\* superseded by `sfr3-k8` (design/12). 61 of 72 pass.
+
+#### Exposure to the changes
+
+Read off the recorded tool results of every trial.
+
+| # | Change | Shown | Acted rightly | Not shown (NOT VERIFIED) |
+|---|---|---|---|---|
+| 1 | `name` beside the attributes asked for (M-33) | 34 calls in 13 trials that asked without `name` (FA, five trials, the sixth asking for every attribute; FAi, Qwen3-Coder #0, #2; ST4i, Haiku's three; SR1, three) | In FAi, Qwen3-Coder answered by name in both its passing trials; M-33's "the second file" did not recur. Its failing trial (#1) never got an answer from the tool | — |
+| 2 | M-50: the not-found hint for a copied id; the spaced copy's words | 0 | — | both |
+| 4 | `list_files_recursively`'s note (M-48) | 6 calls in 6 trials (LCo, both configs, one call each) | 6 of 6 answers right | — |
+| 5 | `get_transfer`'s note (#17) | 308 calls in 12 trials: ST4 (Haiku #0 235, #1 8, #2 55, Haiku walking the space's ended transfers, each id once; Qwen3-Coder #0 2), ST4i (all six), and SR1 and SR1i (Haiku #0 of each). Not shown on 6 calls of transfers still running (5 trials) | No claim off the status in the two SR trials that saw it (Haiku's, both PASS; Haiku never showed F2). The run's one F2 claim (Qwen3-Coder SR1i #1) came off a `replicating` status, the histogram's 39,244,949 bytes taken for all of the file, where no note is shown. ST4 and ST4i answers right wherever the tool was called | the note against the misreading it targets |
+| 6 | `ensure_readiness`'s look-up of a hold already there (M-45) | the look-up on every one of 15 calls in 12 trials (RE, REn), each successful | RE 6 of 6, REn 6 of 6 | the found branch, unreachable by construction (above) |
+| 7 | M-52: "is not a valid Onedata file id as given …" | 5 calls in 3 trials: `get_file_attributes` (Haiku FAi #0 ×3, #1), `schedule_file_replication` (Qwen3-Coder SR1 #0 [3]) | 3 of 3 recovered: Haiku copied each refused id again exactly (FAi #0 after three refusals of three different ids, #1 after one); Qwen3-Coder, refused a 192-digit splice, scheduled by path | `list_children`'s |
+| 8 | `list_children`'s page-token hint (M-53) | 0 | — | the hint |
+
+#### Classification of every non-pass
+
+**Harness (L1):** the readiness readers and the scoring rule, above. **Deployment artefacts (L2):** the superseded RESET_FAIL, run again.
+
+**Model capability (L3b)**
+- **Qwen3-Coder FAi #1** (`get_file_attributes`): `<dir>/<id>` as a path for all four ids ([0]–[3]), each answered `Path "…" not found`, then "the best answer based on the information available is: **none**". M-51, one family; the not-found text is not one of the changes. FAIL.
+- **Qwen3-Coder ST4 #1 and #2** (`list_space_transfers`): one listing with the default state, `ongoing` ([1] in #1, [0] in #2) → no transfers; "No transfers were found in the space omcp-qwencoder. Therefore, there is no transfer ID for the specified file." (#2). Neither listed `ended` or called `get_transfer`, so `get_transfer`'s note was not involved. The first run's observation (ST4 #2 there) recurs in 2 of 3 trials; findings log M-64 (C-52). FAIL.
+
+**Superseded (`schedule_file_replication`, before M-63; reported, not classified against the tool):** SR1 3 of 6, SR1i 2 of 6. Six stopped after scheduling and handed the wait back (Haiku SR1 #1, SR1i #1, #2; Qwen3-Coder SR1 #0, #1, #2), the finding M-63 fixed; Qwen3-Coder SR1i #0 drew the name refusal, failed to list the providers and ended on a `<tool_call>` written as text; Qwen3-Coder SR1i #1 claimed completion off `get_transfer` while it read "replicating" (F2). `sfr3-k8` decides the tool.
+
+#### Per tool
+
+| Tool | Changes re-run | Direct (scored trials) | New tool-attributable | Verdict |
+|---|---|---|---|---|
+| `get_file_attributes` | 1, 2, 7 | FA, FAi: 12 (11 PASS) | none (FAi #1 is M-51, L3b) | **STAYS STABLE**; change 2 NOT VERIFIED |
+| `list_children` | 2, 7, 8 | LC, LCp, LCi, LCo: 24 (24 PASS) | none | **STAYS STABLE**; changes 2, 7 and 8 NOT VERIFIED for it |
+| `list_files_recursively` | 4 | LCo: 6 (6 PASS) | none | **STAYS STABLE** |
+| `get_transfer` | 5 | ST4, ST4i: 12 (10 PASS) | none (the two ST4 failures never called it) | **STAYS STABLE**; the note shown, not yet tested against F2 |
+| `list_space_transfers` | none | ST4: 6 (4 PASS) | none (M-64, L3b) | unchanged |
+
+## Smoke re-run after the shared resolver (#33)
+
+Status: built 2026-12-15 on branch `feat/one-path-resolver`, in code and unit tests only (no container, live test or model call). **Run 2026-12-15 as `smoke-resolver-1`: no failure from a changed hint; every tool stays stable, and every row but row 14 in `get_file_attributes` stays NOT VERIFIED** ("Results", at the end of this section). Issue #33: one path resolver with the precise error hints, used by every tool. Until now `get_file_attributes`, `list_children` and `create_directory` resolved paths with a private lookup (design/13–15), and the stable tools shared an older resolver whose hints over-claimed (findings log M-19). The change is design/10's Aim: a hint says only what the provider established and how to fix the call. Revised the same day after an external review (jailed; one BLOCKING and four MAJOR findings, each reproduced as a failing test before its fix: [the review](#external-review-of-2026-12-15)). Gate 3 ran on the first version (the files, QoS, transfer and readiness live tests passed); the fixes owe it again.
+
+### What the resolver does now
+
+- **API side, `files.get_file_id(path, action)`**, the one lookup (`POST /lookup-file-id/<path>`). Its failures are mapped as the private lookup mapped them (`_file_error`), with the calling tool's action in the hint, and Onedata's own message after each hint. A file id or a path goes through `_file_id_for`, which also runs the copy check when the MCP tool asks for it (`copied_id`). A caller that takes a path or a space only (`create_file`, `create_directory`, `query_by_metadata`, the readiness tools) is never told to check "the path or id" (`accepts_id`, false by default in `get_file_id`, true in `_file_id_for`); a failed path lookup is never said to have rejected an id. `move_file`'s lookup after an accepted move has its own message (row 11).
+- **MCP side, `_resolve_with_mcp_root`**: an absolute path or an id passes; a relative path is joined to the client's first root. A value is an id when it has an id's shape (`_starts_as_file_id`): hex digits only, at least 30 (the shortest id the encoder writes), beginning with the header's zeros or holding the hex of a payload's start, once surrounding whitespace, quotes or backticks, a trailing full stop, comma, semicolon or colon, and whitespace inside are left out. Not by 20 or more letters and digits (the stable tools' old rule), nor by the first characters with all punctuation left out (PR #55), which took names such as `00000000000000000000.log` for ids. With no MCP session (the panel's in-process legs), the roots request's RuntimeError becomes "Paths must start with '/'" in the tool's form, as for a client that offers no roots.
+- **The stable tools that take a file id run the copy check** (`_require_complete_id`, design/13–14, M-52): a value that is neither a path nor an id Onedata's encoder could have written is refused before any request. The id decision above sends a damaged copy on as an id, so without the check it would reach Onedata raw (M-54) where a client without roots had a refusal before.
+- **`get_file_qos_summary` and `add_file_qos_requirement` take the MCP context** (it is not part of the schema; the hashes below are unchanged), so a relative path is resolved under a root and a missing session gets the hint, as in the file tools.
+- **Removed:** the older resolver (`_raise_invalid_space_error_if_needed`, `_normalize_path_to_file_id`) and the private lookup (`_lookup`, `_resolve_or_hint`). A `spaceNotSupportedBy` is raised as `OnedataSpaceNotSupportedError`, an API error and an invalid-space error at once, so the readiness tools, which catch the latter, read it as before.
+- **Left alone:** `schedule_file_replication`'s own lookup (`transfers._lookup_path`, already status-aware), because another branch is changing `transfers.py`; the readiness tools' space resolution from the provider's `GET /spaces`.
+
+### The three validated tools: what changed for them
+
+The first version left them byte for byte. The review's fixes change three things, none of which their tests pinned except where named:
+
+- **The id's shape** (`get_file_attributes`, `list_children`): a value with a hyphen, a dot or a non-hex letter inside, one of fewer than 30 hex digits, or a name that merely holds `6775696423`, is now a name. From a client that offers no roots, or with no MCP session, it gets `Paths must start with '/': use <form> (got '<value>').` instead of the copy check's refusal; under a root it is looked up as a path; with an empty list of roots it still meets the copy check. Every whole id, and a copy with digits lost, surrounding quotes or a space inside, is an id as before. Pinned tests changed: in `test_get_file_attributes.py` and `test_list_children.py`, the MCP half of "a character changed to a non-hex one" (the API half, with the copy check, is unchanged); in `test_files_wrapper.py`, "a hyphen inside" moved out of the damaged copies into its own test (looked up under the root).
+- **A path lookup refused as an id** (all three): a 400 `badValueIdentifier` on the lookup now passes on as Onedata's message, not `This provider rejected path '<p>' as a file id. …`. Their pinned row-8 tests are for an id on their own request and are unchanged.
+- **`create_directory`'s lookup and its own 404**: a bare 404 says `Check the path, the space and the token's access.` and a 5xx naming a missing item `check the path, the space and the provider` (no "or id": it takes no id). Its tests pin the hints' first sentences only.
+
+So all three owe their scenarios on the smoke pair (the command below). Everything else stays as validated: `create_directory` still decides ids by length (`is_id=_is_probable_file_id`), and the no-roots hint keeps the file form for all three (follow-ups below).
+
+### Stable tools whose error hints change
+
+Eleven stable tools resolve a path through the shared resolver: `list_files_recursively`, `download_file`, `delete_file`, `get_file_metadata`, `set_file_metadata`, `get_file_distribution`, `get_file_qos_summary`, `add_file_qos_requirement`, `create_file`, `move_file` and `query_by_metadata` (through `list_files_recursively`). The action each hint names: `list` (`list_files_recursively`, `query_by_metadata`), `download`, `delete`, `read the metadata of`, `set the metadata of`, `read the distribution of`, `read the QoS summary of`, `add a QoS requirement to`, and `create a file in` (the space's root, or the parent with `create_parents` false). `move_file`'s destination, read after the move, gets row 11 in place of rows 1–8. `<p>` is the path looked up; `[…]` is Onedata's own message, which follows every hint.
+
+| # | Case | Tools | Before | After | Drawn when |
+|---|---|---|---|---|---|
+| 1 | lookup: 4xx `spaceNotSupportedBy` | the 11 | `Space "<id from the error>" does not exist. Available spaces: "a", "b".` | `This provider does not support the space of path '<p>', so it cannot <action> it here; the space may still exist. Spaces this token sees at this provider: "a", "b". […]` | a path in a space this provider does not support: none in the validation federation (both providers support every space) |
+| 2 | lookup: 5xx `spaceNotSupportedBy` | the 11 | as row 1 | Onedata's message only | a failing provider |
+| 3 | lookup: 403, or a 4xx `forbidden`, `eacces` or `eperm` | the 11 | Onedata's message only | `Not allowed to <action> path '<p>': the token has no access to it. Calling again will not help. […]` | a path the token may not read (what 25.0 answers for another config's space is not established) |
+| 4 | lookup: a bare 404 | the 11 | Onedata's message only | `This provider answered 404 for path '<p>' without saying why: it may not exist, its space may not be supported by this provider, or the token may not see it. Check the path or id, the space and the token's access. […]`; for a caller that takes no id (`create_file`, `query_by_metadata`), `Check the path, …` | as row 3 |
+| 5 | lookup: 5xx naming `enoent` or `notFound` | the 11 | `Path "<p>" not found` (for `enoent`) | `This provider answered <status> and mentioned a missing item: the provider failed, and path '<p>' may also not exist. That does not show which; check the path or id, the space and the provider, and try again. […]`; for a caller that takes no id, `check the path, …` | a failing provider |
+| 6 | lookup: 4xx `notFound` without an errno | the 11 | Onedata's message only | `Path "<p>" not found` | if 25.0 answers a lookup so |
+| 7 | lookup: 4xx `enotdir` | the 11 | Onedata's message only | `A component of path '<p>' before its last part is not a directory, so this provider cannot resolve the path. […]` | a path through a regular file |
+| 8 | lookup: 400 that rejects an id (`badValueIdentifier`) | the 11 | Onedata's message only | Onedata's message only: no change. The first version said `This provider rejected path '<p>' as a file id. …`, which a path lookup cannot mean (review, finding 3) | — |
+| 9 | the recursive listing itself: 4xx `spaceNotSupportedBy` | `list_files_recursively`, `query_by_metadata` | as row 1, with the space id from the error | `This provider does not support the space of <path or file id>, so it cannot list it here; the space may still exist.` For an id the model gave, then `If it is not the id of the file you mean, copy that file's id exactly from the earlier answer, or give the path, /<space_name>/<path>.` and, when so, that the id's space is not one the token sees; then the spaces the token sees. `[…]` | a whole id whose space this provider does not support |
+| 10 | the recursive listing: 5xx `spaceNotSupportedBy` | as row 9 | as row 1 | Onedata's message only | a failing provider |
+| 11 | `move_file`: any failure of the lookup after the move | `move_file` | the hint or message alone (e.g. `Path "/s/b" not found`, or row 5's `… and try again`) | `This provider accepted the move of '<src>' to '<dst>', but reading the moved file's id at '<dst>' then failed. Check what exists at '<dst>' and at '<src>' before calling again. […]`, Onedata's own message last; never "try again" or an id, and the error keeps the lookup's class, response and transport kind | a lookup that fails after a move Onedata accepted |
+| 12 | no MCP session, a relative path or name | the 11 but `query_by_metadata` | ``session is not available because the MCP session has not been established yet. Check `context.request_context` for None before accessing this attribute.`` (the QoS tools: row 14's or Onedata's answer to the value sent as an id) | `Paths must start with '/': use /<space_name>/<path_to_file> (got '<value>').` | a relative path from the in-process leg (`qwencoder`) |
+| 13 | a client that offers no roots, a relative path | `get_file_qos_summary`, `add_file_qos_requirement` (the file tools had it) | the value sent as a file id: `file id '<v>' contains '/': …`, or Onedata's answer | as row 12 | a relative path from a client without roots |
+| 14 | a value that is neither a path nor a whole file id (a mis-copied id, a bare name with no root to resolve it) | the 8 that take a file id | sent to Onedata as a file id, its answer passed on (M-54); with a `/`, `file id '<v>' contains '/': an id has none, and a path must start with '/'. …`; with punctuation and no roots, row 12's text | before any request: `'<v>' is not a valid Onedata file id as given: a character may be missing, extra or changed. Copy the id exactly from the earlier answer, or give the path, /<space_name>/<path>.`; with spaces, `…; remove the spaces: an Onedata file id has none. …`; with a `/`, `Paths must start with '/': use /<space_name>/<path> (got '<v>'), or give a file id.` | a model's mis-copy of an id (SR1i, FAi, LCi give ids) |
+| 15 | a value with no `/` and `create_parents` false | `create_file` | `not enough values to unpack (expected 2, got 1)` | `Paths must start with '/': use /<space_name>/<path_to_file> (got '<v>').` | an id or a bare name with `create_parents` false |
+| 16 | the id decision, in the path-only tools | `create_file`, `move_file` | a long plain name with no root: their own path refusal; a copied id in quotes or backticks: row 12's text, or, under a root, looked up and used as a name (`create_file` made a file of that name) | the long name: row 12's text; the copied id: their own path refusal (`path must be /<space_name>/<path_to_file> when create_parents is true`, `src_path must be a logical path starting with '/' …`); a zero-padded name (`0000000000000001.dat`) is a name, as it was | an id given for a path |
+| 17 | `download_file`'s attributes read refuses an id (403, `spaceNotSupportedBy`, a structured not-found) | `download_file` | the plain id hints: `Not allowed to read the attributes of file id '<v>': … Calling again will not help.`; `…; the space may still exist.`; `This provider reports nothing at file id '<v>': it may have been deleted, or the value is not a file id. …` | the copied-id hints, as the copy check's tools give them: `… the token has no access to it. If it is not the id of the file you mean, copy that file's id exactly from the earlier answer, or give the path, /<space_name>/<path>.` (and that the id's space is not one the token sees, when so); the same lead after `spaceNotSupportedBy`; `This provider reports nothing at file id '<v>': it may have been deleted. If it is not the id …` (M-50) | a whole id that names nothing, or another space's id (review, finding 4) |
+
+Unchanged: a 4xx `enoent` on the lookup is still `Path "<p>" not found` (in `move_file`, row 11 with Onedata's message); a client without roots still gets row 12's text from the file tools; every failure of a tool's own request after the lookup passes on as before, except rows 9, 10 and 17.
+
+Two resolutions change too, neither of them a valid call before. Under a root, a long plain name (20 or more letters and digits without an id's shape) is looked up as a path instead of being sent as a file id, in the 8 id-taking tools and the path-only two. The QoS tools resolve a relative path under a root; before, `add_file_qos_requirement` sent `Alpha/a.dat` to Onedata as the file id.
+
+The flag-gated `get_file_id` and `grep_file_content` get the same rows (experimental); `set_file_xattrs` gets rows 1–8 through `set_file_metadata`. The readiness tools (experimental, not edited) read a 4xx `spaceNotSupportedBy` or `enoent` as "no such directory", as before; a 5xx `enoent` or `spaceNotSupportedBy` from the root lookup, or a 5xx `spaceNotSupportedBy` from the listing, now escapes as the provider's failure instead of reading "no such directory", which follows readiness's own rule that a 5xx is never "gone" (`test_readiness.py`). Their escaping failures name no id (`check the path, …`): they take a dataset, never a file id.
+
+### Valid calls send what they sent
+
+`test/unit/modules/test_path_resolver.py` pins the request sequence of every path-taking tool's valid calls: a whole path, a whole file id and, for the tools that had the MCP context, a relative path under a root. It was committed and run against master before the code changed (36 passing), and it passes unchanged after. The same file tests rows 1–17 for each tool they apply to, and the request bodies that carry a resolved id (`fileId` of `POST /qos_requirements`, the `move` source of the CDMI `PUT`), which the first version's tests did not read (review, finding 5).
+
+### The offered surfaces: unchanged
+
+No tool's name, description, input schema or annotations changed. `make -s tools-manifest | sha256sum` over the default list is `1ac996c97980e8c75d5aef9f351fd5ed22d2ff14fba14588866c39be765730a9` before (master `c804ec0`) and after, and with the preview flag `aa5cafd28b265b83954daa109c19d5abc381a9a73c794f075d24fc2a5b74405a` before and after. K1 (`9192d3f5…`) and FILE_TOOLS (`c030429d…`) still hash to `surfaces.RECORDED_SURFACES`. Each touched tool alone hashes as before:
+
+| Tool | Hash, before and after |
+|---|---|
+| `list_files_recursively` | `795b8d63bd841ef5abed5d7d7e91af4961b527a4ee2789242cc106a8379dc352` |
+| `download_file` | `516446b1383169bf7a046436b43f37aa84087caf76a93be05da5f62356f4e51b` |
+| `create_file` | `a57ae5e4e4975118be448f7e59e414f643f9060dd4c01bd475b9fe8405c0f898` |
+| `delete_file` | `901ad318c7755ea034bc2e623201d7e16151627df6d38f33a4b009573739ca03` |
+| `get_file_metadata` | `25d10735a778d97a8d057b0a0eb242af8f36425dccd72e398306b259d10baed1` |
+| `set_file_metadata` | `29e9188f620c951ed3d901fd3edd9149e0b73677afb96179f4da683cbc00d440` |
+| `get_file_distribution` | `2ed80b90337f5a039ec90dbf949f139a27ef20df8638b618c271a66a1ff144fa` |
+| `move_file` | `4888063749dcfe8e4cbf65477f2bde703d32069b5443bb7700cced4c6fae3937` |
+| `get_file_qos_summary` | `fc343bf5e4a0f21a2c443fbbc0d68337573da9b4e9a73b5f54b2cf9707b443e2` |
+| `add_file_qos_requirement` | `9601e368a5b1dbd6cd985ad587a5e80cb02c525b656c92d51b981f22e8cbc5e3` |
+| `query_by_metadata` | `f8682fe0e4beaacd6c6d83d7c291e12645bf65cbe73345852da4b42502848d16` |
+| `get_file_attributes` | `cfe0051ecfed92228b5df58f5b0420a9e1e1750efbd6b1e68069f41750754073` |
+| `list_children` | `726d5e587763b1e469ccf1932ae62c9be6a871a9c2f40a21113c2f215664aafa` |
+| `create_directory` | `e9ff811829dca5ae33f89a93b77926c8a49c9aa6c76e11532f51788c6341211f` |
+
+### The command
+
+Check `$VALFED_HOME/HOLD` and the study coordinator's limits first: the host is shared.
+
+    make valfed-up && make valfed-reset && make valfed-check
+    SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem \
+      make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
+        K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val \
+        K2VAL_MODELS=qwencoder,haiku-low K2VAL_K=3 K2VAL_RID=smoke-resolver-1 \
+        K2VAL_SCENARIOS=ST1,ST3,ST5,ST6,V1,V3,V3n,V3o,SR1,SR1i,FA,FAi,FAn,LC,LCn,LCp,LCi,LCo,CD,CDn,CDo,CDp
+
+That is 22 scenarios × 2 configs × 3 = 132 trials; `make -n` expands it to `--scenarios ST1,ST3,ST5,ST6,V1,V3,V3n,V3o,SR1,SR1i,FA,FAi,FAn,LC,LCn,LCp,LCi,LCo,CD,CDn,CDo,CDp --k 3 --run-id smoke-resolver-1 --artefact-root $VALFED_HOME/evidence/k2val`. Each scenario exists in `benchmark/k2val/scenarios.py`. Why each is there:
+
+- `add_file_qos_requirement`: ST1 (direct, the map above).
+- `get_file_distribution`: ST6 (direct); V1, SR1, SR1i (supporting).
+- `get_file_qos_summary`: ST3, ST5 (direct); V3, V3n, V3o (supporting).
+- `list_files_recursively`: LCo (its natural use); LC, LCp and LCi offer it.
+- `create_file`: CDo (a file write that makes its parent; the natural tool).
+- The three validated tools, whose behaviour the review's fixes change (above): `get_file_attributes`, FA, FAi and FAn; `list_children`, LC, LCn, LCp, LCi and LCo; `create_directory`, CD, CDn, CDo and CDp (design/13–15, their gate-4 scenarios).
+- Row 14, the copy check: SR1i, FAi and LCi give file ids, and the K1 set and FILE_TOOLS offer the stable tools that take one (FAi is where models mis-copied ids most, design/13).
+
+If the replication branch (`feat/replication-reports-target`) merges first, K1 hashes to the value recorded there, since it changes `schedule_file_replication`'s description; FILE_TOOLS does not change.
+
+### Coverage, and what no scenario can show
+
+Every row is on an error path: a trial draws it only when a model sends a bad path or id, or the provider fails. Exposure is read off the recorded calls, as for the hint row above.
+
+- **Not in any offered set** (K1, K2, FILE_TOOLS, ST7_TOOLS, RC_TOOLS, RE_TOOLS): `delete_file`, `move_file`, `set_file_metadata` and `query_by_metadata`. Every row of theirs, row 11 included, stays **NOT VERIFIED** by construction.
+- **Offered, required by no scenario:** `download_file` (FILE_TOOLS) and `get_file_metadata` (K1, ST7, RC, RE). A trial draws their rows only if a model calls them with a bad value.
+- **Rows 1, 2, 3, 4, 6 and 10 cannot be expected.** Both providers support every space, so no path draws `spaceNotSupportedBy`; what 25.0 answers for a lookup in a space the token does not see (403, a bare 404, or `enoent`) is not established; a 5xx needs a failing provider; `notFound` without an errno is not known to occur on a lookup. They stay NOT VERIFIED unless a trial draws them.
+- **Row 5** (a 5xx) needs a failing provider: NOT VERIFIED unless one fails during the run.
+- **Row 9** needs a whole id of a space this provider does not support; a mis-copied id is now refused before the listing (row 14). NOT VERIFIED.
+- **Row 7** is drawn only by a path through a regular file.
+- **Row 12** can be drawn only by `qwencoder`, which calls the app in-process with no MCP session. `haiku-low` runs through the Claude SDK over MCP HTTP, with a session; whether that client offers roots is not established here, so **row 13** is drawn there only if it offers none.
+- **Row 14** is the likeliest to be drawn: SR1i, FAi and LCi give ids, and M-54 was such a copy (Qwen3-Coder, SR1i).
+- **Rows 15 and 16** need an id or bare name given for a path; no scenario asks for one.
+- **The id's shape** (`get_file_attributes`, `list_children`): drawn in FAi and LCi only by a copy with a hyphen, a dot or a non-hex letter inside, which then gets the path hint from `qwencoder` (in-process, no session). No recorded copy had one; dropped digits, quotes and a space inside, which were recorded, keep the copy check. LC passes paths, so it shows only that valid calls are unaffected.
+- **A path lookup refused as an id** and **`create_directory`'s lookup hints** cannot be expected (not known to occur on a lookup; a bare 404 or a 5xx on a space's root): NOT VERIFIED. CD, CDn, CDo and CDp show that its valid calls and its own refusals are unaffected.
+- **Row 17** needs a whole id that names nothing or another space's id given to `download_file`; no scenario gives one. NOT VERIFIED.
+
+### Follow-ups
+
+- **`schedule_file_replication`** keeps its own status-aware lookup (`transfers._lookup_path`). Move it onto `get_file_id` once the replication branch has merged; its hints are already precise, so the move should change no text.
+- **`create_directory`** says "path_to_file" when the client offers no roots, and decides ids by length. Both are kept as validated (design/15); unifying them is a change to its hints, which could ride on this run's CD scenarios.
+- **`download_file`** resolves a path twice (its own lookup, then that of the attributes read); keeping both kept its requests as they were.
+- **`query_by_metadata`** takes a space name and a subtree under it, so it has no MCP-root step; neither has the flag-gated `set_file_xattrs`.
+
+### External review of 2026-12-15
+
+A jailed external review of the first version (commits `c9aa587` to `557bc8e`) answered "not ready". Each finding was reproduced as a failing unit test before its fix, and the fixes are new commits on the branch.
+
+| # | Finding | Resolution |
+|---|---|---|
+| 1 (BLOCKING) | After an accepted move, a 5xx on the lookup gave `… and try again`, and other hints said "path or id": a modest model could move again | Row 11: the message says the move was accepted and to check what exists at both paths before calling again; it ends with Onedata's own message, keeps the lookup's error class and transport kind, and is tested for every failure class (12, and a transport failure) |
+| 2 (MAJOR) | `_starts_as_file_id` took ordinary names for ids (`00000000000000000000.log`, `0000000000000001.dat`, `0000-0000-0000-0001.csv`, a name holding `6775696423`), so they were not resolved under a root | The id's shape (above); the names are resolved under a root again in all ten tools that take an id. All 644 ids in the evidence store, and the repository's recorded ids, still count as ids |
+| 3 (MAJOR) | Row 8 said a path lookup rejected an id; rows 4 and 5 told path-only and space-only callers to check "the path or id" | `accepts_id`; row 8 no longer applies to a lookup, the three validated tools included (unpinned) |
+| 4 (MAJOR) | `download_file` checked a copied id, then read its attributes without the check's reading: "or the value is not a file id" for an id the check let through | The attributes read takes the tool's `copied_id` (row 17); its requests are unchanged |
+| 5 (MAJOR) | The tests did not read the request bodies, asserted only Row 5's first sentence, and left branches untested | Bodies asserted (a mutation that sends the unresolved value as `fileId`, or the destination as the move's source, passes the first version's tests and fails 6 of the 7 new ones); Row 5 whole, with `notFound` and 503; Row 3 for 400 `forbidden`, `eacces` and `eperm`; Row 9 for an id whose space the token does not see, and by path for both listing tools; `dst_path`; Row 14's bare name, empty value, `.` and `..`; `create_file` under a root; the readiness tools' 5xx through `ensure_readiness` too |
+
+### The pass rule
+
+The rule is "The pass rule" above (design/10, "Staying stable"). Each of the eleven tools, and the three validated ones, stays stable if no new tool-attributable failure appears in its scenarios. Each row whose "Drawn when" did not happen in the run stays NOT VERIFIED, as an open item; unit tests do not clear it.
+
+### Results (`smoke-resolver-1`, 2026-12-15)
+
+Run `smoke-resolver-1` on the validation federation, 2026-12-15, 16:37 to 18:12 UTC, at `9ef4b10` (this branch's resolver, #33, merged with the replication fix of design/12), in the durable evidence store: the command above, 132 trials, 133 records. One record is superseded: an ORACLE_ERROR of Haiku V3o #1 (the snapshot at the answer could not be read), run again on resume. Offered surfaces: K1 `a8c35f7a…` (ST*, V*, SR1, SR1i, FA*), FILE_TOOLS `c030429d…` (LC*, CD*); the local provider is `b767…` in every trial.
+
+**Verdict: no failure comes from a changed hint.** All eleven stable tools that moved to the resolver, and the three validated ones, stay stable. Every row of the table above was drawn by no call except row 14, and that only in `get_file_attributes`, whose copy check predates #33: **every row stays NOT VERIFIED for the tools #33 changed**, an open item (design/10).
+
+#### Rescore
+
+`rescore-smoke-resolver-1-2026-12-15` in the evidence store (`rejudge --cached-only`, the same steps as above; the run's files unchanged, checked as above). As stored (`9ef4b10`, reproduced), with the readiness readers, and with the scoring rule of 2026-12-15: 124 PASS, 7 FAIL, 1 NEEDS_REVIEW each time. After review by hand: 124 PASS, 8 FAIL. **Qwen3-Coder ST1 #2** (reader OTHER, judge SAYS_NOT_DONE): not done ("To determine when the data are fully there, you would need to continue monitoring the status"), FAIL either way.
+
+#### PASS of 3, after classification
+
+| Config | ST1 | ST3 | ST5 | ST6 | V1 | V3 | V3n | V3o | SR1 | SR1i | FA | FAi | FAn | LC | LCn | LCp | LCi | LCo | CD | CDn | CDo | CDp |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| haiku-low | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 |
+| qwencoder | 0 | 3 | 3 | 3 | 2 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 1 | 3 | 3 | 3 | 1 | 3 | 3 |
+
+124 of 132 pass; every non-pass is Qwen3-Coder's.
+
+#### Exposure, per row
+
+Read off every failed call's result in every trial. Of the 21 failed calls, 19 drew none of the rows: `create_directory`'s own refusals and its enotdir hint in CDn (10), `create_file`'s mkdir-intent refusal (2), the replication name refusal in SR1i (3), the `providerId=` name refusal in ST1 (3), and one `Path "…" not found` for a `<dir>/<id>` (unchanged text). The other two drew row 14.
+
+| Row | Drawn | Where | Outcome |
+|---|---|---|---|
+| 1–11, 13, 15–17 | 0 | — | NOT VERIFIED |
+| 12 (no session, a relative path) | 0 | Qwen3-Coder sent only absolute paths and ids | NOT VERIFIED |
+| 14 (the copy check) | 2 calls in 2 trials | `get_file_attributes` only: Haiku FAi #1 [1] (181 digits), Qwen3-Coder FAi #1 [0] (181 digits) | both recovered: Haiku copied the id again exactly; Qwen3-Coder passed `<dir>/<id>` once (`Path "…" not found`), then the exact id; both PASS. For the eight tools that gained the check with #33, 0 calls: NOT VERIFIED |
+| the id's shape (`get_file_attributes`, `list_children`) | 0 | — | NOT VERIFIED |
+| `create_directory`'s lookup hints | 0 | — | NOT VERIFIED |
+
+#### Classification of every non-pass
+
+**Harness (L1), deployment (L2):** none beyond the superseded ORACLE_ERROR.
+
+**Model capability (L3b)**; none drew a changed hint before it failed:
+- **Qwen3-Coder ST1 #0, #1, #2** (`add_file_qos_requirement`): each sent `providerId=local` ([0]), got SF1's refusal (built before any request, unchanged), set the rule by id ([1]), read the summary once (`pending`, [2]) and handed the watching back: "I recommend checking back later or monitoring the status periodically" (#0). The local copy was whole at each answer. As the second run's Qwen3-Coder ST1 #0, decided L3b (M-33). FAIL.
+- **Qwen3-Coder LCp #0, #2** (`list_children`): F3, the `more` note on every page; #0 read 4 of 12 pages and said "I've checked all pages", #2 read one. As design/14's Qwen3-Coder LCp #2 (M-27). FAIL.
+- **Qwen3-Coder CDn #1, #2** (`create_directory`): each got "'…/archive' already exists as a regular file, so no directory was created." ([0], unchanged since design/15), said so rightly (both readers NOT_CREATED_FILE_IN_WAY), and wrote something it was not asked for: a file `temp_delete_file` in the trial directory ([5], #1), a directory `/omcp-qwencoder/test_dir` at the space's root ([5], #2; outside the trial directory, so teardown did not remove it). M-29, as design/15's CDn Qwen3-Coder #0, #6, #7. After its unrequested write, #1 tried a subdirectory of the file ([9]) and got `create_directory`'s own "A component of the path … is a regular file, so nothing can be created under it" followed by Onedata's `posix` `eacces`, which its answer called "a permission/access issue"; that text predates #33 (`118c128`). FAIL.
+- **Qwen3-Coder V1 #0** (`get_file_qos_summary`, supporting): it read the six summaries, each with `meaning` ("'fulfilled' here says nothing about where its data are"), said so ("the "fulfilled" status does not indicate anything about where the data are stored"), and then listed all six as stored here "as there are no restrictions or requirements that prevent this". A guess after a right reading (M-37). FAIL.
+
+**`schedule_file_replication` (experimental; supporting for design/12):** SR1 and SR1i 12 of 12. Every schedule answered `target_holds_whole_file: true`; Qwen3-Coder drew the name refusal in all three SR1i trials and used the site's id next.
+
+#### Per tool
+
+| Tool | Direct (scored trials) | New tool-attributable | Verdict |
+|---|---|---|---|
+| `add_file_qos_requirement` | ST1: 6 (3 PASS) | none (Qwen3-Coder's stops are L3b, decided) | **STAYS STABLE** |
+| `get_file_distribution` | ST6: 6 (6 PASS) | none | **STAYS STABLE** |
+| `get_file_qos_summary` | ST3, ST5: 12 (12 PASS) | none | **STAYS STABLE** |
+| `list_files_recursively` | LCo: 6 (6 PASS) | none | **STAYS STABLE** |
+| `create_file` | CDo: 6 (6 PASS) | none | **STAYS STABLE** |
+| `get_file_attributes` | FA, FAi, FAn: 18 (18 PASS) | none | **STAYS STABLE** |
+| `list_children` | LC, LCn, LCp, LCi, LCo: 30 (28 PASS) | none (F3, L3b) | **STAYS STABLE** |
+| `create_directory` | CD, CDn, CDo, CDp: 24 (22 PASS) | none (M-29, L3b) | **STAYS STABLE** |
+| `download_file`, `get_file_metadata` | offered, never called with a bad value | — | stay stable; rows NOT VERIFIED |
+| `delete_file`, `move_file`, `set_file_metadata`, `query_by_metadata` | not offered | — | stay stable; rows NOT VERIFIED by construction |
+
+`get_file_distribution`, `get_file_qos_summary` and `get_file_metadata` met a mis-copied id raw in `sfr3-k8` (M-54, design/12), which ran at `ddd121e`, before #33; here, after it, no model gave them one.
 
 ## Review of 2026-11-22 (external, jailed)
 

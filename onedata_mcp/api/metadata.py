@@ -129,6 +129,7 @@ async def query_by_metadata(
             attributes=["fileId", "path"],
             limit=page_limit,
             token=next_token,
+            accepts_id=False,  # a space and a subtree under it: no advice mentions an id
         )
         files = page.get("files", [])
         if not files:

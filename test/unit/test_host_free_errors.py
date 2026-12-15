@@ -942,12 +942,16 @@ async def test_an_invalid_space_error_redacts_the_id_the_service_echoes(
         },
     )
 
-    # the shared resolver of the stable tools (list_children has its own text since design/14)
+    # The one resolver (issue #33) names the target the caller gave, never the service's echoed
+    # id, and Onedata's own message that follows is redacted.
     with pytest.raises(OnedataInvalidSpaceError) as excinfo:
         await files.list_files_recursively("dsadas", limit=10)
 
     _assert_host_free(str(excinfo.value))
-    assert str(excinfo.value).startswith('Space "<address>" does not exist.')
+    assert str(excinfo.value).startswith(
+        "This provider does not support the space of file id 'dsadas', so it cannot list it "
+        "here; the space may still exist."
+    )
 
 
 @pytest.mark.asyncio
@@ -1015,7 +1019,13 @@ async def test_without_a_node_list_an_invalid_space_error_masks_a_url_the_servic
     with pytest.raises(OnedataInvalidSpaceError) as excinfo:
         await files.list_files_recursively("dsadas", limit=10)
 
-    assert str(excinfo.value).startswith('Space "<address>" does not exist.')
+    # Issue #33: the hint names the caller's target, not the echoed id; Onedata's own message
+    # after it is masked as before.
+    assert str(excinfo.value).startswith(
+        "This provider does not support the space of file id 'dsadas', so it cannot list it "
+        "here; the space may still exist."
+    )
+    assert echoed not in str(excinfo.value) and NODE_FQDN not in str(excinfo.value)
 
 
 @pytest.mark.asyncio

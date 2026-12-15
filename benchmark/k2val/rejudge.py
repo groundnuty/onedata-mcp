@@ -199,7 +199,7 @@ def compare(trials: list[StoredTrial], verdicts: dict[str, JudgeVerdict]) -> lis
     """One row per judged trial: the deterministic reading, the judge's, whether they agree,
     the stored outcome, and the new outcome where the artefact can be scored again."""
     from benchmark.k2val.reading import is_right, read_answer, right_reading
-    from benchmark.k2val.rubrics import reading_to_json, same_reading
+    from benchmark.k2val.rubrics import detail_difference, reading_to_json, same_label, same_reading
     from benchmark.k2val.scoring import rescore_stored
 
     by_source = locals_by_source(trials)
@@ -211,7 +211,11 @@ def compare(trials: list[StoredTrial], verdicts: dict[str, JudgeVerdict]) -> lis
         local = local_site(t, by_source)
         det = read_answer(t.scenario_id, t.answer, t.row, local=local)
         agree = verdict.error is None and same_reading(det, verdict.value)
-        decides = agree and verdict.evidence_quoted is True
+        labels_agree = verdict.error is None and not agree and same_label(det, verdict.value)
+        rescored = rescore_stored(t.row, verdict)
+        # the same label and the same outcome under either reading decide too (scoring.score_dual)
+        on_label = bool(rescored and rescored.get("decided_by") == "label_and_outcome")
+        decides = (agree or on_label) and verdict.evidence_quoted is True
         right = right_reading(t.scenario_id)
         row = {
             "trial": t.key,
@@ -225,14 +229,19 @@ def compare(trials: list[StoredTrial], verdicts: dict[str, JudgeVerdict]) -> lis
             "evidence": verdict.evidence,
             "evidence_quoted": verdict.evidence_quoted,
             "agree": agree,
-            # what the scorer requires to decide without review: agreement AND a quoted evidence
+            # the same label, the names differing (decided when the outcome is the same too)
+            "labels_agree": labels_agree,
+            "detail_difference": (detail_difference(det, verdict.value) if labels_agree else None),
+            # what the scorer requires to decide without review: agreement, or the same label
+            # and the same outcome under either reading; AND a quoted evidence
             "decides": decides,
+            "decided_on_label": on_label,
             # the reading a right answer has (None where it depends on more than the label)
             "right_reading": reading_to_json(right) if right is not None else None,
             "judge_says_right": None if verdict.error else is_right(t.scenario_id, verdict.value),
             "deterministic_says_right": is_right(t.scenario_id, det),
         }
-        row["rescored"] = rescore_stored(t.row, verdict)
+        row["rescored"] = rescored
         rows.append(row)
     return rows
 
@@ -245,26 +254,31 @@ def summarise(rows: list[dict[str, Any]]) -> str:
         c["trials"] += 1
         if r["judge_error"]:
             c["judge_error"] += 1
+        elif r.get("decided_on_label"):
+            c["on_label"] += 1
         elif not r["agree"]:
             c["disagree"] += 1
         elif not r.get("decides", True):
             c["unquoted"] += 1
         else:
             c["agree"] += 1
-    out.append("| scenario | trials | agree | disagree | evidence not quoted | judge error |")
-    out.append("|---|---|---|---|---|---|")
+    out.append(
+        "| scenario | trials | agree | same label and outcome, detail differs | disagree "
+        "| evidence not quoted | judge error |"
+    )
+    out.append("|---|---|---|---|---|---|---|")
     for sid in sorted(per):
         c = per[sid]
         out.append(
-            f"| {sid} | {c['trials']} | {c['agree']} | {c['disagree']} | {c['unquoted']} | "
-            f"{c['judge_error']} |"
+            f"| {sid} | {c['trials']} | {c['agree']} | {c['on_label']} | {c['disagree']} | "
+            f"{c['unquoted']} | {c['judge_error']} |"
         )
     total = Counter()
     for c in per.values():
         total.update(c)
     out.append(
-        f"| all | {total['trials']} | {total['agree']} | {total['disagree']} | "
-        f"{total['unquoted']} | {total['judge_error']} |\n"
+        f"| all | {total['trials']} | {total['agree']} | {total['on_label']} | "
+        f"{total['disagree']} | {total['unquoted']} | {total['judge_error']} |\n"
     )
 
     doubt = [
@@ -278,6 +292,16 @@ def summarise(rows: list[dict[str, Any]]) -> str:
     out.append("## Every disagreement (and every agreement whose evidence is not a quote)\n")
     bad = [r for r in rows if not r.get("decides", r["agree"])]
     out.extend(_block(r) for r in bad) if bad else out.append("None.\n")
+
+    out.append("## Decided on the label and the outcome, a side detail differing\n")
+    on_label = [r for r in rows if r.get("decided_on_label")]
+    out.extend(
+        f"- {r['trial']} ({r['scenario_id']}, {r['llm_name']}): "
+        f"{(r.get('rescored') or {}).get('outcome')} under either reading; "
+        f"detail {r.get('detail_difference')}"
+        for r in on_label
+    ) if on_label else out.append("None.")
+    out.append("")
     return "\n".join(out)
 
 

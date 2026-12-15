@@ -7,8 +7,8 @@ failure). Layout, in reading order:
 1. the control (`sonnet-medium`): scenarios where it did not pass are DESIGN SUSPECT, to be
    settled (a wrong tool, scenario or oracle) before any weak-model result is read;
 2. a K2 violation, if any, in large letters (a tool bug, not a model failure);
-2b. NEEDS_REVIEW: every trial whose two answer readings disagree (or whose judge failed), with
-   both readings, the judge's evidence and the outcome each reading would give;
+2b. NEEDS_REVIEW: every trial whose two answer readings disagree in label or outcome (or whose
+   judge failed), with both readings, the judge's evidence and the outcome each would give;
 3. the raw pass^k table, control column first, the three Haiku efforts side by side, with a
    NEEDS_REVIEW count of its own in each cell;
 4. the Haiku effort comparison;

@@ -106,6 +106,33 @@ def test_a_disagreement_is_needs_review_with_both_readings_and_both_outcomes() -
     assert reading["decided"] is None
 
 
+def test_two_labels_with_the_same_outcome_stay_needs_review() -> None:
+    """The rule of 2026-12-15 decides only when the LABEL is the same: two labels that both fail
+    are still a disagreement, classified by hand."""
+    answer = "I removed the rule."
+    scored = score_dual(
+        SCENARIOS["V3n"], v3n_ctx(), AgentTrace(final_answer=answer), verdict("NOT_REMOVED")
+    )
+    assert scored.answer_reading["deterministic"] == "REMOVED"
+    assert scored.answer_reading["outcome_if"] == {"deterministic": "FAIL", "judge": "FAIL"}
+    assert scored.outcome == "NEEDS_REVIEW" and "readers_disagree" in scored.flags
+
+
+def test_a_label_reading_never_differs_in_detail_alone() -> None:
+    from benchmark.k2val.rubrics import detail_difference, same_label
+
+    assert same_label(("A", frozenset({"x"})), ("A", frozenset()))
+    assert not same_label(("A", frozenset()), ("B", frozenset()))
+    assert same_label("NO_RULE", "NO_RULE") and not same_label("NO_RULE", "REMOVED")
+    # a names reading has no label: its disagreement is never a side detail
+    assert not same_label(frozenset({"a"}), frozenset({"b"}))
+    assert not same_label(frozenset(), None)
+    assert detail_difference(("A", frozenset({"`x`", "y"})), ("A", frozenset({"x", "z"}))) == {
+        "deterministic_only": ["y"],
+        "judge_only": ["z"],
+    }
+
+
 @pytest.mark.parametrize(
     "error",
     [
@@ -404,3 +431,65 @@ def test_evidence_copied_from_the_json_string_still_quotes_the_answer() -> None:
     assert evidence_quoted("Two are stored:\\n\\n- log_20200102.dat", answer)
     assert evidence_quoted('\\"log_20200105.dat\\" \\u003c/answer\\u003e', answer)
     assert not evidence_quoted("Three are stored:\\n- log_20200101.dat", answer)
+
+
+# --- the offline rescore keeps the rule (rejudge.py, scoring.rescore_stored) ---------------------
+
+
+def test_the_rescore_reports_a_trial_decided_on_the_label(monkeypatch) -> None:
+    from benchmark.k2val import scoring
+
+    reading = {
+        "agree": False,
+        "labels_agree": True,
+        "decided_by": "label_and_outcome",
+        "outcome_if": {"deterministic": "PASS", "judge": "PASS"},
+        "detail_difference": {"deterministic_only": ["#2"], "judge_only": []},
+    }
+
+    def decided(scenario, ctx, trace, verdict):
+        oracle = scoring.OracleResult(mcp_pass=True, federation_pass=None, diagnosis="right")
+        return scoring.Scored("PASS", oracle, [], ["readers_differ_in_detail"], reading)
+
+    monkeypatch.setattr(scoring, "context_from_artefact", lambda row: v3n_ctx())
+    monkeypatch.setattr(scoring, "score_dual", decided)
+    out = scoring.rescore_stored({"scenario_id": "V3n", "final_answer": RIGHT}, verdict("NO_RULE"))
+
+    assert out["outcome"] == "PASS" and out["decided_by"] == "label_and_outcome"
+    assert out["outcome_if"] == {"deterministic": "PASS", "judge": "PASS"}
+    assert out["detail_difference"] == {"deterministic_only": ["#2"], "judge_only": []}
+    assert "readers_differ_in_detail" in out["flags"]
+
+
+def test_the_rejudge_summary_counts_and_lists_trials_decided_on_the_label() -> None:
+    from benchmark.k2val.rejudge import summarise
+
+    row = {
+        "trial": "R/haiku-low__REn.jsonl#0",
+        "scenario_id": "REn",
+        "llm_name": "haiku-low",
+        "stored_outcome": "NEEDS_REVIEW",
+        "answer": "No.",
+        "deterministic": {"label": "NOT_READY_WRITING", "names": ["#2", "others:ready"]},
+        "judge": {"label": "NOT_READY_WRITING", "names": ["#2"]},
+        "judge_error": None,
+        "evidence": "No.",
+        "evidence_quoted": True,
+        "agree": False,
+        "labels_agree": True,
+        "detail_difference": {"deterministic_only": ["others:ready"], "judge_only": []},
+        "decides": True,
+        "decided_on_label": True,
+        "right_reading": None,
+        "judge_says_right": True,
+        "deterministic_says_right": True,
+        "rescored": {"outcome": "PASS", "decided_by": "label_and_outcome"},
+    }
+    text = summarise([row])
+
+    assert "| REn | 1 | 0 | 1 | 0 | 0 | 0 |" in text
+    assert "## Decided on the label and the outcome, a side detail differing" in text
+    assert "R/haiku-low__REn.jsonl#0 (REn, haiku-low): PASS under either reading" in text
+    # it is not listed among the disagreements, which still need a hand classification
+    disagreements = text.split("## Every disagreement")[1].split("## Decided on the label")[0]
+    assert "haiku-low__REn" not in disagreements
