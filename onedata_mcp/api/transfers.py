@@ -288,9 +288,10 @@ REPORT_POLL_S = 1.0
 # included), the report may take up to this long.
 REPORT_READ_TIMEOUT_S = 5.0
 
-# One clock and one sleeper, so tests can run a whole wait on a fake clock.
+# One clock, one sleeper and one timer, so tests can run a whole wait on a fake clock.
 _monotonic = time.monotonic
 _sleep = asyncio.sleep
+_wait_for = asyncio.wait_for
 
 
 def report_wait_s() -> float:
@@ -446,12 +447,14 @@ async def report_target(file_id: str, target: str) -> dict[str, Any]:
 
     One read at once, then one every REPORT_POLL_S while the wait (`report_wait_s`) lasts. Each
     read is cut off after REPORT_READ_TIMEOUT_S, and every read after the first also at the
-    wait's end; no sleep is taken that no read could follow. It stops early when the target
-    covers the file, and at a directory or a file whose size is not reported, which waiting
-    does not change. A read that fails, cannot be parsed, or does not count (`_target_holdings`)
-    is skipped. At the end: the last read that counted, if it was the last read made; a partial
-    read followed only by skipped ones is given with its count and time and a null verdict; and
-    if no read counted, that the blocks could not be read."""
+    wait's end; no read starts once the wait is over (a late wake-up included), and no sleep is
+    taken that no read could follow. It stops early when the target covers the file, and at a
+    directory or a file whose size is not reported, which waiting does not change. A read that
+    fails (an error, or the full read timeout), cannot be parsed, or does not count
+    (`_target_holdings`) is skipped. A read cut off only by the wait's end is not a failed read:
+    the wait simply ends there. At the end: the last read that counted, if no failed read
+    followed it; a partial read followed only by skipped ones is given with its count and time
+    and a null verdict; and if no read counted, that the blocks could not be read."""
     start = _monotonic()
     deadline = start + report_wait_s()
     last: tuple[int | None, int | None, float] | None = None  # the last partial read
@@ -459,10 +462,17 @@ async def report_target(file_id: str, target: str) -> dict[str, Any]:
     first = True
     while True:
         remaining = deadline - _monotonic()
+        if not first and remaining <= 0:  # a sleep woke after the deadline
+            break
         timeout = REPORT_READ_TIMEOUT_S if first else min(REPORT_READ_TIMEOUT_S, remaining)
+        cut_by_deadline = timeout < REPORT_READ_TIMEOUT_S  # this read ends with the wait
         first = False
         try:
-            body = await asyncio.wait_for(get_file_distribution(file_id), timeout)
+            body = await _wait_for(get_file_distribution(file_id), timeout)
+        except TimeoutError:
+            if cut_by_deadline:  # the wait ended during this read: not a failed read
+                break
+            body = None
         except Exception:  # noqa: BLE001 - best-effort: the transfer is scheduled either way
             body = None
         at = round(_monotonic() - start, 1)

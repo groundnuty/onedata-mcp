@@ -747,3 +747,84 @@ def _hang(monkeypatch: pytest.MonkeyPatch, first: Any = None) -> list[int]:
 
     monkeypatch.setattr(transfers, "get_file_distribution", read)
     return attempts
+
+
+# --- the verification of 2026-12-15: a read cut short only by the wait's end ---------------------
+
+
+@pytest.mark.asyncio
+async def test_v_a_read_cut_off_by_the_deadline_is_not_a_failed_read(
+    monkeypatch, scheduled
+) -> None:
+    """In real time, the reviewer's case scaled down: every read takes 0.15 s and shows a part.
+    A read that starts with less than that left before the deadline is cut off by the wait's
+    end, not by the read timeout: it is not a failed read, so the healthy "false" of the read
+    before it stands (not null, "later reads failed")."""
+    monkeypatch.setenv(transfers.REPORT_WAIT_ENV, "0.55")
+    monkeypatch.setattr(transfers, "REPORT_POLL_S", 0.1)
+    attempts: list[float] = []
+    began = time.monotonic()
+
+    async def slow(file_id_or_path: str) -> Any:
+        attempts.append(time.monotonic() - began)
+        await asyncio.sleep(0.15)
+        return dist(5000 * len(attempts))
+
+    monkeypatch.setattr(transfers, "get_file_distribution", slow)
+
+    result = await schedule()
+
+    assert len(attempts) == 3, attempts  # the third began with ~0.05 s left
+    assert result["target_holds_whole_file"] is False, result
+    assert result["bytes_at_target"] == 10000 and "later reads" not in result["note"]
+
+
+@pytest.mark.asyncio
+async def test_v_a_sleep_that_overshoots_the_deadline_ends_the_wait(
+    monkeypatch, clock, scheduled
+) -> None:
+    """A sleep may wake after the deadline: no read starts then (a read with no time left is
+    cut off at once and would be counted as failed)."""
+
+    async def overshooting(seconds: float) -> None:
+        clock.sleeps.append(seconds)
+        clock.now += (
+            seconds + 0.7
+        )  # the event loop woke late: reads at 0, 1.7, …, 28.9 s, then 30.6 s
+        await asyncio.sleep(0)
+
+    monkeypatch.setattr(transfers, "_sleep", overshooting)
+    reads = script(monkeypatch, clock, dist(5000))
+
+    result = await schedule()
+
+    assert result["target_holds_whole_file"] is False and result["bytes_at_target"] == 5000
+    assert all(t < 1000.0 + transfers.REPORT_WAIT_CAP_S for t in reads.started)
+
+
+@pytest.mark.asyncio
+async def test_v_the_reviewers_case_a_slow_healthy_copy_stays_false(
+    monkeypatch, clock, scheduled
+) -> None:
+    """The reviewer's numbers on the fake clock: every read takes 0.15 s and shows a part. Read
+    #26 ends at 28.90 s, the sleep ends at 29.90 s, and read #27 gets 0.10 s, less than it
+    needs: the wait's end cuts it off, and the answer is read #26's "false", not null."""
+    reads = script(monkeypatch, clock, *[dist(1000 * (k + 1)) for k in range(40)])
+
+    async def timer(coro, timeout):
+        if timeout < 0.15:  # the read needs 0.15 s
+            coro.close()
+            clock.now += max(timeout, 0.0)
+            raise TimeoutError
+        result = await coro
+        clock.now += 0.15
+        return result
+
+    monkeypatch.setattr(transfers, "_wait_for", timer)
+
+    result = await schedule()
+
+    assert result["target_holds_whole_file"] is False, result
+    assert (result["bytes_at_target"], result["checked_after_s"]) == (26000, 28.9)
+    assert len(reads.started) == 26  # the 27th was cut off before it could read
+    assert "later reads" not in result["note"]
