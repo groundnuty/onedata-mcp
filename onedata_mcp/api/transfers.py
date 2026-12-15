@@ -635,11 +635,12 @@ async def _replication_error_hint(
             "A file name alone is neither."
         )
     if not_found and not from_path:  # an id: Onedata did not say which argument it means
+        # M-50: the id passed the check on a whole id (a file name never gets this far), so the
+        # file half is the conditional copy sentence, after Onedata's answer.
         return (
             f"Onedata found nothing for the replication of {shown_file} to {shown_target}, and "
-            f"did not say which argument it means. Check both: the file is a file id, or "
-            f"{_PATH_FORM} (a file name alone is neither); the target is a provider id. "
-            f"{_providers_sentence(providers)}"
+            f"did not say which argument it means. {_NOT_THE_FILE} Check the target too: it "
+            f"must be a provider id. {_providers_sentence(providers)}"
         )
     if not_found:  # a path that resolved: the file is known, so look at the target
         return (

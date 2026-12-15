@@ -477,7 +477,10 @@ async def test_a_404_for_a_file_given_as_an_id_points_at_both_arguments_and_list
 ) -> None:
     """The file is a valid id (the SR1i case: the brief gives it) and the target is not. Onedata
     names no field, so the file is not blamed; both arguments are pointed at, with the
-    providers that can be the target."""
+    providers that can be the target. M-50: the file is pointed at by the conditional copy
+    sentence, not "check that it is a file id": it passed the check on a whole id, and a file
+    name, which "a file name alone is neither" used to warn about, is refused before any
+    request."""
     _set_env(monkeypatch)
     _post_error(httpx_mock, 404, body)
     httpx_mock.add_response(method="GET", url=f"{BASE}/spaces/{SPACE_ID}", json=PROVIDERS)
@@ -486,8 +489,10 @@ async def test_a_404_for_a_file_given_as_an_id_points_at_both_arguments_and_list
 
     hint = text.split(" [", 1)[0]
     assert hint.startswith("Onedata found nothing for the replication of ")
-    assert "did not say which argument it means" in hint and "Check both" in hint
-    assert "the target is a provider id" in hint and "a file name alone is neither" in hint
+    assert "did not say which argument it means" in hint
+    assert "If it is not the id of the file you mean, copy that file's id exactly" in hint
+    assert "Check the target too: it must be a provider id." in hint
+    assert "a file name alone is neither" not in hint
     assert "vistula-dc (id 'pLocal0123456789abcdef')" in hint
     assert "nordic-marine-dc (id 'pOwner0123456789abcdef')" in hint
     assert "No file is known" not in hint
@@ -512,9 +517,73 @@ async def test_a_404_for_a_file_id_whose_space_cannot_be_listed_falls_back_to_pl
     assert hint.startswith(
         f"Onedata found nothing for the replication of {transfers._shown(FILE_ID)}"
     )
-    assert "a file name alone is neither" in hint
+    assert "If it is not the id of the file you mean" in hint  # M-50, see the test above
     assert "Give the id (not the name) of a provider that supports the file's space." in hint
     assert "No file is known" not in hint
+
+
+@pytest.mark.asyncio
+async def test_a_not_found_for_a_file_id_leads_with_onedatas_answer_then_a_conditional_copy_hint(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    """M-50: for a file given as an id, a not-found gives Onedata's answer first, then what to do
+    if it is not the file meant (the id is not called wrong), then the target."""
+    _set_env(monkeypatch)
+    _post_error(httpx_mock, 400, {"error": {"id": "posix", "details": {"errno": "enoent"}}})
+    httpx_mock.add_response(method="GET", url=f"{BASE}/spaces/{SPACE_ID}", json=PROVIDERS)
+
+    text = await _failure(FILE_ID, "pLocal0123456789abcdef")
+
+    hint, onedata = text.split(" [", 1)
+    assert hint.startswith(
+        f"Onedata found nothing for the replication of {transfers._shown(FILE_ID)} to "
+        "'pLocal0123456789abcdef', and did not say which argument it means. If it is not the "
+        "id of the file you mean, copy that file's id exactly from the earlier answer, or give "
+        "its path, /<space_name>/<path_to_file>. Check the target too: it must be a provider id."
+    )
+    assert "not a file id" not in hint and "mis-copied" not in hint
+    assert "(status=400)" in onedata  # Onedata's message follows, and says no more
+
+
+@pytest.mark.asyncio
+async def test_a_path_that_resolved_keeps_its_not_found_answer(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    """The conditional copy sentence is for a file given as an id."""
+    _set_env(monkeypatch)
+    httpx_mock.add_response(
+        method="POST",
+        url=f"{BASE}/lookup-file-id/%2Fk2val-x%2Flogs%2Fa.dat",
+        json={"fileId": FILE_ID},
+    )
+    _post_error(httpx_mock, 404, {"error": {"id": "notFound"}})
+    httpx_mock.add_response(method="GET", url=f"{BASE}/spaces/{SPACE_ID}", json=PROVIDERS)
+
+    text = await _failure("/k2val-x/logs/a.dat", "pLocal0123456789abcdef")
+
+    assert "The path resolved to a file, so check the target" in text
+    assert "If it is not the id of the file you mean" not in text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "file_arg",
+    [FILE_ID[:11] + " " + FILE_ID[11:], FILE_ID[:60] + " " + FILE_ID[60:]],
+    ids=["after the zeros", "in the payload"],
+)
+async def test_a_file_id_with_spaces_in_it_is_refused_with_remove_the_spaces(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock, file_arg: str
+) -> None:
+    """M-50: the shared guard of the three tools that take a copied id."""
+    _set_env(monkeypatch)
+
+    with pytest.raises(ValueError) as excinfo:
+        await transfers.schedule_file_replication(file_arg, "pLocal0123456789abcdef")
+
+    text = str(excinfo.value)
+    assert "remove the spaces: an Onedata file id has none" in text
+    assert "/<space_name>/<path>" in text
+    assert httpx_mock.get_requests() == []
 
 
 @pytest.mark.asyncio

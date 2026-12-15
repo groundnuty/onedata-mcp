@@ -2341,6 +2341,48 @@ resolution takes everything else.
 **Decision:** Open (operator; design/13, "Decisions for the
 operator"). One trial each, in two families, neither tool-attributable
 by the bar; both are modest changes the Aim prefers.
+**Changed 2026-12-14** (the Aim, design/10; branch
+`feat/deferred-accommodations`), for a file given by id through the
+three tools:
+- The not-found hint. `get_file_attributes` and `list_children` now
+  answer a structured not-found for such an id with "This provider
+  reports nothing at file id '…': it may have been deleted. If it is
+  not the id of the file you mean, copy that file's id exactly from
+  the earlier answer, or give the path, /<space_name>/<path>."
+  - The provider's refusal comes first, and the copy is a condition
+    after it.
+  - "or the value is not a file id" is gone: the id passed the
+    whole-id check.
+  - `schedule_file_replication` keeps its lead ("Onedata found nothing
+    for the replication of … to …, and did not say which argument it
+    means"), then the same conditional sentence, then "Check the
+    target too: it must be a provider id." with the providers. Its
+    "a file name alone is neither" is gone too: a name is refused
+    before any request (PR #46).
+  - A path keeps its answers; Onedata's own message still follows
+    each hint.
+  - Since PR #55 the CRC check refuses a changed uuid digit before any
+    request, so DeepSeek SR1i #1's id no longer reaches this hint. It
+    now answers only an id Onedata could have written that names
+    nothing at this provider (a deleted file, say).
+- The spaces. Since PR #55, a copied id with a space inside already
+  reached the whole-id check and was refused as "not a complete file
+  id", not resolved as a relative path. That refusal now reads "'…'
+  has spaces inside; remove the spaces: an Onedata file id has none.
+  Copy the id exactly from the earlier answer, or give the path,
+  /<space_name>/<path>."
+  - It applies only to hex digits split by whitespace that start as a
+    file id does (the header's zeros, or the hex of `guid#`).
+  - A name of hex-looking words (`beef 2020`) keeps the general
+    answer, and a path, absolute or resolved under a root, is never
+    checked.
+  - One shared guard, `_incomplete_file_id_message` in
+    `onedata_mcp/api/files.py`, serves all three tools.
+
+Both are error-hint changes, with no surface change. Once the tools are
+stable they owe FAi, LCi and SR1i on the smoke pair at K=3 (design/16,
+"Smoke re-run after the deferred accommodations"). Each hint stays NOT
+VERIFIED until a trial draws it.
 
 **Accommodation candidate:** for an id given through the tool, the
 not-found hint adds that the id may be mis-copied and to copy it

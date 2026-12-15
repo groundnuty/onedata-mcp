@@ -516,7 +516,7 @@ DAMAGED_COPIES = {
     "a full stop after it": COPIED_ID + ".",
     "in backticks": f"`{COPIED_ID}`",
     "in quotes": f'"{COPIED_ID}"',
-    "a space after the header's zeros (a recorded copy)": COPIED_ID[:11] + " " + COPIED_ID[11:],
+    # a space inside (a recorded copy) is refused too, with its own words: the test below
     "a hyphen inside": COPIED_ID[:40] + "-" + COPIED_ID[40:],
     "a leading zero dropped (a recorded copy)": COPIED_ID[1:],
     "the payload without its header": COPIED_ID[16:],
@@ -544,6 +544,57 @@ async def test_a_damaged_copy_is_checked_as_an_id_not_looked_up_under_the_root(
     text = result.content[0].text
     assert "is not a complete file id; copy it exactly from the earlier answer" in text, text
     assert httpx_mock.get_requests() == []  # no lookup under the root, nothing sent as an id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("tool", "arg", "suffix", "body"), ID_TOOLS)
+@pytest.mark.parametrize("roots", [[ROOT], []], ids=["a root mounted", "no root"])
+async def test_a_copied_id_with_a_space_in_it_is_told_to_remove_the_spaces(
+    monkeypatch: pytest.MonkeyPatch,
+    files_mcp: FastMCP,
+    httpx_mock: HTTPXMock,
+    tool: str,
+    arg: str,
+    suffix: str,
+    body: dict,
+    roots: list[str],
+) -> None:
+    """M-50: Haiku's copy in FAi had a space after the header's zeros. It was refused as "not a
+    complete file id" since the guard's review; the refusal now says what is wrong with it."""
+    _set_env(monkeypatch)
+    spaced = COPIED_ID[:11] + " " + COPIED_ID[11:]
+    async with Client(files_mcp, roots=roots) as client:
+        result = await client.call_tool(tool, {arg: spaced}, raise_on_error=False)
+    assert result.is_error
+    text = result.content[0].text
+    assert "has spaces inside; remove the spaces: an Onedata file id has none" in text, text
+    assert "or give the path, /<space_name>/<path>" in text
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("tool", "arg", "suffix", "body"), ID_TOOLS)
+async def test_a_name_of_hex_words_with_a_space_is_resolved_under_the_root(
+    monkeypatch: pytest.MonkeyPatch,
+    files_mcp: FastMCP,
+    httpx_mock: HTTPXMock,
+    tool: str,
+    arg: str,
+    suffix: str,
+    body: dict,
+) -> None:
+    """A real name with spaces (`beef 2020`) is not a copied id: it is looked up under the root."""
+    _set_env(monkeypatch)
+    httpx_mock.add_response(
+        method="POST", url=_lookup_url("/Alpha/beef 2020"), json={"fileId": COPIED_ID}
+    )
+    httpx_mock.add_response(
+        method="GET", url=re.compile(rf"{DATA}{COPIED_ID}{suffix}(\?.*)?$"), json=body
+    )
+    async with Client(files_mcp, roots=[ROOT]) as client:
+        result = await client.call_tool(tool, {arg: "beef 2020"}, raise_on_error=False)
+    assert not result.is_error, result.content[0].text
+    assert len(_lookups(httpx_mock)) == 1
 
 
 # ---------------------------------------------------------------------------

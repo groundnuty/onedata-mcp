@@ -900,3 +900,40 @@ async def test_the_description_follows_the_surface_rules(mcp: FastMCP) -> None:
     assert (props["offset"]["minimum"], props["offset"]["maximum"]) == (0, 500)
     assert props["attributes"]["anyOf"][0]["maxItems"] == 64
     assert tool.annotations.readOnlyHint is True
+
+
+# --- M-50: a whole id that names nothing, and a copied id with spaces in it -------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error", [onedata_error(404, "notFound"), onedata_error(400, "posix", "enoent")]
+)
+async def test_a_directory_id_that_names_nothing_gets_the_refusal_then_a_conditional_copy_hint(
+    httpx_mock: HTTPXMock, error: dict
+) -> None:
+    """M-50: the provider's refusal first, then what to do if it is not the directory meant;
+    the id passed the whole-id check, so the hint does not call it "not a file id"."""
+    httpx_mock.add_response(method="GET", url=f"{API}/data/{DIR}/children", **error)
+
+    with pytest.raises(OnedataApiError) as caught:
+        await files.list_children(DIR, limit=10, offset=0)
+
+    hint, onedata = str(caught.value).split(" [", 1)
+    assert hint == (
+        f"This provider reports nothing at file id {files._shown(DIR)}: it may have been "
+        "deleted. If it is not the id of the file you mean, copy that file's id exactly from "
+        "the earlier answer, or give the path, /<space_name>/<path>."
+    )
+    assert "not a file id" not in hint
+    assert "(Onedata's own text)" in onedata
+
+
+@pytest.mark.asyncio
+async def test_a_directory_id_with_spaces_in_it_is_refused_with_remove_the_spaces(
+    httpx_mock: HTTPXMock,
+) -> None:
+    with pytest.raises(ValueError, match="remove the spaces: an Onedata file id has none"):
+        await files.list_children(DIR[:11] + " " + DIR[11:], limit=10, offset=0)
+
+    assert listings(httpx_mock) == []

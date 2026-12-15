@@ -206,6 +206,42 @@ _NOT_THE_FILE = (
 # `83 h 03 d 00 04 "guid"` and two binaries (`m`, a 4-byte length, the bytes).
 _TERM_GUID = b"\x83h\x03d\x00\x04guid"
 
+# How a file id starts, in hex (ctool `file_id:build_objectid/2`): the header's first five bytes,
+# which the encoder writes as zeros, and, after the header, the start of the payload (`guid#`,
+# `shareGuid#`, or the older id's Erlang term).
+_ID_HEADER_ZEROS = "0" * 10
+_ID_PAYLOAD_STARTS = tuple(start.hex() for start in (b"guid#", b"shareGuid#", _TERM_GUID))
+_ID_HEAD_CHARS = 48  # the header and the payload's start, with room for a few digits lost or added
+
+
+def _starts_as_file_id(value: str) -> bool:
+    """Whether `value`, which has no `/`, starts as a file id does, by its own start rather than
+    its length: so a copied id is sent on as an id, to be checked as one, and anything else
+    is a name to resolve under an MCP root.
+
+    Its first characters, punctuation and spaces left out, must be the header's ten zeros and
+    sixteen hex digits in all, or hold the hex of a payload's start (`guid#`, ...): a copy with
+    a digit lost from the header, quotes around it, a space or a full stop in it, or without its
+    header is still an id. A name (`quarterlyreportsarchive`, `log_20200101.dat`, a hash) is
+    not, whatever its length."""
+    if "/" in value:
+        return False
+    head = re.sub(r"[^0-9A-Za-z]", "", value[:_ID_HEAD_CHARS]).lower()
+    if head.startswith(_ID_HEADER_ZEROS) and re.fullmatch(r"[0-9a-f]{16}", head[:16]):
+        return True
+    return any(start in head for start in _ID_PAYLOAD_STARTS)
+
+
+# Hex digits split by whitespace (M-50: Haiku copied `00000000005 2D11F...`).
+_SPACED_HEX = re.compile(r"[0-9A-Fa-f]+(?:\s+[0-9A-Fa-f]+)+")
+
+
+def _is_spaced_file_id(value: str) -> bool:
+    """`value` is hex digits split by whitespace and starts as a file id does
+    (`_starts_as_file_id`): a copied id with spaces put into it. A name of hex-looking words
+    (`beef 2020`, `2020 01 15`) does not start as one."""
+    return bool(_SPACED_HEX.fullmatch(value.strip())) and _starts_as_file_id(value)
+
 
 def _crc16(data: bytes) -> int:
     """The CRC-16 of ctool's `file_id:crc16/1`: polynomial 0x8005, reflected, initial value 0,
@@ -297,11 +333,20 @@ def _file_id_parts(value: str) -> tuple[str, str] | None:
 
 
 def _incomplete_file_id_message(value: str) -> str:
-    """What to tell the caller about a value that is not a path and cannot be a whole id."""
+    """What to tell the caller about a value that is not a path and cannot be a whole id.
+
+    Shared by get_file_attributes, list_children and schedule_file_replication. A copied id
+    with spaces put into it (`_is_spaced_file_id`) is told to remove them (M-50); anything else
+    that is not an id keeps the general answer."""
     if "/" in value:  # a relative path
         return (
             f"Paths must start with '/': use /<space_name>/<path> (got {_shown(value)}), "
             "or give a file id."
+        )
+    if _is_spaced_file_id(value):
+        return (
+            f"{_shown(value)} has spaces inside; remove the spaces: an Onedata file id has none. "
+            "Copy the id exactly from the earlier answer, or give the path, /<space_name>/<path>."
         )
     return (
         f"{_shown(value)} is not a complete file id; copy it exactly from the earlier answer, "
@@ -456,8 +501,9 @@ async def _file_error(
     rejected as such. A bare 404 gets the possible causes, not one of them. `lookup`: the error
     came from resolving the path. `copied_id`: the caller typed the id from an earlier answer.
     Such an id passed `_require_complete_id`, so it is one Onedata wrote, but it may be another
-    file's: for an id, a 403 or `spaceNotSupportedBy` gives the provider's refusal first and then,
-    as a condition, what to do if it is not the file meant (a path keeps the diagnoses above)."""
+    file's: for an id, a 403, `spaceNotSupportedBy` or a structured not-found (M-50) gives the
+    provider's refusal first and then, as a condition, what to do if it is not the file meant (a
+    path keeps the diagnoses above)."""
     target = _target(file_id_or_path)
     copied = copied_id and not lookup and not file_id_or_path.startswith("/")
     if _is_forbidden(error) and copied:
@@ -488,6 +534,12 @@ async def _file_error(
         )
     elif lookup and _is_not_found(error):
         return FileNotFoundError(f'Path "{file_id_or_path}" not found')
+    elif _is_not_found(error) and copied:
+        # M-50: the id passed `_require_complete_id`, so it is one Onedata wrote; it is not
+        # called "not a file id", and the copy is a condition after the refusal.
+        hint = (
+            f"This provider reports nothing at {target}: it may have been deleted. {_NOT_THE_FILE}"
+        )
     elif _is_not_found(error):
         hint = (
             f"This provider reports nothing at {target}: it may have been deleted, or the value "

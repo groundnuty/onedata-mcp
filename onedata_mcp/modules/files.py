@@ -11,6 +11,7 @@ from pydantic import BeforeValidator, Field
 
 from onedata_mcp.api.files import (
     _looks_like_directory_intent,
+    _starts_as_file_id,
     create_file,
     delete_file,
     download_file_with_meta,
@@ -165,34 +166,6 @@ LIST_CHILDREN_DOC = (
 
 def _is_probable_file_id(value: str) -> bool:
     return bool(ONEDATA_FILE_ID_PATTERN.fullmatch(value))
-
-
-# How a file id starts, in hex (ctool `file_id:build_objectid/2`): the header's first five bytes,
-# which the encoder writes as zeros, and, after the header, the start of the payload (`guid#`,
-# `shareGuid#`, or the older id's Erlang term).
-_ID_HEADER_ZEROS = "0" * 10
-_ID_PAYLOAD_STARTS = tuple(
-    start.hex() for start in (b"guid#", b"shareGuid#", b"\x83h\x03d\x00\x04guid")
-)
-_ID_HEAD_CHARS = 48  # the header and the payload's start, with room for a few digits lost or added
-
-
-def _starts_as_file_id(value: str) -> bool:
-    """Whether `value`, which has no `/`, starts as a file id does, by its own start rather than
-    its length: so a copied id is sent on as an id, to be checked as one, and anything else
-    is a name to resolve under an MCP root.
-
-    Its first characters, punctuation and spaces left out, must be the header's ten zeros and
-    sixteen hex digits in all, or hold the hex of a payload's start (`guid#`, ...): a copy with
-    a digit lost from the header, quotes around it, a space or a full stop in it, or without its
-    header is still an id. A name (`quarterlyreportsarchive`, `log_20200101.dat`, a hash) is
-    not, whatever its length."""
-    if "/" in value:
-        return False
-    head = re.sub(r"[^0-9A-Za-z]", "", value[:_ID_HEAD_CHARS]).lower()
-    if head.startswith(_ID_HEADER_ZEROS) and re.fullmatch(r"[0-9a-f]{16}", head[:16]):
-        return True
-    return any(start in head for start in _ID_PAYLOAD_STARTS)
 
 
 def _root_uri_to_path(root_uri: str) -> str | None:
