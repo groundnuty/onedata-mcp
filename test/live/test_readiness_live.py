@@ -46,7 +46,7 @@ import pytest_asyncio
 
 from onedata_mcp.api import readiness
 from onedata_mcp.api.files import create_directory, create_file, delete_file
-from onedata_mcp.api.qos import get_file_qos_summary, remove_qos_requirement
+from onedata_mcp.api.qos import get_file_qos_summary, get_qos_requirement, remove_qos_requirement
 
 ENABLE = "ONEDATA_MCP_LIVE_READINESS"
 SPACE_ENV = "ONEDATA_MCP_LIVE_READINESS_SPACE"
@@ -170,6 +170,36 @@ async def test_the_answer_lists_the_hold_ids_and_removing_one_releases_its_hold(
     await remove_qos_requirement(hold_id)
     readiness.reset_state()  # nothing left for the fixture's cleanup
     assert hold_id not in (await get_file_qos_summary(path))["requirements"]
+
+
+@pytest.mark.asyncio
+async def test_after_a_restart_the_hold_already_there_is_found_not_placed_again(
+    space: str, probe_file: tuple[str, str]
+) -> None:
+    """M-45 (gate 3): a server that forgot its holds finds the one on the file and places no
+    second one. TODO(first live run): the expression as 25.0 stores it, printed below. If 25.0
+    reformats `providerId=<id> & anyStorage`, nothing is found, a second hold is placed (as
+    before the change), and this test fails: the look-up would then need the stored form."""
+    name, path = probe_file
+    extent = [{"dataset": space, "files": [name]}]
+    first = await readiness.ensure_readiness(extent, 60)
+    (hold_id,) = first["held"]["qos_requirement_ids"]
+    print(f"stored: {await get_qos_requirement(hold_id)!r}")
+
+    readiness.reset_state()  # a server restart: the process remembers no hold
+    second = await readiness.ensure_readiness(extent, 60)
+
+    print(f"after the restart: {second['held']!r}")
+    placed = list(second["held"]["qos_requirement_ids"])
+    try:
+        assert second["held"]["existing_qos_requirement_ids"] == [hold_id], second
+        assert placed == []  # no second hold
+        assert hold_id in (await get_file_qos_summary(path))["requirements"]
+    finally:
+        # the fixture's cleanup reads `_rules`, which forgot the first hold
+        for rule_id in [hold_id, *placed]:
+            with contextlib.suppress(Exception):
+                await remove_qos_requirement(rule_id)
 
 
 @pytest_asyncio.fixture

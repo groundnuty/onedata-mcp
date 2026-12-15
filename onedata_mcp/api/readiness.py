@@ -111,9 +111,10 @@ HOLD_EXPRESSION_PLAIN = "providerId={provider_id}"
 # not place (M-45: after a server restart, its own earlier holds look like this). Listed apart
 # from its own; names no tool.
 FOUND_HOLDS_NOTE = (
-    "These files were already held here by a QoS requirement with exactly this rule, so this "
-    "call placed no second one. Such a requirement may have been placed by someone else: it is "
-    "not this call's to release, and its id is listed here, not under qos_requirement_ids."
+    "These files were already held here by a QoS requirement exactly like the holds this tool "
+    "places, so this call placed no second one. Such a requirement may have been placed by "
+    "someone else: it is not this call's to release, and its id is listed here, not under "
+    "qos_requirement_ids."
 )
 MAX_RULES_READ = 20  # a file's requirements read, at most, when looking for such a hold
 
