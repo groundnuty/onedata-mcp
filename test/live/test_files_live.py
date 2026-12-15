@@ -210,7 +210,9 @@ async def test_attributes_given_as_json_text_reach_onedata_as_a_list(
     )
 
     assert result.is_error is False, text
-    assert set(_payload(result, text)) == {"size", "mtime"}
+    # The JSON-text list reached Onedata as a list: exactly its names came back, plus `name`,
+    # which the tool asks for beside any list (M-33).
+    assert set(_payload(result, text)) == {"size", "mtime", "name"}
 
 
 @pytest.mark.asyncio
