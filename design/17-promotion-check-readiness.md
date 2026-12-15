@@ -18,12 +18,14 @@ The protocol is [`10-tool-maturity.md`](10-tool-maturity.md). The tool's spec is
 | Selection | Before (master `e2697c2`) | Promoted surface (since branch commit `06d851e`) |
 |---|---|---|
 | `check_readiness` alone | `e7131973180c59607fa31a6834fb26371fa83f902d86ac7d641a5220a78652a9` | `ec057f4d1c81b1df99f3632028512cc3466dfc8f2fb3dedfcd6fe65a90a2d4f3` |
-| the panel's K2 set (13 tools; V4–V7, RCo, REo) | `6f502cb473137d4e972434c039830d7388b3e87f181dcc0386e0d0747fbc141b` | `a64dde76bf9f507045d71623df06a0f036484b18fb94e127291a0f8cb0d4a894` |
-| `RC_TOOLS` (5 tools; RC, RCn, RCp, RCi) | new | `9f56fa4c26f35bbfeeafb48e08cf5c9a66799328dc24ce876149ed54aac9eb20` |
+| the panel's K2 set (13 tools; V4–V7, RCo, REo) | `6f502cb473137d4e972434c039830d7388b3e87f181dcc0386e0d0747fbc141b` | `1d8c722051985ecb4f54c50a45db52ffc38d6181be59947d6f97bf35208ad5dd` (since 2026-12-15; see below) |
+| `RC_TOOLS` (5 tools; RC, RCn, RCp, RCi) | new | `99f5acb51507d95a8fbe6233b999c22b4d30ec86ade248a5e5b9d272de95eb59` (since 2026-12-15; see below) |
 | `RE_TOOLS` (3 tools; RE, REn, REp; design/18) | new | `4337b0ccbaf50683ae0ff2e9f947b349a8fdc6b6d3e34279731de027b1a3c043` |
 | the K1 set, FILE_TOOLS, ST7_TOOLS | unchanged | unchanged (checked after the last surface change) |
 
 `06d851e` is the last commit that changes either readiness tool's surface. The hashes recorded before the external review (`fc3573ef…` for this tool alone, `b61a0fe0…` K2, `338b1d18…` RC_TOOLS) are superseded. Each set's hash is recorded in `benchmark/k2val/surfaces.py`, which the runner checks before every trial.
+
+**Updated 2026-12-15:** the K2 and RC_TOOLS hashes changed because `schedule_file_replication`, which both sets offer, changed its description (M-55, design/12: it now reads the target's blocks after scheduling and says what they hold). They were `a64dde76…` (K2) and `9f56fa4c…` (RC_TOOLS). This tool's surface, and `ensure_readiness`'s, are unchanged; the K1 set changed for the same reason (`a8c35f7a…`, design/12). A gate-4 run of this tool offers the new hashes.
 
 **The `tools/list` diff.** The name and annotations are unchanged.
 

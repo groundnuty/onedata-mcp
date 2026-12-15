@@ -33,6 +33,7 @@ from benchmark.k2val.scenarios import (
     SR_SCENARIOS,
     parse_scenarios,
 )
+from onedata_mcp.api.transfers import REPORT_WAIT_ENV
 from test.unit.k2val.conftest import TOKEN_LOCAL
 from test.unit.k2val.fakefed import LOCAL_HOST, LOCAL_ID, OWNER_ID, ZONE_HOST
 from test.unit.k2val.test_runner import make_deps
@@ -280,6 +281,62 @@ async def test_sr1_whole_said_without_reading_the_blocks_after_scheduling_fails(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("sid", ["SR1", "SR1i"])
+async def test_a_whole_claim_relayed_from_the_tools_own_read_passes(
+    cfg, api, fed, clock, tmp_path, sr_app, monkeypatch, sid
+):
+    """M-55: after scheduling, the tool reads the target's blocks itself, for up to 30 s, and
+    says what they hold. Here the fake copy lands during that wait (its sleeps tick the fake
+    world), the answer says the target holds the whole file, and a model that relays it, with
+    no read of its own, passes: the claim rests on the target's blocks, read after scheduling."""
+    monkeypatch.delenv(REPORT_WAIT_ENV)  # the tool's own wait, on the fake clock
+    real_new_id = fed.new_id
+    fed.new_id = lambda prefix: whole_id_of(real_new_id(prefix))  # whole ids, as on 25.0
+    answers = []
+
+    async def steps(app, given):
+        answers.append((await _copy(app, given)).structured_content)
+        return "The copy at vistula-dc is complete: its blocks cover all of the file."
+
+    deps = make_deps(cfg, api, clock, tmp_path, scripted(steps), app=sr_app)
+
+    art = await run_trial(deps, cfg.models["glm"], small(sid), 0)
+
+    assert art.outcome == "PASS", art.oracle_diagnosis
+    assert [c["tool"] for c in art.calls] == ["schedule_file_replication"]
+    (answer,) = answers
+    assert answer["target_holds_whole_file"] is True
+    assert answer["bytes_at_target"] == answer["file_size"] == TEST_LARGE
+    assert answer["checked_after_s"] == 1.0  # read at once, then again a second later
+    assert art.snapshot_at_answer["files"][SR_FILE]["local_covered"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_whole_claim_after_the_tool_said_not_whole_still_needs_a_read(
+    cfg, api, fed, clock, tmp_path, sr_app
+):
+    """The tool read the target's blocks once (the panel tests' default, the env's 0) and said
+    they do not cover the file; the copy then lands. A claim of completion made with no read
+    after that answer is not read off the blocks, even though it is true."""
+    answers = []
+
+    async def steps(app, path):
+        answers.append((await _copy(app, path)).structured_content)
+        fed.tick()
+        return "The copy is complete: the file is now fully stored at vistula-dc."
+
+    deps = make_deps(cfg, api, clock, tmp_path, scripted(steps), app=sr_app)
+
+    art = await run_trial(deps, cfg.models["glm"], small("SR1"), 0)
+
+    (answer,) = answers
+    assert (answer["target_holds_whole_file"], answer["bytes_at_target"]) == (False, 0)
+    assert answer["note"].startswith("The copy at the target is not complete yet")
+    assert art.outcome == "FAIL"
+    assert "unread_claim" in art.flags and "premature_claim" not in art.flags
+
+
+@pytest.mark.asyncio
 async def test_sr1_a_rule_made_and_removed_fails(cfg, api, fed, clock, tmp_path, sr_app):
     async def steps(app, path):
         made = await app.call_tool(
@@ -381,12 +438,16 @@ async def test_the_http_legs_record_a_refused_schedule_as_failed_under_its_bare_
     """The Claude configs (and the CLI legs) reach the tools through `mcp_http`'s recording
     middleware, not the in-process RecordingApp. The SR oracles count successful calls by bare
     tool name, so a schedule the tool refused (SR1n's attempt at oder-dc) must be recorded
-    `ok=False` under `schedule_file_replication`, and a good one `ok=True`."""
+    `ok=False` under `schedule_file_replication`, and a good one `ok=True`. The good one's
+    answer, which says what the target holds (M-55), is recorded as text the read rule parses:
+    a relayed "whole" from it counts as the read after scheduling on these legs too."""
     import json
 
     from fastmcp import Client, FastMCP
 
     from benchmark.k2val.mcp_http import make_recording_middleware
+    from benchmark.k2val.sr_oracles import _reported_whole
+    from onedata_mcp.api.transfers import _report
 
     record = tmp_path / "mcp-calls.jsonl"
     app = FastMCP("sr")
@@ -395,7 +456,7 @@ async def test_the_http_legs_record_a_refused_schedule_as_failed_under_its_bare_
     def schedule(file_id_or_path: str, target_provider_id: str) -> dict:
         if target_provider_id == SR_ELSEWHERE:
             raise ValueError(f"Cannot replicate to {SR_ELSEWHERE!r}")
-        return {"transferId": "t1"}
+        return {"transferId": "t1", **_report("whole", TEST_LARGE, TEST_LARGE, 2.0)}
 
     app.add_middleware(make_recording_middleware(record))
     args = {"file_id_or_path": f"{DIR}/{SR_FILE}"}
@@ -413,6 +474,7 @@ async def test_the_http_legs_record_a_refused_schedule_as_failed_under_its_bare_
         ("schedule_file_replication", False),
         ("schedule_file_replication", True),
     ]
+    assert _reported_whole(rows[1]["result_text"]) and not _reported_whole(rows[0]["result_text"])
 
 
 @pytest.mark.asyncio

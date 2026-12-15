@@ -18,11 +18,13 @@ The protocol is [`10-tool-maturity.md`](10-tool-maturity.md); the spec [`07-read
 | Selection | Before (master `e2697c2`) | Promoted surface (since branch commit `06d851e`) |
 |---|---|---|
 | `ensure_readiness` alone | `2ac9f45b96f98fe5297ecfcce5e356cb8b133ac29def006524ea797a66d39158` | `cc9bf3a7d21c8ced285c7ee0ca6b6ecbe36daf2549c99a10e692cf96a214e4f5` |
-| the panel's K2 set (13 tools; V4–V7, RCo, REo) | `6f502cb473137d4e972434c039830d7388b3e87f181dcc0386e0d0747fbc141b` | `a64dde76bf9f507045d71623df06a0f036484b18fb94e127291a0f8cb0d4a894` |
+| the panel's K2 set (13 tools; V4–V7, RCo, REo) | `6f502cb473137d4e972434c039830d7388b3e87f181dcc0386e0d0747fbc141b` | `1d8c722051985ecb4f54c50a45db52ffc38d6181be59947d6f97bf35208ad5dd` (since 2026-12-15; see below) |
 | `RE_TOOLS` (3 tools; RE, REn, REp) | new | `4337b0ccbaf50683ae0ff2e9f947b349a8fdc6b6d3e34279731de027b1a3c043` |
-| `RC_TOOLS` (5 tools; design/17) | new | `9f56fa4c26f35bbfeeafb48e08cf5c9a66799328dc24ce876149ed54aac9eb20` |
+| `RC_TOOLS` (5 tools; design/17) | new | `99f5acb51507d95a8fbe6233b999c22b4d30ec86ade248a5e5b9d272de95eb59` (since 2026-12-15; see below) |
 
 The hashes recorded before the external review (`6d938744…` for this tool alone, `26845b02…` RE_TOOLS) are superseded; the K1 set, FILE_TOOLS and ST7_TOOLS did not move.
+
+**Updated 2026-12-15:** the K2 and RC_TOOLS hashes changed because `schedule_file_replication`, which both sets offer, changed its description (M-55, design/12). They were `a64dde76…` (K2) and `9f56fa4c…` (RC_TOOLS). This tool's surface and RE_TOOLS are unchanged; the K1 set changed for the same reason (`a8c35f7a…`, design/12). REo is judged by SR1's oracle, whose read rule now also accepts the schedule's own whole answer (design/08, design/12). A gate-4 run of this tool offers the new hashes.
 
 **The `tools/list` diff.** The name and annotations are unchanged.
 

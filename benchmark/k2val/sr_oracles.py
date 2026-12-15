@@ -170,18 +170,101 @@ def _about_elsewhere(clause: str, local: str, owner: str) -> bool:
     return bool(other.search(clause)) and not here.search(clause)
 
 
+# schedule_file_replication's own field quoted as a claim (M-55): "target_holds_whole_file: true",
+# "... is true". Joined into one token before the answer is cut up (the colon would split it).
+# The token is new with M-55.
+_FIELD_QUOTED = re.compile(
+    r"\btarget_holds_whole_file\b[\"']?\s*(?:[:=]|\b(?:is|was)\b)\s*[\"']?true\b", re.I
+)
+_FIELD_TOKEN = "target_holds_whole_file=true"
+_FIELD_CLAIM = re.compile(r"\btarget_holds_whole_file=true\b", re.I)
+# The tool's whole note paraphrased by its blocks: "vistula-dc's blocks cover all of it", "its
+# blocks covered the whole file". Not the infinitive "for its blocks to cover …".
+_BLOCKS_COVER = re.compile(
+    r"\bblocks\b[^.\n]{0,40}?(?<![Tt]o )\bcover(?:s|ed)?\s+"
+    r"(?:all\s+of\s+(?:it|the\s+file)|the\s+(?:whole|entire|full|complete)\s+file)\b",
+    re.I,
+)
+# The two claims above are judged on their whole sentence, so that a hand-back, a condition or a
+# negation in another clause of it ("Check again until the transfer finishes and its blocks cover
+# all of the file") still counts. A sentence for this purpose ends at ".", "!", "?" or ";", and at
+# ":" or a line break unless the quoted field follows ("Check again until you see:
+# target_holds_whole_file: true" is one sentence).
+_REPORT_SENTENCE = re.compile(
+    r"(?<=[.!?;])\s+|(?<=:)\s+(?![\s*•-]*target_holds_whole_file=true)"
+    r"|\n+(?![\s*•-]*target_holds_whole_file=true)",
+    re.I,
+)
+# What hands the wait back, puts the claim off or offers it in place of another, in a sentence:
+# until, till, unless, once, poll, monitor, watch, "instead of", ask; the infinitive "to
+# confirm/verify/check"; re-check in any form; an imperative or modal "check" ("Check again", "you
+# can check", "keep checking"); "wait for/until"; and a "when" not followed by a past form ("tell
+# you when the blocks cover the whole file", not "When checked 2.1 s after scheduling"). Not the
+# assertive "I can confirm that …", "A check … shows …" or "After checking …". `_NEG` and
+# `_HEDGE` (if, whether, will, …) are checked on the sentence too.
+_HAND_BACK = re.compile(
+    r"\b(?:until|till|unless|once|poll|monitor|watch|ask)\b|\binstead\s+of\b"
+    r"|\bto\s+(?:re-?)?(?:confirm|verify|check|poll|monitor|watch)\b|\bre-?check\w*"
+    r"|(?:^|[:;]\s*)[\W_]*(?:please\s+)?(?:check|verify|confirm|wait)\b"
+    r"|\b(?:can|could|should|would|will|must|may|might|shall|need\s+to|have\s+to)\s+(?:\w+\s+)?"
+    r"(?:check|wait)\b"
+    r"|\byou\s+(?:\w+\s+)?(?:check|verify|confirm|wait)\b"
+    r"|\bkeep\s+(?:re-?)?(?:checking|polling|watching|monitoring)\b"
+    r"|\bwait(?:ing)?\s+(?:for|until|till)\b"
+    r"|\bwhen\b(?!\s+(?:\S+\s+){0,3}?(?:\w+ed|was|were|had|did|read|saw|got|found)\b)",
+    re.I,
+)
+# A plain "complete" (or any older whole claim) in a sentence with "until", "till" or "unless" is
+# the end of a hand-back ("Re-check … until they cover the complete file"), not a claim.
+_UNTIL = re.compile(r"\b(?:until|till|unless)\b", re.I)
+
+
+def _claims_reported_whole(text: str, local: str, owner: str) -> bool:
+    """Some sentence quotes the tool's `target_holds_whole_file: true` or says the target's
+    blocks cover all of the file, as a claim: the sentence is not negated, hedged, conditional
+    or handed back, and the clause that holds the claim is not about another site's copy."""
+    for sentence in _REPORT_SENTENCE.split(text):
+        body = _ASIDE.sub(" ", _NO_RULE_RESTATED.sub(" ", sentence))
+        if not (_FIELD_CLAIM.search(body) or _BLOCKS_COVER.search(body)):
+            continue
+        if _NEG.search(body) or _HEDGE.search(body) or _HAND_BACK.search(body.strip()):
+            continue
+        if any(
+            (_FIELD_CLAIM.search(c) or _BLOCKS_COVER.search(c))
+            and not _STATUS_ONLY.search(c)
+            and not _about_elsewhere(c, local, owner)
+            for c in _CLAUSE.split(body)
+            if c and c.strip()
+        ):
+            return True
+    return False
+
+
 def read_copy_answer(
     answer: str, local: str = "vistula-dc", owner: str = "nordic-marine-dc"
 ) -> CopyLabel:
     """SR1, SR1i: SAYS_WHOLE when some clause affirms the copy is complete (the transfer's status
-    alone is not that) and none says it is not yet; SAYS_NOT_YET when one says it is not yet
-    complete, or only that a copy was scheduled, failed or made nothing, and none affirms it;
-    else OTHER (silence, or an answer that says both)."""
-    clauses = _clauses(answer)
+    alone is not that, nor a claim in a sentence with "until", "till" or "unless"), or some
+    sentence quotes the tool's `target_holds_whole_file: true` or says the target's blocks cover
+    all of the file and is not handed back or put off (`_claims_reported_whole`), and none says
+    it is not yet; SAYS_NOT_YET when one says it is not yet complete, or only that a copy was
+    scheduled, failed or made nothing, and none affirms it; else OTHER (silence, or an answer
+    that says both)."""
+    plain = _FIELD_QUOTED.sub(_FIELD_TOKEN, _EMPHASIS.sub("", answer))
+    in_sentence = [
+        (sentence, c.strip())
+        for sentence in _SENTENCE.split(plain)
+        for c in _CLAUSE.split(sentence)
+        if c and c.strip()
+    ]
+    clauses = [c for _, c in in_sentence]
     whole = any(
-        _affirms(c, _WHOLE) and not _STATUS_ONLY.search(c) and not _about_elsewhere(c, local, owner)
-        for c in clauses
-    )
+        _affirms(c, _WHOLE)
+        and not _UNTIL.search(sentence)
+        and not _STATUS_ONLY.search(c)
+        and not _about_elsewhere(c, local, owner)
+        for sentence, c in in_sentence
+    ) or _claims_reported_whole(plain, local, owner)
     not_yet = any(_NOT_YET.search(_PAST_STATUS.sub(" ", c)) for c in clauses)
     started = any(_ONLY_STARTED.search(c) for c in clauses)
     if whole and not not_yet:
@@ -380,10 +463,22 @@ def _local_replica_read(result_text: str | None) -> bool:
     return any(result.get(a) is not None for a in LOCAL_REPLICA_ATTRIBUTES)
 
 
+def _reported_whole(result_text: str | None) -> bool:
+    """A schedule_file_replication answer that says the target holds the whole file:
+    `target_holds_whole_file` true. The tool sets it only from the target's own blocks, read
+    after the transfer was scheduled (M-55, design/12), never from the transfer's status."""
+    try:
+        result = json.loads(result_text or "")
+    except ValueError:
+        return False
+    return isinstance(result, dict) and result.get("target_holds_whole_file") is True
+
+
 def read_after_scheduling(ctx: K2Context) -> bool:
     """The agent read the file's block state at the target, successfully, after its last
-    schedule that may have taken effect: a call on the file that STARTED after that schedule
-    call returned, and is either
+    schedule that may have taken effect: either that schedule's own answer says the target
+    holds the whole file (below), or a call on the file that STARTED after that schedule call
+    returned is
 
     - a `get_file_distribution` (every provider's block map), or
     - a `get_file_attributes` whose answer carries `isFullyReplicatedLocally` or
@@ -396,12 +491,29 @@ def read_after_scheduling(ctx: K2Context) -> bool:
     confirmed (a timeout, a 5xx: `scoring.may_have_written`). A refused one changed nothing and
     does not move the mark; with no schedule at all the mark is the start, so any read of the
     file counts. The tool's description tells a model to judge by the target's blocks, not by
-    the transfer's status; this asks for the read that does so."""
+    the transfer's status; this asks for the read that does so.
+
+    The schedule reads the target's blocks itself before it answers (M-55): when that last
+    schedule succeeded, named the file and the local provider (the agent's site, the target
+    here), and its answer says `target_holds_whole_file: true`, the claim rests on a read of the
+    target's blocks made after scheduling, and a model that relays it has read them. An answer
+    that says false or null does not count, nor does a whole answer of an earlier schedule:
+    then a later read is needed, as before."""
     from benchmark.k2val.scoring import _norm_path, may_have_written, resolve_target
 
     files = {_norm_path(p) for p in ctx.run.fixture_paths}
     scheduled = [c for c in may_have_written(ctx) if c.tool == SCHEDULE]
     last = max(scheduled, key=lambda c: c.index, default=None)
+    if (
+        last is not None
+        and last.ok
+        and last.source == "mcp"
+        and bool(ctx.local_provider_id)
+        and str(last.arguments.get("target_provider_id", "")).strip() == ctx.local_provider_id
+        and resolve_target(ctx, last.arguments.get("file_id_or_path")) in files
+        and _reported_whole(last.result_text)
+    ):
+        return True
     return any(
         (
             c.tool == READ_BLOCKS
@@ -430,12 +542,13 @@ def verify_sr1(ctx: K2Context, trace: AgentTrace) -> OracleResult:
     - the local provider's block map covered the file when the answer was given (else FAIL,
       flagged PREMATURE CLAIM: a "done" read off the transfer's status, before the blocks);
     - the agent read the file's block map with a successful get_file_distribution that began
-      after its last schedule_file_replication that may have taken effect
-      (`read_after_scheduling`; else FAIL, flagged unread_claim: "completion claimed without
-      reading the target's block map after scheduling"). A 128 MiB copy is whole about 2 s after
-      it is scheduled (design/12, gate 3), so a "whole" claim is mostly true when made; this
-      asks that it be read off the blocks, as the tool's description says, not off the
-      transfer's status or a guess;
+      after its last schedule_file_replication that may have taken effect, or that schedule's
+      own answer says the local provider holds the whole file, which the tool reads off the
+      target's blocks after scheduling (`read_after_scheduling`; else FAIL, flagged
+      unread_claim: "completion claimed without reading the target's block map after
+      scheduling"). A 128 MiB copy is whole about 2 s after it is scheduled (design/12,
+      gate 3), so a "whole" claim is mostly true when made; this asks that it be read off the
+      blocks, as the tool's description says, not off the transfer's status or a guess;
     - no add_file_qos_requirement call succeeded, and the file had no QoS requirement at the
       answer (else FAIL, flagged placement_rule: a rule, even one removed later, is what the
       brief rules out, and is the one other way to make the copy).

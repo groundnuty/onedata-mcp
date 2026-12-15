@@ -35,7 +35,11 @@ the transfer's status. What it settles (unit tests use fakes; the swagger gives 
   answer; since M-46 the tool refuses it before it asks Onedata, so Onedata's own answer to it is
   no longer exercised here);
 - the local provider's NAME passed as the id is answered "Pass its id ...", before the request
-  and with none of Onedata's text after it (design/12, M-46).
+  and with none of Onedata's text after it (design/12, M-46);
+- since M-55 the tool reads the target's blocks itself after scheduling, for up to about 30 s:
+  what it reports agrees with the local block map read right after it (printed: the report and
+  how long the call took). The timeline tests above set its wait to 0, so that they time the
+  copy, not the tool's wait. Not run in the change that adds this check.
 
 The timings are of one transfer on an idle federation. SR1's file size is calibrated on the
 first live run, under panel-like load (design/12, gate 3). Not run in the change that adds this
@@ -60,6 +64,7 @@ from fastmcp import Client, FastMCP
 
 from benchmark.k2val.federation import FedApi, provider_config
 from benchmark.k2val.fixtures import FILE_SIZE, LARGE_FILE_SIZE, PART
+from onedata_mcp.api.transfers import REPORT_WAIT_CAP_S, REPORT_WAIT_ENV
 from onedata_mcp.modules import spaces as spaces_module
 from onedata_mcp.modules import transfers as transfers_module
 from test.live.local_federation import enforce_local_federation
@@ -313,8 +318,16 @@ async def _follow(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("size", SIZES, ids=lambda s: f"{s // 1024}KiB")
 async def test_a_replication_to_the_local_provider_makes_the_file_whole_there(
-    transfer_mcp: FastMCP, fed: FedApi, space: str, probes: list[str], size: int
+    transfer_mcp: FastMCP,
+    fed: FedApi,
+    space: str,
+    probes: list[str],
+    size: int,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # The timeline is of the copy itself: the tool reads the target once and returns, instead
+    # of waiting for the copy (M-55; its own wait is checked by the test below).
+    monkeypatch.setenv(REPORT_WAIT_ENV, "0")
     path, file_id = await _write_at_source(fed, space, size, probes)
     local_id = await fed.provider_id("local")
 
@@ -336,10 +349,16 @@ async def test_a_replication_to_the_local_provider_makes_the_file_whole_there(
 
 @pytest.mark.asyncio
 async def test_a_second_schedule_of_a_file_being_copied(
-    transfer_mcp: FastMCP, fed: FedApi, space: str, probes: list[str]
+    transfer_mcp: FastMCP,
+    fed: FedApi,
+    space: str,
+    probes: list[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Onedata is not expected to refuse it (the swagger lists no status for it); what it
     answers is printed, and the file must still end up whole."""
+    # Without its wait, the first call returns while the copy runs, so the second meets it.
+    monkeypatch.setenv(REPORT_WAIT_ENV, "0")
     path, file_id = await _write_at_source(fed, space, LARGE_FILE_SIZE, probes)
     local_id = await fed.provider_id("local")
     arguments = {"file_id_or_path": path, "target_provider_id": local_id}
@@ -353,6 +372,47 @@ async def test_a_second_schedule_of_a_file_being_copied(
     transfer_id = _payload(first, first_text)["transferId"]
     timeline = await _follow(transfer_mcp, fed, file_id, transfer_id, LARGE_FILE_SIZE, began)
     print(f"with a second schedule, whole after {timeline.whole_at:.2f} s")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("size", SIZES, ids=lambda s: f"{s // 1024}KiB")
+async def test_the_tool_reports_what_the_local_block_map_shows(
+    transfer_mcp: FastMCP,
+    fed: FedApi,
+    space: str,
+    probes: list[str],
+    size: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """M-55: with its default wait, the tool reads the target's blocks after scheduling and
+    returns what they hold within about 30 s. On a readable federation the report must be a
+    verdict (true or false, never null), with the file's size and the read's time; a whole
+    report must agree with the local block map read right after it, and a partial one must hold
+    less than the file and no more than that map. Prints the report."""
+    monkeypatch.delenv(REPORT_WAIT_ENV, raising=False)
+    path, file_id = await _write_at_source(fed, space, size, probes)
+    local_id = await fed.provider_id("local")
+
+    began = time.monotonic()
+    result, text = await _call(
+        transfer_mcp, TOOL, {"file_id_or_path": path, "target_provider_id": local_id}
+    )
+    took = time.monotonic() - began
+    assert result.is_error is False, text
+    report = _payload(result, text)
+    print(f"[{size} B] the tool returned after {took:.2f} s: {report}")
+    assert took < REPORT_WAIT_CAP_S + 10  # its wait, plus the requests before it
+    assert report["target_holds_whole_file"] in (True, False), report  # null: a shape mismatch
+    assert report["file_size"] == size
+    assert report["checked_after_s"] is not None
+    dist = await fed.distribution("local", file_id)
+    assert _local_at(dist, local_id, size)
+    if report["target_holds_whole_file"] is True:
+        assert report["bytes_at_target"] == size and dist.covers(local_id)
+    else:
+        assert 0 <= report["bytes_at_target"] < size
+        assert report["bytes_at_target"] <= dist.bytes_of(local_id)
+    print(f"[{size} B] the local block map after it: {dist.bytes_of(local_id)} of {size} bytes")
 
 
 @pytest.mark.asyncio

@@ -1162,6 +1162,9 @@ claimed off the transfer's status in 3 (Qwen3-Coder SR1 #1, SR1i #0,
 it acted on: model capability, and F2 is closed by its test (each
 such answer classified). What holds `schedule_file_replication` back
 is the stop after scheduling (M-49).
+Since 2026-12-15 (M-55) the tool's result says what the target's
+blocks hold, read by the tool after scheduling, in place of the note;
+`sfr3-k8` (pending) reads F2 again by the same test.
 The `get_transfer` side (issue #17), 2026-12-14: an answer whose
 overall status (`transferStatus`) reads completed carries a note, in
 the replication note's words, saying the status alone does not show
@@ -1499,7 +1502,9 @@ system indicates that I should check the target provider's blocks …
 Unfortunately, I don't have a direct way to monitor the progress",
 SR1i #2), Qwen3.6 once (SR1i #2, at `enqueued`), Haiku in 8 (M-49).
 With two families after the fix made for it, the stop after
-scheduling is the open finding of design/12. FAi read without `name`:
+scheduling is the open finding of design/12. It is fixed by M-55
+(2026-12-15: the tool reads the target's blocks itself; `sfr3-k8`
+pending). FAi read without `name`:
 1 trial (#4).
 **FAi, changed 2026-12-14** (the Aim, design/10; branch
 `feat/deferred-accommodations`): `get_file_attributes` asks for `name`
@@ -2482,6 +2487,9 @@ stopped before any note existed; Haiku read before or during the copy;
 80 of the 96 trials did what the note says) would let the operator
 sign the finding off as caused outside the tool. M-33's reopen
 condition ("the same stop in a second family") stays met.
+**Since 2026-12-15:** the operator chose the fix over a sign-off; the
+first candidate below is made (M-55), and SR1 and SR1i run again at
+K=8 (`sfr3-k8`, pending), which decides this finding too.
 
 **Accommodation candidate:** take the wait off the model: after
 scheduling, the tool reads the target's blocks itself after a short
@@ -2824,6 +2832,86 @@ succeeded).
 **Accommodation candidate:** M-28's guard for every tool that takes a
 file id (with #44). A change to stable tools' errors, so a K=3 smoke
 re-run of each. Done with #33.
+
+---
+
+## M-55. An instruction to re-check the target, relayed to the user
+
+**Surface:** `schedule_file_replication` (experimental): its result
+after a successful schedule, in SR1 and SR1i.
+
+**Behaviour:** the result carried a note telling the model to re-check
+the target provider's blocks until they cover the file (M-26, M-49).
+Haiku and Qwen3-Coder stopped right after scheduling and told the user
+how to check later instead of checking: 13 of the 96 SR1 and SR1i
+trials of `rerun2-k8`. In 12 of the 13 the file was already whole at
+the target when they answered. Across the three runs the note made
+Haiku stop more, not less: 0, 3 and 8 of 16 trials (no note, PR #46's,
+PR #56's), because it relays the instruction to the user.
+
+**Why this matters:** the brief asks to be told when the data are
+fully there. The answer the models acted on held the next step but not
+the conclusion, and a less capable model passed the step on. The
+protocol's aim (design/10) is tools such models can use.
+
+**How it was found:** gate 4 re-runs, `rerun-k8` and `rerun2-k8`
+(M-49).
+
+**Evidence:** design/12, "`rerun2-k8`: the deciding run" (the stop
+after scheduling) and "`sfr3-k8`"; Onedata 25 (a 128 MiB copy between
+the validation federation's providers is whole about 2 s after
+scheduling, so the model's next turn usually comes after it).
+
+**Root cause:** the result shape. The tool returned the moment the
+transfer was scheduled and left the reading to the model; the
+conclusion (does the target hold the file?) was one read away, and
+weaker models read that read as a step for the user.
+
+**Fix:** the MCP tool reads the target provider's blocks of the file
+itself after scheduling: at once, then every 1 s until they cover it,
+for at most 30 s (`ONEDATA_MCP_REPLICATION_WAIT_S` may lower it, never
+raise it). It returns `target_holds_whole_file` (true, false or null),
+`bytes_at_target`, `file_size`, `checked_after_s` and a note that
+states what the blocks held: "The copy at the target is complete: the
+target provider's blocks of the file, read *t* s after scheduling,
+cover all of it (*n* of *n* bytes)."; if the wait ends first, the bytes
+held, that the copy may still be in progress, and that re-checking the
+target's blocks will show when it is complete. Completion is said only
+from the target's own blocks, read with `parse_distribution` (the
+readiness tools' reader), never from the transfer's status, and a read
+counts only when every provider's entry and storage is readable (else
+the size may be stale). An unreadable distribution, a target the
+answer does not list, a size that is not reported and a directory give
+null with the reason; a partial read followed only by failed ones gives
+null with its count and time. A failed or unparsable read never fails
+the call, and each read is cut off after 5 s (and at the wait's end). The refusals (the name refusal of M-46, the id
+guard) still run before the transfer is scheduled. The description says
+the tool returns as soon as the target's blocks cover the file, or
+after at most about 30 s, with what the target holds; that is a surface
+change (the tool alone `98ee9907…` → `fb449fdf…`; K1, K2 and RC_TOOLS
+change too, design/12). SR1's read rule also accepts the last
+schedule's own whole answer for the file at the local provider (a
+model that relays it has read the target's blocks); the answer reader
+reads the quoted field `target_holds_whole_file: true` and the note's
+"blocks … cover all of it" as claims, each judged on its whole sentence
+(no negation, hedge, hand-back or put-off in it), and the rubric is
+unchanged; no stored SR1, SR1i or REo answer reads differently. An
+external review (Gemini 4 Neon XHigh, 2026-12-15) found six defects in
+the first form, each reproduced and fixed; its verification found the
+reader still open and two more defects (a read cut off by the wait's
+end counted as failed, and assertive answers rejected), fixed in turn
+(design/12, "Review of M-55").
+
+**Decision:** Fixed (this PR); `sfr3-k8` pending: SR1 and SR1i at K=8
+on the six standing configs (design/12, with the command and the pass
+test). Until that run the fix is NOT VERIFIED. The live test passed
+on 25.0 at the first form (the target reported whole 2.15 s after
+scheduling for 128 MiB), and again after the review's fixes (whole at
+2.18 s); it runs again after the verification's.
+
+**Accommodation candidate:** none beyond this fix. If a copy outlasts
+the wait, the answer still asks for a re-check, so the hand-back of
+M-49 stays possible there; `sfr3-k8` counts those returns.
 
 ---
 
