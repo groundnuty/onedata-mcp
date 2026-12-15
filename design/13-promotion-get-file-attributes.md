@@ -1,6 +1,6 @@
 # Promotion record: `get_file_attributes`
 
-Status: **gate 4 passed** (updated 2026-12-15). Gates 1 to 3 are done: the live test passed against Onedata 25.0 (2026-11-21, 10 passed). Gate 4 ran 2026-11-22 and passed (results below); FAi was re-run at K=8 on the six-config panel on 2026-11-23, after the mis-copied-id guard (PR #46), and again on 2026-12-14/15 (`rerun2-k8`), after the guard was tightened (PR #55). Neither re-run leaves a tool-attributable finding open; the last rests on two readings, named there ("`rerun2-k8`", below).
+Status: **promoted to stable** (2026-12-15), after all five gates (below). Gates 1 to 3 are done: the live test passed against Onedata 25.0 (2026-11-21, 10 passed). Gate 4 ran 2026-11-22 and passed (results below); FAi was re-run at K=8 on the six-config panel on 2026-11-23, after the mis-copied-id guard (PR #46), and again on 2026-12-14/15 (`rerun2-k8`), after the guard was tightened (PR #55). Neither re-run leaves a tool-attributable finding open; the last rests on two readings, named there ("`rerun2-k8`", below).
 
 The short commit ids below are **branch commits** on `feat/promote-file-tools`. A squash merge leaves them unreachable from `master`. **The anchor is the surface hash.**
 
@@ -360,10 +360,9 @@ What ctool's `src/utils/file_id.erl` (at `14eb9ceff6a0`) says, and where it diff
 
 ## Gate 5: record
 
-This file. To complete it:
+**Done 2026-12-15:** all five gates passed. Gate 3: the live test passed against Onedata 25.0 (2026-11-21, 10 passed; its results under gate 3). Gate 4: K=8 on the six-config panel, 175 of 192 trials pass, the control 32 of 32; FAi re-run at K=8 after the id guard (`rerun-k8`: 41 of 48, the control 8 of 8) and again after the guard was tightened (`rerun2-k8`: 42 of 48, the control 8 of 8); no tool-attributable finding open, on the two readings of `rerun2-k8` (M-51, M-52). Gate 5: external reviews in two rounds (2026-11-20 and Round 2) and the review of the id guard (2026-11-24), above; this tool's findings are in the findings log as M-28 and M-32 to M-35 (the first run), M-50 (the first re-run), and M-51 and M-52 (`rerun2-k8`). Promoted in the commit that carries this line: `get_file_attributes` moved from `EXPERIMENTAL` to `STABLE` in `onedata_mcp/tool_maturity.py`, its tier changed in README's tool table, and `test/unit/test_tool_maturity.py` updated.
 
-1. Fill in the TODOs of gates 3 and 4: the live results and the panel's results.
-2. Then, in the same PR, move `get_file_attributes` from `EXPERIMENTAL` to `STABLE` in `onedata_mcp/tool_maturity.py`, and change its tier in README's tool table. `test/unit/test_tool_maturity.py` lists it among the experimental tools; update that test in the same PR.
+Open at promotion, for the operator to weigh before merging (whether any of them gates the promotion is the operator's call): the two readings the verdict rests on (M-51 as model capability, M-52 as a wording defect rather than L3a); FAi's required call after a refused id; the guard's reworded `403` and `spaceNotSupportedBy` hints are NOT VERIFIED (no model was shown them in either re-run); the live test's guard cases have not run against the federation; M-51's and M-52's accommodations are not made. A change to this tool's hints or result from here on is a stable tool's change, re-run on the smoke pair at K=3 (design/10, "Staying stable").
 
 ## Decisions for the operator
 

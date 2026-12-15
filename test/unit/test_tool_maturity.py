@@ -57,8 +57,8 @@ def test_maturity_and_origin_helpers() -> None:
 
 
 def test_the_genuine_distrust_set_is_upstream_experimental() -> None:
-    """The inherited-and-never-swept tools: 1 on the default list, 6 behind the flag."""
-    assert {"get_file_attributes"} == tm.EXPERIMENTAL & tm.UPSTREAM
+    """The inherited-and-never-swept tools: none on the default list, 6 behind the flag."""
+    assert set() == tm.EXPERIMENTAL & tm.UPSTREAM
     assert {
         "get_file_id",
         "get_harvester_index_schema",
