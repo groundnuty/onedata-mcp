@@ -911,9 +911,15 @@ adds that it is not known whether anything was created. Onedata's
 message follows every hint, and the permission hint is scoped to the
 space in question.
 
-**Decision:** Fixed (PR #35). Open for the stable path-taking tools:
-their shared resolver still reads `spaceNotSupportedBy` as a missing
-space and a 5xx `enoent` as "not found" (issue #33).
+**Decision:** Fixed (PR #35). For the stable path-taking tools, Fixed
+(this PR); smoke-resolver-1 pending. Their shared resolver read
+`spaceNotSupportedBy` (on any status) as a missing space and a 5xx
+`enoent` as "not found", and passed a bare 404, a 403 or a missing MCP
+session on raw (issue #33). Every tool now resolves a path with one
+resolver, `files.get_file_id`, which gives the hints above with the
+tool's own action; design/16, "Smoke re-run after the shared resolver
+(#33)", lists each hint before and after, and which of them no scenario
+can draw (NOT VERIFIED).
 
 ---
 
@@ -2788,6 +2794,13 @@ succeeded).
 **Accommodation candidate:** M-28's guard for every tool that takes a
 file id (with #44). A change to stable tools' errors, so a K=3 smoke
 re-run of each.
+
+**Update (issue #33):** Fixed (this PR); smoke-resolver-1 pending. With
+the one resolver, the stable tools that take a file id run the copy
+check (`_require_complete_id`) before any request, so a copy like this
+one is refused with M-52's words instead of reaching Onedata. It came
+with the resolver's id decision (`_starts_as_file_id`), which on its own
+would have sent a copy in punctuation on as an id (design/16, row 14).
 
 ---
 
