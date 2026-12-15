@@ -136,6 +136,24 @@ AttributeNames = Annotated[
 ]
 
 
+# In list_files_recursively's answer (M-48): DeepSeek read a recursive listing that held only
+# files as the whole directory and answered "no subdirectories". The description says it lists
+# non-directory files; the answer now says so where the model reads it. It names no tool.
+FILES_ONLY_NOTE = (
+    "Files only: subdirectories are walked for the files in them, but are not listed "
+    "themselves, so no directory appears in this listing."
+)
+
+
+def _with_files_only_note(result: Any) -> Any:
+    """list_files_recursively's answer with `note` (FILES_ONLY_NOTE), on every page, an empty
+    one included: an empty listing of a directory that holds only empty subdirectories must not
+    read as an empty directory either."""
+    if isinstance(result, dict):
+        result["note"] = FILES_ONLY_NOTE
+    return result
+
+
 def _with_name(attributes: list[str] | None) -> list[str] | None:
     """`attributes` with `name` among them, for get_file_attributes' answer (M-33).
 
@@ -418,7 +436,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                         rel = entry.get("path")
                         if isinstance(rel, str) and not rel.startswith("/"):
                             entry["path"] = f"{prefix_path}/{rel.lstrip('/')}"
-        return result
+        return _with_files_only_note(result)
 
     @mcp.tool(name="download_file", annotations=ToolAnnotations(readOnlyHint=True))
     async def mcp_download_file(

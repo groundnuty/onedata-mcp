@@ -2250,6 +2250,18 @@ of the re-run, and every LC trial of the first run, asked
 `list_children` for the directories. It would reopen if a second
 family, or the control, read a recursive file listing as a
 directory's entries.
+**Changed 2026-12-14** anyway (the Aim, design/10; branch
+`feat/deferred-accommodations`): every answer of
+`list_files_recursively`, an empty page included, carries `note`:
+"Files only: subdirectories are walked for the files in them, but are
+not listed themselves, so no directory appears in this listing." It
+repeats the description's "non-directory files" where the model reads
+the listing, and names no tool. The description, schema and
+annotations are unchanged, and so is the surface hash. A stable tool's
+result shape changed, so it owes a K=3 smoke re-run (design/16, "Smoke
+re-run after the deferred accommodations"). No scenario requires the
+tool: LCo uses it naturally, and the smoke pair lacks DeepSeek, the
+model that showed this.
 
 **Accommodation candidate:** `list_files_recursively`'s answer says
 that it lists files only, so directories, empty ones included, are

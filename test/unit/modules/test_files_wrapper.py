@@ -398,6 +398,77 @@ async def test_list_files_recursively_with_relative_prefix_filters(
 
 
 # ---------------------------------------------------------------------------
+# M-48: list_files_recursively says in its answer that it lists files only
+# ---------------------------------------------------------------------------
+
+LISTED = {"files": [{"path": "acq_0001.dat", "name": "acq_0001.dat", "type": "REG"}]}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("body", "is_last"),
+    [(LISTED | {"isLast": True}, True), ({"files": [], "isLast": True}, True)],
+    ids=["a page of files", "an empty page"],
+)
+async def test_the_recursive_listing_says_it_lists_files_only(
+    monkeypatch: pytest.MonkeyPatch,
+    httpx_mock: HTTPXMock,
+    files_mcp: FastMCP,
+    body: dict,
+    is_last: bool,
+) -> None:
+    """DeepSeek took a files-only listing for the directory's entries ("no subdirectories",
+    LCp #1). Every answer, an empty one included, now says that directories are walked, not
+    listed; the existing fields are left as they are."""
+    _set_env(monkeypatch)
+    httpx_mock.add_response(method="POST", url=_lookup_url("/space/d"), json={"fileId": "dir-fid"})
+    httpx_mock.add_response(
+        method="GET",
+        url="https://provider.example/api/v3/oneprovider/data/dir-fid/files",
+        json=body,
+    )
+
+    async with Client(files_mcp) as client:
+        result = await client.call_tool("list_files_recursively", {"parent_id_or_path": "/space/d"})
+
+    assert result.data["note"] == files_module.FILES_ONLY_NOTE
+    assert result.data["isLast"] is is_last
+    assert [f["name"] for f in result.data["files"]] == [f["name"] for f in body["files"]]
+
+
+@pytest.mark.asyncio
+async def test_the_recursive_listing_by_id_says_it_too(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock, files_mcp: FastMCP
+) -> None:
+    _set_env(monkeypatch)
+    httpx_mock.add_response(
+        method="GET",
+        url=f"https://provider.example/api/v3/oneprovider/data/{COPIED_ID}/files",
+        json=LISTED,
+    )
+
+    async with Client(files_mcp) as client:
+        result = await client.call_tool("list_files_recursively", {"parent_id_or_path": COPIED_ID})
+
+    assert result.data["note"] == files_module.FILES_ONLY_NOTE
+    assert result.data["files"][0]["path"] == "acq_0001.dat"  # an id: paths left relative
+
+
+@pytest.mark.asyncio
+async def test_the_files_only_note_agrees_with_the_description_and_names_no_tool(
+    files_mcp: FastMCP,
+) -> None:
+    async with Client(files_mcp) as client:
+        tools = await client.list_tools()
+    description = next(t for t in tools if t.name == "list_files_recursively").description or ""
+    note = files_module.FILES_ONLY_NOTE
+
+    assert "non-directory files" in description  # what the note repeats where it is read
+    assert "Files only" in note and "no directory appears" in note
+    assert not any(t.name in note for t in tools)
+
+
+# ---------------------------------------------------------------------------
 # A relative path with a client that offers no MCP roots gets a clear error
 # (was: "List roots not supported", which says nothing about the path).
 # ---------------------------------------------------------------------------
