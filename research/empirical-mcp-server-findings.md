@@ -2748,6 +2748,11 @@ smoke-resolver-1 pending.
 `smoke-deferred-1` and `smoke-resolver-1` (2026-12-15): neither hint was
 drawn. NOT VERIFIED.
 
+The spaces refusal's words changed with M-52's in the polish round
+(2026-12-15): "as given" dropped, and "copy it exactly as it was given
+to you or as an earlier answer showed it" for "from the earlier
+answer" (M-52). Still NOT VERIFIED.
+
 ---
 
 ## M-51. A file id put under its directory as a path
@@ -2886,6 +2891,28 @@ given by the user". The new words are seen working for
 `list_children` they stay NOT VERIFIED. A remainder for the operator
 (design/12, decision 9): the refusal says "from the earlier answer"
 where the id came from the request.
+
+**Changed again 2026-12-15** (the polish round, branch
+`feat/polish-round`; design/12, decision 9): DeepSeek (`sfr3-k8` SR1i
+#4) read "as given" as "the id I was given" and suspected a typo in
+its brief's id, and "Copy the id exactly from the earlier answer"
+names a source the id had not come from. Both forms now say what is
+wrong with the value and nothing of where it came from:
+"'…' is not a valid Onedata file id: a character may be missing,
+extra or changed. Copy the id exactly as it was given to you or as an
+earlier answer showed it, or give the path, /<space_name>/<path>.";
+with spaces, "'…' is not a valid Onedata file id; remove the spaces:
+an Onedata file id has none. If it is still refused, copy it exactly
+as it was given to you or as an earlier answer showed it, or give the
+path, /<space_name>/<path>." "Complete" stays out (this entry's
+finding). The conditional sentence after a provider's refusal of a
+whole id (M-50's "copy that file's id exactly from the earlier
+answer") is not changed. A stable tool's hint in
+`get_file_attributes`, `list_children` and
+`schedule_file_replication`, and since #33 in every tool that takes a
+file id: FAi, LCi and SR1i, with FA, LC and SR1, on the smoke pair at
+K=3 (design/16, "Smoke re-run after the polish round"). NOT VERIFIED
+until a trial draws the new words.
 
 ---
 

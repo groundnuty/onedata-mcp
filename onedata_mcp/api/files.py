@@ -306,6 +306,12 @@ def _shown_id(value: str) -> str:
     )
 
 
+# Where a refused copy is to be copied again from. A model may have the id from its brief or
+# from an earlier answer; naming only the earlier answer sent DeepSeek looking for a source its id
+# did not come from (`sfr3-k8` SR1i #4, design/12, decision 9).
+_COPY_AGAIN_FROM = "exactly as it was given to you or as an earlier answer showed it"
+
+
 def _incomplete_file_id_message(value: str) -> str:
     """What to tell the caller about a value that is not a path and cannot be a whole id.
 
@@ -314,7 +320,13 @@ def _incomplete_file_id_message(value: str) -> str:
     check refuses a copy of the right length with one changed digit too, so the refusal does not
     say the copy is short ("not a complete file id" was read as a cut, M-52): it says a
     character may be missing, extra or changed. A copied id with spaces put into it
-    (`_is_spaced_file_id`) is told to remove them (M-50)."""
+    (`_is_spaced_file_id`) is told to remove them (M-50).
+
+    It says what is wrong with the value and nothing of where the value came from: "not a valid
+    Onedata file id as given" was read as "the id I was given has a typo", and "from the earlier
+    answer" names one source where the id may have come from the request (design/12, decision
+    9). "Complete" stays out (M-52). The copy is made again from wherever the id was given
+    (`_COPY_AGAIN_FROM`)."""
     if "/" in value:  # a relative path
         return (
             f"Paths must start with '/': use /<space_name>/<path> (got {_shown(value)}), "
@@ -322,14 +334,13 @@ def _incomplete_file_id_message(value: str) -> str:
         )
     if _is_spaced_file_id(value):
         return (
-            f"{_shown_id(value)} is not a valid Onedata file id as given; remove the spaces: an "
-            "Onedata file id has none. If it is still refused, copy it exactly from the earlier "
-            "answer, or give the path, /<space_name>/<path>."
+            f"{_shown_id(value)} is not a valid Onedata file id; remove the spaces: an Onedata "
+            f"file id has none. If it is still refused, copy it {_COPY_AGAIN_FROM}, or give the "
+            "path, /<space_name>/<path>."
         )
     return (
-        f"{_shown_id(value)} is not a valid Onedata file id as given: a character may be missing, "
-        "extra or changed. Copy the id exactly from the earlier answer, or give the path, "
-        "/<space_name>/<path>."
+        f"{_shown_id(value)} is not a valid Onedata file id: a character may be missing, extra "
+        f"or changed. Copy the id {_COPY_AGAIN_FROM}, or give the path, /<space_name>/<path>."
     )
 
 

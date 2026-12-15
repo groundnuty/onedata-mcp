@@ -245,7 +245,7 @@ def test_a_payload_of_320_bytes_is_whole_and_its_length_byte_is_modulo_256() -> 
 # M-52: "not a complete file id", with the echo cut at 80 characters and "...", was read as a
 # cut-short id, though since PR #55 it also answers a whole-length id with one changed digit.
 
-REFUSAL = "is not a valid Onedata file id as given: a character may be missing, extra or changed"
+REFUSAL = "is not a valid Onedata file id: a character may be missing, extra or changed"
 
 
 @pytest.mark.parametrize(
@@ -257,10 +257,32 @@ def test_the_refusal_does_not_say_the_id_was_cut_short(value: str) -> None:
     text = _incomplete_file_id_message(value)
     assert REFUSAL in text
     assert (
-        "Copy the id exactly from the earlier answer, or give the path, /<space_name>/<path>."
-        in text
+        "Copy the id exactly as it was given to you or as an earlier answer showed it, or give "
+        "the path, /<space_name>/<path>." in text
     )
     assert "complete" not in text and "truncat" not in text
+
+
+# design/12, decision 9 (`sfr3-k8`, DeepSeek SR1i #4): "not a valid Onedata file id as given" was
+# read as "the id I was given has a typo", and "copy the id exactly from the earlier answer" named
+# a source the id had not come from (its brief gave it). The refusal says what is wrong with the
+# value and names both places an id comes from, in both of its forms.
+
+
+@pytest.mark.parametrize(
+    "value",
+    [WHOLE[:-3], WHOLE[:60] + " " + WHOLE[60:]],
+    ids=["a bad copy", "a copy with a space in it"],
+)
+def test_the_refusal_says_what_is_wrong_and_not_where_the_id_came_from(value: str) -> None:
+    text = _incomplete_file_id_message(value)
+    assert text.startswith(repr(value) + " is not a valid Onedata file id")
+    assert "file id as given" not in text and "from the earlier answer" not in text
+    assert "exactly as it was given to you or as an earlier answer showed it" in text
+    assert "or give the path, /<space_name>/<path>." in text
+    assert "complete" not in text  # M-52: read as a cut-short id
+    if " " in value:
+        assert "remove the spaces: an Onedata file id has none. If it is still refused" in text
 
 
 def test_a_copied_id_is_echoed_whole_so_it_is_recognisable() -> None:

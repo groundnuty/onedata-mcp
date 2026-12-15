@@ -595,7 +595,7 @@ async def test_a_mis_copied_id_is_refused_before_any_request(
 
     text = await _error_text(server, tool, arguments(DAMAGED[damage]), roots=roots)
 
-    assert "is not a valid Onedata file id as given: a character may be missing, extra or" in text
+    assert "is not a valid Onedata file id: a character may be missing, extra or" in text
     assert "or give the path, /<space_name>/<path>." in text
     assert httpx_mock.get_requests() == []
 
@@ -769,7 +769,7 @@ async def test_a_copied_id_with_a_space_in_it_is_told_to_remove_the_spaces(
 
     text = await _error_text(server, tool, arguments(FID[:11] + " " + FID[11:]))
 
-    assert "is not a valid Onedata file id as given; remove the spaces: an Onedata file id" in text
+    assert "is not a valid Onedata file id; remove the spaces: an Onedata file id" in text
     assert httpx_mock.get_requests() == []
 
 
@@ -1206,9 +1206,9 @@ async def test_create_parents_false_under_the_root_looks_up_the_parent(
 BARE_VALUES = {
     "a bare name": (
         "a.dat",
-        "'a.dat' is not a valid Onedata file id as given: a character may be missing, extra or "
-        "changed. Copy the id exactly from the earlier answer, or give the path, "
-        "/<space_name>/<path>.",
+        "'a.dat' is not a valid Onedata file id: a character may be missing, extra or "
+        "changed. Copy the id exactly as it was given to you or as an earlier answer showed "
+        "it, or give the path, /<space_name>/<path>.",
     ),
     "empty": ("", "The file id or path is empty. Give a path, /<space_name>/<path>, or a file id."),
     "a dot": (

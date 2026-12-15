@@ -285,7 +285,7 @@ async def test_an_id_that_cannot_be_one_is_refused_before_any_request(
     result, text = await _call(transfers_mcp, FILE_ID[:-6])
 
     assert result.is_error is True
-    assert "is not a valid Onedata file id as given" in text
+    assert "is not a valid Onedata file id: a character" in text
     assert httpx_mock.get_requests() == []
 
 

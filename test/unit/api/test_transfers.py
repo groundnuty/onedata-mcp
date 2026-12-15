@@ -289,8 +289,11 @@ async def test_an_id_that_cannot_be_whole_is_refused_before_any_request(
         await transfers.schedule_file_replication(copied, "pLocal0123456789abcdef")
 
     text = str(excinfo.value)
-    assert text.startswith(f"{files._shown_id(copied)} is not a valid Onedata file id as given")
-    assert "Copy the id exactly from the earlier answer, or give the path" in text
+    assert text.startswith(f"{files._shown_id(copied)} is not a valid Onedata file id: a character")
+    assert (
+        "Copy the id exactly as it was given to you or as an earlier answer showed it, or give "
+        "the path" in text
+    )
     assert httpx_mock.get_requests() == []  # no lookup, no transfer
 
 
@@ -339,7 +342,7 @@ async def test_an_id_of_the_right_length_that_the_encoder_did_not_write_is_never
         )
 
     text = str(excinfo.value)
-    assert "not a valid Onedata file id as given: a character may be missing" in text
+    assert "not a valid Onedata file id: a character may be missing" in text
     assert httpx_mock.get_requests() == []  # no listing, no transfer
 
 
@@ -420,7 +423,7 @@ async def test_a_value_with_url_characters_is_refused_as_a_file_id_before_any_re
     """It cannot be a whole id, so it never reaches the request (nor its URL)."""
     _set_env(monkeypatch)
 
-    with pytest.raises(ValueError, match="is not a valid Onedata file id as given"):
+    with pytest.raises(ValueError, match="is not a valid Onedata file id: a character"):
         await transfers.schedule_file_replication("abc?x=1#frag", "pLocal")
 
     assert httpx_mock.get_requests() == []
