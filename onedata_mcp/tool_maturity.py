@@ -51,6 +51,7 @@ STABLE: frozenset[str] = frozenset(
         "get_file_qos_summary",
         "get_qos_requirement",
         "get_transfer",
+        "list_children",  # promoted 2026-12-15, design/14
         "list_files_recursively",
         "list_space_providers",
         "list_space_transfers",
@@ -73,7 +74,6 @@ EXPERIMENTAL: frozenset[str] = frozenset(
         # inherited from the upstream base surface, not yet validated (the
         # genuine distrust set of the default list)
         "get_file_attributes",
-        "list_children",
     }
 )
 

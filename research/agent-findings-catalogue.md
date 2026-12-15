@@ -969,7 +969,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - Stable tools still cite internal documents (C-55).
 - A token valid at one provider only still breaks the older name-taking tools (C-2, #18).
 - Three of Study B's findings have no decision (C-6, C-26, C-27).
-- Five tools remain experimental at `6febf73`: `schedule_file_replication` did not pass gate 4 in `rerun2-k8` (C-32); `get_file_attributes` and `list_children` passed it there, and their promotion is proposed (design/13 and 14); the readiness tools have not had their gate-3 re-run or their gate-4 run recorded.
+- Four tools remain experimental: `schedule_file_replication` did not pass gate 4 in `rerun2-k8` (C-32); `get_file_attributes` passed it there, and its promotion is proposed (design/13); the readiness tools have not had their gate-3 re-run or their gate-4 run recorded. `list_children` was promoted on that run's evidence (design/14).
 - Several fixes have not yet been seen by any model (NOT VERIFIED; listed below).
 
 ## Not yet done
