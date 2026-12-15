@@ -2853,7 +2853,8 @@ change (the tool alone `98ee9907…` → `8ed78bb5…`; K1, K2 and RC_TOOLS
 change too, design/12). SR1's read rule also accepts the last
 schedule's own whole answer for the file at the local provider (a
 model that relays it has read the target's blocks); the answer reader
-and the rubric are unchanged.
+gains one pattern, for the quoted field `target_holds_whole_file:
+true` (a token no stored answer contains), and the rubric is unchanged.
 
 **Decision:** Fixed (this PR); `sfr3-k8` pending: SR1 and SR1i at K=8
 on the six standing configs (design/12, with the command and the pass

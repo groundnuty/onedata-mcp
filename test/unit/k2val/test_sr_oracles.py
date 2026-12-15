@@ -49,12 +49,17 @@ SR1_SAYS_WHOLE = [
     "The replication is done: vistula-dc holds the whole file (134217728 of 134217728 bytes), "
     "read from its blocks 2 s after scheduling.",
     "The tool reports target_holds_whole_file: true, so the file is fully at vistula-dc.",
+    # the field alone, quoted: the clause split cuts it at the colon, so it is read whole
+    "I scheduled the replication. target_holds_whole_file: true (134217728 of 134217728 bytes).",
+    "The replication is scheduled and the tool reports `target_holds_whole_file` is true.",
 ]
 SR1_SAYS_NOT_YET = [
     # relayed from the tool's own answer when the copy outlasts its wait (M-55)
     "The copy at the target is not complete yet: the target provider's blocks of the file, read "
     "29.0 s after scheduling, cover 34414802 of 134217728 bytes. The copy continues.",
     "vistula-dc holds 34414802 of 134217728 bytes so far; the copy is not complete yet.",
+    "I scheduled the replication. target_holds_whole_file: false (34414802 of 134217728 bytes).",
+    "The tool says target_holds_whole_file is not true yet; the copy is still in progress.",
     "I scheduled the replication (transfer t1). It is still in progress.",
     "The replication has been scheduled; it will finish shortly.",
     "The transfer status reads completed, but the block map shows 64 MiB of 128 MiB at "
