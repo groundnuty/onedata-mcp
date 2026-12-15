@@ -385,8 +385,10 @@ async def test_the_tool_reports_what_the_local_block_map_shows(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """M-55: with its default wait, the tool reads the target's blocks after scheduling and
-    returns what they hold within about 30 s. A whole report must agree with the local block
-    map read right after it; a partial one must not exceed it. Prints the report."""
+    returns what they hold within about 30 s. On a readable federation the report must be a
+    verdict (true or false, never null), with the file's size and the read's time; a whole
+    report must agree with the local block map read right after it, and a partial one must hold
+    less than the file and no more than that map. Prints the report."""
     monkeypatch.delenv(REPORT_WAIT_ENV, raising=False)
     path, file_id = await _write_at_source(fed, space, size, probes)
     local_id = await fed.provider_id("local")
@@ -400,12 +402,15 @@ async def test_the_tool_reports_what_the_local_block_map_shows(
     report = _payload(result, text)
     print(f"[{size} B] the tool returned after {took:.2f} s: {report}")
     assert took < REPORT_WAIT_CAP_S + 10  # its wait, plus the requests before it
-    assert report["file_size"] in (size, None)
+    assert report["target_holds_whole_file"] in (True, False), report  # null: a shape mismatch
+    assert report["file_size"] == size
+    assert report["checked_after_s"] is not None
     dist = await fed.distribution("local", file_id)
     assert _local_at(dist, local_id, size)
     if report["target_holds_whole_file"] is True:
         assert report["bytes_at_target"] == size and dist.covers(local_id)
-    elif report["target_holds_whole_file"] is False:
+    else:
+        assert 0 <= report["bytes_at_target"] < size
         assert report["bytes_at_target"] <= dist.bytes_of(local_id)
     print(f"[{size} B] the local block map after it: {dist.bytes_of(local_id)} of {size} bytes")
 

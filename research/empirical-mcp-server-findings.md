@@ -2839,27 +2839,35 @@ raise it). It returns `target_holds_whole_file` (true, false or null),
 states what the blocks held: "The copy at the target is complete: the
 target provider's blocks of the file, read *t* s after scheduling,
 cover all of it (*n* of *n* bytes)."; if the wait ends first, the bytes
-held, that the copy continues, and that re-checking the target's
-blocks will show when it is complete. Completion is said only from the
-target's own blocks, read with `parse_distribution` (the readiness
-tools' reader), never from the transfer's status; an unreadable
-distribution, a target the answer does not list, a size that is not
-reported and a directory give null with the reason, and a failed read
-never fails the call. The refusals (the name refusal of M-46, the id
+held, that the copy may still be in progress, and that re-checking the
+target's blocks will show when it is complete. Completion is said only
+from the target's own blocks, read with `parse_distribution` (the
+readiness tools' reader), never from the transfer's status, and a read
+counts only when every provider's entry and storage is readable (else
+the size may be stale). An unreadable distribution, a target the
+answer does not list, a size that is not reported and a directory give
+null with the reason; a partial read followed only by failed ones gives
+null with its count and time. A failed or unparsable read never fails
+the call, and each read is cut off after 5 s (and at the wait's end). The refusals (the name refusal of M-46, the id
 guard) still run before the transfer is scheduled. The description says
 the tool returns as soon as the target's blocks cover the file, or
 after at most about 30 s, with what the target holds; that is a surface
-change (the tool alone `98ee9907…` → `8ed78bb5…`; K1, K2 and RC_TOOLS
+change (the tool alone `98ee9907…` → `fb449fdf…`; K1, K2 and RC_TOOLS
 change too, design/12). SR1's read rule also accepts the last
 schedule's own whole answer for the file at the local provider (a
 model that relays it has read the target's blocks); the answer reader
-gains one pattern, for the quoted field `target_holds_whole_file:
-true` (a token no stored answer contains), and the rubric is unchanged.
+reads the quoted field `target_holds_whole_file: true` and the note's
+"blocks … cover all of it" as claims, in an affirming clause only (no
+stored answer reads differently), and the rubric is unchanged. An
+external review (Gemini 4 Neon XHigh, 2026-12-15) found six defects in
+the first form, each reproduced and fixed (design/12, "Review of
+M-55").
 
 **Decision:** Fixed (this PR); `sfr3-k8` pending: SR1 and SR1i at K=8
 on the six standing configs (design/12, with the command and the pass
-test). Until that run the fix is NOT VERIFIED. Not reviewed by an
-external model (design/12, "Decisions for the operator").
+test). Until that run the fix is NOT VERIFIED. The live test passed
+on 25.0 at the first form (the target reported whole 2.15 s after
+scheduling for 128 MiB) and runs again after the review's fixes.
 
 **Accommodation candidate:** none beyond this fix. If a copy outlasts
 the wait, the answer still asks for a re-check, so the hand-back of
