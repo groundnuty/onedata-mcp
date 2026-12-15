@@ -787,7 +787,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** deterministic answer parsers failed correct answers: 20 lifts in PPAM's K=8 sweep, and every non-pass of the readiness panel's two waves. The counts of the latter differ by source: design/09 records 8 FAILs in wave 1, #18 counts 13 of 13 across both waves, and the triage counts 12 in the stored artefacts, the difference being whether a control smoke trial counts as wave 1. In the gate-4 and smoke runs, readers took words, extensions and patterns for names, missed reasons and hedges, and read "no ongoing action" as a copy under way.
 - **Reported by:** PPAM 2026 (K=8 record); Validation (#18; the classification of each run).
 - **Root cause class:** harness.
-- **Decision:** Fixed, run by run. Until `rd-k8` no reader fix changed a stored PASS (the hardened scoring rules of C-73 did change two stored trials); in `rd-k8` three stored PASS became NEEDS_REVIEW, PASS under both readings, because the reader now reads a claim the judge gave unevenly.
+- **Decision:** Fixed, run by run. Until `rd-k8` no reader fix changed a stored PASS (the hardened scoring rules of C-73 did change two stored trials); in `rd-k8` three stored PASS became NEEDS_REVIEW, PASS under both readings, because the reader now reads a claim the judge gave unevenly, and one more in the smoke run `smoke-deferred-1` for the same reason.
 - **Change:** parser fixes (PR #25: the 12 false FAILs became PASS); a rubric judge (Claude Sonnet, a fixed rubric per scenario) beside a deterministic reader, a disagreement being NEEDS_REVIEW and classified by hand (PR #32, #35); reader fixes R1–R10 and S1–S10, each with paired regression tests (PR #41, #45, #51, #54); in `rd-k8`, the reader of the readiness vocabulary reads what an answer says of the other files by a count, names or a heading, and counts and names around the writing clause (M-55).
 - **Evidence:** `research/k8-headline-2026-05-03.md`; design/09; #18; design/12 to 16, "Rescore"; PR #41 (53 trials changed, none of them a stored PASS). `rd-k8`: every V5 and RCn trial and 38 of 48 REn trials were NEEDS_REVIEW with the same label from both readers; after the fix, 145 NEEDS_REVIEW became 38, each with the same outcome under both readings (design/17, "Results"). The residue (mostly a count only the judge gives) needs a rubric change or a decision rule (design/17, operator's decision 3).
 - **Effect for agents:** none; a tool is not blamed for a reader's error.
@@ -879,7 +879,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Root cause class:** harness.
 - **Decision:** Fixed.
 - **Change:** the oracle reads both from the calls' own records (C-75): a `check_readiness` that resolved the file after the schedule is a read of the blocks; a hold `ensure_readiness` requested is a placement rule, removed or not (`585829c`).
-- **Evidence:** M-56; design/18, "REo's oracle since `rd-k8`". Three FAIL and one NEEDS_REVIEW became PASS, one stored PASS became FAIL; no outcome changed in the twelve other runs with SR1-family scenarios.
+- **Evidence:** M-56; design/18, "REo's oracle since `rd-k8`". Three FAIL and one NEEDS_REVIEW became PASS, one stored PASS became FAIL; no outcome changed in the twelve other runs with SR1-family scenarios, nor in the smoke run `smoke-deferred-1`'s SR1 and SR1i.
 - **Effect for agents:** none; REo now catches the failure it was built for (C-96).
 
 ### 12. Onedata 25.0 behaviours that clients must handle

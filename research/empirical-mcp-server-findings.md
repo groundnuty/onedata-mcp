@@ -2893,10 +2893,13 @@ The rubric is unchanged, so the stored verdicts stand. Rescore of the
 run without a judge call: 462/17/145 PASS/FAIL/NEEDS_REVIEW to
 567/19/38; the 38 left have the same outcome under both readings. Every
 scored answer of the evidence store was read again with the old and new
-readers: only this run's readings change. Three stored PASS became
-NEEDS_REVIEW (PASS under both readings): the reader now reads "3 of the
-5 files are complete and readable here" as `others:ready`, which the
-judge gave for that wording elsewhere and omitted there.
+readers (2,204): the readings change in this run, its superseded
+partial start and the five REn trials of the smoke run
+`smoke-deferred-1`, nowhere else. Four stored PASS became NEEDS_REVIEW
+(PASS under both readings), three in this run and one in that smoke
+run: the reader now reads "3 of the 5 files are complete and readable
+here" as `others:ready`, which the judge gave for that wording
+elsewhere and omitted there.
 
 **Decision:** Fixed (`585829c`). The residue (29 NEEDS_REVIEW, PASS
 under both, mostly a count only the judge gives and an `others:ready`
@@ -2939,7 +2942,8 @@ if removed; a not-yet of the transfer's status alone, beside a whole
 claim, is no not-yet of the data. Three FAIL and one NEEDS_REVIEW became
 PASS; one stored PASS (DeepSeek REo #7) became FAIL. In the twelve other
 runs with SR1-family scenarios (786 trials, neither readiness tool
-offered) no outcome changed.
+offered), and in the SR1 and SR1i trials of `smoke-deferred-1`, no
+outcome changed.
 
 **Decision:** Fixed (`585829c`), for the operator to confirm (design/18,
 operator's decision 2).
