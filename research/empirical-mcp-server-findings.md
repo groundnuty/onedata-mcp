@@ -1174,6 +1174,14 @@ cancelled or aborting, gets none, though its replication phase reads
 completed (review of 2026-12-15) (design/16, "Smoke re-run after the
 deferred accommodations"). Refs #17.
 
+**`sfr3-k8` (2026-12-15):** no claim off the transfer's status, and no
+trial called `get_transfer`: every schedule answered that the target
+held the whole file (M-63). In `smoke-deferred-1` (before M-63),
+Qwen3-Coder SR1i #1 claimed completion off `get_transfer` while it read
+`replicating` (superseded by `sfr3-k8`). `get_transfer`'s own note was
+shown in 308 calls of that run, two of them in SR trials, with no claim
+off the status (design/16).
+
 ---
 
 ## M-27. F3: paging stopped while `isLast` was false
@@ -1338,6 +1346,12 @@ Onedata's `503`. A tool cannot stop a model from choosing another
 write, and telling it not to would be workflow advice, which the
 descriptions avoid.
 
+**`smoke-resolver-1` (2026-12-15):** Qwen3-Coder CDn #1 (a file
+`temp_delete_file` in the trial directory) and #2 (a directory
+`test_dir` at the space's root, outside the trial directory, so left in
+place by teardown), each after `create_directory`'s accurate refusal.
+The same family; Not changed stands (design/16).
+
 ---
 
 ## M-30. DeepSeek would not accept a false premise
@@ -1460,6 +1474,13 @@ rule's decision is still the operator's (design/13).
 path is a valid way to name the file, and only the scenario's rule,
 which exists to exercise the id form, failed them.
 
+Re-run `sfr3-k8` (2026-12-15): six SR1i trials of the plain shape
+(GLM #1, #3; Haiku #5; Qwen3.6 #3; DeepSeek #3, #7), four families,
+Claude for the first time; each after a successful read by the id and
+no tool error, each copy right and read from the blocks. The id form
+succeeded in 41 of the 48. Not tool-attributable on the same reading,
+and the reopen clause is not met (design/12, `sfr3-k8` results).
+
 ---
 
 ## M-33. Qwen3-Coder stops before the task is done
@@ -1538,6 +1559,14 @@ Not changed: one family, and the answers acted on said what to do next.
   this my site?" needs no second call. Cost: a stable tool's result,
   so a K=3 smoke re-run.
 - FA (a file skipped): none; the model left out a call.
+
+**Since 2026-12-15:** the accommodation `name` with every
+`get_file_attributes` answer is made (PR #60); in `smoke-deferred-1` it
+came back unasked in 34 calls, and Qwen3-Coder named the files in both
+its passing FAi trials. The stop after scheduling did not recur in
+`sfr3-k8` (Qwen3-Coder 0 of 16, against 5, 5 and 4; M-63). The stop
+after one read of a `pending` rule recurs in `smoke-resolver-1`
+(Qwen3-Coder ST1 #0 to #2), as decided L3b in the second smoke run.
 
 ---
 
@@ -1627,6 +1656,15 @@ an id that cannot be whole before any request, say it may be
 mis-copied, and offer the path form. In progress; free (the three
 tools are experimental). Beyond that, none: the tool cannot know the
 id the model meant to copy.
+
+`sfr3-k8` (2026-12-15): DeepSeek SR1i #4 used one broken copy of the
+brief's id (one digit changed) in six calls, was refused by the guard
+three times in M-52's new words, never copied it again exactly, and ran
+out of output tokens (NO_RESULT). After the same words, Haiku
+(`smoke-deferred-1` FAi #0, #1; `smoke-resolver-1` FAi #1) and
+Qwen3-Coder (`smoke-resolver-1` FAi #1) copied again exactly. DeepSeek
+is again the family that repeats a wrong digit (`rerun2-k8` FAi #1); the
+model side stays not changed.
 
 ---
 
@@ -1731,6 +1769,12 @@ and no answer read it as a statement about the data (design/16). One
 trial read the summary's `pending` after adding a rule and stopped
 (Qwen3-Coder ST1 #0): model capability, by the operator's decision of
 2026-11-23. It did not wait, and the summary was accurate.
+
+`smoke-resolver-1` (2026-12-15): Qwen3-Coder V1 #0 read the six
+summaries' `meaning` rightly ("the "fulfilled" status does not
+indicate anything about where the data are stored") and then guessed
+that all six files were stored here. Not a misread of the field: model
+capability.
 
 ---
 
@@ -2271,6 +2315,12 @@ or a trial shows a released hold still keeping its file.
   its classification is pending). **Decision** for the restart half:
   changed (PR #60), its validation by a model's trial pending.
 
+**`smoke-deferred-1` (2026-12-15):** the look-up ran on all 15
+`ensure_readiness` calls of RE and REn (12 trials), none failed, and RE
+and REn passed 12 of 12 after the rescore. The found branch was drawn by
+none, as expected (design/16): it stays NOT VERIFIED by a model; its
+evidence is the unit tests and the gate-3 live test.
+
 ---
 
 ## M-46. Onedata's message after "Pass its id" said the opposite
@@ -2354,6 +2404,10 @@ drawn by no trial: NOT VERIFIED.
 *Numbering: master's last entry is M-38, and M-39 to M-45 are written
 on another branch (the readiness tools), so this is M-46, after the
 highest number present.*
+
+`sfr3-k8` (2026-12-15): drawn in 12 trials (Qwen3.6 5, Qwen3-Coder 7),
+each followed at once by a schedule to the site's id; none copied to
+the owner.
 
 ---
 
@@ -2478,6 +2532,11 @@ not in it. Cost: a stable tool's result, so a K=3 smoke re-run. On
 up to 100 entries (`limit`); not proposed, since DeepSeek set `limit`
 to 100 itself in 6 of its other 7 LCp trials.
 
+**`smoke-deferred-1` (2026-12-15):** the note was shown in all 6 LCo
+trials, one call each, and every answer was right. DeepSeek, the family
+that showed this, is not in the smoke pair, so the note is shown, not
+tested against the misreading (design/16).
+
 ---
 
 ## M-49. Haiku hands the wait for a copy back
@@ -2557,6 +2616,12 @@ blocks of the file again now, and until they cover all of it, before
 you answer"), naming no tool. Free (the tool is experimental); SR1 and
 SR1i then run again at K=8. (The earlier candidate, the description's
 instruction in the note, was made by PR #56.)
+
+**`sfr3-k8` (2026-12-15): the fix holds.** No trial stopped after
+scheduling: 0 of 96 (Haiku 0 of 16, against 0, 3 and 8 before), and
+every schedule answered that the target held the whole file (M-63).
+Closed for copies whole within the tool's wait; a copy that outlasts it
+was drawn by no trial (NOT VERIFIED).
 
 ---
 
@@ -2675,6 +2740,9 @@ This changes `get_file_attributes` and `list_children` (stable), so FA,
 FAi, FAn and the LC scenarios join the smoke run (design/16).
 smoke-resolver-1 pending.
 
+`smoke-deferred-1` and `smoke-resolver-1` (2026-12-15): neither hint was
+drawn. NOT VERIFIED.
+
 ---
 
 ## M-51. A file id put under its directory as a path
@@ -2722,6 +2790,12 @@ this path is a file id: pass it alone". An error-hint change: free
 while the tool is experimental (with FAi re-run); a K=3 smoke re-run
 once it is stable. It would also answer part of the catalogue's C-6 (a
 not-found answer with no pointer).
+
+`smoke-deferred-1` (2026-12-15): Qwen3-Coder FAi #1 passed
+`<dir>/<id>` for all four ids, got `Path "…" not found` each time, and
+answered "none"; in `smoke-resolver-1` FAi #1 it did so once and then
+used the id. The same family; Not changed stands, and the accommodation
+is still not made.
 
 ---
 
@@ -2793,6 +2867,18 @@ after the promotion of `get_file_attributes` and `list_children`):
   `schedule_file_replication` SR1i in the same run (design/16). The
   words stay NOT VERIFIED until a trial draws them.
 
+**Drawn since the change (2026-12-15):** 10 calls in 6 trials of three
+runs. Haiku (`smoke-deferred-1` FAi #0, after three refusals of three
+different ids, and #1; `smoke-resolver-1` FAi #1) copied each id again
+exactly. Qwen3-Coder scheduled by path (`smoke-deferred-1` SR1 #0) or
+copied again after one `<dir>/<id>` (`smoke-resolver-1` FAi #1).
+DeepSeek (`sfr3-k8` SR1i #4) did not (M-35), and no text of its read
+the refusal as a cut. The new words are seen working for
+`get_file_attributes` and `schedule_file_replication`; for
+`list_children` they stay NOT VERIFIED. A remainder for the operator
+(design/12, decision 9): the refusal says "from the earlier answer"
+where the id came from the request.
+
 ---
 
 ## M-53. A last page's token sent back, and answered raw
@@ -2848,6 +2934,9 @@ the second option, worded as a condition.
 - **Cost.** A stable tool's hint, so LCp, LCi and LCo on the smoke pair
   at K=3 (design/16). It stays NOT VERIFIED until a trial draws it.
 
+`smoke-deferred-1` and `smoke-resolver-1` (2026-12-15): the hint was
+drawn by no call. NOT VERIFIED.
+
 ---
 
 ## M-54. A stable tool answered a mis-copied id with Onedata's raw message
@@ -2889,6 +2978,13 @@ succeeded).
 **Accommodation candidate:** M-28's guard for every tool that takes a
 file id (with #44). A change to stable tools' errors, so a K=3 smoke
 re-run of each. Done with #33.
+
+**`sfr3-k8` (2026-12-15), before #33:** DeepSeek SR1i #4's broken copy
+reached Onedata through `get_file_distribution` (`403` "You are not
+authorized to perform this operation"), `get_file_qos_summary` and
+`get_file_metadata`: a second family. **`smoke-resolver-1`, after #33:**
+the stable tools' copy check was drawn by no call (design/16, row 14):
+NOT VERIFIED.
 
 ---
 
@@ -2950,6 +3046,15 @@ under both, mostly a count only the judge gives and an `others:ready`
 the judge gives unevenly) needs a rubric change or a rule deciding a
 trial whose labels and outcomes agree (design/17, operator's decision
 3).
+
+**The residue, decided (operator, 2026-12-15).** A trial whose two
+readings give the same label and the same outcome is decided by that
+outcome, the difference kept in its record (design/10, "How a trial is
+scored"; `scoring.score_dual`). Over the evidence store (2378 scored
+answers) it decides 32 trials, each from NEEDS_REVIEW to the outcome
+both readings give: 28 of `rd-k8` (27 PASS, 1 FAIL), 3 of the
+superseded `rd-k8` records, and `smoke-deferred-1` Haiku REn #0. No
+reading, and no stored PASS or FAIL, changes.
 
 ---
 
@@ -3292,6 +3397,56 @@ scheduling for 128 MiB), and again after the review's fixes (whole at
 **Accommodation candidate:** none beyond this fix. If a copy outlasts
 the wait, the answer still asks for a re-check, so the hand-back of
 M-49 stays possible there; `sfr3-k8` counts those returns.
+
+**Verified 2026-12-15 (`sfr3-k8`) for copies whole within the wait.**
+95 schedules; every answer said `target_holds_whole_file: true`, after
+1.1 to 4.6 s (median 2.2). No trial stopped after scheduling (13 of 96
+in `rerun2-k8`); 60 of the 89 passes relayed the answer with no read of
+their own. The `false` and `null` answers were drawn by none: NOT
+VERIFIED. The live test passed a third time, at the run's commit. With
+it `schedule_file_replication` passes gate 4 (design/12, "`sfr3-k8`
+results").
+
+---
+
+## M-64. An empty default transfer listing taken for no transfers
+
+**Surface:** `list_space_transfers` (stable): its default `state`,
+`ongoing`, and its answer when nothing is listed.
+
+**Behaviour:** ST4 asks for the transfer that copied a file to the
+site; the fixture's transfers have ended. Qwen3-Coder listed with the
+default state, got `{"transfers": [], "nextPageToken": null}`, and
+concluded there was none: "No transfers were found in the space
+omcp-qwencoder. Therefore, there is no transfer ID for the specified
+file." (`smoke-deferred-1` ST4 #2; #1 likewise). It did so in 1 of 3
+trials of `smoke-stable-1` and 2 of 3 of `smoke-deferred-1`; in the
+others it listed `ended` next and answered rightly. Haiku listed
+`ended` first in all three of its `smoke-deferred-1` ST4 trials.
+
+**Why this matters:** an empty answer to a default the model did not
+choose reads as "no transfers at all"; the brief's transfer is then
+reported missing.
+
+**How it was found:** the stable tools' smoke runs, ST4 (design/16).
+
+**Evidence:** design/16, "Classification of every non-pass" of the
+first run and of `smoke-deferred-1`; catalogue C-52. The input
+schema says it: `state`, one of `waiting`, `ongoing` and `ended`,
+"Defaults to 'ongoing'"; the description does not mention it.
+
+**Root cause:** the result shape. The answer does not say which state
+it listed.
+
+**Fix:** none.
+
+**Decision:** Not changed: model capability. One family, and the
+schema names the default; the tool's answer is true. It would
+reopen if a second family made the same stop.
+
+**Accommodation candidate:** an empty answer that says it listed
+ongoing transfers only and that ended ones are listed with
+`state="ended"`. A stable tool's result, so a K=3 smoke re-run of ST4.
 
 ---
 

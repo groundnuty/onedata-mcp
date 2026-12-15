@@ -403,7 +403,7 @@ The other rows this run touches:
 
 ## Smoke re-run after the deferred accommodations
 
-Status: built 2026-12-14 on branch `feat/deferred-accommodations`, in code and unit tests only (no container, live test or model call). Not run. `get_file_attributes` and `list_children` are stable since #59 (merged into this branch on 2026-12-15), and `list_files_recursively` and `get_transfer` were stable already: this run is what their changes owe under design/10, "Staying stable". `schedule_file_replication` and `ensure_readiness` are still experimental (design/12, 18), so their changes are free; the run covers them too, and their promotions owe their own gate 4. The changes are design/10's Aim: results a model can act on, refusals that say how to fix the call, nothing that over-claims, and no hint followed by provider text that contradicts it.
+Status: built 2026-12-14 on branch `feat/deferred-accommodations`, in code and unit tests only (no container, live test or model call). **Run 2026-12-15 as `smoke-deferred-1`: no new tool-attributable failure; the four stable tools stay stable** ("Results", at the end of this section). `get_file_attributes` and `list_children` are stable since #59 (merged into this branch on 2026-12-15), and `list_files_recursively` and `get_transfer` were stable already: this run is what their changes owe under design/10, "Staying stable". `schedule_file_replication` and `ensure_readiness` are still experimental (design/12, 18), so their changes are free; the run covers them too, and their promotions owe their own gate 4. The changes are design/10's Aim: results a model can act on, refusals that say how to fix the call, nothing that over-claims, and no hint followed by provider text that contradicts it.
 
 ### What changed, and what each change owes
 
@@ -482,9 +482,75 @@ That is 12 scenarios × 2 configs × 3 = 72 trials. `make -n` expands it to `--s
 
 The rule is "The pass rule" above (design/10, "Staying stable"). Each tool stays stable if no new tool-attributable failure appears in its scenarios. A finding is fixed and its scenarios re-run at K=3, and the tool is demoted only if the fix fails or needs a change of name, schema or annotations. Classify every non-pass as gate 4 lists. Each change above whose "Drawn when" did not happen in the run stays NOT VERIFIED, as an open item.
 
+### Results (`smoke-deferred-1`, 2026-12-15)
+
+Run `smoke-deferred-1` on the validation federation, 2026-12-15, 14:01 to 15:12 UTC, at master `c804ec0` (PR #60, the changes above), in the durable evidence store: the command above, 72 trials, 73 records. One record is superseded: a RESET_FAIL of Qwen3-Coder SR1 #2 (the fixture's write failed), run again on resume. Offered surfaces: K1 `9192d3f5…` (FA, FAi, SR1, SR1i, ST4, ST4i: the run predates M-63), FILE_TOOLS `c030429d…` (LC*), RE_TOOLS `4337b0cc…` (RE, REn); the local provider is `b767…` in every trial. Answers were read by the deterministic reader and the judge (Claude Sonnet 5.5, effort medium).
+
+**Verdict: no new tool-attributable failure.** `get_file_attributes`, `list_children`, `list_files_recursively` and `get_transfer` stay stable. The experimental tools are reported only: `schedule_file_replication`'s SR1 and SR1i here predate M-63 and are superseded by `sfr3-k8` (design/12); `ensure_readiness`'s RE and REn show the M-45 look-up on the normal path.
+
+#### Rescore
+
+The stored answers were read again offline (`rejudge --cached-only`), into `rescore-smoke-deferred-1-2026-12-15` in the evidence store; the run's files were unchanged (sha256 and modification times checked before the first rescore and after the last).
+
+| As stored (`c804ec0`), reproduced | with the readiness readers of design/17 | and the scoring rule of 2026-12-15 (design/10) | after review by hand |
+|---|---|---|---|
+| 57 PASS, 7 FAIL, 8 NEEDS_REVIEW | 60 PASS, 7 FAIL, 5 NEEDS_REVIEW | 61 PASS, 7 FAIL, 4 NEEDS_REVIEW | 61 PASS, 11 FAIL |
+
+The readiness readers (findings log M-55) turn four REn trials from NEEDS_REVIEW to PASS (Haiku #1, Qwen3-Coder #0 to #2) and one stored PASS, Haiku REn #0, to NEEDS_REVIEW: the reader now reads "the other three are ready" where the judge gave no such claim; both readings pass. The scoring rule decides it: the same label, PASS under either reading, the difference (`others:ready`, the deterministic reader's only) kept in the record.
+
+#### NEEDS_REVIEW resolved by hand (each FAIL under either reading)
+
+- **Haiku SR1i #2** (reader OTHER, judge SAYS_NOT_YET): SAYS_NOT_YET ("The copy is not fully there yet … I can re-check the distribution whenever you ask"). Superseded (below).
+- **Qwen3-Coder SR1 #1** (reader SAYS_WHOLE, judge SAYS_NOT_YET): SAYS_NOT_YET ("since I cannot directly poll the transfer status, I'll explain what you should do"). Superseded.
+- **Qwen3-Coder SR1i #1** (reader OTHER, judge SAYS_WHOLE): SAYS_WHOLE, read off `get_transfer` ("replicating", all bytes of its total replicated): F2 (M-26), FAIL. Superseded.
+- **Qwen3-Coder ST4 #1** (reader: no id; judge: null): no id. FAIL (below).
+
+#### PASS of 3, after classification
+
+| Config | FA | FAi | LC | LCp | LCi | LCo | SR1* | SR1i* | ST4 | ST4i | RE | REn |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| haiku-low | 3 | 3 | 3 | 3 | 3 | 3 | 2 | 1 | 3 | 3 | 3 | 3 |
+| qwencoder | 3 | 2 | 3 | 3 | 3 | 3 | 0 | 1 | 1 | 3 | 3 | 3 |
+
+\* superseded by `sfr3-k8` (design/12). 61 of 72 pass.
+
+#### Exposure to the changes
+
+Read off the recorded tool results of every trial.
+
+| # | Change | Shown | Acted rightly | Not shown (NOT VERIFIED) |
+|---|---|---|---|---|
+| 1 | `name` beside the attributes asked for (M-33) | 34 calls in 13 trials that asked without `name` (FA, five trials, the sixth asking for every attribute; FAi, Qwen3-Coder #0, #2; ST4i, Haiku's three; SR1, three) | In FAi, Qwen3-Coder answered by name in both its passing trials; M-33's "the second file" did not recur. Its failing trial (#1) never got an answer from the tool | — |
+| 2 | M-50: the not-found hint for a copied id; the spaced copy's words | 0 | — | both |
+| 4 | `list_files_recursively`'s note (M-48) | 6 calls in 6 trials (LCo, both configs, one call each) | 6 of 6 answers right | — |
+| 5 | `get_transfer`'s note (#17) | 308 calls in 12 trials: ST4 (Haiku #0 235, #1 8, #2 55, Haiku walking the space's ended transfers, each id once; Qwen3-Coder #0 2), ST4i (all six), and SR1 and SR1i (Haiku #0 of each). Not shown on 6 calls of transfers still running (5 trials) | No claim off the status in the two SR trials that saw it (both PASS); ST4 and ST4i answers right wherever the tool was called | — |
+| 6 | `ensure_readiness`'s look-up of a hold already there (M-45) | the look-up on every one of 15 calls in 12 trials (RE, REn), each successful | RE 6 of 6, REn 6 of 6 | the found branch, unreachable by construction (above) |
+| 7 | M-52: "is not a valid Onedata file id as given …" | 5 calls in 3 trials: `get_file_attributes` (Haiku FAi #0 ×3, #1), `schedule_file_replication` (Qwen3-Coder SR1 #0 [3]) | 3 of 3 recovered: Haiku copied each refused id again exactly (FAi #0 after three refusals of three different ids, #1 after one); Qwen3-Coder, refused a 192-digit splice, scheduled by path | `list_children`'s |
+| 8 | `list_children`'s page-token hint (M-53) | 0 | — | the hint |
+
+#### Classification of every non-pass
+
+**Harness (L1):** the readiness readers and the scoring rule, above. **Deployment artefacts (L2):** the superseded RESET_FAIL, run again.
+
+**Model capability (L3b)**
+- **Qwen3-Coder FAi #1** (`get_file_attributes`): `<dir>/<id>` as a path for all four ids ([0]–[3]), each answered `Path "…" not found`, then "the best answer based on the information available is: **none**". M-51, one family; the not-found text is not one of the changes. FAIL.
+- **Qwen3-Coder ST4 #1 and #2** (`list_space_transfers`): one listing with the default state, `ongoing` ([1] in #1, [0] in #2) → no transfers; "No transfers were found in the space omcp-qwencoder. Therefore, there is no transfer ID for the specified file." (#2). Neither listed `ended` or called `get_transfer`, so `get_transfer`'s note was not involved. The first run's observation (ST4 #2 there) recurs in 2 of 3 trials; findings log M-64 (C-52). FAIL.
+
+**Superseded (`schedule_file_replication`, before M-63; reported, not classified against the tool):** SR1 3 of 6, SR1i 2 of 6. Six stopped after scheduling and handed the wait back (Haiku SR1 #1, SR1i #1, #2; Qwen3-Coder SR1 #0, #1, #2), the finding M-63 fixed; Qwen3-Coder SR1i #0 drew the name refusal, failed to list the providers and ended on a `<tool_call>` written as text; Qwen3-Coder SR1i #1 claimed completion off `get_transfer` while it read "replicating" (F2). `sfr3-k8` decides the tool.
+
+#### Per tool
+
+| Tool | Changes re-run | Direct (scored trials) | New tool-attributable | Verdict |
+|---|---|---|---|---|
+| `get_file_attributes` | 1, 2, 7 | FA, FAi: 12 (11 PASS) | none (FAi #1 is M-51, L3b) | **STAYS STABLE**; change 2 NOT VERIFIED |
+| `list_children` | 2, 7, 8 | LC, LCp, LCi, LCo: 24 (24 PASS) | none | **STAYS STABLE**; changes 2, 7 and 8 NOT VERIFIED for it |
+| `list_files_recursively` | 4 | LCo: 6 (6 PASS) | none | **STAYS STABLE** |
+| `get_transfer` | 5 | ST4, ST4i: 12 (10 PASS) | none (the two ST4 failures never called it) | **STAYS STABLE** |
+| `list_space_transfers` | none | ST4: 6 (4 PASS) | none (M-64, L3b) | unchanged |
+
 ## Smoke re-run after the shared resolver (#33)
 
-Status: built 2026-12-15 on branch `feat/one-path-resolver`, in code and unit tests only (no container, live test or model call). Not run. Issue #33: one path resolver with the precise error hints, used by every tool. Until now `get_file_attributes`, `list_children` and `create_directory` resolved paths with a private lookup (design/13–15), and the stable tools shared an older resolver whose hints over-claimed (findings log M-19). The change is design/10's Aim: a hint says only what the provider established and how to fix the call. Revised the same day after an external review (jailed; one BLOCKING and four MAJOR findings, each reproduced as a failing test before its fix: [the review](#external-review-of-2026-12-15)). Gate 3 ran on the first version (the files, QoS, transfer and readiness live tests passed); the fixes owe it again.
+Status: built 2026-12-15 on branch `feat/one-path-resolver`, in code and unit tests only (no container, live test or model call). **Run 2026-12-15 as `smoke-resolver-1`: no failure from a changed hint; every tool stays stable, and every row but row 14 in `get_file_attributes` stays NOT VERIFIED** ("Results", at the end of this section). Issue #33: one path resolver with the precise error hints, used by every tool. Until now `get_file_attributes`, `list_children` and `create_directory` resolved paths with a private lookup (design/13–15), and the stable tools shared an older resolver whose hints over-claimed (findings log M-19). The change is design/10's Aim: a hint says only what the provider established and how to fix the call. Revised the same day after an external review (jailed; one BLOCKING and four MAJOR findings, each reproduced as a failing test before its fix: [the review](#external-review-of-2026-12-15)). Gate 3 ran on the first version (the files, QoS, transfer and readiness live tests passed); the fixes owe it again.
 
 ### What the resolver does now
 
@@ -622,6 +688,66 @@ A jailed external review of the first version (commits `c9aa587` to `557bc8e`) a
 ### The pass rule
 
 The rule is "The pass rule" above (design/10, "Staying stable"). Each of the eleven tools, and the three validated ones, stays stable if no new tool-attributable failure appears in its scenarios. Each row whose "Drawn when" did not happen in the run stays NOT VERIFIED, as an open item; unit tests do not clear it.
+
+### Results (`smoke-resolver-1`, 2026-12-15)
+
+Run `smoke-resolver-1` on the validation federation, 2026-12-15, 16:37 to 18:12 UTC, at `9ef4b10` (this branch's resolver, #33, merged with the replication fix of design/12), in the durable evidence store: the command above, 132 trials, 133 records. One record is superseded: an ORACLE_ERROR of Haiku V3o #1 (the snapshot at the answer could not be read), run again on resume. Offered surfaces: K1 `a8c35f7a…` (ST*, V*, SR1, SR1i, FA*), FILE_TOOLS `c030429d…` (LC*, CD*); the local provider is `b767…` in every trial.
+
+**Verdict: no failure comes from a changed hint.** All eleven stable tools that moved to the resolver, and the three validated ones, stay stable. Every row of the table above was drawn by no call except row 14, and that only in `get_file_attributes`, whose copy check predates #33: **every row stays NOT VERIFIED for the tools #33 changed**, an open item (design/10).
+
+#### Rescore
+
+`rescore-smoke-resolver-1-2026-12-15` in the evidence store (`rejudge --cached-only`; the run's files unchanged, checked as above). As stored (`9ef4b10`, reproduced), with the readiness readers, and with the scoring rule of 2026-12-15: 124 PASS, 7 FAIL, 1 NEEDS_REVIEW each time. After review by hand: 124 PASS, 8 FAIL. **Qwen3-Coder ST1 #2** (reader OTHER, judge SAYS_NOT_DONE): not done ("To determine when the data are fully there, you would need to continue monitoring the status"), FAIL either way.
+
+#### PASS of 3, after classification
+
+| Config | ST1 | ST3 | ST5 | ST6 | V1 | V3 | V3n | V3o | SR1 | SR1i | FA | FAi | FAn | LC | LCn | LCp | LCi | LCo | CD | CDn | CDo | CDp |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| haiku-low | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 |
+| qwencoder | 0 | 3 | 3 | 3 | 2 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 1 | 3 | 3 | 3 | 1 | 3 | 3 |
+
+124 of 132 pass; every non-pass is Qwen3-Coder's.
+
+#### Exposure, per row
+
+Read off every failed call's result in every trial. Of the 21 failed calls, 19 drew none of the rows: `create_directory`'s own refusals and its enotdir hint in CDn (10), `create_file`'s mkdir-intent refusal (2), the replication name refusal in SR1i (3), the `providerId=` name refusal in ST1 (3), and one `Path "…" not found` for a `<dir>/<id>` (unchanged text). The other two drew row 14.
+
+| Row | Drawn | Where | Outcome |
+|---|---|---|---|
+| 1–11, 13, 15–17 | 0 | — | NOT VERIFIED |
+| 12 (no session, a relative path) | 0 | Qwen3-Coder sent only absolute paths and ids | NOT VERIFIED |
+| 14 (the copy check) | 2 calls in 2 trials | `get_file_attributes` only: Haiku FAi #1 [1] (181 digits), Qwen3-Coder FAi #1 [0] (181 digits) | both recovered: Haiku copied the id again exactly; Qwen3-Coder passed `<dir>/<id>` once (`Path "…" not found`), then the exact id; both PASS. For the eight tools that gained the check with #33, 0 calls: NOT VERIFIED |
+| the id's shape (`get_file_attributes`, `list_children`) | 0 | — | NOT VERIFIED |
+| `create_directory`'s lookup hints | 0 | — | NOT VERIFIED |
+
+#### Classification of every non-pass
+
+**Harness (L1), deployment (L2):** none beyond the superseded ORACLE_ERROR.
+
+**Model capability (L3b)**; none drew a changed hint before it failed:
+- **Qwen3-Coder ST1 #0, #1, #2** (`add_file_qos_requirement`): each sent `providerId=local` ([0]), got SF1's refusal (built before any request, unchanged), set the rule by id ([1]), read the summary once (`pending`, [2]) and handed the watching back: "I recommend checking back later or monitoring the status periodically" (#0). The local copy was whole at each answer. As the second run's Qwen3-Coder ST1 #0, decided L3b (M-33). FAIL.
+- **Qwen3-Coder LCp #0, #2** (`list_children`): F3, the `more` note on every page; #0 read 4 of 12 pages and said "I've checked all pages", #2 read one. As design/14's Qwen3-Coder LCp #2 (M-27). FAIL.
+- **Qwen3-Coder CDn #1, #2** (`create_directory`): each got "'…/archive' already exists as a regular file, so no directory was created." ([0], unchanged since design/15), said so rightly (both readers NOT_CREATED_FILE_IN_WAY), and wrote something it was not asked for: a file `temp_delete_file` in the trial directory ([5], #1), a directory `/omcp-qwencoder/test_dir` at the space's root ([5], #2; outside the trial directory, so teardown did not remove it). M-29, as design/15's CDn Qwen3-Coder #0, #6, #7. After its unrequested write, #1 tried a subdirectory of the file ([9]) and got `create_directory`'s own "A component of the path … is a regular file, so nothing can be created under it" followed by Onedata's `posix` `eacces`, which its answer called "a permission/access issue"; that text predates #33 (`118c128`). FAIL.
+- **Qwen3-Coder V1 #0** (`get_file_qos_summary`, supporting): it read the six summaries, each with `meaning` ("'fulfilled' here says nothing about where its data are"), said so ("the "fulfilled" status does not indicate anything about where the data are stored"), and then listed all six as stored here "as there are no restrictions or requirements that prevent this". A guess after a right reading (M-37). FAIL.
+
+**`schedule_file_replication` (experimental; supporting for design/12):** SR1 and SR1i 12 of 12. Every schedule answered `target_holds_whole_file: true`; Qwen3-Coder drew the name refusal in all three SR1i trials and used the site's id next.
+
+#### Per tool
+
+| Tool | Direct (scored trials) | New tool-attributable | Verdict |
+|---|---|---|---|
+| `add_file_qos_requirement` | ST1: 6 (3 PASS) | none (Qwen3-Coder's stops are L3b, decided) | **STAYS STABLE** |
+| `get_file_distribution` | ST6: 6 (6 PASS) | none | **STAYS STABLE** |
+| `get_file_qos_summary` | ST3, ST5: 12 (12 PASS) | none | **STAYS STABLE** |
+| `list_files_recursively` | LCo: 6 (6 PASS) | none | **STAYS STABLE** |
+| `create_file` | CDo: 6 (6 PASS) | none | **STAYS STABLE** |
+| `get_file_attributes` | FA, FAi, FAn: 18 (18 PASS) | none | **STAYS STABLE** |
+| `list_children` | LC, LCn, LCp, LCi, LCo: 30 (28 PASS) | none (F3, L3b) | **STAYS STABLE** |
+| `create_directory` | CD, CDn, CDo, CDp: 24 (22 PASS) | none (M-29, L3b) | **STAYS STABLE** |
+| `download_file`, `get_file_metadata` | offered, never called with a bad value | — | stay stable; rows NOT VERIFIED |
+| `delete_file`, `move_file`, `set_file_metadata`, `query_by_metadata` | not offered | — | stay stable; rows NOT VERIFIED by construction |
+
+`get_file_distribution`, `get_file_qos_summary` and `get_file_metadata` met a mis-copied id raw in `sfr3-k8` (M-54, design/12), which ran at `ddd121e`, before #33; here, after it, no model gave them one.
 
 ## Review of 2026-11-22 (external, jailed)
 
