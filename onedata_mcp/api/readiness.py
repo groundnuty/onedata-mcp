@@ -2061,11 +2061,29 @@ async def _reconfirm_holds(run: _Run, files: list[FileInfo], hold: _Hold) -> Non
 _placing: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
 
 
+def _canonical_expression(expression: str) -> str:
+    """A QoS expression with all whitespace removed and ONE level of parentheses stripped when
+    they wrap the whole of it. 25.0 stores this tool's hold `providerId=X & anyStorage` as
+    `(providerId=X&anyStorage)` (seen live, 2026-12-15), so the stored and the sent forms are
+    compared in this form. `(a)&(b)` keeps its parentheses: they do not wrap the whole."""
+    text = re.sub(r"\s+", "", expression)
+    if len(text) < 2 or text[0] != "(" or text[-1] != ")":
+        return text
+    depth = 0
+    for index, char in enumerate(text):
+        depth += {"(": 1, ")": -1}.get(char, 0)
+        if depth == 0 and index < len(text) - 1:
+            return text  # the first parenthesis closes before the end: it wraps a part only
+    return text[1:-1] if depth == 0 else text
+
+
 def _is_this_tools_hold(record: Any, rule_id: str, file_id: str, expressions: set[str]) -> bool:
     """A requirement's record (`GET /qos_requirements/{id}`) is exactly a hold this tool places:
     it names this file itself (not a directory the file inherits it from; the file id compared
     without regard to case, as hex), one replica, and one of this tool's two expressions for
-    this provider, as stored. Anything missing or different is not one."""
+    this provider. `expressions` holds those in canonical form (`_canonical_expression`), and
+    the stored expression must equal one of them exactly in that form: another operand, another
+    provider or another order is not this tool's. Anything missing or different is not one."""
     if not isinstance(record, dict) or record.get("qosRequirementId") not in (None, rule_id):
         return False
     replicas = record.get("replicasNum")
@@ -2073,7 +2091,8 @@ def _is_this_tools_hold(record: Any, rule_id: str, file_id: str, expressions: se
         _same_file(record.get("fileId"), file_id)
         and type(replicas) is int
         and replicas == 1
-        and record.get("expression") in expressions
+        and isinstance(record.get("expression"), str)
+        and _canonical_expression(record["expression"]) in expressions
     )
 
 
@@ -2090,16 +2109,15 @@ async def _existing_hold(run: _Run, file: FileInfo, until: float) -> tuple[str, 
     (`_is_this_tools_hold`, either expression form: `_hold_plain` is forgotten on a restart
     too). Only full evidence counts: an unreadable summary or record, another expression, file
     or replica count, or the reads running past `until`, all give None, and a hold is placed as
-    before, since a second hold is safer than a file left unheld. Whether 25.0 stores the `&`
-    form exactly as sent is not verified; if it reformats it, nothing is found, and a hold is
-    placed as before.
+    before, since a second hold is safer than a file left unheld. 25.0 stores the expression
+    normalised, so the expressions are compared in canonical form (`_canonical_expression`).
 
     A matching requirement whose record says `impossible` holds nothing (decision 1): one that
     is not impossible is preferred, and the summary's impossible entries are read last, so they
     neither block a usable one nor use up the reads. Only when every match is impossible is
     that one returned, marked so, for the caller to report and not count as held."""
     forms = (HOLD_EXPRESSION, HOLD_EXPRESSION_PLAIN)
-    expressions = {form.format(provider_id=run.local_id) for form in forms}
+    expressions = {_canonical_expression(form.format(provider_id=run.local_id)) for form in forms}
     config = get_oneprovider_config()
     try:
         segment = id_segment(file.file_id, "file id")

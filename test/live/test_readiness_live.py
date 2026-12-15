@@ -177,9 +177,9 @@ async def test_after_a_restart_the_hold_already_there_is_found_not_placed_again(
     space: str, probe_file: tuple[str, str]
 ) -> None:
     """M-45 (gate 3): a server that forgot its holds finds the one on the file and places no
-    second one. TODO(first live run): the expression as 25.0 stores it, printed below. If 25.0
-    reformats `providerId=<id> & anyStorage`, nothing is found, a second hold is placed (as
-    before the change), and this test fails: the look-up would then need the stored form."""
+    second one. The expression as 25.0 stores it is printed below. The first live run
+    (2026-12-15) showed it normalised, `(providerId=<id>&anyStorage)`, and a second hold placed;
+    the look-up now compares expressions in canonical form (Onedata-side finding 27)."""
     name, path = probe_file
     extent = [{"dataset": space, "files": [name]}]
     first = await readiness.ensure_readiness(extent, 60)

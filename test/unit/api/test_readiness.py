@@ -377,7 +377,7 @@ class Fed:
             json={
                 "qosRequirementId": qid,
                 "fileId": rule["fileId"],
-                "expression": rule["expression"],
+                "expression": as_stored(rule["expression"]),
                 "replicasNum": rule["replicasNum"],
                 "status": rule["status"],
             },
@@ -409,6 +409,14 @@ class Fed:
 
     def rule_bodies(self) -> list[dict]:
         return [{k: v for k, v in r.items() if k != "status"} for r in self.rules.values()]
+
+
+def as_stored(expression: str) -> str:
+    """A QoS expression as 25.0 answers it in a requirement's record (seen live, 2026-12-15):
+    `providerId=X & anyStorage` comes back as `(providerId=X&anyStorage)`, without spaces and
+    in parentheses; a single operand (`anyStorage`) comes back as it was sent (M-25)."""
+    text = re.sub(r"\s+", "", expression)
+    return f"({text})" if re.search(r"[&|\\]", text) else text
 
 
 @pytest.fixture(autouse=True)
@@ -1467,7 +1475,8 @@ def rule_record(fed: Fed, qid: str) -> httpx.Response:
         200,
         json={
             "qosRequirementId": qid,
-            **{k: rule[k] for k in ("fileId", "expression", "replicasNum", "status")},
+            **{k: rule[k] for k in ("fileId", "replicasNum", "status")},
+            "expression": as_stored(rule["expression"]),
         },
     )
 
@@ -1546,7 +1555,8 @@ async def test_ensure_finds_an_identical_hold_in_either_form(fed: Fed, expressio
         (f"providerId={OWNER} & anyStorage", 1),
         (HOLD, 2),  # another replica count
         (f"{HOLD} | providerId={OWNER}", 1),
-        (f"providerId={LOCAL}  &  anyStorage", 1),  # not the exact expression
+        (f"anyStorage & providerId={LOCAL}", 1),  # its operands in another order
+        (f"providerId={LOCAL} & anyStorage & anyStorage", 1),  # an extra operand
     ],
 )
 async def test_ensure_places_a_hold_beside_a_requirement_that_is_not_exactly_its_own(
@@ -1562,6 +1572,62 @@ async def test_ensure_places_a_hold_beside_a_requirement_that_is_not_exactly_its
     assert placed != other and fed.rules[placed]["expression"] == HOLD
     assert "already_held_by_existing_requirement" not in result["held"]
     assert result["ready"] is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("returned", "found"),
+    [
+        (f"(providerId={LOCAL}&anyStorage)", True),  # as 25.0 stores this tool's hold
+        (f"providerId={LOCAL} & anyStorage", True),  # as this tool sends it
+        (f" ( providerId = {LOCAL} & anyStorage ) ", True),  # whitespace anywhere
+        (f"(providerId={LOCAL})", True),  # the plain form, in parentheses
+        (f"providerId={LOCAL}", True),
+        (f"(providerId={LOCAL}&anyStorage|providerId={OWNER})", False),  # an extra operand
+        (f"(providerId={LOCAL}&anyStorage&type=ssd)", False),
+        (f"(providerId={OWNER}&anyStorage)", False),  # another provider
+        (f"((providerId={LOCAL}&anyStorage))", False),  # only one level of parentheses goes
+        (f"(providerId={LOCAL})&(anyStorage)", False),  # parentheses that do not wrap it all
+        (f"(anyStorage&providerId={LOCAL})", False),  # another order: not the exact form
+        ("(anyStorage)", False),
+    ],
+)
+async def test_ensure_compares_the_stored_expression_in_its_canonical_form(
+    fed: Fed, returned: str, found: bool
+) -> None:
+    """25.0 stores the hold expression normalised (live, 2026-12-15): spaces removed and the
+    whole in parentheses. The look-up compares with all whitespace removed and one level of
+    parentheses around the whole stripped, and takes only an exact match of this tool's own
+    expression for this provider."""
+    a = fed.add("a.nc", 100, local="full", owner="full")
+    existing = fed.add_rule(a.fid, HOLD)
+    fed.qos_get_override = lambda qid: httpx.Response(
+        200, json={**rule_record(fed, qid).json(), "expression": returned}
+    )
+
+    result = await ensure()
+
+    if found:
+        assert result["held"]["existing_qos_requirement_ids"] == [existing], result
+        assert len(fed.rules) == 1
+    else:
+        assert "already_held_by_existing_requirement" not in result["held"]
+        assert len(fed.rules) == 2 and result["held"]["files"] == 1
+
+
+@pytest.mark.parametrize(
+    ("expression", "canonical"),
+    [
+        ("(providerId=p&anyStorage)", "providerId=p&anyStorage"),
+        ("providerId=p & anyStorage", "providerId=p&anyStorage"),
+        ("((providerId=p&anyStorage))", "(providerId=p&anyStorage)"),
+        ("(a)&(b)", "(a)&(b)"),
+        ("(a&b", "(a&b"),
+        ("", ""),
+    ],
+)
+def test_the_canonical_form_of_an_expression(expression: str, canonical: str) -> None:
+    assert readiness._canonical_expression(expression) == canonical
 
 
 @pytest.mark.asyncio
