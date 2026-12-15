@@ -2901,11 +2901,26 @@ run: the reader now reads "3 of the 5 files are complete and readable
 here" as `others:ready`, which the judge gave for that wording
 elsewhere and omitted there.
 
-**Decision:** Fixed (`585829c`). The residue (29 NEEDS_REVIEW, PASS
-under both, mostly a count only the judge gives and an `others:ready`
-the judge gives unevenly) needs a rubric change or a rule deciding a
-trial whose labels and outcomes agree (design/17, operator's decision
-3).
+**External review of the fix** (2026-12-15; design/17, "The reader's
+external review"): Gemini found 7 BLOCKING and 3 MAJOR defects in the
+reader and oracle changes, each first written as a failing case, then
+fixed: a count beside a pointer word ("3 of them") or a place ("at this
+site") is still a claim; a dash between two bare numbers is no range of
+days; an aside with a verb is read, a size is no count, "there are" has
+its subject after the verb, "all" counts; a bare "not ready" is the
+others' only when the subject names them; a denied not-here and the
+idioms "in other words" and "on the other hand" are no claim; a line
+that points back takes only a not-ready list or item above it; a
+leading "While …," ends after its verb. One example did not reproduce
+("3–4 files": no count read before or after). Two readings of the
+store changed, both in this run; the rescore goes to 568/19/37, one
+NEEDS_REVIEW (GLM REn #5) becoming PASS; no stored PASS changed.
+
+**Decision:** Fixed (`585829c`; after its external review, `07a4c29`).
+The residue (28 NEEDS_REVIEW, PASS under both, mostly a count only the
+judge gives and an `others:ready` the judge gives unevenly) needs a
+rubric change or a rule deciding a trial whose labels and outcomes agree
+(design/17, operator's decision 3).
 
 ---
 
@@ -2943,10 +2958,15 @@ claim, is no not-yet of the data. Three FAIL and one NEEDS_REVIEW became
 PASS; one stored PASS (DeepSeek REo #7) became FAIL. In the twelve other
 runs with SR1-family scenarios (786 trials, neither readiness tool
 offered), and in the SR1 and SR1i trials of `smoke-deferred-1`, no
-outcome changed.
+outcome changed. After the reader's external review (design/17): the
+read counts only when `check_readiness` found the file `ready`, an
+`ensure_readiness` call with no record fails closed (UNVERIFIED), and
+only a transfer's or replication's status is cleared, never a not-yet
+of the data, a replica, its bytes or a share; no outcome of this run
+changed with them.
 
-**Decision:** Fixed (`585829c`), for the operator to confirm (design/18,
-operator's decision 2).
+**Decision:** Fixed (`585829c`, `07a4c29`), for the operator to confirm
+(design/18, operator's decision 2).
 
 ---
 
