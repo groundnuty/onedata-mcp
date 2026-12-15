@@ -185,7 +185,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Reported by:** Validation (`rerun-k8`, 2026-11-23).
 - **Root cause class:** error hint; missing guard.
 - **Decision:** Fixed (PR #55); the refusal of an id with a space inside is NOT VERIFIED.
-- **Change:** the CRC-16 check of PR #55 refuses a copy with a changed digit before any request, so it no longer reaches the not-found answer; a value that starts as an id, spaces or punctuation in it, is checked as an id and refused as incomplete, not resolved as a path.
+- **Change:** the CRC-16 check of PR #55 refuses a copy with a changed digit before any request, so it no longer reaches the not-found answer; a value that starts as an id, spaces or punctuation in it, is checked as an id and refused as incomplete, not resolved as a path. Narrowed with #33 (the external review of 2026-12-15): only an id's shape counts (hex digits, at least 30, after surrounding quotes and whitespace and whitespace inside), so ordinary names such as `0000000000000001.dat` are resolved under a root again, and a copy with a hyphen or a non-hex letter inside is read as a name (M-50; smoke-resolver-1 pending).
 - **Evidence:** M-50; design/12 and 13, the re-run. `rerun2-k8`: three full-length copies with one changed digit were refused (DeepSeek FAi #1 twice, GLM LCi #3); GLM copied the id again and passed, DeepSeek answered rightly by path. No model passed an id with a space (design/13, 14).
 - **Effect for agents:** a mis-copy that looks whole is refused like any other, with the two ways to recover.
 

@@ -919,7 +919,14 @@ session on raw (issue #33). Every tool now resolves a path with one
 resolver, `files.get_file_id`, which gives the hints above with the
 tool's own action; design/16, "Smoke re-run after the shared resolver
 (#33)", lists each hint before and after, and which of them no scenario
-can draw (NOT VERIFIED).
+can draw (NOT VERIFIED). An external review of the same day narrowed
+three of them, each reproduced as a failing test first: a caller that
+takes a path or a space only (`create_file`, `create_directory`,
+`move_file`, `query_by_metadata`, the readiness tools) is never told to
+check "the path or id"; a failed path lookup is never said to have
+rejected an id (the three promoted tools' text included); and a lookup
+that fails after `move_file`'s move was accepted says so, and to check
+what exists at both paths before calling again, never "try again".
 
 ---
 
@@ -2585,6 +2592,23 @@ accommodations"). Each hint stays NOT VERIFIED until a trial draws it.
 not-found hint itself, for an exact id that names nothing (a deleted
 file), was unchanged by it; it is reworded on `feat/deferred-accommodations`
 (above).
+
+**Narrowed (issue #33, the external review of 2026-12-15):** PR #55
+took a value for an id by its first characters with all punctuation
+left out, so ordinary names (`00000000000000000000.log`,
+`0000000000000001.dat`, `0000-0000-0000-0001.csv`, a name holding
+`6775696423`) were taken for ids and not resolved under an MCP root.
+Only an id's shape counts now: hex digits only, at least 30 (the
+shortest id the encoder writes), beginning with the header's zeros or
+holding a payload's start, once surrounding whitespace, quotes or
+backticks, a trailing full stop, comma, semicolon or colon, and
+whitespace inside (the spaced copy above) are left out. A hyphen, a dot
+or a non-hex letter inside makes the value a name: a client without
+roots is told that paths start with '/', and under a root it is looked
+up. All 644 ids in the validation runs' evidence still have the shape.
+This changes `get_file_attributes` and `list_children` (stable), so FA,
+FAi, FAn and the LC scenarios join the smoke run (design/16).
+smoke-resolver-1 pending.
 
 ---
 
