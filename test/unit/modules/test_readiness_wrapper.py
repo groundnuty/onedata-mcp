@@ -80,8 +80,9 @@ async def test_descriptions_say_what_the_answer_means_and_advise_nothing_on_the_
     for text in (check, ensure):
         assert "(with both, every file that either selects)" in text
         assert "by its name such as 'my-dataset' or its id" in text
-    # calling again only for a caller with time left (M-57)
-    assert "call again only if you can wait longer" in ensure
+    # what to do when not ready, in two branches named by the time limit (M-57)
+    assert "With no time limit, or time still left, call again" in ensure
+    assert "at your time limit, stop and report" in ensure
     assert "about 2.5 minutes" in ensure
     # holds are said to be QoS requirements that stay until removed, by the ids the answer lists
     assert "held by a QoS requirement" in ensure and "removed by its id" in ensure
@@ -118,14 +119,20 @@ async def test_m58_ensure_says_its_hold_is_a_placement_rule_and_names_no_tool(
 @pytest.mark.asyncio
 async def test_m57_ensure_invites_no_open_ended_call(readiness_mcp: FastMCP) -> None:
     """The description invited a call again whenever the data were being written or in
-    transfer; now only for a caller who can wait longer, and it says that the calls' times add
-    up and that `deadline_s` is this call's (two trials passed 300 every time, keeping no total)."""
+    transfer; now it gives the answer's two branches, named by the time limit (with none, or
+    time left, call again; at the limit, stop and report), never a bare "only if" (the review of
+    2026-12-15: a caller with no limit, as in V7, may read that as a reason to stop). It says
+    that the calls' times add up and that `deadline_s` is this call's (two trials passed 300
+    every time, keeping no total)."""
     ensure = (await _tools(readiness_mcp))["ensure_readiness"].description
 
     assert "call it again" not in ensure and "keep waiting" not in ensure
-    for sentence in re.findall(r"[^.]*\bcall again\b[^.]*", ensure, re.I):
-        assert "only if you can wait longer" in sentence
-    assert "the calls' times add up" in ensure
+    assert "only if" not in ensure
+    sentences = re.findall(r"[^.]*\bcall again\b[^.]*", ensure, re.I)
+    assert sentences and all("With no time limit, or time still left" in s for s in sentences)
+    branch = sentences[0]
+    assert branch.index("call again") < branch.index("at your time limit, stop and report")
+    assert "pass the time you have left as deadline_s; the calls' times add up" in ensure
     assert "`deadline_s` is how long this call may wait" in ensure
     assert "(waited_s)" in ensure
 

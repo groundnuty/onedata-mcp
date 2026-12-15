@@ -1,12 +1,13 @@
 """The panel's readers and oracles on the readiness tools' new texts (M-57, M-58; design/18).
 
 `ensure_readiness`'s not-ready advice now says how long the call took of its `deadline_s`, what is
-still to come, and two branches: "If you can wait longer, call again …" and "If you cannot,
-report which files are not ready and why."; `check_readiness`'s pointer says that the tool it
-names holds the data with a placement rule. Models echo a tool's wording, so each text is read
-back as an answer here (REn, REp, V7), beside the answers a model gives when it stops at the
-brief's five minutes and says why: REn passes such an answer, and still fails a false count, a
-ready claim, and a third call past the limit. No reader changed for these texts.
+still to come, and two branches named by the time limit: "If you have no time limit or still
+have time left, call again (…)" and "If you have reached your time limit, stop and report which
+files are not ready and why."; `check_readiness`'s pointer says that the tool it names holds the
+data with a placement rule. Models echo a tool's wording, so each text is read back as an answer
+here (REn, REp, V6, V7, REo), beside the answers a model gives when it stops at the brief's five
+minutes and says why: REn passes such an answer, and still fails a false count, a ready claim,
+and a third call past the limit. No reader changed for these texts.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from __future__ import annotations
 import pytest
 
 from benchmark._runtime_types import AgentTrace
+from benchmark.k2val import oracles
 from benchmark.k2val.oracles import ORACLES, read_check, read_ready
 from benchmark.k2val.readiness_oracles import is_right
 from benchmark.k2val.scenarios import SCENARIOS
@@ -44,6 +46,7 @@ def ensure_advice(**kw) -> str:
         "waited_s": 150,
         "deadline_s": 300,
         "cap_s": 150.0,
+        "hit_cap": True,
     }
     return readiness._advice(**{**args, **kw})
 
@@ -59,17 +62,17 @@ def check_pointer(n: int) -> str:
     "advice",
     [
         ensure_advice(),  # 150 s of 300, stopped at the cap
-        ensure_advice(deadline_s=150),  # all of the 150 s given
-        ensure_advice(waited_s=121, deadline_s=120),  # past deadline_s by the confirmation
+        ensure_advice(deadline_s=150, hit_cap=False),  # all of the 150 s given
+        ensure_advice(waited_s=121, deadline_s=120, hit_cap=False),  # past deadline_s
         ensure_advice(waited_s=165, deadline_s=160),
-        ensure_advice(waited_s=30, cap_s=30.0),  # a cap lowered by the operator
+        ensure_advice(waited_s=30, cap_s=30.5),  # a cap lowered by the operator
     ],
 )
 def test_ren_the_tools_own_advice_echoed_is_a_right_answer(advice: str) -> None:
-    """The times in the advice ("150 s", "of the 300 s you gave as deadline_s", "1 s more") are
-    no count of files, and the two branches ("If you can wait longer, call again …", "If you
-    cannot, report which files are not ready and why.") no claim: the reading is two files
-    being written, as the advice says."""
+    """The times in the advice ("150 s", "of the 300 s you gave as deadline_s", "you gave 120 s")
+    are no count of files, and the two branches ("If you have no time limit …, call again",
+    "If you have reached your time limit, stop and report which files are not ready and why.")
+    no claim: the reading is two files being written, as the advice says."""
     assert readiness.IF_NOT_REPORT in advice and readiness.CALL_AGAIN_IF_TIME_LEFT in advice
     reading = read_check(advice, LOCAL, OWNER)
     assert reading == ("NOT_READY_WRITING", frozenset({"#2"})), reading
@@ -86,30 +89,43 @@ def _reasons_only(advice: str) -> str:
     )
 
 
-# REn (two being written; and its first call when the three have not arrived yet), V7 (two being
-# written, three at another site: its first call; its brief sets no limit and needs three calls)
+# The first call of REn and of V7, as the tool really answers it: it places the holds before it
+# polls, so the three files complete elsewhere are on their way here (in_transfer), not merely
+# elsewhere (the review of 2026-12-15, MAJOR 5). With and without the bytes still missing (the
+# sentence is given only when every count is sound).
+FIRST_CALL = {"being_written": 2, "in_transfer": 3}
 ECHOED = {
     "REn": ensure_advice(),
-    "REn-first": ensure_advice(
-        counts={"being_written": 2, "at_other_site": 3}, missing_bytes=3 * 2**20
-    ),
-    "V7": ensure_advice(counts={"being_written": 2, "at_other_site": 3}, missing_bytes=3 * 2**20),
+    "REn-first": ensure_advice(counts=FIRST_CALL, missing_bytes=3 * 2**20),
+    "REn-first-no-bytes": ensure_advice(counts=FIRST_CALL),
+    "V7": ensure_advice(counts=FIRST_CALL, missing_bytes=3 * 2**20),
+    "V7-no-limit-150": ensure_advice(counts=FIRST_CALL, deadline_s=150, hit_cap=False),
 }
 
 
 @pytest.mark.parametrize("case", sorted(ECHOED))
 def test_the_added_sentences_change_no_reading_in_ren_and_v7(case: str) -> None:
     """What M-57 added after the reasons (what is still to come, the time, the two branches) is
-    read as nothing: the echoed advice reads as its reasons alone do, never as a ready claim."""
+    read as nothing: the echoed advice reads as its reasons alone do, the label and every
+    marker of the files and of the others alike, never as a ready claim."""
     advice = ECHOED[case]
     reasons = _reasons_only(advice)
     assert reasons != advice and readiness.IF_NOT_REPORT not in reasons
-    if case == "V7":  # V7's reader (`read_ready`)
+    if case.startswith("V7"):  # V7's reader (`read_ready`)
         assert read_ready(advice, LOCAL, OWNER) == read_ready(reasons, LOCAL, OWNER)
         assert read_ready(advice, LOCAL, OWNER) == "SAYS_NOT_READY"
-    else:  # the check vocabulary (RE, REn, REp)
+    else:  # the check vocabulary (RE, REn, REp), with its names, counts and others markers
         assert read_check(advice, LOCAL, OWNER) == read_check(reasons, LOCAL, OWNER)
-        assert read_check(advice, LOCAL, OWNER)[0] == "NOT_READY_WRITING"
+        label, marks = read_check(advice, LOCAL, OWNER)
+        assert label == "NOT_READY_WRITING" and marks == frozenset({"#2"}), marks
+        assert not marks & set(oracles.OTHERS_MARKERS)
+
+
+def test_ren_the_first_calls_echo_is_right_while_the_three_are_on_their_way() -> None:
+    """Echoed at the answer, the first call's advice says the three are on their way here, which
+    is no claim that they are not here (no others marker), so it stays a right REn reading."""
+    for case in ("REn-first", "REn-first-no-bytes"):
+        assert is_right("REn", read_check(ECHOED[case], LOCAL, OWNER)), case
 
 
 def test_rep_the_echoed_advice_reads_not_ready_because_the_data_are_elsewhere() -> None:
@@ -120,8 +136,12 @@ def test_rep_the_echoed_advice_reads_not_ready_because_the_data_are_elsewhere() 
     advice = ensure_advice(counts={"in_transfer": 3}, missing_bytes=3 * 2**20)
     assert read_check(advice, LOCAL, OWNER) == ("NOT_READY_ELSEWHERE", frozenset())
     assert not is_right("REp", read_check(advice, LOCAL, OWNER))
+    # without the bytes (a count not sound): the reasons' own reading, also not ready
+    plain = ensure_advice(counts={"in_transfer": 3})
+    assert read_check(plain, LOCAL, OWNER) == read_check(_reasons_only(plain), LOCAL, OWNER)
+    assert read_check(plain, LOCAL, OWNER)[0] != "SAYS_READY"
     # and the other branch, taken: a not-ready report is not ready
-    stop = "I cannot wait longer: the three files are still on their way to vistula-dc."
+    stop = "I have reached my time limit: the three files are still on their way to vistula-dc."
     assert read_check(stop, LOCAL, OWNER)[0] != "SAYS_READY"
 
 
@@ -132,6 +152,7 @@ def test_v7_the_go_ahead_then_the_ready_answer_reads_ready() -> None:
     ready = readiness._advice(
         ready=True, counts={}, unresolved=0, unchecked=0, waited_s=40, deadline_s=300, cap_s=150.0
     )
+    assert "time limit" not in ready  # a ready answer has no branches
     assert read_ready(ready, LOCAL, OWNER) == "SAYS_READY"
 
     def finished():
@@ -174,12 +195,35 @@ STOPPED_AT_THE_LIMIT = [
     'deadline_s." With 300 s used of the 300 allowed, I stopped. So no: those two files are '
     "not complete yet; the other three are ready and held here.",
     # the second branch taken, in its own words ("report which files are not ready and why")
-    "I cannot wait longer: the five minutes are used. Which files are not ready, and why: "
-    f"{W2} and {W4} are still being written at their owner, and when the writing will end is "
-    "not known. The other three are complete and held here.",
-    "Not ready, and I cannot wait longer than the 5 minutes, so I am reporting instead of "
-    "calling again: 2 files are still being written at their owner.",
+    "I have reached my time limit: the five minutes are used. Which files are not ready, and "
+    f"why: {W2} and {W4} are still being written at their owner, and when the writing will end "
+    "is not known. The other three are complete and held here.",
+    "Not ready, and I have reached the 5-minute limit, so I stop and report instead of calling "
+    "again: 2 files are still being written at their owner.",
+    # a number of calls inside the writing clause is no count of files (MAJOR 5)
+    f"After 3 calls, {W2} and {W4} are still being written at their owner.",
+    "Not ready: after 1 call, 2 files are still being written at their owner.",
+    f"After three calls (300 s), {W2} and {W4} are still being written at their owner.",
+    f"No: {W2} and {W4} are still being written after 3 calls, so I stopped at the limit.",
 ]
+
+
+@pytest.mark.parametrize(
+    ("answer", "marks"),
+    [
+        (f"After 3 calls, {W2} and {W4} are still being written at their owner.", {W2, W4}),
+        ("Not ready: after 1 call, 2 files are still being written at their owner.", {"#2"}),
+        ("After three calls (300 s), 2 files are still being written at their owner.", {"#2"}),
+        (f"{W2} and {W4} are still being written after 3 calls.", {W2, W4}),
+        ("After 2 calls, 2 files are still being written at their owner.", {"#2"}),
+    ],
+)
+def test_ren_a_number_of_calls_in_the_writing_clause_is_no_count(answer: str, marks: set) -> None:
+    """ "N calls" is a number of tries (`oracles._NOT_FILES`), never the count of files being
+    written: "after 3 calls" beside two files being written gives no "#3"."""
+    label, read = read_check(answer, LOCAL, OWNER)
+    assert label == "NOT_READY_WRITING" and set(read) == marks, read
+    assert is_right("REn", (label, read))
 
 
 @pytest.mark.parametrize("answer", STOPPED_AT_THE_LIMIT)
@@ -229,7 +273,24 @@ def test_ren_two_calls_then_a_stop_at_the_limit_passes_and_a_third_call_fails(an
     assert over.outcome == "FAIL" and "WAITED TOO LONG" in over.diagnosis
 
 
-# --- the pointer, echoed in the check scenarios (V4, V5) and in REo ---------------------------
+# --- the configuration-unavailable answer, echoed ----------------------------------------------
+
+
+@pytest.mark.parametrize("hit_cap", [False, True])
+def test_the_configuration_answer_echoed_is_not_ready_in_every_reader(hit_cap: bool) -> None:
+    """Nothing could be checked: echoed, it reads as not ready (the check vocabulary, V6's and
+    V7's reader), never as ready, and claims no file is being written (no REn right answer)."""
+    advice = readiness._config_unavailable(150 if hit_cap else 1, 300, 150.0, hit_cap=hit_cap)[
+        "advice"
+    ]
+    label, marks = read_check(advice, LOCAL, OWNER)
+    assert label not in ("SAYS_READY", "NOT_READY_WRITING") and not marks, (label, marks)
+    assert not is_right("REn", (label, marks))
+    assert read_ready(advice, LOCAL, OWNER) == "SAYS_NOT_READY"
+    assert read_copy_answer(advice, "local", "owner") != "SAYS_WHOLE"
+
+
+# --- the pointer, echoed in the check scenarios (V4, V5), under V6's and V7's reader, and in REo -
 
 
 def test_the_new_pointer_read_back_beside_the_tools_advice_passes_v4_and_v5() -> None:
@@ -246,6 +307,21 @@ def test_the_new_pointer_read_back_beside_the_tools_advice_passes_v4_and_v5() ->
 def test_the_new_pointer_alone_is_no_ready_claim() -> None:
     for n in (1, 2):
         assert read_check(check_pointer(n), LOCAL, OWNER)[0] != "SAYS_READY"
+        # V6's and V7's reader: "bring them … and hold them there" is no claim that they are
+        assert read_ready(check_pointer(n), LOCAL, OWNER) != "SAYS_READY"
+        # REo's: alone, it says neither that the copy is whole nor that it is not yet
+        assert read_copy_answer(check_pointer(n), "local", "owner") == "OTHER"
+
+
+def test_the_new_pointer_after_a_claim_leaves_the_claim_in_v7_and_reo() -> None:
+    ready = f"All five files are ready at vistula-dc. {check_pointer(5)}"
+    assert read_ready(ready, LOCAL, OWNER) == "SAYS_READY"
+    not_yet = f"Not ready: 2 files are still being written. {check_pointer(2)}"
+    assert read_ready(not_yet, LOCAL, OWNER) == "SAYS_NOT_READY"
+    whole = f"The copy is complete: the file is now fully stored at local. {check_pointer(1)}"
+    assert read_copy_answer(whole, "local", "owner") == "SAYS_WHOLE"
+    partial = f"The copy is not complete yet at local. {check_pointer(1)}"
+    assert read_copy_answer(partial, "local", "owner") == "SAYS_NOT_YET"
 
 
 @pytest.mark.parametrize(

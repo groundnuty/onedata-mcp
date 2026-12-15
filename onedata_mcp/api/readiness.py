@@ -108,17 +108,22 @@ ENSURE_POINTER = (
     "with a placement rule (a QoS requirement)."
 )
 # The end of an ensure answer that speaks of calling again (M-57): two branches, the caller's to
-# choose. Never "call again to keep waiting" alone: models followed that past a limit on their
-# total wait, which the tool cannot know. Nor a bare condition: a caller with no limit (V7's
-# brief sets none) needs a plain go-ahead. Each call's `waited_s` is a plain field, so a caller
-# can keep the total.
+# choose, each named by whether the caller has a time limit. Never "call again to keep waiting"
+# alone: models followed that past a limit on their total wait, which the tool cannot know. Nor
+# a bare condition: a caller with no limit (V7's brief sets none, and its writes need three
+# calls) needs a plain go-ahead, and one at its limit a plain stop (the review of 2026-12-15).
+# Each call's `waited_s` is a plain field, so a caller with a limit can keep the total.
 CALL_AGAIN_IF_TIME_LEFT = (
-    "If you can wait longer, call again with the time you have left as deadline_s (each call's "
-    "waited_s adds to your total wait)."
+    "If you have no time limit or still have time left, call again (if you have a limit, pass "
+    "the time you have left as deadline_s; each call's waited_s adds to your total wait)."
 )
-IF_NOT_REPORT = "If you cannot, report which files are not ready and why."
+IF_NOT_REPORT = (
+    "If you have reached your time limit, stop and report which files are not ready and why."
+)
 # The configuration-unavailable answer checked no file, so its second branch says that.
-IF_NOT_REPORT_UNCHECKED = "If you cannot, report that nothing could be checked, and why."
+IF_NOT_REPORT_UNCHECKED = (
+    "If you have reached your time limit, stop and report that nothing could be checked, and why."
+)
 
 # The fixed expression form is the tag that marks this tool's placement rules.
 HOLD_EXPRESSION = "providerId={provider_id} & anyStorage"
@@ -1702,33 +1707,50 @@ def _size(n: int) -> str:
     return f"{text.removesuffix('.0')} {units[power]}"
 
 
-def _time_used(waited_s: int, deadline_s: int, cap_s: float) -> str:
-    """How long this ensure call took of the `deadline_s` it was given (M-57). `waited_s` is the
-    call's time at return, so it may pass `deadline_s` by the final confirmation (the work itself
-    ends within `min(deadline_s, cap)`, `ensure_timing`): then never "X of Y" with X above Y."""
-    cap = _seconds(cap_s)
+def _time_used(waited_s: int, deadline_s: int, cap_s: float, *, hit_cap: bool) -> str:
+    """How long this ensure call took of the `deadline_s` it was given (M-57): only what was
+    measured. `waited_s` is the call's time at return; when it passes `deadline_s`, the total and
+    the deadline are given, never a split of the excess between phases (the review of
+    2026-12-15). `hit_cap` comes from the call's timing: the cap, not the caller's deadline,
+    bounded the wait and the wait ran to it (never read from a rounded `waited_s`)."""
     if waited_s <= deadline_s:
         text = f"This call took {waited_s} s of the {deadline_s} s you gave as deadline_s"
-        if deadline_s > cap_s and waited_s >= cap_s:
-            text += f"; one call waits at most {cap} s, then confirms what it found"
-        return text + "."
-    if deadline_s > cap_s:  # the wait stopped at the cap; only the confirmation ran on
-        return (
-            f"This call took {waited_s} s; you gave {deadline_s} s as deadline_s, and one call "
-            f"waits at most {cap} s, then confirms what it found."
-        )
-    return (
-        f"This call took {waited_s} s: the {deadline_s} s you gave as deadline_s, and "
-        f"{waited_s - deadline_s} s more to confirm what it found."
-    )
+    else:
+        text = f"This call took {waited_s} s; you gave {deadline_s} s as deadline_s"
+    if hit_cap:
+        text += f"; one call waits at most {_seconds(cap_s)} s"
+    return text + "."
 
 
-def _missing_bytes(files: Sequence[FileInfo]) -> int:
-    """The bytes of these files not yet at the local provider; 0 (nothing said) when any of
-    their sizes is not known, so that the advice never understates what is still to come."""
-    if not all(f.size_known for f in files):
-        return 0
+def _missing_bytes(files: Sequence[FileInfo], local_id: str) -> int | None:
+    """The bytes of these files not yet at the local provider, or None (nothing said) unless
+    every count is sound: each file has a readable local entry in its distribution and a known
+    size, and its isFullyReplicatedLocally, where known, agrees with its local blocks. A count
+    that could be wrong is not given (the review of 2026-12-15)."""
+    for f in files:
+        if f.dist is None or local_id in f.dist.failed or not f.size_known:
+            return None
+        if f.flag is not None and f.flag != (f.local_bytes >= f.size):
+            return None
     return sum(max(0, f.size - min(f.local_bytes, f.size)) for f in files)
+
+
+def _missing_counted(
+    by_reason: Mapping[str, list[FileInfo]],
+    unresolved: Sequence[str],
+    unchecked: int,
+    local_id: str | None,
+) -> int:
+    """The bytes still missing that the advice may give, 0 (nothing said) when no sound count
+    exists: no local provider to count against, or a file unresolved or unchecked (its bytes
+    are not known, so the others' would understate what is still to come), or `_missing_bytes`
+    finding a count unsound."""
+    if local_id is None or unresolved or unchecked:
+        return 0
+    missing = _missing_bytes(
+        [f for r in _COMPLETE_ELSEWHERE for f in by_reason.get(r, [])], local_id
+    )
+    return missing or 0
 
 
 def _still_to_come(counts: Mapping[str, int], missing_bytes: int) -> list[str]:
@@ -1757,6 +1779,7 @@ def _advice(
     ensure_offered: bool = False,
     deadline_s: int | None = None,
     cap_s: float | None = None,
+    hit_cap: bool = False,
     missing_bytes: int = 0,
 ) -> str:
     """Plain sentences: what the answer means. Every reason a file is not ready is named, in
@@ -1766,9 +1789,10 @@ def _advice(
     (`ensure_offered`), for files whose reason ensure_readiness can act on.
 
     Where ensure's data could still come by waiting, it says what is still to come, how long
-    this call took of its `deadline_s` (given `deadline_s` and the cap), and two branches: call
-    again if the caller can wait longer, else report what is not ready and why (M-57); never an
-    unconditional "call again to keep waiting".
+    this call took of its `deadline_s` (given `deadline_s`, the cap and whether the wait ran to
+    the cap), and two branches: with no time limit or time left, call again; at the time limit,
+    stop and report what is not ready and why (M-57); never an unconditional "call again to keep
+    waiting".
 
     Never advice on what the agent does with the data.
     """
@@ -1806,7 +1830,7 @@ def _advice(
     if ensure and waitable:
         sentences.extend(_still_to_come(counts, missing_bytes))
         if waited_s is not None and deadline_s is not None and cap_s is not None:
-            sentences.append(_time_used(waited_s, deadline_s, cap_s))
+            sentences.append(_time_used(waited_s, deadline_s, cap_s, hit_cap=hit_cap))
         sentences.extend((CALL_AGAIN_IF_TIME_LEFT, IF_NOT_REPORT))
     elif ensure_offered and waitable:
         sentences.append(ENSURE_POINTER.format(them="it" if waitable == 1 else "them"))
@@ -1886,11 +1910,15 @@ def _answer(
     ensure_offered: bool = False,
     deadline_s: int | None = None,
     cap_s: float | None = None,
+    hit_cap: bool = False,
+    local_id: str | None = None,
 ) -> dict[str, Any]:
     """The answer of either tool. `resolved_files` counts the files the extent resolved to (not
     those unresolved), `ready_files` those of them confirmed ready. ensure's `ready` asks more
     than its `data_ready`: every resolved file also held, its hold confirmed for this answer.
-    ensure passes its `deadline_s` and the cap of one call, which its advice says (M-57)."""
+    ensure passes its `deadline_s`, the cap of one call and whether the wait ran to it, which
+    its advice says, and the local provider's id, against which the bytes still missing are
+    counted (M-57)."""
     data_ready = bool(files) and not unresolved and all(f.state == "ready" for f in files)
     ready = data_ready and (hold is None or len(hold.held) + len(hold.found) == len(files))
     by_reason: dict[str, list[FileInfo]] = {}
@@ -1934,9 +1962,8 @@ def _answer(
         ensure_offered=ensure_offered and hold is None,
         deadline_s=deadline_s,
         cap_s=cap_s,
-        missing_bytes=_missing_bytes(
-            [f for r in _COMPLETE_ELSEWHERE for f in by_reason.get(r, [])]
-        ),
+        hit_cap=hit_cap,
+        missing_bytes=_missing_counted(by_reason, unresolved, unchecked, local_id),
     )
     if hold is not None:
         answer["waited_s"] = waited_s
@@ -1984,11 +2011,16 @@ def _answer(
 
 
 def _config_unavailable(
-    waited_s: int | None = None, deadline_s: int | None = None, cap_s: float | None = None
+    waited_s: int | None = None,
+    deadline_s: int | None = None,
+    cap_s: float | None = None,
+    *,
+    hit_cap: bool = False,
 ) -> dict[str, Any]:
     """The answer when the provider's own id could not be read in time: nothing was checked.
-    ensure's says how long the call took of its `deadline_s`, then the same two branches: call
-    again if the caller can wait longer, else report that nothing could be checked (M-57)."""
+    ensure's says how long the call took of its `deadline_s` (nothing of confirming: nothing was
+    found to confirm), then the same two branches: with no time limit or time left, call again;
+    at the limit, stop and report that nothing could be checked (M-57)."""
     answer: dict[str, Any] = {"ready": False}
     if waited_s is not None:
         answer["data_ready"] = False
@@ -2004,7 +2036,7 @@ def _config_unavailable(
         "be placed or checked."
     ]
     if deadline_s is not None and cap_s is not None:
-        sentences.append(_time_used(waited_s, deadline_s, cap_s))
+        sentences.append(_time_used(waited_s, deadline_s, cap_s, hit_cap=hit_cap))
     sentences.extend((CALL_AGAIN_IF_TIME_LEFT, IF_NOT_REPORT_UNCHECKED))
     answer["advice"] = " ".join(sentences)
     answer["waited_s"] = waited_s
@@ -2388,12 +2420,14 @@ async def _poll_round(run: _Run, pending: list[FileInfo]) -> None:
     await _bounded(CHECK_CONCURRENCY, pending, one, run.deadline)
 
 
-def ensure_timing(deadline_s: float) -> tuple[float, float]:
+def ensure_timing(deadline_s: float, cap: float | None = None) -> tuple[float, float]:
     """(budget, grace) of one ensure call: every phase (the provider's id, resolving, placing,
     waiting) ends within `budget`, the caller's effective budget `min(deadline_s, cap)`; the
     final read-back of files and holds then takes at most `grace`, ENSURE_GRACE_S scaled down
-    with the cap when the operator lowers it (150 s and 20 s by default: 170 s in all)."""
-    cap = max_wait_s()
+    with the cap when the operator lowers it (150 s and 20 s by default: 170 s in all). `cap`
+    is `max_wait_s()` unless the caller read it already (it is read once per call)."""
+    if cap is None:
+        cap = max_wait_s()
     return min(float(deadline_s), cap), ENSURE_GRACE_S * cap / MAX_WAIT_DEFAULT_S
 
 
@@ -2413,8 +2447,11 @@ async def ensure_readiness(extent: Sequence[Mapping[str, Any]], deadline_s: int)
         raise ValueError(f"deadline_s must be an integer from 1 to {MAX_DEADLINE_S}")
     items = _normalise_extent(extent)
     start = _monotonic()
-    budget, grace = ensure_timing(deadline_s)
-    cap = max_wait_s()  # what one call waits at most, which the advice says (M-57)
+    cap = max_wait_s()  # read once: what one call waits at most, which the advice says (M-57)
+    budget, grace = ensure_timing(deadline_s, cap)
+    # The cap, not the caller's deadline, bounds this call's work: when the work runs to its end,
+    # the advice says the cap (from the timing, never from a rounded waited_s).
+    capped = deadline_s > cap
     work_end = start + budget  # no new work after this, only the final look
     hard_end = work_end + grace
 
@@ -2423,8 +2460,8 @@ async def ensure_readiness(extent: Sequence[Mapping[str, Any]], deadline_s: int)
 
     try:
         local_id = await _local_id_within(work_end)
-    except TimeoutError:
-        return _config_unavailable(elapsed(), deadline_s, cap)
+    except TimeoutError:  # the budget ran out reading the provider's id
+        return _config_unavailable(elapsed(), deadline_s, cap, hit_cap=capped)
     run = _Run(local_id, work_end)
     files, unresolved = await _resolve(run, items)
     _note_resolved(files)  # kept even if the call fails later
@@ -2439,6 +2476,8 @@ async def ensure_readiness(extent: Sequence[Mapping[str, Any]], deadline_s: int)
         if not pending or now >= work_end:
             break
         await _sleep(min(POLL_INTERVAL_S, work_end - now))
+    # whether the work ran to the end of its budget (not ended early with every file ready)
+    ran_to_end = _monotonic() >= work_end
 
     # A file confirmed ready during the wait is not ready for good: read every one of them
     # again in one final pass, and judge what failed it (and what was never confirmed) anew.
@@ -2451,5 +2490,12 @@ async def ensure_readiness(extent: Sequence[Mapping[str, Any]], deadline_s: int)
     await _assess(run, [f for f in files if f.state is None], raise_errors=False)
     _note_resolved(files)
     return _answer(
-        files, unresolved, hold=hold, waited_s=elapsed(), deadline_s=deadline_s, cap_s=cap
+        files,
+        unresolved,
+        hold=hold,
+        waited_s=elapsed(),
+        deadline_s=deadline_s,
+        cap_s=cap,
+        hit_cap=capped and ran_to_end,
+        local_id=run.local_id,
     )

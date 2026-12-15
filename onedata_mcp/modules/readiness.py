@@ -38,8 +38,11 @@ CHECK_DESCRIPTION = (
 )
 
 # The hold is said to be a placement rule first, in the words a task uses for one (M-58: a model
-# told to set up no placement rule chose this tool from its name and description); and calling
-# again is said to be for a caller with time left, whose calls' times add up (M-57).
+# told to set up no placement rule chose this tool from its name and description); and what to
+# do when the answer is not ready is said in two branches, as in the answer itself: with no time
+# limit or time left, call again (the calls' times add up); at the time limit, stop and report
+# (M-57; the review of 2026-12-15: no bare "only if", which a caller with no limit may read as
+# a reason to stop).
 ENSURE_DESCRIPTION = (
     "Make the data your analysis needs ready at your provider, and keep them there with a "
     "placement rule. "
@@ -55,8 +58,9 @@ ENSURE_DESCRIPTION = (
     "Otherwise it is not ready, with the reason. One call waits at most deadline_s, and never "
     "more than about 2.5 minutes, then takes up to 20 s more to confirm what it found. If the "
     "answer is not ready because data are being written or in transfer, it says how long this "
-    "call took (waited_s): call again only if you can wait longer, since the calls' times add "
-    "up."
+    "call took (waited_s). With no time limit, or time still left, call again (with a limit, "
+    "pass the time you have left as deadline_s; the calls' times add up); at your time limit, "
+    "stop and report which files are not ready and why."
 )
 
 # A concrete `extent`, so that a model need not guess its shape (one guessed
