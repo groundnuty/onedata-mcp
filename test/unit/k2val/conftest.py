@@ -39,7 +39,7 @@ def _never_the_real_judge(monkeypatch: pytest.MonkeyPatch):
 @pytest.fixture(autouse=True)
 def _one_read_after_a_schedule(monkeypatch: pytest.MonkeyPatch):
     """schedule_file_replication reads the target's blocks after scheduling, for up to 30 s
-    (M-55). In the panel's tests it reads them once, at once (the env's 0), so a trial's own
+    (M-63). In the panel's tests it reads them once, at once (the env's 0), so a trial's own
     script decides when the fake copy lands, as before. A test of the wait itself removes the
     variable; the `clock` fixture runs the wait on the fake clock."""
     from onedata_mcp.api.transfers import REPORT_WAIT_ENV

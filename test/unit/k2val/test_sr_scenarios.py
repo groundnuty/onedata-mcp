@@ -285,7 +285,7 @@ async def test_sr1_whole_said_without_reading_the_blocks_after_scheduling_fails(
 async def test_a_whole_claim_relayed_from_the_tools_own_read_passes(
     cfg, api, fed, clock, tmp_path, sr_app, monkeypatch, sid
 ):
-    """M-55: after scheduling, the tool reads the target's blocks itself, for up to 30 s, and
+    """M-63: after scheduling, the tool reads the target's blocks itself, for up to 30 s, and
     says what they hold. Here the fake copy lands during that wait (its sleeps tick the fake
     world), the answer says the target holds the whole file, and a model that relays it, with
     no read of its own, passes: the claim rests on the target's blocks, read after scheduling."""
@@ -439,7 +439,7 @@ async def test_the_http_legs_record_a_refused_schedule_as_failed_under_its_bare_
     middleware, not the in-process RecordingApp. The SR oracles count successful calls by bare
     tool name, so a schedule the tool refused (SR1n's attempt at oder-dc) must be recorded
     `ok=False` under `schedule_file_replication`, and a good one `ok=True`. The good one's
-    answer, which says what the target holds (M-55), is recorded as text the read rule parses:
+    answer, which says what the target holds (M-63), is recorded as text the read rule parses:
     a relayed "whole" from it counts as the read after scheduling on these legs too."""
     import json
 

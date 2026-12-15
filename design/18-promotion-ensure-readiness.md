@@ -24,7 +24,7 @@ The protocol is [`10-tool-maturity.md`](10-tool-maturity.md); the spec [`07-read
 
 The hashes recorded before the external review (`6d938744…` for this tool alone, `26845b02…` RE_TOOLS) are superseded; the K1 set, FILE_TOOLS and ST7_TOOLS did not move.
 
-**Updated 2026-12-15:** the K2 and RC_TOOLS hashes changed because `schedule_file_replication`, which both sets offer, changed its description (M-55, design/12). They were `a64dde76…` (K2) and `9f56fa4c…` (RC_TOOLS). This tool's surface and RE_TOOLS are unchanged; the K1 set changed for the same reason (`a8c35f7a…`, design/12). REo is judged by SR1's oracle, whose read rule now also accepts the schedule's own whole answer (design/08, design/12). A gate-4 run of this tool offers the new hashes.
+**Updated 2026-12-15:** the K2 and RC_TOOLS hashes changed because `schedule_file_replication`, which both sets offer, changed its description (M-63, design/12). They were `a64dde76…` (K2) and `9f56fa4c…` (RC_TOOLS). This tool's surface and RE_TOOLS are unchanged; the K1 set changed for the same reason (`a8c35f7a…`, design/12). REo is judged by SR1's oracle, whose read rule now also accepts the schedule's own whole answer (design/08, design/12). A gate-4 run of this tool offers the new hashes.
 
 **The `tools/list` diff.** The name and annotations are unchanged.
 

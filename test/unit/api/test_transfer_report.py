@@ -1,4 +1,4 @@
-"""What `schedule_file_replication` reports of the target after scheduling (M-55, design/12).
+"""What `schedule_file_replication` reports of the target after scheduling (M-63, design/12).
 
 With `report=True` (the MCP tool's setting), the tool reads the target provider's blocks of the
 file after the transfer is scheduled: at once, then every REPORT_POLL_S until they cover the file

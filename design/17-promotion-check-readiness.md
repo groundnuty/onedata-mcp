@@ -25,7 +25,7 @@ The protocol is [`10-tool-maturity.md`](10-tool-maturity.md). The tool's spec is
 
 `06d851e` is the last commit that changes either readiness tool's surface. The hashes recorded before the external review (`fc3573ef…` for this tool alone, `b61a0fe0…` K2, `338b1d18…` RC_TOOLS) are superseded. Each set's hash is recorded in `benchmark/k2val/surfaces.py`, which the runner checks before every trial.
 
-**Updated 2026-12-15:** the K2 and RC_TOOLS hashes changed because `schedule_file_replication`, which both sets offer, changed its description (M-55, design/12: it now reads the target's blocks after scheduling and says what they hold). They were `a64dde76…` (K2) and `9f56fa4c…` (RC_TOOLS). This tool's surface, and `ensure_readiness`'s, are unchanged; the K1 set changed for the same reason (`a8c35f7a…`, design/12). A gate-4 run of this tool offers the new hashes.
+**Updated 2026-12-15:** the K2 and RC_TOOLS hashes changed because `schedule_file_replication`, which both sets offer, changed its description (M-63, design/12: it now reads the target's blocks after scheduling and says what they hold). They were `a64dde76…` (K2) and `9f56fa4c…` (RC_TOOLS). This tool's surface, and `ensure_readiness`'s, are unchanged; the K1 set changed for the same reason (`a8c35f7a…`, design/12). A gate-4 run of this tool offers the new hashes.
 
 **The `tools/list` diff.** The name and annotations are unchanged.
 

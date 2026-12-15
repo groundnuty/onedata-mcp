@@ -36,7 +36,7 @@ the transfer's status. What it settles (unit tests use fakes; the swagger gives 
   no longer exercised here);
 - the local provider's NAME passed as the id is answered "Pass its id ...", before the request
   and with none of Onedata's text after it (design/12, M-46);
-- since M-55 the tool reads the target's blocks itself after scheduling, for up to about 30 s:
+- since M-63 the tool reads the target's blocks itself after scheduling, for up to about 30 s:
   what it reports agrees with the local block map read right after it (printed: the report and
   how long the call took). The timeline tests above set its wait to 0, so that they time the
   copy, not the tool's wait. Not run in the change that adds this check.
@@ -326,7 +326,7 @@ async def test_a_replication_to_the_local_provider_makes_the_file_whole_there(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # The timeline is of the copy itself: the tool reads the target once and returns, instead
-    # of waiting for the copy (M-55; its own wait is checked by the test below).
+    # of waiting for the copy (M-63; its own wait is checked by the test below).
     monkeypatch.setenv(REPORT_WAIT_ENV, "0")
     path, file_id = await _write_at_source(fed, space, size, probes)
     local_id = await fed.provider_id("local")
@@ -384,7 +384,7 @@ async def test_the_tool_reports_what_the_local_block_map_shows(
     size: int,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """M-55: with its default wait, the tool reads the target's blocks after scheduling and
+    """M-63: with its default wait, the tool reads the target's blocks after scheduling and
     returns what they hold within about 30 s. On a readable federation the report must be a
     verdict (true or false, never null), with the file's size and the read's time; a whole
     report must agree with the local block map read right after it, and a partial one must hold

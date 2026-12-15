@@ -97,7 +97,7 @@ def register_module(mcp: FastMCP) -> None:
         The target must be a provider that supports the file's space, given by
         its provider id, not its name; otherwise the call fails.
         """
-        # The target's blocks are read by the tool itself (M-55, design/12): models stopped
+        # The target's blocks are read by the tool itself (M-63, design/12): models stopped
         # after scheduling and relayed the instruction to re-check them to the user (M-49).
         return await schedule_file_replication(
             file_id_or_path, target_provider_id, check_providers=True, report=True

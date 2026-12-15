@@ -515,7 +515,7 @@ and RCp: they are **restraint** scenarios (see "Scoring").
   `get_file_attributes` of the file, begun after that schedule, also counts when its answer carries
   `isFullyReplicatedLocally` or `localReplicationRate`: Onedata 25.0 computes both from the replica on the queried
   provider, which is the agent's site and the target here (added after the gate-4 run, design/12, where a panel
-  model read the copy that way). A call that asked for other attributes only does not count. Since M-55 (2026-12-15)
+  model read the copy that way). A call that asked for other attributes only does not count. Since M-63 (2026-12-15)
   the tool reads the target's blocks itself after scheduling and says what they hold, so the last schedule that may
   have taken effect also counts as the read when it succeeded, named the file and the local provider's id, and its
   answer says `target_holds_whole_file: true`; an answer that says false or null, or a whole answer of an earlier

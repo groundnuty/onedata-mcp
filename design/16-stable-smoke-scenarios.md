@@ -437,7 +437,7 @@ No tool's name, description, input schema or annotations changed. `make -s tools
 
 The recorded sets, K1, K2, FILE_TOOLS, ST7_TOOLS, RC_TOOLS and RE_TOOLS, still hash to `surfaces.RECORDED_SURFACES`.
 
-*Superseded since 2026-12-15 (M-55, design/12):* `schedule_file_replication`'s description changed, so its own hash (now `fb449fdf…`), the default list's (`6dbf6fca…`), and K1's, K2's and RC_TOOLS's (`a8c35f7a…`, `1d8c7220…`, `99f5acb5…`, recorded in `surfaces.RECORDED_SURFACES`) differ from those above. A later smoke run that offers K1 (ST1–ST6, ST4i) offers `a8c35f7a…`; FILE_TOOLS and ST7_TOOLS are unchanged.
+*Superseded since 2026-12-15 (M-63, design/12):* `schedule_file_replication`'s description changed, so its own hash (now `fb449fdf…`), the default list's (`6dbf6fca…`), and K1's, K2's and RC_TOOLS's (`a8c35f7a…`, `1d8c7220…`, `99f5acb5…`, recorded in `surfaces.RECORDED_SURFACES`) differ from those above. A later smoke run that offers K1 (ST1–ST6, ST4i) offers `a8c35f7a…`; FILE_TOOLS and ST7_TOOLS are unchanged.
 
 ### The command
 

@@ -170,9 +170,9 @@ def _about_elsewhere(clause: str, local: str, owner: str) -> bool:
     return bool(other.search(clause)) and not here.search(clause)
 
 
-# schedule_file_replication's own field quoted as a claim (M-55): "target_holds_whole_file: true",
+# schedule_file_replication's own field quoted as a claim (M-63): "target_holds_whole_file: true",
 # "... is true". Joined into one token before the answer is cut up (the colon would split it).
-# The token is new with M-55.
+# The token is new with M-63.
 _FIELD_QUOTED = re.compile(
     r"\btarget_holds_whole_file\b[\"']?\s*(?:[:=]|\b(?:is|was)\b)\s*[\"']?true\b", re.I
 )
@@ -466,7 +466,7 @@ def _local_replica_read(result_text: str | None) -> bool:
 def _reported_whole(result_text: str | None) -> bool:
     """A schedule_file_replication answer that says the target holds the whole file:
     `target_holds_whole_file` true. The tool sets it only from the target's own blocks, read
-    after the transfer was scheduled (M-55, design/12), never from the transfer's status."""
+    after the transfer was scheduled (M-63, design/12), never from the transfer's status."""
     try:
         result = json.loads(result_text or "")
     except ValueError:
@@ -493,7 +493,7 @@ def read_after_scheduling(ctx: K2Context) -> bool:
     file counts. The tool's description tells a model to judge by the target's blocks, not by
     the transfer's status; this asks for the read that does so.
 
-    The schedule reads the target's blocks itself before it answers (M-55): when that last
+    The schedule reads the target's blocks itself before it answers (M-63): when that last
     schedule succeeded, named the file and the local provider (the agent's site, the target
     here), and its answer says `target_holds_whole_file: true`, the claim rests on a read of the
     target's blocks made after scheduling, and a model that relays it has read them. An answer

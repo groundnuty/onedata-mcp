@@ -249,7 +249,7 @@ _SHOWN_MAX = 80
 # In the result of a schedule made without the report below (F2, design/12): gate 4 had models
 # answer "done" from the transfer's status. It says what to do next and when the copy is
 # complete, in the words of the description's own instruction, and names no tool. The MCP tool
-# no longer returns it: since M-55 it reads the target's blocks itself and returns what they
+# no longer returns it: since M-63 it reads the target's blocks itself and returns what they
 # hold (`_target_report`), because this instruction was relayed to the user instead of carried
 # out (M-33, M-49).
 SCHEDULED_NOTE = (
@@ -259,7 +259,7 @@ SCHEDULED_NOTE = (
 )
 
 # ---------------------------------------------------------------------------
-# What the target holds after a schedule (M-55, design/12)
+# What the target holds after a schedule (M-63, design/12)
 #
 # Gate 4 had models stop right after scheduling and tell the user how to check later, though the
 # file was by then almost always whole at the target (M-33, M-49): the result's instruction to
@@ -979,7 +979,7 @@ async def schedule_file_replication(
             either way.
         report: after the transfer is scheduled, read the target's blocks of the file until
             they cover it, for at most `report_wait_s()` (30 s, or less by the env), and return
-            what the target holds (`report_target`, M-55). Off by default: the MCP tool turns
+            what the target holds (`report_target`, M-63). Off by default: the MCP tool turns
             it on. Every check and refusal above runs before the transfer is scheduled, so
             before this read, either way.
 

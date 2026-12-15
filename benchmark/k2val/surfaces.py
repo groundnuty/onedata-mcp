@@ -23,7 +23,7 @@ from benchmark.k2val.readiness_scenarios import RC_TOOLS, RE_TOOLS
 from benchmark.k2val.stable_scenarios import ST7_TOOLS
 
 # offered set -> (its name in the records, the recorded hash)
-# K1, K2 and RC_TOOLS changed with schedule_file_replication's description (M-55, design/12),
+# K1, K2 and RC_TOOLS changed with schedule_file_replication's description (M-63, design/12),
 # from 9192d3f5…, a64dde76… and 9f56fa4c… respectively.
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     frozenset(K1_TOOLS): (

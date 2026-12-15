@@ -141,7 +141,7 @@ async def test_it_is_a_write_tool_annotated_as_such_with_no_list_input(
 async def test_the_description_follows_the_surface_rules(transfers_mcp: FastMCP) -> None:
     """design/10, gate 2: it says what it returns and how long it may take, names no other tool
     (one may not be offered alongside it) and cites no document the model cannot read. Since
-    M-55 the tool reads the target's blocks itself after scheduling: the description says so,
+    M-63 the tool reads the target's blocks itself after scheduling: the description says so,
     and no longer says that no data has moved (which the result now reports)."""
     async with Client(transfers_mcp) as client:
         tool = next(t for t in await client.list_tools() if t.name == TOOL)
@@ -207,7 +207,7 @@ async def test_a_schedule_answers_the_transfer_id_and_what_the_target_holds(
 async def test_the_answer_says_what_the_target_holds_and_names_no_tool(
     transfers_mcp: FastMCP, httpx_mock: HTTPXMock
 ) -> None:
-    """F2, M-33, M-49 and M-55 (design/12): models answered "done" from the transfer's status,
+    """F2, M-33, M-49 and M-63 (design/12): models answered "done" from the transfer's status,
     stopped right after scheduling, or relayed to the user the instruction to re-check the
     target's blocks. The tool now reads them itself, until they cover the file or the wait ends,
     and the answer says what they hold. Not whole by then: the bytes held, that the copy may

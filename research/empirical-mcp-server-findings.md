@@ -1162,7 +1162,7 @@ claimed off the transfer's status in 3 (Qwen3-Coder SR1 #1, SR1i #0,
 it acted on: model capability, and F2 is closed by its test (each
 such answer classified). What holds `schedule_file_replication` back
 is the stop after scheduling (M-49).
-Since 2026-12-15 (M-55) the tool's result says what the target's
+Since 2026-12-15 (M-63) the tool's result says what the target's
 blocks hold, read by the tool after scheduling, in place of the note;
 `sfr3-k8` (pending) reads F2 again by the same test.
 The `get_transfer` side (issue #17), 2026-12-14: an answer whose
@@ -1502,7 +1502,7 @@ system indicates that I should check the target provider's blocks …
 Unfortunately, I don't have a direct way to monitor the progress",
 SR1i #2), Qwen3.6 once (SR1i #2, at `enqueued`), Haiku in 8 (M-49).
 With two families after the fix made for it, the stop after
-scheduling is the open finding of design/12. It is fixed by M-55
+scheduling is the open finding of design/12. It is fixed by M-63
 (2026-12-15: the tool reads the target's blocks itself; `sfr3-k8`
 pending). FAi read without `name`:
 1 trial (#4).
@@ -2488,7 +2488,7 @@ stopped before any note existed; Haiku read before or during the copy;
 sign the finding off as caused outside the tool. M-33's reopen
 condition ("the same stop in a second family") stays met.
 **Since 2026-12-15:** the operator chose the fix over a sign-off; the
-first candidate below is made (M-55), and SR1 and SR1i run again at
+first candidate below is made (M-63), and SR1 and SR1i run again at
 K=8 (`sfr3-k8`, pending), which decides this finding too.
 
 **Accommodation candidate:** take the wait off the model: after
@@ -2835,7 +2835,11 @@ re-run of each. Done with #33.
 
 ---
 
-## M-55. An instruction to re-check the target, relayed to the user
+## M-63. An instruction to re-check the target, relayed to the user
+
+*Numbered M-55 on its own branch; renumbered when the readiness records
+(M-55 to M-62) were merged first. Commit messages from before that
+merge call it M-55.*
 
 **Surface:** `schedule_file_replication` (experimental): its result
 after a successful schedule, in SR1 and SR1i.
@@ -2900,7 +2904,7 @@ external review (Gemini 4 Neon XHigh, 2026-12-15) found six defects in
 the first form, each reproduced and fixed; its verification found the
 reader still open and two more defects (a read cut off by the wait's
 end counted as failed, and assertive answers rejected), fixed in turn
-(design/12, "Review of M-55").
+(design/12, "Review of M-63").
 
 **Decision:** Fixed (this PR); `sfr3-k8` pending: SR1 and SR1i at K=8
 on the six standing configs (design/12, with the command and the pass
