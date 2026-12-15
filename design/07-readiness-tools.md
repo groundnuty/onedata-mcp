@@ -3,7 +3,11 @@
 Status: spec for implementation (2026-11-19). Two new tools at maturity
 `experimental`, origin `ours`. Superseded in part by their promotion records
 (design/17, design/18, 2026-11-23): neither tool's description or answer names
-the other; an unknown extent field is refused; one ensure call waits 150 s. They implement a *readiness guarantee*: the agent
+the other; an unknown extent field is refused; one ensure call waits 150 s. And
+since 2026-12-15 (design/18, M-57 and M-58): ensure's not-ready answer says how
+long the call took of its `deadline_s` and to call again only if the caller can
+wait longer, never "call again to keep waiting" alone; its description says the
+hold is a placement rule. They implement a *readiness guarantee*: the agent
 declares the data its analysis needs, and the server says whether they are
 ready, makes them ready, and holds them.
 

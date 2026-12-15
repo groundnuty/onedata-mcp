@@ -1880,7 +1880,10 @@ decisions after the external review and its two verification rounds;
 design/18, decisions 2 and 5; design/17, gate 1). **Seen in `rd-k8`
 (2026-12-15):** 389 `ensure_readiness` calls, the longest 150.7 s; none
 failed or was cancelled. The waits the brief asked for were kept by
-calling again, and seven trials called once too often (M-57).
+calling again, and seven trials called once too often (M-57). Since
+2026-12-15 the not-ready answer and the description say to call again
+only if the caller can wait longer, with the time the call took of its
+`deadline_s` (M-57).
 
 ---
 
@@ -2057,7 +2060,11 @@ gate 2). **`rd-k8` (2026-12-15):** the pointer appeared only where
 rule the brief rules out, it was followed into that tool in 5 of the 8
 trials that saw it (Qwen3-Coder 4 of 4, Qwen3.6 1 of 3): M-58, where
 the pointer's accommodation (saying what the named tool places) is
-recorded.
+recorded. **Since 2026-12-15** the pointer reads "ensure_readiness can
+wait for it, bring it to your provider and hold it there with a
+placement rule (a QoS requirement)." and `ensure_readiness`'s answer
+"Call again only if you can wait longer, …" (M-57, M-58); both still
+name no tool beyond the offered one.
 
 ---
 
@@ -2983,16 +2990,32 @@ and the reasoning text recorded for the open-weight legs.
 not say how much of the caller's `deadline_s` the call used (a call
 given 300 s returns after the 150 s one call waits).
 
-**Fix (proposed, not made):** the advice gives the time: "Not ready
-after 150 s (one call waits at most 150 s; you allowed 300): … Call
-again to keep waiting, if you can wait longer." A result change; this
-tool's scenarios then run again at K=8.
+**Fix (2026-12-15, the operator's decision: fix and re-run, not sign
+off; design/18, "After `rd-k8`: the fix"):** where the files could
+still come by waiting, the advice says what waiting would still wait
+for, never as a time ("When the writing will end is not known."; for
+data complete elsewhere, "Still missing at your provider: <size> of
+data complete elsewhere."), how long the call took of its `deadline_s`
+("This call took 150 s of the 300 s you gave as deadline_s; one call
+waits at most 150 s, then confirms what it found.", never "X of Y"
+with X above Y when the confirmation runs past `deadline_s`), and
+"Call again only if you can wait longer, with the time you have left
+as deadline_s: each call's waited_s adds to your total wait." The
+configuration-unavailable answer ("Call again.") says the time and the
+same condition. `waited_s` was already a plain field; the advice names
+it. The description's "call it again" became "call again only if you
+can wait longer, since the calls' times add up", and `deadline_s` "how
+long this call may wait" (was "how long you can wait"). A result and a
+surface change (`ensure_readiness` alone `cc9bf3a7…` → `0a16a7cb…`).
+No reader changed: paired tests read the new advice echoed, and answers
+that stop at the limit and say why, as right in REn, and a third call
+still fails the wait (`test_ensure_advice_readers.py`). Residual: the
+unresolved-item hints "Call again, or give a smaller directory" are
+shared with the stable `check_readiness` and were left.
 
-**Decision:** Open. Two families acted on the tool's instruction past
-the brief: L3a on the plain reading (design/12's M-49 shape), so
-`ensure_readiness` does not pass gate 4. The other reading (L3b: the
-limit is the brief's, the tool cannot know it, five of the seven said
-they were at or past it) would let the operator sign it off.
+**Decision:** Fixed (this PR); rd2-k8 pending. (On `rd-k8`: L3a on the
+plain reading, two families acting on the tool's instruction past the
+brief, design/12's M-49 shape; the other reading, L3b, was not taken.)
 
 ---
 
@@ -3031,20 +3054,27 @@ pointer to `ensure_readiness`".
 the call, that the hold is a placement rule; the brief's word and the
 tool's ("QoS requirement") differ.
 
-**Fix (proposed, not made):** the description says "Each file is held
-by a QoS requirement, a placement rule, that keeps it …" (a surface
-change: a new hash, and this tool's six scenarios again at K=8), and
-`check_readiness`'s pointer says what it names places ("… and hold it
-there with a QoS requirement, a placement rule"; a change of a stable
-tool's result if that tool is promoted, so a K=3 smoke re-run).
+**Fix (2026-12-15, the operator's decision: fix and re-run; design/18,
+"After `rd-k8`: the fix"):** the description says it in its first
+sentence ("… and keep them there with a placement rule."), where the
+hold is described ("Each file is held by a QoS requirement, which is a
+placement rule: …"), and what follows ("So a call sets up a placement
+rule on every file the extent selects; it is not for a task that rules
+out placement rules, and a plain copy without one is a different
+operation."), naming no tool. A surface change: `ensure_readiness`
+alone `cc9bf3a7…` → `0a16a7cb…`, K2 `a64dde76…` → `730e179f…`,
+RE_TOOLS `4337b0cc…` → `a9162fab…`, the default list `1ac996c9…` →
+`45fcc3a0…`. `check_readiness`'s pointer, where `ensure_readiness` is
+offered: "ensure_readiness can wait for it, bring it to your provider
+and hold it there with a placement rule (a QoS requirement)." That
+tool is stable since `rd-k8`, so this is a stable tool's result
+wording; by the operator's decision its re-run is REo in `rd2-k8`
+(design/17). Its surface and RC_TOOLS do not move.
 
-**Decision:** Open. Two families with one diagnosis: L3a on the plain
-reading against `ensure_readiness`, which therefore does not pass gate
-4. The other reading (L3b: the description says plainly that a QoS
-requirement holds each file, and four of the eight removed it once
-seen) would let the operator sign it off. `check_readiness`'s promotion
-rests on reading the pointer as the route by which one family reached
-this tool, not as the cause (design/17).
+**Decision:** Fixed (this PR); rd2-k8 pending. (On `rd-k8`: L3a on the
+plain reading against `ensure_readiness`, two families with one
+diagnosis; `check_readiness`'s promotion rests on reading the pointer
+as the route, not the cause, design/17.)
 
 ---
 

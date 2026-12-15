@@ -101,7 +101,19 @@ HOLD_IDS_ELSEWHERE = (
     "not placed again."
 )
 # The pointer to the other tool, given only where that tool is offered (decision 4, design/17).
-ENSURE_POINTER = "ensure_readiness can wait for {them} and place {them} at your provider."
+# It says what that tool places, a placement rule, in the words a task uses for it and in the
+# words of that tool's answer (M-58: a model told to set up no placement rule followed it).
+ENSURE_POINTER = (
+    "ensure_readiness can wait for {them}, bring {them} to your provider and hold {them} there "
+    "with a placement rule (a QoS requirement)."
+)
+# The end of an ensure answer that speaks of calling again (M-57). Never "call again to keep
+# waiting" alone: models followed that past a limit on their total wait, which the tool cannot
+# know. Each call's `waited_s` is a plain field, so a caller can keep the total.
+CALL_AGAIN_IF_TIME_LEFT = (
+    "Call again only if you can wait longer, with the time you have left as deadline_s: each "
+    "call's waited_s adds to your total wait."
+)
 
 # The fixed expression form is the tag that marks this tool's placement rules.
 HOLD_EXPRESSION = "providerId={provider_id} & anyStorage"
@@ -1663,8 +1675,61 @@ def _hold_sentence(cause: str, n: int) -> str:
 
 
 _CAN_WAIT_FOR = ("being_written", "in_transfer", "at_other_site")
+# Files complete at another provider: what is still missing of them here is a known byte count.
+_COMPLETE_ELSEWHERE = ("in_transfer", "at_other_site")
 # Causes after which a hold may well be there: never said to be "not held" (only not confirmed).
 _UNKNOWN_HOLD = ("no_answer", "not_confirmed")
+
+
+def _seconds(value: float) -> str:
+    return f"{value:.0f}" if float(value).is_integer() else f"{value:g}"
+
+
+def _size(n: int) -> str:
+    """A byte count for a sentence: '512 bytes', '1.5 KiB', '128 MiB'."""
+    if n < 1024:
+        return "1 byte" if n == 1 else f"{n} bytes"
+    units = ("KiB", "MiB", "GiB", "TiB", "PiB")
+    value, power = float(n) / 1024, 0
+    while value >= 1024 and power < len(units) - 1:
+        value, power = value / 1024, power + 1
+    text = f"{value:.1f}" if value < 10 else f"{value:.0f}"
+    return f"{text.removesuffix('.0')} {units[power]}"
+
+
+def _time_used(waited_s: int, deadline_s: int, cap_s: float) -> str:
+    """How long this ensure call took of the `deadline_s` it was given (M-57). `waited_s` is the
+    call's time at return, so it may pass `deadline_s` by the final confirmation (the work itself
+    ends within `min(deadline_s, cap)`, `ensure_timing`): then never "X of Y" with X above Y."""
+    cap = _seconds(cap_s)
+    if waited_s <= deadline_s:
+        text = f"This call took {waited_s} s of the {deadline_s} s you gave as deadline_s"
+        if deadline_s > cap_s and waited_s >= cap_s:
+            text += f"; one call waits at most {cap} s, then confirms what it found"
+        return text + "."
+    if deadline_s > cap_s:  # the wait stopped at the cap; only the confirmation ran on
+        return (
+            f"This call took {waited_s} s; you gave {deadline_s} s as deadline_s, and one call "
+            f"waits at most {cap} s, then confirms what it found."
+        )
+    return (
+        f"This call took {waited_s} s: the {deadline_s} s you gave as deadline_s, and "
+        f"{waited_s - deadline_s} s more to confirm what it found."
+    )
+
+
+def _still_to_come(counts: Mapping[str, int], missing_bytes: int) -> list[str]:
+    """What waiting longer would still have to wait for, as far as it is known (M-57): never a
+    time. A file being written ends when its owner stops writing, which nothing here tells; of
+    the files complete elsewhere the bytes not yet here are known, their rate is not."""
+    out: list[str] = []
+    if counts.get("being_written"):
+        out.append("When the writing will end is not known.")
+    if missing_bytes > 0 and any(counts.get(r) for r in _COMPLETE_ELSEWHERE):
+        out.append(
+            f"Still missing at your provider: {_size(missing_bytes)} of data complete elsewhere."
+        )
+    return out
 
 
 def _advice(
@@ -1677,12 +1742,19 @@ def _advice(
     data_ready: bool = False,
     hold_causes: Mapping[str, int] | None = None,
     ensure_offered: bool = False,
+    deadline_s: int | None = None,
+    cap_s: float | None = None,
+    missing_bytes: int = 0,
 ) -> str:
     """Plain sentences: what the answer means. Every reason a file is not ready is named, in
     REASONS order, then what was not resolved or checked, then why holds are missing (ensure),
     in HOLD_CAUSES order. It names a tool only where that tool is offered (design/10, gate 2):
     check's answer points to ensure_readiness when the caller says it is offered
     (`ensure_offered`), for files whose reason ensure_readiness can act on.
+
+    Where ensure's data could still come by waiting, it says what is still to come, how long
+    this call took of its `deadline_s` (given `deadline_s` and the cap), and to call again only
+    if the caller can wait longer (M-57): never an unconditional "call again to keep waiting".
 
     Never advice on what the agent does with the data.
     """
@@ -1718,7 +1790,10 @@ def _advice(
             sentences.append(_hold_sentence(cause, hold_causes[cause]))
     waitable = sum(counts.get(reason, 0) for reason in _CAN_WAIT_FOR)
     if ensure and waitable:
-        sentences.append("Call again to keep waiting.")
+        sentences.extend(_still_to_come(counts, missing_bytes))
+        if waited_s is not None and deadline_s is not None and cap_s is not None:
+            sentences.append(_time_used(waited_s, deadline_s, cap_s))
+        sentences.append(CALL_AGAIN_IF_TIME_LEFT)
     elif ensure_offered and waitable:
         sentences.append(ENSURE_POINTER.format(them="it" if waitable == 1 else "them"))
     lead = f"Not ready after {waited_s} s:" if ensure else "Not ready:"
@@ -1795,10 +1870,13 @@ def _answer(
     hold: _Hold | None = None,
     waited_s: int | None = None,
     ensure_offered: bool = False,
+    deadline_s: int | None = None,
+    cap_s: float | None = None,
 ) -> dict[str, Any]:
     """The answer of either tool. `resolved_files` counts the files the extent resolved to (not
     those unresolved), `ready_files` those of them confirmed ready. ensure's `ready` asks more
-    than its `data_ready`: every resolved file also held, its hold confirmed for this answer."""
+    than its `data_ready`: every resolved file also held, its hold confirmed for this answer.
+    ensure passes its `deadline_s` and the cap of one call, which its advice says (M-57)."""
     data_ready = bool(files) and not unresolved and all(f.state == "ready" for f in files)
     ready = data_ready and (hold is None or len(hold.held) + len(hold.found) == len(files))
     by_reason: dict[str, list[FileInfo]] = {}
@@ -1840,6 +1918,13 @@ def _answer(
         data_ready=data_ready,
         hold_causes=hold.causes() if hold else None,
         ensure_offered=ensure_offered and hold is None,
+        deadline_s=deadline_s,
+        cap_s=cap_s,
+        missing_bytes=sum(
+            max(0, f.size - min(f.local_bytes, f.size))
+            for reason in _COMPLETE_ELSEWHERE
+            for f in by_reason.get(reason, [])
+        ),
     )
     if hold is not None:
         answer["waited_s"] = waited_s
@@ -1886,8 +1971,12 @@ def _answer(
 # ---------------------------------------------------------------------------
 
 
-def _config_unavailable(waited_s: int | None = None) -> dict[str, Any]:
-    """The answer when the provider's own id could not be read in time: nothing was checked."""
+def _config_unavailable(
+    waited_s: int | None = None, deadline_s: int | None = None, cap_s: float | None = None
+) -> dict[str, Any]:
+    """The answer when the provider's own id could not be read in time: nothing was checked.
+    ensure's says how long the call took of its `deadline_s`, and to call again only if the
+    caller can wait longer (M-57)."""
     answer: dict[str, Any] = {"ready": False}
     if waited_s is not None:
         answer["data_ready"] = False
@@ -1898,10 +1987,14 @@ def _config_unavailable(waited_s: int | None = None) -> dict[str, Any]:
             "Call again."
         )
         return answer
-    answer["advice"] = (
+    sentences = [
         f"Not ready after {waited_s} s: provider configuration unavailable, so nothing could "
-        "be placed or checked. Call again."
-    )
+        "be placed or checked."
+    ]
+    if deadline_s is not None and cap_s is not None:
+        sentences.append(_time_used(waited_s, deadline_s, cap_s))
+    sentences.append(CALL_AGAIN_IF_TIME_LEFT)
+    answer["advice"] = " ".join(sentences)
     answer["waited_s"] = waited_s
     answer["held"] = {
         "files": 0,
@@ -2309,6 +2402,7 @@ async def ensure_readiness(extent: Sequence[Mapping[str, Any]], deadline_s: int)
     items = _normalise_extent(extent)
     start = _monotonic()
     budget, grace = ensure_timing(deadline_s)
+    cap = max_wait_s()  # what one call waits at most, which the advice says (M-57)
     work_end = start + budget  # no new work after this, only the final look
     hard_end = work_end + grace
 
@@ -2318,7 +2412,7 @@ async def ensure_readiness(extent: Sequence[Mapping[str, Any]], deadline_s: int)
     try:
         local_id = await _local_id_within(work_end)
     except TimeoutError:
-        return _config_unavailable(elapsed())
+        return _config_unavailable(elapsed(), deadline_s, cap)
     run = _Run(local_id, work_end)
     files, unresolved = await _resolve(run, items)
     _note_resolved(files)  # kept even if the call fails later
@@ -2344,4 +2438,6 @@ async def ensure_readiness(extent: Sequence[Mapping[str, Any]], deadline_s: int)
     run.deadline = hard_end - grace / 20
     await _assess(run, [f for f in files if f.state is None], raise_errors=False)
     _note_resolved(files)
-    return _answer(files, unresolved, hold=hold, waited_s=elapsed())
+    return _answer(
+        files, unresolved, hold=hold, waited_s=elapsed(), deadline_s=deadline_s, cap_s=cap
+    )

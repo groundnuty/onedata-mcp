@@ -2123,7 +2123,11 @@ async def test_ensure_returns_not_ready_at_the_wait_cap_with_the_reason(
     assert held_summary(result) == {"files": 16, "rule": HOLD}
     assert result["advice"] == (
         "Not ready after 150 s: 14 files are still being written at their owner. "
-        "Call again to keep waiting."
+        "When the writing will end is not known. "
+        "This call took 150 s of the 3600 s you gave as deadline_s; one call waits at most "
+        "150 s, then confirms what it found. "
+        "Call again only if you can wait longer, with the time you have left as deadline_s: "
+        "each call's waited_s adds to your total wait."
     )
     assert clock.elapsed <= readiness.MAX_WAIT_DEFAULT_S + readiness.ENSURE_GRACE_S
 
@@ -2137,8 +2141,251 @@ async def test_ensure_waits_only_as_long_as_the_agent_offered(fed: Fed, clock: C
     assert result["waited_s"] == 12
     assert result["advice"] == (
         "Not ready after 12 s: 1 file is still being written at its owner. "
-        "Call again to keep waiting."
+        "When the writing will end is not known. "
+        "This call took 12 s of the 12 s you gave as deadline_s. "
+        "Call again only if you can wait longer, with the time you have left as deadline_s: "
+        "each call's waited_s adds to your total wait."
     )
+
+
+# --- M-57: the advice says the time used, and calls again only for a caller with time left ----
+
+CALL_AGAIN = (
+    "Call again only if you can wait longer, with the time you have left as deadline_s: each "
+    "call's waited_s adds to your total wait."
+)
+
+
+def _ensure_advice(**kw) -> str:
+    args = {
+        "ready": False,
+        "counts": {"being_written": 2},
+        "unresolved": 0,
+        "unchecked": 0,
+        "waited_s": 150,
+        "deadline_s": 300,
+        "cap_s": 150.0,
+    }
+    return readiness._advice(**{**args, **kw})
+
+
+@pytest.mark.parametrize(
+    ("waited_s", "deadline_s", "cap_s", "said"),
+    [
+        # deadline_s above the cap: the call stopped at the cap (M-57's trials: 300, then 150)
+        (
+            150,
+            300,
+            150.0,
+            "This call took 150 s of the 300 s you gave as deadline_s; one call waits at most "
+            "150 s, then confirms what it found.",
+        ),
+        (
+            151,
+            300,
+            150.0,
+            "This call took 151 s of the 300 s you gave as deadline_s; one call waits at most "
+            "150 s, then confirms what it found.",
+        ),
+        (150, 86_400, 150.0, "This call took 150 s of the 86400 s you gave as deadline_s; one"),
+        # deadline_s at or below the cap: all of it used
+        (150, 150, 150.0, "This call took 150 s of the 150 s you gave as deadline_s."),
+        (60, 60, 150.0, "This call took 60 s of the 60 s you gave as deadline_s."),
+        (1, 1, 150.0, "This call took 1 s of the 1 s you gave as deadline_s."),
+        # past deadline_s by the final confirmation: never "X of Y" with X above Y
+        (
+            21,
+            1,
+            150.0,
+            "This call took 21 s: the 1 s you gave as deadline_s, and 20 s more to confirm what "
+            "it found.",
+        ),
+        (
+            165,
+            160,
+            150.0,
+            "This call took 165 s; you gave 160 s as deadline_s, and one call waits at most "
+            "150 s, then confirms what it found.",
+        ),
+        # a cap the operator lowered is the cap said (never "150" then)
+        (
+            30,
+            300,
+            30.0,
+            "This call took 30 s of the 300 s you gave as deadline_s; one call waits at most "
+            "30 s, then confirms what it found.",
+        ),
+        (
+            31,
+            300,
+            30.5,
+            "This call took 31 s of the 300 s you gave as deadline_s; one call waits at most "
+            "30.5 s, then confirms what it found.",
+        ),
+        # a call that ended early (a file confirmed ready, then not): no cap said
+        (10, 300, 150.0, "This call took 10 s of the 300 s you gave as deadline_s."),
+    ],
+)
+def test_m57_the_advice_says_how_long_the_call_took_of_its_deadline(
+    waited_s: int, deadline_s: int, cap_s: float, said: str
+) -> None:
+    advice = _ensure_advice(waited_s=waited_s, deadline_s=deadline_s, cap_s=cap_s)
+
+    assert advice.startswith(f"Not ready after {waited_s} s: 2 files are still being written")
+    assert said in advice
+    assert advice.endswith(CALL_AGAIN)
+    if waited_s < cap_s:
+        assert "one call waits at most" not in advice
+    # the numbers it gives are never a share above the whole
+    for took, of in re.findall(r"took (\d+) s of the (\d+) s", advice):
+        assert int(took) <= int(of)
+
+
+@pytest.mark.parametrize(
+    ("counts", "missing", "still"),
+    [
+        ({"being_written": 2}, 0, ["When the writing will end is not known."]),
+        (
+            {"in_transfer": 1},
+            64 * 2**20,
+            ["Still missing at your provider: 64 MiB of data complete elsewhere."],
+        ),
+        (
+            {"at_other_site": 3},
+            1536,
+            ["Still missing at your provider: 1.5 KiB of data complete elsewhere."],
+        ),
+        (
+            {"being_written": 2, "at_other_site": 3},
+            3 * 2**30,
+            [
+                "When the writing will end is not known.",
+                "Still missing at your provider: 3 GiB of data complete elsewhere.",
+            ],
+        ),
+        # no byte missing (or none known): nothing said of them
+        ({"in_transfer": 1}, 0, []),
+    ],
+)
+def test_m57_the_advice_says_what_waiting_longer_would_still_wait_for(
+    counts: dict, missing: int, still: list[str]
+) -> None:
+    advice = _ensure_advice(counts=counts, missing_bytes=missing)
+
+    for sentence in still:
+        assert sentence in advice
+    if not still:
+        assert "Still missing" not in advice and "not known" not in advice
+    # never a time for what is still to come: the only seconds are the call's own (the lead and
+    # the sentence of how long it took)
+    rest = re.sub(r"^Not ready after \d+ s:|This call took [^.]*\.", "", advice)
+    assert not re.search(r"\d+(?:\.\d+)? ?(?:s|sec\w*|min\w*|hours?)\b", rest), rest
+    assert advice.endswith(CALL_AGAIN)
+
+
+def test_m57_no_answer_text_invites_an_open_ended_call() -> None:
+    """Never "call again to keep waiting" alone: every not-ready advice of ensure that speaks
+    of calling again makes it conditional on the caller's time; check's never says it."""
+    texts = [
+        readiness._advice(
+            ready=False,
+            counts={reason: 2},
+            unresolved=unresolved,
+            unchecked=unchecked,
+            waited_s=waited,
+            deadline_s=deadline,
+            cap_s=150.0,
+            data_ready=data_ready,
+            hold_causes=causes,
+            ensure_offered=offered,
+            missing_bytes=100,
+        )
+        for reason in readiness.REASONS
+        for waited, deadline in ((None, None), (0, 1), (150, 300), (21, 1))
+        for unresolved in (0, 1)
+        for unchecked in (0, 3)
+        for data_ready in (False, True)
+        for causes in (None, {"rejected": 1, "no_answer": 1})
+        for offered in (False, True)
+    ]
+    texts.append(readiness._config_unavailable(1, 300, 150.0)["advice"])
+    for text in texts:
+        assert "keep waiting" not in text, text
+        for sentence in re.findall(r"[^.]*\bcall again\b[^.]*", text, re.I):
+            assert "only if you can wait longer" in sentence, text
+    assert readiness.CALL_AGAIN_IF_TIME_LEFT == CALL_AGAIN
+
+
+def test_m57_no_call_again_where_waiting_cannot_help() -> None:
+    """Data only at a provider that is down: waiting does not bring them, so no time and no
+    call again (the hold sentences say what a next call does, never to wait)."""
+    advice = _ensure_advice(counts={"unreachable": 1})
+    assert "call again" not in advice.lower() and "deadline_s" not in advice
+
+
+def test_m57_ensures_configuration_answer_calls_again_only_with_time_left() -> None:
+    advice = readiness._config_unavailable(1, 3600, 150.0)["advice"]
+    assert advice == (
+        "Not ready after 1 s: provider configuration unavailable, so nothing could be placed or "
+        "checked. This call took 1 s of the 3600 s you gave as deadline_s. " + CALL_AGAIN
+    )
+    # check's own (a stable tool's) is unchanged
+    assert readiness._config_unavailable()["advice"] == (
+        "Not ready: provider configuration unavailable, so nothing could be checked. Call again."
+    )
+
+
+@pytest.mark.asyncio
+async def test_m57_a_second_call_says_its_own_time_and_keeps_no_total(
+    fed: Fed, clock: Clock
+) -> None:
+    """The tool keeps no total across calls: each answer gives its own waited_s, which the
+    advice says to add up (M-57: two trials passed 300 every time and kept no total)."""
+    fed.add("a.nc", 100, owner="half")
+
+    first = await ensure(deadline_s=300)
+    second = await ensure(deadline_s=150)
+
+    assert (first["waited_s"], second["waited_s"]) == (150, 150)
+    assert "This call took 150 s of the 300 s you gave as deadline_s; one" in first["advice"]
+    assert "This call took 150 s of the 150 s you gave as deadline_s." in second["advice"]
+    for answer in (first, second):
+        assert answer["advice"].endswith(CALL_AGAIN)
+
+
+@pytest.mark.asyncio
+async def test_m57_data_complete_elsewhere_the_advice_gives_the_bytes_still_missing(
+    fed: Fed, clock: Clock
+) -> None:
+    fed.add("a.nc", 4 * 2**20, local="half", owner="full")  # half of it here
+    fed.add("b.nc", 100, local="full", owner="full")
+
+    result = await ensure(deadline_s=10)
+
+    assert result["ready"] is False
+    reasons = set(result["not_ready"])
+    assert reasons and reasons <= {"in_transfer", "at_other_site"}, result["not_ready"]
+    assert result["bytes"] - result["bytes_local"] == 2 * 2**20
+    assert "Still missing at your provider: 2 MiB of data complete elsewhere." in result["advice"]
+    assert "This call took 10 s of the 10 s you gave as deadline_s." in result["advice"]
+    assert result["advice"].endswith(CALL_AGAIN)
+
+
+@pytest.mark.parametrize(
+    ("n", "said"),
+    [
+        (0, "0 bytes"),
+        (1, "1 byte"),
+        (1023, "1023 bytes"),
+        (1024, "1 KiB"),
+        (1536, "1.5 KiB"),
+        (128 * 2**20, "128 MiB"),
+        (int(2.25 * 2**30), "2.2 GiB"),
+        (5 * 2**40, "5 TiB"),
+    ],
+)
+def test_m57_sizes_are_said_in_binary_units(n: int, said: str) -> None:
+    assert readiness._size(n) == said
 
 
 @pytest.mark.asyncio
@@ -4248,9 +4495,40 @@ async def test_check_names_ensure_readiness_only_where_it_is_offered(
 
     result = await readiness.check_readiness(extent(), ensure_offered=offered)
 
-    sentence = "ensure_readiness can wait for it and place it at your provider."
+    # M-58: the pointer says that the tool it names holds the data with a placement rule
+    sentence = (
+        "ensure_readiness can wait for it, bring it to your provider and hold it there with a "
+        "placement rule (a QoS requirement)."
+    )
     assert (sentence in result["advice"]) is pointer
     assert ("ensure_readiness" in result["advice"]) is pointer
+    assert ("placement rule" in result["advice"]) is pointer
+
+
+@pytest.mark.parametrize(("n", "them"), [(1, "it"), (2, "them"), (14, "them")])
+def test_m58_the_pointer_names_the_placement_rule_the_tool_it_names_sets_up(
+    n: int, them: str
+) -> None:
+    """In REo (a copy with no placement rule) the pointer was followed into ensure_readiness,
+    whose hold is such a rule: the pointer now says so, in the task's words ("placement rule")
+    and the tool's ("QoS requirement"), before the call. It still says what the tool can do."""
+    advice = readiness._advice(
+        ready=False,
+        counts={"at_other_site": n},
+        unresolved=0,
+        unchecked=0,
+        waited_s=None,
+        ensure_offered=True,
+    )
+    pointer = advice.split(". ", 1)[1]
+    assert pointer == (
+        f"ensure_readiness can wait for {them}, bring {them} to your provider and hold {them} "
+        "there with a placement rule (a QoS requirement)."
+    )
+    assert pointer == readiness.ENSURE_POINTER.format(them=them)
+    # it names one tool only, and gives no instruction about the task
+    assert re.findall(r"\b\w+_readiness\b", pointer) == ["ensure_readiness"]
+    assert not re.search(r"\b(?:should|must|do not|use)\b", pointer)
 
 
 @pytest.mark.asyncio

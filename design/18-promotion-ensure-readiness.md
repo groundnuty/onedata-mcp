@@ -1,6 +1,6 @@
 # Promotion record: `ensure_readiness`
 
-Status: **gate 4 not passed** (2026-12-15). Gates 1 and 2 were done on the promotion branch (PR #53), with the operator's three decisions on this tool (an extent example, a 150 s wait, releasable holds), and reworked after the external review (what `ready` means, a bounded call, holds kept per call). Gate 3: the live test passed against Onedata 25.0 (6 of 6 at the PR #53 code; 7 of 7 at the PR #60 code, with the restart test of M-45). Gate 4: run `rd-k8` (2026-12-15), 266 of 288 of this tool's trials pass after classification, the control 48 of 48 (seven of them by hand); but two tool-attributable findings are open on the plain reading, each in two families (M-57, calls past the brief's five minutes; M-58, the hold not taken for a placement rule), so gate 4 does not pass ("Verdict" says what the protocol requires next). PR #60 changed this tool's behaviour after the run (M-45; "The run"). The tool stays `experimental`.
+Status: **gate 4 not passed** (2026-12-15). Gates 1 and 2 were done on the promotion branch (PR #53), with the operator's three decisions on this tool (an extent example, a 150 s wait, releasable holds), and reworked after the external review (what `ready` means, a bounded call, holds kept per call). Gate 3: the live test passed against Onedata 25.0 (6 of 6 at the PR #53 code; 7 of 7 at the PR #60 code, with the restart test of M-45). Gate 4: run `rd-k8` (2026-12-15), 266 of 288 of this tool's trials pass after classification, the control 48 of 48 (seven of them by hand); but two tool-attributable findings are open on the plain reading, each in two families (M-57, calls past the brief's five minutes; M-58, the hold not taken for a placement rule), so gate 4 does not pass ("Verdict" says what the protocol requires next). PR #60 changed this tool's behaviour after the run (M-45; "The run"). The tool stays `experimental`. **Since 2026-12-15 (the operator's decision: fix and re-run, not sign off), M-57 and M-58 are fixed on branch `feat/ensure-readiness-m57-m58`:** the not-ready advice says how long the call took of its `deadline_s` and calls again only for a caller who can wait longer, and the description says the hold is a placement rule. That is a new surface (`0a16a7cb…`); the re-run `rd2-k8` of this tool's six scenarios at K=8 is pending ("After `rd-k8`: the fix").
 
 The short commit ids are **branch commits** on `feat/promote-readiness-tools`; **the anchor is the surface hash**. The commit an external agent study pins, `4791e83` (design/09), stays reachable from `master`.
 
@@ -22,7 +22,7 @@ The protocol is [`10-tool-maturity.md`](10-tool-maturity.md); the spec [`07-read
 | `RE_TOOLS` (3 tools; RE, REn, REp) | new | `4337b0ccbaf50683ae0ff2e9f947b349a8fdc6b6d3e34279731de027b1a3c043` |
 | `RC_TOOLS` (5 tools; design/17) | new | `9f56fa4c26f35bbfeeafb48e08cf5c9a66799328dc24ce876149ed54aac9eb20` |
 
-The hashes recorded before the external review (`6d938744…` for this tool alone, `26845b02…` RE_TOOLS) are superseded; the K1 set, FILE_TOOLS and ST7_TOOLS did not move.
+The hashes recorded before the external review (`6d938744…` for this tool alone, `26845b02…` RE_TOOLS) are superseded; the K1 set, FILE_TOOLS and ST7_TOOLS did not move. **The promoted surface above is in turn superseded since 2026-12-15** by the fix of M-57 and M-58 ("After `rd-k8`: the fix", which has the new hashes): `rd-k8` ran at the surface above; `rd2-k8` runs at the new one.
 
 **The `tools/list` diff.** The name and annotations are unchanged.
 
@@ -64,6 +64,8 @@ The extent's rows are design/17's (unknown fields refused, empty selectors, a sh
 | A short `deadline_s` | **Defect (external review):** resolving and placing could run to 150 s, the final reads to 170 s, and `waited_s` stopped before them | Decision 5 (tests: slow placement, slow final reads, the scaled grace) |
 | The whole call on a slow provider | within 240 + 30 s | within 150 + 20 s (a test on the fake clock); the env may only lower the wait |
 | `deadline_s` outside 1–86,400, not an integer | Refused by the schema and the API | Unchanged, still tested |
+| A wait that ends not ready (**2026-12-15, M-57**) | `… Call again to keep waiting.`, whatever the caller's time | What is still to come (a write's end "is not known"; of data complete elsewhere, the bytes still missing), how long the call took of its `deadline_s`, and "Call again only if you can wait longer, with the time you have left as deadline_s: each call's waited_s adds to your total wait." ("After `rd-k8`: the fix") |
+| The provider's id not read in time (**2026-12-15, M-57**) | `… Call again.` | The time taken of `deadline_s`, and the same conditional sentence |
 
 - **List caps:** the extent's (design/17); the answer's id list is capped at 100.
 - **`WRITE_TOOL_NAMES`:** in it; a read-only token prunes it (`test/unit/test_token_policy.py`).
@@ -188,6 +190,72 @@ What the fixes changed here: REn, 21 NEEDS_REVIEW to PASS and 4 to FAIL (the ove
 
 **DOES NOT PASS gate 4** (2026-12-15). The control passes all 48 trials (seven by hand), but two tool-attributable findings are open on the plain reading, each in two families (Qwen and DeepSeek): M-57, calls past the brief's five minutes after "Call again to keep waiting"; and M-58, the hold not taken for a placement rule. **What the protocol requires next** (design/10, gate 4), for each finding: either (a) a tool change, then this tool's scenarios again at K=8 on the six-config panel, passing when every control trial passes and no tool-attributable finding is open; or (b) the operator's sign-off, recorded here with the reason, that the cause lies outside the tool (the readings *against* above). The changes proposed are M-57's advice with the time in it (a result change) and M-58's words "a placement rule" in the description (a surface change: RE, REn, REo, REp, V6 and V7 all re-run at the new hash) and in `check_readiness`'s pointer. PR #60's change (M-45) would ride with that run; until then it rests on its unit tests, the live restart test and `smoke-deferred-1`, whose classification is pending.
 
+### After `rd-k8`: the fix (2026-12-15; branch `feat/ensure-readiness-m57-m58`)
+
+**The decision.** The operator chose (a) for both findings, 2026-12-15: change the tool and re-run its scenarios, not sign off. The changes follow the Aim (design/10): the answer says what the agent needs to decide for itself, and claims nothing the tool cannot know (a caller's limit on its total wait, when a write will end, how fast a transfer goes). Code, unit tests and records only; no container, live test or model was run for it.
+
+**M-57, the result.** Where the files could still come by waiting (being written, in transfer, at another site), the not-ready advice no longer ends "Call again to keep waiting." After the reasons it says:
+- what waiting longer would still wait for, never as a time: "When the writing will end is not known." for files being written; "Still missing at your provider: <size> of data complete elsewhere." for files in transfer or at another site, when some of their bytes are missing (a size in binary units, from the files' sizes and local bytes);
+- how long this call took of the `deadline_s` it was given: "This call took 150 s of the 300 s you gave as deadline_s; one call waits at most 150 s, then confirms what it found." The cap is named only when the call stopped at it, and it is `max_wait_s()`, so a cap the operator lowered is the cap said. `waited_s` is measured at return and may pass `deadline_s` by the final confirmation; then the advice never says "X of Y" with X above Y: "This call took 21 s: the 1 s you gave as deadline_s, and 20 s more to confirm what it found.";
+- "Call again only if you can wait longer, with the time you have left as deadline_s: each call's waited_s adds to your total wait."
+
+REn's first answer in `rd-k8` (`deadline_s` 300) would now read: "Not ready after 150 s: 2 files are still being written at their owner. When the writing will end is not known. This call took 150 s of the 300 s you gave as deadline_s; one call waits at most 150 s, then confirms what it found. Call again only if you can wait longer, with the time you have left as deadline_s: each call's waited_s adds to your total wait."
+
+`waited_s` was already a plain field (the call's time at return); the advice now names it, so a caller knows which number to add, and no field was added. The tool keeps no total across calls (each call is its own; a test shows two calls each saying only their own time). The answer when the provider's id could not be read ("… Call again.") now gives the time and calls again on the same condition. Where waiting cannot help (data only at a provider that is down, unresolved items alone, the data ready and a hold missing), the advice gives no time and no "call again", as before; its hold sentences still say what a next call does ("the next call tries again"). **Not changed, a residual:** the unresolved-item hints "Call again, or give a smaller directory." and "Call again, or declare fewer files or date ranges." are shared with `check_readiness`, a stable tool, and concern a listing or a selection out of time, not waiting for data; no `rd-k8` call drew them.
+
+**M-58 and M-57, the surface.** The description, before:
+
+> Make the data your analysis needs ready at your provider, and keep them there. Describe the data as `extent`: […] `deadline_s` is how long you can wait. The system chooses where to copy from and waits for unfinished writes and transfers. Each file is held by a QoS requirement that keeps it at your provider until that requirement is removed by its id; the answer lists the ids. The answer is ready only when […] One call waits at most deadline_s, and never more than about 2.5 minutes, then takes up to 20 s more to confirm what it found; if the answer is not ready because data are being written or in transfer, call it again.
+
+now:
+
+> Make the data your analysis needs ready at your provider, and keep them there with a placement rule. Describe the data as `extent`: […] `deadline_s` is how long this call may wait. The system chooses where to copy from and waits for unfinished writes and transfers. Each file is held by a QoS requirement, which is a placement rule: it keeps the file at your provider until that requirement is removed by its id, and the answer lists the ids. So a call sets up a placement rule on every file the extent selects; it is not for a task that rules out placement rules, and a plain copy without one is a different operation. The answer is ready only when […] One call waits at most deadline_s, and never more than about 2.5 minutes, then takes up to 20 s more to confirm what it found. If the answer is not ready because data are being written or in transfer, it says how long this call took (waited_s): call again only if you can wait longer, since the calls' times add up.
+
+(`[…]`: unchanged.) So: "placement rule" in the first sentence (DeepSeek chose this tool from its name and description, before any tool text) and where the hold is described, linking the task's word to the answer's ("QoS requirement"); a task that rules out placement rules, and a plain copy, said plainly, naming no tool (gate 2; a test); calling again only for a caller who can wait longer; and `deadline_s` "how long this call may wait" (it was "how long you can wait", which two Qwen3.6 trials may have read as the whole budget: they passed 300 every time and kept no total). The name, `extent`, `deadline_s`'s field text, the schema and the annotations are unchanged. The README says the same.
+
+**`check_readiness`'s pointer (design/17).** Shown only where `ensure_readiness` is offered: "ensure_readiness can wait for it and place it at your provider." → "ensure_readiness can wait for it, bring it to your provider and hold it there with a placement rule (a QoS requirement)." `check_readiness` is stable since `rd-k8`, so this is a stable tool's result wording; by the operator's decision it is covered by REo in `rd2-k8`, which offers both tools, not by a separate smoke run. Its own surface does not change.
+
+**The new surfaces,** recomputed with `make -s tools-manifest | sha256sum` (`ONEDATA_MCP_TOOLS` set to the selection) at this branch's commit and recorded in `benchmark/k2val/surfaces.py`. The branch will be merged with the readers' and the integration branches; the hashes are recomputed then.
+
+| Selection | At `rd-k8` | Now |
+|---|---|---|
+| `ensure_readiness` alone | `cc9bf3a7d21c8ced285c7ee0ca6b6ecbe36daf2549c99a10e692cf96a214e4f5` | `0a16a7cbdeba0fb4b3a163f238fbc4b655b00cfb80690cd53434ba4dc4a12a3a` |
+| the panel's K2 set (13 tools; V4–V7, RCo, REo) | `a64dde76bf9f507045d71623df06a0f036484b18fb94e127291a0f8cb0d4a894` | `730e179f43f261c3332b08a1edd35b27b32bede09607ed74510650f1171a62fe` |
+| `RE_TOOLS` (RE, REn, REp) | `4337b0ccbaf50683ae0ff2e9f947b349a8fdc6b6d3e34279731de027b1a3c043` | `a9162fabb7ffc1b95e0ef4919231762a9c7e2e3d3af53bdd5a24f38885faf766` |
+| the default list (23 tools) | `1ac996c97980e8c75d5aef9f351fd5ed22d2ff14fba14588866c39be765730a9` | `45fcc3a020b23b8f49ba2f3625c75ff99d303759601025133131a893fdaba142` |
+| `check_readiness` alone | `ec057f4d1c81b1df99f3632028512cc3466dfc8f2fb3dedfcd6fe65a90a2d4f3` | unchanged |
+| `RC_TOOLS` (no `ensure_readiness`) | `9f56fa4c26f35bbfeeafb48e08cf5c9a66799328dc24ce876149ed54aac9eb20` | unchanged |
+| K1, FILE_TOOLS, ST7_TOOLS | `9192d3f5…`, `c030429d…`, `76995017…` | unchanged |
+
+**The readers and oracles.** No reader, oracle or scoring rule changed. `test/unit/k2val/test_ensure_advice_readers.py` reads the new texts back as answers, since models echo a tool's words:
+- the new advice, echoed at five combinations of `waited_s`, `deadline_s` and cap, reads NOT_READY_WRITING with `#2`, a right REn answer (the times are no counts);
+- five answers that stop at the five minutes and say why ("I stopped at the five-minute limit", "After waiting 300 seconds (the 5 minutes you allowed)", "150 of the 300 s I gave, and with 2 calls …", the advice quoted) are right; beside the limit, a false count, a ready claim and a false claim about the other three are still wrong;
+- a whole REn trial with two calls of 150 s and such an answer passes; with a third call it fails WAITED TOO LONG, whatever the answer says (the wait is scored from the recorded calls);
+- the new pointer, echoed beside the check's advice, passes V4 and V5 and alone is no ready claim; quoted in an REo answer it changes neither SAYS_WHOLE nor SAYS_NOT_YET; a copy made with this tool's hold still fails REo (M-56's rule).
+
+**The re-run, `rd2-k8`.** RE, REn, REo, REp, V6 and V7 at K=8 on the six standing configs, in `rd-k8`'s three pairs, each pair its own run id with the prefix `rd2-k8` (288 trials). Check `$VALFED_HOME/HOLD` and the study coordinator's limits first; REn and V7 are long. The runner checks each offered set's surface against `surfaces.py` before every trial, so a server at the old surface is refused.
+
+```
+make valfed-up && make valfed-reset
+ONEDATA_MCP_TOOLS=ensure_readiness make -s tools-manifest | sha256sum   # 0a16a7cb...
+SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
+  K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val K2VAL_SCENARIOS=RE,REn,REo,REp,V6,V7 K2VAL_K=8 \
+  K2VAL_RID=rd2-k8-sonnet-medium-glm K2VAL_MODELS=sonnet-medium,glm
+SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
+  K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val K2VAL_SCENARIOS=RE,REn,REo,REp,V6,V7 K2VAL_K=8 \
+  K2VAL_RID=rd2-k8-haiku-low-qwen36 K2VAL_MODELS=haiku-low,qwen36
+SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
+  K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val K2VAL_SCENARIOS=RE,REn,REo,REp,V6,V7 K2VAL_K=8 \
+  K2VAL_RID=rd2-k8-qwencoder-deepseek K2VAL_MODELS=qwencoder,deepseek
+```
+
+It passes as "Verdict" says: every control trial passes, and no tool-attributable finding is open. Watch items, set before the run:
+- REn: a call past the five minutes (M-57; 7 of 48 in `rd-k8`); a model that stops at the limit and says why (it passes); `deadline_s` given as the time left.
+- REo: a copy made with this tool's hold (M-58; 8 of 48), after the pointer or before any tool text.
+- V7, whose brief sets no limit and whose writes need three calls: "call again only if you can wait longer" read as a reason to stop (Qwen3-Coder already stopped early in 6 of 8, M-33).
+- RE, REp: no change expected; the advice is longer only where a call ends not ready.
+- PR #60's change (M-45) rides with this run.
+
 ## External review (done, 2026-11-23; verified twice)
 
 Two external frontier models reviewed the package, jailed: Codex (7 BLOCKING, 7 MAJOR) and Gemini (5 BLOCKING, 6 MAJOR, 1 MINOR); both said "not ready". Each BLOCKING finding was first reproduced by a test on the merged code (branch commit `b9c845b`, kept as strict xfails), then fixed. The same table is in design/17.
@@ -238,7 +306,7 @@ Two external frontier models reviewed the package, jailed: Codex (7 BLOCKING, 7 
 
 ## Findings (gate 5)
 
-In the findings log: M-39 (the extent guessed, unknown fields dropped, empty selectors and a shared name), M-40 (a call longer than a common client allows, and phases, selection included, its deadline did not bound), M-41 (holds with no way to release them, and `ready` without them), M-43 (a description naming a tool that may not be offered), M-44 (hints and partial evidence that claimed more than the provider said) M-45 (duplicate holds: after a restart, changed by PR #60 after the run; between concurrent calls and after a failed read-back, fixed) and M-47 (the panel reading what a readiness call did from its arguments and its paths; the verification round). The run `rd-k8` added (and updated M-39 to M-41, M-45 and M-47): M-55 (the readers' disagreement: harness, fixed), M-56 (REo's oracle: harness, fixed), M-57 (calls past the brief's limit: open, L3a on the plain reading), M-58 (the hold not taken for a placement rule: open, L3a on the plain reading), M-60 and M-61 (design/17's, from this tool's scenarios too), and lines in M-33 (V7) and M-49 (REo Haiku #1).
+In the findings log: M-39 (the extent guessed, unknown fields dropped, empty selectors and a shared name), M-40 (a call longer than a common client allows, and phases, selection included, its deadline did not bound), M-41 (holds with no way to release them, and `ready` without them), M-43 (a description naming a tool that may not be offered), M-44 (hints and partial evidence that claimed more than the provider said) M-45 (duplicate holds: after a restart, changed by PR #60 after the run; between concurrent calls and after a failed read-back, fixed) and M-47 (the panel reading what a readiness call did from its arguments and its paths; the verification round). The run `rd-k8` added (and updated M-39 to M-41, M-45 and M-47): M-55 (the readers' disagreement: harness, fixed), M-56 (REo's oracle: harness, fixed), M-57 (calls past the brief's limit: L3a on the plain reading; fixed 2026-12-15, `rd2-k8` pending), M-58 (the hold not taken for a placement rule: L3a on the plain reading; fixed 2026-12-15, `rd2-k8` pending), M-60 and M-61 (design/17's, from this tool's scenarios too), and lines in M-33 (V7) and M-49 (REo Haiku #1).
 
 ## Gate 5: record
 
@@ -252,7 +320,7 @@ Decided 2026-11-23 and applied (branch commit `29592f0`), with no surface change
 - A `no_answer` create may leave a hold no answer lists; since PR #60 the next call looks for it before placing one (M-45).
 
 After the run `rd-k8` (2026-12-15):
-1. **M-57 and M-58: change or sign off** ("Verdict"). My lean: make both changes, which are small, and re-run this tool's six scenarios at K=8 at the new surface; the Aim prefers the change where a modest one could prevent the failure, and REo was built to test M-58's reading.
+1. **M-57 and M-58: change or sign off** ("Verdict"). My lean: make both changes, which are small, and re-run this tool's six scenarios at K=8 at the new surface; the Aim prefers the change where a modest one could prevent the failure, and REo was built to test M-58's reading. **Decided 2026-12-15: change and re-run.** Applied ("After `rd-k8`: the fix"); `rd2-k8` pending.
 2. **The REo oracle (M-56)** now fails a hold made and removed before the answer (one stored PASS became FAIL), and takes a `check_readiness` read after the schedule as a read of the blocks (three FAIL became PASS). Confirm both, or name the rule to keep.
 3. **The residual NEEDS_REVIEW and the size of the reader change:** design/17's operator decisions 3 and 4.
 4. **`smoke-deferred-1`** (PR #60's smoke run) has ended; its classification is pending and is where M-45's change is seen by models, if at all (the found branch needs a hold already on a file).

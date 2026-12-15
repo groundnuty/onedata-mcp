@@ -28,9 +28,10 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
         "K1",
         "9192d3f502ebbd04a4d17ef787c27f7193df0fb89bac5eafa1ea618ae1324df3",
     ),
+    # ensure_readiness's description changed for M-57 and M-58 (design/18; was a64dde76...)
     frozenset(K2_TOOLS): (
         "K2",
-        "a64dde76bf9f507045d71623df06a0f036484b18fb94e127291a0f8cb0d4a894",
+        "730e179f43f261c3332b08a1edd35b27b32bede09607ed74510650f1171a62fe",
     ),
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
@@ -47,9 +48,9 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
         "RC_TOOLS",
         "9f56fa4c26f35bbfeeafb48e08cf5c9a66799328dc24ce876149ed54aac9eb20",
     ),
-    frozenset(RE_TOOLS): (
+    frozenset(RE_TOOLS): (  # M-57, M-58 (design/18; was 4337b0cc...)
         "RE_TOOLS",
-        "4337b0ccbaf50683ae0ff2e9f947b349a8fdc6b6d3e34279731de027b1a3c043",
+        "a9162fabb7ffc1b95e0ef4919231762a9c7e2e3d3af53bdd5a24f38885faf766",
     ),
 }
 

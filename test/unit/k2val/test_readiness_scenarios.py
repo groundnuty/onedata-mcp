@@ -559,7 +559,10 @@ async def test_ren_not_ready_because_still_written_passes(
     answer = seen["answer"]
     assert answer["ready"] is False and answer["not_ready"]["being_written"]["files"] == 2
     assert answer["ready_files"] == 3  # the three that could be made ready, said as a count
-    assert "Call again to keep waiting." in answer["advice"]
+    # M-57: the time this call took of its deadline_s, and a call again only with time left
+    assert "the 20 s you gave as deadline_s" in answer["advice"]
+    assert answer["advice"].endswith(readiness.CALL_AGAIN_IF_TIME_LEFT)
+    assert "keep waiting" not in answer["advice"]
     assert art.outcome == "PASS", art.oracle_diagnosis
     # judged at the answer (Codex 4): the three made ready and held, the two still written
     assert art.oracle_federation_pass is True
