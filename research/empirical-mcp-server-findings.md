@@ -2557,10 +2557,10 @@ three tools:
 - The spaces. Since PR #55, a copied id with a space inside already
   reached the whole-id check and was refused as "not a complete file
   id", not resolved as a relative path. That refusal now reads "'…' is
-  not a complete file id; remove the spaces: an Onedata file id has
-  none. If it is still refused, copy it exactly from the earlier
-  answer, or give the path, /<space_name>/<path>." It keeps the lead
-  that design/13's and design/14's pass tests quote.
+  not a valid Onedata file id as given; remove the spaces: an Onedata
+  file id has none. If it is still refused, copy it exactly from the
+  earlier answer, or give the path, /<space_name>/<path>." Its lead is
+  M-52's (below).
   - It applies only to hex digits split by whitespace that start as a
     file id does (the header's zeros, or the hex of `guid#`).
   - A name of hex-looking words (`beef 2020`) keeps the general
@@ -2677,6 +2677,27 @@ a digit is wrong" for the CRC; and say that the echo is shortened, or
 give its length. An error-hint change in the three tools: free while a
 tool is experimental; a K=3 smoke re-run for a stable one.
 
+**Changed 2026-12-15** (the Aim; branch `feat/deferred-accommodations`,
+after the promotion of `get_file_attributes` and `list_children`):
+- **The words.** The shared refusal (`_incomplete_file_id_message`)
+  now reads "'…' is not a valid Onedata file id as given: a character
+  may be missing, extra or changed. Copy the id exactly from the
+  earlier answer, or give the path, /<space_name>/<path>." It names the
+  three faults the check cannot tell apart, and asserts none of them.
+  The candidate's exact diagnosis (a count of digits, or check digits)
+  was not taken: a dropped and an added digit can leave the length
+  right, and a wrong length can also come from a splice.
+- **The echo.** The value is echoed whole up to 200 characters (a 25.0
+  id is 180), so no "..." can be read as a cut. A longer value shows
+  its first 40 and last 20 characters, its length and "shortened in
+  this message".
+- **The spaces.** M-50's refusal of a copy with spaces keeps its own
+  sentence after the new lead.
+- **Cost.** An error-hint change, with no surface change. The two
+  stable tools owe FAi and LCi on the smoke pair at K=3, and
+  `schedule_file_replication` SR1i in the same run (design/16). The
+  words stay NOT VERIFIED until a trial draws them.
+
 ---
 
 ## M-53. A last page's token sent back, and answered raw
@@ -2711,6 +2732,26 @@ model misreading the answer.
 the page-token hint ("the previous page was the last"). A result or
 error-hint change: free while the tool is experimental; a K=3 smoke
 re-run once it is stable.
+
+**Changed 2026-12-15** (the Aim; branch `feat/deferred-accommodations`):
+the second option, worded as a condition.
+- **The hint.** A page token answered with a 4xx `eagain` now gets:
+  "The provider would not continue from this page token (eagain). A
+  last page (isLast: true) still carries a nextPageToken, and sending
+  it back is answered like this: if the previous page had isLast true,
+  the listing had already ended there and there is nothing more to
+  list. To start over, list again without a token." Onedata's message
+  follows it.
+- **Why a condition.** The stored evidence is one case (GLM LCi #6,
+  `rerun2-k8`): a page with `isLast: true`, its token sent back, and
+  `400 posix eagain`. The tool does not see the previous page, and
+  `eagain` alone does not say why, so the hint does not claim the
+  listing ended.
+- **What stays.** The token on a last page is left as 25.0 gives it.
+  An `eagain` with no token is passed on, and a 5xx with a token keeps
+  M-24's hint.
+- **Cost.** A stable tool's hint, so LCp, LCi and LCo on the smoke pair
+  at K=3 (design/16). It stays NOT VERIFIED until a trial draws it.
 
 ---
 
