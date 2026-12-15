@@ -279,6 +279,62 @@ async def test_a_path_only_tool_resolves_a_relative_path_under_the_root_as_it_di
     assert _sent(httpx_mock) == expected
 
 
+# --- schedule_file_replication: its valid calls send what they sent (the polish round) ----------
+#
+# Pinned before its own lookup (`transfers._lookup_path`) moved onto the shared resolver (#33's
+# follow-up). A path is looked up, the space's providers read for the target check, the transfer
+# posted, and the target's blocks read once (the report's wait set to 0); an id skips the lookup.
+# It takes no MCP root: a relative path is refused, as before.
+
+TARGET = "pLocal0123456789abcdef"
+REPLICATION_AFTER_LOOKUP = [
+    ("GET", "/spaces/s0"),
+    ("POST", "/transfers"),
+    ("GET", "/data/FID/distribution"),
+]
+
+
+def _ok_with_transfers(request: httpx.Request) -> httpx.Response:
+    if request.method == "POST" and request.url.path == f"{API}/transfers":
+        return httpx.Response(201, json={"transferId": "t1"})
+    return _ok(request)
+
+
+@pytest.fixture
+def replication_server(monkeypatch: pytest.MonkeyPatch) -> FastMCP:
+    from onedata_mcp.modules import transfers as transfers_module
+
+    monkeypatch.setenv("ONEDATA_MCP_REPLICATION_WAIT_S", "0")  # one read of the target, no wait
+    mcp = FastMCP(name="onedata-mcp-test")
+    transfers_module.register_module(mcp)
+    return mcp
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("/Alpha/a.dat", [LOOKUP, *REPLICATION_AFTER_LOOKUP]),
+        (FID, REPLICATION_AFTER_LOOKUP),
+    ],
+    ids=["a whole path", "a whole id"],
+)
+async def test_a_replication_sends_what_it_sent(
+    replication_server: FastMCP, httpx_mock: HTTPXMock, value: str, expected: list
+) -> None:
+    httpx_mock.add_callback(_ok_with_transfers, is_reusable=True)
+
+    await _call(
+        replication_server,
+        "schedule_file_replication",
+        {"file_id_or_path": value, "target_provider_id": TARGET},
+    )
+
+    assert _sent(httpx_mock) == expected
+    posted = [r for r in httpx_mock.get_requests() if r.url.path == f"{API}/transfers"]
+    assert json.loads(posted[0].content)["fileId"] == FID  # the resolved id, for a path too
+
+
 # --- the hints of the one resolver, in every stable tool that resolves a path (issue #33) -------
 #
 # Before #33 these tools shared a resolver that read `spaceNotSupportedBy` (on any status) as

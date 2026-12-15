@@ -9,7 +9,7 @@ import pytest
 from pytest_httpx import HTTPXMock
 
 from onedata_mcp.api import files, transfers
-from onedata_mcp.utils import MAX_ERROR_CHARS, OnedataApiError
+from onedata_mcp.utils import MAX_ERROR_CHARS, OnedataApiError, OnedataSpaceNotSupportedError
 from test.unit.object_ids import object_id
 
 
@@ -628,8 +628,9 @@ async def test_a_5xx_is_passed_on_unchanged_whatever_its_body_mentions(
 async def test_a_5xx_with_enoent_on_the_path_lookup_is_not_called_not_found(
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
 ) -> None:
-    """The shared lookup maps an `enoent` of any status to `Path ... not found`; here a 5xx says
-    the provider failed, and the file may also not exist. Nothing is posted."""
+    """A 5xx says the provider failed, and the file may also not exist: never `Path ... not
+    found`. Since the polish round the hint is the shared resolver's (issue #33), which names the
+    value as a path. Nothing is posted."""
     _set_env(monkeypatch)
     httpx_mock.add_response(
         method="POST",
@@ -642,10 +643,80 @@ async def test_a_5xx_with_enoent_on_the_path_lookup_is_not_called_not_found(
         await transfers.schedule_file_replication("/k2val-x/logs/nope.dat", "pLocal")
 
     text = str(excinfo.value)
-    assert text.startswith("This provider answered 500 and mentioned a missing item: the provider")
-    assert "may also not exist" in text and "not found" not in text.split(" [", 1)[0]
+    assert text.startswith(
+        "This provider answered 500 and mentioned a missing item: the provider failed, and path "
+        "'/k2val-x/logs/nope.dat' may also not exist. That does not show which; check the path "
+        "or id, the space and the provider, and try again. ["
+    )
+    assert "not found" not in text.split(" [", 1)[0]
     assert "(status=500)" in text
     assert len(httpx_mock.get_requests()) == 1  # no transfer was posted
+
+
+# Rows the shared resolver adds to this tool's lookup (the polish round, issue #33): before, its
+# own lookup passed these on as Onedata gave them.
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "body", "hint"),
+    [
+        (
+            400,
+            {"error": {"id": "posix", "details": {"errno": "enotdir"}}},
+            "A component of path '/k2val-x/logs/nope.dat' before its last part is not a "
+            "directory, so this provider cannot resolve the path.",
+        ),
+        (
+            404,
+            None,
+            "This provider answered 404 for path '/k2val-x/logs/nope.dat' without saying why: it "
+            "may not exist, its space may not be supported by this provider, or the token may "
+            "not see it. Check the path or id, the space and the token's access.",
+        ),
+    ],
+    ids=["enotdir", "a bare 404"],
+)
+async def test_the_resolvers_other_lookup_hints_reach_this_tool(
+    monkeypatch: pytest.MonkeyPatch,
+    httpx_mock: HTTPXMock,
+    status: int,
+    body: dict | None,
+    hint: str,
+) -> None:
+    _set_env(monkeypatch)
+    kwargs = {"json": body} if body is not None else {"text": ""}
+    httpx_mock.add_response(
+        method="POST",
+        url=f"{BASE}/lookup-file-id/%2Fk2val-x%2Flogs%2Fnope.dat",
+        status_code=status,
+        **kwargs,
+    )
+
+    with pytest.raises(OnedataApiError) as excinfo:
+        await transfers.schedule_file_replication("/k2val-x/logs/nope.dat", "pLocal")
+
+    shown, onedata = str(excinfo.value).split(" [", 1)
+    assert shown == hint
+    assert onedata.startswith("Onedata API request failed: POST /lookup-file-id/")
+    assert len(httpx_mock.get_requests()) == 1  # no transfer was posted
+
+
+@pytest.mark.asyncio
+async def test_a_lookup_not_found_is_still_path_not_found(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    _set_env(monkeypatch)
+    httpx_mock.add_response(
+        method="POST",
+        url=f"{BASE}/lookup-file-id/%2Fk2val-x%2Flogs%2Fnope.dat",
+        status_code=400,
+        json={"error": {"id": "posix", "details": {"errno": "enoent"}}},
+    )
+
+    with pytest.raises(FileNotFoundError, match=r'^Path "/k2val-x/logs/nope.dat" not found$'):
+        await transfers.schedule_file_replication("/k2val-x/logs/nope.dat", "pLocal")
+    assert len(httpx_mock.get_requests()) == 1
 
 
 @pytest.mark.asyncio
@@ -1061,16 +1132,23 @@ async def test_both_arguments_are_stripped_before_they_are_checked_and_sent(
         (400, {"error": {"id": "posix", "details": {"errno": "eacces"}, "description": "eacces"}}),
     ],
 )
-async def test_a_permission_error_of_the_path_lookup_gets_the_permission_hint(
+async def test_a_permission_error_of_the_path_lookup_gets_the_resolvers_permission_hint(
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock, status: int, body: dict
 ) -> None:
+    """The shared resolver's hint (issue #33; the polish round), with this tool's action: the
+    lookup was refused, so it says what a refused lookup shows, not the replication privilege
+    the tool's own lookup named before. Onedata's message follows it."""
     _set_env(monkeypatch)
     httpx_mock.add_response(method="POST", url=LOOKUP_URL, status_code=status, json=body)
 
     text = await _failure(PATH, "pLocal0123456789abcdef")
 
-    assert text.startswith(f"Not allowed to schedule a replication of '{PATH}'")
-    assert "will not help" in text
+    hint, onedata = text.split(" [", 1)
+    assert hint == (
+        f"Not allowed to schedule a replication of path '{PATH}': the token has no access to "
+        "it. Calling again will not help."
+    )
+    assert onedata.startswith("Onedata API request failed: POST /lookup-file-id/")
     assert len(httpx_mock.get_requests()) == 1  # no transfer was posted
 
 
@@ -1172,7 +1250,7 @@ async def test_the_path_lookups_permission_hint_is_redacted_and_bounded_too(
 
     text = await _failure(f"/{HOST}/a.dat", "pLocal0123456789abcdef")
 
-    assert text.startswith("Not allowed to schedule a replication of '/oneprovider/a.dat'")
+    assert text.startswith("Not allowed to schedule a replication of path '/oneprovider/a.dat'")
     # the hint's echo is redacted (the request path that follows is the caller's own, encoded)
     assert HOST not in text.split(" [", 1)[0]
     assert len(text) == MAX_ERROR_CHARS and text.endswith("...")
@@ -1270,12 +1348,23 @@ async def test_a_4xx_unsupported_space_on_the_path_lookup_says_so_without_a_miss
         json={"error": {"id": "spaceNotSupportedBy", "details": {"spaceId": "s1"}}},
     )
 
+    # the shared resolver names the spaces the token sees (the polish round; issue #33)
+    httpx_mock.add_response(method="GET", url=f"{BASE}/spaces", json=[{"spaceId": SPACE_ID}])
+    named = {"spaceId": SPACE_ID, "name": "k2val-x"}
+    httpx_mock.add_response(method="GET", url=f"{ONEZONE}/spaces/{SPACE_ID}", json=named)
+
     with pytest.raises(OnedataApiError) as excinfo:
         await transfers.schedule_file_replication("/k2val-x/logs/a.dat", "pLocal")
 
     text = str(excinfo.value)
-    assert text.startswith("This provider does not support the space of")
-    assert "the space may still exist" in text and "does not exist" not in text.split(" [")[0]
+    assert text.startswith(
+        "This provider does not support the space of path '/k2val-x/logs/a.dat', so it cannot "
+        "schedule a replication of it here; the space may still exist. Spaces this token sees "
+        'at this provider: "k2val-x". ['
+    )
+    assert "does not exist" not in text.split(" [")[0]
+    assert isinstance(excinfo.value, OnedataSpaceNotSupportedError)
+    assert not any(r.url.path.endswith("/transfers") for r in httpx_mock.get_requests())
 
 
 # --- M-46 (design/12): the target is checked against the space's providers before the request ---

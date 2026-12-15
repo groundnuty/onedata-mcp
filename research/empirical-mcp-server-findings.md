@@ -927,6 +927,19 @@ check "the path or id"; a failed path lookup is never said to have
 rejected an id (the three promoted tools' text included); and a lookup
 that fails after `move_file`'s move was accepted says so, and to check
 what exists at both paths before calling again, never "try again".
+The last tool with a lookup of its own, `schedule_file_replication`
+(`_lookup_path`, left alone while another branch changed it), moved
+onto the same resolver in the polish round (2026-12-15, branch
+`feat/polish-round`): its valid calls send what they sent, its
+refusals are unchanged, and its lookup's hints are now the resolver's,
+with its action ("schedule a replication of"), still redacted and
+bounded. A refused lookup no longer names the replication privilege
+(the lookup does not check it); a 4xx `spaceNotSupportedBy` lists the
+spaces the token sees; `enotdir` and a bare 404 get their hints instead
+of Onedata's message alone (design/12, gate 1, the polish-round rows).
+A stable tool's hints: SR1 on the smoke pair at K=3 (design/16, "Smoke
+re-run after the polish round"); drawn only by a failing lookup, so
+NOT VERIFIED.
 
 ---
 
