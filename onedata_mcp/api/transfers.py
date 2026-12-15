@@ -115,10 +115,10 @@ async def get_transfer(transfer_id: str) -> dict[str, Any]:
 # description calls it, the destination (`replicatingProviderId`). It names no tool: the tool
 # that reads the blocks may not be offered.
 COMPLETED_NOTE = (
-    "The transfer has finished, but a transfer's 'completed' status alone does not show that "
-    "the data are at the destination provider (replicatingProviderId). To know that they are, "
-    "re-check that provider's blocks of the file until they cover all of it (for a directory, "
-    "those of each file in it)."
+    "This transfer reads completed, but a transfer's 'completed' status alone does not show "
+    "that the data are at the destination provider (replicatingProviderId). To know that they "
+    "are, re-check that provider's blocks of the file until they cover all of it (for a "
+    "directory, those of each file in it)."
 )
 # 25.0's swagger names the overall status `transferStatus`; this module's docstring and older
 # records `transferState`. `replicationStatus` is the replication phase's own.

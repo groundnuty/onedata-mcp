@@ -326,8 +326,11 @@ async def test_the_completed_note_mirrors_the_replication_note_and_the_descripti
     assert "destination provider id (`replicatingProviderId`)" in description
     assert "destination provider (replicatingProviderId)" in COMPLETED_NOTE
     assert not any(t.name in COMPLETED_NOTE for t in tools)
-    # it says what the status does not show; it does not claim the data are not there yet
-    assert "not yet" not in COMPLETED_NOTE
+    # it says what the status reads and what that does not show: not that the transfer has
+    # finished (a migration's replication phase can read completed while it evicts), nor that
+    # the data are not there yet
+    assert COMPLETED_NOTE.startswith("This transfer reads completed, but")
+    assert "finished" not in COMPLETED_NOTE and "not yet" not in COMPLETED_NOTE
 
 
 def test_the_note_is_added_without_changing_the_answer_it_was_given() -> None:
