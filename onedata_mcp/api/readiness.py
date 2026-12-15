@@ -107,6 +107,16 @@ ENSURE_POINTER = "ensure_readiness can wait for {them} and place {them} at your 
 HOLD_EXPRESSION = "providerId={provider_id} & anyStorage"
 HOLD_EXPRESSION_PLAIN = "providerId={provider_id}"
 
+# Files a call found already held by a requirement exactly like this tool's hold, which it did
+# not place (M-45: after a server restart, its own earlier holds look like this). Listed apart
+# from its own; names no tool.
+FOUND_HOLDS_NOTE = (
+    "These files were already held here by a QoS requirement with exactly this rule, so this "
+    "call placed no second one. Such a requirement may have been placed by someone else: it is "
+    "not this call's to release, and its id is listed here, not under qos_requirement_ids."
+)
+MAX_RULES_READ = 20  # a file's requirements read, at most, when looking for such a hold
+
 LISTING_ATTRIBUTES = (
     "fileId",
     "path",
@@ -759,9 +769,11 @@ class _Run:
     def out_of_time(self) -> bool:
         return _monotonic() >= self.deadline
 
-    async def within[R](self, work: Coroutine[Any, Any, R]) -> R:
-        """Await `work`, but no longer than the budget allows: TimeoutError once it is gone."""
-        remaining = self.deadline - _monotonic()
+    async def within[R](self, work: Coroutine[Any, Any, R], until: float | None = None) -> R:
+        """Await `work`, but no longer than the budget allows: TimeoutError once it is gone.
+        `until`, an earlier cut-off for this one piece of work (never later than the budget)."""
+        end = self.deadline if until is None else min(until, self.deadline)
+        remaining = end - _monotonic()
         if remaining <= 0:
             work.close()
             raise TimeoutError("time budget used up")
@@ -1614,7 +1626,7 @@ def _hold_sentence(cause: str, n: int) -> str:
     if cause == "no_answer":
         return (
             f"For {files}, the request to place a hold got no answer in time: a hold may have "
-            "been placed, and is not listed; the next call places one again."
+            "been placed, and is not listed; the next call looks for it before placing one."
         )
     if cause == "not_confirmed":
         return (
@@ -1701,20 +1713,27 @@ class _Hold:
     failed: dict[str, tuple[FileInfo, str]] = field(default_factory=dict)  # id -> (file, cause)
     # rules this call could not read back, but may well exist: file id -> rule id
     unconfirmed: dict[str, str] = field(default_factory=dict)
+    # files already held by a requirement exactly like this tool's hold, which this call found
+    # and did not place (M-45): file id -> that requirement's id. They count as held (`ready`),
+    # and are listed apart from this call's own holds.
+    found: dict[str, str] = field(default_factory=dict)
 
     def fail(self, file: FileInfo, cause: str, rule_id: str | None = None) -> None:
         self.held.pop(file.file_id, None)
+        self.found.pop(file.file_id, None)
         self.failed[file.file_id] = (file, cause)
         if rule_id is not None:
             self.unconfirmed[file.file_id] = rule_id
 
-    def ids(self, files: list[FileInfo]) -> list[str]:
-        """The ids of the rules that hold the files, in the files' path order."""
-        return [
-            self.held[f.file_id]
-            for f in sorted(files, key=lambda f: f.path)
-            if f.file_id in self.held
-        ]
+    def holds(self, file_id: str) -> str | None:
+        """The rule this call counts as holding the file, its own or one it found."""
+        return self.held.get(file_id) or self.found.get(file_id)
+
+    def ids(self, files: list[FileInfo], *, found: bool = False) -> list[str]:
+        """The ids of the rules that hold the files, in the files' path order: this call's own,
+        or (`found`) those it found already there."""
+        rules = self.found if found else self.held
+        return [rules[f.file_id] for f in sorted(files, key=lambda f: f.path) if f.file_id in rules]
 
     def causes(self) -> dict[str, int]:
         found = [cause for _, cause in self.failed.values()]
@@ -1745,7 +1764,7 @@ def _answer(
     those unresolved), `ready_files` those of them confirmed ready. ensure's `ready` asks more
     than its `data_ready`: every resolved file also held, its hold confirmed for this answer."""
     data_ready = bool(files) and not unresolved and all(f.state == "ready" for f in files)
-    ready = data_ready and (hold is None or len(hold.held) == len(files))
+    ready = data_ready and (hold is None or len(hold.held) + len(hold.found) == len(files))
     by_reason: dict[str, list[FileInfo]] = {}
     unchecked = 0
     for f in files:
@@ -1799,6 +1818,15 @@ def _answer(
         if len(ids) > MAX_HOLD_IDS_SHOWN:
             answer["held"]["qos_requirement_ids_not_shown"] = len(ids) - MAX_HOLD_IDS_SHOWN
             answer["held"]["note"] = HOLD_IDS_ELSEWHERE
+        if hold.found:  # M-45: held, but not by this call
+            found = hold.ids(files, found=True)
+            answer["held"]["already_held_by_existing_requirement"] = len(hold.found)
+            answer["held"]["existing_qos_requirement_ids"] = found[:MAX_HOLD_IDS_SHOWN]
+            if len(found) > MAX_HOLD_IDS_SHOWN:
+                answer["held"]["existing_qos_requirement_ids_not_shown"] = (
+                    len(found) - MAX_HOLD_IDS_SHOWN
+                )
+            answer["held"]["existing_note"] = FOUND_HOLDS_NOTE
         if hold.failed:
             failed = [f for f, _ in hold.failed.values()]
             answer["hold_failed"] = {**_with_examples(failed), "causes": hold.causes()}
@@ -1956,15 +1984,16 @@ async def _reconfirm_holds(run: _Run, files: list[FileInfo], hold: _Hold) -> Non
     """Read every rule counted as held once more, for the answer: `held` counts only the
     rules confirmed here. A rule that is gone is listed as failed ("gone"); one unreadable or
     not read in time as not confirmed, with its id. Never raises."""
-    held = [f for f in files if f.file_id in hold.held]
+    rules = {f.file_id: rule for f in files if (rule := hold.holds(f.file_id)) is not None}
+    held = [f for f in files if f.file_id in rules]
     results = await _bounded(
-        CHECK_CONCURRENCY, held, lambda f: _rule_state(run, f, hold.held[f.file_id]), run.deadline
+        CHECK_CONCURRENCY, held, lambda f: _rule_state(run, f, rules[f.file_id]), run.deadline
     )
     for f, state in zip(held, results, strict=True):
         if state == ABSENT:
             hold.fail(f, "gone")
         elif state != CONFIRMED:
-            hold.fail(f, "not_confirmed", hold.held[f.file_id])
+            hold.fail(f, "not_confirmed", rules[f.file_id])
 
 
 # One lock per file while its hold is read back or placed (process-wide): two calls at once on
@@ -1973,10 +2002,76 @@ async def _reconfirm_holds(run: _Run, files: list[FileInfo], hold: _Hold) -> Non
 _placing: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
 
 
-async def _hold_one(run: _Run, file: FileInfo, hold: _Hold) -> None:
+def _is_this_tools_hold(record: Any, rule_id: str, file_id: str, expressions: set[str]) -> bool:
+    """A requirement's record (`GET /qos_requirements/{id}`) is exactly a hold this tool places:
+    it names this file itself (not a directory the file inherits it from; the file id compared
+    without regard to case, as hex), one replica, and one of this tool's two expressions for
+    this provider, as stored. Anything missing or different is not one."""
+    if not isinstance(record, dict) or record.get("qosRequirementId") not in (None, rule_id):
+        return False
+    named_file, replicas = record.get("fileId"), record.get("replicasNum")
+    return (
+        isinstance(named_file, str)
+        and named_file.lower() == file_id.lower()
+        and type(replicas) is int
+        and replicas == 1
+        and record.get("expression") in expressions
+    )
+
+
+async def _existing_hold(run: _Run, file: FileInfo, until: float) -> str | None:
+    """The id of a QoS requirement already on `file` that is exactly a hold this tool places,
+    or None: there is none, or it could not be told by `until` (M-45).
+
+    Read before placing a hold on a file this process has no rule for. A server restarted
+    between two calls has forgotten the holds it placed, so without this the next call would
+    place a second one beside each, and list only the new one. The file's QoS summary (`GET
+    /data/{id}/qos/summary`) lists its requirements, inherited ones too; each is read
+    (`GET /qos_requirements/{id}`, at most MAX_RULES_READ) until one is this tool's hold
+    (`_is_this_tools_hold`, either expression form: `_hold_plain` is forgotten on a restart
+    too). Only full evidence counts: an unreadable summary or record, another expression, file
+    or replica count, or the reads running past `until`, all give None, and a hold is placed as
+    before, since a second hold is safer than a file left unheld. Whether 25.0 stores the `&`
+    form exactly as sent is not verified; if it reformats it, nothing is found, and a hold is
+    placed as before."""
+    forms = (HOLD_EXPRESSION, HOLD_EXPRESSION_PLAIN)
+    expressions = {form.format(provider_id=run.local_id) for form in forms}
+    config = get_oneprovider_config()
+    try:
+        segment = id_segment(file.file_id, "file id")
+        response = await run.within(
+            run.call(request, config, "GET", f"/data/{segment}/qos/summary"), until
+        )
+    except (TimeoutError, OnedataError, ValueError):
+        return None
+    body = response.get("body") if isinstance(response, dict) else None
+    listed = body.get("requirements") if isinstance(body, dict) else None
+    if response.get("status_code") != 200 or not isinstance(listed, dict):
+        return None
+    for rule_id in sorted(r for r in listed if isinstance(r, str))[:MAX_RULES_READ]:
+        try:
+            rule_segment = id_segment(rule_id, "QoS requirement id")
+            answer = await run.within(
+                run.call(request, config, "GET", f"/qos_requirements/{rule_segment}"), until
+            )
+        except TimeoutError:
+            return None
+        except (OnedataError, ValueError):
+            continue  # this one cannot be read: no evidence either way; look at the others
+        record = answer.get("body") if isinstance(answer, dict) else None
+        if answer.get("status_code") == 200 and _is_this_tools_hold(
+            record, rule_id, file.file_id, expressions
+        ):
+            return rule_id
+    return None
+
+
+async def _hold_one(run: _Run, file: FileInfo, hold: _Hold, look_until: float) -> None:
     """Hold one file, under its lock (waiting for it is cut off by the budget): a remembered
     rule is read back and kept when confirmed, placed again only when the provider said it is
-    gone, and neither when its read-back was unreadable (it may be there: no duplicate)."""
+    gone, and neither when its read-back was unreadable (it may be there: no duplicate). A file
+    this process has no rule for is first looked at for a hold exactly like this tool's, by
+    `look_until` (`_existing_hold`): one found is counted as held, apart, and none is placed."""
     lock = _placing.setdefault(file.file_id, asyncio.Lock())
     try:
         await run.within(lock.acquire())
@@ -2002,6 +2097,15 @@ async def _hold_one(run: _Run, file: FileInfo, hold: _Hold) -> None:
         if run.out_of_time():
             hold.fail(file, "out_of_time")
             return
+        if remembered is None and (found := await _existing_hold(run, file, look_until)):
+            # Not this process's rule: kept out of `_rules` (the next call looks again), and
+            # listed apart from this call's own holds.
+            hold.found[file.file_id] = found
+            _note("rules", {**_where(file), "rule_id": found, "how": "found"})
+            return
+        if run.out_of_time():
+            hold.fail(file, "out_of_time")
+            return
         outcome, rule_id = await _place_one(run, file)
         if outcome == "held" and rule_id is not None:
             hold.held[file.file_id] = rule_id
@@ -2015,17 +2119,22 @@ async def _place(run: _Run, files: list[FileInfo]) -> _Hold:
     """Hold every file: a placement rule that is known to exist, kept in this call's result.
 
     The first file settles which expression form Onedata takes; the others follow it,
-    PLACE_CONCURRENCY at a time. A file not reached in time is "out_of_time".
+    PLACE_CONCURRENCY at a time. A file not reached in time is "out_of_time". The look-ups for
+    a hold already there (`_existing_hold`, M-45) use at most half of the time left when
+    placing begins; the rest is kept for placing, so a file whose look-up is not done by then is
+    held as before.
     """
     hold = _Hold("")
+    now = _monotonic()
+    look_until = now + max(0.0, run.deadline - now) / 2
     if files:
         first, rest = files[0], files[1:]
         if run.out_of_time():
             hold.fail(first, "out_of_time")
         else:
-            await _hold_one(run, first, hold)
+            await _hold_one(run, first, hold, look_until)
         results = await _bounded(
-            PLACE_CONCURRENCY, rest, lambda f: _hold_one(run, f, hold), run.deadline
+            PLACE_CONCURRENCY, rest, lambda f: _hold_one(run, f, hold, look_until), run.deadline
         )
         for f, result in zip(rest, results, strict=True):
             if result is _SKIPPED:

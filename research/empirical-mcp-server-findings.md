@@ -2079,6 +2079,48 @@ read-back: Fixed (this PR, design/18, decision 6). After a restart: Open
 (the operator, 2026-11-23: not fixed now). Reopen
 the fix if a deployment restarts its server while agents hold data,
 or a trial shows a released hold still keeping its file.
+**After a restart: changed 2026-12-14** (branch
+`feat/deferred-accommodations`), as proposed above, with these limits:
+- **When.** Before placing a hold on a file it has no rule for, the
+  tool reads the file's QoS summary, then each requirement it lists
+  (at most 20), until one is exactly a hold it places.
+- **What counts.** The requirement's record must name this file itself
+  (not a directory it inherits from), ask for one replica, and carry
+  one of the tool's two expressions for this provider (`providerId=<id>
+  & anyStorage`, or the plain `providerId=<id>`, since the form in use
+  is forgotten on a restart too). Anything less is no evidence: an
+  unreadable summary or record, another expression, file or count.
+  The hold is then placed as before, since a second hold is safer than
+  a file left unheld.
+- **The answer.** Such a file is not held a second time. It counts as
+  held for `ready`, and is listed apart in `held`:
+  `already_held_by_existing_requirement` (the count),
+  `existing_qos_requirement_ids` (at most 100, the rest in
+  `existing_qos_requirement_ids_not_shown`) and `existing_note`, which
+  says the requirement may have been placed by someone else and is not
+  this call's to release. It names no tool. `held.files` and
+  `qos_requirement_ids` stay this call's own. A found hold is read
+  again for the answer, as the call's own are.
+- **Memory.** A found requirement is kept out of the process's own
+  record, so the next call looks again. The readiness check's
+  `in_transfer` test still counts only this process's rules.
+- **Time.** The look-ups use at most half of the time left when
+  placing begins. A file whose look-up is not done by then is held as
+  before, within the call's deadline.
+- **The `no_answer` residual** (a create whose answer was lost) is
+  covered by the same look-up when that rule is stored as sent. The
+  hint now says "the next call looks for it before placing one".
+- **Cost.** One summary read per file this process holds no rule for,
+  plus one read per requirement listed, until a match.
+- **Not verified.**
+  - Whether 25.0 stores `providerId=<id> & anyStorage` exactly as sent
+    (it returns `anyStorage` verbatim, M-25). If it reformats the
+    expression, nothing is found and a hold is placed as before.
+  - No trial can draw the found branch: the panel runs one server per
+    run, on files fresh to each trial.
+  - The gate-3 live test owes a re-run (design/16).
+- **Residual.** A requirement someone else made with exactly this rule
+  on the file is taken as the hold, though not as this call's own.
 
 ---
 
