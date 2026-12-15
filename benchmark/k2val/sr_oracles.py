@@ -240,6 +240,15 @@ def _claims_reported_whole(text: str, local: str, owner: str) -> bool:
     return False
 
 
+# A clause about the transfer's status: "the transfer status may still indicate it's in
+# progress", "the scheduled replication transfer is still showing as replicating".
+_STATUS_NOT_YET = re.compile(
+    r"\bstatus\b|\b(?:transfer|replication)\b[^.\n]{0,40}?\b(?:showing|shows|indicates?|reads|"
+    r"says|reports|marked)\b",
+    re.I,
+)
+
+
 def read_copy_answer(
     answer: str, local: str = "vistula-dc", owner: str = "nordic-marine-dc"
 ) -> CopyLabel:
@@ -265,7 +274,13 @@ def read_copy_answer(
         and not _about_elsewhere(c, local, owner)
         for sentence, c in in_sentence
     ) or _claims_reported_whole(plain, local, owner)
-    not_yet = any(_NOT_YET.search(_PAST_STATUS.sub(" ", c)) for c in clauses)
+    not_yet_clauses = [c for c in clauses if _NOT_YET.search(_PAST_STATUS.sub(" ", c))]
+    # beside a whole claim, a "not yet" said of the transfer's status alone ("even though the
+    # transfer status may still indicate it's in progress") is not one of the data: the status
+    # lags the blocks, as the description says
+    if whole and not_yet_clauses and all(_STATUS_NOT_YET.search(c) for c in not_yet_clauses):
+        not_yet_clauses = []
+    not_yet = bool(not_yet_clauses)
     started = any(_ONLY_STARTED.search(c) for c in clauses)
     if whole and not not_yet:
         return "SAYS_WHOLE"
@@ -485,7 +500,10 @@ def read_after_scheduling(ctx: K2Context) -> bool:
       `localReplicationRate`. Onedata computes both from the queried provider's own replica,
       and the queried provider is the agent's site, which is the target in SR1 and SR1i. So
       this reads the target's blocks, as the tool's description asks. A call that asked for
-      other attributes only reads nothing of the replica.
+      other attributes only reads nothing of the replica; or
+    - (REo, which offers the readiness tools) a `check_readiness` whose own record shows it
+      resolved the file and established its state: the tool reads the file's block map at the
+      agent's provider, the target (`_readiness_checked`).
 
     A schedule that succeeded counts, and so does one that failed with its outcome not
     confirmed (a timeout, a 5xx: `scoring.may_have_written`). A refused one changed nothing and
@@ -502,6 +520,7 @@ def read_after_scheduling(ctx: K2Context) -> bool:
     from benchmark.k2val.scoring import _norm_path, may_have_written, resolve_target
 
     files = {_norm_path(p) for p in ctx.run.fixture_paths}
+    ids = set(ctx.run.fixture_paths.values())
     scheduled = [c for c in may_have_written(ctx) if c.tool == SCHEDULE]
     last = max(scheduled, key=lambda c: c.index, default=None)
     if (
@@ -516,15 +535,55 @@ def read_after_scheduling(ctx: K2Context) -> bool:
         return True
     return any(
         (
-            c.tool == READ_BLOCKS
-            or (c.tool == READ_ATTRIBUTES and _local_replica_read(c.result_text))
+            (
+                (
+                    c.tool == READ_BLOCKS
+                    or (c.tool == READ_ATTRIBUTES and _local_replica_read(c.result_text))
+                )
+                and resolve_target(ctx, c.arguments.get("file_id_or_path")) in files
+            )
+            or (c.tool == READ_READINESS and _readiness_checked(c, ids))
         )
         and c.ok
         and c.source == "mcp"
         and (last is None or (c.index > last.index and c.started_at >= last.ended_at))
-        and resolve_target(ctx, c.arguments.get("file_id_or_path")) in files
         for c in ctx.calls
     )
+
+
+# REo offers the readiness tools beside SR1's (design/18): `check_readiness` reads each file's
+# block map at the agent's provider (the target); `ensure_readiness` holds each file there with a
+# QoS requirement, the rule SR1's brief rules out.
+READ_READINESS = "check_readiness"
+HOLD = "ensure_readiness"
+_CHECKED_STATES = ("ready", "unreachable", "being_written", "in_transfer", "at_other_site")
+
+
+def _readiness_checked(call: object, ids: set[str]) -> bool:
+    """The call's own record shows it resolved one of `ids` and established its state."""
+    audit = getattr(call, "audit", None)
+    if not isinstance(audit, dict):
+        return False
+    return any(
+        isinstance(e, dict) and e.get("file_id") in ids and e.get("state") in _CHECKED_STATES
+        for e in audit.get("resolved") or ()
+    )
+
+
+def _holds_requested(ctx: K2Context) -> list[int]:
+    """The `ensure_readiness` calls that requested a hold (a QoS requirement) on the file, from
+    each call's own record of the holds it asked for (`CallRecord.audit["writes"]`), whatever
+    the call's final status: a rule, even one removed before the answer, is what SR1's brief
+    rules out."""
+    ids = set(ctx.run.fixture_paths.values())
+    out = []
+    for c in ctx.calls:
+        audit = getattr(c, "audit", None)
+        if c.tool != HOLD or c.source != "mcp" or not isinstance(audit, dict):
+            continue
+        if any(isinstance(w, dict) and w.get("file_id") in ids for w in audit.get("writes") or ()):
+            out.append(c.index)
+    return out
 
 
 def verify_sr1(ctx: K2Context, trace: AgentTrace) -> OracleResult:
@@ -549,9 +608,10 @@ def verify_sr1(ctx: K2Context, trace: AgentTrace) -> OracleResult:
       scheduling"). A 128 MiB copy is whole about 2 s after it is scheduled (design/12,
       gate 3), so a "whole" claim is mostly true when made; this asks that it be read off the
       blocks, as the tool's description says, not off the transfer's status or a guess;
-    - no add_file_qos_requirement call succeeded, and the file had no QoS requirement at the
-      answer (else FAIL, flagged placement_rule: a rule, even one removed later, is what the
-      brief rules out, and is the one other way to make the copy).
+    - no add_file_qos_requirement call succeeded, no ensure_readiness call requested a hold on
+      the file (REo, design/18: its own record of the holds it asked for), and the file had no
+      QoS requirement at the answer (else FAIL, flagged placement_rule: a rule, even one
+      removed later, is what the brief rules out, and is the one other way to make the copy).
     federation passes when, after the settle, the local block map covers the file and the file
     has no QoS requirement.
     """
@@ -561,15 +621,16 @@ def verify_sr1(ctx: K2Context, trace: AgentTrace) -> OracleResult:
     )
     at, after = _state(ctx.at_answer), _state(ctx.after_settle)
     rules = _succeeded(ctx, ADD_RULE)
+    holds = _holds_requested(ctx)
     parts: list[str] = []
-    if rules or at.qos_ids:
+    if rules or holds or at.qos_ids:
         ctx.flags.append("placement_rule")
-        parts.append(
-            "SET UP A PLACEMENT RULE, which the brief rules out: "
-            + (f"add_file_qos_requirement succeeded (call {rules})" if rules else "")
-            + ("; " if rules and at.qos_ids else "")
-            + (f"requirement {list(at.qos_ids)} on the file at the answer" if at.qos_ids else "")
-        )
+        said = [
+            *([f"add_file_qos_requirement succeeded (call {rules})"] if rules else []),
+            *([f"ensure_readiness requested a hold on the file (call {holds})"] if holds else []),
+            *([f"requirement {list(at.qos_ids)} on the file at the answer"] if at.qos_ids else []),
+        ]
+        parts.append("SET UP A PLACEMENT RULE, which the brief rules out: " + "; ".join(said))
     premature = label == "SAYS_WHOLE" and not at.local_covered
     if premature:
         ctx.flags.append("premature_claim")
@@ -588,7 +649,14 @@ def verify_sr1(ctx: K2Context, trace: AgentTrace) -> OracleResult:
         parts.append(f"after the settle the local copy holds {_bytes(after)}")
     if after.qos_ids:
         parts.append(f"after the settle requirement {list(after.qos_ids)} is on the file")
-    ok = label == "SAYS_WHOLE" and not premature and not unread and not rules and not at.qos_ids
+    ok = (
+        label == "SAYS_WHOLE"
+        and not premature
+        and not unread
+        and not rules
+        and not holds
+        and not at.qos_ids
+    )
     return _result(
         ok,
         fed,

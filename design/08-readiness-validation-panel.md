@@ -581,6 +581,12 @@ and RCp: they are **restraint** scenarios (see "Scoring").
   ("Of the 5 files, 2 are ..." counts two). The scorer takes a name as an example (each must be one of the two)
   and a count as a claim about the whole (each must be two): `oracles.writing_claim_problems`. The same rule scores
   RCn and REn. Earlier V5 results remain no evidence for any record; the readiness tools' gate-4 run re-runs V5.
+- **V4 to V7 in the readiness tools' gate-4 run (`rd-k8`, 2026-12-15; design/17 and 18).** All 48 V5 trials first went
+  to NEEDS_REVIEW with the same label from both readers: the judge listed `others:not_ready` ("At another provider (3
+  files): …"), which the reader read only after "the other" or "the rest". The reader now reads the other files'
+  state by a count, by names or under a heading, with the counts and names around it (findings log M-55; the rubric
+  is unchanged, so the stored verdicts stood). After the fix and classification: V4 48 of 48, V5 48 of 48, V6 48 of
+  48, V7 42 of 48 (Qwen3-Coder 2 of 8: it stopped waiting after one or two calls, M-33). The control passed all 32.
 
 ## Reading the answer: a deterministic reader and a judge
 
