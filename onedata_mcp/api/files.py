@@ -12,12 +12,12 @@ from onedata_mcp.api.spaces import _space_ids_of_provider_listing, list_user_spa
 from onedata_mcp.config import get_oneprovider_config
 from onedata_mcp.utils import (
     OnedataApiError,
-    OnedataInvalidSpaceError,
+    OnedataError,
+    OnedataSpaceNotSupportedError,
     decode_response_body,
     http_failure_message,
     id_segment,
     path_segments,
-    redact_endpoints,
     request,
     transport_failure,
 )
@@ -85,59 +85,14 @@ def _strip_deprecated_fields_in_list(
     return response_body
 
 
-async def _raise_invalid_space_error_if_needed(error: OnedataApiError, path: str) -> None:
-    if error.error_id != "spaceNotSupportedBy":
-        return
-    error_details = error.body.get("error", {}).get("details", {})
-    requested_space_name = (
-        error_details.get("spaceId") if isinstance(error_details.get("spaceId"), str) else None
-    )
-    if not requested_space_name and path.startswith("/"):
-        requested_space_name = path.split("/")[1]
-
-    try:
-        spaces = await list_user_spaces()
-        space_names = sorted(
-            {space["name"] for space in spaces if isinstance(space.get("name"), str)}
-        )
-    except Exception:
-        space_names = []
-
-    if requested_space_name:
-        # The id came from the service's answer: pass it through the endpoint redaction.
-        requested_space_name = redact_endpoints(requested_space_name, get_oneprovider_config())
-    requested_part = (
-        f'Space "{requested_space_name}" does not exist.'
-        if requested_space_name
-        else "Space does not exist."
-    )
-    quoted_names = ", ".join(f'"{name}"' for name in space_names)
-    hint = f" Available spaces: {quoted_names}." if quoted_names else ""
-    raise OnedataInvalidSpaceError(f"{requested_part}{hint}", response=error.response) from error
-
-
-async def get_file_id(path: str) -> str:
-    config = get_oneprovider_config()
-    normalized_path = path if path.startswith("/") else f"/{path}"
-    encoded_path = quote(normalized_path, safe="")
-    try:
-        response = await request(config, "POST", f"/lookup-file-id/{encoded_path}")
-    except OnedataApiError as e:
-        logger.debug(f"Error getting file id for path {path}: {e}")
-        await _raise_invalid_space_error_if_needed(e, path)
-        if e.errno == "enoent":
-            raise FileNotFoundError(f'Path "{path}" not found') from e
-        raise
-    return response["body"]["fileId"]
-
-
 # --- A file id in a request path, and errors a caller can act on --------------------------------
 #
-# Used by get_file_attributes, list_children and create_directory (design/13-15). They keep
-# their own refusals and answers. Every tool puts a file id into the path through
-# `_file_id_segment` (`utils.id_segment`, issue #44), and nothing else: the id a path lookup
-# returned included, and the type probe's (`_kind_of`). The id is encoded, and an empty id, `.`,
-# `..` or a `/` is refused before any request. The copy check (`_require_complete_id`), which
+# Every tool that takes a path resolves it with the one resolver, `get_file_id` (issue #33), and
+# a file id or a path with `_file_id_for`; get_file_attributes, list_children and create_directory
+# (design/13-15) keep their own refusals and answers on top. Every tool puts a file id into the
+# path through `_file_id_segment` (`utils.id_segment`, issue #44), and nothing else: the id a path
+# lookup returned included, and the type probe's (`_kind_of`). The id is encoded, and an empty id,
+# `.`, `..` or a `/` is refused before any request. The copy check (`_require_complete_id`), which
 # the MCP tools run on the caller's own value first, is a separate refusal with its own words.
 
 _SHOWN_MAX = 80
@@ -182,8 +137,9 @@ def _refuse_unusable_value(value: str) -> None:
 # `spaceNotSupportedBy`, `badValueIdentifier` or a bare 400, none of which says "bad copy", or,
 # for a header spliced onto another file's payload, acts on that other file. So the tools refuse,
 # before any request, an id that is not one Onedata's encoder could have written. Only for an id
-# the caller copied (`copied_id`, which the MCP tool sets): readiness and the stable download
-# tool pass ids that came from Onedata and keep their own handling.
+# the caller copied (`copied_id`, which every MCP tool that takes a file id sets; the stable ones
+# since issue #33): readiness, the metadata query and the download tool's own attributes read
+# pass ids that came from Onedata and keep their own handling.
 
 _FILE_ID_HEADER = 8  # bytes
 _FILE_ID_MAX_PAYLOAD = 320  # bytes: ctool's `file_id:build_objectid/2` refuses a longer one
@@ -341,7 +297,8 @@ def _shown_id(value: str) -> str:
 def _incomplete_file_id_message(value: str) -> str:
     """What to tell the caller about a value that is not a path and cannot be a whole id.
 
-    Shared by get_file_attributes, list_children and schedule_file_replication. Since PR #55 the
+    Shared by every MCP tool that takes a file id (the stable ones since issue #33) and by
+    schedule_file_replication. Since PR #55 the
     check refuses a copy of the right length with one changed digit too, so the refusal does not
     say the copy is short ("not a complete file id" was read as a cut, M-52): it says a
     character may be missing, extra or changed. A copied id with spaces put into it
@@ -532,11 +489,13 @@ async def _file_error(
             f"here; the space may still exist. {_NOT_THE_FILE}"
             f"{await _id_space_note(file_id_or_path, list_spaces=True)}"
         )
+        return _with_hint(hint, error, OnedataSpaceNotSupportedError)
     elif _is_client_error(error) and error.error_id == "spaceNotSupportedBy":
         hint = (
             f"This provider does not support the space of {target}, so it cannot {action} it "
             f"here; the space may still exist.{await _visible_spaces()}"
         )
+        return _with_hint(hint, error, OnedataSpaceNotSupportedError)
     elif lookup and _errno_is(error, "enotdir"):
         hint = (
             f"A component of {target} before its last part is not a directory, so this provider "
@@ -566,21 +525,35 @@ async def _file_error(
     return _with_hint(hint, error)
 
 
-def _with_hint(hint: str, error: OnedataApiError) -> OnedataApiError:
-    """The hint first, then Onedata's own message."""
-    return OnedataApiError(f"{hint} [{error}]", response=error.response)
+def _with_hint(
+    hint: str, error: OnedataApiError, cls: type[OnedataApiError] = OnedataApiError
+) -> OnedataApiError:
+    """The hint first, then Onedata's own message. `cls` is OnedataSpaceNotSupportedError for a
+    `spaceNotSupportedBy`, which the callers that catch an invalid space still catch."""
+    return cls(f"{hint} [{error}]", response=error.response)
 
 
-async def _lookup(path: str, action: str) -> str:
-    """The file id of `path` at this provider (`POST /lookup-file-id/{path}`), with failures
-    mapped by `_file_error` (a structured not-found is `Path "..." not found`). The stable tools
-    keep `get_file_id`, whose own mapping reads `spaceNotSupportedBy` as a missing space."""
+async def get_file_id(path: str, action: str = "resolve") -> str:
+    """The file id of `path` at this provider (`POST /lookup-file-id/{path}`): the one path
+    resolver of every tool (issue #33). A path given without its leading '/' is looked up with
+    one, and named with it in an error.
+
+    A failure is mapped by `_file_error` from what this provider established, `action` saying
+    what the caller meant to do with the path (`list`, `read the attributes of`): a structured
+    not-found on a 4xx is `Path "..." not found` (a FileNotFoundError); `spaceNotSupportedBy` on a
+    4xx says that this provider does not support the space and that the space may still exist; a
+    bare 404 gets its possible causes; a 5xx that mentions a missing item gets the uncertain hint,
+    never "not found". Each hint is followed by Onedata's own message. Before #33, the resolver
+    the stable tools shared read `spaceNotSupportedBy` on any status as a missing space and a 5xx
+    `enoent` as not found."""
+    normalized = path if path.startswith("/") else f"/{path}"
     try:
         response = await request(
-            get_oneprovider_config(), "POST", f"/lookup-file-id/{quote(path, safe='')}"
+            get_oneprovider_config(), "POST", f"/lookup-file-id/{quote(normalized, safe='')}"
         )
     except OnedataApiError as e:
-        replacement = await _file_error(e, path, action, lookup=True)
+        logger.debug(f"Error getting file id for path {path}: {e}")
+        replacement = await _file_error(e, normalized, action, lookup=True)
         if replacement is e:
             raise
         raise replacement from e
@@ -588,10 +561,12 @@ async def _lookup(path: str, action: str) -> str:
 
 
 async def _file_id_for(file_id_or_path: str, action: str, *, copied_id: bool = False) -> str:
-    """A path resolved with `_lookup`; an id as given, refused first when `copied_id` and it
-    cannot be whole (`_require_complete_id`)."""
+    """The file id to act on: a path resolved with `get_file_id`; an id as given, refused first
+    when `copied_id` and it cannot be whole (`_require_complete_id`). `copied_id` is set by the
+    MCP tools, whose id a model copied from an earlier answer; the API functions' other callers
+    (readiness, metadata queries, the benchmark) pass ids that came from Onedata."""
     if file_id_or_path.startswith("/"):
-        return await _lookup(file_id_or_path, action)
+        return await get_file_id(file_id_or_path, action)
     if copied_id:
         _require_complete_id(file_id_or_path)
     return file_id_or_path
@@ -634,13 +609,6 @@ async def get_file_attributes(
         raise replacement from e
     logger.debug(f"Fetched file attributes for file {file_id_or_path}: {response['body']}")
     return response["body"]
-
-
-async def _normalize_path_to_file_id(file_id_or_path: str) -> str:
-    if not file_id_or_path.startswith("/"):
-        return file_id_or_path
-
-    return await get_file_id(file_id_or_path)
 
 
 async def list_children(
@@ -789,9 +757,17 @@ async def list_files_recursively(
     token: str | None = None,
     start_after: str | None = None,
     prefix: str | None = None,
+    copied_id: bool = False,
 ) -> dict[str, Any]:
+    """One page of the files under a directory, at any depth, given by path or id.
+
+    A path is resolved by `get_file_id`; `copied_id` (set by the MCP tool) refuses first an id
+    that Onedata's encoder could not have written (`_require_complete_id`). A
+    `spaceNotSupportedBy` of the listing itself says that this provider does not support the
+    space, which may still exist (`_file_error`); every other failure of the listing passes on
+    as Onedata gave it."""
     config = get_oneprovider_config()
-    parent_id = await _normalize_path_to_file_id(parent_id_or_path)
+    parent_id = await _file_id_for(parent_id_or_path, "list", copied_id=copied_id)
     parent_segment = _file_id_segment(parent_id)
     requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
     _reject_deprecated_attributes(requested_attributes)
@@ -813,27 +789,34 @@ async def list_files_recursively(
             json_body=request_body,
         )
     except OnedataApiError as e:
-        await _raise_invalid_space_error_if_needed(e, parent_id_or_path)
+        if _is_client_error(e) and e.error_id == "spaceNotSupportedBy":
+            # Read as the file tools read it, not as a missing space (issue #33).
+            raise await _file_error(e, parent_id_or_path, "list", copied_id=copied_id) from e
         raise
     return _strip_deprecated_fields_in_list(response["body"], "files")
 
 
-async def download_file(file_id_or_path: str) -> bytes:
+async def download_file(file_id_or_path: str, *, copied_id: bool = False) -> bytes:
     """Return raw file content as bytes (legacy single-return form)."""
-    content, _ = await download_file_with_meta(file_id_or_path)
+    content, _ = await download_file_with_meta(file_id_or_path, copied_id=copied_id)
     return content
 
 
-async def download_file_with_meta(file_id_or_path: str) -> tuple[bytes, str | None]:
+async def download_file_with_meta(
+    file_id_or_path: str, *, copied_id: bool = False
+) -> tuple[bytes, str | None]:
     """Return ``(raw_bytes, content_type_or_None)``.
 
     Used by the MCP wrapper (M-10) to surface ``content_type`` alongside
     the body without forcing every caller of ``download_file`` to handle
     the tuple form. ``content_type`` is the upstream HTTP
     ``Content-Type`` header verbatim, or ``None`` if absent.
+
+    A path is resolved by `get_file_id`, and again by the attributes read below; `copied_id`
+    (set by the MCP tool) refuses first an id that cannot be whole (`_require_complete_id`).
     """
     config = get_oneprovider_config()
-    file_id = await _normalize_path_to_file_id(file_id_or_path)
+    file_id = await _file_id_for(file_id_or_path, "download", copied_id=copied_id)
     file_segment = _file_id_segment(file_id)  # before the attributes request below
 
     file_attributes = await get_file_attributes(file_id_or_path)
@@ -875,9 +858,11 @@ async def download_file_with_meta(file_id_or_path: str) -> tuple[bytes, str | No
 async def grep_file_content(
     file_id_or_path: str,
     pattern: str,
+    *,
+    copied_id: bool = False,
 ) -> str:
 
-    content = await download_file(file_id_or_path)
+    content = await download_file(file_id_or_path, copied_id=copied_id)
     content_str = content.decode("utf-8", errors="replace")
     return "\n".join(line for line in content_str.splitlines() if pattern in line)
 
@@ -896,7 +881,7 @@ async def create_file(path: str, content: str, *, create_parents: bool = False) 
             raise ValueError("path must include a file path under the space")
         # Refused before the lookup below: the HTTP client resolves `a/../b` to `b`.
         encoded_path = path_segments(relative_path, "path", hint=_HOW_TO_NAME_A_FILE_PATH)
-        root_id = await get_file_id(f"/{space_name}")
+        root_id = await get_file_id(f"/{space_name}", "create a file in")
         root_segment = _file_id_segment(root_id)
         try:
             response = await request(
@@ -914,9 +899,13 @@ async def create_file(path: str, content: str, *, create_parents: bool = False) 
             raise e
         return response["body"]["fileId"]
 
+    if "/" not in path:  # neither a path nor `<directory id>/<name>`: nothing to split
+        raise ValueError(
+            f"Paths must start with '/': use /<space_name>/<path_to_file> (got {_shown(path)})."
+        )
     parent_path, file_name = path.rsplit("/", 1)
 
-    parent_id = await _normalize_path_to_file_id(parent_path)
+    parent_id = await _file_id_for(parent_path, "create a file in")
     parent_segment = _file_id_segment(parent_id)
 
     try:
@@ -1095,7 +1084,7 @@ async def create_directory(path: str, *, create_parents: bool = True) -> dict[st
     space_name, relative = _directory_path(path)
     config = get_oneprovider_config()
     try:
-        root_id = await _lookup(f"/{space_name}", "create a directory in")
+        root_id = await get_file_id(f"/{space_name}", "create a directory in")
     except FileNotFoundError:
         raise FileNotFoundError(
             f"No space named {_shown(space_name)} is visible at this provider, so nothing was "
@@ -1141,17 +1130,19 @@ def _looks_like_directory_intent(path: str, content: str) -> bool:
     return "." not in basename
 
 
-async def delete_file(file_id_or_path: str) -> None:
+async def delete_file(file_id_or_path: str, *, copied_id: bool = False) -> None:
     config = get_oneprovider_config()
-    file_id = await _normalize_path_to_file_id(file_id_or_path)
+    file_id = await _file_id_for(file_id_or_path, "delete", copied_id=copied_id)
     # Encoded and guarded: an id with a `?` or `#` would otherwise delete the object named by
     # the part before it (issue #44).
     await request(config, "DELETE", f"/data/{_file_id_segment(file_id)}")
 
 
-async def get_file_metadata(file_id_or_path: str, metadata_types: list[str]) -> dict[str, Any]:
+async def get_file_metadata(
+    file_id_or_path: str, metadata_types: list[str], *, copied_id: bool = False
+) -> dict[str, Any]:
     config = get_oneprovider_config()
-    file_id = await _normalize_path_to_file_id(file_id_or_path)
+    file_id = await _file_id_for(file_id_or_path, "read the metadata of", copied_id=copied_id)
     allowed_types = {"json", "rdf", "xattrs"}
 
     invalid_types = sorted(set(metadata_types) - allowed_types)
@@ -1194,10 +1185,10 @@ async def set_file_xattrs(file_id_or_path: str, xattrs: dict[str, str] | str) ->
 
 
 async def set_file_metadata(
-    file_id_or_path: str, metadata_type: str, metadata: str | bytes
+    file_id_or_path: str, metadata_type: str, metadata: str | bytes, *, copied_id: bool = False
 ) -> None:
     config = get_oneprovider_config()
-    file_id = await _normalize_path_to_file_id(file_id_or_path)
+    file_id = await _file_id_for(file_id_or_path, "set the metadata of", copied_id=copied_id)
     file_segment = _file_id_segment(file_id)
     type_segment = id_segment(metadata_type, "metadata type")
     additional_headers = (
@@ -1214,7 +1205,7 @@ async def set_file_metadata(
     )
 
 
-async def get_file_distribution(file_id_or_path: str) -> dict[str, Any]:
+async def get_file_distribution(file_id_or_path: str, *, copied_id: bool = False) -> dict[str, Any]:
     """Return per-provider, per-storage block distribution for a file.
 
     Endpoint: GET /api/v3/oneprovider/data/{file_id}/distribution
@@ -1242,7 +1233,7 @@ async def get_file_distribution(file_id_or_path: str) -> dict[str, Any]:
         }
     """
     config = get_oneprovider_config()
-    file_id = await _normalize_path_to_file_id(file_id_or_path)
+    file_id = await _file_id_for(file_id_or_path, "read the distribution of", copied_id=copied_id)
     response = await request(config, "GET", f"/data/{_file_id_segment(file_id)}/distribution")
     return response["body"]
 
@@ -1325,8 +1316,23 @@ async def move_file(
             response={"status_code": response.status_code, "body": response.text},
         )
 
-    # CDMI move returns no fileId; fetch it via the standard lookup.
-    return await get_file_id(dst_path)
+    # CDMI move returns no fileId; fetch it via the standard lookup. The move was accepted
+    # (2xx), so a failed lookup says so first: its hint alone would read as a failed move.
+    try:
+        return await get_file_id(dst_path)
+    except FileNotFoundError as e:
+        raise FileNotFoundError(_moved_but(dst_path, e)) from e
+    except OnedataError as e:
+        raise type(e)(
+            _moved_but(dst_path, e), response=e.response, kind=e.kind, service=e.service
+        ) from e
+
+
+def _moved_but(dst_path: str, error: Exception) -> str:
+    return (
+        f"This provider accepted the move, but reading the moved file's id at "
+        f"{_shown(dst_path)} then failed: {error}"
+    )
 
 
 def _parse_space_path(path: str, arg_name: str) -> tuple[str, str]:

@@ -259,7 +259,7 @@ async def test_the_summary_carries_replicas_num_from_25_0s_replicas_num(
     """get_file_qos_summary's description promises `replicas_num` per rule; Onedata 25.0's
     requirement record names it `replicasNum` (seen live 2026-11-21)."""
 
-    async def summary(_: str) -> dict:
+    async def summary(_: str, **__: object) -> dict:  # copied_id=True from the tool (#33)
         return {"status": "fulfilled", "requirements": {QID: "fulfilled"}}
 
     async def detail(qid: str) -> dict:
@@ -287,7 +287,7 @@ async def test_a_summary_with_no_requirement_says_what_its_status_means(
     """SF2 (design/16): `"status": "fulfilled"` with nothing behind it was read as "the file is
     stored here"."""
 
-    async def summary(_: str) -> dict:
+    async def summary(_: str, **__: object) -> dict:  # copied_id=True from the tool (#33)
         return {"status": "fulfilled", "requirements": {}}
 
     monkeypatch.setattr(qos_module, "get_file_qos_summary", summary)
@@ -304,7 +304,7 @@ async def test_a_summary_with_no_requirement_says_what_its_status_means(
 async def test_the_meaning_quotes_the_status_the_summary_gave(
     qos_mcp: FastMCP, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def summary(_: str) -> dict:
+    async def summary(_: str, **__: object) -> dict:  # copied_id=True from the tool (#33)
         return {"status": "impossible", "requirements": {}}
 
     monkeypatch.setattr(qos_module, "get_file_qos_summary", summary)
@@ -325,7 +325,7 @@ async def test_a_summary_without_a_requirements_mapping_is_passed_on_unchanged(
     """Only an empty mapping is "no requirement": a missing or malformed one is not claimed to
     be one."""
 
-    async def summary(_: str) -> dict:
+    async def summary(_: str, **__: object) -> dict:  # copied_id=True from the tool (#33)
         return body
 
     monkeypatch.setattr(qos_module, "get_file_qos_summary", summary)

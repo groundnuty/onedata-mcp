@@ -926,7 +926,7 @@ def test_no_provider_mapping_is_not_an_error() -> None:
 async def test_the_tool_answers_with_the_field_beside_the_existing_ones(
     monkeypatch: pytest.MonkeyPatch, files_mcp: FastMCP
 ) -> None:
-    async def distribution(_: str) -> dict:
+    async def distribution(_: str, **__: object) -> dict:  # copied_id=True from the tool (#33)
         return _distribution(owner=_entry([[0, SIZE]], physicalSize=SIZE), local=_entry([]))
 
     async def no_spaces() -> list:

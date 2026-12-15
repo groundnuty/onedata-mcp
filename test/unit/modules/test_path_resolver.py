@@ -14,6 +14,7 @@ import pytest
 from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
 
+from onedata_mcp.api.files import _shown
 from onedata_mcp.modules import files as files_module
 from onedata_mcp.modules import metadata as metadata_module
 from onedata_mcp.modules import qos as qos_module
@@ -275,3 +276,413 @@ async def test_a_path_only_tool_resolves_a_relative_path_under_the_root_as_it_di
     await _call(server, tool, arguments, roots=[ROOT])
 
     assert _sent(httpx_mock) == expected
+
+
+# --- the hints of the one resolver, in every stable tool that resolves a path (issue #33) -------
+#
+# Before #33 these tools shared a resolver that read `spaceNotSupportedBy` (on any status) as
+# 'Space "<id>" does not exist', a 5xx `enoent` as 'Path "..." not found', and passed a bare 404,
+# a 403 or a missing MCP session on raw. They now give the hints get_file_attributes,
+# list_children and create_directory gave (design/13-15), each with Onedata's own message after
+# it, and with the tool's own action.
+
+
+def _failing(lookup: httpx.Response | None = None, listing: httpx.Response | None = None):
+    """`_ok`, except that every lookup answers `lookup` and every recursive listing `listing`."""
+
+    def route(request: httpx.Request) -> httpx.Response:
+        rel = request.url.path.removeprefix(API)
+        if lookup is not None and request.method == "POST" and rel.startswith("/lookup-file-id/"):
+            return lookup
+        if listing is not None and rel.endswith("/files"):
+            return listing
+        return _ok(request)
+
+    return route
+
+
+def _onedata(status: int, error_id: str, errno: str | None = None) -> httpx.Response:
+    error: dict[str, Any] = {"id": error_id, "description": f"{error_id} (Onedata's own text)"}
+    if errno:
+        error["details"] = {"errno": errno}
+    return httpx.Response(status, json={"error": error})
+
+
+async def _error_text(
+    server: FastMCP, tool: str, arguments: dict[str, Any], roots: Any = None
+) -> str:
+    kwargs = {} if roots is None else {"roots": roots}
+    async with Client(server, **kwargs) as client:
+        result = await client.call_tool(tool, arguments, raise_on_error=False)
+    text = "\n".join(c.text for c in result.content if hasattr(c, "text"))
+    assert result.is_error, text
+    return text.removeprefix(f"Error calling tool '{tool}': ")
+
+
+FILE = "/<space_name>/<path_to_file>"
+MOVED = "This provider accepted the move, but reading the moved file's id at '/Alpha/b.dat' then "
+# case -> (tool, arguments, the path looked up, the action in the hint, what precedes the hint)
+LOOKING_UP: dict[str, tuple[str, dict[str, Any], str, str, str]] = {
+    "list_files_recursively": (
+        "list_files_recursively",
+        {"parent_id_or_path": "/Alpha/a.dat"},
+        "/Alpha/a.dat",
+        "list",
+        "",
+    ),
+    "download_file": (
+        "download_file",
+        {"file_id_or_path": "/Alpha/a.dat"},
+        "/Alpha/a.dat",
+        "download",
+        "",
+    ),
+    "delete_file": (
+        "delete_file",
+        {"file_id_or_path": "/Alpha/a.dat"},
+        "/Alpha/a.dat",
+        "delete",
+        "",
+    ),
+    "get_file_metadata": (
+        "get_file_metadata",
+        {"file_id_or_path": "/Alpha/a.dat", "metadata_types": ["json"]},
+        "/Alpha/a.dat",
+        "read the metadata of",
+        "",
+    ),
+    "set_file_metadata": (
+        "set_file_metadata",
+        {"file_id_or_path": "/Alpha/a.dat", "metadata_type": "json", "metadata": "{}"},
+        "/Alpha/a.dat",
+        "set the metadata of",
+        "",
+    ),
+    "get_file_distribution": (
+        "get_file_distribution",
+        {"file_id_or_path": "/Alpha/a.dat"},
+        "/Alpha/a.dat",
+        "read the distribution of",
+        "",
+    ),
+    "get_file_qos_summary": (
+        "get_file_qos_summary",
+        {"file_id_or_path": "/Alpha/a.dat"},
+        "/Alpha/a.dat",
+        "read the QoS summary of",
+        "",
+    ),
+    "add_file_qos_requirement": (
+        "add_file_qos_requirement",
+        {"file_id_or_path": "/Alpha/a.dat", "expression": "anyStorage"},
+        "/Alpha/a.dat",
+        "add a QoS requirement to",
+        "",
+    ),
+    "create_file": (
+        "create_file",
+        {"path": "/Alpha/a.dat", "content": "x"},
+        "/Alpha",
+        "create a file in",
+        "",
+    ),
+    "create_file, create_parents false": (
+        "create_file",
+        {"path": "/Alpha/a.dat", "content": "x", "create_parents": False},
+        "/Alpha",
+        "create a file in",
+        "",
+    ),
+    "query_by_metadata": (
+        "query_by_metadata",
+        {"space": "Alpha", "predicate": "k=v"},
+        "/Alpha",
+        "list",
+        "",
+    ),
+    "move_file (after the move)": (
+        "move_file",
+        {"src_path": "/Alpha/a.dat", "dst_path": "/Alpha/b.dat"},
+        "/Alpha/b.dat",
+        "resolve",
+        MOVED + "failed: ",
+    ),
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", list(LOOKING_UP))
+async def test_a_bare_404_of_the_lookup_gives_the_possible_causes_not_one(
+    server: FastMCP, httpx_mock: HTTPXMock, case: str
+) -> None:
+    tool, arguments, looked_up, _, before = LOOKING_UP[case]
+    httpx_mock.add_callback(
+        _failing(lookup=httpx.Response(404, json={"error": {}})), is_reusable=True
+    )
+
+    text = await _error_text(server, tool, arguments)
+
+    assert text.startswith(
+        f"{before}This provider answered 404 for path '{looked_up}' without saying why: it may "
+        "not exist, its space may not be supported by this provider, or the token may not see "
+        "it. Check the path or id, the space and the token's access."
+    ), text
+    assert "status=404" in text  # Onedata's own message follows the hint
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", list(LOOKING_UP))
+async def test_an_unsupported_space_is_not_called_missing(
+    server: FastMCP, httpx_mock: HTTPXMock, case: str
+) -> None:
+    tool, arguments, looked_up, action, before = LOOKING_UP[case]
+    httpx_mock.add_callback(_failing(lookup=_onedata(400, "spaceNotSupportedBy")), is_reusable=True)
+
+    text = await _error_text(server, tool, arguments)
+
+    assert text.startswith(
+        f"{before}This provider does not support the space of path '{looked_up}', so it cannot "
+        f'{action} it here; the space may still exist. Spaces this token sees at this provider: "'
+        'Alpha".'
+    ), text
+    assert "does not exist" not in text and "spaceNotSupportedBy" in text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", list(LOOKING_UP))
+async def test_a_lookup_refused_for_access_gets_the_access_hint(
+    server: FastMCP, httpx_mock: HTTPXMock, case: str
+) -> None:
+    tool, arguments, looked_up, action, before = LOOKING_UP[case]
+    httpx_mock.add_callback(_failing(lookup=_onedata(403, "forbidden")), is_reusable=True)
+
+    text = await _error_text(server, tool, arguments)
+
+    assert text.startswith(
+        f"{before}Not allowed to {action} path '{looked_up}': the token has no access to it. "
+        "Calling again will not help."
+    ), text
+    assert "status=403" in text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", list(LOOKING_UP))
+async def test_a_5xx_naming_enoent_is_the_providers_failure_not_a_missing_path(
+    server: FastMCP, httpx_mock: HTTPXMock, case: str
+) -> None:
+    tool, arguments, looked_up, _, before = LOOKING_UP[case]
+    httpx_mock.add_callback(_failing(lookup=_onedata(500, "posix", "enoent")), is_reusable=True)
+
+    text = await _error_text(server, tool, arguments)
+    hint = text.removeprefix(before).split(" [", 1)[0]
+
+    assert text.startswith(before)
+    assert hint.startswith(
+        f"This provider answered 500 and mentioned a missing item: the provider failed, and "
+        f"path '{looked_up}' may also not exist."
+    ), text
+    assert "not found" not in hint and "status=500" in text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", list(LOOKING_UP))
+async def test_a_4xx_naming_enoent_is_still_path_not_found(
+    server: FastMCP, httpx_mock: HTTPXMock, case: str
+) -> None:
+    """Unchanged: a structured not-found on a 4xx is the only "not found"."""
+    tool, arguments, looked_up, _, before = LOOKING_UP[case]
+    httpx_mock.add_callback(_failing(lookup=_onedata(400, "posix", "enoent")), is_reusable=True)
+
+    text = await _error_text(server, tool, arguments)
+
+    assert text == f'{before}Path "{looked_up}" not found'
+
+
+# The MCP tools that take a path or a file id, and resolve a relative path under a root.
+WITH_ROOTS = {
+    tool: arguments for tool, (arguments, _) in BY_ID_OR_PATH.items() if tool != "list_children"
+}
+WITH_ROOTS.pop("get_file_attributes")  # design/13's own tests cover it, byte for byte
+PATH_TAKING = {
+    **{tool: arguments for tool, arguments in WITH_ROOTS.items()},
+    "create_file": lambda v: {"path": v, "content": "x"},
+    "move_file": lambda v: {"src_path": v, "dst_path": "/Alpha/b.dat"},
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", list(PATH_TAKING))
+async def test_a_relative_path_with_no_mcp_session_says_how_to_fix_the_call(
+    server: FastMCP, httpx_mock: HTTPXMock, tool: str
+) -> None:
+    """The validation panel's in-process legs have no MCP session: the roots request raised
+    "session is not available", which said nothing about the path."""
+    with pytest.raises(Exception) as caught:
+        await server.call_tool(tool, PATH_TAKING[tool]("Alpha/a.dat"))
+
+    text = str(caught.value)
+    assert f"Paths must start with '/': use {FILE} (got 'Alpha/a.dat')." in text
+    assert "session is not available" not in text
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", list(PATH_TAKING))
+async def test_a_relative_path_from_a_client_with_no_roots_says_how_to_fix_the_call(
+    server: FastMCP, httpx_mock: HTTPXMock, tool: str
+) -> None:
+    """Unchanged for the file tools; new for the two QoS tools, which took no MCP context."""
+    text = await _error_text(server, tool, PATH_TAKING[tool]("Alpha/a.dat"))
+
+    assert text == f"Paths must start with '/': use {FILE} (got 'Alpha/a.dat')."
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", ["get_file_qos_summary", "add_file_qos_requirement"])
+async def test_the_qos_tools_resolve_a_relative_path_under_the_root_now(
+    server: FastMCP, httpx_mock: HTTPXMock, tool: str
+) -> None:
+    """Before #33 the QoS tools took no MCP context: a relative path was sent as a file id."""
+    arguments, after = BY_ID_OR_PATH[tool]
+    httpx_mock.add_callback(_ok, is_reusable=True)
+
+    await _call(server, tool, arguments("sub/a.dat"), roots=[ROOT])
+
+    assert _sent(httpx_mock) == [UNDER_ROOT, *after]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", list(WITH_ROOTS))
+async def test_a_long_plain_name_is_resolved_under_the_root_not_sent_as_an_id(
+    server: FastMCP, httpx_mock: HTTPXMock, tool: str
+) -> None:
+    """The id is told by its start (PR #55), not by 20 or more letters and digits."""
+    arguments, after = BY_ID_OR_PATH[tool]
+    httpx_mock.add_callback(_ok, is_reusable=True)
+
+    await _call(server, tool, arguments("quarterlyreportsarchive"), roots=[ROOT])
+
+    lookup = ("POST", "/lookup-file-id/%2FAlpha%2Fquarterlyreportsarchive")
+    assert _sent(httpx_mock) == [lookup] * LOOKUPS_PER_PATH.get(tool, 1) + after
+
+
+DAMAGED = {
+    "in backticks": f"`{FID}`",
+    "a leading zero dropped": FID[1:],
+    "a digit changed": FID[:60] + ("0" if FID[60] != "0" else "1") + FID[61:],
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("roots", [None, [ROOT]], ids=["no roots offered", "a root mounted"])
+@pytest.mark.parametrize("damage", list(DAMAGED))
+@pytest.mark.parametrize("tool", list(WITH_ROOTS))
+async def test_a_mis_copied_id_is_refused_before_any_request(
+    server: FastMCP, httpx_mock: HTTPXMock, tool: str, damage: str, roots: Any
+) -> None:
+    """The copy check of get_file_attributes and list_children (design/13-14, M-52). Before #33
+    such a copy went to Onedata as an id, or, with punctuation, was looked up under the root or
+    refused as a relative path."""
+    arguments, _ = BY_ID_OR_PATH[tool]
+
+    text = await _error_text(server, tool, arguments(DAMAGED[damage]), roots=roots)
+
+    assert "is not a valid Onedata file id as given: a character may be missing, extra or" in text
+    assert "or give the path, /<space_name>/<path>." in text
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", list(WITH_ROOTS))
+async def test_a_relative_path_with_an_empty_list_of_roots_says_paths_start_with_a_slash(
+    server: FastMCP, httpx_mock: HTTPXMock, tool: str
+) -> None:
+    """roots=[] leaves the value as given; it is then no id, and the copy check says so."""
+    arguments, _ = BY_ID_OR_PATH[tool]
+
+    text = await _error_text(server, tool, arguments("Alpha/a.dat"), roots=[])
+
+    assert text == (
+        "Paths must start with '/': use /<space_name>/<path> (got 'Alpha/a.dat'), or give a "
+        "file id."
+    )
+    assert httpx_mock.get_requests() == []
+
+
+ID_FOR_A_PATH = {
+    "create_file": (
+        {"path": FID, "content": "x"},
+        "path must be /<space_name>/<path_to_file> when create_parents is true",
+    ),
+    "create_file, create_parents false": (
+        {"path": FID, "content": "x", "create_parents": False},
+        f"Paths must start with '/': use /<space_name>/<path_to_file> (got {_shown(FID)}).",
+    ),
+    "move_file": (
+        {"src_path": FID, "dst_path": "/Alpha/b.dat"},
+        f"src_path must be a logical path starting with '/' (form: /<space>/<path>); got '{FID}'",
+    ),
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("roots", [None, [ROOT]], ids=["no roots offered", "a root mounted"])
+@pytest.mark.parametrize("case", list(ID_FOR_A_PATH))
+async def test_an_id_given_where_a_path_is_expected_is_refused(
+    server: FastMCP, httpx_mock: HTTPXMock, case: str, roots: Any
+) -> None:
+    """A path-only tool: the id is not resolved under the root, and the refusal names the form.
+    create_parents false raised "not enough values to unpack" before #33."""
+    arguments, expected = ID_FOR_A_PATH[case]
+
+    text = await _error_text(server, case.split(",")[0], arguments, roots=roots)
+
+    assert text == expected
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("copied", [True, False], ids=["MCP tool", "API, an id from Onedata"])
+async def test_an_unsupported_space_in_the_recursive_listing_is_not_called_missing(
+    server: FastMCP, httpx_mock: HTTPXMock, copied: bool
+) -> None:
+    """The listing itself answered `spaceNotSupportedBy` (the id's space): the hint list_children
+    gives, not 'Space "s9" does not exist'. A copied id adds what to do if it is another file's."""
+    from onedata_mcp.api.files import list_files_recursively
+    from onedata_mcp.utils import OnedataApiError, OnedataInvalidSpaceError
+
+    httpx_mock.add_callback(
+        _failing(listing=_onedata(400, "spaceNotSupportedBy")), is_reusable=True
+    )
+    if copied:
+        text = await _error_text(server, "list_files_recursively", {"parent_id_or_path": FID})
+    else:
+        with pytest.raises(OnedataApiError) as caught:
+            await list_files_recursively(FID, limit=10)
+        assert isinstance(caught.value, OnedataInvalidSpaceError)  # readiness reads it as gone
+        text = str(caught.value)
+
+    assert text.startswith(
+        f"This provider does not support the space of file id {_shown(FID)}, so it cannot list it "
+        "here; the space may still exist."
+    ), text
+    assert ("If it is not the id of the file you mean" in text) is copied
+    assert "does not exist" not in text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "listing",
+    [_onedata(403, "forbidden"), httpx.Response(404, json={"error": {}}), _onedata(500, "x")],
+    ids=["403", "bare 404", "500"],
+)
+async def test_other_failures_of_the_recursive_listing_pass_on_as_they_did(
+    server: FastMCP, httpx_mock: HTTPXMock, listing: httpx.Response
+) -> None:
+    """Only the listing's `spaceNotSupportedBy` was the resolver's (issue #33)."""
+    httpx_mock.add_callback(_failing(listing=listing), is_reusable=True)
+
+    text = await _error_text(server, "list_files_recursively", {"parent_id_or_path": FID})
+
+    assert text.startswith("Onedata API request failed: GET /data/"), text

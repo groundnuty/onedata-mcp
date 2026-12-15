@@ -1,9 +1,9 @@
 """MCP tool registration for QoS operations."""
 
 import asyncio
-from typing import Any
+from typing import Any, Optional
 
-from fastmcp import FastMCP
+from fastmcp import Context, FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
@@ -13,6 +13,7 @@ from onedata_mcp.api.qos import (
     get_qos_requirement,
     remove_qos_requirement,
 )
+from onedata_mcp.modules.files import _resolve_with_mcp_root
 
 
 def _no_requirement_meaning(status: Any) -> str:
@@ -33,6 +34,7 @@ def register_module(mcp: FastMCP) -> None:
         file_id_or_path: str = Field(
             description="File id or path to the file in format /<space_name>/<path_to_file>"
         ),
+        ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
         """Return the effective QoS summary for a file or directory.
 
@@ -65,7 +67,8 @@ def register_module(mcp: FastMCP) -> None:
         flat shape is preserved as `requirements_flat` for callers that
         depend on it.
         """
-        summary = await get_file_qos_summary(file_id_or_path)
+        file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
+        summary = await get_file_qos_summary(file_id_or_path, copied_id=True)
         flat = summary.get("requirements")
         if isinstance(flat, dict) and not flat:
             # SF2 (design/16): a status with nothing behind it was read as "stored here".
@@ -129,14 +132,20 @@ def register_module(mcp: FastMCP) -> None:
             description="Target replica count (>= 1). The system will replicate "
             "the file until this many copies satisfy the expression.",
         ),
+        ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
         """Add a new QoS requirement; returns the requirement ID immediately.
 
         Replication is asynchronous: poll get_file_qos_summary or
         list_space_transfers to observe materialisation.
         """
+        file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
         return await add_qos_requirement(
-            file_id_or_path, expression, replicas_num=replicas_num, check_providers=True
+            file_id_or_path,
+            expression,
+            replicas_num=replicas_num,
+            check_providers=True,
+            copied_id=True,
         )
 
     @mcp.tool(name="get_qos_requirement", annotations=ToolAnnotations(readOnlyHint=True))
