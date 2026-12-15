@@ -745,6 +745,11 @@ id, `.`, `..` and a `/` before any request; the space and harvester
 tools use it too. The file and QoS tools fixed earlier keep their own
 guards. The request for a valid id is unchanged, so the fix needs
 gates 1 and 3 only (design/10).
+#44's remainder (2026-12-14): `get_file_attributes`'s and
+`list_children`'s request paths go through `_file_id_segment` alone
+(the per-tool `_id_in_path` is folded in), as `_kind_of` already did
+(PR #55); `_clean_qos_id` is left, for the reasons in design/16,
+"Smoke re-run after the deferred accommodations". Refs #44.
 
 ---
 

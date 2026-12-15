@@ -124,18 +124,52 @@ async def test_a_token_with_a_nonzero_offset_is_refused_before_any_request(
 # --- the id goes into the path percent-encoded -----------------------------------------------
 
 
+# Since issue #44's remainder the listing's id goes through `_file_id_segment` (the shared
+# `utils.id_segment`) alone: the per-tool `_id_in_path` is gone, so these call the shared guard.
+
+
 @pytest.mark.parametrize(("value", "encoded"), [("ab?c", "ab%3Fc"), ("ab#c", "ab%23c")])
 def test_an_id_is_percent_encoded_into_its_path_segment(value: str, encoded: str) -> None:
     """The last defence: `?` and `#` would cut the request path short. No such value reaches it
     through the tool, which refuses it first (below)."""
-    assert files._id_in_path(value, value) == encoded
+    assert files._file_id_segment(value) == encoded
 
 
 def test_an_id_with_a_slash_is_refused_by_the_shared_segment_guard() -> None:
     """`/` would add segments; the shared guard (`utils.id_segment`) refuses it, as the stable
     tools' ids are refused (issue #44)."""
     with pytest.raises(ValueError, match="contains '/'"):
-        files._id_in_path("ab/x", "/Alpha/x")
+        files._file_id_segment("ab/x")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["", "   ", ".", ".."])
+async def test_the_api_without_the_copy_check_refuses_an_empty_or_dot_id_in_the_shared_words(
+    httpx_mock: HTTPXMock, value: str
+) -> None:
+    """A caller that skips the copy check (the readiness tools, the stable download tool, with
+    get_file_attributes) meets the shared guard's refusal, with the file tools' own advice."""
+    with pytest.raises(ValueError) as caught:
+        await files.get_file_attributes(value)
+
+    text = str(caught.value)
+    assert text.startswith("file id ")
+    assert "is empty" in text or "cannot name an object" in text
+    assert text.endswith("Give a path, /<space_name>/<path>, or a file id.")
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["", ".", ".."])
+async def test_the_tool_s_copy_check_keeps_its_own_words_for_an_empty_or_dot_value(
+    httpx_mock: HTTPXMock, value: str
+) -> None:
+    """The MCP tools run the copy check first, whose refusal names "file id or path" (the field
+    takes either): the fold changed nothing a model reads."""
+    with pytest.raises(ValueError, match=r"file id or path|is not a file id or path"):
+        await files.list_children(value, limit=10, offset=0)
+
+    assert httpx_mock.get_requests() == []
 
 
 @pytest.mark.asyncio

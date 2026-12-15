@@ -135,8 +135,10 @@ async def get_file_id(path: str) -> str:
 #
 # Used by get_file_attributes, list_children and create_directory (design/13-15). They keep
 # their own refusals and answers. Every tool puts a file id into the path through
-# `_file_id_segment` (`utils.id_segment`, issue #44), the id a path lookup returned included:
-# the id is encoded, and an empty id, `.`, `..` or a `/` is refused before any request.
+# `_file_id_segment` (`utils.id_segment`, issue #44), and nothing else: the id a path lookup
+# returned included, and the type probe's (`_kind_of`). The id is encoded, and an empty id, `.`,
+# `..` or a `/` is refused before any request. The copy check (`_require_complete_id`), which
+# the MCP tools run on the caller's own value first, is a separate refusal with its own words.
 
 _SHOWN_MAX = 80
 _HOW_TO_NAME_A_FILE = "Give a path, /<space_name>/<path>, or a file id."
@@ -162,26 +164,15 @@ def _target(file_id_or_path: str) -> str:
     return f"{kind} {_shown(file_id_or_path)}"
 
 
-def _refuse_unusable_id(file_id: str, file_id_or_path: str) -> None:
-    """An empty id, `.` or `..` is refused before any request: the HTTP client resolves dot
-    segments to another URL (`/data/..` is the API root)."""
-    if not file_id.strip():
+def _refuse_unusable_value(value: str) -> None:
+    """For the copy check (`_require_complete_id`), which the MCP tools run on the caller's
+    value before anything else: an empty value, `.` or `..` names neither a file nor a path, and
+    the answer says so in those words. The request path itself is guarded by
+    `_file_id_segment`."""
+    if not value.strip():
         raise ValueError(f"The file id or path is empty. {_HOW_TO_NAME_A_FILE}")
-    if file_id.strip() in {".", ".."}:
-        raise ValueError(
-            f"{_shown(file_id_or_path)} is not a file id or path. {_HOW_TO_NAME_A_FILE}"
-        )
-
-
-def _id_in_path(file_id: str, file_id_or_path: str) -> str:
-    """The file id as one percent-encoded path segment, through the shared guard
-    (`_file_id_segment`): whether the caller gave it or a path lookup returned it.
-
-    Unencoded, a `?` or `#` in an id cuts the request path short; a `/` would add segments, and
-    is refused. An empty id, `.` or `..` is refused first with the caller's value echoed
-    (`_refuse_unusable_id`)."""
-    _refuse_unusable_id(file_id, file_id_or_path)
-    return _file_id_segment(file_id)
+    if value.strip() in {".", ".."}:
+        raise ValueError(f"{_shown(value)} is not a file id or path. {_HOW_TO_NAME_A_FILE}")
 
 
 # --- A complete file id, and a refusal that may only mean a bad copy ----------------------------
@@ -357,7 +348,7 @@ def _incomplete_file_id_message(value: str) -> str:
 def _require_complete_id(value: str) -> None:
     """Refuse, before any request, an id that cannot be whole (`_file_id_parts`). A path is not
     checked."""
-    _refuse_unusable_id(value, value)
+    _refuse_unusable_value(value)
     if _file_id_parts(value) is None:
         raise ValueError(_incomplete_file_id_message(value))
 
@@ -614,7 +605,7 @@ async def get_file_attributes(
         response = await request(
             config,
             "GET",
-            f"/data/{_id_in_path(file_id, file_id_or_path)}",
+            f"/data/{_file_id_segment(file_id)}",
             json_body={"attributes": list(requested_attributes)},
         )
     except OnedataApiError as e:
@@ -671,7 +662,7 @@ async def list_children(
         response = await request(
             config,
             "GET",
-            f"/data/{_id_in_path(parent_id, parent_id_or_path)}/children",
+            f"/data/{_file_id_segment(parent_id)}/children",
             json_body=request_body,
         )
     except OnedataApiError as e:
