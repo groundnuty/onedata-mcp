@@ -2124,14 +2124,20 @@ or a trial shows a released hold still keeping its file.
   placing begins. A file whose look-up is not done by then is held as
   before, within the call's deadline.
 - **The `no_answer` residual** (a create whose answer was lost) is
-  covered by the same look-up when that rule is stored as sent. The
-  hint now says "the next call looks for it before placing one".
+  covered by the same look-up, which compares the stored expression in
+  canonical form (below). The hint now says "the next call looks for it
+  before placing one".
 - **Cost.** One summary read per file this process holds no rule for,
   plus one read per requirement listed, until a match.
-- **Not verified.**
-  - Whether 25.0 stores `providerId=<id> & anyStorage` exactly as sent
-    (it returns `anyStorage` verbatim, M-25). If it reformats the
-    expression, nothing is found and a hold is placed as before.
+- **Not verified, and what the live run settled.**
+  - Settled by the first live run (2026-12-15): 25.0 stores
+    `providerId=<id> & anyStorage` as `(providerId=<id>&anyStorage)`,
+    so the look-up found nothing and a second hold was placed. The
+    expressions are now compared in a canonical form: all whitespace
+    removed, and one level of parentheses stripped when it wraps the
+    whole. Only an exact match of the tool's own expression for this
+    provider counts (Onedata-side finding 27). The live test owes a
+    re-run.
   - No trial can draw the found branch: the panel runs one server per
     run, on files fresh to each trial.
   - The gate-3 live test owes a re-run (design/16).

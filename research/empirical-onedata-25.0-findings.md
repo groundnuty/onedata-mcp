@@ -577,6 +577,32 @@ requirement is missing; a bare or HTML 404 does not, and
 (it needs a token without `space_manage_qos`), so what 25.0 answers there
 is unverified.
 
+## 27. A QoS expression comes back parenthesised and without spaces
+
+`POST /qos_requirements` with the expression `providerId=<id> &
+anyStorage` (the hold `ensure_readiness` places) was accepted, and the
+requirement's record (`GET /qos_requirements/{qid}`) then gave the
+expression as `(providerId=<id>&anyStorage)`: the spaces removed, and the
+whole in parentheses. A single operand comes back as it was sent
+(`anyStorage`, entry 23). The record's `fileId` was upper-case hex.
+
+Evidence: the live readiness test of 2026-12-15 (run by the study
+coordinator on branch `feat/deferred-accommodations`, `883b43c`),
+`test_after_a_restart_the_hold_already_there_is_found_not_placed_again`;
+its log is in the project's validation evidence store,
+`live-deferred-2026-12-15/readiness.log`. It printed the stored record
+and failed: the look-up of findings M-45 compared the expression as sent,
+so it found nothing, and the second call placed a second hold.
+
+**For a client:** do not compare a stored QoS expression with the one you
+sent as strings. 25.0 reformats it (it appears to print the parsed
+expression, a binary operation in parentheses). `ensure_readiness` now
+compares both with all whitespace removed and one level of parentheses
+around the whole stripped, and takes only an exact match of its own
+expression for this provider. A file id in a record is compared without
+regard to case. How 25.0 prints a longer expression (nesting, operator
+order) was not observed.
+
 ## Maintenance
 
 This file accretes as we discover more empirical behaviour. New entries

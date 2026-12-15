@@ -458,7 +458,7 @@ That is 12 scenarios × 2 configs × 3 = 72 trials. `make -n` expands it to `--s
 
 ### Live checks owed (gate 3)
 
-- `make valfed-readiness-live`: `ensure_readiness` now reads the file's QoS summary and requirements before placing. A new test, `test_after_a_restart_the_hold_already_there_is_found_not_placed_again` (marked `TODO(first live run)`), holds a probe file, resets the server's state as a restart does, calls again, and expects the hold found and none placed. It prints the requirement as 25.0 stores it, which the look-up's match depends on. If 25.0 reformats `providerId=<id> & anyStorage`, nothing is found, a hold is placed as before, and the test fails.
+- `make valfed-readiness-live`: `ensure_readiness` now reads the file's QoS summary and requirements before placing. A new test, `test_after_a_restart_the_hold_already_there_is_found_not_placed_again`, holds a probe file, resets the server's state as a restart does, calls again, and expects the hold found and none placed. It prints the requirement as 25.0 stores it. Its first run (2026-12-15, by the study coordinator) failed: 25.0 stores the expression as `(providerId=<id>&anyStorage)`, and the look-up compared it as sent. The look-up now compares in a canonical form (whitespace removed, one level of enclosing parentheses stripped, an exact match only; Onedata-side finding 27), and the test owes a re-run. In the same run, `test_attributes_given_as_json_text_reach_onedata_as_a_list` failed on the `name` that M-33 adds by design; its expectation now includes it.
 - `make valfed-files-live` and `make valfed-transfer-live`: the fold and the reworded hints, through the real 25.0 bodies.
 
 ### The #44 remainder: what was folded, what was left
