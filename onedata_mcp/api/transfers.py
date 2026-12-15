@@ -267,10 +267,13 @@ SCHEDULED_NOTE = (
 # target's blocks itself (`report_target`): at once, then every REPORT_POLL_S until they cover the
 # file or the wait ends, and returns what the target holds. Completion is said only from the
 # target's own blocks, read with `parse_distribution` (the reader the readiness tools use), never
-# from the transfer's status. Nothing is guessed: an unreadable answer, a target the answer does
-# not list, a file whose size is not reported, and a directory (no blocks of its own) each give
-# `target_holds_whole_file: null` with the reason. A failed read never fails the call: the
-# transfer is scheduled whatever the read says, and an error would invite a second schedule.
+# from the transfer's status. Nothing is guessed: a reading counts only when every provider's
+# entry, and every storage in it, is readable (an unreadable one may hide the file's true size or
+# some of the target's blocks); otherwise, and for a target the answer does not list, the read is
+# skipped. A file whose size no provider reports, and a directory (no blocks of its own), give
+# `target_holds_whole_file: null` with the reason. A failed read, or one that cannot be parsed,
+# never fails the call: the transfer is scheduled whatever the read says, and an error would
+# invite a second schedule.
 # ---------------------------------------------------------------------------
 
 # The whole report (its reads and the waits between them) ends within this, well under the time
@@ -280,8 +283,10 @@ REPORT_WAIT_DEFAULT_S = 30.0
 REPORT_WAIT_CAP_S = 30.0
 REPORT_WAIT_ENV = "ONEDATA_MCP_REPLICATION_WAIT_S"
 REPORT_POLL_S = 1.0
-# The first read is always made, and may take this long even when the wait is lower.
-REPORT_FIRST_READ_S = 5.0
+# Each read is cut off after this, and every read after the first also at the wait's end, so one
+# hung read cannot use up the wait. The first read is always made: with a wait below this (0
+# included), the report may take up to this long.
+REPORT_READ_TIMEOUT_S = 5.0
 
 # One clock and one sleeper, so tests can run a whole wait on a fake clock.
 _monotonic = time.monotonic
@@ -324,9 +329,19 @@ def _whole_note(at: float, held: int, size: int) -> str:
 def _partial_note(at: float, held: int, size: int) -> str:
     return (
         f"The copy at the target is not complete yet: the target provider's blocks of the file, "
-        f"read {at} s after scheduling, cover {held} of {size} bytes. The copy continues; "
-        "re-checking the target provider's blocks of the file will show when they cover all of "
-        "it. A transfer's 'completed' status alone does not show that."
+        f"read {at} s after scheduling, cover {held} of {size} bytes. The copy may still be in "
+        "progress; re-checking the target provider's blocks of the file will show when they cover "
+        "all of it. A transfer's 'completed' status alone does not show that."
+    )
+
+
+def _stale_partial_note(at: float, held: int, size: int) -> str:
+    return (
+        f"Replication scheduled. The target provider's blocks of the file, read {at} s after "
+        f"scheduling, covered {held} of {size} bytes; later reads of them failed, so whether the "
+        "copy is complete now was not checked. Re-checking the target provider's blocks of the "
+        "file will show when they cover all of it; a transfer's 'completed' status alone does not "
+        "show that."
     )
 
 
@@ -346,24 +361,41 @@ DIRECTORY_NOTE = (
     "when they cover all of each file."
 )
 
-_WHOLE, _PARTIAL, _UNREAD, _SIZE_UNKNOWN, _DIRECTORY = (
+_WHOLE, _PARTIAL, _STALE, _UNREAD, _SIZE_UNKNOWN, _DIRECTORY = (
     "whole",
     "partial",
+    "stale_partial",
     "unread",
     "size_unknown",
     "directory",
 )
 
 
+def _a_storage_failed(per_provider: dict[str, Any]) -> bool:
+    """Some provider's storage is marked failed. `parse_distribution` counts such a provider as
+    unreadable only when its other blocks do not cover the file; here any one counts."""
+    for entry in per_provider.values():
+        storages = entry.get("distributionPerStorageBackend") if isinstance(entry, dict) else None
+        if isinstance(storages, dict) and any(
+            not isinstance(st, dict) or st.get("success") is False for st in storages.values()
+        ):
+            return True
+    return False
+
+
 def _target_holdings(body: Any, target: str) -> tuple[str, int | None, int | None]:
     """(what one distribution answer shows of the target, bytes held, file size).
 
     `_WHOLE` and `_PARTIAL` come with the bytes of the file the target's blocks cover and the
-    file's size, both as `parse_distribution` reads them (the size is the largest any readable
-    provider reports, or a block's end if that is larger, so a stale size cannot make a partial
-    replica look whole). `_UNREAD`: this answer does not show the target's blocks (not an
-    answer, the target not listed, its entry or a storage of it unreadable). `_SIZE_UNKNOWN`:
-    no provider reports a size above 0. `_DIRECTORY`: a directory has no blocks of its own."""
+    file's size, both as `parse_distribution` reads them: the size is the largest any provider
+    reports, or a block's end if that is larger, so a stale size cannot make a partial replica
+    look whole while every provider is readable. So they are given only then: `_UNREAD` when
+    this answer does not show the target's blocks (not an answer, the target not listed, its
+    entry unreadable), and also when any provider's entry, or any storage in it, is unreadable:
+    the size taken without it may be stale, and a failed storage may hold blocks. That is
+    checked before the target's coverage, and before the size, so an unreadable provider is
+    never read as a file of unknown size. `_SIZE_UNKNOWN`: every provider readable, and none
+    reports a size above 0. `_DIRECTORY`: a directory has no blocks of its own."""
     # api/readiness imports this module when it loads, so its reader is imported when used.
     from onedata_mcp.api.readiness import parse_distribution
 
@@ -375,24 +407,27 @@ def _target_holdings(body: Any, target: str) -> tuple[str, int | None, int | Non
     if not isinstance(per_provider, dict) or target not in per_provider:
         return _UNREAD, None, None
     dist = parse_distribution(body)
-    if target in dist.covering:
-        return _WHOLE, dist.covered.get(target, dist.size), dist.size
-    if target in dist.failed:
+    if target in dist.failed or dist.failed or _a_storage_failed(per_provider):
         return _UNREAD, None, None
     if not dist.known:
         return _SIZE_UNKNOWN, None, None
+    if target in dist.covering:
+        return _WHOLE, dist.covered.get(target, dist.size), dist.size
     return _PARTIAL, dist.covered.get(target, 0), dist.size
 
 
 def _report(kind: str, held: int | None, size: int | None, at: float | None) -> dict[str, Any]:
     """The fields added to a schedule's result. `checked_after_s` is when the reported read
-    returned, in seconds after the transfer was scheduled; it and the byte counts are null when
-    nothing could be told."""
+    returned, in seconds after the transfer was scheduled. Null when nothing could be told, the
+    byte counts and `checked_after_s` with it, except after `_STALE`: a partial read whose later
+    reads all failed, given with its count and its time, and a null verdict."""
     verdict: bool | None = None
     if kind == _WHOLE and held is not None and size is not None and at is not None:
         verdict, note = True, _whole_note(at, held, size)
     elif kind == _PARTIAL and held is not None and size is not None and at is not None:
         verdict, note = False, _partial_note(at, held, size)
+    elif kind == _STALE and held is not None and size is not None and at is not None:
+        note = _stale_partial_note(at, held, size)
     else:
         held = size = at = None
         note = {_SIZE_UNKNOWN: SIZE_UNKNOWN_NOTE, _DIRECTORY: DIRECTORY_NOTE}.get(kind, UNREAD_NOTE)
@@ -409,38 +444,44 @@ async def report_target(file_id: str, target: str) -> dict[str, Any]:
     """Read the target's blocks of the file until they cover it or the wait ends, and say what
     the target holds (`_report`'s fields).
 
-    One read at once (it may take up to REPORT_FIRST_READ_S however low the wait is), then one
-    every REPORT_POLL_S while the wait (`report_wait_s`) lasts; no read starts after it, and each
-    is cut off when it ends. It stops early when the target covers the file, and at a directory
-    or a file whose size is not reported, which waiting does not change. A read that fails, or
-    that does not show the target's blocks, is skipped: the last read that showed them is
-    reported, and if none did, that they could not be read."""
+    One read at once, then one every REPORT_POLL_S while the wait (`report_wait_s`) lasts. Each
+    read is cut off after REPORT_READ_TIMEOUT_S, and every read after the first also at the
+    wait's end; no sleep is taken that no read could follow. It stops early when the target
+    covers the file, and at a directory or a file whose size is not reported, which waiting
+    does not change. A read that fails, cannot be parsed, or does not count (`_target_holdings`)
+    is skipped. At the end: the last read that counted, if it was the last read made; a partial
+    read followed only by skipped ones is given with its count and time and a null verdict; and
+    if no read counted, that the blocks could not be read."""
     start = _monotonic()
     deadline = start + report_wait_s()
     last: tuple[int | None, int | None, float] | None = None  # the last partial read
+    skipped_since = False  # reads after `last` were skipped
     first = True
     while True:
         remaining = deadline - _monotonic()
-        if not first and remaining <= 0:
-            break
-        timeout = max(remaining, REPORT_FIRST_READ_S) if first else remaining
+        timeout = REPORT_READ_TIMEOUT_S if first else min(REPORT_READ_TIMEOUT_S, remaining)
         first = False
         try:
             body = await asyncio.wait_for(get_file_distribution(file_id), timeout)
         except Exception:  # noqa: BLE001 - best-effort: the transfer is scheduled either way
             body = None
         at = round(_monotonic() - start, 1)
-        kind, held, size = _target_holdings(body, target)
+        try:
+            kind, held, size = _target_holdings(body, target)
+        except Exception:  # noqa: BLE001 - an answer that cannot be parsed is a skipped read
+            logger.warning("schedule_file_replication: a distribution answer could not be read")
+            kind, held, size = _UNREAD, None, None
         if kind in (_WHOLE, _SIZE_UNKNOWN, _DIRECTORY):
             return _report(kind, held, size, at)
         if kind == _PARTIAL:
-            last = (held, size, at)
-        remaining = deadline - _monotonic()
-        if remaining <= 0:
+            last, skipped_since = (held, size, at), False
+        elif last is not None:
+            skipped_since = True
+        if deadline - _monotonic() <= REPORT_POLL_S:  # no read could follow the sleep
             break
-        await _sleep(min(REPORT_POLL_S, remaining))
+        await _sleep(REPORT_POLL_S)
     if last is not None:
-        return _report(_PARTIAL, *last)
+        return _report(_STALE if skipped_since else _PARTIAL, *last)
     return _report(_UNREAD, None, None, None)
 
 

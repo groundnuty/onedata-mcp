@@ -163,7 +163,8 @@ async def test_the_description_follows_the_surface_rules(transfers_mcp: FastMCP)
         assert f"`{field}`" in text
     assert "true when the target's blocks cover the whole file" in text
     assert "null when that could not be read" in text
-    assert "false when they do not cover it yet: the copy then continues" in text
+    assert "false when they do not cover it yet: the copy may still be in progress" in text
+    assert "continues" not in text
     # what to do when it is not whole yet, and the done-signal: the blocks, not the status
     assert "re-check the target provider's blocks of the file until they cover all of it" in text
     assert "can read completed before the copied blocks show" in text
@@ -209,8 +210,8 @@ async def test_the_answer_says_what_the_target_holds_and_names_no_tool(
     """F2, M-33, M-49 and M-55 (design/12): models answered "done" from the transfer's status,
     stopped right after scheduling, or relayed to the user the instruction to re-check the
     target's blocks. The tool now reads them itself, until they cover the file or the wait ends,
-    and the answer says what they hold. Not whole by then: the bytes held, that the copy
-    continues, and the description's own instruction. It names no tool."""
+    and the answer says what they hold. Not whole by then: the bytes held, that the copy may
+    still be in progress, and the description's own instruction. It names no tool."""
     _the_spaces_are_read_if_asked(httpx_mock)
     httpx_mock.add_response(method="POST", url=f"{BASE}/transfers", json={"transferId": "t1"})
     _the_target_reads(httpx_mock, 0, 34414802)
@@ -223,7 +224,7 @@ async def test_the_answer_says_what_the_target_holds_and_names_no_tool(
     assert (answer["bytes_at_target"], answer["file_size"]) == (34414802, SIZE)
     assert answer["checked_after_s"] == REPORT_WAIT_CAP_S - 1  # the last read before the end
     assert note.startswith("The copy at the target is not complete yet:")
-    assert f"cover 34414802 of {SIZE} bytes. The copy continues" in note
+    assert f"cover 34414802 of {SIZE} bytes. The copy may still be in progress;" in note
     assert note.endswith("A transfer's 'completed' status alone does not show that.")
     assert [name for name in (ALL_KNOWN | FLAG_GATED) if name in note] == []
     # consistent with the description: the same blocks, the same words for "all of it"

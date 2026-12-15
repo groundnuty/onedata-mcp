@@ -64,17 +64,29 @@ def _entry(blocks: list[list[int]], size: int | None = SIZE) -> dict[str, Any]:
     return entry
 
 
-def dist(held: int, size: int | None = SIZE, **target_entry: Any) -> dict[str, Any]:
+def dist(
+    held: int, size: int | None = SIZE, owner: dict[str, Any] | None = None, **target_entry: Any
+) -> dict[str, Any]:
     """A 25.0 distribution answer: the owner holds the whole file, the target `held` bytes from
-    the start (`target_entry` replaces the target's entry)."""
+    the start (`owner` replaces the owner's entry, `target_entry` the target's)."""
     whole = size or 0
     return {
         "type": "REG",
         "distributionPerProvider": {
-            OWNER: _entry([[0, whole]] if whole else [], size),
+            OWNER: owner or _entry([[0, whole]] if whole else [], size),
             TARGET: target_entry or _entry([[0, held]] if held else [], size),
         },
     }
+
+
+FAILED = {"success": False, "error": {"id": "internalServerError"}}
+
+
+def two_storages(covering: int, size: int | None = SIZE) -> dict[str, Any]:
+    """An entry with one readable storage holding [0, covering) and one that failed."""
+    entry = _entry([[0, covering]] if covering else [], size)
+    entry["distributionPerStorageBackend"]["st2"] = dict(FAILED)
+    return entry
 
 
 class Clock:
@@ -184,8 +196,9 @@ async def test_whole_after_polling(monkeypatch, clock, scheduled) -> None:
 async def test_not_whole_by_the_deadline_says_what_the_target_holds(
     monkeypatch, clock, scheduled
 ) -> None:
-    """The copy continues past the wait: the last read's bytes, and that re-checking the target's
-    blocks will show when they cover the file. Never claimed complete."""
+    """The copy outlasts the wait: the last read's bytes, that the copy may still be in progress,
+    and that re-checking the target's blocks will show when they cover the file. Never claimed
+    complete. No sleep is taken at the end of the wait (review 6)."""
     reads = script(monkeypatch, clock, dist(0), dist(1000), dist(34414802))
 
     result = await schedule()
@@ -196,11 +209,12 @@ async def test_not_whole_by_the_deadline_says_what_the_target_holds(
     assert result["checked_after_s"] == 29.0  # the last read began before the deadline
     assert result["note"] == (
         "The copy at the target is not complete yet: the target provider's blocks of the file, "
-        f"read 29.0 s after scheduling, cover 34414802 of {SIZE} bytes. The copy continues; "
-        "re-checking the target provider's blocks of the file will show when they cover all of "
-        "it. A transfer's 'completed' status alone does not show that."
+        f"read 29.0 s after scheduling, cover 34414802 of {SIZE} bytes. The copy may still be in "
+        "progress; re-checking the target provider's blocks of the file will show when they cover "
+        "all of it. A transfer's 'completed' status alone does not show that."
     )
     assert len(reads.started) == 30 and max(reads.started) < 1000.0 + transfers.REPORT_WAIT_CAP_S
+    assert clock.sleeps == [transfers.REPORT_POLL_S] * 29
 
 
 @pytest.mark.asyncio
@@ -246,19 +260,6 @@ async def test_an_unreadable_distribution_says_it_could_not_be_checked(
         "note": transfers.UNREAD_NOTE,
     }
     assert len(reads.started) == 30  # kept trying for the whole wait
-
-
-@pytest.mark.asyncio
-async def test_a_failed_read_after_a_partial_one_reports_the_partial_one(
-    monkeypatch, clock, scheduled
-) -> None:
-    reads = script(monkeypatch, clock, dist(5000), RuntimeError("reset"))
-
-    result = await schedule()
-
-    assert (result["target_holds_whole_file"], result["bytes_at_target"]) == (False, 5000)
-    assert result["checked_after_s"] == 0.0  # when the reported read was made
-    assert len(reads.started) == 30
 
 
 @pytest.mark.asyncio
@@ -393,26 +394,6 @@ async def test_no_read_starts_after_the_deadline(monkeypatch, clock, scheduled, 
     assert slept_until <= deadline
 
 
-@pytest.mark.asyncio
-async def test_a_hung_read_is_cut_off_at_the_deadline(monkeypatch, scheduled) -> None:
-    """In real time: a read that never answers is cut off when the wait ends (the first read
-    may take REPORT_FIRST_READ_S), so the call returns, saying the blocks could not be read."""
-    monkeypatch.setenv(transfers.REPORT_WAIT_ENV, "0.3")
-    monkeypatch.setattr(transfers, "REPORT_FIRST_READ_S", 0.2)
-    monkeypatch.setattr(transfers, "REPORT_POLL_S", 0.05)
-
-    async def hangs(file_id_or_path: str) -> Any:
-        await asyncio.sleep(60)
-
-    monkeypatch.setattr(transfers, "get_file_distribution", hangs)
-    began = time.monotonic()
-
-    result = await schedule()
-
-    assert time.monotonic() - began < 2.0
-    assert result["target_holds_whole_file"] is None and result["note"] == transfers.UNREAD_NOTE
-
-
 # --- what runs before the read ------------------------------------------------------------------
 
 
@@ -518,6 +499,7 @@ NOTES: dict[str, Callable[[], str]] = {
     "whole, empty": lambda: transfers._whole_note(0.0, 0, 0),
     "partial": lambda: transfers._partial_note(29.0, 34414802, SIZE),
     "partial, nothing yet": lambda: transfers._partial_note(0.0, 0, SIZE),
+    "partial, then reads failed": lambda: transfers._stale_partial_note(0.0, 5000, SIZE),
     "unread": lambda: transfers.UNREAD_NOTE,
     "size unknown": lambda: transfers.SIZE_UNKNOWN_NOTE,
     "directory": lambda: transfers.DIRECTORY_NOTE,
@@ -541,6 +523,7 @@ def test_a_note_names_no_tool_and_never_rests_on_the_transfers_status(name: str)
         ("whole, empty", "SAYS_WHOLE"),
         ("partial", "SAYS_NOT_YET"),
         ("partial, nothing yet", "SAYS_NOT_YET"),
+        ("partial, then reads failed", "SAYS_NOT_YET"),
         ("unread", "SAYS_NOT_YET"),
         ("size unknown", "SAYS_NOT_YET"),
         ("directory", "SAYS_NOT_YET"),
@@ -559,3 +542,208 @@ def test_a_model_that_relays_a_note_is_read_as_the_note_says(name: str, label: s
 def test_the_report_is_json_and_its_fields_are_plain_values() -> None:
     report = transfers._report("partial", 5, SIZE, 1.0)
     assert json.loads(json.dumps(report)) == report
+
+
+# --- the external review of 2026-12-15 (Gemini): each finding, reproduced first ------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("target", "owner"),
+    [
+        (_entry([[0, 1024]], size=1024), FAILED),  # stale size, the owner unreadable
+        (two_storages(1024, size=1024), FAILED),  # the same, a target storage failed too
+        (two_storages(SIZE), None),  # a target storage failed, the readable one covers
+        (_entry([[0, SIZE]]), two_storages(SIZE)),  # an owner storage failed
+    ],
+    ids=["stale-size", "stale-size-target-storage", "target-storage", "owner-storage"],
+)
+async def test_r1_no_true_while_any_entry_or_storage_is_unreadable(
+    monkeypatch, clock, scheduled, target, owner
+) -> None:
+    """Review 1: with an entry or a storage unreadable, the size may be stale or the target's
+    blocks part-known, so the target is never reported whole; polling goes on, and the call
+    ends null with a re-check note."""
+    reads = script(monkeypatch, clock, dist(0, owner=owner, **target))
+
+    result = await schedule()
+
+    assert result["target_holds_whole_file"] is None and result["note"] == transfers.UNREAD_NOTE
+    assert len(reads.started) == 30
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "target",
+    [_entry([], size=0), _entry([], size=None), _entry([[0, 5000]], size=None)],
+    ids=["size-0", "no-size", "no-size-partial-blocks"],
+)
+async def test_r1_an_unknown_size_beside_an_unreadable_entry_is_unread_not_size_unknown(
+    monkeypatch, clock, scheduled, target
+) -> None:
+    """Review 1: the owner, which would give the size, is unreadable: that is not a file of
+    unknown size, so polling goes on (never SIZE_UNKNOWN after one read)."""
+    reads = script(monkeypatch, clock, dist(0, owner=FAILED, **target))
+
+    result = await schedule()
+
+    assert result["note"] == transfers.UNREAD_NOTE and result["target_holds_whole_file"] is None
+    assert len(reads.started) == 30
+
+
+@pytest.mark.asyncio
+async def test_r1_a_reading_counts_once_every_entry_is_readable(
+    monkeypatch, clock, scheduled
+) -> None:
+    stale = dist(0, owner=FAILED, **_entry([[0, 1024]], size=1024))
+    reads = script(monkeypatch, clock, stale, stale, dist(SIZE))
+
+    result = await schedule()
+
+    assert (result["target_holds_whole_file"], result["checked_after_s"]) == (True, 2.0)
+    assert len(reads.started) == 3
+
+
+@pytest.mark.asyncio
+async def test_r3_a_parse_that_raises_after_the_post_is_an_unread_poll(
+    monkeypatch, clock, scheduled
+) -> None:
+    """Review 3: `parse_distribution` reads every field defensively, and no answer body found
+    makes it raise; if one ever does, the scheduled transfer must still be returned."""
+    from onedata_mcp.api import readiness
+
+    def raises(body, known_size=None):
+        raise TypeError("unexpected shape")
+
+    monkeypatch.setattr(readiness, "parse_distribution", raises)
+    script(monkeypatch, clock, dist(SIZE))
+
+    result = await schedule()
+
+    assert result["transferId"] == "t1" and result["target_holds_whole_file"] is None
+    assert result["note"] == transfers.UNREAD_NOTE
+
+
+@pytest.mark.asyncio
+async def test_r4_failed_reads_after_a_partial_one_end_null_with_the_last_count(
+    monkeypatch, clock, scheduled
+) -> None:
+    """Review 4: the wait ends on failed reads: not "false" from a stale read, but null, with
+    the last readable count, when it was read, and that later reads failed."""
+    reads = script(monkeypatch, clock, dist(5000), RuntimeError("reset"))
+
+    result = await schedule()
+
+    assert result["target_holds_whole_file"] is None
+    assert (result["bytes_at_target"], result["file_size"]) == (5000, SIZE)
+    assert result["checked_after_s"] == 0.0
+    assert result["note"] == transfers._stale_partial_note(0.0, 5000, SIZE)
+    assert "later reads of them failed" in result["note"]
+    assert len(reads.started) == 30
+
+
+@pytest.mark.asyncio
+async def test_r4_a_readable_last_read_after_failed_ones_is_reported(
+    monkeypatch, clock, scheduled
+) -> None:
+    reads = script(monkeypatch, clock, dist(5000), RuntimeError("reset"), dist(9000))
+
+    result = await schedule()
+
+    assert (result["target_holds_whole_file"], result["bytes_at_target"]) == (False, 9000)
+    assert result["checked_after_s"] == 29.0 and len(reads.started) == 30
+
+
+def test_r4_the_partial_note_does_not_say_the_copy_continues() -> None:
+    note = transfers._partial_note(29.0, 34414802, SIZE)
+    assert "The copy may still be in progress;" in note and "continues" not in note
+
+
+@pytest.mark.asyncio
+async def test_r6_no_sleep_at_the_end_of_the_wait(monkeypatch, clock, scheduled) -> None:
+    """Review 6: a sleep that no read can follow is dead time: every sleep is followed by a
+    read."""
+    reads = script(monkeypatch, clock, dist(0))
+
+    await schedule()
+
+    assert len(reads.started) == 30 and len(clock.sleeps) == len(reads.started) - 1
+
+
+@pytest.mark.asyncio
+async def test_r6_a_wait_shorter_than_a_poll_reads_once_and_does_not_sleep(
+    monkeypatch, clock, scheduled
+) -> None:
+    monkeypatch.setenv(transfers.REPORT_WAIT_ENV, "0.5")
+    reads = script(monkeypatch, clock, dist(0))
+
+    await schedule()
+
+    assert len(reads.started) == 1 and clock.sleeps == []
+
+
+@pytest.mark.asyncio
+async def test_r6_a_hung_first_read_with_no_wait_is_cut_off_at_the_read_timeout(
+    monkeypatch, scheduled
+) -> None:
+    """In real time: `0` means one read, cut off after REPORT_READ_TIMEOUT_S."""
+    monkeypatch.setenv(transfers.REPORT_WAIT_ENV, "0")
+    monkeypatch.setattr(transfers, "REPORT_READ_TIMEOUT_S", 0.2)
+    attempts = _hang(monkeypatch)
+    began = time.monotonic()
+
+    result = await schedule()
+
+    took = time.monotonic() - began
+    assert 0.15 <= took < 0.5, took
+    assert attempts == [1] and result["note"] == transfers.UNREAD_NOTE
+
+
+@pytest.mark.asyncio
+async def test_r6_one_hung_read_does_not_use_up_the_wait(monkeypatch, scheduled) -> None:
+    """In real time: each read is cut off after REPORT_READ_TIMEOUT_S (and at the wait's end),
+    so a hung read is retried, and the call ends at the wait's end."""
+    monkeypatch.setenv(transfers.REPORT_WAIT_ENV, "1.0")
+    monkeypatch.setattr(transfers, "REPORT_READ_TIMEOUT_S", 0.2)
+    monkeypatch.setattr(transfers, "REPORT_POLL_S", 0.05)
+    attempts = _hang(monkeypatch)
+    began = time.monotonic()
+
+    result = await schedule()
+
+    took = time.monotonic() - began
+    assert 0.9 <= took < 1.15, took
+    assert len(attempts) >= 3 and result["target_holds_whole_file"] is None
+
+
+@pytest.mark.asyncio
+async def test_r6_a_partial_read_then_hung_reads_end_at_the_deadline_with_the_count(
+    monkeypatch, scheduled
+) -> None:
+    monkeypatch.setenv(transfers.REPORT_WAIT_ENV, "0.6")
+    monkeypatch.setattr(transfers, "REPORT_READ_TIMEOUT_S", 0.2)
+    monkeypatch.setattr(transfers, "REPORT_POLL_S", 0.05)
+    attempts = _hang(monkeypatch, first=dist(5000))
+    began = time.monotonic()
+
+    result = await schedule()
+
+    took = time.monotonic() - began
+    assert 0.5 <= took < 0.75, took
+    assert len(attempts) >= 3
+    assert (result["target_holds_whole_file"], result["bytes_at_target"]) == (None, 5000)
+
+
+def _hang(monkeypatch: pytest.MonkeyPatch, first: Any = None) -> list[int]:
+    """`get_file_distribution` that never answers (after `first`, if given). Returns the list
+    of attempts, filled as they start."""
+    attempts: list[int] = []
+
+    async def read(file_id_or_path: str) -> Any:
+        attempts.append(len(attempts) + 1)
+        if first is not None and len(attempts) == 1:
+            return first
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(transfers, "get_file_distribution", read)
+    return attempts

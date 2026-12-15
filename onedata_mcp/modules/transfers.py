@@ -85,10 +85,11 @@ def register_module(mcp: FastMCP) -> None:
         `bytes_at_target`, `file_size`, `checked_after_s` and a `note`.
         `target_holds_whole_file` is true when the target's blocks cover the
         whole file, null when that could not be read, and false when they do
-        not cover it yet: the copy then continues, so re-check the target
-        provider's blocks of the file until they cover all of it. A transfer's
-        status can read completed before the copied blocks show at the target,
-        so judge the copy by those blocks, not by the transfer's status.
+        not cover it yet: the copy may still be in progress, so re-check the
+        target provider's blocks of the file until they cover all of it. A
+        transfer's status can read completed before the copied blocks show at
+        the target, so judge the copy by those blocks, not by the transfer's
+        status.
 
         Replication only — does not evict or migrate. The copy is one-off:
         nothing keeps the data at the target afterwards.

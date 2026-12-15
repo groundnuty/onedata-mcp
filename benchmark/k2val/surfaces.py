@@ -28,11 +28,11 @@ from benchmark.k2val.stable_scenarios import ST7_TOOLS
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     frozenset(K1_TOOLS): (
         "K1",
-        "1ddae50deb2d7954cb3a8fe4c3ef57dd73ad00a39c0aa13a6ed46546ac5294a4",
+        "a8c35f7a5afa23939c6e43fe2a082d8f5030e51ed8ada29ac54a0a588459c7fe",
     ),
     frozenset(K2_TOOLS): (
         "K2",
-        "da30567f534f8725208d299c572688561d0bb3001440a2fa42d3861980125331",
+        "1d8c722051985ecb4f54c50a45db52ffc38d6181be59947d6f97bf35208ad5dd",
     ),
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
@@ -47,7 +47,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # RE, REn, REp
     frozenset(RC_TOOLS): (
         "RC_TOOLS",
-        "e2798df910a9c75456bbd62371025a46192b6fc673f53ef93859c4cb3a85b249",
+        "99f5acb51507d95a8fbe6233b999c22b4d30ec86ade248a5e5b9d272de95eb59",
     ),
     frozenset(RE_TOOLS): (
         "RE_TOOLS",
