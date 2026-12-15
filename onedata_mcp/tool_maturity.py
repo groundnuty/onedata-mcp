@@ -61,6 +61,7 @@ STABLE: frozenset[str] = frozenset(
         "move_file",
         "query_by_metadata",
         "remove_qos_requirement",  # promoted 2026-11-21, design/11
+        "schedule_file_replication",  # promoted 2026-12-16, design/12
         "set_file_metadata",
     }
 )
@@ -68,8 +69,6 @@ STABLE: frozenset[str] = frozenset(
 # maturity == "experimental": registered, not (yet) through the promotion protocol.
 EXPERIMENTAL: frozenset[str] = frozenset(
     {
-        # ours, not yet validated
-        "schedule_file_replication",
         # ours, the readiness tool that holds data (design/07-readiness-tools.md;
         # gate 4 not passed, design/18)
         "ensure_readiness",

@@ -45,7 +45,10 @@ def test_upstream_is_subset_of_known() -> None:
 
 def test_maturity_and_origin_helpers() -> None:
     assert tm.maturity_of("list_user_spaces") == "stable"
-    assert tm.maturity_of("schedule_file_replication") == "experimental"
+    # passed the protocol (design/12); the one experimental tool left by default is
+    # ensure_readiness (design/18)
+    assert tm.maturity_of("schedule_file_replication") == "stable"
+    assert tm.maturity_of("ensure_readiness") == "experimental"
     assert tm.maturity_of("totally_unknown_tool") == "experimental"  # safe default
     assert tm.origin_of("list_user_spaces") == "upstream"
     assert tm.origin_of("move_file") == "ours"
