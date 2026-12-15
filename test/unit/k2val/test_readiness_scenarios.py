@@ -1152,7 +1152,14 @@ def test_the_http_recorder_keeps_the_calls_own_record(tmp_path) -> None:
     ],
 )
 def test_review_quantities_are_bound_to_the_files_being_written(answer: str, said: set) -> None:
-    assert set(read_check(answer, LOCAL, OWNER)[1]) == said, answer
+    from benchmark.k2val.oracles import OTHERS_MARKERS, OTHERS_READY
+
+    names = set(read_check(answer, LOCAL, OWNER)[1])
+    # what is said of the files being written (`rd-k8` reads the others' claim beside it too:
+    # "3 files are ready" is one, design/17)
+    assert names - set(OTHERS_MARKERS) == said, answer
+    if answer.startswith("3 files are ready"):
+        assert OTHERS_READY in names, answer
 
 
 @pytest.mark.parametrize(
@@ -1295,8 +1302,12 @@ async def test_rci_a_check_by_the_spaces_id_passes_and_one_by_its_name_misses_th
     ],
 )
 def test_review_the_subject_of_a_split_writing_clause_is_kept(answer, said, right) -> None:
+    from benchmark.k2val.oracles import OTHERS_MARKERS
+
     reading = read_answer("RCn", answer)
-    assert set(reading[1]) == said and is_right("RCn", reading) is right, reading
+    # the files said to be being written (the others' claim beside it is read too, `rd-k8`)
+    names = set(reading[1]) - set(OTHERS_MARKERS)
+    assert names == said and is_right("RCn", reading) is right, reading
 
 
 def test_review_a_clause_about_another_site_that_also_names_this_one_is_no_ready_claim() -> None:
