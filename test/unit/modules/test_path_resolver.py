@@ -686,3 +686,139 @@ async def test_other_failures_of_the_recursive_listing_pass_on_as_they_did(
     text = await _error_text(server, "list_files_recursively", {"parent_id_or_path": FID})
 
     assert text.startswith("Onedata API request failed: GET /data/"), text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", list(LOOKING_UP))
+async def test_a_5xx_naming_spaceNotSupportedBy_passes_on_without_a_missing_space(
+    server: FastMCP, httpx_mock: HTTPXMock, case: str
+) -> None:
+    """Row 2: the older resolver read `spaceNotSupportedBy` on any status as a missing space."""
+    tool, arguments, _, _, before = LOOKING_UP[case]
+    httpx_mock.add_callback(_failing(lookup=_onedata(503, "spaceNotSupportedBy")), is_reusable=True)
+
+    text = await _error_text(server, tool, arguments)
+
+    assert text.startswith(f"{before}Onedata API request failed: POST /lookup-file-id/"), text
+    assert "does not exist" not in text and "status=503" in text
+
+
+LOOKUP_ROWS = {
+    "row 6, notFound without an errno": (
+        httpx.Response(404, json={"error": {"id": "notFound"}}),
+        lambda p, a: f'Path "{p}" not found',
+    ),
+    "row 7, enotdir": (
+        _onedata(400, "posix", "enotdir"),
+        lambda p, a: (
+            f"A component of path '{p}' before its last part is not a directory, so this "
+            "provider cannot resolve the path. ["
+        ),
+    ),
+    "row 8, an id refused": (
+        _onedata(400, "badValueIdentifier"),
+        lambda p, a: (
+            f"This provider rejected path '{p}' as a file id. Give a path, /<space_name>/<path>, "
+            "or a file id. ["
+        ),
+    ),
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("row", list(LOOKUP_ROWS))
+@pytest.mark.parametrize("case", list(LOOKING_UP))
+async def test_the_other_lookup_rows(
+    server: FastMCP, httpx_mock: HTTPXMock, case: str, row: str
+) -> None:
+    tool, arguments, looked_up, action, before = LOOKING_UP[case]
+    answer, expected = LOOKUP_ROWS[row]
+    httpx_mock.add_callback(_failing(lookup=answer), is_reusable=True)
+
+    text = await _error_text(server, tool, arguments)
+
+    assert text.startswith(before + expected(looked_up, action)), text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", ["list_files_recursively", "query_by_metadata"])
+async def test_a_5xx_spaceNotSupportedBy_of_the_listing_passes_on_without_a_missing_space(
+    server: FastMCP, httpx_mock: HTTPXMock, tool: str
+) -> None:
+    """Row 10."""
+    arguments = (
+        {"parent_id_or_path": FID} if tool == "list_files_recursively" else LOOKING_UP[tool][1]
+    )
+    httpx_mock.add_callback(
+        _failing(listing=_onedata(503, "spaceNotSupportedBy")), is_reusable=True
+    )
+
+    text = await _error_text(server, tool, arguments)
+
+    assert text.startswith("Onedata API request failed: GET /data/"), text
+    assert "does not exist" not in text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", list(WITH_ROOTS))
+async def test_a_copied_id_with_a_space_in_it_is_told_to_remove_the_spaces(
+    server: FastMCP, httpx_mock: HTTPXMock, tool: str
+) -> None:
+    """Row 14, the variant M-50 recorded (Haiku, FAi)."""
+    arguments, _ = BY_ID_OR_PATH[tool]
+
+    text = await _error_text(server, tool, arguments(FID[:11] + " " + FID[11:]))
+
+    assert "is not a valid Onedata file id as given; remove the spaces: an Onedata file id" in text
+    assert httpx_mock.get_requests() == []
+
+
+ROW_16 = {
+    "create_file, a long name": (
+        {"path": "quarterlyreportsarchive", "content": "x"},
+        f"Paths must start with '/': use {FILE} (got 'quarterlyreportsarchive').",
+    ),
+    "move_file, a long name": (
+        {"src_path": "quarterlyreportsarchive", "dst_path": "/Alpha/b.dat"},
+        f"Paths must start with '/': use {FILE} (got 'quarterlyreportsarchive').",
+    ),
+    "create_file, a copied id in punctuation": (
+        {"path": f"`{FID}`", "content": "x"},
+        "path must be /<space_name>/<path_to_file> when create_parents is true",
+    ),
+    "move_file, a copied id in punctuation": (
+        {"src_path": f"`{FID}`", "dst_path": "/Alpha/b.dat"},
+        f"src_path must be a logical path starting with '/' (form: /<space>/<path>); got '`{FID}`'",
+    ),
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", list(ROW_16))
+async def test_the_id_decision_in_the_path_only_tools(
+    server: FastMCP, httpx_mock: HTTPXMock, case: str
+) -> None:
+    """Row 16, from a client with no roots. Under a root the long name is looked up; the copied
+    id was looked up as a name before #33, and `create_file` made a file of that name."""
+    arguments, expected = ROW_16[case]
+
+    text = await _error_text(server, case.split(",")[0], arguments)
+
+    assert text == expected
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", ["create_file", "move_file"])
+async def test_a_copied_id_in_punctuation_is_not_looked_up_under_the_root(
+    server: FastMCP, httpx_mock: HTTPXMock, tool: str
+) -> None:
+    arguments = (
+        {"path": f"`{FID}`", "content": "x"}
+        if tool == "create_file"
+        else {"src_path": f"`{FID}`", "dst_path": "/Alpha/b.dat"}
+    )
+
+    await _error_text(server, tool, arguments, roots=[ROOT])
+
+    assert httpx_mock.get_requests() == []
