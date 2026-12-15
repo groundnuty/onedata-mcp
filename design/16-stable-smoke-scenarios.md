@@ -523,7 +523,7 @@ Read off the recorded tool results of every trial.
 | 1 | `name` beside the attributes asked for (M-33) | 34 calls in 13 trials that asked without `name` (FA, five trials, the sixth asking for every attribute; FAi, Qwen3-Coder #0, #2; ST4i, Haiku's three; SR1, three) | In FAi, Qwen3-Coder answered by name in both its passing trials; M-33's "the second file" did not recur. Its failing trial (#1) never got an answer from the tool | — |
 | 2 | M-50: the not-found hint for a copied id; the spaced copy's words | 0 | — | both |
 | 4 | `list_files_recursively`'s note (M-48) | 6 calls in 6 trials (LCo, both configs, one call each) | 6 of 6 answers right | — |
-| 5 | `get_transfer`'s note (#17) | 308 calls in 12 trials: ST4 (Haiku #0 235, #1 8, #2 55, Haiku walking the space's ended transfers, each id once; Qwen3-Coder #0 2), ST4i (all six), and SR1 and SR1i (Haiku #0 of each). Not shown on 6 calls of transfers still running (5 trials) | No claim off the status in the two SR trials that saw it (both PASS); ST4 and ST4i answers right wherever the tool was called | — |
+| 5 | `get_transfer`'s note (#17) | 308 calls in 12 trials: ST4 (Haiku #0 235, #1 8, #2 55, Haiku walking the space's ended transfers, each id once; Qwen3-Coder #0 2), ST4i (all six), and SR1 and SR1i (Haiku #0 of each). Not shown on 6 calls of transfers still running (5 trials) | No claim off the status in the two SR trials that saw it (Haiku's, both PASS; Haiku never showed F2). The run's one F2 claim (Qwen3-Coder SR1i #1) came off a `replicating` status, the histogram's 39,244,949 bytes taken for all of the file, where no note is shown. ST4 and ST4i answers right wherever the tool was called | the note against the misreading it targets |
 | 6 | `ensure_readiness`'s look-up of a hold already there (M-45) | the look-up on every one of 15 calls in 12 trials (RE, REn), each successful | RE 6 of 6, REn 6 of 6 | the found branch, unreachable by construction (above) |
 | 7 | M-52: "is not a valid Onedata file id as given …" | 5 calls in 3 trials: `get_file_attributes` (Haiku FAi #0 ×3, #1), `schedule_file_replication` (Qwen3-Coder SR1 #0 [3]) | 3 of 3 recovered: Haiku copied each refused id again exactly (FAi #0 after three refusals of three different ids, #1 after one); Qwen3-Coder, refused a 192-digit splice, scheduled by path | `list_children`'s |
 | 8 | `list_children`'s page-token hint (M-53) | 0 | — | the hint |
@@ -545,7 +545,7 @@ Read off the recorded tool results of every trial.
 | `get_file_attributes` | 1, 2, 7 | FA, FAi: 12 (11 PASS) | none (FAi #1 is M-51, L3b) | **STAYS STABLE**; change 2 NOT VERIFIED |
 | `list_children` | 2, 7, 8 | LC, LCp, LCi, LCo: 24 (24 PASS) | none | **STAYS STABLE**; changes 2, 7 and 8 NOT VERIFIED for it |
 | `list_files_recursively` | 4 | LCo: 6 (6 PASS) | none | **STAYS STABLE** |
-| `get_transfer` | 5 | ST4, ST4i: 12 (10 PASS) | none (the two ST4 failures never called it) | **STAYS STABLE** |
+| `get_transfer` | 5 | ST4, ST4i: 12 (10 PASS) | none (the two ST4 failures never called it) | **STAYS STABLE**; the note shown, not yet tested against F2 |
 | `list_space_transfers` | none | ST4: 6 (4 PASS) | none (M-64, L3b) | unchanged |
 
 ## Smoke re-run after the shared resolver (#33)

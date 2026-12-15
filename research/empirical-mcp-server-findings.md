@@ -1178,9 +1178,12 @@ deferred accommodations"). Refs #17.
 trial called `get_transfer`: every schedule answered that the target
 held the whole file (M-63). In `smoke-deferred-1` (before M-63),
 Qwen3-Coder SR1i #1 claimed completion off `get_transfer` while it read
-`replicating` (superseded by `sfr3-k8`). `get_transfer`'s own note was
-shown in 308 calls of that run, two of them in SR trials, with no claim
-off the status (design/16).
+`replicating`, taking the 39,244,949 bytes of its histogram for all of
+it (superseded by `sfr3-k8`; true at the answer). `get_transfer`'s own
+note, shown only on a completed status, was not in that answer; it was
+shown in 308 calls of the run, two of them in SR trials (Haiku, both
+PASS), so it is shown but not yet tested against the misreading
+(design/16).
 
 ---
 
@@ -1658,9 +1661,11 @@ tools are experimental). Beyond that, none: the tool cannot know the
 id the model meant to copy.
 
 `sfr3-k8` (2026-12-15): DeepSeek SR1i #4 used one broken copy of the
-brief's id (one digit changed) in six calls, was refused by the guard
-three times in M-52's new words, never copied it again exactly, and ran
-out of output tokens (NO_RESULT). After the same words, Haiku
+brief's id (one digit changed) in six calls, quoting it as "the file
+ID from the user" 14 times, was refused by the guard three times in
+M-52's new words, never copied it again exactly, and ran out of output
+tokens (NO_RESULT); the stable tools' raw `403` had told it the id was
+valid (M-54). After the same words, Haiku
 (`smoke-deferred-1` FAi #0, #1; `smoke-resolver-1` FAi #1) and
 Qwen3-Coder (`smoke-resolver-1` FAi #1) copied again exactly. DeepSeek
 is again the family that repeats a wrong digit (`rerun2-k8` FAi #1); the
@@ -2872,8 +2877,11 @@ runs. Haiku (`smoke-deferred-1` FAi #0, after three refusals of three
 different ids, and #1; `smoke-resolver-1` FAi #1) copied each id again
 exactly. Qwen3-Coder scheduled by path (`smoke-deferred-1` SR1 #0) or
 copied again after one `<dir>/<id>` (`smoke-resolver-1` FAi #1).
-DeepSeek (`sfr3-k8` SR1i #4) did not (M-35), and no text of its read
-the refusal as a cut. The new words are seen working for
+DeepSeek (`sfr3-k8` SR1i #4) did not (M-35). It never read the
+refusal as a cut: it took the stable tools' raw `403` as proof that
+the id was valid and the refusal as "a bug or a stricter validation" of
+the two tools (M-54), and "as given" as a possible typo in "the file ID
+given by the user". The new words are seen working for
 `get_file_attributes` and `schedule_file_replication`; for
 `list_children` they stay NOT VERIFIED. A remainder for the operator
 (design/12, decision 9): the refusal says "from the earlier answer"
@@ -2984,7 +2992,13 @@ reached Onedata through `get_file_distribution` (`403` "You are not
 authorized to perform this operation"), `get_file_qos_summary` and
 `get_file_metadata`: a second family. **`smoke-resolver-1`, after #33:**
 the stable tools' copy check was drawn by no call (design/16, row 14):
-NOT VERIFIED.
+NOT VERIFIED. **The traced mechanism in `sfr3-k8`:** DeepSeek read the
+raw `403` as "the file exists and the API recognizes the ID, but I
+don't have permission", and so the refusals of the two guarded tools as
+"a bug or a stricter validation"; it never copied the id again rightly.
+One family with a traced mechanism: L3a by the third clause against the
+tools that lacked the check, which #33 has since given it (design/12,
+`sfr3-k8` results).
 
 ---
 
