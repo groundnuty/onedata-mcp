@@ -199,7 +199,7 @@ async def test_the_type_probe_goes_through_the_shared_segment_guard(httpx_mock: 
 async def test_an_id_with_url_characters_is_refused_before_any_request(
     httpx_mock: HTTPXMock, value: str
 ) -> None:
-    with pytest.raises(ValueError, match=r"is not a complete file id|Paths must start with"):
+    with pytest.raises(ValueError, match=r"is not a valid Onedata file id|Paths must start with"):
         await files.list_children(value, limit=10, offset=0)
 
     assert httpx_mock.get_requests() == []
@@ -230,8 +230,8 @@ async def test_an_id_that_cannot_be_whole_is_refused_before_any_request(
     is_error, text = await call(mcp, {"parent_id_or_path": copied})
 
     for shown in (str(caught.value), text):
-        assert files._shown(copied) in shown
-        assert "is not a complete file id; copy it exactly from the earlier answer" in shown
+        assert files._shown_id(copied) in shown
+        assert "not a valid Onedata file id as given: a character may be missing" in shown
         assert "or give the path" in shown
     assert is_error is True
     assert httpx_mock.get_requests() == []

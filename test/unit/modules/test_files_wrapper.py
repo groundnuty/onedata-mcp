@@ -613,7 +613,7 @@ async def test_a_damaged_copy_is_checked_as_an_id_not_looked_up_under_the_root(
         result = await client.call_tool(tool, {arg: DAMAGED_COPIES[name]}, raise_on_error=False)
     assert result.is_error
     text = result.content[0].text
-    assert "is not a complete file id; copy it exactly from the earlier answer" in text, text
+    assert "not a valid Onedata file id as given: a character may be missing" in text, text
     assert httpx_mock.get_requests() == []  # no lookup under the root, nothing sent as an id
 
 
@@ -631,15 +631,15 @@ async def test_a_copied_id_with_a_space_in_it_is_told_to_remove_the_spaces(
     roots: list[str],
 ) -> None:
     """M-50: Haiku's copy in FAi had a space after the header's zeros. It was refused as "not a
-    complete file id" since the guard's review; the refusal keeps that lead (design/13's pass
-    test quotes it) and now says what is wrong with the copy."""
+    complete file id" since the guard's review; the refusal now reads "not a valid Onedata file
+    id as given" (M-52) and says what is wrong with the copy."""
     _set_env(monkeypatch)
     spaced = COPIED_ID[:11] + " " + COPIED_ID[11:]
     async with Client(files_mcp, roots=roots) as client:
         result = await client.call_tool(tool, {arg: spaced}, raise_on_error=False)
     assert result.is_error
     text = result.content[0].text
-    assert "is not a complete file id; remove the spaces: an Onedata file id has none" in text
+    assert "not a valid Onedata file id as given; remove the spaces: an Onedata file id has" in text
     assert "or give the path, /<space_name>/<path>" in text
     assert httpx_mock.get_requests() == []
 

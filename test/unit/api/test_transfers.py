@@ -8,7 +8,7 @@ import json
 import pytest
 from pytest_httpx import HTTPXMock
 
-from onedata_mcp.api import transfers
+from onedata_mcp.api import files, transfers
 from onedata_mcp.utils import MAX_ERROR_CHARS, OnedataApiError
 from test.unit.object_ids import object_id
 
@@ -289,8 +289,8 @@ async def test_an_id_that_cannot_be_whole_is_refused_before_any_request(
         await transfers.schedule_file_replication(copied, "pLocal0123456789abcdef")
 
     text = str(excinfo.value)
-    assert text.startswith(f"{transfers._shown(copied)} is not a complete file id; ")
-    assert "copy it exactly from the earlier answer, or give the path" in text
+    assert text.startswith(f"{files._shown_id(copied)} is not a valid Onedata file id as given")
+    assert "Copy the id exactly from the earlier answer, or give the path" in text
     assert httpx_mock.get_requests() == []  # no lookup, no transfer
 
 
@@ -339,7 +339,7 @@ async def test_an_id_of_the_right_length_that_the_encoder_did_not_write_is_never
         )
 
     text = str(excinfo.value)
-    assert "is not a complete file id; copy it exactly from the earlier answer" in text
+    assert "not a valid Onedata file id as given: a character may be missing" in text
     assert httpx_mock.get_requests() == []  # no listing, no transfer
 
 
@@ -420,7 +420,7 @@ async def test_a_value_with_url_characters_is_refused_as_a_file_id_before_any_re
     """It cannot be a whole id, so it never reaches the request (nor its URL)."""
     _set_env(monkeypatch)
 
-    with pytest.raises(ValueError, match="is not a complete file id"):
+    with pytest.raises(ValueError, match="is not a valid Onedata file id as given"):
         await transfers.schedule_file_replication("abc?x=1#frag", "pLocal")
 
     assert httpx_mock.get_requests() == []

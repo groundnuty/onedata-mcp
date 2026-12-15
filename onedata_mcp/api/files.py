@@ -323,12 +323,29 @@ def _file_id_parts(value: str) -> tuple[str, str] | None:
     return uuid, space_id
 
 
+_ID_ECHO_MAX = 200  # a 25.0 file id is 180 characters: echoed whole
+
+
+def _shown_id(value: str) -> str:
+    """A refused copy of an id as the refusal echoes it: whole up to _ID_ECHO_MAX characters, so
+    it can be compared with the id it was copied from (a 25.0 id is 180), and no "..." can be
+    read as the id having been cut short (M-52). A longer value shows its start and its end, its
+    length, and that the echo is shortened."""
+    if len(value) <= _ID_ECHO_MAX:
+        return repr(value)
+    return (
+        f"'{value[:40]}' ... '{value[-20:]}' ({len(value)} characters, shortened in this message)"
+    )
+
+
 def _incomplete_file_id_message(value: str) -> str:
     """What to tell the caller about a value that is not a path and cannot be a whole id.
 
-    Shared by get_file_attributes, list_children and schedule_file_replication. A copied id
-    with spaces put into it (`_is_spaced_file_id`) is told to remove them (M-50); anything else
-    that is not an id keeps the general answer."""
+    Shared by get_file_attributes, list_children and schedule_file_replication. Since PR #55 the
+    check refuses a copy of the right length with one changed digit too, so the refusal does not
+    say the copy is short ("not a complete file id" was read as a cut, M-52): it says a
+    character may be missing, extra or changed. A copied id with spaces put into it
+    (`_is_spaced_file_id`) is told to remove them (M-50)."""
     if "/" in value:  # a relative path
         return (
             f"Paths must start with '/': use /<space_name>/<path> (got {_shown(value)}), "
@@ -336,13 +353,14 @@ def _incomplete_file_id_message(value: str) -> str:
         )
     if _is_spaced_file_id(value):
         return (
-            f"{_shown(value)} is not a complete file id; remove the spaces: an Onedata file id "
-            "has none. If it is still refused, copy it exactly from the earlier answer, or give "
-            "the path, /<space_name>/<path>."
+            f"{_shown_id(value)} is not a valid Onedata file id as given; remove the spaces: an "
+            "Onedata file id has none. If it is still refused, copy it exactly from the earlier "
+            "answer, or give the path, /<space_name>/<path>."
         )
     return (
-        f"{_shown(value)} is not a complete file id; copy it exactly from the earlier answer, "
-        "or give the path, /<space_name>/<path>."
+        f"{_shown_id(value)} is not a valid Onedata file id as given: a character may be missing, "
+        "extra or changed. Copy the id exactly from the earlier answer, or give the path, "
+        "/<space_name>/<path>."
     )
 
 
