@@ -571,7 +571,7 @@ That is 16 scenarios × 2 configs × 3 = 96 trials; `make -n` expands it to `--s
 - `create_file`: CDo (a file write that makes its parent; the natural tool).
 - Row 14, the copy check: SR1i, FAi and LCi give file ids, and the K1 set and FILE_TOOLS offer the stable tools that take one (FAi is where models mis-copied ids most, design/13).
 
-If the replication branch (`feat/replication-reports-target`) merges first, K1 hashes to that branch's value (its note above); FILE_TOOLS does not change.
+If the replication branch (`feat/replication-reports-target`) merges first, K1 hashes to the value recorded there, since it changes `schedule_file_replication`'s description; FILE_TOOLS does not change.
 
 ### Coverage, and what no scenario can show
 

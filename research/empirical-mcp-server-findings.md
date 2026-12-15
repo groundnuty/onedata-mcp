@@ -2787,20 +2787,19 @@ before any request.
 only; the stable tools keep their handling (design/13, gate 1; issues
 #33 and #44 for the shared resolver and guards).
 
-**Decision:** Not changed: one trial, and the switch to the path is
-not shown to come from it (the next call, by the brief's id,
+**Decision:** Fixed (this PR, issue #33); smoke-resolver-1 pending.
+With the one resolver, the stable tools that take a file id run the
+copy check (`_require_complete_id`) before any request, so a copy like
+this one is refused with M-52's words instead of reaching Onedata. It
+came with the resolver's id decision (`_starts_as_file_id`), which on
+its own would have sent a copy in punctuation on as an id (design/16,
+row 14). First decided "Not changed": one trial, and the switch to the
+path was not shown to come from it (the next call, by the brief's id,
 succeeded).
 
 **Accommodation candidate:** M-28's guard for every tool that takes a
 file id (with #44). A change to stable tools' errors, so a K=3 smoke
-re-run of each.
-
-**Update (issue #33):** Fixed (this PR); smoke-resolver-1 pending. With
-the one resolver, the stable tools that take a file id run the copy
-check (`_require_complete_id`) before any request, so a copy like this
-one is refused with M-52's words instead of reaching Onedata. It came
-with the resolver's id decision (`_starts_as_file_id`), which on its own
-would have sent a copy in punctuation on as an id (design/16, row 14).
+re-run of each. Done with #33.
 
 ---
 
