@@ -2857,17 +2857,21 @@ change too, design/12). SR1's read rule also accepts the last
 schedule's own whole answer for the file at the local provider (a
 model that relays it has read the target's blocks); the answer reader
 reads the quoted field `target_holds_whole_file: true` and the note's
-"blocks … cover all of it" as claims, in an affirming clause only (no
-stored answer reads differently), and the rubric is unchanged. An
+"blocks … cover all of it" as claims, each judged on its whole sentence
+(no negation, hedge, hand-back or put-off in it), and the rubric is
+unchanged; no stored SR1, SR1i or REo answer reads differently. An
 external review (Gemini 4 Neon XHigh, 2026-12-15) found six defects in
-the first form, each reproduced and fixed (design/12, "Review of
-M-55").
+the first form, each reproduced and fixed; its verification found the
+reader still open and two more defects (a read cut off by the wait's
+end counted as failed, and assertive answers rejected), fixed in turn
+(design/12, "Review of M-55").
 
 **Decision:** Fixed (this PR); `sfr3-k8` pending: SR1 and SR1i at K=8
 on the six standing configs (design/12, with the command and the pass
 test). Until that run the fix is NOT VERIFIED. The live test passed
 on 25.0 at the first form (the target reported whole 2.15 s after
-scheduling for 128 MiB) and runs again after the review's fixes.
+scheduling for 128 MiB), and again after the review's fixes (whole at
+2.18 s); it runs again after the verification's.
 
 **Accommodation candidate:** none beyond this fix. If a copy outlasts
 the wait, the answer still asks for a re-check, so the hand-back of
