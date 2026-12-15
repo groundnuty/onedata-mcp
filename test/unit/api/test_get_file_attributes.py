@@ -812,6 +812,7 @@ async def test_a_copied_id_with_spaces_in_it_is_refused_with_remove_the_spaces(
         await files.get_file_attributes(value, copied_id=True)
 
     text = str(caught.value)
+    assert text.startswith(f"{files._shown(value)} is not a complete file id; remove the spaces")
     assert "remove the spaces: an Onedata file id has none" in text
     assert "or give the path, /<space_name>/<path>" in text
     assert httpx_mock.get_requests() == []

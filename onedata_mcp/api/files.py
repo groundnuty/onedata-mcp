@@ -336,8 +336,9 @@ def _incomplete_file_id_message(value: str) -> str:
         )
     if _is_spaced_file_id(value):
         return (
-            f"{_shown(value)} has spaces inside; remove the spaces: an Onedata file id has none. "
-            "Copy the id exactly from the earlier answer, or give the path, /<space_name>/<path>."
+            f"{_shown(value)} is not a complete file id; remove the spaces: an Onedata file id "
+            "has none. If it is still refused, copy it exactly from the earlier answer, or give "
+            "the path, /<space_name>/<path>."
         )
     return (
         f"{_shown(value)} is not a complete file id; copy it exactly from the earlier answer, "

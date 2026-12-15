@@ -2432,10 +2432,11 @@ three tools:
     nothing at this provider (a deleted file, say).
 - The spaces. Since PR #55, a copied id with a space inside already
   reached the whole-id check and was refused as "not a complete file
-  id", not resolved as a relative path. That refusal now reads "'…'
-  has spaces inside; remove the spaces: an Onedata file id has none.
-  Copy the id exactly from the earlier answer, or give the path,
-  /<space_name>/<path>."
+  id", not resolved as a relative path. That refusal now reads "'…' is
+  not a complete file id; remove the spaces: an Onedata file id has
+  none. If it is still refused, copy it exactly from the earlier
+  answer, or give the path, /<space_name>/<path>." It keeps the lead
+  that design/13's and design/14's pass tests quote.
   - It applies only to hex digits split by whitespace that start as a
     file id does (the header's zeros, or the hex of `guid#`).
   - A name of hex-looking words (`beef 2020`) keeps the general
