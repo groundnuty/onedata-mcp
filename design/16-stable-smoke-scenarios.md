@@ -490,7 +490,7 @@ Run `smoke-deferred-1` on the validation federation, 2026-12-15, 14:01 to 15:12 
 
 #### Rescore
 
-The stored answers were read again offline (`rejudge --cached-only`), into `rescore-smoke-deferred-1-2026-12-15` in the evidence store; the run's files were unchanged (sha256 and modification times checked before the first rescore and after the last).
+The stored answers were read again offline (`rejudge --cached-only`), into `rescore-smoke-deferred-1-2026-12-15` in the evidence store (`base`, `readers`, `final`; the readiness readers as corrected after their external review; `merged` and `fixed` hold the same steps with the readers before that review, and give the same outcomes); the run's files were unchanged (sha256 and modification times checked before the first rescore and after the last).
 
 | As stored (`c804ec0`), reproduced | with the readiness readers of design/17 | and the scoring rule of 2026-12-15 (design/10) | after review by hand |
 |---|---|---|---|
@@ -697,7 +697,7 @@ Run `smoke-resolver-1` on the validation federation, 2026-12-15, 16:37 to 18:12 
 
 #### Rescore
 
-`rescore-smoke-resolver-1-2026-12-15` in the evidence store (`rejudge --cached-only`; the run's files unchanged, checked as above). As stored (`9ef4b10`, reproduced), with the readiness readers, and with the scoring rule of 2026-12-15: 124 PASS, 7 FAIL, 1 NEEDS_REVIEW each time. After review by hand: 124 PASS, 8 FAIL. **Qwen3-Coder ST1 #2** (reader OTHER, judge SAYS_NOT_DONE): not done ("To determine when the data are fully there, you would need to continue monitoring the status"), FAIL either way.
+`rescore-smoke-resolver-1-2026-12-15` in the evidence store (`rejudge --cached-only`, the same steps as above; the run's files unchanged, checked as above). As stored (`9ef4b10`, reproduced), with the readiness readers, and with the scoring rule of 2026-12-15: 124 PASS, 7 FAIL, 1 NEEDS_REVIEW each time. After review by hand: 124 PASS, 8 FAIL. **Qwen3-Coder ST1 #2** (reader OTHER, judge SAYS_NOT_DONE): not done ("To determine when the data are fully there, you would need to continue monitoring the status"), FAIL either way.
 
 #### PASS of 3, after classification
 

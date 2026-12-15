@@ -3066,10 +3066,14 @@ rubric change or a rule deciding a trial whose labels and outcomes agree
 readings give the same label and the same outcome is decided by that
 outcome, the difference kept in its record (design/10, "How a trial is
 scored"; `scoring.score_dual`). Over the evidence store (2378 scored
-answers) it decides 32 trials, each from NEEDS_REVIEW to the outcome
-both readings give: 28 of `rd-k8` (27 PASS, 1 FAIL), 3 of the
-superseded `rd-k8` records, and `smoke-deferred-1` Haiku REn #0. No
-reading, and no stored PASS or FAIL, changes.
+answers, read with the readers after their external review) it
+decides 31 trials, each from NEEDS_REVIEW to the outcome both readings
+give: 27 of `rd-k8` (26 PASS, 1 FAIL), 3 of the superseded `rd-k8`
+records, and `smoke-deferred-1` Haiku REn #0. No reading, and no stored
+PASS or FAIL, changes. `rd-k8` then stands at 594 PASS, 20 FAIL and 10
+NEEDS_REVIEW: two PASS under both readings whose judge evidence is not a
+quote (Sonnet RCn #7, Haiku RCn #2) and eight FAIL under both with
+different labels, each already classified by hand (design/17).
 
 ---
 

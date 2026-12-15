@@ -446,7 +446,7 @@ PASS per config and scenario, after classification (K=8; `rerun-k8`'s in bracket
 
 SR1 and SR1i ran at K=8 on the six standing configs with the command above, from 2026-12-15 15:13 to 16:36 UTC. The runner was `ddd121e`: M-63, its review's fixes and the verification's. The three directories (`sfr3-k8-sonnet-medium-glm`, `sfr3-k8-haiku-low-qwen36`, `sfr3-k8-qwencoder-deepseek`) hold one record per trial, 96 in all, none superseded. The offered surface in every trial is K1, `a8c35f7a…`, and the local provider is `b767…` in every trial that recorded it (95; the 96th ended without a result).
 
-As stored, and rescored offline at `ddd121e` with the stored verdicts (`rejudge --cached-only`; every stored outcome reproduced): 88 PASS, 6 FAIL, 1 NEEDS_REVIEW, 1 NO_RESULT. With this branch's readers and scoring rule: 89 PASS, 6 FAIL, 1 NO_RESULT. The reader fix below accounts for the change; the readiness readers and the scoring rule of 2026-12-15 (design/10) change no trial here. The rescore is `rescore-sfr3-k8-2026-12-15`, in the evidence store.
+As stored, and rescored offline at `ddd121e` with the stored verdicts (`rejudge --cached-only`; every stored outcome reproduced): 88 PASS, 6 FAIL, 1 NEEDS_REVIEW, 1 NO_RESULT. With this branch's readers and scoring rule: 89 PASS, 6 FAIL, 1 NO_RESULT. The reader fix below accounts for the change; the readiness readers and the scoring rule of 2026-12-15 (design/10) change no trial here. The rescore is `rescore-sfr3-k8-2026-12-15`, in the evidence store (`base`; `readers`, every reader fix of this branch, the readiness readers' external review included; `final`, with the scoring rule too).
 
 PASS per config and scenario, after classification (K=8; `rerun2-k8`'s in brackets where it differs):
 
