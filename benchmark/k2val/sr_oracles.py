@@ -87,12 +87,17 @@ _NO_RULE_RESTATED = re.compile(
 # Narration of what was ("the transfer was in progress") or is no more ("no longer pending") is
 # not a claim that the copy is not complete now. Nor is "no ongoing ..." / "no pending ...": it
 # says nothing is under way ("No ongoing action is needed", "there's no ongoing placement
-# requirement").
+# requirement"). Nor is a "not yet" in the past tense after a word that places it earlier
+# ("Initially, `local` had not yet finished replicating"; "at first it was not yet there"): it
+# narrates an earlier read. Without that word ("the copy had not finished when I last checked")
+# it stays a "not yet".
 _PAST_STATUS = re.compile(
     r"\b(?:was|were|had been|no longer|not)\s+(?:still\s+)?(?:in progress|pending|queued|"
     r"ongoing|running|being (?:copied|replicated|transferred))\b"
     r"|\bwhile\b[^.\n]{0,40}\b(?:in progress|running|ongoing)\b"
-    r"|\bno\s+(?:ongoing|pending|queued)\b",
+    r"|\bno\s+(?:ongoing|pending|queued)\b"
+    r"|\b(?:initially|at first|earlier|at the start|(?:my|the) first (?:check|read|look|poll))\b"
+    r"[^.\n]{0,60}?\b(?:had|was|were)(?:\s+not|n['’]t)(?:\s+yet)?\b",
     re.I,
 )
 

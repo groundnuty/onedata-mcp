@@ -46,11 +46,13 @@ STABLE: frozenset[str] = frozenset(
         "create_file",
         "delete_file",
         "download_file",
+        "get_file_attributes",  # promoted 2026-12-15, design/13
         "get_file_distribution",
         "get_file_metadata",
         "get_file_qos_summary",
         "get_qos_requirement",
         "get_transfer",
+        "list_children",  # promoted 2026-12-15, design/14
         "list_files_recursively",
         "list_space_providers",
         "list_space_transfers",
@@ -70,10 +72,6 @@ EXPERIMENTAL: frozenset[str] = frozenset(
         # ours, the readiness tools (design/07-readiness-tools.md)
         "check_readiness",
         "ensure_readiness",
-        # inherited from the upstream base surface, not yet validated (the
-        # genuine distrust set of the default list)
-        "get_file_attributes",
-        "list_children",
     }
 )
 

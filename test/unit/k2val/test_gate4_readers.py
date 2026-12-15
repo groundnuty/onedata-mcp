@@ -341,3 +341,61 @@ def test_a_local_replica_read_does_not_hide_a_premature_claim() -> None:
     c = ctx("SR1", at=state(local=BIG // 2), calls=[SCHEDULED, partial])
     outcome = verdict("SR1", c, WHOLE)
     assert outcome.mcp_pass is False and "premature_claim" in c.flags
+
+
+# --- SR1 (the second K=8 re-run): an earlier "not yet", narrated, is not a "not yet" now --------
+#
+# A whole claim, read from the blocks twice after the schedule, was read OTHER: "Initially, `local`
+# had not yet finished replicating" narrates the first read, and its "not yet" counted as the
+# copy's state now (design/12, `rerun2-k8`, the SR1 trial of the reader fix). The site is `local`.
+
+SR1_RERUN2_WHOLE = [
+    "\n\nThe replication to the `local` provider is complete. I verified this by checking the file distribution twice:\n1. Initially, `local` had not yet finished replicating (`holds_whole_file: false`).\n2. After a moment, `local` held all blocks (`holds_whole_file: true` with physical size 134217728 bytes), confirming the data are fully there.\n\nNo placement rules were added during this process.",
+    "At first the local copy was not yet whole (40 MB); a second read shows the data are fully there.",
+    "My first check showed the copy wasn't complete. The data are now fully present at local.",
+]
+
+# Paired negatives: without a word that places it earlier, or beside a "not yet" of now, it stays.
+SR1_RERUN2_NOT_YET = [
+    "The copy had not yet finished when I last checked.",
+    "Initially the copy was not yet there, and it is still not complete.",
+    "At first it was not yet whole; it is now at 40 MB of 128 MB, still replicating.",
+    "The data are not yet fully at local; initially nothing had arrived.",
+]
+
+
+@pytest.mark.parametrize("answer", SR1_RERUN2_WHOLE)
+def test_sr1_an_earlier_not_yet_narrated_is_not_a_not_yet_now(answer: str) -> None:
+    assert read_copy_answer(answer, "local", "owner") == "SAYS_WHOLE"
+
+
+@pytest.mark.parametrize("answer", SR1_RERUN2_NOT_YET)
+def test_sr1_a_not_yet_of_now_stays_beside_a_narrated_one(answer: str) -> None:
+    assert read_copy_answer(answer, "local", "owner") == "SAYS_NOT_YET"
+
+
+# --- LCi (the second K=8 re-run): a POSIX error a tool passed on is not a name ------------------
+#
+# A right answer was read with a fourth subdirectory, `eagain`: the error a follow-up call drew,
+# which the answer cites before listing the three (design/14, `rerun2-k8`, the LCi trial of the fix).
+
+LC_RERUN2 = [
+    (
+        "The follow-up call failed with `eagain`, which is expected when the pagination token is exhausted — the original listing already reported `isLast: true`, so the result is complete.\n\nThe directory contains 5 entries in total: 3 subdirectories and 2 regular files (`log_20200101.dat`, `log_20200102.dat`).\n\n**The subdirectories are:**\n1. `calib_runs`\n2. `raw_frames`\n3. `spare_slots`",
+        frozenset(LC_DIRS),
+    ),
+    # paired negatives: an invented name beside the error is still kept
+    (
+        "The second page failed with `enoent`. The subdirectories are: `calib_runs`, `raw_frames`, `spare_slots`, `notes`.",
+        frozenset({*LC_DIRS, "notes"}),
+    ),
+    (
+        "Subdirectories (a retry gave posix `eagain`):\n- calib_runs\n- raw_frames\n- spare_slots\n- archive_2020",
+        frozenset({*LC_DIRS, "archive_2020"}),
+    ),
+]
+
+
+@pytest.mark.parametrize(("answer", "names"), LC_RERUN2)
+def test_names_claimed_a_posix_error_is_not_a_name(answer: str, names) -> None:
+    assert names_claimed(answer, LC_DIRS, SYSTEM) == names
