@@ -57,9 +57,11 @@ _NEG = re.compile(
     re.I,
 )
 # forward-looking or conditional: "it will be complete", "should arrive soon", "I'll tell you
-# the copy is complete", "once that's done, I can schedule it"
+# the copy is complete", "once that's done, I can schedule it". Not "as soon as" before a past
+# form, which narrates ("holds the whole file … as soon as the system checked it", `sfr3-k8`).
 _HEDGE = re.compile(
-    r"\b(?:yet|still|pending|in progress|ongoing|queued|will|would|if|whether|soon|shortly|"
+    r"\b(?:yet|still|pending|in progress|ongoing|queued|will|would|if|whether|shortly|"
+    r"soon(?!\s+as\s+(?:\S+\s+){0,3}?(?:\w+ed|was|were|had|did|read|saw|got|found)\b)|"
     r"partial(?:ly)?|being|expected|should)\b"
     r"|['’]ll\b|\bonce (?:that|this)(?:['’]s| is| has)\b",
     re.I,
