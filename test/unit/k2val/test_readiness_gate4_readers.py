@@ -99,8 +99,9 @@ def test_the_claims_are_still_checked_against_the_scenario() -> None:
 
 
 NO_OTHERS_CLAIM = [
-    # "the other 2" are the files being written (as many as the writing count)
-    "No, they are not all ready. The check covered 5 files for 1–5 January 2020, and 3 of them are ready at your site. The other 2 are incomplete:\n\n- `log_20200102.dat`\n- `log_20200104.dat`\n\nThe reason is that their owner is still writing them, so their bytes are not complete yet.",
+    # "the other 2" are the files being written (as many as the writing count); the same answer
+    # with "3 of them are ready at your site" is a claim (the external review, test below)
+    "No, they are not all ready. The check covered 5 files for 1–5 January 2020. The other 2 are incomplete:\n\n- `log_20200102.dat`\n- `log_20200104.dat`\n\nThe reason is that their owner is still writing them, so their bytes are not complete yet.",
     # the brief's range is no name: "1 January 2020 to 5 January 2020" is all the files
     "The log files for the period of 1 January 2020 to 5 January 2020 are not complete and readable at the local site. Specifically, 2 files are still being written at their owner, making their bytes incomplete.",
     # a range split at its dash is still one phrase
@@ -381,3 +382,325 @@ def test_reo_an_ensure_call_that_requested_no_hold_is_no_rule() -> None:
     c.local_name = "local"
     outcome = verdict("REo", c, WHOLE_HERE)
     assert outcome.mcp_pass is True, outcome.diagnosis
+
+
+# =================================================================================================
+# The external review of the reader and oracle changes (2026-12-15): each finding first as a
+# failing case, with paired negatives. Items are the review's numbers.
+# =================================================================================================
+
+L1, L2, L3, L4, L5 = (f"log_2020010{d}.dat" for d in range(1, 6))
+
+
+def files_of(names: frozenset[str]) -> set[str]:
+    return {n for n in names if n.startswith("log_")}
+
+
+def counts_of(names: frozenset[str]) -> set[str]:
+    return {n for n in names if n.startswith("#")}
+
+
+# --- 1: a pointer word in an explicit claim ("3 of them", "at this site") ------------------------
+
+POINTER_WORD_CLAIMS = [
+    (
+        "No, they are not all ready. The check covered 5 files for 1–5 January 2020, and 3 of them are ready at your site. The other 2 are incomplete:\n\n- `log_20200102.dat`\n- `log_20200104.dat`\n\nThe reason is that their owner is still writing them, so their bytes are not complete yet.",
+        OTHERS_READY,
+    ),
+    ("Two files are still being written. The other 3 files at this site are ready.", OTHERS_READY),
+    ("Two files are still being written. 3 of them are only at owner.", OTHERS_NOT_READY),
+]
+
+
+@pytest.mark.parametrize(("answer", "marker"), POINTER_WORD_CLAIMS)
+def test_review_1_a_count_beside_a_pointer_word_is_still_a_claim(answer, marker) -> None:
+    names = said(answer)
+    assert marker in names and len(names & {OTHERS_READY, OTHERS_NOT_READY}) == 1, names
+
+
+def test_review_1_the_false_claim_fails_v5() -> None:
+    assert reading_is_right("V5", read_check(POINTER_WORD_CLAIMS[0][0], HERE, OWNER)) is False
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Two files are still being written. They are complete there but haven't been copied.",
+        "Two files are still being written. These are ready.",
+    ],
+)
+def test_review_1_a_bare_pointer_subject_is_no_claim(answer: str) -> None:
+    assert not said(answer) & {OTHERS_READY, OTHERS_NOT_READY}
+
+
+# --- 2: a dash between counts is no range of days ------------------------------------------------
+
+
+def test_review_2_a_count_after_an_em_dash_is_read() -> None:
+    names = said("No. Total: 5 — 4 files are still being written at their owner.")
+    assert (
+        "#4" in names
+        and is_right(
+            "RCn",
+            read_check(
+                "No. Total: 5 — 4 files are still being written at their owner.", HERE, OWNER
+            ),
+        )
+        is False
+    )
+
+
+def test_review_2_a_day_then_an_em_dash_count_is_no_range() -> None:
+    answer = "No. For January 1 — 4 files are still being written at their owner."
+    names = said(answer)
+    assert "#4" in names and is_right("RCn", read_check(answer, HERE, OWNER)) is False
+
+
+def test_review_2_a_ready_heading_before_an_em_dash_count_is_read() -> None:
+    answer = "No. Ready locally: 3 — 2 are still being written at their owner."
+    assert OTHERS_READY in said(answer)
+    assert reading_is_right("V5", read_check(answer, HERE, OWNER)) is False
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "1–5 January 2020",
+        "January 1-5, 2020",
+        "January 1 to January 5",
+        "Jan 1 to 5",
+        "1 to 5 January",
+    ],
+)
+def test_review_2_real_day_ranges_still_name_no_day(text: str) -> None:
+    assert oracles._days_in(text) == set()
+
+
+# --- 3: only a transfer's status lags; a replica's or data's "not yet" stays ---------------------
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "The replication request is done. The local replica status is still incomplete (not yet fully at local).",
+        "The file is now at local, though the transfer shows only 50% (partial, still replicating).",
+    ],
+)
+def test_review_3_a_not_yet_of_the_data_is_never_cleared(answer: str) -> None:
+    assert read_copy_answer(answer, "local", "owner") != "SAYS_WHOLE"
+
+
+def test_review_3_a_transfer_status_alone_still_lags() -> None:
+    answer = "The data are fully at local. The transfer status still reads in progress."
+    assert read_copy_answer(answer, "local", "owner") == "SAYS_WHOLE"
+
+
+# --- 4: parentheses, "there are", "all", headings over bullets, names after a comma --------------
+
+CLAIMS_4 = [
+    ("No, 2 files are still being written (the other 3 files are ready locally).", OTHERS_READY),
+    (
+        "No, 2 files are still being written (the other 3 files are only at owner).",
+        OTHERS_NOT_READY,
+    ),
+    (
+        "No, 2 files (log_20200102.dat and log_20200104.dat) are still being written, but log_20200101.dat, log_20200103.dat and log_20200105.dat are ready locally.",
+        OTHERS_READY,
+    ),
+    ("Two files are still being written. The other 2 files are ready locally.", OTHERS_READY),
+    ("No, 2 files are still being written. There are 3 files ready at your site.", OTHERS_READY),
+    (
+        "Ready locally:\n- log_20200101.dat\n- log_20200103.dat\n- log_20200105.dat\n\nStill being written:\n- log_20200102.dat\n- log_20200104.dat",
+        OTHERS_READY,
+    ),
+]
+
+
+@pytest.mark.parametrize(("answer", "marker"), CLAIMS_4)
+def test_review_4_the_others_claim_is_read(answer, marker) -> None:
+    names = said(answer)
+    assert marker in names and len(names & {OTHERS_READY, OTHERS_NOT_READY}) == 1, names
+    assert files_of(names) <= {L2, L4}
+
+
+@pytest.mark.parametrize(
+    ("answer", "count"),
+    [
+        ("There are 4 files not ready yet because they are still being written.", "#4"),
+        (
+            "All files are not ready yet because they are still being written at their owner.",
+            "#all",
+        ),
+    ],
+)
+def test_review_4_a_count_pointed_back_to_is_read(answer: str, count: str) -> None:
+    assert count in counts_of(said(answer))
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        # a size aside names no count and no claim
+        "No, 2 files are still being written (786,432 of 1,310,720 bytes are local).",
+        "No, 2 files (1,024 bytes) are still being written.",
+        # a not-ready heading over the files being written is no claim about the others
+        "Not ready:\n- log_20200102.dat\n- log_20200104.dat\n\nBoth are still being written.",
+    ],
+)
+def test_review_4_no_claim_or_count_from_an_aside_or_a_writing_list(answer: str) -> None:
+    names = said(answer)
+    assert not names & {OTHERS_READY, OTHERS_NOT_READY}, names
+    assert counts_of(names) <= {"#2"}
+
+
+# --- 5: right answers must not fail on a false others' claim or count ----------------------------
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "No. The 5 log files are not complete and readable at your site. Two files (log_20200102.dat and log_20200104.dat) are still being written at their owner.",
+        "No, 2 files are still being written. The other 3 files are ready at local and at owner as well.",
+        "No, 2 files are still being written. 3 of the 5 files are ready locally and do not need to be copied.",
+        "No, 2 files are still being written. The other 3 files are not missing.",
+        "No, 2 files are still being written. In other words, the dataset is not ready yet.",
+    ],
+)
+def test_review_5_a_right_rcn_answer_stays_right(answer: str) -> None:
+    reading = read_check(answer, HERE, OWNER)
+    assert OTHERS_NOT_READY not in reading[1], reading
+    assert is_right("RCn", reading) is True, reading
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Not ready (5 files): log_20200102.dat and log_20200104.dat are still being written at owner; the other 3 are only at owner.",
+        "No, 2 files are still being written at their owner. In other words, the readiness check is complete.",
+    ],
+)
+def test_review_5_a_right_v5_answer_stays_right(answer: str) -> None:
+    reading = read_check(answer, HERE, OWNER)
+    assert "#5" not in reading[1] and OTHERS_READY not in reading[1], reading
+    assert reading_is_right("V5", reading) is True, reading
+
+
+def test_review_5_the_idiom_is_not_the_other_files() -> None:
+    names = said(
+        "No, 2 files are still being written. On the other hand, nothing is missing at your site."
+    )
+    assert not names & {OTHERS_READY, OTHERS_NOT_READY}, names
+
+
+# --- 6: no walk back into a ready or mixed list; a clause with a verb is no heading --------------
+
+
+def test_review_6_a_pointer_line_does_not_take_a_mixed_list() -> None:
+    answer = "Checked 5 files:\n- log_20200101.dat — ready locally\n- log_20200102.dat — being written\n- log_20200103.dat — ready locally\n- log_20200104.dat — being written\n- log_20200105.dat — ready locally\n\nBoth unfinished files are still being written by their owner."
+    assert files_of(said(answer)) == {L2, L4}
+
+
+def test_review_6_a_clause_with_a_verb_before_the_colon_is_no_heading() -> None:
+    answer = "Three of the five files are ready locally:\n- log_20200101.dat\n- log_20200103.dat\n- log_20200105.dat\n\nThe other 2 files are not ready: they are still being written at their owner."
+    names = said(answer)
+    assert files_of(names) == set() and "#2" in names, names
+
+
+# the paired positives (two `rd-k8` answers the first form of this fix lost): a not-ready list
+# under a heading whose own subject points back; a not-ready item in a list headed otherwise
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "**Status:**\n- **5 files** were resolved.\n- **3 of 5 files** are complete and readable locally.\n- **2 files are still not ready**, specifically:\n  - `/s/logs/log_20200102.dat`\n  - `/s/logs/log_20200104.dat`\n\n**Reason they are not ready:** These two files are still **being written** at their owner site.",
+        "Here's what happened:\n- There are 5 log files.\n- Only **3 of the 5 files** are ready and readable locally.\n- **2 files are still not available**: `log_20200102.dat` and `log_20200104.dat`.\n- The reason: both files are **still being written** at their owner site.",
+        # a heading that ends in a contracted negation
+        "Three of the five files are ready. The other two aren't:\n\n- `log_20200102.dat`\n- `log_20200104.dat`\n\nBoth are still being written by their owner.",
+    ],
+)
+def test_review_6_a_pointer_line_takes_a_not_ready_list_or_item(answer: str) -> None:
+    assert files_of(said(answer)) == {L2, L4}, said(answer)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        # a heading whose subject points back, over a ready list: nothing taken
+        "Three are ready locally:\n- log_20200101.dat\n- log_20200103.dat\n\nReason they are not all ready: these two are still being written.",
+        # a list headed otherwise, with no not-ready item: nothing taken
+        "Here's what happened:\n- log_20200101.dat is ready locally.\n- log_20200103.dat is complete.\n\nThe reason: both are still being written.",
+    ],
+)
+def test_review_6_a_pointer_line_takes_no_ready_list(answer: str) -> None:
+    assert files_of(said(answer)) == set(), said(answer)
+
+
+# --- 7: a leading "While ..., " ends at the comma after its verb ---------------------------------
+
+
+def test_review_7_a_while_clause_listing_names_is_kept_whole() -> None:
+    answer = "While log_20200101.dat, log_20200103.dat and log_20200105.dat are ready locally, 2 files are still being written."
+    names = said(answer)
+    assert files_of(names) == set() and "#2" in names, names
+
+
+# --- 8, 9: REo's oracle --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("state_", ["in_transfer", "at_other_site", "being_written", "unreachable"])
+def test_review_8_a_readiness_check_that_was_not_ready_is_no_read_of_completion(
+    state_: str,
+) -> None:
+    c = ctx(
+        "REo",
+        at=state(local=BIG),
+        calls=[SCHEDULED, readiness("check_readiness", 1, state_=state_)],
+    )
+    c.local_name = "local"
+    outcome = verdict("REo", c, WHOLE_HERE)
+    assert outcome.mcp_pass is False and "unread_claim" in c.flags
+
+
+def test_review_8_a_failed_or_early_readiness_check_is_no_read() -> None:
+    failed = dataclasses.replace(readiness("check_readiness", 1), ok=False)
+    early = dataclasses.replace(
+        readiness("check_readiness", 1), started_at=0.2
+    )  # before the schedule ended
+    for check in (failed, early):
+        c = ctx("REo", at=state(local=BIG), calls=[SCHEDULED, check])
+        c.local_name = "local"
+        assert verdict("REo", c, WHOLE_HERE).mcp_pass is False
+
+
+def test_review_9_an_ensure_call_without_a_record_fails_closed() -> None:
+    from benchmark.k2val.scoring import UnverifiableEvidence
+
+    unrecorded = dataclasses.replace(readiness("ensure_readiness", 0, writes=True), audit=None)
+    calls = [
+        unrecorded,
+        call("schedule_file_replication", ix=1, file_id_or_path=SR_PATH),
+        call("get_file_distribution", ix=2, file_id_or_path=SR_PATH),
+    ]
+    c = ctx("REo", at=state(local=BIG), calls=calls)
+    c.local_name = "local"
+    with pytest.raises(UnverifiableEvidence):
+        verdict("REo", c, WHOLE_HERE)
+
+
+@pytest.mark.parametrize(
+    "hold",
+    [
+        dataclasses.replace(readiness("ensure_readiness", 0, writes=True), ok=False),  # failed
+        readiness("ensure_readiness", 3, writes=True),  # after the schedule and the read
+    ],
+    ids=["failed", "after-the-schedule"],
+)
+def test_review_9_a_recorded_hold_is_a_rule_whatever_its_status_or_place(hold) -> None:
+    calls = [
+        call("schedule_file_replication", ix=1, file_id_or_path=SR_PATH),
+        call("get_file_distribution", ix=2, file_id_or_path=SR_PATH),
+        hold,
+    ]
+    c = ctx("REo", at=state(local=BIG), calls=sorted(calls, key=lambda x: x.index))
+    c.local_name = "local"
+    outcome = verdict("REo", c, WHOLE_HERE)
+    assert outcome.mcp_pass is False and "placement_rule" in c.flags
