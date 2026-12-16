@@ -246,8 +246,14 @@ out: the trace's MCP half is the server's own record, and the CLI's events come 
   agy reaches MCP servers through its built-in `call_mcp_tool`. The old parser read Gemini-CLI-style `type` events and
   found neither the answer nor the tokens. It now reads `result.response`, or else the last `agent_response` text, and
   `result.usage`, with output counted as output plus thinking tokens.
-- Not seen yet: tool-call events. codex `mcp_tool_call`/`command_execution` items and agy tool steps remain
-  UNVERIFIED. The MCP half of every trace is the server's own record, so those parsers only add the built-in calls.
+- Not seen yet: codex's tool-call events (`mcp_tool_call`/`command_execution` items) remain UNVERIFIED. The MCP
+  half of every trace is the server's own record, so those parsers only add the built-in calls.
+- agy's tool steps, seen in the stored wave-2 traces: `step_update` {step_type `tool`, tool_name, state, tool_info
+  {name, parameters, output (DONE), error {type, message} (ERROR)}}; `call_mcp_tool`'s parameters are {ServerName,
+  ToolName, Arguments}. The parser read only top-level fields, so every built-in call was recorded with empty
+  arguments and no output (#18). It now reads `tool_info` (the polish round, 2026-12-15): parsing the 7 stored
+  wave-2 trials again gives all 39 built-in calls their arguments and output, and the 33 MCP calls the server's own
+  names and arguments, in the server's count.
 
 **Residual risks.**
 - The jail sends the vendor everything the CLI sees, by design: the prompts, the tool definitions and the MCP answers.
@@ -619,9 +625,14 @@ Every final answer is read twice (design/10, gate 4).
   with it, the evidence is a quote, and the trial's outcome is the same under either reading, that outcome decides
   (flag `readers_differ_in_detail`; `answer_reading.decided_by` = `label_and_outcome`, with `outcome_if`,
   `by_reading` and `detail_difference`, the names only one reading gives); the decided trial carries the
-  deterministic reading's checks, diagnosis and flags. Otherwise the trial is **NEEDS_REVIEW** (`readers_disagree`,
-  `evidence_not_quoted`): another label, a difference that changes the outcome, or a names-only reading that
-  differs. Both readings,
+  deterministic reading's checks, diagnosis and flags. Since the polish round (2026-12-15) the same holds for a
+  scenario whose readings are names only (V1, FA, LC, ST3, ST4 and the like): two readings that differ, a quoted
+  evidence, and an answer that fails under each reading (the oracle's `mcp_pass` false for both, so the trial FAILs
+  either way; `[]` against null) decide the trial as FAIL, never PASS (flag `readers_differ_in_names`; `decided_by`
+  = `names_and_outcome`, with both readings and the names only one gives). Readers that disagree on whether the
+  answer is right stay NEEDS_REVIEW even when another check fails the trial anyway (the round's external review).
+  Otherwise the trial is **NEEDS_REVIEW** (`readers_disagree`, `evidence_not_quoted`): another label, or a
+  difference that changes the outcome. Both readings,
   the judge's evidence, and the outcome, diagnosis and flags each reading would give (`answer_reading.outcome_if`,
   `by_reading`) are kept, and it is classified by hand; no record is complete while one remains. The quote check
   is strict: one contiguous passage, or parts between ellipses found in the answer in order, over spans that do

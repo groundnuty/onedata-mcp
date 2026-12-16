@@ -927,6 +927,19 @@ check "the path or id"; a failed path lookup is never said to have
 rejected an id (the three promoted tools' text included); and a lookup
 that fails after `move_file`'s move was accepted says so, and to check
 what exists at both paths before calling again, never "try again".
+The last tool with a lookup of its own, `schedule_file_replication`
+(`_lookup_path`, left alone while another branch changed it), moved
+onto the same resolver in the polish round (2026-12-15, branch
+`feat/polish-round`): its valid calls send what they sent, its
+refusals are unchanged, and its lookup's hints are now the resolver's,
+with its action ("schedule a replication of"), still redacted and
+bounded. A refused lookup no longer names the replication privilege
+(the lookup does not check it); a 4xx `spaceNotSupportedBy` lists the
+spaces the token sees; `enotdir` and a bare 404 get their hints instead
+of Onedata's message alone (design/12, gate 1, the polish-round rows).
+A stable tool's hints: SR1 on the smoke pair at K=3 (design/16, "Smoke
+re-run after the polish round"); drawn only by a failing lookup, so
+NOT VERIFIED.
 
 ---
 
@@ -1184,6 +1197,33 @@ note, shown only on a completed status, was not in that answer; it was
 shown in 308 calls of the run, two of them in SR trials (Haiku, both
 PASS), so it is shown but not yet tested against the misreading
 (design/16).
+
+**A replication still running (the polish round, 2026-12-15, branch
+`feat/polish-round`):** that `replicating` answer is where the run's one
+claim off the status came from, with no note. `get_transfer`'s answer
+whose overall status reads `scheduled`, `enqueued` or `replicating` now
+carries a note too: "This transfer reads <status>, not completed: the
+copy to the destination provider (replicatingProviderId) has not
+completed yet. That provider's blocks of the file show when the copy is
+complete: they then cover all of it (for a directory, those of each file
+in it)." (without the field name when the answer has no
+`replicatingProviderId`). Only when the replication phase
+(`replicationStatus`) is unsaid or before its end (`scheduled`,
+`enqueued`, `active`, the swagger's values): after the external review
+of the round (Gemini, finding 1), which showed a migration whose copy
+had completed, with its eviction still queued and `scheduled` or
+`enqueued` overall, told that its copy had not completed. The first
+wording, "is still in progress … when it is complete", was changed with
+it: a scheduled copy has not started, and "it" could be read as the
+whole migration. It states what shows completion, not an
+instruction to re-check (an instruction was relayed to the user in M-63),
+and never says the data are absent. An eviction, a skipped replication
+phase, and an evicting, aborting, cancelled or failed transfer still get
+no note: the status says what happened, and nothing about the data at the
+destination follows from it. A stable tool's result: ST4 and ST4i on the
+smoke pair at K=3 (design/16, "Smoke re-run after the polish round"),
+where the fixture's transfers have ended, so the new note is drawn only
+by a transfer still running when read; NOT VERIFIED until one is.
 
 ---
 
@@ -2752,6 +2792,11 @@ smoke-resolver-1 pending.
 `smoke-deferred-1` and `smoke-resolver-1` (2026-12-15): neither hint was
 drawn. NOT VERIFIED.
 
+The spaces refusal's words changed with M-52's in the polish round
+(2026-12-15): "as given" dropped, and "copy it exactly as it was given
+to you or as an earlier answer showed it" for "from the earlier
+answer" (M-52). Still NOT VERIFIED.
+
 ---
 
 ## M-51. A file id put under its directory as a path
@@ -2890,6 +2935,28 @@ given by the user". The new words are seen working for
 `list_children` they stay NOT VERIFIED. A remainder for the operator
 (design/12, decision 9): the refusal says "from the earlier answer"
 where the id came from the request.
+
+**Changed again 2026-12-15** (the polish round, branch
+`feat/polish-round`; design/12, decision 9): DeepSeek (`sfr3-k8` SR1i
+#4) read "as given" as "the id I was given" and suspected a typo in
+its brief's id, and "Copy the id exactly from the earlier answer"
+names a source the id had not come from. Both forms now say what is
+wrong with the value and nothing of where it came from:
+"'…' is not a valid Onedata file id: a character may be missing,
+extra or changed. Copy the id exactly as it was given to you or as an
+earlier answer showed it, or give the path, /<space_name>/<path>.";
+with spaces, "'…' is not a valid Onedata file id; remove the spaces:
+an Onedata file id has none. If it is still refused, copy it exactly
+as it was given to you or as an earlier answer showed it, or give the
+path, /<space_name>/<path>." "Complete" stays out (this entry's
+finding). The conditional sentence after a provider's refusal of a
+whole id (M-50's "copy that file's id exactly from the earlier
+answer") is not changed. A stable tool's hint in
+`get_file_attributes`, `list_children` and
+`schedule_file_replication`, and since #33 in every tool that takes a
+file id: FAi, LCi and SR1i, with FA, LC and SR1, on the smoke pair at
+K=3 (design/16, "Smoke re-run after the polish round"). NOT VERIFIED
+until a trial draws the new words.
 
 ---
 
@@ -3092,6 +3159,29 @@ PASS or FAIL, changes. `rd-k8` then stands at 594 PASS, 20 FAIL and 10
 NEEDS_REVIEW: two PASS under both readings whose judge evidence is not a
 quote (Sonnet RCn #7, Haiku RCn #2) and eight FAIL under both with
 different labels, each already classified by hand (design/17).
+
+**Extended to readings of names only (the polish round, 2026-12-15).**
+A scenario whose answer is a set of names (V1, FA, LC, ST3, ST4 and the
+like) has no label to share, so two readings that differed stayed
+NEEDS_REVIEW even when the outcome was the same under both (`[]` against
+null, FAIL either way). Such a trial is now decided FAIL when the answer
+itself fails under each reading (the oracle's `mcp_pass` false for both),
+with a quoted evidence (`decided_by` "names_and_outcome", flag
+`readers_differ_in_names`). It never decides a PASS, and readers that
+disagree on whether the answer is right leave the trial NEEDS_REVIEW
+even when another check (a required call) fails it anyway: the round's
+external review (Gemini, finding 3) showed the first form deciding such
+a trial on the shared FAIL, and a PASS on two differing sets, both
+reproduced as failing tests before the fix. Over the evidence store
+(2,462 scored answers in 26 run directories, 2026-12-16 about 01:10
+UTC, `--cached-only`) it decides 8 trials, each from NEEDS_REVIEW to
+FAIL: six FAi (Qwen3-Coder; `files-k8`, `rerun-k8`, `rerun2-k8`) and two
+ST4 (Qwen3-Coder; `smoke-stable-1`, `smoke-deferred-1`), each already
+classified FAIL by hand (design/13, design/16). The first form also
+decided DeepSeek `rerun2-k8` FAi #1, whose judge reads the right file
+(FAIL only by FAi's required call): it stays NEEDS_REVIEW now. No
+reading, and no stored PASS or FAIL, changes; `rd-k8` stays at 594, 20
+and 10.
 
 ---
 
@@ -3480,15 +3570,28 @@ schema says it: `state`, one of `waiting`, `ongoing` and `ended`,
 **Root cause:** the result shape. The answer does not say which state
 it listed.
 
-**Fix:** none.
+**Fix:** the accommodation below, made in the polish round
+(2026-12-15, branch `feat/polish-round`). When the tool lists ongoing
+transfers from the start (no page token sent) and the page holds none
+and no `nextPageToken`, the answer carries a `note`: "No transfer in
+this space is ongoing now. Transfers that have ended are listed with
+state="ended", and those waiting to start with state="waiting"." It
+uses the tool's own parameter and values and names no other tool. A
+page with ids, another state, a later page or a page with a token
+comes as Onedata gave it. The description and the input schema are
+unchanged (the surface hash is the same).
 
-**Decision:** Not changed: model capability. One family, and the
-schema names the default; the tool's answer is true. It would
-reopen if a second family made the same stop.
+**Decision:** Fixed as the Aim's accommodation (design/10), NOT
+VERIFIED. First decided "Not changed: model capability" (one family,
+the schema names the default, the answer is true); the polish round
+made the accommodation instead. A stable tool's result:
+ST4 on the smoke pair at K=3 (design/16, "Smoke re-run after the polish
+round").
 
 **Accommodation candidate:** an empty answer that says it listed
 ongoing transfers only and that ended ones are listed with
 `state="ended"`. A stable tool's result, so a K=3 smoke re-run of ST4.
+Made (above).
 
 ---
 

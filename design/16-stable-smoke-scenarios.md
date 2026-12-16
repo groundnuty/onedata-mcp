@@ -668,8 +668,8 @@ Every row is on an error path: a trial draws it only when a model sends a bad pa
 
 ### Follow-ups
 
-- **`schedule_file_replication`** keeps its own status-aware lookup (`transfers._lookup_path`). Move it onto `get_file_id` once the replication branch has merged; its hints are already precise, so the move should change no text.
-- **`create_directory`** says "path_to_file" when the client offers no roots, and decides ids by length. Both are kept as validated (design/15); unifying them is a change to its hints, which could ride on this run's CD scenarios.
+- **`schedule_file_replication`** keeps its own status-aware lookup (`transfers._lookup_path`). Move it onto `get_file_id` once the replication branch has merged; its hints are already precise, so the move should change no text. *Done in the polish round: the move did change text, five of its lookup's hints ("Smoke re-run after the polish round", rows 4a to 4e).*
+- **`create_directory`** says "path_to_file" when the client offers no roots, and decides ids by length. Both are kept as validated (design/15); unifying them is a change to its hints, which could ride on this run's CD scenarios. *Done in the polish round (rows 5a to 5c there).*
 - **`download_file`** resolves a path twice (its own lookup, then that of the attributes read); keeping both kept its requests as they were.
 - **`query_by_metadata`** takes a space name and a subtree under it, so it has no MCP-root step; neither has the flag-gated `set_file_xattrs`.
 
@@ -748,6 +748,102 @@ Read off every failed call's result in every trial. Of the 21 failed calls, 19 d
 | `delete_file`, `move_file`, `set_file_metadata`, `query_by_metadata` | not offered | — | stay stable; rows NOT VERIFIED by construction |
 
 `get_file_distribution`, `get_file_qos_summary` and `get_file_metadata` met a mis-copied id raw in `sfr3-k8` (M-54, design/12), which ran at `ddd121e`, before #33; here, after it, no model gave them one.
+
+## Smoke re-run after the polish round
+
+Status: built 2026-12-15/16 on branch `feat/polish-round`, in code and unit tests only (no container, live test or model call). **Not run.** Every tool it touches is stable (`schedule_file_replication` since design/12's promotion), so each change below owes its scenarios on the smoke pair at K=3 (design/10, "Staying stable"). The changes are design/10's Aim: a hint that is true, says how to fix the call, claims no more than the provider showed, and is not contradicted by text after it; a result a less capable model can act on.
+
+### What changed, and what each change owes
+
+Five changes reach a model, in twelve rows; the short ids are branch commits. The other commits of the round change nothing a model reads: the scoring rule's extension to readings of names only (`df0176c`, design/10), the agy trace parser (`f64f7da`), two timing-sensitive tests (`b5a1b11`) and the readiness run's numbers (`b46ae11`, below).
+
+| # | Commit | Tool | Change (record) | Kind | Smoke scenarios | Drawn when |
+|---|---|---|---|---|---|---|
+| 1 | `5c29db0` | every tool that takes a file id (offered here: `get_file_attributes`, `list_children`, `schedule_file_replication`, `get_file_distribution`, `get_file_qos_summary`, `get_file_metadata`, `add_file_qos_requirement`, `download_file`, `list_files_recursively`) | the shared refusal of an id that cannot be one drops "as given" and "from the earlier answer": "'…' is not a valid Onedata file id: a character may be missing, extra or changed. Copy the id exactly as it was given to you or as an earlier answer showed it, or give the path, /<space_name>/<path>." (design/12, decision 9; M-52) | error hint | FAi, LCi, SR1i (direct: their briefs give ids); FA, LC, SR1 | when a model passes a mis-copied id: 7 calls in 5 trials of `smoke-deferred-1` and `smoke-resolver-1` drew the earlier words, all in FAi or SR1 |
+| 1s | `5c29db0` | as row 1 | the same for a copy with spaces in it: "'…' is not a valid Onedata file id; remove the spaces: … copy it exactly as it was given to you or as an earlier answer showed it, …" (M-50) | error hint | as row 1 | when a model puts a space into an id (one Haiku FAi trial, `rerun-k8`; none since) |
+| 2 | `83e36df` | `list_space_transfers` | an empty first page of ongoing transfers carries a note: none is ongoing now; ended transfers are listed with `state="ended"`, waiting ones with `state="waiting"` (M-64) | result shape | ST4 (direct) | when a model lists with the default state: Qwen3-Coder did in 1 of 3 ST4 trials of `smoke-stable-1` and 2 of 3 of `smoke-deferred-1`; Haiku listed `ended` first |
+| 3 | `c4b790b`, reworded and narrowed after the review | `get_transfer` | an answer whose overall status reads `scheduled`, `enqueued` or `replicating`, with a replication phase unsaid or not ended (`scheduled`, `enqueued`, `active`), carries a note: the copy to the destination provider has not completed yet, and that provider's blocks of the file show when the copy is complete (M-26, C-30) | result shape | SR1, SR1i (where a model polls the transfer after scheduling); ST4, ST4i offer the tool, but their transfers have ended | only on a transfer still running when read |
+| 4a | `177b067` | `schedule_file_replication` | the path lookup moved onto the shared resolver: a refused lookup (403, `forbidden`, `eacces`, `eperm`) reads `Not allowed to schedule a replication of path '<p>': the token has no access to it. Calling again will not help.` instead of naming the replication privilege (M-19; design/12, gate 1) | error hint | SR1 (the path form) | a path the token may not read |
+| 4b | `177b067` | as 4a | a 4xx `spaceNotSupportedBy` on the lookup: `… so it cannot schedule a replication of it here; the space may still exist. Spaces this token sees at this provider: …` instead of "… cannot resolve the path here; … Check the path's space name." | error hint | SR1 | a path in a space this provider does not support |
+| 4c | `177b067` | as 4a | `enotdir` on the lookup: `A component of path '<p>' before its last part is not a directory, so this provider cannot resolve the path.` (Onedata's message only before) | error hint | SR1 | a path through a regular file |
+| 4d | `177b067` | as 4a | a bare 404 on the lookup: the possible causes and what to check (Onedata's message only before) | error hint | SR1 | a lookup answered 404 with no body |
+| 4e | `177b067` | as 4a | a 5xx naming a missing item: the uncertain hint, now naming the value as `path '<p>'` | error hint | SR1 | a failing provider |
+| 5a | `aa45c18` | `create_directory` | to a client that offers no roots: `Paths must start with '/': use /<space_name>/<path_to_directory> (got '…').` instead of the file form (design/15) | error hint | CD, CDn, CDp | a relative path from a client without roots |
+| 5b | `aa45c18`, then fail safe after the review | as 5a | a relative value that may be, or contain, a file id (20 or more letters and digits; an id's shape; or a part that is mostly hex with a payload's start or the header's zeros, no extension) is refused before any request: "Nothing was created: '…' may be, or contain, a file id rather than a directory name. To create a directory with that name, give its absolute path, /<space_name>/<path_to_directory>." (design/15) | error hint; resolution (a long plain name is refused again, as validated, now with the way out) | CD, CDn, CDp | an id-like or long relative value |
+| 5c | the review's fix | as 5a | values the first form created under a root are refused: a copied id with a non-hex typo, a hyphen or brackets, a truncated id, `<id>/`, `<id>/archive`; ordinary names (`archive`, `reports/2020`, names with an extension, a UUID) are still created, and an absolute path is never checked this way | resolution | CD, CDn, CDp | an id given for the directory's path |
+
+Unchanged on purpose: the conditional sentence after a provider's refusal of a whole id ("If it is not the id of the file you mean, copy that file's id exactly from the earlier answer, …", M-50) keeps "from the earlier answer"; it follows the provider's own refusal of an id Onedata could have written. `list_children`'s no-roots hint keeps the file form (it gives the directory form with no session); unifying it is a change to a stable tool that LCn, LCp and LCo would owe. `get_transfer` gives no note for a failed, cancelled, aborting or evicting transfer: the status says what happened, and nothing about the data at the destination follows from it.
+
+### The offered surfaces: unchanged
+
+No tool's name, description, input schema or annotations changed. `make -s tools-manifest | sha256sum` over the default list is `6dbf6fca9200459b11abe4fa0d7ceabd5392d7b2658ce8b707b1e23cbf1a6cb6` before (master `e4e57df`) and after, and with the preview flag `bf06524c8f4d578444d4da789f1fee1c00fa558900f4400230708ad7d3ab3af5` before and after. K1 (`a8c35f7a…`) and FILE_TOOLS (`c030429d…`), the sets the run offers, still hash to `surfaces.RECORDED_SURFACES`. Each touched tool alone hashes as before:
+
+| Tool | Hash, before and after |
+|---|---|
+| `get_file_attributes` | `cfe0051ecfed92228b5df58f5b0420a9e1e1750efbd6b1e68069f41750754073` |
+| `list_children` | `726d5e587763b1e469ccf1932ae62c9be6a871a9c2f40a21113c2f215664aafa` |
+| `schedule_file_replication` | `fb449fdf902971e5b40051db91aa617d28ef9d4cc82f78870adfb1fb49e96822` |
+| `create_directory` | `e9ff811829dca5ae33f89a93b77926c8a49c9aa6c76e11532f51788c6341211f` |
+| `list_space_transfers` | `67d19d07723427538e56c7e0e3d678d1000e66a2b3c45a1d28b6a225e896a521` |
+| `get_transfer` | `ae44b5130ffcc7a27c84d4ccc7fc708047829a738159eeabbdd02d2958bd7b27` |
+
+### The command
+
+It runs **after #42** (site-like provider names in the validation federation), so it is also the first run on the renamed federation and checks it end to end: the federation rebuilt, the tokens, the panel's config and the fixtures (`make valfed-check`), and the briefs' site names. A failure that comes from the renaming (a fixture, a token, a name in a brief or an oracle) is classified as a harness or deployment item first, never against a tool. Check `$VALFED_HOME/HOLD` and the study coordinator's limits first: the host is shared.
+
+    make valfed-up && make valfed-reset && make valfed-check
+    SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem \
+      make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
+        K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val \
+        K2VAL_MODELS=qwencoder,haiku-low K2VAL_K=3 K2VAL_RID=smoke-polish-1 \
+        K2VAL_SCENARIOS=FA,FAi,LC,LCi,SR1,SR1i,ST4,ST4i,CD,CDn,CDp
+
+That is 11 scenarios × 2 configs × 3 = 66 trials; `make -n` expands it to `--scenarios FA,FAi,LC,LCi,SR1,SR1i,ST4,ST4i,CD,CDn,CDp --k 3 --run-id smoke-polish-1 --artefact-root $VALFED_HOME/evidence/k2val`. Every scenario exists in `benchmark/k2val/scenarios.py`. FA, FAi, SR1, SR1i, ST4 and ST4i offer K1; LC, LCi, CD, CDn and CDp offer FILE_TOOLS. Why each is there:
+
+- `get_file_attributes`: FA, FAi (row 1; FAi gives four file ids).
+- `list_children`: LC, LCi (row 1; LCi gives the directory by id). FILE_TOOLS also offers `download_file` and `list_files_recursively`, which share the refusal.
+- `schedule_file_replication`: SR1 (rows 1 and 4, by path), SR1i (row 1, by id). Both may draw row 3 if a model polls the transfer.
+- `list_space_transfers`: ST4 (row 2). `get_transfer`: ST4, ST4i (its completed note, which their ended transfers draw; row 3 only if a transfer is still running).
+- `create_directory`: CD, CDn, CDp (row 5).
+
+Once this branch is merged, the run is scored with its scoring (design/10): a trial whose two readings are names only, differ, and each fail the answer is decided FAIL, so fewer FA, FAi, LC, LCi and ST4 trials should need a hand classification than before; a disagreement on whether the answer is right still needs one.
+
+### Coverage, and what no scenario can show
+
+Every row but row 2 is on an error path or needs an input no brief gives. Exposure is read off the recorded calls, as for the hint row above; a row that no call draws stays **NOT VERIFIED**, an open item that unit tests do not clear (design/10).
+
+- **Row 1** is the likeliest error row to be drawn: FAi drew the refusal in 45 calls of two K=8 re-runs, and in 4 FAi trials of `smoke-deferred-1` and `smoke-resolver-1`. For `list_children` the refusal has never been drawn in a smoke run; LCi is where it can be. The other tools that share it are drawn only if a model passes them a mis-copied id; `delete_file` and `set_file_metadata` are in no offered set, so for them it is NOT VERIFIED by construction.
+- **Row 1s** needs a copy with a space inside, seen once (Haiku FAi, `rerun-k8`). Expected NOT VERIFIED.
+- **Row 1 can show no regression, not that the rewording works.** The misreading it answers was DeepSeek's (`sfr3-k8` SR1i #4), and the smoke pair has no DeepSeek; Haiku and Qwen3-Coder already recovered from the earlier words in all five trials that drew them. Whether a model that took "as given" for its brief's id now copies again needs DeepSeek on SR1i, FAi or LCi, which no run plans.
+- **Row 2** is the one row a normal trial draws, but only when a model lists with the default state; a pair that lists `ended` first (as Haiku did) draws nothing.
+- **Row 3: no scenario has a transfer still running when it is read.** ST4's and ST4i's transfers have ended before the agent starts. SR1 and SR1i draw it only if a model calls `get_transfer` right after scheduling; since M-63 the schedule reports the target's blocks itself, and in `sfr3-k8` no trial called `get_transfer`. Expected NOT VERIFIED.
+- **Rows 4a to 4e** need SR1's path lookup to fail. SR1 gives a path that resolves, both providers support every space, and a mistyped path draws `Path "…" not found` (unchanged). Expected NOT VERIFIED.
+- **Rows 5a to 5c** need a relative path, a long relative name or an id for the directory's path; no CD brief gives one. `qwencoder` runs in-process with no MCP session (the no-session hint, unchanged); whether `haiku-low`'s client offers roots is not established. Expected NOT VERIFIED.
+- **Not covered by this run at all:** the scoring rule and the agy parser (harness, gate 1 only); the two tests (no model involved).
+
+### Live checks owed (gate 3)
+
+- `make valfed-files-live`: `test_files_live.py` asserts the reworded refusal (row 1) and has not run since the change.
+- `make valfed-transfer-live`: `schedule_file_replication`'s path lookup now goes through the shared resolver (rows 4a to 4e); its valid calls are pinned in the unit tests, and the live test has not run since.
+
+### The pass rule
+
+The rule is "The pass rule" above (design/10, "Staying stable"). Each tool stays stable if no new tool-attributable failure appears in its scenarios; a finding is fixed and its scenarios re-run at K=3, and a tool goes back to experimental only if the fix fails or needs a change of name, schema or annotations. Classify every non-pass as gate 4 lists, a failure from the renamed federation (#42) first as a harness or deployment item. Each row whose "Drawn when" did not happen stays NOT VERIFIED.
+
+## The readiness run's numbers after the scoring rule (design/17 and 18)
+
+design/17's and design/18's rescore tables for `rd-k8` stop at the reader fix and its review (`07a4c29`: 568 PASS, 19 FAIL, 37 NEEDS_REVIEW for the whole run), before the operator's scoring rule of 2026-12-15 (design/10, "How a trial is scored"). Both records are being changed on another branch (the `ensure_readiness` fix), so their tables are left as they are; the numbers after the rule are recorded here, for that branch or a later one to carry over.
+
+They come from a fresh offline rescore (`rejudge --cached-only`, the stored verdicts reused, no judge call) of the three `rd-k8` run directories at master `e4e57df`, which carries the rule. The rescore directories in the evidence store predate the rule and still hold 568, 19 and 37. With this branch's extension of the rule to readings of names only (design/10, the polish round) the numbers are the same: no `rd-k8` trial has two names-only readings that differ.
+
+| `rd-k8` | stored (`c804ec0`) | after the reader's review (`07a4c29`) | with the scoring rule (`e4e57df`) | after hand classification |
+|---|---|---|---|---|
+| the whole run, 624 | 462 PASS, 17 FAIL, 145 NR | 568 PASS, 19 FAIL, 37 NR | 594 PASS, 20 FAIL, 10 NR | 596 PASS, 28 FAIL |
+| `check_readiness`'s scenarios (RC, RCn, RCp, RCi, RCo, V4, V5), 336 | 233 PASS, 2 FAIL, 101 NR | 316 PASS, 2 FAIL, 18 NR | 328 PASS, 2 FAIL, 6 NR | 330 PASS, 6 FAIL |
+| `ensure_readiness`'s scenarios (RE, REn, REo, REp, V6, V7), 288 | 229 PASS, 15 FAIL, 44 NR | 252 PASS, 17 FAIL, 19 NR | 266 PASS, 18 FAIL, 4 NR | 266 PASS, 22 FAIL |
+
+- **The rule decides 27 trials** (26 PASS, 1 FAIL): 12 in `check_readiness`'s scenarios, all PASS, and 15 in `ensure_readiness`'s, 14 PASS and 1 FAIL. Each takes the outcome both readings gave, as design/17 classified it by hand.
+- **The 10 left** are those design/17 and 18 classify by hand: two PASS under both readings whose judge evidence is not a quote (Sonnet RCn #7, Haiku RCn #2) and eight FAIL under both with different labels (Qwen3-Coder RCp #3 to #6 and V7 #2, #3, #7; Haiku REo #1). The hand classification is unchanged, so its column is design/17's and 18's.
 
 ## Review of 2026-11-22 (external, jailed)
 

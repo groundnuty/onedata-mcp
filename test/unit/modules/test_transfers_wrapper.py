@@ -18,6 +18,8 @@ from onedata_mcp.api import transfers as transfers_api
 from onedata_mcp.api.transfers import (
     COMPLETED_NOTE,
     COMPLETED_NOTE_GENERIC,
+    IN_PROGRESS_NOTE,
+    IN_PROGRESS_NOTE_GENERIC,
     REPORT_WAIT_CAP_S,
     SCHEDULED_NOTE,
     with_completion_note,
@@ -285,7 +287,7 @@ async def test_an_id_that_cannot_be_one_is_refused_before_any_request(
     result, text = await _call(transfers_mcp, FILE_ID[:-6])
 
     assert result.is_error is True
-    assert "is not a valid Onedata file id as given" in text
+    assert "is not a valid Onedata file id: a character" in text
     assert httpx_mock.get_requests() == []
 
 
@@ -393,8 +395,6 @@ async def test_a_completed_transfer_carries_the_note(
 @pytest.mark.parametrize(
     "fields",
     [
-        {"transferStatus": "replicating", "replicationStatus": "active"},
-        {"transferStatus": "enqueued", "replicationStatus": "enqueued"},
         {"transferStatus": "failed", "replicationStatus": "failed"},
         {"transferStatus": "cancelled"},
         # an eviction copies nothing to a destination: no note claiming a copy to check
@@ -410,8 +410,6 @@ async def test_a_completed_transfer_carries_the_note(
         {"replicationStatus": "completed"},  # the phase alone, no overall status
     ],
     ids=[
-        "replicating",
-        "enqueued",
         "failed",
         "cancelled",
         "eviction",
@@ -424,7 +422,7 @@ async def test_a_completed_transfer_carries_the_note(
         "phase only",
     ],
 )
-async def test_a_transfer_that_is_not_a_completed_replication_has_no_note(
+async def test_a_transfer_that_is_neither_completed_nor_copying_has_no_note(
     transfers_mcp: FastMCP, httpx_mock: HTTPXMock, fields: dict
 ) -> None:
     body = _transfer(**fields)
@@ -432,6 +430,118 @@ async def test_a_transfer_that_is_not_a_completed_replication_has_no_note(
     answer = await _get_transfer(transfers_mcp, httpx_mock, body)
 
     assert answer == body
+
+
+# A replication still running (the polish round): the one claim off a transfer's status in
+# `smoke-deferred-1` was made off a `replicating` record, where no note was shown (design/16).
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("fields", "status"),
+    [
+        ({"transferStatus": "scheduled", "replicationStatus": "scheduled"}, "scheduled"),
+        ({"transferStatus": "enqueued", "replicationStatus": "enqueued"}, "enqueued"),
+        ({"transferStatus": "replicating", "replicationStatus": "active"}, "replicating"),
+        ({"transferStatus": "replicating", "type": "migration"}, "replicating"),
+        ({"transferState": "replicating"}, "replicating"),  # the older records' name
+    ],
+    ids=["scheduled", "enqueued", "replicating", "a migration copying", "transferState"],
+)
+async def test_a_replication_still_running_says_its_copy_is_in_progress(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, fields: dict, status: str
+) -> None:
+    body = _transfer(**fields)
+
+    answer = await _get_transfer(transfers_mcp, httpx_mock, body)
+
+    assert answer["note"] == IN_PROGRESS_NOTE.format(status=status)
+    assert {k: v for k, v in answer.items() if k != "note"} == body  # the rest as Onedata said
+    note = answer["note"]
+    assert note.startswith(f"This transfer reads {status}, not completed:")
+    assert (
+        "the copy to the destination provider (replicatingProviderId) has not completed yet" in note
+    )
+    assert "blocks of the file show when the copy is complete: they then cover all of it" in note
+
+
+# The external review of the polish round (finding 1): the note fired on the overall status alone,
+# so a migration whose copy had completed while its eviction was still queued (transferStatus
+# scheduled or enqueued, replicationStatus completed) was told its copy had not completed. The
+# note now needs the replication phase too: absent, or one of the swagger's values before its end
+# (scheduled, enqueued, active).
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("overall", ["scheduled", "enqueued", "replicating"])
+@pytest.mark.parametrize("phase", ["completed", "failed", "cancelled", "aborting"])
+async def test_no_running_note_when_the_copy_phase_has_ended(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, overall: str, phase: str
+) -> None:
+    body = _transfer(type="migration", transferStatus=overall, replicationStatus=phase)
+
+    answer = await _get_transfer(transfers_mcp, httpx_mock, body)
+
+    assert answer == body  # no note that would contradict the phase's own status
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("phase", ["scheduled", "enqueued", "active", None])
+async def test_the_running_note_needs_the_copy_phase_before_its_end_or_unsaid(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, phase: str | None
+) -> None:
+    body = _transfer(type="migration", transferStatus="enqueued")
+    if phase is not None:
+        body["replicationStatus"] = phase
+
+    answer = await _get_transfer(transfers_mcp, httpx_mock, body)
+
+    assert answer["note"] == IN_PROGRESS_NOTE.format(status="enqueued")
+
+
+def test_the_running_note_claims_only_that_the_copy_has_not_completed() -> None:
+    """Review, finding 1: "is still in progress" over-claimed for a copy not started yet
+    (scheduled, enqueued), and "when it is complete" could be read as the whole migration."""
+    for template in (IN_PROGRESS_NOTE, IN_PROGRESS_NOTE_GENERIC):
+        note = template.format(status="scheduled")
+        assert "has not completed yet" in note and "in progress" not in note
+        assert "show when the copy is complete" in note
+
+
+@pytest.mark.asyncio
+async def test_the_running_note_claims_nothing_of_the_data_and_names_no_tool(
+    transfers_mcp: FastMCP,
+) -> None:
+    async with Client(transfers_mcp) as client:
+        tools = [t.name for t in await client.list_tools()]
+    for template in (IN_PROGRESS_NOTE, IN_PROGRESS_NOTE_GENERIC):
+        note = template.format(status="replicating")
+        assert not any(name in note for name in tools)
+        # what the status reads and what shows completion; never that the data are not there
+        assert "not at the destination" not in note and "no data" not in note
+        assert "re-check" not in note  # a fact, not an instruction to relay (M-63)
+    # the completed note's words for the provider and its blocks
+    assert "destination provider (replicatingProviderId)" in IN_PROGRESS_NOTE
+    assert "(for a directory, those of each file in it)" in COMPLETED_NOTE
+    assert "(for a directory, those of each file in it)" in IN_PROGRESS_NOTE
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("missing", ["absent", None, ""])
+async def test_a_running_note_without_a_destination_id_names_no_field(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, missing: str | None
+) -> None:
+    body = _transfer(transferStatus="replicating")
+    if missing == "absent":
+        del body["replicatingProviderId"]
+    else:
+        body["replicatingProviderId"] = missing
+
+    answer = await _get_transfer(transfers_mcp, httpx_mock, body)
+
+    assert answer["note"] == IN_PROGRESS_NOTE_GENERIC.format(status="replicating")
+    assert "replicatingProviderId" not in answer["note"]
+    assert "the destination provider has not completed yet" in answer["note"]
 
 
 @pytest.mark.asyncio
@@ -483,3 +593,85 @@ def test_the_note_is_added_without_changing_the_answer_it_was_given() -> None:
 
     assert "note" not in body and noted["note"] == COMPLETED_NOTE
     assert with_completion_note(["not", "a", "dict"]) == ["not", "a", "dict"]
+
+
+# --- list_space_transfers: an empty default listing says what it listed (M-64) -------------------
+#
+# ST4's fixture transfers have ended; Qwen3-Coder listed with the default state, `ongoing`, got
+# `{"transfers": [], "nextPageToken": null}` and reported the brief's transfer missing (design/16,
+# `smoke-stable-1` and `smoke-deferred-1`).
+
+LISTED_SPACE = "0123456789abcdef0123456789abcdefch1a2b"  # a synthetic id: no name lookup
+
+
+def _listing_url(query: str) -> str:
+    return f"{BASE}/spaces/{LISTED_SPACE}/transfers?{query}"
+
+
+async def _list(mcp: FastMCP, **arguments: object) -> dict:
+    async with Client(mcp) as client:
+        result = await client.call_tool(
+            "list_space_transfers", {"space_id": LISTED_SPACE, **arguments}
+        )
+    return result.data
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("arguments", "query"),
+    [({}, "state=ongoing&limit=100"), ({"state": "ongoing"}, "state=ongoing&limit=100")],
+    ids=["the default state", "ongoing asked for"],
+)
+async def test_an_empty_ongoing_listing_says_how_ended_transfers_are_listed(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, arguments: dict, query: str
+) -> None:
+    body = {"transfers": [], "nextPageToken": None}
+    httpx_mock.add_response(method="GET", url=_listing_url(query), json=body)
+
+    answer = await _list(transfers_mcp, **arguments)
+
+    assert answer == {**body, "note": transfers_api.EMPTY_ONGOING_NOTE}
+    note = answer["note"]
+    assert note.startswith("No transfer in this space is ongoing now.")
+    # the tool's own parameter and values, in the form a call passes them
+    assert 'state="ended"' in note and 'state="waiting"' in note
+    # it names no tool, and does not say there are no transfers at all
+    async with Client(transfers_mcp) as client:
+        tools = [t.name for t in await client.list_tools()]
+    assert not any(name in note for name in tools)
+    assert "no transfers" not in note.lower()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("arguments", "query", "body"),
+    [
+        ({}, "state=ongoing&limit=100", {"transfers": ["t1"], "nextPageToken": None}),
+        ({"state": "ended"}, "state=ended&limit=100", {"transfers": [], "nextPageToken": None}),
+        ({"state": "waiting"}, "state=waiting&limit=100", {"transfers": [], "nextPageToken": None}),
+        (
+            {"page_token": "757136151113c2f"},
+            "state=ongoing&limit=100&page_token=757136151113c2f",
+            {"transfers": [], "nextPageToken": None},
+        ),
+        ({}, "state=ongoing&limit=100", {"transfers": [], "nextPageToken": "8471726779817b3a"}),
+    ],
+    ids=["ids listed", "ended", "waiting", "a later page", "a page token to follow"],
+)
+async def test_any_other_listing_is_returned_as_onedata_gave_it(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, arguments: dict, query: str, body: dict
+) -> None:
+    httpx_mock.add_response(method="GET", url=_listing_url(query), json=body)
+
+    assert await _list(transfers_mcp, **arguments) == body
+
+
+def test_the_listing_note_is_added_without_changing_the_answer_it_was_given() -> None:
+    body = {"transfers": [], "nextPageToken": None}
+
+    noted = transfers_api.with_empty_listing_note(body, state="ongoing", page_token=None)
+
+    assert "note" not in body and noted["note"] == transfers_api.EMPTY_ONGOING_NOTE
+    assert transfers_api.with_empty_listing_note(
+        ["not", "a", "dict"], state="ongoing", page_token=None
+    ) == ["not", "a", "dict"]

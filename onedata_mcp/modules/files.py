@@ -10,7 +10,10 @@ from mcp.types import ToolAnnotations
 from pydantic import BeforeValidator, Field
 
 from onedata_mcp.api.files import (
+    _ID_HEADER_ZEROS,
+    _ID_PAYLOAD_STARTS,
     _looks_like_directory_intent,
+    _shown,
     _starts_as_file_id,
     create_file,
     delete_file,
@@ -30,8 +33,6 @@ from onedata_mcp.api.files import (
     create_directory as api_create_directory,
 )
 from onedata_mcp.api.readiness import parse_distribution
-
-ONEDATA_FILE_ID_PATTERN = re.compile(r"^[A-Za-z0-9]{20,}$")
 
 # --- `holds_whole_file` in get_file_distribution's provider entries (SF3, design/16) ----------
 
@@ -182,8 +183,59 @@ LIST_CHILDREN_DOC = (
 )
 
 
-def _is_probable_file_id(value: str) -> bool:
-    return bool(ONEDATA_FILE_ID_PATTERN.fullmatch(value))
+# --- create_directory fails safe on what may be a file id ----------------------------------------
+#
+# create_directory is a write tool: a relative value taken for a name under the client's root is
+# CREATED. The polish round decided its ids by their shape alone (`_starts_as_file_id`), as the
+# read tools do, where a wrong reading only misses a lookup; its external review showed that a
+# copied id with a non-hex typo, a truncated one, one with a hyphen or brackets in it, or one with
+# a `/` and a name after it then became a directory. So a relative value is refused when it may
+# be, or contain, a file id, and the refusal says how to make such a name anyway: its absolute
+# path, which is never checked this way. A name refused here that is really a name (an MD5 sum, a
+# long run of letters and digits) can still be created by that path.
+
+# The rule create_directory was validated with: 20 or more letters and digits (design/15).
+_LONG_PLAIN_NAME = re.compile(r"[A-Za-z0-9]{20,}")
+_AROUND_A_COMPONENT = " \t\r\n'\"`()<>[]{}"
+_AFTER_A_COMPONENT = ".,;:"
+_EXTENSION = re.compile(r"\.([A-Za-z0-9]{1,8})$")
+_HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
+MAY_BE_AN_ID = (
+    "Nothing was created: {shown} may be, or contain, a file id rather than a directory name. "
+    "To create a directory with that name, give its absolute path, "
+    "/<space_name>/<path_to_directory>."
+)
+
+
+def _mostly_hex(core: str) -> bool:
+    """20 or more characters, at least 90% of them hex digits: an id with a typo or two."""
+    return len(core) >= 20 and sum(c in _HEX_DIGITS for c in core) >= 0.9 * len(core)
+
+
+def _component_may_be_an_id(component: str) -> bool:
+    """One `/`-separated part, without surrounding quotes, backticks, brackets and whitespace
+    and a sentence's punctuation after it: no extension (`.log`, `.csv`), and mostly hex, with
+    either the hex of a payload's start (`guid#`, `shareGuid#`, the older id's term) inside or
+    the header's ten zeros at its start."""
+    core = component.strip(_AROUND_A_COMPONENT).rstrip(_AFTER_A_COMPONENT)
+    core = core.strip(_AROUND_A_COMPONENT)
+    extension = _EXTENSION.search(core)
+    if not core or (extension and any(c.isalpha() for c in extension.group(1))):
+        return False
+    lowered = core.lower()
+    marked = any(start in lowered for start in _ID_PAYLOAD_STARTS)
+    return _mostly_hex(core) and (marked or lowered.startswith(_ID_HEADER_ZEROS))
+
+
+def _may_be_a_file_id(value: str) -> bool:
+    """A relative value create_directory must not take for a directory name: one that matches
+    the rule it was validated with (20 or more letters and digits), has an id's shape
+    (`_starts_as_file_id`), or has a part that may be an id (`_component_may_be_an_id`)."""
+    return bool(
+        _LONG_PLAIN_NAME.fullmatch(value.strip())
+        or _starts_as_file_id(value)
+        or any(_component_may_be_an_id(part) for part in value.split("/"))
+    )
 
 
 def _root_uri_to_path(root_uri: str) -> str | None:
@@ -209,6 +261,7 @@ async def _resolve_with_mcp_root(
     ctx: Optional[Context],
     *,
     form: str = FILE_FORM,
+    no_roots_form: str = FILE_FORM,
     is_id: Callable[[str], bool] = _starts_as_file_id,
 ) -> str:
     """The value as the API layer takes it: a path (absolute, or relative to the client's first
@@ -216,13 +269,15 @@ async def _resolve_with_mcp_root(
     #33); the API side is `files.get_file_id`.
 
     - An absolute path, an empty value, or an id (`is_id`) is passed on as given.
-    - A value is an id when it starts as one (`_starts_as_file_id`, PR #55): a long plain name is
+    - A value is an id when it has an id's shape (`_starts_as_file_id`): a long plain name is
       resolved under the root, and a copied id with punctuation in it goes on as an id, for the
-      copy check (`files._require_complete_id`), not looked up as a path. create_directory, which
-      takes no id, decides by length (`_is_probable_file_id`), as it did when it was validated.
-    - A client that offers no roots gets "Paths must start with '/'" in the file form, the
-      words it always had (seen in agent traces: the client's "List roots not supported" ended
-      the agent's use of the tools).
+      copy check (`files._require_complete_id`), not looked up as a path. create_directory, a
+      write tool, first refuses any relative value that may be, or contain, a file id
+      (`_may_be_a_file_id`), so nothing that reaches this step from it is id-like.
+    - A client that offers no roots gets "Paths must start with '/'" in `no_roots_form`: the
+      file form, the words it always had (seen in agent traces: the client's "List roots not
+      supported" ended the agent's use of the tools), except for create_directory, which names
+      the directory form there too since the polish round.
     - With no MCP session at all, as in the validation panel's in-process legs, `list_roots()`
       raises a RuntimeError ("session is not available"), which said nothing about the path: the
       same hint, in `form`.
@@ -241,7 +296,7 @@ async def _resolve_with_mcp_root(
         roots = await ctx.list_roots()
     except McpError:
         raise ValueError(
-            f"Paths must start with '/': use {FILE_FORM} (got {path_or_id!r})."
+            f"Paths must start with '/': use {no_roots_form} (got {path_or_id!r})."
         ) from None
     except RuntimeError:  # only the roots request: the API errors come later, outside this try
         raise ValueError(f"Paths must start with '/': use {form} (got {path_or_id!r}).") from None
@@ -550,8 +605,13 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         By default, missing parent directories along the path are created too. Fails if
         something already exists at the path; when the provider can tell, the error says
         whether it is a directory or a regular file."""
+        # A write tool fails safe: a relative value that may be, or contain, a file id is
+        # refused, never created (the polish round's review). The directory form in both
+        # "Paths must start with '/'" hints (it said "path_to_file" without roots).
+        if not path.startswith("/") and _may_be_a_file_id(path):
+            raise ValueError(MAY_BE_AN_ID.format(shown=_shown(path)))
         path = await _resolve_with_mcp_root(
-            path, ctx, form=DIRECTORY_FORM, is_id=_is_probable_file_id
+            path, ctx, form=DIRECTORY_FORM, no_roots_form=DIRECTORY_FORM
         )
         return await api_create_directory(path, create_parents=create_parents)
 

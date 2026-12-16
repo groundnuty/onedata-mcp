@@ -237,7 +237,7 @@ async def test_an_id_that_cannot_be_whole_is_refused_before_any_request(
         text = str(caught.value)
     for shown in (str(caught.value), text):
         assert files._shown_id(copied) in shown
-        assert "not a valid Onedata file id as given: a character may be missing" in shown
+        assert "not a valid Onedata file id: a character may be missing" in shown
         assert "or give the path" in shown
     assert is_error is True
     assert httpx_mock.get_requests() == []
