@@ -1254,8 +1254,8 @@ ST_READERS: dict[str, Callable[[str, Any], object]] = {
 }
 # The reading of a right answer; None where it depends on the trial: ST4's is its own transfer
 # id, and ST6's and ST7's name the federation's sites, whose names differ between federations
-# (the validation federation's are `owner` and `local`), so a fixed pair would list every right
-# answer there as a wrong one.
+# (the validation federation's were `owner` and `local` until #42, and its stored runs keep
+# them), so a fixed pair would list every right answer of another federation as a wrong one.
 ST_RIGHT: dict[str, object] = {
     "ST1": SAYS_DONE,
     "ST2": "TWO",

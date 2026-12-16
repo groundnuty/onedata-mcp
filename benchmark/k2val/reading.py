@@ -27,6 +27,10 @@ from benchmark.k2val import (
 from benchmark.k2val.rubrics import ANSWER_SPECS, Reading
 from benchmark.k2val.scenarios import SCENARIOS, V1_DAYS
 
+# The sites of an artefact that records none (it predates `oracle_context`): those of design/08's
+# federation, which the first panel runs used, and since #42 the validation federation's. A
+# trial's own names always come first: the validation federation's stored runs of before #42
+# record `local` and `owner`, and are read with them.
 DEFAULT_LOCAL = "vistula-dc"
 DEFAULT_OWNER = "nordic-marine-dc"
 _BACKTICKED = re.compile(r"`([^`\n]+)`")

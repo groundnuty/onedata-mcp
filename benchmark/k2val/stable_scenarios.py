@@ -5,7 +5,8 @@ result shape changes re-run "the tool's scenarios on the smoke pair at K=3". Eig
 are owed. Their tools were validated by the earlier benchmark (`benchmark/scenarios.py`, 18
 scenarios against another federation), so the scenarios that exercised each tool there are
 ported here, adapted to the validation federation (`benchmark/valfed/layout.toml`: two
-providers, data written at `owner`, the agent at `local`). `SMOKE` maps every owed change to its
+providers, data written at the owner, `nordic-marine-dc`, the agent at the local provider,
+`vistula-dc`; until #42 they were named `owner` and `local`). `SMOKE` maps every owed change to its
 scenarios: DIRECT ones, where the task requires the tool, and SUPPORTING ones (existing panel
 scenarios), where the tool is only the natural one or the oracle asks for its call.
 
