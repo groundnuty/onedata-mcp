@@ -140,9 +140,14 @@ AttributeNames = Annotated[
 # In list_files_recursively's answer (M-48): DeepSeek read a recursive listing that held only
 # files as the whole directory and answered "no subdirectories". The description says it lists
 # non-directory files; the answer now says so where the model reads it. It names no tool.
+# M-70: Gemma, with that note in the page, still answered "no subdirectories" from one page of
+# files; the note now says plainly that the listing cannot answer that question. A file under a
+# subdirectory shows that subdirectory in its path, so what the listing cannot show is that
+# there are none: an empty subdirectory leaves no trace, and no directory is an entry.
 FILES_ONLY_NOTE = (
     "Files only: subdirectories are walked for the files in them, but are not listed "
-    "themselves, so no directory appears in this listing."
+    "themselves, so no directory appears in this listing. This listing cannot show that a "
+    "directory has no subdirectories, because a directory, empty or not, never appears in it."
 )
 
 

@@ -407,8 +407,13 @@ LISTED = {"files": [{"path": "acq_0001.dat", "name": "acq_0001.dat", "type": "RE
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("body", "is_last"),
-    [(LISTED | {"isLast": True}, True), ({"files": [], "isLast": True}, True)],
-    ids=["a page of files", "an empty page"],
+    [
+        (LISTED | {"isLast": True}, True),
+        ({"files": [], "isLast": True}, True),
+        # M-70: Gemma answered from a first page that said more followed
+        (LISTED | {"isLast": False, "nextPageToken": "t1"}, False),
+    ],
+    ids=["a page of files", "an empty page", "a page that is not the last"],
 )
 async def test_the_recursive_listing_says_it_lists_files_only(
     monkeypatch: pytest.MonkeyPatch,
@@ -466,6 +471,20 @@ async def test_the_files_only_note_agrees_with_the_description_and_names_no_tool
     assert "non-directory files" in description  # what the note repeats where it is read
     assert "Files only" in note and "no directory appears" in note
     assert not any(t.name in note for t in tools)
+
+
+def test_the_files_only_note_says_the_listing_cannot_show_that_there_are_no_subdirectories() -> (
+    None
+):
+    """M-70: Gemma answered "no subdirectories" from one page of files with the note in it. The
+    note now says, in one sentence, that the listing cannot answer that: a directory, empty or
+    not, is never an entry (a file under one shows it only in its path). A result note only: the
+    tool's description, schema and annotations are unchanged (`make tools-manifest`)."""
+    assert files_module.FILES_ONLY_NOTE == (
+        "Files only: subdirectories are walked for the files in them, but are not listed "
+        "themselves, so no directory appears in this listing. This listing cannot show that a "
+        "directory has no subdirectories, because a directory, empty or not, never appears in it."
+    )
 
 
 # ---------------------------------------------------------------------------
