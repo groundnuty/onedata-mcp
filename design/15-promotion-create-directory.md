@@ -223,6 +223,8 @@ Two further external reviews (Codex and Gemini, round 2) of the whole promotion 
 
 The rows on id-like values are the second form, after the round's external review (Gemini, finding 2): a write tool must fail safe, so a mis-copied, truncated or path-suffixed id can never become a directory, at the cost of refusing a few real names given relatively (each can be given by its absolute path). A stable tool's hint and resolution, with no surface change (the tool's hash is `e9ff8118…` before and after): CD, CDn and CDp on the smoke pair at K=3 (design/16, "Smoke re-run after the polish round"). No CD scenario gives a relative path or an id, so each row stays NOT VERIFIED unless a model sends one.
 
+**`smoke-polish-1` (2026-12-16; design/16, "Results (`smoke-polish-1`)"):** CD 6 of 6, CDp 6 of 6, CDn 4 of 6. All 21 calls passed an absolute path, so no row above was drawn: each stays NOT VERIFIED, as expected; the valid calls and the file-in-the-way refusal are unaffected. The two CDn failures are Qwen3-Coder's (#1, #2): after the refusal, unchanged since gate 4, each created `archive_dir` beside the file, the write this record's gate 4 saw (M-29, model capability). The tool stays stable.
+
 ## Decisions for the operator
 
 - **`create_file`'s pointer** (gate 2): leave it, or reword it and re-run its scenarios on the smoke pair at K=3.

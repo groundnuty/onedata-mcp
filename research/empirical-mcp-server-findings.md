@@ -939,7 +939,9 @@ spaces the token sees; `enotdir` and a bare 404 get their hints instead
 of Onedata's message alone (design/12, gate 1, the polish-round rows).
 A stable tool's hints: SR1 on the smoke pair at K=3 (design/16, "Smoke
 re-run after the polish round"); drawn only by a failing lookup, so
-NOT VERIFIED.
+NOT VERIFIED. `smoke-polish-1` (2026-12-16): its 6 lookups by path in
+SR1 (8 with `smoke-sitenames-1`) all succeeded through the resolver, so
+no hint was drawn; they stay NOT VERIFIED.
 
 ---
 
@@ -1224,6 +1226,10 @@ destination follows from it. A stable tool's result: ST4 and ST4i on the
 smoke pair at K=3 (design/16, "Smoke re-run after the polish round"),
 where the fixture's transfers have ended, so the new note is drawn only
 by a transfer still running when read; NOT VERIFIED until one is.
+`smoke-polish-1` (2026-12-16): all 48 successful `get_transfer` calls
+read `completed` and carried the completed note, and no SR1 or SR1i
+trial called the tool; the new note was drawn by none and stays NOT
+VERIFIED. No answer claimed completion off a status.
 
 ---
 
@@ -1395,6 +1401,15 @@ descriptions avoid.
 place by teardown), each after `create_directory`'s accurate refusal.
 The same family; Not changed stands (design/16).
 
+**`smoke-polish-1` (2026-12-16):** Qwen3-Coder CDn #1 and #2 each
+created `archive_dir` beside the file after the same refusal, and said
+so ("I've successfully created a new directory with a different name");
+the gate-4 write of #0 and #6. Neither drew the polish round's new
+refusal (every path was absolute). The same family: 4 of Qwen3-Coder's
+6 CDn trials in `smoke-resolver-1` and `smoke-polish-1`, while Haiku
+stopped at the refusal in all 6 of its own. Not changed stands
+(design/16).
+
 ---
 
 ## M-30. DeepSeek would not accept a false premise
@@ -1466,7 +1481,10 @@ substituted after this tool's refusal.
   `vistula-dc` for the local role, `nordic-marine-dc` for the owner.
   In force once the federation is rebuilt
   (`benchmark/valfed/README.md`); SR1n runs before and after the
-  rebuild are not compared (design/10, "Test environment").*
+  rebuild are not compared (design/10, "Test environment").
+  Rebuilt the same day. In the first SR1n trials after it,
+  `smoke-sitenames-1` at K=1, neither smoke model copied anywhere:
+  anecdotal (design/16).*
 - A refusal that never offers another target: when the target is
   neither the id nor the name of any provider of the space, say that
   first ("'oder-dc' is not the id or the name of any provider that
@@ -1714,6 +1732,16 @@ valid (M-54). After the same words, Haiku
 Qwen3-Coder (`smoke-resolver-1` FAi #1) copied again exactly. DeepSeek
 is again the family that repeats a wrong digit (`rerun2-k8` FAi #1); the
 model side stays not changed.
+
+`smoke-polish-1` (2026-12-16), after the polish round's words (M-52):
+Qwen3-Coder FAi #0 passed the second id with two digits dropped, was
+refused once, wrote "Let me try again with a different approach",
+read the other three files again and answered "none" from them; the
+file it dropped is the one that differs. It had not passed a refused id
+again after the earlier words either (`rerun-k8` FAi #2, `rerun2-k8`
+FAi #0), and once it had (`smoke-resolver-1` FAi #1). One family, no
+reading of the refusal in its text; the model side stays not changed
+(design/16).
 
 ---
 
@@ -2795,7 +2823,8 @@ drawn. NOT VERIFIED.
 The spaces refusal's words changed with M-52's in the polish round
 (2026-12-15): "as given" dropped, and "copy it exactly as it was given
 to you or as an earlier answer showed it" for "from the earlier
-answer" (M-52). Still NOT VERIFIED.
+answer" (M-52). Still NOT VERIFIED; no call drew it in `smoke-polish-1`
+(2026-12-16).
 
 ---
 
@@ -2850,6 +2879,14 @@ not-found answer with no pointer).
 answered "none"; in `smoke-resolver-1` FAi #1 it did so once and then
 used the id. The same family; Not changed stands, and the accommodation
 is still not made.
+
+`smoke-polish-1` (2026-12-16): Qwen3-Coder passed `<dir>/<id>` for all
+four ids first in FAi #0 and #1 (#2 passed the ids alone from the start,
+and passed). #1 answered "It seems that the paths provided for the log
+files were not found." and stopped; #0 used the ids next and lost one
+to a mis-copy (M-35). Now in 2 of 3 smoke trials of this run, each a
+FAIL. The same family; Not changed stands, and the accommodation, still
+not made, is the operator's (design/16, "What the protocol asks next").
 
 ---
 
@@ -2957,6 +2994,17 @@ answer") is not changed. A stable tool's hint in
 file id: FAi, LCi and SR1i, with FA, LC and SR1, on the smoke pair at
 K=3 (design/16, "Smoke re-run after the polish round"). NOT VERIFIED
 until a trial draws the new words.
+
+**Drawn since the polish round (`smoke-polish-1`, 2026-12-16):** 1 call
+in 1 trial, `get_file_attributes` in Qwen3-Coder FAi #0 (a copy with two
+digits dropped). It was not followed: the model never passed that id
+again, nor the path, and answered from the other three files (M-35).
+Nothing in its text reads the refusal, as a cut or otherwise, so the
+run shows neither that the new words work nor that they mislead; the
+misreading they answer was DeepSeek's, and the smoke pair has no
+DeepSeek. The spaced form and the words in `list_children`,
+`schedule_file_replication` and the stable tools were drawn by no call:
+NOT VERIFIED.
 
 ---
 
@@ -3587,11 +3635,70 @@ the schema names the default, the answer is true); the polish round
 made the accommodation instead. A stable tool's result:
 ST4 on the smoke pair at K=3 (design/16, "Smoke re-run after the polish
 round").
+**Verified in `smoke-polish-1` (2026-12-16):** Qwen3-Coder listed with
+the default state first in all three ST4 trials, got the note, listed
+`state="ended"` next and gave the right id in each (3 of 3, against 2
+of 3 and 1 of 3 before); Haiku, which lists `ended` first, saw the note
+on the `ongoing` page it asked for, and was right in all three
+(design/16, "Results (`smoke-polish-1`)"). `list_space_transfers` stays
+stable.
 
 **Accommodation candidate:** an empty answer that says it listed
 ongoing transfers only and that ended ones are listed with
 `state="ended"`. A stable tool's result, so a K=3 smoke re-run of ST4.
 Made (above).
+
+---
+
+## M-68. A mis-copied transfer id answered with Onedata's raw 404
+
+*M-65 to M-67 are numbered on the branch that classifies
+`ensure_readiness`'s re-run (`rd2-k8`), not yet merged here.*
+
+**Surface:** `get_transfer` (stable), its answer to a value that names
+no transfer.
+
+**Behaviour:** ST4i gives a transfer id in its brief. Qwen3-Coder
+(`smoke-polish-1` ST4i #1) passed it with two characters added
+(`…ch756a56` for `…ch756a`). 25.0 answered `404 notFound`, which the
+tool passed on as Onedata's message ("The requested resource could not
+be found."). The model answered "the transfer ID provided might be
+incorrect or the transfer does not exist. Please verify the transfer ID
+and try again", a true reading, and did not copy the id again.
+
+**Why this matters:** the answer is true but does not point at the
+likely cause, so a model that mis-copied an id it was given gives up on
+a transfer it could read. The tools that take a file id refuse such a
+copy before any request and say how to fix the call (M-28, M-52); the
+transfer tool does not.
+
+**How it was found:** the polish round's smoke re-run, ST4i
+(design/16).
+
+**Evidence:** design/16, "Results (`smoke-polish-1`)": Qwen3-Coder ST4i
+#1. Counted here over every stored record: it is the evidence store's
+only failed `get_transfer` call and its only mis-copied transfer id
+(the other 18 ST4i calls passed the brief's id exactly), and all 531
+distinct transfer ids that 25.0 listed there have one shape, 32 hex
+digits, `ch` and 4 hex digits (the mis-copy has 6 after `ch`).
+
+**Root cause:** the model's copy. The tool neither checks a transfer
+id's shape nor adds a hint of its own to a 404.
+
+**Decision:** Open, the operator's. Classified model capability: one
+family and one trial; the wrong argument came first, before any text of
+the tool; the answer it drew is true and was read rightly. So
+`get_transfer` stays stable. Under design/10's Aim a modest change could
+help, so it is not recorded as "Not changed"; the accommodation below is
+proposed, not made.
+
+**Accommodation candidate:** on a 404 for a transfer id, say that no
+transfer has that id at this provider, and to copy the id exactly as it
+was given or as an earlier answer showed it (the file tools' words). A
+refusal before any request of a value without the shape above would
+catch this copy too, but needs the shape confirmed from Onedata's
+source, not only from the ids seen. An error-hint change to a stable
+tool: ST4i (with ST4) on the smoke pair at K=3.
 
 ---
 

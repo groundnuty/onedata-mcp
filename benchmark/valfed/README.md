@@ -38,8 +38,11 @@ would try to start it beside the old one, on the same port (`valfed.py` refuses 
 tool runs). Renaming means taking the federation down and bringing it up again. That is needed
 once to bring in the names of #42, and again whenever a key in `layout.toml` changes.
 
-**Status: not yet run.** The commands and their outcomes below follow the code (`valfed.py` and
-the core's `deploy/compose-federation`); the first rebuild confirms them.
+**Status: run once, 2026-12-16, at `0210d31`.** The commands and their outcomes below follow the
+code (`valfed.py` and the core's `deploy/compose-federation`). The first rebuild's log records the
+evidence store hashed and unchanged by `down`, both tokens minted and working at their providers
+and Onezone, the panel config written with the site names, the fixture check passed, and the
+four live suites passed (design/16, "`smoke-sitenames-1`").
 
 ### What is lost and what is kept
 

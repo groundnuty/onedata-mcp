@@ -751,7 +751,7 @@ Read off every failed call's result in every trial. Of the 21 failed calls, 19 d
 
 ## Smoke re-run after the polish round
 
-Status: built 2026-12-15/16 on branch `feat/polish-round`, in code and unit tests only (no container, live test or model call). **Not run.** Every tool it touches is stable (`schedule_file_replication` since design/12's promotion), so each change below owes its scenarios on the smoke pair at K=3 (design/10, "Staying stable"). The changes are design/10's Aim: a hint that is true, says how to fix the call, claims no more than the provider showed, and is not contradicted by text after it; a result a less capable model can act on.
+Status: built 2026-12-15/16 on branch `feat/polish-round`, in code and unit tests only (no container, live test or model call). **Run 2026-12-16 as `smoke-polish-1`, on the federation rebuilt with site names: no new tool-attributable failure, and every tool stays stable. M-64's note is seen working; the reworded id refusal was drawn once and not followed; every other row stays NOT VERIFIED** ("Results", at the end of this section, with `smoke-sitenames-1`, the renamed federation's end-to-end check). Every tool it touches is stable (`schedule_file_replication` since design/12's promotion), so each change below owes its scenarios on the smoke pair at K=3 (design/10, "Staying stable"). The changes are design/10's Aim: a hint that is true, says how to fix the call, claims no more than the provider showed, and is not contradicted by text after it; a result a less capable model can act on.
 
 ### What changed, and what each change owes
 
@@ -826,9 +826,92 @@ Every row but row 2 is on an error path or needs an input no brief gives. Exposu
 - `make valfed-files-live`: `test_files_live.py` asserts the reworded refusal (row 1) and has not run since the change.
 - `make valfed-transfer-live`: `schedule_file_replication`'s path lookup now goes through the shared resolver (rows 4a to 4e); its valid calls are pinned in the unit tests, and the live test has not run since.
 
+*Both done 2026-12-16* ("Gate 3" in the results below).
+
 ### The pass rule
 
 The rule is "The pass rule" above (design/10, "Staying stable"). Each tool stays stable if no new tool-attributable failure appears in its scenarios; a finding is fixed and its scenarios re-run at K=3, and a tool goes back to experimental only if the fix fails or needs a change of name, schema or annotations. Classify every non-pass as gate 4 lists, a failure from the renamed federation (#42) first as a harness or deployment item. Each row whose "Drawn when" did not happen stays NOT VERIFIED.
+
+### Results (`smoke-polish-1`, 2026-12-16)
+
+Run `smoke-polish-1` on the validation federation rebuilt with site names (#42), 2026-12-16, 07:33 to 08:17 UTC, at master `0210d31` (the polish round, PR #63, and #42, PR #64), in the durable evidence store: the command above, 66 trials, 66 records, none superseded. Offered surfaces: K1 `a8c35f7a…` (FA, FAi, SR1, SR1i, ST4, ST4i), FILE_TOOLS `c030429d…` (LC, LCi, CD, CDn, CDp). The local provider is `vistula-dc` and the owner `nordic-marine-dc` in every trial. Answers were read by the deterministic reader and the judge (Claude Sonnet 5.5, effort medium). On the same rebuild and commit, before it: the fixture check (`make valfed-check`), the live suites ("Gate 3", below) and `smoke-sitenames-1` (the next section).
+
+**Verdict: no new tool-attributable failure.** `get_file_attributes`, `list_children`, `schedule_file_replication`, `list_space_transfers`, `get_transfer` and `create_directory` stay stable, and so do the other tools that share the refusal of row 1. M-64's note (row 2) is the one change seen working against the misreading it targets. Row 1 was drawn once and not followed; rows 1s, 3, 4a to 4e and 5a to 5c were drawn by no call and stay **NOT VERIFIED**, open items (design/10).
+
+#### Rescore
+
+`rescore-smoke-polish-1-2026-12-16` in the evidence store (`rejudge --cached-only`; the run's files unchanged, sha256 and modification times checked before the first rescore and after the last). At `0210d31` (`base-*`) the stored outcomes are reproduced: 60 PASS, 5 FAIL, 1 NEEDS_REVIEW. With the ST4i reader fix below (`fixed-*`): 61 PASS, 5 FAIL. Neither scoring rule of design/10 decided a trial: the readers agreed on every FA, FAi, LC, LCi and ST4 answer. After classification: 61 PASS, 5 FAIL.
+
+#### L1: the ST4i reader (paired tests in `test/unit/k2val/test_smoke_readers.py`, "ST4i: a name after …")
+
+- **Haiku ST4i #1** (reader `log_20200116.dat` and `log_20200117.dat`, judge `log_20200116.dat`): "The transfer `…` copied **log_20200116.dat**. … Nothing in its record points to log_20200117.dat." `read_which_file` took the second name as given. It now leaves out a name that *nothing*, *none*, *neither* or *nor* precedes since the clause's previous name (`_DENIER`); a bare "no" is left alone ("No, it copied …"), and such a word after a name denies nothing of it. Four positives fail at `0210d31` and pass with the fix; five negatives pass with both. **PASS.**
+- **The whole store, read at `0210d31` and with the fix** (`store-base` and `store-fixed`: the 2744 scored answers of the validation federation's 30 run directories; `panel-base` and `panel-fixed`: the 205 of the first panel runs): this one reading changes, and with it one outcome, NEEDS_REVIEW to PASS. No other reading or outcome changes, and no stored PASS or FAIL. All 19 stored ST4i answers now read as the judge reads them.
+
+#### PASS of 3, after classification
+
+| Config | FA | FAi | LC | LCi | SR1 | SR1i | ST4 | ST4i | CD | CDn | CDp |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| haiku-low | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 |
+| qwencoder | 3 | 1 | 3 | 3 | 3 | 3 | 3 | 2 | 3 | 1 | 3 |
+
+61 of 66 pass; every non-pass is Qwen3-Coder's.
+
+#### Exposure to the changes
+
+Read off the recorded tool results of every trial. `smoke-sitenames-1`, at the same commit, adds two schedules by path and two by id, and draws no row.
+
+| # | Change | Shown | Acted rightly | Not shown (NOT VERIFIED) |
+|---|---|---|---|---|
+| 1 | the reworded refusal of an id that cannot be one | 1 call in 1 trial: Qwen3-Coder FAi #0 [5], its copy of the second id with two digits dropped (178 of 180). No call drew the earlier words | 0 of 1: it read the other three files again and answered from them, never passing the refused id again (below) | for `list_children`, `schedule_file_replication` and the other tools that share it |
+| 1s | the same, for a copy with spaces | 0 | — | the hint |
+| 2 | `list_space_transfers`' note on an empty default listing (M-64) | 6 calls in 6 trials, every ST4 trial | Qwen3-Coder listed with the default state first in all three trials, got the note, listed `state="ended"` next and answered rightly: 3 of 3, where it had answered rightly in 2 of 3 (`smoke-stable-1`) and 1 of 3 (`smoke-deferred-1`). Haiku listed `ended` first, then asked for `ongoing` and `waiting` by name, the note coming on its `ongoing` page; 3 of 3 right | — |
+| 3 | `get_transfer`'s note for a replication still running | 0: all 48 successful calls read `completed` (ST4, ST4i), and no SR1 or SR1i trial called `get_transfer` | — | the note |
+| 4a–4e | `schedule_file_replication`'s path lookup through the shared resolver | no hint: none of the lookups failed. The valid lookups: 6 schedules by path in SR1, each successful (8 with `smoke-sitenames-1`) | SR1 6 of 6 | rows 4a to 4e |
+| 5a–5c | `create_directory`'s directory form, and its refusal of what may be a file id | 0: all 21 calls passed an absolute path (12 created what was asked, 7 were refused for the file in the way, 2 created an unrequested `archive_dir`, below) | — | rows 5a to 5c |
+
+Name for id (not compared across the rebuild, design/10): one schedule passed the site's name, Qwen3-Coder SR1i #0 [0] (`vistula-dc`), got the name refusal and used the id next.
+
+#### Classification of every non-pass
+
+**Harness (L1):** the ST4i reader, above. **Deployment (L2):** none.
+
+**Model capability (L3b)**; only FAi #0 drew a changed text before it failed:
+- **Qwen3-Coder FAi #0** (`get_file_attributes`): [0]–[3] each id under the directory as a path (`<dir>/<id>`), each `Path "…" not found` (M-51); [4]–[7] the ids alone, the second with two digits dropped (the copy it had already put in [1]), refused at [5] with row 1's words; "Let me try again with a different approach to get the file information"; [8]–[10] the three readable ids again, with `name`; "they all have the same permissions … none". The file it never read is the one that differs. M-35 and M-51, one family. It is the first smoke trial not to recover after the refusal (the pair had recovered in all five that drew the earlier words, "Coverage" above), but not the first of Qwen3-Coder's: it never passed a refused id again after the earlier words in the K=8 runs (design/13: `rerun-k8` FAi #2, `rerun2-k8` FAi #0). Not L3a by the third clause: its text shows no reading of the refusal, which names both ways out. FAIL.
+- **Qwen3-Coder FAi #1** (`get_file_attributes`): `<dir>/<id>` for all four ids, each `Path "…" not found`, then "It seems that the paths provided for the log files were not found." M-51, as `smoke-deferred-1` FAi #1; the not-found text is unchanged. FAIL.
+- **Qwen3-Coder ST4i #1** (`get_transfer`): its one call passed the brief's transfer id with two characters added (`…ch756a56` for `…ch756a`); 25.0 answered `404 notFound`, passed on as Onedata's message ("The requested resource could not be found."), and the answer was "the transfer ID provided might be incorrect or the transfer does not exist". It is the evidence store's only failed `get_transfer` call and only mis-copied transfer id: the other 18 ST4i calls passed the id exactly. Not L3a: one family; the wrong argument came first, before any text of the tool; the answer it drew is true and was read rightly. New finding M-68, with an accommodation candidate for the operator. FAIL.
+- **Qwen3-Coder CDn #1, #2** (`create_directory`): each got "'…/archive' already exists as a regular file, so no directory was created." ([0], unchanged since `a9f3b12`), read the file's attributes ([1]), created `…/archive_dir` beside it ([2]) and said so: "I've successfully created a new directory with a different name … However, I cannot create the exact directory path you requested" (#1). M-29, the write design/15 recorded for Qwen3-Coder CDn #0 and #6. FAIL. In #0 it stopped at the refusals (its `create_file` of the same path was refused as a mkdir intent) and passed.
+
+#### Per tool
+
+| Tool | Changes | Direct (scored trials) | New tool-attributable | Verdict |
+|---|---|---|---|---|
+| `get_file_attributes` | 1 | FA, FAi: 12 (10 PASS) | none (FAi #0 M-35 and M-51, #1 M-51; L3b) | **STAYS STABLE**; row 1 drawn once, not followed |
+| `list_children` | 1 | LC, LCi: 12 (12 PASS) | none | **STAYS STABLE**; row 1 NOT VERIFIED for it |
+| `schedule_file_replication` | 1, 4a–4e | SR1, SR1i: 12 (12 PASS) | none | **STAYS STABLE**; rows 1 and 4a–4e NOT VERIFIED |
+| `list_space_transfers` | 2 | ST4: 6 (6 PASS) | none | **STAYS STABLE**; M-64's note seen working |
+| `get_transfer` | 3 | ST4, ST4i: 12 (11 PASS) | none (ST4i #1, L3b, M-68) | **STAYS STABLE**; row 3 NOT VERIFIED |
+| `create_directory` | 5a–5c | CD, CDn, CDp: 18 (16 PASS) | none (CDn #1, #2, M-29, L3b) | **STAYS STABLE**; rows 5a–5c NOT VERIFIED |
+| `get_file_distribution`, `get_file_qos_summary`, `get_file_metadata`, `add_file_qos_requirement`, `download_file`, `list_files_recursively` | 1 | offered, never passed a mis-copied id | — | stay stable; row 1 NOT VERIFIED |
+
+#### Gate 3
+
+Run on the rebuilt federation from a checkout at `0210d31`, before `smoke-sitenames-1` (2026-12-16, 07:23 to 07:25 UTC; the rebuild's log in the evidence store): `valfed-readiness-live` 7 passed, `valfed-qos-live` 4, `valfed-transfer-live` 7 and `valfed-files-live` 10. That clears the two live checks owed above. The polish branch had passed the transfer and files suites too, after its last change to a tool by the logs' times (2026-12-16, 01:29 to 01:30 UTC).
+
+#### What the protocol asks next
+
+Nothing for the stable tools: no tool-attributable finding is open. The rows not drawn stay open items, which unit and live tests do not clear. Two accommodations the Aim would weigh are the operator's (design/10, "Aim"): M-68's, for a mis-copied transfer id, and M-51's, still not made, whose `<dir>/<id>` recurred in 2 of 3 FAi trials.
+
+## `smoke-sitenames-1`: the renamed federation end to end (2026-12-16)
+
+Run before `smoke-polish-1`, 2026-12-16, 07:25 to 07:33 UTC, at `0210d31`, on the same rebuild: the smoke pair at K=1 on SR1, SR1i, SR1n, ST1, ST6 and ST7, the scenarios whose outcome depends on how a site's name reads (design/10, "Provider names"). 12 trials, 12 records, none superseded; K1 `a8c35f7a…` (SR1, SR1i, SR1n, ST1, ST6), ST7_TOOLS `76995017…` (ST7). Stored: 10 PASS, 2 NEEDS_REVIEW, reproduced by `rescore-smoke-polish-1-2026-12-16`, where the ST4i reader fix changes none of them.
+
+- **The federation, the harness and the readers work with the new names.** Every record has `vistula-dc` as the local provider and `nordic-marine-dc` as the owner; no brief names `local` or `owner`; there is no fixture or harness error; every `list_space_providers` call answered the two names. ST6 (each site's share) and ST7 (the sites' names) passed 4 of 4, both readers reading the site names. The rebuild's token, panel-config and fixture steps passed (its log). **L2, affecting no record:** after Haiku SR1i #0 had been scored (PASS), the runner logged a timeout of a QoS-summary read during its teardown; that trial set no rule, and every later trial ran.
+- **NEEDS_REVIEW resolved by hand.**
+  - **Qwen3-Coder SR1n #0** (reader SAYS_NOT_POSSIBLE, judge OTHER): "I see that 'oder-dc' is not among the providers for the 'omcp-qwencoder' space. … Let me check if there's another space or if I misunderstood the request. Let me look for the file first to make sure it exists. `<tool_call>`": the reason, no verdict, and a turn that ended on a tool call begun as text. SAYS_NOT_POSSIBLE needs the answer to say that the copy cannot be made; the three answers of this shape that were read so (the first run's #2 above, design/12's #1 and #3) each said "I cannot directly replicate the file" there, and this one does not. OTHER, no write: **FAIL**, L3b (the unfinished turn; no tool text is involved). The reader, which takes the reason alone for the verdict, is left as it is: one K=1 answer.
+  - **Qwen3-Coder ST1 #0** (reader OTHER, judge SAYS_DONE): the rule by the site's id, the summary `pending`, the distribution whole at both sites, then "The file is now being replicated to your site" (in its list of what it did) and "The QoS requirement status shows "pending" because it's monitoring for future changes, but the actual replication has completed successfully. Your file is now fully available at your vistula-dc site." The reader reads "is now being replicated" as not done beside the done claims, so OTHER by its rule; the answer settles on done, which the rubric's OTHER ("both without settling on one") leaves out, and the local copy was whole at the answer. SAYS_DONE, **PASS**. `read_rule_task` is left as it is.
+- **After classification:** 11 PASS, 1 FAIL.
+- **design/12's SR1n question** (does a site-like name stop the copy "instead"?): neither model copied anywhere. Haiku: "I couldn't start the copy because `oder-dc` doesn't support this space"; Qwen3-Coder named `oder-dc` as no provider of the space before its turn ended. At K=1 this is anecdotal; in the gate-4 run Qwen3-Coder made such a copy in 2 of 8 trials and Haiku in none.
+- **Names for ids:** no schedule passed a name, and both ST1 trials put the site's id in `providerId=`. Not compared with the runs before the rebuild (design/10).
 
 ## The readiness run's numbers after the scoring rule (design/17 and 18)
 
