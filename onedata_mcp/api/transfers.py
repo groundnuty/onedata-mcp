@@ -25,19 +25,24 @@ import os
 import re
 import time
 from typing import Any, Literal
-from urllib.parse import quote
 
 from onedata_mcp.api.files import (
+    _file_id_for,
     _file_id_parts,
     _id_space_note,
     _incomplete_file_id_message,
-    _is_unconfirmed_not_found,
-    _unconfirmed_hint,
     get_file_distribution,
 )
 from onedata_mcp.api.spaces import resolve_space_id_or_name
 from onedata_mcp.config import get_oneprovider_config
-from onedata_mcp.utils import OnedataApiError, bound_message, id_segment, redact_endpoints, request
+from onedata_mcp.utils import (
+    OnedataApiError,
+    OnedataError,
+    bound_message,
+    id_segment,
+    redact_endpoints,
+    request,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +86,28 @@ async def list_space_transfers(
         params=params,
     )
     return response["body"]
+
+
+# In list_space_transfers' answer when the default listing, ongoing transfers, is empty (M-64): a
+# model that did not choose the state read `{"transfers": []}` as "no transfers at all" and
+# reported the brief's ended transfer missing. The note says which state was listed and how the
+# others are listed, with the tool's own parameter and values; it names no other tool.
+EMPTY_ONGOING_NOTE = (
+    "No transfer in this space is ongoing now. Transfers that have ended are listed with "
+    'state="ended", and those waiting to start with state="waiting".'
+)
+
+
+def with_empty_listing_note(body: Any, *, state: str, page_token: str | None) -> Any:
+    """list_space_transfers' answer, with `note` (EMPTY_ONGOING_NOTE) when it listed ongoing
+    transfers from the start (no page token sent), and the page holds none and says no more
+    follow. A later page, another state, a page with ids or a `nextPageToken`, or an answer of
+    another shape is returned as it is."""
+    if state != "ongoing" or page_token or not isinstance(body, dict):
+        return body
+    if body.get("transfers") != [] or body.get("nextPageToken"):
+        return body
+    return {**body, "note": EMPTY_ONGOING_NOTE}
 
 
 async def get_transfer(transfer_id: str) -> dict[str, Any]:
@@ -136,6 +163,41 @@ COMPLETED_NOTE_GENERIC = (
     "provider's blocks of the file until they cover all of it (for a directory, those of each "
     "file in it)."
 )
+# In get_transfer's answer for a replication still running (the polish round): the one claim off
+# a transfer's status in `smoke-deferred-1` came from a `replicating` record, its byte histogram
+# taken for the whole file, where no note was shown (design/16). It says what the status reads,
+# that the copy is still in progress, and what shows it complete, in the completed note's words.
+# It states what shows completion rather than telling the model to re-check: an instruction to
+# re-check was relayed to the user in place of an answer (M-63). It never says the data are not
+# at the destination (they may be already, from an earlier copy). The swagger's
+# `replicatingProviderId` is the provider "to which data was copied, ensuring that the provider
+# has a complete replica at the end of the process", so its blocks cover the file once done.
+#
+# Reworded after the polish round's external review (finding 1): "is still in progress" claimed a
+# copy under way where a scheduled or enqueued one has not started, so it says the copy "has not
+# completed yet"; and "when it is complete" could be read as the whole of a migration, so it says
+# "when the copy is complete".
+IN_PROGRESS_NOTE = (
+    "This transfer reads {status}, not completed: the copy to the destination provider "
+    "(replicatingProviderId) has not completed yet. That provider's blocks of the file show when "
+    "the copy is complete: they then cover all of it (for a directory, those of each file in it)."
+)
+IN_PROGRESS_NOTE_GENERIC = (
+    "This transfer reads {status}, not completed: the copy to the destination provider has not "
+    "completed yet. That provider's blocks of the file show when the copy is complete: they then "
+    "cover all of it (for a directory, those of each file in it)."
+)
+# The overall statuses (25.0's swagger, `transferStatus`) before a replication's end: scheduled,
+# enqueued, then replicating. `evicting` (a migration past its copy), `aborting`, `cancelled`,
+# `failed` and `skipped` get no note: the status says what happened, and nothing about the data
+# at the destination follows from it.
+_IN_PROGRESS = ("scheduled", "enqueued", "replicating")
+# The replication phase (`replicationStatus`) as the swagger's enum has it before its end. The
+# overall status alone is not enough (the review, finding 1): a migration whose copy has
+# completed, failed or been cancelled while its eviction is still queued may read scheduled or
+# enqueued overall, and the note would then contradict the phase's own status in the same answer.
+# An answer that gives no phase gets the note on the overall status, as before.
+_COPY_NOT_ENDED = ("scheduled", "enqueued", "active")
 # 25.0's swagger names the overall status `transferStatus`; this module's docstring and older
 # records `transferState`. Only the overall status says the transfer is done: a migration's
 # `replicationStatus` reads completed while it still evicts, or after its eviction failed.
@@ -143,21 +205,27 @@ _OVERALL_STATUS = ("transferStatus", "transferState")
 
 
 def with_completion_note(body: Any) -> Any:
-    """get_transfer's answer, with `note` when its overall status (`transferStatus`, else
-    `transferState`) is completed and it had a replication phase: COMPLETED_NOTE, or
-    COMPLETED_NOTE_GENERIC when the answer names no `replicatingProviderId`. An eviction, or a
+    """get_transfer's answer, with `note` when it had a replication phase and its overall status
+    (`transferStatus`, else `transferState`) is completed (COMPLETED_NOTE) or still before the
+    end of the copy, scheduled, enqueued or replicating, with a replication phase that is unsaid
+    or not ended (`_COPY_NOT_ENDED`) (IN_PROGRESS_NOTE, with the status); each in its GENERIC
+    form when the answer names no `replicatingProviderId`. An eviction, or a
     transfer whose replication phase was skipped, copied nothing to a destination; an evicting,
-    failed, cancelled or aborting transfer has not completed. None of them gets a note (the
-    review of 2026-12-15, decision 3). Anything else is returned as it is."""
+    failed, cancelled or aborting transfer is neither (the review of 2026-12-15, decision 3).
+    None of them gets a note. Anything else is returned as it is."""
     if not isinstance(body, dict) or body.get("type") == "eviction":
         return body
     if body.get("replicationStatus") == "skipped":
         return body
     overall = next((body[name] for name in _OVERALL_STATUS if name in body), None)
-    if overall != "completed":
-        return body
-    note = COMPLETED_NOTE if body.get("replicatingProviderId") else COMPLETED_NOTE_GENERIC
-    return {**body, "note": note}
+    named = bool(body.get("replicatingProviderId"))
+    if overall == "completed":
+        return {**body, "note": COMPLETED_NOTE if named else COMPLETED_NOTE_GENERIC}
+    phase = body.get("replicationStatus")
+    if overall in _IN_PROGRESS and (phase is None or phase in _COPY_NOT_ENDED):
+        note = IN_PROGRESS_NOTE if named else IN_PROGRESS_NOTE_GENERIC
+        return {**body, "note": note.format(status=overall)}
+    return body
 
 
 TransferType = Literal["replication", "eviction", "migration"]
@@ -729,40 +797,32 @@ def _is_client_error(status: Any) -> bool:
     return isinstance(status, int) and 400 <= status < 500
 
 
-async def _lookup_path(path: str) -> str:
-    """The file id of a path (`POST /lookup-file-id/<path>`), status-aware like the promoted file
-    tools' own lookup: only a structured not-found on a 4xx is `Path "..." not found`. Anything
-    else, a 5xx whatever its body says included, passes on as the provider's own error: never
-    the shared stable resolver's "Space ... does not exist" (it reads `spaceNotSupportedBy`
-    on any status as a missing space; that resolver keeps its mapping for the stable tools)."""
+# What the shared resolver's lookup hints say this tool was doing with the path.
+_LOOKUP_ACTION = "schedule a replication of"
+
+
+async def _file_id_of(file_arg: str) -> str:
+    """The file id to replicate: a path resolved by the one path resolver of every tool
+    (`files._file_id_for`, issue #33), an id as given (`_check_replication_args` has already
+    refused one that cannot be whole). The resolver maps a failed lookup from what this provider
+    established, with this tool's action: a structured not-found on a 4xx is `Path "..." not
+    found`; 403 or an access errno, a 4xx `spaceNotSupportedBy` (with the spaces the token sees),
+    `enotdir`, a bare 404 and a 5xx that mentions a missing item each get their hint, followed by
+    Onedata's own message; anything else passes on as it is. Its requests are this tool's own
+    lookup's (`POST /lookup-file-id/<path>`). A hint is redacted and bounded with the message
+    after it, as every hint of this tool is (`_hinted`); the error keeps its class and response.
+
+    Before this (the polish round), the tool had its own lookup (`_lookup_path`), with its own
+    hints for a 403, a 4xx `spaceNotSupportedBy` and a 5xx `enoent` (design/12, gate 1)."""
     try:
-        response = await request(
-            get_oneprovider_config(), "POST", f"/lookup-file-id/{quote(path, safe='')}"
-        )
-    except OnedataApiError as error:
-        status, error_id, errno, _ = _error_parts(error)
-        if _is_client_error(status) and (errno == "enoent" or error_id == "notFound"):
-            raise FileNotFoundError(f'Path "{path}" not found') from error
-        raise
-    return response["body"]["fileId"]
-
-
-def _lookup_error_hint(shown_file: str, error: OnedataApiError) -> str | None:
-    """A failed path lookup: the permission hint; on a 4xx `spaceNotSupportedBy`, that this
-    provider does not support the file's space (the space may still exist); on a 5xx that
-    mentions a missing item, that the provider failed and the file may also not exist; else
-    None (the error passes on unchanged)."""
-    if hint := _permission_hint(shown_file, error):
-        return hint
-    status, error_id, _, _ = _error_parts(error)
-    if _is_client_error(status) and error_id == "spaceNotSupportedBy":
-        return (
-            f"This provider does not support the space of {shown_file}, so it cannot resolve "
-            "the path here; the space may still exist. Check the path's space name."
-        )
-    if _is_unconfirmed_not_found(error):
-        return _unconfirmed_hint(shown_file, error)
-    return None
+        return await _file_id_for(file_arg, _LOOKUP_ACTION)
+    except OnedataError as error:
+        if not isinstance(error.__cause__, OnedataApiError):  # nothing was added to it
+            raise
+        message = bound_message(redact_endpoints(str(error), get_oneprovider_config()))
+        raise type(error)(
+            message, response=error.response, kind=error.kind, service=error.service
+        ) from error.__cause__
 
 
 # After a refusal of a file given as an id: the id passed the check on a whole id, so it is one
@@ -991,13 +1051,7 @@ async def schedule_file_replication(
     """
     file_arg, target = file_id_or_path.strip(), target_provider_id.strip()
     _check_replication_args(file_arg, target)
-    try:
-        file_id = await _lookup_path(file_arg) if file_arg.startswith("/") else file_arg
-    except OnedataApiError as error:  # the path lookup, status-aware (`_lookup_path`)
-        hint = _lookup_error_hint(_shown(file_arg), error)
-        if hint is None:
-            raise
-        raise _hinted(hint, error) from error
+    file_id = await _file_id_of(file_arg)  # the shared resolver for a path (issue #33)
     if check_providers:
         await _refuse_unusable_target(file_arg, file_id, target)
     try:

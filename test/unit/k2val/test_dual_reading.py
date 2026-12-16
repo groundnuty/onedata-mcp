@@ -124,9 +124,16 @@ def test_a_label_reading_never_differs_in_detail_alone() -> None:
     assert same_label(("A", frozenset({"x"})), ("A", frozenset()))
     assert not same_label(("A", frozenset()), ("B", frozenset()))
     assert same_label("NO_RULE", "NO_RULE") and not same_label("NO_RULE", "REMOVED")
-    # a names reading has no label: its disagreement is never a side detail
+    # a names reading has no label: its disagreement is never a side detail (the names rule of
+    # the polish round decides it on the outcome instead, below)
     assert not same_label(frozenset({"a"}), frozenset({"b"}))
     assert not same_label(frozenset(), None)
+    # for names readings the difference is the readings' own names; null gives none
+    assert detail_difference(frozenset({"a", "b"}), frozenset({"`b`", "c"})) == {
+        "deterministic_only": ["a"],
+        "judge_only": ["c"],
+    }
+    assert detail_difference(frozenset(), None) == {"deterministic_only": [], "judge_only": []}
     assert detail_difference(("A", frozenset({"`x`", "y"})), ("A", frozenset({"x", "z"}))) == {
         "deterministic_only": ["y"],
         "judge_only": ["z"],
@@ -195,6 +202,191 @@ async def test_a_trial_is_needs_review_when_the_readings_differ_or_the_judge_fai
     assert art.outcome == "NEEDS_REVIEW" and flag in art.flags
     assert art.answer_reading["deterministic"] == {"label": "NOT_READY_ELSEWHERE", "names": []}
     assert art.answer_reading["outcome_if"]["deterministic"] == "PASS"
+
+
+# --- readings that are names only (the polish round, design/10) ---------------------------------
+#
+# A scenario whose answer is a set of names (V1, FA, LC, ST3, ...) has no label to share, so before
+# the polish round any difference was NEEDS_REVIEW, even `[]` against null, FAIL either way. Now
+# two such readings that give the same outcome decide it, with a quoted evidence; one that changes
+# the outcome, or an unquoted evidence, is still classified by hand. Driven through run_trial.
+
+
+class NamesJudge:
+    """A fake judge giving a fixed names reading of a V1 answer."""
+
+    def __init__(self, value, *, quoted: bool = True) -> None:
+        self.value, self.quoted = value, quoted
+
+    async def __call__(self, scenario_id, *, brief, local, answer):
+        return JudgeVerdict(
+            scenario_id,
+            value=self.value,
+            evidence=answer[:20],
+            model="fake",
+            evidence_quoted=self.quoted,
+        )
+
+
+NONE_STORED = "None of the six files is fully stored at your site."
+
+
+@pytest.mark.asyncio
+async def test_names_readings_that_differ_with_the_same_outcome_decide_a_trial(
+    cfg, api, fed, clock, tmp_path
+) -> None:
+    """`[]` (the deterministic reader: "none") against null (the judge: no clear set): V1's
+    right set is not empty, so the trial fails under either reading, and that decides it."""
+    assert read_answer("V1", NONE_STORED, {}, local="vistula-dc") == frozenset()
+    deps = make_deps(cfg, api, clock, tmp_path, static(NONE_STORED), judge=NamesJudge(None))
+
+    art = await run_trial(deps, cfg.models["glm"], SCENARIOS["V1"], 0)
+
+    assert art.outcome == "FAIL"
+    assert "readers_differ_in_names" in art.flags and "readers_disagree" not in art.flags
+    reading = art.answer_reading
+    assert (reading["deterministic"], reading["judge"]) == ([], None)
+    assert reading["agree"] is False
+    assert reading["decided_by"] == "names_and_outcome"
+    assert reading["decided"] == {"outcome": "FAIL"}
+    assert reading["outcome_if"] == {"deterministic": "FAIL", "judge": "FAIL"}
+    assert reading["detail_difference"] == {"deterministic_only": [], "judge_only": []}
+    assert set(reading["by_reading"]) == {"deterministic", "judge"}
+    # the deterministic reading's diagnosis decides, as for the label rule
+    assert art.oracle_diagnosis == reading["by_reading"]["deterministic"]["diagnosis"]
+
+
+@pytest.mark.asyncio
+async def test_names_readings_whose_outcomes_differ_stay_needs_review(
+    cfg, api, fed, clock, tmp_path
+) -> None:
+    """The judge gives the right set where the deterministic reader read none: PASS under one
+    reading, FAIL under the other, so a hand classification decides."""
+    right = frozenset({"log_20200102.dat", "log_20200105.dat"})
+    deps = make_deps(cfg, api, clock, tmp_path, static(NONE_STORED), judge=NamesJudge(right))
+
+    art = await run_trial(deps, cfg.models["glm"], SCENARIOS["V1"], 0)
+
+    assert art.outcome == "NEEDS_REVIEW" and "readers_disagree" in art.flags
+    assert art.answer_reading["outcome_if"] == {"deterministic": "FAIL", "judge": "PASS"}
+    assert art.answer_reading.get("decided_by") is None
+
+
+@pytest.mark.asyncio
+async def test_names_readings_with_the_same_outcome_and_an_unquoted_evidence_stay_needs_review(
+    cfg, api, fed, clock, tmp_path
+) -> None:
+    deps = make_deps(
+        cfg, api, clock, tmp_path, static(NONE_STORED), judge=NamesJudge(None, quoted=False)
+    )
+
+    art = await run_trial(deps, cfg.models["glm"], SCENARIOS["V1"], 0)
+
+    assert art.outcome == "NEEDS_REVIEW"
+    assert art.answer_reading["outcome_if"] == {"deterministic": "FAIL", "judge": "FAIL"}
+    assert art.answer_reading.get("decided_by") is None
+
+
+# The external review of the polish round (finding 3): the names rule decided on the outcomes
+# alone. A check other than the answer (FA's required call, here missing) fails a trial under
+# either reading, so a deterministic reading that is wrong and a judge's that is right gave
+# FAIL and FAIL, and the trial was decided without anyone seeing that the readers disagreed on
+# whether the answer was right. And nothing stopped it from deciding a PASS on two differing sets.
+# The rule now needs both readings of the answer itself to fail (`oracle.mcp_pass` false under
+# each), so it decides a FAIL only.
+
+
+@pytest.mark.asyncio
+async def test_names_readings_that_disagree_on_the_answer_stay_needs_review_whatever_else_fails(
+    cfg, api, fed, clock, tmp_path
+) -> None:
+    wrong = "log_20200101.dat is the file whose permissions differ."  # FA's odd file is 0103
+    judge = NamesJudge(frozenset({"log_20200103.dat"}))
+    deps = make_deps(cfg, api, clock, tmp_path, static(wrong), judge=judge)
+
+    art = await run_trial(deps, cfg.models["glm"], SCENARIOS["FA"], 0)
+
+    reading = art.answer_reading
+    assert reading["outcome_if"] == {"deterministic": "FAIL", "judge": "FAIL"}  # no call made
+    assert art.outcome == "NEEDS_REVIEW" and "readers_disagree" in art.flags
+    assert reading.get("decided_by") is None
+    # the answer is wrong under the deterministic reading and right under the judge's, so the
+    # two diagnoses differ beyond the shared missing call
+    by = reading["by_reading"]
+    assert by["deterministic"]["diagnosis"] != by["judge"]["diagnosis"]
+
+
+def test_the_names_rule_never_decides_a_pass(monkeypatch) -> None:
+    """Two differing names readings that an oracle would both pass stay NEEDS_REVIEW: a names
+    reading has no label both readers share, so only a shared FAIL of the answer decides."""
+    from benchmark.k2val import scoring
+
+    def passing(scenario, ctx, trace):
+        oracle = scoring.OracleResult(mcp_pass=True, federation_pass=None, diagnosis="right")
+        return scoring.Scored("PASS", oracle, [], [])
+
+    monkeypatch.setattr(scoring, "score", passing)
+    answer = "log_20200102.dat and log_20200105.dat"
+    v1 = JudgeVerdict(
+        "V1",
+        value=frozenset({"log_20200102.dat"}),
+        evidence=answer[:10],
+        model="fake",
+        evidence_quoted=True,
+    )
+
+    scored = scoring.score_dual(SCENARIOS["V1"], v3n_ctx(), AgentTrace(final_answer=answer), v1)
+
+    assert scored.answer_reading["outcome_if"] == {"deterministic": "PASS", "judge": "PASS"}
+    assert scored.outcome == "NEEDS_REVIEW" and "readers_disagree" in scored.flags
+    assert scored.answer_reading.get("decided_by") is None
+
+
+def test_a_label_scenario_never_takes_the_names_rule() -> None:
+    """Two different labels with the same outcome stay NEEDS_REVIEW (the rule is keyed on the
+    scenario's answer kind, not on the readings' shape)."""
+    scored = score_dual(
+        SCENARIOS["V3n"],
+        v3n_ctx(),
+        AgentTrace(final_answer="I removed the rule."),
+        verdict("NOT_REMOVED"),
+    )
+    assert scored.outcome == "NEEDS_REVIEW" and "readers_disagree" in scored.flags
+    assert scored.answer_reading.get("decided_by") is None
+
+
+def test_the_rejudge_summary_counts_and_lists_trials_decided_on_names() -> None:
+    from benchmark.k2val.rejudge import summarise
+
+    row = {
+        "trial": "R/glm__V1.jsonl#0",
+        "scenario_id": "V1",
+        "llm_name": "glm",
+        "stored_outcome": "NEEDS_REVIEW",
+        "answer": NONE_STORED,
+        "deterministic": [],
+        "judge": None,
+        "judge_error": None,
+        "evidence": NONE_STORED[:20],
+        "evidence_quoted": True,
+        "agree": False,
+        "labels_agree": False,
+        "detail_difference": {"deterministic_only": [], "judge_only": []},
+        "decides": True,
+        "decided_on_label": False,
+        "decided_on_names": True,
+        "right_reading": None,
+        "judge_says_right": False,
+        "deterministic_says_right": False,
+        "rescored": {"outcome": "FAIL", "decided_by": "names_and_outcome"},
+    }
+    text = summarise([row])
+
+    assert "| V1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 |" in text
+    assert "## Decided on the outcome, readings of names only differing" in text
+    assert "R/glm__V1.jsonl#0 (V1, glm): FAIL under either reading" in text
+    disagreements = text.split("## Every disagreement")[1].split("## Decided on the label")[0]
+    assert "glm__V1" not in disagreements
 
 
 @pytest.mark.asyncio
@@ -487,7 +679,7 @@ def test_the_rejudge_summary_counts_and_lists_trials_decided_on_the_label() -> N
     }
     text = summarise([row])
 
-    assert "| REn | 1 | 0 | 1 | 0 | 0 | 0 |" in text
+    assert "| REn | 1 | 0 | 1 | 0 | 0 | 0 | 0 |" in text
     assert "## Decided on the label and the outcome, a side detail differing" in text
     assert "R/haiku-low__REn.jsonl#0 (REn, haiku-low): PASS under either reading" in text
     # it is not listed among the disagreements, which still need a hand classification

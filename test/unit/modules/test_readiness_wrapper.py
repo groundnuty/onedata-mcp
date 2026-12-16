@@ -317,10 +317,28 @@ async def test_check_readiness_through_the_mcp_client(
     }
 
 
+class _Clock:
+    """A fake monotonic clock that moves only when the tool sleeps, so `waited_s` is the time
+    the tool waited and never the host's own delay: on a loaded host the real clock gave 1
+    instead of 0 (#18)."""
+
+    def __init__(self) -> None:
+        self.start = self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    async def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
 @pytest.mark.asyncio
 async def test_ensure_readiness_through_the_mcp_client(
-    readiness_mcp: FastMCP, httpx_mock: HTTPXMock
+    readiness_mcp: FastMCP, httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    clock = _Clock()
+    monkeypatch.setattr(api, "_monotonic", clock)
+    monkeypatch.setattr(api, "_sleep", clock.sleep)
     _mock_one_ready_file(httpx_mock)
     httpx_mock.add_response(  # looked at before placing (M-45): nothing there yet
         method="GET",
@@ -374,6 +392,7 @@ async def test_ensure_readiness_through_the_mcp_client(
     }
     posted = [r for r in httpx_mock.get_requests() if r.url.path.endswith("/qos_requirements")]
     assert len(posted) == 1
+    assert clock.now == clock.start  # ready at once: the tool never slept
 
 
 def _mock_one_remote_file(httpx_mock: HTTPXMock) -> None:

@@ -279,6 +279,62 @@ async def test_a_path_only_tool_resolves_a_relative_path_under_the_root_as_it_di
     assert _sent(httpx_mock) == expected
 
 
+# --- schedule_file_replication: its valid calls send what they sent (the polish round) ----------
+#
+# Pinned before its own lookup (`transfers._lookup_path`) moved onto the shared resolver (#33's
+# follow-up). A path is looked up, the space's providers read for the target check, the transfer
+# posted, and the target's blocks read once (the report's wait set to 0); an id skips the lookup.
+# It takes no MCP root: a relative path is refused, as before.
+
+TARGET = "pLocal0123456789abcdef"
+REPLICATION_AFTER_LOOKUP = [
+    ("GET", "/spaces/s0"),
+    ("POST", "/transfers"),
+    ("GET", "/data/FID/distribution"),
+]
+
+
+def _ok_with_transfers(request: httpx.Request) -> httpx.Response:
+    if request.method == "POST" and request.url.path == f"{API}/transfers":
+        return httpx.Response(201, json={"transferId": "t1"})
+    return _ok(request)
+
+
+@pytest.fixture
+def replication_server(monkeypatch: pytest.MonkeyPatch) -> FastMCP:
+    from onedata_mcp.modules import transfers as transfers_module
+
+    monkeypatch.setenv("ONEDATA_MCP_REPLICATION_WAIT_S", "0")  # one read of the target, no wait
+    mcp = FastMCP(name="onedata-mcp-test")
+    transfers_module.register_module(mcp)
+    return mcp
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("/Alpha/a.dat", [LOOKUP, *REPLICATION_AFTER_LOOKUP]),
+        (FID, REPLICATION_AFTER_LOOKUP),
+    ],
+    ids=["a whole path", "a whole id"],
+)
+async def test_a_replication_sends_what_it_sent(
+    replication_server: FastMCP, httpx_mock: HTTPXMock, value: str, expected: list
+) -> None:
+    httpx_mock.add_callback(_ok_with_transfers, is_reusable=True)
+
+    await _call(
+        replication_server,
+        "schedule_file_replication",
+        {"file_id_or_path": value, "target_provider_id": TARGET},
+    )
+
+    assert _sent(httpx_mock) == expected
+    posted = [r for r in httpx_mock.get_requests() if r.url.path == f"{API}/transfers"]
+    assert json.loads(posted[0].content)["fileId"] == FID  # the resolved id, for a path too
+
+
 # --- the hints of the one resolver, in every stable tool that resolves a path (issue #33) -------
 #
 # Before #33 these tools shared a resolver that read `spaceNotSupportedBy` (on any status) as
@@ -595,7 +651,7 @@ async def test_a_mis_copied_id_is_refused_before_any_request(
 
     text = await _error_text(server, tool, arguments(DAMAGED[damage]), roots=roots)
 
-    assert "is not a valid Onedata file id as given: a character may be missing, extra or" in text
+    assert "is not a valid Onedata file id: a character may be missing, extra or" in text
     assert "or give the path, /<space_name>/<path>." in text
     assert httpx_mock.get_requests() == []
 
@@ -615,6 +671,129 @@ async def test_a_relative_path_with_an_empty_list_of_roots_says_paths_start_with
         "file id."
     )
     assert httpx_mock.get_requests() == []
+
+
+# --- create_directory: the directory form, and the id's shape (the polish round) ----------------
+#
+# It said "/<space_name>/<path_to_file>" to a client that offers no roots, and took any value of
+# 20 or more letters and digits for an id (design/15): a long directory name under a root was
+# refused as a relative path, and a copied id in quotes or backticks was looked up under the root
+# and made a directory name. It now decides as every tool does (`_starts_as_file_id`).
+
+DIRECTORY = "/<space_name>/<path_to_directory>"
+
+
+@pytest.mark.asyncio
+async def test_create_directory_names_the_directory_form_to_a_client_with_no_roots(
+    server: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    text = await _error_text(server, "create_directory", {"path": "reports/2020"})
+
+    assert text == f"Paths must start with '/': use {DIRECTORY} (got 'reports/2020')."
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+async def test_list_children_keeps_the_file_form_for_a_client_with_no_roots(
+    server: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    """Not changed by the polish round (a stable tool's hint, out of its scope): the file form
+    without roots, the directory form with no session."""
+    text = await _error_text(server, "list_children", {"parent_id_or_path": "Alpha/d"})
+
+    assert text == f"Paths must start with '/': use {FILE} (got 'Alpha/d')."
+    assert httpx_mock.get_requests() == []
+
+
+# The external review of the polish round (finding 2): create_directory is a WRITE tool, so a
+# relative value that is taken for a name under the root is CREATED. Deciding ids by their shape
+# alone let a copied id with a non-hex typo, a truncated id, a hyphen or brackets in it, or an id
+# with a `/` after it become a directory. It now fails safe: a relative value that may be, or
+# contain, a file id is refused, and the refusal says how to make such a name anyway (its
+# absolute path, which is never checked this way).
+
+TYPO = FID[:50] + ("O" if FID[50] != "O" else "l") + FID[51:]
+MAY_BE_AN_ID = {
+    # the review's examples
+    "a non-hex typo": TYPO,
+    "a truncated id (26 hex digits)": "000000000052D11F6775696423",
+    "an id and a slash": f"{FID}/",
+    "an id with a child": f"{FID}/archive",
+    "a hyphen inside": FID[:40] + "-" + FID[40:],
+    "angle brackets": f"<{FID}>",
+    "parentheses": f"({FID})",
+    "square brackets": f"[{FID}]",
+    "backticks": f"`{FID}`",
+    "quotes": f"'{FID}'",
+    "a full stop after it": f"{FID}.",
+    "bare": FID,
+    "a payload marker and a typo": "0000x00000" + FID[10:],
+    # the old rule: 20 or more letters and digits
+    "a long plain name": "quarterlyreportsarchive2020",
+    "an MD5 name": "d41d8cd98f00b204e9800998ecf8427e",
+}
+REFUSAL = (
+    "Nothing was created: {shown} may be, or contain, a file id rather than a directory name. "
+    f"To create a directory with that name, give its absolute path, {DIRECTORY}."
+)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("roots", [None, [ROOT]], ids=["no roots offered", "a root mounted"])
+@pytest.mark.parametrize("case", list(MAY_BE_AN_ID))
+async def test_create_directory_refuses_what_may_be_an_id_and_creates_nothing(
+    server: FastMCP, httpx_mock: HTTPXMock, case: str, roots: Any
+) -> None:
+    httpx_mock.add_callback(_ok, is_reusable=True, is_optional=True)
+    value = MAY_BE_AN_ID[case]
+
+    text = await _error_text(server, "create_directory", {"path": value}, roots=roots)
+
+    assert text == REFUSAL.format(shown=_shown(value))
+    assert httpx_mock.get_requests() == []  # no lookup, no creation
+
+
+NAMES = {
+    "a name with an extension, zeros": "00000000000000000000.log",
+    "a name with an extension, hyphens": "0000-0000-0000-0001.csv",
+    "a UUID": "123e4567-e89b-12d3-a456-426614174000",
+    "a short name": "archive",
+    "a path under the root": "reports/2020",
+    "hex with an extension": "d41d8cd98f00b204e9800998ecf8427e.tar",
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", list(NAMES))
+async def test_create_directory_still_creates_an_ordinary_name_under_the_root(
+    server: FastMCP, httpx_mock: HTTPXMock, case: str
+) -> None:
+    httpx_mock.add_callback(_ok, is_reusable=True)
+    name = NAMES[case]
+
+    await _call(server, "create_directory", {"path": name}, roots=[ROOT])
+
+    assert _sent(httpx_mock) == [
+        ("POST", "/lookup-file-id/%2FAlpha"),
+        ("PUT", f"/data/FID/path/{quote(name)}?type=DIR&create_parents=true"),
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "name", ["quarterlyreportsarchive2020", "d41d8cd98f00b204e9800998ecf8427e", FID]
+)
+async def test_an_absolute_path_is_the_way_out_and_is_never_checked_this_way(
+    server: FastMCP, httpx_mock: HTTPXMock, name: str
+) -> None:
+    httpx_mock.add_callback(_ok, is_reusable=True)
+
+    await _call(server, "create_directory", {"path": f"/Alpha/{name}"}, roots=[ROOT])
+
+    assert _sent(httpx_mock) == [
+        ("POST", "/lookup-file-id/%2FAlpha"),
+        ("PUT", f"/data/FID/path/{name}?type=DIR&create_parents=true".replace(FID, "FID")),
+    ]
 
 
 ID_FOR_A_PATH = {
@@ -769,7 +948,7 @@ async def test_a_copied_id_with_a_space_in_it_is_told_to_remove_the_spaces(
 
     text = await _error_text(server, tool, arguments(FID[:11] + " " + FID[11:]))
 
-    assert "is not a valid Onedata file id as given; remove the spaces: an Onedata file id" in text
+    assert "is not a valid Onedata file id; remove the spaces: an Onedata file id" in text
     assert httpx_mock.get_requests() == []
 
 
@@ -1206,9 +1385,9 @@ async def test_create_parents_false_under_the_root_looks_up_the_parent(
 BARE_VALUES = {
     "a bare name": (
         "a.dat",
-        "'a.dat' is not a valid Onedata file id as given: a character may be missing, extra or "
-        "changed. Copy the id exactly from the earlier answer, or give the path, "
-        "/<space_name>/<path>.",
+        "'a.dat' is not a valid Onedata file id: a character may be missing, extra or "
+        "changed. Copy the id exactly as it was given to you or as an earlier answer showed "
+        "it, or give the path, /<space_name>/<path>.",
     ),
     "empty": ("", "The file id or path is empty. Give a path, /<space_name>/<path>, or a file id."),
     "a dot": (

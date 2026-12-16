@@ -585,7 +585,7 @@ async def test_an_id_that_cannot_be_whole_is_refused_before_any_request(
         text = str(caught.value)
     for shown in (text, str(caught.value)):
         assert files._shown_id(copied) in shown
-        assert "not a valid Onedata file id as given: a character may be missing" in shown
+        assert "not a valid Onedata file id: a character may be missing" in shown
         assert "or give the path" in shown
     assert is_error is True
     assert provider_requests(httpx_mock) == []  # no lookup, no read
@@ -818,7 +818,7 @@ async def test_a_copied_id_with_spaces_in_it_is_refused_with_remove_the_spaces(
         await files.get_file_attributes(value, copied_id=True)
 
     text = str(caught.value)
-    assert text.startswith(f"{files._shown_id(value)} is not a valid Onedata file id as given;")
+    assert text.startswith(f"{files._shown_id(value)} is not a valid Onedata file id;")
     assert "remove the spaces: an Onedata file id has none" in text
     assert "or give the path, /<space_name>/<path>" in text
     assert httpx_mock.get_requests() == []
@@ -834,7 +834,7 @@ async def test_hex_words_with_spaces_that_do_not_start_as_an_id_keep_the_general
         await files.get_file_attributes(value, copied_id=True)
 
     text = str(caught.value)
-    assert "is not a valid Onedata file id as given" in text and "remove the spaces" not in text
+    assert "is not a valid Onedata file id: a character" in text and "remove the spaces" not in text
     assert httpx_mock.get_requests() == []
 
 
