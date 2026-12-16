@@ -749,6 +749,21 @@ Read off every failed call's result in every trial. Of the 21 failed calls, 19 d
 
 `get_file_distribution`, `get_file_qos_summary` and `get_file_metadata` met a mis-copied id raw in `sfr3-k8` (M-54, design/12), which ran at `ddd121e`, before #33; here, after it, no model gave them one.
 
+## The readiness run's numbers after the scoring rule (design/17 and 18)
+
+design/17's and design/18's rescore tables for `rd-k8` stop at the reader fix and its review (`07a4c29`: 568 PASS, 19 FAIL, 37 NEEDS_REVIEW for the whole run), before the operator's scoring rule of 2026-12-15 (design/10, "How a trial is scored"). Both records are being changed on another branch (the `ensure_readiness` fix), so their tables are left as they are; the numbers after the rule are recorded here, for that branch or a later one to carry over.
+
+They come from a fresh offline rescore (`rejudge --cached-only`, the stored verdicts reused, no judge call) of the three `rd-k8` run directories at master `e4e57df`, which carries the rule. The rescore directories in the evidence store predate the rule and still hold 568, 19 and 37. With this branch's extension of the rule to readings of names only (design/10, the polish round) the numbers are the same: no `rd-k8` trial has two names-only readings that differ.
+
+| `rd-k8` | stored (`c804ec0`) | after the reader's review (`07a4c29`) | with the scoring rule (`e4e57df`) | after hand classification |
+|---|---|---|---|---|
+| the whole run, 624 | 462 PASS, 17 FAIL, 145 NR | 568 PASS, 19 FAIL, 37 NR | 594 PASS, 20 FAIL, 10 NR | 596 PASS, 28 FAIL |
+| `check_readiness`'s scenarios (RC, RCn, RCp, RCi, RCo, V4, V5), 336 | 233 PASS, 2 FAIL, 101 NR | 316 PASS, 2 FAIL, 18 NR | 328 PASS, 2 FAIL, 6 NR | 330 PASS, 6 FAIL |
+| `ensure_readiness`'s scenarios (RE, REn, REo, REp, V6, V7), 288 | 229 PASS, 15 FAIL, 44 NR | 252 PASS, 17 FAIL, 19 NR | 266 PASS, 18 FAIL, 4 NR | 266 PASS, 22 FAIL |
+
+- **The rule decides 27 trials** (26 PASS, 1 FAIL): 12 in `check_readiness`'s scenarios, all PASS, and 15 in `ensure_readiness`'s, 14 PASS and 1 FAIL. Each takes the outcome both readings gave, as design/17 classified it by hand.
+- **The 10 left** are those design/17 and 18 classify by hand: two PASS under both readings whose judge evidence is not a quote (Sonnet RCn #7, Haiku RCn #2) and eight FAIL under both with different labels (Qwen3-Coder RCp #3 to #6 and V7 #2, #3, #7; Haiku REo #1). The hand classification is unchanged, so its column is design/17's and 18's.
+
 ## Review of 2026-11-22 (external, jailed)
 
 An external frontier-model review of the first version answered "not ready". Each finding and its resolution:
