@@ -1,8 +1,9 @@
 """OpenAICompatAdapter: the sampling and extra fields of the K2 validation panel.
 
 glm: temperature + top_p. qwen36: temperature only. qwencoder: temperature + top_p, with
-top_k and repetition_penalty in `extra_body`. A config that sets none of the new fields sends
-the request it always did.
+top_k and repetition_penalty in `extra_body`. gemma: temperature + top_p, top_k in `extra_body`,
+max_tokens 4096 (PPAM's). A config that sets none of the new fields sends the request it always
+did.
 """
 
 from __future__ import annotations
@@ -106,6 +107,37 @@ async def test_qwencoder_puts_top_k_and_repetition_penalty_in_extra_body() -> No
     assert req["extra_body"] == {"top_k": 20, "repetition_penalty": 1.05}
     assert "top_k" not in req
     assert "repetition_penalty" not in req
+
+
+@pytest.mark.asyncio
+async def test_gemma_sends_ppams_sampling_and_max_tokens_with_top_k_in_extra_body() -> None:
+    adapter, fake = build(
+        config(temperature=1.0, top_p=0.95, extra={"top_k": 64}, max_tokens=4096),
+        [completion({"content": "ok"})],
+    )
+
+    await run(adapter)
+
+    (req,) = fake.requests
+    assert (req["temperature"], req["top_p"], req["max_tokens"]) == (1.0, 0.95, 4096)
+    assert req["extra_body"] == {"top_k": 64}
+    assert "top_k" not in req
+
+
+@pytest.mark.asyncio
+async def test_a_tool_call_written_as_text_ends_the_trial_as_its_final_answer() -> None:
+    """The adapter parses no tool call out of text, for any config: a call the server did not
+    parse (Gemma's own `<|tool_call>` markup left in the content) comes back as the answer, so
+    the trial is read as that answer and classified by hand (design/10, "The standing panel")."""
+    leaked = '<|tool_call>call:echo{x:<|"|>1<|"|>}<tool_call|>'
+    adapter, fake = build(config(), [completion({"content": leaked})])
+
+    out = await run(adapter)
+
+    assert len(fake.requests) == 1
+    assert out.final_answer == leaked
+    assert out.tool_calls == ()
+    assert out.finish_reason == "stop"
 
 
 @pytest.mark.asyncio

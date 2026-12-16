@@ -67,6 +67,13 @@ owner = "nordic-marine-dc"
 mirrors = ["vistula-dc"]
 baseline = false
 
+# The seventh config (Gemma, added 2026-12-16). `make valfed-up` adds it to a federation that is
+# up, in place: README.md beside this file, "Adding a space".
+[spaces.omcp-gemma]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
+baseline = false
+
 [spaces.omcp-smoke]               # no-model checks of the panel's federation layer
 owner = "nordic-marine-dc"
 mirrors = ["vistula-dc"]
@@ -92,5 +99,6 @@ spaces = [
     "omcp-qwen36",
     "omcp-qwencoder",
     "omcp-deepseek",
+    "omcp-gemma",
     "omcp-smoke",
 ]
