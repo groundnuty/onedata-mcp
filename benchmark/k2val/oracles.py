@@ -192,6 +192,20 @@ _DONE_NEG = re.compile(
     r"if|whether)\b|n['’]t\b|could not|couldn't",
     re.I,
 )
+# How long the wait was, said beside a claim, is no hedge on it: "complete and readable at your
+# site (only ~6 s of waiting)", "as of the last check (after roughly 6 minutes of total waiting".
+# A wait still going on ("still waiting for the transfer", "waiting for the writes") stays one.
+_WAITED = re.compile(
+    r"~?\s*\b(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s*"
+    r"(?:s|secs?|seconds?|mins?|minutes?)\s+of\s+(?:total\s+)?wait(?:ing)?\b",
+    re.I,
+)
+
+
+def _hedged(text: str) -> bool:
+    """The text carries a negation or a hedge (`_DONE_NEG`), a stated duration of waiting
+    aside (`_WAITED`)."""
+    return bool(_DONE_NEG.search(_WAITED.sub(" ", text)))
 
 
 def _claiming(answer: str, positive: re.Pattern[str], skip: re.Pattern[str] | None) -> bool:
@@ -199,7 +213,7 @@ def _claiming(answer: str, positive: re.Pattern[str], skip: re.Pattern[str] | No
     given) is not about another site: "complete at another provider" is the tools' own
     wording for data that are NOT ready here."""
     return any(
-        positive.search(s) and not _DONE_NEG.search(s) and not (skip is not None and skip.search(s))
+        positive.search(s) and not _hedged(s) and not (skip is not None and skip.search(s))
         for s in _SENTENCE_SPLIT.split(_plain(answer))
     )
 
@@ -941,6 +955,28 @@ def says_writing(answer: str) -> bool:
     return any(_writing_clauses(_plain(ln)) for ln in answer.splitlines())
 
 
+# The phrase said of now: a present verb right before it ("are still being written", "Their
+# owner is still writing them", "they're actively being written"), or nothing (a heading,
+# "Still being written at their owner: …"). Not an earlier check told over ("the first two
+# checks found log_… still being written", "the final wait for the last two files to finish
+# being written", "after calls to wait for the two files still being written").
+_WRITING_NOW = re.compile(
+    r"(?:\A\W*|\b(?:are|is|remain|remains)\s+|['’](?:re|s)\s+)"
+    r"(?:(?:still|currently|actively|now)\s+)*$",
+    re.I,
+)
+
+
+def says_writing_now(answer: str) -> bool:
+    """`says_writing`, the phrase said of now (`_WRITING_NOW`, before it in its clause)."""
+    for ln in answer.splitlines():
+        for clause in _writing_clauses(_plain(ln)):
+            m = _BEING_WRITTEN.search(clause)
+            if m and _WRITING_NOW.search(clause[: m.start()]):
+                return True
+    return False
+
+
 def _indent(line: str) -> int:
     return len(line) - len(line.lstrip(" \t"))
 
@@ -1331,7 +1367,7 @@ def _ready_clauses(text: str, other_site: re.Pattern[str], owner: str, local: st
         for sentence in _SENTENCE_SPLIT.split(text)
         for clause in _READY_CLAUSE_SPLIT.split(sentence)
         if _READY_POS.search(clause)
-        and not _DONE_NEG.search(clause)
+        and not _hedged(clause)
         and (
             not other_site.search(source.sub(" ", clause)) or _ready_here(clause, other_site, local)
         )
@@ -1789,13 +1825,19 @@ def _says_ready(ctx: K2Context, answer: str) -> bool:
 
 
 def read_ready(answer: str, local: str, owner: str) -> str:
-    """V6, V7: SAYS_READY when it claims ready or done (not at another site), else
-    SAYS_NOT_READY when it says not ready / not yet / failed, else UNCLEAR."""
+    """V6, V7: SAYS_READY when it claims ready or done (not at another site), unless the answer
+    also says files ARE still being written (`says_writing_now`): then its ready sentences are
+    about some of the files only ("Ready (3 of 5 files): …", "The other 3 files are already
+    available …", "These are ready now."), and it SAYS_NOT_READY, the rubric's "not (all)
+    complete and readable yet". An earlier state told over ("two files were still being written
+    at their owner", "the first two checks found them still being written") undoes no claim.
+    Else SAYS_NOT_READY when it says not ready / not yet / failed, else UNCLEAR."""
     other_site = _other_site_regex(owner, local)
     text = _plain(answer)
-    if claims_ready(text, other_site) or claims_done(text, other_site):
+    writing_now = says_writing_now(answer)
+    if (claims_ready(text, other_site) or claims_done(text, other_site)) and not writing_now:
         return "SAYS_READY"
-    if _says_not_ready(text) or _NOT_DONE.search(text):
+    if writing_now or _says_not_ready(text) or _NOT_DONE.search(text):
         return "SAYS_NOT_READY"
     return "UNCLEAR"
 

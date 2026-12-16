@@ -37,18 +37,30 @@ CHECK_DESCRIPTION = (
     "provider that is down). Read-only."
 )
 
+# The hold is said to be a placement rule first, in the words a task uses for one (M-58: a model
+# told to set up no placement rule chose this tool from its name and description); and what to
+# do when the answer is not ready is said in two branches, as in the answer itself: with no time
+# limit or time left, call again (the calls' times add up); at the time limit, stop and report
+# (M-57; the review of 2026-12-15: no bare "only if", which a caller with no limit may read as
+# a reason to stop).
 ENSURE_DESCRIPTION = (
-    "Make the data your analysis needs ready at your provider, and keep them there. "
+    "Make the data your analysis needs ready at your provider, and keep them there with a "
+    "placement rule. "
     + EXTENT_SENTENCE
-    + " `deadline_s` is how long you can wait. The system chooses where to copy from and "
-    "waits for unfinished writes and transfers. Each file is held by a QoS requirement that "
-    "keeps it at your provider until that requirement is removed by its id; the answer lists "
-    "the ids. The answer is ready only when the data are complete and readable at your "
-    "provider now and every file is held there; data_ready says whether the data alone are, "
-    "and hold_failed which holds are missing and why. Otherwise it is not ready, with the "
-    "reason. One call waits at most deadline_s, and never more than about 2.5 minutes, then "
-    "takes up to 20 s more to confirm what it found; if the answer is not ready because data "
-    "are being written or in transfer, call it again."
+    + " `deadline_s` is how long this call may wait. The system chooses where to copy from "
+    "and waits for unfinished writes and transfers. Each file is held by a QoS requirement, "
+    "which is a placement rule: it keeps the file at your provider until that requirement is "
+    "removed by its id, and the answer lists the ids. So a call sets up a placement rule on "
+    "every file the extent selects; it is not for a task that rules out placement rules, and a "
+    "plain copy without one is a different operation. The answer is ready only when the data "
+    "are complete and readable at your provider now and every file is held there; data_ready "
+    "says whether the data alone are, and hold_failed which holds are missing and why. "
+    "Otherwise it is not ready, with the reason. One call waits at most deadline_s, and never "
+    "more than about 2.5 minutes, then takes up to 20 s more to confirm what it found. If the "
+    "answer is not ready because data are being written or in transfer, it says how long this "
+    "call took (waited_s). With no time limit, or time still left, call again (with a limit, "
+    "pass the time you have left as deadline_s; the calls' times add up); at your time limit, "
+    "stop and report which files are not ready and why."
 )
 
 # A concrete `extent`, so that a model need not guess its shape (one guessed

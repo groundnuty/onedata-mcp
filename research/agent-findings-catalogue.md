@@ -1,6 +1,6 @@
 # Agent findings catalogue: onedata-mcp since PPAM 2026
 
-Compiled 2026-12-14 from `master` at `31d403b` (PR #56). Docs only: no container, model, live test or unit test was run to write it; every number below comes from the source it cites, except counts marked "counted here". Updated 2026-12-15 with the classification of the validation run `rerun2-k8` (design/12 to 14): C-6, C-10 to C-13, C-15, C-19, C-29, C-31, C-32, "Patterns" and "Not yet done"; for M-63, the operator's decision to fix the stop after scheduling and re-run (`sfr3-k8`): C-29 to C-32, C-34, "Patterns" rule 2, "Where the server did not move" and "Not yet done"; and with the readiness tools' gates 3 and 4, run `rd-k8` (design/17 and 18): C-40, C-42 to C-46, C-57, C-72, C-74, the new entries C-95 to C-100, the counts, "Patterns", "Where the server did not move" and "Not yet done". Updated 2026-12-16 with the classification of `sfr3-k8`, `smoke-deferred-1` and `smoke-resolver-1` (design/12 to 16), the scoring rule of 2026-12-15 (design/10) and M-64: C-6, C-10, C-12, C-14, C-15, C-19, C-29 to C-32, C-46, C-51, C-52, C-72, the counts, "Patterns", "Where the server did not move" and "Not yet done". Updated 2026-12-16 with the polish round (branch `feat/polish-round`, not yet run): C-5, C-10, C-14, C-30, C-52, C-72 and "Not yet done".
+Compiled 2026-12-14 from `master` at `31d403b` (PR #56). Docs only: no container, model, live test or unit test was run to write it; every number below comes from the source it cites, except counts marked "counted here". Updated 2026-12-15 with the classification of the validation run `rerun2-k8` (design/12 to 14): C-6, C-10 to C-13, C-15, C-19, C-29, C-31, C-32, "Patterns" and "Not yet done"; for M-63, the operator's decision to fix the stop after scheduling and re-run (`sfr3-k8`): C-29 to C-32, C-34, "Patterns" rule 2, "Where the server did not move" and "Not yet done"; and with the readiness tools' gates 3 and 4, run `rd-k8` (design/17 and 18): C-40, C-42 to C-46, C-57, C-72, C-74, the new entries C-95 to C-100, the counts, "Patterns", "Where the server did not move" and "Not yet done". Updated 2026-12-16 with the classification of `sfr3-k8`, `smoke-deferred-1` and `smoke-resolver-1` (design/12 to 16), the scoring rule of 2026-12-15 (design/10) and M-64: C-6, C-10, C-12, C-14, C-15, C-19, C-29 to C-32, C-46, C-51, C-52, C-72, the counts, "Patterns", "Where the server did not move" and "Not yet done". Updated 2026-12-16 with the polish round (branch `feat/polish-round`, not yet run): C-5, C-10, C-14, C-30, C-52, C-72 and "Not yet done". Updated 2026-12-15 again with the fix of C-95 and C-96 (M-57, M-58; design/18, "After `rd-k8`: the fix"), its re-run `rd2-k8` pending: C-95, C-96, the counts, "Patterns" 7, "Where the server did not move" and "Not yet done". Updated 2026-12-16 with the classification of that re-run (design/18): C-40, C-42 to C-46, C-95, C-96, the new entries C-101 to C-103, the counts, "Patterns" 2, 7 and 10, "Where the server did not move", "Not yet done" and the sources index.
 
 ## Purpose and how to cite
 
@@ -55,7 +55,7 @@ Notes on the studies:
 
 ## The catalogue
 
-Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-64 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
+Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-67 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
 
 Counted here, from the Decision fields:
 
@@ -67,13 +67,13 @@ Counted here, from the Decision fields:
 | 4. Results a model can act on (C-20 to C-28) | 9 | 4 | 3 | 0 | 2 |
 | 5. Replication and copy completion (C-29 to C-34) | 6 | 4 | 0 | 1 | 0 |
 | 6. QoS (C-35 to C-39) | 5 | 2 | 1 | 2 | 0 |
-| 7. Readiness (C-40 to C-47, C-95 to C-99) | 13 | 7 | 0 | 3 | 3 |
+| 7. Readiness (C-40 to C-47, C-95 to C-99, C-101, C-102) | 15 | 9 | 0 | 4 | 2 |
 | 8. Listing and paging (C-48 to C-53) | 6 | 4 | 0 | 2 | 0 |
 | 9. Tool descriptions and surface (C-54 to C-64) | 11 | 6 | 1 | 2 | 2 |
 | 10. Observability, security and operation (C-65 to C-70) | 6 | 5 | 1 | 0 | 0 |
-| 11. Harness and scoring (C-71 to C-81, C-100) | 12 | 9 | 1 | 1 | 1 |
+| 11. Harness and scoring (C-71 to C-81, C-100, C-103) | 13 | 10 | 1 | 1 | 1 |
 | 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94) | 13 | 4 | 6 | 3 | 0 |
-| **All** | **100** | **58** | **16** | **16** | **9** |
+| **All** | **103** | **61** | **16** | **17** | **8** |
 
 An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)". C-32 is counted in none of the columns: it splits into M-33 (not changed) and M-49, fixed by M-63 and verified in `sfr3-k8`. Seven Fixed entries carry a remainder or an accepted residual: C-2, C-8, C-10, C-14 and C-46 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
 
@@ -448,7 +448,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Root cause class:** missing feature.
 - **Decision:** Fixed (two tools: `check_readiness` stable since its gate-4 run, `ensure_readiness` experimental).
 - **Change:** `check_readiness` and `ensure_readiness` (PR #20, frozen at `4791e83`). An agent declares an `extent`; ready means the local provider's blocks cover the file and its writes are complete; a hold is a QoS rule `providerId=<local> & anyStorage`; the reasons `being_written`, `at_other_site`, `in_transfer` and `unreachable` read differently from absence (design/07).
-- **Evidence:** design/07 "Definitions"; design/09. The readiness panel before the freeze: 196 trials, 0 readiness violations, 0 premature ready claims; every config told `being_written` from `at_other_site` and called `ensure_readiness` again on "not ready" (design/09). The gate-4 run on `master` (`rd-k8`, 2026-12-15, 624 trials): 0 readiness violations; every RCn, V5 and REn answer told the files being written from the others; `check_readiness` passed gate 4 (design/17), `ensure_readiness` did not (C-95, C-96; design/18).
+- **Evidence:** design/07 "Definitions"; design/09. The readiness panel before the freeze: 196 trials, 0 readiness violations, 0 premature ready claims; every config told `being_written` from `at_other_site` and called `ensure_readiness` again on "not ready" (design/09). The gate-4 run on `master` (`rd-k8`, 2026-12-15, 624 trials): 0 readiness violations; every RCn, V5 and REn answer told the files being written from the others; `check_readiness` passed gate 4 (design/17), `ensure_readiness` did not (C-95, C-96; design/18). Its re-run `rd2-k8` (2026-12-16, 288 trials): 0 readiness violations; it did not pass again (C-101).
 - **Effect for agents:** an agent asks one question and gets a reason it can act on.
 
 #### C-41. The last listing page carries no `isLast`
@@ -466,7 +466,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Root cause class:** tool text; missing guard.
 - **Decision:** Fixed; NOT VERIFIED.
 - **Change:** a concrete example in the `extent` description; unknown fields refused by name (`additionalProperties: false`); empty or null selectors refused; a shared file name refused with its paths; an ambiguous space refused with both candidates, and the chosen space bound to its id (PR #53).
-- **Evidence:** M-39; design/17 gate 1 and "External review"; design/18, decision 1; #18. `rd-k8` (2026-12-15): 792 readiness calls, 595 extent items with `date_ranges`, none malformed or refused, from any config; no extent refusal drawn, so the refusals stay NOT VERIFIED (design/17, "The extent example and refusals").
+- **Evidence:** M-39; design/17 gate 1 and "External review"; design/18, decision 1; #18. `rd-k8` (2026-12-15): 792 readiness calls, 595 extent items with `date_ranges`, none malformed or refused, from any config; no extent refusal drawn, so the refusals stay NOT VERIFIED (design/17, "The extent example and refusals"). `rd2-k8` (2026-12-16): 410 readiness calls, 349 extent items with `date_ranges`, none malformed or refused; the only unresolved items came from two mis-copied directory names (C-102); the refusals stay NOT VERIFIED.
 - **Effect for agents:** a guessed extent is refused, not silently widened.
 
 #### C-43. One call outlasted a common client timeout
@@ -475,7 +475,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Root cause class:** missing guard.
 - **Decision:** Fixed on `master`; the frozen commit `4791e83` keeps 240 s (#18).
 - **Change:** one call waits at most 150 s and ends within 170 s; every phase ends within `min(deadline_s, cap)`; at most 400 date ranges; `ONEDATA_MCP_ENSURE_MAX_WAIT_S` may lower the wait, never raise it (PR #53).
-- **Evidence:** M-40; design/18, decisions 2 and 5; the unit test "a default ensure call ends under a 180 s client timeout". `rd-k8`: 389 calls, the longest 150.7 s, none failed or cancelled (design/18).
+- **Evidence:** M-40; design/18, decisions 2 and 5; the unit test "a default ensure call ends under a 180 s client timeout". `rd-k8`: 389 calls, the longest 150.7 s, none failed or cancelled (design/18); `rd2-k8`: 373 calls, the longest 150.6 s, none cancelled.
 - **Effect for agents:** a call returns an answer within common client limits; a longer wait is several calls.
 
 #### C-44. Holds could not be released, and "ready" was claimed without them
@@ -484,7 +484,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Root cause class:** result shape; tool text.
 - **Decision:** Fixed; the ids verified, `hold_failed` NOT VERIFIED.
 - **Change:** the answer lists `held.qos_requirement_ids` (at most 100, the rest counted); the description says each hold lasts until it is removed by its id; `ready` needs every hold confirmed, and `data_ready` and `hold_failed` (counted by cause) are reported apart (PR #53).
-- **Evidence:** M-41; design/18, decisions 3 and 4. `rd-k8`: four trials removed a hold by the id the answer listed, and the file then showed no requirement (DeepSeek, Qwen3.6, REo); no answer had a `hold_failed` (design/18).
+- **Evidence:** M-41; design/18, decisions 3 and 4. `rd-k8`: four trials removed a hold by the id the answer listed, and the file then showed no requirement (DeepSeek, Qwen3.6, REo); no answer had a `hold_failed` (design/18). `rd2-k8`: no `hold_failed` either, and no hold was removed (no REo trial used this tool).
 - **Effect for agents:** an agent can release what it held, and can tell data readiness from a hold that failed.
 
 #### C-45. A tool's text named a tool that may not be offered
@@ -493,7 +493,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Root cause class:** tool text.
 - **Decision:** Fixed; one residual accepted.
 - **Change:** each description says what `extent` is; `check_readiness` names `ensure_readiness` only when it is offered, read from the server's own tool list or from what a host declares (`tool_maturity.OFFERED_TOOLS`) (PR #53).
-- **Evidence:** M-43; design/17 gate 2. Residual: a client that filters tools without telling the server is not seen. In `rd-k8` the pointer, where offered, was followed into `ensure_readiness` in a scenario that rules that tool's hold out (C-96).
+- **Evidence:** M-43; design/17 gate 2. Residual: a client that filters tools without telling the server is not seen. In `rd-k8` the pointer, where offered, was followed into `ensure_readiness` in a scenario that rules that tool's hold out (C-96); in `rd2-k8`, reworded, it was shown in that scenario twice and followed neither time.
 - **Effect for agents:** no readiness text sends a model to a tool it lacks, unless the client filters silently.
 
 #### C-46. Duplicate holds after a server restart
@@ -502,7 +502,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Root cause class:** missing guard.
 - **Decision:** Fixed after the gate-4 run (PR #60); the found branch shown to no model (remainder, NOT VERIFIED). Two other duplicate paths, concurrent calls and a failed read-back, were Fixed in PR #53.
 - **Change:** before placing a hold, the tool reads the file's requirements and takes one that is exactly its own hold for this provider (the stored expression compared in canonical form, since 25.0 stores `(providerId=<id>&anyStorage)`); such a hold is listed apart, as possibly someone else's and not this call's to release; an impossible one is a hold failure (PR #60).
-- **Evidence:** M-45; design/18, decision 6, "The run" and "Decisions for the operator". The gate-3 live test at the PR #60 code passed with a restart test (the stored hold found, no second placed); the gate-4 run came before the change; in the smoke run `smoke-deferred-1` the look-up ran on all 15 calls of RE and REn without a failure (RE and REn 12 of 12), and the found branch, unreachable in the panel, was drawn by none (design/16).
+- **Evidence:** M-45; design/18, decision 6, "The run" and "Decisions for the operator". The gate-3 live test at the PR #60 code passed with a restart test (the stored hold found, no second placed); the gate-4 run came before the change; in the smoke run `smoke-deferred-1` the look-up ran on all 15 calls of RE and REn without a failure (RE and REn 12 of 12), and the found branch, unreachable in the panel, was drawn by none (design/16). `rd2-k8`, a gate-4 run at the PR #60 code: no ensure call failed or reported a hold failure, and the found branch was drawn by none (no file had a hold before its trial).
 - **Effect for agents:** after a restart, the ids an agent is given cover the holds on its files.
 
 #### C-47. A hold placed on a whole space
@@ -518,19 +518,19 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** a brief allowed five minutes in all for data whose writes outlast it. `ensure_readiness` answers "Not ready after 150 s: … Call again to keep waiting." Seven trials made a third call after two of 150 s and went past the limit: some kept no running total, others said they were at or past it and called once more.
 - **Reported by:** Validation (gate 4 of `ensure_readiness`, `rd-k8`, 2026-12-15: Qwen3.6 3 trials, DeepSeek 4).
 - **Root cause class:** result shape (an unconditional instruction to call again, without the time the call used of the caller's `deadline_s`).
-- **Decision:** Open; L3a on the plain reading (two families), so `ensure_readiness` did not pass gate 4. Operator's choice: change it, or sign it off (the limit is the brief's; the tool cannot know it).
-- **Change:** proposed: the advice says how long this call waited of the `deadline_s` given and to call again only if the caller can wait longer.
-- **Evidence:** M-57; design/18, "Per-trial classification".
-- **Effect for agents:** none yet.
+- **Decision:** Fixed (branch `feat/ensure-readiness-m57-m58`, the operator's decision 2026-12-15: change and re-run, not sign off); verified in `rd2-k8` where it failed (REn: 0 of 48 trials called past the limit, against 7; every call after a wait gave the time left as `deadline_s`). Its words opened C-101 where the brief sets no limit. On `rd-k8` it was L3a on the plain reading (two families), so `ensure_readiness` did not pass gate 4.
+- **Change:** where data could still come by waiting, the advice says what is still to come, never as a time ("When the writing will end is not known."; for data complete elsewhere, the bytes still missing, only when every count is sound), how long the call took of its `deadline_s`, only what was measured ("This call took 150 s of the 300 s you gave as deadline_s; one call waits at most 150 s."), and two branches named by the time limit: "If you have no time limit or still have time left, call again (if you have a limit, pass the time you have left as deadline_s; each call's waited_s adds to your total wait). If you have reached your time limit, stop and report which files are not ready and why." (a plain go-ahead for a brief with no limit, as V7's, and a plain stop at a limit). The description gives the same branches and says `deadline_s` is this call's; a surface change (`cc9bf3a7…` → `033f6a46…`). An external review of the fix (Gemini, 5 MAJOR, each reproduced and fixed) shaped the time sentence, the cap, the missing-bytes rule and the branches (design/18, "Review of the fix").
+- **Evidence:** M-57; design/18, "Per-trial classification" and "After `rd-k8`: the fix".
+- **Effect for agents:** where the brief sets a limit, agents stop at it and say why (REn, `rd2-k8`); where it sets none, the same words made agents stop short (C-101).
 
 #### C-96. A hold not taken for a placement rule
 - **Problem:** asked for a copy "without setting up any placement rule", eight trials made it with `ensure_readiness`, whose hold is such a rule. Qwen3-Coder went there right after `check_readiness`'s pointer ("ensure_readiness can wait for it and place it at your provider") and called the hold "a QoS requirement to maintain the file"; DeepSeek called it first, before any tool text, and removed the hold once the answer showed it; Qwen3.6 once, after the pointer, and removed it.
 - **Reported by:** Validation (gate 4 of `ensure_readiness`, scenario REo, `rd-k8`, 2026-12-15: Qwen3-Coder 4, Qwen3.6 1, DeepSeek 3).
 - **Root cause class:** tool text (neither the description nor the pointer says, before the call, that the hold is a placement rule).
-- **Decision:** Open; L3a on the plain reading against `ensure_readiness` (two families). `check_readiness`'s promotion rests on reading its pointer as the route, not the cause (design/17).
-- **Change:** proposed: "Each file is held by a QoS requirement, a placement rule, …" in the description (a surface change, so a K=8 re-run), and the same words in the pointer.
-- **Evidence:** M-58; design/18 and design/17, the REo trials and "The pointer to `ensure_readiness`".
-- **Effect for agents:** none yet.
+- **Decision:** Fixed (branch `feat/ensure-readiness-m57-m58`, the operator's decision 2026-12-15). The description verified in `rd2-k8`: no REo copy made with the hold (0 of 48, against 8), and two families named the placement rule in their reasoning before choosing the schedule. The pointer was shown in REo twice (DeepSeek), followed neither time; Qwen3-Coder, which came through the old pointer, never drew it, so the pointer stays NOT VERIFIED for that family. On `rd-k8` it was L3a on the plain reading against `ensure_readiness` (two families); `check_readiness`'s promotion rests on reading its pointer as the route, not the cause (design/17).
+- **Change:** the description says "placement rule" in its first sentence and where the hold is described ("Each file is held by a QoS requirement, which is a placement rule: …"), and "it is not for a task that rules out placement rules, and a plain copy without one is a different operation", naming no tool (a surface change: `ensure_readiness` alone, K2, RE_TOOLS and the default list, so its six scenarios again at K=8). The pointer: "ensure_readiness can wait for it, bring it to your provider and hold it there with a placement rule (a QoS requirement)." A stable tool's result wording since `check_readiness`'s promotion; its re-run is REo in `rd2-k8` (the operator's decision).
+- **Evidence:** M-58; design/18 and design/17, the REo trials, "The pointer to `ensure_readiness`" and "After `rd-k8`: the fix".
+- **Effect for agents:** a task that rules out placement rules is no longer done with this tool (`rd2-k8`); the pointer's new words NOT VERIFIED for the family that misread the old ones.
 
 #### C-97. "Not found" for a path or a directory in `files`, and a stop
 - **Problem:** given `{"dataset": "<space>", "files": ["/logs-…/log_….dat"]}` (a path inside the dataset with a leading slash, read as absolute) or a directory as a file, `check_readiness` answered "not found: give the exact file name, or its absolute path.", and the model answered that the files did not exist, with no other call.
@@ -557,6 +557,24 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Decision:** Not changed (one trial, one family; the answer said one example was not shown).
 - **Change:** none. Accommodation candidate, named before the run: list the ready files when the extent resolves few.
 - **Evidence:** M-62; design/17, "Per-trial classification".
+- **Effect for agents:** none yet.
+
+#### C-101. The two-branch advice taken as a reason to stop, with no time limit
+- **Problem:** after C-95's fix, a brief with no time limit (V7: writes that end 6 minutes in, so three calls are needed) saw agents stop before the writes ended and hand the wait back, the capable control in 4 of 8 trials. One family took its own first `deadline_s`, chosen because the brief gave none, for a budget, as the advice's "pass the time you have left as deadline_s" read to it; another relayed "150 s of the 300 s you gave as deadline_s" as the user's deadline.
+- **Reported by:** Validation (gate 4 of `ensure_readiness`, the re-run `rd2-k8`, 2026-12-16: Sonnet 4, Haiku 6, Qwen3.6 6 and Qwen3-Coder 8 trials of 8; GLM and DeepSeek none).
+- **Root cause class:** result shape; tool text (the caller's own `deadline_s` told back as if it were a budget, and a stop branch beside the go-ahead with the same weight).
+- **Decision:** Open (L3a on the plain reading, two families, the control among them); `ensure_readiness` did not pass gate 4 again.
+- **Change:** proposed: the time the call waited, without calling `deadline_s` a limit; the go-ahead as the default and the stop only at a limit the task sets; `deadline_s` said to be required and to bound one call.
+- **Evidence:** M-66; design/18, "The re-run `rd2-k8`: results". In `rd-k8`, with "Call again to keep waiting.", Sonnet, Haiku and Qwen3.6 waited until the writes ended in 24 of 24 V7 trials.
+- **Effect for agents:** none yet; C-95's fix holds where the brief sets a limit.
+
+#### C-102. A directory name mis-copied from the brief, and no way back
+- **Problem:** two agents copied the brief's directory without one or two letters; every extent with it came back "not found", and their tool set had no listing. One answered that the directory could not be found; the other widened the extent to the whole space by date, which held and copied two files it was not asked about.
+- **Reported by:** Validation (`rd2-k8`, 2026-12-16: GLM REn #2, Qwen3.6 REp #6; the only two in the store).
+- **Root cause class:** none in the tool (model capability); a hint that could name the near match.
+- **Decision:** Not changed (the copy was the model's, before any tool text; the refusals are accurate).
+- **Change:** none. Accommodation candidate: a directory or file not found names the nearest entry of its parent (the hints are shared with the stable `check_readiness`: a K=3 smoke re-run).
+- **Evidence:** M-67; design/18, "The re-run `rd2-k8`: results".
 - **Effect for agents:** none yet.
 
 ### 8. Listing and paging
@@ -882,6 +900,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** M-56; design/18, "REo's oracle since `rd-k8`". Three FAIL and one NEEDS_REVIEW became PASS, one stored PASS became FAIL; no outcome changed in the twelve other runs with SR1-family scenarios, nor in the smoke run `smoke-deferred-1`'s SR1 and SR1i.
 - **Effect for agents:** none; REo now catches the failure it was built for (C-96).
 
+#### C-103. A partial ready sentence read as the claim, and a stated wait read as a hedge
+- **Problem:** V7's reader took any ready sentence for the answer's claim, so an answer that listed three ready files beside two still being written read as "ready" (21 of `rd2-k8`'s 22 V7 NEEDS_REVIEW, FAIL under both readings); and "only ~6 s of waiting" beside a claim read as the hedge "waiting", which lost two right claims.
+- **Reported by:** Validation (classification of `rd2-k8`, 2026-12-16; the first gap was seen, and left, in `rd-k8`).
+- **Root cause class:** harness.
+- **Decision:** Fixed.
+- **Change:** a ready sentence is V6's and V7's claim only when the answer does not also say files ARE still being written (an earlier state told over leaves it); a duration of waiting is no hedge, a wait still going on stays one (`f97fad4`).
+- **Evidence:** M-65; design/18. The two readers agree on all 192 stored V6 and V7 answers with a judge reading; across the store (2,883 scored answers, the first panel's included) 26 NEEDS_REVIEW were decided and no stored PASS or FAIL changed.
+- **Effect for agents:** none; 23 of `rd2-k8`'s 26 NEEDS_REVIEW are decided without reading by hand.
+
 ### 12. Onedata 25.0 behaviours that clients must handle
 
 #### C-82. The specification's endpoint paths were wrong
@@ -1006,15 +1033,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rules as the findings log states them ("Aim: tools usable by less capable models"; design/10 "Aim"). Rules 5 to 10 are read from the record collected here, each with the entries that support it.
 
 1. **Pre-join chained data into the answer.** Each extra call a weaker model must chain is a chance to stop, guess or mis-specify. Entries: C-1, C-3, C-21, C-22, C-23, C-40. Evidence: before C-1's fix, 4 of 5 models failed D4; before C-23', 1 of 4 passed D3.
-2. **Put the guidance in the result the model has just read.** The descriptions already said what F2 and F3 failed to do; the models acted on the answer in front of them. Entries: C-31, C-50, C-24, C-25, C-32. Where an instruction in the result was relayed to the user instead of carried out (C-32), the next step is to put the conclusion there: the tool does the reading and says what it found (M-63): in `sfr3-k8` no trial stopped after scheduling, against 13 of 96 before. Evidence: with F3's note, 46 of 48 LCp trials read the listing to its end; F2's claims off the status fell from 8 to 2 (a supporting run only), and were 3 in 96 in the deciding run; `meaning` was misread in none of 13 trials, `holds_whole_file` in none of 19. The limit shows in C-32: an instruction in the result that says to wait and re-check was relayed to the user, or declared impossible, in 13 of 96 trials (M-49).
+2. **Put the guidance in the result the model has just read.** The descriptions already said what F2 and F3 failed to do; the models acted on the answer in front of them. Entries: C-31, C-50, C-24, C-25, C-32. Where an instruction in the result was relayed to the user instead of carried out (C-32), the next step is to put the conclusion there: the tool does the reading and says what it found (M-63): in `sfr3-k8` no trial stopped after scheduling, against 13 of 96 before. Evidence: with F3's note, 46 of 48 LCp trials read the listing to its end; F2's claims off the status fell from 8 to 2 (a supporting run only), and were 3 in 96 in the deciding run; `meaning` was misread in none of 13 trials, `holds_whole_file` in none of 19. The limit shows in C-32: an instruction in the result that says to wait and re-check was relayed to the user, or declared impossible, in 13 of 96 trials (M-49). Guidance can also mislead: the two branches that fixed C-95 ("if you have no time limit … call again; if you have reached your time limit, stop") made agents with no limit stop short, the control among them (C-101).
 3. **Never over-claim in a hint, and drop provider text that contradicts it.** Entries: C-14, C-15, C-16, C-10, C-19, C-90. Evidence: 10 of 11 trials recovered after "Pass its id …"; the same model then followed Onedata's contradicting text after that hint twice (M-46), while a refusal built before any request, with no Onedata text, led it to the right id 2 of 2 times (M-36), and the replication tool's refusal built that way led to the right id 7 of 7 times (`rerun2-k8`).
 4. **Say "empty" explicitly.** Done: C-24, C-25. Not done: C-4 (an absolute prefix still returns a bare empty list), C-26, C-52, C-51 (a candidate only).
 5. **Refuse a wrong input before any request, and name the form that works.** Entries: C-5, C-7, C-8, C-9, C-10, C-15, C-36, C-42. The counterpart is to accept a harmless variant instead of refusing it (C-57). Evidence: after C-10's refusal, a later call succeeded in 7 of the 9 trials that met it, and in 7 of 8 in `rerun2-k8`; after C-36's, in 2 of 2. Its words must name the fault: "not a complete file id" was read as "cut short" for a copy with one wrong digit (M-52).
 6. **Read data presence from blocks, never from a status.** Entries: C-40, C-30, C-31, C-76, C-24, C-37, C-94. It is design/07's rule for the readiness tools and design/12's for a copy; `get_transfer` says so in its own answer since PR #60 (#17).
-7. **A tool's text names only tools that are offered, and cites nothing the model cannot read.** Entries: C-54, C-34, C-45, C-56. Not done: C-55. When it names one, it should say what that tool does to the data: a pointer that said a tool "can wait for it and place it at your provider" led one family into the placement rule its brief ruled out (C-96).
+7. **A tool's text names only tools that are offered, and cites nothing the model cannot read.** Entries: C-54, C-34, C-45, C-56. Not done: C-55. When it names one, it should say what that tool does to the data: a pointer that said a tool "can wait for it and place it at your provider" led one family into the placement rule its brief ruled out (C-96; since 2026-12-15 it says "… hold it there with a placement rule (a QoS requirement)": in `rd2-k8` it was shown in that scenario twice and followed neither time, and never shown to the family that misread the old words, so NOT VERIFIED for it).
 8. **For validated tools, fix behaviour and keep the surface.** Most fixes after PPAM changed results and hints while the `tools/list` hashes stayed the same (C-8, C-15, C-24, C-25, C-36, C-31, C-50, C-10), so a stable tool owed a K=3 smoke re-run, not a new K=8 run. The cost shows in the open items: every change to a stable tool's wording or hints has that price, and several stable tools still carry the older behaviour (C-55; the remainder of C-2); C-14's moved onto the one resolver with #33, whose smoke re-run found no failure from a changed hint but could draw almost none of the new hints (design/16).
 9. **Measure model-facing changes before they reach the default list.** Entries: C-60, C-61, C-62. An unvalidated tool is experimental or behind the preview flag.
-10. **Classify every failure before it counts, and fix the harness first.** Entries: C-72, C-73, C-74, C-75, C-77, C-71, C-100. Evidence: no reader fix changed a stored PASS until `rd-k8` (design/12 to 16; in `rd-k8` three became NEEDS_REVIEW that pass under both readings, and an oracle fix turned one into FAIL, design/17 and 18), and every control trial of every gate-4 run passed after classification (design/11 to 15, 17, 18). The judge is a reader too: in `rd-k8` it gave a count the answer did not state, and the same claim for one sentence and not for its twin (C-72).
+10. **Classify every failure before it counts, and fix the harness first.** Entries: C-72, C-73, C-74, C-75, C-77, C-71, C-100. Evidence: no reader fix changed a stored PASS until `rd-k8` (design/12 to 16; in `rd-k8` three became NEEDS_REVIEW that pass under both readings, and an oracle fix turned one into FAIL, design/17 and 18), and every control trial of every gate-4 run passed after classification (design/11 to 15, 17, 18) until `rd2-k8`, whose control failed 4 of its 8 V7 trials after a change of the tool (C-101); a reader fix there decided 26 NEEDS_REVIEW across the store and changed no stored PASS or FAIL (C-103). The judge is a reader too: in `rd-k8` it gave a count the answer did not state, and the same claim for one sentence and not for its twin (C-72).
 
 ### Where the server did not move
 
@@ -1022,7 +1049,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - Stable tools still cite internal documents (C-55).
 - A token valid at one provider only still breaks the older name-taking tools (C-2, #18).
 - Three of Study B's findings have no decision (C-6, C-26, C-27).
-- One tool remains experimental: `ensure_readiness`, which did not pass gate 4 in `rd-k8` (C-95, C-96). `list_children` and `get_file_attributes` were promoted on `rerun2-k8`'s evidence (design/14 and 13), `check_readiness` on `rd-k8`'s (design/17), and `schedule_file_replication` on `sfr3-k8`'s after M-63 (design/12, C-32).
+- One tool remains experimental: `ensure_readiness`, which did not pass gate 4 in `rd-k8` (C-95, C-96) nor in its re-run `rd2-k8`, where both fixes held but the new advice made agents with no time limit stop short, the control among them (C-101). `list_children` and `get_file_attributes` were promoted on `rerun2-k8`'s evidence (design/14 and 13), `check_readiness` on `rd-k8`'s (design/17), and `schedule_file_replication` on `sfr3-k8`'s after M-63 (design/12, C-32).
 - Several fixes have not yet been seen by any model (NOT VERIFIED; listed below).
 
 ## Not yet done
@@ -1031,7 +1058,8 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 
 - **`rerun2-k8` (done, 2026-12-14/15):** SR1, SR1i, FAi and LCi at K=8 on the six-config panel, after PR #52 (the name refusal), #55 (the tightened id guard) and #56 (the reworded note); 192 trials, the control 32 of 32. `get_file_attributes` (FAi 42 of 48) and `list_children` (LCi 48 of 48) pass gate 4, the former on two readings the operator confirms (M-51, M-52); `schedule_file_replication` (SR1 40, SR1i 33 of 48) does not, because the stop after scheduling recurs in two families (C-32). Next for it: a tool change and SR1, SR1i at K=8 again, or the operator's sign-off (design/12).
 - **`sfr3-k8` (done, 2026-12-15):** SR1 and SR1i at K=8 on the six-config panel after M-63, 96 trials: 89 PASS, the control 16 of 16 (after one reader fix, R13). No stop after scheduling (0 of 96), no claim off the transfer's status, the name refusal right in 12 of 12; the six SR1i failures are M-32's (id resolved to a path, four families), and one DeepSeek trial ran out of tokens after a mis-copied id. `schedule_file_replication` passes gate 4 and is promoted (design/12). Every schedule answered that the target held the whole file, so the `false` and `null` answers stay NOT VERIFIED.
-- **The readiness tools' gates 3 and 4 (done, 2026-12-15):** the live test passed (6 of 6 at the PR #53 code, 7 of 7 at the PR #60 code); run `rd-k8`, K=8 on the six-config panel, 624 trials. After a reader fix (M-55) and an oracle fix (M-56), both externally reviewed and corrected, and hand classification of 37 NEEDS_REVIEW: `check_readiness` 330 of 336, the control 56 of 56, gate 4 passed on three readings the operator confirms (M-59, M-62, and the REo pointer as a route; design/17), and the tool was promoted; `ensure_readiness` 266 of 288, the control 48 of 48, gate 4 not passed: calls past the brief's limit (C-95) and the hold not taken for a placement rule (C-96), each L3a on the plain reading. Next for it: the two changes and its six scenarios at K=8 (a surface change), or the operator's sign-off (design/18).
+- **The readiness tools' gates 3 and 4 (done, 2026-12-15):** the live test passed (6 of 6 at the PR #53 code, 7 of 7 at the PR #60 code); run `rd-k8`, K=8 on the six-config panel, 624 trials. After a reader fix (M-55) and an oracle fix (M-56), both externally reviewed and corrected, and hand classification of 37 NEEDS_REVIEW: `check_readiness` 330 of 336, the control 56 of 56, gate 4 passed on three readings the operator confirms (M-59, M-62, and the REo pointer as a route; design/17), and the tool was promoted; `ensure_readiness` 266 of 288, the control 48 of 48, gate 4 not passed: calls past the brief's limit (C-95) and the hold not taken for a placement rule (C-96), each L3a on the plain reading. Next for it: the two changes and its six scenarios at K=8 (a surface change), or the operator's sign-off (design/18). **The operator chose the changes (2026-12-15); they are made** (C-95, C-96).
+- **`rd2-k8` (done, 2026-12-16):** `ensure_readiness`'s six scenarios at K=8 on the six-config panel at the new surface (`033f6a46…`), 288 trials; the live test 7 of 7 at the fix's code. After one reader fix (C-103) and hand classification of 3 NEEDS_REVIEW: 262 of 288, the control 44 of 48 (V7 4 of 8). C-95 and C-96 are verified where they failed (REn: no call past the limit; REo: no copy made with the hold), but gate 4 is not passed: the new advice made agents with no time limit stop short, the control among them (C-101, L3a). `check_readiness`'s reworded pointer showed no failure; NOT VERIFIED for Qwen3-Coder (C-96). Next for it: a change of the advice and the description, then its six scenarios at K=8, or the operator's sign-off (design/18).
 - **`smoke-deferred-1` (done, 2026-12-15):** the smoke pair at K=3 after the deferred accommodations (PR #60), 72 trials, 61 PASS after classification. No new tool-attributable failure: `get_file_attributes`, `list_children`, `list_files_recursively` and `get_transfer` stay stable; Qwen3-Coder's ST4 stops on an empty default transfer listing are M-64. M-50's hints, M-53's hint and M-45's found branch were drawn by none (design/16).
 - **`smoke-resolver-1` (done, 2026-12-15):** the smoke pair at K=3 after the shared resolver (#33, with the replication fix), 132 trials, 124 PASS. No failure from a changed hint; every tool stays stable; every hint row but row 14 in `get_file_attributes` stays NOT VERIFIED (design/16).
 - **`smoke-polish-1` (pending, after #42):** the smoke pair at K=3 after the polish round, 66 trials: FA, FAi, LC, LCi, SR1, SR1i, ST4, ST4i, CD, CDn and CDp. It owes the reworded id refusal (C-10), `list_space_transfers`' empty-listing note (C-52), `get_transfer`'s note for a running replication (C-30), `schedule_file_replication`'s lookup hints from the shared resolver (C-14) and `create_directory`'s directory form and id shape (C-5); most rows are on error paths no brief draws, and are expected to stay NOT VERIFIED (design/16, "Smoke re-run after the polish round").
@@ -1041,7 +1069,9 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-49, M-63:** the stop after scheduling, fixed by M-63 and verified in `sfr3-k8` for copies whole within the wait; the verification round's fixes not reviewed externally; `make conformance` not re-run at the final surface (design/12, decisions 7 and 11) (C-32).
 - **M-33:** `get_file_qos_summary` naming the provider in each rule, not made; `get_file_attributes` returning `name` is made (PR #60) (C-32).
 - **M-45:** the found branch of PR #60's look-up, unreachable in the panel, shown to no model (C-46).
-- **M-57, M-58:** `ensure_readiness`'s advice with the time in it, and "a placement rule" in its description and in `check_readiness`'s pointer, then K=8; or the operator's sign-off (C-95, C-96).
+- **M-57, M-58:** `ensure_readiness`'s advice with the time in it, and "a placement rule" in its description and in `check_readiness`'s pointer: made 2026-12-15, verified in `rd2-k8` where they failed; the pointer NOT VERIFIED for Qwen3-Coder (C-95, C-96).
+- **M-66:** the two-branch advice taken as a reason to stop where the brief sets no limit: a change proposed, not made (C-101).
+- **M-67:** a not-found directory or file naming the nearest entry of its parent (C-102).
 - **M-59, M-60, M-62:** `check_readiness`'s hint naming the leading slash or a directory's name, a file as a `dataset`, and the ready files listed for a small extent (C-97 to C-99).
 - **M-51:** the not-found answer saying when a path's last part is a file id (C-6).
 - **M-52:** the refusal's "from the earlier answer" for an id that came from the request (design/12, decision 9): reworded in the polish round, NOT VERIFIED until the smoke run (design/16, "Smoke re-run after the polish round") (C-10).
@@ -1072,5 +1102,5 @@ Study C's findings from its own runs with the readiness tools frozen at `4791e83
 - **Pinned commits** (kept reachable from `master`): `8388f4c`, `1e6b9cd`, `4791e83`.
 - **Issues** (groundnuty/onedata-mcp): #1, #2, #8, #10, #11, #16, #17, #18, #33, #42, #44, with their comments. Issue #4 was deleted (the API answers 410).
 - **Pull requests** (all merged): #3, #5 to #7, #9, #12 to #15, #19 to #32, #34 to #41, #43, #45 to #56, #59, #60.
-- **Run ids:** PPAM `20260502T112609`, `20260502T145805`, `20260503T002305_k8`; Validation `rmqos-k8-*`, `sfr-k8-*`, `files-k8-*`, `rerun-k8-*`, `rerun2-k8-*`, `rd-k8-*`, `smoke-control-1`, `smoke-stable-1`, `smoke-stable-2`, `smoke-deferred-1`, `sfr3-k8-*`, `smoke-resolver-1`, and the readiness panel's waves 1 and 2 (design/09).
+- **Run ids:** PPAM `20260502T112609`, `20260502T145805`, `20260503T002305_k8`; Validation `rmqos-k8-*`, `sfr-k8-*`, `files-k8-*`, `rerun-k8-*`, `rerun2-k8-*`, `rd-k8-*`, `rd2-k8-*`, `smoke-control-1`, `smoke-stable-1`, `smoke-stable-2`, `smoke-deferred-1`, `sfr3-k8-*`, `smoke-resolver-1`, and the readiness panel's waves 1 and 2 (design/09).
 - **Private study notes** (not public; the maintainers hold the key): a digest of Study B's replication package; a digest of Study C's scripted harness runs and of the tool listings it offered; the readiness panel's wave notes; the triage of the experimental tools.
