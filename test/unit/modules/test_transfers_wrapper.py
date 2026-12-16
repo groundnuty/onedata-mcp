@@ -794,3 +794,46 @@ async def test_the_api_without_the_mcp_tool_checks_no_shape(
     httpx_mock.add_response(method="GET", url=f"{BASE}/transfers/t000001", json=_transfer())
 
     assert (await transfers_api.get_transfer("t000001"))["fileId"] == FILE_ID
+
+
+# The values the shape check left to `id_segment`, whose words invite a path ("an id has none, and
+# a path must start with '/'"): get_transfer takes no path (the external review of 2026-12-16,
+# finding 3). Each is refused with a transfer-only message and the copy-again sentence.
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["/Alpha/a.dat", "Alpha/a.dat", TRANSFER_ID + "/", "/"])
+async def test_a_path_given_as_a_transfer_id_is_refused_without_inviting_a_path(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, value: str
+) -> None:
+    text = await _transfer_error(transfers_mcp, value)
+
+    assert text.startswith(f"{value!r} is not a valid Onedata transfer id: it contains '/'")
+    assert "this tool takes a transfer's id, not a path" in text
+    assert text.endswith(COPY_AGAIN)
+    assert "must start with '/'" not in text
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["", "   "], ids=["empty", "blank"])
+async def test_a_blank_transfer_id_is_refused_with_the_copy_again_sentence(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, value: str
+) -> None:
+    text = await _transfer_error(transfers_mcp, value)
+
+    assert text == f"No transfer id was given. {COPY_AGAIN}"
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", [".", "..", " . "])
+async def test_a_dot_given_as_a_transfer_id_is_refused_as_no_transfer_id(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, value: str
+) -> None:
+    text = await _transfer_error(transfers_mcp, value)
+
+    assert text.startswith(f"{value!r} is not a valid Onedata transfer id")
+    assert text.endswith(COPY_AGAIN)
+    assert "path" not in text
+    assert httpx_mock.get_requests() == []

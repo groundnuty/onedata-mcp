@@ -126,12 +126,19 @@ _COPY_TRANSFER_ID_AGAIN = (
 
 
 def _require_transfer_id(transfer_id: str) -> None:
-    """Refuse, before any request, a value that no transfer id can be (`_TRANSFER_ID`). A blank
-    value, `.`, `..` or a value with a `/` is left to `id_segment`, which refuses each in its own
-    words."""
-    stripped = transfer_id.strip()
-    if not stripped or stripped in {".", ".."} or "/" in transfer_id:
-        return
+    """Refuse, before any request, a value that no transfer id can be (`_TRANSFER_ID`), each
+    with a message about transfer ids only and the copy-again sentence. A blank value, and one
+    with a `/`, are refused here in their own words, not left to `id_segment`, whose words ("an
+    id has none, and a path must start with '/'") invite a path where this tool takes none (the
+    external review of 2026-12-16, finding 3); `.`, `..` and `" . "` fail the shape."""
+    if not transfer_id.strip():
+        raise ValueError(f"No transfer id was given. {_COPY_TRANSFER_ID_AGAIN}")
+    if "/" in transfer_id:
+        raise ValueError(
+            f"{_shown(transfer_id)} is not a valid Onedata transfer id: it contains '/', which no "
+            "transfer id has; this tool takes a transfer's id, not a path. "
+            f"{_COPY_TRANSFER_ID_AGAIN}"
+        )
     if not _TRANSFER_ID.fullmatch(transfer_id):
         raise ValueError(
             f"{_shown(transfer_id)} is not a valid Onedata transfer id: a character may be "
