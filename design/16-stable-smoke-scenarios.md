@@ -806,7 +806,7 @@ That is 11 scenarios × 2 configs × 3 = 66 trials; `make -n` expands it to `--s
 - `list_space_transfers`: ST4 (row 2). `get_transfer`: ST4, ST4i (its completed note, which their ended transfers draw; row 3 only if a transfer is still running).
 - `create_directory`: CD, CDn, CDp (row 5).
 
-Once this branch is merged, the run is scored with its scoring (design/10): a trial whose two readings are names only and give the same outcome is decided, so fewer FA, FAi, LC, LCi and ST4 trials should need a hand classification than before.
+Once this branch is merged, the run is scored with its scoring (design/10): a trial whose two readings are names only, differ, and each fail the answer is decided FAIL, so fewer FA, FAi, LC, LCi and ST4 trials should need a hand classification than before; a disagreement on whether the answer is right still needs one.
 
 ### Coverage, and what no scenario can show
 

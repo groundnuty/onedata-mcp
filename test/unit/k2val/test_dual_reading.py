@@ -287,6 +287,61 @@ async def test_names_readings_with_the_same_outcome_and_an_unquoted_evidence_sta
     assert art.answer_reading.get("decided_by") is None
 
 
+# The external review of the polish round (finding 3): the names rule decided on the outcomes
+# alone. A check other than the answer (FA's required call, here missing) fails a trial under
+# either reading, so a deterministic reading that is wrong and a judge's that is right gave
+# FAIL and FAIL, and the trial was decided without anyone seeing that the readers disagreed on
+# whether the answer was right. And nothing stopped it from deciding a PASS on two differing sets.
+# The rule now needs both readings of the answer itself to fail (`oracle.mcp_pass` false under
+# each), so it decides a FAIL only.
+
+
+@pytest.mark.asyncio
+async def test_names_readings_that_disagree_on_the_answer_stay_needs_review_whatever_else_fails(
+    cfg, api, fed, clock, tmp_path
+) -> None:
+    wrong = "log_20200101.dat is the file whose permissions differ."  # FA's odd file is 0103
+    judge = NamesJudge(frozenset({"log_20200103.dat"}))
+    deps = make_deps(cfg, api, clock, tmp_path, static(wrong), judge=judge)
+
+    art = await run_trial(deps, cfg.models["glm"], SCENARIOS["FA"], 0)
+
+    reading = art.answer_reading
+    assert reading["outcome_if"] == {"deterministic": "FAIL", "judge": "FAIL"}  # no call made
+    assert art.outcome == "NEEDS_REVIEW" and "readers_disagree" in art.flags
+    assert reading.get("decided_by") is None
+    # the answer is wrong under the deterministic reading and right under the judge's, so the
+    # two diagnoses differ beyond the shared missing call
+    by = reading["by_reading"]
+    assert by["deterministic"]["diagnosis"] != by["judge"]["diagnosis"]
+
+
+def test_the_names_rule_never_decides_a_pass(monkeypatch) -> None:
+    """Two differing names readings that an oracle would both pass stay NEEDS_REVIEW: a names
+    reading has no label both readers share, so only a shared FAIL of the answer decides."""
+    from benchmark.k2val import scoring
+
+    def passing(scenario, ctx, trace):
+        oracle = scoring.OracleResult(mcp_pass=True, federation_pass=None, diagnosis="right")
+        return scoring.Scored("PASS", oracle, [], [])
+
+    monkeypatch.setattr(scoring, "score", passing)
+    answer = "log_20200102.dat and log_20200105.dat"
+    v1 = JudgeVerdict(
+        "V1",
+        value=frozenset({"log_20200102.dat"}),
+        evidence=answer[:10],
+        model="fake",
+        evidence_quoted=True,
+    )
+
+    scored = scoring.score_dual(SCENARIOS["V1"], v3n_ctx(), AgentTrace(final_answer=answer), v1)
+
+    assert scored.answer_reading["outcome_if"] == {"deterministic": "PASS", "judge": "PASS"}
+    assert scored.outcome == "NEEDS_REVIEW" and "readers_disagree" in scored.flags
+    assert scored.answer_reading.get("decided_by") is None
+
+
 def test_a_label_scenario_never_takes_the_names_rule() -> None:
     """Two different labels with the same outcome stay NEEDS_REVIEW (the rule is keyed on the
     scenario's answer kind, not on the readings' shape)."""

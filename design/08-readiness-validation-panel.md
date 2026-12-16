@@ -625,8 +625,10 @@ Every final answer is read twice (design/10, gate 4).
   `by_reading` and `detail_difference`, the names only one reading gives); the decided trial carries the
   deterministic reading's checks, diagnosis and flags. Since the polish round (2026-12-15) the same holds for a
   scenario whose readings are names only (V1, FA, LC, ST3, ST4 and the like): two readings that differ, a quoted
-  evidence and the same outcome under either (`[]` against null, FAIL either way) decide the trial (flag
-  `readers_differ_in_names`; `decided_by` = `names_and_outcome`, with both readings and the names only one gives).
+  evidence, and an answer that fails under each reading (the oracle's `mcp_pass` false for both, so the trial FAILs
+  either way; `[]` against null) decide the trial as FAIL, never PASS (flag `readers_differ_in_names`; `decided_by`
+  = `names_and_outcome`, with both readings and the names only one gives). Readers that disagree on whether the
+  answer is right stay NEEDS_REVIEW even when another check fails the trial anyway (the round's external review).
   Otherwise the trial is **NEEDS_REVIEW** (`readers_disagree`, `evidence_not_quoted`): another label, or a
   difference that changes the outcome. Both readings,
   the judge's evidence, and the outcome, diagnosis and flags each reading would give (`answer_reading.outcome_if`,

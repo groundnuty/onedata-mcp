@@ -3160,16 +3160,24 @@ different labels, each already classified by hand (design/17).
 A scenario whose answer is a set of names (V1, FA, LC, ST3, ST4 and the
 like) has no label to share, so two readings that differed stayed
 NEEDS_REVIEW even when the outcome was the same under both (`[]` against
-null, FAIL either way). Such a trial is now decided by that outcome too
-(`decided_by` "names_and_outcome", flag `readers_differ_in_names`), with
-a quoted evidence; a difference that changes the outcome stays
-NEEDS_REVIEW. Over the evidence store (2,404 scored answers in 26 run
-directories, 2026-12-15 about 23:50 UTC, `--cached-only`) it decides 9
-more trials, each from NEEDS_REVIEW to the FAIL both readings give:
-seven FAi (Qwen3-Coder six, DeepSeek one; `files-k8`, `rerun-k8`,
-`rerun2-k8`) and two ST4 (Qwen3-Coder; `smoke-stable-1`,
-`smoke-deferred-1`), each already classified FAIL by hand. No reading,
-and no stored PASS or FAIL, changes; `rd-k8` stays at 594, 20 and 10.
+null, FAIL either way). Such a trial is now decided FAIL when the answer
+itself fails under each reading (the oracle's `mcp_pass` false for both),
+with a quoted evidence (`decided_by` "names_and_outcome", flag
+`readers_differ_in_names`). It never decides a PASS, and readers that
+disagree on whether the answer is right leave the trial NEEDS_REVIEW
+even when another check (a required call) fails it anyway: the round's
+external review (Gemini, finding 3) showed the first form deciding such
+a trial on the shared FAIL, and a PASS on two differing sets, both
+reproduced as failing tests before the fix. Over the evidence store
+(2,462 scored answers in 26 run directories, 2026-12-16 about 01:10
+UTC, `--cached-only`) it decides 8 trials, each from NEEDS_REVIEW to
+FAIL: six FAi (Qwen3-Coder; `files-k8`, `rerun-k8`, `rerun2-k8`) and two
+ST4 (Qwen3-Coder; `smoke-stable-1`, `smoke-deferred-1`), each already
+classified FAIL by hand (design/13, design/16). The first form also
+decided DeepSeek `rerun2-k8` FAi #1, whose judge reads the right file
+(FAIL only by FAi's required call): it stays NEEDS_REVIEW now. No
+reading, and no stored PASS or FAIL, changes; `rd-k8` stays at 594, 20
+and 10.
 
 ---
 
