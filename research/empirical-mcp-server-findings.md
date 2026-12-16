@@ -4286,25 +4286,36 @@ every tool that takes a file id, with no surface change: FAi, LCi and
 SR1i on the smoke pair at K=3, with DeepSeek, which the question of
 M-52 still needs.
 
-**Fix (this PR, `cca93ef`):** the fact, not a rewording. When the
-refused value is hex, its header came through the copy whole (the
-encoder's ten zeros, then a payload's start after the 16 header
-digits) and its length byte gives one length the value does not have,
-the shared refusal (`files._incomplete_file_id_message`) says so first:
-"'…' is 178 characters, but its own header says this file id has 180:
-characters were lost or added in copying, so it is not the id you were
-given. Copy that id again exactly, character by character, or give the
-path, /<space_name>/<path>." The length is read as the encoder writes
-it: the payload's length modulo 256 for a payload of 1 to 320 bytes, so
-a byte of 1 to 64, which fits two lengths, gives none. It is never
-stated on the CRC branch (the right length), for a header that did not
-come through (Haiku's added character), or when only the length byte
-changed; those keep the words above. Every tool that takes a file id
+**Fix (this PR, `cca93ef`, then `2583f78` after the external
+review):** the fact, not a rewording. When the refused value is hex,
+its header kept its place in the copy (the encoder's ten zeros, then a
+payload's start after the 16 header digits) and its length byte gives
+one length the value does not have, the shared refusal
+(`files._incomplete_file_id_message`) says so first: "'…' is 178
+characters, while its header gives 180: characters were lost or added
+in copying, or the header itself was changed, so it is not the id you
+were given. Copy that id again exactly, character by character, or give
+the path, /<space_name>/<path>." The length is read as the encoder
+writes it: the payload's length modulo 256 for a payload of 1 to 320
+bytes, so a byte of 1 to 64, which fits two lengths, gives none, and a
+value whose payload is over 320 bytes is told no length. It is never
+stated on the CRC branch (the right length for the header), for a
+header that did not keep its place (Haiku's added character), or when
+only the length byte changed; those keep the words above. The first
+form said "but its own header says this file id has 180: characters
+were lost or added in copying"; the external review of 2026-12-16
+showed that a change confined to the header (digits transposed across
+the length byte and the CRC, a header spliced from an id of another
+length) gives a whole-length value a false length, and that a payload
+over the limit was given one, so the words now name a changed header
+beside lost or added characters, and keep "so it is not the id you were
+given", the point for this finding. Every tool that takes a file id
 shares it, `schedule_file_replication` included. Of the refused copies
 in the record, Gemma's (LCi #0, both copies; FAi #7) and Qwen3-Coder's
 (FAi #1, LCi #2) would each have been told the length; Haiku's would
-not. Unit-tested on those six shapes, synthesized (design/16, "Smoke
-re-run after the last accommodations (M-69, M-70)").
+not. Unit-tested on those six shapes, synthesized, and on the review's
+cases (design/16, "Smoke re-run after the last accommodations (M-69,
+M-70)").
 
 ---
 
