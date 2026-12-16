@@ -3,8 +3,16 @@
 # tool checks every key; `valfed.py` adds the CPU caps, which the format has no key for.
 #
 # One Onezone and two Oneproviders on the host's loopback only. Every space is written through
-# `owner` and mirrored by `local`, the agent's site, so the panel's data are written at `owner`
-# and read at `local`. Spaces start empty (baseline = false) and `reset --clean` empties them.
+# `nordic-marine-dc` and mirrored by `vistula-dc`, the agent's site, so the panel's data are
+# written at the owner and read at the local provider. Spaces start empty (baseline = false) and
+# `reset --clean` empties them.
+#
+# The providers are named like sites, not after their roles (#42): with providers called `local`
+# and `owner`, models took a site that does not exist (SR1n's `oder-dc`) for another name of one.
+# A provider's key is its Compose service, its domain label and its name in Onezone, which the
+# briefs give. The harness's roles stay `local` and `owner`; `valfed.py` reads them from this
+# file (the owner of every space, and its one mirror), since the tool allows no key for them.
+# Renaming a provider means rebuilding the federation: README.md beside this file.
 
 project = "omcp-val"
 domain = "omcp-val.test"          # resolves only on the project's own network
@@ -15,57 +23,57 @@ support_bytes = 2147483648        # 2 GiB per supporting provider per space (a q
 port = 27443
 memory_limit = "2g"
 
-[providers.local]                 # the agent's site
+[providers.vistula-dc]            # the local role: the agent's site
 port = 27444
 memory_limit = "3584m"
 
-[providers.owner]                 # where the data are written and kept
+[providers.nordic-marine-dc]      # the owner role: where the data are written and kept
 port = 27445
 memory_limit = "3584m"
 
 [spaces.omcp-live]                # the gated live tests (test/live/)
-owner = "owner"
-mirrors = ["local"]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
 baseline = false
 
 # One space per validation-panel config (benchmark/k2val), so trials never meet.
 [spaces.omcp-sonnet]
-owner = "owner"
-mirrors = ["local"]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
 baseline = false
 
 [spaces.omcp-haiku-low]
-owner = "owner"
-mirrors = ["local"]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
 baseline = false
 
 [spaces.omcp-glm]
-owner = "owner"
-mirrors = ["local"]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
 baseline = false
 
 [spaces.omcp-qwen36]
-owner = "owner"
-mirrors = ["local"]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
 baseline = false
 
 [spaces.omcp-qwencoder]
-owner = "owner"
-mirrors = ["local"]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
 baseline = false
 
 [spaces.omcp-deepseek]
-owner = "owner"
-mirrors = ["local"]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
 baseline = false
 
 [spaces.omcp-smoke]               # no-model checks of the panel's federation layer
-owner = "owner"
-mirrors = ["local"]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
 baseline = false
 
 # The one user. Both tokens valfed.py mints are this user's: the tools token (the MCP server's,
-# at `local` and Onezone) and the writer token (the panel's fixtures, at `owner`).
+# at the local provider and Onezone) and the writer token (the panel's fixtures, at the owner).
 [principals.omcp-tools]
 privileges = [
     "space_view",
