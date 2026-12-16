@@ -32,10 +32,11 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
         "a8c35f7a5afa23939c6e43fe2a082d8f5030e51ed8ada29ac54a0a588459c7fe",
     ),
     # both descriptions together: schedule_file_replication's (master alone: 1d8c7220...) and
-    # ensure_readiness's (the M-57/M-58 branch alone: 730e179f..., then aaecfe55...)
+    # ensure_readiness's: 84e5c03c... at rd2-k8 (M-57, M-58); since M-66 and its review
+    # (design/18) as below (the first form of M-66's fix had 27492238...)
     frozenset(K2_TOOLS): (
         "K2",
-        "84e5c03cddd55449d3514d35ca59cd0f17175bc3b06a5d6c262bbd1fcb2ae0d5",
+        "a93f06217da5d26ff1a2ac997f61e0858d041ea22f513696e9355558f018910c",
     ),
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
@@ -52,9 +53,11 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
         "RC_TOOLS",
         "99f5acb51507d95a8fbe6233b999c22b4d30ec86ade248a5e5b9d272de95eb59",
     ),
-    frozenset(RE_TOOLS): (  # M-57, M-58 (design/18; at rd-k8 4337b0cc..., then a9162fab...)
+    # M-57, M-58, M-66 (design/18; at rd-k8 4337b0cc..., at rd2-k8 6a611ad2..., the first form
+    # of M-66's fix f0b606cd...)
+    frozenset(RE_TOOLS): (
         "RE_TOOLS",
-        "6a611ad27ba128a89d5288c7578d382c16ad4fd207d35727f728ef6561c5a3ce",
+        "6b0a76ea0a994170e52e5d0fca4f8d9b2d07e570a1cd50eb3079352b3c324aa2",
     ),
 }
 

@@ -13,7 +13,7 @@ import asyncio
 import json
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from urllib.parse import unquote
 
@@ -131,6 +131,11 @@ class Fed:
         self.summary_override: Callable[[str], httpx.Response] | None = None
         self.hang: set[str] = set()  # routes that never answer (they sleep 10 real seconds)
         self.route_latency: dict[str, float] = {}  # fake seconds a request of one route takes
+        self.children_page_complete = True  # False: a children page says more follows (M-67)
+        self.children_status: int | None = None  # a status every children listing answers
+        self.children_drop: tuple[str, ...] = ()  # paging keys a children page leaves out
+        # directories with no file in them: listed (as DIR entries) and children (M-67)
+        self.empty_dirs: list[str] = []
 
     # --- building -------------------------------------------------------
 
@@ -207,6 +212,8 @@ class Fed:
                 return "lookup", lambda: self._lookup(unquote(path[len("/lookup-file-id/") :]))
             if m := re.fullmatch(r"/data/([^/]+)/files", path):
                 return "listing", lambda: self._listing(m.group(1), body)
+            if m := re.fullmatch(r"/data/([^/]+)/children", path):
+                return "children", lambda: self._children(m.group(1), body)
             if m := re.fullmatch(r"/data/([^/]+)/distribution", path):
                 return "distribution", lambda: self._distribution(m.group(1))
             if m := re.fullmatch(r"/data/([^/]+)/qos/summary", path):
@@ -254,6 +261,31 @@ class Fed:
             return httpx.Response(200, json={"fileId": dir_id})
         return _error(400, "posix", "enoent")
 
+    def _children(self, dir_id: str, body: dict) -> httpx.Response:
+        """One page of a directory's own entries (swagger `GET /data/{id}/children`): its files
+        and the subdirectories that hold files. `children_page_complete` False answers a page
+        that says more follows (isLast false)."""
+        if self.children_status is not None:
+            return _error(self.children_status, "internalServerError")
+        root = self.dirs.get(dir_id)
+        if root is None:
+            return _error(400, "posix", "enoent")
+        kinds: dict[str, str] = {}
+        for f in self.files.values():
+            if f.path.startswith(root + "/"):
+                head, sep, _ = f.path[len(root) + 1 :].partition("/")
+                kinds[head] = "DIR" if sep or kinds.get(head) == "DIR" else "REG"
+        for d in self.empty_dirs:
+            if d.startswith(root + "/") and "/" not in d[len(root) + 1 :]:
+                kinds[d[len(root) + 1 :]] = "DIR"
+        entries = [{"name": n, "type": t} for n, t in sorted(kinds.items())]
+        page = entries[: body.get("limit", 1000)]
+        last = self.children_page_complete and len(page) == len(entries)
+        body_out: dict = {"children": page, "isLast": last, "nextPageToken": None if last else "x"}
+        for key in self.children_drop:  # a page that leaves out its paging keys
+            body_out.pop(key, None)
+        return httpx.Response(200, json=body_out)
+
     def attrs(self, f: FakeFile) -> dict:
         local = sum(length for _, length in f.blocks[LOCAL])
         return {
@@ -285,6 +317,13 @@ class Fed:
             if "path" in entry:  # the listing answers paths relative to the listed directory
                 entry["path"] = f.path[len(root) + 1 :]
             entries.append(entry)
+        if offset == 0:  # directories with no file, as the recursive listing names them
+            for d in self.empty_dirs:
+                if d.startswith(root + "/"):
+                    rel = d[len(root) + 1 :]
+                    entries.append(
+                        {"fileId": f"dir-{rel}", "path": rel, "name": rel, "type": "DIR"}
+                    )
         return httpx.Response(
             200,
             json={
@@ -2123,13 +2162,13 @@ async def test_ensure_returns_not_ready_at_the_wait_cap_with_the_reason(
     assert held_summary(result) == {"files": 16, "rule": HOLD}
     assert result["advice"] == (
         "Not ready after 150 s: 14 files are still being written at their owner. "
-        "When the writing will end is not known. "
-        "This call took 150 s of the 3600 s you gave as deadline_s; one call waits at most "
-        "150 s. "
-        "If you have no time limit or still have time left, call again (if you have a limit, "
-        "pass the time you have left as deadline_s; each call's waited_s adds to your total "
-        "wait). "
-        "If you have reached your time limit, stop and report which files are not ready and why."
+        "This call took 150 s. "
+        "If your task set no time limit, call again to keep waiting (a call waits up to the "
+        "deadline_s you give it, at most about 150 s, then takes up to 20 s more to confirm). "
+        "If it set a limit: each call's waited_s adds to your total wait; give each call a "
+        "deadline_s that keeps your total, plus up to 20 s per call to confirm, within the "
+        "limit; once your total reaches the limit, stop and report which files are not ready "
+        "and why."
     )
     assert clock.elapsed <= readiness.MAX_WAIT_DEFAULT_S + readiness.ENSURE_GRACE_S
 
@@ -2143,28 +2182,26 @@ async def test_ensure_waits_only_as_long_as_the_agent_offered(fed: Fed, clock: C
     assert result["waited_s"] == 12
     assert result["advice"] == (
         "Not ready after 12 s: 1 file is still being written at its owner. "
-        "When the writing will end is not known. "
-        "This call took 12 s of the 12 s you gave as deadline_s. "
-        "If you have no time limit or still have time left, call again (if you have a limit, "
-        "pass the time you have left as deadline_s; each call's waited_s adds to your total "
-        "wait). "
-        "If you have reached your time limit, stop and report which files are not ready and why."
+        "This call took 12 s. " + CALL_AGAIN
     )
 
 
-# --- M-57: the advice says the time used, then two branches: no limit or time left, or the limit -
+# --- M-57, M-66: the time this call took, then the no-limit go-ahead first and the branch for a
+# task that set a limit. The caller's deadline_s is never told back as a limit (M-66: in V7, with
+# no time limit, models took their own first deadline_s for a budget and stopped early), and every
+# bound said is one the call keeps (the review of 2026-12-16).
 
-CALL_AGAIN_BRANCH = (
-    "If you have no time limit or still have time left, call again (if you have a limit, pass "
-    "the time you have left as deadline_s; each call's waited_s adds to your total wait)."
+GO_AHEAD_150 = (
+    "If your task set no time limit, call again to keep waiting (a call waits up to the "
+    "deadline_s you give it, at most about 150 s, then takes up to 20 s more to confirm)."
 )
-REPORT_BRANCH = (
-    "If you have reached your time limit, stop and report which files are not ready and why."
+LIMIT = (
+    "If it set a limit: each call's waited_s adds to your total wait; give each call a "
+    "deadline_s that keeps your total, plus up to 20 s per call to confirm, within the limit; "
+    "once your total reaches the limit, stop and report which files are not ready and why."
 )
-# how every ensure advice that speaks of calling again ends (the operator, 2026-12-15: two
-# branches named by the time limit, so a caller with no limit, as in V7, gets a plain go-ahead
-# and one at its limit a plain stop)
-CALL_AGAIN = f"{CALL_AGAIN_BRANCH} {REPORT_BRANCH}"
+# how every ensure advice that speaks of calling again ends: the go-ahead, then the limit branch
+CALL_AGAIN = f"{GO_AHEAD_150} {LIMIT}"
 
 
 def _ensure_advice(**kw) -> str:
@@ -2174,89 +2211,49 @@ def _ensure_advice(**kw) -> str:
         "unresolved": 0,
         "unchecked": 0,
         "waited_s": 150,
-        "deadline_s": 300,
         "cap_s": 150.0,
-        "hit_cap": True,
     }
     return readiness._advice(**{**args, **kw})
 
 
 @pytest.mark.parametrize(
-    ("waited_s", "deadline_s", "cap_s", "hit_cap", "said"),
+    ("waited_s", "cap_s", "cap_said"),
     [
-        # deadline_s above the cap, the wait run to it (M-57's trials: 300, then 150)
-        (
-            150,
-            300,
-            150.0,
-            True,
-            "This call took 150 s of the 300 s you gave as deadline_s; one call waits at most "
-            "150 s.",
-        ),
-        (
-            151,
-            300,
-            150.0,
-            True,
-            "This call took 151 s of the 300 s you gave as deadline_s; one call waits at most "
-            "150 s.",
-        ),
-        (150, 86_400, 150.0, True, "This call took 150 s of the 86400 s you gave as deadline_s;"),
-        # deadline_s at or below the cap: all of it used, no cap said
-        (150, 150, 150.0, False, "This call took 150 s of the 150 s you gave as deadline_s."),
-        (60, 60, 150.0, False, "This call took 60 s of the 60 s you gave as deadline_s."),
-        (1, 1, 150.0, False, "This call took 1 s of the 1 s you gave as deadline_s."),
-        # past deadline_s: the total and the deadline, never "X of Y" with X above Y, and no
-        # split of the excess (the review of 2026-12-15: it was "20 s more to confirm")
-        (21, 1, 150.0, False, "This call took 21 s; you gave 1 s as deadline_s."),
-        (8, 5, 150.0, False, "This call took 8 s; you gave 5 s as deadline_s."),
-        (
-            165,
-            160,
-            150.0,
-            True,
-            "This call took 165 s; you gave 160 s as deadline_s; one call waits at most 150 s.",
-        ),
-        # a cap the operator lowered is the cap said (never "150" then), fractional too: the flag
-        # comes from the timing, so a waited_s rounded below the cap still says it (MAJOR 2)
-        (
-            30,
-            300,
-            30.0,
-            True,
-            "This call took 30 s of the 300 s you gave as deadline_s; one call waits at most 30 s.",
-        ),
-        (
-            30,
-            300,
-            30.5,
-            True,
-            "This call took 30 s of the 300 s you gave as deadline_s; one call waits at most "
-            "30.5 s.",
-        ),
-        # a call that ended early (a file confirmed ready, then not): no cap said
-        (10, 300, 150.0, False, "This call took 10 s of the 300 s you gave as deadline_s."),
+        (150, 150.0, "150"),
+        (151, 150.0, "150"),  # past the cap by the confirmation: "then takes up to 20 s more"
+        (170, 150.0, "150"),  # the cap and the whole grace
+        (21, 150.0, "150"),  # deadline_s 1 and 20 s to confirm
+        (12, 150.0, "150"),
+        (30, 30.0, "30"),  # a cap the operator lowered is the cap said
+        (31, 30.5, "31"),  # a fractional cap is said rounded up, so waited_s never passes it
+        (30, 30.5, "31"),
     ],
 )
-def test_m57_the_advice_says_how_long_the_call_took_of_its_deadline(
-    waited_s: int, deadline_s: int, cap_s: float, hit_cap: bool, said: str
+def test_m66_the_advice_says_what_the_call_took_and_bounds_it_keeps(
+    waited_s: int, cap_s: float, cap_said: str
 ) -> None:
-    advice = _ensure_advice(waited_s=waited_s, deadline_s=deadline_s, cap_s=cap_s, hit_cap=hit_cap)
+    """1.1 of the review of 2026-12-16: "This call waited 151 s; one call waits at most 150 s"
+    contradicted itself, and "a call never waits longer than the deadline_s you give it" was
+    false beside waited_s 21 for deadline_s 1. Now the time is the call's whole time ("took"),
+    no sentence names this call's cap, and every bound said is one a call keeps: up to its
+    deadline_s, at most about the cap, then up to 20 s more to confirm."""
+    advice = _ensure_advice(waited_s=waited_s, cap_s=cap_s)
 
     assert advice.startswith(f"Not ready after {waited_s} s: 2 files are still being written")
-    assert said in advice
-    assert advice.endswith(CALL_AGAIN)
-    assert ("one call waits at most" in advice) is hit_cap
-    assert "confirm" not in advice  # only what was measured: no phase is named
-    # the numbers it gives are never a share above the whole
-    for took, of in re.findall(r"took (\d+) s of the (\d+) s", advice):
-        assert int(took) <= int(of)
+    assert f"This call took {waited_s} s. If your task set no time limit" in advice
+    assert f"at most about {cap_said} s, then takes up to 20 s more to confirm)" in advice
+    # the bounds said hold for the time measured: the cap said and the confirmation
+    assert waited_s <= int(cap_said) + 20
+    # the caller's deadline_s is never told back, as a number, a limit or a budget (M-66)
+    for gone in ("you gave", "time you have left", "never waits longer", "Until then", "waited "):
+        assert gone not in advice, gone
+    assert advice.endswith(LIMIT)
 
 
 @pytest.mark.parametrize(
     ("counts", "missing", "still"),
     [
-        ({"being_written": 2}, 0, ["When the writing will end is not known."]),
+        ({"being_written": 2}, 0, []),  # the writing's end is not said (it invited a stop, M-66)
         (
             {"in_transfer": 1},
             64 * 2**20,
@@ -2270,13 +2267,9 @@ def test_m57_the_advice_says_how_long_the_call_took_of_its_deadline(
         (
             {"being_written": 2, "at_other_site": 3},
             3 * 2**30,
-            [
-                "When the writing will end is not known.",
-                "Still missing at your provider: 3 GiB of data complete elsewhere.",
-            ],
+            ["Still missing at your provider: 3 GiB of data complete elsewhere."],
         ),
-        # no byte missing (or none known): nothing said of them
-        ({"in_transfer": 1}, 0, []),
+        ({"in_transfer": 1}, 0, []),  # no byte missing (or none known): nothing said of them
     ],
 )
 def test_m57_the_advice_says_what_waiting_longer_would_still_wait_for(
@@ -2287,18 +2280,25 @@ def test_m57_the_advice_says_what_waiting_longer_would_still_wait_for(
     for sentence in still:
         assert sentence in advice
     if not still:
-        assert "Still missing" not in advice and "not known" not in advice
+        assert "Still missing" not in advice
+    assert "not known" not in advice  # M-66: the review's decision, the sentence dropped
     # never a time for what is still to come: the only seconds are the call's own (the lead and
-    # the sentence of how long it took)
-    rest = re.sub(r"^Not ready after \d+ s:|This call took [^.]*\.", "", advice)
+    # the sentence of how long it took) and the bounds of one call
+    rest = re.sub(
+        r"^Not ready after \d+ s:|This call took [^.]*\.|at most about \d+ s|up to \d+ s",
+        "",
+        advice,
+    )
     assert not re.search(r"\d+(?:\.\d+)? ?(?:s|sec\w*|min\w*|hours?)\b", rest), rest
     assert advice.endswith(CALL_AGAIN)
 
 
-def test_m57_no_answer_text_invites_an_open_ended_call() -> None:
-    """Never "call again to keep waiting" alone: every not-ready advice of ensure that speaks
-    of calling again makes it conditional on the caller's time, and gives the other branch
-    (report, if it cannot wait); check's never says it."""
+def test_m66_the_no_limit_go_ahead_leads_and_the_limit_branch_is_scoped() -> None:
+    """Every not-ready advice of ensure that speaks of calling again: the no-limit go-ahead
+    first, with no stop cue before it (no "Until then", no total, no unknown end); the stop
+    only inside the branch for a task that set a limit, with how to size the next deadline_s
+    (1.2 of the review of 2026-12-16). Never "call again to keep waiting" for a caller with a
+    limit unconditionally (M-57); check's answer never says any of it."""
     texts = [
         readiness._advice(
             ready=False,
@@ -2306,7 +2306,6 @@ def test_m57_no_answer_text_invites_an_open_ended_call() -> None:
             unresolved=unresolved,
             unchecked=unchecked,
             waited_s=waited,
-            deadline_s=deadline,
             cap_s=150.0,
             data_ready=data_ready,
             hold_causes=causes,
@@ -2314,106 +2313,70 @@ def test_m57_no_answer_text_invites_an_open_ended_call() -> None:
             missing_bytes=100,
         )
         for reason in readiness.REASONS
-        for waited, deadline in ((None, None), (0, 1), (150, 300), (21, 1))
+        for waited in (None, 0, 150, 21)
         for unresolved in (0, 1)
         for unchecked in (0, 3)
         for data_ready in (False, True)
         for causes in (None, {"rejected": 1, "no_answer": 1})
         for offered in (False, True)
     ]
-    texts.append(readiness._config_unavailable(1, 300, 150.0)["advice"])
+    texts.append(readiness._config_unavailable(1, 150.0)["advice"])
     calling = 0
     for text in texts:
-        assert "keep waiting" not in text, text
         sentences = re.findall(r"[^.]*\bcall again\b[^.]*", text, re.I)
-        for sentence in sentences:
-            assert sentence.strip().startswith(
-                "If you have no time limit or still have time left, call again"
-            ), text
-        if sentences:
-            calling += 1
-            assert "If you have reached your time limit, stop and report " in text, text
-            assert "only if" not in text and "confirm what" not in text, text
+        if not sentences:
+            assert "time limit" not in text and "set a limit" not in text, text
+            continue
+        calling += 1
+        assert len(sentences) == 1, text
+        go = text.index("If your task set no time limit, call again to keep waiting")
+        branch = text.index("If it set a limit: each call's waited_s adds to your total wait")
+        assert go < branch < text.index("stop and report"), text
+        before = text[:go]
+        for cue in ("Until then", "not known", "total wait", "stop", "only if"):
+            assert cue not in before, (cue, text)
     assert calling > 0
-    assert readiness.CALL_AGAIN_IF_TIME_LEFT == CALL_AGAIN_BRANCH
-    assert readiness.IF_NOT_REPORT == REPORT_BRANCH
-
-
-@pytest.mark.parametrize("counts", [{"being_written": 2}, {"in_transfer": 1}, {"at_other_site": 3}])
-def test_m57_the_two_branches_give_a_go_ahead_and_a_way_to_stop(counts: dict) -> None:
-    """A caller with no limit (V7's brief sets none; its writes need three calls) reads a plain
-    go-ahead; a caller at its limit reads what to do instead. The go-ahead comes first."""
-    advice = _ensure_advice(counts=counts, missing_bytes=10)
-
-    go, stop = advice.index(CALL_AGAIN_BRANCH), advice.index(REPORT_BRANCH)
-    assert go < stop and advice.endswith(REPORT_BRANCH)
-    assert "only if" not in advice  # no bare condition without its other branch
+    assert (
+        readiness.GO_AHEAD.format(cap="150", confirm=readiness.CONFIRM_AFTER.format(grace="20"))
+        == GO_AHEAD_150
+    )
+    assert readiness.LIMIT_BRANCH.format(grace="20", report=readiness.REPORT_NOT_READY) == LIMIT
 
 
 def test_m57_no_call_again_where_waiting_cannot_help() -> None:
     """Data only at a provider that is down: waiting does not bring them, so no time and no
     call again (the hold sentences say what a next call does, never to wait)."""
     advice = _ensure_advice(counts={"unreachable": 1})
-    assert "call again" not in advice.lower() and "deadline_s" not in advice
+    assert "call again" not in advice.lower() and "took" not in advice
     assert "time limit" not in advice
 
 
-UNCHECKED_BRANCH = (
-    "If you have reached your time limit, stop and report that nothing could be checked, and why."
+UNCHECKED_LIMIT = (
+    "If it set a limit: each call's waited_s adds to your total wait; once your total reaches "
+    "the limit, stop and report that nothing could be checked, and why."
 )
 
 
 @pytest.mark.parametrize(
-    ("waited_s", "deadline_s", "hit_cap", "said"),
-    [
-        (1, 3600, False, "This call took 1 s of the 3600 s you gave as deadline_s."),
-        # the cap reached reading the provider's id: said, with no confirming (MAJOR 1)
-        (150, 300, True, "This call took 150 s of the 300 s you gave as deadline_s; one call "),
-        # past deadline_s: the total and the deadline only ("1 s more to confirm" was invented)
-        (151, 150, False, "This call took 151 s; you gave 150 s as deadline_s."),
-        (2, 1, False, "This call took 2 s; you gave 1 s as deadline_s."),
-    ],
+    ("waited_s", "cap_s", "cap_said"),
+    [(1, 150.0, "150"), (150, 150.0, "150"), (151, 150.0, "150"), (1, 0.5, "1"), (0, 0.5, "1")],
 )
-def test_m57_ensures_configuration_answer_never_speaks_of_confirming(
-    waited_s: int, deadline_s: int, hit_cap: bool, said: str
+def test_m66_ensures_configuration_answer_says_nothing_of_confirming(
+    waited_s: int, cap_s: float, cap_said: str
 ) -> None:
-    advice = readiness._config_unavailable(waited_s, deadline_s, 150.0, hit_cap=hit_cap)["advice"]
-    assert advice.startswith(
-        f"Not ready after {waited_s} s: provider configuration unavailable, so nothing could be "
-        "placed or checked. "
-    )
-    assert said in advice
-    assert "confirm" not in advice
-    assert advice.endswith(f"{CALL_AGAIN_BRANCH} {UNCHECKED_BRANCH}")
-    assert readiness.IF_NOT_REPORT_UNCHECKED == UNCHECKED_BRANCH
-
-
-@pytest.mark.asyncio
-async def test_m57_review_a_configuration_timeout_at_the_cap_says_the_cap(
-    fed: Fed, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The provider's id not read before a lowered cap (0.5 s, real time): the advice says the
-    cap, from the timing, though waited_s rounds to 0 or 1, and says nothing of confirming."""
-    import time
-
-    monkeypatch.setattr(readiness, "_monotonic", time.monotonic)
-    monkeypatch.setattr(readiness, "ENSURE_GRACE_S", 0.5)
-    monkeypatch.setenv(readiness.MAX_WAIT_ENV, "0.5")
-    fed.add("a.nc", 100, local="full", owner="full")
-    fed.hang.add("config")
-
-    advice = (await ensure(deadline_s=300))["advice"]
-
-    assert "provider configuration unavailable" in advice
-    assert "one call waits at most 0.5 s" in advice and "confirm" not in advice, advice
-
-
-def test_m57_ensures_configuration_answer_calls_again_only_with_time_left() -> None:
-    advice = readiness._config_unavailable(1, 3600, 150.0)["advice"]
+    """Nothing was found, so nothing is confirmed: the configuration answer says the time it
+    took and the two branches, and nothing of confirming (1.1 of the review). At a cap of 0.5 s
+    the time rounds to 1 s: the cap is said rounded up, so the two never contradict."""
+    advice = readiness._config_unavailable(waited_s, cap_s)["advice"]
     assert advice == (
-        "Not ready after 1 s: provider configuration unavailable, so nothing could be placed or "
-        "checked. This call took 1 s of the 3600 s you gave as deadline_s. "
-        f"{CALL_AGAIN_BRANCH} {UNCHECKED_BRANCH}"
+        f"Not ready after {waited_s} s: provider configuration unavailable, so nothing could be "
+        f"placed or checked. This call took {waited_s} s. If your task set no time limit, call "
+        "again to keep waiting (a call waits up to the deadline_s you give it, at most about "
+        f"{cap_said} s). {UNCHECKED_LIMIT}"
+    )
+    assert "confirm" not in advice and "you gave" not in advice
+    assert readiness.LIMIT_BRANCH_UNCHECKED.format(report=readiness.REPORT_UNCHECKED) == (
+        UNCHECKED_LIMIT
     )
     # check's own (a stable tool's) is unchanged
     assert readiness._config_unavailable()["advice"] == (
@@ -2422,21 +2385,42 @@ def test_m57_ensures_configuration_answer_calls_again_only_with_time_left() -> N
 
 
 @pytest.mark.asyncio
+async def test_m57_review_a_configuration_timeout_at_the_cap_says_the_cap(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The provider's id not read before a lowered cap (0.5 s, real time): the time said never
+    passes the cap said (rounded up), and nothing is said of confirming."""
+    import time
+
+    monkeypatch.setattr(readiness, "_monotonic", time.monotonic)
+    monkeypatch.setattr(readiness, "ENSURE_GRACE_S", 0.5)
+    monkeypatch.setenv(readiness.MAX_WAIT_ENV, "0.5")
+    fed.add("a.nc", 100, local="full", owner="full")
+    fed.hang.add("config")
+
+    result = await ensure(deadline_s=300)
+
+    advice = result["advice"]
+    assert "provider configuration unavailable" in advice and "confirm" not in advice, advice
+    assert "at most about 1 s)" in advice and result["waited_s"] <= 1
+
+
+@pytest.mark.asyncio
 async def test_m57_a_second_call_says_its_own_time_and_keeps_no_total(
     fed: Fed, clock: Clock
 ) -> None:
-    """The tool keeps no total across calls: each answer gives its own waited_s, which the
-    advice says to add up (M-57: two trials passed 300 every time and kept no total)."""
+    """The tool keeps no total across calls: each answer gives its own time, which the advice
+    says to add up (M-57); neither tells the caller its deadline_s back (M-66)."""
     fed.add("a.nc", 100, owner="half")
 
     first = await ensure(deadline_s=300)
     second = await ensure(deadline_s=150)
 
     assert (first["waited_s"], second["waited_s"]) == (150, 150)
-    assert "This call took 150 s of the 300 s you gave as deadline_s; one" in first["advice"]
-    assert "This call took 150 s of the 150 s you gave as deadline_s." in second["advice"]
     for answer in (first, second):
+        assert "This call took 150 s. " in answer["advice"]
         assert answer["advice"].endswith(CALL_AGAIN)
+        assert "300" not in answer["advice"] and "you gave" not in answer["advice"]
 
 
 @pytest.mark.asyncio
@@ -2453,7 +2437,7 @@ async def test_m57_data_complete_elsewhere_the_advice_gives_the_bytes_still_miss
     assert reasons and reasons <= {"in_transfer", "at_other_site"}, result["not_ready"]
     assert result["bytes"] - result["bytes_local"] == 2 * 2**20
     assert "Still missing at your provider: 2 MiB of data complete elsewhere." in result["advice"]
-    assert "This call took 10 s of the 10 s you gave as deadline_s." in result["advice"]
+    assert "This call took 10 s." in result["advice"]
     assert result["advice"].endswith(CALL_AGAIN)
 
 
@@ -2584,29 +2568,19 @@ async def test_m57_review_a_flag_that_contradicts_the_blocks_says_no_missing_byt
 
 
 @pytest.mark.asyncio
-async def test_m57_review_a_fractional_cap_reached_is_said(
+async def test_m66_a_fractional_cap_is_said_rounded_up_and_never_contradicts_the_time(
     fed: Fed, clock: Clock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The review (MAJOR 2): a cap of 30.5 s reached gave waited_s 30, and "30 >= 30.5" was
-    false, so the cap went unsaid. Whether the cap stopped the wait comes from the timing."""
+    """A cap of 30.5 s: waited_s rounds to 30 or 31, and the cap said is 31, so the time said
+    never passes it (the review of 2026-12-15, MAJOR 2, and of 2026-12-16, 1.1)."""
     fed.add("a.nc", 100, owner="half")
     monkeypatch.setenv(readiness.MAX_WAIT_ENV, "30.5")
 
     result = await ensure(deadline_s=300)
 
     assert result["waited_s"] in (30, 31)
-    assert "one call waits at most 30.5 s" in result["advice"], result["advice"]
-
-
-@pytest.mark.asyncio
-async def test_m57_review_a_call_given_less_than_the_cap_says_no_cap(
-    fed: Fed, clock: Clock
-) -> None:
-    fed.add("a.nc", 100, owner="half")
-
-    result = await ensure(deadline_s=150)  # the budget is the caller's, which equals the cap
-
-    assert "one call waits at most" not in result["advice"], result["advice"]
+    assert "at most about 31 s, then takes up to 20 s more to confirm)" in result["advice"]
+    assert f"This call took {result['waited_s']} s." in result["advice"]
 
 
 @pytest.mark.asyncio
@@ -5264,7 +5238,7 @@ async def test_verify_selection_stays_within_the_budget(monkeypatch: pytest.Monk
 
     listing = _listing_of(20_000)
 
-    async def listed(run, item):
+    async def listed(run, item, near=None):
         return listing
 
     monkeypatch.setattr(readiness, "_list_dataset", listed)
@@ -5302,7 +5276,7 @@ async def test_a_selection_stopped_by_the_deadline_is_reported_and_holds_nothing
 
     listing = _listing_of(20_000)
 
-    async def listed(run, item):
+    async def listed(run, item, near=None):
         return listing
 
     monkeypatch.setattr(readiness, "_list_dataset", listed)
@@ -5334,7 +5308,7 @@ async def test_verify2_cached_items_after_a_late_listing_stop_at_the_deadline(
     small = readiness._Listing(files=[readiness.FileInfo("x", f"/{SPACE}/e/x.nc", "s1")])
     run = readiness._Run(LOCAL, time.monotonic() + 1.0)
 
-    async def listed(run_, item):
+    async def listed(run_, item, near=None):
         if item.root.endswith("/e"):
             await asyncio.sleep(max(run.deadline - time.monotonic() - 0.02, 0))
             return small
@@ -5363,3 +5337,587 @@ def test_verify2_the_range_cap_hint_never_widens_a_selection() -> None:
     text = str(caught.value)
     assert "wider" not in text
     assert "overlap" in text and "split" in text
+
+
+# --- M-67: a name not found names the nearest entry of its directory, when one is close --------
+
+TRIAL_DIR = "logs-cjemghkfmfde"  # the directory the brief gives
+MISCOPIED = "logs-cjemghkfmde"  # copied without one letter (REp #6 in rd2-k8, M-67)
+
+
+def _logs(fed: Fed, directory: str = TRIAL_DIR, days: range = range(1, 4)) -> None:
+    for d in days:
+        fed.add(f"{directory}/log_2020010{d}.dat", 100, local="full", owner="full")
+
+
+@pytest.mark.parametrize(
+    ("missing", "candidates", "nearest"),
+    [
+        (MISCOPIED, [TRIAL_DIR, "logs-qwertyuiopas"], TRIAL_DIR),  # one letter left out
+        ("logs-jipolmobjb", ["logs-jipolmobjbpb", "logs-zzzzzzzzzzzz"], "logs-jipolmobjbpb"),
+        ("logs-cjemghkfmfdx", [TRIAL_DIR], TRIAL_DIR),  # one letter changed
+        # two equally close: nothing is guessed
+        (MISCOPIED, [TRIAL_DIR, "logs-cjemghkfmgde"], None),
+        # too far: three edits, or another trial's directory sharing only the prefix
+        ("logs-cjemghk", [TRIAL_DIR], None),
+        (MISCOPIED, ["logs-abcdefabcdef"], None),
+        # only digits differ: another numbered entry (another day), not a slip of the name
+        ("log_20200106.dat", ["log_20200105.dat", "log_20200101.dat"], None),
+        ("log_2020010.dat", ["log_20200101.dat", "log_20200102.dat"], None),  # two at one edit
+        # 2.1 of the review of 2026-12-16 (BLOCKING): any difference in the runs of digits, with
+        # or beside another slip, is another day or run, never named
+        ("log_2020101.dat", ["log_20200101.dat", "log_20200102.dat"], None),
+        ("logs_20200106.dat", ["log_20200105.dat", "log_20200112.dat"], None),
+        ("log-20200106.dat", ["log_20200105.dat", "log_20200112.dat"], None),
+        ("log_2020-01-2.dat", ["log_2020-01-12.dat", "log_2020-01-15.dat"], None),
+        ("experiment_run_1.nc", ["experiment_run_10.nc", "experiment_run_20.nc"], None),
+        ("log_2020102.dat", ["log_20200101.dat"], None),
+        # a slip outside the digits, the digits the same: named
+        ("logs_20200105.dat", ["log_20200105.dat", "log_20200112.dat"], "log_20200105.dat"),
+        (
+            "experimnt_run_10.nc",
+            ["experiment_run_10.nc", "experiment_run_20.nc"],
+            "experiment_run_10.nc",
+        ),
+        # a short name gets no suggestion (one edit is too much of it)
+        ("data", ["date"], None),
+        ("logs-a", ["logs-b"], None),
+        # the name itself, or nothing to compare with
+        (TRIAL_DIR, [TRIAL_DIR], None),
+        (MISCOPIED, [], None),
+    ],
+)
+def test_m67_the_nearest_name_is_one_close_entry_or_none(
+    missing: str, candidates: list[str], nearest: str | None
+) -> None:
+    assert readiness.nearest_name(missing, candidates) == nearest
+
+
+DATASET_HINT = (
+    f" The nearest entry in '/{SPACE}' is '{TRIAL_DIR}' (as a dataset: '/{SPACE}/{TRIAL_DIR}')."
+)
+
+
+@pytest.mark.parametrize("tool", ["check", "ensure"])
+@pytest.mark.asyncio
+async def test_m67_a_mis_copied_dataset_names_the_nearest_directory_of_its_parent(
+    fed: Fed, clock: Clock, tool: str
+) -> None:
+    """Two trials of rd2-k8 (M-67) copied the brief's directory without a letter or two;
+    "not found" alone left them no way to their slip. The parent's entries are read once (one
+    page of children of the space's own directory) and the near one is named, never taken: the
+    item stays unresolved and nothing is held."""
+    _logs(fed)
+    fed.add("logs-qwertyuiopas/log_20200101.dat", 100, local="full", owner="full")
+    dataset = f"/{SPACE}/{MISCOPIED}"
+    extent = [{"dataset": dataset}]
+
+    if tool == "check":
+        result = await readiness.check_readiness(extent)
+    else:
+        result = await readiness.ensure_readiness(extent, 60)
+        assert fed.rules == {}  # nothing held: the extent was not widened
+
+    assert result["unresolved"] == [no_such_directory(dataset) + DATASET_HINT]
+    assert result["resolved_files"] == 0 and result["ready"] is False
+    assert sum(path.endswith("/children") for _, path in fed.requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_m67_the_dataset_hint_keeps_the_callers_own_form(fed: Fed, clock: Clock) -> None:
+    """Given without its leading slash, the dataset is suggested so too (and a space given by
+    its id stays an id: the suggestion replaces only the last part of what was given)."""
+    _logs(fed)
+    dataset = f"{SPACE}/{MISCOPIED}"
+
+    result = await readiness.check_readiness([{"dataset": dataset}])
+
+    assert result["unresolved"] == [
+        no_such_directory(dataset)
+        + f" The nearest entry in '{SPACE}' is '{TRIAL_DIR}' (as a dataset: '{SPACE}/{TRIAL_DIR}')."
+    ]
+
+
+@pytest.mark.asyncio
+async def test_m67_a_nested_dataset_looks_in_its_parent_only(fed: Fed, clock: Clock) -> None:
+    _logs(fed, f"sub/{TRIAL_DIR}")
+    near = f"/{SPACE}/sub/{MISCOPIED}"
+    result = await readiness.check_readiness([{"dataset": near}])
+    assert result["unresolved"] == [
+        no_such_directory(near)
+        + f" The nearest entry in '/{SPACE}/sub' is '{TRIAL_DIR}' (as a dataset: "
+        f"'/{SPACE}/sub/{TRIAL_DIR}')."
+    ]
+
+    # the parent itself missing: no walk up, no guess across directories
+    readiness.reset_state()
+    far = f"/{SPACE}/subx/{MISCOPIED}"
+    result = await readiness.check_readiness([{"dataset": far}])
+    assert result["unresolved"] == [no_such_directory(far)]
+
+
+@pytest.mark.parametrize(
+    "setup",
+    ["none close", "two as close", "partial page", "listing fails", "only a file is close"],
+)
+@pytest.mark.asyncio
+async def test_m67_no_near_entry_leaves_the_refusal_as_it_was(
+    fed: Fed, clock: Clock, setup: str
+) -> None:
+    """Nothing close, two as close, a page that says more follows, a listing that fails (never
+    raised), or a close name that is a file, not a directory: the refusal is word for word the
+    one before M-67."""
+    if setup == "none close":
+        _logs(fed, "logs-abcdefabcdef")
+    else:
+        _logs(fed)
+    if setup == "two as close":
+        _logs(fed, "logs-cjemghkfmgde")
+    if setup == "partial page":
+        fed.children_page_complete = False
+    if setup == "listing fails":
+        fed.children_status = 500
+    if setup == "only a file is close":
+        fed.files.clear()
+        fed.add(f"{TRIAL_DIR}.dat", 100, local="full", owner="full")
+    dataset = f"/{SPACE}/{MISCOPIED}"
+
+    result = await readiness.check_readiness([{"dataset": dataset}])
+
+    assert result["unresolved"] == [no_such_directory(dataset)]
+
+
+@pytest.mark.asyncio
+async def test_m67_a_mis_copied_directory_in_a_file_path_names_the_existing_path(
+    fed: Fed, clock: Clock
+) -> None:
+    """M-67's REp trial, its first form: the files given by absolute path through the mis-copied
+    directory, the space as the dataset. The listing in hand (no request) has the directory:
+    the corrected path is a listed file, so it is named in the form it was given."""
+    _logs(fed)
+    absolute = f"/{SPACE}/{MISCOPIED}/log_20200101.dat"
+    relative = f"{MISCOPIED}/log_20200102.dat"
+    elsewhere = f"{MISCOPIED}/notes.txt"
+
+    result = await check(files=[absolute, relative, elsewhere])
+
+    assert result["unresolved"] == [
+        file_not_found(absolute)
+        + f" The nearest existing path is '/{SPACE}/{TRIAL_DIR}/log_20200101.dat'.",
+        file_not_found(relative) + f" The nearest existing path is '{TRIAL_DIR}/log_20200102.dat'.",
+        # the directory is near, but no such file is under it: only the entry is named
+        file_not_found(elsewhere) + f" The nearest entry in '{SPACE}' is '{TRIAL_DIR}'.",
+    ]
+    assert result["resolved_files"] == 0
+    assert not any(path.endswith("/children") for _, path in fed.requests)
+
+
+@pytest.mark.asyncio
+async def test_m67_a_bare_name_is_matched_across_the_whole_listing_and_never_by_digits(
+    fed: Fed, clock: Clock
+) -> None:
+    """2.3 of the review of 2026-12-16: a bare name is matched, as `select_paths` matches it,
+    against the files of the whole dataset at any depth, so a hint names a file only when it is
+    the one near file of the listing; a name whose digits differ (another day's file) is never
+    named; a directory is never named for a file."""
+    _logs(fed)  # TRIAL_DIR/log_20200101..03.dat
+    fed.add(f"{TRIAL_DIR}/sub/notes-summary.txt", 100, local="full", owner="full")
+    fed.add(f"{TRIAL_DIR}/twice/a/report-final.txt", 100, local="full", owner="full")
+    fed.add(f"{TRIAL_DIR}/twice/b/report-final.txt", 100, local="full", owner="full")
+    dataset = f"/{SPACE}/{TRIAL_DIR}"
+    asked = [
+        "log_20200106.dat",  # another day
+        "log_2020101.dat",  # a digit left out: the runs differ
+        "notes-sumary.txt",  # one near file, in a subdirectory
+        "report-finl.txt",  # near a name two files share: not one file, so no hint
+    ]
+
+    result = await readiness.check_readiness([{"dataset": dataset, "files": asked}])
+
+    assert result["unresolved"] == [
+        file_not_found("log_20200106.dat", dataset),
+        file_not_found("log_2020101.dat", dataset),
+        file_not_found("notes-sumary.txt", dataset)
+        + " The nearest existing file is 'notes-summary.txt'.",
+        file_not_found("report-finl.txt", dataset),
+    ]
+
+
+# 4.2 of the verification of 2026-12-16: each test below has one near name, of the wrong kind,
+# that passes every other rule (the same runs of digits, at least 8 characters, a length within 2,
+# within 2 edits): only the kind filter keeps it out, so each fails if that filter is removed (the
+# record shows each failing on a mutated copy).
+
+
+@pytest.mark.asyncio
+async def test_m67_a_paths_last_part_is_never_matched_with_a_directory(
+    fed: Fed, clock: Clock
+) -> None:
+    """'log_20200101.datt' asked; its directory holds only other days' files and the directory
+    'log_20200101.datx', one edit away, same digits: a file is asked for, so no hint."""
+    _logs(fed, days=range(2, 4))
+    fed.add(f"{TRIAL_DIR}/log_20200101.datx/inner.dat", 100, local="full", owner="full")
+    asked = f"{TRIAL_DIR}/log_20200101.datt"
+
+    result = await check(files=[asked])
+
+    assert result["unresolved"] == [file_not_found(asked)]
+
+
+@pytest.mark.asyncio
+async def test_m67_a_paths_directory_part_is_never_matched_with_a_file(
+    fed: Fed, clock: Clock
+) -> None:
+    """The directory part 'logs-cjemghkfmde' is near only the FILE 'logs-cjemghkfmfdz' (two
+    edits, no digits on either side); the directories of the space are far: no hint."""
+    _logs(fed, "data-abcdefghij")
+    fed.add("logs-cjemghkfmfdz", 100, local="full", owner="full")
+    asked = f"{MISCOPIED}/log_20200101.dat"
+
+    result = await check(files=[asked])
+
+    assert result["unresolved"] == [file_not_found(asked)]
+
+
+@pytest.mark.asyncio
+async def test_m67_a_bare_name_is_never_matched_with_a_directory(fed: Fed, clock: Clock) -> None:
+    """The bare name 'logs-cjemghkfmde' is near only the DIRECTORY 'logs-cjemghkfmfde' (its
+    files are other names): a bare name selects files, so no hint."""
+    _logs(fed)
+    fed.empty_dirs.append(f"/{SPACE}/{TRIAL_DIR}")  # listed as a DIR entry as well
+
+    result = await check(files=[MISCOPIED])
+
+    assert result["unresolved"] == [file_not_found(MISCOPIED)]
+
+
+@pytest.mark.asyncio
+async def test_m67_a_directory_part_that_names_a_file_is_corrected_to_a_directory(
+    fed: Fed, clock: Clock
+) -> None:
+    """An exact name of the wrong kind is no match: the directory part 'log_20200101.dat' is a
+    FILE, so it is compared with the directories, and the near directory is named (it fails if
+    the exact-name check ignores the kind and descends into the file)."""
+    _logs(fed)
+    fed.add(f"{TRIAL_DIR}/log_20200101.datx/inner.dat", 100, local="full", owner="full")
+    asked = f"{TRIAL_DIR}/log_20200101.dat/inner.dat"
+
+    result = await check(files=[asked])
+
+    assert result["unresolved"] == [
+        file_not_found(asked)
+        + f" The nearest existing path is '{TRIAL_DIR}/log_20200101.datx/inner.dat'."
+    ]
+
+
+@pytest.mark.asyncio
+async def test_m67_a_paths_kind_filter_still_finds_the_right_kind(fed: Fed, clock: Clock) -> None:
+    """The positive pair of the three above: the same near names, of the right kind, are named."""
+    _logs(fed, days=range(2, 4))
+    fed.add(f"{TRIAL_DIR}/log_20200101.datx", 100, local="full", owner="full")  # now a file
+
+    result = await check(files=[f"{TRIAL_DIR}/log_20200101.datt", f"{MISCOPIED}/log_20200102.dat"])
+
+    assert result["unresolved"] == [
+        file_not_found(f"{TRIAL_DIR}/log_20200101.datt")
+        + f" The nearest existing path is '{TRIAL_DIR}/log_20200101.datx'.",
+        file_not_found(f"{MISCOPIED}/log_20200102.dat")
+        + f" The nearest existing path is '{TRIAL_DIR}/log_20200102.dat'.",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_m67_an_empty_directory_the_listing_names_is_a_near_entry(
+    fed: Fed, clock: Clock
+) -> None:
+    """A directory with no file in it is known only from the listing's DIR entries
+    (`listing.dirs`): it is a near entry of a path's directory part."""
+    _logs(fed)
+    fed.empty_dirs.append(f"/{SPACE}/logs-emptyabcdefgh")
+
+    result = await check(files=["logs-emptyabcdefg/x.dat"])
+
+    assert result["unresolved"] == [
+        file_not_found("logs-emptyabcdefg/x.dat")
+        + f" The nearest entry in '{SPACE}' is 'logs-emptyabcdefgh'."
+    ]
+
+
+@pytest.mark.asyncio
+async def test_m67_no_file_hint_from_a_listing_that_stopped_early_or_kept_too_few_directories(
+    fed: Fed, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A listing that stopped early leaves the file unknown (no "not found", so no hint); one
+    whose directories were more than kept (`dirs_complete` False) gives no path hint."""
+    _logs(fed)
+    item = readiness._normalise_extent([{"dataset": f"/{SPACE}"}])[0]
+    paths = [f"/{SPACE}/{TRIAL_DIR}/log_20200101.dat"]
+    name = f"{MISCOPIED}/log_20200101.dat"
+
+    selected, problems = readiness.select_paths(replace(item, files=[name]), paths, complete=False)
+    assert selected == [] and "is unknown" in problems[0] and "nearest" not in problems[0]
+
+    partial = readiness.ListingIndex.of(paths, dirs_complete=False)
+    assert readiness._file_near_entry(item, name, partial) == ""
+    whole = readiness.ListingIndex.of(paths)
+    assert "The nearest existing path" in readiness._file_near_entry(item, name, whole)
+
+
+@pytest.mark.asyncio
+async def test_m67_the_near_hints_of_a_call_are_bounded_across_its_items(
+    fed: Fed, clock: Clock
+) -> None:
+    """2.2: at most MAX_NEAR_HINTS near hints in one call, all items together; the rest of the
+    names not found keep their plain refusal."""
+    _logs(fed)
+    # five different one-letter slips of the directory, three files each: 15 distinct names
+    slips = ["logs-cjemghkfmde", "logs-cjemghkmfde", "logs-cjemhkfmfde", "logs-jemghkfmfde"]
+    slips.append("logs-cjmghkfmfde")
+    items = [
+        {"dataset": f"/{SPACE}", "files": [f"{slip}/log_2020010{d}.dat" for slip in slips]}
+        for d in (1, 2, 3)
+    ]
+
+    run = readiness._Run(LOCAL, clock() + 60)
+    files, unresolved = await readiness._resolve(run, readiness._normalise_extent(items))
+
+    hinted = [u for u in unresolved if "The nearest" in u]
+    assert files == [] and len(unresolved) == 15
+    assert len(hinted) == readiness.MAX_NEAR_HINTS == 10
+
+
+def test_m67_the_scorers_selection_is_unchanged_by_the_hint() -> None:
+    """`select_paths` is shared with the panel's scorer: the hint is text only, and a near name
+    selects nothing."""
+    item = readiness._normalise_extent([{"dataset": f"/{SPACE}", "files": [MISCOPIED + "/a.dat"]}])[
+        0
+    ]
+    paths = [f"/{SPACE}/{TRIAL_DIR}/a.dat"]
+    selected, problems = readiness.select_paths(item, paths)
+    assert selected == []
+    assert problems == [
+        file_not_found(MISCOPIED + "/a.dat", f"/{SPACE}")
+        + f" The nearest existing path is '{TRIAL_DIR}/a.dat'."
+    ]
+
+
+def _near_listing(n: int, seed: int = 0) -> tuple[readiness._Listing, list[str]]:
+    """One directory of `n` files named like the panel's trial directories (one prefix, twelve
+    random letters)."""
+    import random
+    import string
+
+    rnd = random.Random(seed)
+    names = [
+        "logs-" + "".join(rnd.choice(string.ascii_lowercase) for _ in range(12)) + ".dat"
+        for _ in range(n)
+    ]
+    files = [
+        readiness.FileInfo(f"f{i}", f"/{SPACE}/d/{name}", "s1") for i, name in enumerate(names)
+    ]
+    return readiness._Listing(files=files, root=f"/{SPACE}/d"), names
+
+
+@pytest.mark.parametrize("n", [20_000, 1_000])
+@pytest.mark.asyncio
+async def test_m67_the_near_hint_stays_within_the_calls_budget(
+    monkeypatch: pytest.MonkeyPatch, n: int
+) -> None:
+    """The file side compared every name of a directory with each name not found, with no
+    deadline: 20 such names over a 20,000-file directory took 26 s on a 1 s budget. A listing
+    of more names than one listing page gives no hint, and the deadline is checked."""
+    import time
+
+    listing, names = _near_listing(n)
+
+    async def listed(run, item, near=None):
+        return listing
+
+    monkeypatch.setattr(readiness, "_list_dataset", listed)
+    missing = [names[0][:-5] + ".dat"] + [f"logs-zz{i:02d}xxxxxxxxxx.dat" for i in range(19)]
+    items = readiness._normalise_extent([{"dataset": f"/{SPACE}/d", "files": missing}])
+    run = readiness._Run(LOCAL, time.monotonic() + 1.0)
+
+    started = time.monotonic()
+    files, unresolved = await readiness._resolve(run, items)
+
+    assert time.monotonic() - started < 1.5
+    assert files == [] and len(unresolved) == 20
+    near = [u for u in unresolved if "The nearest" in u]
+    # a page's worth of names is compared: its one near name is found; more is never compared
+    assert near == ([] if n > readiness.MAX_NEAR_CANDIDATES else [unresolved[0]]), near
+
+
+def _worst_case(n: int = 1000, prefix: int = 250) -> tuple[str, list[str]]:
+    """2.2 of the review of 2026-12-16: names sharing a 250-character prefix, their tails the
+    same letters in another order, so the bag bound drops none and every distance is counted
+    (49 s for 1,000 before the band; the deadline, checked every 1,024, was never reached)."""
+    import random
+
+    rnd = random.Random(1)
+    head, tail = "a" * prefix, list("bcdefghijklm")
+    names = []
+    for _ in range(n):
+        rnd.shuffle(tail)
+        names.append(head + "".join(tail))
+    return head + "bcdefghijklm", names
+
+
+def test_m67_the_worst_case_ends_within_a_short_deadline() -> None:
+    import time
+
+    missing, names = _worst_case()
+    started = time.monotonic()
+    deadline = started + 0.2
+
+    result = readiness.nearest_name(missing, names, lambda: time.monotonic() > deadline)
+
+    assert time.monotonic() - started < 0.5
+    assert result is None
+
+
+def test_m67_the_banded_distance_is_exact_within_its_limit() -> None:
+    """The band counts the cells within `limit` of the diagonal only: within the limit it is the
+    Levenshtein distance, beyond it it says so."""
+    cases = [
+        ("kitten", "sitting", 3),
+        ("logs-cjemghkfmde", "logs-cjemghkfmfde", 1),
+        ("abcdef", "abcdef", 0),
+        ("abcdef", "abdcef", 2),
+        ("", "ab", 2),
+        ("a" * 250 + "x", "a" * 250 + "y", 1),
+    ]
+    for a, b, d in cases:
+        for limit in (0, 1, 2, 3):
+            got = readiness._edit_distance(a, b, limit)
+            assert got == (d if d <= limit else limit + 1), (a, b, limit, got)
+
+
+def test_m67_the_deadline_is_checked_inside_the_comparison() -> None:
+    """2.2: the check ran every 1,024 candidates, never reached by a page of 1,000; now every
+    NEAR_CHECK_EVERY (64), mid-loop."""
+    missing, names = _worst_case(300, prefix=20)
+    calls = 0
+
+    def out_of_time() -> bool:
+        nonlocal calls
+        calls += 1
+        return calls > 2  # passes at the third check, after 128 candidates
+
+    assert readiness.nearest_name(missing, names, out_of_time) is None
+    assert calls == 3
+
+
+def test_m67_no_near_hint_past_the_deadline() -> None:
+    listing, names = _near_listing(10)
+    item = readiness._normalise_extent([{"dataset": f"/{SPACE}/d"}])[0]
+    index = readiness.ListingIndex.of([f.path for f in listing.files])
+    slip = names[0][:-5] + ".dat"
+    assert readiness._file_near_entry(item, slip, index) != ""
+    assert readiness._file_near_entry(item, slip, index, lambda: True) == ""
+
+
+def test_m67_the_tree_stops_at_the_deadline() -> None:
+    listing, _ = _near_listing(3000)
+    index = readiness.ListingIndex.of([f.path for f in listing.files])
+    with pytest.raises(TimeoutError):
+        index.tree(lambda: True)
+    assert index._tree is None  # nothing kept from a tree cut short
+    assert index.tree() and index._tree is not None
+
+
+@pytest.mark.parametrize(
+    ("drop", "complete", "hinted"),
+    [
+        ((), True, True),  # isLast true
+        (("isLast",), True, True),  # 25.0's form: no isLast, nextPageToken null
+        (("isLast", "nextPageToken"), True, False),  # neither key: not known to be the end
+        (("nextPageToken",), False, False),  # isLast false
+        ((), False, False),
+    ],
+)
+@pytest.mark.asyncio
+async def test_m67_a_children_page_is_whole_only_by_the_listings_own_rule(
+    fed: Fed, clock: Clock, drop: tuple[str, ...], complete: bool, hinted: bool
+) -> None:
+    """2.4: a page with neither `isLast` nor `nextPageToken` was taken for the whole directory;
+    now the rule is `_list_dataset`'s (`_is_last_page`)."""
+    _logs(fed)
+    fed.children_drop = drop
+    fed.children_page_complete = complete
+    dataset = f"/{SPACE}/{MISCOPIED}"
+
+    result = await readiness.check_readiness([{"dataset": dataset}])
+
+    assert (result["unresolved"] == [no_such_directory(dataset) + DATASET_HINT]) is hinted
+    assert (result["unresolved"] == [no_such_directory(dataset)]) is not hinted
+
+
+@pytest.mark.parametrize(
+    ("page", "last"),
+    [
+        ({"isLast": True}, True),
+        ({"isLast": True, "nextPageToken": "x"}, True),
+        ({"nextPageToken": None}, True),  # 25.0: no isLast, the token null
+        ({}, False),  # neither key
+        ({"isLast": None}, False),
+        ({"isLast": None, "nextPageToken": None}, False),  # isLast given, and not true
+        ({"isLast": False, "nextPageToken": None}, False),
+        ({"nextPageToken": "x"}, False),
+    ],
+)
+def test_m67_the_last_page_rule_is_the_listings(page: dict, last: bool) -> None:
+    assert readiness._is_last_page(page) is last
+
+
+@pytest.mark.asyncio
+async def test_m67_a_dataset_given_by_its_spaces_id_keeps_the_id(fed: Fed, clock: Clock) -> None:
+    """4.2: the space given by its id: the parent is looked up under the space's name, and the
+    suggestion keeps the caller's id form."""
+    _logs(fed)
+    dataset = f"/{SPACE_ID}/{MISCOPIED}"
+
+    result = await readiness.check_readiness([{"dataset": dataset}])
+
+    assert result["unresolved"] == [
+        no_such_directory(dataset)
+        + f" The nearest entry in '/{SPACE_ID}' is '{TRIAL_DIR}' (as a dataset: "
+        f"'/{SPACE_ID}/{TRIAL_DIR}')."
+    ]
+
+
+@pytest.mark.asyncio
+async def test_m67_a_parent_of_another_space_gives_no_hint(fed: Fed, clock: Clock) -> None:
+    """4.2: the parent's lookup answering a directory of another space (its id says so): no
+    children are read, no hint."""
+    from test.unit.object_ids import object_id
+
+    _logs(fed)
+    other = object_id(b"guid#dir-uuid#other-space")
+    lookup = fed._lookup
+    fed._lookup = lambda path: (  # type: ignore[method-assign]
+        httpx.Response(200, json={"fileId": other}) if path == f"/{SPACE}" else lookup(path)
+    )
+    dataset = f"/{SPACE}/{MISCOPIED}"
+
+    result = await readiness.check_readiness([{"dataset": dataset}])
+
+    assert result["unresolved"] == [no_such_directory(dataset)]
+    assert not any(path.endswith("/children") for _, path in fed.requests)
+
+
+@pytest.mark.asyncio
+async def test_m67_the_dataset_hint_reads_nothing_past_the_deadline(
+    fed: Fed, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """2.2: the dataset's near entry costs a lookup and a page: never past the call's deadline."""
+    _logs(fed)
+    monkeypatch.setattr(readiness._Run, "out_of_time", lambda self: True)
+    dataset = f"/{SPACE}/{MISCOPIED}"
+
+    result = await readiness._list_dataset(
+        readiness._Run(LOCAL, clock() + 60), readiness._normalise_extent([{"dataset": dataset}])[0]
+    )
+
+    assert result.problems == [no_such_directory(dataset)]
+    assert not any(path.endswith("/children") for _, path in fed.requests)

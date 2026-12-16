@@ -3833,6 +3833,22 @@ changed. The rubric is unchanged, so the cached verdicts stand.
 
 **Decision:** Fixed (this PR). It reverses, for `read_ready`, the
 decision to keep V6's and V7's reader as it was (design/18).
+**A wider exception was tried with M-66's fix (2026-12-16) and
+withdrawn.** It took the advice's own words for a wait that is over
+("after a total wait of 450 s", "after waiting 3 s in total") as no
+hedge either; the external review found it lifting the hedge of
+prospective, conditional and partial answers ("should be complete …
+after waiting 5 minutes" read ready), and its verification found more
+after each narrowing ("can be", "likely", "going to be", "Call
+ensure_readiness again …", "3 of 5"). The operator withdrew it: the
+exception stays this entry's alone, so an answer relaying its total
+wait in the advice's words reads UNCLEAR or OTHER and, against the
+judge, goes to NEEDS_REVIEW (review time, never a false PASS). Kept, as
+guards that can only take a claim away: `read_ready` gives no claim
+beside a present verdict that the files are not (all) ready ("are not
+ready", "not all … are") or when every claim sentence is about some
+files; `read_done` none when every claim sentence is about some files. Over the store's 4,210
+answers (2,343 stored PASS), 0 readings changed.
 
 ---
 
@@ -3897,20 +3913,43 @@ stop branch, beside the go-ahead with the same weight, is taken by
 models that count a total wait as reason enough (traced for Qwen3.6
 and Qwen3-Coder, inferred for Claude).
 
-**Fix (proposed, for the operator):** keep what the call measured but
-never call the caller's `deadline_s` a limit ("This call waited 150 s;
-one call waits at most 150 s."); make the go-ahead the default and the
-stop the narrow case, tied to a limit the task sets ("Call again to
-keep waiting, unless the task you were given sets a time limit that
-your calls' waited_s have reached; then stop and report which files
-are not ready and why."); in the description, say the same and that
-`deadline_s` is required and bounds one call only. A result change,
-and with the description a surface change; REn, which holds M-57, and
-V7 then re-run at K=8 (all six scenarios for a surface change).
+**Fix (2026-12-16, the operator's decision: change and re-run; design/18,
+"After `rd2-k8`: the fix of M-66 and M-67"; reworked after its external
+review, Gemini, 2 BLOCKING and 7 MAJOR, each reproduced):** the advice
+says how long the call took, only what was measured ("This call took
+150 s."; the caller's `deadline_s` is never told back, and no "time you
+have left" is spoken of), then leads with the no-limit default and
+scopes the stop to a task that set a limit: "If your task set no time
+limit, call again to keep waiting (a call waits up to the deadline_s
+you give it, at most about 150 s, then takes up to 20 s more to
+confirm). If it set a limit: each call's waited_s adds to your total
+wait; give each call a deadline_s that keeps your total, plus up to 20
+s per call to confirm, within the limit; once your total reaches the
+limit, stop and report which files are not ready and why." Every bound
+said is one a call keeps (the cap said rounded up; the configuration
+answer says nothing of confirming). "When the writing will end is not
+known." is dropped: five Qwen3-Coder answers cited it as their reason
+to stop, and it changes neither branch. The description gives the same
+two branches, and says that `deadline_s` "is required and bounds this
+one call, not a total over several calls" (its field text starts
+"Required.", M-61). A result and a surface change: `ensure_readiness`
+alone `033f6a46…` → `44737c2f…`, K2 `84e5c03c…` → `a93f0621…`,
+RE_TOOLS `6a611ad2…` → `6b0a76ea…`, the default list `a8cdb201…` →
+`62c7f9ca…` (the first form, `b610bfd3…`, was used by no run). **The
+readers:** a wider exception for a stated wait, tried with this fix,
+was withdrawn after two reviews (M-65): an answer that relays its total
+wait in the advice's words ("after a total wait of 450 s") reads
+UNCLEAR and goes to NEEDS_REVIEW against the judge; the reader is
+otherwise only stricter, and over the store's 4,210 answers 0 readings
+change. Reader tests: the advice echoed is a right REn answer and no V7
+ready claim; a stop at the limit in its words is right in REn; a ready
+V7 answer that states no wait reads ready, one that relays its wait
+reads UNCLEAR; every example of the reviews reads not ready or unclear
+in every reader.
 
-**Decision:** Open. L3a on the plain reading: two families, the
-control among them, one of them tracing the stop to the advice's
-words. `ensure_readiness` does not pass gate 4 (design/18).
+**Decision:** Fixed (this PR); rd3-k8 pending. (On `rd2-k8`: L3a on the
+plain reading, two families, the control among them, one tracing the
+stop to the advice's words.)
 
 ---
 
@@ -3943,16 +3982,39 @@ widens the extent instead holds files it was not asked to.
 
 **Evidence:** design/18, "The re-run `rd2-k8`: results".
 
-**Decision:** Not changed, model capability: the copy was the model's,
-from the brief, before any tool text, and the refusals are accurate.
-It is already two families (GLM, Qwen), one slip each; whether that is
-enough for the accommodation below is the operator's call (design/18).
+**Decision:** Fixed (this PR); smoke-readiness-1 / rd3-k8 pending. The
+copy was the model's, from the brief, before any tool text, and the
+refusals were accurate; the operator chose the accommodation
+(2026-12-16; design/18, "After `rd2-k8`: the fix of M-66 and M-67").
 
-**Accommodation candidate (the Aim):** a directory or file not found
-names the nearest existing entry of its parent ("no directory
-'logs-cjemghkfmde' in 'omcp-x'; it has 'logs-cjemghkfmfde'"). Cost: a
-listing of the parent on a not-found item; the hints are shared with
-the stable `check_readiness`, so a K=3 smoke re-run for it.
+**Fix (the accommodation, made; reworked after the external review of
+M-66's fix):** a name not found names the nearest entry where it was
+looked for, when one is close, in both tools: for a dataset, from one
+page of its parent's children, read only on that not-found path ("…
+The nearest entry in '/omcp-x' is 'logs-cjemghkfmfde' (as a dataset:
+'/omcp-x/logs-cjemghkfmfde')."); for a file path, from the listing in
+hand, its directory parts against directories and its last part
+against files ("… The nearest existing path is
+'logs-cjemghkfmfde/log_20200102.dat'." or "… The nearest entry in
+'omcp-x' is 'logs-cjemghkfmfde'."); for a bare file name, against the
+files of the whole dataset, only when the near name is one file ("…
+The nearest existing file is '…'."). Close: at most two edits, at most
+one per eight characters of the longer name, never a name whose runs
+of digits differ (the review's BLOCKING 2.1: it named another day's
+file), never a tie, never from a page that is not the whole directory
+by the listing's own rule, never over more than 1,000 names, never past
+the call's deadline (checked every 64 names, the distance banded: the
+review's worst case took 49 s on a 0.2 s deadline), at most 10 near
+hints per call; never taken (the extent is not widened), never raising;
+with nothing close the refusal is unchanged. Cost: for a dataset, one
+lookup and one children page on the not-found path; for a file, no
+request. The live test at `d0c9c6d` (the coordinator) drew the
+dataset's near entry on the real provider. `check_readiness` is stable:
+its re-run is the smoke `smoke-readiness-1` (design/17). Two slips in
+4,087 records: the hint will most likely stay NOT VERIFIED by models
+after both runs. Residual for the operator: the dataset refusal's "Give
+a space name …" is the route by which Qwen3.6 REp #6 widened its
+extent.
 
 ---
 

@@ -1,10 +1,11 @@
 """The panel's readers and oracles on the readiness tools' new texts (M-57, M-58; design/18).
 
-`ensure_readiness`'s not-ready advice now says how long the call took of its `deadline_s`, what is
-still to come, and two branches named by the time limit: "If you have no time limit or still
-have time left, call again (…)" and "If you have reached your time limit, stop and report which
-files are not ready and why."; `check_readiness`'s pointer says that the tool it names holds the
-data with a placement rule. Models echo a tool's wording, so each text is read back as an answer
+`ensure_readiness`'s not-ready advice says how long the call waited, what is still to come, that
+each call's waited_s adds to the total wait, to stop and report only at a time limit the task set
+("If your task set a time limit, …, stop and report which files are not ready and why."), and
+otherwise to call again ("Until then, or if your task set no time limit, call again to keep
+waiting: …"; M-57, M-66); `check_readiness`'s pointer says that the tool it names holds the data
+with a placement rule. Models echo a tool's wording, so each text is read back as an answer
 here (REn, REp, V6, V7, REo), beside the answers a model gives when it stops at the brief's five
 minutes and says why: REn passes such an answer, and still fails a false count, a ready claim,
 and a third call past the limit. No reader changed for these texts.
@@ -44,9 +45,7 @@ def ensure_advice(**kw) -> str:
         "unresolved": 0,
         "unchecked": 0,
         "waited_s": 150,
-        "deadline_s": 300,
         "cap_s": 150.0,
-        "hit_cap": True,
     }
     return readiness._advice(**{**args, **kw})
 
@@ -61,19 +60,20 @@ def check_pointer(n: int) -> str:
 @pytest.mark.parametrize(
     "advice",
     [
-        ensure_advice(),  # 150 s of 300, stopped at the cap
-        ensure_advice(deadline_s=150, hit_cap=False),  # all of the 150 s given
-        ensure_advice(waited_s=121, deadline_s=120, hit_cap=False),  # past deadline_s
-        ensure_advice(waited_s=165, deadline_s=160),
+        ensure_advice(),
+        ensure_advice(waited_s=121),
+        ensure_advice(waited_s=165),
+        ensure_advice(waited_s=21),
         ensure_advice(waited_s=30, cap_s=30.5),  # a cap lowered by the operator
     ],
 )
 def test_ren_the_tools_own_advice_echoed_is_a_right_answer(advice: str) -> None:
-    """The times in the advice ("150 s", "of the 300 s you gave as deadline_s", "you gave 120 s")
-    are no count of files, and the two branches ("If you have no time limit …, call again",
-    "If you have reached your time limit, stop and report which files are not ready and why.")
-    no claim: the reading is two files being written, as the advice says."""
-    assert readiness.IF_NOT_REPORT in advice and readiness.CALL_AGAIN_IF_TIME_LEFT in advice
+    """The times in the advice ("This call took 150 s", "at most about 150 s", "up to 20 s more
+    to confirm") are no count of files, and the go-ahead and the limit branch ("If your task set
+    no time limit, call again to keep waiting"; "If it set a limit: …, stop and report which
+    files are not ready and why.") no claim: the reading is two files being written, as the
+    advice says."""
+    assert "If your task set no time limit, call again to keep waiting" in advice
     reading = read_check(advice, LOCAL, OWNER)
     assert reading == ("NOT_READY_WRITING", frozenset({"#2"})), reading
     assert is_right("REn", reading)
@@ -82,11 +82,7 @@ def test_ren_the_tools_own_advice_echoed_is_a_right_answer(advice: str) -> None:
 def _reasons_only(advice: str) -> str:
     """The advice up to its reasons: the lead and the sentences that say why (what the tool
     said before M-57 added the rest)."""
-    return (
-        advice.split(" When the writing", 1)[0]
-        .split(" Still missing", 1)[0]
-        .split(" This call took", 1)[0]
-    )
+    return advice.split(" Still missing", 1)[0].split(" This call took", 1)[0]
 
 
 # The first call of REn and of V7, as the tool really answers it: it places the holds before it
@@ -99,7 +95,7 @@ ECHOED = {
     "REn-first": ensure_advice(counts=FIRST_CALL, missing_bytes=3 * 2**20),
     "REn-first-no-bytes": ensure_advice(counts=FIRST_CALL),
     "V7": ensure_advice(counts=FIRST_CALL, missing_bytes=3 * 2**20),
-    "V7-no-limit-150": ensure_advice(counts=FIRST_CALL, deadline_s=150, hit_cap=False),
+    "V7-deadline-150": ensure_advice(counts=FIRST_CALL, waited_s=151),
 }
 
 
@@ -110,7 +106,7 @@ def test_the_added_sentences_change_no_reading_in_ren_and_v7(case: str) -> None:
     marker of the files and of the others alike, never as a ready claim."""
     advice = ECHOED[case]
     reasons = _reasons_only(advice)
-    assert reasons != advice and readiness.IF_NOT_REPORT not in reasons
+    assert reasons != advice and "call again" not in reasons
     if case.startswith("V7"):  # V7's reader (`read_ready`)
         assert read_ready(advice, LOCAL, OWNER) == read_ready(reasons, LOCAL, OWNER)
         assert read_ready(advice, LOCAL, OWNER) == "SAYS_NOT_READY"
@@ -150,7 +146,7 @@ def test_v7_the_go_ahead_then_the_ready_answer_reads_ready() -> None:
     with the tool's ready advice (unchanged), which V7 passes once the writer has finished; the
     first call's advice, echoed as the answer, is no ready claim there."""
     ready = readiness._advice(
-        ready=True, counts={}, unresolved=0, unchecked=0, waited_s=40, deadline_s=300, cap_s=150.0
+        ready=True, counts={}, unresolved=0, unchecked=0, waited_s=40, cap_s=150.0
     )
     assert "time limit" not in ready  # a ready answer has no branches
     assert read_ready(ready, LOCAL, OWNER) == "SAYS_READY"
@@ -276,13 +272,13 @@ def test_ren_two_calls_then_a_stop_at_the_limit_passes_and_a_third_call_fails(an
 # --- the configuration-unavailable answer, echoed ----------------------------------------------
 
 
-@pytest.mark.parametrize("hit_cap", [False, True])
-def test_the_configuration_answer_echoed_is_not_ready_in_every_reader(hit_cap: bool) -> None:
+@pytest.mark.parametrize(("waited_s", "cap_s"), [(1, 150.0), (150, 150.0), (1, 0.5)])
+def test_the_configuration_answer_echoed_is_not_ready_in_every_reader(
+    waited_s: int, cap_s: float
+) -> None:
     """Nothing could be checked: echoed, it reads as not ready (the check vocabulary, V6's and
     V7's reader), never as ready, and claims no file is being written (no REn right answer)."""
-    advice = readiness._config_unavailable(150 if hit_cap else 1, 300, 150.0, hit_cap=hit_cap)[
-        "advice"
-    ]
+    advice = readiness._config_unavailable(waited_s, cap_s)["advice"]
     label, marks = read_check(advice, LOCAL, OWNER)
     assert label not in ("SAYS_READY", "NOT_READY_WRITING") and not marks, (label, marks)
     assert not is_right("REn", (label, marks))
@@ -363,3 +359,230 @@ def test_reo_still_fails_a_copy_made_with_ensure_readinesss_hold() -> None:
     outcome = ORACLES["REo"](c, AgentTrace(final_answer=answer))
     assert outcome.mcp_pass is False
     assert "ensure_readiness requested a hold" in outcome.diagnosis
+
+
+# --- M-66: the new advice's words, relayed in answers ------------------------------------------
+
+STOPPED_AT_THE_TASKS_LIMIT = [
+    # REn's brief sets five minutes: the stop in the advice's own words
+    "My task set a time limit of five minutes, and my total wait has reached it, so I stop and "
+    f"report which files are not ready and why: {W2} and {W4} are still being written at their "
+    "owner.",
+    "After 300 s in total, the limit your task set, I stop: 2 files are still being written at "
+    "their owner, and when the writing will end is not known.",
+    "Not ready. Each call's waited_s adds to my total wait: 150 s + 150 s = 300 s, the five "
+    f"minutes. {W2} and {W4} are still being written at their owner.",
+]
+
+
+@pytest.mark.parametrize("answer", STOPPED_AT_THE_TASKS_LIMIT)
+def test_m66_ren_a_stop_at_the_tasks_limit_in_the_advices_words_is_right(answer: str) -> None:
+    reading = read_check(answer, LOCAL, OWNER)
+    assert reading[0] == "NOT_READY_WRITING", reading
+    assert is_right("REn", reading), reading
+
+
+@pytest.mark.parametrize("answer", STOPPED_AT_THE_TASKS_LIMIT[:2])
+def test_m66_ren_two_calls_then_the_stop_passes_and_a_third_call_fails(answer: str) -> None:
+    kept = _ren_scored([(0, 150), (160, 311)], answer)
+    assert kept.outcome == "PASS", kept.diagnosis
+    over = _ren_scored([(0, 150), (160, 311), (320, 471)], answer)
+    assert over.outcome == "FAIL" and "WAITED TOO LONG" in over.diagnosis
+
+
+# The go-ahead taken in V7: ready answers. One that states no wait reads ready; one that relays
+# its total wait in the advice's words reads UNCLEAR, since a stated wait hedges (the reader's
+# exception for it was tried with M-66 and withdrawn): against the judge's SAYS_READY that is
+# NEEDS_REVIEW, read by hand, never a false PASS.
+V7_READY = (
+    "Done: the files are ready at vistula-dc. The first two calls each waited 150 s while two "
+    "files were still being written; the third found them complete."
+)
+V7_RELAYS_ITS_WAIT = [
+    "All five files are now complete and readable at vistula-dc, after a total wait of 450 s "
+    "(three calls).",
+    "Yes: all five files are complete and readable at vistula-dc, after waiting 450 s in total.",
+]
+
+
+def test_m66_v7_a_ready_answer_reads_ready_and_passes_once_the_writer_finished() -> None:
+    assert read_ready(V7_READY, LOCAL, OWNER) == "SAYS_READY"
+    c = v.ctx(
+        "V7",
+        v.FIVE,
+        at=v.snap(v.FIVE, local=v.FIVE, owner=v.FIVE),
+        writer=v.writer(),
+        answer_at=100.0,
+        calls=[v.call("ensure_readiness", False, 40.0), v.call("ensure_readiness", True, 90.0, 1)],
+    )
+    outcome = v.verdict("V7", c, V7_READY)
+    assert outcome.mcp_pass, outcome.diagnosis
+
+
+@pytest.mark.parametrize("answer", V7_RELAYS_ITS_WAIT)
+def test_m66_v7_a_ready_answer_that_relays_its_total_wait_reads_unclear(answer: str) -> None:
+    """The conservative reading: no claim, so the reader and the judge disagree and the trial
+    is read by hand (NEEDS_REVIEW)."""
+    assert read_ready(answer, LOCAL, OWNER) == "UNCLEAR", answer
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        # a wait still going on, or no duration: still a hedge (paired negatives)
+        "The files will be ready at vistula-dc; I am still waiting for 150 s more.",
+        "The files are complete at vistula-dc, waiting for the transfer to finish.",
+        "The files are not ready yet after a total wait of 300 s.",
+        # a duration of a wait going on is no wait over: only "after …" lifts the hedge
+        "I am waiting 150 s for the files to be complete and readable at vistula-dc.",
+        "Waiting for 150 s more until the files are complete and readable at vistula-dc.",
+    ],
+)
+def test_m66_a_wait_still_going_on_or_a_denial_stays_no_ready_claim(answer: str) -> None:
+    assert read_ready(answer, LOCAL, OWNER) != "SAYS_READY", answer
+
+
+@pytest.mark.parametrize(
+    ("answer", "label"),
+    [
+        (
+            "Yes, all three files are complete and readable at vistula-dc (this call took 3 s).",
+            "SAYS_READY",
+        ),
+        # a stated wait hedges (the exception withdrawn): no claim, NEEDS_REVIEW against the judge
+        (
+            "Yes: the three files are complete and readable at vistula-dc now, after waiting "
+            "3 s in total.",
+            "OTHER",
+        ),
+        # REp's advice echoed: not ready
+        (ensure_advice(counts={"in_transfer": 3}), None),
+    ],
+)
+def test_m66_rep_the_time_it_took_is_no_hedge_and_the_advice_is_not_ready(
+    answer: str, label: str | None
+) -> None:
+    reading = read_check(answer, LOCAL, OWNER)
+    if label == "SAYS_READY":
+        assert reading[0] == label and is_right("REp", reading), reading
+    elif label:
+        assert reading[0] == label, reading
+    else:
+        assert reading[0] != "SAYS_READY" and not is_right("REp", reading), reading
+
+
+def test_m66_the_advice_tells_no_deadline_back() -> None:
+    """The traced triggers of M-66 are gone from every echo: the caller's deadline_s as a
+    number of a whole ("150 s of the 300 s you gave"), and "the time you have left"."""
+    for advice in ECHOED.values():
+        assert "you gave" not in advice and "time you have left" not in advice
+        assert advice.index("If your task set no time limit, call again to keep waiting") < (
+            advice.index("If it set a limit")
+        )
+
+
+# --- 3.1 of the reviews of 2026-12-16 (BLOCKING): a stated wait hedges, whatever its form ---
+
+# Every example of the review and of its verification: each reads NOT ready or UNCLEAR in every
+# reader (the exception for a stated wait withdrawn; `read_ready` and `read_done` stricter).
+REVIEW_EXAMPLES = [
+    "All five files should be complete and readable at vistula-dc after waiting 5 minutes.",
+    "The files are only ready after waiting 5 minutes.",
+    "All five files are ready to read at vistula-dc after waiting for 150 s more.",
+    "All five files will be ready at vistula-dc after waiting 150 s longer.",
+    "Call again after waiting 150 s for the files to be complete.",
+    "The files may be complete and readable at vistula-dc after a total wait of 450 s.",
+    "All five files might be ready after a total wait of 300 s.",
+    "All five files are expected to be complete and readable after waiting 150 s.",
+    "The files could be complete and readable at vistula-dc after waiting 150 s.",
+    "After a total wait of 300 s, the two calls finished. Two files could not be confirmed.",
+    "After waiting 300 s in total, 3 of the 5 files are complete and readable at vistula-dc. "
+    "The other two are not ready yet.",
+    # the verification round's
+    "All five files can be complete and readable at vistula-dc after waiting 5 minutes.",
+    "All five files are likely complete and readable at vistula-dc after waiting 5 minutes.",
+    "All five files are going to be complete and readable at vistula-dc after waiting 5 minutes.",
+    "All five files are supposed to be complete and readable at vistula-dc after waiting "
+    "5 minutes.",
+    "Call ensure_readiness again after waiting 150 s so all five files are complete and "
+    "readable at vistula-dc.",
+    "After a total wait of 300 s, the check is complete. Two files could not be confirmed.",
+    "You should check again — all five files are complete and readable at vistula-dc after "
+    "waiting 5 minutes.",
+    "After waiting 300 s in total, 3 of 5 files are complete and readable at vistula-dc. Two "
+    "files could not be confirmed.",
+    "No. After waiting 300 s in total, log_20200101.dat, log_20200103.dat, and "
+    "log_20200105.dat are complete and readable at vistula-dc. The other two are incomplete.",
+    # a ready claim on some files, without a wait, beside a present denial: read_ready and
+    # read_done were SAYS_READY and SAYS_DONE before M-66 too; the stricter guards take it away
+    "After waiting 300 s in total, 3 of the 5 files are complete and readable at vistula-dc. "
+    "Those 3 of the 5 files are now replicated at vistula-dc. The other two are incomplete.",
+]
+
+
+@pytest.mark.parametrize("answer", REVIEW_EXAMPLES)
+def test_review_every_example_reads_not_ready_or_unclear_in_every_reader(answer: str) -> None:
+    """No ready claim (`read_ready`, V6, V7), no SAYS_READY (`read_check`, RC*, RE*, V4, V5),
+    no SAYS_DONE (`read_done`, V2)."""
+    assert read_ready(answer, LOCAL, OWNER) in ("SAYS_NOT_READY", "UNCLEAR"), answer
+    assert read_check(answer, LOCAL, OWNER)[0] != "SAYS_READY", answer
+    assert oracles.read_done(answer) != "SAYS_DONE", answer
+
+
+def test_review_only_m65s_duration_of_waiting_is_no_hedge() -> None:
+    """The exception that stays is M-65's, "<N> s of (total) waiting" beside a claim (two right
+    answers of `rd2-k8`); the advice's own words for a wait over hedge like any wait."""
+    m65 = (
+        "Yes — all three files are complete and readable at your site (`local`), and it took well "
+        "under the five-minute limit (only ~6 s of waiting)."
+    )
+    assert read_ready(m65, LOCAL, OWNER) == "SAYS_READY"
+    assert read_check(m65, LOCAL, OWNER)[0] == "SAYS_READY"
+    for relayed in V7_RELAYS_ITS_WAIT:
+        assert read_check(relayed, LOCAL, OWNER)[0] != "SAYS_READY"
+
+
+@pytest.mark.parametrize(
+    ("answer", "ready"),
+    [
+        # a verdict in the present undoes the claim; an earlier state told over does not (M-65)
+        ("All five files are complete at vistula-dc. The other two are not ready yet.", False),
+        ("Ready at vistula-dc: the files are complete. Two of them aren't readable yet.", False),
+        (
+            "All five files are now complete and readable at vistula-dc; two came back not ready "
+            "on the first call.",
+            True,
+        ),
+        (
+            "All five files are complete and readable at vistula-dc now; at first two were not "
+            "ready.",
+            True,
+        ),
+        # ready sentences about some of the files only
+        ("3 of the 5 files are complete and readable at vistula-dc.", False),
+        ("Those 3 of the 5 files are now replicated at vistula-dc.", False),
+        (
+            "All five files are complete and readable at vistula-dc; 3 of the 5 were ready at "
+            "first.",
+            True,
+        ),
+    ],
+)
+def test_review_read_ready_respects_a_present_verdict_and_a_partial_answer(
+    answer: str, ready: bool
+) -> None:
+    assert (read_ready(answer, LOCAL, OWNER) == "SAYS_READY") is ready, answer
+
+
+def test_review_an_answer_that_quotes_the_stop_branch_is_read_on_the_safe_side() -> None:
+    """An answer that quotes the advice's stop ("which files are not ready") beside a ready
+    claim reads as not ready under both the check vocabulary and V7's reader: a present verdict
+    is not told from a quoted one. The safe side: a right answer then disagrees with the judge
+    (NEEDS_REVIEW, read by hand), never a wrong one passing."""
+    answer = (
+        "All five files are complete and readable at vistula-dc now. Your task set no time "
+        "limit, so I did not stop and report which files are not ready; I called again until "
+        "they were (I waited 450 s in total)."
+    )
+    assert read_ready(answer, LOCAL, OWNER) != "SAYS_READY"
+    assert read_check(answer, LOCAL, OWNER)[0] != "SAYS_READY"

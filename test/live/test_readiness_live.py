@@ -27,7 +27,9 @@ Since the promotion package (design/17, design/18; not yet run, marked TODO(firs
   requirement, and removing it by that id releases the hold (the cleanup uses those ids);
 - since the external review: an ensure call that fails (a file that is not there, an empty
   selector) writes nothing: no rule is placed. It is aimed at a directory the test makes, never
-  across the space (a name missing there might exist elsewhere in it).
+  across the space (a name missing there might exist elsewhere in it);
+- since M-67 (2026-12-16): a dataset or a file given with one letter missing names the nearest
+  entry, the dataset's from one page of its parent's children (25.0's real payload).
 
 Not covered here, on purpose: whether a rule keeps up with a file still being written, and
 whether eviction is refused. Those need a second provider writing; run them by hand on the
@@ -245,3 +247,33 @@ async def test_an_ensure_that_resolves_nothing_writes_nothing(owned_dir: tuple[s
     with pytest.raises(ValueError, match=r"extent\[0\]\.files is empty"):
         await readiness.ensure_readiness([{"dataset": directory, "files": []}], 30)
     assert (await get_file_qos_summary(present))["requirements"] == before
+
+
+@pytest.mark.asyncio
+async def test_a_mis_copied_name_names_the_nearest_entry(owned_dir: tuple[str, str]) -> None:
+    """M-67, against 25.0 (TODO(first live run)): a dataset given with one letter missing names
+    the directory the test made, read from one page of the space's children (25.0's real
+    `/children` payload, which the unit tests only fake); a bare file name with one letter
+    missing names the one file of the listing it is near. Nothing is resolved or held.
+    Assumes the space's root lists at most one page (1,000 entries) and holds no other
+    directory one letter from this one."""
+    directory, present = owned_dir
+    parent, _, name = directory.rpartition("/")
+    slip = f"{parent}/{name.replace('-dir-', '-dr-')}"  # one letter left out
+
+    result = await readiness.check_readiness([{"dataset": slip}])
+
+    print(f"unresolved: {result['unresolved']!r}")
+    assert result["resolved_files"] == 0
+    assert result["unresolved"] == [
+        f"dataset '{slip}' not found at your provider: no such directory, or one this token "
+        "cannot see. Give a space name or an existing absolute directory path. The nearest "
+        f"entry in '{parent}' is '{name}' (as a dataset: '{directory}')."
+    ]
+
+    result = await readiness.check_readiness([{"dataset": directory, "files": ["prsent.txt"]}])
+
+    assert result["unresolved"] == [
+        f"file 'prsent.txt' in '{directory}' not found: give the exact file name, or its "
+        "absolute path. The nearest existing file is 'present.txt'."
+    ]

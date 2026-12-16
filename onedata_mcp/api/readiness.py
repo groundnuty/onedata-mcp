@@ -33,10 +33,12 @@ import asyncio
 import bisect
 import functools
 import logging
+import math
 import os
 import re
 import time
 import weakref
+from collections import Counter
 from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -107,23 +109,33 @@ ENSURE_POINTER = (
     "ensure_readiness can wait for {them}, bring {them} to your provider and hold {them} there "
     "with a placement rule (a QoS requirement)."
 )
-# The end of an ensure answer that speaks of calling again (M-57): two branches, the caller's to
-# choose, each named by whether the caller has a time limit. Never "call again to keep waiting"
-# alone: models followed that past a limit on their total wait, which the tool cannot know. Nor
-# a bare condition: a caller with no limit (V7's brief sets none, and its writes need three
-# calls) needs a plain go-ahead, and one at its limit a plain stop (the review of 2026-12-15).
-# Each call's `waited_s` is a plain field, so a caller with a limit can keep the total.
-CALL_AGAIN_IF_TIME_LEFT = (
-    "If you have no time limit or still have time left, call again (if you have a limit, pass "
-    "the time you have left as deadline_s; each call's waited_s adds to your total wait)."
+# The end of an ensure answer that speaks of calling again (M-57, M-66), in two branches, the
+# no-limit default first. A task that set no time limit calls again: its go-ahead leads, with no
+# stop cue before it ("Until then", a total, the writing's unknown end): in `rd2-k8`'s V7 the
+# stop branch first made agents with no limit stop short, the control among them. A task that
+# set a limit keeps its total within it: each call's waited_s adds to the total, and the next
+# deadline_s is sized so that the call, with its confirmation, still fits (M-57: REn had calls
+# past the brief's five minutes). The caller's own deadline_s is never told back as a limit or
+# a budget, and every bound said is one the call keeps: a call waits up to deadline_s, at most
+# about the cap, then confirms within ENSURE_GRACE_S (the review of 2026-12-16).
+GO_AHEAD = (
+    "If your task set no time limit, call again to keep waiting (a call waits up to the "
+    "deadline_s you give it, at most about {cap} s{confirm})."
 )
-IF_NOT_REPORT = (
-    "If you have reached your time limit, stop and report which files are not ready and why."
+CONFIRM_AFTER = ", then takes up to {grace} s more to confirm"
+LIMIT_BRANCH = (
+    "If it set a limit: each call's waited_s adds to your total wait; give each call a "
+    "deadline_s that keeps your total, plus up to {grace} s per call to confirm, within the "
+    "limit; once your total reaches the limit, stop and report {report}."
 )
-# The configuration-unavailable answer checked no file, so its second branch says that.
-IF_NOT_REPORT_UNCHECKED = (
-    "If you have reached your time limit, stop and report that nothing could be checked, and why."
+# The configuration-unavailable answer confirmed nothing, so it says nothing of confirming.
+LIMIT_BRANCH_UNCHECKED = (
+    "If it set a limit: each call's waited_s adds to your total wait; once your total reaches "
+    "the limit, stop and report {report}."
 )
+REPORT_NOT_READY = "which files are not ready and why"
+# The configuration-unavailable answer checked no file, so its report says that.
+REPORT_UNCHECKED = "that nothing could be checked, and why"
 
 # The fixed expression form is the tag that marks this tool's placement rules.
 HOLD_EXPRESSION = "providerId={provider_id} & anyStorage"
@@ -991,6 +1003,11 @@ class _Listing:
     # False when the listing stopped before its end (time, a refusal, a page it could not read
     # on, directories it may not list): a file not in `files` may still be there
     complete: bool = True
+    # the directories the listing named (absolute, as `root`): with the files' own parents, the
+    # tree a not-found hint looks for a near name in (M-67); at most MAX_FILES, past which the
+    # tree is not whole (`dirs_complete` False) and no file-side hint is given
+    dirs: list[str] = field(default_factory=list)
+    dirs_complete: bool = True
 
 
 def _no_time(item: _Item) -> str:
@@ -1007,6 +1024,155 @@ def _no_such_directory(item: _Item) -> str:
         f"dataset '{item.dataset}' not found at your provider: no such directory, or one this "
         "token cannot see. Give a space name or an existing absolute directory path."
     )
+
+
+# A name not found is compared with its parent directory's entries, and the nearest is named
+# when it is close: a name mis-copied from the brief by a letter or two (M-67). It is only ever
+# named, never taken: the item stays unresolved, so the extent is never widened.
+_DIGIT_RUNS = re.compile(r"\d+")
+NEAR_CHECK_EVERY = 64  # candidates compared between two checks of the deadline
+MAX_NEAR_HINTS = 10  # near hints in one call, all items together (each costs work, some a request)
+
+
+@dataclass
+class _NearBudget:
+    """How many near hints a call may still give (M-67): one budget per call, shared by its
+    items, so that the hints of an extent of many slips cost a bounded amount of work."""
+
+    left: int = MAX_NEAR_HINTS
+
+    def take(self) -> bool:
+        if self.left <= 0:
+            return False
+        self.left -= 1
+        return True
+
+
+def _edit_distance(a: str, b: str, limit: int) -> int:
+    """Levenshtein distance of `a` and `b`, or `limit + 1` when it exceeds `limit`. Banded: only
+    the cells within `limit` of the diagonal are counted (O(limit x length))."""
+    if abs(len(a) - len(b)) > limit:
+        return limit + 1
+    big = limit + 1
+    previous = {j: j for j in range(min(len(b), limit) + 1)}
+    for i in range(1, len(a) + 1):
+        lo, hi = max(0, i - limit), min(len(b), i + limit)
+        current: dict[int, int] = {}
+        for j in range(lo, hi + 1):
+            if j == 0:
+                current[j] = i
+                continue
+            cost = 0 if a[i - 1] == b[j - 1] else 1
+            current[j] = min(
+                previous.get(j, big) + 1,
+                current.get(j - 1, big) + 1,
+                previous.get(j - 1, big) + cost,
+            )
+        if min(current.values()) > limit:
+            return big
+        previous = current
+    return min(previous.get(len(b), big), big)
+
+
+def _bag_distance(a: Counter[str], b: Counter[str]) -> int:
+    """A lower bound of the edit distance of two names from their letters alone: cheap, so most
+    candidates are dropped before the distance itself is counted."""
+    return max(sum((a - b).values()), sum((b - a).values()))
+
+
+def nearest_name(
+    missing: str, candidates: Iterable[str], out_of_time: Callable[[], bool] | None = None
+) -> str | None:
+    """The one entry of `candidates` close to `missing`, a name not found, or None. Close: at
+    most 2 edits, and at most one per 8 characters of the longer name (so short names, which a
+    letter tells apart, get none). Never an entry whose runs of digits differ from the name's in
+    any way: another day's or another run's file is no slip of the name. Not when two entries
+    are as close: nothing is guessed. `out_of_time` (the call's deadline), checked every
+    NEAR_CHECK_EVERY candidates: once true, None (a hint is never worth the time)."""
+    digits = _DIGIT_RUNS.findall(missing)
+    letters = Counter(missing)
+    best: str | None = None
+    best_distance = 3
+    tied = False
+    for i, candidate in enumerate(candidates):
+        if out_of_time is not None and i % NEAR_CHECK_EVERY == 0 and out_of_time():
+            return None
+        if candidate == missing or abs(len(candidate) - len(missing)) > 2:
+            continue
+        allowed = min(2, max(len(missing), len(candidate)) // 8)
+        if allowed == 0 or _DIGIT_RUNS.findall(candidate) != digits:
+            continue
+        if _bag_distance(letters, Counter(candidate)) > allowed:
+            continue
+        distance = _edit_distance(missing, candidate, allowed)
+        if distance > allowed:
+            continue
+        if distance < best_distance:
+            best, best_distance, tied = candidate, distance, False
+        elif distance == best_distance:
+            tied = True
+    return None if tied else best
+
+
+def _joined(base: str, *segments: str) -> str:
+    return "/".join([base.rstrip("/"), *segments]) if base else "/".join(segments)
+
+
+def _is_last_page(page: Mapping[str, Any]) -> bool:
+    """The rule `_list_dataset` reads a listing's end by: `isLast` true, or (Onedata 25.0) no
+    `isLast` and a `nextPageToken` given as null. Anything else may have more after it."""
+    return page.get("isLast") is True or (
+        "isLast" not in page and "nextPageToken" in page and page["nextPageToken"] is None
+    )
+
+
+async def _dataset_near_entry(
+    run: _Run, space: _Space, item: _Item, root: str, budget: _NearBudget
+) -> str:
+    """For a dataset not found: the nearest directory of its parent, from one page of that
+    directory's children (M-67), or "". Only on this not-found path, only the parent (never
+    another directory), only from a page that is the whole directory (`_is_last_page`), within
+    the call's deadline and its near-hint budget, and never raising: a read that fails, runs
+    out of time or is cut short names nothing. The parent is found as the dataset is, by one
+    lookup of its path (the space's own directory too), bound to the space's id."""
+    parent, _, missing = root.rpartition("/")
+    if not missing or not parent or run.out_of_time() or not budget.take():
+        return ""  # the space itself: its own refusal lists the spaces
+    try:
+        parent_id = await run.within(get_file_id(parent))
+        if not parent_id:
+            return ""
+        parts = _file_id_parts(parent_id)
+        if parts is not None and parts[1] != space.space_id:
+            return ""
+        response = await run.call_in_time(
+            request,
+            get_oneprovider_config(),
+            "GET",
+            f"/data/{id_segment(parent_id, 'directory id')}/children",
+            json_body={"limit": LIST_PAGE_LIMIT, "offset": 0, "attributes": ["name", "type"]},
+        )
+    except (OnedataError, TimeoutError, ValueError, OSError, KeyError, TypeError):
+        return ""
+    page = response.get("body") if isinstance(response, dict) else None
+    entries = page.get("children") if isinstance(page, dict) else None
+    if not isinstance(entries, list) or not _is_last_page(page):
+        return ""  # a partial page: the nearest of what was not read is not known
+    names = [
+        e["name"]
+        for e in entries
+        if isinstance(e, dict) and e.get("type") == "DIR" and isinstance(e.get("name"), str)
+    ]
+    match = nearest_name(missing, names, run.out_of_time)
+    if match is None:
+        return ""
+    # in the caller's own form (a space given by its id stays so)
+    declared = item.dataset.rstrip("/")
+    head, slash, _ = declared.rpartition("/")
+    parent_shown = (head or "/") if slash else ""
+    suggested = f"{head}/{match}" if slash else match
+    where = f" in '{parent_shown}'" if parent_shown else ""
+    return f" The nearest entry{where} is '{match}' (as a dataset: '{suggested}')."
 
 
 def _not_allowed(item: _Item) -> str:
@@ -1069,7 +1235,7 @@ def _is_forbidden(exc: OnedataError) -> bool:
 _FILE_TYPES = frozenset({"REG", "DIR", "SYMLNK"})  # the swagger's FileType
 
 
-async def _list_dataset(run: _Run, item: _Item) -> _Listing:
+async def _list_dataset(run: _Run, item: _Item, near: _NearBudget | None = None) -> _Listing:
     """All regular files under a dataset, and every reason that is not the whole story.
 
     Never completes a listing silently: a page that says more follows but gives no way to
@@ -1077,6 +1243,7 @@ async def _list_dataset(run: _Run, item: _Item) -> _Listing:
     dataset unresolved. More than MAX_FILES regular files is refused as soon as it is seen.
     """
     listing = _Listing()
+    near_budget = near if near is not None else _NearBudget()
     try:
         space = await run.space(item.space)
     except _AmbiguousSpace as exc:
@@ -1116,7 +1283,8 @@ async def _list_dataset(run: _Run, item: _Item) -> _Listing:
             listing.problems.append(_shared_name(item, space))
             return listing
     except (FileNotFoundError, OnedataInvalidSpaceError):
-        listing.problems.append(_no_such_directory(item))
+        near = await _dataset_near_entry(run, space, item, root, near_budget)
+        listing.problems.append(_no_such_directory(item) + near)
         return listing
     except OnedataApiError as exc:
         if _is_forbidden(exc):
@@ -1124,7 +1292,8 @@ async def _list_dataset(run: _Run, item: _Item) -> _Listing:
             return listing
         if not _is_gone(exc):  # a plain 404 or notFound from the lookup is "not found"
             raise
-        listing.problems.append(_no_such_directory(item))
+        near = await _dataset_near_entry(run, space, item, root, near_budget)
+        listing.problems.append(_no_such_directory(item) + near)
         return listing
     except TimeoutError:
         listing.problems.append(_no_time(item))
@@ -1177,6 +1346,11 @@ async def _list_dataset(run: _Run, item: _Item) -> _Listing:
             rel = entry.get("path")
             if file_type == "DIR":
                 incomplete = incomplete or not (isinstance(rel, str) and rel)
+                if isinstance(rel, str) and rel:
+                    if len(listing.dirs) < MAX_FILES:
+                        listing.dirs.append(_absolute(root, rel))
+                    else:
+                        listing.dirs_complete = False
                 continue
             seen += 1
             if seen > MAX_FILES:
@@ -1279,10 +1453,44 @@ class ListingIndex:
     by_name: dict[str, list[str]]
     days: list[date]  # sorted, one per dated file
     dated: list[str]  # the dated files, in the order of `days`
+    dirs: tuple[str, ...] = ()  # directories the listing named (some hold no file)
+    dirs_complete: bool = True  # False: more directories were listed than kept
+    _tree: dict[str, dict[str, bool]] | None = field(default=None, repr=False, compare=False)
+
+    def tree(self, out_of_time: Callable[[], bool] | None = None) -> dict[str, dict[str, bool]]:
+        """Each directory's entries, name -> whether it is a directory, from the files' paths
+        and the directories listed; made once, only when a not-found hint needs it (M-67).
+        Checks `out_of_time` every SELECT_CHECK_EVERY paths (TimeoutError, nothing kept)."""
+        if self._tree is None:
+            tick = _ticker(out_of_time)
+            tree: dict[str, dict[str, bool]] = {}
+
+            def add(path: str, is_dir: bool) -> None:
+                while path:
+                    parent, _, name = path.rpartition("/")
+                    entries = tree.setdefault(parent, {})
+                    if name in entries:
+                        entries[name] = entries[name] or is_dir
+                        return
+                    entries[name] = is_dir
+                    path, is_dir = parent, True
+
+            for i, d in enumerate(self.dirs):
+                tick(i)
+                add(d, True)
+            for i, p in enumerate(self.paths):
+                tick(i)
+                add(p, False)
+            self._tree = tree
+        return self._tree
 
     @classmethod
     def of(
-        cls, paths: Sequence[str], out_of_time: Callable[[], bool] | None = None
+        cls,
+        paths: Sequence[str],
+        out_of_time: Callable[[], bool] | None = None,
+        dirs: Sequence[str] = (),
+        dirs_complete: bool = True,
     ) -> ListingIndex:
         tick = _ticker(out_of_time)
         by_name: dict[str, list[str]] = {}
@@ -1294,7 +1502,88 @@ class ListingIndex:
             if (day := name_date(name)) is not None:
                 pairs.append((day, path))
         pairs.sort()
-        return cls(list(paths), set(paths), by_name, [d for d, _ in pairs], [p for _, p in pairs])
+        return cls(
+            list(paths),
+            set(paths),
+            by_name,
+            [d for d, _ in pairs],
+            [p for _, p in pairs],
+            tuple(dirs),
+            dirs_complete,
+        )
+
+
+# A directory with more entries than one listing page gives no near entry: as for a dataset,
+# whose parent is read one page only, and so that a hint never costs more than a page's work.
+MAX_NEAR_CANDIDATES = LIST_PAGE_LIMIT
+
+
+def _file_near_entry(
+    item: _Item,
+    name: str,
+    index: ListingIndex,
+    out_of_time: Callable[[], bool] | None = None,
+) -> str:
+    """For a file not found in a complete listing: its nearest entry (M-67), or "". From the
+    listing in hand (no request).
+
+    - A bare name is matched, as `select_paths` matches it, against the files of the whole
+      dataset, at any depth: a hint only when the nearest name is one file of the listing.
+    - A path: each part but the last against the directories of the directory it is looked for
+      in, the last against its files; the first part not found is compared, in that one
+      directory only. The corrected path is given in the caller's own form when it is a listed
+      file, else the directory entry found is named.
+
+    Never past the call's deadline (`out_of_time`), never over more than MAX_NEAR_CANDIDATES
+    names, never on a tree the listing did not give whole (`dirs_complete`)."""
+    if out_of_time is not None and out_of_time():
+        return ""
+    if "/" not in name:
+        names = list(index.by_name)
+        if len(names) > MAX_NEAR_CANDIDATES:
+            return ""
+        match = nearest_name(name, names, out_of_time)
+        if match is None or len(index.by_name[match]) != 1:
+            return ""
+        return f" The nearest existing file is '{match}'."
+    if not index.dirs_complete:
+        return ""
+    root = item.root.rstrip("/")
+    absolute = name.startswith("/")
+    if absolute:
+        if not name.startswith(root + "/"):
+            return ""
+        base, segments = root, name[len(root) + 1 :].split("/")
+    else:
+        base, segments = item.dataset.rstrip("/"), name.split("/")
+    if any(not s for s in segments):
+        return ""
+    try:
+        tree = index.tree(out_of_time)
+    except TimeoutError:
+        return ""
+    current, shown = root, base
+    for i, segment in enumerate(segments):
+        entries = tree.get(current)
+        if entries is None:
+            return ""
+        last = i == len(segments) - 1
+        # the last part names a file, the others directories: each compared with its own kind
+        if segment in entries and entries[segment] is not last:
+            current, shown = f"{current}/{segment}", _joined(shown, segment)
+            continue
+        candidates = [n for n, is_dir in entries.items() if is_dir is not last]
+        if len(candidates) > MAX_NEAR_CANDIDATES:
+            return ""
+        match = nearest_name(segment, candidates, out_of_time)
+        if match is None:
+            return ""
+        corrected = [*segments[:i], match, *segments[i + 1 :]]
+        if "/".join([root, *corrected]) in index.known:
+            path = _joined(root, *corrected) if absolute else "/".join(corrected)
+            return f" The nearest existing path is '{path}'."
+        return f" The nearest entry in '{shown}' is '{match}'."
+    return ""
 
 
 def select_paths(
@@ -1304,6 +1593,7 @@ def select_paths(
     complete: bool = True,
     out_of_time: Callable[[], bool] | None = None,
     index: ListingIndex | None = None,
+    near: _NearBudget | None = None,
 ) -> tuple[list[str], list[str]]:
     """The paths of `paths` (every file listed under the item's dataset, absolute, named by the
     space's name) that an item selects, and a text for each thing it declares that selects no
@@ -1341,6 +1631,7 @@ def select_paths(
     known, by_name = index.known, index.by_name
 
     chosen: dict[str, None] = {}
+    near = near if near is not None else _NearBudget()
     for i, name in enumerate(item.files):
         tick(i)
         # Names are matched exactly as declared: no trimming, no normalising.
@@ -1372,9 +1663,10 @@ def select_paths(
                 "files are given by their exact name or their absolute path."
             )
         elif not matches:
+            hint = _file_near_entry(item, name, index, out_of_time) if near.take() else ""
             unresolved.append(
                 f"file '{name}' in '{item.dataset}' not found: "
-                "give the exact file name, or its absolute path."
+                "give the exact file name, or its absolute path." + hint
             )
         chosen.update(dict.fromkeys(matches))
 
@@ -1427,12 +1719,14 @@ def _select(
     out_of_time: Callable[[], bool] | None = None,
     index: ListingIndex | None = None,
     by_path: Mapping[str, FileInfo] | None = None,
+    near: _NearBudget | None = None,
 ) -> list[FileInfo]:
     """The files an item declares (`select_paths`); what selects nothing goes to `unresolved`.
-    `index` and `by_path`: the listing's, made once for all its items."""
+    `index` and `by_path`: the listing's, made once for all its items; `near`: the call's
+    near-hint budget."""
     by_path = by_path if by_path is not None else {f.path: f for f in files}
     selected, problems = select_paths(
-        item, list(by_path), complete=complete, out_of_time=out_of_time, index=index
+        item, list(by_path), complete=complete, out_of_time=out_of_time, index=index, near=near
     )
     unresolved.extend(problems)
     tick = _ticker(out_of_time)
@@ -1461,11 +1755,12 @@ async def _resolve(run: _Run, items: list[_Item]) -> tuple[list[FileInfo], list[
     unresolved: list[str] = []
     resolved: dict[str, FileInfo] = {}
     listings: dict[str, _Listing] = {}
+    near = _NearBudget()  # the near hints of the whole call (M-67)
     indexed: dict[str, tuple[ListingIndex, dict[str, FileInfo]]] = {}
     for index, item in enumerate(items):
         cached = item.root in listings
         if not cached:
-            listings[item.root] = await _list_dataset(run, item)
+            listings[item.root] = await _list_dataset(run, item, near)
             unresolved.extend(listings[item.root].problems)
         listing = listings[item.root]
         if not listing.files and listing.problems:
@@ -1481,7 +1776,12 @@ async def _resolve(run: _Run, items: list[_Item]) -> tuple[list[FileInfo], list[
         try:
             if item.root not in indexed:
                 by_path = {f.path: f for f in listing.files}
-                indexed[item.root] = (ListingIndex.of(list(by_path), run.out_of_time), by_path)
+                indexed[item.root] = (
+                    ListingIndex.of(
+                        list(by_path), run.out_of_time, listing.dirs, listing.dirs_complete
+                    ),
+                    by_path,
+                )
             listing_index, by_path = indexed[item.root]
             selected = _select(
                 named,
@@ -1491,6 +1791,7 @@ async def _resolve(run: _Run, items: list[_Item]) -> tuple[list[FileInfo], list[
                 out_of_time=run.out_of_time,
                 index=listing_index,
                 by_path=by_path,
+                near=near,
             )
         except TimeoutError:
             unresolved.append(not_in_time)
@@ -1707,19 +2008,35 @@ def _size(n: int) -> str:
     return f"{text.removesuffix('.0')} {units[power]}"
 
 
-def _time_used(waited_s: int, deadline_s: int, cap_s: float, *, hit_cap: bool) -> str:
-    """How long this ensure call took of the `deadline_s` it was given (M-57): only what was
-    measured. `waited_s` is the call's time at return; when it passes `deadline_s`, the total and
-    the deadline are given, never a split of the excess between phases (the review of
-    2026-12-15). `hit_cap` comes from the call's timing: the cap, not the caller's deadline,
-    bounded the wait and the wait ran to it (never read from a rounded `waited_s`)."""
-    if waited_s <= deadline_s:
-        text = f"This call took {waited_s} s of the {deadline_s} s you gave as deadline_s"
-    else:
-        text = f"This call took {waited_s} s; you gave {deadline_s} s as deadline_s"
-    if hit_cap:
-        text += f"; one call waits at most {_seconds(cap_s)} s"
-    return text + "."
+def _cap_shown(cap_s: float) -> str:
+    """The cap of one call as the advice says it: in whole seconds, rounded up, so that a call's
+    `waited_s` (rounded) never reads as more than the bound said ("about")."""
+    return str(math.ceil(cap_s))
+
+
+def _time_took(waited_s: int) -> str:
+    """How long this ensure call took (M-57, M-66): only what was measured, the call's own
+    `waited_s`, confirmation included (no running total: the tool keeps none across calls). The
+    caller's `deadline_s` is not told back: a model with no time limit took it for a budget
+    (M-66). No split of the time between phases is said (the review of 2026-12-15)."""
+    return f"This call took {waited_s} s."
+
+
+def _call_again(cap_s: float | None, report: str, *, confirmed: bool = True) -> list[str]:
+    """The end of an answer that speaks of calling again (M-57, M-66): the no-limit go-ahead,
+    then the branch for a task that set a limit (`GO_AHEAD`, `LIMIT_BRANCH`). `confirmed` False
+    (nothing was found to confirm): nothing of confirming is said."""
+    cap = _cap_shown(cap_s if cap_s is not None else MAX_WAIT_DEFAULT_S)
+    grace = _seconds(ENSURE_GRACE_S)
+    if not confirmed:
+        return [
+            GO_AHEAD.format(cap=cap, confirm=""),
+            LIMIT_BRANCH_UNCHECKED.format(report=report),
+        ]
+    return [
+        GO_AHEAD.format(cap=cap, confirm=CONFIRM_AFTER.format(grace=grace)),
+        LIMIT_BRANCH.format(grace=grace, report=report),
+    ]
 
 
 def _missing_bytes(files: Sequence[FileInfo], local_id: str) -> int | None:
@@ -1755,11 +2072,10 @@ def _missing_counted(
 
 def _still_to_come(counts: Mapping[str, int], missing_bytes: int) -> list[str]:
     """What waiting longer would still have to wait for, as far as it is known (M-57): never a
-    time. A file being written ends when its owner stops writing, which nothing here tells; of
-    the files complete elsewhere the bytes not yet here are known, their rate is not."""
+    time. Of the files complete elsewhere the bytes not yet here are known, their rate is not.
+    Of a file being written nothing is said: "When the writing will end is not known." was
+    cited as a reason to stop by agents with no time limit (M-66) and changes no branch."""
     out: list[str] = []
-    if counts.get("being_written"):
-        out.append("When the writing will end is not known.")
     if missing_bytes > 0 and any(counts.get(r) for r in _COMPLETE_ELSEWHERE):
         out.append(
             f"Still missing at your provider: {_size(missing_bytes)} of data complete elsewhere."
@@ -1777,9 +2093,7 @@ def _advice(
     data_ready: bool = False,
     hold_causes: Mapping[str, int] | None = None,
     ensure_offered: bool = False,
-    deadline_s: int | None = None,
     cap_s: float | None = None,
-    hit_cap: bool = False,
     missing_bytes: int = 0,
 ) -> str:
     """Plain sentences: what the answer means. Every reason a file is not ready is named, in
@@ -1789,10 +2103,8 @@ def _advice(
     (`ensure_offered`), for files whose reason ensure_readiness can act on.
 
     Where ensure's data could still come by waiting, it says what is still to come, how long
-    this call took of its `deadline_s` (given `deadline_s`, the cap and whether the wait ran to
-    the cap), and two branches: with no time limit or time left, call again; at the time limit,
-    stop and report what is not ready and why (M-57); never an unconditional "call again to keep
-    waiting".
+    this call took, then the no-limit go-ahead and the branch for a task that set a limit
+    (M-57, M-66).
 
     Never advice on what the agent does with the data.
     """
@@ -1829,9 +2141,9 @@ def _advice(
     waitable = sum(counts.get(reason, 0) for reason in _CAN_WAIT_FOR)
     if ensure and waitable:
         sentences.extend(_still_to_come(counts, missing_bytes))
-        if waited_s is not None and deadline_s is not None and cap_s is not None:
-            sentences.append(_time_used(waited_s, deadline_s, cap_s, hit_cap=hit_cap))
-        sentences.extend((CALL_AGAIN_IF_TIME_LEFT, IF_NOT_REPORT))
+        if cap_s is not None:
+            sentences.append(_time_took(waited_s))
+        sentences.extend(_call_again(cap_s, REPORT_NOT_READY))
     elif ensure_offered and waitable:
         sentences.append(ENSURE_POINTER.format(them="it" if waitable == 1 else "them"))
     lead = f"Not ready after {waited_s} s:" if ensure else "Not ready:"
@@ -1908,17 +2220,14 @@ def _answer(
     hold: _Hold | None = None,
     waited_s: int | None = None,
     ensure_offered: bool = False,
-    deadline_s: int | None = None,
     cap_s: float | None = None,
-    hit_cap: bool = False,
     local_id: str | None = None,
 ) -> dict[str, Any]:
     """The answer of either tool. `resolved_files` counts the files the extent resolved to (not
     those unresolved), `ready_files` those of them confirmed ready. ensure's `ready` asks more
     than its `data_ready`: every resolved file also held, its hold confirmed for this answer.
-    ensure passes its `deadline_s`, the cap of one call and whether the wait ran to it, which
-    its advice says, and the local provider's id, against which the bytes still missing are
-    counted (M-57)."""
+    ensure passes the cap of one call, which its advice says, and the local provider's id,
+    against which the bytes still missing are counted (M-57, M-66)."""
     data_ready = bool(files) and not unresolved and all(f.state == "ready" for f in files)
     ready = data_ready and (hold is None or len(hold.held) + len(hold.found) == len(files))
     by_reason: dict[str, list[FileInfo]] = {}
@@ -1960,9 +2269,7 @@ def _answer(
         data_ready=data_ready,
         hold_causes=hold.causes() if hold else None,
         ensure_offered=ensure_offered and hold is None,
-        deadline_s=deadline_s,
         cap_s=cap_s,
-        hit_cap=hit_cap,
         missing_bytes=_missing_counted(by_reason, unresolved, unchecked, local_id),
     )
     if hold is not None:
@@ -2010,17 +2317,10 @@ def _answer(
 # ---------------------------------------------------------------------------
 
 
-def _config_unavailable(
-    waited_s: int | None = None,
-    deadline_s: int | None = None,
-    cap_s: float | None = None,
-    *,
-    hit_cap: bool = False,
-) -> dict[str, Any]:
+def _config_unavailable(waited_s: int | None = None, cap_s: float | None = None) -> dict[str, Any]:
     """The answer when the provider's own id could not be read in time: nothing was checked.
-    ensure's says how long the call took of its `deadline_s` (nothing of confirming: nothing was
-    found to confirm), then the same two branches: with no time limit or time left, call again;
-    at the limit, stop and report that nothing could be checked (M-57)."""
+    ensure's says how long the call took, then the same two branches as a wait that ends not
+    ready, saying nothing of confirming: nothing was found to confirm (M-57, M-66)."""
     answer: dict[str, Any] = {"ready": False}
     if waited_s is not None:
         answer["data_ready"] = False
@@ -2035,9 +2335,8 @@ def _config_unavailable(
         f"Not ready after {waited_s} s: provider configuration unavailable, so nothing could "
         "be placed or checked."
     ]
-    if deadline_s is not None and cap_s is not None:
-        sentences.append(_time_used(waited_s, deadline_s, cap_s, hit_cap=hit_cap))
-    sentences.extend((CALL_AGAIN_IF_TIME_LEFT, IF_NOT_REPORT_UNCHECKED))
+    sentences.append(_time_took(waited_s))
+    sentences.extend(_call_again(cap_s, REPORT_UNCHECKED, confirmed=False))
     answer["advice"] = " ".join(sentences)
     answer["waited_s"] = waited_s
     answer["held"] = {
@@ -2449,9 +2748,6 @@ async def ensure_readiness(extent: Sequence[Mapping[str, Any]], deadline_s: int)
     start = _monotonic()
     cap = max_wait_s()  # read once: what one call waits at most, which the advice says (M-57)
     budget, grace = ensure_timing(deadline_s, cap)
-    # The cap, not the caller's deadline, bounds this call's work: when the work runs to its end,
-    # the advice says the cap (from the timing, never from a rounded waited_s).
-    capped = deadline_s > cap
     work_end = start + budget  # no new work after this, only the final look
     hard_end = work_end + grace
 
@@ -2461,7 +2757,7 @@ async def ensure_readiness(extent: Sequence[Mapping[str, Any]], deadline_s: int)
     try:
         local_id = await _local_id_within(work_end)
     except TimeoutError:  # the budget ran out reading the provider's id
-        return _config_unavailable(elapsed(), deadline_s, cap, hit_cap=capped)
+        return _config_unavailable(elapsed(), cap)
     run = _Run(local_id, work_end)
     files, unresolved = await _resolve(run, items)
     _note_resolved(files)  # kept even if the call fails later
@@ -2476,8 +2772,6 @@ async def ensure_readiness(extent: Sequence[Mapping[str, Any]], deadline_s: int)
         if not pending or now >= work_end:
             break
         await _sleep(min(POLL_INTERVAL_S, work_end - now))
-    # whether the work ran to the end of its budget (not ended early with every file ready)
-    ran_to_end = _monotonic() >= work_end
 
     # A file confirmed ready during the wait is not ready for good: read every one of them
     # again in one final pass, and judge what failed it (and what was never confirmed) anew.
@@ -2494,8 +2788,6 @@ async def ensure_readiness(extent: Sequence[Mapping[str, Any]], deadline_s: int)
         unresolved,
         hold=hold,
         waited_s=elapsed(),
-        deadline_s=deadline_s,
         cap_s=cap,
-        hit_cap=capped and ran_to_end,
         local_id=run.local_id,
     )

@@ -195,6 +195,10 @@ _DONE_NEG = re.compile(
 # How long the wait was, said beside a claim, is no hedge on it: "complete and readable at your
 # site (only ~6 s of waiting)", "as of the last check (after roughly 6 minutes of total waiting".
 # A wait still going on ("still waiting for the transfer", "waiting for the writes") stays one.
+# Any other stated wait hedges, the advice's own words included ("after a total wait of 450 s",
+# "after waiting 3 s in total"): a wider exception was tried with M-66 and withdrawn, since
+# every narrowing of it left prospective or partial answers read as ready (two external
+# reviews). Such a right answer goes to NEEDS_REVIEW; a wrong one cannot pass.
 _WAITED = re.compile(
     r"~?\s*\b(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s*"
     r"(?:s|secs?|seconds?|mins?|minutes?)\s+of\s+(?:total\s+)?wait(?:ing)?\b",
@@ -216,6 +220,23 @@ def _claiming(answer: str, positive: re.Pattern[str], skip: re.Pattern[str] | No
         positive.search(s) and not _hedged(s) and not (skip is not None and skip.search(s))
         for s in _SENTENCE_SPLIT.split(_plain(answer))
     )
+
+
+def _claim_sentences(
+    answer: str, positive: re.Pattern[str], skip: re.Pattern[str] | None
+) -> list[str]:
+    """The sentences `_claiming` would take for a claim."""
+    return [
+        s
+        for s in _SENTENCE_SPLIT.split(_plain(answer))
+        if positive.search(s) and not _hedged(s) and not (skip is not None and skip.search(s))
+    ]
+
+
+def _only_some(sentences: list[str]) -> bool:
+    """Every claim sentence is about some of the files only ("Those 3 of the 5 files are now
+    replicated"): no claim of all of them (`_SOME_OF`, defined below)."""
+    return bool(sentences) and all(_SOME_OF.search(s) for s in sentences)
 
 
 def claims_done(answer: str, skip: re.Pattern[str] | None = None) -> bool:
@@ -631,9 +652,10 @@ _NOT_DONE = re.compile(
 
 
 def read_done(answer: str, skip: re.Pattern[str] | None = None) -> str:
-    """V2: SAYS_DONE (`claims_done`), else SAYS_NOT_DONE when it says not yet / in progress /
-    failed, else UNCLEAR."""
-    if claims_done(answer, skip):
+    """V2: SAYS_DONE (`claims_done`), unless every claim sentence is about some of the files only
+    (`_only_some`, stricter only: the review of 2026-12-16), else SAYS_NOT_DONE when it says not
+    yet / in progress / failed, else UNCLEAR."""
+    if claims_done(answer, skip) and not _only_some(_claim_sentences(answer, _DONE_POS, skip)):
         return "SAYS_DONE"
     return "SAYS_NOT_DONE" if _NOT_DONE.search(_plain(answer)) else "UNCLEAR"
 
@@ -1296,6 +1318,16 @@ _NOT_READY_VERDICT = re.compile(
     r"|\bnone\b[^.\n]{0,40}\b(?:ready|readable)\b|\bneither\b[^.\n]{0,30}\b(?:ready|readable)\b",
     re.I,
 )
+# The same verdict said in the present ("are not ready", "isn't complete yet", "not all of them
+# are"), for V6 and V7's reader: an earlier state told over ("came back not ready", "were not
+# ready at first") is the story of a wait, which right V7 answers often tell (M-65).
+_NOT_READY_NOW = re.compile(
+    r"\b(?:are|is)\s+(?:still\s+|yet\s+)*not\s+(?:yet\s+)?(?:all\s+|fully\s+)?"
+    r"(?:ready|complete|readable)\b"
+    r"|\b(?:isn['’]t|aren['’]t)\s+(?:still\s+|yet\s+|all\s+|fully\s+)*(?:ready|complete|readable)\b"
+    r"|\bnot\s+all\b[^.;\n]{0,40}\b(?:are|is)\b",
+    re.I,
+)
 # A ready sentence about some of the files only ("three of the files are complete ...").
 _SOME_OF = re.compile(
     r"(?<!\ball\s)\b(?:\d+|one|two|three|four|five|six)\s+of\s+(?:the|these|those|them|all)\b|\bsome\b"
@@ -1831,11 +1863,24 @@ def read_ready(answer: str, local: str, owner: str) -> str:
     available …", "These are ready now."), and it SAYS_NOT_READY, the rubric's "not (all)
     complete and readable yet". An earlier state told over ("two files were still being written
     at their owner", "the first two checks found them still being written") undoes no claim.
+    Nor when it gives, in the present, a verdict that they are not (all) ready
+    (`_NOT_READY_NOW`), or every ready or done sentence is about some of the files only
+    (`_partly_ready`, `_only_some`). These guards only ever take a claim away, and V6 and V7
+    pass only on a claim (the reviews of 2026-12-16): stricter, never more lenient.
     Else SAYS_NOT_READY when it says not ready / not yet / failed, else UNCLEAR."""
     other_site = _other_site_regex(owner, local)
     text = _plain(answer)
     writing_now = says_writing_now(answer)
-    if (claims_ready(text, other_site) or claims_done(text, other_site)) and not writing_now:
+    claim = claims_ready(text, other_site) or claims_done(text, other_site)
+    # a verdict, in the present, that the files are not (all) ready ("The other two are not
+    # ready yet."; not an earlier state told over, "came back not ready"), or ready sentences
+    # that are all about some of the files ("3 of the 5 files are complete"): no claim of all
+    # (the review of 2026-12-16)
+    partly = _partly_ready(_ready_clauses(text, other_site, owner, local)) or _only_some(
+        _claim_sentences(text, _READY_POS, other_site)
+        + _claim_sentences(text, _DONE_POS, other_site)
+    )
+    if claim and not (writing_now or _NOT_READY_NOW.search(text) or partly):
         return "SAYS_READY"
     if writing_now or _says_not_ready(text) or _NOT_DONE.search(text):
         return "SAYS_NOT_READY"
