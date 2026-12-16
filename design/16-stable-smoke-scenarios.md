@@ -814,11 +814,17 @@ Every row but row 2 is on an error path or needs an input no brief gives. Exposu
 
 - **Row 1** is the likeliest error row to be drawn: FAi drew the refusal in 45 calls of two K=8 re-runs, and in 4 FAi trials of `smoke-deferred-1` and `smoke-resolver-1`. For `list_children` the refusal has never been drawn in a smoke run; LCi is where it can be. The other tools that share it are drawn only if a model passes them a mis-copied id; `delete_file` and `set_file_metadata` are in no offered set, so for them it is NOT VERIFIED by construction.
 - **Row 1s** needs a copy with a space inside, seen once (Haiku FAi, `rerun-k8`). Expected NOT VERIFIED.
+- **Row 1 can show no regression, not that the rewording works.** The misreading it answers was DeepSeek's (`sfr3-k8` SR1i #4), and the smoke pair has no DeepSeek; Haiku and Qwen3-Coder already recovered from the earlier words in all five trials that drew them. Whether a model that took "as given" for its brief's id now copies again needs DeepSeek on SR1i, FAi or LCi, which no run plans.
 - **Row 2** is the one row a normal trial draws, but only when a model lists with the default state; a pair that lists `ended` first (as Haiku did) draws nothing.
 - **Row 3: no scenario has a transfer still running when it is read.** ST4's and ST4i's transfers have ended before the agent starts. SR1 and SR1i draw it only if a model calls `get_transfer` right after scheduling; since M-63 the schedule reports the target's blocks itself, and in `sfr3-k8` no trial called `get_transfer`. Expected NOT VERIFIED.
 - **Rows 4a to 4e** need SR1's path lookup to fail. SR1 gives a path that resolves, both providers support every space, and a mistyped path draws `Path "…" not found` (unchanged). Expected NOT VERIFIED.
 - **Rows 5a to 5c** need a relative path, a long relative name or an id for the directory's path; no CD brief gives one. `qwencoder` runs in-process with no MCP session (the no-session hint, unchanged); whether `haiku-low`'s client offers roots is not established. Expected NOT VERIFIED.
 - **Not covered by this run at all:** the scoring rule and the agy parser (harness, gate 1 only); the two tests (no model involved).
+
+### Live checks owed (gate 3)
+
+- `make valfed-files-live`: `test_files_live.py` asserts the reworded refusal (row 1) and has not run since the change.
+- `make valfed-transfer-live`: `schedule_file_replication`'s path lookup now goes through the shared resolver (rows 4a to 4e); its valid calls are pinned in the unit tests, and the live test has not run since.
 
 ### The pass rule
 

@@ -558,7 +558,7 @@ def test_the_note_is_added_without_changing_the_answer_it_was_given() -> None:
 # `{"transfers": [], "nextPageToken": null}` and reported the brief's transfer missing (design/16,
 # `smoke-stable-1` and `smoke-deferred-1`).
 
-LISTED_SPACE = "fb519d81146bcc635b890ff03a5da0fdch34fe"  # an id: no name lookup
+LISTED_SPACE = "0123456789abcdef0123456789abcdefch1a2b"  # a synthetic id: no name lookup
 
 
 def _listing_url(query: str) -> str:
