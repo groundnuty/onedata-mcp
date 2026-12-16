@@ -3,7 +3,9 @@ config it writes. No Docker, no network."""
 
 from __future__ import annotations
 
+import copy
 import io
+import re
 import tarfile
 import tomllib
 from pathlib import Path
@@ -12,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from benchmark.k2val.config import load_config, parse_config
+from benchmark.k2val.scenarios import SR_ELSEWHERE
 from benchmark.valfed import valfed
 
 LAYOUT = valfed.layout()
@@ -26,12 +29,73 @@ def test_every_panel_config_has_its_own_declared_space() -> None:
     assert declared == SPACES
 
 
+SITES = {"local": "vistula-dc", "owner": "nordic-marine-dc"}  # role -> provider (#42)
+
+
 def test_data_are_written_at_owner_and_read_at_local() -> None:
-    assert set(LAYOUT["providers"]) == set(valfed.TOKENS.values()) == {"local", "owner"}
+    assert valfed.roles() == SITES
+    assert set(LAYOUT["providers"]) == set(SITES.values())
+    assert set(valfed.TOKENS.values()) == set(valfed.ROLES) == set(SITES)
     for space in LAYOUT["spaces"].values():
-        assert space["owner"] == "owner"
-        assert space["mirrors"] == ["local"]
+        assert space["owner"] == SITES["owner"]
+        assert space["mirrors"] == [SITES["local"]]
         assert space["baseline"] is False
+
+
+# The core's own rule for a provider's key, which is its Compose service, its domain label and
+# its name in Onezone (deploy/compose-federation/fedspec.py, SERVICE_NAME and RESERVED_SERVICES).
+CORE_SERVICE_NAME = re.compile(r"[a-z](?:[a-z0-9-]{0,30}[a-z0-9])?")
+
+
+def test_the_providers_are_named_like_sites_not_after_their_roles() -> None:
+    """#42: a provider called `local` or `owner` let a model read SR1n's site, which no provider
+    has, as another name of it. Each name is a valid key for the core and none is a role."""
+    for name in LAYOUT["providers"]:
+        assert CORE_SERVICE_NAME.fullmatch(name), name
+        assert name not in {valfed.ZONE, valfed.JANITOR, *valfed.ROLES}
+        assert name.endswith("-dc")
+    assert SR_ELSEWHERE not in LAYOUT["providers"]
+    assert SR_ELSEWHERE.endswith("-dc")  # shaped like the federation's own sites
+
+
+def test_the_example_panel_config_names_the_sites_as_the_layout_does() -> None:
+    """design/08's briefs and the readers' defaults assume these two names."""
+    example = load_config(valfed.PANEL_EXAMPLE).federation
+    assert {"local": example.local.name, "owner": example.owner.name} == SITES
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda s: s["spaces"]["omcp-glm"].update(owner="vistula-dc"), "same owner"),
+        (lambda s: s["spaces"]["omcp-glm"].update(mirrors=[]), "same one mirror"),
+        (
+            lambda s: [v.update(mirrors=["vistula-dc", "x-dc"]) for v in s["spaces"].values()],
+            "same one mirror",
+        ),
+        (
+            lambda s: [v.update(owner="vistula-dc") for v in s["spaces"].values()],
+            "must be exactly",
+        ),
+        (lambda s: s["providers"].update({"third-dc": {"port": 27446}}), "must be exactly"),
+        (lambda s: s["spaces"].clear(), "same owner"),
+    ],
+)
+def test_roles_refuse_a_layout_without_one_owner_and_one_mirror(change, message) -> None:
+    spec = copy.deepcopy(LAYOUT)
+    change(spec)
+    with pytest.raises(valfed.ValfedError, match=message):
+        valfed.roles(spec)
+
+
+def test_the_role_named_layout_of_before_maps_the_same_way() -> None:
+    """The mapping is read from the layout, not from the names: the layout before #42 gave the
+    same roles to the providers it named after them."""
+    spec = copy.deepcopy(LAYOUT)
+    spec["providers"] = {"local": {}, "owner": {}}
+    for space in spec["spaces"].values():
+        space.update(owner="owner", mirrors=["local"])
+    assert valfed.roles(spec) == {"local": "local", "owner": "owner"}
 
 
 def test_the_user_is_a_member_of_every_space_with_the_panel_rights() -> None:
@@ -49,9 +113,10 @@ def test_the_user_is_a_member_of_every_space_with_the_panel_rights() -> None:
 
 
 def test_caps_fit_the_host_budget() -> None:
-    services = {"zone", *LAYOUT["providers"]}
-    assert set(valfed.CPUS) == services
-    assert sum(valfed.CPUS.values()) <= 4
+    caps = valfed.service_cpus()
+    assert set(caps) == {"zone", *LAYOUT["providers"]}  # keyed by Compose service, not by role
+    assert caps == {"zone": 1.0, "vistula-dc": 1.5, "nordic-marine-dc": 1.5}
+    assert sum(caps.values()) <= 4
     assert valfed.layout_memory(LAYOUT) <= 10 << 30
     ports = [LAYOUT["zone"]["port"], *(p["port"] for p in LAYOUT["providers"].values())]
     assert ports == [27443, 27444, 27445]
@@ -64,8 +129,18 @@ def test_memory_units() -> None:
         valfed.memory_bytes("3.5g")
 
 
+# facts.json keys its providers by their layout keys (the core's fedfacts)
 FACTS = {
     "zone": {"url": "https://127.0.0.1:27443"},
+    "providers": {
+        "vistula-dc": {"url": "https://127.0.0.1:27444", "id": "p-local"},
+        "nordic-marine-dc": {"url": "https://127.0.0.1:27445", "id": "p-owner"},
+    },
+    "credentials": {"admin_access_token_file": "secrets/admin.token"},
+}
+# ... and so did those of the federation before #42
+OLD_FACTS = {
+    **FACTS,
     "providers": {
         "local": {"url": "https://127.0.0.1:27444", "id": "p-local"},
         "owner": {"url": "https://127.0.0.1:27445", "id": "p-owner"},
@@ -75,14 +150,28 @@ FACTS = {
 
 def _config(tmp_path: Path, key_dir: str = "") -> str:
     home = valfed.Home(tmp_path)
-    names = {"local": "local", "owner": "owner"}
-    return valfed.panel_config(FACTS, names, home, key_dir)
+    return valfed.panel_config(FACTS, SITES, home, key_dir)
+
+
+def test_provider_facts_maps_each_role_to_its_site() -> None:
+    assert valfed.provider_facts(FACTS, "local")["id"] == "p-local"
+    assert valfed.provider_facts(FACTS, "owner")["id"] == "p-owner"
+
+
+@pytest.mark.parametrize("role", ["local", "owner"])
+def test_provider_facts_refuse_the_facts_of_the_role_named_federation(role: str) -> None:
+    with pytest.raises(valfed.ValfedError, match="brought up from another layout.*README"):
+        valfed.provider_facts(OLD_FACTS, role)
 
 
 def test_panel_config_passes_the_panels_own_checks(tmp_path: Path) -> None:
     text = _config(tmp_path, key_dir="/keys")
     cfg = parse_config(tomllib.loads(text))
     assert cfg.federation.allow_insecure_tls is False
+    # the names the briefs give, under the panel's role keys
+    assert cfg.federation.local.name == "vistula-dc"
+    assert cfg.federation.owner.name == "nordic-marine-dc"
+    assert cfg.federation.owner.host == "https://127.0.0.1:27445"
     assert cfg.federation.local.host == "https://127.0.0.1:27444"
     assert cfg.federation.owner.token_file == str(tmp_path / "tokens" / "writer.token")
     assert cfg.federation.local.token_file == str(tmp_path / "tokens" / "tools.token")
@@ -181,7 +270,7 @@ def test_a_live_test_runs_in_the_live_space_with_the_token_in_the_environment_on
     assert argv[-3:] == [test, "-v", "-s"]
     assert not any(token in part for part in argv)
     assert env[enable] == "1" and env[space] == valfed.LIVE_SPACE
-    assert env["ONEDATA_ONEPROVIDER_HOST"] == FACTS["providers"]["local"]["url"]
+    assert env["ONEDATA_ONEPROVIDER_HOST"] == FACTS["providers"]["vistula-dc"]["url"]
     assert env["ONEDATA_ONEZONE_HOST"] == FACTS["zone"]["url"]
     assert env["ONEDATA_ONEPROVIDER_TOKEN"] == env["ONEDATA_ONEZONE_TOKEN"] == token
     assert env["ONEDATA_ALLOW_INSECURE_TLS"] == "false"
@@ -192,7 +281,8 @@ def test_a_live_test_runs_in_the_live_space_with_the_token_in_the_environment_on
 def test_the_transfer_live_test_gets_the_owner_and_the_writer_token_in_the_environment_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Its probe files are written through `owner`, so that a copy to `local` has data to move."""
+    """Its probe files are written through the owner (`nordic-marine-dc`), so that a copy to the
+    local provider (`vistula-dc`) has data to move."""
     tools, writer = "tok-tools-SECRET-1f2e3d", "tok-writer-SECRET-9a8b7c"
     home = valfed.Home(tmp_path)
     home.tokens.mkdir()
@@ -214,9 +304,10 @@ def test_the_transfer_live_test_gets_the_owner_and_the_writer_token_in_the_envir
     assert not any(tools in part or writer in part for part in argv)
     assert env["ONEDATA_MCP_LIVE_TRANSFER"] == "1"
     assert env["ONEDATA_MCP_LIVE_TRANSFER_SPACE"] == valfed.LIVE_SPACE
-    assert env["ONEDATA_ONEPROVIDER_HOST"] == FACTS["providers"]["local"]["url"]
+    assert env["ONEDATA_ONEPROVIDER_HOST"] == FACTS["providers"]["vistula-dc"]["url"]
     assert env["ONEDATA_ONEPROVIDER_TOKEN"] == tools
-    assert env["ONEDATA_MCP_LIVE_TRANSFER_SOURCE_HOST"] == FACTS["providers"]["owner"]["url"]
+    owner_url = FACTS["providers"]["nordic-marine-dc"]["url"]
+    assert env["ONEDATA_MCP_LIVE_TRANSFER_SOURCE_HOST"] == owner_url
     assert env["ONEDATA_MCP_LIVE_TRANSFER_SOURCE_TOKEN"] == writer
     assert env["SSL_CERT_FILE"] == str(home.ca_pem)
 
@@ -230,3 +321,93 @@ def test_a_failed_live_test_is_reported(tmp_path: Path, monkeypatch: pytest.Monk
 
     with pytest.raises(valfed.ValfedError, match="the live qos test failed"):
         valfed.qos_live(home)
+
+
+def test_a_live_test_refuses_the_facts_of_the_role_named_federation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Run from this layout against the federation of before #42: refused, nothing run."""
+    home = valfed.Home(tmp_path)
+    home.tokens.mkdir()
+    home.token_file("tools").write_text("tok\n")
+    monkeypatch.setattr(valfed, "facts", lambda _home: OLD_FACTS)
+    runs: list[object] = []
+    monkeypatch.setattr(valfed.subprocess, "run", lambda *a, **k: runs.append(a))
+
+    with pytest.raises(valfed.ValfedError, match="another layout"):
+        valfed.files_live(home)
+    assert runs == []
+
+
+# --- the rebuild's guards (README.md, "Rebuilding the federation") ---------------------------
+
+OLD_SERVICES = [("c1", "zone"), ("c2", "local"), ("c3", "owner")]
+NEW_SERVICES = [("c1", "zone"), ("c2", "vistula-dc"), ("c3", "nordic-marine-dc")]
+
+
+def test_the_layouts_own_services_and_the_janitor_pass_the_service_guard() -> None:
+    valfed.require_layout_services([])
+    valfed.require_layout_services(NEW_SERVICES)
+    valfed.require_layout_services([*NEW_SERVICES, ("c4", "janitor")])
+
+
+@pytest.mark.parametrize("command", ["up", "reset"])
+def test_up_and_reset_refuse_the_role_named_federation_before_touching_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    """The routine `make valfed-up` / `valfed-reset` from this checkout against the federation
+    of before #42 would make the core add the new providers beside the old ones, on the same
+    ports. Refused before the load guard, the core or Docker is reached."""
+    monkeypatch.setattr(valfed, "containers", lambda: OLD_SERVICES)
+
+    def touched(*_a, **_k):
+        raise AssertionError("reached past the guard")
+
+    for name in ("guard", "fetch_core", "federation", "federation_watched", "docker"):
+        monkeypatch.setattr(valfed, name, touched)
+
+    with pytest.raises(valfed.ValfedError, match=r"\['local', 'owner'\].*README"):
+        valfed.COMMANDS[command](valfed.Home(tmp_path))
+
+
+def test_down_is_not_guarded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Taking any federation of the project down stays possible from this checkout."""
+    home = valfed.Home(tmp_path)
+    (home.core).mkdir()
+    (home.core / valfed.CORE_MARK).write_text(valfed.CORE_COMMIT + "\n")
+    monkeypatch.setattr(valfed, "containers", lambda: OLD_SERVICES)
+    calls: list[tuple[str, ...]] = []
+    monkeypatch.setattr(valfed, "federation", lambda _home, *args: calls.append(args))
+    monkeypatch.setattr(valfed, "PANEL_CONFIG", tmp_path / "k2val.valfed.toml")
+
+    valfed.down(home)
+    assert calls == [("down",)]
+
+
+def _onezone(names: dict[str, str]):
+    return lambda _home, url, _token, *a, **k: {"name": names[url.rsplit("/", 1)[-1]]}
+
+
+def test_onezone_names_are_the_layouts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    home = valfed.Home(tmp_path)
+    (home.fed / "secrets").mkdir(parents=True)
+    (home.fed / "secrets" / "admin.token").write_text("admin\n")
+    names = {"p-local": "vistula-dc", "p-owner": "nordic-marine-dc"}
+    monkeypatch.setattr(valfed, "call", _onezone(names))
+    assert valfed.onezone_names(home, FACTS) == SITES
+
+    monkeypatch.setattr(valfed, "call", _onezone({**names, "p-owner": "owner"}))
+    with pytest.raises(valfed.ValfedError, match="Onezone names the owner provider 'owner'"):
+        valfed.onezone_names(home, FACTS)
+
+
+def _federation(local: str, owner: str) -> SimpleNamespace:
+    return SimpleNamespace(local=SimpleNamespace(name=local), owner=SimpleNamespace(name=owner))
+
+
+def test_a_panel_config_of_the_role_named_federation_is_refused() -> None:
+    """The config is gitignored and per checkout: one written before #42 still connects (the
+    same hosts and token files) but would give `local` as the agent's site in every brief."""
+    valfed.require_panel_names(_federation("vistula-dc", "nordic-marine-dc"))
+    with pytest.raises(valfed.ValfedError, match="written for another federation"):
+        valfed.require_panel_names(_federation("local", "owner"))

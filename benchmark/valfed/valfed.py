@@ -13,16 +13,26 @@
 One Onezone and two Oneproviders of Onedata 25.0 in Docker Compose, published on 127.0.0.1 only,
 as `layout.toml` beside this file declares them. The work is done by the Compose federation tool
 of papers-experiments-core (`deploy/compose-federation`, see its README), fetched at a pinned
-commit. This driver adds what the tool leaves to its user:
+commit.
 
-- a CPU cap per container (`CPUS`) with `docker update`, re-applied while `up` and `reset` run
-  and after them, since a re-created container loses it;
+The providers have site-like names (`vistula-dc`, `nordic-marine-dc`); the harness works in two
+ROLES, `local` (the agent's site, the MCP server's provider) and `owner` (where the panel's data
+are written and kept). `roles()` reads which provider plays which role from the layout: the
+owner of every space is `owner`, its one mirror is `local`. The tool takes a provider's Compose
+service, its domain label and its name in Onezone from its layout key, so the name a model sees
+is the key. Changing the names means rebuilding the federation: `README.md` beside this file.
+
+This driver adds what the tool leaves to its user:
+
+- a CPU cap per container (`ZONE_CPUS`, `PROVIDER_CPUS`) with `docker update`, re-applied while
+  `up` and `reset` run and after them, since a re-created container loses it;
 - a guard: nothing starts while the host's 5-minute load is above `LOAD_LIMIT`, or when free
   memory would not hold the layout's limits with room to spare, and a start is stopped and the
-  stack taken down if the load passes the limit meanwhile;
+  stack taken down if the load passes the limit meanwhile; `up` and `reset` refuse a running
+  federation whose services are not the layout's (one brought up from another layout);
 - two access tokens of the layout's one user, made with the tool's admin token through Onezone's
-  REST API: `tools` (the MCP server's, at `local` and Onezone) and `writer` (the panel's fixtures,
-  at `owner`);
+  REST API: `tools` (the MCP server's, at the local provider and Onezone) and `writer` (the
+  panel's fixtures, at the owner);
 - `benchmark/k2val/k2val.valfed.toml` (gitignored), the panel's config for this federation.
 
 Environment:
@@ -73,7 +83,11 @@ CORE_COMMIT = "c8c8a9f8e6aeb90829081c77dc6943ad81454862"
 CORE_MARK = ".valfed-core-commit"
 FEDERATION = "deploy/compose-federation/federation.py"
 
-CPUS = {"zone": 1.0, "local": 1.5, "owner": 1.5}  # per Compose service; 4 in all
+ROLES = ("local", "owner")  # the harness's own; the providers' names are the layout's keys
+ZONE = "zone"  # the tool's Compose service of the Onezone
+JANITOR = "janitor"  # the tool's short-lived service of `down`
+ZONE_CPUS = 1.0
+PROVIDER_CPUS = {"local": 1.5, "owner": 1.5}  # per role; 4 CPUs in all with the zone's
 LOAD_LIMIT = 20.0  # the host's 5-minute load above which nothing starts and a start stops
 MEMORY_HEADROOM = 2 << 30  # free memory beyond the layout's limits before a first start
 WATCH_S = 5.0
@@ -81,7 +95,8 @@ WATCH_S = 5.0
 USER = "omcp-tools"
 LIVE_SPACE = "omcp-live"
 SMOKE_SPACE = "omcp-smoke"
-TOKENS = {"tools": "local", "writer": "owner"}  # token file stem -> the provider it works at
+TOKENS = {"tools": "local", "writer": "owner"}  # token file stem -> the role it works at
+REBUILD = 'see benchmark/valfed/README.md, "Rebuilding the federation"'
 # Validation-panel config (k2val.toml.example) -> its space in layout.toml.
 PANEL = {
     "sonnet-medium": "omcp-sonnet",
@@ -129,6 +144,47 @@ class Home:
 
 def layout() -> dict[str, Any]:
     return tomllib.loads(LAYOUT.read_text(encoding="utf-8"))
+
+
+def roles(spec: dict[str, Any] | None = None) -> dict[str, str]:
+    """Each role's provider, by its layout key (its Compose service and its name in Onezone):
+    `owner` is the owner of every space and `local` its one mirror. A layout that does not give
+    exactly that (two providers, every space owned by one and mirrored by the other) is
+    refused: every scenario and live test is written for it."""
+    spec = layout() if spec is None else spec
+    spaces = spec.get("spaces", {}).values()
+    owners = {space["owner"] for space in spaces}
+    mirrors = {tuple(space.get("mirrors", ())) for space in spaces}
+    if len(owners) != 1 or len(mirrors) != 1 or len(next(iter(mirrors))) != 1:
+        raise ValfedError(
+            "layout.toml: every space must have the same owner and the same one mirror "
+            f"(owners {sorted(owners)}, mirrors {sorted(mirrors)})"
+        )
+    found = {"local": next(iter(mirrors))[0], "owner": next(iter(owners))}
+    if found["local"] == found["owner"] or set(found.values()) != set(spec["providers"]):
+        raise ValfedError(
+            f"layout.toml: the providers {sorted(spec['providers'])} must be exactly the owner "
+            f"{found['owner']!r} and the mirror {found['local']!r}"
+        )
+    return found
+
+
+def service_cpus() -> dict[str, float]:
+    """The CPU cap of each Compose service: the zone's, and each role's under its provider's
+    key."""
+    return {ZONE: ZONE_CPUS, **{key: PROVIDER_CPUS[role] for role, key in roles().items()}}
+
+
+def provider_facts(found: dict[str, Any], role: str) -> dict[str, Any]:
+    """The facts of the provider that plays `role`. `facts.json` keys its providers by their
+    layout keys, so one written by a federation of another layout lacks them: refused."""
+    key, listed = roles()[role], found["providers"]
+    if key not in listed:
+        raise ValfedError(
+            f"facts.json lists the providers {sorted(listed)}, not {key!r} (the {role} role): "
+            f"the federation was brought up from another layout; {REBUILD}"
+        )
+    return listed[key]
 
 
 def memory_bytes(limit: str) -> int:
@@ -242,10 +298,10 @@ def take_down_for_load(home: Home) -> None:
 def wait_healthy(home: Home, timeout_s: float = 900.0) -> bool:
     """Whether every service's container reports healthy within the bound: its image's own
     marker that the service's deployment finished. False at once if one is not running."""
-    end = time.monotonic() + timeout_s
+    end, services = time.monotonic() + timeout_s, service_cpus()
     while time.monotonic() < end:
-        states = [inspect(cid)["State"] for cid, service in containers() if service in CPUS]
-        if len(states) != len(CPUS) or any(s["Status"] != "running" for s in states):
+        states = [inspect(cid)["State"] for cid, service in containers() if service in services]
+        if len(states) != len(services) or any(s["Status"] != "running" for s in states):
             return False
         if all(s.get("Health", {}).get("Status") == "healthy" for s in states):
             return True
@@ -287,10 +343,11 @@ def inspect(cid: str) -> dict[str, Any]:
 
 
 def apply_caps(*, quiet: bool = False) -> None:
+    caps = service_cpus()
     for cid, service in containers():
-        want = CPUS.get(service)
+        want = caps.get(service)
         if want is None:
-            continue  # the tool's short-lived janitor
+            continue  # the tool's short-lived janitor (`up` and `reset` refuse any other)
         if inspect(cid)["HostConfig"]["NanoCpus"] != int(want * 1e9):
             docker("update", "--cpus", str(want), cid)
             if not quiet:
@@ -307,24 +364,37 @@ def guard(*, fresh: bool) -> None:
             raise ValfedError(f"refused: {have >> 20} MiB available, {need >> 20} MiB needed")
 
 
+def require_layout_services(found: list[tuple[str, str]]) -> None:
+    """Refuse a running federation with a service the layout does not declare: one brought up
+    from another layout (before #42 the providers were `local` and `owner`). The tool's `up`
+    would add the layout's providers beside it, on the same ports. `down` stays allowed."""
+    stray = sorted({service for _, service in found} - set(service_cpus()) - {JANITOR})
+    if stray:
+        raise ValfedError(
+            f"refused: the project runs services {stray} that layout.toml does not declare (a "
+            f"federation brought up from another layout); take it down first: {REBUILD}"
+        )
+
+
 def caps_table() -> list[str]:
     rows = []
     for cid, service in containers():
         info = inspect(cid)
         host, state = info["HostConfig"], info["State"]
         rows.append(
-            f"{service:6} {state['Status']:8} cpus={host['NanoCpus'] / 1e9:g} "
+            f"{service:16} {state['Status']:8} cpus={host['NanoCpus'] / 1e9:g} "
             f"mem_limit={host['Memory'] / 2**30:.2f}GiB oom_killed={state['OOMKilled']}"
         )
     return rows
 
 
 def require_caps() -> None:
-    found = {service: inspect(cid) for cid, service in containers() if service in CPUS}
-    if set(found) != set(CPUS):
-        raise ValfedError(f"expected containers {sorted(CPUS)}, found {sorted(found)}")
+    caps = service_cpus()
+    found = {service: inspect(cid) for cid, service in containers() if service in caps}
+    if set(found) != set(caps):
+        raise ValfedError(f"expected containers {sorted(caps)}, found {sorted(found)}")
     for service, info in found.items():
-        if info["HostConfig"]["NanoCpus"] != int(CPUS[service] * 1e9):
+        if info["HostConfig"]["NanoCpus"] != int(caps[service] * 1e9):
             raise ValfedError(f"{service}: CPU cap not applied")
         if not info["HostConfig"]["Memory"]:
             raise ValfedError(f"{service}: no memory limit")
@@ -384,8 +454,8 @@ def ensure_tokens(home: Home, found: dict[str, Any]) -> None:
         made = call(home, f"{zone}/api/v3/onezone/users/{uid}/tokens/named", admin, "POST", body)
         _write_secret(path, made["token"])
         print(f"token {name}: minted ({path})")
-    for name, provider in TOKENS.items():
-        url = found["providers"][provider]["url"]
+    for name, role in TOKENS.items():
+        url, provider = provider_facts(found, role)["url"], f"{roles()[role]} ({role})"
         _check_at_provider(home, name, provider, f"{url}/api/v3/oneprovider/spaces")
         where = provider + (" and Onezone" if name == "tools" else "")
         print(f"token {name}: works at {where}; sees all {len(layout()['spaces'])} spaces")
@@ -446,12 +516,12 @@ def panel_config(
 ) -> str:
     """The validation panel's config for this federation, from the committed example: its [run],
     [spend] and the PANEL configs, each in its own space here. `names` are the providers' names
-    as Onezone lists them. Paths only, no secret."""
+    as Onezone lists them, by role: the panel's `federation.local` and `federation.owner`, whose
+    names the briefs give. Paths only, no secret."""
     example = tomllib.loads(PANEL_EXAMPLE.read_text(encoding="utf-8"))
-    providers = found["providers"]
 
     def provider(role: str, token: str) -> dict[str, str]:
-        url = providers[role]["url"]
+        url = provider_facts(found, role)["url"]
         return {"name": names[role], "host": url, "token_file": str(home.token_file(token))}
 
     models = {}
@@ -481,26 +551,40 @@ def panel_config(
     return "\n".join([*header, *_toml_tables(doc)]) + "\n"
 
 
-def write_panel_config(home: Home, found: dict[str, Any]) -> None:
+def onezone_names(home: Home, found: dict[str, Any]) -> dict[str, str]:
+    """Each role's provider name as Onezone lists it, checked against the layout: the tool
+    names a provider after its layout key, and the briefs give the name the config holds."""
     admin = (home.fed / found["credentials"]["admin_access_token_file"]).read_text().strip()
-    zone = found["zone"]["url"]
-    names = {
-        role: call(home, f"{zone}/api/v3/onezone/providers/{p['id']}", admin)["name"]
-        for role, p in found["providers"].items()
-    }
+    zone, keys = found["zone"]["url"], roles()
+    names = {}
+    for role in ROLES:
+        pid = provider_facts(found, role)["id"]
+        names[role] = call(home, f"{zone}/api/v3/onezone/providers/{pid}", admin)["name"]
+        if names[role] != keys[role]:
+            raise ValfedError(
+                f"Onezone names the {role} provider {names[role]!r}, layout.toml {keys[role]!r}"
+            )
+    return names
+
+
+def write_panel_config(home: Home, found: dict[str, Any]) -> None:
+    names = onezone_names(home, found)
     text = panel_config(found, names, home, os.environ.get("VALFED_KEY_DIR", ""))
     from benchmark.k2val.config import parse_config  # its host guard and checks, before writing
 
     parse_config(tomllib.loads(text))
     PANEL_CONFIG.write_text(text)
-    print(f"panel config: {PANEL_CONFIG.relative_to(REPO)} (TLS bundle {home.bundle})")
+    sites = ", ".join(f"{role} = {names[role]}" for role in ROLES)
+    print(f"panel config: {PANEL_CONFIG.relative_to(REPO)} ({sites}; TLS bundle {home.bundle})")
 
 
 # --- the commands --------------------------------------------------------------------------
 
 
 def up(home: Home) -> None:
-    fresh = not containers()
+    running = containers()
+    require_layout_services(running)
+    fresh = not running
     guard(fresh=fresh)
     fetch_core(home)
     federation(home, "ca")
@@ -520,6 +604,7 @@ def up(home: Home) -> None:
 
 
 def reset(home: Home) -> None:
+    require_layout_services(containers())
     guard(fresh=False)
     federation_watched(home, "reset", "--clean")
     finish(home)
@@ -594,7 +679,7 @@ def live_test(home: Home, name: str, extra: dict[str, str] | None = None) -> Non
         SSL_CERT_FILE=str(home.ca_pem),
         ONEDATA_ONEZONE_HOST=found["zone"]["url"],
         ONEDATA_ONEZONE_TOKEN=tools,
-        ONEDATA_ONEPROVIDER_HOST=found["providers"]["local"]["url"],
+        ONEDATA_ONEPROVIDER_HOST=provider_facts(found, "local")["url"],
         ONEDATA_ONEPROVIDER_TOKEN=tools,
         **{enable: "1", space: LIVE_SPACE},
         **(extra or {}),
@@ -616,14 +701,15 @@ def qos_live(home: Home) -> None:
 
 def transfer_live(home: Home) -> None:
     """test/live/test_transfer_live.py (schedule_file_replication) against omcp-live. Its probe
-    files are written through `owner` with the writer token, so that a replication to `local`
-    has data to copy; the owner's URL and that token go in the environment only."""
+    files are written through the owner with the writer token, so that a replication to the
+    local provider has data to copy; the owner's URL and that token go in the environment
+    only."""
     found = facts(home)
     live_test(
         home,
         "transfer",
         {
-            "ONEDATA_MCP_LIVE_TRANSFER_SOURCE_HOST": found["providers"]["owner"]["url"],
+            "ONEDATA_MCP_LIVE_TRANSFER_SOURCE_HOST": provider_facts(found, "owner")["url"],
             "ONEDATA_MCP_LIVE_TRANSFER_SOURCE_TOKEN": home.token_file("writer").read_text().strip(),
         },
     )
@@ -634,14 +720,25 @@ def files_live(home: Home) -> None:
     live_test(home, "files")
 
 
-async def _fixture_check() -> None:
+def require_panel_names(federation: Any) -> None:
+    """The panel config (`FederationConf`) names each role's provider as the layout does. The
+    config is gitignored and per checkout: one written for a federation of another layout still
+    connects (same hosts, same token files) but would give the old names in every brief."""
+    keys, got = roles(), {"local": federation.local.name, "owner": federation.owner.name}
+    if got != keys:
+        raise ValfedError(
+            f"{PANEL_CONFIG.relative_to(REPO)} names the providers {got}, layout.toml {keys}: "
+            "it was written for another federation; run make valfed-up in this checkout"
+        )
+
+
+async def _fixture_check(cfg: Any) -> None:
     from benchmark.k2val.clock import REAL_CLOCK
-    from benchmark.k2val.config import load_config, read_federation_secrets
+    from benchmark.k2val.config import read_federation_secrets
     from benchmark.k2val.federation import FedApi
     from benchmark.k2val.fixtures import FileSpec, FixtureBuilder, FixtureSpec
     from benchmark.k2val.scenarios import SCENARIOS
 
-    cfg = load_config(PANEL_CONFIG)
     fed = FedApi.from_conf(cfg.federation, read_federation_secrets(cfg.federation))
     builder = FixtureBuilder(fed, SMOKE_SPACE, REAL_CLOCK)
     stamp = time.strftime("%Y%m%dT%H%M%S", time.gmtime())
@@ -697,12 +794,18 @@ async def _fixture_check() -> None:
 
 
 def check(home: Home) -> None:
-    """No model: build and tear down the panel's fixtures in omcp-smoke through its own
-    FixtureBuilder, TLS verified against the bundle."""
+    """No model: check the panel config's provider names against the layout, then build and
+    tear down the panel's fixtures in omcp-smoke through its own FixtureBuilder, TLS verified
+    against the bundle."""
+    from benchmark.k2val.config import load_config
+
     if not PANEL_CONFIG.is_file():
         raise ValfedError("no panel config; run make valfed-up")
+    cfg = load_config(PANEL_CONFIG)
+    require_panel_names(cfg.federation)
+    print("panel config: " + ", ".join(f"{r} = {getattr(cfg.federation, r).name}" for r in ROLES))
     os.environ["SSL_CERT_FILE"] = str(home.bundle)
-    asyncio.run(_fixture_check())
+    asyncio.run(_fixture_check(cfg))
 
 
 COMMANDS = {

@@ -42,7 +42,9 @@ agent study's outcome.
   `k2val-haiku-medium`, `k2val-haiku-high`, `k2val-sonnet`, and for wave 2 `k2val-gemini` and `k2val-gpt`. Plus
   `k2-live` (manual live checks, not used by the panel).
 - Each space is owned by `nordic-marine-dc` (the *owner*) and supported by `vistula-dc` (the *local* provider, the
-  agent's site).
+  agent's site). The project's validation federation (design/10, "Test environment") named its providers `owner`
+  and `local` until #42 (2026-12-16), and uses these names once it is rebuilt; design/10 says which runs are not
+  compared across the rebuild.
 - Config: `benchmark/k2val/k2val.toml.example` (committed) and `k2val.toml` (gitignored). It holds:
   - the Onezone host;
   - the local provider host and its token-file path;

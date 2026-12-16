@@ -380,7 +380,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Reported by:** Validation (gate 4, `sfr-k8-*`).
 - **Root cause class:** none in the tool (model capability); harness (role-like provider names).
 - **Decision:** Not changed: in 14 of the 18 the tool never saw the site name, and three other trials stopped and refused after the same refusal.
-- **Change:** none in the tool. Accommodations: site-like provider names in the validation federation (#42, Open), and a refusal that first says the value is neither the id nor the name of any provider of the space. PR #52 later added a refusal of that kind for a value that is neither a name nor an id; in my reading it matches the candidate, though the records do not link the two. No model has drawn it (NOT VERIFIED).
+- **Change:** none in the tool. Accommodations: site-like provider names in the validation federation (#42: made in the layout on 2026-12-16, `vistula-dc` and `nordic-marine-dc`, in force once the federation is rebuilt; SR1n runs are not compared across the rebuild), and a refusal that first says the value is neither the id nor the name of any provider of the space. PR #52 later added a refusal of that kind for a value that is neither a name nor an id; in my reading it matches the candidate, though the records do not link the two. No model has drawn it (NOT VERIFIED).
 - **Evidence:** M-31; design/12 "Results"; #42.
 - **Effect for agents:** unchanged until the federation is renamed and the refusal is exposed.
 
@@ -1055,7 +1055,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
   - #17: `get_transfer`'s status; its note is made (PR #60) and not yet tested against the misreading (C-30).
   - #18: items the sources do not show done: the resolver's Onezone details (C-2). Done in the polish round (2026-12-15): the arguments of the Antigravity CLI's built-in tools in the trace parser (design/08), and the two timing-sensitive tests (the Anthropic runner trial, whose SDK import fell inside the trial's timed dispatch; `ensure_readiness` through the MCP client, whose `waited_s` read the host's clock). Done since it was filed: the extent example and the 150 s cap (PR #53), the parser fixes (PR #25), JSON-text lists accepted (PR #35), and the merges of the readiness and panel branches (PR #20 to #22).
   - #33: one path resolver with the precise hints for every tool (C-14): Fixed (this PR); `smoke-resolver-1` done (design/16), no failure from a changed hint; the hints stay NOT VERIFIED.
-  - #42: site-like provider names in the validation federation, before the next full panel run (C-33).
+  - #42: site-like provider names in the validation federation, before the next full panel run (C-33); made in the layout (2026-12-16), the federation's rebuild pending.
   - #44: three per-tool id guards still to fold into the shared helper; the readiness paths moved to it in PR #53 (C-8).
 
 ### Study C's operational findings (pending)
