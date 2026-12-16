@@ -130,6 +130,7 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
         "qwen36",
         "qwencoder",
         "deepseek",
+        "gemma",
         "haiku-low",
         "haiku-medium",
         "haiku-high",
@@ -142,6 +143,7 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
         "k2val-qwen36",
         "k2val-qwencoder",
         "k2val-deepseek",
+        "k2val-gemma",
         "k2val-haiku-low",
         "k2val-haiku-medium",
         "k2val-haiku-high",
@@ -157,6 +159,47 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
     assert cfg.jail.wrapper == ""  # the CLI legs are off until a wrapper is set
     # no secret in the example: only placeholder paths
     assert "SECRET" not in EXAMPLE.read_text()
+
+
+def test_the_example_gemma_config_is_ppams_gemma_on_llm_lab() -> None:
+    """PPAM's Gemma leg sent temperature 1.0 and max_tokens 4096; the server's defaults (the
+    model's generation_config.json) gave top_p 0.95 and top_k 64, pinned here. Same base URL and
+    key file as the other LLM Lab configs."""
+    cfg = load_config(EXAMPLE)
+    gemma, glm = cfg.models["gemma"], cfg.models["glm"]
+    assert (gemma.backend, gemma.api_id) == ("openai_compat", "google/gemma-4-31B")
+    assert (gemma.base_url, gemma.key_file) == (glm.base_url, glm.key_file)
+    assert (gemma.temperature, gemma.top_p) == (1.0, 0.95)
+    assert gemma.extra_body == {"top_k": 64}  # vLLM's field, sent in extra_body
+    assert gemma.max_tokens == 4096
+    assert not gemma.control and not gemma.is_anthropic and not gemma.is_cli
+
+
+def test_gemmas_settings_reach_its_adapter_and_no_spend_is_counted(secret_files) -> None:
+    from benchmark.k2val.legs import make_api_adapter_factory
+    from benchmark.llm_adapters import OpenAICompatAdapter
+
+    raw = raw_config(secret_files)
+    raw["models"]["gemma"] = {
+        "backend": "openai_compat",
+        "api_id": "google/gemma-4-31B",
+        "space": "k2val-gemma",
+        "base_url": "https://llmlab.example/api/v1",
+        "key_file": str(secret_files["lk"]),
+        "max_tokens": 4096,
+        "sampling": {"temperature": 1.0, "top_p": 0.95, "top_k": 64},
+    }
+    cfg = parse_config(raw)
+    costs: list[float] = []
+    adapter = make_api_adapter_factory(cfg, None)(cfg.models["gemma"], costs.append)
+
+    assert isinstance(adapter, OpenAICompatAdapter)
+    llm = adapter.config
+    assert (llm.model_id, llm.api_base) == ("google/gemma-4-31B", "https://llmlab.example/api/v1")
+    assert (llm.temperature, llm.top_p, llm.extra) == (1.0, 0.95, {"top_k": 64})
+    assert llm.max_tokens == 4096
+    assert llm.max_tool_rounds == cfg.limits.max_tool_rounds
+    assert costs == []  # an LLM Lab config: nothing is priced or put in the spend ledger
 
 
 @pytest.mark.parametrize("value", [0, 2, 9])

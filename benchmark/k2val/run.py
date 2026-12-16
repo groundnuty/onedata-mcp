@@ -1,7 +1,7 @@
 """CLI of the validation panel.
 
     python -m benchmark.k2val.run --config benchmark/k2val/k2val.toml \\
-        --models glm,qwen36,qwencoder,deepseek,haiku-low,haiku-medium,haiku-high,sonnet-medium \\
+        --models glm,qwen36,qwencoder,deepseek,gemma,haiku-low,sonnet-medium \\
         --scenarios V1..V7 --k 3
 
     python -m benchmark.k2val.run --config ... --run-id <id> --resume    (continue that run)

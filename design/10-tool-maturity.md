@@ -1,6 +1,6 @@
 # Tool maturity: how a tool goes from experimental to stable
 
-Status: agreed 2026-11-20; tightened the same day after the external reviews of the first promotion package (Codex and Gemini both found ways a tool could pass without the evidence intended). Amended 2026-12-15 by the operator: a trial whose two readings give the same label and the same outcome is decided, the difference recorded ("How a trial is scored"). Extended the same day (the polish round): so is a trial whose two readings are sets of names only, differ, and each fail the answer, which decides a FAIL and never a PASS.
+Status: agreed 2026-11-20; tightened the same day after the external reviews of the first promotion package (Codex and Gemini both found ways a tool could pass without the evidence intended). Amended 2026-12-15 by the operator: a trial whose two readings give the same label and the same outcome is decided, the difference recorded ("How a trial is scored"). Extended the same day (the polish round): so is a trial whose two readings are sets of names only, differ, and each fail the answer, which decides a FAIL and never a PASS. Amended 2026-12-16 by the operator: Gemma 4 31B joins the standing panel as a probe of a fourth family ("The standing panel").
 
 Every tool the server registers has a maturity tier, recorded in [`onedata_mcp/tool_maturity.py`](../onedata_mcp/tool_maturity.py). Operators can expose only stable tools (`ONEDATA_MCP_MATURITY=stable`). The tier is model-invisible: it never appears in a tool's description.
 
@@ -79,11 +79,12 @@ Bug fixes that leave both the surface and the behaviour unchanged need only gate
 
 The panel is defined by role, so that it survives model churn. The current instance is configured in the benchmark harness. Models are chosen for the failures they expose, not for their scores.
 
-- **Probes:** at least three open-weight model families of modest capability. Models from the same vendor lineage are **one** family: Qwen3.6-35B-A3B and Qwen3-Coder-30B-A3B count as one (Qwen), so today's probes span three, GLM, Qwen and DeepSeek (operator's decision, 2026-11-23). Today:
+- **Probes:** at least three open-weight model families of modest capability. Models from the same vendor lineage are **one** family: Qwen3.6-35B-A3B and Qwen3-Coder-30B-A3B count as one (Qwen), so today's probes span four, GLM, Qwen, DeepSeek and Google (operator's decisions, 2026-11-23 and 2026-12-16). Today:
   - Qwen3-Coder-30B-A3B, a literal reader of descriptions and argument types;
   - GLM-5.3-Flash;
   - Qwen3.6-35B-A3B;
-  - DeepSeek-V4-Flash, which reads "incomplete" as "absent" and claims "done" early.
+  - DeepSeek-V4-Flash, which reads "incomplete" as "absent" and claims "done" early;
+  - Gemma 4 31B (Google), added 2026-12-16 (config `gemma`, space `omcp-gemma`): the PPAM benchmark's Gemma, 144 of 144 trials in that benchmark's cleaned K=8 headline (`research/k8-headline-2026-05-03.md`). Google is a vendor family new to the panel, so Gemma counts as a family of its own toward the two-family bar for a tool-attributable finding.
 - **A small commercial model at low effort:** Claude Haiku at effort low.
 - **A capable control:** Claude Sonnet at medium effort. A scenario it fails is suspect: fix the scenario, oracle or tool before reading the probes.
 
@@ -93,13 +94,27 @@ The Claude configs run on the operator's subscription through `claude-agent-sdk`
 
 Prompts are neutral: they name no tool and give no workflow advice. Each model config gets its own space, so trials cannot interfere.
 
+### Gemma, the seventh config (2026-12-16)
+
+The operator added Gemma to every validation run from 2026-12-16 on, and asked for a backfill run of the earlier scenarios (design/19).
+
+- **The same model and sampling as PPAM's Gemma; only the server differs.** PPAM ran `gemma-4-31b-it` on a local vLLM. Its request carried temperature 1.0 and `max_tokens` 4096 and no other sampling field (`benchmark/panel.py`'s local vLLM leg: `LLMConfig`'s temperature, and its 4096 default, which no setting overrode for Gemma). Its top_p and top_k were the server's defaults. No `vllm serve` line of PPAM's was kept, so these are inferred: vLLM's default, `--generation-config auto`, takes them from the model's `generation_config.json`, top_p 0.95 and top_k 64. The panel's `gemma` config sends temperature 1.0, top_p 0.95, top_k 64 and `max_tokens` 4096, pinning what PPAM's server supplied, so that LLM Lab's server settings cannot change them. The three values are also Google's recommendation ("temperature=1.0, top_p=0.95, top_k=64", the Gemma 4 31B-it model card, "Best Practices", accessed 2026-12-16). Thinking is off, as in PPAM: the system prompt has no `<|think|>`.
+- **By its behaviour, LLM Lab serves the instruction-tuned model, as PPAM did.** This was checked by behaviour only, since the name `google/gemma-4-31B` is the pre-trained repository's and LLM Lab's metadata names no weights (it lists `tool_call: true`, `reasoning: false`). Checked 2026-12-16 at LLM Lab's server `vllm-0.26.0-tp2-c541ae6c`:
+  - asked to reply with exactly two words, it did so 3 times in 3, stopping after 3 tokens at the end of the turn;
+  - given a tool, it returned a structured `tool_calls` entry, so the server parsed Gemma 4's own call tokens. A tool result then gave a plain answer, with no thought-channel markup in the content.
+
+  Both are post-training behaviours. The instruction-tuned model's `generation_config.json` lists three end-token ids, where the pre-trained model's lists one, and its tokenizer closes an answer at `<turn|>`, `<|tool_response>` or `<eos>`. This is evidence from behaviour, not a check of the weights; LLM Lab can confirm the served checkpoint.
+- **A tool call the server does not parse.** The adapter parses no tool call out of text, for any config. A call left in the content (Gemma 4's `<|tool_call>…<tool_call|>`, or Qwen's `<tool_call>`) ends the trial as its final answer, read like any other. Proposed, for the operator's decision: classify such a trial as a deployment artefact when the answer is the unparsed call, as the PPAM benchmark did with leaked tool-call and channel markup (`research/k8-headline-2026-05-03.md`), and do the same for thought-channel markup (`<|channel>`) left in an answer. None was seen in the probes above.
+- **No like-for-like comparison with earlier runs.** Every validation run before 2026-12-16 has six configs. Gemma's backfill runs at a later commit than those runs, so its results are evidence on the code as it is then, not a seventh column of the earlier records.
+- **Concurrency.** Gemma is one config like the others: its trials never overlap, and its trials share `omcp-gemma`, so no two runs that both include `gemma` may run at once. The six configs ran in three batches of two (the host's load limit). Gemma joins one of them or runs as a fourth, as the load allows. It is an LLM Lab config, so the `[spend]` ledger, which counts the `anthropic` backend only, does not apply.
+
 ## Test environment
 
 Validation runs use a two-provider Onedata 25.0 federation run locally with Docker Compose, owned by this project and reset between runs. It is never a shared or production deployment. Live tests refuse any host that is not local.
 
 The federation is declared in [`benchmark/valfed/layout.toml`](../benchmark/valfed/layout.toml) and driven by [`benchmark/valfed/valfed.py`](../benchmark/valfed/valfed.py). The driver fetches the Compose federation tool of papers-experiments-core at a pinned commit, which brings the federation up, resets it and takes it down.
 
-- **Layout.** One Onezone and two Oneproviders, published on `127.0.0.1` only. Every space is written through `nordic-marine-dc` (the *owner* role) and mirrored by `vistula-dc` (the *local* role, the agent's site). There is one space per panel config, plus `omcp-live` for the live tests and `omcp-smoke` for no-model checks.
+- **Layout.** One Onezone and two Oneproviders, published on `127.0.0.1` only. Every space is written through `nordic-marine-dc` (the *owner* role) and mirrored by `vistula-dc` (the *local* role, the agent's site). There is one space per panel config, plus `omcp-live` for the live tests and `omcp-smoke` for no-model checks. A new config's space is added to the running federation in place by `make valfed-up` ([`benchmark/valfed/README.md`](../benchmark/valfed/README.md), "Adding a space").
 - **Provider names (#42, 2026-12-16).** Until this change the providers were named after their roles, `local` and `owner`. In SR1n, models took the site the brief names, which no provider has, for another name of one of them (design/12, "Results"). The providers are now named like sites, as design/08's briefs assume. The harness still works in the two roles; `valfed.py` reads which provider plays which from the layout. The names take effect when the federation is rebuilt, by the procedure in [`benchmark/valfed/README.md`](../benchmark/valfed/README.md) ("Rebuilding the federation"). Runs before and after the rebuild are **not compared** on the scenarios whose outcome depends on how a name reads: SR1n; the counts of a name passed where an id is due (ST1's `providerId=`, SR1's and SR1i's target); and ST6 and ST7, whose right answers are the names. Stored runs keep their names in their artefacts, so offline rescores are unchanged. The evidence store and the first panel runs' artefacts were re-read at master `e4e57df` and with this change, back to back: 4073 stored trial records (3868 of the validation federation, read with `local` and `owner`; 205 of the first panel runs, with `vistula-dc`), and every reading and every rescored outcome (2518 records could be rescored) is the same. The readers are not symmetric in every case: SR1n's exempts a finished copy at the owner only under its site name (`test/unit/k2val/test_site_names.py`).
 - **Commands.** `make valfed-up`, `valfed-reset` (empties every space) and `valfed-down` manage it. `valfed-status` shows the containers, their caps, peak memory and the host's load.
 - **Host limits.** The driver caps each container's CPUs with `docker update` and re-applies the caps after every start. It refuses to start above a 5-minute load of 20, and stops a start if the load passes 20.
