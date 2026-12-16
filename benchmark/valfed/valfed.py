@@ -105,6 +105,7 @@ PANEL = {
     "qwen36": "omcp-qwen36",
     "qwencoder": "omcp-qwencoder",
     "deepseek": "omcp-deepseek",
+    "gemma": "omcp-gemma",  # the seventh, added 2026-12-16 (design/10, "The standing panel")
 }
 
 

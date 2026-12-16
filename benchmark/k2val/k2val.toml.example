@@ -111,6 +111,26 @@ key_file = "<key dir>/lk"
 temperature = 1.0
 top_p = 0.95
 
+# Gemma 4 31B: the PPAM benchmark's Gemma leg, now served by LLM Lab (design/10, "The standing
+# panel"). Its sampling is PPAM's, so that only the server differs. PPAM's request carried
+# temperature 1.0 and max_tokens 4096 and nothing else (benchmark/panel.py, the local vLLM leg);
+# top_p and top_k were the server's defaults. Its serve flags were not kept; by vLLM's default
+# (--generation-config auto) they come from the model's generation_config.json: top_p 0.95,
+# top_k 64. They are pinned here so that LLM Lab's server settings cannot change them. The same three values are Google's recommendation
+# ("temperature=1.0, top_p=0.95, top_k=64", huggingface.co/google/gemma-4-31B-it, "Best
+# Practices", accessed 2026-12-16). 4096 was PPAM's cap for a server with a 32K context.
+[models.gemma]
+backend = "openai_compat"
+api_id = "google/gemma-4-31B"
+space = "k2val-gemma"
+base_url = "https://llmlab.plgrid.pl/api/v1"
+key_file = "<key dir>/lk"
+max_tokens = 4096
+[models.gemma.sampling]              # top_k goes in extra_body (vLLM)
+temperature = 1.0
+top_p = 0.95
+top_k = 64
+
 # The Haiku effort sweep: the same model at three efforts.
 [models.haiku-low]
 backend = "claude_sdk"
