@@ -1422,7 +1422,11 @@ substituted after this tool's refusal.
 **Accommodation candidate:** two, both cheap.
 - Site-like provider names in the validation federation (issue #42,
   before the next full panel run). It changes the test, not a tool,
-  so it costs no tool re-run.
+  so it costs no tool re-run. *Made in the layout (2026-12-16):
+  `vistula-dc` for the local role, `nordic-marine-dc` for the owner.
+  In force once the federation is rebuilt
+  (`benchmark/valfed/README.md`); SR1n runs before and after the
+  rebuild are not compared (design/10, "Test environment").*
 - A refusal that never offers another target: when the target is
   neither the id nor the name of any provider of the space, say that
   first ("'oder-dc' is not the id or the name of any provider that

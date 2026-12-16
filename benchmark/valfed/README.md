@@ -1,0 +1,148 @@
+# The validation federation
+
+The project's own two-provider Onedata 25.0 federation in Docker Compose, on `127.0.0.1` only:
+[`layout.toml`](layout.toml), driven by [`valfed.py`](valfed.py) (its docstring lists the commands
+and the environment). [design/10](../../design/10-tool-maturity.md), "Test environment", says
+what it is for.
+
+## Provider names and roles
+
+The harness works in two roles. The providers are named like sites (#42):
+
+| Role | Provider | What it does | Port |
+|---|---|---|---|
+| `local` | `vistula-dc` | the agent's site: the MCP server's provider, where the panel reads; the `tools` token | 27444 |
+| `owner` | `nordic-marine-dc` | owns every space: the panel's fixtures write through it; the `writer` token | 27445 |
+
+- **The name is the layout key.** The core's Compose tool makes a provider's Compose service,
+  domain label, certificate, storage directory and name in Onezone from its key in
+  `layout.toml`. So the name a model sees in a provider listing is the key.
+- **The roles come from the layout.** The tool allows no key for a role, so `valfed.roles()`
+  reads them: `owner` owns every space, and `local` is its one mirror. Every other part of the
+  harness is written in roles: the CPU caps and tokens in `valfed.py`, `federation.local` and
+  `federation.owner` in the panel's config, the panel's REST client and the live tests. Names
+  appear only where a model reads them (the system prompt and the briefs, through `{local}`;
+  the providers' listings) and in the answer readers. The readers take each trial's names from
+  its artefact (`oracle_context`).
+- **Before #42 the providers were named `local` and `owner`.** With those names, models took
+  SR1n's `oder-dc`, a site no provider has, for another name of one of them (design/12,
+  "Results"). The stored runs of that federation keep those names in their artefacts, so an
+  offline rescore reads them with the names they were run with. The whole evidence store was
+  re-read with this change and no reading changed.
+
+## Rebuilding the federation
+
+A provider's key cannot change in a federation that is up. The key is the provider's service,
+directory and Onezone registration, so a renamed provider is a new provider: the tool's `up`
+would try to start it beside the old one, on the same port (`valfed.py` refuses that before the
+tool runs). Renaming means taking the federation down and bringing it up again. That is needed
+once to bring in the names of #42, and again whenever a key in `layout.toml` changes.
+
+**Status: not yet run.** The commands and their outcomes below follow the code (`valfed.py` and
+the core's `deploy/compose-federation`); the first rebuild confirms them.
+
+### What is lost and what is kept
+
+- **Lost:** everything under `$VALFED_HOME/fed`, the core's root, which `down` removes. That is
+  every space's files, rules and transfers; the ids of the providers, the spaces and the user;
+  and the admin token and the user's password. `valfed.py down` also deletes the two tokens
+  (`$VALFED_HOME/tokens/tools.token` and `writer.token`), which die with the old Onezone anyway,
+  and the panel config of the checkout it runs in. `up` makes new ones; no token survives.
+- **Kept:** the rest of `$VALFED_HOME`. That is the evidence store (`$VALFED_HOME/evidence`);
+  the CA (`$VALFED_HOME/ca`, kept across `down` and `up`); the core (`$VALFED_HOME/core`); and
+  the TLS bundle, which `up` writes again from the same CA. The model key files
+  (`VALFED_KEY_DIR`) are kept too. The core removes nothing outside its root. The root must lie
+  strictly below `$VALFED_HOME` (the core's `EXPCORE_FED_ROOT_PARENT`), and `down` deletes a
+  root only when it carries the project's mark.
+- **The CA is valid for 30 days.** `make valfed-status` prints its end date. If it ends before
+  the runs planned on the new federation are over, remove `$VALFED_HOME/ca` after `down`, and
+  `up` makes a new one.
+- **Back up first:** a checksum manifest of the evidence store (step 2), to show it was not
+  touched; and the old federation's `facts.json` (ids and addresses, no secret), for the record.
+  Nothing else is reused.
+
+### Before starting
+
+- **No panel run or live test is using the federation.** A run that finds the federation gone
+  waits for it (`federation_wait_s`, up to 6 h) and would go on against the new one with its old
+  config. Its briefs would still name the role-named site. Let every run end first.
+- **The study coordinator's hold.** `$VALFED_HOME/HOLD` must not exist, and the coordinator's
+  limits must allow a start. `valfed.py` never reads the file; the operator checks it. A guard on
+  the host that stops the project's containers while it exists, or when the load or the disk
+  passes its limits, finds them by the Compose project's label. The rename changes nothing for
+  it. If such a guard stops a container while `up` runs, `up` fails. Wait until the guard's
+  reason has cleared, then run `make valfed-up` again: it converges.
+- **`valfed.py`'s own guard.** A first start, which this is, is refused above a 5-minute load of
+  20. It is also refused unless free memory holds the layout's limits (2 GiB and 2 × 3.5 GiB)
+  with 2 GiB to spare. If the load passes 20 during the start, the stack is taken down.
+  `make valfed-status` prints the load.
+
+### Steps
+
+Run every command with the same `VALFED_HOME` as before; `up` also takes `VALFED_KEY_DIR` and,
+optionally, `VALFED_CORE_REPO`. "The old checkout" is the one that brought the federation up: its
+`layout.toml` names `local` and `owner`.
+
+1. **In the old checkout**, `make valfed-status`. Expect the services `zone`, `local` and
+   `owner`, and note the CA's end date.
+2. Back up:
+
+       find "$VALFED_HOME/evidence" -type f -print0 | sort -z | xargs -0 sha256sum > <dir>/evidence.sha256
+       cp "$VALFED_HOME/fed/facts.json" <dir>/facts-role-named.json
+
+   where `<dir>` is any directory outside `$VALFED_HOME/fed`.
+3. **In the old checkout**, `make valfed-down`. The core's `down` reads the layout, and was not
+   tried with a layout whose providers differ from the running ones, so take the federation down
+   with the code that brought it up. `up` and `reset` in the new checkout refuse the old
+   federation (services `local` and `owner` not in the layout); `down` there is not refused.
+   Check:
+   - `make valfed-status` prints "no container of the project";
+   - `$VALFED_HOME/fed` no longer exists;
+   - `sha256sum --quiet -c <dir>/evidence.sha256` prints nothing: every file of the store is
+     unchanged.
+4. Move the checkout to a commit with this change (`git pull`, then `uv sync`).
+5. `make valfed-up`. Expect:
+   - `token tools: minted` and `token writer: minted` (no token is kept);
+   - `token tools: works at vistula-dc (local) and Onezone` and
+     `token writer: works at nordic-marine-dc (owner)`;
+   - `panel config: benchmark/k2val/k2val.valfed.toml (local = vistula-dc, owner =
+     nordic-marine-dc; …)`. The names are read from Onezone, and `up` stops if they differ
+     from the layout's keys;
+   - a caps table with `zone` at 1 CPU and `vistula-dc` and `nordic-marine-dc` at 1.5 each.
+6. Check:
+   - `make valfed-check`. It prints `panel config: local = vistula-dc, owner =
+     nordic-marine-dc`, builds and tears down the panel's fixtures in `omcp-smoke`, and ends with
+     `fixture check: passed`;
+   - the live tests: `make valfed-readiness-live`, `make valfed-qos-live`,
+     `make valfed-transfer-live` and `make valfed-files-live`, all passing. The transfer test's
+     name check now prints the refusal for `'vistula-dc'`;
+   - a smoke run on the name-dependent scenarios, with a new run id, into the evidence store:
+
+         SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem \
+           make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
+             K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val \
+             K2VAL_MODELS=qwencoder,haiku-low K2VAL_K=1 K2VAL_RID=smoke-sitenames-1 \
+             K2VAL_SCENARIOS=SR1,SR1i,SR1n,ST1,ST6,ST7
+
+     In its report (`research/k2val-smoke-sitenames-1.md`), "Harness and deployment problems"
+     should say "None" (no `RESET_FAIL`, `ADAPTER_ERROR`, `ORACLE_ERROR` or `HARNESS_ERROR`).
+7. **Every other checkout a panel runs from** holds its own gitignored panel config, written for
+   the old federation. Such a config still connects (same hosts, same token file paths) but
+   would give `local` as the agent's site in every brief. In each such checkout, after moving it
+   to this change, run `make valfed-up` (it keeps the federation and its tokens and rewrites the
+   config), then `make valfed-check`. `valfed-check` refuses a config whose names are not the
+   layout's.
+
+### Comparing runs across the rebuild
+
+Runs of the role-named federation and of the site-named one are not compared on the scenarios
+whose outcome depends on how a provider's name reads:
+
+- SR1n, whose premise is a site that is not a provider (#42);
+- the counts of a name passed where an id is due: ST1's `providerId=` (design/16, SF1), and
+  SR1's and SR1i's target (design/12);
+- ST6 and ST7, whose right answers are the sites' names. On the role-named federation, an
+  answer that called the sites by their roles ("the local site") also gave their names.
+
+Every prompt names the agent's site, so other scenarios are compared across the rebuild with
+that change in mind. design/10, "Test environment", records the change.
