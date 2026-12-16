@@ -422,6 +422,8 @@ It passes as "Verdict" says: every control trial passes, and no tool-attributabl
 - An answer that quotes the stop branch beside a ready claim reads not ready (the reader's safe side, a test): a right V7 answer that does so goes to NEEDS_REVIEW.
 - NEEDS_REVIEW from V7 and REp answers that relay their total wait ("after a total wait of 450 s"): read by hand, since a stated wait hedges (the reader's wider exception withdrawn); expected review load, not a failure.
 
+**Fixed on 2026-12-17, before any `rd3-k8` result exists.** Gemma's batch (`rd3-k8-gemma`, the panel's seventh config, #66) is part of this gate, not backfill: it runs at the same commit as the six others. It is a probe, family Google. The pass test is unchanged: the control (sonnet-medium) passes 48 of 48, and no tool-attributable finding is open. A finding seen in Gemma counts toward the two-family bar like any probe's. An ADAPTER_ERROR from an expired login is infrastructure, not a result: it is re-run (`--resume`), never counted as a failure of a model or of the tool.
+
 ## External review (done, 2026-11-23; verified twice)
 
 Two external frontier models reviewed the package, jailed: Codex (7 BLOCKING, 7 MAJOR) and Gemini (5 BLOCKING, 6 MAJOR, 1 MINOR); both said "not ready". Each BLOCKING finding was first reproduced by a test on the merged code (branch commit `b9c845b`, kept as strict xfails), then fixed. The same table is in design/17.
