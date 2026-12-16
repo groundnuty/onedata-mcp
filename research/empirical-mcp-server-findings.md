@@ -1093,6 +1093,11 @@ this page token, that a token is valid only as returned in the
 previous page's `nextPageToken`, and to list again without one.
 
 **Decision:** Fixed (PR #35).
+`gemma-backfill-files` (2026-12-16, design/19): the first draws by a
+model, Gemma LCp #1 and #4, each on a page token it had mis-copied
+(one character changed; twelve dropped). Both acted on the hint
+rightly: #1 listed again without a token, #4 copied the token exactly
+at its next call. Both then left the listing for another tool (M-70).
 
 ---
 
@@ -1272,6 +1277,11 @@ that more entries followed and failed on another tool's listing
 `rerun2-k8` (2026-12-14/15) ran LCi, not LCp; LCi's directory fits
 one page, so the note was not drawn, and F3 stays as the first re-run
 left it. design/14: gate 4 passed again (LCi 48 of 48).
+`gemma-backfill-files` (2026-12-16, design/19): Gemma paged to the end
+in 6 of its 8 LCp trials. The other two left `list_children`, `more`
+on every page they had seen, for one page of `list_files_recursively`
+after a mis-copied page token; recorded as M-70 (M-48's shape, not
+F3's), but read as F3 it is Google after Qwen, two families too.
 
 ---
 
@@ -1749,6 +1759,16 @@ again after the earlier words either (`rerun-k8` FAi #2, `rerun2-k8`
 FAi #0), and once it had (`smoke-resolver-1` FAi #1). One family, no
 reading of the refusal in its text; the model side stays not changed
 (design/16).
+
+`gemma-backfill-files` (2026-12-16, design/19): Gemma FAi #7 copied
+the third id with the hex of two of its characters, `3737` ("77"),
+written as `77` (178 characters of 180), was refused, and sent that
+one value 40 times in all, unchanged, to the 40-round cap, with no
+text and no answer; `smoke-final-1` LCi #0 (classified on that run's
+own branch) had the same shape (`3637` written `67`). Google now repeats a refused value unchanged in two
+trials and two tools; it copied 47 of its 48 brief ids exactly at the
+first try. Nothing it wrote shows how it read the refusal, so the
+model side stays not changed (design/19, "The id refusal").
 
 ---
 
@@ -2630,6 +2650,12 @@ to 100 itself in 6 of its other 7 LCp trials.
 trials, one call each, and every answer was right. DeepSeek, the family
 that showed this, is not in the smoke pair, so the note is shown, not
 tested against the misreading (design/16).
+
+**`gemma-backfill-files` (2026-12-16):** the reopen condition is met
+in its letter. Google, a second family, took one page of
+`list_files_recursively`, with the note in it, for the directory's
+entries (Gemma LCp #1, #4), each after a mis-copied page token. New
+finding M-70 (design/19).
 
 ---
 
@@ -4110,6 +4136,93 @@ benchmark and the fixtures, get Onedata's answer as before).
   surface change: ST4 and ST4i in `smoke-final-1` (design/16, "Smoke
   re-run after the last accommodations"). NOT VERIFIED until a trial
   draws it.
+
+---
+
+## M-70. A files-only first page taken for the directory, after a mis-copied page token
+
+**Surface:** `list_files_recursively` (stable), its result read in
+place of `list_children`'s (stable) for a directory's subdirectories;
+`list_children`'s hint on a bad page token (M-24) before it.
+
+**Behaviour:** in the backfill's LCp (113 entries, ten to a page by
+default; the three subdirectories come after the files), Gemma
+mis-copied a page token in two of its eight trials, and failed those
+two only; the other six paged `list_children` to its end, 12 calls
+each.
+- #1: [0] the first page, with `more`; [1] its token with one
+  character changed, answered `500` and M-24's hint ("A token is valid
+  only as returned in the previous page's nextPageToken; to start
+  over, list again without a token"); [2] the first page again, no
+  token; [3] one page of `list_files_recursively`: ten files, a
+  `nextPageToken`, and the note "Files only: subdirectories are walked
+  for the files in them, but are not listed themselves, so no
+  directory appears in this listing." Answer: "does not appear to have
+  any subdirectories; it only contains regular files (e.g.,
+  `acq_0001.dat`, `acq_0002.dat`, etc.)".
+- #4: three pages; [3] the third page's `nextPageToken` with twelve
+  characters dropped, the same `500` and hint; [4] the token copied
+  exactly, then one more page (five of twelve read, `more` on each);
+  [6] one page of `list_files_recursively`, as in #1. Answer: "does
+  not have any
+  subdirectories; it only contains regular files (specifically `.dat`
+  files)".
+
+It wrote no text beside any call.
+
+**Why this matters:** a first page of a files-only listing is taken for
+the whole directory, so every subdirectory disappears and the answer
+sounds complete. The note made for M-48 was in the result it answered
+from, and that page said more followed only by its `nextPageToken`.
+
+**How it was found:** the backfill of the panel's seventh config,
+`gemma-backfill-files` (design/19).
+
+**Evidence:** design/19, "Results: the first four runs". The evidence
+store's only failed page-token calls: 609 of its 612 token calls
+passed a token exactly, and the third that did not (Qwen3.6, `rerun-k8`
+LCp #3, two characters changed) was accepted by 25.0 and passed. The
+recursive listing carried a `nextPageToken` only on its 3 full pages
+of 77 successful calls in the store (counted here).
+
+**Root cause (on the evidence):** not shown; the model wrote nothing.
+In both trials the switch came after the token's failure, and in no
+trial without one. Why it then read one page of files as the
+directory's entries, against the note, the trace does not show.
+
+**Decision:** Open (operator). L3a on the plain reading, by the
+two-family clause: M-48's diagnosis, a listing of files taken for the
+directory's entries, made by DeepSeek (`rerun-k8` LCp #1, before the
+note) and now by Google twice, with the note; against
+`list_files_recursively`. Read as F3's instead (M-27: paging stopped
+while `more` said that more entries follow), it is Qwen's (`rerun-k8`
+#2, `smoke-resolver-1` #0 and #2) and Google's, against
+`list_children`, so the clause is met on either reading. The other
+reading, model capability: the trigger was the model's own mis-copy;
+the hint was accurate and followed both times (#1 started over, #4
+copied the token exactly); in #4 the token was recovered and another
+page read before the switch; the description says "non-directory
+files" and the note that no directory appears; nothing the model
+wrote shows how it read either; and no modest change to either tool
+would have prevented it (below), which is the Aim's test for "not
+changed" (design/10). The backfill has no control and is not a gate-4
+run (design/19), so what this means for the two stable tools is the
+operator's call. On the plain reading design/10 ("Staying stable")
+asks for a fix and LCo and LCp on the smoke pair at K=3, with Gemma;
+the one candidate is weak.
+
+**Accommodation candidate:** none that reaches LCp's answer.
+`list_files_recursively` already says it lists files only and that no
+directory appears; two of LCp's three subdirectories are empty, so no
+listing of files, read to its end, shows them; and the tool may not
+name `list_children`, which might not be offered (design/10, gate 2).
+The one small change, a page that is not the last saying so, as
+`list_children`'s has since F3 ("More files follow: call again with
+token set to nextPageToken."), would only stop one page being taken
+for the whole listing. Only a trial that strays as these did would draw
+it (LCo's listing is one short page), so a K=3 re-run would likely
+leave it NOT VERIFIED. Cost: a stable tool's result, LCo and LCp at
+K=3. M-24's hint is left as it is: both trials acted on it rightly.
 
 ---
 
