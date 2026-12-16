@@ -110,8 +110,43 @@ def with_empty_listing_note(body: Any, *, state: str, page_token: str | None) ->
     return {**body, "note": EMPTY_ONGOING_NOTE}
 
 
-async def get_transfer(transfer_id: str) -> dict[str, Any]:
+# A transfer's id as op-worker 25.0 makes it: `transfer:start_for_user` creates the transfer's
+# document with no key, and cluster-worker's `datastore_model:save` gives it `datastore_key:new()`
+# (op-worker tag 25.0, and cluster-worker `95586a23368b`, the commit 25.0 pins): random hex of
+# `datastore_doc_key_length` bytes (16 by default), "ch", and a 2-byte routing label in hex. A key
+# made before 19.02.1 has no label, and the length is configurable, so only a value that no such
+# key can be is refused (M-68). The source does not show the encoder's case (a NIF writes the
+# hex), so either case passes. The label is random, not a check: a changed digit passes the shape
+# and draws the hint after Onedata's 404 instead.
+_TRANSFER_ID = re.compile(r"[0-9A-Fa-f]+(?:ch[0-9A-Fa-f]{4})?")
+# Where a refused or unknown transfer id is to be copied again from (the file tools' words).
+_COPY_TRANSFER_ID_AGAIN = (
+    "Copy it exactly as it was given to you or as an earlier answer showed it."
+)
+
+
+def _require_transfer_id(transfer_id: str) -> None:
+    """Refuse, before any request, a value that no transfer id can be (`_TRANSFER_ID`). A blank
+    value, `.`, `..` or a value with a `/` is left to `id_segment`, which refuses each in its own
+    words."""
+    stripped = transfer_id.strip()
+    if not stripped or stripped in {".", ".."} or "/" in transfer_id:
+        return
+    if not _TRANSFER_ID.fullmatch(transfer_id):
+        raise ValueError(
+            f"{_shown(transfer_id)} is not a valid Onedata transfer id: a character may be "
+            f"missing, extra or changed. {_COPY_TRANSFER_ID_AGAIN}"
+        )
+
+
+async def get_transfer(transfer_id: str, *, copied_id: bool = False) -> dict[str, Any]:
     """Get detail for a single transfer by ID.
+
+    `copied_id` is set by the MCP tool, whose id a model copied from its request or an earlier
+    answer (M-68): a value that no transfer id can be is refused before any request, and a
+    structured `404 notFound` says that no transfer has that id and that it may be mis-copied,
+    followed by Onedata's own message. The API's other callers (the benchmark, the fixtures) pass
+    ids that came from Onedata, or a fake's, and get Onedata's answer as it is.
 
     Response shape (per Transfer swagger definition):
         {
@@ -140,8 +175,22 @@ async def get_transfer(transfer_id: str) -> dict[str, Any]:
           "bytesReplicated": N
         }
     """
+    if copied_id:
+        _require_transfer_id(transfer_id)
     config = get_oneprovider_config()
-    response = await request(config, "GET", f"/transfers/{id_segment(transfer_id, 'transfer id')}")
+    try:
+        response = await request(
+            config, "GET", f"/transfers/{id_segment(transfer_id, 'transfer id')}"
+        )
+    except OnedataApiError as error:
+        status, error_id, _, _ = _error_parts(error)
+        if copied_id and status == 404 and error_id == "notFound":
+            hint = (
+                f"This provider reports no transfer with id {_shown(transfer_id)}; the id may be "
+                f"mis-copied. {_COPY_TRANSFER_ID_AGAIN}"
+            )
+            raise _hinted(hint, error) from error
+        raise
     return response["body"]
 
 

@@ -561,7 +561,10 @@ class FakeFed:
                     }
                 },
             )
-        tid = self.new_id("t")
+        # The shape op-worker 25.0 gives a transfer: hex, "ch", four hex (get_transfer refuses
+        # a value no transfer id can be, M-68).
+        self.new_id("t")  # advances the sequence, as every new object does
+        tid = f"{self._seq:032x}ch{self._seq % 0x10000:04x}"
         node = self.nodes[body["fileId"]]
         self.transfers[tid] = {
             **body,
