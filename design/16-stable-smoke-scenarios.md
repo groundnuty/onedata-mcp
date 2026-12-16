@@ -1069,6 +1069,59 @@ Names for ids (not compared across the rebuild, design/10): Qwen3-Coder SR1i #2 
 - **Rows B, C and D, and row A for every tool but `get_file_attributes`,** stay open items: unit and live tests do not clear them. Rows B to D need a mis-copied transfer id, seen once in the store before this run and in none of its 166 calls.
 - **DeepSeek's misreading** needs a mis-copy to test: DeepSeek made one in 8 FAi trials of `rerun2-k8` and in 8 SR1i trials of `sfr3-k8`, and none in its 18 trials here.
 
+## Smoke re-run after the last accommodations (M-69, M-70)
+
+Status: built 2026-12-16 on branch `feat/last-accommodations`, in code and unit tests; not yet run. The operator decided both findings on 2026-12-16 after `smoke-final-1` (above) and the Gemma backfill (design/19): M-69 is fixed by stating a fact, not by rewording the refusal again, and M-70's note gains one plain, true sentence. **This is the final accommodation round, by the operator's rule: whatever `smoke-last-1` finds goes to the agent-findings catalogue as open, and no further round of changes follows from it.** Both changes are error hints or result text of stable tools, so each owes its scenarios on the smoke pair at K=3 (design/10, "Staying stable"); DeepSeek and Gemma run beside the pair, as in `smoke-final-1`.
+
+### What changed, and what each change owes
+
+| # | Commit | Tool | Change (record) | Kind | Smoke scenarios | Drawn when |
+|---|---|---|---|---|---|---|
+| E | `cca93ef` | every tool that takes a file id, through the shared refusal (offered here: `get_file_attributes`, `list_children`, `schedule_file_replication`, `get_file_metadata`, `get_file_distribution`, `get_file_qos_summary`, `add_file_qos_requirement`, `download_file`, `list_files_recursively`) | when the refused value's own header came through the copy whole and gives a length the value does not have, the refusal states that fact first: "'…' is 178 characters, but its own header says this file id has 180: characters were lost or added in copying, so it is not the id you were given. Copy that id again exactly, character by character, or give the path, /<space_name>/<path>." Every other refused value keeps the polish round's words (M-69) | error hint | FAi, LCi (direct); SR1i | a copy of a file id that loses or adds characters outside its header: 3 of the 4 refused copies of `smoke-final-1` (Gemma LCi #0, Qwen3-Coder FAi #1 and LCi #2; Haiku's added character was inside the header) and Gemma's one in the backfill (FAi #7) |
+| F | `4950524` | `list_files_recursively` | its files-only note (M-48) gains one sentence: "This listing cannot show that a directory has no subdirectories, because a directory, empty or not, never appears in it." (M-70) | result note | LCp (direct), LCo | the note is on every page of the listing; the misreading it answers, a page of files taken for the directory's entries, only when a model leaves `list_children` for the recursive listing: Gemma LCp #1 and #4 in the backfill, DeepSeek `rerun-k8` LCp #1 |
+
+**Row E, when the length is stated.** The value is hex digits only; its first ten digits are the zeros the encoder writes, and the hex of a payload's start (`guid#`, `shareGuid#`, the older id's term) follows the 16 header digits, so no digit was lost from or added to the header. Its length byte is read as the encoder writes it (`file_id:build_objectid/2`, the #55 check): the payload's length modulo 256, for a payload of 1 to 320 bytes, so a byte of 65 to 255 is the length, 0 is 256, and 1 to 64 fits two lengths and gives none; the id is the 8-byte header and that payload, in hex (a 25.0 id: byte 82, 180 digits). The length is never stated on the CRC branch (a copy of the right length: a changed digit, a header spliced onto another file's payload of the same length), for a header that did not come through (a digit lost from or added to it, the payload without its header), for a length byte that fits two lengths, or when the payload is whole and only the length byte changed (the CRC then checks with the payload's own length in that byte). A spaced copy and a relative path keep their own refusals. The six recorded shapes are unit-tested on synthesized ids (`test_file_ids.py`, "M-69"): `3737` ("77") written `77` (178 of 180, Gemma FAi #7), `3637` ("67") written `67` (178, Gemma LCi #0) and one digit of it dropped (179, its first copy), two digits dropped (178, Qwen3-Coder LCi #2), the first id's header on the second id's body two digits short (178, Qwen3-Coder FAi #1), each told the length; and a character added inside the header (181, Haiku FAi #1), which keeps the general words. Every tool above, and `schedule_file_replication` through its own call of the same refusal, gives the same text (`test_path_resolver.py`).
+
+**Row F, the sentence.** The operator asked for "this listing does not show whether a directory has subdirectories, because a directory, empty or not, never appears in it". As worded that is not true of every listing: a file under a subdirectory appears with the subdirectory in its path (LCp's `calib_runs` holds a log file, so the listing read to its end shows `calib_runs/…`). What the listing cannot show is that there are none, since an empty subdirectory leaves no trace and no directory is an entry, so the sentence says that. It is in the result's `note` only, on every page.
+
+### The offered surfaces: unchanged
+
+No tool's name, description, input schema or annotations changed. `make -s tools-manifest` gives `62c7f9caae41f3ee8b909581752347aada809de331ccbd5ab2d889aa537e0a3c` over the default list at the merge of the two classification branches (`d623a6e`) and after both changes, and `264f388c21d2ae322c45305304f46859d217433dee60a7eff4cd3352c1b07f4f` with the preview flag before and after; the outputs are byte-identical. K1 (`a8c35f7a…`; FAi, SR1i) and FILE_TOOLS (`c030429d…`; LCi, LCp, LCo) still hash to `surfaces.RECORDED_SURFACES`.
+
+### The command
+
+Check `$VALFED_HOME/HOLD` and the study coordinator's limits first: the host is shared.
+
+    make valfed-up && make valfed-reset && make valfed-check
+    SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem \
+      make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
+        K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val \
+        K2VAL_MODELS=qwencoder,haiku-low,deepseek,gemma K2VAL_K=3 K2VAL_RID=smoke-last-1 \
+        K2VAL_SCENARIOS=FAi,LCi,SR1i,LCp,LCo
+
+That is 5 scenarios × 4 configs × 3 = 60 trials; `make -n` expands it to `--models qwencoder,haiku-low,deepseek,gemma --scenarios FAi,LCi,SR1i,LCp,LCo --k 3 --run-id smoke-last-1 --artefact-root $VALFED_HOME/evidence/k2val`. Every scenario exists in `benchmark/k2val/scenarios.py` (LCp and LCo in `file_scenarios.py`). Why each is here:
+
+- FAi and LCi, the two tools M-69 put AT RISK on its plain reading, and SR1i, the replication tool's id, which shares the refusal (row E).
+- LCp, the scenario of M-70, and LCo, where the recursive listing answers the brief in one call, so its note is read (row F).
+- DeepSeek, for M-52's question (its misreading of the refusal's earlier words, design/12, decision 9), still open; Gemma, the family of M-70 and of both silent repeats of a refused id (M-35).
+
+### Coverage, and what no scenario can show
+
+- **Row E is drawn only by a mis-copy.** The length is stated only to a copy of a file id that lost or gained characters outside its header; no exact copy, path or other call draws it, and a copy of the right length draws the general words. In `smoke-final-1` 3 of the 36 FAi, LCi and SR1i trials made such a copy; in the backfill, 1 of the 48 brief ids Gemma copied in those scenarios. DeepSeek made none in its 18 trials of `smoke-final-1`. At K=3 the fact may be drawn in a few trials or in none; if none, row E stays NOT VERIFIED, and M-69 with it.
+- **Row F is shown whenever the recursive listing is called**, as LCo invites, but the misreading it answers is drawn only by a trial that leaves `list_children` for the recursive listing in LCp, so far after a mis-copied page token (Gemma, 2 of 8 trials). LCo's answer is the log files, not the subdirectories, so a read of the note there shows only that it does no harm. Expected NOT VERIFIED for M-70 unless such a trial occurs.
+
+### Gate 3
+
+Owed before the run (the operator's): `make valfed-files-live`. Its truncated-id case (a real id with two digits dropped) now expects row E's words, the length its header gives (`test/live/test_files_live.py`); row F changes no request. Not run here: this change ran no container, live test or model.
+
+### The pass rule
+
+The rule is "The pass rule" above (design/10, "Staying stable"): each tool stays stable if no new tool-attributable failure appears in its scenarios, and goes back to experimental only if a fix fails or needs a change of name, schema or annotations. Classify every non-pass as gate 4 lists, DeepSeek's and Gemma's included. Each row whose "Drawn when" did not happen stays NOT VERIFIED. By the operator's rule for this round, a new finding, or a failure of row E or F, is recorded in the catalogue as open and starts no new round of changes.
+
+### Results (`smoke-last-1`)
+
+Pending.
+
 ## The readiness run's numbers after the scoring rule (design/17 and 18)
 
 design/17's and design/18's rescore tables for `rd-k8` stop at the reader fix and its review (`07a4c29`: 568 PASS, 19 FAIL, 37 NEEDS_REVIEW for the whole run), before the operator's scoring rule of 2026-12-15 (design/10, "How a trial is scored"). Both records are being changed on another branch (the `ensure_readiness` fix), so their tables are left as they are; the numbers after the rule are recorded here, for that branch or a later one to carry over.

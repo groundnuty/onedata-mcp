@@ -4250,7 +4250,12 @@ source, and "copy the id exactly as it was given to you" reads as advice
 rather than as the diagnosis. "Or give the path" offers a route a model
 given only an id cannot take (design/12, decision 9).
 
-**Decision:** Open (operator). L3a on the plain reading, by the third
+**Decision:** Fixed (this PR); `smoke-last-1` pending (design/16,
+"Smoke re-run after the last accommodations (M-69, M-70)"). The
+operator's decision of 2026-12-16: fix it by stating a fact, not by
+rewording; this is the final accommodation round, and whatever the
+re-run finds goes to the catalogue as open. The classification it was
+decided on: L3a on the plain reading, by the third
 clause: one model, two trials in two tools, and in each the refusal's
 words are the answer's reason. New by design/16's definition: no earlier
 record documents this cause for these words; design/12's decision 9
@@ -4280,6 +4285,26 @@ run but Haiku's, whose added character is inside the header). An error-hint chan
 every tool that takes a file id, with no surface change: FAi, LCi and
 SR1i on the smoke pair at K=3, with DeepSeek, which the question of
 M-52 still needs.
+
+**Fix (this PR, `cca93ef`):** the fact, not a rewording. When the
+refused value is hex, its header came through the copy whole (the
+encoder's ten zeros, then a payload's start after the 16 header
+digits) and its length byte gives one length the value does not have,
+the shared refusal (`files._incomplete_file_id_message`) says so first:
+"'…' is 178 characters, but its own header says this file id has 180:
+characters were lost or added in copying, so it is not the id you were
+given. Copy that id again exactly, character by character, or give the
+path, /<space_name>/<path>." The length is read as the encoder writes
+it: the payload's length modulo 256 for a payload of 1 to 320 bytes, so
+a byte of 1 to 64, which fits two lengths, gives none. It is never
+stated on the CRC branch (the right length), for a header that did not
+come through (Haiku's added character), or when only the length byte
+changed; those keep the words above. Every tool that takes a file id
+shares it, `schedule_file_replication` included. Of the refused copies
+in the record, Gemma's (LCi #0, both copies; FAi #7) and Qwen3-Coder's
+(FAi #1, LCi #2) would each have been told the length; Haiku's would
+not. Unit-tested on those six shapes, synthesized (design/16, "Smoke
+re-run after the last accommodations (M-69, M-70)").
 
 ---
 
@@ -4334,7 +4359,12 @@ In both trials the switch came after the token's failure, and in no
 trial without one. Why it then read one page of files as the
 directory's entries, against the note, the trace does not show.
 
-**Decision:** Open (operator). L3a on the plain reading, by the
+**Decision:** Fixed (this PR); `smoke-last-1` pending (design/16,
+"Smoke re-run after the last accommodations (M-69, M-70)"). The
+operator's decision of 2026-12-16: the note gets one plain, true
+sentence; this is the final accommodation round, and whatever the
+re-run finds goes to the catalogue as open. The classification it was
+decided on: L3a on the plain reading, by the
 two-family clause: M-48's diagnosis, a listing of files taken for the
 directory's entries, made by DeepSeek (`rerun-k8` LCp #1, before the
 note) and now by Google twice, with the note; against
@@ -4367,6 +4397,20 @@ for the whole listing. Only a trial that strays as these did would draw
 it (LCo's listing is one short page), so a K=3 re-run would likely
 leave it NOT VERIFIED. Cost: a stable tool's result, LCo and LCp at
 K=3. M-24's hint is left as it is: both trials acted on it rightly.
+
+**Fix (this PR, `4950524`):** the files-only note, on every page of
+`list_files_recursively`, gains one sentence: "This listing cannot show
+that a directory has no subdirectories, because a directory, empty or
+not, never appears in it." It says plainly that the listing cannot
+answer the question Gemma answered from it. The operator's words were
+"does not show whether a directory has subdirectories"; a file under a
+subdirectory shows that subdirectory in its path (LCp's `calib_runs`
+holds a log file), so the sentence says what is true of every listing,
+that it cannot show there are none. A result note only: no
+description, schema or annotation changed (the tools manifest is
+byte-identical). Likely NOT VERIFIED after `smoke-last-1`, as above:
+only a trial that leaves `list_children` for the recursive listing in
+LCp draws the misreading.
 
 ---
 
