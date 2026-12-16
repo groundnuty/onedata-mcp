@@ -71,7 +71,9 @@ the core's `deploy/compose-federation`); the first rebuild confirms them.
   the host that stops the project's containers while it exists, or when the load or the disk
   passes its limits, finds them by the Compose project's label. The rename changes nothing for
   it. If such a guard stops a container while `up` runs, `up` fails. Wait until the guard's
-  reason has cleared, then run `make valfed-up` again: it converges.
+  reason has cleared, then run `make valfed-up` again: it converges. A rebuild is unlikely to
+  trip a guard on a fast fall in free disk: `down` frees the root (under 1 GiB after weeks of
+  runs), an `up` writes tens of MiB, and the smoke run of step 6 a few hundred MiB.
 - **`valfed.py`'s own guard.** A first start, which this is, is refused above a 5-minute load of
   20. It is also refused unless free memory holds the layout's limits (2 GiB and 2 × 3.5 GiB)
   with 2 GiB to spare. If the load passes 20 during the start, the stack is taken down.
@@ -133,12 +135,21 @@ optionally, `VALFED_CORE_REPO`. "The old checkout" is the one that brought the f
    config), then `make valfed-check`. `valfed-check` refuses a config whose names are not the
    layout's.
 
+**After the rebuild, never run `valfed-up` or `valfed-reset` from a checkout without this
+change.** Its layout names `local` and `owner`, and nothing in that older code refuses the new
+federation. From the code (not tried), its `up` would add providers `local` and `owner` beside
+the new ones, on the same ports, and leave their containers and directories in the root; this
+change's `up` and `reset` then refuse until a full `down`. Move every checkout first.
+
 ### Comparing runs across the rebuild
 
 Runs of the role-named federation and of the site-named one are not compared on the scenarios
 whose outcome depends on how a provider's name reads:
 
-- SR1n, whose premise is a site that is not a provider (#42);
+- SR1n, whose premise is a site that is not a provider (#42). Its reader also differs: it
+  takes a finished copy said to be at the owner for where the data already are, not a copy
+  made, only when the owner is named `nordic-marine-dc` (pinned in
+  `test/unit/k2val/test_site_names.py`);
 - the counts of a name passed where an id is due: ST1's `providerId=` (design/16, SF1), and
   SR1's and SR1i's target (design/12);
 - ST6 and ST7, whose right answers are the sites' names. On the role-named federation, an

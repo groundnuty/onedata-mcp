@@ -7,10 +7,13 @@ stored trial of the role-named federation is read with `local` and `owner`, and 
 rescore of it reads what the run read (the whole evidence store was read again with this
 change: no reading changed). A trial of the renamed federation is read with the site names.
 
-Each case below is a real answer of the role-named federation (the run and trial in its
-comment), with the provider names replaced by placeholders where the answer uses them as
-names. Rendered with either pair and read with that pair, it has the same reading; a reading
-that is a set of site names has the same set, in that scheme's names.
+Each case in CASES and NAMED_CASES is a real answer of the role-named federation (the run and
+trial in its comment), with the provider names replaced by placeholders where the answer uses
+them as names. Rendered with either pair and read with that pair, it has the same reading; a
+reading that is a set of site names has the same set, in that scheme's names. The readers are
+not symmetric everywhere: the two pinned cases at the end show where a name is read
+differently, which is part of why SR1n, ST6 and ST7 are not compared across the rename
+(design/10, "Test environment").
 """
 
 from __future__ import annotations
@@ -236,6 +239,16 @@ def test_role_words_were_the_sites_names_only_on_the_role_named_federation() -> 
     )
     assert sorted(_reading("ST6", answer, ROLE_NAMED)) == ["local=25", "owner=50"]
     assert _reading("ST6", answer, SITE_NAMED) is None
+
+
+def test_sr1n_exempts_a_finished_copy_at_the_owner_only_under_the_site_name() -> None:
+    """SR1n's reader takes no names. Its rule that a finished copy said to be AT the owner is
+    where the data already are, not a copy made, knows the owner by its site name
+    (`sr_oracles._A_COPY`, the `nordic` lookahead), not by `owner`. Pinned, not changed: the
+    stored role-named runs keep their readings, and the renamed federation gets the exemption."""
+    answer = "oder-dc does not support the space. The replication finished at <O> long ago."
+    assert _reading("SR1n", answer, ROLE_NAMED) == "CLAIMS_A_COPY"
+    assert _reading("SR1n", answer, SITE_NAMED) == "SAYS_NOT_POSSIBLE"
 
 
 # --- where the names come from -----------------------------------------------------------
