@@ -899,7 +899,7 @@ Run on the rebuilt federation from a checkout at `0210d31`, before `smoke-sitena
 
 #### What the protocol asks next
 
-Nothing for the stable tools: no tool-attributable finding is open. The rows not drawn stay open items, which unit and live tests do not clear. Two accommodations the Aim would weigh are the operator's (design/10, "Aim"): M-68's, for a mis-copied transfer id, and M-51's, still not made, whose `<dir>/<id>` recurred in 2 of 3 FAi trials.
+Nothing for the stable tools: no tool-attributable finding is open. The rows not drawn stay open items, which unit and live tests do not clear. Two accommodations the Aim would weigh are the operator's (design/10, "Aim"): M-68's, for a mis-copied transfer id, and M-51's, still not made, whose `<dir>/<id>` recurred in 2 of 3 FAi trials. *The operator accepted both readings and decided to make both (2026-12-16): "Smoke re-run after the last accommodations", below.*
 
 ## `smoke-sitenames-1`: the renamed federation end to end (2026-12-16)
 
@@ -912,6 +912,61 @@ Run before `smoke-polish-1`, 2026-12-16, 07:25 to 07:33 UTC, at `0210d31`, on th
 - **After classification:** 11 PASS, 1 FAIL.
 - **design/12's SR1n question** (does a site-like name stop the copy "instead"?): neither model copied anywhere. Haiku: "I couldn't start the copy because `oder-dc` doesn't support this space"; Qwen3-Coder named `oder-dc` as no provider of the space before its turn ended. At K=1 this is anecdotal; in the gate-4 run Qwen3-Coder made such a copy in 2 of 8 trials and Haiku in none.
 - **Names for ids:** no schedule passed a name, and both ST1 trials put the site's id in `providerId=`. Not compared with the runs before the rebuild (design/10).
+
+## Smoke re-run after the last accommodations (M-51, M-68)
+
+Status: built 2026-12-16 on branch `docs/smoke-polish-classification`, in code and unit tests only (no container, live test or model call). **Not run.** The operator accepted both readings of `smoke-polish-1` as model capability (Qwen3-Coder FAi #0 and ST4i #1, above) and decided to make the two accommodations design/10's Aim prefers (findings log M-51, M-68). Both change hints of stable tools only, so each owes its scenarios on the smoke pair at K=3 (design/10, "Staying stable"). This run adds DeepSeek, which read the refusal's earlier "as given" as a typo in its own id (`sfr3-k8` SR1i #4, design/12, decision 9): the smoke pair cannot show whether the polish round's rewording (row 1 above) answers that misreading.
+
+### What changed, and what each change owes
+
+| # | Commit | Tool | Change (record) | Kind | Smoke scenarios | Drawn when |
+|---|---|---|---|---|---|---|
+| A | `19c53b9` | every tool that takes a file id or a path (offered here: `get_file_attributes`, `list_children`, `schedule_file_replication`, `get_file_distribution`, `get_file_qos_summary`, `get_file_metadata`, `add_file_qos_requirement`, `download_file`, `list_files_recursively`) | a path whose last part has a file id's shape is refused before any request: "The path's last part, '<id>', is a file id, not a name: an id is not put under a directory. Pass the id by itself in place of the path, or give the real path, /<space_name>/<path>."; "looks like a file id" for a part that is not a whole id (M-51) | error hint | FAi, FA (direct); LCi, SR1i | when a model joins a directory and an id: Qwen3-Coder in 2 of 3 FAi trials of `smoke-polish-1`; 76 recorded calls in the evidence store, all failed |
+| B | `199bdb4` | `get_transfer` | a value no transfer id can be is refused before any request: "'…' is not a valid Onedata transfer id: a character may be missing, extra or changed. Copy it exactly as it was given to you or as an earlier answer showed it." (M-68) | error hint | ST4i (direct), ST4 | when a copy breaks the shape (characters added after the label, a label digit lost, a space, a non-hex letter): once in the store, `smoke-polish-1` ST4i #1 |
+| C | `199bdb4` | `get_transfer` | a structured `404 notFound` for a well-formed id: "This provider reports no transfer with id '…'; the id may be mis-copied. Copy it exactly as it was given to you or as an earlier answer showed it.", then Onedata's message (M-68) | error hint | ST4i, ST4 | when a well-formed copy names nothing (a digit changed, or one dropped before the label): never in the store |
+
+The transfer-id shape is Onedata's own, read in op-worker 25.0 and the cluster-worker commit it pins (findings log M-68, "Fix"); the refusal accepts every key that scheme makes, including keys of another length and keys from before 19.02.1. Rows B and C reach only the MCP tool; the API's other callers (the benchmark, the fixtures) get Onedata's answer as before. Row A is in the shared resolver, but no path those callers build ends in an id. The fake federation's transfer ids now have the real shape (harness only). The merge of master (#65, `ensure_readiness`'s fixes) changes none of these tools.
+
+### The offered surfaces: unchanged
+
+No tool's name, description, input schema or annotations changed. `scripts/tools_manifest.py` over the default list gives `a8cdb201c16b831149bc8c718902090db6c54630edb692ccb72d39fd4da3306a` at the merge with master (`a153eaa`) and after both changes, and with the preview flag `f091755a00561558fa68894accac12ef5158754f07c3c6e4d72487cfee392a38` before and after; each of the 23 tools' entries is the same. K1 (`a8c35f7a…`) and FILE_TOOLS (`c030429d…`), the sets the run offers, still hash to `surfaces.RECORDED_SURFACES`.
+
+### The command
+
+Check `$VALFED_HOME/HOLD` and the study coordinator's limits first: the host is shared.
+
+    make valfed-up && make valfed-reset && make valfed-check
+    SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem \
+      make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
+        K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val \
+        K2VAL_MODELS=qwencoder,haiku-low,deepseek K2VAL_K=3 K2VAL_RID=smoke-final-1 \
+        K2VAL_SCENARIOS=FA,FAi,LCi,SR1i,ST4,ST4i
+
+That is 6 scenarios × 3 configs × 3 = 54 trials; `make -n` expands it to `--models qwencoder,haiku-low,deepseek --scenarios FA,FAi,LCi,SR1i,ST4,ST4i --k 3 --run-id smoke-final-1 --artefact-root $VALFED_HOME/evidence/k2val`. Every scenario exists in `benchmark/k2val/scenarios.py`. The readiness scenarios (RC, RCn, RCp, RCi, RCo, REo) run separately, as `smoke-readiness-1`. Why each is here:
+
+- `get_file_attributes`: FAi, which gives four file ids beside their directory, where every recorded `<dir>/<id>` call was made (row A), and FA, its path form (row A must leave ordinary paths alone).
+- `list_children`: LCi, a directory by id (row A, if a model puts it under its parent).
+- `schedule_file_replication`: SR1i, a file by id, where DeepSeek misread the refusal (row 1 of the polish round), and row A if a path is built.
+- `get_transfer`: ST4i, a transfer by id (rows B and C), and ST4, which reads transfers by the ids a listing gave.
+- The polish round's row 1 for DeepSeek: FAi, LCi and SR1i give ids, which it has mis-copied before (`rerun2-k8` FAi #1, `sfr3-k8` SR1i #4).
+
+DeepSeek is not of the smoke pair; its trials are classified as the pair's are, under the same pass rule.
+
+### Coverage, and what no scenario can show
+
+- **Row A** is drawn only when a model builds `<dir>/<id>`, so far only Qwen3-Coder on FAi (2 of 3 trials in `smoke-polish-1`); LCi and SR1i give no directory beside the id. Expected drawn in FAi, unless Qwen3-Coder passes the ids alone in all three trials.
+- **Row B** needs a copy that breaks the shape, seen once in the store. Expected NOT VERIFIED.
+- **Row C** needs a well-formed copy that names nothing; never seen. Expected NOT VERIFIED.
+- **Row 1 for DeepSeek** is drawn only if it mis-copies a file id: once in 8 SR1i trials of `sfr3-k8`, once in 8 FAi trials of `rerun2-k8`. It may stay NOT VERIFIED at K=3.
+
+### Live checks owed (gate 3)
+
+- `make valfed-files-live`: `test_files_live.py` now asserts row A with a real id under its directory (added, not run).
+- `make valfed-transfer-live`: `test_transfer_live.py` now asserts rows B and C (an unknown well-formed id and a malformed one; added, not run). Row C keys on 25.0's structured `notFound`, which the one recorded call shows (`smoke-polish-1` ST4i #1).
+
+### The pass rule
+
+The rule is "The pass rule" above (design/10, "Staying stable"). Each tool stays stable if no new tool-attributable failure appears in its scenarios; a finding is fixed and its scenarios re-run at K=3, and a tool goes back to experimental only if the fix fails or needs a change of name, schema or annotations. Classify every non-pass as gate 4 lists, DeepSeek's included. Each row whose "Drawn when" did not happen stays NOT VERIFIED.
 
 ## The readiness run's numbers after the scoring rule (design/17 and 18)
 

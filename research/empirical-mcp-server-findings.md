@@ -2877,12 +2877,12 @@ Qwen3.6 FAi #0.
 model joins them. The first such call comes before any text of the
 tool has been read.
 
-**Decision:** Not changed: model capability. One family; the wrong
-argument is the model's own and comes first; the answer it drew is
-true; and #5 recovered unaided. It would reopen on the same path from
-a second family, or from the control. (A reading as L3a, on the ground
-that the failing answers acted on the not-found text, is the
-operator's to weigh: design/13.)
+**Decision:** Fixed (this PR); `smoke-final-1` pending (below). The
+classification stays model capability, which the operator accepted for
+`smoke-polish-1` (2026-12-16); the accommodation is made under
+design/10's Aim. First decided "Not changed: model capability": one
+family; the wrong argument is the model's own and comes first; the
+answer it drew is true; and #5 recovered unaided.
 
 **Accommodation candidate:** when a path's last part is a whole file
 id (by the guard's check), the not-found answer says "the last part of
@@ -2904,6 +2904,30 @@ files were not found." and stopped; #0 used the ids next and lost one
 to a mis-copy (M-35). Now in 2 of 3 smoke trials of this run, each a
 FAIL. The same family; Not changed stands, and the accommodation, still
 not made, is the operator's (design/16, "What the protocol asks next").
+
+**Fix (2026-12-16, the operator's decision; branch
+`docs/smoke-polish-classification`):** the candidate, made before any
+request rather than after a not-found. The shared resolver
+(`files._file_id_for`, where every tool that takes a file id or a path
+resolves a path, `schedule_file_replication` included) refuses a path
+whose last part has a file id's shape (`_starts_as_file_id`, the rule
+that already keeps such a value from being looked up as a name under an
+MCP root): "The path's last part, '<id>', is a file id, not a name: an
+id is not put under a directory. Pass the id by itself in place of the
+path, or give the real path, /<space_name>/<path>." A part with the
+shape that is not a whole id (a copy with digits dropped, as FAi #0 [1]
+of `smoke-polish-1`) "looks like a file id"; passed alone, it then draws
+the copy check (M-52). Ordinary names keep their lookup
+(`00000000000000000000.log`, `0000-0000-0000-0001.csv`, an MD5 sum;
+paired tests in `test_path_resolver.py`). Replayed over the evidence
+store: 76 recorded calls refused (49 whole ids, 27 broken copies), every
+one of which had failed, and none of the 4306 path calls that succeeded;
+none of the 964 names the federation returned there has the shape.
+Residual: a file actually named in an id's shape cannot be reached by
+path through these tools (by its id, or through a listing, it can). An
+error-hint change to stable tools with no surface change: FA, FAi, LCi
+and SR1i in `smoke-final-1` (design/16, "Smoke re-run after the last
+accommodations"). NOT VERIFIED until a trial draws it.
 
 ---
 
@@ -3947,12 +3971,12 @@ digits, `ch` and 4 hex digits (the mis-copy has 6 after `ch`).
 **Root cause:** the model's copy. The tool neither checks a transfer
 id's shape nor adds a hint of its own to a 404.
 
-**Decision:** Open, the operator's. Classified model capability: one
-family and one trial; the wrong argument came first, before any text of
-the tool; the answer it drew is true and was read rightly. So
-`get_transfer` stays stable. Under design/10's Aim a modest change could
-help, so it is not recorded as "Not changed"; the accommodation below is
-proposed, not made.
+**Decision:** Fixed (this PR); `smoke-final-1` pending (below).
+Classified model capability, which the operator accepted (2026-12-16):
+one family and one trial; the wrong argument came first, before any
+text of the tool; the answer it drew is true and was read rightly. So
+`get_transfer` stayed stable, and the accommodation is made under
+design/10's Aim.
 
 **Accommodation candidate:** on a 404 for a transfer id, say that no
 transfer has that id at this provider, and to copy the id exactly as it
@@ -3960,7 +3984,40 @@ was given or as an earlier answer showed it (the file tools' words). A
 refusal before any request of a value without the shape above would
 catch this copy too, but needs the shape confirmed from Onedata's
 source, not only from the ids seen. An error-hint change to a stable
-tool: ST4i (with ST4) on the smoke pair at K=3.
+tool: ST4i (with ST4) on the smoke pair at K=3. Made (below).
+
+**Fix (2026-12-16, the operator's decision; branch
+`docs/smoke-polish-classification`):** both halves, in the MCP tool only
+(`get_transfer(..., copied_id=True)`; the API's other callers, the
+benchmark and the fixtures, get Onedata's answer as before).
+- **The shape, from Onedata's source** (read-only, as PR #55 read
+  ctool's file ids): op-worker 25.0 (tag `25.0`) creates a transfer's
+  document with no key (`transfer:start_for_user`), and cluster-worker
+  at the commit 25.0 pins (`95586a23368b`) gives it
+  `datastore_key:new()` in `datastore_model:save`: random hex of
+  `datastore_doc_key_length` bytes (16 by default), `ch`, and a 2-byte
+  routing label in hex. A key made before 19.02.1 has no label, and the
+  length is configurable, so the tool refuses before any request only a
+  value that no such key can be: anything but hex digits, optionally
+  followed by `ch` and exactly four hex digits, either case (a NIF
+  writes the hex, so the source does not show its case). "'…' is not a
+  valid Onedata transfer id: a character may be missing, extra or
+  changed. Copy it exactly as it was given to you or as an earlier
+  answer showed it." The label is random, not a check, so a changed
+  digit passes the shape.
+- **The 404:** a structured `404 notFound` for a well-formed id: "This
+  provider reports no transfer with id '…'; the id may be mis-copied.
+  Copy it exactly as it was given to you or as an earlier answer showed
+  it.", then Onedata's own message. A bare 404 and any other error pass
+  on as before.
+- Replayed over the evidence store: the refusal catches the one recorded
+  mis-copy and passes the 979 calls that succeeded; all 531 listed ids
+  have the shape. Unit tests in `test_transfers_wrapper.py`; a gated
+  live case in `test_transfer_live.py` (an unknown id and a malformed
+  one), not yet run. The fake federation's transfer ids take the real
+  shape. No surface change: ST4 and ST4i in `smoke-final-1` (design/16,
+  "Smoke re-run after the last accommodations"). NOT VERIFIED until a
+  trial draws it.
 
 ---
 
