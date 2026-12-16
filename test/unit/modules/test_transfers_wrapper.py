@@ -27,6 +27,7 @@ from onedata_mcp.api.transfers import (
 from onedata_mcp.modules import transfers as transfers_module
 from onedata_mcp.token_policy import WRITE_TOOL_NAMES
 from onedata_mcp.tool_maturity import ALL_KNOWN, FLAG_GATED
+from onedata_mcp.utils import OnedataApiError
 from test.unit.object_ids import object_id
 
 HOST = "provider.example"
@@ -346,7 +347,8 @@ async def test_an_error_reaches_the_model_with_its_hint_and_no_host(
 # get_transfer: a completed replication says how to tell the data have arrived (issue #17)
 # ---------------------------------------------------------------------------
 
-TRANSFER_ID = "t0123456789abcdef"
+# The shape op-worker 25.0 gives a transfer (`datastore_key:new()`): hex, `ch`, four hex.
+TRANSFER_ID = "2727a9fe5f5df6b43a8033386d2990e8ch5df6"
 
 
 def _transfer(**fields: object) -> dict:
@@ -675,3 +677,223 @@ def test_the_listing_note_is_added_without_changing_the_answer_it_was_given() ->
     assert transfers_api.with_empty_listing_note(
         ["not", "a", "dict"], state="ongoing", page_token=None
     ) == ["not", "a", "dict"]
+
+
+# ---------------------------------------------------------------------------
+# get_transfer: a mis-copied transfer id (M-68)
+# ---------------------------------------------------------------------------
+#
+# Qwen3-Coder (`smoke-polish-1` ST4i #1) passed the brief's transfer id with two characters added
+# and got Onedata's bare `404 notFound`; it answered that the id might be wrong and gave up. A
+# transfer's id is what cluster-worker's `datastore_key:new()` makes (op-worker 25.0 creates the
+# transfer's document with no key): hex of `datastore_doc_key_length` bytes, `ch` and a 2-byte
+# label in hex; a key from before 19.02.1 has no label. A value no such key can be is refused
+# before any request; a well-formed one that names nothing gets a hint after the 404.
+
+COPY_AGAIN = "Copy it exactly as it was given to you or as an earlier answer showed it."
+
+
+async def _transfer_error(mcp: FastMCP, transfer_id: str) -> str:
+    async with Client(mcp) as client:
+        result = await client.call_tool(
+            "get_transfer", {"transfer_id": transfer_id}, raise_on_error=False
+        )
+    text = "\n".join(c.text for c in result.content if hasattr(c, "text"))
+    assert result.is_error, text
+    return text.removeprefix("Error calling tool 'get_transfer': ")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "value",
+    [
+        TRANSFER_ID + "56",  # smoke-polish-1 ST4i #1: two characters added after the label
+        TRANSFER_ID[:-1],  # a label digit dropped
+        TRANSFER_ID.replace("ch", "c h"),  # a space inside
+        f"`{TRANSFER_ID}`",
+        f" {TRANSFER_ID}",
+        TRANSFER_ID[:5] + "g" + TRANSFER_ID[6:],  # a letter that is not hex
+    ],
+    ids=["two added", "label digit dropped", "a space", "backticks", "leading space", "non-hex"],
+)
+async def test_a_value_no_transfer_id_can_be_is_refused_before_any_request(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, value: str
+) -> None:
+    text = await _transfer_error(transfers_mcp, value)
+
+    assert text.startswith(f"{value!r} is not a valid Onedata transfer id: a character may be")
+    assert text.endswith(COPY_AGAIN)
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "value",
+    [
+        TRANSFER_ID,
+        TRANSFER_ID.upper().replace("CH", "ch"),  # the encoder's case is not in the source
+        "2727a9fe5f5df6b43a8033386d2990e8",  # a key from before 19.02.1: no label
+        "ab" * 32 + "ch5df6",  # a longer datastore_doc_key_length
+    ],
+    ids=["as 25.0 makes it", "upper-case hex", "no label", "a longer key"],
+)
+async def test_every_shape_a_transfer_id_can_have_is_sent_as_before(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, value: str
+) -> None:
+    httpx_mock.add_response(method="GET", url=f"{BASE}/transfers/{value}", json=_transfer())
+
+    async with Client(transfers_mcp) as client:
+        result = await client.call_tool("get_transfer", {"transfer_id": value})
+
+    assert result.data["fileId"] == FILE_ID
+
+
+NOT_FOUND_BODY = {
+    "error": {"id": "notFound", "description": "The requested resource could not be found."}
+}
+
+
+@pytest.mark.asyncio
+async def test_a_well_formed_id_that_names_no_transfer_says_it_may_be_mis_copied(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    other = TRANSFER_ID[:10] + ("0" if TRANSFER_ID[10] != "0" else "1") + TRANSFER_ID[11:]
+    httpx_mock.add_response(
+        method="GET", url=f"{BASE}/transfers/{other}", status_code=404, json=NOT_FOUND_BODY
+    )
+
+    text = await _transfer_error(transfers_mcp, other)
+
+    assert text.startswith(
+        f"This provider reports no transfer with id {other!r}; the id may be mis-copied. "
+        f"{COPY_AGAIN} ["
+    )
+    assert "The requested resource could not be found." in text  # Onedata's own message, after
+    assert HOST not in text
+
+
+@pytest.mark.asyncio
+async def test_another_error_of_get_transfer_passes_on_as_before(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    body = {"error": {"id": "forbidden", "description": "You are not authorized."}}
+    httpx_mock.add_response(
+        method="GET", url=f"{BASE}/transfers/{TRANSFER_ID}", status_code=403, json=body
+    )
+
+    text = await _transfer_error(transfers_mcp, TRANSFER_ID)
+
+    assert "mis-copied" not in text
+    assert "You are not authorized." in text
+
+
+@pytest.mark.asyncio
+async def test_the_api_without_the_mcp_tool_checks_no_shape(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    """The benchmark and the fixtures pass ids that came from Onedata, or a fake's."""
+    httpx_mock.add_response(method="GET", url=f"{BASE}/transfers/t000001", json=_transfer())
+
+    assert (await transfers_api.get_transfer("t000001"))["fileId"] == FILE_ID
+
+
+# The values the shape check left to `id_segment`, whose words invite a path ("an id has none, and
+# a path must start with '/'"): get_transfer takes no path (the external review of 2026-12-16,
+# finding 3). Each is refused with a transfer-only message and the copy-again sentence.
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["/Alpha/a.dat", "Alpha/a.dat", TRANSFER_ID + "/", "/"])
+async def test_a_path_given_as_a_transfer_id_is_refused_without_inviting_a_path(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, value: str
+) -> None:
+    text = await _transfer_error(transfers_mcp, value)
+
+    assert text.startswith(f"{value!r} is not a valid Onedata transfer id: it contains '/'")
+    assert "this tool takes a transfer's id, not a path" in text
+    assert text.endswith(COPY_AGAIN)
+    assert "must start with '/'" not in text
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["", "   "], ids=["empty", "blank"])
+async def test_a_blank_transfer_id_is_refused_with_the_copy_again_sentence(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, value: str
+) -> None:
+    text = await _transfer_error(transfers_mcp, value)
+
+    assert text == f"No transfer id was given. {COPY_AGAIN}"
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", [".", "..", " . "])
+async def test_a_dot_given_as_a_transfer_id_is_refused_as_no_transfer_id(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, value: str
+) -> None:
+    text = await _transfer_error(transfers_mcp, value)
+
+    assert text.startswith(f"{value!r} is not a valid Onedata transfer id")
+    assert text.endswith(COPY_AGAIN)
+    assert "path" not in text
+    assert httpx_mock.get_requests() == []
+
+
+# The hint after a not-found is for a structured `404 notFound` to the MCP tool only (M-68). A
+# bare 404 (a proxy's, with no Onedata body), a 5xx naming `notFound` (a failing provider), and the
+# API's other callers pass on as before (the external review of 2026-12-16, finding 4).
+
+
+@pytest.mark.asyncio
+async def test_a_bare_404_of_get_transfer_is_not_called_a_mis_copy(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_response(
+        method="GET", url=f"{BASE}/transfers/{TRANSFER_ID}", status_code=404, text="Not Found"
+    )
+
+    text = await _transfer_error(transfers_mcp, TRANSFER_ID)
+
+    assert "mis-copied" not in text and "reports no transfer" not in text
+    assert "404" in text
+
+
+@pytest.mark.asyncio
+async def test_a_5xx_naming_not_found_of_get_transfer_is_not_called_a_mis_copy(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_response(
+        method="GET", url=f"{BASE}/transfers/{TRANSFER_ID}", status_code=500, json=NOT_FOUND_BODY
+    )
+
+    text = await _transfer_error(transfers_mcp, TRANSFER_ID)
+
+    assert "mis-copied" not in text and "reports no transfer" not in text
+    assert "The requested resource could not be found." in text
+
+
+@pytest.mark.asyncio
+async def test_the_api_without_the_mcp_tool_passes_a_404_on_as_onedata_gave_it(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_response(
+        method="GET", url=f"{BASE}/transfers/{TRANSFER_ID}", status_code=404, json=NOT_FOUND_BODY
+    )
+
+    with pytest.raises(OnedataApiError) as caught:
+        await transfers_api.get_transfer(TRANSFER_ID)  # copied_id false: the benchmark's call
+
+    assert "mis-copied" not in str(caught.value)
+    assert "The requested resource could not be found." in str(caught.value)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["", ".", "..", " . ", "/", "a/b"])
+async def test_the_api_without_the_mcp_tool_keeps_the_segment_guard(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, value: str
+) -> None:
+    with pytest.raises(ValueError, match="transfer id"):
+        await transfers_api.get_transfer(value)
+
+    assert httpx_mock.get_requests() == []

@@ -4,6 +4,7 @@ config it writes. No Docker, no network."""
 from __future__ import annotations
 
 import copy
+import dataclasses
 import io
 import re
 import tarfile
@@ -189,9 +190,39 @@ def test_panel_config_keeps_the_example_settings(tmp_path: Path) -> None:
     assert cfg.limits == example.limits
     assert cfg.spend == example.spend
     for name, model in cfg.models.items():
-        assert model.api_id == example.models[name].api_id
-        assert model.extra_body == example.models[name].extra_body
+        # every setting of the example's config, its space aside (the layout's here)
+        assert dataclasses.replace(model, space=example.models[name].space) == example.models[name]
         assert model.key_file == example.models[name].key_file  # the placeholder stays
+
+
+# --- the seventh config: Gemma (design/10, "The standing panel") ----------------------------
+
+
+def test_gemma_is_a_panel_config_with_its_own_space_owned_and_mirrored_like_the_others() -> None:
+    assert valfed.PANEL["gemma"] == "omcp-gemma"
+    assert len(valfed.PANEL) == 7
+    space = LAYOUT["spaces"]["omcp-gemma"]
+    assert space == {"owner": "nordic-marine-dc", "mirrors": ["vistula-dc"], "baseline": False}
+    assert "omcp-gemma" in LAYOUT["principals"][valfed.USER]["spaces"]
+    assert valfed.roles() == SITES  # one owner and one mirror for every space still
+
+
+def test_the_generated_panel_config_runs_gemma_as_ppam_did_in_its_own_space(
+    tmp_path: Path,
+) -> None:
+    """PPAM's Gemma leg sent temperature 1.0 and max_tokens 4096; top_p 0.95 and top_k 64 were
+    the model's own defaults, pinned here (k2val.toml.example)."""
+    cfg = parse_config(tomllib.loads(_config(tmp_path, key_dir="/keys")))
+    gemma = cfg.models["gemma"]
+    assert (gemma.backend, gemma.api_id) == ("openai_compat", "google/gemma-4-31B")
+    assert gemma.space == "omcp-gemma"
+    assert gemma.base_url == cfg.models["glm"].base_url == "https://llmlab.plgrid.pl/api/v1"
+    assert gemma.key_file == cfg.models["glm"].key_file == "/keys/lk"
+    assert (gemma.temperature, gemma.top_p, gemma.extra_body) == (1.0, 0.95, {"top_k": 64})
+    assert gemma.max_tokens == 4096
+    # a probe like the other LLM Lab configs: not the control, no spend ledger, not a CLI leg
+    assert not (gemma.control or gemma.is_anthropic or gemma.is_claude_sdk or gemma.is_cli)
+    assert cfg.limits.concurrency_per_model == 1
 
 
 def test_core_env_drops_inherited_federation_settings(tmp_path: Path, monkeypatch) -> None:

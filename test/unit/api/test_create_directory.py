@@ -20,6 +20,7 @@ from onedata_mcp.modules import files as files_module
 from onedata_mcp.token_policy import WRITE_TOOL_NAMES
 from onedata_mcp.tool_maturity import ALL_KNOWN, FLAG_GATED
 from onedata_mcp.utils import OnedataApiError
+from test.unit.object_ids import file_id
 
 API = "https://provider.example/api/v3/oneprovider"
 ROOT = "0000000000RoOtOfAlpha00000"
@@ -652,3 +653,51 @@ async def test_the_description_follows_the_surface_rules(mcp: FastMCP) -> None:
     assert tool.annotations.destructiveHint is True
     assert "create_directory" in WRITE_TOOL_NAMES
     assert set(tool.inputSchema["properties"]) == {"path", "create_parents"}  # no list to cap
+
+
+# --- entries named like a file id (the external review of 2026-12-16, finding 1) ---------------
+#
+# The way out this tool's refusal names for an id-like name is its absolute path, so such entries
+# exist. Its diagnostics read what is at a path (`_type_at`, `_regular_file_on`) through the shared
+# resolver; a path ending in an id's shape must resolve there as any other.
+
+ID_NAME = file_id("9d2b7e41c0a35f86e1b4d07c92a6f3e5ch4c21", "s0")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("existing", "says"),
+    [
+        ("DIR", "already exists as a directory, so nothing was created."),
+        ("REG", "already exists as a regular file, so no directory was created."),
+    ],
+)
+async def test_re_creating_an_entry_named_like_an_id_says_what_is_there(
+    httpx_mock: HTTPXMock, existing: str, says: str
+) -> None:
+    root_lookup(httpx_mock)
+    httpx_mock.add_response(method="PUT", **onedata_error(400, "posix", "eexist"))
+    component(httpx_mock, f"/Alpha/{ID_NAME}", "x1", existing)
+
+    with pytest.raises(FileExistsError) as caught:
+        await files.create_directory(f"/Alpha/{ID_NAME}")
+
+    assert str(caught.value) == f"{files._shown(f'/Alpha/{ID_NAME}')} {says}"
+
+
+@pytest.mark.asyncio
+async def test_eacces_under_a_regular_file_named_like_an_id_names_the_file(
+    httpx_mock: HTTPXMock,
+) -> None:
+    root_lookup(httpx_mock)
+    httpx_mock.add_response(method="PUT", **onedata_error(400, "posix", "eacces"))
+    component(httpx_mock, f"/Alpha/{ID_NAME}", "f1", "REG")
+
+    with pytest.raises(OnedataApiError) as caught:
+        await files.create_directory(f"/Alpha/{ID_NAME}/sub")
+
+    text = str(caught.value)
+    assert text.startswith(
+        f"A component of the path, {files._shown(f'/Alpha/{ID_NAME}')}, is a regular file"
+    )
+    assert "read-only" not in text  # not blamed on the token's permissions

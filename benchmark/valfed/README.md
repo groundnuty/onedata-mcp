@@ -30,6 +30,77 @@ The harness works in two roles. The providers are named like sites (#42):
   offline rescore reads them with the names they were run with. The whole evidence store was
   re-read with this change and no reading changed.
 
+## Adding a space
+
+A new space, such as `omcp-gemma` for the seventh panel config (2026-12-16), is added to the
+federation that is up, in place, by `make valfed-up`. No rebuild and no separate step: the core
+is the same pinned commit, and nothing that exists is changed.
+
+**Status: not yet run.** The steps follow the code: `valfed.py` and, read at the pinned commit,
+the core's `deploy/compose-federation` (`federation.py`'s `up`, `bring_up` and `prepare`,
+`fedboot.py`, `fedcompose.py`, `feddocker.py`'s `require_own`, `fedidentity.py`).
+
+### Why `up` converges
+
+On a federation that is up, the core's `up` runs every step again and changes only what is
+missing:
+
+- `ensure_spaces` makes each declared space that Onezone does not list, by name, as the admin;
+- `ensure_support` adds only the supports a space lacks, at its declared owner and mirror, then
+  waits until each provider serves its root. `verify_support` reads every space's providers back
+  and refuses any difference;
+- `ensure_members` makes `omcp-tools` a member of each space with exactly its seven privileges;
+- no baseline file is written: `facts.json` exists, and the space is `baseline = false` anyway.
+  The core's guard against a space turned `baseline = false` after it got files passes, since
+  `facts.json` does not list the new space;
+- no container is re-created. The Compose model (`fedcompose.py`) depends on the spaces only
+  through imported spaces' binds, and this layout has none; the services' panel configs name no
+  space. `require_own` checks only the root's label, and `prepare` leaves every result it finds.
+  With no `platform_template` there is no link check and no render identity;
+- `facts.json` is written again, with the new space.
+
+Then `valfed.py` keeps both tokens. A user's named access token sees every space the user is a
+member of, the new one included, and the check that each token lists every declared space waits
+up to 180 s for the providers to catch up. It also writes the panel config again, now with the
+new config.
+
+### Steps
+
+1. **Before starting.** No panel run or live test is using the federation. `up` leaves the
+   running services alone, but a run started in this checkout before step 2 holds the old panel
+   config. `$VALFED_HOME/HOLD` must not exist, and the study coordinator's limits must allow it.
+   `valfed.py` refuses above a 5-minute load of 20.
+2. Move the checkout to a commit with the new space (`git pull`, then `uv sync`).
+3. `make valfed-up`, with the same `VALFED_HOME` and `VALFED_KEY_DIR` as before. Expect:
+   - the core's summary to read `up (already up: checked)`;
+   - `token tools: kept` and `token writer: kept`, then `token tools: works at vistula-dc (local)
+     and Onezone; sees all 9 spaces` and the same for `writer` at `nordic-marine-dc (owner)`;
+   - `panel config: benchmark/k2val/k2val.valfed.toml (local = vistula-dc, owner =
+     nordic-marine-dc; …)`, the file now holding `[models.gemma]` with `space = "omcp-gemma"`;
+   - the caps table unchanged: `zone` at 1 CPU, the two providers at 1.5.
+4. Check:
+   - `grep -c omcp-gemma "$VALFED_HOME/fed/facts.json"` prints a count above 0;
+   - `make valfed-check` ends with `fixture check: passed` (in `omcp-smoke`; the new space is
+     not touched);
+   - one trial in the new space, which also proves the model end to end:
+
+         SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem \
+           make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
+             K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val \
+             K2VAL_MODELS=gemma K2VAL_K=1 K2VAL_SCENARIOS=V4 K2VAL_RID=smoke-gemma-1
+
+     In its report (`research/k2val-smoke-gemma-1.md`), "Harness and deployment problems" should
+     say "None".
+5. **Every other checkout a panel runs from:** move it to a commit with the new space and run
+   `make valfed-up` there too (it keeps the federation and the tokens and rewrites that
+   checkout's panel config).
+
+**Never run `valfed-up` or `valfed-reset` from a checkout without the new space.** Its layout
+does not declare `omcp-gemma`. Neither command refuses or removes it, but each acts on the
+declared spaces only: that checkout's `reset` would not empty `omcp-gemma`, and its `up` would
+write `facts.json` and its panel config without it. Running `make valfed-up` again from a
+checkout with the new space repairs both.
+
 ## Rebuilding the federation
 
 A provider's key cannot change in a federation that is up. The key is the provider's service,
@@ -38,8 +109,11 @@ would try to start it beside the old one, on the same port (`valfed.py` refuses 
 tool runs). Renaming means taking the federation down and bringing it up again. That is needed
 once to bring in the names of #42, and again whenever a key in `layout.toml` changes.
 
-**Status: not yet run.** The commands and their outcomes below follow the code (`valfed.py` and
-the core's `deploy/compose-federation`); the first rebuild confirms them.
+**Status: run once, 2026-12-16, at `0210d31`.** The commands and their outcomes below follow the
+code (`valfed.py` and the core's `deploy/compose-federation`). The first rebuild's log records the
+evidence store hashed and unchanged by `down`, both tokens minted and working at their providers
+and Onezone, the panel config written with the site names, the fixture check passed, and the
+four live suites passed (design/16, "`smoke-sitenames-1`").
 
 ### What is lost and what is kept
 

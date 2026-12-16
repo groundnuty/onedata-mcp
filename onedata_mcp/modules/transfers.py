@@ -67,8 +67,10 @@ def register_module(mcp: FastMCP) -> None:
         `hrHist`, `dyHist`, `mthHist`).
         """
         # A completed replication says, in the answer, how to tell the data have arrived (#17),
-        # and one still running that its copy is in progress and what shows it complete.
-        return with_completion_note(await get_transfer(transfer_id))
+        # and one still running that its copy is in progress and what shows it complete. The id
+        # is a model's copy: one no transfer id can be is refused, and an unknown one may be
+        # mis-copied (M-68).
+        return with_completion_note(await get_transfer(transfer_id, copied_id=True))
 
     @mcp.tool(
         name="schedule_file_replication",

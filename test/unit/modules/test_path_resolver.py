@@ -1505,3 +1505,233 @@ async def test_a_downloaded_id_refused_by_the_attributes_read_gets_the_copy_advi
     text = await _error_text(server, "download_file", {"file_id_or_path": UNSEEN})
 
     assert text.startswith(expected), text
+
+
+# --- M-51: a file id put under a directory as a path ------------------------------------------
+#
+# FAi gives four file ids and the directory that holds them, and Qwen3-Coder joined them:
+# `/<space>/<dir>/<file id>`. The lookup answered `Path "..." not found`, true but silent on the
+# cause, and the model gave up on files it could read (findings log M-51). The hint comes only
+# after the lookup, which is read-only, reports the path not found: a real file or directory whose
+# name has an id's shape (which this server's own write tools can create, given an absolute path)
+# resolves and is acted on as before (the external review of 2026-12-16, finding 1).
+
+FID_OTHER = file_id("9d2b7e41c0a35f86e1b4d07c92a6f3e5ch4c21", "s0")  # another file's id, as a name
+UNDER_DIR = f"/Alpha/logs-abc/{FID_OTHER}"
+BROKEN_UNDER_DIR = f"/Alpha/logs-abc/{FID_OTHER[:90]}{FID_OTHER[92:]}"  # two digits dropped
+PASS_IT_ALONE = (
+    "is a file id, not a name: an id is not put under a directory. Pass the id by itself in "
+    "place of the path, or give the real path, /<space_name>/<path>."
+)
+
+
+def _lookup_of(path: str) -> tuple[str, str]:
+    return ("POST", "/lookup-file-id/" + quote(path, safe=""))
+
+
+def _not_found_lookups(request: httpx.Request) -> httpx.Response:
+    """A federation where no path resolves: the lookup answers a structured not-found."""
+    if request.method == "POST" and request.url.path.startswith(f"{API}/lookup-file-id/"):
+        return _onedata(400, "posix", "enoent")
+    return _ok(request)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", list(BY_ID_OR_PATH))
+async def test_an_existing_entry_named_like_an_id_is_looked_up_and_acted_on(
+    server: FastMCP, httpx_mock: HTTPXMock, tool: str
+) -> None:
+    """Reads, writes and deletes act on what the path resolves to (FID), never on the id its
+    name spells (FID_OTHER)."""
+    httpx_mock.add_callback(_ok, is_reusable=True)
+    arguments, after = BY_ID_OR_PATH[tool]
+
+    await _call(server, tool, arguments(UNDER_DIR))
+
+    assert _sent(httpx_mock) == [_lookup_of(UNDER_DIR)] * LOOKUPS_PER_PATH.get(tool, 1) + after
+    acted_on = [r for r in httpx_mock.get_requests() if "/lookup-file-id/" not in r.url.path]
+    assert FID_OTHER not in "".join(r.url.raw_path.decode() for r in acted_on)
+
+
+@pytest.mark.asyncio
+async def test_a_replication_of_an_existing_entry_named_like_an_id_is_scheduled(
+    replication_server: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_callback(_ok_with_transfers, is_reusable=True)
+
+    await _call(
+        replication_server,
+        "schedule_file_replication",
+        {"file_id_or_path": UNDER_DIR, "target_provider_id": TARGET},
+    )
+
+    assert _sent(httpx_mock) == [_lookup_of(UNDER_DIR), *REPLICATION_AFTER_LOOKUP]
+
+
+@pytest.mark.asyncio
+async def test_a_file_is_created_in_a_directory_named_like_an_id(
+    server: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    """create_file with create_parents false resolves the parent: one named like an id too."""
+    httpx_mock.add_callback(_ok, is_reusable=True)
+
+    await _call(
+        server,
+        "create_file",
+        {"path": f"/Alpha/{FID_OTHER}/a.dat", "content": "x", "create_parents": False},
+    )
+
+    assert _sent(httpx_mock) == [
+        _lookup_of(f"/Alpha/{FID_OTHER}"),
+        ("POST", "/data/FID/children?name=a.dat&type=REG"),
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", list(BY_ID_OR_PATH))
+async def test_a_file_id_under_a_directory_that_names_nothing_gets_the_hint(
+    server: FastMCP, httpx_mock: HTTPXMock, tool: str
+) -> None:
+    httpx_mock.add_callback(_not_found_lookups, is_reusable=True)
+    arguments, _ = BY_ID_OR_PATH[tool]
+
+    text = await _error_text(server, tool, arguments(UNDER_DIR))
+
+    assert text.startswith(f"Path \"{UNDER_DIR}\" not found. Its last part, '{FID_OTHER}', ")
+    assert PASS_IT_ALONE in text
+    assert _sent(httpx_mock) == [_lookup_of(UNDER_DIR)]
+
+
+@pytest.mark.asyncio
+async def test_a_replication_of_a_file_id_under_a_directory_that_names_nothing_gets_the_hint(
+    replication_server: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_callback(_not_found_lookups, is_reusable=True)
+
+    text = await _error_text(
+        replication_server,
+        "schedule_file_replication",
+        {"file_id_or_path": UNDER_DIR, "target_provider_id": TARGET},
+    )
+
+    assert PASS_IT_ALONE in text
+    assert _sent(httpx_mock) == [_lookup_of(UNDER_DIR)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", ["get_file_attributes", "list_children"])
+async def test_a_broken_copy_under_a_directory_that_names_nothing_looks_like_an_id(
+    server: FastMCP, httpx_mock: HTTPXMock, tool: str
+) -> None:
+    httpx_mock.add_callback(_not_found_lookups, is_reusable=True)
+    arguments, _ = BY_ID_OR_PATH[tool]
+
+    text = await _error_text(server, tool, arguments(BROKEN_UNDER_DIR))
+
+    assert "looks like a file id, not a name" in text
+    assert "Pass the id by itself in place of the path" in text
+
+
+@pytest.mark.asyncio
+async def test_a_trailing_slash_after_the_id_still_gets_the_hint(
+    server: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_callback(_not_found_lookups, is_reusable=True)
+
+    text = await _error_text(server, "list_children", {"parent_id_or_path": UNDER_DIR + "/"})
+
+    assert PASS_IT_ALONE in text
+
+
+# Ordinary names that name nothing keep the plain answer: an extension, a hyphen, too few hex
+# digits, an MD5 sum; the space's root; and the root of the whole namespace, which has no last part.
+ORDINARY_NAMES = [
+    "00000000000000000000.log",
+    "0000-0000-0000-0001.csv",
+    "0000000000000001",
+    "d41d8cd98f00b204e9800998ecf8427e",
+    "a.dat",
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", ORDINARY_NAMES)
+@pytest.mark.parametrize("tool", ["get_file_attributes", "list_children"])
+async def test_an_ordinary_name_that_names_nothing_keeps_the_plain_answer(
+    server: FastMCP, httpx_mock: HTTPXMock, tool: str, name: str
+) -> None:
+    httpx_mock.add_callback(_not_found_lookups, is_reusable=True)
+    arguments, _ = BY_ID_OR_PATH[tool]
+    path = f"/Alpha/logs-abc/{name}"
+
+    text = await _error_text(server, tool, arguments(path))
+
+    assert text == f'Path "{path}" not found'
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["/", "/Alpha"])
+async def test_a_path_with_no_id_shaped_last_part_keeps_the_plain_answer(
+    httpx_mock: HTTPXMock, path: str
+) -> None:
+    httpx_mock.add_callback(_not_found_lookups, is_reusable=True)
+
+    with pytest.raises(FileNotFoundError) as caught:
+        await files_api.get_file_id(path, "list", accepts_id=True)
+
+    assert str(caught.value) == f'Path "{path}" not found'
+
+
+# A caller that takes a path only (`accepts_id` false: create_file's parent, query_by_metadata
+# through list_files_recursively) is never told to pass an id; the hint names the path it looked
+# up, the parent for create_file (the external review of 2026-12-16, finding 2).
+
+
+@pytest.mark.asyncio
+async def test_create_file_in_a_parent_named_like_an_id_that_names_nothing_names_the_parent(
+    server: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_callback(_not_found_lookups, is_reusable=True)
+    parent = f"/Alpha/{FID_OTHER}"
+
+    text = await _error_text(
+        server, "create_file", {"path": f"{parent}/a.dat", "content": "x", "create_parents": False}
+    )
+
+    assert text.startswith(
+        f'Path "{parent}" not found, so this provider cannot create a file in it.'
+    )
+    assert f"Its last part, '{FID_OTHER}', is a file id, not a name" in text
+    assert "give the real path" in text
+    assert "Pass the id" not in text and "by itself" not in text
+    assert _sent(httpx_mock) == [_lookup_of(parent)]
+
+
+@pytest.mark.asyncio
+async def test_a_path_only_listing_of_a_path_ending_in_an_id_never_says_pass_the_id(
+    httpx_mock: HTTPXMock,
+) -> None:
+    httpx_mock.add_callback(_not_found_lookups, is_reusable=True)
+
+    with pytest.raises(FileNotFoundError) as caught:
+        await files_api.list_files_recursively(UNDER_DIR, limit=10, accepts_id=False)
+
+    text = str(caught.value)
+    assert f"Its last part, '{FID_OTHER}', is a file id, not a name" in text
+    assert "Pass the id" not in text and "by itself" not in text
+
+
+@pytest.mark.asyncio
+async def test_query_by_metadata_under_a_subtree_ending_in_an_id_never_says_pass_the_id(
+    server: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_callback(_not_found_lookups, is_reusable=True)
+
+    text = await _error_text(
+        server,
+        "query_by_metadata",
+        {"space": "Alpha", "predicate": "k=v", "path": f"logs-abc/{FID_OTHER}"},
+    )
+
+    assert "is a file id, not a name" in text
+    assert "Pass the id" not in text and "by itself" not in text

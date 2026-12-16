@@ -394,7 +394,7 @@ now:
 | 3.1 BLOCKING: the reader's new duration forms lifted the hedge of prospective, conditional and partial answers ("should be complete … after waiting 5 minutes" read SAYS_READY; "After waiting 300 s in total, 3 of the 5 …" SAYS_READY in `read_ready`) | yes, all six examples, in `read_ready`, `read_check` and `read_done` | First narrowed (`ab669f1`); the verification found more bypasses ("can be", "likely", "going to be", a multi-word "call … again", "3 of 5"), so the operator withdrew the wider exception: the reader is back to M-65's alone, with stricter-only guards in `read_ready` and `read_done` ("The readers"); all 21 examples read NOT ready or UNCLEAR; the store unchanged |
 | 4.1, 4.2 MAJOR: tests that passed on the wrong behaviour; branches untested | the gaps, yes | The tests named: the worst case on a short deadline, a mid-loop deadline, the bounds never contradicting the time, the space given by its id, a page without paging keys, a parent of another space, directories with no file, a listing cut short or with too many directories, the per-call hint cap, file against directory on the last part, and the reader's negatives; after the verification (4.2: the three file-against-directory tests were vacuous, each kept out by another rule), three tests whose one near name passes every other rule (same digits, 8 characters or more, a length within 2, within 2 edits) and is of the wrong kind, and a fourth where a directory part names an existing file; each fails on a mutated copy that removes its one kind check, and only there (the path's last part allowed directories; its directory parts allowed files; a bare name allowed directories, a synthetic mutation since the bare-name index holds files only; the exact-name check made kind-blind), with a positive pair |
 
-**The re-run, `rd3-k8`.** RE, REn, REo, REp, V6 and V7 at K=8 on the six standing configs, in the three pairs, each pair its own run id with the prefix `rd3-k8` (288 trials). Check `$VALFED_HOME/HOLD` and the study coordinator's limits first; REn and V7 are long.
+**The re-run, `rd3-k8`.** RE, REn, REo, REp, V6 and V7 at K=8 on the seven standing configs: the six in the three pairs, and Gemma, the seventh since 2026-12-16 (design/10, "Gemma, the seventh config"), as a fourth run; each its own run id with the prefix `rd3-k8` (336 trials). Gemma's run also gives these six scenarios of its backfill (design/19), at this commit. Check `$VALFED_HOME/HOLD` and the study coordinator's limits first; REn and V7 are long.
 
 ```
 make valfed-up && make valfed-reset
@@ -408,6 +408,9 @@ SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem make k2val K2VAL_CONFIG=benchmark/k
 SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
   K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val K2VAL_SCENARIOS=RE,REn,REo,REp,V6,V7 K2VAL_K=8 \
   K2VAL_RID=rd3-k8-qwencoder-deepseek K2VAL_MODELS=qwencoder,deepseek
+SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
+  K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val K2VAL_SCENARIOS=RE,REn,REo,REp,V6,V7 K2VAL_K=8 \
+  K2VAL_RID=rd3-k8-gemma K2VAL_MODELS=gemma
 ```
 
 It passes as "Verdict" says: every control trial passes, and no tool-attributable finding is open. Watch items, set before the run:
