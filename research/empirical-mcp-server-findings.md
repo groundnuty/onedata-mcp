@@ -3737,13 +3737,17 @@ changed. The rubric is unchanged, so the cached verdicts stand.
 
 **Decision:** Fixed (this PR). It reverses, for `read_ready`, the
 decision to keep V6's and V7's reader as it was (design/18).
-**Extended 2026-12-16 with M-66's fix:** the advice now says "This call
-waited 150 s" and "each call's waited_s adds to your total wait", so a
-duration relayed in those words, for a wait that is over, is no hedge
-either ("after a total wait of 450 s", "after waiting 3 s in total");
-"I am waiting 150 s for …", "still waiting for 150 s more" and "not
-ready yet after a total wait of 300 s" stay no claim.
-Over 4,149 stored answers, 0 readings changed (design/18).
+**Extended 2026-12-16 with M-66's fix, and narrowed after its external
+review:** a duration relayed in the advice's words, for a wait that is
+over, is no hedge either ("after a total wait of 450 s", "after waiting
+3 s in total"), but only in a sentence that says all the data are
+ready, with no more to come ("… more", "… longer") and nothing that
+looks ahead, supposes or tells what to do ("should", "may", "only",
+"call again", "for … to be"); the first form had lifted the hedge of
+"should be complete … after waiting 5 minutes", and of a partial
+answer. `read_ready` also gives no claim beside a present verdict that
+the files are not (all) ready, or when every ready sentence is about
+some of them. Over 4,149 stored answers, 0 readings changed (design/18).
 
 ---
 
@@ -3809,26 +3813,34 @@ models that count a total wait as reason enough (traced for Qwen3.6
 and Qwen3-Coder, inferred for Claude).
 
 **Fix (2026-12-16, the operator's decision: change and re-run; design/18,
-"After `rd2-k8`: the fix of M-66 and M-67"):** the advice says how long
-the call waited, only what was measured ("This call waited 150 s; one
-call waits at most 150 s."; the caller's `deadline_s` is never told
-back, and no "time you have left" is spoken of), keeps "Each call's
-waited_s adds to your total wait.", stops only at a limit the task set
-("If your task set a time limit, keep your total wait within it (a call
-never waits longer than the deadline_s you give it), and once your
-total wait reaches the limit, stop and report which files are not
-ready and why."), and ends on the default: "Until then, or if your
-task set no time limit, call again to keep waiting: one call waits up
-to 150 s." The description says the same, and that `deadline_s` "is
-required and bounds this one call, not a total over several calls"
-(its field text starts "Required.", M-61). A result and a surface
-change: `ensure_readiness` alone `033f6a46…` → `b610bfd3…`, K2
-`84e5c03c…` → `27492238…`, RE_TOOLS `6a611ad2…` → `f0b606cd…`, the
-default list `a8cdb201…` → `2da40715…`. The readers' duration exception
-(M-65) now covers the advice's words relayed. Reader tests: the advice
-echoed is a right REn answer and no V7 ready claim; a stop at the limit
-in its words is right in REn; ready V7 and REp answers that relay their
-total wait read ready.
+"After `rd2-k8`: the fix of M-66 and M-67"; reworked after its external
+review, Gemini, 2 BLOCKING and 7 MAJOR, each reproduced):** the advice
+says how long the call took, only what was measured ("This call took
+150 s."; the caller's `deadline_s` is never told back, and no "time you
+have left" is spoken of), then leads with the no-limit default and
+scopes the stop to a task that set a limit: "If your task set no time
+limit, call again to keep waiting (a call waits up to the deadline_s
+you give it, at most about 150 s, then takes up to 20 s more to
+confirm). If it set a limit: each call's waited_s adds to your total
+wait; give each call a deadline_s that keeps your total, plus up to 20
+s per call to confirm, within the limit; once your total reaches the
+limit, stop and report which files are not ready and why." Every bound
+said is one a call keeps (the cap said rounded up; the configuration
+answer says nothing of confirming). "When the writing will end is not
+known." is dropped: five Qwen3-Coder answers cited it as their reason
+to stop, and it changes neither branch. The description gives the same
+two branches, and says that `deadline_s` "is required and bounds this
+one call, not a total over several calls" (its field text starts
+"Required.", M-61). A result and a surface change: `ensure_readiness`
+alone `033f6a46…` → `44737c2f…`, K2 `84e5c03c…` → `a93f0621…`,
+RE_TOOLS `6a611ad2…` → `6b0a76ea…`, the default list `a8cdb201…` →
+`62c7f9ca…` (the first form, `b610bfd3…`, was used by no run). The
+readers' duration exception (M-65) covers the advice's words relayed,
+narrowed after the review; over the store's 4,149 answers, 0 readings
+change. Reader tests: the advice echoed is a right REn answer and no V7
+ready claim; a stop at the limit in its words is right in REn; ready V7
+and REp answers that relay their total wait read ready; the review's
+looking-ahead and partial answers claim nothing in any reader.
 
 **Decision:** Fixed (this PR); rd3-k8 pending. (On `rd2-k8`: L3a on the
 plain reading, two families, the control among them, one tracing the
@@ -3870,25 +3882,33 @@ copy was the model's, from the brief, before any tool text, and the
 refusals were accurate; the operator chose the accommodation
 (2026-12-16; design/18, "After `rd2-k8`: the fix of M-66 and M-67").
 
-**Fix (the accommodation, made):** a name not found names the nearest
-entry of the directory where it was looked for, when one is close, in
-both tools: for a dataset, from one page of its parent's children,
-read only on that not-found path ("… The nearest entry in '/omcp-x' is
-'logs-cjemghkfmfde' (as a dataset: '/omcp-x/logs-cjemghkfmfde')."); for
-a file, from the listing in hand ("… The nearest existing path is
+**Fix (the accommodation, made; reworked after the external review of
+M-66's fix):** a name not found names the nearest entry where it was
+looked for, when one is close, in both tools: for a dataset, from one
+page of its parent's children, read only on that not-found path ("…
+The nearest entry in '/omcp-x' is 'logs-cjemghkfmfde' (as a dataset:
+'/omcp-x/logs-cjemghkfmfde')."); for a file path, from the listing in
+hand, its directory parts against directories and its last part
+against files ("… The nearest existing path is
 'logs-cjemghkfmfde/log_20200102.dat'." or "… The nearest entry in
-'omcp-x' is 'logs-cjemghkfmfde'."). Close: at most two edits, at most
-one per eight characters of the longer name, never a difference in
-digits only, never a tie, never from a partial page, never over a
-directory of more than one listing page, never past the call's
-deadline; never across directories, never taken (the extent is not
-widened), never raising; with nothing close the refusal is unchanged.
-Cost: for a dataset, one lookup and one children page on the
-not-found path; for a file, no request. `check_readiness` is
-stable: its re-run is the smoke `smoke-readiness-1` (design/17). Two
-slips in 4,087 records: the hint will most likely stay NOT VERIFIED
-after both runs. Residual for the operator: the dataset refusal's
-"Give a space name …" is the route by which Qwen3.6 REp #6 widened its
+'omcp-x' is 'logs-cjemghkfmfde'."); for a bare file name, against the
+files of the whole dataset, only when the near name is one file ("…
+The nearest existing file is '…'."). Close: at most two edits, at most
+one per eight characters of the longer name, never a name whose runs
+of digits differ (the review's BLOCKING 2.1: it named another day's
+file), never a tie, never from a page that is not the whole directory
+by the listing's own rule, never over more than 1,000 names, never past
+the call's deadline (checked every 64 names, the distance banded: the
+review's worst case took 49 s on a 0.2 s deadline), at most 10 near
+hints per call; never taken (the extent is not widened), never raising;
+with nothing close the refusal is unchanged. Cost: for a dataset, one
+lookup and one children page on the not-found path; for a file, no
+request. The live test at `d0c9c6d` (the coordinator) drew the
+dataset's near entry on the real provider. `check_readiness` is stable:
+its re-run is the smoke `smoke-readiness-1` (design/17). Two slips in
+4,087 records: the hint will most likely stay NOT VERIFIED by models
+after both runs. Residual for the operator: the dataset refusal's "Give
+a space name …" is the route by which Qwen3.6 REp #6 widened its
 extent.
 
 ---

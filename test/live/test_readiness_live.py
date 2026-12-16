@@ -253,9 +253,10 @@ async def test_an_ensure_that_resolves_nothing_writes_nothing(owned_dir: tuple[s
 async def test_a_mis_copied_name_names_the_nearest_entry(owned_dir: tuple[str, str]) -> None:
     """M-67, against 25.0 (TODO(first live run)): a dataset given with one letter missing names
     the directory the test made, read from one page of the space's children (25.0's real
-    `/children` payload, which the unit tests only fake); a file name with one letter missing
-    names the file. Nothing is resolved or held. Assumes the space's root lists at most one page
-    (1,000 entries) and holds no other directory one letter from this one."""
+    `/children` payload, which the unit tests only fake); a bare file name with one letter
+    missing names the one file of the listing it is near. Nothing is resolved or held.
+    Assumes the space's root lists at most one page (1,000 entries) and holds no other
+    directory one letter from this one."""
     directory, present = owned_dir
     parent, _, name = directory.rpartition("/")
     slip = f"{parent}/{name.replace('-dir-', '-dr-')}"  # one letter left out
@@ -274,5 +275,5 @@ async def test_a_mis_copied_name_names_the_nearest_entry(owned_dir: tuple[str, s
 
     assert result["unresolved"] == [
         f"file 'prsent.txt' in '{directory}' not found: give the exact file name, or its "
-        "absolute path. The nearest existing path is 'present.txt'."
+        "absolute path. The nearest existing file is 'present.txt'."
     ]

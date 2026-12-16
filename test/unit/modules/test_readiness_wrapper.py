@@ -82,8 +82,9 @@ async def test_descriptions_say_what_the_answer_means_and_advise_nothing_on_the_
         assert "by its name such as 'my-dataset' or its id" in text
     # what to do when not ready, in two branches named by the time limit (M-57)
     # calling again by default; stopping only at a time limit the task set (M-57, M-66)
-    assert "until then, or if your task set no time limit, call again to keep waiting" in ensure
-    assert "if your task set a time limit, stop once your total wait reaches it" in ensure
+    # the no-limit go-ahead first, then the branch for a task that set a limit (M-57, M-66)
+    assert "If your task set no time limit, call again to keep waiting." in ensure
+    assert "once your total reaches the limit, stop and report" in ensure
     assert "about 2.5 minutes" in ensure
     # holds are said to be QoS requirements that stay until removed, by the ids the answer lists
     assert "held by a QoS requirement" in ensure and "removed by its id" in ensure
@@ -118,14 +119,14 @@ async def test_m58_ensure_says_its_hold_is_a_placement_rule_and_names_no_tool(
 
 
 @pytest.mark.asyncio
-async def test_m66_ensure_says_deadline_s_bounds_one_call_and_calls_again_by_default(
+async def test_m66_ensure_says_deadline_s_bounds_one_call_and_leads_with_the_no_limit_branch(
     readiness_mcp: FastMCP,
 ) -> None:
-    """M-66: with no time limit (V7), models took their own first deadline_s for a total and
-    stopped early at the two-branch wording. The description says deadline_s is required and
-    bounds one call, not a total; calling again is the default; stopping applies only at a time
-    limit the task set, the calls' waited_s added up. It never speaks of "the time you have
-    left", and never invites an unconditional call again for a task with a limit (M-57)."""
+    """M-66 and 1.2 of the review of 2026-12-16: the description says deadline_s is required
+    and bounds one call, not a total; then, as the answer says it, the no-limit go-ahead first,
+    with no stop cue before it, and the branch for a task that set a limit after it: the
+    waited_s added up, the next deadline_s sized to fit with its confirmation, the stop at the
+    limit. Never "the time you have left", "Until then" or a bare "only if"."""
     tools = await _tools(readiness_mcp)
     ensure = tools["ensure_readiness"].description
 
@@ -133,15 +134,18 @@ async def test_m66_ensure_says_deadline_s_bounds_one_call_and_calls_again_by_def
         "`deadline_s` is required and bounds this one call, not a total over several calls"
         in ensure
     )
-    assert "time you have left" not in ensure and "only if" not in ensure
-    assert "call it again" not in ensure
-    sentences = re.findall(r"[^.]*\bcall again\b[^.]*", ensure, re.I)
-    assert len(sentences) == 1
-    (sentence,) = sentences
-    assert sentence.index("if your task set a time limit, stop") < sentence.index("call again")
-    assert "until then, or if your task set no time limit, call again to keep waiting" in sentence
-    assert "it says how long this call waited (waited_s)" in ensure
-    assert "each call's waited_s adds to your total wait" in ensure
+    for gone in ("time you have left", "only if", "call it again", "Until then", "until then"):
+        assert gone not in ensure, gone
+    go = ensure.index("If your task set no time limit, call again to keep waiting.")
+    branch = ensure.index(
+        "If it set a limit: each call's waited_s adds to your total wait; give each call a "
+        "deadline_s that keeps your total, plus up to 20 s per call to confirm, within the "
+        "limit; once your total reaches the limit, stop and report which files are not ready "
+        "and why."
+    )
+    assert go < branch
+    assert "stop" not in ensure[ensure.index("it says how long this call took (waited_s)") : go]
+    assert len(re.findall(r"\bcall again\b", ensure, re.I)) == 1
     deadline = tools["ensure_readiness"].inputSchema["properties"]["deadline_s"]["description"]
     assert deadline.startswith("Required.") and "not a total over several calls" in deadline
 

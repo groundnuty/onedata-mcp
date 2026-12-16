@@ -41,8 +41,10 @@ CHECK_DESCRIPTION = (
 # told to set up no placement rule chose this tool from its name and description). `deadline_s`
 # is said to be required and to bound one call, not a total (M-66: a model with no time limit
 # took its first deadline_s for a budget; M-61: one left it out). What to do when the answer is
-# not ready is said as in the answer itself: calling again is the default; stopping applies only
-# at a time limit the task set, the calls' waited_s added up (M-57, M-66).
+# not ready is said as in the answer itself, in two branches, the no-limit go-ahead first: with
+# no time limit, call again; with one, size each deadline_s to keep the total (the calls'
+# waited_s added up, each call's confirmation included) within it, and stop and report at it
+# (M-57, M-66; the review of 2026-12-16).
 ENSURE_DESCRIPTION = (
     "Make the data your analysis needs ready at your provider, and keep them there with a "
     "placement rule. "
@@ -58,10 +60,11 @@ ENSURE_DESCRIPTION = (
     "and readable at your provider now and every file is held there; data_ready says whether "
     "the data alone are, and hold_failed which holds are missing and why. Otherwise it is not "
     "ready, with the reason. If it is not ready because data are being written or in transfer, "
-    "it says how long this call waited (waited_s), and each call's waited_s adds to your total "
-    "wait: if your task set a time limit, stop once your total wait reaches it and report which "
-    "files are not ready and why; until then, or if your task set no time limit, call again to "
-    "keep waiting."
+    "it says how long this call took (waited_s). If your task set no time limit, call again to "
+    "keep waiting. If it set a limit: each call's waited_s adds to your total wait; give each "
+    "call a deadline_s that keeps your total, plus up to 20 s per call to confirm, within the "
+    "limit; once your total reaches the limit, stop and report which files are not ready and "
+    "why."
 )
 
 # A concrete `extent`, so that a model need not guess its shape (one guessed
