@@ -1750,6 +1750,17 @@ FAi #0), and once it had (`smoke-resolver-1` FAi #1). One family, no
 reading of the refusal in its text; the model side stays not changed
 (design/16).
 
+`smoke-final-1` (2026-12-16), the same words, four configs: Haiku FAi #1
+(a character added) copied the id exactly at its next call and passed.
+Qwen3-Coder FAi #1 (a splice of two ids) and LCi #2 (two digits
+dropped) never copied again, and this time their text reads the refusal:
+each took it for a fault in the brief's id, which is M-69, the tool's
+part. Gemma LCi #0, a family new to the panel (Google), sent one wrong
+copy 39 times, one call per round with no text, until the 40-round cap
+(NO_RESULT); it copied exactly in every other trial. The condition is
+met in its letter again, by a third family, with no text to show how
+the refusal was read; the model side stays not changed (design/16).
+
 ---
 
 ## M-36. SF1: a provider's name accepted in `providerId=`
@@ -2843,6 +2854,11 @@ to you or as an earlier answer showed it" for "from the earlier
 answer" (M-52). Still NOT VERIFIED; no call drew it in `smoke-polish-1`
 (2026-12-16).
 
+`smoke-final-1` (2026-12-16): no copy had a space in it, so the spaced
+form stays NOT VERIFIED. The four broken copies of the run were all
+refused on their length (an odd number of digits, or a header whose
+length byte does not match the payload); no copy reached the CRC check.
+
 ---
 
 ## M-51. A file id put under its directory as a path
@@ -2877,7 +2893,8 @@ Qwen3.6 FAi #0.
 model joins them. The first such call comes before any text of the
 tool has been read.
 
-**Decision:** Fixed (this PR); `smoke-final-1` pending (below). The
+**Decision:** Fixed (PR #67); seen read rightly in `smoke-final-1` for
+`get_file_attributes`, NOT VERIFIED for the other tools (below). The
 classification stays model capability, which the operator accepted for
 `smoke-polish-1` (2026-12-16); the accommodation is made under
 design/10's Aim. First decided "Not changed: model capability": one
@@ -2944,7 +2961,24 @@ move_file's post-move lookup shows Onedata's own message, as before.
   LCi and SR1i in `smoke-final-1` (design/16, "Smoke re-run after the
   last accommodations"). NOT VERIFIED until a trial draws it. The live
   case in `test_files_live.py` (a real id under its directory) passed
-  against the first form on 2026-12-16 and owes a run at this one.
+  against the first form on 2026-12-16, and again after the review's
+  fixes (10 passed at 10:39 UTC, by the log's time), 25.0's not-found
+  drawing this form.
+
+`smoke-final-1` (2026-12-16): drawn in 4 calls of 1 trial, Qwen3-Coder
+FAi #1, `<dir>/<id>` for all four ids: three exact ("is a file id") and
+a splice of two ids ("looks like a file id"). It read the hint rightly,
+"I see that I need to pass the file IDs directly instead of trying to
+use them as paths", and its next call passed an id alone. That id was
+the splice, which the id refusal then refused, and the model, reading
+the refusal as a fault in the brief's ids (M-69), never passed the three
+exact ids alone; the trial failed after this hint had done its part. No
+other trial built such a path, so the hint stays NOT VERIFIED for
+`list_children`, `schedule_file_replication` and the other tools, and
+in its path-only form. A remainder: for a part that only looks like an
+id, "Pass the id by itself in place of the path" sends a broken copy on
+to the refusal; saying that the part is not a whole id either would
+point at the copy first (a candidate, for the operator).
 
 ---
 
@@ -3063,6 +3097,17 @@ misreading they answer was DeepSeek's, and the smoke pair has no
 DeepSeek. The spaced form and the words in `list_children`,
 `schedule_file_replication` and the stable tools were drawn by no call:
 NOT VERIFIED.
+
+**Drawn in `smoke-final-1` (2026-12-16), with DeepSeek and Gemma beside
+the pair:** 44 calls in 4 trials, three families, in
+`get_file_attributes`, `get_file_metadata` and, for the first time in a
+smoke run, `list_children`. Haiku (FAi #1) copied the id exactly at its
+next call and passed. Qwen3-Coder (FAi #1, LCi #2) read the words as a
+fault in the id its brief gave and did not copy again (M-69). Gemma (LCi
+#0) sent one wrong copy until the round cap, with no text (M-35).
+DeepSeek copied every id exactly and drew none, so whether the rewording
+answers its misreading stays NOT VERIFIED. The spaced form was drawn by
+no call.
 
 ---
 
@@ -3763,7 +3808,11 @@ the default state first in all three ST4 trials, got the note, listed
 of 3 and 1 of 3 before); Haiku, which lists `ended` first, saw the note
 on the `ongoing` page it asked for, and was right in all three
 (design/16, "Results (`smoke-polish-1`)"). `list_space_transfers` stays
-stable.
+stable. `smoke-final-1` (2026-12-16): Qwen3-Coder listed with the default
+state in one ST4 trial, got the note, listed `ended` next and was right;
+it listed `ended` first in the other two, as DeepSeek and Gemma did in
+all theirs; Haiku saw the note on the `ongoing` page it asked for. ST4
+12 of 12.
 
 **Accommodation candidate:** an empty answer that says it listed
 ongoing transfers only and that ended ones are listed with
@@ -4050,8 +4099,8 @@ digits, `ch` and 4 hex digits (the mis-copy has 6 after `ch`).
 **Root cause:** the model's copy. The tool neither checks a transfer
 id's shape nor adds a hint of its own to a 404.
 
-**Decision:** Fixed (this PR); `smoke-final-1` pending (below).
-Classified model capability, which the operator accepted (2026-12-16):
+**Decision:** Fixed (PR #67); NOT VERIFIED: no call of `smoke-final-1`
+drew it (below). Classified model capability, which the operator accepted (2026-12-16):
 one family and one trial; the wrong argument came first, before any
 text of the tool; the answer it drew is true and was read rightly. So
 `get_transfer` stayed stable, and the accommodation is made under
@@ -4106,10 +4155,93 @@ benchmark and the fixtures, get Onedata's answer as before).
   have the shape. Unit tests in `test_transfers_wrapper.py`; the gated
   live case in `test_transfer_live.py` (an unknown id and a malformed
   one) passed on 2026-12-16 at `6419e5a`, before the blank and path
-  refusals. The fake federation's transfer ids take the real shape. No
+  refusals, and again after them (8 passed at 10:41 UTC, by the log's
+  time). The fake federation's transfer ids take the real shape. No
   surface change: ST4 and ST4i in `smoke-final-1` (design/16, "Smoke
   re-run after the last accommodations"). NOT VERIFIED until a trial
   draws it.
+
+`smoke-final-1` (2026-12-16): drawn by no call. All 166 `get_transfer`
+calls of the four configs passed an id exactly as a listing (154) or the
+brief (12) gave it, and all succeeded; ST4 and ST4i 24 of 24. The
+refusal, the not-found hint and the blank and path refusals stay NOT
+VERIFIED; `get_transfer` stays stable.
+
+---
+
+## M-69. The reworded id refusal read as a fault in the brief's id
+
+**Surface:** the shared refusal of a value that cannot be a file id, in
+every tool that takes one, as the polish round worded it (M-52; design/12,
+decision 9): "'…' is not a valid Onedata file id: a character may be
+missing, extra or changed. Copy the id exactly as it was given to you or
+as an earlier answer showed it, or give the path, /<space_name>/<path>."
+
+**Behaviour:** in `smoke-final-1` Qwen3-Coder mis-copied an id from its
+brief in two trials, and each time read the refusal as saying that the
+brief's id was malformed, not its copy.
+- LCi #2 (`list_children`, two digits dropped): "It seems the file ID
+  provided might have an issue"; it tried the refusal's other way, a
+  path, with the site's name for a space (`/vistula-dc/`; LCi gives the
+  directory by id only), and answered "The error indicates that the
+  provided file ID contains characters that are either missing, extra,
+  or changed from the expected format", asking the user for
+  "Confirmation that the file ID is correctly formatted".
+- FAi #1 (`get_file_attributes`): row A of the last accommodations
+  (M-51) turned it from `<dir>/<id>` to the id alone; it passed only its
+  one broken copy, a splice of two ids, was refused, and answered "The
+  file IDs provided in the question appear to be malformed", "none". It
+  never passed alone the three exact ids that row A had called file ids.
+
+Neither copied the id again.
+
+**Why this matters:** the rewording was made for this misreading
+(DeepSeek, `sfr3-k8` SR1i #4, read "as given" as "the id I was given").
+With "as given" gone, a literal reader still takes "a character may be
+missing, extra or changed" for a fault of the value it believes it was
+given, since nothing says the value differs from the one it was copied
+from; it stops, or hands the id back to the user.
+
+**How it was found:** `smoke-final-1`, the smoke re-run after the last
+accommodations (design/16).
+
+**Evidence:** design/16, "Results (`smoke-final-1`)": Qwen3-Coder FAi #1
+and LCi #2. In the same run the same words were drawn by Haiku (FAi #1,
+which copied exactly at its next call and passed) and Gemma (LCi #0, one
+wrong copy repeated with no text, M-35); DeepSeek drew none.
+
+**Root cause (on the evidence):** the refusal says what may be wrong
+with the value, not that the value is a copy that differs from its
+source, and "copy the id exactly as it was given to you" reads as advice
+rather than as the diagnosis. "Or give the path" offers a route a model
+given only an id cannot take (design/12, decision 9).
+
+**Decision:** Open (operator). L3a on the plain reading, by the third
+clause: one model, two trials in two tools, and in each the refusal's
+words are the answer's reason. New by design/16's definition: no earlier
+record documents this cause for these words; design/12's decision 9
+documents it for the earlier words, which the polish round changed to
+answer it. On this reading the refusal is changed and FAi and LCi (with
+SR1i) re-run on the smoke pair at K=3 (design/10, "Staying stable"); the
+tools stay stable meanwhile, and go back to experimental only if the fix
+fails or needs a surface change. The other reading, model capability:
+the copy was the model's, the refusal is accurate and says how to fix
+it, Haiku acted on the same words rightly, and Qwen3-Coder has copied
+a refused id again only once under any wording (M-35), so its trials
+would likely have ended the same without the words (M-28's precedent, as for
+M-52); nothing is then owed.
+
+**Accommodation candidate:** decision 9's wording, which the polish
+round did not take: the value is not an id Onedata writes, so it
+differs from the id it was copied from; copy it again, character by
+character, from where it was given or from an earlier answer; and give
+the path only if it is known. Optionally, the length the value's own
+header gives, where the header survived the copy (178 or 179
+characters where the header says 180, as in every broken value of this
+run but Haiku's, whose added character is inside the header). An error-hint change in
+every tool that takes a file id, with no surface change: FAi, LCi and
+SR1i on the smoke pair at K=3, with DeepSeek, which the question of
+M-52 still needs.
 
 ---
 

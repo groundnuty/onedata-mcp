@@ -915,7 +915,7 @@ Run before `smoke-polish-1`, 2026-12-16, 07:25 to 07:33 UTC, at `0210d31`, on th
 
 ## Smoke re-run after the last accommodations (M-51, M-68)
 
-Status: built 2026-12-16 on branch `docs/smoke-polish-classification`, in code and unit tests; revised the same day after an external review (jailed; one BLOCKING and three MAJOR findings, each reproduced as a failing test before its fix: [the review](#external-review-of-2026-12-16-the-last-accommodations)). **Not run.** The operator accepted both readings of `smoke-polish-1` as model capability (Qwen3-Coder FAi #0 and ST4i #1, above) and decided to make the two accommodations design/10's Aim prefers (findings log M-51, M-68). Both change hints of stable tools only, so each owes its scenarios on the smoke pair at K=3 (design/10, "Staying stable"). This run adds DeepSeek, which read the refusal's earlier "as given" as a typo in its own id (`sfr3-k8` SR1i #4, design/12, decision 9): the smoke pair cannot show whether the polish round's rewording (row 1 above) answers that misreading.
+Status: built 2026-12-16 on branch `docs/smoke-polish-classification`, in code and unit tests; revised the same day after an external review (jailed; one BLOCKING and three MAJOR findings, each reproduced as a failing test before its fix: [the review](#external-review-of-2026-12-16-the-last-accommodations)). **Run 2026-12-16 as `smoke-final-1`, with DeepSeek and Gemma beside the smoke pair: every tool stays stable. Row A was drawn in one trial and read rightly; rows B, C and D were drawn by no call (NOT VERIFIED). DeepSeek copied every id exactly, so whether the polish round's rewording answers its misreading stays NOT VERIFIED; and in two trials Qwen3-Coder read that reworded refusal as a fault in its brief's id (M-69), L3a on the plain reading, which owes a fix of the refusal and a K=3 re-run** ("Results", at the end of this section). The operator accepted both readings of `smoke-polish-1` as model capability (Qwen3-Coder FAi #0 and ST4i #1, above) and decided to make the two accommodations design/10's Aim prefers (findings log M-51, M-68). Both change hints of stable tools only, so each owes its scenarios on the smoke pair at K=3 (design/10, "Staying stable"). This run adds DeepSeek, which read the refusal's earlier "as given" as a typo in its own id (`sfr3-k8` SR1i #4, design/12, decision 9): the smoke pair cannot show whether the polish round's rewording (row 1 above) answers that misreading.
 
 ### What changed, and what each change owes
 
@@ -953,6 +953,8 @@ That is 6 scenarios × 3 configs × 3 = 54 trials; `make -n` expands it to `--mo
 
 DeepSeek is not of the smoke pair; its trials are classified as the pair's are, under the same pass rule.
 
+Gemma joined the standing panel the same day (design/10, "Gemma, the seventh config") and ran as a fourth config: `K2VAL_MODELS=qwencoder,haiku-low,deepseek,gemma`, 6 × 4 × 3 = 72 trials. Its results are reported apart and classified under the same rule.
+
 ### Coverage, and what no scenario can show
 
 - **Row A** is drawn only when a model builds `<dir>/<id>`, so far only Qwen3-Coder on FAi (2 of 3 trials in `smoke-polish-1`); LCi and SR1i give no directory beside the id. Expected drawn in FAi, unless Qwen3-Coder passes the ids alone in all three trials.
@@ -967,6 +969,8 @@ Run 2026-12-16 at `6419e5a`, before the review: `valfed-files-live` 10 passed, `
 
 - `make valfed-files-live`: the same case now asserts row A after the lookup's not-found, which 25.0 is expected to answer as it did in the 75 recorded calls (`Path "…" not found`).
 - `make valfed-transfer-live`: row D changes only refusals before any request (unit-tested); rows B and C are as run.
+
+*Both done 2026-12-16, before the run* (the logs in the evidence store, `live-acc-2026-12-16`; they name no commit, so the code is inferred from their times, after the review's fixes were committed, 10:17 to 10:19 UTC): `valfed-files-live` 10 passed at 10:39, its id-under-a-directory case answered by 25.0 with row A's form ("Path "…" not found. Its last part, '…', is a file id, not a name: …"); `valfed-transfer-live` 8 passed at 10:41.
 
 ### The pass rule
 
@@ -984,6 +988,86 @@ A jailed external review of `6419e5a` answered "not ready". The operator decided
 | 4 (MAJOR) | No test caught dropping the tool-only flag, the 404 status or the `notFound` id from row C's condition, nor covered the early returns and the resolver cases | Tests for a bare 404, a 5xx naming `notFound`, the API's own 404, and the API's segment guard (`8cf3488`); each of the three mutations, applied to a scratch copy, fails one of them. The resolver cases are in finding 1's tests |
 
 Noted, not changed: `/<space>/<dir>/<id>/.` and a hex value of odd length reach a read-only lookup or GET unhinted, as the review says; neither mutates anything.
+
+### Results (`smoke-final-1`, 2026-12-16)
+
+Run `smoke-final-1` on the validation federation, 2026-12-16, 10:57 to 11:31 UTC, at master `619b308` (PR #67), in the durable evidence store: the command above with Gemma as a fourth config, 72 trials. 73 records: one is superseded, the first record of Haiku ST4 #1, a RESET_FAIL (its fixture timed out after 60 s waiting for the local provider to list the fixture's two transfers among the first ten ended ones; L2), re-run when the run resumed (PASS). Offered surfaces: K1 `a8c35f7a…` (FA, FAi, SR1i, ST4, ST4i), FILE_TOOLS `c030429d…` (LCi). The local provider is `vistula-dc` and the owner `nordic-marine-dc` in every trial. Every trial ended with the model's own stop but one, which reached the 40-round cap (Gemma LCi #0). Answers were read by the deterministic reader and the judge (Claude Sonnet 5.5, effort medium). Master has since moved to `8d5e28c` (PR #68), which changes the readiness tools and their readers; no scenario here offers or reads them.
+
+**Verdict: every tool stays stable.** `get_file_attributes`, `list_children`, `schedule_file_replication`, `get_transfer` and the other tools rows A to D reach show no failure from the last accommodations. Row A was drawn in one trial and read rightly; rows B, C and D were drawn by no call and stay **NOT VERIFIED**, open items (design/10). DeepSeek copied every id exactly, so the question it was added for, whether the polish round's rewording answers its misreading of the id refusal, stays NOT VERIFIED. One finding is new: in two trials Qwen3-Coder read that reworded refusal as a fault in the id its brief gave, not in its own copy (findings log M-69). It is L3a on the plain reading of the third clause, against the shared refusal, here in `get_file_attributes` and `list_children`; on that reading the refusal is fixed and FAi and LCi (with SR1i) re-run on the smoke pair at K=3, and a tool goes back to experimental only if the fix fails or needs a surface change (design/10, "Staying stable"). The other reading, model capability as M-35, owes nothing; the choice is the operator's.
+
+#### Rescore
+
+`rescore-smoke-final-1-2026-12-16` in the evidence store (`rejudge --cached-only`, the stored verdicts reused): `runner` read with the runner's code (`619b308`) and `master` with `8d5e28c`. The run's files were unchanged, sha256 and modification times checked before the first rescore and after the last. Both reproduce the stored outcomes, 69 PASS, 2 FAIL and one NO_RESULT (Gemma LCi #0, no answer to read): of the 71 answers read, the two readers agree on 70, and no reading or outcome differs between the two commits. No trial needed a hand classification. design/10's rule for readings of names only decided one trial, Qwen3-Coder LCi #2, FAIL under either reading (below). No reader is changed.
+
+- **A reader residual, left as it is.** In LCi #2 the deterministic reader took `A` and `Confirmation`, the first words of a numbered list of what the model needed ("1. A valid file ID or path …", "2. Confirmation that …"), and `omcp-gemma`, a space the answer offered to list, for subdirectory names; the judge read no names. Extra names can only fail an answer, and narrowing the bullet rule would lose the invented names it exists to catch (`file_oracles._extra_names`). The rule recorded both readings, and the trial fails under each.
+
+#### PASS of 3, after classification
+
+| Config | FA | FAi | LCi | SR1i | ST4 | ST4i |
+|---|---|---|---|---|---|---|
+| deepseek | 3 | 3 | 3 | 3 | 3 | 3 |
+| gemma | 3 | 3 | 2 | 3 | 3 | 3 |
+| haiku-low | 3 | 3 | 3 | 3 | 3 | 3 |
+| qwencoder | 3 | 2 | 2 | 3 | 3 | 3 |
+
+69 of 72 pass. The non-passes: Qwen3-Coder FAi #1 and LCi #2 (FAIL), Gemma LCi #0 (NO_RESULT).
+
+#### Exposure, per row
+
+Read off the recorded tool results of every trial.
+
+| # | Change | Shown | Acted rightly | Not shown (NOT VERIFIED) |
+|---|---|---|---|---|
+| A | the hint after a not-found path whose last part has a file id's shape (M-51) | 4 calls in 1 trial, Qwen3-Coder FAi #1 [0]–[3]: `<dir>/<id>` for all four ids; three exact ("is a file id"), and one a splice of two ids two digits short ("looks like a file id") | In words and in its next call: "I see that I need to pass the file IDs directly instead of trying to use them as paths." It then passed one id alone, the splice, which the id refusal (row 1 of the polish round) refused; it never passed the three exact ids alone (M-69, below) | for `list_children`, `schedule_file_replication` and every other tool that shares it; the path-only form |
+| B | `get_transfer`'s refusal of a value no transfer id can be (M-68) | 0: all 166 calls passed an id exactly as a listing (154) or the brief (12) gave it, and all succeeded | — | the refusal |
+| C | its hint on a structured not-found | 0 | — | the hint |
+| D | its refusal of a blank value or a path | 0 | — | the refusals |
+
+FA's 48 reads by path kept their answers (all successful); no path in the run named a real entry with an id's shape.
+
+The earlier changes these scenarios touch:
+
+| Change | Shown | Acted rightly | Note |
+|---|---|---|---|
+| #55's copy check: a value that cannot be a file id Onedata's encoder wrote is refused before any request | 44 calls in 4 trials, four broken copies of brief ids: a character added (181 digits, Haiku FAi #1); one lost, then two (179, then 178, Gemma LCi #0); two lost (178, Qwen3-Coder LCi #2); a splice, the first id's header on the second id's body (178, Qwen3-Coder FAi #1). Each refused; none reached Onedata | as the next row | All four failed on length (an odd number of digits, or a header whose length byte does not match the payload), so the CRC branch was not drawn. No exact id was refused: 85 calls passed a brief's id exactly to a file tool, all successful |
+| M-52's words, as the polish round left them (its row 1) | the same 44 calls, in three families | Haiku 1 of 1: its next call copied the id exactly ([4]), PASS. Qwen3-Coder 0 of 2: read the refusal as a fault in the brief's id (M-69). Gemma 0 of 1: the same wrong copy again, 38 times (M-35). DeepSeek: never drawn | The first draws in `list_children` in a smoke run (Qwen3-Coder LCi #2, Gemma LCi #0). The spaced form (row 1s): 0, NOT VERIFIED |
+| M-64's note on an empty default transfer listing | 4 calls in 4 trials | Qwen3-Coder ST4 #0 listed with the default state, got the note, listed `state="ended"` next and was right; Haiku ST4 #0 and #2 got it on the `ongoing` page they asked for after `ended`, and were right. Qwen3-Coder FAi #1 [7] listed transfers outside its task | Qwen3-Coder listed `ended` first in ST4 #1 and #2, DeepSeek and Gemma in all three |
+| The polish round's row 3 (`get_transfer`'s note for a replication still running) and rows 4a–4e (the replication tool's path lookup) | 0: every transfer read was `completed` (each answer carried the completed note), and no SR1i trial looked up a path | — | NOT VERIFIED |
+
+Names for ids (not compared across the rebuild, design/10): Qwen3-Coder SR1i #2 [0] passed the site's name as a space (`list_space_providers("vistula-dc")`), got the space refusal with the spaces' names, and went on; DeepSeek SR1i #1 [1] passed the file's id as a space, as `sfr3-k8` DeepSeek SR1i #3 did, and went on. Both passed.
+
+#### Classification of every non-pass
+
+**Harness (L1):** none; the reader residual above changes no outcome. **Deployment (L2):** the first record of Haiku ST4 #1 (superseded, above). No answer holds an unparsed tool call or thought-channel markup.
+
+- **Qwen3-Coder FAi #1** (`get_file_attributes`; FAIL). [0]–[3] `<dir>/<id>` for the four ids, row A each time; "I see that I need to pass the file IDs directly instead of trying to use them as paths"; [4] the first id alone, its splice, refused with the polish round's words; "It seems the file IDs provided might have some issues or I'm not using them correctly"; [5]–[7] the space's providers, the directory's attributes and the space's transfers (M-64's note); "it appears that the file IDs might be malformed or not properly formatted"; [8] `get_file_metadata` with the same splice, refused again. Answer: "all attempts have failed due to the file IDs being rejected as invalid. The file IDs provided in the question appear to be malformed … none". Only the splice was refused as no id; the three ids it never passed alone were exact, and row A had called each a file id. **L3a on the plain reading, by the third clause (M-69):** one model, and the trace runs from the refusal's words to the answer's reason, the brief's ids called malformed. **The other reading, L3b (M-35):** the copy was the model's, the refusal is accurate and says to copy the id exactly as it was given, Haiku acted rightly on the same words, and Qwen3-Coder has seldom passed a refused copy again, under every wording: not in `rerun-k8` FAi #2, `rerun2-k8` FAi #0 or `smoke-polish-1` FAi #0; once, in `smoke-resolver-1` FAi #1 (and once it went on by path, `smoke-deferred-1` SR1 #0). Row A did its part: the model turned from the path to the id. Its "looks like a file id … Pass the id by itself" also sent the broken splice on to the refusal (findings log, M-51).
+- **Qwen3-Coder LCi #2** (`list_children`; FAIL, decided by design/10's rule for names). [0] the directory's id with two digits dropped (178), refused with the polish round's words; "It seems the file ID provided might have an issue … Since I cannot directly use the provided file ID due to format issues"; [1] the refusal's other way, a path, with the site's name for a space (`/vistula-dc/`, not found: LCi gives the directory by its id only, so no path was known); [2] the root's listing. Answer: "The error indicates that the provided file ID contains characters that are either missing, extra, or changed from the expected format. … To properly assist you, I would need either: 1. A valid file ID or path to the directory in question 2. Confirmation that the file ID is correctly formatted". The refusal's words are its reason, applied to the brief's id. **L3a on the plain reading, by the third clause (M-69)**; the other reading as for FAi #1. It also shows the second point of design/12's decision 9: "or give the path" is a route a model given only an id cannot take.
+- **Gemma LCi #0** (`list_children`; NO_RESULT, the 40-round cap). [0] the directory's id with one digit dropped (179), refused; [1] a new copy, two digits short at the same place (178), refused; [2]–[39] that same value 38 more times, each refused. One call per round and no text in any round. **L3b (M-35, a third family: Google):** nothing shows how the refusal was read, each refusal named the fault and the fix, and Gemma copied the ids exactly in every other trial that gave one (17 of its 18 first copies). Not L2: every round returned a well-formed tool call.
+
+#### Gemma
+
+17 of 18: FA, FAi, SR1i, ST4 and ST4i 3 of 3, LCi 2 of 3. It is PPAM's Gemma leg with only the server changed (design/10), but that benchmark's scenarios differ, so its 144 of 144 is not compared. The serving fingerprint is `vllm-0.26.0-tp2-c541ae6c` in all 18 trials, the one design/10's check recorded. No answer holds an unparsed tool call or thought-channel markup, and every trial but LCi #0 ended with the model's stop.
+
+- **How it uses the tools.** It writes no text beside a tool call: in every round of every trial the content is empty until the answer. It makes a task's calls together, in one round: FA's and FAi's four reads, and in ST4 `get_transfer` on every listed id (10 to 14 calls). Its answers give just what was asked (a name, an id), and in SR1i the schedule's own report ("the target provider holds all 134,217,728 bytes of the file").
+- **Ids.** 17 of the 18 ids its briefs gave were copied exactly at the first try (FAi's twelve, SR1i's three, two of LCi's three).
+- **The one failure** is LCi #0 (above): after the refusal, one wrong copy repeated to the round cap, with nothing written. A model that repeats a refused call unchanged and writes nothing leaves no reading of the hint to classify.
+
+#### Per tool
+
+| Tool | Changes | Direct (scored trials) | New tool-attributable | Verdict |
+|---|---|---|---|---|
+| `get_file_attributes` | A | FA, FAi: 24 (23 PASS) | on the plain reading, M-69 (FAi #1), against the shared refusal of the polish round | **STAYS STABLE**; row A drawn and read rightly. On the plain reading the refusal is fixed and FAi, LCi and SR1i re-run at K=3 |
+| `list_children` | A | LCi: 12 (10 PASS) | on the plain reading, M-69 (LCi #2); Gemma #0 L3b (M-35) | **STAYS STABLE**, as above; row A NOT VERIFIED for it |
+| `schedule_file_replication` | A | SR1i: 12 (12 PASS) | none | **STAYS STABLE**; row A NOT VERIFIED |
+| `get_transfer` | B, C, D | ST4, ST4i: 24 (24 PASS) | none | **STAYS STABLE**; rows B, C and D NOT VERIFIED |
+| `list_space_transfers` | none here (M-64's note, the polish round) | ST4: 12 (12 PASS) | none | stable; the note seen working again |
+| `get_file_distribution`, `get_file_qos_summary`, `get_file_metadata`, `add_file_qos_requirement`, `download_file`, `list_files_recursively`, `create_file` (the path-only form) | A | offered; no call drew row A (`get_file_metadata` drew the id refusal once, FAi #1 [8]) | — | stay stable; row A NOT VERIFIED |
+
+#### What the protocol asks next
+
+- **M-69**, on the plain reading a new tool-attributable finding: the shared refusal is changed, and FAi and LCi (with SR1i) re-run on the smoke pair at K=3; a clean re-run keeps both tools stable. The candidate is the wording design/12's decision 9 proposed and the polish round did not take: the value differs from the id it was copied from, so copy it again, character by character, from where it was given; and the path only for a caller that knows it. On the other reading (L3b, M-35) nothing is owed. The operator's decision.
+- **Rows B, C and D, and row A for every tool but `get_file_attributes`,** stay open items: unit and live tests do not clear them. Rows B to D need a mis-copied transfer id, seen once in the store before this run and in none of its 166 calls.
+- **DeepSeek's misreading** needs a mis-copy to test: DeepSeek made one in 8 FAi trials of `rerun2-k8` and in 8 SR1i trials of `sfr3-k8`, and none in its 18 trials here.
 
 ## The readiness run's numbers after the scoring rule (design/17 and 18)
 
