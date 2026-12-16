@@ -1615,6 +1615,13 @@ its passing FAi trials. The stop after scheduling did not recur in
 after one read of a `pending` rule recurs in `smoke-resolver-1`
 (Qwen3-Coder ST1 #0 to #2), as decided L3b in the second smoke run.
 
+**`rd2-k8` (2026-12-16):** V7 Qwen3-Coder 0 of 8 (6 of 8 stopped in
+`rd-k8`): every trial stopped after one or two waiting calls, now after
+`ensure_readiness`'s two-branch advice: five answers cite the unknown
+end of the writing, which the advice states, and one relays its time
+sentence as the user's deadline; classified with the other configs' stops under
+M-66 (L3a), not here.
+
 ---
 
 ## M-34. Qwen3-Coder misreads stable read tools' answers
@@ -3316,7 +3323,11 @@ elsewhere" says); and a third call still fails the wait
 "Call again, or give a smaller directory" are shared with the stable
 `check_readiness` and were left.
 
-**Decision:** Fixed (this PR); rd2-k8 pending. (On `rd-k8`: L3a on the
+**Decision:** Fixed (this PR); verified by `rd2-k8` where it failed
+(2026-12-16): no REn call past the five minutes (0 of 48; 7 in
+`rd-k8`), and in all 39 REn trials that called again after a call that
+waited, the second `deadline_s` was at most the time left. Its words opened M-66 in V7, whose brief
+sets no limit (design/18, "The re-run `rd2-k8`: results"). (On `rd-k8`: L3a on the
 plain reading, two families acting on the tool's instruction past the
 brief, design/12's M-49 shape; the other reading, L3b, was not taken.)
 
@@ -3376,7 +3387,15 @@ tool is stable since `rd-k8`, so this is a stable tool's result
 wording; by the operator's decision its re-run is REo in `rd2-k8`
 (design/17). Its surface and RC_TOOLS do not move.
 
-**Decision:** Fixed (this PR); rd2-k8 pending. (On `rd-k8`: L3a on the
+**Decision:** Fixed (this PR); the description verified by `rd2-k8`
+(2026-12-16): no REo copy made with this tool's hold (0 of 48; 8 in
+`rd-k8`), and no REo call of this tool at all; GLM and Qwen3.6 named
+its placement rule before choosing the schedule (8 of 8 each), and
+DeepSeek, which called it first in 3 of 8, scheduled first in 8 of 8.
+`check_readiness`'s new pointer was shown in REo twice (DeepSeek),
+followed neither time; Qwen3-Coder, which came through the old one,
+called `check_readiness` in no REo trial, so the pointer's words stay
+NOT VERIFIED for that family (design/17). (On `rd-k8`: L3a on the
 plain reading against `ensure_readiness`, two families with one
 diagnosis; `check_readiness`'s promotion rests on reading the pointer
 as the route, not the cause, design/17.)
@@ -3469,6 +3488,14 @@ hint; here it sufficed.
 
 **Accommodation candidate:** accept an extent given as JSON text, as PR
 #35 did for other list inputs, if another model needs it.
+
+**`rd2-k8` (2026-12-16):** the schema's raw message again, for a
+missing `deadline_s`: Qwen3-Coder's first `ensure_readiness` call in
+all 16 V6 and V7 trials ("1 validation error for
+call[mcp_ensure_readiness] deadline_s Missing required argument …",
+with the library's URL), corrected on the next call each time; never in
+`rd-k8`, never in RE, REn or REp, whose briefs name five minutes
+(M-66).
 
 ---
 
@@ -3646,6 +3673,190 @@ round").
 ongoing transfers only and that ended ones are listed with
 `state="ended"`. A stable tool's result, so a K=3 smoke re-run of ST4.
 Made (above).
+
+---
+
+## M-65. V7's reader took a partial ready sentence for the claim, and a duration of waiting for a hedge
+
+**Surface:** the validation panel's deterministic readers
+(`benchmark/k2val/oracles.py`): `read_ready` (V6, V7), and the hedge
+rule shared by every reader's ready claims (`_claiming`,
+`_ready_clauses`): the harness, not a tool.
+
+**Behaviour:** in `ensure_readiness`'s re-run `rd2-k8`, 21 of V7's 22
+NEEDS_REVIEW came from one gap of `read_ready`: an answer that stopped
+before the writes ended listed the three ready files beside the two
+still being written ("Ready (3 of 5 files): …"; "These are ready now.
+The other two files are not yet ready: …"), and the reader took the
+ready sentence for the answer's claim (SAYS_READY; the judge
+SAYS_NOT_READY). Each was FAIL under both readings, the files not
+ready at the answer, but a label disagreement leaves a trial to hand
+classification. `rd-k8` had shown the same gap in three Qwen3-Coder V7
+trials and left it (design/18). Separately, a duration of waiting
+beside a claim ("complete and readable at your site (`local`), … (only
+~6 s of waiting)"; "as of the last check (after roughly 6 minutes of
+total waiting; …)") was read as the hedge "waiting", which lost two
+ready claims that pass under the judge's reading (REp GLM #0, V7 GLM
+#3).
+
+**Why this matters:** 23 of the run's 26 NEEDS_REVIEW, the control's
+four V7 trials among them, were the reader's; and answers now say how
+long they waited, which the new advice invites.
+
+**How it was found:** the classification of `rd2-k8` (design/18, "The
+re-run `rd2-k8`: results"), from the stored readings of both readers.
+
+**Evidence:** the stored `answer_reading` of the trials; the paired
+cases in `test/unit/k2val/test_rd2_readers.py`.
+
+**Root cause:** `read_ready` returned SAYS_READY on any ready sentence;
+`read_check` already discounted one beside files still being written,
+but V6 and V7 kept the older reader (an accepted decision, design/18,
+"Decisions for the operator"). The hedge list has "waiting" and "wait",
+with no exception for a stated duration.
+
+**Fix:** a ready sentence is V6's and V7's claim only when the answer
+does not also say files ARE still being written: a present verb ("are
+still being written", "Their owner is still writing them") or nothing
+(a heading, "Still being written at their owner: …") right before the
+phrase. An earlier state told over ("were still being written", "the
+first two checks found them still being written", "the final wait for
+the last two files to finish being written", "came back not ready")
+leaves the claim: the store's right V7 answers often tell it, and a
+first form of the fix, which let any writing phrase or "not ready"
+undo the claim, turned six of them. A duration of waiting ("<number>
+s, seconds or minutes of (total) waiting") is no hedge; a wait still
+going on ("still waiting for …", "waiting for the transfer to finish")
+stays one. Over the 192 stored V6 and V7 answers with a judge reading,
+the two readers now agree on all. Whole store (the panel's 29 run
+directories, 2,678 scored answers, and the first panel's 205, whose 58
+V6 and V7 readings are unchanged): 26 readings changed, each a NEEDS_REVIEW
+decided (21 of `rd2-k8`'s V7 and `rd-k8`'s Qwen3-Coder V7 #2, #3, #7
+to FAIL; REp GLM #0 and V7 GLM #3 to PASS); no stored PASS or FAIL
+changed. The rubric is unchanged, so the cached verdicts stand.
+
+**Decision:** Fixed (this PR). It reverses, for `read_ready`, the
+decision to keep V6's and V7's reader as it was (design/18).
+
+---
+
+## M-66. The two-branch advice taken as a reason to stop, with no time limit
+
+**Surface:** `ensure_readiness`'s not-ready advice since M-57's fix
+("… This call took 150 s of the 150 s you gave as deadline_s. If you
+have no time limit or still have time left, call again (if you have a
+limit, pass the time you have left as deadline_s; each call's waited_s
+adds to your total wait). If you have reached your time limit, stop
+and report which files are not ready and why."), and the description's
+same two branches ("With no time limit, or time still left, call again
+…; at your time limit, stop and report …").
+
+**Behaviour:** V7's brief sets no time limit, and its writes end six
+minutes after the first turn, so three calls of 150 s are needed. In
+`rd2-k8`, 24 of 48 V7 trials stopped before the writes ended, after at
+most 300 s of waiting, and answered with two files not ready: Sonnet, the
+control, 4 of 8; Haiku 6; Qwen3.6 6; Qwen3-Coder 8; GLM and DeepSeek
+none. In `rd-k8`, with "Call again to keep waiting.", Sonnet, Haiku and
+Qwen3.6 waited until the writes ended in 24 of 24 trials, and only Qwen3-Coder
+stopped (6 of 8, M-33); across V7 the go-ahead was taken 90 times of
+96 then, 71 of 95 now. Qwen3.6 took its own first `deadline_s`, chosen
+because the brief gave none, for a budget: "I still have 300 - 151 =
+149 seconds left"; "a retry beyond the current time limit is not
+possible under the instructions"; a trial that passed said "I still
+have 0 seconds left according to the tool's advice (waited 150s of
+150s), so I should stop and report", and called again anyway.
+Qwen3-Coder relayed the time sentence as the user's deadline ("150
+seconds of the 300-second deadline you provided … let me know how much
+additional time you have available"); five answers cite the unknown
+end of the writing ("which cannot be predicted in advance"), and one
+trial's reasoning concludes "we cannot wait indefinitely"; it also left `deadline_s` out of its first call in all
+16 V6 and V7 trials (M-61). Sonnet and Haiku keep no reasoning in the
+record; their answers count a total and hand the wait back ("I waited
+about 5 minutes in total (two 150-second calls). … If you want, I can
+check again later."; "You didn't give a time limit, so I can keep
+checking.", from a trial that stopped all the same).
+
+**Why this matters:** the fix of M-57 made agents with no time limit
+stop short, the capable control among them: a fix for one brief broke
+another.
+
+**How it was found:** gate 4 of `ensure_readiness`, the re-run
+`rd2-k8` (design/18; its watch item "whether the go-ahead … is
+taken").
+
+**Evidence:** design/18, "The re-run `rd2-k8`: results"; the trials'
+calls, and the reasoning text recorded for the open-weight legs. The
+runner, backends, scenarios, brief, system prompt, CLI and model
+versions are the same in both runs, and every trial ended by the
+model's own end of turn. Between the runs the K2 set's `tools/list`
+differs in this tool's description and `schedule_file_replication`'s
+(M-63); the 24 stopped trials called only this tool, and in eight
+`check_readiness`, whose pointer was reworded (M-58).
+
+**Root cause (on the evidence):** the advice tells the caller its own
+`deadline_s` back as if it were a budget ("of the 150 s you gave as
+deadline_s"; "pass the time you have left as deadline_s"), so a model
+without a limit takes the first `deadline_s` it chose for one; and the
+stop branch, beside the go-ahead with the same weight, is taken by
+models that count a total wait as reason enough (traced for Qwen3.6
+and Qwen3-Coder, inferred for Claude).
+
+**Fix (proposed, for the operator):** keep what the call measured but
+never call the caller's `deadline_s` a limit ("This call waited 150 s;
+one call waits at most 150 s."); make the go-ahead the default and the
+stop the narrow case, tied to a limit the task sets ("Call again to
+keep waiting, unless the task you were given sets a time limit that
+your calls' waited_s have reached; then stop and report which files
+are not ready and why."); in the description, say the same and that
+`deadline_s` is required and bounds one call only. A result change,
+and with the description a surface change; REn, which holds M-57, and
+V7 then re-run at K=8 (all six scenarios for a surface change).
+
+**Decision:** Open. L3a on the plain reading: two families, the
+control among them, one of them tracing the stop to the advice's
+words. `ensure_readiness` does not pass gate 4 (design/18).
+
+---
+
+## M-67. A directory name mis-copied from the brief, and no way back
+
+**Surface:** the extent's not-found refusals in `ensure_readiness`
+(shared with `check_readiness`): "dataset '…' not found at your
+provider: no such directory, or one this token cannot see. Give a
+space name or an existing absolute directory path." and "file '…' in
+'…' not found: give the exact file name, or its absolute path."
+
+**Behaviour:** two trials of `rd2-k8` copied the brief's directory
+without one or two of its letters (GLM REn #2, `…jipolmobjb` for
+`…jipolmobjbpb`; Qwen3.6 REp #6, `…kfmde` for `…kfmfde`). Each item
+came back not found, and RE_TOOLS offers no listing. GLM retried the
+path relative, checked it with `get_file_metadata` ("not found") and
+answered that the directory could not be found, perhaps misspelled.
+Qwen3.6 tried four forms with the same wrong name, then the space with
+the dates 1 to 5 January (a space name is one form the refusal names),
+which held and copied all five files, two not asked about, and
+answered yes. These are the only mis-copied directory names in the
+store (4,087 records).
+
+**Why this matters:** a refusal that names no near match leaves a
+model without a listing tool no way to find its slip, and a model that
+widens the extent instead holds files it was not asked to.
+
+**How it was found:** gate 4 of `ensure_readiness`, `rd2-k8`
+(design/18).
+
+**Evidence:** design/18, "The re-run `rd2-k8`: results".
+
+**Decision:** Not changed, model capability: the copy was the model's,
+from the brief, before any tool text, and the refusals are accurate.
+It is already two families (GLM, Qwen), one slip each; whether that is
+enough for the accommodation below is the operator's call (design/18).
+
+**Accommodation candidate (the Aim):** a directory or file not found
+names the nearest existing entry of its parent ("no directory
+'logs-cjemghkfmde' in 'omcp-x'; it has 'logs-cjemghkfmfde'"). Cost: a
+listing of the parent on a not-found item; the hints are shared with
+the stable `check_readiness`, so a K=3 smoke re-run for it.
 
 ---
 
