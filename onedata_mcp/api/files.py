@@ -594,15 +594,40 @@ async def get_file_id(path: str, action: str = "resolve", *, accepts_id: bool = 
     return response["body"]["fileId"]
 
 
+def _refuse_id_under_a_directory(path: str) -> None:
+    """Refuse, before any request, a path whose last part has a file id's shape
+    (`_starts_as_file_id`): a model given a directory and the ids of files in it joined them,
+    `/<space>/<dir>/<file id>`, drew `Path "..." not found`, true but silent on the cause, and
+    gave up on files it could read (findings log M-51). The shape is the one that already keeps
+    such a value from being looked up as a name under an MCP root, so an ordinary name
+    (`00000000000000000000.log`, `0000-0000-0000-0001.csv`, an MD5 sum) is looked up as before;
+    in the evidence store, none of the 964 names the federation returned has it. The part is
+    called a file id when it is a whole one (`_file_id_parts`), else said to look like one (a
+    copy with digits dropped, which passed alone draws the copy check next)."""
+    last = path.rstrip("/").rsplit("/", 1)[-1]
+    if not last or not _starts_as_file_id(last):
+        return
+    core = re.sub(r"\s+", "", last.strip(_AROUND_AN_ID).rstrip(_AFTER_AN_ID).strip(_AROUND_AN_ID))
+    what = "is a file id" if _file_id_parts(core) else "looks like a file id"
+    raise ValueError(
+        f"The path's last part, {_shown_id(last)}, {what}, not a name: an id is not put under a "
+        "directory. Pass the id by itself in place of the path, or give the real path, "
+        "/<space_name>/<path>."
+    )
+
+
 async def _file_id_for(
     file_id_or_path: str, action: str, *, copied_id: bool = False, accepts_id: bool = True
 ) -> str:
-    """The file id to act on: a path resolved with `get_file_id`; an id as given, refused first
+    """The file id to act on: a path resolved with `get_file_id`, refused first when its last
+    part is a file id (`_refuse_id_under_a_directory`, M-51); an id as given, refused first
     when `copied_id` and it cannot be whole (`_require_complete_id`). `copied_id` is set by the
     MCP tools, whose id a model copied from an earlier answer; the API functions' other callers
     (readiness, metadata queries, the benchmark) pass ids that came from Onedata. `accepts_id`
-    false: the caller takes a path (`get_file_id`)."""
+    false: the caller takes a path (`get_file_id`). Every tool that takes a file id or a path
+    resolves a path here, schedule_file_replication included."""
     if file_id_or_path.startswith("/"):
+        _refuse_id_under_a_directory(file_id_or_path)
         return await get_file_id(file_id_or_path, action, accepts_id=accepts_id)
     if copied_id:
         _require_complete_id(file_id_or_path)

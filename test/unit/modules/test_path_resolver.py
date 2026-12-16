@@ -1505,3 +1505,97 @@ async def test_a_downloaded_id_refused_by_the_attributes_read_gets_the_copy_advi
     text = await _error_text(server, "download_file", {"file_id_or_path": UNSEEN})
 
     assert text.startswith(expected), text
+
+
+# --- M-51: a file id put under a directory as a path ------------------------------------------
+#
+# FAi gives four file ids and the directory that holds them, and Qwen3-Coder joined them:
+# `/<space>/<dir>/<file id>`. The lookup answered `Path "..." not found`, true but silent on the
+# cause, and the model gave up on files it could read (findings log M-51; 73 such calls in the
+# evidence store, all failed, while none of the 964 names the federation returned there has an
+# id's shape). Now a path whose last part has a file id's shape (`_starts_as_file_id`) is refused
+# before any request, in the one place every tool that takes an id or a path resolves a path.
+
+UNDER_DIR = f"/Alpha/logs-abc/{FID}"
+BROKEN_UNDER_DIR = f"/Alpha/logs-abc/{FID[:90]}{FID[92:]}"  # two digits dropped, as in FAi #0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", list(BY_ID_OR_PATH))
+async def test_a_file_id_under_a_directory_is_refused_before_any_request(
+    server: FastMCP, httpx_mock: HTTPXMock, tool: str
+) -> None:
+    arguments, _ = BY_ID_OR_PATH[tool]
+
+    text = await _error_text(server, tool, arguments(UNDER_DIR))
+
+    assert text.startswith(f"The path's last part, '{FID}', is a file id, not a name")
+    assert "Pass the id by itself in place of the path, or give the real path" in text
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", ["get_file_attributes", "list_children"])
+async def test_a_broken_copy_of_an_id_under_a_directory_is_refused_too(
+    server: FastMCP, httpx_mock: HTTPXMock, tool: str
+) -> None:
+    arguments, _ = BY_ID_OR_PATH[tool]
+
+    text = await _error_text(server, tool, arguments(BROKEN_UNDER_DIR))
+
+    assert "looks like a file id" in text
+    assert "Pass the id by itself in place of the path" in text
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+async def test_a_file_id_under_a_directory_in_a_relative_path_is_refused_under_the_root(
+    server: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    text = await _error_text(
+        server, "get_file_attributes", {"file_id_or_path": f"logs-abc/{FID}"}, roots=[ROOT]
+    )
+
+    assert "is a file id" in text
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+async def test_a_replication_refuses_a_file_id_under_a_directory_before_any_request(
+    replication_server: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    text = await _error_text(
+        replication_server,
+        "schedule_file_replication",
+        {"file_id_or_path": UNDER_DIR, "target_provider_id": TARGET},
+    )
+
+    assert "is a file id" in text
+    assert httpx_mock.get_requests() == []
+
+
+# Ordinary names keep their lookup: an extension, a hyphen, too few hex digits, an MD5 sum.
+ORDINARY_NAMES = [
+    "00000000000000000000.log",
+    "0000-0000-0000-0001.csv",
+    "0000000000000001",
+    "d41d8cd98f00b204e9800998ecf8427e",
+    "a.dat",
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", ORDINARY_NAMES)
+@pytest.mark.parametrize("tool", ["get_file_attributes", "list_children"])
+async def test_an_ordinary_name_under_a_directory_is_looked_up_as_before(
+    server: FastMCP, httpx_mock: HTTPXMock, tool: str, name: str
+) -> None:
+    httpx_mock.add_callback(_ok, is_reusable=True)
+    arguments, after = BY_ID_OR_PATH[tool]
+
+    await _call(server, tool, arguments(f"/Alpha/logs-abc/{name}"))
+
+    assert _sent(httpx_mock) == [
+        ("POST", "/lookup-file-id/" + quote(f"/Alpha/logs-abc/{name}", safe="")),
+        *after,
+    ]
