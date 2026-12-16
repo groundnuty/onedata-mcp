@@ -380,7 +380,7 @@ Open at promotion, for the operator to weigh before merging (whether any of them
 
 No failure in either run comes from a changed hint or result.
 
-**Changed in the polish round (2026-12-15, `feat/polish-round`).** The shared refusal of an id that cannot be one drops "as given" and says to copy the id "exactly as it was given to you or as an earlier answer showed it" instead of "from the earlier answer", in both its forms (design/12, decision 9): gate 1, the rows changed in the polish round. A stable tool's hint, so FAi and FA re-run on the smoke pair at K=3 (design/16, "Smoke re-run after the polish round"); the words stay NOT VERIFIED until a trial draws them. The runs above drew the earlier words.
+**Changed in the polish round (2026-12-15, `feat/polish-round`).** The shared refusal of an id that cannot be one drops "as given" and says to copy the id "exactly as it was given to you or as an earlier answer showed it" instead of "from the earlier answer", in both its forms (design/12, decision 9): gate 1, the rows changed in the polish round. A stable tool's hint, so FAi and FA re-run on the smoke pair at K=3 (design/16, "Smoke re-run after the polish round"); the words stay NOT VERIFIED until a trial draws them. The runs above drew the earlier words. *Run 2026-12-16 as `smoke-polish-1` (design/16): FA 6 of 6, FAi 4 of 6; the new words were drawn once (Qwen3-Coder FAi #0) and not followed (M-35, model capability); the tool stays stable.*
 
 ## Decisions for the operator
 

@@ -3629,8 +3629,8 @@ page with ids, another state, a later page or a page with a token
 comes as Onedata gave it. The description and the input schema are
 unchanged (the surface hash is the same).
 
-**Decision:** Fixed as the Aim's accommodation (design/10), NOT
-VERIFIED. First decided "Not changed: model capability" (one family,
+**Decision:** Fixed as the Aim's accommodation (design/10), verified
+in `smoke-polish-1` (below). First decided "Not changed: model capability" (one family,
 the schema names the default, the answer is true); the polish round
 made the accommodation instead. A stable tool's result:
 ST4 on the smoke pair at K=3 (design/16, "Smoke re-run after the polish
