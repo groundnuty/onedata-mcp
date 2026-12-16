@@ -27,6 +27,7 @@ from onedata_mcp.api.transfers import (
 from onedata_mcp.modules import transfers as transfers_module
 from onedata_mcp.token_policy import WRITE_TOOL_NAMES
 from onedata_mcp.tool_maturity import ALL_KNOWN, FLAG_GATED
+from onedata_mcp.utils import OnedataApiError
 from test.unit.object_ids import object_id
 
 HOST = "provider.example"
@@ -836,4 +837,63 @@ async def test_a_dot_given_as_a_transfer_id_is_refused_as_no_transfer_id(
     assert text.startswith(f"{value!r} is not a valid Onedata transfer id")
     assert text.endswith(COPY_AGAIN)
     assert "path" not in text
+    assert httpx_mock.get_requests() == []
+
+
+# The hint after a not-found is for a structured `404 notFound` to the MCP tool only (M-68). A
+# bare 404 (a proxy's, with no Onedata body), a 5xx naming `notFound` (a failing provider), and the
+# API's other callers pass on as before (the external review of 2026-12-16, finding 4).
+
+
+@pytest.mark.asyncio
+async def test_a_bare_404_of_get_transfer_is_not_called_a_mis_copy(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_response(
+        method="GET", url=f"{BASE}/transfers/{TRANSFER_ID}", status_code=404, text="Not Found"
+    )
+
+    text = await _transfer_error(transfers_mcp, TRANSFER_ID)
+
+    assert "mis-copied" not in text and "reports no transfer" not in text
+    assert "404" in text
+
+
+@pytest.mark.asyncio
+async def test_a_5xx_naming_not_found_of_get_transfer_is_not_called_a_mis_copy(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_response(
+        method="GET", url=f"{BASE}/transfers/{TRANSFER_ID}", status_code=500, json=NOT_FOUND_BODY
+    )
+
+    text = await _transfer_error(transfers_mcp, TRANSFER_ID)
+
+    assert "mis-copied" not in text and "reports no transfer" not in text
+    assert "The requested resource could not be found." in text
+
+
+@pytest.mark.asyncio
+async def test_the_api_without_the_mcp_tool_passes_a_404_on_as_onedata_gave_it(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_response(
+        method="GET", url=f"{BASE}/transfers/{TRANSFER_ID}", status_code=404, json=NOT_FOUND_BODY
+    )
+
+    with pytest.raises(OnedataApiError) as caught:
+        await transfers_api.get_transfer(TRANSFER_ID)  # copied_id false: the benchmark's call
+
+    assert "mis-copied" not in str(caught.value)
+    assert "The requested resource could not be found." in str(caught.value)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["", ".", "..", " . ", "/", "a/b"])
+async def test_the_api_without_the_mcp_tool_keeps_the_segment_guard(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, value: str
+) -> None:
+    with pytest.raises(ValueError, match="transfer id"):
+        await transfers_api.get_transfer(value)
+
     assert httpx_mock.get_requests() == []
