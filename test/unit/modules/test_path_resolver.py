@@ -705,32 +705,95 @@ async def test_list_children_keeps_the_file_form_for_a_client_with_no_roots(
     assert httpx_mock.get_requests() == []
 
 
-@pytest.mark.asyncio
-async def test_create_directory_makes_a_long_directory_name_under_the_root(
-    server: FastMCP, httpx_mock: HTTPXMock
-) -> None:
-    httpx_mock.add_callback(_ok, is_reusable=True)
+# The external review of the polish round (finding 2): create_directory is a WRITE tool, so a
+# relative value that is taken for a name under the root is CREATED. Deciding ids by their shape
+# alone let a copied id with a non-hex typo, a truncated id, a hyphen or brackets in it, or an id
+# with a `/` after it become a directory. It now fails safe: a relative value that may be, or
+# contain, a file id is refused, and the refusal says how to make such a name anyway (its
+# absolute path, which is never checked this way).
 
-    await _call(server, "create_directory", {"path": "quarterlyreportsarchive2020"}, roots=[ROOT])
-
-    assert _sent(httpx_mock) == [
-        ("POST", "/lookup-file-id/%2FAlpha"),
-        ("PUT", "/data/FID/path/quarterlyreportsarchive2020?type=DIR&create_parents=true"),
-    ]
+TYPO = FID[:50] + ("O" if FID[50] != "O" else "l") + FID[51:]
+MAY_BE_AN_ID = {
+    # the review's examples
+    "a non-hex typo": TYPO,
+    "a truncated id (26 hex digits)": "000000000052D11F6775696423",
+    "an id and a slash": f"{FID}/",
+    "an id with a child": f"{FID}/archive",
+    "a hyphen inside": FID[:40] + "-" + FID[40:],
+    "angle brackets": f"<{FID}>",
+    "parentheses": f"({FID})",
+    "square brackets": f"[{FID}]",
+    "backticks": f"`{FID}`",
+    "quotes": f"'{FID}'",
+    "a full stop after it": f"{FID}.",
+    "bare": FID,
+    "a payload marker and a typo": "0000x00000" + FID[10:],
+    # the old rule: 20 or more letters and digits
+    "a long plain name": "quarterlyreportsarchive2020",
+    "an MD5 name": "d41d8cd98f00b204e9800998ecf8427e",
+}
+REFUSAL = (
+    "Nothing was created: {shown} may be, or contain, a file id rather than a directory name. "
+    f"To create a directory with that name, give its absolute path, {DIRECTORY}."
+)
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("roots", [None, [ROOT]], ids=["no roots offered", "a root mounted"])
-@pytest.mark.parametrize(
-    "value", [f"`{FID}`", f"'{FID}'", FID], ids=["backticks", "quotes", "bare"]
-)
-async def test_create_directory_refuses_an_id_and_never_makes_a_directory_of_it(
-    server: FastMCP, httpx_mock: HTTPXMock, value: str, roots: Any
+@pytest.mark.parametrize("case", list(MAY_BE_AN_ID))
+async def test_create_directory_refuses_what_may_be_an_id_and_creates_nothing(
+    server: FastMCP, httpx_mock: HTTPXMock, case: str, roots: Any
 ) -> None:
+    httpx_mock.add_callback(_ok, is_reusable=True, is_optional=True)
+    value = MAY_BE_AN_ID[case]
+
     text = await _error_text(server, "create_directory", {"path": value}, roots=roots)
 
-    assert text == f"Paths must start with '/': use {DIRECTORY} (got {_shown(value)})."
-    assert httpx_mock.get_requests() == []
+    assert text == REFUSAL.format(shown=_shown(value))
+    assert httpx_mock.get_requests() == []  # no lookup, no creation
+
+
+NAMES = {
+    "a name with an extension, zeros": "00000000000000000000.log",
+    "a name with an extension, hyphens": "0000-0000-0000-0001.csv",
+    "a UUID": "123e4567-e89b-12d3-a456-426614174000",
+    "a short name": "archive",
+    "a path under the root": "reports/2020",
+    "hex with an extension": "d41d8cd98f00b204e9800998ecf8427e.tar",
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", list(NAMES))
+async def test_create_directory_still_creates_an_ordinary_name_under_the_root(
+    server: FastMCP, httpx_mock: HTTPXMock, case: str
+) -> None:
+    httpx_mock.add_callback(_ok, is_reusable=True)
+    name = NAMES[case]
+
+    await _call(server, "create_directory", {"path": name}, roots=[ROOT])
+
+    assert _sent(httpx_mock) == [
+        ("POST", "/lookup-file-id/%2FAlpha"),
+        ("PUT", f"/data/FID/path/{quote(name)}?type=DIR&create_parents=true"),
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "name", ["quarterlyreportsarchive2020", "d41d8cd98f00b204e9800998ecf8427e", FID]
+)
+async def test_an_absolute_path_is_the_way_out_and_is_never_checked_this_way(
+    server: FastMCP, httpx_mock: HTTPXMock, name: str
+) -> None:
+    httpx_mock.add_callback(_ok, is_reusable=True)
+
+    await _call(server, "create_directory", {"path": f"/Alpha/{name}"}, roots=[ROOT])
+
+    assert _sent(httpx_mock) == [
+        ("POST", "/lookup-file-id/%2FAlpha"),
+        ("PUT", f"/data/FID/path/{name}?type=DIR&create_parents=true".replace(FID, "FID")),
+    ]
 
 
 ID_FOR_A_PATH = {
