@@ -915,21 +915,22 @@ Run before `smoke-polish-1`, 2026-12-16, 07:25 to 07:33 UTC, at `0210d31`, on th
 
 ## Smoke re-run after the last accommodations (M-51, M-68)
 
-Status: built 2026-12-16 on branch `docs/smoke-polish-classification`, in code and unit tests only (no container, live test or model call). **Not run.** The operator accepted both readings of `smoke-polish-1` as model capability (Qwen3-Coder FAi #0 and ST4i #1, above) and decided to make the two accommodations design/10's Aim prefers (findings log M-51, M-68). Both change hints of stable tools only, so each owes its scenarios on the smoke pair at K=3 (design/10, "Staying stable"). This run adds DeepSeek, which read the refusal's earlier "as given" as a typo in its own id (`sfr3-k8` SR1i #4, design/12, decision 9): the smoke pair cannot show whether the polish round's rewording (row 1 above) answers that misreading.
+Status: built 2026-12-16 on branch `docs/smoke-polish-classification`, in code and unit tests; revised the same day after an external review (jailed; one BLOCKING and three MAJOR findings, each reproduced as a failing test before its fix: [the review](#external-review-of-2026-12-16-the-last-accommodations)). **Not run.** The operator accepted both readings of `smoke-polish-1` as model capability (Qwen3-Coder FAi #0 and ST4i #1, above) and decided to make the two accommodations design/10's Aim prefers (findings log M-51, M-68). Both change hints of stable tools only, so each owes its scenarios on the smoke pair at K=3 (design/10, "Staying stable"). This run adds DeepSeek, which read the refusal's earlier "as given" as a typo in its own id (`sfr3-k8` SR1i #4, design/12, decision 9): the smoke pair cannot show whether the polish round's rewording (row 1 above) answers that misreading.
 
 ### What changed, and what each change owes
 
 | # | Commit | Tool | Change (record) | Kind | Smoke scenarios | Drawn when |
 |---|---|---|---|---|---|---|
-| A | `19c53b9` | every tool that takes a file id or a path (offered here: `get_file_attributes`, `list_children`, `schedule_file_replication`, `get_file_distribution`, `get_file_qos_summary`, `get_file_metadata`, `add_file_qos_requirement`, `download_file`, `list_files_recursively`) | a path whose last part has a file id's shape is refused before any request: "The path's last part, '<id>', is a file id, not a name: an id is not put under a directory. Pass the id by itself in place of the path, or give the real path, /<space_name>/<path>."; "looks like a file id" for a part that is not a whole id (M-51) | error hint | FAi, FA (direct); LCi, SR1i | when a model joins a directory and an id: Qwen3-Coder in 2 of 3 FAi trials of `smoke-polish-1`; 76 recorded calls in the evidence store, all failed |
+| A | `19c53b9`, then `6d144a6` after the review | every tool that takes a file id or a path (offered here: `get_file_attributes`, `list_children`, `schedule_file_replication`, `get_file_distribution`, `get_file_qos_summary`, `get_file_metadata`, `add_file_qos_requirement`, `download_file`, `list_files_recursively`) | a path whose last part has a file id's shape is looked up as before; when the lookup reports it not found, the bare answer gains: "Path "…" not found. Its last part, '<id>', is a file id, not a name: an id is not put under a directory. Pass the id by itself in place of the path, or give the real path, /<space_name>/<path>."; "looks like a file id" for a part that is not a whole id; a caller that takes a path only is never told to pass the id (M-51) | error hint | FAi, FA (direct); LCi, SR1i | when a model joins a directory and an id that names nothing: Qwen3-Coder in 2 of 3 FAi trials of `smoke-polish-1`; 75 recorded calls in the evidence store would draw it |
 | B | `199bdb4` | `get_transfer` | a value no transfer id can be is refused before any request: "'…' is not a valid Onedata transfer id: a character may be missing, extra or changed. Copy it exactly as it was given to you or as an earlier answer showed it." (M-68) | error hint | ST4i (direct), ST4 | when a copy breaks the shape (characters added after the label, a label digit lost, a space, a non-hex letter): once in the store, `smoke-polish-1` ST4i #1 |
 | C | `199bdb4` | `get_transfer` | a structured `404 notFound` for a well-formed id: "This provider reports no transfer with id '…'; the id may be mis-copied. Copy it exactly as it was given to you or as an earlier answer showed it.", then Onedata's message (M-68) | error hint | ST4i, ST4 | when a well-formed copy names nothing (a digit changed, or one dropped before the label): never in the store |
+| D | `d9136b4` (the review) | `get_transfer` | a blank value: "No transfer id was given. Copy it exactly …"; a value with a `/`: "'…' is not a valid Onedata transfer id: it contains '/', which no transfer id has; this tool takes a transfer's id, not a path. Copy it exactly …"; before, the shared segment guard's words, which invite a path (M-68) | error hint | ST4i, ST4 | when a model passes a blank value or a path for a transfer id: never in the store |
 
-The transfer-id shape is Onedata's own, read in op-worker 25.0 and the cluster-worker commit it pins (findings log M-68, "Fix"); the refusal accepts every key that scheme makes, including keys of another length and keys from before 19.02.1. Rows B and C reach only the MCP tool; the API's other callers (the benchmark, the fixtures) get Onedata's answer as before. Row A is in the shared resolver, but no path those callers build ends in an id. The fake federation's transfer ids now have the real shape (harness only). The merge of master (#65, `ensure_readiness`'s fixes) changes none of these tools.
+The transfer-id shape is Onedata's own, read in op-worker 25.0 and the cluster-worker commit it pins (findings log M-68, "Fix"); the refusal accepts every key that scheme makes, including keys of another length and keys from before 19.02.1. Rows B to D reach only the MCP tool; the API's other callers (the benchmark, the fixtures) get Onedata's answer, and the segment guard's refusals, as before. Row A is in the shared resolver's not-found answer: it changes no request, and nothing that resolves; readiness and create_directory catch the not-found by its class (FileNotFoundError, kept), and move_file's lookup after a move shows Onedata's own message, as before. The fake federation's transfer ids now have the real shape (harness only). The merge of master (#65, `ensure_readiness`'s fixes) changes none of these tools.
 
 ### The offered surfaces: unchanged
 
-No tool's name, description, input schema or annotations changed. `scripts/tools_manifest.py` over the default list gives `a8cdb201c16b831149bc8c718902090db6c54630edb692ccb72d39fd4da3306a` at the merge with master (`a153eaa`) and after both changes, and with the preview flag `f091755a00561558fa68894accac12ef5158754f07c3c6e4d72487cfee392a38` before and after; each of the 23 tools' entries is the same. K1 (`a8c35f7a…`) and FILE_TOOLS (`c030429d…`), the sets the run offers, still hash to `surfaces.RECORDED_SURFACES`.
+No tool's name, description, input schema or annotations changed. `scripts/tools_manifest.py` over the default list gives `a8cdb201c16b831149bc8c718902090db6c54630edb692ccb72d39fd4da3306a` at the merge with master (`a153eaa`) and after every change, the review's fixes included, and with the preview flag `f091755a00561558fa68894accac12ef5158754f07c3c6e4d72487cfee392a38` before and after; each of the 23 tools' entries is the same. K1 (`a8c35f7a…`) and FILE_TOOLS (`c030429d…`), the sets the run offers, still hash to `surfaces.RECORDED_SURFACES`.
 
 ### The command
 
@@ -957,16 +958,32 @@ DeepSeek is not of the smoke pair; its trials are classified as the pair's are, 
 - **Row A** is drawn only when a model builds `<dir>/<id>`, so far only Qwen3-Coder on FAi (2 of 3 trials in `smoke-polish-1`); LCi and SR1i give no directory beside the id. Expected drawn in FAi, unless Qwen3-Coder passes the ids alone in all three trials.
 - **Row B** needs a copy that breaks the shape, seen once in the store. Expected NOT VERIFIED.
 - **Row C** needs a well-formed copy that names nothing; never seen. Expected NOT VERIFIED.
+- **Row D** needs a blank value or a path for a transfer id; never seen. Expected NOT VERIFIED.
 - **Row 1 for DeepSeek** is drawn only if it mis-copies a file id: once in 8 SR1i trials of `sfr3-k8`, once in 8 FAi trials of `rerun2-k8`. It may stay NOT VERIFIED at K=3.
 
-### Live checks owed (gate 3)
+### Gate 3
 
-- `make valfed-files-live`: `test_files_live.py` now asserts row A with a real id under its directory (added, not run).
-- `make valfed-transfer-live`: `test_transfer_live.py` now asserts rows B and C (an unknown well-formed id and a malformed one; added, not run). Row C keys on 25.0's structured `notFound`, which the one recorded call shows (`smoke-polish-1` ST4i #1).
+Run 2026-12-16 at `6419e5a`, before the review: `valfed-files-live` 10 passed, `valfed-transfer-live` 8, `valfed-qos-live` 4 (the operator's run). That covered row A's first form, with a real id under its directory, and rows B and C, with 25.0's structured `notFound` for an unknown id. Owed again at the review's fixes:
+
+- `make valfed-files-live`: the same case now asserts row A after the lookup's not-found, which 25.0 is expected to answer as it did in the 75 recorded calls (`Path "…" not found`).
+- `make valfed-transfer-live`: row D changes only refusals before any request (unit-tested); rows B and C are as run.
 
 ### The pass rule
 
 The rule is "The pass rule" above (design/10, "Staying stable"). Each tool stays stable if no new tool-attributable failure appears in its scenarios; a finding is fixed and its scenarios re-run at K=3, and a tool goes back to experimental only if the fix fails or needs a change of name, schema or annotations. Classify every non-pass as gate 4 lists, DeepSeek's included. Each row whose "Drawn when" did not happen stays NOT VERIFIED.
+
+### External review of 2026-12-16 (the last accommodations)
+
+A jailed external review of `6419e5a` answered "not ready". The operator decided each resolution; each finding was reproduced as a failing test before its fix, and the fixes are new commits.
+
+| # | Finding | Resolution |
+|---|---|---|
+| 1 (BLOCKING) | Row A's first form refused before the lookup: real files and directories named like an id (which this server's write tools create from an absolute path) could not be read, written, deleted or used as create_file's parent; create_directory lost "already exists as …" and its regular-file-in-the-way diagnosis on them (its `_type_at` and `_regular_file_on` read through the resolver); and a destructive tool could be steered to the object the id names | The hint follows the lookup's structured not-found only (`6d144a6`); the lookup is read-only. Tests: every id-or-path tool acts on what an id-named path resolves to, never the id the name spells; the replication; create_file in an id-named directory; create_directory's re-creation and `eacces` under an id-named entry (`test_create_directory.py`); the not-found hint; a trailing slash; ordinary names, `/` and a space's root keep the bare answer. 29 failed on `6419e5a` |
+| 2 (MAJOR) | The hint told path-only callers (create_file's parent, query_by_metadata, list_files_recursively in that mode) to pass the id, and named the wrong component for create_file | With `accepts_id` false the hint names the path looked up with the caller's action ("cannot create a file in it", the parent) and never mentions passing an id (`6d144a6`); tests for create_file, query_by_metadata and the path-only listing failed on `6419e5a` |
+| 3 (MAJOR) | `get_transfer` left a path, a blank value and `.`/`..` to the segment guard, whose words invite a path | Refused in transfer-only words with the copy-again sentence (row D, `d9136b4`); 9 tests failed before |
+| 4 (MAJOR) | No test caught dropping the tool-only flag, the 404 status or the `notFound` id from row C's condition, nor covered the early returns and the resolver cases | Tests for a bare 404, a 5xx naming `notFound`, the API's own 404, and the API's segment guard (`8cf3488`); each of the three mutations, applied to a scratch copy, fails one of them. The resolver cases are in finding 1's tests |
+
+Noted, not changed: `/<space>/<dir>/<id>/.` and a hex value of odd length reach a read-only lookup or GET unhinted, as the review says; neither mutates anything.
 
 ## The readiness run's numbers after the scoring rule (design/17 and 18)
 

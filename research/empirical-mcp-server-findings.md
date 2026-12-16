@@ -2906,28 +2906,45 @@ FAIL. The same family; Not changed stands, and the accommodation, still
 not made, is the operator's (design/16, "What the protocol asks next").
 
 **Fix (2026-12-16, the operator's decision; branch
-`docs/smoke-polish-classification`):** the candidate, made before any
-request rather than after a not-found. The shared resolver
-(`files._file_id_for`, where every tool that takes a file id or a path
-resolves a path, `schedule_file_replication` included) refuses a path
-whose last part has a file id's shape (`_starts_as_file_id`, the rule
-that already keeps such a value from being looked up as a name under an
-MCP root): "The path's last part, '<id>', is a file id, not a name: an
-id is not put under a directory. Pass the id by itself in place of the
-path, or give the real path, /<space_name>/<path>." A part with the
-shape that is not a whole id (a copy with digits dropped, as FAi #0 [1]
-of `smoke-polish-1`) "looks like a file id"; passed alone, it then draws
-the copy check (M-52). Ordinary names keep their lookup
-(`00000000000000000000.log`, `0000-0000-0000-0001.csv`, an MD5 sum;
-paired tests in `test_path_resolver.py`). Replayed over the evidence
-store: 76 recorded calls refused (49 whole ids, 27 broken copies), every
-one of which had failed, and none of the 4306 path calls that succeeded;
-none of the 964 names the federation returned there has the shape.
-Residual: a file actually named in an id's shape cannot be reached by
-path through these tools (by its id, or through a listing, it can). An
-error-hint change to stable tools with no surface change: FA, FAi, LCi
-and SR1i in `smoke-final-1` (design/16, "Smoke re-run after the last
-accommodations"). NOT VERIFIED until a trial draws it.
+`docs/smoke-polish-classification`):** the candidate, after the
+lookup's not-found. Every path is looked up as before (the lookup is
+read-only), and when the shared resolver's lookup (`get_file_id`, where
+every tool that takes a file id or a path resolves a path,
+`schedule_file_replication` included) answers a structured not-found
+for a path whose last part has a file id's shape (`_starts_as_file_id`,
+the rule that keeps such a value from being looked up as a name under
+an MCP root), the bare answer gains a hint: "Path "…" not found. Its
+last part, '<id>', is a file id, not a name: an id is not put under a
+directory. Pass the id by itself in place of the path, or give the real
+path, /<space_name>/<path>." A part with the shape that is not a whole
+id (a copy with digits dropped, as FAi #0 [1] of `smoke-polish-1`)
+"looks like a file id". A caller that takes a path only (create_file's
+parent, query_by_metadata's subtree) is never told to pass the id:
+"Path "…" not found, so this provider cannot <action> it. Its last part,
+'<id>', is a file id, not a name, and this tool takes a path, not an
+id: give the real path." (for create_file, "cannot create a file in
+it", the parent). An ordinary name keeps the bare answer. The class
+stays FileNotFoundError, which readiness and create_directory catch;
+move_file's post-move lookup shows Onedata's own message, as before.
+- **First form, replaced the same day:** a refusal before any request
+  (`19c53b9`). The external review of 2026-12-16 (jailed) found that it
+  blocked real files and directories named like an id, which this
+  server's own write tools create when given an absolute path; broke
+  create_directory's diagnostics on them ("already exists as …", the
+  regular file in the way, read through the resolver); could tell a
+  model to delete or change the object an id names instead of the one
+  at the path; and told path-only callers to pass an id. Each case was
+  reproduced as a failing test before the fix (`6d144a6`).
+- **Replayed over the evidence store:** 75 recorded failed calls would
+  get the hint (49 whole ids, 26 broken copies, all with the lookup's
+  `Path "…" not found`); the other one never reached a lookup
+  (`schedule_file_replication` refused its path for naming no space).
+  No call that succeeded is affected: the hint follows a not-found only.
+- An error-hint change to stable tools with no surface change: FA, FAi,
+  LCi and SR1i in `smoke-final-1` (design/16, "Smoke re-run after the
+  last accommodations"). NOT VERIFIED until a trial draws it. The live
+  case in `test_files_live.py` (a real id under its directory) passed
+  against the first form on 2026-12-16 and owes a run at this one.
 
 ---
 
@@ -4008,16 +4025,29 @@ benchmark and the fixtures, get Onedata's answer as before).
 - **The 404:** a structured `404 notFound` for a well-formed id: "This
   provider reports no transfer with id '…'; the id may be mis-copied.
   Copy it exactly as it was given to you or as an earlier answer showed
-  it.", then Onedata's own message. A bare 404 and any other error pass
-  on as before.
+  it.", then Onedata's own message. A bare 404 (no Onedata body), a 5xx
+  naming `notFound`, any other error, and every error to the API's
+  other callers pass on as before.
+- **A blank value or a path** (the external review of 2026-12-16,
+  findings 3 and 4): first left to the shared segment guard, whose
+  words ("an id has none, and a path must start with '/'") invite a
+  path. Now refused in transfer-only words with the copy-again sentence:
+  "No transfer id was given. Copy it exactly …" for a blank value; "'…'
+  is not a valid Onedata transfer id: it contains '/', which no
+  transfer id has; this tool takes a transfer's id, not a path. Copy it
+  exactly …" for a path; `.`, `..` and `" . "` fail the shape. Reproduced
+  as failing tests first (`d9136b4`). The review's three mutations of
+  the hint's condition (dropping the tool-only flag, the 404 status or
+  the `notFound` id) each fail a test now (`8cf3488`).
 - Replayed over the evidence store: the refusal catches the one recorded
   mis-copy and passes the 979 calls that succeeded; all 531 listed ids
-  have the shape. Unit tests in `test_transfers_wrapper.py`; a gated
+  have the shape. Unit tests in `test_transfers_wrapper.py`; the gated
   live case in `test_transfer_live.py` (an unknown id and a malformed
-  one), not yet run. The fake federation's transfer ids take the real
-  shape. No surface change: ST4 and ST4i in `smoke-final-1` (design/16,
-  "Smoke re-run after the last accommodations"). NOT VERIFIED until a
-  trial draws it.
+  one) passed on 2026-12-16 at `6419e5a`, before the blank and path
+  refusals. The fake federation's transfer ids take the real shape. No
+  surface change: ST4 and ST4i in `smoke-final-1` (design/16, "Smoke
+  re-run after the last accommodations"). NOT VERIFIED until a trial
+  draws it.
 
 ---
 
