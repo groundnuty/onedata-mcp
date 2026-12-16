@@ -1,6 +1,6 @@
 # Gemma backfill
 
-Status: four of the five runs done and classified (2026-12-16): `gemma-backfill-qos`, `-sfr`, `-files` and `-stable`, 229 of 232 after classification ("Results: the first four runs", below); the readiness scenarios pending (`rd3-k8-gemma` and `gemma-backfill-readiness`, "Note (2026-12-17)"). The plan follows as written. The operator added Gemma 4 31B (config `gemma`, space `omcp-gemma`) to the standing panel, to run in every validation run from now on, and asked for a backfill of the earlier scenarios for completeness. design/10 ("The standing panel", "Gemma, the seventh config") gives the config in full and how the served model was checked.
+Status: four of the five runs done and classified (2026-12-16): `gemma-backfill-qos`, `-sfr`, `-files` and `-stable`, 229 of 232 after classification ("Results: the first four runs", below); the readiness scenarios pending (`rd3-k8-gemma` and `gemma-backfill-readiness`, "Note (2026-12-16)"). The plan follows as written. The operator added Gemma 4 31B (config `gemma`, space `omcp-gemma`) to the standing panel, to run in every validation run from now on, and asked for a backfill of the earlier scenarios for completeness. design/10 ("The standing panel", "Gemma, the seventh config") gives the config in full and how the served model was checked.
 
 ## What the backfill is, and is not
 
@@ -75,7 +75,7 @@ From a checkout at the backfill's commit, with the panel config `make valfed-up`
 
 A run that stops is continued with the same line plus `K2VAL_RESUME=1`. Each run writes its report to `research/k2val-<run id>.md`.
 
-## Note (2026-12-17): the backfill spans two commits
+## Note (2026-12-16): the backfill spans two commits
 
 The backfill does not run at one commit, as "What the backfill is, and is not" and "Commands" assume. The record of each run names its commit.
 
