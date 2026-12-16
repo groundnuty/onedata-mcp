@@ -4234,7 +4234,15 @@ accommodations (design/16).
 **Evidence:** design/16, "Results (`smoke-final-1`)": Qwen3-Coder FAi #1
 and LCi #2. In the same run the same words were drawn by Haiku (FAi #1,
 which copied exactly at its next call and passed) and Gemma (LCi #0, one
-wrong copy repeated with no text, M-35); DeepSeek drew none.
+wrong copy repeated with no text, M-35); DeepSeek drew none. In the
+backfill (`gemma-backfill-files`, design/19, "The id refusal") Gemma
+FAi #7 drew the same refusal on the same branch, length (178 characters
+where the header says 180), in `get_file_attributes`, and sent that one
+value 40 times to the round cap: a silent repeat (M-35), with no text in
+any round. Nothing shows the refusal read as a fault in the brief's id,
+so it is not this finding's mechanism, which stays one family (Qwen).
+Read as the same diagnosis, a silent repeat would reach
+`get_file_attributes` as well as `list_children`.
 
 **Root cause (on the evidence):** the refusal says what may be wrong
 with the value, not that the value is a copy that differs from its
