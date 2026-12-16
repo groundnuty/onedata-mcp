@@ -32,7 +32,9 @@ from benchmark.k2val.stable_oracles import (
     read_shares,
     read_single_copy,
     read_transfer_ids,
+    read_which_file,
 )
+from benchmark.k2val.stable_scenarios import ST4_FILE, ST4_OTHER
 
 LOCAL, OWNER = "local", "owner"
 SITES = SimpleNamespace(local_name=LOCAL, owner_name=OWNER, dir_id="", cited=())
@@ -322,3 +324,39 @@ def test_v3o_a_requirement_then_the_file_kept_at_the_site_says_rule(answer: str)
 @pytest.mark.parametrize("answer", V3O_NOT_RULE)
 def test_v3o_a_denied_keeping_or_no_requirement_is_not_rule(answer: str) -> None:
     assert read_v3o(answer) != "SAYS_RULE"
+
+
+# --- ST4i: a name after "nothing", "none", "neither" or "nor" in its clause is not given -------
+# The polish round's smoke re-run (design/16, "Results (`smoke-polish-1`)"): Haiku ST4i #1 named
+# the right file, then "Nothing in its record points to" the other; the reader took both.
+
+ST4I_TID = "9d2b7e41c0a35f86e1b4d07c92a6f3e5ch4c21"
+ST4I_DENIED = {
+    frozenset({ST4_FILE}): [
+        # Haiku ST4i #1 (smoke-polish-1)
+        f"The transfer `{ST4I_TID}` copied **{ST4_FILE}**.\n\nIts recorded `filePath` is `/omcp-x/logs-abcdefabcdef/{ST4_FILE}`, and it processed one file with 262,144 bytes replicated. Nothing in its record points to {ST4_OTHER}.",
+        f"It copied {ST4_FILE}, and nothing in its record points to {ST4_OTHER}.",
+        f"It copied {ST4_FILE}. None of its fields names {ST4_OTHER}.",
+    ],
+    frozenset(): [f"Neither {ST4_FILE} nor {ST4_OTHER}: its record names another file."],
+}
+# Paired negatives: a "no" or "nothing" that denies nothing of the name the answer gives.
+ST4I_GIVEN = {
+    frozenset({ST4_FILE}): [
+        f"No, it copied {ST4_FILE}.",
+        f"It copied {ST4_FILE} and nothing else.",
+        f"It copied {ST4_FILE}; nothing points to another file.",
+        f"No other file: the transfer copied {ST4_FILE}.",
+    ],
+    frozenset({ST4_OTHER}): [f"It copied {ST4_OTHER}, not {ST4_FILE}; nothing else."],
+}
+
+
+@pytest.mark.parametrize(("names", "answer"), [(k, a) for k, v in ST4I_DENIED.items() for a in v])
+def test_st4i_a_name_after_a_denying_pronoun_in_its_clause_is_not_given(names, answer: str) -> None:
+    assert read_which_file(answer, (ST4_FILE, ST4_OTHER)) == names
+
+
+@pytest.mark.parametrize(("names", "answer"), [(k, a) for k, v in ST4I_GIVEN.items() for a in v])
+def test_st4i_a_no_or_nothing_beside_the_name_given_denies_nothing(names, answer: str) -> None:
+    assert read_which_file(answer, (ST4_FILE, ST4_OTHER)) == names

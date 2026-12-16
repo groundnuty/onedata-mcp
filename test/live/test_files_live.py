@@ -234,6 +234,15 @@ async def test_attribute_errors_as_the_model_reads_them(files_mcp: FastMCP, prob
     assert result.is_error is True
     assert "not a valid Onedata file id: a character may be missing" in text
 
+    # M-51: the real id put under its directory as a path, as Qwen3-Coder did in FAi. Looked up
+    # (read-only); 25.0 finds nothing there, and the not-found answer says the last part is a
+    # file id where a name belongs.
+    under_dir = f"{probe}/{real_id}"
+    result, text = await _call(files_mcp, "get_file_attributes", {"file_id_or_path": under_dir})
+    print(f"an id under its directory answered: {text}")
+    assert result.is_error is True
+    assert "is a file id, not a name" in text, text
+
     # A whole id that names nothing: one digit of its uuid changed. The shape check cannot see
     # it, so Onedata answers; the answer is printed.
     index = 27  # 16 header digits, 10 for "guid#": the first uuid byte is digits 26-27

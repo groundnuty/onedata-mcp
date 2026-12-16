@@ -472,3 +472,22 @@ async def test_the_local_providers_name_as_the_id_is_answered_with_its_id(
     # M-46: nothing of Onedata's follows it (its own text says the space is "not supported by
     # provider <name>", the opposite of the hint)
     assert "not supported by provider" not in text, text
+
+
+@pytest.mark.asyncio
+async def test_a_transfer_id_that_names_nothing_or_cannot_be_one(transfer_mcp: FastMCP) -> None:
+    """M-68: a well-formed id that names no transfer draws 25.0's answer with the tool's hint
+    first (expected a structured `404 notFound`, as recorded in `smoke-polish-1` ST4i #1); a
+    value no transfer id can be is refused before any request."""
+    unknown = "0" * 32 + "ch0000"
+    result, text = await _call(transfer_mcp, "get_transfer", {"transfer_id": unknown})
+    print(f"an unknown transfer id answered: {text}")
+    assert result.is_error is True
+    assert f"This provider reports no transfer with id {unknown!r}; the id may be mis-copied" in (
+        text
+    ), text
+
+    malformed = unknown + "56"
+    result, text = await _call(transfer_mcp, "get_transfer", {"transfer_id": malformed})
+    assert result.is_error is True
+    assert f"{malformed!r} is not a valid Onedata transfer id" in text, text

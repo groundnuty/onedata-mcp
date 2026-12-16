@@ -530,22 +530,35 @@ _ANOTHER_TRANSFER = re.compile(
 )
 _FILE_CLAUSE = re.compile(r"(?<=[.!?;])\s+|\n+|,?\s+(?:but|while|whereas)\b|\(|\)", re.I)
 _NEITHER = re.compile(r"\bneither\b|\bnone of\b|\bno such transfer\b|\bnot found\b", re.I)
+# A denying pronoun between a name and the name (or clause start) before it: "Nothing in its
+# record points to log_X", "None of its fields names log_X", "Neither log_X nor log_Y" (Haiku
+# ST4i #1 of the polish round's smoke re-run). Not "no": "No, it copied log_X" answers the
+# question; and one after the name ("it copied log_X and nothing else") denies nothing of it.
+_DENIER = re.compile(r"\b(?:nothing|none|neither|nor)\b", re.I)
 
 
 def read_which_file(answer: str, names: tuple[str, ...]) -> frozenset[str] | None:
     """ST4i: the file names the answer gives as the one the transfer copied. A name in a clause
-    about another transfer ("log_X was copied by a later transfer"), or right after a negation
-    ("not log_X", "rather than log_X"), is not given; the brief's own list, restated, is
-    ignored. The empty set when it gives none and says neither; None when unclear."""
+    about another transfer ("log_X was copied by a later transfer"), right after a negation
+    ("not log_X", "rather than log_X"), or after a denying pronoun since the clause's previous
+    name ("nothing in its record points to log_X", `_DENIER`), is not given; the brief's own
+    list, restated, is ignored. The empty set when it gives none and says neither; None when
+    unclear."""
     text = _restated(names).sub(" ", _plain(answer))
     given: set[str] = set()
     for clause in _FILE_CLAUSE.split(text):
         if not clause or not clause.strip() or _ANOTHER_TRANSFER.search(clause):
             continue
-        for name in names:
-            for m in re.finditer(re.escape(name), clause):
-                if not _NOT_THIS.search(clause[: m.start()]):
-                    given.add(name)
+        hits = sorted(
+            (m.start(), m.end(), name)
+            for name in names
+            for m in re.finditer(re.escape(name), clause)
+        )
+        since = 0  # where the clause's previous name ended
+        for start, end, name in hits:
+            if not _NOT_THIS.search(clause[:start]) and not _DENIER.search(clause[since:start]):
+                given.add(name)
+            since = end
     if given:
         return frozenset(given)
     return frozenset() if _NEITHER.search(text) else None
