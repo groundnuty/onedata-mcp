@@ -413,7 +413,8 @@ async def test_without_report_nothing_is_read_and_the_old_note_stands(
 @pytest.mark.parametrize(
     ("file_arg", "target", "message"),
     [
-        (FILE_ID[:-6], TARGET, "is not a valid Onedata file id: a character"),  # the id guard
+        # the id guard: six digits short, its header whole, so the length is stated (M-69)
+        (FILE_ID[:-6], TARGET, "characters, but its own header says this file id has"),
         ("k2val/logs/x.dat", TARGET, "Paths must start with '/'"),
         (FILE_ID, "site-a", "Pass its id"),  # the name refusal (M-46)
         (FILE_ID, "site-z", "none of them has that name"),
