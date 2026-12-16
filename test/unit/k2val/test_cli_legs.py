@@ -447,6 +447,87 @@ def test_agy_tool_steps_separate_mcp_calls_from_builtin_tools() -> None:
     assert (run.tokens_in, run.tokens_out) == (500, 50)  # output + thinking tokens
 
 
+# The tool steps as agy 1.5.12 wrote them in the readiness panel's stored wave-2 traces (field
+# names only; the values here are synthetic): `step_type` "tool", `tool_name`, and `tool_info`
+# with `parameters` (agy's own keys), `output` once DONE, `error` {type, message} on ERROR. The
+# parser read none of it, so every built-in call was recorded with empty arguments (#18).
+
+
+def _tool_step(index: int, state: str, name: str, parameters: dict, **info) -> dict:
+    return _step(
+        index,
+        "tool",
+        state,
+        tool_name=name,
+        tool_info={"name": name, "parameters": parameters, **info},
+    )
+
+
+MCP_PARAMETERS = {
+    "Arguments": {"file_id_or_path": "/space-x/logs/a.dat"},
+    "ServerName": "onedata",
+    "ToolName": "get_file_distribution",
+}
+READ_PARAMETERS = {"Path": "/work/notes.txt", "StartLine": 1, "EndLine": 9}
+ENSURE_PARAMETERS = {**MCP_PARAMETERS, "ToolName": "ensure_readiness"}
+AGY_RUN_AS_STORED = [
+    AGY_SMOKE[0],
+    AGY_SMOKE[1],
+    _tool_step(1, "ACTIVE", "run_command", {"CommandLine": "ls -la /work"}),
+    _tool_step(1, "DONE", "run_command", {"CommandLine": "ls -la /work"}, output="total 0"),
+    _tool_step(2, "ACTIVE", "call_mcp_tool", MCP_PARAMETERS),
+    _tool_step(2, "DONE", "call_mcp_tool", MCP_PARAMETERS, output='{"type": "REG"}'),
+    _tool_step(3, "ACTIVE", "read_file", READ_PARAMETERS),
+    _tool_step(3, "DONE", "read_file", READ_PARAMETERS, output="line one"),
+    _tool_step(4, "ACTIVE", "call_mcp_tool", ENSURE_PARAMETERS),
+    _tool_step(
+        4,
+        "ERROR",
+        "call_mcp_tool",
+        ENSURE_PARAMETERS,
+        error={"type": "TOOL_ERROR", "message": "MCP tool call timed out after 3m0s"},
+    ),
+    _step(5, "agent_response", "DONE", text_delta="Done."),
+    {"event": "result", "result": {"status": "SUCCESS", "response": "Done.", "usage": {}}},
+]
+
+
+def test_agy_tool_steps_as_stored_carry_their_arguments_output_and_error() -> None:
+    run = parse_agy_events(jsonl(AGY_RUN_AS_STORED), KNOWN)
+
+    assert [(e.source, e.tool, e.ok) for e in run.events] == [
+        ("builtin", "run_command", True),
+        ("mcp", "get_file_distribution", True),
+        ("builtin", "read_file", True),
+        ("mcp", "ensure_readiness", False),
+    ]
+    shell, mcp, read, failed = run.events
+    # built-in calls: agy's own parameters, as it gave them
+    assert shell.arguments == {"CommandLine": "ls -la /work"} and shell.result == "total 0"
+    assert read.arguments == READ_PARAMETERS and read.result == "line one"
+    # an MCP call through call_mcp_tool: the MCP tool's name and its own arguments
+    assert mcp.arguments == {"file_id_or_path": "/space-x/logs/a.dat"}
+    assert mcp.result == '{"type": "REG"}'
+    assert failed.error == "MCP tool call timed out after 3m0s"
+    assert run.final_answer == "Done."
+
+
+def test_an_agy_mcp_call_to_a_tool_it_does_not_know_is_still_an_mcp_call() -> None:
+    """call_mcp_tool always goes to an MCP server, and the server records the call."""
+    steps = [_tool_step(1, "DONE", "call_mcp_tool", {**MCP_PARAMETERS, "ToolName": "other"})]
+    (event,) = parse_agy_events(jsonl(steps), KNOWN).events
+    assert (event.source, event.tool) == ("mcp", "other")
+
+
+def test_agy_arguments_given_only_by_a_later_update_are_kept() -> None:
+    steps = [
+        _step(1, "tool", "ACTIVE", tool_name="run_command"),
+        _tool_step(1, "DONE", "run_command", {"CommandLine": "pwd"}, output="/work"),
+    ]
+    (event,) = parse_agy_events(jsonl(steps), KNOWN).events
+    assert event.arguments == {"CommandLine": "pwd"} and event.result == "/work"
+
+
 def test_agy_failure_result() -> None:
     bad = {"event": "result", "result": {"status": "FAILED", "error": {"message": "quota"}}}
     run = parse_agy_events(jsonl([bad]), KNOWN)

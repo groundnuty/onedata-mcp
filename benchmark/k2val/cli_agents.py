@@ -16,11 +16,12 @@ What is pinned and what is not:
   copies that file, written by the adapter, into the fresh home (`--home-file`);
 - checked against real jailed runs (a one-word prompt, no MCP server): the codex `--json`
   and agy `stream-json` envelopes of a plain answer; see design/08;
-- NOT yet seen in a real run: the tool-call events (codex `mcp_tool_call` /
-  `command_execution` items, agy tool events); their payload fields are UNVERIFIED. The MCP
-  calls do not depend on either parser: the loopback server records every call itself, and
-  that record is the trace's MCP half. The parsers supply the final answer, the token counts,
-  and the CLI's built-in tool calls.
+- agy's tool steps were seen in the readiness panel's wave 2 (stored traces, agy 1.5.12):
+  `step_type` "tool", `tool_name`, and `tool_info` {name, parameters, output, error}; codex's
+  tool-call events (`mcp_tool_call` / `command_execution` items) are NOT yet seen in a real run,
+  and their payload fields are UNVERIFIED. The MCP calls do not depend on either parser: the
+  loopback server records every call itself, and that record is the trace's MCP half. The
+  parsers supply the final answer, the token counts, and the CLI's built-in tool calls.
 """
 
 from __future__ import annotations
@@ -193,16 +194,59 @@ def _is_mcp_tool_name(name: str, known: frozenset[str]) -> bool:
     )
 
 
+def _agy_tool_info(step: dict) -> dict:
+    """The `tool_info` of an agy tool step: `{name, parameters, output?, error?}`, as the
+    stored wave-2 traces show it (agy 1.5.12); empty when the step has none."""
+    info = step.get("tool_info")
+    return info if isinstance(info, dict) else {}
+
+
+def _agy_tool_arguments(step: dict) -> dict | None:
+    """The arguments of an agy tool step, None when the step carries none.
+
+    agy gives them in `tool_info.parameters`, keyed as agy names them (`CommandLine` for
+    `run_command`, `Path`, `StartLine`, `EndLine` for `read_file`; for `call_mcp_tool`,
+    `ServerName`, `ToolName` and `Arguments`, the MCP tool's own). Before this was read, every
+    built-in call was recorded with empty arguments (#18). A top-level `arguments`, `args` or
+    `input`, which no real trace has shown, is still read."""
+    params = _agy_tool_info(step).get("parameters")
+    if params is None:
+        params = step.get("arguments", step.get("args", step.get("input")))
+    if params is None:
+        return None
+    return params if isinstance(params, dict) else {"value": params}
+
+
 def _agy_tool_event(step: dict, known_tools: frozenset[str]) -> CliEvent:
-    """A tool step of agy's stream (UNVERIFIED: no real tool call seen yet). The tool name is
-    read from `tool_name`/`name`/`tool`, else the step type; `call_mcp_tool` is agy's route to an
-    MCP server, with the MCP tool's own name in its arguments when given."""
-    name = step.get("tool_name") or step.get("name") or step.get("tool") or step["step_type"]
-    raw_args = step.get("arguments", step.get("args", step.get("input", {})))
-    args = raw_args if isinstance(raw_args, dict) else {"value": raw_args}
+    """A tool step of agy's stream (`step_type` "tool" in the stored wave-2 traces). The tool name
+    is read from `tool_name`, `tool_info.name`, `name` or `tool`, else the step type. agy reaches
+    an MCP server through its built-in `call_mcp_tool`, whose parameters name the MCP tool
+    (`ToolName`) and carry its arguments (`Arguments`): the event is that MCP tool's, with those
+    arguments, and is an MCP call whatever the name (the server records it as well). Any other
+    step is a built-in call, with its parameters as the arguments."""
+    name = (
+        step.get("tool_name")
+        or _agy_tool_info(step).get("name")
+        or step.get("name")
+        or step.get("tool")
+        or step["step_type"]
+    )
+    args = _agy_tool_arguments(step) or {}
     if name == AGY_MCP_CALL_TOOL:
-        name = args.get("tool_name") or args.get("name") or name
+        inner = args.get("Arguments", args.get("arguments"))
+        name = args.get("ToolName") or args.get("tool_name") or args.get("name") or name
+        if isinstance(inner, dict):
+            args = inner
+        return CliEvent("mcp", name, args)
     return CliEvent("mcp" if _is_mcp_tool_name(name, known_tools) else "builtin", name, args)
+
+
+def _agy_error_text(error: object) -> str | None:
+    """A tool step's error as text: `tool_info.error` is `{type, message}` in the stored traces."""
+    if isinstance(error, dict):
+        message = error.get("message")
+        return message if isinstance(message, str) and message else json.dumps(error)
+    return error if isinstance(error, str) and error else None
 
 
 def parse_agy_events(lines: Iterable[str], known_tools: frozenset[str]) -> ParsedRun:
@@ -218,7 +262,9 @@ def parse_agy_events(lines: Iterable[str], known_tools: frozenset[str]) -> Parse
 
     The final answer is `result.response` (else the last `agent_response` text); the tokens
     are `result.usage` (output = output + thinking tokens). Steps of any other type are read as
-    tool calls: that part is UNVERIFIED (see `_agy_tool_event`)."""
+    tool calls. The stored wave-2 traces show them as `step_type` "tool" with `tool_name` and
+    `tool_info` {name, parameters, output (when DONE), error {type, message} (when ERROR)}; the
+    arguments, output and error are read from there (`_agy_tool_event`)."""
     run = ParsedRun()
     texts: dict[int, list[str]] = {}
     tools: dict[int, CliEvent] = {}
@@ -238,13 +284,25 @@ def parse_agy_events(lines: Iterable[str], known_tools: frozenset[str]) -> Parse
                     tools[index] = _agy_tool_event(body, known_tools)
                     run.events.append(tools[index])
                 event = tools[index]
+                if not event.arguments and (later := _agy_tool_event(body, known_tools)).arguments:
+                    event.arguments = later.arguments  # the first update carried none
+                info = _agy_tool_info(body)
                 state = str(body.get("state", "")).upper()
-                if "output" in body or "result" in body:
-                    out = body.get("output", body.get("result"))
-                    event.result = out if isinstance(out, str) or out is None else json.dumps(out)
+                for holder in (info, body):  # `tool_info.output` in the stored traces
+                    if "output" in holder or "result" in holder:
+                        out = holder.get("output", holder.get("result"))
+                        event.result = (
+                            out if isinstance(out, str) or out is None else json.dumps(out)
+                        )
+                        break
                 if state in ("ERROR", "FAILED", "CANCELLED"):
                     event.ok = False
-                    event.error = body.get("error") or event.result or state.lower()
+                    event.error = (
+                        _agy_error_text(info.get("error"))
+                        or _agy_error_text(body.get("error"))
+                        or event.result
+                        or state.lower()
+                    )
         elif kind == "result":
             response = body.get("response")
             usage = body.get("usage") or {}

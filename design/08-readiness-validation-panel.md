@@ -244,8 +244,14 @@ out: the trace's MCP half is the server's own record, and the CLI's events come 
   agy reaches MCP servers through its built-in `call_mcp_tool`. The old parser read Gemini-CLI-style `type` events and
   found neither the answer nor the tokens. It now reads `result.response`, or else the last `agent_response` text, and
   `result.usage`, with output counted as output plus thinking tokens.
-- Not seen yet: tool-call events. codex `mcp_tool_call`/`command_execution` items and agy tool steps remain
-  UNVERIFIED. The MCP half of every trace is the server's own record, so those parsers only add the built-in calls.
+- Not seen yet: codex's tool-call events (`mcp_tool_call`/`command_execution` items) remain UNVERIFIED. The MCP
+  half of every trace is the server's own record, so those parsers only add the built-in calls.
+- agy's tool steps, seen in the stored wave-2 traces: `step_update` {step_type `tool`, tool_name, state, tool_info
+  {name, parameters, output (DONE), error {type, message} (ERROR)}}; `call_mcp_tool`'s parameters are {ServerName,
+  ToolName, Arguments}. The parser read only top-level fields, so every built-in call was recorded with empty
+  arguments and no output (#18). It now reads `tool_info` (the polish round, 2026-12-15): parsing the 7 stored
+  wave-2 trials again gives all 39 built-in calls their arguments and output, and the 33 MCP calls the server's own
+  names and arguments, in the server's count.
 
 **Residual risks.**
 - The jail sends the vendor everything the CLI sees, by design: the prompts, the tool definitions and the MCP answers.

@@ -1052,7 +1052,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
   - #1: the upstream candidates behind the preview flag, never measured (C-62).
   - #16: the PPAM sweep on two more models; its harness fixes are on a branch and its results were never posted (C-80; Study A's report in C-15).
   - #17: `get_transfer`'s status; its note is made (PR #60) and not yet tested against the misreading (C-30).
-  - #18: items the sources do not show done: the resolver's Onezone details (C-2), the arguments of the Antigravity CLI's built-in tools in the trace parser, and a timing-sensitive runner test. Done since it was filed: the extent example and the 150 s cap (PR #53), the parser fixes (PR #25), JSON-text lists accepted (PR #35), and the merges of the readiness and panel branches (PR #20 to #22).
+  - #18: items the sources do not show done: the resolver's Onezone details (C-2), and a timing-sensitive runner test. Done in the polish round (2026-12-15): the arguments of the Antigravity CLI's built-in tools in the trace parser (design/08). Done since it was filed: the extent example and the 150 s cap (PR #53), the parser fixes (PR #25), JSON-text lists accepted (PR #35), and the merges of the readiness and panel branches (PR #20 to #22).
   - #33: one path resolver with the precise hints for every tool (C-14): Fixed (this PR); `smoke-resolver-1` done (design/16), no failure from a changed hint; the hints stay NOT VERIFIED.
   - #42: site-like provider names in the validation federation, before the next full panel run (C-33).
   - #44: three per-tool id guards still to fold into the shared helper; the readiness paths moved to it in PR #53 (C-8).
