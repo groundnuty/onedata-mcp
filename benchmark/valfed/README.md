@@ -37,7 +37,8 @@ federation that is up, in place, by `make valfed-up`. No rebuild and no separate
 is the same pinned commit, and nothing that exists is changed.
 
 **Status: not yet run.** The steps follow the code: `valfed.py` and, read at the pinned commit,
-the core's `deploy/compose-federation` (`federation.py`'s `up` and `bring_up`, `fedboot.py`).
+the core's `deploy/compose-federation` (`federation.py`'s `up`, `bring_up` and `prepare`,
+`fedboot.py`, `fedcompose.py`, `feddocker.py`'s `require_own`, `fedidentity.py`).
 
 ### Why `up` converges
 
@@ -52,8 +53,10 @@ missing:
 - no baseline file is written: `facts.json` exists, and the space is `baseline = false` anyway.
   The core's guard against a space turned `baseline = false` after it got files passes, since
   `facts.json` does not list the new space;
-- no container is re-created. The Compose file depends on the spaces only through imported
-  spaces, and this layout has none. With no `platform_template`, there is no link check;
+- no container is re-created. The Compose model (`fedcompose.py`) depends on the spaces only
+  through imported spaces' binds, and this layout has none; the services' panel configs name no
+  space. `require_own` checks only the root's label, and `prepare` leaves every result it finds.
+  With no `platform_template` there is no link check and no render identity;
 - `facts.json` is written again, with the new space.
 
 Then `valfed.py` keeps both tokens. A user's named access token sees every space the user is a

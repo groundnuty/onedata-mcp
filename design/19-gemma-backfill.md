@@ -1,16 +1,25 @@
 # Gemma backfill
 
-Status: plan, not run (2026-12-16). The operator added Gemma 4 31B (config `gemma`, space `omcp-gemma`) to the standing panel, to run in every validation run from now on, and asked for a backfill of the earlier scenarios for completeness. design/10 ("The standing panel", "Gemma, the seventh config") gives the config, its sampling and how the served model was checked.
+Status: plan, not run (2026-12-16). The operator added Gemma 4 31B (config `gemma`, space `omcp-gemma`) to the standing panel, to run in every validation run from now on, and asked for a backfill of the earlier scenarios for completeness. design/10 ("The standing panel", "Gemma, the seventh config") gives the config in full and how the served model was checked.
 
 ## What the backfill is, and is not
 
 - It runs Gemma alone on every scenario that a gate-4 run or a smoke run has used, at **K=8 for every scenario**, the smoke-only ones included (operator, 2026-12-16). This matches the PPAM benchmark's K=8 for the same model.
 - **It is evidence on the code as it is at the backfill's commit.** Every earlier run had six configs and ran at earlier commits. Since then the tools' descriptions, results and hints, and the panel's readers, have changed, and other branches are changing them now. So Gemma's results are not a seventh column of the earlier records, and no pass rate is compared across them. Each run's record names its commit and the offered surface hashes it saw. The runner refuses a trial whose offered set does not hash to the value `surfaces.py` records at that commit.
-- **It has no control trial,** so on its own it is not a gate-4 run of any tool. Every non-pass is classified as in gate 4 (design/10, "Gates for promotion", 4). A tool-attributable diagnosis goes to `research/empirical-mcp-server-findings.md` as usual. Gemma is a family of its own, so it can make the second family for an earlier single-family diagnosis. Whether such a finding reopens a stable tool, or blocks one under review, is the operator's call.
+- **It has no control trial,** so on its own it is not a gate-4 run of any tool. Every non-pass is classified as in gate 4 (design/10, "Gates for promotion", 4). A tool-attributable diagnosis goes to `research/empirical-mcp-server-findings.md` as usual. What such a finding means for a stable tool, or for one under review, is the operator's call.
+
+## The model and its sampling
+
+This is PPAM's Gemma leg with only the server changed (design/10, "Gemma, the seventh config"):
+
+- **What `gemma` sends:** `google/gemma-4-31B` on LLM Lab, temperature 1.0, top_p 0.95, top_k 64 (in `extra_body`) and `max_tokens` 4096. Thinking is off, as in PPAM.
+- **What PPAM's request carried:** temperature 1.0 and `max_tokens` 4096, nothing else (`benchmark/panel.py`, the local vLLM leg). The request side matches it exactly.
+- **What PPAM's server supplied:** top_p and top_k, inferred, not recorded. No `vllm serve` line of PPAM's was kept; vLLM's default (`--generation-config auto`) takes them from the model's `generation_config.json`, top_p 0.95 and top_k 64. Pinning them, rather than leaving them to LLM Lab's server, was this change's choice; they are also Google's recommended values.
+- **The model:** by its behaviour, the instruction-tuned one, as PPAM's `gemma-4-31b-it`. LLM Lab's metadata does not name the checkpoint.
 
 ## Inventory
 
-Every scenario id the panel defines (`benchmark/k2val/scenarios.py`'s `SCENARIOS`, 43 ids), against the scenarios of every run in the evidence store (`$VALFED_HOME/evidence/k2val/*/run.json`, read 2026-12-16; the `superseded-*` directories left out). The store lacks `rmqos-k8`, whose raw artefacts were lost; design/11 records its command and scenarios.
+Every scenario id the panel defines (`benchmark/k2val/scenarios.py`'s `SCENARIOS`, 43 ids), against the scenarios of every run in the evidence store (`$VALFED_HOME/evidence/k2val/*/run.json`, read 2026-12-16; the `superseded-*` directories left out). `rmqos-k8` is not in the store; design/11 records its command and scenarios.
 
 | Group | Scenarios | Gate-4 runs (K=8) | Smoke runs |
 |---|---|---|---|
@@ -68,8 +77,8 @@ A run that stops is continued with the same line plus `K2VAL_RESUME=1`. Each run
 
 ## Reading the results
 
-- Every non-pass is classified as in gate 4. Two Gemma-specific cases to look for first (design/10, "Gemma, the seventh config"):
-  - an answer that is a tool call the server did not parse (`<|tool_call>…<tool_call|>`): a deployment artefact;
-  - thought-channel markup (`<|channel>`) left in an answer: the same class.
+- Every non-pass is classified as in gate 4. Two Gemma-specific cases to look for first (design/10, "Gemma, the seventh config"; how to classify them is a proposal for the operator):
+  - an answer that is a tool call the server did not parse (`<|tool_call>…<tool_call|>`);
+  - thought-channel markup (`<|channel>`) left in an answer.
 - `max_tokens` is 4096, PPAM's. A finish `length` is NO_RESULT. If it shows on a scenario where the other configs ran at the panel's default 16000, the record says so; the cap is the operator's to change.
 - The record names the backfill's commit, each run's surface hashes, and LLM Lab's serving fingerprint (`serving_fingerprint` in each trial).
