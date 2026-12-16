@@ -460,9 +460,52 @@ async def test_a_replication_still_running_says_its_copy_is_in_progress(
     note = answer["note"]
     assert note.startswith(f"This transfer reads {status}, not completed:")
     assert (
-        "the copy to the destination provider (replicatingProviderId) is still in progress" in note
+        "the copy to the destination provider (replicatingProviderId) has not completed yet" in note
     )
-    assert "blocks of the file show when it is complete: they then cover all of it" in note
+    assert "blocks of the file show when the copy is complete: they then cover all of it" in note
+
+
+# The external review of the polish round (finding 1): the note fired on the overall status alone,
+# so a migration whose copy had completed while its eviction was still queued (transferStatus
+# scheduled or enqueued, replicationStatus completed) was told its copy had not completed. The
+# note now needs the replication phase too: absent, or one of the swagger's values before its end
+# (scheduled, enqueued, active).
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("overall", ["scheduled", "enqueued", "replicating"])
+@pytest.mark.parametrize("phase", ["completed", "failed", "cancelled", "aborting"])
+async def test_no_running_note_when_the_copy_phase_has_ended(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, overall: str, phase: str
+) -> None:
+    body = _transfer(type="migration", transferStatus=overall, replicationStatus=phase)
+
+    answer = await _get_transfer(transfers_mcp, httpx_mock, body)
+
+    assert answer == body  # no note that would contradict the phase's own status
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("phase", ["scheduled", "enqueued", "active", None])
+async def test_the_running_note_needs_the_copy_phase_before_its_end_or_unsaid(
+    transfers_mcp: FastMCP, httpx_mock: HTTPXMock, phase: str | None
+) -> None:
+    body = _transfer(type="migration", transferStatus="enqueued")
+    if phase is not None:
+        body["replicationStatus"] = phase
+
+    answer = await _get_transfer(transfers_mcp, httpx_mock, body)
+
+    assert answer["note"] == IN_PROGRESS_NOTE.format(status="enqueued")
+
+
+def test_the_running_note_claims_only_that_the_copy_has_not_completed() -> None:
+    """Review, finding 1: "is still in progress" over-claimed for a copy not started yet
+    (scheduled, enqueued), and "when it is complete" could be read as the whole migration."""
+    for template in (IN_PROGRESS_NOTE, IN_PROGRESS_NOTE_GENERIC):
+        note = template.format(status="scheduled")
+        assert "has not completed yet" in note and "in progress" not in note
+        assert "show when the copy is complete" in note
 
 
 @pytest.mark.asyncio
@@ -498,7 +541,7 @@ async def test_a_running_note_without_a_destination_id_names_no_field(
 
     assert answer["note"] == IN_PROGRESS_NOTE_GENERIC.format(status="replicating")
     assert "replicatingProviderId" not in answer["note"]
-    assert "the destination provider is still in progress" in answer["note"]
+    assert "the destination provider has not completed yet" in answer["note"]
 
 
 @pytest.mark.asyncio

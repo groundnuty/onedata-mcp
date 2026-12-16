@@ -172,21 +172,32 @@ COMPLETED_NOTE_GENERIC = (
 # at the destination (they may be already, from an earlier copy). The swagger's
 # `replicatingProviderId` is the provider "to which data was copied, ensuring that the provider
 # has a complete replica at the end of the process", so its blocks cover the file once done.
+#
+# Reworded after the polish round's external review (finding 1): "is still in progress" claimed a
+# copy under way where a scheduled or enqueued one has not started, so it says the copy "has not
+# completed yet"; and "when it is complete" could be read as the whole of a migration, so it says
+# "when the copy is complete".
 IN_PROGRESS_NOTE = (
     "This transfer reads {status}, not completed: the copy to the destination provider "
-    "(replicatingProviderId) is still in progress. That provider's blocks of the file show when "
-    "it is complete: they then cover all of it (for a directory, those of each file in it)."
+    "(replicatingProviderId) has not completed yet. That provider's blocks of the file show when "
+    "the copy is complete: they then cover all of it (for a directory, those of each file in it)."
 )
 IN_PROGRESS_NOTE_GENERIC = (
-    "This transfer reads {status}, not completed: the copy to the destination provider is still "
-    "in progress. That provider's blocks of the file show when it is complete: they then cover "
-    "all of it (for a directory, those of each file in it)."
+    "This transfer reads {status}, not completed: the copy to the destination provider has not "
+    "completed yet. That provider's blocks of the file show when the copy is complete: they then "
+    "cover all of it (for a directory, those of each file in it)."
 )
 # The overall statuses (25.0's swagger, `transferStatus`) before a replication's end: scheduled,
 # enqueued, then replicating. `evicting` (a migration past its copy), `aborting`, `cancelled`,
 # `failed` and `skipped` get no note: the status says what happened, and nothing about the data
 # at the destination follows from it.
 _IN_PROGRESS = ("scheduled", "enqueued", "replicating")
+# The replication phase (`replicationStatus`) as the swagger's enum has it before its end. The
+# overall status alone is not enough (the review, finding 1): a migration whose copy has
+# completed, failed or been cancelled while its eviction is still queued may read scheduled or
+# enqueued overall, and the note would then contradict the phase's own status in the same answer.
+# An answer that gives no phase gets the note on the overall status, as before.
+_COPY_NOT_ENDED = ("scheduled", "enqueued", "active")
 # 25.0's swagger names the overall status `transferStatus`; this module's docstring and older
 # records `transferState`. Only the overall status says the transfer is done: a migration's
 # `replicationStatus` reads completed while it still evicts, or after its eviction failed.
@@ -196,8 +207,9 @@ _OVERALL_STATUS = ("transferStatus", "transferState")
 def with_completion_note(body: Any) -> Any:
     """get_transfer's answer, with `note` when it had a replication phase and its overall status
     (`transferStatus`, else `transferState`) is completed (COMPLETED_NOTE) or still before the
-    end of the copy, scheduled, enqueued or replicating (IN_PROGRESS_NOTE, with the status); each
-    in its GENERIC form when the answer names no `replicatingProviderId`. An eviction, or a
+    end of the copy, scheduled, enqueued or replicating, with a replication phase that is unsaid
+    or not ended (`_COPY_NOT_ENDED`) (IN_PROGRESS_NOTE, with the status); each in its GENERIC
+    form when the answer names no `replicatingProviderId`. An eviction, or a
     transfer whose replication phase was skipped, copied nothing to a destination; an evicting,
     failed, cancelled or aborting transfer is neither (the review of 2026-12-15, decision 3).
     None of them gets a note. Anything else is returned as it is."""
@@ -209,7 +221,8 @@ def with_completion_note(body: Any) -> Any:
     named = bool(body.get("replicatingProviderId"))
     if overall == "completed":
         return {**body, "note": COMPLETED_NOTE if named else COMPLETED_NOTE_GENERIC}
-    if overall in _IN_PROGRESS:
+    phase = body.get("replicationStatus")
+    if overall in _IN_PROGRESS and (phase is None or phase in _COPY_NOT_ENDED):
         note = IN_PROGRESS_NOTE if named else IN_PROGRESS_NOTE_GENERIC
         return {**body, "note": note.format(status=overall)}
     return body

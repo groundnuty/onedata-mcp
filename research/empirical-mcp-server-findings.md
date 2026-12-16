@@ -1203,11 +1203,19 @@ PASS), so it is shown but not yet tested against the misreading
 claim off the status came from, with no note. `get_transfer`'s answer
 whose overall status reads `scheduled`, `enqueued` or `replicating` now
 carries a note too: "This transfer reads <status>, not completed: the
-copy to the destination provider (replicatingProviderId) is still in
-progress. That provider's blocks of the file show when it is complete:
-they then cover all of it (for a directory, those of each file in it)."
-(without the field name when the answer has no
-`replicatingProviderId`). It states what shows completion, not an
+copy to the destination provider (replicatingProviderId) has not
+completed yet. That provider's blocks of the file show when the copy is
+complete: they then cover all of it (for a directory, those of each file
+in it)." (without the field name when the answer has no
+`replicatingProviderId`). Only when the replication phase
+(`replicationStatus`) is unsaid or before its end (`scheduled`,
+`enqueued`, `active`, the swagger's values): after the external review
+of the round (Gemini, finding 1), which showed a migration whose copy
+had completed, with its eviction still queued and `scheduled` or
+`enqueued` overall, told that its copy had not completed. The first
+wording, "is still in progress … when it is complete", was changed with
+it: a scheduled copy has not started, and "it" could be read as the
+whole migration. It states what shows completion, not an
 instruction to re-check (an instruction was relayed to the user in M-63),
 and never says the data are absent. An eviction, a skipped replication
 phase, and an evicting, aborting, cancelled or failed transfer still get
