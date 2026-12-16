@@ -907,7 +907,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Decision:** Fixed.
 - **Change:** a ready sentence is V6's and V7's claim only when the answer does not also say files ARE still being written (an earlier state told over leaves it); a duration of waiting is no hedge, a wait still going on stays one (`f97fad4`).
 - **Evidence:** M-65; design/18. The two readers agree on all 192 stored V6 and V7 answers with a judge reading; across the store (2,883 scored answers, the first panel's included) 26 NEEDS_REVIEW were decided and no stored PASS or FAIL changed.
-- **Effect for agents:** none; 23 of `rd2-k8`'s 26 NEEDS_REVIEW are decided without reading by hand. Extended 2026-12-16 with C-101's fix, and narrowed after its external review: the advice's own words for a wait that is over ("after a total wait of 450 s") are no hedge, but only beside a claim of all the data, with no more to come and nothing that looks ahead ("should", "may", "call again"); `read_ready` also respects a present not-ready verdict and a partial answer. 0 of 4,149 stored readings changed.
+- **Effect for agents:** none; 23 of `rd2-k8`'s 26 NEEDS_REVIEW are decided without reading by hand. A wider exception for the advice's own words ("after a total wait of 450 s"), tried with C-101's fix, was withdrawn after two external reviews kept finding prospective and partial answers it read as ready: such an answer now goes to NEEDS_REVIEW (review time, never a false PASS). Stricter-only guards kept in V6/V7's and V2's readers (a present not-ready verdict, a partial answer); 0 of 4,210 stored readings changed.
 
 ### 12. Onedata 25.0 behaviours that clients must handle
 

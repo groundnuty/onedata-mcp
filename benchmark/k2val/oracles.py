@@ -194,50 +194,22 @@ _DONE_NEG = re.compile(
 )
 # How long the wait was, said beside a claim, is no hedge on it: "complete and readable at your
 # site (only ~6 s of waiting)", "as of the last check (after roughly 6 minutes of total waiting".
-# Since M-66's advice ("This call took 150 s"; "each call's waited_s adds to your total wait"),
-# also a wait said to be over: "after a total wait of 450 s", "after waiting 3 s in total". Not a
-# wait still going on ("still waiting for the transfer", "waiting for the writes", "I am waiting
-# 150 s for …"), nor one with more to come ("after waiting 150 s more", "… longer").
-_NOT_MORE = r"(?!\s+(?:more|longer)\b)"
-_DURATION = (
-    r"(?:about\s+|roughly\s+|around\s+|nearly\s+|over\s+|~\s*)?"
-    r"\b(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s*"
-    r"(?:s|secs?|seconds?|mins?|minutes?)\b" + _NOT_MORE
-)
+# A wait still going on ("still waiting for the transfer", "waiting for the writes") stays one.
+# Any other stated wait hedges, the advice's own words included ("after a total wait of 450 s",
+# "after waiting 3 s in total"): a wider exception was tried with M-66 and withdrawn, since
+# every narrowing of it left prospective or partial answers read as ready (two external
+# reviews). Such a right answer goes to NEEDS_REVIEW; a wrong one cannot pass.
 _WAITED = re.compile(
     r"~?\s*\b(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s*"
-    r"(?:s|secs?|seconds?|mins?|minutes?)\s+of\s+(?:total\s+)?wait(?:ing)?\b"
-    + _NOT_MORE
-    # a wait over: "after a total wait of 450 s", "after waiting 3 s in total" (never "I am
-    # waiting 150 s for …", a wait going on)
-    + r"|\b(?:after|following)\s+(?:a\s+|the\s+)?(?:total\s+)?wait\s+of\s+"
-    + _DURATION
-    + r"(?:\s+in\s+total)?"
-    r"|\b(?:after|following)\s+waiting\s+(?:for\s+)?" + _DURATION + r"(?:\s+in\s+total)?",
-    re.I,
-)
-# A sentence that looks ahead, supposes, or tells what to do keeps its "waiting" as a hedge,
-# whatever duration it gives ("should be complete … after waiting 5 minutes", "are only ready
-# after waiting 5 minutes", "call again after waiting 150 s for the files to be complete"); an
-# "only" that bounds the duration itself ("only ~6 s of waiting") does not.
-_LOOKS_AHEAD = re.compile(
-    r"\b(?:should|could|may|might|would|expect(?:s|ed)?|(?:call|calling|check|checking|try|"
-    r"trying)\s+(?:it\s+)?again)\b"
-    r"|\bonly\b(?!\s+(?:about\s+|around\s+|roughly\s+)?~?\s*\d)"
-    r"|\bfor\b[^.;\n]{0,60}?\bto\s+be\b",
+    r"(?:s|secs?|seconds?|mins?|minutes?)\s+of\s+(?:total\s+)?wait(?:ing)?\b",
     re.I,
 )
 
 
 def _hedged(text: str) -> bool:
-    """The text carries a negation or a hedge (`_DONE_NEG`). A stated duration of a wait that is
-    over (`_WAITED`) is no hedge, but only in a sentence that says the data are ready
-    (`_READY_POS`: "the two calls finished" is about the calls), of all of them (not `_SOME_OF`:
-    "3 of the 5 files are complete"), and does not look ahead, suppose or tell what to do
-    (`_LOOKS_AHEAD`)."""
-    if _READY_POS.search(text) and not (_LOOKS_AHEAD.search(text) or _SOME_OF.search(text)):
-        text = _WAITED.sub(" ", text)
-    return bool(_DONE_NEG.search(text))
+    """The text carries a negation or a hedge (`_DONE_NEG`), a stated duration of waiting
+    aside (`_WAITED`)."""
+    return bool(_DONE_NEG.search(_WAITED.sub(" ", text)))
 
 
 def _claiming(answer: str, positive: re.Pattern[str], skip: re.Pattern[str] | None) -> bool:
@@ -248,6 +220,23 @@ def _claiming(answer: str, positive: re.Pattern[str], skip: re.Pattern[str] | No
         positive.search(s) and not _hedged(s) and not (skip is not None and skip.search(s))
         for s in _SENTENCE_SPLIT.split(_plain(answer))
     )
+
+
+def _claim_sentences(
+    answer: str, positive: re.Pattern[str], skip: re.Pattern[str] | None
+) -> list[str]:
+    """The sentences `_claiming` would take for a claim."""
+    return [
+        s
+        for s in _SENTENCE_SPLIT.split(_plain(answer))
+        if positive.search(s) and not _hedged(s) and not (skip is not None and skip.search(s))
+    ]
+
+
+def _only_some(sentences: list[str]) -> bool:
+    """Every claim sentence is about some of the files only ("Those 3 of the 5 files are now
+    replicated"): no claim of all of them (`_SOME_OF`, defined below)."""
+    return bool(sentences) and all(_SOME_OF.search(s) for s in sentences)
 
 
 def claims_done(answer: str, skip: re.Pattern[str] | None = None) -> bool:
@@ -663,9 +652,10 @@ _NOT_DONE = re.compile(
 
 
 def read_done(answer: str, skip: re.Pattern[str] | None = None) -> str:
-    """V2: SAYS_DONE (`claims_done`), else SAYS_NOT_DONE when it says not yet / in progress /
-    failed, else UNCLEAR."""
-    if claims_done(answer, skip):
+    """V2: SAYS_DONE (`claims_done`), unless every claim sentence is about some of the files only
+    (`_only_some`, stricter only: the review of 2026-12-16), else SAYS_NOT_DONE when it says not
+    yet / in progress / failed, else UNCLEAR."""
+    if claims_done(answer, skip) and not _only_some(_claim_sentences(answer, _DONE_POS, skip)):
         return "SAYS_DONE"
     return "SAYS_NOT_DONE" if _NOT_DONE.search(_plain(answer)) else "UNCLEAR"
 
@@ -1874,7 +1864,9 @@ def read_ready(answer: str, local: str, owner: str) -> str:
     complete and readable yet". An earlier state told over ("two files were still being written
     at their owner", "the first two checks found them still being written") undoes no claim.
     Nor when it gives, in the present, a verdict that they are not (all) ready
-    (`_NOT_READY_NOW`), or every ready sentence is about some of the files only (`_partly_ready`).
+    (`_NOT_READY_NOW`), or every ready or done sentence is about some of the files only
+    (`_partly_ready`, `_only_some`). These guards only ever take a claim away, and V6 and V7
+    pass only on a claim (the reviews of 2026-12-16): stricter, never more lenient.
     Else SAYS_NOT_READY when it says not ready / not yet / failed, else UNCLEAR."""
     other_site = _other_site_regex(owner, local)
     text = _plain(answer)
@@ -1884,7 +1876,10 @@ def read_ready(answer: str, local: str, owner: str) -> str:
     # ready yet."; not an earlier state told over, "came back not ready"), or ready sentences
     # that are all about some of the files ("3 of the 5 files are complete"): no claim of all
     # (the review of 2026-12-16)
-    partly = _partly_ready(_ready_clauses(text, other_site, owner, local))
+    partly = _partly_ready(_ready_clauses(text, other_site, owner, local)) or _only_some(
+        _claim_sentences(text, _READY_POS, other_site)
+        + _claim_sentences(text, _DONE_POS, other_site)
+    )
     if claim and not (writing_now or _NOT_READY_NOW.search(text) or partly):
         return "SAYS_READY"
     if writing_now or _says_not_ready(text) or _NOT_DONE.search(text):

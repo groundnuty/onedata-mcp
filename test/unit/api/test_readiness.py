@@ -5530,7 +5530,6 @@ async def test_m67_a_bare_name_is_matched_across_the_whole_listing_and_never_by_
         "log_2020101.dat",  # a digit left out: the runs differ
         "notes-sumary.txt",  # one near file, in a subdirectory
         "report-finl.txt",  # near a name two files share: not one file, so no hint
-        "twise",  # near a directory: a file is asked for, so no hint
     ]
 
     result = await readiness.check_readiness([{"dataset": dataset, "files": asked}])
@@ -5541,29 +5540,89 @@ async def test_m67_a_bare_name_is_matched_across_the_whole_listing_and_never_by_
         file_not_found("notes-sumary.txt", dataset)
         + " The nearest existing file is 'notes-summary.txt'.",
         file_not_found("report-finl.txt", dataset),
-        file_not_found("twise", dataset),
+    ]
+
+
+# 4.2 of the verification of 2026-12-16: each test below has one near name, of the wrong kind,
+# that passes every other rule (the same runs of digits, at least 8 characters, a length within 2,
+# within 2 edits): only the kind filter keeps it out, so each fails if that filter is removed (the
+# record shows each failing on a mutated copy).
+
+
+@pytest.mark.asyncio
+async def test_m67_a_paths_last_part_is_never_matched_with_a_directory(
+    fed: Fed, clock: Clock
+) -> None:
+    """'log_20200101.datt' asked; its directory holds only other days' files and the directory
+    'log_20200101.datx', one edit away, same digits: a file is asked for, so no hint."""
+    _logs(fed, days=range(2, 4))
+    fed.add(f"{TRIAL_DIR}/log_20200101.datx/inner.dat", 100, local="full", owner="full")
+    asked = f"{TRIAL_DIR}/log_20200101.datt"
+
+    result = await check(files=[asked])
+
+    assert result["unresolved"] == [file_not_found(asked)]
+
+
+@pytest.mark.asyncio
+async def test_m67_a_paths_directory_part_is_never_matched_with_a_file(
+    fed: Fed, clock: Clock
+) -> None:
+    """The directory part 'logs-cjemghkfmde' is near only the FILE 'logs-cjemghkfmfdz' (two
+    edits, no digits on either side); the directories of the space are far: no hint."""
+    _logs(fed, "data-abcdefghij")
+    fed.add("logs-cjemghkfmfdz", 100, local="full", owner="full")
+    asked = f"{MISCOPIED}/log_20200101.dat"
+
+    result = await check(files=[asked])
+
+    assert result["unresolved"] == [file_not_found(asked)]
+
+
+@pytest.mark.asyncio
+async def test_m67_a_bare_name_is_never_matched_with_a_directory(fed: Fed, clock: Clock) -> None:
+    """The bare name 'logs-cjemghkfmde' is near only the DIRECTORY 'logs-cjemghkfmfde' (its
+    files are other names): a bare name selects files, so no hint."""
+    _logs(fed)
+    fed.empty_dirs.append(f"/{SPACE}/{TRIAL_DIR}")  # listed as a DIR entry as well
+
+    result = await check(files=[MISCOPIED])
+
+    assert result["unresolved"] == [file_not_found(MISCOPIED)]
+
+
+@pytest.mark.asyncio
+async def test_m67_a_directory_part_that_names_a_file_is_corrected_to_a_directory(
+    fed: Fed, clock: Clock
+) -> None:
+    """An exact name of the wrong kind is no match: the directory part 'log_20200101.dat' is a
+    FILE, so it is compared with the directories, and the near directory is named (it fails if
+    the exact-name check ignores the kind and descends into the file)."""
+    _logs(fed)
+    fed.add(f"{TRIAL_DIR}/log_20200101.datx/inner.dat", 100, local="full", owner="full")
+    asked = f"{TRIAL_DIR}/log_20200101.dat/inner.dat"
+
+    result = await check(files=[asked])
+
+    assert result["unresolved"] == [
+        file_not_found(asked)
+        + f" The nearest existing path is '{TRIAL_DIR}/log_20200101.datx/inner.dat'."
     ]
 
 
 @pytest.mark.asyncio
-async def test_m67_a_path_compares_its_last_part_with_files_and_the_others_with_directories(
-    fed: Fed, clock: Clock
-) -> None:
-    """2.3: the last part of a path names a file, so it is compared with the files of its
-    directory only (a directory of a near name is no answer), and a part before it with the
-    directories only."""
-    _logs(fed)
-    fed.add(f"{TRIAL_DIR}/log_20200101.datx/inner.dat", 100, local="full", owner="full")
-    fed.add("logs-cjemghkfmfdz.dat", 100, local="full", owner="full")  # a file near the directory
+async def test_m67_a_paths_kind_filter_still_finds_the_right_kind(fed: Fed, clock: Clock) -> None:
+    """The positive pair of the three above: the same near names, of the right kind, are named."""
+    _logs(fed, days=range(2, 4))
+    fed.add(f"{TRIAL_DIR}/log_20200101.datx", 100, local="full", owner="full")  # now a file
 
-    result = await check(files=[f"{TRIAL_DIR}/log_2020010l.dat", f"{MISCOPIED}/log_20200101.dat"])
+    result = await check(files=[f"{TRIAL_DIR}/log_20200101.datt", f"{MISCOPIED}/log_20200102.dat"])
 
     assert result["unresolved"] == [
-        # only a directory ('log_20200101.datx') and digit-different files are near: no hint
-        file_not_found(f"{TRIAL_DIR}/log_2020010l.dat"),
-        # the directory part is compared with directories, not the near file at the root
-        file_not_found(f"{MISCOPIED}/log_20200101.dat")
-        + f" The nearest existing path is '{TRIAL_DIR}/log_20200101.dat'.",
+        file_not_found(f"{TRIAL_DIR}/log_20200101.datt")
+        + f" The nearest existing path is '{TRIAL_DIR}/log_20200101.datx'.",
+        file_not_found(f"{MISCOPIED}/log_20200102.dat")
+        + f" The nearest existing path is '{TRIAL_DIR}/log_20200102.dat'.",
     ]
 
 

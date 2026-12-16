@@ -3737,17 +3737,22 @@ changed. The rubric is unchanged, so the cached verdicts stand.
 
 **Decision:** Fixed (this PR). It reverses, for `read_ready`, the
 decision to keep V6's and V7's reader as it was (design/18).
-**Extended 2026-12-16 with M-66's fix, and narrowed after its external
-review:** a duration relayed in the advice's words, for a wait that is
-over, is no hedge either ("after a total wait of 450 s", "after waiting
-3 s in total"), but only in a sentence that says all the data are
-ready, with no more to come ("… more", "… longer") and nothing that
-looks ahead, supposes or tells what to do ("should", "may", "only",
-"call again", "for … to be"); the first form had lifted the hedge of
-"should be complete … after waiting 5 minutes", and of a partial
-answer. `read_ready` also gives no claim beside a present verdict that
-the files are not (all) ready, or when every ready sentence is about
-some of them. Over 4,149 stored answers, 0 readings changed (design/18).
+**A wider exception was tried with M-66's fix (2026-12-16) and
+withdrawn.** It took the advice's own words for a wait that is over
+("after a total wait of 450 s", "after waiting 3 s in total") as no
+hedge either; the external review found it lifting the hedge of
+prospective, conditional and partial answers ("should be complete …
+after waiting 5 minutes" read ready), and its verification found more
+after each narrowing ("can be", "likely", "going to be", "Call
+ensure_readiness again …", "3 of 5"). The operator withdrew it: the
+exception stays this entry's alone, so an answer relaying its total
+wait in the advice's words reads UNCLEAR or OTHER and, against the
+judge, goes to NEEDS_REVIEW (review time, never a false PASS). Kept, as
+guards that can only take a claim away: `read_ready` gives no claim
+beside a present verdict that the files are not (all) ready ("are not
+ready", "not all … are") or when every claim sentence is about some
+files; `read_done` none when every claim sentence is about some files. Over the store's 4,210
+answers (2,343 stored PASS), 0 readings changed.
 
 ---
 
@@ -3834,13 +3839,17 @@ one call, not a total over several calls" (its field text starts
 "Required.", M-61). A result and a surface change: `ensure_readiness`
 alone `033f6a46…` → `44737c2f…`, K2 `84e5c03c…` → `a93f0621…`,
 RE_TOOLS `6a611ad2…` → `6b0a76ea…`, the default list `a8cdb201…` →
-`62c7f9ca…` (the first form, `b610bfd3…`, was used by no run). The
-readers' duration exception (M-65) covers the advice's words relayed,
-narrowed after the review; over the store's 4,149 answers, 0 readings
+`62c7f9ca…` (the first form, `b610bfd3…`, was used by no run). **The
+readers:** a wider exception for a stated wait, tried with this fix,
+was withdrawn after two reviews (M-65): an answer that relays its total
+wait in the advice's words ("after a total wait of 450 s") reads
+UNCLEAR and goes to NEEDS_REVIEW against the judge; the reader is
+otherwise only stricter, and over the store's 4,210 answers 0 readings
 change. Reader tests: the advice echoed is a right REn answer and no V7
-ready claim; a stop at the limit in its words is right in REn; ready V7
-and REp answers that relay their total wait read ready; the review's
-looking-ahead and partial answers claim nothing in any reader.
+ready claim; a stop at the limit in its words is right in REn; a ready
+V7 answer that states no wait reads ready, one that relays its wait
+reads UNCLEAR; every example of the reviews reads not ready or unclear
+in every reader.
 
 **Decision:** Fixed (this PR); rd3-k8 pending. (On `rd2-k8`: L3a on the
 plain reading, two families, the control among them, one tracing the
