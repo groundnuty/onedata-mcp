@@ -38,9 +38,10 @@ agent study's outcome.
 
 ## Federation (a local Compose federation; one scratch space per config)
 
-- Spaces, one per config: `k2val-glm`, `k2val-qwen36`, `k2val-qwencoder`, `k2val-deepseek`, `k2val-haiku-low`,
-  `k2val-haiku-medium`, `k2val-haiku-high`, `k2val-sonnet`, and for wave 2 `k2val-gemini` and `k2val-gpt`. Plus
-  `k2-live` (manual live checks, not used by the panel).
+- Spaces, one per config: `k2val-glm`, `k2val-qwen36`, `k2val-qwencoder`, `k2val-deepseek`, `k2val-gemma`,
+  `k2val-haiku-low`, `k2val-haiku-medium`, `k2val-haiku-high`, `k2val-sonnet`, and for wave 2 `k2val-gemini` and
+  `k2val-gpt`. Plus `k2-live` (manual live checks, not used by the panel). The validation federation names them
+  `omcp-<config>` (`benchmark/valfed/layout.toml`).
 - Each space is owned by `nordic-marine-dc` (the *owner*) and supported by `vistula-dc` (the *local* provider, the
   agent's site). The project's validation federation (design/10, "Test environment") named its providers `owner`
   and `local` until #42 (2026-12-16), and uses these names once it is rebuilt; design/10 says which runs are not
@@ -61,7 +62,7 @@ agent study's outcome.
 
 ## Models (as the agent study serves them)
 
-Wave 1 is the eight API configs, and they must work end to end first. Wave 2 is the two CLI agent legs, disabled by
+Wave 1 is the nine API configs (eight until `gemma` was added on 2026-12-16), and they must work end to end first. Wave 2 is the two CLI agent legs, disabled by
 default.
 
 | name | backend | api_id | sampling / extra |
@@ -71,6 +72,7 @@ default.
 | qwen36 | openai_compat, same base and key | `Qwen/Qwen3.6-35B-A3B` | PPAM's settings: temperature 1.0, no other sampling fields |
 | qwencoder | openai_compat, same base and key | `Qwen/Qwen3-Coder-30B-A3B-Instruct` | temperature 0.7, top_p 0.8, top_k 20, repetition_penalty 1.05 (top_k and repetition_penalty go in `extra_body`, as vLLM takes them); non-thinking model |
 | deepseek | openai_compat, same base and key | `deepseek-ai/DeepSeek-V4-Flash-0731` | temperature 1.0, top_p 0.95; nothing else (reasoning at the server default). Chosen because in an earlier study's traces it read "incomplete" as "absent" and claimed done too early, the failure modes V5 and V7 probe |
+| gemma (added 2026-12-16) | openai_compat, same base and key | `google/gemma-4-31B` | PPAM's Gemma leg, now served by LLM Lab: temperature 1.0, top_p 0.95, top_k 64 (`extra_body`), `max_tokens = 4096`; thinking off (no `<\|think\|>` in the system prompt, as in PPAM). PPAM's request carried only temperature 1.0 and max_tokens 4096; its server's defaults, the model's own generation config, gave top_p and top_k, which are pinned here so that only the server differs. Google recommends the same three values. The weights are the instruction-tuned ones, as PPAM's `gemma-4-31b-it`, judged by behaviour (design/10, "The standing panel") |
 | haiku-low, haiku-medium, haiku-high | `claude_sdk`: Claude Code on the subscription, no key | `claude-haiku-5-5` | the same model at three efforts: `effort = "low" / "medium" / "high"`; no sampling params; `thinking` left at the model's default; no price: the cost of a trial is 0, noted "subscription" |
 | gpt-luna-low (wave 2) | Codex CLI 0.169, `codex exec --json --ephemeral --dangerously-bypass-approvals-and-sandbox` (in the jail only) | `gpt-5.6-luna` | `-c model_reasoning_effort=low` |
 | gemini-flash-low (wave 2) | Antigravity CLI 1.5.12, `agy --output-format stream-json --dangerously-skip-permissions --print=<prompt>` (in the jail only) | `gemini-3.8-flash-low` | `--effort low` |
