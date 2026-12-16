@@ -673,10 +673,10 @@ GENERAL = (
 COPIES_25 = {
     "two digits dropped (the length stated)": (
         ID_25[:100] + ID_25[102:],
-        f"{ID_25[:100] + ID_25[102:]!r} is 178 characters, but its own header says this file id "
-        "has 180: characters were lost or added in copying, so it is not the id you were given. "
-        "Copy that id again exactly, character by character, or give the path, "
-        "/<space_name>/<path>.",
+        f"{ID_25[:100] + ID_25[102:]!r} is 178 characters, while its header gives 180: "
+        "characters were lost or added in copying, or the header itself was changed, so it is not "
+        "the id you were given. Copy that id again exactly, character by character, or give the "
+        "path, /<space_name>/<path>.",
     ),
     "a digit changed (the CRC: general)": (
         ID_25[:100] + ("0" if ID_25[100] != "0" else "1") + ID_25[101:],

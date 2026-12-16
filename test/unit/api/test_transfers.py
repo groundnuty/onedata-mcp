@@ -291,8 +291,9 @@ async def test_an_id_that_cannot_be_whole_is_refused_before_any_request(
     text = str(excinfo.value)
     if name in _ANOTHER_LENGTH:  # the header came through and gives the id's length (M-69)
         assert text.startswith(
-            f"{files._shown_id(copied, length=False)} is {len(copied)} characters, but its own "
-            f"header says this file id has {len(FILE_ID)}: characters were lost or added"
+            f"{files._shown_id(copied, length=False)} is {len(copied)} characters, while its "
+            f"header gives {len(FILE_ID)}: characters were lost or added in copying, or the header "
+            "itself was changed, so it is not the id you were given."
         )
         assert "Copy that id again exactly, character by character, or give the path" in text
     else:

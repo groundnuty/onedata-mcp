@@ -635,7 +635,7 @@ async def test_a_damaged_copy_is_checked_as_an_id_not_looked_up_under_the_root(
     if name == "a header spliced onto it":
         # a 25.0 id's header (an 82-byte payload) on this id's shorter payload: the header came
         # through whole and gives a length the value does not have (M-69)
-        assert "is 108 characters, but its own header says this file id has 180:" in text, text
+        assert "is 108 characters, while its header gives 180:" in text, text
     else:
         assert "not a valid Onedata file id: a character may be missing" in text, text
     assert httpx_mock.get_requests() == []  # no lookup under the root, nothing sent as an id

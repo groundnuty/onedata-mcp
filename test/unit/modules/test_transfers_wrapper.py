@@ -289,7 +289,8 @@ async def test_an_id_that_cannot_be_one_is_refused_before_any_request(
 
     assert result.is_error is True
     # six digits short, its header whole: the refusal states the length (M-69)
-    assert "characters, but its own header says this file id has" in text
+    assert "characters, while its header gives" in text
+    assert "or the header itself was changed, so it is not the id you were given." in text
     assert httpx_mock.get_requests() == []
 
 

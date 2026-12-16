@@ -321,7 +321,7 @@ def test_a_relative_path_is_told_apart_from_a_bad_copy() -> None:
     assert "not a valid Onedata file id" not in text
 
 
-# --- M-69: a copy of another length than its own header gives ------------------------------------
+# --- M-69: a copy of another length than its header gives ----------------------------------------
 #
 # `smoke-final-1`: Qwen3-Coder read "a character may be missing, extra or changed" as a fault in
 # the id its brief gave, and handed the id back. When the value's header came through the copy
@@ -351,8 +351,9 @@ def _first_digit_of_hex_dropped(value: str, two: str) -> str:
 
 
 LENGTH_FACT = (
-    "characters were lost or added in copying, so it is not the id you were given. Copy that id "
-    "again exactly, character by character, or give the path, /<space_name>/<path>."
+    "characters were lost or added in copying, or the header itself was changed, so it is not the "
+    "id you were given. Copy that id again exactly, character by character, or give the path, "
+    "/<space_name>/<path>."
 )
 
 # The six recorded shapes: name -> (the copy, the length its header gives, or None when it gives
@@ -405,8 +406,7 @@ def test_each_recorded_shape_is_refused_with_the_length_its_header_gives(name: s
         )
         return
     assert text == (
-        f"{value!r} is {len(value)} characters, but its own header says this file id has "
-        f"{expected}: {LENGTH_FACT}"
+        f"{value!r} is {len(value)} characters, while its header gives {expected}: {LENGTH_FACT}"
     )
     # M-52 and design/12's decision 9 hold for these words too
     assert "complete" not in text and "truncat" not in text
@@ -416,9 +416,9 @@ def test_each_recorded_shape_is_refused_with_the_length_its_header_gives(name: s
 def test_the_length_fact_reads_like_this() -> None:
     value = SECOND_25[:100] + SECOND_25[102:]
     assert _incomplete_file_id_message(value) == (
-        f"'{value}' is 178 characters, but its own header says this file id has 180: characters "
-        "were lost or added in copying, so it is not the id you were given. Copy that id again "
-        "exactly, character by character, or give the path, /<space_name>/<path>."
+        f"'{value}' is 178 characters, while its header gives 180: characters were lost or added "
+        "in copying, or the header itself was changed, so it is not the id you were given. Copy "
+        "that id again exactly, character by character, or give the path, /<space_name>/<path>."
     )
 
 
@@ -439,7 +439,7 @@ def test_a_copy_of_the_right_length_keeps_the_general_words(name: str) -> None:
     assert len(value) == 180 and _file_id_parts(value) is None
     text = _incomplete_file_id_message(value)
     assert text.startswith(f"{value!r} {REFUSAL}.")
-    assert "its own header says" not in text
+    assert "its header gives" not in text
 
 
 # A header that did not come through the copy gives no length: the general words stay.
@@ -462,7 +462,7 @@ def test_a_broken_header_keeps_the_general_words(name: str) -> None:
     assert _file_id_parts(value) is None
     text = _incomplete_file_id_message(value)
     assert REFUSAL in text, name
-    assert "its own header says" not in text, name
+    assert "its header gives" not in text, name
 
 
 @pytest.mark.parametrize(
@@ -485,12 +485,9 @@ def test_the_length_is_read_as_the_encoder_writes_it(payload_bytes: int, says: i
     assert _length_in_header(value[:-2]) == says
     text = _incomplete_file_id_message(value[:-2])
     if says is None:
-        assert REFUSAL in text and "its own header says" not in text
+        assert REFUSAL in text and "its header gives" not in text
     else:
-        assert (
-            f"is {len(value) - 2} characters, but its own header says this file id has {says}:"
-            in text
-        )
+        assert f"is {len(value) - 2} characters, while its header gives {says}:" in text
 
 
 def test_the_older_and_the_share_forms_give_their_length_too() -> None:
@@ -499,9 +496,7 @@ def test_the_older_and_the_share_forms_give_their_length_too() -> None:
     for whole in (term, share):
         copy = whole[:60] + whole[62:]
         assert _length_in_header(copy) == len(whole)
-        assert f"its own header says this file id has {len(whole)}:" in (
-            _incomplete_file_id_message(copy)
-        )
+        assert f"while its header gives {len(whole)}:" in (_incomplete_file_id_message(copy))
 
 
 def test_a_value_too_long_to_echo_states_its_length_once() -> None:
@@ -511,13 +506,67 @@ def test_a_value_too_long_to_echo_states_its_length_once() -> None:
     text = _incomplete_file_id_message(value)
     assert text.startswith(f"'{value[:40]}' ... '{value[-20:]}' (shortened in this message) is 360")
     assert text.count("360") == 1
-    assert "its own header says this file id has 180:" in text
+    assert "while its header gives 180:" in text
 
 
 def test_a_spaced_copy_keeps_its_own_words() -> None:
     value = FIRST_25[:60] + " " + FIRST_25[62:]
     text = _incomplete_file_id_message(value)
-    assert "remove the spaces" in text and "its own header says" not in text
+    assert "remove the spaces" in text and "its header gives" not in text
+
+
+# The external review of 2026-12-16 (M-69's fix), finding 1: a change confined to the header gives
+# a value of the whole length against a false length. An even-length value whose CRC fails cannot
+# show that its length byte came through, so the words name that case too, and claim no lost or
+# added character for certain.
+
+
+def _digits_11_and_12_transposed(value: str) -> str:
+    assert value[11] != value[12]
+    return value[:11] + value[12] + value[11] + value[13:]
+
+
+LONGER_25 = whole_id("4f0c9e2a7d81b3657701e9c4a2d8f3b0ch4e21abcdef", SPACE_25)  # 88 bytes
+HEADER_ONLY = {
+    "digits 11 and 12 transposed across the length byte and the CRC": (
+        _digits_11_and_12_transposed(FIRST_25),
+        int(_digits_11_and_12_transposed(FIRST_25)[10:12], 16),
+    ),
+    "a header of another length spliced onto this payload": (
+        LONGER_25[:16] + FIRST_25[16:],
+        88,
+    ),
+}
+
+
+@pytest.mark.parametrize("name", list(HEADER_ONLY))
+def test_a_change_confined_to_the_header_is_not_called_a_lost_character(name: str) -> None:
+    value, payload_bytes = HEADER_ONLY[name]
+    assert len(value) == 180 and _file_id_parts(value) is None
+    text = _incomplete_file_id_message(value)
+    assert text == (
+        f"{value!r} is 180 characters, while its header gives {2 * (8 + payload_bytes)}: "
+        f"{LENGTH_FACT}"
+    )
+    assert "but its own header says" not in text
+
+
+# Finding 2: a payload over the encoder's 320 bytes is never an id Onedata wrote, and its length
+# byte is that length modulo 256, so it gives no length of the value's own: the general words.
+OVER_THE_CAP = whole_id("u" * 160, "s" * 156)  # 5 + 160 + 1 + 156 = 322 bytes (`ONE_FIELD`)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [OVER_THE_CAP, OVER_THE_CAP[:-1], OVER_THE_CAP[:-2]],
+    ids=["whole, CRC and all", "one digit short", "a byte short"],
+)
+def test_a_payload_over_the_encoders_limit_is_told_no_length(value: str) -> None:
+    assert ONE_FIELD["a payload over 320 bytes"] == OVER_THE_CAP
+    assert _file_id_parts(value) is None
+    assert _length_in_header(value) is None
+    text = _incomplete_file_id_message(value)
+    assert REFUSAL in text and "its header gives" not in text
 
 
 # --- the evidence store --------------------------------------------------------------------------

@@ -310,21 +310,26 @@ def _shown_id(value: str, *, length: bool = True) -> str:
 
 
 def _length_in_header(value: str) -> int | None:
-    """The length, in hex digits, that a refused value's own header gives the id it was copied
-    from, when that header came through the copy whole; None when it did not, or gives no single
-    length (M-69).
+    """The length, in hex digits, that a refused value's header gives the id it was copied from,
+    when the header kept its place in the copy; None when it did not, or gives no single length
+    (M-69).
 
-    The value is hex digits only. Its header is whole when its first ten digits are the zeros the
-    encoder writes (`_object_id_payload`) and the hex of a payload's start (`guid#`,
+    The value is hex digits only. Its header kept its place when its first ten digits are the
+    zeros the encoder writes (`_object_id_payload`) and the hex of a payload's start (`guid#`,
     `shareGuid#`, the older id's term) follows the 16 header digits, so no digit was lost from or
     added to the header. Its length byte is then read as the encoder writes it: the payload's
     length modulo 256, for a payload of 1 to 320 bytes (`_FILE_ID_MAX_PAYLOAD`). A byte of 65 to
     255 is that length, and a byte of 0 is 256; a byte of 1 to 64 fits two lengths (64 and 320,
     say) and gives none. The id is the 8-byte header and that payload, in hex.
 
-    A value whose payload is whole and only its length byte changed is not a copy of another
-    length: when the value is even in length and its CRC checks with its own payload length in
-    that byte, the header is what broke, so None."""
+    Nothing shows that the length byte itself came through: a digit changed or transposed in it,
+    or a header spliced from an id of another length, gives a whole-length value a false length
+    (the external review of 2026-12-16), so the refusal names that case beside lost or added
+    characters (`_incomplete_file_id_message`). Two cases give no length at all. A payload over
+    the encoder's 320 bytes is no id Onedata wrote, and its byte is that length modulo 256. And a
+    value whose payload is whole and only its length byte changed: when the value is even in
+    length and its CRC checks with its own payload length in that byte, the header is what
+    broke."""
     if len(value) < 2 * _FILE_ID_HEADER or not re.fullmatch(r"[0-9A-Fa-f]+", value):
         return None
     text = value.lower()
@@ -336,15 +341,14 @@ def _length_in_header(value: str) -> int | None:
     lengths = [n for n in (byte, byte + 256) if 1 <= n <= _FILE_ID_MAX_PAYLOAD]
     if len(lengths) != 1:
         return None
+    if len(text) > 2 * (_FILE_ID_HEADER + _FILE_ID_MAX_PAYLOAD):  # over the encoder's limit
+        return None
     if len(text) % 2 == 0:
         raw = bytes.fromhex(text)
         header, payload = raw[:_FILE_ID_HEADER], raw[_FILE_ID_HEADER:]
         own = len(payload) % 256
-        if (
-            own != byte
-            and len(payload) <= _FILE_ID_MAX_PAYLOAD
-            and int.from_bytes(header[6:8], "big")
-            == _crc16(header[:5] + bytes([own]) + b"\0\0" + payload)
+        if own != byte and int.from_bytes(header[6:8], "big") == _crc16(
+            header[:5] + bytes([own]) + b"\0\0" + payload
         ):
             return None
     return 2 * (_FILE_ID_HEADER + lengths[0])
@@ -372,12 +376,14 @@ def _incomplete_file_id_message(value: str) -> str:
     9). "Complete" stays out (M-52). The copy is made again from wherever the id was given
     (`_COPY_AGAIN_FROM`).
 
-    Those words were still read as a fault in the given id (M-69). So when the value's own
-    header came through the copy whole and gives a length the value does not have
-    (`_length_in_header`), the refusal states that fact first: the value is a copy that lost or
-    gained characters, not the id it was copied from. A copy of the right length (one changed
-    digit, a header spliced onto another file's payload, which only the CRC shows) and a value
-    whose header did not come through keep the words above."""
+    Those words were still read as a fault in the given id (M-69). So when the value's header
+    kept its place in the copy and gives a length the value does not have (`_length_in_header`),
+    the refusal states that fact first: the value lost or gained characters, or its header was
+    changed, so it is not the id it was copied from. The words claim no lost character for
+    certain, since a change confined to the header gives the same fact (the external review of
+    2026-12-16). A copy of the right length for its header (one changed digit, a header spliced
+    onto another file's payload of that length, which only the CRC shows) and a value whose
+    header did not keep its place keep the words above."""
     if "/" in value:  # a relative path
         return (
             f"Paths must start with '/': use /<space_name>/<path> (got {_shown(value)}), "
@@ -392,10 +398,10 @@ def _incomplete_file_id_message(value: str) -> str:
     expected = _length_in_header(value)
     if expected is not None and expected != len(value):
         return (
-            f"{_shown_id(value, length=False)} is {len(value)} characters, but its own header "
-            f"says this file id has {expected}: characters were lost or added in copying, so it "
-            "is not the id you were given. Copy that id again exactly, character by character, "
-            "or give the path, /<space_name>/<path>."
+            f"{_shown_id(value, length=False)} is {len(value)} characters, while its header "
+            f"gives {expected}: characters were lost or added in copying, or the header itself "
+            "was changed, so it is not the id you were given. Copy that id again exactly, "
+            "character by character, or give the path, /<space_name>/<path>."
         )
     return (
         f"{_shown_id(value)} is not a valid Onedata file id: a character may be missing, extra "
