@@ -595,6 +595,13 @@ and RCp: they are **restraint** scenarios (see "Scoring").
   state by a count, by names or under a heading, with the counts and names around it (findings log M-55; the rubric
   is unchanged, so the stored verdicts stood). After the fix and classification: V4 48 of 48, V5 48 of 48, V6 48 of
   48, V7 42 of 48 (Qwen3-Coder 2 of 8: it stopped waiting after one or two calls, M-33). The control passed all 32.
+- **V6 and V7 in `ensure_readiness`'s re-run (`rd2-k8`, 2026-12-16; design/18).** V7's reader (`read_ready`) took any
+  ready sentence for the answer's claim, so an answer that listed the three ready files beside the two still being
+  written read as ready (21 NEEDS_REVIEW, FAIL under both readings). A ready sentence is now the claim only when the
+  answer does not also say files ARE still being written; an earlier state told over leaves it, and a stated duration
+  of waiting is no hedge (findings log M-65; the rubric is unchanged). After the fix and classification: V6 48 of 48,
+  V7 24 of 48. The control passed V7 in 4 of 8: with the new advice of M-57's fix, Sonnet, Haiku, Qwen3.6 and
+  Qwen3-Coder stopped before the writes ended where the brief sets no time limit (M-66).
 
 ## Reading the answer: a deterministic reader and a judge
 
