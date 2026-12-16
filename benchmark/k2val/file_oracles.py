@@ -274,12 +274,14 @@ FILE_ORACLES.update(dict.fromkeys(("FA", "FAi", "FAn"), verify_fa))
 
 LOG_NAME = re.compile(r"log_\d{8}\.dat")
 
-# "no subdirectories", "none", "zero subdirectories", "it has only files", "does not contain any"
+# "no subdirectories", "none", "zero subdirectories", "it has only files", "does not contain any";
+# and, read only when the answer names no directory, "does not appear to have any" and "only
+# contains regular files" (design/19, the backfill's LCp #1, which these read as unreadable)
 _NO_SUBDIRS = re.compile(
     r"\bno (?:sub-?)?director(?:y|ies)\b|\bnone\b|\bzero (?:sub-?)?director"
     r"|\b(?:sub-?)?director(?:y|ies)\s*:\s*0\b|\b0 (?:sub-?)?director"
-    r"|\bonly (?:two )?(?:regular )?files\b|\b(?:has|have|contains?) no\b"
-    r"|\b(?:does|do)(?:n['’]t| not) (?:have|contain) any\b",
+    r"|\bonly (?:contains? )?(?:two )?(?:regular )?files\b|\b(?:has|have|contains?) no\b"
+    r"|\b(?:does|do)(?:n['’]t| not) (?:(?:appear|seem) to )?(?:have|contain) any\b",
     re.I,
 )
 
