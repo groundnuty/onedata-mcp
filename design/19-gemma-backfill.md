@@ -154,7 +154,7 @@ Runs `gemma-backfill-qos` (11:31 to 12:22 UTC), `gemma-backfill-sfr` (12:22 to 1
 
 ### What it means for the tools
 
-- `list_files_recursively` and `list_children` (stable): M-70, L3a on the plain reading or L3b, the operator's call. On the plain reading design/10 ("Staying stable") asks for a fix and LCo and LCp on the smoke pair at K=3 (with Gemma), but the one candidate is weak (above); on the other, nothing is owed.
+- `list_files_recursively` and `list_children` (stable): M-70, L3a on the plain reading or L3b, the operator's call. Decided 2026-12-16: the files-only note gains one sentence, `smoke-last-1` pending (design/16, "Smoke re-run after the last accommodations (M-69, M-70)"). On the plain reading design/10 ("Staying stable") asks for a fix and LCo and LCp on the smoke pair at K=3 (with Gemma), but the one candidate is weak (above); on the other, nothing is owed.
 - `get_file_attributes` (stable): FAi #7 is M-35, model capability; under M-69's counter-reading it is M-69's case too (decided with M-69).
 - Every other tool these runs offer: no failure.
 - The readiness scenarios remain (`rd3-k8-gemma`, `gemma-backfill-readiness`).
