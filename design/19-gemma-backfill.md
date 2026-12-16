@@ -75,6 +75,16 @@ From a checkout at the backfill's commit, with the panel config `make valfed-up`
 
 A run that stops is continued with the same line plus `K2VAL_RESUME=1`. Each run writes its report to `research/k2val-<run id>.md`.
 
+## Note (2026-12-17): the backfill spans two commits
+
+The backfill does not run at one commit, as "What the backfill is, and is not" and "Commands" assume. The record of each run names its commit.
+
+- `smoke-final-1` and `gemma-backfill-{qos,sfr,files,stable}` run at `619b308`.
+- `rd3-k8-gemma`, `smoke-readiness-1` and `gemma-backfill-readiness` run at the commit `rd3-k8` runs from.
+- `619b308` to `8d5e28c` changed the tools' behaviour only in `ensure_readiness`'s advice and description and in the readiness hints (#68); the same change made the panel's readers of the readiness answers stricter, never more lenient.
+
+The six scenarios RE, REn, REo, REp, V6 and V7 come from `rd3-k8-gemma` (design/18), not from `gemma-backfill-readiness`. That run now covers RC, RCn, RCo, RCp, RCi, V4 and V5 only (56 trials), so its row in the table above and its `K2VAL_SCENARIOS` in "Commands" are to be read without those six. The 336 trials of the plan are unchanged: the other 48 are `rd3-k8-gemma`'s.
+
 ## Reading the results
 
 - Every non-pass is classified as in gate 4. Two Gemma-specific cases to look for first (design/10, "Gemma, the seventh config"; how to classify them is a proposal for the operator):

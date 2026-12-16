@@ -15,7 +15,7 @@ import stat
 import sys
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 from claude_agent_sdk import (
@@ -29,7 +29,12 @@ from claude_agent_sdk import (
     ToolUseBlock,
     UserMessage,
 )
-from claude_agent_sdk.types import RateLimitInfo, ToolPermissionContext, ToolResultBlock
+from claude_agent_sdk.types import (
+    AssistantMessageError,
+    RateLimitInfo,
+    ToolPermissionContext,
+    ToolResultBlock,
+)
 
 from benchmark.k2val import claude_sdk
 from benchmark.k2val.artefact import read_trials
@@ -515,6 +520,61 @@ async def test_a_failed_result_is_an_adapter_error_never_an_answer(cfg, fake_sdk
 
 
 @pytest.mark.asyncio
+async def test_a_lost_login_with_a_normal_looking_result_is_an_adapter_error_not_an_answer(
+    cfg, fake_sdk
+) -> None:
+    """The CLI can end a lost login with a NON-error result whose text is its own message: the
+    assistant error alone makes the trial an adapter error (which `--resume` runs again)."""
+    cfg, conf = sdk_cfg(cfg)
+    FakeClient.script = script_of(
+        sdk_init(),
+        assistant(TextBlock("Login expired · Please run /login"), error="authentication_failed"),
+        result(is_error=False, result="Login expired · Please run /login"),
+    )
+    out, _ = await dispatch(cfg, conf)
+    assert out.finish_reason == "adapter_error" and out.final_answer == ""
+    assert "Login expired" in out.error and "authentication_failed" in out.error
+    assert out.raw_trace["assistant_error"] == "authentication_failed"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", get_args(AssistantMessageError))
+async def test_every_assistant_error_value_makes_the_trial_an_adapter_error(
+    cfg, fake_sdk, value: str
+) -> None:
+    """Whatever the error and whatever the result: a trial with an API error is run again, never
+    scored (a request the CLI retried is the same, an error that came after the model's own
+    answer too)."""
+    cfg, conf = sdk_cfg(cfg)
+    for end in (
+        result(),  # normal
+        result(subtype="error_max_turns", is_error=False, result=None, num_turns=40),
+    ):
+        FakeClient.script = script_of(
+            sdk_init(), assistant(TextBlock("x"), error=value), assistant(TextBlock("y")), end
+        )
+        out, _ = await dispatch(cfg, conf)
+        assert out.finish_reason == "adapter_error" and out.final_answer == ""
+        assert repr(value) in out.error
+
+
+@pytest.mark.asyncio
+async def test_without_an_assistant_error_the_result_decides_as_before(cfg, fake_sdk) -> None:
+    cfg, conf = sdk_cfg(cfg)
+    FakeClient.script = script_of(sdk_init(), assistant(TextBlock("x"), error=None), result())
+    out, _ = await dispatch(cfg, conf)
+    assert out.error is None and out.finish_reason == "end_turn"
+    assert out.final_answer == "The data are ready."
+    assert out.raw_trace["assistant_error"] is None
+
+    FakeClient.script = script_of(
+        sdk_init(), result(subtype="error_max_turns", is_error=False, result=None, num_turns=40)
+    )
+    out, _ = await dispatch(cfg, conf)
+    assert out.finish_reason == "max_rounds" and out.error is None
+
+
+@pytest.mark.asyncio
 async def test_a_session_with_no_result_and_an_sdk_exception_are_adapter_errors(
     cfg, fake_sdk
 ) -> None:
@@ -726,6 +786,24 @@ async def test_the_wall_cap_cancels_the_trial_into_no_result_and_keeps_the_calls
     assert FakeServer.instances[0].exited
     assert not FakeServer.instances[0].scratch.exists()
     assert fed.find(art.directory) is None  # the fixture is still torn down
+
+
+@pytest.mark.asyncio
+async def test_a_lost_login_is_recorded_as_adapter_error_by_the_runner(
+    cfg, api, fed, clock, tmp_path, fake_sdk
+) -> None:
+    cfg, conf = sdk_cfg(cfg)
+    fed.add_space(conf.space)
+    FakeClient.script = script_of(
+        sdk_init(),
+        assistant(TextBlock("Login expired · Please run /login"), error="authentication_failed"),
+        result(is_error=False, result="Login expired · Please run /login"),
+    )
+
+    art = await run_trial(make_deps(cfg, api, clock, tmp_path), conf, SCENARIOS["V4"], 0)
+
+    assert art.outcome == "ADAPTER_ERROR" and art.final_answer == ""
+    assert "authentication_failed" in art.error
 
 
 @pytest.mark.asyncio
