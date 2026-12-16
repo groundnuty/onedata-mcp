@@ -1759,7 +1759,8 @@ part. Gemma LCi #0, a family new to the panel (Google), sent one wrong
 copy 39 times, one call per round with no text, until the 40-round cap
 (NO_RESULT); it copied exactly in every other trial. The condition is
 met in its letter again, by a third family, with no text to show how
-the refusal was read; the model side stays not changed (design/16).
+the refusal was read; on this record's reading the model side stays not
+changed, which is the operator's to confirm (design/16).
 
 ---
 
@@ -4223,13 +4224,17 @@ record documents this cause for these words; design/12's decision 9
 documents it for the earlier words, which the polish round changed to
 answer it. On this reading the refusal is changed and FAi and LCi (with
 SR1i) re-run on the smoke pair at K=3 (design/10, "Staying stable"); the
-tools stay stable meanwhile, and go back to experimental only if the fix
-fails or needs a surface change. The other reading, model capability:
+tools stay stable meanwhile (AT RISK, in design/16's term), and go back
+to experimental only if the fix fails or needs a surface change. The other reading, model capability:
 the copy was the model's, the refusal is accurate and says how to fix
 it, Haiku acted on the same words rightly, and Qwen3-Coder has copied
 a refused id again only once under any wording (M-35), so its trials
 would likely have ended the same without the words (M-28's precedent, as for
-M-52); nothing is then owed.
+M-52); nothing is then owed. In `list_children` the same words were
+drawn in a second family, Google, and not followed either (Gemma LCi
+#0); it is read as M-35, not this finding, because it wrote no text
+that shows how it read them. Read as the same diagnosis, this finding
+would be L3a for `list_children` by the two-family clause too.
 
 **Accommodation candidate:** decision 9's wording, which the polish
 round did not take: the value is not an id Onedata writes, so it
