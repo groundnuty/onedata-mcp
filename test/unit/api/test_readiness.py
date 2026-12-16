@@ -5550,3 +5550,59 @@ def test_m67_the_scorers_selection_is_unchanged_by_the_hint() -> None:
         file_not_found(MISCOPIED + "/a.dat", f"/{SPACE}")
         + f" The nearest existing path is '{TRIAL_DIR}/a.dat'."
     ]
+
+
+def _near_listing(n: int, seed: int = 0) -> tuple[readiness._Listing, list[str]]:
+    """One directory of `n` files named like the panel's trial directories (one prefix, twelve
+    random letters): every distance is counted in full, the worst case for the near hint."""
+    import random
+    import string
+
+    rnd = random.Random(seed)
+    names = [
+        "logs-" + "".join(rnd.choice(string.ascii_lowercase) for _ in range(12)) + ".dat"
+        for _ in range(n)
+    ]
+    files = [
+        readiness.FileInfo(f"f{i}", f"/{SPACE}/d/{name}", "s1") for i, name in enumerate(names)
+    ]
+    return readiness._Listing(files=files, root=f"/{SPACE}/d"), names
+
+
+@pytest.mark.parametrize("n", [20_000, 1_000])
+@pytest.mark.asyncio
+async def test_m67_the_near_hint_stays_within_the_calls_budget(
+    monkeypatch: pytest.MonkeyPatch, n: int
+) -> None:
+    """The file side compared every name of a directory with each name not found, with no
+    deadline: 20 such names over a 20,000-file directory took 26 s on a 1 s budget. A directory
+    of more entries than one listing page gives no hint, and the deadline is checked."""
+    import time
+
+    listing, names = _near_listing(n)
+
+    async def listed(run, item):
+        return listing
+
+    monkeypatch.setattr(readiness, "_list_dataset", listed)
+    missing = [names[0][:-5] + ".dat"] + [f"logs-zz{i:02d}xxxxxxxxxx.dat" for i in range(19)]
+    items = readiness._normalise_extent([{"dataset": f"/{SPACE}/d", "files": missing}])
+    run = readiness._Run(LOCAL, time.monotonic() + 1.0)
+
+    started = time.monotonic()
+    files, unresolved = await readiness._resolve(run, items)
+
+    assert time.monotonic() - started < 1.5
+    assert files == [] and len(unresolved) == 20
+    near = [u for u in unresolved if "The nearest" in u]
+    # a page's worth of entries is compared: its one near name is found; more is never compared
+    assert near == ([] if n > readiness.MAX_NEAR_CANDIDATES else [unresolved[0]]), near
+
+
+def test_m67_no_near_hint_past_the_deadline() -> None:
+    listing, names = _near_listing(10)
+    item = readiness._normalise_extent([{"dataset": f"/{SPACE}/d"}])[0]
+    index = readiness.ListingIndex.of([f.path for f in listing.files])
+    slip = names[0][:-5] + ".dat"
+    assert readiness._file_near_entry(item, slip, index) != ""
+    assert readiness._file_near_entry(item, slip, index, lambda: True) == ""

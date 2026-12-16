@@ -3739,9 +3739,10 @@ changed. The rubric is unchanged, so the cached verdicts stand.
 decision to keep V6's and V7's reader as it was (design/18).
 **Extended 2026-12-16 with M-66's fix:** the advice now says "This call
 waited 150 s" and "each call's waited_s adds to your total wait", so a
-duration relayed in those words is no hedge either ("after a total wait
-of 450 s", "after waiting 3 s in total"); "still waiting for 150 s
-more" and "not ready yet after a total wait of 300 s" stay no claim.
+duration relayed in those words, for a wait that is over, is no hedge
+either ("after a total wait of 450 s", "after waiting 3 s in total");
+"I am waiting 150 s for …", "still waiting for 150 s more" and "not
+ready yet after a total wait of 300 s" stay no claim.
 Over 4,149 stored answers, 0 readings changed (design/18).
 
 ---
@@ -3878,9 +3879,12 @@ a file, from the listing in hand ("… The nearest existing path is
 'logs-cjemghkfmfde/log_20200102.dat'." or "… The nearest entry in
 'omcp-x' is 'logs-cjemghkfmfde'."). Close: at most two edits, at most
 one per eight characters of the longer name, never a difference in
-digits only, never a tie, never from a partial page; never across
-directories, never taken (the extent is not widened), never raising;
-with nothing close the refusal is unchanged. `check_readiness` is
+digits only, never a tie, never from a partial page, never over a
+directory of more than one listing page, never past the call's
+deadline; never across directories, never taken (the extent is not
+widened), never raising; with nothing close the refusal is unchanged.
+Cost: for a dataset, one lookup and one children page on the
+not-found path; for a file, no request. `check_readiness` is
 stable: its re-run is the smoke `smoke-readiness-1` (design/17). Two
 slips in 4,087 records: the hint will most likely stay NOT VERIFIED
 after both runs. Residual for the operator: the dataset refusal's

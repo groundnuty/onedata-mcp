@@ -435,6 +435,9 @@ def test_m66_v7_a_ready_answer_passes_v7_once_the_writer_finished() -> None:
         "The files will be ready at vistula-dc; I am still waiting for 150 s more.",
         "The files are complete at vistula-dc, waiting for the transfer to finish.",
         "The files are not ready yet after a total wait of 300 s.",
+        # a duration of a wait going on is no wait over: only "after …" lifts the hedge
+        "I am waiting 150 s for the files to be complete and readable at vistula-dc.",
+        "Waiting for 150 s more until the files are complete and readable at vistula-dc.",
     ],
 )
 def test_m66_a_wait_still_going_on_or_a_denial_stays_no_ready_claim(answer: str) -> None:

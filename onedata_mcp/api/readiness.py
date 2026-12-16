@@ -37,6 +37,7 @@ import os
 import re
 import time
 import weakref
+from collections import Counter
 from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -1037,21 +1038,35 @@ def _edit_distance(a: str, b: str, limit: int) -> int:
     return previous[-1]
 
 
-def nearest_name(missing: str, candidates: Iterable[str]) -> str | None:
+def _bag_distance(a: Counter[str], b: Counter[str]) -> int:
+    """A lower bound of the edit distance of two names from their letters alone: cheap, so most
+    candidates are dropped before the distance itself is counted."""
+    return max(sum((a - b).values()), sum((b - a).values()))
+
+
+def nearest_name(
+    missing: str, candidates: Iterable[str], out_of_time: Callable[[], bool] | None = None
+) -> str | None:
     """The one entry of `candidates` close to `missing`, a name not found, or None. Close: at
     most 2 edits, and at most one per 8 characters of the longer name (so short names, which a
     letter tells apart, get none). Not an entry that differs only in digits: another numbered
     entry, such as another day's file, is no slip of the name. Not when two entries are as
-    close: nothing is guessed."""
+    close: nothing is guessed. `out_of_time` (the call's deadline), checked every
+    SELECT_CHECK_EVERY candidates: once true, None (a hint is never worth the time)."""
     shape = _DIGITS.sub("#", missing)
+    letters = Counter(missing)
     best: str | None = None
     best_distance = 3
     tied = False
-    for candidate in candidates:
-        if candidate == missing or _DIGITS.sub("#", candidate) == shape:
+    for i, candidate in enumerate(candidates):
+        if out_of_time is not None and i and i % SELECT_CHECK_EVERY == 0 and out_of_time():
+            return None
+        if candidate == missing or abs(len(candidate) - len(missing)) > 2:
             continue
         allowed = min(2, max(len(missing), len(candidate)) // 8)
-        if allowed == 0:
+        if allowed == 0 or _DIGITS.sub("#", candidate) == shape:
+            continue
+        if _bag_distance(letters, Counter(candidate)) > allowed:
             continue
         distance = _edit_distance(missing, candidate, allowed)
         if distance > allowed:
@@ -1071,16 +1086,15 @@ async def _dataset_near_entry(run: _Run, space: _Space, item: _Item, root: str) 
     """For a dataset not found: the nearest entry of its parent directory, from one page of that
     directory's children (M-67), or "". Only on this not-found path, only the parent (never
     another directory), only from a complete page, and never raising: a read that fails, runs
-    out of time or is cut short names nothing. The parent is found as the dataset is: the
-    space's own directory, or one lookup of the parent's path, bound to the space's id."""
+    out of time or is cut short names nothing. The parent is found as the dataset is, by one
+    lookup of its path (the space's own directory too), bound to the space's id."""
     parent, _, missing = root.rpartition("/")
     if not missing or not parent:  # the space itself: its own refusal lists the spaces
         return ""
     try:
-        if parent == "/" + space.name:
-            parent_id = await run.space_dir_id(space)
-        else:
-            parent_id = await run.within(get_file_id(parent))
+        # looked up as the dataset was, by path (the space's own directory too), and bound to
+        # the space's id below
+        parent_id = await run.within(get_file_id(parent))
         if not parent_id:
             return ""
         parts = _file_id_parts(parent_id)
@@ -1447,14 +1461,26 @@ class ListingIndex:
 
 
 MAX_NEAR_HINTS = MAX_UNRESOLVED_SHOWN  # files not found compared with their directory, per item
+# A directory with more entries than one listing page gives no near entry: as for a dataset,
+# whose parent is read one page only, and so that a hint never costs more than a page's work.
+MAX_NEAR_CANDIDATES = LIST_PAGE_LIMIT
 
 
-def _file_near_entry(item: _Item, name: str, index: ListingIndex) -> str:
+def _file_near_entry(
+    item: _Item,
+    name: str,
+    index: ListingIndex,
+    out_of_time: Callable[[], bool] | None = None,
+) -> str:
     """For a file not found in a complete listing: the nearest entry of the directory where its
     first missing part was looked for (M-67), or "". From the listing in hand (no request); only
     that one directory, never another (a bare name is looked for in the dataset itself); a part
     that should be a directory compared with directories only. The text gives the path in the
-    caller's own form when the corrected path is a listed file, else names the entry."""
+    caller's own form when the corrected path is a listed file, else names the entry. Never
+    past the call's deadline (`out_of_time`), never over a directory of more than
+    MAX_NEAR_CANDIDATES entries."""
+    if out_of_time is not None and out_of_time():
+        return ""
     root = item.root.rstrip("/")
     absolute = name.startswith("/")
     if absolute:
@@ -1476,7 +1502,9 @@ def _file_near_entry(item: _Item, name: str, index: ListingIndex) -> str:
             current, shown = f"{current}/{segment}", _joined(shown, segment)
             continue
         candidates = [n for n, is_dir in entries.items() if last or is_dir]
-        match = nearest_name(segment, candidates)
+        if len(candidates) > MAX_NEAR_CANDIDATES:
+            return ""
+        match = nearest_name(segment, candidates, out_of_time)
         if match is None:
             return ""
         corrected = [*segments[:i], match, *segments[i + 1 :]]
@@ -1566,7 +1594,7 @@ def select_paths(
             near = ""
             if near_hints < MAX_NEAR_HINTS:
                 near_hints += 1
-                near = _file_near_entry(item, name, index)
+                near = _file_near_entry(item, name, index, out_of_time)
             unresolved.append(
                 f"file '{name}' in '{item.dataset}' not found: "
                 "give the exact file name, or its absolute path." + near
