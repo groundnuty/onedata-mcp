@@ -465,11 +465,20 @@ class ClaudeSdkAdapter:
         if error is None and result is None:
             error = "the Claude Code session ended without a result"
         if error is None and result is not None:
-            if result.subtype == "error_max_turns":
+            # An assistant error (SDK `AssistantMessageError`: authentication_failed, billing_error,
+            # rate_limit, invalid_request, server_error, unknown) is the CLI's report that an API
+            # request failed after its own retries (it reports the retries as separate `api_retry`
+            # system messages). The result can still look normal: a lost login ends as a
+            # non-error result whose text is the CLI's own message ("Login expired"), which is
+            # not the model's answer. So the error wins over whatever the result says, and
+            # `--resume` runs the trial again.
+            if result.subtype == "error_max_turns" and not session.assistant_error:
                 finish = "max_rounds"
             elif result.is_error or result.subtype.startswith("error"):
                 detail = result.result or "; ".join(result.errors or []) or "no detail"
                 error = f"{result.subtype}: {detail}"
+            elif session.assistant_error:
+                error = f"{result.subtype}: {result.result or 'no detail'}"
             else:
                 finish = result.stop_reason or "stop"
         if error is not None:
