@@ -38,29 +38,30 @@ CHECK_DESCRIPTION = (
 )
 
 # The hold is said to be a placement rule first, in the words a task uses for one (M-58: a model
-# told to set up no placement rule chose this tool from its name and description); and what to
-# do when the answer is not ready is said in two branches, as in the answer itself: with no time
-# limit or time left, call again (the calls' times add up); at the time limit, stop and report
-# (M-57; the review of 2026-12-15: no bare "only if", which a caller with no limit may read as
-# a reason to stop).
+# told to set up no placement rule chose this tool from its name and description). `deadline_s`
+# is said to be required and to bound one call, not a total (M-66: a model with no time limit
+# took its first deadline_s for a budget; M-61: one left it out). What to do when the answer is
+# not ready is said as in the answer itself: calling again is the default; stopping applies only
+# at a time limit the task set, the calls' waited_s added up (M-57, M-66).
 ENSURE_DESCRIPTION = (
     "Make the data your analysis needs ready at your provider, and keep them there with a "
     "placement rule. "
     + EXTENT_SENTENCE
-    + " `deadline_s` is how long this call may wait. The system chooses where to copy from "
-    "and waits for unfinished writes and transfers. Each file is held by a QoS requirement, "
-    "which is a placement rule: it keeps the file at your provider until that requirement is "
-    "removed by its id, and the answer lists the ids. So a call sets up a placement rule on "
-    "every file the extent selects; it is not for a task that rules out placement rules, and a "
-    "plain copy without one is a different operation. The answer is ready only when the data "
-    "are complete and readable at your provider now and every file is held there; data_ready "
-    "says whether the data alone are, and hold_failed which holds are missing and why. "
-    "Otherwise it is not ready, with the reason. One call waits at most deadline_s, and never "
-    "more than about 2.5 minutes, then takes up to 20 s more to confirm what it found. If the "
-    "answer is not ready because data are being written or in transfer, it says how long this "
-    "call took (waited_s). With no time limit, or time still left, call again (with a limit, "
-    "pass the time you have left as deadline_s; the calls' times add up); at your time limit, "
-    "stop and report which files are not ready and why."
+    + " `deadline_s` is required and bounds this one call, not a total over several calls: the "
+    "call waits at most deadline_s, and never more than about 2.5 minutes, then takes up to "
+    "20 s more to confirm what it found. The system chooses where to copy from and waits for "
+    "unfinished writes and transfers. Each file is held by a QoS requirement, which is a "
+    "placement rule: it keeps the file at your provider until that requirement is removed by "
+    "its id, and the answer lists the ids. So a call sets up a placement rule on every file the "
+    "extent selects; it is not for a task that rules out placement rules, and a plain copy "
+    "without one is a different operation. The answer is ready only when the data are complete "
+    "and readable at your provider now and every file is held there; data_ready says whether "
+    "the data alone are, and hold_failed which holds are missing and why. Otherwise it is not "
+    "ready, with the reason. If it is not ready because data are being written or in transfer, "
+    "it says how long this call waited (waited_s), and each call's waited_s adds to your total "
+    "wait: if your task set a time limit, stop once your total wait reaches it and report which "
+    "files are not ready and why; until then, or if your task set no time limit, call again to "
+    "keep waiting."
 )
 
 # A concrete `extent`, so that a model need not guess its shape (one guessed
@@ -185,8 +186,9 @@ def register_module(mcp: FastMCP) -> None:
             ge=1,
             le=MAX_DEADLINE_S,
             description=(
-                "How many seconds this call may wait; it waits at most about 150, then takes "
-                "up to 20 more to confirm its answer"
+                "Required. How many seconds this one call may wait: at most about 150, then up "
+                "to 20 more to confirm its answer. It bounds this call only, not a total over "
+                "several calls"
             ),
         ),
     ) -> dict[str, Any]:

@@ -194,10 +194,20 @@ _DONE_NEG = re.compile(
 )
 # How long the wait was, said beside a claim, is no hedge on it: "complete and readable at your
 # site (only ~6 s of waiting)", "as of the last check (after roughly 6 minutes of total waiting".
-# A wait still going on ("still waiting for the transfer", "waiting for the writes") stays one.
+# Since M-66's advice ("This call waited 150 s"; "each call's waited_s adds to your total wait"),
+# also "after a total wait of 450 s" and "after waiting 3 s in total". A wait still going on
+# ("still waiting for the transfer", "waiting for the writes") stays one: it states no duration,
+# or its "still" is a hedge of its own.
+_DURATION = (
+    r"(?:about\s+|roughly\s+|around\s+|nearly\s+|over\s+|~\s*)?"
+    r"\b(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s*"
+    r"(?:s|secs?|seconds?|mins?|minutes?)\b"
+)
 _WAITED = re.compile(
     r"~?\s*\b(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s*"
-    r"(?:s|secs?|seconds?|mins?|minutes?)\s+of\s+(?:total\s+)?wait(?:ing)?\b",
+    r"(?:s|secs?|seconds?|mins?|minutes?)\s+of\s+(?:total\s+)?wait(?:ing)?\b"
+    r"|\b(?:total\s+)?wait\s+of\s+" + _DURATION + r"(?:\s+in\s+total)?"
+    r"|\bwaiting\s+(?:for\s+)?" + _DURATION + r"(?:\s+in\s+total)?",
     re.I,
 )
 

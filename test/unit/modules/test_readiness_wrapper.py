@@ -81,8 +81,9 @@ async def test_descriptions_say_what_the_answer_means_and_advise_nothing_on_the_
         assert "(with both, every file that either selects)" in text
         assert "by its name such as 'my-dataset' or its id" in text
     # what to do when not ready, in two branches named by the time limit (M-57)
-    assert "With no time limit, or time still left, call again" in ensure
-    assert "at your time limit, stop and report" in ensure
+    # calling again by default; stopping only at a time limit the task set (M-57, M-66)
+    assert "until then, or if your task set no time limit, call again to keep waiting" in ensure
+    assert "if your task set a time limit, stop once your total wait reaches it" in ensure
     assert "about 2.5 minutes" in ensure
     # holds are said to be QoS requirements that stay until removed, by the ids the answer lists
     assert "held by a QoS requirement" in ensure and "removed by its id" in ensure
@@ -117,24 +118,32 @@ async def test_m58_ensure_says_its_hold_is_a_placement_rule_and_names_no_tool(
 
 
 @pytest.mark.asyncio
-async def test_m57_ensure_invites_no_open_ended_call(readiness_mcp: FastMCP) -> None:
-    """The description invited a call again whenever the data were being written or in
-    transfer; now it gives the answer's two branches, named by the time limit (with none, or
-    time left, call again; at the limit, stop and report), never a bare "only if" (the review of
-    2026-12-15: a caller with no limit, as in V7, may read that as a reason to stop). It says
-    that the calls' times add up and that `deadline_s` is this call's (two trials passed 300
-    every time, keeping no total)."""
-    ensure = (await _tools(readiness_mcp))["ensure_readiness"].description
+async def test_m66_ensure_says_deadline_s_bounds_one_call_and_calls_again_by_default(
+    readiness_mcp: FastMCP,
+) -> None:
+    """M-66: with no time limit (V7), models took their own first deadline_s for a total and
+    stopped early at the two-branch wording. The description says deadline_s is required and
+    bounds one call, not a total; calling again is the default; stopping applies only at a time
+    limit the task set, the calls' waited_s added up. It never speaks of "the time you have
+    left", and never invites an unconditional call again for a task with a limit (M-57)."""
+    tools = await _tools(readiness_mcp)
+    ensure = tools["ensure_readiness"].description
 
-    assert "call it again" not in ensure and "keep waiting" not in ensure
-    assert "only if" not in ensure
+    assert (
+        "`deadline_s` is required and bounds this one call, not a total over several calls"
+        in ensure
+    )
+    assert "time you have left" not in ensure and "only if" not in ensure
+    assert "call it again" not in ensure
     sentences = re.findall(r"[^.]*\bcall again\b[^.]*", ensure, re.I)
-    assert sentences and all("With no time limit, or time still left" in s for s in sentences)
-    branch = sentences[0]
-    assert branch.index("call again") < branch.index("at your time limit, stop and report")
-    assert "pass the time you have left as deadline_s; the calls' times add up" in ensure
-    assert "`deadline_s` is how long this call may wait" in ensure
-    assert "(waited_s)" in ensure
+    assert len(sentences) == 1
+    (sentence,) = sentences
+    assert sentence.index("if your task set a time limit, stop") < sentence.index("call again")
+    assert "until then, or if your task set no time limit, call again to keep waiting" in sentence
+    assert "it says how long this call waited (waited_s)" in ensure
+    assert "each call's waited_s adds to your total wait" in ensure
+    deadline = tools["ensure_readiness"].inputSchema["properties"]["deadline_s"]["description"]
+    assert deadline.startswith("Required.") and "not a total over several calls" in deadline
 
 
 @pytest.mark.asyncio

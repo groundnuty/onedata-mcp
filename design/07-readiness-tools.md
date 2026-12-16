@@ -5,10 +5,12 @@ Status: spec for implementation (2026-11-19). Two new tools at maturity
 (design/17, design/18, 2026-11-23): neither tool's description or answer names
 the other; an unknown extent field is refused; one ensure call waits 150 s. And
 since 2026-12-15 (design/18, M-57 and M-58): ensure's not-ready answer says how
-long the call took of its `deadline_s`, then two branches named by the time
-limit (with none, or time left, call again; at the limit, stop and report what
-is not ready and why), never "call again to keep waiting" alone; its description
-says the hold is a placement rule, and gives the same branches. They implement a *readiness guarantee*: the agent
+long the call took, never "call again to keep waiting" alone; its description
+says the hold is a placement rule. Since 2026-12-16 (M-66): the answer says how
+long the call waited without telling the caller its `deadline_s` back, calls
+again by default and stops only at a time limit the task set; the description
+says `deadline_s` is required and bounds one call (M-67: a name not found names
+the nearest entry of its directory). They implement a *readiness guarantee*: the agent
 declares the data its analysis needs, and the server says whether they are
 ready, makes them ready, and holds them.
 
