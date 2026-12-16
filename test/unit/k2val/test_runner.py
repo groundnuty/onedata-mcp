@@ -12,6 +12,12 @@ from types import SimpleNamespace
 
 import pytest
 
+# Imported here, not inside the fake client's `create`: the first import of the SDK's types takes
+# seconds (4.6 of the Anthropic trial's 4.7 s, unloaded), and inside `create` it fell within the
+# trial's wall cap, which the runner times. With the 5 s cap the tests had when #18 reported the
+# trial below failing under load, that is the likely cause; the cap is 120 s now.
+from anthropic.types import Message, TextBlock, ThinkingBlock, ToolUseBlock, Usage
+
 from benchmark.k2val.artefact import read_trials
 from benchmark.k2val.config import PriceTiers
 from benchmark.k2val.fixtures import FILE_SIZE
@@ -869,8 +875,6 @@ class DynamicAnthropic:
         self.messages = self
 
     async def create(self, **kw):
-        from anthropic.types import Message, TextBlock, ThinkingBlock, ToolUseBlock, Usage
-
         self.requests.append({**kw, "messages": list(kw["messages"])})
         msgs = kw["messages"]
         turn = sum(1 for m in msgs if m["role"] == "assistant")
