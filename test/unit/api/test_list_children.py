@@ -236,11 +236,28 @@ async def test_an_id_that_cannot_be_whole_is_refused_before_any_request(
         assert "Paths must start with '/'" in text and "not a valid Onedata file id" not in text
         text = str(caught.value)
     for shown in (str(caught.value), text):
-        assert files._shown_id(copied) in shown
-        assert "not a valid Onedata file id: a character may be missing" in shown
+        if name in ANOTHER_LENGTH:  # the header came through and gives the id's length (M-69)
+            assert (
+                f"{files._shown_id(copied, length=False)} is {len(copied)} characters, but its "
+                f"own header says this file id has {len(DIR)}: characters were lost or added"
+            ) in shown
+        else:
+            assert files._shown_id(copied) in shown
+            assert "not a valid Onedata file id: a character may be missing" in shown
         assert "or give the path" in shown
     assert is_error is True
     assert httpx_mock.get_requests() == []
+
+
+# The copies of another length whose header came through whole: refused with that fact (M-69).
+ANOTHER_LENGTH = {
+    "truncated, a digit short",
+    "truncated, a byte short",
+    "a digit dropped in the middle",
+    "a byte dropped in the middle",
+    "doubled",
+    "a digit added",
+}
 
 
 @pytest.mark.asyncio

@@ -22,6 +22,7 @@ from onedata_mcp.api.files import (
     _crc16,
     _file_id_parts,
     _incomplete_file_id_message,
+    _length_in_header,
     _starts_as_file_id,
 )
 from test.unit.object_ids import (
@@ -247,10 +248,18 @@ def test_a_payload_of_320_bytes_is_whole_and_its_length_byte_is_modulo_256() -> 
 
 REFUSAL = "is not a valid Onedata file id: a character may be missing, extra or changed"
 
+# An id whose payload is under 65 bytes: its length byte fits two lengths (`_length_in_header`),
+# so a copy of another length keeps the words above (M-69's fact needs a single length).
+SHORT_PAYLOAD = whole_id("u" * 20, "s" * 10)  # 5 + 20 + 1 + 10 = 36 bytes
+
 
 @pytest.mark.parametrize(
     "value",
-    [WHOLE[:-3], WHOLE[:90] + ("5" if WHOLE[90] != "5" else "6") + WHOLE[91:], WHOLE + "00"],
+    [
+        SHORT_PAYLOAD[:-3],
+        WHOLE[:90] + ("5" if WHOLE[90] != "5" else "6") + WHOLE[91:],
+        SHORT_PAYLOAD + "00",
+    ],
     ids=["short", "one digit changed, whole length", "extra digits"],
 )
 def test_the_refusal_does_not_say_the_id_was_cut_short(value: str) -> None:
@@ -271,7 +280,7 @@ def test_the_refusal_does_not_say_the_id_was_cut_short(value: str) -> None:
 
 @pytest.mark.parametrize(
     "value",
-    [WHOLE[:-3], WHOLE[:60] + " " + WHOLE[60:]],
+    [SHORT_PAYLOAD[:-3], WHOLE[:60] + " " + WHOLE[60:]],
     ids=["a bad copy", "a copy with a space in it"],
 )
 def test_the_refusal_says_what_is_wrong_and_not_where_the_id_came_from(value: str) -> None:
@@ -285,11 +294,16 @@ def test_the_refusal_says_what_is_wrong_and_not_where_the_id_came_from(value: st
         assert "remove the spaces: an Onedata file id has none. If it is still refused" in text
 
 
-def test_a_copied_id_is_echoed_whole_so_it_is_recognisable() -> None:
-    """A 25.0 id is 180 characters: echoed in full, with no "..." that looks like a cut."""
-    value = WHOLE[:-3]
+@pytest.mark.parametrize(
+    "value",
+    [WHOLE[:-3], WHOLE[:90] + ("5" if WHOLE[90] != "5" else "6") + WHOLE[91:]],
+    ids=["three digits short (the length stated)", "one digit changed (the CRC)"],
+)
+def test_a_copied_id_is_echoed_whole_so_it_is_recognisable(value: str) -> None:
+    """A 25.0 id is 180 characters: echoed in full, with no "..." that looks like a cut, in
+    both forms of the refusal."""
     text = _incomplete_file_id_message(value)
-    assert text.startswith(repr(value) + " " + REFUSAL)
+    assert text.startswith(repr(value) + " is ")
     assert "..." not in text
 
 
@@ -305,6 +319,205 @@ def test_a_relative_path_is_told_apart_from_a_bad_copy() -> None:
     text = _incomplete_file_id_message("space/dir/file.dat")
     assert text.startswith("Paths must start with '/'")
     assert "not a valid Onedata file id" not in text
+
+
+# --- M-69: a copy of another length than its own header gives ------------------------------------
+#
+# `smoke-final-1`: Qwen3-Coder read "a character may be missing, extra or changed" as a fault in
+# the id its brief gave, and handed the id back. When the value's header came through the copy
+# whole, its length byte gives the id's length, so the refusal states that fact first: the value
+# has another length, so it is not the id it was copied from. The values below are synthesized
+# in the recorded shapes (design/16 and design/19, the findings log M-35 and M-69); no recorded
+# id is used. Two 25.0-shaped ids of one space, 180 digits each (an 82-byte payload).
+
+SPACE_25 = "c3a9f1e07b2d4c86e5a1f09d3b7e2c41ch5a10"
+FIRST_25 = whole_id("4f0c9e2a7d81b3657701e9c4a2d8f3b0ch4e21", SPACE_25)  # "77" in its uuid
+SECOND_25 = whole_id("9b3d6720e1c4f8a5d2b7e0c3a9f6d1e4ch2b67", SPACE_25)  # "67" in its uuid
+
+
+def _hex_of_two_written_as_them(value: str, two: str) -> str:
+    """`value` with the hex of the uuid's characters `two` (`3737` for "77") written as those two
+    characters, the copy losing two digits."""
+    hex_of_two = two.encode().hex()
+    at = value.index(hex_of_two, 2 * 8 + len(b"guid#".hex()))
+    return value[:at] + two + value[at + len(hex_of_two) :]
+
+
+def _first_digit_of_hex_dropped(value: str, two: str) -> str:
+    """`value` with the first digit of the hex of the uuid's characters `two` dropped (`637` for
+    `3637`), the copy losing one digit."""
+    at = value.index(two.encode().hex(), 2 * 8 + len(b"guid#".hex()))
+    return value[:at] + value[at + 1 :]
+
+
+LENGTH_FACT = (
+    "characters were lost or added in copying, so it is not the id you were given. Copy that id "
+    "again exactly, character by character, or give the path, /<space_name>/<path>."
+)
+
+# The six recorded shapes: name -> (the copy, the length its header gives, or None when it gives
+# none and the general words stay).
+RECORDED_SHAPES = {
+    # gemma-backfill-files FAi #7: `3737` ("77") written `77`, sent 40 times
+    "the hex of 77 written as 77 (178 of 180)": (
+        _hex_of_two_written_as_them(FIRST_25, "77"),
+        180,
+    ),
+    # smoke-final-1 Gemma LCi #0, its second copy: `3637` ("67") written `67`, sent 39 times
+    "the hex of 67 written as 67 (178 of 180)": (
+        _hex_of_two_written_as_them(SECOND_25, "67"),
+        180,
+    ),
+    # smoke-final-1 Gemma LCi #0, its first copy: one `3` of `3637` dropped
+    "one digit of the hex of 67 dropped (179 of 180)": (
+        _first_digit_of_hex_dropped(SECOND_25, "67"),
+        180,
+    ),
+    # smoke-final-1 Qwen3-Coder LCi #2: two digits dropped
+    "two digits dropped (178 of 180)": (SECOND_25[:100] + SECOND_25[102:], 180),
+    # smoke-final-1 Qwen3-Coder FAi #1: the first id's header on the second id's body, two short
+    "a splice of two ids, two digits short (178 of 180)": (
+        FIRST_25[:16] + SECOND_25[16:100] + SECOND_25[102:],
+        180,
+    ),
+    # smoke-final-1 Haiku FAi #1: a character added inside the header (181): the header did not
+    # come through, so no length is read from it
+    "a character added inside the header (181)": (FIRST_25[:6] + "0" + FIRST_25[6:], None),
+}
+
+
+def test_the_synthesized_ids_are_whole_and_25_0_shaped() -> None:
+    for value in (FIRST_25, SECOND_25):
+        assert len(value) == 180 and value[10:12] == "52"  # an 82-byte payload
+        assert _file_id_parts(value) is not None
+
+
+@pytest.mark.parametrize("name", list(RECORDED_SHAPES))
+def test_each_recorded_shape_is_refused_with_the_length_its_header_gives(name: str) -> None:
+    value, expected = RECORDED_SHAPES[name]
+    assert _file_id_parts(value) is None, name
+    text = _incomplete_file_id_message(value)
+    if expected is None:
+        assert text == (
+            f"{value!r} is not a valid Onedata file id: a character may be missing, extra or "
+            "changed. Copy the id exactly as it was given to you or as an earlier answer showed "
+            "it, or give the path, /<space_name>/<path>."
+        )
+        return
+    assert text == (
+        f"{value!r} is {len(value)} characters, but its own header says this file id has "
+        f"{expected}: {LENGTH_FACT}"
+    )
+    # M-52 and design/12's decision 9 hold for these words too
+    assert "complete" not in text and "truncat" not in text
+    assert "as given" not in text and "from the earlier answer" not in text
+
+
+def test_the_length_fact_reads_like_this() -> None:
+    value = SECOND_25[:100] + SECOND_25[102:]
+    assert _incomplete_file_id_message(value) == (
+        f"'{value}' is 178 characters, but its own header says this file id has 180: characters "
+        "were lost or added in copying, so it is not the id you were given. Copy that id again "
+        "exactly, character by character, or give the path, /<space_name>/<path>."
+    )
+
+
+# The CRC branch: a copy of the right length, which only the CRC shows. The header gives the
+# value's own length, so nothing is stated about it, and the general words stay.
+CRC_BRANCH = {
+    "a changed digit in the uuid": _flip(FIRST_25, 40, _other(FIRST_25[40])),
+    "a changed digit in the space id": _flip(FIRST_25, 170, _other(FIRST_25[170])),
+    "a header spliced onto another file's payload of the same length": FIRST_25[:16]
+    + SECOND_25[16:],
+    "a changed digit in the CRC": _flip(FIRST_25, 13, _other(FIRST_25[13])),
+}
+
+
+@pytest.mark.parametrize("name", list(CRC_BRANCH))
+def test_a_copy_of_the_right_length_keeps_the_general_words(name: str) -> None:
+    value = CRC_BRANCH[name]
+    assert len(value) == 180 and _file_id_parts(value) is None
+    text = _incomplete_file_id_message(value)
+    assert text.startswith(f"{value!r} {REFUSAL}.")
+    assert "its own header says" not in text
+
+
+# A header that did not come through the copy gives no length: the general words stay.
+BROKEN_HEADER = {
+    "a leading zero dropped": FIRST_25[1:],
+    "a digit dropped from the length byte": FIRST_25[:11] + FIRST_25[12:],
+    "a digit added to the CRC": FIRST_25[:14] + "a" + FIRST_25[14:],
+    "a reserved byte not zero": _flip(FIRST_25, 3, "1")[:-2],
+    "the payload without its header": FIRST_25[16:],
+    "two digits dropped from the header's zeros": FIRST_25[2:],
+    # the payload whole and only the length byte changed: the CRC checks with the payload's own
+    # length there, so the header broke, not the length (`_length_in_header`)
+    "a changed digit in the length byte": _flip(FIRST_25, 11, "3"),
+}
+
+
+@pytest.mark.parametrize("name", list(BROKEN_HEADER))
+def test_a_broken_header_keeps_the_general_words(name: str) -> None:
+    value = BROKEN_HEADER[name]
+    assert _file_id_parts(value) is None
+    text = _incomplete_file_id_message(value)
+    assert REFUSAL in text, name
+    assert "its own header says" not in text, name
+
+
+@pytest.mark.parametrize(
+    ("payload_bytes", "says"),
+    [
+        (65, 2 * (8 + 65)),  # one length fits: 65 (321 is over the encoder's limit)
+        (82, 180),  # a 25.0 id
+        (255, 2 * (8 + 255)),
+        (256, 2 * (8 + 256)),  # a length byte of 0: 256, the only length it fits
+        (300, None),  # byte 44: 44 or 300, so no single length
+        (64, None),  # byte 64: 64 or 320
+        (36, None),  # byte 36: 36 or 292
+    ],
+)
+def test_the_length_is_read_as_the_encoder_writes_it(payload_bytes: int, says: int | None) -> None:
+    """The length byte is the payload's length modulo 256, for a payload of 1 to 320 bytes."""
+    uuid = "u" * (payload_bytes - len("guid##") - 1)
+    value = whole_id(uuid, "s")
+    assert len(value) == 2 * (8 + payload_bytes)
+    assert _length_in_header(value[:-2]) == says
+    text = _incomplete_file_id_message(value[:-2])
+    if says is None:
+        assert REFUSAL in text and "its own header says" not in text
+    else:
+        assert (
+            f"is {len(value) - 2} characters, but its own header says this file id has {says}:"
+            in text
+        )
+
+
+def test_the_older_and_the_share_forms_give_their_length_too() -> None:
+    term = term_file_id(UUID, SPACE_ID)
+    share = share_file_id(UUID, SPACE_ID, "shareid0123")
+    for whole in (term, share):
+        copy = whole[:60] + whole[62:]
+        assert _length_in_header(copy) == len(whole)
+        assert f"its own header says this file id has {len(whole)}:" in (
+            _incomplete_file_id_message(copy)
+        )
+
+
+def test_a_value_too_long_to_echo_states_its_length_once() -> None:
+    """The id twice (360 digits): the echo is shortened and does not repeat the length the
+    refusal states."""
+    value = FIRST_25 + FIRST_25
+    text = _incomplete_file_id_message(value)
+    assert text.startswith(f"'{value[:40]}' ... '{value[-20:]}' (shortened in this message) is 360")
+    assert text.count("360") == 1
+    assert "its own header says this file id has 180:" in text
+
+
+def test_a_spaced_copy_keeps_its_own_words() -> None:
+    value = FIRST_25[:60] + " " + FIRST_25[62:]
+    text = _incomplete_file_id_message(value)
+    assert "remove the spaces" in text and "its own header says" not in text
 
 
 # --- the evidence store --------------------------------------------------------------------------

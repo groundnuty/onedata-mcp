@@ -656,6 +656,72 @@ async def test_a_mis_copied_id_is_refused_before_any_request(
     assert httpx_mock.get_requests() == []
 
 
+# --- M-69: the length a copy's own header gives, in every tool that takes a file id --------------
+#
+# The shared refusal (`files._incomplete_file_id_message`) states it when the header came through
+# the copy whole and gives another length: every tool that takes a file id, through the copy
+# check, and the replication tool, through its own call of the same refusal. A 25.0-shaped id
+# (an 82-byte payload, 180 digits), synthesized.
+
+ID_25 = file_id("4f0c9e2a7d81b3657701e9c4a2d8f3b0ch4e21", "c3a9f1e07b2d4c86e5a1f09d3b7e2c41ch5a10")
+GENERAL = (
+    " is not a valid Onedata file id: a character may be missing, extra or changed. Copy the id "
+    "exactly as it was given to you or as an earlier answer showed it, or give the path, "
+    "/<space_name>/<path>."
+)
+# shape -> (the copy, the whole refusal)
+COPIES_25 = {
+    "two digits dropped (the length stated)": (
+        ID_25[:100] + ID_25[102:],
+        f"{ID_25[:100] + ID_25[102:]!r} is 178 characters, but its own header says this file id "
+        "has 180: characters were lost or added in copying, so it is not the id you were given. "
+        "Copy that id again exactly, character by character, or give the path, "
+        "/<space_name>/<path>.",
+    ),
+    "a digit changed (the CRC: general)": (
+        ID_25[:100] + ("0" if ID_25[100] != "0" else "1") + ID_25[101:],
+        f"{ID_25[:100] + ('0' if ID_25[100] != '0' else '1') + ID_25[101:]!r}{GENERAL}",
+    ),
+    "a digit added inside the header (general)": (
+        ID_25[:6] + "0" + ID_25[6:],
+        f"{ID_25[:6] + '0' + ID_25[6:]!r}{GENERAL}",
+    ),
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("roots", [None, [ROOT]], ids=["no roots offered", "a root mounted"])
+@pytest.mark.parametrize("shape", list(COPIES_25))
+@pytest.mark.parametrize("tool", list(BY_ID_OR_PATH))
+async def test_every_tool_that_takes_a_file_id_states_the_length_its_header_gives(
+    server: FastMCP, httpx_mock: HTTPXMock, tool: str, shape: str, roots: Any
+) -> None:
+    arguments, _ = BY_ID_OR_PATH[tool]
+    copy, refusal = COPIES_25[shape]
+
+    text = await _error_text(server, tool, arguments(copy), roots=roots)
+
+    assert text == refusal
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("shape", list(COPIES_25))
+async def test_the_replication_tool_states_it_too(
+    replication_server: FastMCP, httpx_mock: HTTPXMock, shape: str
+) -> None:
+    copy, refusal = COPIES_25[shape]
+
+    text = await _error_text(
+        replication_server,
+        "schedule_file_replication",
+        {"file_id_or_path": copy, "target_provider_id": TARGET},
+    )
+
+    assert text == refusal
+    assert httpx_mock.get_requests() == []  # no lookup, nothing scheduled
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("tool", list(WITH_ROOTS))
 async def test_a_relative_path_with_an_empty_list_of_roots_says_paths_start_with_a_slash(
