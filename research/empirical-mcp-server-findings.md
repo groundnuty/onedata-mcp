@@ -4301,8 +4301,12 @@ source, and "copy the id exactly as it was given to you" reads as advice
 rather than as the diagnosis. "Or give the path" offers a route a model
 given only an id cannot take (design/12, decision 9).
 
-**Decision:** Fixed (this PR); `smoke-last-1` pending (design/16,
-"Smoke re-run after the last accommodations (M-69, M-70)"). The
+**Decision:** Open, by the operator's rule for the final
+accommodation round. Fixed in PR #70 by stating the copy's length
+(Fix, below); its re-run, `smoke-last-1`, drew the fix once, and it did
+not prevent the misreading (Outcome, below), so the finding is recorded
+open and no further change is made. The tools stay stable: the change
+made nothing worse (design/16, "Results (`smoke-last-1`)"). The
 operator's decision of 2026-12-16: fix it by stating a fact, not by
 rewording; this is the final accommodation round, and whatever the
 re-run finds goes to the catalogue as open. The classification it was
@@ -4368,6 +4372,45 @@ not. Unit-tested on those six shapes, synthesized, and on the review's
 cases (design/16, "Smoke re-run after the last accommodations (M-69,
 M-70)").
 
+**Outcome (`smoke-last-1`, 2026-12-17):** drawn once, in
+`get_file_attributes`, by Gemma (SR1i #2): its copy of the brief's id
+lost one `63` from a run of five (178 characters, where the header
+gives 180), and the refusal said so in the fix's words. It sent the
+same value again, never copied the id afresh, passed the site's name
+as a space, and answered: "The file ID provided is 178 characters
+long, but the system expects 180 characters. This suggests that
+characters may have been lost or added during copying.", asking for
+"the **correct File ID** or the **file path**". The stated fact became
+the answer's reason, laid on the id it was given, and "or give the
+path" went on to the user, as in Qwen3-Coder's LCi #2. It is Gemma's
+first refusal trial with text, and it shows this finding's diagnosis
+in a second family, Google, under the fix's words (Qwen3-Coder's two
+trials drew the earlier words). On the plain reading the finding is
+now L3a by the two-family clause as well as the third; on the other it
+is M-35 again: in none of its three trials that drew the refusal,
+under either wording, did Gemma pass an exact copy after it. No other
+model drew the fix, and no other tool, so it stays NOT VERIFIED for
+Qwen, the family it was made for, and for `list_children` and
+`schedule_file_replication`. Not worse: Gemma's two earlier refusal
+trials repeated a refused value to the round cap with no answer; this
+one stopped after two calls with an answer that claims nothing done
+(a failure either way). No exact id was refused in the run, and 71 of
+its 72 brief ids were copied exactly at the first try.
+
+**Accommodation candidate (after `smoke-last-1`; not made, by the
+operator's rule):** both models put the fault in the given id, and
+neither copied it afresh. Words that say what a refusal means about the
+given id, without claiming what the tool cannot know: this check never
+refuses an id exactly as Onedata wrote it (it follows the encoder; all
+534 distinct ids 25.0 returned in the 13 runs C-10 of the catalogue
+counts pass it), so the refused value is not an exact copy; then "copy it
+again from where it was given" first, and the path offered only to a
+caller that knows it (design/12, decision 9's second point, which
+Qwen3-Coder and Gemma both turned into a request to the user). Cost: an
+error hint in every tool that takes a file id, and FAi, LCi and SR1i
+at K=3 with Gemma. It may not reach Google: in three trials, under two
+wordings, Gemma never passed an exact copy after a refusal.
+
 ---
 
 ## M-70. A files-only first page taken for the directory, after a mis-copied page token
@@ -4421,10 +4464,14 @@ In both trials the switch came after the token's failure, and in no
 trial without one. Why it then read one page of files as the
 directory's entries, against the note, the trace does not show.
 
-**Decision:** Fixed (this PR); `smoke-last-1` pending (design/16,
-"Smoke re-run after the last accommodations (M-69, M-70)"). The
-operator's decision of 2026-12-16: the note gets one plain, true
-sentence; this is the final accommodation round, and whatever the
+**Decision:** Open, by the operator's rule for the final
+accommodation round. Fixed in PR #70 by one sentence in the note (Fix,
+below); its re-run, `smoke-last-1`, showed the sentence to the family
+it was made for once, and the misreading recurred (Outcome, below), so
+the finding is recorded open and no further change is made. The tools
+stay stable: the change made nothing worse (design/16, "Results
+(`smoke-last-1`)"). The operator's decision of 2026-12-16: the note
+gets one plain, true sentence; this is the final accommodation round, and whatever the
 re-run finds goes to the catalogue as open. The classification it was
 decided on: L3a on the plain reading, by the
 two-family clause: M-48's diagnosis, a listing of files taken for the
@@ -4473,6 +4520,40 @@ description, schema or annotation changed (the tools manifest is
 byte-identical). Likely NOT VERIFIED after `smoke-last-1`, as above:
 only a trial that leaves `list_children` for the recursive listing in
 LCp draws the misreading.
+
+**Outcome (`smoke-last-1`, 2026-12-17):** the sentence was shown in 14
+calls, LCo 12 and LCp 2, and every LCo trial passed. In LCp two trials
+left `list_children` for the recursive listing. DeepSeek (#1), after
+six pages, read one page of 100 files and wrote "the note confirms
+that directories never appear in this listing. The recursive listing
+only lists files, not directories. I need to use `list_children` to
+find directories", then paged `list_children` to its end and passed;
+it had not seen the note before in the evidence store, so this credits
+the note, not the sentence alone. Gemma (#0) made the backfill's LCp #1
+slip again (the token's `0` at index 50 written `1`), drew M-24's hint,
+this time did not list again without a token, read one page of
+`list_files_recursively` (ten files, a `nextPageToken`, the note with
+the sentence) and answered that the directory "has no subdirectories".
+The misreading recurred with the sentence in the result it answered
+from: the fix failed in its one draw by the family it was made for.
+Gemma wrote no text beside any call, so how it read the note is not
+shown. Not worse: its LCp trials that left `list_children` failed
+before the sentence (2 of 2) and after it (1 of 1), and LCo passed 12
+of 12 with it. Qwen3-Coder's two LCp failures in the same run are F3
+(M-27) and never reached the recursive listing.
+
+**Accommodation candidate (after `smoke-last-1`; not made, by the
+operator's rule):** Gemma's page carried a `nextPageToken`, so the one
+small change named above, a page that is not the last saying that more
+files follow, would have been drawn here; it says only that the page is
+not the whole listing, and LCp's two empty subdirectories appear in no
+listing of files. A second sentence could say where the answer is
+without naming a tool (design/10, gate 2): a directory's
+subdirectories are among its own entries, which a listing of that
+directory shows. Neither is shown to work, and the model writes no text
+that shows how it reads the note. Cost: a stable tool's result, and
+LCo and LCp at K=3 with Gemma; only a trial that strays as these did
+draws it.
 
 ---
 
