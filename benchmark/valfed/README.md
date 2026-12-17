@@ -122,6 +122,25 @@ these differences:
 - the warning above holds for the three spaces: never `valfed-up` or `valfed-reset` from a
   checkout whose layout lacks them.
 
+### The PPAM re-run's spaces (2026-12-17)
+
+`omcp-sonnet-low`, `omcp-sonnet-default` and `omcp-agy-gemini-low`, for the configs
+`sonnet-low`, `sonnet-default` and `agy-gemini-low` (design/10, "The PPAM re-run's legs";
+design/21), are added by the same steps, with these differences:
+
+- step 3: keep `VALFED_KEY_DIR` and `VALFED_LOOPBACK_KEY_DIR` as before, and set
+  `VALFED_SCAN_TOKENS_FILE` (and `VALFED_SCAN_PATTERNS_FILE`, if there is one): the lists of the
+  CLI legs' pre-flight scan. The panel config then holds `[cli.scan]` with their paths, and always
+  `[cli.jail]` with the jail's script. Without the token list `make k2val-scan` refuses to run, so
+  the agy leg stays skipped. The tokens' check reads `sees all 15 spaces`, and the panel config
+  holds `[models.sonnet-low]`, `[models.sonnet-default]` and `[models.agy-gemini-low]`, each with
+  its own space;
+- step 4: `grep -c` each of the three names in `facts.json`. The trials that prove the legs are
+  design/21's leg checks (PP-D2 and PP-A1 at K=1 on both servers), after `make k2val-scan
+  K2VAL_MODELS=agy-gemini-low K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val`;
+- the warning above holds for the three spaces: never `valfed-up` or `valfed-reset` from a
+  checkout whose layout lacks them.
+
 ## Rebuilding the federation
 
 A provider's key cannot change in a federation that is up. The key is the provider's service,

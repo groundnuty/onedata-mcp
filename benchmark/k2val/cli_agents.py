@@ -1,4 +1,5 @@
-"""The CLI agent legs (wave 2): `gpt-luna-low` (Codex CLI) and `gemini-flash-low` (agy).
+"""The CLI agent legs (wave 2): `gpt-luna-low` (Codex CLI), `gemini-flash-low` and
+`agy-gemini-low` (agy; the latter added 2026-12-17 for the PPAM re-run, with agy 1.5.27).
 
 DISABLED by default. A leg runs only when `[cli.jail] wrapper` is set AND the latest scan for
 the config is clean (`leg_enabled`); otherwise the run skips it, says so, and goes on with the

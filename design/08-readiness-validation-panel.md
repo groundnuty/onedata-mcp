@@ -40,8 +40,8 @@ agent study's outcome.
 
 - Spaces, one per config: `k2val-glm`, `k2val-qwen36`, `k2val-qwencoder`, `k2val-deepseek`, `k2val-gemma`,
   `k2val-qwen4`, `k2val-nanbeige`, `k2val-inkling`,
-  `k2val-haiku-low`, `k2val-haiku-medium`, `k2val-haiku-high`, `k2val-sonnet`, and for wave 2 `k2val-gemini` and
-  `k2val-gpt`. Plus `k2-live` (manual live checks, not used by the panel). The validation federation names them
+  `k2val-haiku-low`, `k2val-haiku-medium`, `k2val-haiku-high`, `k2val-sonnet`, `k2val-sonnet-low`,
+  `k2val-sonnet-default`, and for wave 2 `k2val-gemini`, `k2val-gpt` and `k2val-agy-gemini-low`. Plus `k2-live` (manual live checks, not used by the panel). The validation federation names them
   `omcp-<config>` (`benchmark/valfed/layout.toml`).
 - Each space is owned by `nordic-marine-dc` (the *owner*) and supported by `vistula-dc` (the *local* provider, the
   agent's site). The project's validation federation (design/10, "Test environment") named its providers `owner`
@@ -63,7 +63,7 @@ agent study's outcome.
 
 ## Models (as the agent study serves them)
 
-Wave 1 is the twelve API configs (eight until `gemma` was added on 2026-12-16; nine until `qwen4`, `nanbeige` and `inkling` were added on 2026-12-17), and they must work end to end first. Wave 2 is the two CLI agent legs, disabled by
+Wave 1 is the fourteen API configs (eight until `gemma` was added on 2026-12-16; nine until `qwen4`, `nanbeige` and `inkling` were added on 2026-12-17; twelve until `sonnet-low` and `sonnet-default` were added the same day for the PPAM re-run, design/21), and they must work end to end first. Wave 2 is the three CLI agent legs (`agy-gemini-low` added on 2026-12-17 for the PPAM re-run), disabled by
 default.
 
 | name | backend | api_id | sampling / extra |
@@ -78,8 +78,11 @@ default.
 | nanbeige (added 2026-12-17) | openai_compat, same loopback base and key | `Nanbeige/Nanbeige4.3-3B` | the card's agentic row: temperature 1.0, top_p 0.95; top_k 20 (`extra_body`), the model's generation config; `max_tokens = 16000`; thinking on |
 | inkling (added 2026-12-17) | openai_compat, same loopback base and key | `thinkingmachines/Inkling-2-Mini` | temperature 1.0 only (the card gives no sampling); `max_tokens = 16000`; thinking on at the template's default effort, high |
 | haiku-low, haiku-medium, haiku-high | `claude_sdk`: Claude Code on the subscription, no key | `claude-haiku-5-5` | the same model at three efforts: `effort = "low" / "medium" / "high"`; no sampling params; `thinking` left at the model's default; no price: the cost of a trial is 0, noted "subscription" |
+| sonnet-low (added 2026-12-17) | `claude_sdk`: Claude Code on the subscription, no key | `claude-sonnet-5-5` | `effort = "low"`, the lowest; otherwise as `sonnet-medium`; not the control. A PPAM re-run leg (design/21) |
+| sonnet-default (added 2026-12-17) | `claude_sdk`: Claude Code on the subscription, no key | `claude-sonnet-5-5` | `effort = "default"`: no `--effort`, and `CLAUDE_CODE_EFFORT_LEVEL` blank, which the CLI (2.1.330) reads as no override, so the model runs at the CLI's own default. PPAM's Claude leg ran Sonnet 4.5 through Claude Code with no effort set; the subscription no longer serves 4.5. Not observed, like every effort here. Not the control. A PPAM re-run leg (design/21) |
 | gpt-luna-low (wave 2) | Codex CLI 0.169, `codex exec --json --ephemeral --dangerously-bypass-approvals-and-sandbox` (in the jail only) | `gpt-5.6-luna` | `-c model_reasoning_effort=low` |
 | gemini-flash-low (wave 2) | Antigravity CLI 1.5.12, `agy --output-format stream-json --dangerously-skip-permissions --print=<prompt>` (in the jail only) | `gemini-3.8-flash-low` | `--effort low` |
+| agy-gemini-low (wave 2, added 2026-12-17) | Antigravity CLI 1.5.27, the same command line (in the jail only) | `gemini-4-hydrogen-low` | `--effort low`. The cheapest Google model agy offers this sign-in, at its lowest setting: `agy models`, run in the jail on 2026-12-17, lists Gemini 4 Neon (Low to XHigh), Carbon (Low to High) and Hydrogen (Low to XHigh), and no Gemini 3.8 Flash; Google's Gemini API price list ("Gemini Developer API pricing", aistudio.google.com/docs/pricing, accessed 2026-12-17) gives Hydrogen $1.50 input and $7.50 output per million tokens, Neon $3.00 and $15.00, Carbon $4.00 and $20.00. agy runs on the sign-in's quota, not those prices, so they rank the models rather than cost the runs. A PPAM re-run leg (design/21) |
 
 - The openai_compat adapter exists (`benchmark/llm_adapters/openai_compat.py`). Extend it only as needed to pass
   `top_p`, `top_k`, `repetition_penalty` and `extra_body`. It already echoes `reasoning_content` back in the assistant
@@ -97,17 +100,21 @@ default.
   The `anthropic` backend (an API key, `[spend]`) stays in the code for anyone who has a key.
 - Anthropic spend (the `anthropic` backend only) is tracked per call and per run; see Guards.
 - Key files: `<key dir>/lk`, and `<key dir>/anthropic.key` for the `anthropic` backend only.
-- **CLI legs (wave 2).** `gpt-luna-low` and `gemini-flash-low` drive the real agent CLIs, which send everything they see
-  to OpenAI or Google. They are disabled by default and run only when ALL of these hold; otherwise the run skips them,
-  says so, and continues with the API configs. They never run unjailed.
+- **CLI legs (wave 2).** `gpt-luna-low`, `gemini-flash-low` and `agy-gemini-low` drive the real agent CLIs, which send
+  everything they see to OpenAI or Google. They are disabled by default and run only when ALL of these hold; otherwise
+  the run skips them, says so, and continues with the API configs. They never run unjailed.
   - `[cli.jail] wrapper` is set in `k2val.toml` (`benchmark/k2val/jail/cli-jail.sh`). The CLI is started through one
     function, `jail_cmd(argv, workdir, cli=..., mcp_upstream=..., home_files=...) -> list[str]`, into the jail described
-    in "The CLI jail" below.
+    in "The CLI jail" below. The validation federation's generated config (`make valfed-up`) always names it, and
+    holds `[cli.scan]` when `VALFED_SCAN_TOKENS_FILE` (and `VALFED_SCAN_PATTERNS_FILE`) are set (since 2026-12-17).
   - A clean `k2val scan` record exists for the config. The scan collects sample tool answers through the same server
     (`list_space_providers`, `get_file_distribution`, `check_readiness` on a fixture), the tool definitions and the
     prompts, and checks them against a token list file (one token per line, case-insensitive substring) and a regex
     patterns file. It prints only match counts and categories, never the matched text, and writes a record to the run
-    directory.
+    directory. The record must sit under the run's artefact root: `make k2val-scan K2VAL_ARTEFACT_ROOT=<root>` writes it
+    there (since 2026-12-17). The tool definitions it collects are the K2 set's, served by the harness's own code: a
+    scenario that offers other tools (PPAM's sets, design/21) or another server (`--server-checkout`) shows the CLI
+    definitions the scan has not read.
   - The MCP server for a CLI leg runs OUTSIDE the jail, as an HTTP server on `127.0.0.1` (an ephemeral port), started by
     the harness with the token in its own env. The CLI gets only the URL, `http://127.0.0.1:<P>/mcp`, which the jail
     serves inside its own network namespace (codex `-c mcp_servers.onedata.url=...`; agy an

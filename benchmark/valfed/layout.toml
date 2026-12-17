@@ -91,6 +91,23 @@ owner = "nordic-marine-dc"
 mirrors = ["vistula-dc"]
 baseline = false
 
+# The PPAM re-run's legs (two Sonnet 5.5 efforts and agy; added 2026-12-17), added in place the
+# same way: README.md beside this file, "Adding a space".
+[spaces.omcp-sonnet-low]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
+baseline = false
+
+[spaces.omcp-sonnet-default]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
+baseline = false
+
+[spaces.omcp-agy-gemini-low]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
+baseline = false
+
 [spaces.omcp-smoke]              # no-model checks of the panel's federation layer
 owner = "nordic-marine-dc"
 mirrors = ["vistula-dc"]
@@ -120,5 +137,8 @@ spaces = [
     "omcp-qwen4",
     "omcp-nanbeige",
     "omcp-inkling",
+    "omcp-sonnet-low",
+    "omcp-sonnet-default",
+    "omcp-agy-gemini-low",
     "omcp-smoke",
 ]

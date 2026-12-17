@@ -51,6 +51,17 @@ def test_make_has_the_k2val_targets() -> None:
     assert "--scenarios V1..V7 --k 1" in out.stdout
     scan = subprocess.run(["make", "-n", "k2val-scan"], capture_output=True, text=True, cwd=REPO)
     assert scan.returncode == 0 and "k2val.run scan" in scan.stdout
+    assert "--artefact-root" not in scan.stdout  # unset: the config's [run] artefact_root
+    # The scan record goes where the run looks for it: a run with K2VAL_ARTEFACT_ROOT gates its
+    # CLI legs on `<root>/scans/`, so the scan must write there too.
+    rooted = subprocess.run(
+        ["make", "-n", "k2val-scan", "K2VAL_ARTEFACT_ROOT=/evidence/k2val"],
+        capture_output=True,
+        text=True,
+        cwd=REPO,
+        check=False,
+    )
+    assert rooted.returncode == 0 and "--artefact-root /evidence/k2val" in rooted.stdout
 
 
 def test_the_secret_and_local_config_are_gitignored() -> None:
