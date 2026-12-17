@@ -1,0 +1,208 @@
+"""list_space_transfers' file filter (M-77): the server reads the transfers and answers with one
+file's only, newest first, with a count.
+
+The motivating behaviour: the listing gave bare ids, so every model read the transfers one by
+one to find the file's, and read on past it (Nanbeige ST4 #0 and #1, 80 and 90 get_transfer
+calls, until the served context ran out; Qwen4 and Inkling 44 and 285 on PPAM's P4). The fake
+federation below lists transfers by state and answers each one's detail, as Onedata 25.0's
+`GET /spaces/{id}/transfers` and `GET /transfers/{id}` do.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from onedata_mcp.api import transfers
+from onedata_mcp.utils import OnedataApiError
+from test.unit.object_ids import file_id
+
+SPACE = "9742830720c0ef94496dad1d96595736ch776e"
+OTHER_SPACE = "1111111111c0ef94496dad1d96595736ch1111"
+PATH = "/omcp-x/logs-a/log_20200116.dat"
+FILE = file_id("uuid-asked", SPACE)
+OTHER_FILE = file_id("uuid-other", SPACE)
+
+
+class Fed:
+    """A space's transfers by state (newest first, as listed) and their details."""
+
+    def __init__(self) -> None:
+        self.by_state: dict[str, list[str]] = {"waiting": [], "ongoing": [], "ended": []}
+        self.details: dict[str, dict[str, Any]] = {}
+        self.unreadable: set[str] = set()
+        self.listed: list[tuple[str, int, str | None]] = []
+        self.read: list[str] = []
+        self.files = {PATH: (FILE, PATH), FILE: (FILE, PATH)}
+
+    def add(
+        self,
+        state: str,
+        tid: str,
+        *,
+        fid: str = OTHER_FILE,
+        path: str = "/omcp-x/logs-a/x.dat",
+        when: int = 0,
+        **extra: Any,
+    ) -> None:
+        self.by_state[state].append(tid)
+        self.details[tid] = {
+            "type": "replication",
+            "fileId": fid,
+            "filePath": path,
+            "transferStatus": "completed" if state == "ended" else "active",
+            "replicatingProviderId": "p-local",
+            "scheduleTime": when,
+            "startTime": when + 1,
+            "finishTime": when + 2,
+            "bytesReplicated": 1024,
+            "minHist": {"p-remote": [1, 2, 3]},
+            **extra,
+        }
+
+    async def list_space_transfers(
+        self, space_id: str, *, state: str, limit: int, page_token: str | None = None
+    ) -> dict[str, Any]:
+        assert space_id == SPACE
+        assert 1 <= limit <= 1000
+        self.listed.append((state, limit, page_token))
+        ids = self.by_state[state]
+        start = int(page_token) if page_token else 0
+        page = ids[start : start + limit]
+        more = start + limit < len(ids)
+        return {"transfers": page, "nextPageToken": str(start + limit) if more else None}
+
+    async def get_transfer(self, transfer_id: str, *, copied_id: bool = False) -> dict[str, Any]:
+        self.read.append(transfer_id)
+        if transfer_id in self.unreadable:
+            raise OnedataApiError("Onedata API request failed: GET /transfers/x - timeout", {})
+        return dict(self.details[transfer_id])
+
+    async def get_file_attributes(
+        self, value: str, *, attributes: Any = None, copied_id: bool = False
+    ) -> dict[str, Any]:
+        fid, path = self.files[value]
+        return {"fileId": fid, "path": path}
+
+
+@pytest.fixture
+def fed(monkeypatch: pytest.MonkeyPatch) -> Fed:
+    fake = Fed()
+    monkeypatch.setattr(transfers, "list_space_transfers", fake.list_space_transfers)
+    monkeypatch.setattr(transfers, "get_transfer", fake.get_transfer)
+    monkeypatch.setattr(transfers, "get_file_attributes", fake.get_file_attributes)
+    return fake
+
+
+@pytest.mark.asyncio
+async def test_only_the_files_transfers_newest_first_with_a_count(fed: Fed) -> None:
+    for i in range(30):  # other files' transfers, as a space's history grows
+        fed.add("ended", f"t-other-{i}", when=1000 - i)
+    fed.add("ended", "t-asked-old", fid=FILE, path=PATH, when=100)
+    fed.add("ended", "t-asked-new", fid=FILE, path=PATH, when=900)
+    fed.add("ongoing", "t-dir", fid="dir-id", path="/omcp-x/logs-a", when=950)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == ["t-dir", "t-asked-new", "t-asked-old"]
+    assert answer["count"] == 3
+    assert answer["file"] == PATH
+    detail = answer["detail"]["t-asked-new"]
+    assert detail["transferStatus"] == "completed"
+    assert detail["replicatingProviderId"] == "p-local"
+    assert "minHist" not in detail and "bytesReplicated" not in detail
+    assert "newest first: 3 of the 33 transfers" in answer["note"]
+    assert "1 of them is of a directory that holds the file" in answer["note"]
+    assert "nextPageToken" not in answer
+    assert {state for state, _, _ in fed.listed} == {"waiting", "ongoing", "ended"}
+
+
+@pytest.mark.asyncio
+async def test_a_file_given_by_id_is_matched_by_its_id_and_path(fed: Fed) -> None:
+    fed.add("ended", "t-asked", fid=FILE, path=PATH, when=5)
+    fed.add("ended", "t-other", when=6)
+
+    answer = await transfers.transfers_of_file(SPACE, FILE)
+
+    assert answer["transfers"] == ["t-asked"]
+    assert answer["count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_no_transfer_of_the_file_says_how_many_were_read(fed: Fed) -> None:
+    for i in range(4):
+        fed.add("ended", f"t-other-{i}")
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == [] and answer["count"] == 0
+    assert answer["note"].startswith(f"No transfer of {PATH} is among the 4 transfers")
+    assert "could not be read" not in answer["note"]
+
+
+@pytest.mark.asyncio
+async def test_an_unread_transfer_is_never_answered_as_none(fed: Fed) -> None:
+    fed.add("ended", "t-other", when=2)
+    fed.add("ended", "t-unread", fid=FILE, path=PATH, when=1)
+    fed.unreadable.add("t-unread")
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["count"] == 0
+    assert (
+        "1 of the transfers could not be read, so one of the file's may be among them"
+        in (answer["note"])
+    )
+
+
+@pytest.mark.asyncio
+async def test_the_read_is_bounded_and_says_how_to_read_on(fed: Fed) -> None:
+    n = transfers.MAX_FILE_SCAN + 500
+    for i in range(n):
+        if i == transfers.MAX_FILE_SCAN + 200:
+            fed.add("ended", "t-asked", fid=FILE, path=PATH, when=-i)
+        else:
+            fed.add("ended", f"t-{i}", when=-i)
+
+    first = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert len(fed.read) == transfers.MAX_FILE_SCAN
+    assert first["count"] == 0
+    assert "older ones were not read" in first["note"]
+    assert first["nextPageToken"].startswith("ended:")
+
+    second = await transfers.transfers_of_file(SPACE, PATH, page_token=first["nextPageToken"])
+
+    assert second["transfers"] == ["t-asked"]
+    assert "nextPageToken" not in second
+    assert len(fed.read) == n
+
+
+@pytest.mark.asyncio
+async def test_limit_caps_the_list_and_count_is_all(fed: Fed) -> None:
+    for i in range(5):
+        fed.add("ended", f"t-asked-{i}", fid=FILE, path=PATH, when=i)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH, limit=2)
+
+    assert answer["transfers"] == ["t-asked-4", "t-asked-3"]
+    assert answer["count"] == 5
+    assert set(answer["detail"]) == {"t-asked-4", "t-asked-3"}
+    assert "The newest 2 are listed (limit)." in answer["note"]
+
+
+@pytest.mark.asyncio
+async def test_a_file_of_another_space_is_refused_before_any_listing(fed: Fed) -> None:
+    fed.files["/omcp-y/f.dat"] = (file_id("u", OTHER_SPACE), "/omcp-y/f.dat")
+
+    with pytest.raises(ValueError, match=r"not in the space given as space_id.*\(/omcp-y/f\.dat\)"):
+        await transfers.transfers_of_file(SPACE, "/omcp-y/f.dat")
+    assert fed.listed == []
+
+
+@pytest.mark.asyncio
+async def test_a_page_token_not_from_a_filtered_answer_is_refused(fed: Fed) -> None:
+    with pytest.raises(ValueError, match="only the nextPageToken of an earlier answer"):
+        await transfers.transfers_of_file(SPACE, PATH, page_token="g2gDZAAKbGlua190b2tl")
+    assert fed.listed == []

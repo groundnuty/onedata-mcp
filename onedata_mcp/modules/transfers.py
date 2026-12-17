@@ -11,6 +11,7 @@ from onedata_mcp.api.transfers import (
     get_transfer,
     list_space_transfers,
     schedule_file_replication,
+    transfers_of_file,
     with_completion_note,
     with_empty_listing_note,
 )
@@ -24,7 +25,10 @@ def register_module(mcp: FastMCP) -> None:
         space_id: str = Field(description="Space id OR human-readable name"),
         state: Literal["waiting", "ongoing", "ended"] = Field(
             default="ongoing",
-            description="Transfer state filter. Defaults to 'ongoing'.",
+            description=(
+                "Transfer state filter. Defaults to 'ongoing'. Not used with `file`, which "
+                "reads every state"
+            ),
         ),
         limit: int = Field(
             default=100,
@@ -36,18 +40,34 @@ def register_module(mcp: FastMCP) -> None:
             default=None,
             description="Pagination token from a previous response's nextPageToken",
         ),
+        file: str | None = Field(
+            default=None,
+            description=(
+                "A file, by path /<space_name>/<path> or by file id: list only the transfers "
+                "of this file, newest first"
+            ),
+        ),
     ) -> dict[str, Any]:
         """List transfer ids in a space.
 
         `space_id` accepts either the hex spaceId or the space name; an
         internal lookup resolves names.
 
-        The response contains transfer ids only; for source / destination /
-        bytes / state detail, follow up with get_transfer per id.
+        Without `file`, the response contains transfer ids only; for source /
+        destination / bytes / state detail, follow up with get_transfer per id.
+
+        With `file`, the tool reads the space's transfers itself and returns
+        only that file's, in every state, newest first: `transfers` (their
+        ids), `count`, and each one's `detail` (file path, type, status,
+        destination provider, times). A transfer of a directory that holds the
+        file is among them: it copied the file too.
 
         Note: requires the `space_view_transfers` privilege on the calling token.
         """
         resolved = await resolve_space_id_or_name(space_id)
+        if file is not None:
+            # The server finds the file's transfers, so no model reads them one by one (M-77).
+            return await transfers_of_file(resolved, file, limit=limit, page_token=page_token)
         listed = await list_space_transfers(
             resolved, state=state, limit=limit, page_token=page_token
         )

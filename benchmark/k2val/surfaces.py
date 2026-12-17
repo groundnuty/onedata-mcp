@@ -46,8 +46,8 @@ _PPAM_HERE: dict[str, str] = {
     "PPAM_D6": "2a398696688bf2421759eeaa870bf17fda957a2b7d167d6af4669e737b903ac9",
     "PPAM_P1": "f1e3f424389b8f6dd0acc801f689e1e0337963899d49d7a6456d0d9aeec82be5",
     "PPAM_P2": "a918b8e3720bfccb85f3068e55828fe5b82188b027908ac878282d6c59699569",
-    "PPAM_P3": "76eb4461cd7f82c17b8edb7bfd765a042101aca36461a1b308fba770f0d06d9b",
-    "PPAM_P4": "6842c89ad649a7807e08560016bb052490e6224f6c5886c6a5fdfb5f2aceb95f",
+    "PPAM_P3": "40dcbf1d113a2a018a12c66f15e43a823691b58c720b2394be44a69c169a75f0",
+    "PPAM_P4": "7914c127b67aa4f60345c04ee2d1394969adc9e34c4740a8e0cc4a28be3cde0b",
     "PPAM_P5": "5f04eff525ed6576debafdb018da97ce012fb351b163a347c1dff4f6911c8caa",
     "PPAM_P6": "c64ebe0c751bbe7e4c5042b3a83e6d38bc58ef6b8cabffee34bd1ff99c31820f",
 }
@@ -84,7 +84,7 @@ def _ppam_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, st
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     frozenset(K1_TOOLS): (
         "K1",
-        "a8c35f7a5afa23939c6e43fe2a082d8f5030e51ed8ada29ac54a0a588459c7fe",
+        "5ef5bf7dc1c4687e707fab3cf60f2c075de7c578cf2c2ad5028059fc96d2a974",
     ),
     # both descriptions together: schedule_file_replication's (master alone: 1d8c7220...) and
     # ensure_readiness's: 84e5c03c... at rd2-k8 (M-57, M-58), a93f0621... at rd3-k8 (M-66 and its
@@ -92,7 +92,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # (design/22) as below (386f05c5... before its external review dropped the null default)
     frozenset(K2_TOOLS): (
         "K2",
-        "976b9172f6c8ce3101c7ba337d27c27e6d012ed096c66ae6a98166267ccfbab3",
+        "1ff42887276a82d16f511c1e7aee13c7da49680e104bf603c5bcccd5c62e3483",
     ),
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
@@ -101,7 +101,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # the stable tools' smoke scenario ST7 (design/16): no tool but the listing names a provider
     frozenset(ST7_TOOLS): (
         "ST7_TOOLS",
-        "76995017fe996f35c81b2437727354ebed1951c6d39d767e57ee3e1372646b1c",
+        "db970ed592b87204225136c887528cb8c74a8cf61f6f4107600920233926f58e",
     ),
     # the readiness tools' requiring scenarios (design/17, design/18): RC, RCn, RCp, RCi;
     # RE, REn, REp

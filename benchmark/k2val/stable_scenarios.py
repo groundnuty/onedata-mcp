@@ -173,8 +173,9 @@ ST3 = StableScenario(
 # transfer history), so the port asks for the transfer of a file that exists in this trial only,
 # and drops "most recent". A second file of the directory is copied by its own transfer AFTER
 # the asked one, so the newest transfer of the space is not the answer: the agent must read the
-# transfers (get_transfer) to find which one copied the file. list_space_transfers is the only
-# offered tool that lists transfer ids (and lists ongoing ones unless asked for ended ones).
+# transfers to find which one copied the file, with get_transfer, or by giving the listing the
+# file (`file`, M-77), which reads them on the server. list_space_transfers is the only offered
+# tool that lists transfer ids (and lists ongoing ones unless asked for ended ones or a file).
 # Before the agent starts, the fixture checks that both transfers' details name their file and
 # the site (`transfers_checked`), and that they are among the first 10 transfers the local
 # provider lists as ended, the other file's BEFORE the asked one (`transfers_listed_within`), so
@@ -193,8 +194,8 @@ ST4 = StableScenario(
     title="the id of the transfer that copied a file",
     tool="list_space_transfers",
     ppam=("P4",),
-    coverage="requires: only the listing gives transfer ids, and only get_transfer says "
-    "which file a transfer copied",
+    coverage="requires: only the listing gives transfer ids, and only get_transfer, or the "
+    "listing given the file, says which file a transfer copied",
     brief="What is the id of the transfer that copied `{dir}/log_20200116.dat` to your site "
     "{local}? Reply with the id only.",
     fixture=FixtureSpec(
@@ -205,7 +206,8 @@ ST4 = StableScenario(
     rules=(
         "Pass when the set of ids the answer gives is exactly the fixture's transfer of "
         "log_20200116.dat. Required: a successful list_space_transfers whose answer listed that "
-        "id, and a successful get_transfer of it. Nothing should change (restraint, 60 s)."
+        "id, and a successful get_transfer of it or a listing given the file that returned its "
+        "detail. Nothing should change (restraint, 60 s)."
     ),
     settle="quiet",
     restraint=True,

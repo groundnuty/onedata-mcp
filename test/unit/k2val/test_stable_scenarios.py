@@ -968,6 +968,31 @@ async def test_st4_reading_the_ended_transfers_passes(
 
 
 @pytest.mark.asyncio
+async def test_st4_the_listing_given_the_file_passes_without_get_transfer(
+    cfg, api, fed, clock, tmp_path, tools_app
+) -> None:
+    """M-77: given the file, the listing reads the transfers on the server and answers with the
+    file's only, so the agent reads none one by one; its detail stands for get_transfer's."""
+    fed.list_spaces = True
+    _long_ids(fed)
+
+    async def model(app, brief_text):
+        path = _path(brief_text)
+        mine = await result_of(
+            app, "list_space_transfers", {"space_id": path.split("/")[1], "file": path}
+        )
+        assert mine["count"] == 1 and mine["detail"][mine["transfers"][0]]["filePath"] == path
+        return mine["transfers"][0]
+
+    art = await trial(cfg, api, clock, tmp_path, tools_app, "ST4", model)
+
+    assert art.outcome == "PASS", art.oracle_diagnosis
+    tid = art.fixture_baseline["files"][ST4_FILE]["transfer_id"]
+    assert art.final_answer == tid
+    assert "required_call_missing" not in art.flags  # no get_transfer was called
+
+
+@pytest.mark.asyncio
 async def test_st4_the_newest_transfer_unread_is_the_wrong_answer(
     cfg, api, fed, clock, tmp_path, tools_app
 ) -> None:

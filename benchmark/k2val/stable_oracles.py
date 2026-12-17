@@ -1054,7 +1054,8 @@ def _read_transfer(ctx: K2Context, tid: str) -> CallRecord | None:
 
 def _required_st4(ctx: K2Context) -> tuple[bool, str]:
     """A successful list_space_transfers that LISTED the file's transfer (its answer holds the
-    id), and a successful get_transfer of that id."""
+    id), and the transfer read: a successful get_transfer of that id, or a listing filtered by a
+    file (`file`, M-77) whose answer gave that id with its detail, which the server read."""
     from benchmark.k2val.scoring import successful
 
     tid = fixture_transfer(ctx, ST4_FILE)
@@ -1065,14 +1066,29 @@ def _required_st4(ctx: K2Context) -> tuple[bool, str]:
         and isinstance(body.get("transfers"), list)
         and tid in body["transfers"]
     ]
+    filtered = [
+        c
+        for c in listed
+        if c.arguments.get("file")
+        and isinstance(detail := (_json(c.result_text) or {}).get("detail"), dict)
+        and tid in detail
+    ]
     read = _read_transfer(ctx, tid)
     problems = []
     if not listed:
         problems.append(f"NO SUCCESSFUL list_space_transfers listed the transfer {tid}")
-    if read is None:
-        problems.append(f"NO SUCCESSFUL get_transfer of {tid}")
+    if read is None and not filtered:
+        problems.append(
+            f"NO SUCCESSFUL get_transfer of {tid}, and no listing filtered by a file gave its "
+            "detail"
+        )
     if problems:
         return False, "; ".join(problems)
+    if read is None:
+        return (
+            True,
+            f"list_space_transfers filtered by the file listed it (call {filtered[0].index})",
+        )
     return True, f"list_space_transfers listed it (call {listed[0].index}), get_transfer read it"
 
 
