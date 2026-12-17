@@ -48,6 +48,11 @@ JUDGED = ("PASS", "FAIL")
 # such a trial again; every other outcome (`NO_RESULT`, a cap reached, included) is a result.
 INFRASTRUCTURE_OUTCOMES = ("RESET_FAIL", "HARNESS_ERROR", "ORACLE_ERROR", "ADAPTER_ERROR")
 
+# The flag of a NO_RESULT whose conversation no longer fit the served context (runner.py): a
+# deployment limit (L2), counted apart from the model's failures (design/10, "The context
+# limit"). Being a NO_RESULT, a resume does not run it again.
+CONTEXT_FLAG = "context_overflow"
+
 # (config name, scenario id, trial index): one planned trial of a run.
 TrialKey = tuple[str, str, int]
 

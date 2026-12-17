@@ -36,6 +36,9 @@ K1_TOOLS = (
 K2_TOOLS = (*K1_TOOLS, "check_readiness", "ensure_readiness")
 
 BACKENDS = ("openai_compat", "anthropic", "claude_sdk", "codex", "agy")
+# `[models.<name>.sampling]` keys sent in `extra_body` (temperature and top_p are sent by name).
+# min_p and presence_penalty: Qwen4's card pins them (design/10, "The small-model probes").
+EXTRA_BODY_SAMPLING = ("top_k", "min_p", "presence_penalty", "repetition_penalty")
 CLI_BACKENDS = ("codex", "agy")
 # `--effort` of the Claude Code CLI. The SDK's own type lists four of them (no "xhigh"), but it
 # forwards the string unchanged.
@@ -294,12 +297,11 @@ def _model(name: str, raw: dict[str, Any]) -> ModelConf:
         if not raw.get(need):
             raise ConfigError(f"models.{name}.{need} is required")
     sampling = raw.get("sampling", {})
-    known = {"temperature", "top_p", "top_k", "repetition_penalty"}
-    unknown = set(sampling) - known
+    unknown = set(sampling) - {"temperature", "top_p", *EXTRA_BODY_SAMPLING}
     if unknown:
         raise ConfigError(f"models.{name}.sampling has unknown keys {sorted(unknown)}")
-    # top_k and repetition_penalty are vLLM fields: they travel in extra_body.
-    extra_body = {k: sampling[k] for k in ("top_k", "repetition_penalty") if k in sampling}
+    # The fields the adapter does not send by name travel in extra_body (vLLM reads them there).
+    extra_body = {k: sampling[k] for k in EXTRA_BODY_SAMPLING if k in sampling}
     extra_body.update(raw.get("extra_body", {}))
     price = None
     if "price" in raw:

@@ -23,7 +23,7 @@ from typing import Any
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
-from openai import APIConnectionError, APITimeoutError, AsyncOpenAI, RateLimitError
+from openai import APIConnectionError, APITimeoutError, AsyncOpenAI, BadRequestError, RateLimitError
 
 from benchmark._runtime_types import ToolCall
 from benchmark.llm_adapters._protocol import LLMConfig, TrialDispatch
@@ -32,6 +32,86 @@ from benchmark.llm_adapters._protocol import LLMConfig, TrialDispatch
 # result still drives the agent's next turn; this cap is just for the
 # trace artefact so oracles + post-hoc analysis don't OOM on huge files.
 TOOL_RESULT_CAP_BYTES = 8 * 1024
+
+# The finish reason of a dispatch that ended because the conversation no longer fits the served
+# context (`raw_trace["context_overflow"]` says how). Not the model's: the K2 runner records it
+# as NO_RESULT "context limit" with the flag `context_overflow` (design/10, "The context limit").
+CONTEXT_OVERFLOW = "context_overflow"
+
+# How vLLM (0.35.0 and main, both its Python and its Rust front ends) refuses, with HTTP 400, a
+# request that does not fit the served context:
+# - "This model's maximum context length is N tokens. However, your prompt contains M input
+#   tokens, which exceeds this limit even without any output tokens. ..." (the prompt alone is
+#   over the context; also "... your prompt fills it with N input tokens, leaving no room for
+#   output tokens", and a character-count form of the first);
+# - "Input length (M) exceeds model's maximum context length (N)." (the same, a later check);
+# - "max_tokens=X cannot be greater than max_model_len=N. ..." (max_tokens alone is over it);
+# - "max_tokens must be at least 1, got 0." (a prompt exactly the context's length: the room
+#   left for output is 0; this adapter never sends a max_tokens of 0 itself).
+# A prompt that fits with max_tokens that does not is NOT refused: vLLM lowers max_tokens to the
+# room left, and the output then ends with finish_reason "length" below max_tokens (see
+# `_clamped_overflow`). Every other 400 (a template's own exception, a bad field) is an adapter
+# error, as before.
+CONTEXT_LIMIT_MARKERS = (
+    "maximum context length",
+    "max_model_len",
+    "max_tokens must be at least 1, got 0",
+)
+CONTEXT_MESSAGE_CAP = 1000
+
+
+def context_overflow_message(exc: BaseException) -> str | None:
+    """The server's message when `exc` is its HTTP 400 refusal of a request that does not fit
+    the served context (CONTEXT_LIMIT_MARKERS), else None."""
+    if not isinstance(exc, BadRequestError) or getattr(exc, "status_code", None) != 400:
+        return None
+    message = str(exc)
+    body = getattr(exc, "body", None)
+    if isinstance(body, dict):
+        inner = body.get("error", body)
+        if isinstance(inner, dict) and isinstance(inner.get("message"), str):
+            message = inner["message"]
+    lowered = str(exc).lower() + " " + message.lower()
+    if not any(marker in lowered for marker in CONTEXT_LIMIT_MARKERS):
+        return None
+    return message[:CONTEXT_MESSAGE_CAP]
+
+
+def _int(value: Any) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _round_usage(usage: Any) -> dict[str, int]:
+    """The response's token counts, for the round's log: prompt, completion and, when the server
+    gives them, the reasoning tokens (which vLLM counts in the completion tokens)."""
+    if usage is None:
+        return {}
+    out: dict[str, int] = {}
+    for key in ("prompt_tokens", "completion_tokens"):
+        if (n := _int(getattr(usage, key, None))) is not None:
+            out[key] = n
+    details = getattr(usage, "completion_tokens_details", None)
+    if (n := _int(getattr(details, "reasoning_tokens", None))) is not None:
+        out["reasoning_tokens"] = n
+    return out
+
+
+def _clamped_overflow(round_ix: int, usage: dict[str, int], max_tokens: int) -> dict | None:
+    """A `length` finish below max_tokens: the server gave the output less room than asked, the
+    room left in its context (vLLM's `max_tokens = min(max_tokens, max_model_len - prompt)`), so
+    the context, not max_tokens, ended it. The counts are kept so that the reading can be checked
+    against the served context (a server-side cap on max_tokens would look the same)."""
+    completion = usage.get("completion_tokens")
+    if completion is None or completion >= max_tokens:
+        return None
+    return {
+        "kind": "clamped",
+        "round": round_ix,
+        "prompt_tokens": usage.get("prompt_tokens"),
+        "completion_tokens": completion,
+        "max_tokens": max_tokens,
+    }
+
 
 # Retry-with-backoff configuration for transient upstream failures
 # (HTTP 429 rate-limits, network timeouts, connection resets). Witnessed
@@ -130,6 +210,7 @@ class OpenAICompatAdapter:
         # (pin to a specific upstream provider) and any other vendor-
         # specific knobs configured per LLM via `LLMConfig.extra`.
         extra_body = self.config.extra or None
+        overflow: dict[str, Any] | None = None
 
         for round_ix in range(self.config.max_tool_rounds):
             messages_pre = copy.deepcopy(messages)
@@ -145,6 +226,29 @@ class OpenAICompatAdapter:
                     top_p=self.config.top_p,
                 )
             except Exception as e:  # noqa: BLE001
+                if (message := context_overflow_message(e)) is not None:
+                    # the conversation no longer fits the served context: a deployment limit,
+                    # not an adapter error (which a resumed run would run again, to the same end)
+                    return TrialDispatch(
+                        final_answer="",
+                        tool_calls=tuple(captured_calls),
+                        rounds_used=round_ix,
+                        finish_reason=CONTEXT_OVERFLOW,
+                        usage_in_tokens=usage_in,
+                        usage_out_tokens=usage_out,
+                        wall_clock_seconds=time.perf_counter() - loop_t0,
+                        raw_trace={
+                            "rounds": rounds_log,
+                            "error_round": round_ix,
+                            CONTEXT_OVERFLOW: {
+                                "kind": "rejected",
+                                "round": round_ix,
+                                "status": 400,
+                                "message": message,
+                            },
+                        },
+                        error=None,
+                    )
                 return TrialDispatch(
                     final_answer="",
                     tool_calls=tuple(captured_calls),
@@ -165,6 +269,7 @@ class OpenAICompatAdapter:
             if usage:
                 usage_in += getattr(usage, "prompt_tokens", 0) or 0
                 usage_out += getattr(usage, "completion_tokens", 0) or 0
+            round_usage = _round_usage(usage)
 
             choice = response.choices[0]
             finish_reason = choice.finish_reason
@@ -194,6 +299,14 @@ class OpenAICompatAdapter:
             #
             # Conditional: most providers / models don't emit any reasoning
             # field, and the no-op path preserves backward compatibility.
+            #
+            # vLLM (a reasoning parser on): the response's field is `reasoning`. On input, vLLM
+            # 0.35 renames an assistant message's `reasoning_content` to `reasoning` and hands the
+            # chat template both names, "for interleaved thinking"; the template decides whether
+            # to render it. The reasoning is never put in `content`, so a template that reads
+            # `content` sees the answer only. The templates of the panel's small-model probes
+            # read `reasoning_content` and keep it within the turn (design/10, "The small-model
+            # probes"): what their cards recommend for tool use.
             reasoning = getattr(msg, "reasoning", None) or getattr(msg, "reasoning_content", None)
             if reasoning:
                 assistant_entry["reasoning_content"] = reasoning
@@ -224,8 +337,21 @@ class OpenAICompatAdapter:
                     "tool_calls_emitted": [tc.function.name for tc in tool_calls],
                     "finish_reason": finish_reason,
                     "content_text_length": len(msg.content or ""),
+                    # what used the round's output budget: the reasoning, and the counts
+                    "reasoning_text_length": len(reasoning) if isinstance(reasoning, str) else 0,
+                    **round_usage,
                 }
             )
+
+            if finish_reason == "length":
+                # The output was cut at its token limit, reasoning tokens included. A call in it
+                # may be cut too (a parser can take an unclosed call), so none is run, and the
+                # trial ends here with finish_reason "length": no result, never a model's failure.
+                if tool_calls:
+                    rounds_log[-1]["tool_calls_not_run"] = [tc.function.name for tc in tool_calls]
+                final_text = msg.content
+                overflow = _clamped_overflow(round_ix, round_usage, self.config.max_tokens)
+                break
 
             if not tool_calls:
                 final_text = msg.content
@@ -268,7 +394,7 @@ class OpenAICompatAdapter:
             usage_in_tokens=usage_in,
             usage_out_tokens=usage_out,
             wall_clock_seconds=time.perf_counter() - loop_t0,
-            raw_trace={"rounds": rounds_log},
+            raw_trace={"rounds": rounds_log, **({CONTEXT_OVERFLOW: overflow} if overflow else {})},
             error=None,
         )
 
