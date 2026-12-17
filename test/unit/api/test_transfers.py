@@ -854,15 +854,14 @@ async def test_without_a_space_to_list_the_hint_falls_back_to_plain_words(
     _set_env(monkeypatch)
     _resolves(httpx_mock, PLAIN_ID)
     _post_error(httpx_mock, 400, {"error": {"id": "spaceNotSupportedBy"}})
+    # the provider's list of spaces names none of them (M-78: a name is read from that list
+    # alone, with no Onezone request per space)
     httpx_mock.add_response(method="GET", url=f"{BASE}/spaces", json=[{"spaceId": SPACE_ID}])
-    httpx_mock.add_response(
-        method="GET", url=f"{ONEZONE}/spaces/{SPACE_ID}", status_code=404, json={"error": {}}
-    )
 
     text = await _failure(PATH, "vistula-dc")
 
     assert "Give the id (not the name) of a provider that supports the file's space." in text
-    assert len(httpx_mock.get_requests()) == 4  # lookup, transfer, and the space-name lookup
+    assert len(httpx_mock.get_requests()) == 3  # lookup, transfer, and the space-name lookup
 
 
 @pytest.mark.asyncio
@@ -1125,11 +1124,10 @@ def _resolves(httpx_mock: HTTPXMock, file_id: str = PLAIN_ID) -> None:
 
 
 def _space_name_resolves(httpx_mock: HTTPXMock) -> None:
-    """The space name `k2val-x` to its id: the user's spaces at the provider, each named by
-    Onezone; then the space's providers."""
-    httpx_mock.add_response(method="GET", url=f"{BASE}/spaces", json=[{"spaceId": SPACE_ID}])
-    named = {"spaceId": SPACE_ID, "name": "k2val-x"}
-    httpx_mock.add_response(method="GET", url=f"{ONEZONE}/spaces/{SPACE_ID}", json=named)
+    """The space name `k2val-x` to its id: the user's spaces at the provider, each with its
+    name in that list (M-78: no Onezone request per space); then the space's providers."""
+    named = [{"spaceId": SPACE_ID, "name": "k2val-x"}]
+    httpx_mock.add_response(method="GET", url=f"{BASE}/spaces", json=named)
     httpx_mock.add_response(method="GET", url=f"{BASE}/spaces/{SPACE_ID}", json=PROVIDERS)
 
 
