@@ -33,6 +33,7 @@ def make_api_adapter_factory(cfg: K2valConfig, spend: SpendTracker | None) -> Ad
             max_tool_rounds=cfg.limits.max_tool_rounds,
             extra=dict(conf.extra_body),
             top_p=conf.top_p,
+            served_context=conf.served_context,
         )
         if conf.backend == "openai_compat":
             return OpenAICompatAdapter(llm)

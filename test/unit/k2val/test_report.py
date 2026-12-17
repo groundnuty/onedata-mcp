@@ -251,3 +251,32 @@ def test_needs_review_is_its_own_count_and_section_never_a_pass_or_a_fail(cfg, t
     assert "they are ready" in section and "'deterministic': 'PASS'" in section
     every_non_pass = text.split("## Every non-pass")[1].split("\n## ")[0]
     assert "NEEDS_REVIEW" not in every_non_pass  # listed once, in its own section
+
+
+def test_a_context_limit_is_counted_apart_as_a_deployment_limit(cfg, tmp_path) -> None:
+    """design/10, "The context limit": a NO_RESULT the served context caused is shown apart from
+    other NO_RESULTs in the table and listed with the deployment's problems (L2)."""
+    reason = "context limit: the server refused the request (HTTP 400), round 7: too long"
+    arts = [
+        art("glm", "V4", 0, "PASS"),
+        art(
+            "glm",
+            "V4",
+            1,
+            "NO_RESULT",
+            final_answer="",
+            no_result_reason=reason,
+            flags=("context_overflow",),
+        ),
+        art("qwen36", "V4", 0, "PASS"),
+        art("qwen36", "V4", 1, "NO_RESULT", no_result_reason="max_tokens reached"),
+    ]
+
+    text = build(cfg, tmp_path, arts)
+
+    assert "1/1 +1 NO_RESULT (context limit)" in text
+    assert "1/1 +1 NO_RESULT\n" in text or "1/1 +1 NO_RESULT |" in text
+    section = text.split("## Harness and deployment problems")[1].split("\n## ")[0]
+    assert "Context limit (a deployment limit, L2; not a model failure): 1 trial(s)" in section
+    assert f"glm / V4 / trial 1: NO_RESULT {reason}" in section
+    assert "qwen36" not in section and "None." not in section

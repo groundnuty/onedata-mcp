@@ -551,6 +551,100 @@ async def test_a_refusal_with_no_answer_is_no_result(cfg, api, fed, clock, tmp_p
     assert art.outcome == "NO_RESULT" and "refused" in art.no_result_reason
 
 
+def _overflowing(kind: str, answer: str = ""):
+    """A dispatch that the served context ended, as the OpenAI-compatible adapter returns it."""
+    overflow = (
+        {"kind": "rejected", "round": 3, "status": 400, "message": "maximum context length is 64"}
+        if kind == "rejected"
+        else {
+            "kind": "clamped",
+            "round": 3,
+            "prompt_tokens": 64000,
+            "completion_tokens": 1536,
+            "max_tokens": 8192,
+            "served_context": 65536,
+        }
+    )
+    finish = "context_overflow" if kind == "rejected" else "length"
+
+    def script_for(conf, on_cost):
+        async def script(app, brief):
+            return TrialDispatch(answer, (), 3, finish, raw_trace={"context_overflow": overflow})
+
+        return script
+
+    return script_for
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["rejected", "clamped"])
+async def test_a_context_overflow_is_no_result_context_limit_flagged_never_a_fail_or_error(
+    cfg, api, fed, clock, tmp_path, kind
+) -> None:
+    deps = make_deps(cfg, api, clock, tmp_path, _overflowing(kind))
+
+    art = await run_trial(deps, cfg.models["glm"], SCENARIOS["V4"], 0)
+
+    assert art.outcome == "NO_RESULT"
+    assert art.no_result_reason.startswith("context limit: ")
+    assert "context_overflow" in art.flags
+    assert art.error is None and art.oracle_mcp_pass is None
+    assert art.finish_reason == ("context_overflow" if kind == "rejected" else "length")
+    if kind == "rejected":
+        assert "refused the request (HTTP 400), round 3: maximum context length" in (
+            art.no_result_reason
+        )
+    else:
+        assert (
+            "after 1536 output tokens of max_tokens 8192, with 64000 prompt tokens: together "
+            "the served context of 65536, round 3"
+        ) in art.no_result_reason
+    # a result, so a resumed run does not run it again (an ADAPTER_ERROR would be, forever)
+    from benchmark.k2val.artefact import is_valid_outcome, valid_trial_keys
+
+    assert is_valid_outcome(art.outcome)
+    assert ("glm", "V4", 0) in valid_trial_keys(deps.run_dir)
+    assert fed.find(art.directory) is None  # the fixture is still torn down
+
+
+@pytest.mark.asyncio
+async def test_a_partial_answer_the_context_cut_is_still_no_result(
+    cfg, api, fed, clock, tmp_path
+) -> None:
+    deps = make_deps(cfg, api, clock, tmp_path, _overflowing("clamped", "The files are"))
+
+    art = await run_trial(deps, cfg.models["glm"], SCENARIOS["V4"], 0)
+
+    assert art.outcome == "NO_RESULT" and art.final_answer == "The files are"
+    assert art.no_result_reason.endswith("(a partial answer)")
+
+
+@pytest.mark.asyncio
+async def test_a_length_finish_at_max_tokens_stays_a_plain_no_result(
+    cfg, api, fed, clock, tmp_path
+) -> None:
+    def script_for(conf, on_cost):
+        async def script(app, brief):
+            return TrialDispatch("", (), 2, "length", raw_trace={"rounds": []})
+
+        return script
+
+    art = await run_trial(
+        make_deps(cfg, api, clock, tmp_path, script_for), cfg.models["glm"], SCENARIOS["V4"], 0
+    )
+
+    assert art.outcome == "NO_RESULT"
+    assert art.no_result_reason == "max_tokens reached (finish_reason length)"
+    assert "context_overflow" not in art.flags
+
+
+def test_the_runner_reads_the_overflow_under_the_adapters_key() -> None:
+    from benchmark.k2val.artefact import CONTEXT_FLAG
+    from benchmark.llm_adapters.openai_compat import CONTEXT_OVERFLOW
+
+    assert CONTEXT_FLAG == CONTEXT_OVERFLOW == "context_overflow"
+
+
 @pytest.mark.asyncio
 async def test_an_adapter_error_is_not_a_fail(cfg, api, fed, clock, tmp_path) -> None:
     def script_for(conf, on_cost):

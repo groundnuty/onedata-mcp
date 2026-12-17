@@ -39,6 +39,7 @@ agent study's outcome.
 ## Federation (a local Compose federation; one scratch space per config)
 
 - Spaces, one per config: `k2val-glm`, `k2val-qwen36`, `k2val-qwencoder`, `k2val-deepseek`, `k2val-gemma`,
+  `k2val-qwen4`, `k2val-nanbeige`, `k2val-inkling`,
   `k2val-haiku-low`, `k2val-haiku-medium`, `k2val-haiku-high`, `k2val-sonnet`, and for wave 2 `k2val-gemini` and
   `k2val-gpt`. Plus `k2-live` (manual live checks, not used by the panel). The validation federation names them
   `omcp-<config>` (`benchmark/valfed/layout.toml`).
@@ -62,7 +63,7 @@ agent study's outcome.
 
 ## Models (as the agent study serves them)
 
-Wave 1 is the nine API configs (eight until `gemma` was added on 2026-12-16), and they must work end to end first. Wave 2 is the two CLI agent legs, disabled by
+Wave 1 is the twelve API configs (eight until `gemma` was added on 2026-12-16; nine until `qwen4`, `nanbeige` and `inkling` were added on 2026-12-17), and they must work end to end first. Wave 2 is the two CLI agent legs, disabled by
 default.
 
 | name | backend | api_id | sampling / extra |
@@ -73,6 +74,9 @@ default.
 | qwencoder | openai_compat, same base and key | `Qwen/Qwen3-Coder-30B-A3B-Instruct` | temperature 0.7, top_p 0.8, top_k 20, repetition_penalty 1.05 (top_k and repetition_penalty go in `extra_body`, as vLLM takes them); non-thinking model |
 | deepseek | openai_compat, same base and key | `deepseek-ai/DeepSeek-V4-Flash-0731` | temperature 1.0, top_p 0.95; nothing else (reasoning at the server default). Chosen because in an earlier study's traces it read "incomplete" as "absent" and claimed done too early, the failure modes V5 and V7 probe |
 | gemma (added 2026-12-16) | openai_compat, same base and key | `google/gemma-4-31B` | PPAM's Gemma leg, now served by LLM Lab: temperature 1.0, top_p 0.95, top_k 64 (`extra_body`), `max_tokens = 4096`; thinking off (no `<\|think\|>` in the system prompt, as in PPAM). PPAM's request carried only temperature 1.0 and max_tokens 4096; top_p and top_k came from its server's defaults, inferred to be the model's own generation config, and are pinned here so that only the server differs. Google recommends the same three values. By its behaviour, the instruction-tuned model, as PPAM's `gemma-4-31b-it` (design/10, "The standing panel") |
+| qwen4 (added 2026-12-17) | openai_compat, a vLLM endpoint on a loopback forward (`http://127.0.0.1:29920/v1`), its own key file (`<loopback key dir>`) | `Qwen/Qwen4-35B-A3B` | the card's thinking-mode set: temperature 1.0, top_p 0.95, top_k 20, min_p 0.0, presence_penalty 0.0, repetition_penalty 1.0 (all but the first two in `extra_body`); `max_tokens = 8192` in a 65536 context; thinking on at the card's default (design/10, "The small-model probes") |
+| nanbeige (added 2026-12-17) | openai_compat, same loopback base and key | `Nanbeige/Nanbeige4.3-3B` | the card's agentic row: temperature 1.0, top_p 0.95; top_k 20 (`extra_body`), the model's generation config; `max_tokens = 16000`; thinking on |
+| inkling (added 2026-12-17) | openai_compat, same loopback base and key | `thinkingmachines/Inkling-2-Mini` | temperature 1.0 only (the card gives no sampling); `max_tokens = 16000`; thinking on at the template's default effort, high |
 | haiku-low, haiku-medium, haiku-high | `claude_sdk`: Claude Code on the subscription, no key | `claude-haiku-5-5` | the same model at three efforts: `effort = "low" / "medium" / "high"`; no sampling params; `thinking` left at the model's default; no price: the cost of a trial is 0, noted "subscription" |
 | gpt-luna-low (wave 2) | Codex CLI 0.169, `codex exec --json --ephemeral --dangerously-bypass-approvals-and-sandbox` (in the jail only) | `gpt-5.6-luna` | `-c model_reasoning_effort=low` |
 | gemini-flash-low (wave 2) | Antigravity CLI 1.5.12, `agy --output-format stream-json --dangerously-skip-permissions --print=<prompt>` (in the jail only) | `gemini-3.8-flash-low` | `--effort low` |

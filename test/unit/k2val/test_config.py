@@ -131,6 +131,9 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
         "qwencoder",
         "deepseek",
         "gemma",
+        "qwen4",
+        "nanbeige",
+        "inkling",
         "haiku-low",
         "haiku-medium",
         "haiku-high",
@@ -144,6 +147,9 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
         "k2val-qwencoder",
         "k2val-deepseek",
         "k2val-gemma",
+        "k2val-qwen4",
+        "k2val-nanbeige",
+        "k2val-inkling",
         "k2val-haiku-low",
         "k2val-haiku-medium",
         "k2val-haiku-high",
@@ -202,6 +208,111 @@ def test_gemmas_settings_reach_its_adapter_and_no_spend_is_counted(secret_files)
     assert costs == []  # an LLM Lab config: nothing is priced or put in the spend ledger
 
 
+# --- the small-model probes (design/10, "The small-model probes") ---------------------------
+
+LOOPBACK = "http://127.0.0.1:29920/v1"
+LOOPBACK_KEY = "<loopback key dir>/study.key"
+
+
+def test_the_example_qwen4_config_pins_the_cards_thinking_mode_sampling() -> None:
+    """Qwen4's card, thinking mode: temperature 1.0, top_p 0.95, top_k 20, min_p 0.0,
+    presence_penalty 0.0, repetition_penalty 1.0. max_tokens 8192 (a 65536 context)."""
+    qwen4 = load_config(EXAMPLE).models["qwen4"]
+    assert (qwen4.backend, qwen4.api_id) == ("openai_compat", "Qwen/Qwen4-35B-A3B")
+    assert (qwen4.space, qwen4.base_url, qwen4.key_file) == ("k2val-qwen4", LOOPBACK, LOOPBACK_KEY)
+    assert (qwen4.temperature, qwen4.top_p) == (1.0, 0.95)
+    assert qwen4.extra_body == {
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+    }
+    assert (qwen4.max_tokens, qwen4.served_context) == (8192, 65536)
+    assert not (qwen4.control or qwen4.is_anthropic or qwen4.is_cli or qwen4.thinking)
+
+
+def test_the_example_nanbeige_config_is_the_cards_agentic_row_with_top_k_pinned() -> None:
+    """The card's "Agentic and tool-use tasks" row: temperature 1.0, top_p 0.95; top_k 20 from
+    the model's generation config (whose temperature, 0.6, is the chat setting: not sent)."""
+    nanbeige = load_config(EXAMPLE).models["nanbeige"]
+    assert (nanbeige.backend, nanbeige.api_id) == ("openai_compat", "Nanbeige/Nanbeige4.3-3B")
+    assert (nanbeige.space, nanbeige.base_url) == ("k2val-nanbeige", LOOPBACK)
+    assert nanbeige.key_file == LOOPBACK_KEY
+    assert (nanbeige.temperature, nanbeige.top_p, nanbeige.extra_body) == (1.0, 0.95, {"top_k": 20})
+    assert (nanbeige.max_tokens, nanbeige.served_context) == (16000, 131072)
+
+
+def test_the_example_inkling_config_sends_temperature_only() -> None:
+    """Inkling's card gives no sampling settings: temperature 1.0 and nothing else."""
+    inkling = load_config(EXAMPLE).models["inkling"]
+    assert (inkling.backend, inkling.api_id) == ("openai_compat", "thinkingmachines/Inkling-2-Mini")
+    assert (inkling.space, inkling.base_url) == ("k2val-inkling", LOOPBACK)
+    assert inkling.key_file == LOOPBACK_KEY
+    assert (inkling.temperature, inkling.top_p, inkling.extra_body) == (1.0, None, {})
+    assert (inkling.max_tokens, inkling.served_context) == (16000, 262144)
+
+
+def test_no_earlier_config_states_a_served_context() -> None:
+    """Unset, a `length` finish is never read as the context's limit: the earlier configs keep
+    the reading they had."""
+    models = load_config(EXAMPLE).models
+    stated = {name for name, m in models.items() if m.served_context is not None}
+    assert stated == {"qwen4", "nanbeige", "inkling"}
+
+
+@pytest.mark.parametrize("value", [0, -1, "65536", 6.5e4, True])
+def test_a_served_context_must_be_a_positive_whole_number(secret_files, value) -> None:
+    raw = raw_config(secret_files)
+    raw["models"]["glm"]["served_context"] = value
+    with pytest.raises(ConfigError, match="served_context must be a positive number of tokens"):
+        parse_config(raw)
+
+
+def test_min_p_and_presence_penalty_go_in_extra_body(secret_files) -> None:
+    raw = raw_config(secret_files)
+    raw["models"]["glm"]["sampling"] = {"temperature": 1.0, "min_p": 0.0, "presence_penalty": 1.5}
+    conf = parse_config(raw).models["glm"]
+    assert conf.temperature == 1.0 and conf.top_p is None
+    assert conf.extra_body == {"min_p": 0.0, "presence_penalty": 1.5}
+
+
+@pytest.mark.parametrize("name", ["qwen4", "nanbeige", "inkling"])
+def test_the_small_models_settings_reach_their_adapter(secret_files, name) -> None:
+    from benchmark.k2val.legs import make_api_adapter_factory
+    from benchmark.llm_adapters import OpenAICompatAdapter
+
+    example = load_config(EXAMPLE).models[name]
+    raw = raw_config(secret_files)
+    raw["models"][name] = {
+        "backend": "openai_compat",
+        "api_id": example.api_id,
+        "space": example.space,
+        "base_url": example.base_url,
+        "key_file": str(secret_files["lk"]),
+        "max_tokens": example.max_tokens,
+        "served_context": example.served_context,
+        "sampling": {
+            "temperature": example.temperature,
+            **({"top_p": example.top_p} if example.top_p is not None else {}),
+            **example.extra_body,
+        },
+    }
+    cfg = parse_config(raw)
+    costs: list[float] = []
+    adapter = make_api_adapter_factory(cfg, None)(cfg.models[name], costs.append)
+
+    assert isinstance(adapter, OpenAICompatAdapter)
+    llm = adapter.config
+    assert (llm.model_id, llm.api_base) == (example.api_id, LOOPBACK)
+    assert (llm.temperature, llm.top_p, llm.extra) == (
+        example.temperature,
+        example.top_p,
+        example.extra_body,
+    )
+    assert (llm.max_tokens, llm.served_context) == (example.max_tokens, example.served_context)
+    assert costs == []
+
+
 @pytest.mark.parametrize("value", [0, 2, 9])
 def test_concurrency_per_config_is_one_and_cannot_be_raised(secret_files, value) -> None:
     raw = raw_config(secret_files)
@@ -229,7 +340,8 @@ def test_the_spend_cap_is_a_config_value_with_a_default_of_50(secret_files) -> N
         (lambda r: r["models"]["glm"].update(space="k2val-qwen36"), "own space"),
         (lambda r: r["models"]["glm"].pop("base_url"), "needs base_url"),
         (lambda r: r["models"]["haiku-low"].pop("price"), "needs key_file, effort and"),
-        (lambda r: r["models"]["glm"]["sampling"].update(min_p=0.1), "unknown keys"),
+        # min_p is known since Qwen4's config (it goes in extra_body); typical_p is not
+        (lambda r: r["models"]["glm"]["sampling"].update(typical_p=0.9), "unknown keys"),
         (lambda r: r["models"].clear(), "empty"),
         (lambda r: r["federation"].pop("owner"), "federation.owner"),
     ],

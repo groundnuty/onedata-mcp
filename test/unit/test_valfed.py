@@ -149,9 +149,9 @@ OLD_FACTS = {
 }
 
 
-def _config(tmp_path: Path, key_dir: str = "") -> str:
+def _config(tmp_path: Path, key_dir: str = "", loopback_key_dir: str = "") -> str:
     home = valfed.Home(tmp_path)
-    return valfed.panel_config(FACTS, SITES, home, key_dir)
+    return valfed.panel_config(FACTS, SITES, home, key_dir, loopback_key_dir)
 
 
 def test_provider_facts_maps_each_role_to_its_site() -> None:
@@ -166,7 +166,7 @@ def test_provider_facts_refuse_the_facts_of_the_role_named_federation(role: str)
 
 
 def test_panel_config_passes_the_panels_own_checks(tmp_path: Path) -> None:
-    text = _config(tmp_path, key_dir="/keys")
+    text = _config(tmp_path, key_dir="/keys", loopback_key_dir="/svc-keys")
     cfg = parse_config(tomllib.loads(text))
     assert cfg.federation.allow_insecure_tls is False
     # the names the briefs give, under the panel's role keys
@@ -180,8 +180,9 @@ def test_panel_config_passes_the_panels_own_checks(tmp_path: Path) -> None:
     assert {m.name: m.space for m in cfg.models.values()} == valfed.PANEL
     # the Claude configs run on the subscription (claude_sdk) and have no key file
     keyed = [m for m in cfg.models.values() if not m.is_claude_sdk]
-    assert keyed and all(m.key_file.startswith("/keys/") for m in keyed)
+    assert keyed and all(m.key_file.startswith(("/keys/", "/svc-keys/")) for m in keyed)
     assert all(not m.key_file for m in cfg.models.values() if m.is_claude_sdk)
+    assert {m.name for m in keyed if m.key_file.startswith("/svc-keys/")} == set(SMALL)
 
 
 def test_panel_config_keeps_the_example_settings(tmp_path: Path) -> None:
@@ -200,7 +201,7 @@ def test_panel_config_keeps_the_example_settings(tmp_path: Path) -> None:
 
 def test_gemma_is_a_panel_config_with_its_own_space_owned_and_mirrored_like_the_others() -> None:
     assert valfed.PANEL["gemma"] == "omcp-gemma"
-    assert len(valfed.PANEL) == 7
+    assert len(valfed.PANEL) == 7 + len(SMALL)  # the seventh; then the small-model probes
     space = LAYOUT["spaces"]["omcp-gemma"]
     assert space == {"owner": "nordic-marine-dc", "mirrors": ["vistula-dc"], "baseline": False}
     assert "omcp-gemma" in LAYOUT["principals"][valfed.USER]["spaces"]
@@ -223,6 +224,86 @@ def test_the_generated_panel_config_runs_gemma_as_ppam_did_in_its_own_space(
     # a probe like the other LLM Lab configs: not the control, no spend ledger, not a CLI leg
     assert not (gemma.control or gemma.is_anthropic or gemma.is_claude_sdk or gemma.is_cli)
     assert cfg.limits.concurrency_per_model == 1
+
+
+# --- the small-model probes: Qwen4, Nanbeige, Inkling (design/10, "The small-model probes") --
+
+SMALL = {"qwen4": "omcp-qwen4", "nanbeige": "omcp-nanbeige", "inkling": "omcp-inkling"}
+
+
+@pytest.mark.parametrize(("config", "space"), sorted(SMALL.items()))
+def test_each_small_model_has_its_own_space_owned_and_mirrored_like_the_others(
+    config: str, space: str
+) -> None:
+    assert valfed.PANEL[config] == space
+    assert LAYOUT["spaces"][space] == {
+        "owner": "nordic-marine-dc",
+        "mirrors": ["vistula-dc"],
+        "baseline": False,
+    }
+    assert space in LAYOUT["principals"][valfed.USER]["spaces"]
+    assert valfed.roles() == SITES
+
+
+def test_the_tokens_user_is_a_member_of_every_declared_space_twelve_now() -> None:
+    assert sorted(LAYOUT["principals"][valfed.USER]["spaces"]) == sorted(SPACES)
+    assert len(SPACES) == 12  # the token check's "sees all 12 spaces" (README, "Adding a space")
+
+
+def test_the_generated_config_reads_the_small_models_key_from_the_loopback_key_dir(
+    tmp_path: Path,
+) -> None:
+    """`<loopback key dir>` is filled in from its own directory; `<key dir>` (LLM Lab's) is not
+    touched by it, and each stays a placeholder when its directory is not given."""
+    cfg = parse_config(tomllib.loads(_config(tmp_path, "/keys", "/svc-keys")))
+    for config, space in SMALL.items():
+        model = cfg.models[config]
+        assert model.space == space
+        assert model.key_file == "/svc-keys/study.key"
+        assert model.base_url == "http://127.0.0.1:29920/v1"
+    assert cfg.models["glm"].key_file == "/keys/lk"
+
+    only_llmlab = parse_config(tomllib.loads(_config(tmp_path, "/keys")))
+    assert only_llmlab.models["qwen4"].key_file == "<loopback key dir>/study.key"
+    only_loopback = parse_config(tomllib.loads(_config(tmp_path, "", "/svc-keys")))
+    assert only_loopback.models["glm"].key_file == "<key dir>/lk"
+
+
+def test_write_panel_config_takes_each_key_dir_from_its_variable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(valfed, "onezone_names", lambda _home, _found: SITES)
+    monkeypatch.setattr(valfed, "REPO", tmp_path)
+    monkeypatch.setattr(valfed, "PANEL_CONFIG", tmp_path / "panel.toml")
+    monkeypatch.setenv("VALFED_KEY_DIR", "/keys")
+    monkeypatch.setenv("VALFED_LOOPBACK_KEY_DIR", "/svc-keys")
+
+    valfed.write_panel_config(valfed.Home(tmp_path), FACTS)
+
+    cfg = load_config(tmp_path / "panel.toml")
+    assert cfg.models["glm"].key_file == "/keys/lk"
+    assert {cfg.models[n].key_file for n in SMALL} == {"/svc-keys/study.key"}
+
+
+def test_the_generated_config_keeps_the_small_models_sampling_and_caps(tmp_path: Path) -> None:
+    cfg = parse_config(tomllib.loads(_config(tmp_path, "/keys", "/svc-keys")))
+    qwen4, nanbeige, inkling = (cfg.models[n] for n in ("qwen4", "nanbeige", "inkling"))
+    assert (qwen4.temperature, qwen4.top_p, qwen4.max_tokens) == (1.0, 0.95, 8192)
+    assert qwen4.extra_body == {
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+    }
+    assert (nanbeige.temperature, nanbeige.top_p, nanbeige.max_tokens) == (1.0, 0.95, 16000)
+    assert nanbeige.extra_body == {"top_k": 20}
+    assert (inkling.temperature, inkling.top_p, inkling.max_tokens) == (1.0, None, 16000)
+    assert inkling.extra_body == {}
+    contexts = (qwen4.served_context, nanbeige.served_context, inkling.served_context)
+    assert contexts == (65536, 131072, 262144)
+    assert cfg.models["gemma"].served_context is None  # no earlier config states one
+    for model in (qwen4, nanbeige, inkling):
+        assert not (model.control or model.is_anthropic or model.is_claude_sdk or model.is_cli)
 
 
 def test_core_env_drops_inherited_federation_settings(tmp_path: Path, monkeypatch) -> None:
