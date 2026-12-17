@@ -555,9 +555,12 @@ async def test_a_page_with_a_page_token_says_more_files_may_follow(
 
     assert result.data["note"] == files_module.FILES_ONLY_NOTE
     if more:
+        # the review of design/22: the ending names both ways a listing ends, so a last page
+        # that carries isLast true and a token is not read as one more to ask for
         assert result.data["more"] == (
             "More files may follow: this page ends with a nextPageToken. Call again with token "
-            "set to nextPageToken for the next page; the listing ends at a page without one."
+            "set to nextPageToken for the next page; the listing ends at a page with isLast true "
+            "or with nextPageToken absent or null."
         )
     else:
         assert "more" not in result.data

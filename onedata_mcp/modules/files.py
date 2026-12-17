@@ -156,11 +156,13 @@ FILES_ONLY_NOTE = (
 # On a page that carries a page token (M-70: Gemma answered from one page of ten files that had
 # one): it is not known to be the whole listing. Onedata 25.0 ends the recursive listing with a
 # null `nextPageToken` (measured live, `readiness._list_dataset`); whether a full last page may
-# still carry one is not known here, so the note says "may" and gives the rule the listing ends
-# by.
+# still carry one is not known here, so the note says "may" and gives the rules the listing ends
+# by: a page marked isLast true (which may still carry a token, as list_children's does, M-53),
+# or one with no token or a null one (the external review of design/22).
 MORE_FILES_NOTE = (
     "More files may follow: this page ends with a nextPageToken. Call again with token set to "
-    "nextPageToken for the next page; the listing ends at a page without one."
+    "nextPageToken for the next page; the listing ends at a page with isLast true or with "
+    "nextPageToken absent or null."
 )
 
 
