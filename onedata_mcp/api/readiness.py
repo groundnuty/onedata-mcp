@@ -1923,6 +1923,29 @@ def _noun(n: int) -> str:
     return f"{n} file" if n == 1 else f"{n} files"
 
 
+def _unchecked_sentence(n: int, *, ensure: bool) -> str:
+    """Files whose state could not be settled, why, and the next step (M-74: Gemma relayed a bare
+    "1 file could not be checked." and stopped, where a second read would have settled it).
+
+    True of every way a file ends unchecked (`_assess`, `_reconfirm`): a read that failed, a read
+    or a follow-up cut off by the time budget (or never started for it), or a distribution that
+    gives no size from any source. Which one is not said: the answer keeps no read error. A later
+    read may settle each, so the next step is to call again; if it persists, the file's state is
+    not known, which is what to report. ensure's next call reads every file again anyway."""
+    it, they = ("it", "it") if n == 1 else ("them", "they")
+    sentence = (
+        f"{_noun(n)} could not be checked: the provider's answers about {it} failed, ran out of "
+        f"time or did not say enough to judge {it}."
+    )
+    if ensure:
+        return f"{sentence} The next call reads {it} again."
+    known = "whether it is ready is not known" if n == 1 else "whether they are ready is not known"
+    return (
+        f"{sentence} Call again: a later read may settle {it}. If {they} still cannot be checked, "
+        f"report {it} as not checked: {known}."
+    )
+
+
 def _phrase(reason: str, n: int, *, ensure: bool) -> str:
     """What a reason means, for the advice."""
     be = "is" if n == 1 else "are"
@@ -2134,7 +2157,7 @@ def _advice(
         what = "item was" if unresolved == 1 else "items were"
         sentences.append(f"{unresolved} declared {what} not resolved (see unresolved).")
     if unchecked:
-        sentences.append(f"{_noun(unchecked)} could not be checked.")
+        sentences.append(_unchecked_sentence(unchecked, ensure=ensure))
     for cause in HOLD_CAUSES:
         if hold_causes.get(cause):
             sentences.append(_hold_sentence(cause, hold_causes[cause]))

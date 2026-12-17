@@ -1261,6 +1261,13 @@ async def test_check_rejects_a_malformed_extent(bad: list) -> None:
         await readiness.check_readiness(bad)
 
 
+UNCHECKED_30 = (
+    "Not ready: 30 files could not be checked: the provider's answers about them failed, ran out "
+    "of time or did not say enough to judge them. Call again: a later read may settle them. If "
+    "they still cannot be checked, report them as not checked: whether they are ready is not known."
+)
+
+
 @pytest.mark.asyncio
 async def test_check_budget_runs_out_and_the_rest_is_unchecked(fed: Fed, clock: Clock) -> None:
     for i in range(30):
@@ -1280,7 +1287,7 @@ async def test_check_budget_runs_out_and_the_rest_is_unchecked(fed: Fed, clock: 
     assert result["resolved_files"] == 30
     assert result["unchecked"] == 30
     assert result["unresolved"] == []
-    assert result["advice"] == "Not ready: 30 files could not be checked."
+    assert result["advice"] == UNCHECKED_30
     assert not any("/distribution" in p for _, p in fed.requests)
 
 
@@ -1344,6 +1351,80 @@ async def test_check_one_unreadable_file_is_unchecked_not_a_failure(fed: Fed) ->
 
     assert result["ready"] is False
     assert result["unchecked"] == 1
+
+
+# --- M-74: a file that could not be checked, and the next step ------------------------------------
+#
+# `gemma-backfill-readiness` RCi #7: one read of five took 5.3 s (httpx's default timeout is 5 s)
+# and left one whole file unchecked; the answer said "1 file could not be checked." and Gemma
+# relayed it and stopped. The sentence now says why, as far as the tool knows, and the next step:
+# call again, since a later read may settle it; if it persists, its state is not known.
+
+
+UNCHECKED_1 = (
+    "Not ready: 1 file could not be checked: the provider's answers about it failed, ran out of "
+    "time or did not say enough to judge it. Call again: a later read may settle it. If it still "
+    "cannot be checked, report it as not checked: whether it is ready is not known."
+)
+
+
+@pytest.mark.asyncio
+async def test_m74_one_read_that_timed_out_leaves_a_file_unchecked_with_a_next_step(
+    fed: Fed,
+) -> None:
+    """RCi #7's shape: five files whole here, one distribution read times out."""
+    files = [fed.add(f"log_2020010{i}.dat", 100, local="full", owner="full") for i in range(1, 6)]
+    original = fed._distribution
+    slow = files[2].fid
+
+    def timing_out(fid: str) -> httpx.Response:
+        if fid == slow:
+            raise httpx.ReadTimeout("timed out")
+        return original(fid)
+
+    fed._distribution = timing_out  # type: ignore[method-assign]
+
+    first = await check()
+
+    assert first["ready"] is False and first["unchecked"] == 1 and first["ready_files"] == 4
+    assert first["advice"] == UNCHECKED_1
+    assert "not_ready" not in first  # no reason is claimed for it
+
+    # the next step, taken: a second call reads it again and settles it
+    fed._distribution = original  # type: ignore[method-assign]
+    second = await check()
+    assert second["ready"] is True and second["ready_files"] == 5
+
+
+@pytest.mark.parametrize(
+    ("n", "expected"),
+    [
+        (1, UNCHECKED_1.removeprefix("Not ready: ")),
+        (2, UNCHECKED_30.removeprefix("Not ready: ").replace("30 files", "2 files")),
+    ],
+)
+def test_m74_the_unchecked_sentence_names_no_tool_and_claims_no_cause(
+    n: int, expected: str
+) -> None:
+    text = readiness._unchecked_sentence(n, ensure=False)
+    assert text == expected
+    for word in ("check_readiness", "ensure_readiness", "missing", "not found", "incomplete"):
+        assert word not in text, word
+
+
+def test_m74_in_ensure_the_unchecked_sentence_says_the_next_call_reads_again() -> None:
+    assert readiness._unchecked_sentence(1, ensure=True) == (
+        "1 file could not be checked: the provider's answers about it failed, ran out of time or "
+        "did not say enough to judge it. The next call reads it again."
+    )
+    advice = readiness._advice(
+        ready=False, counts={}, unresolved=0, unchecked=2, waited_s=3, cap_s=150.0
+    )
+    assert advice == (
+        "Not ready after 3 s: 2 files could not be checked: the provider's answers about them "
+        "failed, ran out of time or did not say enough to judge them. The next call reads them "
+        "again."
+    )
 
 
 @pytest.mark.asyncio
@@ -2323,7 +2404,12 @@ def test_m66_the_no_limit_go_ahead_leads_and_the_limit_branch_is_scoped() -> Non
     texts.append(readiness._config_unavailable(1, 150.0)["advice"])
     calling = 0
     for text in texts:
-        sentences = re.findall(r"[^.]*\bcall again\b[^.]*", text, re.I)
+        # the unchecked sentence's own next step (M-74) is no go-ahead to wait
+        sentences = [
+            s
+            for s in re.findall(r"[^.]*\bcall again\b[^.]*", text, re.I)
+            if "a later read may settle" not in s
+        ]
         if not sentences:
             assert "time limit" not in text and "set a limit" not in text, text
             continue
@@ -3630,7 +3716,7 @@ async def test_check_reads_that_all_failed_with_the_rest_skipped_at_the_deadline
 
     assert result["ready"] is False
     assert result["unchecked"] == 40
-    assert result["advice"] == "Not ready: 40 files could not be checked."
+    assert result["advice"] == UNCHECKED_30.replace("30 files", "40 files")
 
 
 # --- 11. the hold claim -----------------------------------------------------------------------
