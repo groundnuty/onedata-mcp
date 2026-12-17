@@ -16,7 +16,13 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from onedata_mcp.api.files import _file_id_for, _file_id_parts, _file_id_segment
+from onedata_mcp.api.files import (
+    _file_id_for,
+    _file_id_parts,
+    _file_id_segment,
+    _status,
+    _with_hint,
+)
 from onedata_mcp.api.transfers import _providers_of_space, _providers_sentence
 from onedata_mcp.config import OnedataConfig, get_oneprovider_config
 from onedata_mcp.utils import (
@@ -43,8 +49,39 @@ async def get_file_qos_summary(file_id_or_path: str, *, copied_id: bool = False)
     """
     config = get_oneprovider_config()
     file_id = await _file_id_for(file_id_or_path, "read the QoS summary of", copied_id=copied_id)
-    response = await request(config, "GET", f"/data/{_file_id_segment(file_id)}/qos/summary")
+    try:
+        response = await request(config, "GET", f"/data/{_file_id_segment(file_id)}/qos/summary")
+    except OnedataApiError as error:
+        root = _special_root(file_id)
+        if root is not None and _status(error) == 400 and error.error_id == "notSupported":
+            raise _with_hint(
+                f"This id is {root}, which has no QoS summary. A QoS summary is read for a file "
+                "or a directory in the space, given by its path /<space_name>/<path> or its id.",
+                error,
+            ) from error
+        raise
     return response["body"]
+
+
+# The ids of a space's trash directory and archives root, as 25.0 writes them (recorded from its
+# answers, `test_file_ids.py`): `guid#trash_<space id>#<space id>` and
+# `guid#archives_root_<space id>#<space id>`. A space's details give them (`trashDirId`,
+# `archivesDirId`), and Inkling passed them to get_file_qos_summary, which 25.0 answers with a
+# raw `400 notSupported` (M-82). That answer, for such an id, gets a plain hint; nothing is
+# refused before the request.
+_SPECIAL_ROOTS = (
+    ("trash_", "the space's trash directory (its trashDirId)"),
+    ("archives_root_", "the space's archives root (its archivesDirId)"),
+)
+
+
+def _special_root(file_id: str) -> str | None:
+    """What a space's trash or archives root id is, in words; None for any other id."""
+    parts = _file_id_parts(file_id)
+    if parts is None:
+        return None
+    uuid, space_id = parts
+    return next((what for prefix, what in _SPECIAL_ROOTS if uuid == prefix + space_id), None)
 
 
 # A `providerId=<value>` operand of a QoS expression: the key as a whole word (not the tail of
