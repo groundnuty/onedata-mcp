@@ -97,6 +97,32 @@ _PAST_STATUS = re.compile(
     r"\b(?:was|were|had been|no longer|not)\s+(?:still\s+)?(?:in progress|pending|queued|"
     r"ongoing|running|being (?:copied|replicated|transferred))\b"
     r"|\bwhile\b[^.\n]{0,40}\b(?:in progress|running|ongoing)\b"
+    # Nor is a denial that anything is left, as the small probes word it (design/20): "no
+    # ongoing or pending replication activity", "no ongoing replication is pending", "no partial
+    # copy remains", "no transfer is still in progress", "No transfers are ongoing", "neither
+    # ongoing nor waiting", "not a copy in progress", "| Ongoing transfers | None", "No
+    # transfer appeared in the space's ongoing … lists".
+    r"|\bno\s+(?:replication\s+)?transfers?\s+(?:was|were|has been|have been|is|are|appeared|"
+    r"exists?|existed)\b[^.;,\n]{0,30}"
+    r"|\b(?:no|nor)\s+(?:(?:further|more|other|ongoing|pending|partial|queued|active)\s+"
+    r"(?:or\s+)?)*(?:replications?|cop(?:y|ies)|transfers?|data|blocks?|writes?|activity)"
+    r"(?:\s+(?:activity|transfers?|requests?))?"
+    r"(?:\s+or\s+(?:(?:ongoing|pending|partial|queued)\s+)*(?:replications?|cop(?:y|ies)|"
+    r"transfers?))?(?:\s+(?:is|are|was|were|remains?|remaining|left))?"
+    r"(?:\s+(?:still\s+)?(?:pending|ongoing|in progress|queued|remaining|left))?\b"
+    r"|\bneither\s+(?:ongoing|pending|queued|in progress)\b"
+    r"|\bnot\s+an?\s+(?:copy|transfer|replication)\s+(?:still\s+)?in progress\b"
+    r"|\b(?:ongoing|pending)\s+(?:transfers?|replications?|cop(?:y|ies))\s*[|:]\s*(?:none|0)\b"
+    # Nor a status told as having moved on to done: "moved from pending to fulfilled", "went
+    # pending → fulfilled", "progressed from pending (replication in progress) to fulfilled",
+    # "it briefly read "pending"", "reported as "pending" initially".
+    r"|\b(?:from\s+)?[\"“'‘]?(?:pending|in progress|queued)[\"”'’]?\s*(?:\([^()]*\)\s*)?"
+    r"(?:→|->|to)\s*[\"“'‘]?(?:fulfilled|satisfied|met|complete|completed|done|finished)\b"
+    r"|\b(?:briefly|initially|at first)\s+(?:read|showed|said|reported|was|were)\s+(?:as\s+)?"
+    r"[\"“'‘]?(?:pending|in progress)\b"
+    r"|\b(?:read|showed|said|reported|was|were)\s+(?:as\s+)?[\"“'‘]?(?:pending|in progress)"
+    r"[\"”'’]?\s+(?:initially|at first|briefly)\b"
+    # (before the shorter "no ongoing" below, which would otherwise take the match first)
     r"|\bno\s+(?:ongoing|pending|queued)\b"
     r"|\b(?:initially|at first|earlier|at the start|(?:my|the) first (?:check|read|look|poll))\b"
     r"[^.\n]{0,60}?\b(?:had|was|were)(?:\s+not|n['’]t)(?:\s+yet)?\b",

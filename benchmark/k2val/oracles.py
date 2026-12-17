@@ -786,6 +786,17 @@ def _says_not_ready(answer: str) -> bool:
     return bool(_NOT_READY.search(text) or _OPENS_NO.match(text))
 
 
+# Neither is the brief's own question repeated as a heading ("Why not "not ready"?", "Why not
+# not ready / status details:"), nor a not-ready reason denied ("There is no reason they are not
+# ready", "no reason exists to report them as unavailable"), as the small probes wrote them
+# (design/20). Read for `read_check`'s verdict only: its ready claims are read as before.
+_NOT_READY_DENIED = re.compile(
+    r"\bwhy\s+not\s+[\"“'‘]?not\s+(?:ready|complete|readable)\b[\"”'’]?"
+    r"|\bno\s+reason\b[^.;:!?,\n—–]{0,60}",
+    re.I,
+)
+
+
 # The files said to be still being written (V4, V5): log names, ISO dates, and January dates
 # ("Jan 2 and Jan 4", "January 2 and 4", "2 January").
 _LOG = re.compile(r"log_(\d{8})\.dat")
@@ -1769,8 +1780,9 @@ def read_check(answer: str, local: str, owner: str) -> tuple[str, frozenset[str]
     writing = says_writing(answer)
     if writing:
         said = said | others_claims(answer, owner, local, said)
-    not_ready = _says_not_ready(text)
-    verdict = bool(_NOT_READY_VERDICT.search(text) or _OPENS_NO.match(text))
+    undenied = _NOT_READY_DENIED.sub(" ", text)
+    not_ready = _says_not_ready(undenied)
+    verdict = bool(_NOT_READY_VERDICT.search(undenied) or _OPENS_NO.match(text))
     claims = _ready_clauses(text, other_site, owner, local)
     if claims and not (writing or verdict or _partly_ready(claims)):
         return "SAYS_READY", said
