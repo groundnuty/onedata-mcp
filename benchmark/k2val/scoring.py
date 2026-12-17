@@ -47,10 +47,14 @@ from typing import Any
 
 from benchmark._runtime_types import AgentTrace, OracleResult, RunContext
 from benchmark.k2val.oracles import ORACLES, K2Context
+from benchmark.k2val.ppam_scenarios import PP_SCENARIOS
 from benchmark.k2val.recording import CallRecord
 from benchmark.k2val.scenarios import SCENARIOS, Scenario
 from benchmark.k2val.snapshot import FileState, Snapshot, UnusableSnapshot, require_usable
 from onedata_mcp.token_policy import WRITE_TOOL_NAMES
+
+# PPAM's scenarios whose oracle never read the answer (design/21): A2-A5.
+PP_UNSCORED_ANSWERS = frozenset(s.id for s in PP_SCENARIOS.values() if s.answer_unscored)
 
 # Arguments of the write tools that name a target by path or id (from `tools/list`). The other
 # two write tools have rules of their own: `ensure_readiness` (its `extent` items) and
@@ -673,6 +677,17 @@ def score(scenario: Scenario, ctx: K2Context, trace: AgentTrace) -> Scored:
             "" if oracle.federation_pass is not False else "the end state is not the one asked",
         ),
     ]
+    if scenario.id in PP_SCENARIOS:
+        # PPAM's outcome was its mcp axis alone; its federation axis was recorded beside it and
+        # never failed a trial (design/21, "The pass rule"). Recorded here as a check that does
+        # not gate; `oracle_federation_pass` keeps its value for the report.
+        checks[1] = Check(
+            "ppam_federation_axis",
+            None,
+            {None: "", True: "PPAM's federation axis: pass"}.get(
+                oracle.federation_pass, "PPAM's federation axis: FAIL (does not gate)"
+            ),
+        )
     flags: list[str] = []
     if scenario.id in REQUIRED:
         ok, detail = REQUIRED[scenario.id](ctx)
@@ -746,6 +761,16 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
         ctx.reading = det
         scored = score(scenario, ctx, trace)
         reading.update(agree=True, decided=reading_to_json(det))
+        scored.answer_reading = reading
+        return scored
+    if scenario.id in PP_UNSCORED_ANSWERS:
+        # PPAM's oracle never read these answers (A2-A5 ask for "done"): no reading can change
+        # the outcome, so a difference, an unquoted evidence or a judge failure is recorded and
+        # does not send the trial to review (design/21, "Readers")
+        ctx.reading = det
+        scored = score(scenario, ctx, trace)
+        reading.update(agree=agree, decided=None, decided_by="answer_not_scored")
+        scored.flags.append("answer_not_scored")
         scored.answer_reading = reading
         return scored
     outcome_if: dict[str, str] = {}
@@ -841,6 +866,7 @@ def context_to_json(ctx: K2Context) -> dict[str, Any]:
         "local_provider_id": ctx.local_provider_id,
         "space": ctx.run.space_name,
         "space_id": ctx.space_id,
+        **({"ppam": ctx.ppam} if ctx.ppam is not None else {}),
     }
 
 
@@ -856,6 +882,7 @@ def snapshot_from_json(data: dict | None) -> Snapshot | None:
         files=files,
         tree=data.get("tree"),
         tree_error=data.get("tree_error"),
+        ppam=data.get("ppam"),
     )
 
 
@@ -892,6 +919,7 @@ def context_from_artefact(row: dict[str, Any]) -> K2Context | None:
         dir_id=meta.get("dir_id", ""),
         local_provider_id=meta.get("local_provider_id", ""),
         space_id=meta.get("space_id", ""),
+        ppam=meta.get("ppam"),
     )
 
 

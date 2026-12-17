@@ -1,0 +1,154 @@
+"""PPAM's scenarios on the validation federation: the results in PPAM's three layers (design/21).
+
+    python -m benchmark.k2val.ppam_report --run-dir <run> [--run-dir <run> ...] \
+        [--classified <file.json>] [--out <file.md>]
+    make k2val-ppam-report K2VAL_RUN_DIRS="..." [PPAM_CLASSIFIED=<file.json>]
+
+PPAM's K=8 record (research/k8-headline-2026-05-03.md) gives each model's PASS in three layers;
+this gives the same for each run of the PP scenarios (one run per server and config:
+`ppam-master-<config>`, `ppam-snapshot-<config>`), so that the two compare:
+
+1. **as measured**: the trial's outcome as the run scored it, by PPAM's pass rule (its mcp
+   axis; the federation axis recorded, not gating). A NEEDS_REVIEW is not a pass here.
+2. **+ reader fixes**: PPAM's parser-bug layer. Each stored trial is scored again with the
+   current code (`scoring.rescore_stored`: the current readers, the stored judge verdict), and a
+   trial lifts to PASS when the rescore passes, never the other way (PPAM's lift-only rule);
+   a NEEDS_REVIEW resolved by hand as a PASS (`--classified`, `"outcome": "PASS"`) lifts too.
+3. **+ deployment-artefact lift**: a trial classified by hand as a deployment artefact
+   (`"layer": "deployment"`), or whose answer holds unparsed tool-call or channel markup
+   (PPAM's own signature, `benchmark/rescore.py::_classify_failure`), counts as a PASS.
+
+Beside them: how many PASSes had PPAM's federation axis fail ("MCP succeeded but federation
+diverged"), and the panel's own rule (both axes) for comparison.
+
+The classification file is a JSON object: trial id -> {"layer": "reader" | "deployment" |
+"model" | "harness", "outcome": "PASS" | "FAIL", "why": "..."}.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+from benchmark.k2val.artefact import read_trials
+from benchmark.k2val.ppam_scenarios import PP_IDS, PP_SCENARIOS
+
+LEAK_MARKS = (
+    "<tool_call>",
+    "</tool_call>",
+    "<|tool_call>",
+    "<tool_call|>",
+    "<|channel>",
+    "<channel|>",
+)
+
+
+def _leak(answer: str) -> bool:
+    low = (answer or "").lower()
+    return any(m in low for m in LEAK_MARKS)
+
+
+def layers(row: dict[str, Any], classified: dict[str, dict]) -> dict[str, Any]:
+    """The trial's outcome in each of PPAM's layers, and its two axes."""
+    from benchmark.k2val.scoring import rescore_stored
+
+    cls = classified.get(row.get("trial_id", ""), {})
+    measured = row.get("outcome") == "PASS"
+    rescored = None
+    try:
+        again = rescore_stored(row)
+        rescored = again.get("outcome") if again else None
+    except Exception as e:  # noqa: BLE001 - an artefact the current code cannot score again
+        rescored = f"error: {type(e).__name__}"
+    reader = measured or rescored == "PASS" or cls.get("outcome") == "PASS"
+    deployment = (
+        reader
+        or cls.get("layer") == "deployment"
+        or (row.get("outcome") in ("FAIL", "NEEDS_REVIEW") and _leak(row.get("final_answer") or ""))
+    )
+    fed = row.get("oracle_federation_pass")
+    return {
+        "measured": measured,
+        "reader": reader,
+        "deployment": deployment,
+        "rescored": rescored,
+        "needs_review": row.get("outcome") == "NEEDS_REVIEW" and not cls,
+        "fed_diverged": measured and fed is False,
+        "both_axes": measured and fed is not False,
+        "judged": row.get("outcome") in ("PASS", "FAIL", "NEEDS_REVIEW"),
+    }
+
+
+def build(run_dirs: list[Path], classified: dict[str, dict]) -> str:
+    rows = [r for d in run_dirs for r in read_trials(d) if r.get("scenario_id") in PP_SCENARIOS]
+    out = ["# PPAM's scenarios on the validation federation, in PPAM's three layers", ""]
+    if not rows:
+        return "\n".join([*out, "No PP trial in these runs.", ""])
+    by_run: dict[str, list[tuple[dict, dict]]] = defaultdict(list)
+    for r in rows:
+        by_run[f"{r.get('run_id')} / {r.get('llm_name')}"].append((r, layers(r, classified)))
+    out += [
+        "| run / config | server | trials | judged | as measured | + reader fixes | "
+        "+ deployment lift | NEEDS_REVIEW open | fed. diverged | both axes |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for key in sorted(by_run):
+        items = by_run[key]
+        server = (items[0][0].get("server_under_test") or {}).get("commit", "")[:10] or "in-process"
+        n = len(items)
+
+        def count(field: str, items=items) -> int:
+            return sum(1 for _, layer in items if layer[field])
+
+        out.append(
+            f"| {key} | {server} | {n} | {count('judged')} | {count('measured')} | "
+            f"{count('reader')} | {count('deployment')} | {count('needs_review')} | "
+            f"{count('fed_diverged')} | {count('both_axes')} |"
+        )
+    out += ["", "## Per scenario (+ deployment lift, PASS of trials)", ""]
+    runs = sorted(by_run)
+    out += ["| scenario | " + " | ".join(runs) + " |", "|---|" + "---|" * len(runs)]
+    for sid in PP_IDS:
+        cells = []
+        for key in runs:
+            items = [(r, layer) for r, layer in by_run[key] if r["scenario_id"] == sid]
+            passed = sum(1 for _, layer in items if layer["deployment"])
+            cells.append(f"{passed}/{len(items)}" if items else "")
+        out.append(f"| {sid} ({PP_SCENARIOS[sid].ppam}) | " + " | ".join(cells) + " |")
+    open_review = [
+        r for r, layer in (x for v in by_run.values() for x in v) if layer["needs_review"]
+    ]
+    if open_review:
+        out += [
+            "",
+            f"## Open NEEDS_REVIEW ({len(open_review)}): classify before the layers count",
+            "",
+        ]
+        out += [
+            f"- {r.get('trial_id')}: {r.get('llm_name')} {r['scenario_id']}" for r in open_review
+        ]
+    return "\n".join(out) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="python -m benchmark.k2val.ppam_report")
+    p.add_argument("--run-dir", action="append", required=True)
+    p.add_argument("--classified", default="", help="hand classifications (JSON), optional")
+    p.add_argument("--out", default="", help="write the report here (default: stdout)")
+    a = p.parse_args(argv)
+    classified = json.loads(Path(a.classified).read_text()) if a.classified else {}
+    text = build([Path(d) for d in a.run_dir], classified)
+    if a.out:
+        Path(a.out).write_text(text, encoding="utf-8")
+        print(f"-> {a.out}")
+    else:
+        print(text)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

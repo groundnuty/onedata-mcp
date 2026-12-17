@@ -242,7 +242,8 @@ async def test_a_tier_set_without_the_tool_under_test_never_dispatches(
 
 def test_every_promotion_scenario_names_its_tool_under_test() -> None:
     for sid in SCENARIOS:
-        if sid not in ("V1", "V2"):
+        # PPAM's ported scenarios (design/21) are PPAM's benchmark, no tool's promotion
+        if sid not in ("V1", "V2") and not sid.startswith("PP-"):
             assert sid in TOOL_UNDER_TEST, sid
 
 

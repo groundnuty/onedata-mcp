@@ -20,6 +20,7 @@
         sweep sweep-cyfronet sweep-deepseek sweep-claude sweep-all \
         sweep-headline sweep-k8 \
         k2val k2val-smoke k2val-rejudge k2val-scan k2val-jail-probe k2val-jail-smoke \
+        k2val-ppam-replay k2val-ppam-report \
         test-k2val-jail-live \
         valfed-up valfed-reset valfed-down valfed-status valfed-check valfed-readiness-live \
         valfed-qos-live valfed-transfer-live test-transfer-live \
@@ -92,6 +93,10 @@ help:
 	@echo "                       pair at K=3 on K2VAL_SMOKE_SCENARIOS (K2VAL_CONFIG=...)"
 	@echo "    k2val-rejudge      read a run's stored answers again, offline: RID=<run id> (or"
 	@echo "                       K2VAL_RUN_DIRS=\"dir1 dir2\"); cached verdicts are reused; no trial runs"
+	@echo "    k2val-ppam-replay  PPAM's stored K=8 answers read by the ported readers and verdicts,"
+	@echo "                       offline (PPAM_RUN=<PPAM run dir>; PPAM_HELPERS=<another _helpers.py>)"
+	@echo "    k2val-ppam-report  a run of PPAM's scenarios (K2VAL_SCENARIOS=PPAM) in PPAM's three"
+	@echo "                       layers: RID=<run id> or K2VAL_RUN_DIRS=...; PPAM_CLASSIFIED=<json>"
 	@echo "    k2val-scan         pre-flight scan for the CLI legs (wave 2; K2VAL_MODELS=gpt-luna-low,..)"
 	@echo "    k2val-jail-probe   leak probe of the CLI jail: PASS/FAIL table (K2VAL_JAIL_CLIS=codex,agy)"
 	@echo "    k2val-jail-smoke   one harmless prompt per CLI in the jail, no MCP (after the probe)"
@@ -446,6 +451,24 @@ K2VAL_SMOKE_SCENARIOS ?= V1,V3,V3n,V3o,SR1,SR1i,SR1n,ST1,ST2,ST3,ST4,ST4i,ST5,ST
 k2val-smoke:
 	$(MAKE) k2val K2VAL_MODELS=qwencoder,haiku-low K2VAL_K=3 \
 	  K2VAL_SCENARIOS=$(K2VAL_SMOKE_SCENARIOS)
+
+# PPAM's 18 scenarios on the validation federation (design/21). The replay reads a stored PPAM
+# run (read only) with the ported readers and verdicts; the report gives a run of the PP
+# scenarios in PPAM's three layers.
+PPAM_RUN ?=
+PPAM_REPLAY_OUT ?= artefacts/k2val/ppam-replay
+PPAM_HELPERS ?=
+PPAM_CLASSIFIED ?=
+
+k2val-ppam-replay:
+	@test -n "$(PPAM_RUN)" || { echo "set PPAM_RUN=<a stored PPAM run directory>"; exit 2; }
+	uv run python -m benchmark.k2val.ppam_replay --run-dir $(PPAM_RUN) --out $(PPAM_REPLAY_OUT) \
+	  $(if $(PPAM_HELPERS),--helpers $(PPAM_HELPERS))
+
+k2val-ppam-report:
+	@test -n "$(K2VAL_RUN_DIRS)" || { echo "set RID=<run id> or K2VAL_RUN_DIRS=..."; exit 2; }
+	uv run python -m benchmark.k2val.ppam_report $(foreach d,$(K2VAL_RUN_DIRS),--run-dir $(d)) \
+	  $(if $(PPAM_CLASSIFIED),--classified $(PPAM_CLASSIFIED))
 
 k2val-scan:
 	uv run python -m benchmark.k2val.run scan --config $(K2VAL_CONFIG) \

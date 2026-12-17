@@ -192,7 +192,12 @@ def prompt_sources(cfg: K2valConfig, conf: ModelConf) -> str:
     sample_dir = f"/{conf.space}/logs-sample"
     local = cfg.federation.local.name
     parts = [SYSTEM_PROMPT_TEMPLATE.format(local=local)]
-    parts += [s.render_brief(directory=sample_dir, local=local) for s in SCENARIOS.values()]
+    # a scenario's own system prompt (PPAM's, design/21)
+    parts += sorted({s.system_prompt for s in SCENARIOS.values() if s.system_prompt})
+    parts += [
+        s.render_brief(directory=sample_dir, local=local, space=conf.space)
+        for s in SCENARIOS.values()
+    ]
     return "\n".join(parts)
 
 

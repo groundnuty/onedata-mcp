@@ -764,6 +764,14 @@ async def _fixture_check(cfg: Any) -> None:
         # provider must list among its first ended ones, newest first (unverified on 25.0:
         # this is its first check)
         "ST4": SCENARIOS["ST4"].fixture,
+        # PPAM's ported scenarios (design/21), each unverified on 25.0 here until this check:
+        # the user's spaces read at the zone (D1), JSON metadata set and read back (A6), two
+        # rules met by data at both sites (P1), a rule that must read `impossible` (P2), the
+        # space's transfers of a file read for the federation axis (P3), and two transfers of a
+        # file, the second a replication to a site that already holds it, listed newest first
+        # (P4); each snapshot's federation reads are taken once
+        **{sid: SCENARIOS[sid].fixture for sid in ("PP-D1", "PP-A6", "PP-P1", "PP-P2")},
+        **{sid: SCENARIOS[sid].fixture for sid in ("PP-P3", "PP-P4", "PP-P6")},
     }
     problems: list[str] = []
     try:
@@ -775,6 +783,12 @@ async def _fixture_check(cfg: Any) -> None:
             line = f"{label}: built {len(fixture.files)} files ({kinds}) in {took:.1f} s"
             if fixture.baseline_tree is not None:
                 line += f", {len(fixture.baseline_tree)} entries seen at the local provider"
+            if fixture.ppam_facts is not None:
+                from benchmark.k2val.snapshot import take_snapshot
+
+                snap = await take_snapshot(fed, fixture, REAL_CLOCK)
+                problems += [f"{label} snapshot: {e}" for e in snap.errors()]
+                line += f"; PPAM facts {sorted(fixture.ppam_facts)}; snapshot read"
             if fixture.writer is not None:
                 fixture.writer.start()
                 await fixture.writer.wait()

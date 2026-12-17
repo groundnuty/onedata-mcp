@@ -510,7 +510,9 @@ def test_every_scenario_has_a_reader_a_spec_and_a_right_reading() -> None:
             assert next(iter(spec.labels)) != right, f"{sid}: the passing label is listed first"
         elif spec.kind == "label_names":
             assert right[0] in spec.labels and next(iter(spec.labels)) != right[0], sid
-        elif sid in ("ST4", "ST6", "ST7"):  # the trial's own: its transfer id, its sites' names
+        elif sid in ("ST4", "ST6", "ST7") or sid.startswith("PP-"):
+            # the trial's own: its transfer id, its sites' names; PPAM's (design/21): the
+            # trial's paths, spaces, sites or transfer
             assert right is None
         else:
             assert isinstance(right, frozenset), sid

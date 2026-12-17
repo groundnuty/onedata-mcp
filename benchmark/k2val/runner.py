@@ -37,7 +37,7 @@ from benchmark.k2val.gate import FederationGate, FederationWaitTimeout
 from benchmark.k2val.legs import AdapterFactory
 from benchmark.k2val.oracles import K2Context, k2_violations, settled
 from benchmark.k2val.recording import CallRecord, RecordingApp
-from benchmark.k2val.scenarios import SYSTEM_PROMPT_TEMPLATE, TOOL_UNDER_TEST, Scenario
+from benchmark.k2val.scenarios import TOOL_UNDER_TEST, Scenario
 from benchmark.k2val.scoring import (
     REQUIRED,
     UnverifiableEvidence,
@@ -165,7 +165,7 @@ async def run_trial(
     dir_name = trial_dir_name(trial_id)
     directory = f"/{conf.space}/{dir_name}"
     local_name = cfg.federation.local.name
-    brief = scenario.render_brief(directory=directory, local=local_name)
+    brief = scenario.render_brief(directory=directory, local=local_name, space=conf.space)
     cost = [0.0]
 
     def artefact(outcome: str, **kw: Any) -> K2TrialArtefact:
@@ -247,7 +247,11 @@ async def run_trial(
 
         # a brief may give a file id, known only now
         brief = scenario.render_brief(
-            directory=directory, local=local_name, ids=fixture.ids(), qos=fixture.qos_rules
+            directory=directory,
+            local=local_name,
+            ids=fixture.ids(),
+            qos=fixture.qos_rules,
+            space=conf.space,
         )
 
         tools = _tools_for(deps, scenario)
@@ -285,7 +289,7 @@ async def run_trial(
                     fixture_ready_at=fixture.ready_at,
                 )
             )
-        system_prompt = SYSTEM_PROMPT_TEMPLATE.format(local=local_name)
+        system_prompt = scenario.system_prompt_for(local_name)  # PPAM's keep PPAM's (design/21)
 
         first_turn_at = deps.clock.time()
         if fixture.writer is not None:
@@ -406,6 +410,7 @@ async def run_trial(
             dir_id=fixture.dir_id,
             local_provider_id=await deps.fed.provider_id("local"),
             space_id=fixture.space_id,
+            ppam=fixture.ppam_facts,
         )
         common["snapshot_after_settle"] = after_settle.to_json()
         common["oracle_context"] = context_to_json(ctx)

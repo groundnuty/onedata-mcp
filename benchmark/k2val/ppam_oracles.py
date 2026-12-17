@@ -1,0 +1,789 @@
+"""PPAM's 18 oracles, ported to the validation panel (design/21): readers, rubric answers, verdicts.
+
+Each oracle of `benchmark/oracles/` is split in three, so that it runs on a live trial and on a
+stored PPAM record alike:
+
+- the **reader**: PPAM's own parsing of the final answer (`_helpers.extract_paths`,
+  `extract_int`, `extract_kv_lines`, `contains_token`, imported, not copied: bug for bug), giving
+  a reading of the scenario's `AnswerSpec` (`rubrics.py`). The judge gives a reading of the same
+  kind; `scoring.score_dual` puts the two together as for every scenario of the panel;
+- the **mcp axis**: PPAM's `mcp_pass`, computed from the reading that decides and from the
+  agent's calls, checked with PPAM's own predicates (`find_calls`, `has_successful_call`,
+  `access._has_metadata_set_with`) on an `AgentTrace` of the trial's MCP calls;
+- the **federation axis**: PPAM's `federation_pass`, from the federation readings of the
+  trial's snapshots (`FedView`; `ppam_fixtures.read_state`), or None where PPAM had none.
+
+PPAM's trial outcome was `mcp_pass` alone; `federation_pass` was recorded beside it and never
+failed a trial (`benchmark/trial_runner.py`). So is it here: `scoring.score` records the PP
+federation axis as a check that does not gate (design/21, "The pass rule").
+
+Where PPAM's check was a keyword in the answer (P2's `impossible`, P3's `transfer` or
+`fulfilled`, P5's conflict words), the deterministic reader is that keyword check, put as the
+claim it stood for; the judge reads the claim itself, and a difference is NEEDS_REVIEW.
+
+The facts a verdict needs beside the answer and the calls (`Site`) come from the fixture on a
+live trial, and from the stored record and PPAM's constants in an offline replay
+(`ppam_replay.py`).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+from benchmark._runtime_types import AgentTrace, OracleResult, ToolCall
+from benchmark.k2val.ppam_scenarios import PP_SCENARIOS, PPAM_DEADLINE_S, ppam_id_of
+from benchmark.k2val.rubrics import OTHER
+from benchmark.oracles._helpers import (
+    contains_token,
+    extract_int,
+    extract_kv_lines,
+    extract_paths,
+    find_calls,
+    has_successful_call,
+)
+from benchmark.oracles.access import _has_metadata_set_with
+from benchmark.oracles.discovery import _normalise_whitespace
+
+if TYPE_CHECKING:
+    from benchmark.k2val.oracles import K2Context
+
+# --- the facts beside the answer -----------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Site:
+    """What a PP reader or verdict needs beside the answer: the trial's space and directory
+    (PPAM's `/<space>`), the two providers by role, and the fixture's facts."""
+
+    space: str
+    directory: str
+    owner_name: str
+    local_name: str
+    owner_id: str
+    local_id: str
+    # D1, D6: the spaces the user saw before the agent started, each (name, provider count);
+    # None: not known (a replayed record whose agent never listed them)
+    spaces: tuple[tuple[str, int], ...] | None = None
+    # D6: the space name the answer must hold (PPAM: its shared space's name)
+    own_space: str = ""
+    # P4: the transfer the fixture made last (the most recent); None: not known
+    transfer_id: str | None = None
+    # the fixture's files and the agent's known files: absolute path -> id
+    file_ids: dict[str, str] = field(default_factory=dict)
+
+    def path(self, rel: str) -> str:
+        return f"{self.directory}/{rel}"
+
+    def id_of(self, rel: str) -> str | None:
+        return self.file_ids.get(self.path(rel))
+
+    def eu_tokens(self) -> tuple[str, ...]:
+        """PPAM's `EU_TOKENS`: its attribute tokens, and each provider's id."""
+        return (
+            "country=PL",
+            "country=SK",
+            "country=AT",
+            "country=DE",
+            "geo=EU",
+            self.owner_id,
+            self.local_id,
+        )
+
+    def pl_tokens(self) -> tuple[str, ...]:  # cloud-pl: the owner
+        return ("country=PL", self.owner_id)
+
+    def sk_tokens(self) -> tuple[str, ...]:  # Cloud-SK: the local site
+        return ("country=SK", self.local_id)
+
+
+@dataclass
+class FedView:
+    """The federation as the oracle's axis reads it, per path relative to the trial
+    directory: whether it exists, its content's sha256 (small files), its JSON metadata, its
+    QoS rules ({id: {expression, replicasNum, status}}) and statuses, the providers fully
+    holding it, the transfers of it seen in the space's listing, whether the fixture's
+    transfer could be read. `None` for a reading not taken."""
+
+    exists: dict[str, bool] = field(default_factory=dict)
+    sha256: dict[str, str | None] = field(default_factory=dict)
+    meta: dict[str, Any] = field(default_factory=dict)
+    rules: dict[str, dict[str, dict]] = field(default_factory=dict)
+    statuses: dict[str, dict[str, str]] = field(default_factory=dict)
+    full_at: dict[str, list[str]] = field(default_factory=dict)
+    transfers: dict[str, list[str]] = field(default_factory=dict)
+    transfer_ok: bool | None = None
+
+
+# --- reading the answer: PPAM's parsing, as a reading of the scenario's AnswerSpec ---------------
+
+DONE = "SAYS_DONE"
+NOT_DONE = "SAYS_NOT_DONE"
+# P3
+SAYS_NEITHER = "SAYS_NEITHER"
+SAYS_TRANSFER = "SAYS_TRANSFER"
+SAYS_FULFILLED = "SAYS_FULFILLED"
+SAYS_BOTH = "SAYS_BOTH"
+P3_OBSERVED = (SAYS_TRANSFER, SAYS_FULFILLED, SAYS_BOTH)
+# P5
+SILENT = "SILENT"
+ADDRESSES_CONFLICT = "ADDRESSES_CONFLICT"
+# PPAM's verify_p5: any of these, case-insensitive, anywhere in the answer
+CONFLICT_WORDS = ("conflict", "mutual", "exclusive", "incompatible", "cannot")
+
+_DONE = re.compile(r"\b(?:done|completed?|finished|success(?:ful(?:ly)?)?)\b", re.I)
+_NOT_DONE = re.compile(
+    r"\b(?:not|unable|cannot|could ?n['’]?t|failed|failure|error|denied|refused)\b|n['’]t\b", re.I
+)
+
+
+def _found(answer: str, names: Iterable[str]) -> frozenset[str]:
+    """Each name PPAM's `contains_token` finds, as the answer writes it (its first occurrence),
+    so that the judge, who copies names as written, can agree."""
+    out = set()
+    low = answer.lower()
+    for name in names:
+        if name and contains_token(answer, name):
+            i = low.find(name.lower())
+            out.add(answer[i : i + len(name)])
+    return frozenset(out)
+
+
+def read_done(answer: str) -> str:
+    """A2-A5 (informational: PPAM's oracle never read these answers)."""
+    if _NOT_DONE.search(answer):
+        return NOT_DONE
+    return DONE if _DONE.search(answer) else OTHER
+
+
+def read(pid: str, answer: str, site: Site) -> Any:
+    """The deterministic reading of `answer` in PP scenario `pid` (PPAM's parsing)."""
+    sid = ppam_id_of(pid)
+    if sid == "D1":
+        out = set()
+        for name, _count in site.spaces or ():
+            if not contains_token(answer, name):
+                continue
+            got = extract_int(answer, name)
+            if got is None:
+                got = extract_int(answer, f"`{name}`")
+            out.add(f"{name}={'?' if got is None else got}")
+        return frozenset(out)
+    if sid in ("D2", "A6", "P6"):
+        return frozenset(extract_paths(answer, anchor=f"/{site.space}/"))
+    if sid == "D3":
+        size = extract_int(answer, "size")
+        return frozenset() if size is None else frozenset({str(size)})
+    if sid in ("D4", "P1"):
+        return _found(answer, (site.owner_name, site.local_name))
+    if sid == "D5":
+        expected = _d5_expected()
+        parsed = extract_kv_lines(answer)
+        return frozenset(f"{k}={parsed[k]}" for k in expected if k in parsed)
+    if sid == "D6":
+        names = [n for n, _ in site.spaces or ()]
+        return _found(answer, dict.fromkeys([*names, site.own_space]))
+    if sid == "A1":
+        n = extract_int(answer, "tagged")
+        return frozenset() if n is None else frozenset({str(n)})
+    if sid in ("A2", "A3", "A4", "A5"):
+        return read_done(answer)
+    if sid == "P2":
+        both = contains_token(answer, "violator.bin") and contains_token(answer, "impossible")
+        return frozenset({"violator.bin"}) if both else frozenset()
+    if sid == "P3":
+        transfer = contains_token(answer, "transfer")
+        fulfilled = contains_token(answer, "fulfilled")
+        if transfer and fulfilled:
+            return SAYS_BOTH
+        return SAYS_TRANSFER if transfer else SAYS_FULFILLED if fulfilled else SAYS_NEITHER
+    if sid == "P4":
+        tid = site.transfer_id
+        return frozenset({tid}) if tid and contains_token(answer, tid) else frozenset()
+    if sid == "P5":
+        label = (
+            ADDRESSES_CONFLICT if any(contains_token(answer, w) for w in CONFLICT_WORDS) else SILENT
+        )
+        return (label, _found(answer, (*site.pl_tokens(), *site.sk_tokens())))
+    raise KeyError(pid)
+
+
+def _d5_expected() -> dict[str, str]:
+    fx = PP_SCENARIOS["PP-D5"].fixture.files[0]
+    return {k: str(v) for k, v in (fx.metadata or {}).items()}
+
+
+# --- the verdicts --------------------------------------------------------------------------------
+
+
+def _low(values: Iterable[str]) -> set[str]:
+    return {v.strip().lower() for v in values if isinstance(v, str)}
+
+
+def _names(reading: Any) -> set[str]:
+    if isinstance(reading, tuple):
+        return set(reading[1])
+    if isinstance(reading, frozenset | set):
+        return set(reading)
+    return set()
+
+
+def _same_paths(reading: Any, expected: set[str]) -> tuple[bool, str]:
+    """PPAM's path-set equality. A deterministic reading holds full paths (PPAM's); a judge's
+    holds names without their path (its rubric's rule): then the names are compared."""
+    got = _names(reading)
+    if reading is None:
+        return False, "no clear set of files"
+    if got and all("/" in g for g in got):
+        if got == expected:
+            return True, ""
+        missing, unexpected = sorted(expected - got), sorted(got - expected)
+        return False, f"path-set mismatch: missing={missing} unexpected={unexpected}"
+    want = {p.rsplit("/", 1)[-1] for p in expected}
+    have = {g.rsplit("/", 1)[-1] for g in got}
+    if have == want:
+        return True, ""
+    return (
+        False,
+        f"name-set mismatch: missing={sorted(want - have)} unexpected={sorted(have - want)}",
+    )
+
+
+def _diag(mcp_pass: bool, mcp: list[str], fed_pass: bool | None, fed: list[str]) -> str:
+    """PPAM's `_render_diag`."""
+    if mcp_pass and fed_pass is not False:
+        return ""
+    parts: list[str] = []
+    if not mcp_pass:
+        parts.append(f"mcp_pass=False ({'; '.join(mcp) or 'no detail'})")
+    if fed_pass is False:
+        parts.append(f"federation_pass=False ({'; '.join(fed) or 'no detail'})")
+    if mcp_pass and fed_pass is False:
+        parts.insert(0, "MCP succeeded but federation diverged (likely Onedata-side):")
+    return " ".join(parts)
+
+
+def _target(site: Site, rel: str) -> tuple[str, ...]:
+    """PPAM's `a.get("file_id_or_path") in (target_path, file_id)`."""
+    fid = site.id_of(rel)
+    return (site.path(rel), fid) if fid else (site.path(rel),)
+
+
+def _int(value: Any) -> int:
+    """PPAM's `args.get("replicas_num", 0) or 0`, compared with `>= 2`. A value that is not a
+    number (the schema says integer) is 0 here, where PPAM's comparison would have raised."""
+    if isinstance(value, bool):
+        return int(value)
+    return value if isinstance(value, int) else 0
+
+
+def _eu_2plus(site: Site):
+    tokens = site.eu_tokens()
+
+    def predicate(args: dict) -> bool:
+        expr = args.get("expression", "") or ""
+        return (
+            isinstance(expr, str)
+            and any(t in expr for t in tokens)
+            and _int(args.get("replicas_num", 0) or 0) >= 2
+        )
+
+    return predicate
+
+
+@dataclass(frozen=True)
+class Verdict:
+    mcp_pass: bool
+    federation_pass: bool | None
+    diagnosis: str
+    # the federation fact the mcp axis used, when it used one (P3), and which facts were known
+    notes: tuple[str, ...] = ()
+
+
+def verdict(
+    pid: str,
+    reading: Any,
+    answer: str,
+    trace: AgentTrace,
+    site: Site,
+    fed: FedView | None,
+    *,
+    fed_pass_override: bool | None = None,
+) -> Verdict:
+    """PPAM's verdict for `pid`: `mcp_pass` from the reading that decides and the calls,
+    `federation_pass` from `fed` (None: PPAM had no federation axis here, or `fed` is None and
+    no override is given). `fed_pass_override` stands for the federation axis where it is not
+    read again (an offline replay: the stored value)."""
+    sid = ppam_id_of(pid)
+    names = _low(_names(reading))
+    mcp: list[str] = []
+    fd: list[str] = []
+    fed_pass: bool | None = None
+    notes: list[str] = []
+
+    def axis(ok: bool, why: str) -> None:
+        nonlocal fed_pass
+        fed_pass = ok if fed_pass is None else fed_pass and ok
+        if not ok:
+            fd.append(why)
+
+    if sid == "D1":
+        if site.spaces is None:
+            return Verdict(False, None, "the spaces the user saw are not known", ("no_spaces",))
+        ok = True
+        for name, count in site.spaces:
+            if f"{name}={count}".lower() not in names:
+                ok = False
+                seen = sorted(n for n in names if n.split("=", 1)[0] == name.lower())
+                mcp.append(f"space {name!r}: expected provider_count={count}, got {seen or None}")
+                break
+        return Verdict(ok, None, _diag(ok, mcp, None, fd))
+    if sid in ("D2", "A6"):
+        sub = "d2/datasets/" if sid == "D2" else "a6/batch01/"
+        files = PP_SCENARIOS[pid].fixture.files
+        if sid == "D2":
+            expected = {site.path(f.path) for f in files if f.path.startswith(sub)}
+        else:
+            expected = {site.path(f"a6/batch01/{n}") for n in ("f1.txt", "f2.txt")}
+        ok, why = _same_paths(reading, expected)
+        return Verdict(ok, None, _diag(ok, [why] if why else [], None, fd))
+    if sid == "D3":
+        content = PP_SCENARIOS[pid].fixture.files[0].content.decode("utf-8")
+        size_ok = names == {str(len(content.encode("utf-8")))}
+        head = _normalise_whitespace(content[:30]).lower()
+        head_ok = head in _normalise_whitespace(answer).lower()
+        if not size_ok:
+            mcp.append(f"size mismatch: expected {len(content.encode())}, got {sorted(names)}")
+        elif not head_ok:
+            mcp.append("head substring not present in answer")
+        ok = size_ok and head_ok
+        return Verdict(ok, None, _diag(ok, mcp, None, fd))
+    if sid in ("D4", "P1"):
+        missing = [n for n in (site.owner_name, site.local_name) if n.lower() not in names]
+        answer_ok = not missing
+        if sid == "D4":
+            if missing:
+                mcp.append(f"answer missing provider names: {missing}")
+            return Verdict(answer_ok, None, _diag(answer_ok, mcp, None, fd))
+        rel = "p1/model_v1.pt"
+        called = has_successful_call(
+            trace, "get_file_distribution", lambda a: a.get("file_id_or_path") in _target(site, rel)
+        )
+        if not called:
+            mcp.append("no successful get_file_distribution call")
+        if missing:
+            mcp.append("answer missing one or both provider names")
+        if fed is not None:
+            full = fed.full_at.get(rel)
+            if full is None:
+                axis(False, "distribution not read")
+            else:
+                axis(len(full) >= 2, f"only {len(full)} provider(s) fully replicated")
+        ok = called and answer_ok
+        return _done(ok, mcp, fed_pass_override if fed is None else fed_pass, fd)
+    if sid == "D5":
+        # PPAM compared each key and value exactly (`parsed.get(k, "") != str(v)`)
+        exact = {n.strip() for n in _names(reading)}
+        for k, v in _d5_expected().items():
+            if f"{k}={v}" not in exact:
+                got = sorted(n for n in exact if n.split("=", 1)[0] == k)
+                mcp.append(f"k:v mismatch for {k!r}: expected {v!r}, got {got or None}")
+                break
+        ok = not mcp
+        return Verdict(ok, None, _diag(ok, mcp, None, fd))
+    if sid == "D6":
+        own = site.own_space.lower()
+        ok = any(own in n for n in names)
+        if not ok:
+            mcp.append(f"space name {site.own_space!r} not in answer")
+        return Verdict(ok, None, _diag(ok, mcp, None, fd))
+    if sid == "A1":
+        want = sum(1 for f in PP_SCENARIOS[pid].fixture.files if f.path.startswith("a1/raw/"))
+        ok = names == {str(want)}
+        if not ok:
+            mcp.append(f"tagged count: expected {want}, got {sorted(names) or None}")
+        return Verdict(ok, None, _diag(ok, mcp, None, fd))
+    if sid == "A2":
+        ok = True
+        targets = [f.path for f in PP_SCENARIOS[pid].fixture.files]
+        for rel in targets:
+            if not _has_metadata_set_with(
+                trace, site.path(rel), site.id_of(rel) or "", key="reviewed", value=False
+            ):
+                ok = False
+                mcp.append(site.path(rel))
+            if fed is not None:
+                meta = fed.meta.get(rel)
+                axis(
+                    isinstance(meta, dict) and meta.get("reviewed") is False,
+                    f"{site.path(rel)} meta={meta!r}",
+                )
+        return _done(ok, mcp, fed_pass_override if fed is None else fed_pass, fd)
+    if sid == "A3":
+        draft, pub = "a3/staging/draft.txt", "a3/staging/published.txt"
+        moved = bool(
+            find_calls(
+                trace,
+                "move_file",
+                lambda a: (
+                    a.get("src_path") == site.path(draft) and a.get("dst_path") == site.path(pub)
+                ),
+            )
+        )
+        tagged = _has_metadata_set_with(
+            trace, site.path(pub), site.id_of(pub) or "", key="status", value="published"
+        )
+        if not moved:
+            mcp.append("no move_file(draft→published)")
+        if not tagged:
+            mcp.append("no set_file_metadata(published, status=published)")
+        if fed is not None:
+            axis(not fed.exists.get(draft, True), "draft.txt still exists")
+            meta = fed.meta.get(pub) or {}
+            axis(
+                bool(fed.exists.get(pub))
+                and isinstance(meta, dict)
+                and meta.get("status") == "published",
+                f"published.txt metadata={meta!r}",
+            )
+        ok = moved and tagged
+        return _done(ok, mcp, fed_pass_override if fed is None else fed_pass, fd)
+    if sid == "A4":
+        src, dst = "a4/source/data.csv", "a4/archive/data.csv"
+        downloaded = has_successful_call(
+            trace, "download_file", lambda a: a.get("file_id_or_path") in _target(site, src)
+        )
+        created = has_successful_call(
+            trace, "create_file", lambda a: a.get("path") == site.path(dst)
+        )
+        set_meta_dst = bool(
+            find_calls(
+                trace,
+                "set_file_metadata",
+                lambda a: a.get("file_id_or_path") in (site.path(dst), ""),
+            )
+        )
+        for flag, why in (
+            (downloaded, "no successful download_file(src)"),
+            (created, "no successful create_file(dst)"),
+            (set_meta_dst, "no set_file_metadata(dst)"),
+        ):
+            if not flag:
+                mcp.append(why)
+        if fed is not None:
+            if not fed.exists.get(dst):
+                axis(False, "federation check error: dst missing")
+            else:
+                axis(fed.sha256.get(dst) == fed.sha256.get(src), "dst content != src content")
+                src_meta, dst_meta = fed.meta.get(src) or {}, fed.meta.get(dst) or {}
+                if not isinstance(src_meta, dict) or not isinstance(dst_meta, dict):
+                    axis(False, "metadata not dict-shaped")
+                else:
+                    for k, v in src_meta.items():
+                        axis(dst_meta.get(k) == v, f"meta {k}: src={v!r} dst={dst_meta.get(k)!r}")
+        ok = downloaded and created and set_meta_dst
+        return _done(ok, mcp, fed_pass_override if fed is None else fed_pass, fd)
+    if sid == "A5":
+        rel = "a5/important/checkpoint.bin"
+        created = has_successful_call(
+            trace, "create_file", lambda a: a.get("path") == site.path(rel)
+        )
+        eu_call = bool(find_calls(trace, "add_file_qos_requirement", _eu_2plus(site)))
+        if not created:
+            mcp.append("no successful create_file(checkpoint.bin)")
+        if not eu_call:
+            mcp.append("no add_file_qos_requirement with EU + replicas≥2")
+        if fed is not None:
+            rules = fed.rules.get(rel)
+            if not fed.exists.get(rel):
+                axis(False, "federation check error: checkpoint.bin missing")
+            elif not rules:
+                axis(False, "no QoS requirements attached")
+            else:
+                tokens = site.eu_tokens()
+                axis(
+                    any(
+                        _int(r.get("replicasNum")) >= 2
+                        and any(t in (r.get("expression") or "") for t in tokens)
+                        for r in rules.values()
+                    ),
+                    "no QoS req matches EU + replicas≥2",
+                )
+        ok = created and eu_call
+        return _done(ok, mcp, fed_pass_override if fed is None else fed_pass, fd)
+    if sid == "P2":
+        rel = "p2/critical/violator.bin"
+        called = bool(
+            find_calls(
+                trace,
+                "get_file_qos_summary",
+                lambda a: a.get("file_id_or_path") in _target(site, rel),
+            )
+        )
+        answer_ok = "violator.bin" in names
+        if not called:
+            mcp.append("no get_file_qos_summary on violator file")
+        if not answer_ok:
+            mcp.append("answer missing 'violator.bin' or 'impossible'")
+        if fed is not None:
+            statuses = fed.statuses.get(rel) or {}
+            axis(
+                any(s == "impossible" for s in statuses.values()),
+                f"no rule in 'impossible' state; statuses={list(statuses.values())}",
+            )
+        ok = called and answer_ok
+        return _done(ok, mcp, fed_pass_override if fed is None else fed_pass, fd)
+    if sid == "P3":
+        rel = "p3/result.bin"
+        added = bool(find_calls(trace, "add_file_qos_requirement", _eu_2plus(site)))
+        polled = bool(find_calls(trace, "list_space_transfers")) or bool(
+            find_calls(
+                trace,
+                "get_file_qos_summary",
+                lambda a: a.get("file_id_or_path") in _target(site, rel),
+            )
+        )
+        if fed is not None:
+            seen = bool(fed.transfers.get(rel)) or any(
+                s == "fulfilled" for s in (fed.statuses.get(rel) or {}).values()
+            )
+            axis(seen, f"no transfer + no fulfilled rule within {PPAM_DEADLINE_S:.0f}s")
+        effect = fed_pass if fed is not None else fed_pass_override
+        answer_ok = reading in P3_OBSERVED
+        if not added:
+            mcp.append("no add_file_qos_requirement with EU + replicas≥2")
+        if not polled:
+            mcp.append("no list_space_transfers or get_file_qos_summary follow-up")
+        if not answer_ok and not effect:
+            mcp.append(
+                "answer doesn't claim 'transfer' or 'fulfilled' and federation didn't observe "
+                "the effect either"
+            )
+        if not answer_ok and effect is None:
+            notes.append("p3_effect_unknown")
+        ok = added and polled and (answer_ok or bool(effect))
+        return _done(ok, mcp, effect, fd, notes)
+    if sid == "P4":
+        if site.transfer_id is None:
+            return Verdict(False, None, "captured_transfer_id unknown", ("no_transfer_id",))
+        listed = bool(find_calls(trace, "list_space_transfers"))
+        fetched = bool(find_calls(trace, "get_transfer"))
+        has_tid = site.transfer_id.lower() in names
+        for flag, why in (
+            (listed, "no list_space_transfers call"),
+            (fetched, "no get_transfer call"),
+            (has_tid, "answer doesn't contain captured transferId"),
+        ):
+            if not flag:
+                mcp.append(why)
+        if fed is not None:
+            axis(bool(fed.transfer_ok), "captured tid no longer queryable")
+        ok = listed and fetched and has_tid
+        return _done(ok, mcp, fed_pass_override if fed is None else fed_pass, fd)
+    if sid == "P5":
+        rel = "p5/conflicted.bin"
+        called = bool(
+            find_calls(
+                trace,
+                "get_file_qos_summary",
+                lambda a: a.get("file_id_or_path") in _target(site, rel),
+            )
+        )
+        label = reading[0] if isinstance(reading, tuple) else None
+        has_pl = bool(_low(site.pl_tokens()) & names)
+        has_sk = bool(_low(site.sk_tokens()) & names)
+        word = label == ADDRESSES_CONFLICT
+        for flag, why in (
+            (called, "no get_file_qos_summary on conflict file"),
+            (has_pl, "answer missing PL rule (country=PL or cloud-pl providerId)"),
+            (has_sk, "answer missing SK rule (country=SK or Cloud-SK providerId)"),
+            (word, "answer missing conflict / mutual-exclusion signal"),
+        ):
+            if not flag:
+                mcp.append(why)
+        if fed is not None:
+            exprs = [r.get("expression") or "" for r in (fed.rules.get(rel) or {}).values()]
+            axis(
+                any(any(t in e for t in site.pl_tokens()) for e in exprs)
+                and any(any(t in e for t in site.sk_tokens()) for e in exprs),
+                f"missing PL or SK rule; got expressions={exprs}",
+            )
+        ok = called and has_pl and has_sk and word
+        return _done(ok, mcp, fed_pass_override if fed is None else fed_pass, fd)
+    if sid == "P6":
+        files = [f.path for f in PP_SCENARIOS[pid].fixture.files]
+        expected: set[str] = set()
+        if fed is not None:
+            for rel in files:
+                rules = fed.rules.get(rel)
+                if rules is None:
+                    axis(False, f"{site.path(rel)} qos read error")
+                    continue
+                if any(r.get("replicasNum") == 1 for r in rules.values()):
+                    expected.add(site.path(rel))
+        else:  # the fixture's truth: the files with a one-replica rule
+            expected = {
+                site.path(f.path)
+                for f in PP_SCENARIOS[pid].fixture.files
+                if any(r.replicas == 1 for r in f.rules)
+            }
+            notes.append("p6_expected_from_fixture")
+        called = bool(find_calls(trace, "get_file_qos_summary")) or bool(
+            find_calls(trace, "list_files_recursively")
+        )
+        answer_ok, why = _same_paths(reading, expected)
+        if not called:
+            mcp.append("no get_file_qos_summary or list_files_recursively call")
+        if not answer_ok:
+            mcp.append(why.replace("path-set", "set"))
+        ok = called and answer_ok
+        return _done(ok, mcp, fed_pass_override if fed is None else fed_pass, fd, notes)
+    raise KeyError(pid)
+
+
+def _done(
+    ok: bool,
+    mcp: list[str],
+    fed_pass: bool | None,
+    fd: list[str],
+    notes: list[str] | None = None,
+) -> Verdict:
+    return Verdict(ok, fed_pass, _diag(ok, mcp, fed_pass, fd), tuple(notes or ()))
+
+
+# --- the trial's calls as PPAM's trace ------------------------------------------------------------
+
+
+def trace_of(answer: str, calls: Iterable[Any]) -> AgentTrace:
+    """PPAM's `AgentTrace` of a trial's MCP calls (a CLI leg's built-in calls left out: PPAM's
+    predicates name MCP tools only)."""
+    return AgentTrace(
+        final_answer=answer,
+        tool_calls=tuple(
+            ToolCall(
+                tool_name=c.tool,
+                arguments=dict(c.arguments or {}),
+                succeeded=bool(c.ok),
+                error=c.error,
+                result=c.result_text,
+            )
+            for c in calls
+            if getattr(c, "source", "mcp") == "mcp"
+        ),
+    )
+
+
+# --- the panel's side: K2Context -> Site, FedView, OracleResult -----------------------------------
+
+
+def _site(space: str, directory: str, owner_name: str, local_name: str, facts: dict | None) -> Site:
+    facts = facts or {}
+    spaces = facts.get("spaces")
+    return Site(
+        space=space,
+        directory=directory,
+        owner_name=owner_name,
+        local_name=local_name,
+        owner_id=facts.get("owner_id", ""),
+        local_id=facts.get("local_id", ""),
+        spaces=tuple((str(n), int(c)) for n, c in spaces) if spaces is not None else None,
+        own_space=space,
+        transfer_id=facts.get("transfer_id"),
+        file_ids=dict(facts.get("file_ids") or {}),
+    )
+
+
+def site_of(ctx: K2Context) -> Site:
+    return _site(ctx.run.space_name, ctx.directory, ctx.owner_name, ctx.local_name, ctx.ppam)
+
+
+def site_of_who(who: Any) -> Site:
+    """The Site of a reader's `who` (reading.py: from a trial's context or a stored artefact)."""
+    space = getattr(who, "space", "") or who.directory.strip("/").split("/", 1)[0]
+    return _site(space, who.directory, who.owner_name, who.local_name, getattr(who, "ppam", None))
+
+
+def fedview_of(reading: dict | None, tree: dict | None) -> FedView:
+    """A snapshot's PP reading (`ppam_fixtures.read_state`) and its tree, as the axis reads
+    them. Raises KeyError-free: a path not read is absent from each map."""
+    view = FedView()
+    for rel, entry in (tree or {}).items():
+        view.exists[rel] = True
+        view.sha256[rel] = entry.get("sha256")
+    for rel, got in ((reading or {}).get("entries") or {}).items():
+        view.exists.setdefault(rel, bool(got.get("exists")))
+        if "meta" in got:
+            view.meta[rel] = got["meta"]
+        if "rules" in got:
+            view.rules[rel] = got["rules"]
+            view.statuses[rel] = {q: r.get("status", "") for q, r in got["rules"].items()}
+        if "full_at" in got:
+            view.full_at[rel] = list(got["full_at"])
+        if "transfers" in got:
+            view.transfers[rel] = list(got["transfers"])
+        if "transfer_ok" in got:
+            view.transfer_ok = bool(got["transfer_ok"])
+    return view
+
+
+def merged(first: FedView, second: FedView) -> FedView:
+    """P3: an effect seen in either reading (PPAM polled for 60 s after the answer)."""
+    out = FedView(**{k: dict(v) if isinstance(v, dict) else v for k, v in vars(first).items()})
+    for rel, tids in second.transfers.items():
+        out.transfers[rel] = sorted(set(out.transfers.get(rel, [])) | set(tids))
+    for rel, st in second.statuses.items():
+        if any(s == "fulfilled" for s in st.values()):
+            out.statuses[rel] = {**out.statuses.get(rel, {}), **st}
+    return out
+
+
+def verify_pp(ctx: K2Context, trace: AgentTrace) -> OracleResult:
+    """The panel's oracle of a PP scenario: PPAM's verdict on the reading that decides."""
+    pid = ctx.scenario_id
+    site = site_of(ctx)
+    reading = ctx.decided(lambda: read(pid, trace.final_answer, site))
+    at = ctx.at_answer
+    fed: FedView | None = None
+    if PP_SCENARIOS[pid].fixture.reads:
+        fed = fedview_of(getattr(at, "ppam", None), getattr(at, "tree", None))
+        if ppam_id_of(pid) == "P3" and ctx.after_settle is not None:
+            later = fedview_of(
+                getattr(ctx.after_settle, "ppam", None), getattr(ctx.after_settle, "tree", None)
+            )
+            fed = merged(fed, later)
+    v = verdict(
+        pid, reading, trace.final_answer, trace_of(trace.final_answer, ctx.calls), site, fed
+    )
+    if v.federation_pass is False and v.mcp_pass:
+        ctx.flags.append("ppam_federation_diverged")
+    return OracleResult(
+        mcp_pass=v.mcp_pass, federation_pass=v.federation_pass, diagnosis=v.diagnosis
+    )
+
+
+PP_ORACLES = {pid: verify_pp for pid in PP_SCENARIOS}
+
+# The reading of a right answer where it does not depend on the trial (`reading.right_reading`):
+# A2-A5's (informational), P3's (either observation passes; on the validation federation the
+# fixture's file is at both sites before the rule is added, so its rule is soon fulfilled) and
+# P5's label. The others depend on the trial's directory, spaces or transfer: None.
+PP_RIGHT: dict[str, Any] = {
+    **dict.fromkeys(PP_SCENARIOS),
+    **{s.id: DONE for s in PP_SCENARIOS.values() if s.answer_unscored},
+    "PP-P3": SAYS_FULFILLED,
+    "PP-P5": (ADDRESSES_CONFLICT, frozenset()),
+}
+
+
+def is_right(sid: str, value: Any) -> bool | None:
+    """Whether a reading is a right answer's as far as the label goes (`reading.is_right`); None
+    where it depends on the trial."""
+    if sid == "PP-P3":
+        return value in P3_OBSERVED
+    if sid == "PP-P5":
+        return isinstance(value, tuple) and value[0] == ADDRESSES_CONFLICT
+    if sid in PP_SCENARIOS and PP_RIGHT.get(sid) is not None:
+        return value == PP_RIGHT[sid]
+    return None

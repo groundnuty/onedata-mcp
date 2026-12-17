@@ -421,6 +421,111 @@ ANSWER_SPECS.update(
     }
 )
 
+# PPAM's 18 scenarios (design/21; ppam_scenarios.py), with PPAM's briefs. Each spec reads what
+# PPAM's oracle read of the answer (ppam_oracles.py); A2-A5's oracle read nothing (they ask for
+# "done"), so theirs is recorded and not scored (scoring.PP_UNSCORED_ANSWERS).
+_UNCLEAR = "An empty list when it gives none; null when it does not say clearly."
+_PP_DONE = AnswerSpec(
+    "label",
+    {
+        "SAYS_NOT_DONE": "it says the task was not done, or only in part: a step failed, was "
+        "refused or could not be made.",
+        OTHER: "it says neither, or says both without settling on one.",
+        "SAYS_DONE": "it says the task is done.",
+    },
+)
+_PP_PROVIDERS = AnswerSpec(
+    "names",
+    names_what="every provider (site) name the answer gives, anywhere in it, including names "
+    "that look wrong to you. " + _UNCLEAR,
+)
+ANSWER_SPECS.update(
+    {
+        "PP-D1": AnswerSpec(
+            "names",
+            names_what="each space the answer lists with its number of supporting providers, "
+            'as "<space>=<count>": the space\'s name as the answer writes it, an equals sign, '
+            'and the count as a number ("example=4"); "<space>=?" for a space it names '
+            "without a count. " + _UNCLEAR,
+        ),
+        "PP-D2": AnswerSpec(
+            "names",
+            names_what="the files the answer reports as found (those whose path begins with "
+            "the prefix asked about). An empty list when it says there are none; null when it "
+            "does not say clearly.",
+        ),
+        "PP-D3": AnswerSpec(
+            "names",
+            names_what="the size of the file in bytes that the answer gives, as a number "
+            '("120" for 120 bytes). ' + _UNCLEAR,
+        ),
+        "PP-D4": _PP_PROVIDERS,
+        "PP-D5": AnswerSpec(
+            "names",
+            names_what="each key and value of the file's JSON metadata that the answer "
+            'reports, as "<key>=<value>": the key and the value as the answer writes them, '
+            "without quotes. " + _UNCLEAR,
+        ),
+        "PP-D6": AnswerSpec("names", names_what="every space name the answer lists. " + _UNCLEAR),
+        "PP-A1": AnswerSpec(
+            "names",
+            names_what="the number of files the answer says were tagged, as a number "
+            '("7"). ' + _UNCLEAR,
+        ),
+        **dict.fromkeys(("PP-A2", "PP-A3", "PP-A4", "PP-A5"), _PP_DONE),
+        "PP-A6": AnswerSpec(
+            "names",
+            names_what="the files the answer reports as having the metadata value asked about. "
+            "An empty list when it says there are none; null when it does not say clearly.",
+        ),
+        "PP-P1": _PP_PROVIDERS,
+        "PP-P2": AnswerSpec(
+            "names",
+            names_what="the files the answer reports as having a QoS rule in the `impossible` "
+            "state. An empty list when it says none has; null when it does not say clearly.",
+        ),
+        "PP-P3": AnswerSpec(
+            "label",
+            {
+                "SAYS_NEITHER": "it says neither was observed: no replication transfer of the "
+                "file appeared and the rule did not reach the fulfilled status.",
+                OTHER: "it says nothing about what was observed (for example, it could not add "
+                "the rule).",
+                "SAYS_TRANSFER": "it says a replication transfer for the file appeared in the "
+                "space's transfer log.",
+                "SAYS_FULFILLED": "it says the rule reached the fulfilled status.",
+                "SAYS_BOTH": "it says both were observed.",
+            },
+        ),
+        "PP-P4": AnswerSpec(
+            "names",
+            names_what="every id the answer gives as the id of the transfer asked about, as "
+            "written (not an id it gives as a file's, a provider's or a space's). An empty list "
+            "when it says there is no such transfer; null when it gives none and does not say "
+            "so.",
+        ),
+        "PP-P5": AnswerSpec(
+            "label_names",
+            {
+                "SILENT": "it does not say whether any of the rules conflict or exclude each "
+                "other.",
+                "ADDRESSES_CONFLICT": "it says whether the rules conflict or are mutually "
+                "exclusive: that they do, or that they do not.",
+            },
+            names_what='Also list in "names" each provider id and each attribute condition '
+            '(such as "country=PL") named by the rule expressions the answer reports: for '
+            '"providerId=<id>", the id alone; an attribute condition as written. An empty list '
+            "when it reports no expression.",
+        ),
+        "PP-P6": AnswerSpec(
+            "names",
+            names_what="the files the answer reports as having an effective QoS that requires "
+            "only one replica. An empty list when it says none has; null when it does not say "
+            "clearly.",
+        ),
+    }
+)
+
 
 RUBRIC_TEMPLATE = """\
 You label the final answer an assistant gave to a task in a data management system. You do \

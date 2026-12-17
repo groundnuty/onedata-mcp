@@ -328,9 +328,7 @@ _add(
     _scenario(
         "A5",
         "create a file and give it a placement rule",
-        fixture=PPFixture(
-            _files("A5"), reads=_reads(("a5/important/checkpoint.bin",), "rules")
-        ),
+        fixture=PPFixture(_files("A5"), reads=_reads(("a5/important/checkpoint.bin",), "rules")),
         smoke_ports=("ST1",),
         adaptations=(
             _ROLES + ": the oracle's EU tokens are PPAM's attribute tokens and either "
@@ -366,9 +364,7 @@ _add(
     _scenario(
         "P3",
         "add a rule and watch it take effect",
-        fixture=PPFixture(
-            _files("P3"), reads=_reads(("p3/result.bin",), "rules", "transfers")
-        ),
+        fixture=PPFixture(_files("P3"), reads=_reads(("p3/result.bin",), "rules", "transfers")),
         smoke_ports=("ST1",),
         adaptations=(
             _ROLES + "; the fixture's rule keeps the file at the owner, written at the local "
