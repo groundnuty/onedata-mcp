@@ -758,8 +758,25 @@ def verify_pp(ctx: K2Context, trace: AgentTrace) -> OracleResult:
     )
     if v.federation_pass is False and v.mcp_pass:
         ctx.flags.append("ppam_federation_diverged")
+    if not v.mcp_pass and custom_alias_used(ctx.calls):
+        ctx.flags.append("ppam_metadata_alias_custom")
     return OracleResult(
         mcp_pass=v.mcp_pass, federation_pass=v.federation_pass, diagnosis=v.diagnosis
+    )
+
+
+def custom_alias_used(calls: Iterable[Any]) -> bool:
+    """A successful `set_file_metadata` with `metadata_type` "custom": both servers map that
+    alias to "json" (their descriptions say so), but PPAM's `_has_metadata_set_with` accepts
+    only "json" or none, so its verdict fails such a call (16 of PPAM's stored A2 and A3
+    failures, each with its federation axis passing; design/21). Flagged, not changed: the
+    port keeps PPAM's judgement, and a fix is the operator's call (PPAM's layer 2)."""
+    return any(
+        c.tool == "set_file_metadata"
+        and c.ok
+        and getattr(c, "source", "mcp") == "mcp"
+        and (c.arguments or {}).get("metadata_type") == "custom"
+        for c in calls
     )
 
 

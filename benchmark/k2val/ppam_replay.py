@@ -38,6 +38,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from benchmark._federation_constants import PROVIDER_ID_CLOUD_PL, PROVIDER_ID_CLOUD_SK
@@ -207,6 +208,16 @@ def replay_record(rec: dict) -> dict[str, Any]:
         fed_pass_override=rec.get("oracle_federation_pass"),
     )
     want = layer946(rec)
+    calls = [
+        SimpleNamespace(
+            tool=tc.get("tool_name"),
+            ok=bool(tc.get("succeeded")),
+            arguments=tc.get("arguments") or {},
+        )
+        for tc in rec.get("tool_calls") or ()
+    ]
+    if not v.mcp_pass and po.custom_alias_used(calls):
+        notes.append("metadata_alias_custom")
     return {
         "llm": rec.get("llm_name"),
         "scenario": sid,

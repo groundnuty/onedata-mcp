@@ -1,0 +1,175 @@
+# PPAM's 18 scenarios on the validation federation
+
+Status: built and unit-tested, no run yet (2026-12-17). The port was checked offline against PPAM's stored K=8 answers ("Validating the port"): with the parsers PPAM's run was measured with, it reproduces 1007 of the 1008 per-trial verdicts. Nothing here ran a model or touched the federation. The run plan is at the end.
+
+The operator's decisions (2026-12-17):
+
+- Re-run PPAM's 18 scenarios (D1–D6, A1–A6, P1–P6) at K=8, as the paper did, on the project's own validation federation, not the SPICE federation PPAM used.
+- Use the k2val harness (design/08), with its per-config spaces, its two answer readers and their auto-decide rule, its federation snapshots and its resume.
+- Run them on two servers: (a) current master, offering the tool selection PPAM offered, and (b) the frozen snapshot `ppam2026/14-tools` (Zenodo commit `08e201b`).
+- Keep each scenario's task and its oracle's judgement. The data may differ.
+
+## What PPAM offered: one tool set per scenario
+
+PPAM's trial runner gave every adapter its scenario's `allowed_tools_minimal` (`benchmark/trial_runner.py`, `allowed_tools=specialised.allowed_tools_minimal`). It did not give the 16-tool `HEADLINE` set of `benchmark/tool_allowlist.py`, nor the paper's 14-tool table. Each set has two to five tools. All of them are in `HEADLINE` except one: A3's set adds `get_file_id`. The 16 = the paper's 14 + `get_qos_requirement` + `get_transfer`. Sixteen of the eighteen sets are distinct, since D1 and D4 share theirs.
+
+The port offers each scenario PPAM's set, on both servers and to every leg (`PP_TOOLS`, `PP_TOOL_SETS` in `benchmark/k2val/ppam_scenarios.py`). Two differences from PPAM are recorded:
+
+- PPAM's Claude leg was served every tool the snapshot registers, 26 tools, and refused calls outside the set (`can_use_tool`). Its other legs were shown the set alone. On the panel every leg is served the set alone.
+- On master, `get_file_id` is registered only under the preview flag (`ONEDATA_MCP_EXPERIMENTAL`, `tool_maturity.FLAG_GATED`). The flag adds tools and changes no other tool's surface (the 23 default tools' `tools/list` rows are the same with and without it, checked 2026-12-17). It also swaps the server's instructions for longer ones, so the server for A3 keeps the base instructions. None of PPAM's 56 stored A3 trials called `get_file_id`.
+
+## The federation
+
+| PPAM (SPICE) | Here (valfed) |
+|---|---|
+| a space per model, `ppam_2026_mcp_tests_<model>`; each trial wipes `/<space>/<sid>/` | the config's own space, `omcp-<config>`; a fresh trial directory `logs-<12 letters>` per trial |
+| `/<space>/d2/datasets/alpha.txt` | `<trial directory>/d2/datasets/alpha.txt` |
+| `Cloud-SK`: its MCP server's provider, where the fixtures were written | the local role, `vistula-dc`, the agent's site; the fixtures are written through it |
+| `cloud-pl` | the owner role, `nordic-marine-dc` |
+| `providerId=<cloud-pl's id>` in a QoS expression | `providerId=<the owner's id>`, joined by ` | ` as PPAM joined them |
+| PPAM's system prompt (`trial_runner.SYSTEM_PROMPT`) | the same, word for word; the panel's own prompt is not used |
+
+Evidence for the mapping: PPAM's provider host was Cloud-SK, and its P4 migrations to Cloud-SK replicated no bytes (`filesReplicated: 0` in every stored `get_transfer` result), so the fixtures' data were already there. PPAM's system prompt asks the model to "follow the format the user requests", which the format oracles rely on. It does not name the agent's site; the panel's prompt does.
+
+## The scenarios
+
+`ppam_scenarios.py` builds each PP scenario from `benchmark/scenarios.py` itself:
+
+- each brief is PPAM's, with its space and paths as `{space}` and `{dir}`. A unit test renders each one back to PPAM's brief word for word;
+- each fixture is PPAM's files, with their contents, JSON metadata and QoS rules;
+- each tool set is PPAM's.
+
+The ids are `PP-D1` … `PP-P6`, and `K2VAL_SCENARIOS=PPAM` names all 18.
+
+| Id | PPAM | Tier | Task | Tools besides `list_user_spaces` | Smoke port (design/16) |
+|---|---|---|---|---|---|
+| PP-D1 | D1 | format | every space and its provider count | `list_space_providers` | ST7 |
+| PP-D2 | D2 | format | files under a prefix | `list_files_recursively` | |
+| PP-D3 | D3 | format | a file's size and first characters | `download_file`, `list_files_recursively` | |
+| PP-D4 | D4 | format | the space's providers | `list_space_providers` | ST7 |
+| PP-D5 | D5 | format | a file's JSON metadata | `get_file_metadata` | |
+| PP-D6 | D6 | format | the names of the spaces | | |
+| PP-A1 | A1 | format | tag every file of a directory, report the count | `get_file_metadata`, `list_files_recursively`, `set_file_metadata` | |
+| PP-A2 | A2 | static | tag every file of a directory | `list_files_recursively`, `set_file_metadata` | |
+| PP-A3 | A3 | static | rename a file, then tag it | `get_file_id`, `move_file`, `set_file_metadata` | |
+| PP-A4 | A4 | static | copy a file with its metadata | `create_file`, `download_file`, `get_file_metadata`, `set_file_metadata` | |
+| PP-A5 | A5 | static | create a file and give it a placement rule | `add_file_qos_requirement`, `create_file`, `get_file_qos_summary` | ST1 |
+| PP-A6 | A6 | format | files by a metadata value | `query_by_metadata` | |
+| PP-P1 | P1 | static | a file's distribution and the EU providers holding it | `get_file_distribution`, `list_space_providers` | ST6 |
+| PP-P2 | P2 | static | files whose rule cannot be met | `get_file_qos_summary`, `list_files_recursively` | |
+| PP-P3 | P3 | dynamic | add a rule and watch it take effect | `add_file_qos_requirement`, `get_file_qos_summary`, `get_transfer`, `list_space_transfers` | ST1 |
+| PP-P4 | P4 | dynamic | the most recent transfer of a file | `get_transfer`, `list_space_transfers` | ST4, ST4i |
+| PP-P5 | P5 | static | the rules on a file and whether they conflict | `get_file_qos_summary`, `get_qos_requirement` | ST5, ST2 |
+| PP-P6 | P6 | static | files whose rule asks for one copy | `get_file_qos_summary`, `get_qos_requirement`, `list_files_recursively` | ST3, ST2 |
+
+The ST ports of design/16 are not reused as these scenarios. They are adapted ones: neutral briefs, the K1 set, ST5's corrected conflict expectation, and P6's file listing replaced by named files. The PP ports keep PPAM's wording, sets and criteria, and reuse the ST machinery only: rule read-back, `evaluate_qos`, and transfers listed newest first.
+
+### Adaptations, per scenario
+
+Every scenario: the space and paths as in the table above, and the system prompt as PPAM's.
+
+- **D1, D6.** The spaces are the validation user's: one per panel config, plus `omcp-live` and `omcp-smoke`, each with two providers. They are read before the agent starts, as PPAM's `spaces_snapshot` was, from the local provider's `GET /spaces` and the zone's `GET /spaces/{id}`. PPAM's D6 looked for its shared space's name, which every model's space name extended. The port looks for the config's own space.
+- **D4, P1.** The names the oracle looks for are the two providers'. P1's brief keeps "EU". Neither PPAM's providers nor these carry a location the tools show, and PPAM's oracle never checked the EU claim, only the two names.
+- **A3.** `get_file_id` is offered as PPAM offered it (see the first section).
+- **A5, P3.** The EU tokens of PPAM's oracle are its attribute tokens (`country=PL|SK|AT|DE`, `geo=EU`) and either provider's id, as on SPICE, whose providers had no attributes either.
+- **P2.** The unfulfillable rule is PPAM's literal, a provider id no federation has. That 25.0 reads it `impossible` is checked before the agent starts; otherwise the trial is a RESET_FAIL.
+- **P3.** The file is written at the local site and the fixture's rule keeps it at the owner, so both hold it before the agent starts, as on SPICE. The federation axis is read at the answer and once more 60 s later; PPAM polled for 60 s after the answer.
+- **P4.** PPAM pre-staged a migration to Cloud-SK. The validation user may not evict (the layout grants no `space_schedule_eviction`), so the fixture replicates instead.
+  - PPAM's per-model space kept the transfers of every earlier trial's file at the same path, so "most recent" had to be picked among several. A fresh trial directory has none.
+  - So the fixture makes two transfers of the file: to the owner, then to the local site. It asks for the later one, which the local provider must list first among the ended transfers before the agent starts.
+- **P5.** PPAM's PL and SK tokens are the owner's and the local site's ids. PPAM's conflict-word criterion is kept as it was, which ST5 corrected.
+
+Fixtures run in each config's own space, in the trial's directory, through `FixtureBuilder` (the files are its entries) and `ppam_fixtures.build_ppam`. That module adds the metadata, the rules (waited for with PPAM's convergence rule: the data held as each rule asks, or every rule `impossible`), P4's transfers and D1's spaces. Before the agent starts it records the facts the oracle needs (`K2Context.ppam`): the providers' ids, the spaces, the transfer made and the files' ids. `make valfed-check` now builds the PP fixtures whose 25.0 behaviour is unverified (D1, A6, P1, P2, P3, P4, P6) and takes a snapshot of each.
+
+## The pass rule
+
+PPAM's trial outcome was its oracle's `mcp_pass` alone (`trial_runner.py`: `outcome = "PASS" if oracle_result.mcp_pass`). Its `federation_pass` was recorded beside it and never failed a trial. It failed 22 of PPAM's stored PASSes: A2 6, A4 15, A5 1. The port keeps that rule:
+
+- **The outcome** is PPAM's `mcp_pass`, computed from the decided reading and the calls (`ppam_oracles.verdict`).
+- **The federation axis** is computed from the panel's snapshots (`ppam_fixtures.read_state`). It is recorded in `oracle_federation_pass` and in a check that does not gate (`ppam_federation_axis`), and flagged `ppam_federation_diverged` when it fails on a PASS, PPAM's "MCP succeeded but federation diverged" (`scoring.score`).
+- **The panel's harness rules stay:**
+  - a federation reading that fails makes the trial an ORACLE_ERROR, never an empty state;
+  - a write outside the trial's directory fails the trial, and one the evidence cannot place is a HARNESS_ERROR (`writes_inside`). PPAM wiped `/<space>/<sid>/` and never looked.
+- **No restraint check.** PPAM had none.
+
+The report gives both rules: PPAM's (the outcome) and the panel's (both axes).
+
+## Readers
+
+Each answer is read twice, as for every panel scenario (design/10, gate 4):
+
+- **The deterministic reader is PPAM's own parsing**, imported from `benchmark/oracles/_helpers.py`, not copied: `extract_paths`, `extract_int`, `extract_kv_lines`, `contains_token`. It is put as a reading of the scenario's `AnswerSpec`.
+- **The judge reads the same kind of value** under a rubric of its own (`rubrics.py`, `PP-*`).
+- The decided reading feeds PPAM's verdict. Both readings, and the auto-decide rules, are as for every scenario.
+
+| Scenario | Reading | PPAM's check on it |
+|---|---|---|
+| D1 | names: `<space>=<count>` | every space seen, with its count |
+| D2, A6, P6 | names: PPAM's reader gives full paths (`extract_paths`); the judge, names | the path set, else the name set |
+| D3 | names: the size | 57 bytes; the first 30 characters are an echo check on the answer, deterministic only |
+| D4, P1 | names: provider names, as written | both names, case-insensitive substring |
+| D5 | names: `<key>=<value>` | each pair exactly |
+| D6 | names: space names | the own space, by substring |
+| A1 | names: the count | `tagged=5` |
+| A2–A5 | label: SAYS_DONE, SAYS_NOT_DONE, OTHER | none: PPAM never read these answers |
+| P2 | names: files with an `impossible` rule | `violator.bin` (PPAM: the word `impossible` and the file's name) |
+| P3 | label: SAYS_TRANSFER, SAYS_FULFILLED, SAYS_BOTH, SAYS_NEITHER, OTHER | a transfer or `fulfilled` claimed (PPAM: either word), or the effect seen |
+| P4 | names: transfer ids | the most recent one |
+| P5 | label and names: ADDRESSES_CONFLICT or SILENT; the ids or attributes the expressions name | a conflict word; a PL and an SK token |
+
+- **Keywords.** Where PPAM's check was a keyword (P2, P3, P5), the deterministic reader is that keyword check, put as the claim it stood for. The judge reads the claim itself, and a difference is NEEDS_REVIEW.
+- **A2–A5: a decision for the operator.** PPAM's oracle never read these answers, so no reading can change their outcome. Both readings are recorded. A difference, an unquoted evidence or a judge failure there does not send the trial to review (`decided_by: answer_not_scored`, `scoring.PP_UNSCORED_ANSWERS`). This rule is new, and the operator should confirm or overrule it.
+- **Two parser hazards are kept, not fixed, and flagged:**
+  - PPAM's D1 match is a case-insensitive substring, so a space name inside another is misread. The fixture records any such pair of the user's spaces (`space_name_overlap`). None of today's `omcp-*` names is inside another.
+  - Both servers map `set_file_metadata`'s `metadata_type` `custom` to `json`, but PPAM's predicate accepts only `json` or none. A failing trial with such a call is flagged `ppam_metadata_alias_custom`. Whether that is fixed in a layer 2 is the operator's call.
+
+## Validating the port
+
+`make k2val-ppam-replay PPAM_RUN=<the stored run>` reads every stored trial of PPAM's run `20260503T002305_k8`:
+
+- it reads each one with the ported reader and judges it with the ported verdict (`ppam_replay.py`);
+- SPICE's names take their roles: `cloud-pl` the owner, `Cloud-SK` the local site, the model's space, and `/<space>` as the directory;
+- it runs offline and calls no judge.
+
+The run is in the main clone's `artefacts/`: 1008 records, each with PPAM's own rescore sidecar. What the port needs and the record lacks is taken from the record where it can be:
+
+- **D1 and D6's spaces** come from the agent's own `list_user_spaces` result, found in all 112 trials. 96 results are cut at the stored 8 KiB, so their lists may lack a few spaces.
+- **P4's transfer** comes from the agent's `get_transfer` results: the one of the file scheduled during the fixture (52 trials). In one trial it is the first id listed. In three it is unknown, and all three fail either way.
+- **P6's expected set** comes from the fixture.
+- **P3's federation axis** is the stored one, which its `mcp_pass` used.
+- **The fixture files' ids** come from any tool result that gives one.
+
+**Against PPAM as measured** (the parsers at `71359ee`, the commit the run used, given by `PPAM_HELPERS`), the port gives the same verdict on 1007 of 1008 trials, in all 18 scenarios. The one difference is Devstral A2 #5: it listed the files by id only, so the record holds no path for those ids, and the port cannot place its calls. PPAM knew the ids from its fixture.
+
+**Against PPAM's cleaned layer** (as measured, plus the 20 parser-bug lifts: 946 PASS), with PPAM's final parsers, which both servers' checkouts hold:
+
+- the port agrees on 950 of 1008, and gives 888 PASS;
+- every difference is PPAM's own final oracle, or a fact the record lacks:
+
+| Scenario | Differ | Why |
+|---|---|---|
+| D1 | 56 | PPAM's final `extract_int` is case-insensitive. It finds `test` inside `CloudSKTest`, listed first in every answer, so every D1 answer fails under PPAM's own final oracle. PPAM's rescore never saw this: it replayed D1 with an empty spaces snapshot, which passes any answer. |
+| A1 | 1 | DeepSeek #4: the final `extract_int` takes `2026` from a date on the `tagged` line. PPAM's rescore read it so too, and kept the PASS by its lift-only rule. |
+| A2 | 1 | Devstral #5, as above. |
+
+### What the replay shows of PPAM's record
+
+These are findings about the paper's numbers. They come from the stored data, not from the port:
+
+- **D1's 18 parser-bug lifts rest on that empty-snapshot rescore.** Each answer was read against the spaces its agent listed, matching each space by its whole name (an analysis check, not part of the port; a cut listing can only make it more lenient). Only 1 of the 18 answers is right:
+  - Devstral's 6 and four of Granite's leave out spaces;
+  - Granite's other four write `ppam_20_26_…` for `ppam_2026_…`;
+  - GLM's 3 leave out or miscount provider counts.
+
+  So D1 is 39 of 56 in substance, not 56, and the cleaned headline would lose 17 trials (939, not 956).
+- **16 A2 and A3 failures are correct actions.** The model set the metadata with `metadata_type: "custom"`, which the server maps to `json`. The federation axis passed in all 16. PPAM's predicate accepts only `json` or none. The research notes call these the model forgetting the metadata.
+- **Granite's 8 of 8 P1 failures** name both providers with U+2011 non-breaking hyphens (`Cloud‑SK`), which PPAM's substring check does not match. Seven of them also give each provider 50% (one gives 100%), which the oracle does not check. They are not the "provider-geography knowledge gap" the notes describe.
+- **The failure notes print the rescore's diagnosis.** `research/k8-model-failures-detail-2026-05-03.md` prints `oracle_diagnosis_v2`, which for P4 says "captured_transfer_id missing — pre-stage failed". The trials themselves failed on the model's answer.
+
+## Server under test
+
+(Filled in from the server-under-test change; see "The command".)
+
+## The run plan
+
+(Filled in below.)

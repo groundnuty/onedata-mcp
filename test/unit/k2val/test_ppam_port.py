@@ -238,6 +238,24 @@ def test_a3_move_attempted_and_tag_set() -> None:
     assert not judge("PP-A3", "done", move).mcp_pass
 
 
+def test_the_custom_alias_fails_ppams_check_and_is_flagged() -> None:
+    """Both servers map metadata_type "custom" to "json"; PPAM's predicate does not: kept,
+    flagged for the operator's layer-2 decision."""
+    pub = f"{DIR}/a3/staging/published.txt"
+    move = _rec(0, "move_file", src_path=f"{DIR}/a3/staging/draft.txt", dst_path=pub)
+    tag = _rec(
+        1,
+        "set_file_metadata",
+        file_id_or_path=pub,
+        metadata_type="custom",
+        metadata='{"status": "published"}',
+    )
+    ctx = _ctx("PP-A3", "done", [])
+    ctx.calls = [move, tag]
+    scored = score(SCENARIOS["PP-A3"], ctx, AgentTrace(final_answer="done"))
+    assert scored.outcome == "FAIL" and "ppam_metadata_alias_custom" in ctx.flags
+
+
 def test_a4_a5_calls_and_axes() -> None:
     a4 = [
         call("download_file", file_id_or_path=f"{DIR}/a4/source/data.csv"),
