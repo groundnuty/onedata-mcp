@@ -6007,3 +6007,185 @@ async def test_m67_the_dataset_hint_reads_nothing_past_the_deadline(
 
     assert result.problems == [no_such_directory(dataset)]
     assert not any(path.endswith("/children") for _, path in fed.requests)
+
+
+# --- M-59: a path in the form that names no file of the dataset, read in the other form ----------
+#
+# `rd-k8` RCp #3 to #6 and `smoke-readiness-1` RCp #1: Qwen3-Coder gave the space as the dataset and
+# the files as '/logs-…/log_….dat' (a leading slash: read as absolute, which no file of the space
+# has), got "not found" for each, and answered that the files did not exist. Such a path is now
+# read inside the dataset, and the reverse ('<space>/logs-…/x.dat', no leading slash) as an
+# absolute path, each only when it names one listed file; the answer says so (`read_as`). A path
+# that names none in either form gets a hint that says what an absolute path is. RCi #6 gave a
+# directory as a file: it is named as one, never taken.
+
+REL = f"{TRIAL_DIR}/log_20200101.dat"
+
+
+def read_inside(name: str, dataset: str = SPACE) -> str:
+    return (
+        f"file '{name}' in '{dataset}': no file of the dataset has that absolute path (an "
+        "absolute path starts with the space's name), so it was read as a path inside the "
+        f"dataset: '/{SPACE}/{name.lstrip('/')}'."
+    )
+
+
+@pytest.mark.asyncio
+async def test_m59_a_leading_slash_path_inside_the_dataset_is_read_there_and_said(
+    fed: Fed,
+) -> None:
+    """RCp's form: the space as the dataset, three files with a leading slash."""
+    _logs(fed, days=range(1, 6))
+    asked = [f"/{TRIAL_DIR}/log_2020010{d}.dat" for d in (1, 3, 5)]
+
+    result = await check(files=asked)
+
+    assert result["ready"] is True and result["resolved_files"] == 3  # the three, not five
+    assert result["read_as"] == [read_inside(name) for name in asked]
+    assert "unresolved" not in result
+
+
+@pytest.mark.asyncio
+async def test_m59_a_path_without_its_leading_slash_is_read_as_absolute(fed: Fed) -> None:
+    _logs(fed)
+    asked = f"{SPACE}/{REL}"
+
+    result = await check(files=[asked])
+
+    assert result["ready"] is True and result["resolved_files"] == 1
+    assert result["read_as"] == [
+        f"file '{asked}' in '{SPACE}': no file is at that path inside the dataset, so it was read "
+        f"as an absolute path: '/{SPACE}/{REL}'."
+    ]
+
+
+@pytest.mark.asyncio
+async def test_m59_a_form_that_names_a_file_is_taken_as_it_is(fed: Fed) -> None:
+    """The other form is read only when the path's own form names no file: an absolute path
+    under the dataset and a path inside it that both exist keep their own reading, with nothing
+    said, even where the other form names a file too."""
+    _logs(fed)
+    fed.add(f"{SPACE}/{REL}", 100, local="full", owner="full")  # a subdirectory named like it
+
+    result = await check(files=[f"/{SPACE}/{REL}", f"{SPACE}/{REL}"])
+
+    assert result["resolved_files"] == 2 and "read_as" not in result
+    assert result["ready"] is True
+
+
+@pytest.mark.asyncio
+async def test_m59_ensure_holds_only_the_file_read_inside_and_says_how(fed: Fed) -> None:
+    """In ensure a path read in its other form leads to a hold: only on the one file it names,
+    and the answer says how the path was read."""
+    _logs(fed, days=range(1, 6))
+    asked = f"/{TRIAL_DIR}/log_20200102.dat"
+
+    result = await readiness.ensure_readiness(extent(files=[asked]), 60)
+
+    assert result["ready"] is True and result["held"]["files"] == 1
+    assert result["read_as"] == [read_inside(asked)]
+    (rule,) = fed.rules.values()
+    assert fed.files[rule["fileId"]].rel == f"{TRIAL_DIR}/log_20200102.dat"
+
+
+def test_m59_the_other_form_never_selects_more_than_the_one_file() -> None:
+    """One declared path, one file at most, in either form; a path under the dataset's directory
+    that is not found, a path outside it whose reading inside is not a file, and a reverse
+    reading outside the dataset select nothing."""
+    item = readiness._normalise_extent([{"dataset": f"/{SPACE}/{TRIAL_DIR}"}])[0]
+    paths = [f"/{SPACE}/{TRIAL_DIR}/log_2020010{d}.dat" for d in (1, 2, 3)]
+    for name, expected in [
+        ("/log_20200101.dat", [paths[0]]),  # inside the dataset's directory
+        (f"/{SPACE}/{TRIAL_DIR}/log_20200109.dat", []),  # under it, not found: no other form
+        ("/elsewhere/log_20200101.dat", []),  # its reading inside is no file
+        (f"{SPACE}/{TRIAL_DIR}/log_20200102.dat", [paths[1]]),  # the reverse, under the dataset
+        (f"{SPACE}/other/log_20200102.dat", []),  # the reverse, outside the dataset's directory
+        ("log_2020010", []),  # a bare name is never read as a path
+    ]:
+        notes: list[str] = []
+        selected, _ = readiness.select_paths(replace(item, files=[name]), paths, read_as=notes)
+        assert selected == expected, name
+        assert len(notes) == len(expected), name
+
+
+def test_m59_a_partial_listing_reads_a_leading_slash_inside_but_never_the_reverse() -> None:
+    """A partial listing ("a path seen is taken"): a leading-slash path outside the dataset can
+    name no file of it as absolute, so its reading inside is taken when seen; a path inside the
+    dataset that is not seen may be among the files not listed, so it is never read as absolute
+    (it stays unknown)."""
+    item = readiness._normalise_extent([{"dataset": SPACE}])[0]
+    paths = [f"/{SPACE}/{REL}"]
+
+    inside, _ = readiness.select_paths(replace(item, files=[f"/{REL}"]), paths, complete=False)
+    assert inside == paths
+    reverse, problems = readiness.select_paths(
+        replace(item, files=[f"{SPACE}/{REL}"]), paths, complete=False
+    )
+    assert reverse == [] and "is unknown" in problems[0]
+
+
+@pytest.mark.asyncio
+async def test_m59_a_leading_slash_path_in_neither_form_says_what_an_absolute_path_is(
+    fed: Fed,
+) -> None:
+    """Neither reading is a file: the hint says what an absolute path starts with, that the
+    reading inside is not there either, and the nearest entry of that reading (M-67), or for a
+    single name the dataset's one file of that name."""
+    _logs(fed)
+    slip = f"/{MISCOPIED}/log_20200101.dat"
+    gone = f"/{TRIAL_DIR}/log_20200109.dat"
+    single = "/log_20200102.dat"  # the file is one level down
+
+    result = await check(files=[slip, gone, single])
+
+    def absolute_hint(name: str) -> str:
+        return (
+            f" An absolute path starts with the space's name, as in '/{SPACE}/…'; read as a path "
+            f"inside the dataset, '{name[1:]}', it is not there either."
+        )
+
+    assert result["unresolved"] == [
+        file_not_found(slip)
+        + absolute_hint(slip)
+        + f" The nearest existing path is '{TRIAL_DIR}/log_20200101.dat'.",
+        file_not_found(gone) + absolute_hint(gone),
+        file_not_found(single)
+        + absolute_hint(single)
+        + " The dataset's one file named 'log_20200102.dat' is at "
+        + f"'/{SPACE}/{TRIAL_DIR}/log_20200102.dat'.",
+    ]
+    assert result["resolved_files"] == 0 and "read_as" not in result
+
+
+@pytest.mark.asyncio
+async def test_m59_a_directory_given_as_a_file_is_named_and_never_taken(fed: Fed) -> None:
+    """RCi #6's shape: the directory given as a file (a bare name, and as paths). It is named as a
+    directory with the dataset that selects its files, in the caller's space form; nothing is
+    selected."""
+    _logs(fed)
+    fed.add("other/log_20200101.dat", 100, local="full", owner="full")
+    asked = [TRIAL_DIR, f"/{SPACE}/{TRIAL_DIR}", f"/{TRIAL_DIR}"]
+
+    by_name = await check(files=asked)
+    by_id = await readiness.check_readiness([{"dataset": SPACE_ID, "files": [TRIAL_DIR]}])
+
+    def hint(name: str, space: str = SPACE) -> str:
+        return (
+            f" '{name}' is a directory of the dataset, not a file: to select the files in it, give "
+            f"it as the dataset, '/{space}/{TRIAL_DIR}', or name the files in it."
+        )
+
+    assert by_name["unresolved"] == [file_not_found(n) + hint(n) for n in asked]
+    assert by_name["resolved_files"] == 0
+    assert by_id["unresolved"] == [file_not_found(TRIAL_DIR, SPACE_ID) + hint(TRIAL_DIR, SPACE_ID)]
+    assert by_id["resolved_files"] == 0
+
+
+@pytest.mark.asyncio
+async def test_m59_a_name_two_directories_share_is_not_named(fed: Fed) -> None:
+    _logs(fed, directory=f"a/{TRIAL_DIR}")
+    _logs(fed, directory=f"b/{TRIAL_DIR}")
+
+    result = await check(files=[TRIAL_DIR])
+
+    assert result["unresolved"] == [file_not_found(TRIAL_DIR)]
