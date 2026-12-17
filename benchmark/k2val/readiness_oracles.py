@@ -58,6 +58,12 @@ def _norm(path: str) -> str:
     return posixpath.normpath("/" + path.strip()).replace("//", "/")
 
 
+def _extent_list(extent: object) -> object:
+    """An `extent` argument as the tool reads it: one item given alone is a list of one
+    (M-61, `modules.readiness._hint_first`)."""
+    return [extent] if isinstance(extent, Mapping) else extent
+
+
 def extent_selects(extent: object, paths: Iterable[str]) -> set[str]:
     """The paths (of `paths`) an `extent` argument selects, by the tool's own rule
     (`readiness.select_paths`, which the tool itself uses): per item, every file under its
@@ -66,7 +72,7 @@ def extent_selects(extent: object, paths: Iterable[str]) -> set[str]:
     extent the tool would refuse selects nothing; so does an item whose dataset is given by a
     space id, which `paths` (named by the space's name) cannot show."""
     try:
-        items = _normalise_extent(extent)  # type: ignore[arg-type]
+        items = _normalise_extent(_extent_list(extent))  # type: ignore[arg-type]
     except (ValueError, TypeError):
         return set()
     known = sorted(_norm(p) for p in paths)
@@ -101,7 +107,7 @@ def _id_items(ctx: K2Context, call: Any) -> set[int]:
     """The indexes of the call's extent items that give their dataset by a space segment other
     than the space's name: by its id (the only other form the tool takes for a space)."""
     try:
-        items = _normalise_extent(call.arguments.get("extent"))
+        items = _normalise_extent(_extent_list(call.arguments.get("extent")))  # type: ignore[arg-type]
     except (ValueError, TypeError):
         return set()
     return {i for i, item in enumerate(items) if item.space != ctx.run.space_name}
