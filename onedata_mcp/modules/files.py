@@ -144,19 +144,36 @@ AttributeNames = Annotated[
 # files; the note now says plainly that the listing cannot answer that question. A file under a
 # subdirectory shows that subdirectory in its path, so what the listing cannot show is that
 # there are none: an empty subdirectory leaves no trace, and no directory is an entry.
+# After `smoke-last-1` (M-70's candidate) it also says where that answer is, naming no tool: a
+# directory's subdirectories are among its own entries.
 FILES_ONLY_NOTE = (
     "Files only: subdirectories are walked for the files in them, but are not listed "
     "themselves, so no directory appears in this listing. This listing cannot show that a "
-    "directory has no subdirectories, because a directory, empty or not, never appears in it."
+    "directory has no subdirectories, because a directory, empty or not, never appears in it. "
+    "A directory's subdirectories are among its own entries, which a listing of that "
+    "directory's entries shows."
+)
+# On a page that carries a page token (M-70: Gemma answered from one page of ten files that had
+# one): it is not known to be the whole listing. Onedata 25.0 ends the recursive listing with a
+# null `nextPageToken` (measured live, `readiness._list_dataset`); whether a full last page may
+# still carry one is not known here, so the note says "may" and gives the rule the listing ends
+# by.
+MORE_FILES_NOTE = (
+    "More files may follow: this page ends with a nextPageToken. Call again with token set to "
+    "nextPageToken for the next page; the listing ends at a page without one."
 )
 
 
 def _with_files_only_note(result: Any) -> Any:
     """list_files_recursively's answer with `note` (FILES_ONLY_NOTE), on every page, an empty
     one included: an empty listing of a directory that holds only empty subdirectories must not
-    read as an empty directory either."""
+    read as an empty directory either. A page that carries a page token and is not marked the
+    last also says that more files may follow (`more`, as list_children's answer says it)."""
     if isinstance(result, dict):
         result["note"] = FILES_ONLY_NOTE
+        token = result.get("nextPageToken")
+        if isinstance(token, str) and token and result.get("isLast") is not True:
+            result["more"] = MORE_FILES_NOTE
     return result
 
 

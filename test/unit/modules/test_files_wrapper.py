@@ -480,11 +480,99 @@ def test_the_files_only_note_says_the_listing_cannot_show_that_there_are_no_subd
     note now says, in one sentence, that the listing cannot answer that: a directory, empty or
     not, is never an entry (a file under one shows it only in its path). A result note only: the
     tool's description, schema and annotations are unchanged (`make tools-manifest`)."""
-    assert files_module.FILES_ONLY_NOTE == (
+    assert files_module.FILES_ONLY_NOTE.startswith(
         "Files only: subdirectories are walked for the files in them, but are not listed "
         "themselves, so no directory appears in this listing. This listing cannot show that a "
         "directory has no subdirectories, because a directory, empty or not, never appears in it."
     )
+
+
+# --- M-70 after `smoke-last-1`: where the subdirectories are, and a page that is not the whole
+# listing. Gemma (LCp #0) read one page of ten files, which carried a nextPageToken and the note,
+# and answered "no subdirectories". The note now says where a directory's subdirectories are
+# (among its own entries), naming no tool, and a page with a page token says that more files may
+# follow, as list_children's page says it (`more`). Result notes only: the tool's surface is
+# unchanged.
+
+# 25.0's recursive listing: a page with more after it carries a token and no isLast; the last
+# page carries a null token (measured live, `readiness._list_dataset`).
+FIRST_OF_MANY = {
+    "files": [
+        {"path": f"acq_{i:04d}.dat", "name": f"acq_{i:04d}.dat", "type": "REG"} for i in range(10)
+    ],
+    "nextPageToken": "dGsx",
+}
+LAST_OF_MANY = {"files": FIRST_OF_MANY["files"][:3], "nextPageToken": None}
+
+
+def test_the_note_says_where_the_subdirectories_are_and_names_no_tool() -> None:
+    note = files_module.FILES_ONLY_NOTE
+    assert note.endswith(
+        "A directory's subdirectories are among its own entries, which a listing of that "
+        "directory's entries shows."
+    )
+    for tool in ("list_children", "list_files_recursively", "get_file_attributes"):
+        assert tool not in note and tool not in files_module.MORE_FILES_NOTE
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("body", "more"),
+    [
+        (FIRST_OF_MANY, True),  # Gemma's page: a token and no isLast
+        (FIRST_OF_MANY | {"isLast": False}, True),
+        (LAST_OF_MANY, False),  # 25.0's last page: a null token
+        (FIRST_OF_MANY | {"isLast": True}, False),  # marked the last: nothing said, token or not
+        (FIRST_OF_MANY | {"nextPageToken": ""}, False),
+        ({"files": []}, False),
+    ],
+    ids=[
+        "a token",
+        "a token, isLast false",
+        "a null token",
+        "isLast true",
+        "an empty token",
+        "neither",
+    ],
+)
+async def test_a_page_with_a_page_token_says_more_files_may_follow(
+    monkeypatch: pytest.MonkeyPatch,
+    httpx_mock: HTTPXMock,
+    files_mcp: FastMCP,
+    body: dict,
+    more: bool,
+) -> None:
+    _set_env(monkeypatch)
+    httpx_mock.add_response(method="POST", url=_lookup_url("/space/d"), json={"fileId": "dir-fid"})
+    httpx_mock.add_response(
+        method="GET",
+        url="https://provider.example/api/v3/oneprovider/data/dir-fid/files",
+        json=body,
+    )
+
+    async with Client(files_mcp) as client:
+        result = await client.call_tool("list_files_recursively", {"parent_id_or_path": "/space/d"})
+
+    assert result.data["note"] == files_module.FILES_ONLY_NOTE
+    if more:
+        assert result.data["more"] == (
+            "More files may follow: this page ends with a nextPageToken. Call again with token "
+            "set to nextPageToken for the next page; the listing ends at a page without one."
+        )
+    else:
+        assert "more" not in result.data
+    # the provider's own fields are left as they are
+    assert result.data.get("nextPageToken") == body.get("nextPageToken")
+    assert [f["name"] for f in result.data["files"]] == [f["name"] for f in body["files"]]
+
+
+@pytest.mark.asyncio
+async def test_the_more_note_names_the_tools_own_token_argument(files_mcp: FastMCP) -> None:
+    """The note says "token set to nextPageToken": `token` is the tool's argument for it."""
+    async with Client(files_mcp) as client:
+        tools = await client.list_tools()
+    schema = next(t for t in tools if t.name == "list_files_recursively").inputSchema
+    assert "token" in schema["properties"]
 
 
 # ---------------------------------------------------------------------------
