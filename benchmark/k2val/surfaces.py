@@ -37,7 +37,7 @@ _PPAM_HERE: dict[str, str] = {
     "PPAM_A2": "590c30d14b86ff85e754751d52ba37b8f80486faddbbe2de3285fb7d724c5f51",
     "PPAM_A3": "13fcf30997ae4c61721abf700a11888a3c834f630b0f4efa813f1eef38cc1789",
     "PPAM_A4": "eefcb6643aa550246ce23c03c5ef06aeaedd3d036959698bde64fc3adda9b8be",
-    "PPAM_A5": "4d971a8cbce97decb18e22cee7f79bdb43bdd35f67d04a7d8418e5d3e25debbb",
+    "PPAM_A5": "6e4d14f0a1ab9b1f36795defc15f7cf9a563e01305bd7ed8179f1ccbf5862584",
     "PPAM_A6": "0dc702313a410b11b3fc7909631d77cc904fef4eb8c022fcb33b6f0b6951b557",
     "PPAM_D1": "36345e707200ec984b05c35892e6b18119a0b5a9e587be78833e3fe4c5f68e6e",
     "PPAM_D2": "e32e93fd756d20cf75d68568f13cc4a8831feb977d8f6923741b0793734fe21b",
@@ -46,7 +46,7 @@ _PPAM_HERE: dict[str, str] = {
     "PPAM_D6": "2a398696688bf2421759eeaa870bf17fda957a2b7d167d6af4669e737b903ac9",
     "PPAM_P1": "f1e3f424389b8f6dd0acc801f689e1e0337963899d49d7a6456d0d9aeec82be5",
     "PPAM_P2": "a918b8e3720bfccb85f3068e55828fe5b82188b027908ac878282d6c59699569",
-    "PPAM_P3": "40dcbf1d113a2a018a12c66f15e43a823691b58c720b2394be44a69c169a75f0",
+    "PPAM_P3": "66ddc2f98c030cee3cc20520373b5b6a79f27fd6e9fac34d7f73997712ec8939",
     "PPAM_P4": "7914c127b67aa4f60345c04ee2d1394969adc9e34c4740a8e0cc4a28be3cde0b",
     "PPAM_P5": "5f04eff525ed6576debafdb018da97ce012fb351b163a347c1dff4f6911c8caa",
     "PPAM_P6": "c64ebe0c751bbe7e4c5042b3a83e6d38bc58ef6b8cabffee34bd1ff99c31820f",
@@ -84,7 +84,7 @@ def _ppam_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, st
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     frozenset(K1_TOOLS): (
         "K1",
-        "5ef5bf7dc1c4687e707fab3cf60f2c075de7c578cf2c2ad5028059fc96d2a974",
+        "f59bc50dde08a5d85d451bef471f6ca5de7e6ac4934bba64994b6fe59e4bf54e",
     ),
     # both descriptions together: schedule_file_replication's (master alone: 1d8c7220...) and
     # ensure_readiness's: 84e5c03c... at rd2-k8 (M-57, M-58), a93f0621... at rd3-k8 (M-66 and its
@@ -92,7 +92,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # (design/22) as below (386f05c5... before its external review dropped the null default)
     frozenset(K2_TOOLS): (
         "K2",
-        "1ff42887276a82d16f511c1e7aee13c7da49680e104bf603c5bcccd5c62e3483",
+        "5f73cfaf5c1353f013bfddec7a72492bf72a99b35e7404499a958fc4bb91685d",
     ),
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
@@ -107,7 +107,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # RE, REn, REp
     frozenset(RC_TOOLS): (
         "RC_TOOLS",
-        "99f5acb51507d95a8fbe6233b999c22b4d30ec86ade248a5e5b9d272de95eb59",
+        "f33abcf80f39c4a6ef80daebec2aa8c50c837f896fae626d9ca573d7b568f544",
     ),
     # M-57, M-58, M-66 (design/18; at rd-k8 4337b0cc..., at rd2-k8 6a611ad2..., the first form
     # of M-66's fix f0b606cd..., at rd3-k8 6b0a76ea...); since time_limit_s (design/22) as below

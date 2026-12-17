@@ -136,8 +136,8 @@ def register_module(mcp: FastMCP) -> None:
     ) -> dict[str, Any]:
         """Add a new QoS requirement; returns the requirement ID immediately.
 
-        Replication is asynchronous: poll get_file_qos_summary or
-        list_space_transfers to observe materialisation.
+        Replication is asynchronous: poll the file's QoS summary or the
+        space's transfers to observe materialisation.
         """
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
         return await add_qos_requirement(
