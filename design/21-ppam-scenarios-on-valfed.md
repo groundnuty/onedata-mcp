@@ -343,7 +343,8 @@ Run one at a time from a worktree at the merged master `4bd3a17`, clean, with th
 
 - Each trial's `init` names `claude-sonnet-5-5`, `api_key_source` none, and the MCP server connected with exactly the scenario's tools. A trial took 22–31 s, of which the model's part was 6–11 s.
 - **PP-A1's NEEDS_REVIEW on master is a reader disagreement, not a judge error.** The answer said each write "returned status 204" and ended `tagged=5`; the deterministic reader took 204 as the count (FAIL), the judge read 5 (PASS). Left as it is here; at K=8 such answers would each need a hand decision.
-- **`agy-gemini-low`: not run.** Its scans of both servers (`scans/agy-gemini-low/`, 2026-12-17) are not clean: the prompts category gave 21 token matches and the tool definitions 3, every other category none. The master server served all 23 offered sets; the snapshot served 19, refusing the 4 that hold tools it lacks. The scan's lists are the operator's to change; until the agy leg has clean scans of both servers, it is skipped.
+- **`agy-gemini-low`: not run.** Its first scans of both servers (`scans/agy-gemini-low/`, 2026-12-17) were not clean: the prompts category gave 21 token matches and the tool definitions 3, every other category none. The master server served all 23 offered sets; the snapshot served 19, refusing the 4 that hold tools it lacks.
+- **The rescans, with the allow-list and the PP fixtures' answers** (design/08, "CLI legs"), of the pinned (a) server `c5a47c4` and of the snapshot: the operator allowed the tokens found public, so prompts and tool definitions no longer block (every allowed token public in both checkouts). The PP fixtures' answers, scanned for the first time, gave 9 blocking token matches on each server, every other category none. Until the operator decides on them, the agy leg is skipped.
 
 ### The queue for the non-lease legs (2026-12-17)
 
