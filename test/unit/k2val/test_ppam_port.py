@@ -430,3 +430,42 @@ def test_a_reader_in_context_uses_the_trials_facts() -> None:
     ctx = _ctx("PP-P4", "tNewest", [])
     ctx.ppam = {**ctx.ppam, "transfer_id": "tNewest"}
     assert read_in_context("PP-P4", "the id is tNewest", ctx) == {"tNewest"}
+
+
+# --- the corrected layer (design/21): three fixes, apart from PPAM's oracles ---------------------
+
+
+def test_the_corrected_layer_fixes_the_three_findings_and_only_with_its_flag() -> None:
+    # 1. D1's whole names: `test` is not read inside `CloudSKTest`
+    site = replace(SITE, spaces=(("CloudSKTest", 3), ("test", 2)))
+    answer = "| CloudSKTest | 3 |\n| test | 2 |"
+    for corrected, ok in ((False, False), (True, True)):
+        reading = po.read("PP-D1", answer, site, corrected=corrected)
+        v = po.verdict("PP-D1", reading, answer, trace(answer), site, None, corrected=corrected)
+        assert v.mcp_pass is ok
+    # a name inside a longer one is not that name
+    assert po.read("PP-D1", "| CloudSKTest | 3 |", site, corrected=True) == {"CloudSKTest=3"}
+    # 2. typographic hyphens, in the answer and in a judge's names
+    dist = call("get_file_distribution", file_id_or_path=f"{DIR}/p1/model_v1.pt")
+    hyphened = "nordic‑marine‑dc 100%, vistula‑dc 100%"
+    assert not judge("PP-P1", hyphened, dist).mcp_pass
+    fixed = po.read("PP-P1", hyphened, SITE, corrected=True)
+    assert fixed == {"nordic-marine-dc", "vistula-dc"}
+    judged = frozenset({"nordic‑marine‑dc", "vistula‑dc"})
+    tr = trace(hyphened, dist)
+    assert po.verdict("PP-P1", judged, hyphened, tr, SITE, None, corrected=True).mcp_pass
+    # 3. the "custom" metadata alias
+    pub = f"{DIR}/a3/staging/published.txt"
+    move = call("move_file", src_path=f"{DIR}/a3/staging/draft.txt", dst_path=pub)
+    tag = call(
+        "set_file_metadata",
+        file_id_or_path=pub,
+        metadata_type="custom",
+        metadata='{"status": "published"}',
+    )
+    tr = trace("done", move, tag)
+    assert not po.verdict("PP-A3", "SAYS_DONE", "done", tr, SITE, None).mcp_pass
+    assert po.verdict("PP-A3", "SAYS_DONE", "done", tr, SITE, None, corrected=True).mcp_pass
+    other = call("set_file_metadata", file_id_or_path=pub, metadata_type="rdf", metadata='"status"')
+    tr = trace("done", move, other)
+    assert not po.verdict("PP-A3", "SAYS_DONE", "done", tr, SITE, None, corrected=True).mcp_pass

@@ -208,6 +208,18 @@ def replay_record(rec: dict) -> dict[str, Any]:
         fed_pass_override=rec.get("oracle_federation_pass"),
     )
     want = layer946(rec)
+    # the corrected layer (design/21): PPAM's oracles with its three fixes
+    corrected = po.verdict(
+        pid,
+        po.read(pid, answer, site, corrected=True),
+        answer,
+        trace_of(rec),
+        site,
+        None,
+        fed_pass_override=rec.get("oracle_federation_pass"),
+        corrected=True,
+    ).mcp_pass
+    deployment = rec.get("lift_kind") in ("deployment-artefact", "parser+deployment")
     calls = [
         SimpleNamespace(
             tool=tc.get("tool_name"),
@@ -227,6 +239,8 @@ def replay_record(rec: dict) -> dict[str, Any]:
         "reading": po_reading_json(reading),
         "port_pass": v.mcp_pass,
         "port_diagnosis": v.diagnosis,
+        "port_pass_corrected": corrected,
+        "ppam_deployment_lift": deployment,
         "notes": [*notes, *v.notes],
         "ppam_as_measured": rec.get("oracle_mcp_pass_original", rec.get("oracle_mcp_pass")),
         "ppam_rescore_raw": rec.get("oracle_mcp_pass_rescore_raw"),
@@ -287,6 +301,25 @@ def summarise(rows: list[dict]) -> str:
             f"| {sid} | {len(rs)} | {sum(r['ppam_946'] for r in rs)} | "
             f"{sum(r['port_pass'] for r in rs)} | {sum(r['agrees_946'] for r in rs)} | "
             f"{sum(not r['agrees_946'] for r in rs)} |"
+        )
+    corrected = sum(r["port_pass_corrected"] for r in rows)
+    lifted = sum(r["port_pass_corrected"] or r["ppam_deployment_lift"] for r in rows)
+    lines += [
+        "",
+        "The corrected layer (not PPAM's oracles: hyphens read as ASCII, D1's spaces by whole "
+        "name, the `custom` metadata alias accepted; design/21):",
+        "",
+        f"- corrected: {corrected} of {total}; with PPAM's deployment-artefact lift: {lifted}",
+        "",
+        "| scenario | port PASS (PPAM's oracles) | corrected | corrected + deployment lift |",
+        "|---|---|---|---|",
+    ]
+    for sid in order:
+        rs = by.get(sid, [])
+        lines.append(
+            f"| {sid} | {sum(r['port_pass'] for r in rs)} | "
+            f"{sum(r['port_pass_corrected'] for r in rs)} | "
+            f"{sum(r['port_pass_corrected'] or r['ppam_deployment_lift'] for r in rs)} |"
         )
     notes = Counter(n for r in rows for n in r["notes"])
     lines += [

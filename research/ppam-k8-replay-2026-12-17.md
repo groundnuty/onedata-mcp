@@ -37,6 +37,21 @@ Each answer names both providers with U+2011 non-breaking hyphens (`Cloud‑SK`,
 
 `research/k8-model-failures-detail-2026-05-03.md` prints `oracle_diagnosis_v2`. For GLM's and Granite's P4 failures that reads "captured_transfer_id missing — pre-stage failed", because the rescore had no transfer id. The trials themselves failed on the model: their original diagnoses read "answer doesn't contain captured transferId", with "no get_transfer call" in three of the four.
 
-## What it does not change
+## The corrected layer
 
-The port keeps PPAM's oracles as they are (design/21), so a run of the PP scenarios reproduces these behaviours on the validation federation. They are flagged in each trial: `ppam_metadata_alias_custom` and `ppam_typographic_hyphen`, and `space_name_overlap` in the fixture's facts. Whether any of them becomes a reader fix in the report's layer 2 is the operator's decision.
+The operator decided on 2026-12-17 to keep PPAM's oracles unchanged in PPAM's layers, and to report the three fixes as a separate, labelled corrected layer (design/21, "The corrected layer"):
+
+- hyphens read as ASCII;
+- D1's spaces matched by whole name;
+- the `custom` alias accepted.
+
+`make k2val-ppam-replay` gives PPAM's run in that layer: 950 of 1008 with PPAM's final parsers, and 960 with PPAM's own deployment-artefact lift, against the paper's cleaned 956. Per scenario the fixes move:
+
+- D1 from 0 to 39;
+- A2 from 42 to 48;
+- A3 from 46 to 55;
+- P1 from 48 to 56.
+
+DeepSeek's A1 #4 stays a FAIL: the final parser's date misreading is not one of the fixes. Devstral's A2 #5 cannot be placed from the record.
+
+On the validation federation the port keeps PPAM's oracles in PPAM's layers. Each trial carries flags: `ppam_metadata_alias_custom` and `ppam_typographic_hyphen` on the trial, and `space_name_overlap` in the fixture's facts. The corrected layer is the report's second table.

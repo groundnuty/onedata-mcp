@@ -1,6 +1,6 @@
 # PPAM's 18 scenarios on the validation federation
 
-Status: built and unit-tested, no run yet (2026-12-17). The port was checked offline against PPAM's stored K=8 answers ("Validating the port"): with the parsers PPAM's run was measured with, it reproduces 1007 of the 1008 per-trial verdicts. Nothing here ran a model or touched the federation. The run plan is at the end.
+Status: built and unit-tested, no run yet (2026-12-17). The port was checked offline against PPAM's stored K=8 answers ("Validating the port"): with the parsers PPAM's run was measured with, it reproduces 1007 of the 1008 per-trial verdicts. No model has run. The only federation calls so far are two read-only server preflights ("Server under test"). The operator's decisions on the open points are recorded below, and the run plan is at the end.
 
 The operator's decisions (2026-12-17):
 
@@ -8,6 +8,14 @@ The operator's decisions (2026-12-17):
 - Use the k2val harness (design/08), with its per-config spaces, its two answer readers and their auto-decide rule, its federation snapshots and its resume.
 - Run them on two servers: (a) current master, offering the tool selection PPAM offered, and (b) the frozen snapshot `ppam2026/14-tools` (Zenodo commit `08e201b`).
 - Keep each scenario's task and its oracle's judgement. The data may differ.
+
+On the points this design left open (2026-12-17):
+
+- **Tool sets:** PPAM's per-scenario tool sets, as PPAM's runner offered them.
+- **A2–A5:** the `answer_not_scored` rule, faithful to PPAM, which never read these answers.
+- **The snapshot's space listing:** `valfed-up` grants the panel user Onezone's `oz_spaces_list`, an adaptation ("Server under test").
+- **P4:** the two-transfer fixture.
+- **The three findings about PPAM's oracles:** they stay unchanged in PPAM's layers, so that the comparison with the paper is faithful. They are reported as a separate, labelled corrected layer ("The corrected layer"), so that both can be cited.
 
 ## What PPAM offered: one tool set per scenario
 
@@ -121,10 +129,20 @@ Each answer is read twice, as for every panel scenario (design/10, gate 4):
   - P3's labels stay at the keyword's granularity: an answer reports on the transfer or the rule's status, either way, or on neither.
   - A finer set, naming which condition was observed, would have split the right answers. On PPAM's 56 stored P3 answers the keyword reading names both words in 28, so every "the rule is fulfilled; no transfer appeared" would have gone to review.
 - **A2–A5: a decision for the operator.** PPAM's oracle never read these answers, so no reading can change their outcome. Both readings are recorded. A difference, an unquoted evidence or a judge failure there does not send the trial to review (`decided_by: answer_not_scored`, `scoring.PP_UNSCORED_ANSWERS`). This rule is new, and the operator should confirm or overrule it.
-- **Three hazards of PPAM's oracles are kept, not fixed, and flagged.** Whether any becomes a reader fix in the report's layer 2 is the operator's call.
+- **Three hazards of PPAM's oracles are kept, unchanged in PPAM's layers, and flagged.** The corrected layer fixes them, apart from those layers (below).
   - **D1's space match.** PPAM's D1 match is a case-insensitive substring, so a space name inside another is misread. The fixture records any such pair of the user's spaces (`space_name_overlap`). None of today's `omcp-*` names is inside another.
   - **The `custom` alias.** Both servers map `set_file_metadata`'s `metadata_type` `custom` to `json`, but PPAM's predicate accepts only `json` or none. A failing trial with such a call is flagged `ppam_metadata_alias_custom`.
   - **Typographic hyphens.** PPAM's parsers match names and paths as ASCII substrings, so an answer that writes a hyphen as U+2010, U+2011, U+2012 or U+2212 loses them (Granite's 8 of 8 P1 failures in PPAM's run). Here the exposure is wider: every provider name, space name and trial directory holds a hyphen, so D1, D2, D4, D6, A6, P1 and P6 can lose names or paths. In D4 and P1 the names-only auto-decide rule can then settle a FAIL without review, since both readings fail. A failing trial whose answer holds such a hyphen is flagged `ppam_typographic_hyphen`.
+
+### The corrected layer
+
+The report's corrected layer (operator, 2026-12-17) is PPAM's oracles with the three fixes, one per finding. It is computed offline from each stored trial, on the deterministic reading, as PPAM had no judge (`ppam_oracles.corrected_verdict`, `read(..., corrected=True)`):
+
+1. **Typographic hyphens** read as ASCII, in the answer and in any reading's names.
+2. **D1's spaces by their whole name.** A space name inside a longer one (`test` inside `CloudSKTest`) is not that space. Its count is the first number after the name on its line, as PPAM's `extract_int` takes it.
+3. **The `custom` alias accepted** by A2's and A3's metadata check, as both servers accept it.
+
+The panel's harness checks still apply: a write outside the trial directory fails the trial. The report lists every trial whose outcome a fix changes. PPAM's three layers and the deterministic column stay PPAM's oracles, unchanged.
 
 ## Validating the port
 
@@ -156,6 +174,15 @@ The run is in the main clone's `artefacts/`: 1008 records, each with PPAM's own 
 | A2 | 1 | Devstral #5, as above. |
 
 The replay also flags, among the port's failures, 10 answers with a typographic hyphen (P1 8, P3 2) and the trials with a successful `custom`-alias call.
+
+**PPAM's run in the corrected layer:** 950 of 1008 with PPAM's final parsers, and 960 with PPAM's own deployment-artefact lift (the paper's cleaned figure is 956). Per scenario the fixes move:
+
+- D1 from 0 to 39;
+- A2 from 42 to 48;
+- A3 from 46 to 55;
+- P1 from 48 to 56.
+
+Two limits apply. DeepSeek's A1 #4 stays a FAIL: the final parser's date misreading is not one of the three fixes. Devstral's A2 #5 cannot be placed, since its file ids are not in the record. And D1's ground truth is the agents' own listings, 96 of them cut at 8 KiB, which can only make the corrected D1 more lenient.
 
 ### Findings about PPAM's record, for the operator
 
@@ -204,12 +231,28 @@ The sets in the last row hold none of the six tools whose descriptions were rewo
 - **No host guard.** The shim checks the hosts.
 - **No per-call audit record of the readiness tools.** `audit` stays None, which the scorer reads as unverified. No PPAM set offers a readiness tool, so nothing in these runs depends on it.
 - **No offered-tools context (`OFFERED_TOOLS`).** It does not matter once the listing is pruned.
-- **Its `list_user_spaces` reads Onezone's admin listing (`GET /onezone/spaces`), which needs the `oz_spaces_list` privilege.** With an ordinary user's token that is a 403 (agent-findings catalogue, C-2, fixed on master by `8c9b10c`). On the snapshot the same lookup also resolves space names: in `list_space_providers` and `list_space_transfers`, and in `get_file_distribution`'s `providerName`. A refusal there would fail PP-D1 and PP-D6 outright, and PP-D4, PP-P1 and PP-P4 wherever the space is given by name. PPAM's own token evidently held the privilege, since its D1 listings show every space in the zone.
-  - Whether the validation user may read the listing is not known: nothing here called the federation.
-  - `make k2val-server-preflight K2VAL_SERVER_CHECKOUT=<dir> K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml` checks it without a model, through the checkout's own tools.
-  - If (b) is refused, the operator decides between two courses:
-    - grant the user `oz_spaces_list` for both servers' runs, so the two stand on the same footing. On the validation federation the admin listing and the user's own spaces are the same set;
-    - or run (b) as it is, and classify those failures as deployment artefacts of the snapshot on this federation.
+- **Its `list_user_spaces` reads Onezone's admin listing (`GET /onezone/spaces`), which needs the `oz_spaces_list` privilege.** With an ordinary user's token that is a 403 (agent-findings catalogue, C-2, fixed on master by `8c9b10c`). On the snapshot the same lookup also resolves space names: in `list_space_providers` and `list_space_transfers`, and in `get_file_distribution`'s `providerName`. A refusal there fails PP-D1 and PP-D6 outright, and PP-D4, PP-P1 and PP-P4 wherever the space is given by name. PPAM's own token evidently held the privilege, since its D1 listings show every space in the zone.
+
+### The adaptation: the panel user holds `oz_spaces_list` (operator, 2026-12-17)
+
+`make valfed-up`, and `valfed-reset` after it, now grants the layout's one user (`omcp-tools`) the Onezone admin privilege `oz_spaces_list`, for both servers' runs (`benchmark/valfed/valfed.py`, `ZONE_PRIVILEGES`, `ensure_zone_privileges`):
+
+- **Idempotent.** The admin token reads the user's admin privileges (`GET /users/{id}/privileges`), grants what is missing (`PATCH`, `{"grant": [...]}`), and reads them back; a grant that does not hold stops `valfed-up`.
+- **Checked against the user's own spaces.** It then lists, with the user's own token, Onezone's admin listing and the user's effective spaces, and reports whether they are one set. They are on this federation, where every space is the user's. A difference is reported as a WARNING, not refused, since the snapshot's D1 and D6 oracles do not count an extra space against an answer.
+
+No master tool's answer changes with it:
+
+- **The privilege governs one endpoint,** Onezone's admin listing `GET /spaces` (onezone swagger, `list_spaces`, "requires `oz_spaces_list`").
+- **Master's tools never request it.** They list the user's spaces from the provider's own `GET /spaces` (`8c9b10c`), and read each one's details from the zone's `GET /spaces/{id}`, which a member may read either way. Their other zone calls (`/tokens/examine`, `/providers/{id}`, and the flag-gated marketplace and harvester tools) are other endpoints.
+- **A unit test checks it** (`test/unit/k2val/test_ppam_zone_privilege.py`). It calls every master tool that lists or names a space (`list_user_spaces`, `list_space_providers` and `list_space_transfers` by name, `get_file_distribution`) through the real tool modules, and asserts that none of their requests is the admin listing. The fake federation also refuses any zone request it does not expect.
+- **So master's PP-D1 and PP-D6** read the same spaces with or without it, and so does the panel's own ground truth (`FedApi.user_spaces`: the provider's listing, then each space's details).
+
+### The preflights (2026-12-17, read-only, before the grant)
+
+`make k2val-server-preflight` serves a checkout's `list_user_spaces` and `list_space_providers`, and calls each once (`omcp-sonnet`). Both servers ran with the runner's panel config:
+
+- **(a) master**, from this branch, `7339c12`: `list_user_spaces` gave 12 spaces, the layout's twelve; `list_space_providers` gave `omcp-sonnet: providers nordic-marine-dc, vistula-dc`.
+- **(b) the snapshot, `08e201b`:** both calls FAILED, `GET /spaces (status=403)` `forbidden` from Onezone 25.0, as expected before the grant. The preflight is to be re-run after the next `valfed-up`, and should then list the same twelve spaces as (a).
 
 ## The run plan
 
@@ -225,7 +268,7 @@ Every config of the standing panel (design/10; the three configs of design/20 to
 2. The two servers' checkouts, each with its own venv, and no `.env` in or above them:
    - (a): the runner's own worktree at the merged master (`uv sync` there);
    - (b): the snapshot, `git worktree add --detach ../onedata-mcp-ppamsnap 08e201b && (cd ../onedata-mcp-ppamsnap && uv sync)`.
-3. The server preflight for each, above ("Server under test"). It checks above all that (b) can list the user's spaces.
+3. The server preflight for each, above ("Server under test"), after the `valfed-up` that grants `oz_spaces_list`. (b) must list the same twelve spaces as (a).
 4. The control: `sonnet-medium`, K=1, all 18, on (a) and on (b), after the preflight. A scenario the control fails is suspect, and is looked at before the probes are read (design/10). The snapshot is the server with the known gaps, so its control matters as much as master's.
 
 ### The runs
@@ -266,6 +309,8 @@ Beside them the report shows:
 - a scenario-by-run grid.
 
 No NEEDS_REVIEW may stay open when the layers are read.
+
+A second table gives the corrected layer: the deterministic column with PPAM's oracles, the corrected count, and the corrected count with the deployment lift, and it lists each trial a fix changes. It is labelled as not PPAM's oracles, so a citation can give both.
 
 Comparing with the paper's table (`research/k8-headline-2026-05-03.md`):
 

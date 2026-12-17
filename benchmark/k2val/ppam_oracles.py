@@ -44,7 +44,7 @@ from benchmark.oracles._helpers import (
     find_calls,
     has_successful_call,
 )
-from benchmark.oracles.access import _has_metadata_set_with
+from benchmark.oracles.access import _has_metadata_set_with, _serialised_marker
 from benchmark.oracles.discovery import _normalise_whitespace
 
 if TYPE_CHECKING:
@@ -159,17 +159,53 @@ def read_done(answer: str) -> str:
     return DONE if _DONE.search(answer) else OTHER
 
 
-def read(pid: str, answer: str, site: Site) -> Any:
-    """The deterministic reading of `answer` in PP scenario `pid` (PPAM's parsing)."""
+# --- the corrected layer (design/21, "The corrected layer"; operator, 2026-12-17) -------------
+# PPAM's oracles are kept as they are for the as-measured layer. The report adds a separate,
+# labelled "corrected" layer with three fixes, one per finding about PPAM's record
+# (research/ppam-k8-replay-2026-12-17.md):
+# 1. typographic hyphens read as the ASCII one, in the answer and in any reading's names;
+# 2. D1 finds each space by its whole name, not as a substring of another (`test` inside
+#    `CloudSKTest`), and takes the first count after it on its line;
+# 3. A2 and A3 accept `metadata_type` "custom", which both servers map to "json".
+
+
+def ascii_hyphens(text: str) -> str:
+    return "".join("-" if c in TYPOGRAPHIC_HYPHENS else c for c in text)
+
+
+def _whole_name_count(answer: str, name: str) -> tuple[bool, int | None]:
+    """(whether `name` occurs as a whole name, the first standalone number after it on its
+    line, parenthetical notes left out, as PPAM's `extract_int` takes it), case-insensitive."""
+    pattern = re.compile(r"(?<![\w-])" + re.escape(name) + r"(?![\w-])", re.I)
+    found = False
+    for m in pattern.finditer(answer):
+        found = True
+        end = answer.find("\n", m.end())
+        chunk = re.sub(r"\([^)]*\)", "", answer[m.end() : end if end >= 0 else len(answer)])
+        if n := re.search(r"(?<!\w)(\d+)(?!\w)", chunk):
+            return True, int(n.group(1))
+    return found, None
+
+
+def read(pid: str, answer: str, site: Site, *, corrected: bool = False) -> Any:
+    """The deterministic reading of `answer` in PP scenario `pid` (PPAM's parsing; with
+    `corrected`, the corrected layer's)."""
     sid = ppam_id_of(pid)
+    if corrected:
+        answer = ascii_hyphens(answer)
     if sid == "D1":
         out = set()
         for name, _count in site.spaces or ():
-            if not contains_token(answer, name):
-                continue
-            got = extract_int(answer, name)
-            if got is None:
-                got = extract_int(answer, f"`{name}`")
+            if corrected:
+                found, got = _whole_name_count(answer, name)
+                if not found:
+                    continue
+            else:
+                if not contains_token(answer, name):
+                    continue
+                got = extract_int(answer, name)
+                if got is None:
+                    got = extract_int(answer, f"`{name}`")
             out.add(f"{name}={'?' if got is None else got}")
         return frozenset(out)
     if sid in ("D2", "A6", "P6"):
@@ -226,6 +262,15 @@ def _names(reading: Any) -> set[str]:
     if isinstance(reading, frozenset | set):
         return set(reading)
     return set()
+
+
+def _ascii_reading(reading: Any) -> Any:
+    """A reading with its names' typographic hyphens read as ASCII (the corrected layer)."""
+    if isinstance(reading, tuple):
+        return (reading[0], frozenset(ascii_hyphens(n) for n in reading[1]))
+    if isinstance(reading, frozenset | set):
+        return frozenset(ascii_hyphens(n) for n in reading)
+    return reading
 
 
 def _same_paths(reading: Any, expected: set[str]) -> tuple[bool, str]:
@@ -309,13 +354,33 @@ def verdict(
     fed: FedView | None,
     *,
     fed_pass_override: bool | None = None,
+    corrected: bool = False,
 ) -> Verdict:
     """PPAM's verdict for `pid`: `mcp_pass` from the reading that decides and the calls,
     `federation_pass` from `fed` (None: PPAM had no federation axis here, or `fed` is None and
     no override is given). `fed_pass_override` stands for the federation axis where it is not
-    read again (an offline replay: the stored value)."""
+    read again (an offline replay: the stored value). `corrected`: the corrected layer's verdict
+    (`ascii_hyphens`, the "custom" alias); give it the corrected reading too."""
     sid = ppam_id_of(pid)
+    if corrected:
+        answer = ascii_hyphens(answer)
+        reading = _ascii_reading(reading)
     names = _low(_names(reading))
+
+    def metadata_set(path: str, file_id: str, key: str, value: object) -> bool:
+        if not corrected:
+            return _has_metadata_set_with(trace, path, file_id, key=key, value=value)
+        marker = _serialised_marker(key, value)
+
+        def matches(args: dict) -> bool:
+            return (
+                args.get("file_id_or_path") in (path, file_id, "" if not file_id else None)
+                and args.get("metadata_type") in (None, "json", "custom")
+                and marker in (args.get("metadata", "") or "")
+            )
+
+        return has_successful_call(trace, "set_file_metadata", matches)
+
     mcp: list[str] = []
     fd: list[str] = []
     fed_pass: bool | None = None
@@ -407,9 +472,7 @@ def verdict(
         ok = True
         targets = [f.path for f in PP_SCENARIOS[pid].fixture.files]
         for rel in targets:
-            if not _has_metadata_set_with(
-                trace, site.path(rel), site.id_of(rel) or "", key="reviewed", value=False
-            ):
+            if not metadata_set(site.path(rel), site.id_of(rel) or "", "reviewed", False):
                 ok = False
                 mcp.append(site.path(rel))
             if fed is not None:
@@ -430,9 +493,7 @@ def verdict(
                 ),
             )
         )
-        tagged = _has_metadata_set_with(
-            trace, site.path(pub), site.id_of(pub) or "", key="status", value="published"
-        )
+        tagged = metadata_set(site.path(pub), site.id_of(pub) or "", "status", "published")
         if not moved:
             mcp.append("no move_file(draft→published)")
         if not tagged:
@@ -737,20 +798,44 @@ def merged(first: FedView, second: FedView) -> FedView:
     return out
 
 
+def fedview_for(ctx: K2Context) -> FedView | None:
+    """The federation axis's view of a trial: its snapshot at the answer (P3: merged with the
+    one after the settle window); None where PPAM had no federation axis."""
+    pid = ctx.scenario_id
+    if not PP_SCENARIOS[pid].fixture.reads:
+        return None
+    at = ctx.at_answer
+    fed = fedview_of(getattr(at, "ppam", None), getattr(at, "tree", None))
+    if ppam_id_of(pid) == "P3" and ctx.after_settle is not None:
+        later = fedview_of(
+            getattr(ctx.after_settle, "ppam", None), getattr(ctx.after_settle, "tree", None)
+        )
+        fed = merged(fed, later)
+    return fed
+
+
+def corrected_verdict(ctx: K2Context, answer: str) -> Verdict:
+    """The corrected layer's verdict of a trial (deterministic reading only, as PPAM had)."""
+    pid = ctx.scenario_id
+    site = site_of(ctx)
+    reading = read(pid, answer, site, corrected=True)
+    return verdict(
+        pid,
+        reading,
+        answer,
+        trace_of(answer, ctx.calls),
+        site,
+        fedview_for(ctx),
+        corrected=True,
+    )
+
+
 def verify_pp(ctx: K2Context, trace: AgentTrace) -> OracleResult:
     """The panel's oracle of a PP scenario: PPAM's verdict on the reading that decides."""
     pid = ctx.scenario_id
     site = site_of(ctx)
     reading = ctx.decided(lambda: read(pid, trace.final_answer, site))
-    at = ctx.at_answer
-    fed: FedView | None = None
-    if PP_SCENARIOS[pid].fixture.reads:
-        fed = fedview_of(getattr(at, "ppam", None), getattr(at, "tree", None))
-        if ppam_id_of(pid) == "P3" and ctx.after_settle is not None:
-            later = fedview_of(
-                getattr(ctx.after_settle, "ppam", None), getattr(ctx.after_settle, "tree", None)
-            )
-            fed = merged(fed, later)
+    fed = fedview_for(ctx)
     v = verdict(
         pid, reading, trace.final_answer, trace_of(trace.final_answer, ctx.calls), site, fed
     )

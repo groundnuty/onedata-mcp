@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from benchmark.k2val.artefact import read_trials
 from benchmark.k2val.federation import FedApi, provider_config, zone_config
 from benchmark.k2val.ppam_scenarios import SYSTEM_PROMPT
 from benchmark.k2val.runner import RunDeps, run_trial
@@ -104,6 +105,13 @@ async def test_pp_d2_end_to_end(cfg, api, fed, clock, tmp_path) -> None:
     assert writes == {LOCAL_HOST}
     # the deterministic reading holds PPAM's full paths, the judge's names: they agree
     assert art.answer_reading["agree"] is True
+    # the report reads the stored trial again, in PPAM's layers and the corrected one
+    from benchmark.k2val.ppam_report import build, corrected_pass
+
+    stored = read_trials(deps.run_dir)[0]
+    assert corrected_pass(stored) is True
+    report = build([deps.run_dir], {})
+    assert "| 20261217T000000 / glm | 1 | 1 | 1 | 0 |" in report
 
 
 @pytest.mark.asyncio

@@ -26,6 +26,13 @@ Beside them:
 - how many PASSes had PPAM's federation axis fail ("MCP succeeded but federation diverged"),
   and the panel's own rule (both axes) for comparison.
 
+**The corrected layer** is a separate table, labelled as such: PPAM's oracles with the three
+fixes of `ppam_oracles` ("the corrected layer": typographic hyphens read as ASCII, D1's spaces by
+their whole names, the "custom" metadata alias accepted), on the deterministic reading, beside
+the deterministic column with PPAM's oracles unchanged. Each trial whose outcome a fix changes is
+listed. The three layers above stay PPAM's oracles unchanged (operator, 2026-12-17), so that the
+comparison with the paper stays faithful and both can be cited.
+
 The classification file is a JSON object: trial id -> {"layer": "reader" | "deployment" |
 "model" | "harness", "outcome": "PASS" | "FAIL", "why": "..."}.
 """
@@ -57,6 +64,33 @@ def _leak(answer: str) -> bool:
     return any(m in low for m in LEAK_MARKS)
 
 
+# the checks that are not PPAM's oracle (the harness's own: writes inside the trial directory)
+_ORACLE_CHECKS = ("answer", "oracle_federation", "ppam_federation_axis")
+
+
+def corrected_pass(row: dict[str, Any]) -> bool | None:
+    """The trial's outcome in the corrected layer (deterministic reading), or None when the
+    artefact cannot be read again (no oracle context, or not judged)."""
+    from benchmark.k2val.ppam_oracles import corrected_verdict
+    from benchmark.k2val.scoring import context_from_artefact
+
+    if row.get("outcome") not in ("PASS", "FAIL", "NEEDS_REVIEW"):
+        return False if row.get("outcome") else None
+    ctx = context_from_artefact(row)
+    if ctx is None:
+        return None
+    try:
+        v = corrected_verdict(ctx, row.get("final_answer") or "")
+    except Exception:  # noqa: BLE001 - an artefact the current code cannot read again
+        return None
+    harness = all(
+        c.get("passed") is not False
+        for c in row.get("checks") or ()
+        if c.get("name") not in _ORACLE_CHECKS
+    )
+    return v.mcp_pass and harness
+
+
 def layers(row: dict[str, Any], classified: dict[str, dict]) -> dict[str, Any]:
     """The trial's outcome in each of PPAM's layers, and its two axes."""
     from benchmark.k2val.scoring import rescore_stored
@@ -81,7 +115,14 @@ def layers(row: dict[str, Any], classified: dict[str, dict]) -> dict[str, Any]:
         deterministic = (reading.get("outcome_if") or {}).get("deterministic") == "PASS"
     else:
         deterministic = measured
+    corrected = corrected_pass(row)
+    leak = cls.get("layer") == "deployment" or (
+        row.get("outcome") in ("FAIL", "NEEDS_REVIEW") and _leak(row.get("final_answer") or "")
+    )
     return {
+        "corrected": bool(corrected),
+        "corrected_unread": corrected is None,
+        "corrected_deployment": bool(corrected) or leak,
         "deterministic": deterministic,
         "measured": measured,
         "reader": reader,
@@ -121,6 +162,34 @@ def build(run_dirs: list[Path], classified: dict[str, dict]) -> str:
             f"{count('reader')} | {count('deployment')} | {count('needs_review')} | "
             f"{count('fed_diverged')} | {count('both_axes')} |"
         )
+    out += [
+        "",
+        "## The corrected layer (not PPAM's oracles: three fixes, design/21)",
+        "",
+        "| run / config | deterministic (PPAM's oracles) | corrected | "
+        "corrected + deployment lift | not read again |",
+        "|---|---|---|---|---|",
+    ]
+    for key in sorted(by_run):
+        items = by_run[key]
+        n_det = sum(1 for _, layer in items if layer["deterministic"])
+        n_cor = sum(1 for _, layer in items if layer["corrected"])
+        n_dep = sum(1 for _, layer in items if layer["corrected_deployment"])
+        n_unread = sum(1 for _, layer in items if layer["corrected_unread"])
+        out.append(f"| {key} | {n_det} | {n_cor} | {n_dep} | {n_unread} |")
+    changed = [
+        (r, layer)
+        for v in by_run.values()
+        for r, layer in v
+        if not layer["corrected_unread"] and layer["corrected"] != layer["deterministic"]
+    ]
+    if changed:
+        out += ["", "Trials whose outcome the corrections change:", ""]
+        out += [
+            f"- {r.get('trial_id')}: {r.get('llm_name')} {r['scenario_id']}, "
+            f"{'FAIL -> PASS' if layer['corrected'] else 'PASS -> FAIL'}"
+            for r, layer in changed
+        ]
     out += ["", "## Per scenario (+ deployment lift, PASS of trials)", ""]
     runs = sorted(by_run)
     out += ["| scenario | " + " | ".join(runs) + " |", "|---|" + "---|" * len(runs)]
