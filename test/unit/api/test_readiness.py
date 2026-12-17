@@ -6547,7 +6547,7 @@ def test_time_limit_the_counts_are_bounded(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setattr(readiness, "MAX_CLOCK_FILES", 4)
     for n in range(3):
         clock, _ = readiness._clock_for({f"x{n}", f"y{n}"}, float(n), n, float(n))
-        readiness._clock_done(clock, n, float(n), float(n) + 0.5, ready=False)
+        readiness._clock_done(clock, n, float(n), float(n) + 0.5)
     assert len(readiness._clock_of) <= 4
     assert {"x2", "y2"} <= set(readiness._clock_of)
 
@@ -6566,3 +6566,112 @@ def test_time_limit_the_numbers_said_add_up_and_never_contradict_the_verdict() -
 def test_time_limit_the_idle_time_said_is_the_one_kept() -> None:
     assert readiness.CLOCK_IDLE_S == 15 * 60
     assert "after 15 minutes with no call for the files" in readiness.EARLIER_UNCOUNTED
+
+
+@pytest.mark.asyncio
+async def test_time_limit_a_ready_answer_on_some_of_the_files_does_not_end_the_count(
+    fed: Fed, clock: Clock
+) -> None:
+    """A call on all five (not ready), then one on the three that are ready by then (ready),
+    then one narrowed to the two still being written: the count goes on, since the ready
+    answer was not about every file of it; only a ready answer about all of them ends it."""
+    _being_written(fed)
+    _land_complete(fed, clock)
+    names = [f"log_2020010{d}.dat" for d in range(1, 6)]
+
+    await ensure_limited(clock, deadline_s=100, files=names)
+    ready, _ = await ensure_limited(clock, files=[names[0], names[2], names[4]])
+    assert ready["ready"] is True and len(readiness._clocks) == 1
+    narrowed, took = await ensure_limited(clock, deadline_s=150, files=[names[1], names[3]])
+
+    assert narrowed["time_limit"]["calls"] == 3
+    assert took == 150 and narrowed["time_limit"]["waited_total_s"] == 250
+
+
+@pytest.mark.asyncio
+async def test_time_limit_calls_running_while_their_counts_are_joined_end_on_the_joined_one(
+    fed: Fed, clock: Clock
+) -> None:
+    """Two calls on two files run while a third, on both, joins their counts: the two end on
+    the joined count, so it keeps no running call afterwards, its time stops growing, and it
+    can go idle (a call left running on it would make every later call's limit spent)."""
+    a = fed.add("a.nc", 100, owner="half")
+    b = fed.add("b.nc", 100, owner="half")
+
+    await asyncio.gather(
+        readiness.ensure_readiness(extent(files=[a.rel]), 10, 300),
+        readiness.ensure_readiness(extent(files=[b.rel]), 10, 300),
+        readiness.ensure_readiness(extent(files=[a.rel, b.rel]), 10, 300),
+    )
+
+    (count,) = readiness._clocks
+    assert count.running == {} and count.calls == 3
+    total = count.waited(clock.now)
+    assert count.waited(clock.now + 1000) == total  # nothing left running
+    clock.now += 60
+    later, took = await ensure_limited(clock, deadline_s=10, files=[a.rel, b.rel])
+    assert took == 10 and later["time_limit"]["spent"] is False
+    clock.now += readiness.CLOCK_IDLE_S + 1
+    assert readiness._clocks[0].idle(clock.now)
+
+
+@pytest.mark.asyncio
+async def test_time_limit_a_spent_call_reads_a_hold_it_does_not_remember(
+    fed: Fed, clock: Clock
+) -> None:
+    """A spent call places no hold, but a file already held by a hold exactly like this tool's,
+    which this process does not remember (M-45), is read and counted as held, listed apart:
+    never reported not held."""
+    fed.add("a.nc", 100, owner="half")
+    first, _ = await ensure_limited(clock, deadline_s=150, time_limit_s=100)
+    assert first["time_limit"]["spent"] is True
+    readiness._rules.clear()  # forgotten, as a create whose answer was lost leaves it
+
+    late, took = await ensure_limited(clock, deadline_s=150, time_limit_s=100)
+
+    assert took == 0 and late["held"]["already_held_by_existing_requirement"] == 1
+    assert "hold_failed" not in late and len(fed.rules) == 1
+
+
+@pytest.mark.asyncio
+async def test_time_limit_a_spent_call_says_a_file_with_no_hold_has_none(
+    fed: Fed, clock: Clock
+) -> None:
+    a = fed.add("a.nc", 100, owner="half")
+    b = fed.add("b.nc", 100, owner="half")
+    await ensure_limited(clock, deadline_s=150, time_limit_s=100, files=[a.rel])
+
+    late, _ = await ensure_limited(clock, deadline_s=150, time_limit_s=100, files=[a.rel, b.rel])
+
+    assert late["hold_failed"]["causes"] == {"limit_spent": 1}
+    assert (
+        "For 1 file, no hold was found, and none is placed: your time limit is spent."
+        in (late["advice"])
+    )
+    assert [r["fileId"] for r in fed.rules.values()] == [a.fid]
+
+
+def test_m59_the_directory_hints_of_a_call_are_bounded_and_index_the_tree_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The directory hint shares M-67's budget (at most MAX_NEAR_HINTS hints of either kind in
+    one call), and the directories' names are indexed once per listing, not scanned per name."""
+    asked = [f"logs-batch{i:02d}abcdef" for i in range(15)]
+    paths = [f"/{SPACE}/{d}/log_20200101.dat" for d in asked]
+    item = readiness._normalise_extent([{"dataset": SPACE}])[0]
+    tree = readiness.ListingIndex.tree
+    built: list[int] = []
+
+    def counting(self, out_of_time=None):  # type: ignore[no-untyped-def]
+        if self._tree is None:
+            built.append(1)
+        return tree(self, out_of_time)
+
+    monkeypatch.setattr(readiness.ListingIndex, "tree", counting)
+
+    selected, problems = readiness.select_paths(replace(item, files=asked), paths)
+
+    hinted = [u for u in problems if "is a directory of the dataset" in u]
+    assert selected == [] and len(problems) == 15
+    assert len(hinted) == readiness.MAX_NEAR_HINTS
+    assert built == [1]  # the tree, and the names' index from it, made once for all 15

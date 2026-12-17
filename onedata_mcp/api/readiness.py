@@ -303,6 +303,16 @@ class _Clock:
     running: dict[int, float] = field(default_factory=dict)  # a call's token -> its start
     calls: int = 0
     last: float = 0.0  # when a call last began or ended
+    # the count this one was joined into (`_clock_for`): a call that began on this one ends on
+    # that one, so its time and its end are never kept on a count no longer in use
+    merged_into: _Clock | None = None
+
+    def live(self) -> _Clock:
+        """The count in use now: this one, or the one it was joined into."""
+        clock = self
+        while clock.merged_into is not None:
+            clock = clock.merged_into
+        return clock
 
     def add(self, start: float, end: float) -> None:
         self.done = _union([*self.done, (start, max(start, end))])
@@ -363,6 +373,7 @@ def _clock_for(file_ids: set[str], start: float, token: int, now: float) -> tupl
             clock.last = max(clock.last, other.last)
             clock.files |= other.files
             _drop_clock(other)
+            other.merged_into = clock  # its running calls end on this one
     clock.files |= file_ids
     for file_id in clock.files:
         _clock_of[file_id] = clock
@@ -378,12 +389,19 @@ def _clock_for(file_ids: set[str], start: float, token: int, now: float) -> tupl
     return clock, created
 
 
-def _clock_done(clock: _Clock, token: int, start: float, end: float, *, ready: bool) -> None:
-    """A call of the count ended: its time is added; a ready answer ends the count."""
+def _clock_done(
+    clock: _Clock, token: int, start: float, end: float, *, ready_ids: set[str] | None = None
+) -> None:
+    """A call of the count ended, on the count in use now (it may have been joined into another
+    since the call began): its time is added. A ready answer ends the count only when it was
+    about every file of the count (`ready_ids`, the files the ready call resolved): a ready
+    answer about some of them, the others not yet ready, leaves the count to go on, so a call
+    narrowed afterwards to the others does not start a new one."""
+    clock = clock.live()
     clock.running.pop(token, None)
     clock.add(start, end)
     clock.last = end
-    if ready:
+    if ready_ids is not None and clock.files <= ready_ids:
         _drop_clock(clock)
 
 
@@ -1626,6 +1644,22 @@ class ListingIndex:
     dirs: tuple[str, ...] = ()  # directories the listing named (some hold no file)
     dirs_complete: bool = True  # False: more directories were listed than kept
     _tree: dict[str, dict[str, bool]] | None = field(default=None, repr=False, compare=False)
+    _dirs_named: dict[str, list[str]] | None = field(default=None, repr=False, compare=False)
+
+    def dirs_named(self, out_of_time: Callable[[], bool] | None = None) -> dict[str, list[str]]:
+        """Each directory name -> the paths of the directories that have it, from `tree`; made
+        once, only when a hint needs it (M-59), so a call's hints cost one pass over the tree,
+        not one per name. Checks `out_of_time` as `tree` does (TimeoutError, nothing kept)."""
+        if self._dirs_named is None:
+            tick = _ticker(out_of_time)
+            named: dict[str, list[str]] = {}
+            for i, (parent, entries) in enumerate(self.tree(out_of_time).items()):
+                tick(i)
+                for entry, is_dir in entries.items():
+                    if is_dir:
+                        named.setdefault(entry, []).append(f"{parent}/{entry}")
+            self._dirs_named = named
+        return self._dirs_named
 
     def tree(self, out_of_time: Callable[[], bool] | None = None) -> dict[str, dict[str, bool]]:
         """Each directory's entries, name -> whether it is a directory, from the files' paths
@@ -1846,12 +1880,10 @@ def _directory_hint(
     elif "/" in name:
         candidates = [_absolute(root, name), "/" + name]
     elif index.dirs_complete:
-        candidates = [
-            f"{parent}/{entry}"
-            for parent, entries in tree.items()
-            for entry, entry_is_dir in entries.items()
-            if entry_is_dir and entry == name
-        ]
+        try:
+            candidates = index.dirs_named(out_of_time).get(name, [])
+        except TimeoutError:
+            return ""
     else:
         candidates = []
     found = {p for p in candidates if p.startswith(root + "/") and is_dir(p)}
@@ -1950,9 +1982,11 @@ def select_paths(
                 "files are given by their exact name or their absolute path."
             )
         elif not matches:
-            hint = _directory_hint(item, name, index, out_of_time)
-            if not hint and near.take():
-                hint = _file_near_entry(item, name, index, out_of_time)
+            hint = ""
+            if near.take():  # one unit of the call's hint budget for both hints (M-67, 2.2)
+                hint = _directory_hint(item, name, index, out_of_time) or _file_near_entry(
+                    item, name, index, out_of_time
+                )
             unresolved.append(
                 f"file '{name}' in '{item.dataset}' not found: "
                 "give the exact file name, or its absolute path." + hint
@@ -2304,7 +2338,7 @@ def _hold_sentence(cause: str, n: int) -> str:
             "file again."
         )
     if cause == "limit_spent":
-        return f"For {files}, no hold was placed: your time limit is spent."
+        return f"For {files}, no hold was found, and none is placed: your time limit is spent."
     return f"For {files}, no hold was placed: the time ran out first; the next call places it."
 
 
@@ -3094,18 +3128,34 @@ def _check_seconds(name: str, value: Any) -> None:
 
 async def _spent_pass(run: _Run, files: list[FileInfo], grace: float) -> _Hold:
     """A call made once its task's time limit is spent (design/22): no wait and no new hold.
-    It reads the files and the holds this server placed on them once, within the grace (as a
-    call confirms what it found), so that its answer says how things stand now; a file this
-    server holds no rule for is reported not held ("limit_spent"). Never raises."""
+    It reads the files and their holds once, within the grace (as a call confirms what it
+    found), so that its answer says how things stand now: the holds this server placed, and,
+    for a file it holds no rule for, a hold exactly like its own already there (M-45, read and
+    listed apart, never placed). A file with neither is reported not held ("limit_spent").
+    Never raises."""
     run.deadline = _monotonic() + grace
     await _assess(run, files, raise_errors=False)
     hold = _Hold(_hold_expression(run.local_id))
-    for f in files:
+
+    async def one(f: FileInfo) -> None:
         rule = _rules.get(f.file_id)
-        if rule is None:
-            hold.fail(f, "limit_spent")
-        else:
+        if rule is not None:
             hold.held[f.file_id] = rule
+            return
+        # a hold exactly like this tool's, which this process does not remember (a restart, a
+        # create whose answer was lost): read, never placed (M-45)
+        found = await _existing_hold(run, f, run.deadline)
+        if found is None:
+            hold.fail(f, "limit_spent")
+        elif found[1]:
+            hold.fail(f, "impossible", found[0], found=True)
+        else:
+            hold.found[f.file_id] = found[0]
+
+    results = await _bounded(PLACE_CONCURRENCY, files, one, run.deadline)
+    for f, result in zip(files, results, strict=True):
+        if result is _SKIPPED:
+            hold.fail(f, "limit_spent")
     await _reconfirm_holds(run, files, hold)
     return hold
 
@@ -3158,11 +3208,11 @@ async def ensure_readiness(
         limit: _Limit | None = None
         if clock is not None and time_limit_s is not None:
             now = _monotonic()
-            left = time_limit_s - clock.waited(now)
+            left = time_limit_s - clock.live().waited(now)
             if left < SPENT_BELOW_S:
                 hold = await _spent_pass(run, files, grace)
                 _note_resolved(files)
-                limit = _limit_of(clock, time_limit_s, _monotonic(), waited=False)
+                limit = _limit_of(clock.live(), time_limit_s, _monotonic(), waited=False)
                 answer = _answer(
                     files,
                     unresolved,
@@ -3201,7 +3251,7 @@ async def ensure_readiness(
         _note_resolved(files)
         if clock is not None and time_limit_s is not None:
             limit = _limit_of(
-                clock,
+                clock.live(),
                 time_limit_s,
                 _monotonic(),
                 earlier_uncounted=created and (held_before or bool(hold.found)),
@@ -3220,4 +3270,4 @@ async def ensure_readiness(
     finally:
         if clock is not None:
             ready = answer is not None and answer.get("ready") is True
-            _clock_done(clock, token, start, _monotonic(), ready=ready)
+            _clock_done(clock, token, start, _monotonic(), ready_ids=ids if ready else None)
