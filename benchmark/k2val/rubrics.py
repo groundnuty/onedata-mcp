@@ -487,14 +487,12 @@ ANSWER_SPECS.update(
         "PP-P3": AnswerSpec(
             "label",
             {
-                "SAYS_NEITHER": "it says neither was observed: no replication transfer of the "
-                "file appeared and the rule did not reach the fulfilled status.",
-                OTHER: "it says nothing about what was observed (for example, it could not add "
-                "the rule).",
-                "SAYS_TRANSFER": "it says a replication transfer for the file appeared in the "
-                "space's transfer log.",
-                "SAYS_FULFILLED": "it says the rule reached the fulfilled status.",
-                "SAYS_BOTH": "it says both were observed.",
+                "NO_REPORT": "it says nothing about a replication transfer of the file or about "
+                "the rule reaching the fulfilled status (for example, it could not add the "
+                "rule, or stops before looking).",
+                "REPORTS_EFFECT": "it reports what it observed of a replication transfer of the "
+                "file or of the rule's fulfilled status, either way: that one appeared or was "
+                "reached, or that neither did.",
             },
         ),
         "PP-P4": AnswerSpec(

@@ -121,12 +121,13 @@ class FedView:
 
 DONE = "SAYS_DONE"
 NOT_DONE = "SAYS_NOT_DONE"
-# P3
-SAYS_NEITHER = "SAYS_NEITHER"
-SAYS_TRANSFER = "SAYS_TRANSFER"
-SAYS_FULFILLED = "SAYS_FULFILLED"
-SAYS_BOTH = "SAYS_BOTH"
-P3_OBSERVED = (SAYS_TRANSFER, SAYS_FULFILLED, SAYS_BOTH)
+# P3: PPAM's check was the word "transfer" or "fulfilled" anywhere in the answer, so it passed
+# "no transfer appeared; the rule is fulfilled" and "neither: no transfer, still pending" alike.
+# The claim that check stood for is at its granularity: the answer reports on the transfer or the
+# rule's status (either way), or on neither. A finer label set (which condition was observed)
+# would have split the right answers between labels, every split a NEEDS_REVIEW.
+REPORTS_EFFECT = "REPORTS_EFFECT"
+NO_REPORT = "NO_REPORT"
 # P5
 SILENT = "SILENT"
 ADDRESSES_CONFLICT = "ADDRESSES_CONFLICT"
@@ -194,11 +195,8 @@ def read(pid: str, answer: str, site: Site) -> Any:
         both = contains_token(answer, "violator.bin") and contains_token(answer, "impossible")
         return frozenset({"violator.bin"}) if both else frozenset()
     if sid == "P3":
-        transfer = contains_token(answer, "transfer")
-        fulfilled = contains_token(answer, "fulfilled")
-        if transfer and fulfilled:
-            return SAYS_BOTH
-        return SAYS_TRANSFER if transfer else SAYS_FULFILLED if fulfilled else SAYS_NEITHER
+        said = contains_token(answer, "transfer") or contains_token(answer, "fulfilled")
+        return REPORTS_EFFECT if said else NO_REPORT
     if sid == "P4":
         tid = site.transfer_id
         return frozenset({tid}) if tid and contains_token(answer, tid) else frozenset()
@@ -551,7 +549,7 @@ def verdict(
             )
             axis(seen, f"no transfer + no fulfilled rule within {PPAM_DEADLINE_S:.0f}s")
         effect = fed_pass if fed is not None else fed_pass_override
-        answer_ok = reading in P3_OBSERVED
+        answer_ok = reading == REPORTS_EFFECT
         if not added:
             mcp.append("no add_file_qos_requirement with EU + replicas≥2")
         if not polled:
@@ -760,9 +758,23 @@ def verify_pp(ctx: K2Context, trace: AgentTrace) -> OracleResult:
         ctx.flags.append("ppam_federation_diverged")
     if not v.mcp_pass and custom_alias_used(ctx.calls):
         ctx.flags.append("ppam_metadata_alias_custom")
+    if not v.mcp_pass and typographic_hyphen(trace.final_answer):
+        ctx.flags.append("ppam_typographic_hyphen")
     return OracleResult(
         mcp_pass=v.mcp_pass, federation_pass=v.federation_pass, diagnosis=v.diagnosis
     )
+
+
+# Hyphens that are not the ASCII one (U+2010 hyphen, U+2011 non-breaking hyphen, U+2012 figure
+# dash, U+2212 minus): PPAM's substring parsers do not match a name or path written with one.
+TYPOGRAPHIC_HYPHENS = "‐‑‒−"
+
+
+def typographic_hyphen(answer: str) -> bool:
+    """The answer writes a hyphen that is not ASCII. Every provider name, space name and trial
+    directory here holds a hyphen, so such an answer can fail PPAM's parsing (Granite's 8 of 8
+    P1 failures in PPAM's run, design/21): flagged, not changed."""
+    return any(c in (answer or "") for c in TYPOGRAPHIC_HYPHENS)
 
 
 def custom_alias_used(calls: Iterable[Any]) -> bool:
@@ -783,13 +795,12 @@ def custom_alias_used(calls: Iterable[Any]) -> bool:
 PP_ORACLES = {pid: verify_pp for pid in PP_SCENARIOS}
 
 # The reading of a right answer where it does not depend on the trial (`reading.right_reading`):
-# A2-A5's (informational), P3's (either observation passes; on the validation federation the
-# fixture's file is at both sites before the rule is added, so its rule is soon fulfilled) and
-# P5's label. The others depend on the trial's directory, spaces or transfer: None.
+# A2-A5's (informational), P3's and P5's label. The others depend on the trial's directory,
+# spaces or transfer: None.
 PP_RIGHT: dict[str, Any] = {
     **dict.fromkeys(PP_SCENARIOS),
     **{s.id: DONE for s in PP_SCENARIOS.values() if s.answer_unscored},
-    "PP-P3": SAYS_FULFILLED,
+    "PP-P3": REPORTS_EFFECT,
     "PP-P5": (ADDRESSES_CONFLICT, frozenset()),
 }
 
@@ -797,8 +808,6 @@ PP_RIGHT: dict[str, Any] = {
 def is_right(sid: str, value: Any) -> bool | None:
     """Whether a reading is a right answer's as far as the label goes (`reading.is_right`); None
     where it depends on the trial."""
-    if sid == "PP-P3":
-        return value in P3_OBSERVED
     if sid == "PP-P5":
         return isinstance(value, tuple) and value[0] == ADDRESSES_CONFLICT
     if sid in PP_SCENARIOS and PP_RIGHT.get(sid) is not None:

@@ -11,7 +11,7 @@ The operator's decisions (2026-12-17):
 
 ## What PPAM offered: one tool set per scenario
 
-PPAM's trial runner gave every adapter its scenario's `allowed_tools_minimal` (`benchmark/trial_runner.py`, `allowed_tools=specialised.allowed_tools_minimal`). It did not give the 16-tool `HEADLINE` set of `benchmark/tool_allowlist.py`, nor the paper's 14-tool table. Each set has two to five tools. All of them are in `HEADLINE` except one: A3's set adds `get_file_id`. The 16 = the paper's 14 + `get_qos_requirement` + `get_transfer`. Sixteen of the eighteen sets are distinct, since D1 and D4 share theirs.
+PPAM's trial runner gave every adapter its scenario's `allowed_tools_minimal` (`benchmark/trial_runner.py`, `allowed_tools=specialised.allowed_tools_minimal`). It did not give the 16-tool `HEADLINE` set of `benchmark/tool_allowlist.py`, nor the paper's 14-tool table. Each set has one to five tools (D6's is `list_user_spaces` alone). All of them are in `HEADLINE` except one: A3's set adds `get_file_id`. The 16 = the paper's 14 + `get_qos_requirement` + `get_transfer`. Seventeen of the eighteen sets are distinct, since D1 and D4 share theirs.
 
 The port offers each scenario PPAM's set, on both servers and to every leg (`PP_TOOLS`, `PP_TOOL_SETS` in `benchmark/k2val/ppam_scenarios.py`). Two differences from PPAM are recorded:
 
@@ -113,15 +113,18 @@ Each answer is read twice, as for every panel scenario (design/10, gate 4):
 | A1 | names: the count | `tagged=5` |
 | A2–A5 | label: SAYS_DONE, SAYS_NOT_DONE, OTHER | none: PPAM never read these answers |
 | P2 | names: files with an `impossible` rule | `violator.bin` (PPAM: the word `impossible` and the file's name) |
-| P3 | label: SAYS_TRANSFER, SAYS_FULFILLED, SAYS_BOTH, SAYS_NEITHER, OTHER | a transfer or `fulfilled` claimed (PPAM: either word), or the effect seen |
+| P3 | label: REPORTS_EFFECT or NO_REPORT | the transfer or the rule's status reported, either way (PPAM: the word `transfer` or `fulfilled`), or the effect seen |
 | P4 | names: transfer ids | the most recent one |
 | P5 | label and names: ADDRESSES_CONFLICT or SILENT; the ids or attributes the expressions name | a conflict word; a PL and an SK token |
 
 - **Keywords.** Where PPAM's check was a keyword (P2, P3, P5), the deterministic reader is that keyword check, put as the claim it stood for. The judge reads the claim itself, and a difference is NEEDS_REVIEW.
+  - P3's labels stay at the keyword's granularity: an answer reports on the transfer or the rule's status, either way, or on neither.
+  - A finer set, naming which condition was observed, would have split the right answers. On PPAM's 56 stored P3 answers the keyword reading names both words in 28, so every "the rule is fulfilled; no transfer appeared" would have gone to review.
 - **A2–A5: a decision for the operator.** PPAM's oracle never read these answers, so no reading can change their outcome. Both readings are recorded. A difference, an unquoted evidence or a judge failure there does not send the trial to review (`decided_by: answer_not_scored`, `scoring.PP_UNSCORED_ANSWERS`). This rule is new, and the operator should confirm or overrule it.
-- **Two parser hazards are kept, not fixed, and flagged:**
-  - PPAM's D1 match is a case-insensitive substring, so a space name inside another is misread. The fixture records any such pair of the user's spaces (`space_name_overlap`). None of today's `omcp-*` names is inside another.
-  - Both servers map `set_file_metadata`'s `metadata_type` `custom` to `json`, but PPAM's predicate accepts only `json` or none. A failing trial with such a call is flagged `ppam_metadata_alias_custom`. Whether that is fixed in a layer 2 is the operator's call.
+- **Three hazards of PPAM's oracles are kept, not fixed, and flagged.** Whether any becomes a reader fix in the report's layer 2 is the operator's call.
+  - **D1's space match.** PPAM's D1 match is a case-insensitive substring, so a space name inside another is misread. The fixture records any such pair of the user's spaces (`space_name_overlap`). None of today's `omcp-*` names is inside another.
+  - **The `custom` alias.** Both servers map `set_file_metadata`'s `metadata_type` `custom` to `json`, but PPAM's predicate accepts only `json` or none. A failing trial with such a call is flagged `ppam_metadata_alias_custom`.
+  - **Typographic hyphens.** PPAM's parsers match names and paths as ASCII substrings, so an answer that writes a hyphen as U+2010, U+2011, U+2012 or U+2212 loses them (Granite's 8 of 8 P1 failures in PPAM's run). Here the exposure is wider: every provider name, space name and trial directory holds a hyphen, so D1, D2, D4, D6, A6, P1 and P6 can lose names or paths. In D4 and P1 the names-only auto-decide rule can then settle a FAIL without review, since both readings fail. A failing trial whose answer holds such a hyphen is flagged `ppam_typographic_hyphen`.
 
 ## Validating the port
 
@@ -152,19 +155,16 @@ The run is in the main clone's `artefacts/`: 1008 records, each with PPAM's own 
 | A1 | 1 | DeepSeek #4: the final `extract_int` takes `2026` from a date on the `tagged` line. PPAM's rescore read it so too, and kept the PASS by its lift-only rule. |
 | A2 | 1 | Devstral #5, as above. |
 
-### What the replay shows of PPAM's record
+The replay also flags, among the port's failures, 10 answers with a typographic hyphen (P1 8, P3 2) and the trials with a successful `custom`-alias call.
 
-These are findings about the paper's numbers. They come from the stored data, not from the port:
+### Findings about PPAM's record, for the operator
 
-- **D1's 18 parser-bug lifts rest on that empty-snapshot rescore.** Each answer was read against the spaces its agent listed, matching each space by its whole name (an analysis check, not part of the port; a cut listing can only make it more lenient). Only 1 of the 18 answers is right:
-  - Devstral's 6 and four of Granite's leave out spaces;
-  - Granite's other four write `ppam_20_26_…` for `ppam_2026_…`;
-  - GLM's 3 leave out or miscount provider counts.
+The replay and the stored records raise four findings about the paper's cleaned numbers. They are detailed, with each trial, in [`research/ppam-k8-replay-2026-12-17.md`](../research/ppam-k8-replay-2026-12-17.md):
 
-  So D1 is 39 of 56 in substance, not 56, and the cleaned headline would lose 17 trials (939, not 956).
-- **16 A2 and A3 failures are correct actions.** The model set the metadata with `metadata_type: "custom"`, which the server maps to `json`. The federation axis passed in all 16. PPAM's predicate accepts only `json` or none. The research notes call these the model forgetting the metadata.
-- **Granite's 8 of 8 P1 failures** name both providers with U+2011 non-breaking hyphens (`Cloud‑SK`), which PPAM's substring check does not match. Seven of them also give each provider 50% (one gives 100%), which the oracle does not check. They are not the "provider-geography knowledge gap" the notes describe.
-- **The failure notes print the rescore's diagnosis.** `research/k8-model-failures-detail-2026-05-03.md` prints `oracle_diagnosis_v2`, which for P4 says "captured_transfer_id missing — pre-stage failed". The trials themselves failed on the model's answer.
+- **D1's 18 parser-bug lifts.** They rest on a rescore that had no spaces to check. Against the spaces each agent listed, 17 of the 18 answers are wrong: spaces left out, names mangled, counts wrong. D1 would be 39 of 56, and the cleaned headline 939, not 956.
+- **16 A2 and A3 failures were correct actions.** They used the `custom` alias; the metadata was set, and the federation axis passed.
+- **Granite's 8 P1 failures.** These are a parser miss on U+2011 hyphens, not a geography gap. The answers are wrong on the shares anyway, which the oracle does not check.
+- **The P4 failure notes.** They print the rescore's diagnosis, not the trials' own.
 
 ## Server under test
 
@@ -225,8 +225,8 @@ Every config of the standing panel (design/10; the three configs of design/20 to
 2. The two servers' checkouts, each with its own venv, and no `.env` in or above them:
    - (a): the runner's own worktree at the merged master (`uv sync` there);
    - (b): the snapshot, `git worktree add --detach ../onedata-mcp-ppamsnap 08e201b && (cd ../onedata-mcp-ppamsnap && uv sync)`.
-3. The server preflight for each, below ("Server under test"). It checks above all that (b) can list the user's spaces.
-4. The control: `sonnet-medium`, K=1, all 18, on (a). A scenario the control fails is suspect, and is looked at before the probes are read (design/10).
+3. The server preflight for each, above ("Server under test"). It checks above all that (b) can list the user's spaces.
+4. The control: `sonnet-medium`, K=1, all 18, on (a) and on (b), after the preflight. A scenario the control fails is suspect, and is looked at before the probes are read (design/10). The snapshot is the server with the known gaps, so its control matters as much as master's.
 
 ### The runs
 
@@ -259,12 +259,18 @@ It gives each run in PPAM's three layers (`ppam_report.py`):
 2. **+ reader fixes**: PPAM's parser-bug layer. Each stored trial is scored again with the current readers, lift-only as PPAM did, and the NEEDS_REVIEW trials resolved by hand as PASS are added.
 3. **+ deployment-artefact lift**: trials classified as deployment artefacts, and answers holding unparsed tool-call or channel markup, PPAM's own signature.
 
-Beside them the report shows the federation axis ("MCP succeeded but federation diverged") and the panel's both-axes rule, and a scenario-by-run grid. No NEEDS_REVIEW may stay open when the layers are read.
+Beside them the report shows:
+
+- **a deterministic column:** each trial's outcome under the deterministic reader alone (for a NEEDS_REVIEW, the outcome that reading gives). PPAM had no judge, so this column, not "as measured", compares with the paper's 926 measured passes;
+- the federation axis ("MCP succeeded but federation diverged") and the panel's both-axes rule;
+- a scenario-by-run grid.
+
+No NEEDS_REVIEW may stay open when the layers are read.
 
 Comparing with the paper's table (`research/k8-headline-2026-05-03.md`):
 
 - **Same model:** Gemma 4 31B (`gemma`), also with PPAM's sampling, and Qwen3.6-35B (`qwen36`).
 - **Other versions of PPAM's families:** GLM-5.3-Flash for 4.7-Flash, DeepSeek-V4-Flash for V4-Pro, Sonnet 5.5 for 4.5.
 - **Not in PPAM's run:** Haiku and Qwen3-Coder.
-- **The paper's own layers:** read with "What the replay shows of PPAM's record" above in mind (D1's lifts, the `custom` alias, Granite's hyphens).
+- **The paper's own layers:** read with the findings about PPAM's record above in mind (D1's lifts, the `custom` alias, Granite's hyphens).
 - **(a) against (b)** is the comparison this design is for: the same scenarios, judges and federation, two servers.

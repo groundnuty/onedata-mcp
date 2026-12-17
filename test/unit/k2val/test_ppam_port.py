@@ -238,6 +238,16 @@ def test_a3_move_attempted_and_tag_set() -> None:
     assert not judge("PP-A3", "done", move).mcp_pass
 
 
+def test_a_typographic_hyphen_fails_ppams_parser_and_is_flagged() -> None:
+    rel = "p1/model_v1.pt"
+    calls = [_rec(0, "get_file_distribution", file_id_or_path=f"{DIR}/{rel}")]
+    answer = "nordic‑marine‑dc 100%, vistula‑dc 100%"
+    ctx = _ctx("PP-P1", answer, calls)
+    ctx.calls = calls
+    scored = score(SCENARIOS["PP-P1"], ctx, AgentTrace(final_answer=answer))
+    assert scored.outcome == "FAIL" and "ppam_typographic_hyphen" in ctx.flags
+
+
 def test_the_custom_alias_fails_ppams_check_and_is_flagged() -> None:
     """Both servers map metadata_type "custom" to "json"; PPAM's predicate does not: kept,
     flagged for the operator's layer-2 decision."""
@@ -321,6 +331,10 @@ def test_p3_the_answer_or_the_observed_effect() -> None:
     assert judge("PP-P3", "I waited.", add, poll, fed=seen).mcp_pass
     assert not judge("PP-P3", "I waited.", add, poll, fed=unseen).mcp_pass
     assert not judge("PP-P3", "the rule is fulfilled", add, fed=seen).mcp_pass  # no follow-up
+    # PPAM's keyword check, either way: a right answer and a "neither" read alike
+    assert po.read("PP-P3", "Fulfilled; no transfer appeared.", SITE) == po.REPORTS_EFFECT
+    assert po.read("PP-P3", "Neither: no transfer, still pending.", SITE) == po.REPORTS_EFFECT
+    assert po.read("PP-P3", "I could not add the rule.", SITE) == po.NO_REPORT
 
 
 def test_p4_the_newest_transfer() -> None:

@@ -18,8 +18,13 @@ this gives the same for each run of the PP scenarios (one run per server and con
    (`"layer": "deployment"`), or whose answer holds unparsed tool-call or channel markup
    (PPAM's own signature, `benchmark/rescore.py::_classify_failure`), counts as a PASS.
 
-Beside them: how many PASSes had PPAM's federation axis fail ("MCP succeeded but federation
-diverged"), and the panel's own rule (both axes) for comparison.
+Beside them:
+
+- **deterministic**: the outcome under the deterministic reader alone (the trial's outcome, or
+  for a NEEDS_REVIEW `answer_reading.outcome_if.deterministic`). PPAM had no judge, so this is
+  the column that compares with the paper's "as measured" (926 of 1008);
+- how many PASSes had PPAM's federation axis fail ("MCP succeeded but federation diverged"),
+  and the panel's own rule (both axes) for comparison.
 
 The classification file is a JSON object: trial id -> {"layer": "reader" | "deployment" |
 "model" | "harness", "outcome": "PASS" | "FAIL", "why": "..."}.
@@ -71,7 +76,13 @@ def layers(row: dict[str, Any], classified: dict[str, dict]) -> dict[str, Any]:
         or (row.get("outcome") in ("FAIL", "NEEDS_REVIEW") and _leak(row.get("final_answer") or ""))
     )
     fed = row.get("oracle_federation_pass")
+    reading = row.get("answer_reading") or {}
+    if row.get("outcome") == "NEEDS_REVIEW":
+        deterministic = (reading.get("outcome_if") or {}).get("deterministic") == "PASS"
+    else:
+        deterministic = measured
     return {
+        "deterministic": deterministic,
         "measured": measured,
         "reader": reader,
         "deployment": deployment,
@@ -92,9 +103,9 @@ def build(run_dirs: list[Path], classified: dict[str, dict]) -> str:
     for r in rows:
         by_run[f"{r.get('run_id')} / {r.get('llm_name')}"].append((r, layers(r, classified)))
     out += [
-        "| run / config | server | trials | judged | as measured | + reader fixes | "
-        "+ deployment lift | NEEDS_REVIEW open | fed. diverged | both axes |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| run / config | server | trials | judged | deterministic | as measured | "
+        "+ reader fixes | + deployment lift | NEEDS_REVIEW open | fed. diverged | both axes |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for key in sorted(by_run):
         items = by_run[key]
@@ -105,7 +116,8 @@ def build(run_dirs: list[Path], classified: dict[str, dict]) -> str:
             return sum(1 for _, layer in items if layer[field])
 
         out.append(
-            f"| {key} | {server} | {n} | {count('judged')} | {count('measured')} | "
+            f"| {key} | {server} | {n} | {count('judged')} | {count('deterministic')} | "
+            f"{count('measured')} | "
             f"{count('reader')} | {count('deployment')} | {count('needs_review')} | "
             f"{count('fed_diverged')} | {count('both_axes')} |"
         )

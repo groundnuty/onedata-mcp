@@ -218,6 +218,8 @@ def replay_record(rec: dict) -> dict[str, Any]:
     ]
     if not v.mcp_pass and po.custom_alias_used(calls):
         notes.append("metadata_alias_custom")
+    if not v.mcp_pass and po.typographic_hyphen(answer):
+        notes.append("typographic_hyphen")
     return {
         "llm": rec.get("llm_name"),
         "scenario": sid,
