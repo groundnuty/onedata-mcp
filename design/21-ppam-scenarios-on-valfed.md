@@ -172,4 +172,58 @@ These are findings about the paper's numbers. They come from the stored data, no
 
 ## The run plan
 
-(Filled in below.)
+Every config of the standing panel (design/10; the three configs of design/20 too, once merged) runs all 18 PP scenarios at K=8, on each server: 18 × 8 = **144 trials per config per server**. The seven configs of today make 1008 trials per server, 2016 for both, the size of PPAM's K=8 sweep per server (PPAM's took 7.5 h, one model at a time).
+
+### Before the first run (no model)
+
+1. The federation and the fixtures:
+
+       make valfed-up && make valfed-reset && make valfed-check
+
+   `valfed-check` builds and tears down the PP fixtures whose behaviour on 25.0 is unverified, and takes a snapshot of each: D1's space listing, A6's metadata, P1's two rules, P2's `impossible`, P3's transfer reads, P4's two transfers listed newest first, and P6's rules. A failure here is fixed before any run.
+2. The two servers' checkouts, each with its own venv, and no `.env` in or above them:
+   - (a): the runner's own worktree at the merged master (`uv sync` there);
+   - (b): the snapshot, `git worktree add --detach ../onedata-mcp-ppamsnap 08e201b && (cd ../onedata-mcp-ppamsnap && uv sync)`.
+3. The server preflight for each, below ("Server under test"). It checks above all that (b) can list the user's spaces.
+4. The control: `sonnet-medium`, K=1, all 18, on (a). A scenario the control fails is suspect, and is looked at before the probes are read (design/10).
+
+### The runs
+
+From the runner's worktree, with `SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem` and `ROOT=$VALFED_HOME/evidence/k2val`, for each config `<c>`:
+
+    # (a) master
+    make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=<c> \
+      K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-master-<c> \
+      K2VAL_SERVER_CHECKOUT=$PWD K2VAL_ARTEFACT_ROOT=$ROOT
+
+    # (b) the snapshot
+    make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=<c> \
+      K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-snapshot-<c> \
+      K2VAL_SERVER_CHECKOUT=../onedata-mcp-ppamsnap K2VAL_ARTEFACT_ROOT=$ROOT
+
+How to run them:
+
+- **One run id per config and server.** Each run's report and resume stay per config (`K2VAL_RESUME=1` continues one).
+- **A config's two runs never overlap,** since they share its space. Different configs run side by side within the host's limits: check `$VALFED_HOME/HOLD` and the coordinator's limits first; the earlier runs went in batches of two.
+- **Both servers run through the same path** (the server-under-test launcher), so the transport is not what differs between (a) and (b).
+
+### Reporting
+
+    make k2val-ppam-report K2VAL_RUN_DIRS="$ROOT/ppam-master-<c> $ROOT/ppam-snapshot-<c> …" \
+      PPAM_CLASSIFIED=<hand classifications, JSON>
+
+It gives each run in PPAM's three layers (`ppam_report.py`):
+
+1. **As measured**: PPAM's pass rule.
+2. **+ reader fixes**: PPAM's parser-bug layer. Each stored trial is scored again with the current readers, lift-only as PPAM did, and the NEEDS_REVIEW trials resolved by hand as PASS are added.
+3. **+ deployment-artefact lift**: trials classified as deployment artefacts, and answers holding unparsed tool-call or channel markup, PPAM's own signature.
+
+Beside them the report shows the federation axis ("MCP succeeded but federation diverged") and the panel's both-axes rule, and a scenario-by-run grid. No NEEDS_REVIEW may stay open when the layers are read.
+
+Comparing with the paper's table (`research/k8-headline-2026-05-03.md`):
+
+- **Same model:** Gemma 4 31B (`gemma`), also with PPAM's sampling, and Qwen3.6-35B (`qwen36`).
+- **Other versions of PPAM's families:** GLM-5.3-Flash for 4.7-Flash, DeepSeek-V4-Flash for V4-Pro, Sonnet 5.5 for 4.5.
+- **Not in PPAM's run:** Haiku and Qwen3-Coder.
+- **The paper's own layers:** read with "What the replay shows of PPAM's record" above in mind (D1's lifts, the `custom` alias, Granite's hyphens).
+- **(a) against (b)** is the comparison this design is for: the same scenarios, judges and federation, two servers.
