@@ -371,13 +371,15 @@ The rules:
 
 | Order | Lane 1 (LLM Lab) | Lane 2 (subscription, then agy) | Lane 3 (LLM Lab, the trio of 2026-12-17) |
 |---|---|---|---|
-| 1 | `gemma` (a), then (b) | `haiku-low` (a), then (b) | `llama33` (a), then (b) |
-| 2 | `qwen36` (a), then (b) | `sonnet-low` (a), then (b) | `bielik` (a), then (b) |
-| 3 | `glm` (a), then (b) | `sonnet-default` (a), then (b) | `deepseek41` (a), then (b) |
-| 4 | `deepseek` (a), then (b) | `agy-gemini-low` (a), then (b), once its scans are clean | |
-| 5 | `qwencoder` (a), then (b) | | |
+| 1 | `qwen36` (a), then (b) | `haiku-low` (a), then (b) | `llama33` (a), then (b) |
+| 2 | `qwencoder` (a), then (b) | `sonnet-low` (a), then (b) | `bielik` (a), then (b) |
+| 3 | `gemma` (a), then (b) | `sonnet-default` (a), then (b) | `deepseek41` (a), then (b) |
+| 4 | `glm` (a), then (b) | `agy-gemini-low` (a), then (b), once its scans are clean | |
+| 5 | `deepseek` (a), then (b) | | |
 
 **The dry run of the third lane** (`K2VAL_QUEUE_DRY_RUN=1 K2VAL_QUEUE_LANE=3 make k2val-ppam-queue`, with `VALFED_HOME`, `PPAM_SERVER_A` and `PPAM_SERVER_B` set): six `make k2val` commands, `K2VAL_MODELS=` `llama33`, `bielik`, `deepseek41` in that order, each as run id `ppam-master-<config>` against `PPAM_SERVER_A` and then `ppam-snapshot-<config>` against `PPAM_SERVER_B`, all with `K2VAL_SCENARIOS=PPAM K2VAL_K=8`. A run with a record gets `K2VAL_RESUME=1`; each run waits for `HOLD` and checks its server's pin first, as in the other lanes (`test_run_cli.py`).
+
+**Lane 1's order** puts `qwen36` and `qwencoder` first (changed 2026-12-17): both models have a `shutdown_date` of 2026-12-21, and `qwen36` is one of PPAM's own models.
 
 **Timing from LLM Lab's listing.** It gives a `shutdown_date` of 2026-12-21 (read 2026-12-17) to `llama33`'s model and to those of `qwen36` and `qwencoder`, and 2026-12-18 to a Qwen3.5 model outside the panel. If that means they are not served after that day (inferred, not confirmed with LLM Lab), the queue has to start in time for lane 1's `qwencoder`, its last config, and for lane 3's `llama33`, its first, to finish first; `llama33` is first in its lane for that reason, and lane 1's order is as it was.
 

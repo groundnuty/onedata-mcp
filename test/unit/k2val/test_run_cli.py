@@ -371,7 +371,7 @@ def _a_then_b(configs: list[str]) -> list[tuple[str, str]]:
     ]
 
 
-LANE1 = ["gemma", "qwen36", "glm", "deepseek", "qwencoder"]
+LANE1 = ["qwen36", "qwencoder", "gemma", "glm", "deepseek"]
 LANE2 = ["haiku-low", "sonnet-low", "sonnet-default", "agy-gemini-low"]
 # the LLM Lab trio of 2026-12-17; llama33 first, since LLM Lab lists its shutdown as 2026-12-21
 LANE3 = ["llama33", "bielik", "deepseek41"]

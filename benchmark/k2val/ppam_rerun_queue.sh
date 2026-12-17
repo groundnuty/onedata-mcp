@@ -30,7 +30,9 @@ set -u -o pipefail
 
 PINNED_A=c5a47c489744da53e4f9bb3c9e3634c12d8bb10f  # master at #72 (design/21)
 PINNED_B=08e201b391560efec5062a612b7a7a4deabba4d6  # PPAM's snapshot, ppam2026/14-tools
-LANE1=(gemma qwen36 glm deepseek qwencoder)                  # LLM Lab
+# LLM Lab. qwen36 and qwencoder go first: LLM Lab's model listing gives both a shutdown_date of
+# 2026-12-21 (checked 2026-12-17), so they must finish before that day.
+LANE1=(qwen36 qwencoder gemma glm deepseek)                  # LLM Lab
 LANE2=(haiku-low sonnet-low sonnet-default agy-gemini-low)   # the subscription, then agy
 # LLM Lab, the trio of 2026-12-17. llama33 goes first: LLM Lab's model listing gives it a
 # shutdown_date of 2026-12-21 (read 2026-12-17), so after that day it may not be served.
