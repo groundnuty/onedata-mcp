@@ -893,3 +893,42 @@ async def test_closing_a_remote_app_never_hangs_nor_raises(monkeypatch) -> None:
         t0 = time.monotonic()
         await app.__aexit__(None, None, None)  # returns: the server's stop runs next
         assert time.monotonic() - t0 < 5
+
+
+@pytest.mark.asyncio
+async def test_a_call_cancelled_while_it_runs_is_recorded_as_such(tmp_path) -> None:
+    record = tmp_path / "rec.jsonl"
+    middleware = shim.make_recording_middleware(record)
+    context = SimpleNamespace(message=SimpleNamespace(name="ping", arguments={"x": 1}))
+
+    async def cancelled(ctx):
+        raise asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        await middleware.on_call_tool(context, cancelled)
+    (row,) = [json.loads(line) for line in record.read_text().splitlines()]
+    assert row["tool"] == "ping" and row["ok"] is False and row["error"] == shim.CANCELLED
+    assert row["started_at"] <= row["ended_at"]
+
+
+def test_an_unexpected_failure_prints_its_traceback_with_the_tokens_masked(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    """A token of a real length (an Onedata access token is a few hundred characters): the
+    traceback the shim prints is plain text, so the token is never wrapped across lines."""
+    token = "MDAxY2xvY2F0aW9uIG9uZXpvbmUKMDAzYmlkZW50aWZpZXIg" * 6
+    monkeypatch.setattr(shim, "SCRUB", shim.Scrubber())
+    monkeypatch.setattr(shim, "scrub_output", lambda: None)
+
+    def boom(args):
+        shim.SCRUB.add(token)
+        raise RuntimeError(f"the provider refused X-Auth-Token: {token}")
+
+    monkeypatch.setattr(shim, "prepare", boom)
+    code = shim.main(
+        ["--config", "c", "--checkout", ".", "--tools", "a", "--record", "r", "--info", "i",
+         "--auth-token-file", "t"]
+    )  # fmt: skip
+    err = capsys.readouterr().err
+    assert code == shim.EXIT_ERROR
+    assert "Traceback" in err and "RuntimeError" in err and token not in err and "***" in err

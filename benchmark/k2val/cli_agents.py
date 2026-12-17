@@ -348,9 +348,10 @@ def parse_agy_events(lines: Iterable[str], known_tools: frozenset[str]) -> Parse
 
 def codex_argv(conf: ModelConf, url: str | None, prompt: str) -> list[str]:
     """`codex exec --json --ephemeral`, model and effort, the MCP server by URL (a per-invocation
-    override; the jail's codex home holds no config.toml at all). Codex's own sandbox and
-    approvals are off: bwrap is the sandbox. The last message goes to a file in /work.
-    `url=None` attaches no MCP server (the jail smoke)."""
+    override; the jail's codex home holds no config.toml but the one `codex_config` writes, with
+    the same URL and the trial's token). Codex's own sandbox and approvals are off: bwrap is the
+    sandbox. The last message goes to a file in /work. `url=None` attaches no MCP server (the
+    jail smoke)."""
     mcp = ["-c", f'mcp_servers.{MCP_SERVER_NAME}.url="{url}"'] if url else []
     return [
         conf.binary,
@@ -492,6 +493,7 @@ class CliAdapter:
                 upstream = urlsplit(server.url).netloc  # 127.0.0.1:<P>, the same inside the jail
                 run = await self._run(argv, workdir, scratch, home_root, upstream, home_files)
             records = server.records()
+            refused_requests = server.refused_requests()
             token_refused = refused_error(server)
         finally:
             # /work is jail-written: never follow, block on, or slurp what is there
@@ -568,6 +570,7 @@ class CliAdapter:
                 "mcp_calls_from_server": len(records),
                 "builtin_calls": len(builtin),
                 "count_mismatch": note,
+                "refused_without_token": refused_requests,
                 "unparsed_lines": parsed.unparsed,
                 "output_truncated": run.truncated,
                 "refused_jail_file": refused,

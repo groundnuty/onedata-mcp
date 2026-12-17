@@ -89,7 +89,7 @@ def _alive(pid: int) -> bool:
 
 
 @pytest.mark.asyncio
-async def test_a_checkout_server_serves_the_trials_token_only_and_masks_the_secrets(
+async def test_a_checkout_server_serves_the_trials_token_only_and_writes_no_token(
     tmp_path,
 ) -> None:
     import onedata_mcp.main as master

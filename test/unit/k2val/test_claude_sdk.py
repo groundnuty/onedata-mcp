@@ -71,7 +71,7 @@ class FakeServer:
 
     instances: list[FakeServer] = []
     recorded: list[CallRecord] = []
-    refused_requests = 0
+    refused_rows: list[dict] = []
 
     def __init__(self, config_path, tools, scratch) -> None:
         self.tools = tools
@@ -82,8 +82,8 @@ class FakeServer:
         self.exited = False
         FakeServer.instances.append(self)
 
-    def refused(self) -> int:
-        return FakeServer.refused_requests
+    def refused_requests(self) -> list[dict]:
+        return list(FakeServer.refused_rows)
 
     async def __aenter__(self):
         self.entered = True
@@ -211,7 +211,7 @@ def fake_sdk(monkeypatch):
     monkeypatch.setattr(claude_sdk, "MCP_READY_POLL_S", 0.001)
     FakeClient.mcp_statuses = None
     FakeClient.instances.clear()
-    FakeServer.refused_requests = 0
+    FakeServer.refused_rows = []
     FakeServer.instances.clear()
     FakeServer.recorded = []
     return FakeClient
@@ -684,15 +684,28 @@ async def test_the_query_waits_until_the_server_is_connected_with_every_tool(cfg
 async def test_a_request_the_server_refused_for_want_of_the_token_is_an_adapter_error(
     cfg, fake_sdk
 ) -> None:
-    """A CLI that did not send the trial's token saw no tools: its answer is no model's."""
+    """A CLI that did not send the trial's token saw no tools: its answer is no model's. A
+    refusal elsewhere (a discovery probe) does not fail the trial; both are in the record."""
     cfg, conf = sdk_cfg(cfg)
-    FakeServer.refused_requests = 2
+    probe = {"method": "GET", "path": "/.well-known/oauth-protected-resource", "had_header": False}
+    FakeServer.refused_rows = [probe]
+    FakeClient.script = script_of(sdk_init(), assistant(TextBlock("Done.")), result())
+
+    out, _ = await dispatch(cfg, conf)
+
+    assert out.finish_reason != "adapter_error" and out.raw_trace["refused_without_token"] == [
+        probe
+    ]
+
+    mcp = {"method": "POST", "path": "/mcp", "had_header": False}
+    FakeServer.refused_rows = [mcp, mcp, probe]
     FakeClient.script = script_of(sdk_init(), assistant(TextBlock("I have no tools")), result())
 
     out, _ = await dispatch(cfg, conf)
 
     assert out.finish_reason == "adapter_error"
-    assert "refused 2 request(s) without the trial's bearer token" in out.error
+    assert "refused 2 request(s) to /mcp without the trial's bearer token" in out.error
+    assert "sent no token" in out.error and "GET /.well-known/oauth-protected-resource" in out.error
 
 
 @pytest.mark.asyncio

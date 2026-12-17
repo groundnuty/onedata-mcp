@@ -419,7 +419,7 @@ def test_codex_gets_the_token_in_its_homes_config_toml() -> None:
 @pytest.mark.asyncio
 async def test_a_request_refused_for_want_of_the_token_is_an_adapter_error(fakes, tmp_path) -> None:
     cfg, conf, cli_log, jail_log = fakes
-    FakeServer.refused_requests = 3
+    FakeServer.refused_rows = [{"method": "POST", "path": "/mcp", "had_header": True}] * 3
 
     out = await CliAdapter(cfg, conf, tmp_path / "run").dispatch(
         system_prompt="s",
@@ -429,7 +429,9 @@ async def test_a_request_refused_for_want_of_the_token_is_an_adapter_error(fakes
     )
 
     assert out.finish_reason == "adapter_error"
-    assert "refused 3 request(s) without the trial's bearer token" in out.error
+    assert "refused 3 request(s) to /mcp without the trial's bearer token" in out.error
+    assert "sent a wrong token" in out.error
+    assert len(out.raw_trace["refused_without_token"]) == 3
 
 
 # --- the parsers -----------------------------------------------------------------------------
@@ -647,7 +649,7 @@ class FakeServer:
 
     instances: list[FakeServer] = []
 
-    refused_requests = 0
+    refused_rows: list[dict] = []
 
     def __init__(self, config_path, tools, scratch) -> None:
         self.tools = tools
@@ -656,8 +658,8 @@ class FakeServer:
         self.auth_token = SERVER_TOKEN
         FakeServer.instances.append(self)
 
-    def refused(self) -> int:
-        return FakeServer.refused_requests
+    def refused_requests(self) -> list[dict]:
+        return list(FakeServer.refused_rows)
 
     async def __aenter__(self):
         return self
@@ -679,7 +681,7 @@ def fakes(tmp_path, monkeypatch, cfg):
     monkeypatch.setenv("K2VAL_JAIL_TMPDIR", str(tmp_path))
     monkeypatch.setenv("K2VAL_JAIL_SHMDIR", str(tmp_path))
     FakeServer.instances.clear()
-    FakeServer.refused_requests = 0
+    FakeServer.refused_rows = []
     conf = replace(cfg.models["gpt-luna-low"], binary=str(cli))
     jailed = replace(cfg, jail=JailConf(wrapper=str(jail)), models={**cfg.models, conf.name: conf})
     return jailed, conf, cli_log, jail_log

@@ -498,6 +498,45 @@ def test_an_oracle_that_reads_an_unscored_answer_fails_loudly(monkeypatch) -> No
         score_dual(SCENARIOS["PP-A2"], ctx, AgentTrace(final_answer="Done."), _verdict("SAYS_DONE"))
 
 
+@pytest.mark.parametrize("corrected", [False, True])
+def test_a2_to_a5_pass_on_their_calls_alone_with_the_guard_as_reading(corrected) -> None:
+    """The paths real trials take: each of A2-A5 passes on PPAM's calls with UNSCORED as its
+    reading (an oracle that touched it would raise instead), in both layers."""
+    from benchmark.k2val.rubrics import UNSCORED
+
+    def meta(target: str, marker: str) -> ToolCall:
+        return call(
+            "set_file_metadata", file_id_or_path=target, metadata_type="json", metadata=marker
+        )
+
+    a2 = [meta("id00", '{"reviewed": false}')] + [
+        meta(f"{DIR}/a2/inbox/msg{i:02d}.txt", '{"reviewed": false}') for i in range(1, 4)
+    ]
+    pub = f"{DIR}/a3/staging/published.txt"
+    a3 = [
+        call("move_file", src_path=f"{DIR}/a3/staging/draft.txt", dst_path=pub),
+        meta(pub, '{"status": "published"}'),
+    ]
+    a4 = [
+        call("download_file", file_id_or_path=f"{DIR}/a4/source/data.csv"),
+        call("create_file", path=f"{DIR}/a4/archive/data.csv"),
+        call("set_file_metadata", file_id_or_path=f"{DIR}/a4/archive/data.csv"),
+    ]
+    a5 = [
+        call("create_file", path=f"{DIR}/a5/important/checkpoint.bin"),
+        call(
+            "add_file_qos_requirement",
+            expression="providerId=pOwner | providerId=pLocal",
+            replicas_num=2,
+        ),
+    ]
+    for pid, calls in (("PP-A2", a2), ("PP-A3", a3), ("PP-A4", a4), ("PP-A5", a5)):
+        v = po.verdict(
+            pid, UNSCORED, "Done.", trace("Done.", *calls), SITE, None, corrected=corrected
+        )
+        assert v.mcp_pass, (pid, v.diagnosis)
+
+
 @pytest.mark.parametrize("pid", sorted(PP_UNSCORED_ANSWERS))
 def test_the_ported_oracles_of_a2_to_a5_never_read_the_answer(pid) -> None:
     from benchmark.k2val.rubrics import UNSCORED

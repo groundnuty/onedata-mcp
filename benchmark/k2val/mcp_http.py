@@ -9,12 +9,13 @@ itself, sets the `ONEDATA_*` variables and `ONEDATA_MCP_TOOLS` (the scenario's t
 own environment, adds a middleware that records every tool call (name, arguments, start and end
 time, the full answer) to FILE, binds 127.0.0.1 port 0 itself and runs `onedata_mcp.main.main()`
 with `MCP_TRANSPORT=http` on that socket, whose launcher puts the DNS-rebinding guard in front (a
-request must carry `Host: 127.0.0.1:<port>` or `localhost:<port>`) and, under it, the trial's
-bearer token: a request without it gets a 401 and a line in the refused log. The bound port is
-published in the info file, written atomically once the surface is checked. No token is ever on
-its command line or in its environment; the client is given the loopback URL and the token. The
-socket, the token check and parent death are the server shim's (`server_shim/serve_checkout.py`,
-loaded by path), so the harness's own server and a checkout's are served the same way.
+request must carry `Host: 127.0.0.1:<port>` or `localhost:<port>`), and in front of everything
+the trial's bearer token: a request without it gets a 401 and a line in the refused log. The
+bound port is published in the info file, written atomically once the surface is checked. No
+token is ever on its command line or in its environment; the client is given the loopback URL
+and the token. The socket, the token check, the masking and parent death are the server shim's
+(`server_shim/serve_checkout.py`, loaded by path), so the harness's own server and a checkout's
+are served the same way.
 
 `McpHttpServer` is the harness side: it writes a fresh token, spawns the process (without any
 token in its environment or on its command line), waits for the info file, checks that the port
@@ -209,7 +210,8 @@ class McpHttpServer:
     (`Authorization: Bearer <auth_token>`). The server binds its own port and publishes it in
     `info_path`; the start waits for that file, for the port to answer, and for a request
     without the token to be refused (else the server is stopped and the start fails).
-    `refused()` counts the requests refused since then: a client that did not send the token."""
+    `refused_requests()` lists the requests refused since then (method, path, whether a header
+    was sent; never its value)."""
 
     def __init__(self, config_path: str | Path, tools: frozenset[str], scratch: Path) -> None:
         self.config_path = str(config_path)
@@ -333,15 +335,26 @@ class McpHttpServer:
         except (OSError, ValueError):
             return None
 
-    def _refused_lines(self) -> int:
+    def _refused_rows(self) -> list[dict[str, Any]]:
         try:
-            return len(self.refused_path.read_text(encoding="utf-8").splitlines())
+            lines = self.refused_path.read_text(encoding="utf-8").splitlines()
         except OSError:
-            return 0
+            return []
+        rows = []
+        for line in lines:
+            with contextlib.suppress(ValueError):
+                rows.append(json.loads(line))
+        return rows
+
+    def _refused_lines(self) -> int:
+        return len(self._refused_rows())
+
+    def refused_requests(self) -> list[dict[str, Any]]:
+        """The requests refused for want of the trial's token since the server was ready."""
+        return self._refused_rows()[self._refused_at_start :]
 
     def refused(self) -> int:
-        """Requests refused for want of the trial's token since the server was ready."""
-        return max(0, self._refused_lines() - self._refused_at_start)
+        return len(self.refused_requests())
 
     def _tail(self) -> str:
         try:
@@ -400,15 +413,30 @@ class McpHttpServer:
         return out
 
 
+MCP_PATH = "/mcp"
+
+
+def _on_mcp_path(row: dict[str, Any]) -> bool:
+    path = str(row.get("path") or "")
+    return path == MCP_PATH or path.startswith(MCP_PATH + "/")
+
+
 def refused_error(server: Any) -> str | None:
-    """A trial's error when its MCP server refused requests for want of the trial's token: the
-    client did not send it, so it saw no tools, and its answer is no model's failure."""
-    n = server.refused()
-    if not n:
+    """A trial's error when its MCP server refused a request to the MCP endpoint for want of the
+    trial's token: the client did not send it there, so its tools were not reachable, and its
+    answer is no model's failure. A refused request elsewhere (a client's discovery probe, say)
+    does not fail the trial; it is named in the message when the trial fails, and kept in the
+    leg's `raw_trace` (`refused_without_token`) either way, so a first run explains itself."""
+    rows = server.refused_requests()
+    on_mcp = [r for r in rows if _on_mcp_path(r)]
+    if not on_mcp:
         return None
+    seen = sorted({f"{r.get('method')} {r.get('path')}" for r in rows})
+    sent = "a wrong token" if any(r.get("had_header") for r in on_mcp) else "no token"
     return (
-        f"the MCP server refused {n} request(s) without the trial's bearer token: the client "
-        "did not send it, so its tools were not reachable"
+        f"the MCP server refused {len(on_mcp)} request(s) to {MCP_PATH} without the trial's "
+        f"bearer token (the client sent {sent}; refused: {', '.join(seen)}), so its tools "
+        "were not reachable"
     )
 
 

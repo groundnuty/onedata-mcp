@@ -13,9 +13,11 @@ How a trial runs, and how far it is a clean room:
   trial's bearer token. The server goes to the CLI's `--mcp-config` as a FILE (0600, in the
   trial's scratch directory: `{"type": "http", "url": ..., "headers": {"Authorization": ...}}`),
   not as the SDK's `mcp_servers` dict, which `_build_command` would put on the CLI's command line
-  as JSON, token included (`claude_agent_sdk` 0.1.72); a real CLI (2.1.329) attached such a
-  server, under `--strict-mcp-config`, in about a second. A request the server refused for
-  want of the token makes the trial an adapter error (`mcp_http.refused_error`). For that second the
+  as JSON, token included (`claude_agent_sdk` 0.1.72). (A real CLI, 2.1.329, attached such a
+  server, given as the dict without a header, under `--strict-mcp-config`, in about a second;
+  the file with its header is not yet seen in a real run.) A request to the MCP endpoint the
+  server refused for want of the token makes the trial an adapter error
+  (`mcp_http.refused_error`). For that second the
   server is `pending`, so the query is held back until `get_mcp_status()` says `connected` with
   every tool of the scenario: a model started without its tools would be scored as failing.
   Every MCP call is recorded by the server itself, as for the CLI legs: that record is the
@@ -247,6 +249,8 @@ class _Session:
     init: dict[str, Any] = field(default_factory=dict)
     mcp_status: dict[str, Any] = field(default_factory=dict)  # the server as it was when ready
     fatal: str | None = None  # the trial is invalid: stop and report it
+    # requests the server refused for want of the trial's token (`mcp_http.refused_error`)
+    refused_requests: list[dict[str, Any]] = field(default_factory=list)
     exception: str | None = None
     assistant_error: str | None = None
     stderr: list[str] = field(default_factory=list)
@@ -461,6 +465,7 @@ class ClaudeSdkAdapter:
                     # Also when the wall cap cancels the trial: what was called stays recorded.
                     try:
                         records = server.records()
+                        session.refused_requests = server.refused_requests()
                         if refused := refused_error(server):
                             session.fatal = session.fatal or refused
                     except Exception as e:  # noqa: BLE001
@@ -572,6 +577,7 @@ class ClaudeSdkAdapter:
                 "mcp_calls_from_sdk": session.mcp_blocks,
                 "mcp_calls_from_server": len(records),
                 "count_mismatch": note,
+                "refused_without_token": session.refused_requests,
                 "assistant_error": session.assistant_error,
                 "rate_limit_events": session.rate_limits,
             },
