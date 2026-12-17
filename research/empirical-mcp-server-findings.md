@@ -4606,45 +4606,62 @@ non-pass trials that drew it a right call followed, and the trial
 failed later by another mechanism (M-31 twice, M-80, M-79).
 ---
 
-## M-77. ST4: each ended transfer read one by one, until the served context ran out
+## M-77. ST4: transfers read one by one, on past the answer, until the served context ran out
 
 **Surface:** `list_space_transfers` (stable), which lists transfer ids
-only; `get_transfer` (stable).
+only; `get_transfer` (stable). The model's own reading on past the
+answer.
 
 **Behaviour:** ST4 asks for the transfer that copied a file. The
-listing gives bare ids, so every model read transfers one by one until
-it found the file: Qwen4 12 to 40 `get_transfer` calls a trial (40 in
-one round; its ST4 #6 reached a prompt of 63,265 tokens of its
-65,536), Inkling 4 to 21, Nanbeige 0 to 90. Nanbeige ST4 #0 and #1
-called it 80 and 90 times (each answer about 1.9 KB) and ended at the
-served context, 131,072 tokens: a reply cut where the prompt and the
-output filled it, and a request refused (design/10, "The context
-limit").
+listing gives bare ids, so every model read transfers one by one from
+the top: Qwen4 12 to 40 `get_transfer` calls a trial (40 in one round;
+its ST4 #6 reached a prompt of 63,265 tokens of its 65,536), Inkling 4
+to 21, Nanbeige 0 to 90. The right transfer was always among the first
+twenty of the listing (2nd to 20th), and the models read on past it.
+Nanbeige ST4 #0 and #1 found it at their 2nd and 4th read and read on,
+78 and 86 more transfers in batches of about ten a round, none
+repeated (each answer about 1.9 KB), until the served context, 131,072
+tokens, ended them: a reply cut where the prompt and the output filled
+it, and a request refused (design/10, "The context limit").
 
 **Why this matters:** the cost of one answer grows with the space's
-history, not with the question, and a model with a smaller context
-loses the trial to it. Here the right transfer was always among the
-first twenty of the listing (2nd to 20th), yet the models read from
-the top and on past it: Nanbeige found it at its 2nd and 4th
-`get_transfer` in #0 and #1 and read on to 80 and 90; Qwen4 read in
-parallel batches past it.
+history and with how far the model reads, not with the question, and a
+model that reads on past the answer loses the trial to its context.
 
 **How it was found:** design/10's question about the tool behind
 context limits, `newmodels-backfill-stable` (design/20).
 
-**Evidence:** design/20, "Every non-pass", NO_RESULT.
+**Evidence:** design/20, "Every non-pass", NO_RESULT. The same route
+ended two trials of PPAM's P4 at the served context in the PPAM re-run
+on this federation (Qwen4 `ppam-master-newmodels` #3, 44 reads after
+the answer was its first; Inkling `ppam-snapshot-newmodels` #0, 285
+reads in one round, the answer the first listed); their classification
+is that run's record's (design/21), and under the refined rule they
+are of this kind (design/20, "The refined rule over the whole store").
 
-**Fix (proposed):** the listing names each transfer's file and target,
-which the server reads (one more request per listed id: 100 on a
-default page, up to 1,000 at the largest); or, cheaper, an optional
-file filter that reads from the top and stops at the file's transfers,
-a schema change (back to experimental). A stable tool's result shape:
-ST4 and ST4i at K=3, with the small models.
+**Classification (the operator's refinement of the context-limit rule,
+2026-12-17; design/10):** an overflow the model's own behaviour causes
+is a model-behaviour finding, counted as a failure. Nanbeige ST4 #0
+and #1 read on past the answer: model behaviour, counted as failures
+(first set apart as L2 under the rule's first form). In this backfill
+one family failed by it; with the PPAM re-run's two P4 trials above,
+which that run's record classifies, three (Nanbeige, Qwen, Thinking
+Machines), all on this listing's route.
 
-**Decision:** Open. The two cut trials are deployment limits (L2), not
-model failures, so no tool-attributable finding stands by the bar;
-three families take the one-by-one route.
+**Fix (proposed), the accommodation:** the listing names each
+transfer's file and target, which the server reads (one more request
+per listed id: 100 on a default page, up to 1,000 at the largest); or,
+cheaper, an optional file filter that reads from the top and stops at
+the file's transfers, a schema change (back to experimental). Either
+lets a model find the answer without reading transfers, so there is
+nothing to read on past. A stable tool's result shape: ST4 and ST4i at
+K=3, with the small models.
 
+**Decision:** Open. On this backfill alone, model behaviour in one
+family, not tool-attributable by the two-family bar; counting the PPAM
+re-run's P4 trials, three families on one route that a result shape
+could prevent, tool-attributable on the plain reading. The
+accommodation above either way; the operator's to make.
 ---
 
 ## M-78. A space's name looked up through every space, and the error named another space's id
