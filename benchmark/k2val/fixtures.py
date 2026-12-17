@@ -52,7 +52,7 @@ import asyncio
 import hashlib
 import random
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
 from benchmark.k2val.clock import Clock
 from benchmark.k2val.federation import FedApi, FixtureError
@@ -135,7 +135,8 @@ class EntrySpec:
     """A small file or a directory of the file-tool scenarios (FA, LC and CD; design/13-15), at
     `path` relative to the trial directory (`calib_runs/log_20200103.dat`).
 
-    Made through the OWNER provider, parents first, with `content` as the whole body. `mode`,
+    Made through the OWNER provider (`writer`; PPAM's ported scenarios write through the LOCAL
+    one, as PPAM did, design/21), parents first, with `content` as the whole body. `mode`,
     when set, is the file's POSIX permissions in octal (`"600"`), set after the write. The trial
     starts only once the LOCAL provider shows every entry as built: see
     `FixtureBuilder._wait_local_tree`."""
@@ -144,6 +145,7 @@ class EntrySpec:
     kind: Literal["file", "dir"] = "file"
     content: bytes = b""
     mode: str | None = None
+    writer: Literal["owner", "local"] = "owner"
 
     @property
     def name(self) -> str:
@@ -183,6 +185,10 @@ class FixtureSpec:
     # The brief gives the space by its id (RCi, design/17): the build reads the id, and `ids()`
     # holds it as `space`.
     space_by_id: bool = False
+    # PPAM's ported scenarios (design/21): a `ppam_scenarios.PPFixture` (metadata, QoS rules,
+    # transfers, the user's spaces, and what each snapshot reads), built by `ppam_fixtures`
+    # after the entries. Typed loosely: that module imports this one.
+    ppam: Any = None
 
 
 @dataclass
