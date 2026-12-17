@@ -403,8 +403,8 @@ def test_the_queue_runs_each_configs_a_then_b_in_three_lanes() -> None:
     # the CLI config is scanned for each server right before its run
     scans = re.findall(r"make k2val-scan .*K2VAL_SERVER_CHECKOUT=(\S+)", out.stdout)
     assert scans == ["/a", "/b"]
-    assert _queue("--dry-run", "--lane", "1").stdout.count("make k2val ") == 10
-    assert _queue("--dry-run", "--lane", "3").stdout.count("make k2val ") == 6
+    assert _queue("--dry-run", "--lane", "1").stdout.count("make k2val ") == 2 * len(LANE1)
+    assert _queue("--dry-run", "--lane", "3").stdout.count("make k2val ") == 2 * len(LANE3)
 
 
 def test_a_single_lane_runs_alone_and_the_third_is_one_of_them() -> None:
