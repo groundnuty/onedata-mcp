@@ -271,7 +271,7 @@ No master tool's answer changes with it:
 
 ## The run plan
 
-Every config of the standing panel (design/10; the three configs of design/20 too, once merged) runs all 18 PP scenarios at K=8, on each server: 18 × 8 = **144 trials per config per server**. The seven configs of today make 1008 trials per server, 2016 for both, the size of PPAM's K=8 sweep per server (PPAM's took 7.5 h, one model at a time).
+Every config of the standing panel (design/10; the three configs of design/20 too, once merged, and the LLM Lab trio of 2026-12-17) runs all 18 PP scenarios at K=8, on each server: 18 × 8 = **144 trials per config per server**. The seven configs of today make 1008 trials per server, 2016 for both, the size of PPAM's K=8 sweep per server (PPAM's took 7.5 h, one model at a time).
 
 The configs, each in its own space (`omcp-<config>`, but `omcp-sonnet` for the control):
 
@@ -284,6 +284,7 @@ The configs, each in its own space (`omcp-<config>`, but `omcp-sonnet` for the c
 | `sonnet-low` (2026-12-17) | Claude Sonnet 5.5, effort low, the lowest | `claude_sdk` | |
 | `sonnet-default` (2026-12-17) | Claude Sonnet 5.5, no effort set: the CLI's own default | `claude_sdk` | PPAM's Claude leg ran Sonnet 4.5 through Claude Code with no effort set; the subscription no longer serves 4.5 |
 | `agy-gemini-low` (2026-12-17) | Gemini 4 Hydrogen, Low | `agy` (Antigravity CLI 1.5.27), jailed | the cheapest Google model agy offers this sign-in (design/08, "Models"); a CLI leg, so it also needs a clean, current scan (below) |
+| `bielik`, `llama33`, `deepseek41` (2026-12-17) | Bielik-11B-v3.2-Instruct, Llama-3.3-70B-Instruct, DeepSeek-V4.1-Flash-1017 (design/10, "The LLM Lab trio") | `openai_compat` (LLM Lab) | lane 3 of the queue below, `llama33` first: LLM Lab's listing gives it a shutdown date of 2026-12-21 |
 
 ### Before the first run (no model)
 
@@ -358,32 +359,36 @@ Run one at a time from a worktree at the merged master `4bd3a17`, clean, with th
 
 ### The queue for the non-lease legs (2026-12-17)
 
-Nine configs, each on both servers at K=8: `gemma`, `qwen36`, `glm`, `deepseek`, `qwencoder` (LLM Lab, one key), `haiku-low`, `sonnet-low`, `sonnet-default` (the Claude subscription, which the judge shares) and `agy-gemini-low` (the agy sign-in's quota). That is 18 runs of 144 trials, 2592 trials. `qwen4`, `nanbeige` and `inkling` are not in it: their endpoint's load is reserved for their own run.
+Twelve configs, each on both servers at K=8: `gemma`, `qwen36`, `glm`, `deepseek`, `qwencoder` (LLM Lab, one key), `haiku-low`, `sonnet-low`, `sonnet-default` (the Claude subscription, which the judge shares), `agy-gemini-low` (the agy sign-in's quota), and the LLM Lab trio added on 2026-12-17, `llama33`, `bielik` and `deepseek41` (design/10, "The LLM Lab trio"). That is 24 runs of 144 trials, 3456 trials: 2592 for the first nine, 864 for the trio. `qwen4`, `nanbeige` and `inkling` are not in it: their endpoint's load is reserved for their own run.
 
 The rules:
 
 - **A config's two runs never overlap,** since they share its space. Each config runs (a) and then (b) straight after, in the same lane, so both see the federation in the same hours.
-- **Two lanes run side by side, as the earlier batches did.** Lane 1 holds the LLM Lab configs. Lane 2 holds the Claude configs and then agy, so the subscription serves one config's trials (and the judge) at a time.
+- **Lanes run side by side.** Lane 1 holds the first five LLM Lab configs. Lane 2 holds the Claude configs and then agy, so the subscription serves one config's trials (and the judge) at a time. **Lane 3 holds the LLM Lab trio,** `llama33` first, then `bielik` and `deepseek41`. The earlier batches went two at a time (design/10, "Gemma, the seventh config"), so three lanes at once go beyond what has been run: lanes 1 and 3 also share LLM Lab's one key. If the host's limit is still two, lane 3 starts alone once lane 1 or lane 2 has ended (`K2VAL_QUEUE_LANE=3`).
 - **Before each run,** `$VALFED_HOME/HOLD` must be absent, and the host's load and the coordinator's limits must allow it. The lease run on the loopback endpoint shares the federation.
 - **The (a) server is the pinned checkout at `c5a47c4`** for every config ("The runs"), so every (a) run's `server_under_test.commit` is the same, the new models' included. `agy-gemini-low` needs clean scans of that checkout and of the snapshot; its runs go last in lane 2.
-- **The script.** `make k2val-ppam-queue` (`benchmark/k2val/ppam_rerun_queue.sh`, with `VALFED_HOME`, `PPAM_SERVER_A` the pinned checkout and `PPAM_SERVER_B` the snapshot) runs the two lanes below side by side, in a tmux session. Before each run it waits while `HOLD` exists, and checks that its server's checkout is still at its pinned commit with a clean tree, refusing the run otherwise. It resumes a run that has a `run.json`, scans the agy config for each server right before its run (the run skips it unless the scan is clean), logs each run to `$ROOT/ppam-queue/<run id>.log`, and goes on after a failed run. `K2VAL_QUEUE_DRY_RUN=1` prints the commands; `K2VAL_QUEUE_LANE=1|2` runs one lane. Prepared, not started: the operator starts it once the federation's current runs allow.
+- **The script.** `make k2val-ppam-queue` (`benchmark/k2val/ppam_rerun_queue.sh`, with `VALFED_HOME`, `PPAM_SERVER_A` the pinned checkout and `PPAM_SERVER_B` the snapshot) runs the three lanes below side by side (with no lane given), in a tmux session. Before each run it waits while `HOLD` exists, and checks that its server's checkout is still at its pinned commit with a clean tree, refusing the run otherwise. It resumes a run that has a `run.json`, scans the agy config for each server right before its run (the run skips it unless the scan is clean), logs each run to `$ROOT/ppam-queue/<run id>.log`, and goes on after a failed run. `K2VAL_QUEUE_DRY_RUN=1` prints the commands; `K2VAL_QUEUE_LANE=1|2|3` runs one lane. Prepared, not started: the operator starts it once the federation's current runs allow.
 
-| Order | Lane 1 (LLM Lab) | Lane 2 (subscription, then agy) |
-|---|---|---|
-| 1 | `gemma` (a), then (b) | `haiku-low` (a), then (b) |
-| 2 | `qwen36` (a), then (b) | `sonnet-low` (a), then (b) |
-| 3 | `glm` (a), then (b) | `sonnet-default` (a), then (b) |
-| 4 | `deepseek` (a), then (b) | `agy-gemini-low` (a), then (b), once its scans are clean |
-| 5 | `qwencoder` (a), then (b) | |
+| Order | Lane 1 (LLM Lab) | Lane 2 (subscription, then agy) | Lane 3 (LLM Lab, the trio of 2026-12-17) |
+|---|---|---|---|
+| 1 | `gemma` (a), then (b) | `haiku-low` (a), then (b) | `llama33` (a), then (b) |
+| 2 | `qwen36` (a), then (b) | `sonnet-low` (a), then (b) | `bielik` (a), then (b) |
+| 3 | `glm` (a), then (b) | `sonnet-default` (a), then (b) | `deepseek41` (a), then (b) |
+| 4 | `deepseek` (a), then (b) | `agy-gemini-low` (a), then (b), once its scans are clean | |
+| 5 | `qwencoder` (a), then (b) | | |
+
+**The dry run of the third lane** (`K2VAL_QUEUE_DRY_RUN=1 K2VAL_QUEUE_LANE=3 make k2val-ppam-queue`, with `VALFED_HOME`, `PPAM_SERVER_A` and `PPAM_SERVER_B` set): six `make k2val` commands, `K2VAL_MODELS=` `llama33`, `bielik`, `deepseek41` in that order, each as run id `ppam-master-<config>` against `PPAM_SERVER_A` and then `ppam-snapshot-<config>` against `PPAM_SERVER_B`, all with `K2VAL_SCENARIOS=PPAM K2VAL_K=8`. A run with a record gets `K2VAL_RESUME=1`; each run waits for `HOLD` and checks its server's pin first, as in the other lanes (`test_run_cli.py`).
+
+**Timing from LLM Lab's listing.** It gives a `shutdown_date` of 2026-12-21 (read 2026-12-17) to `llama33`'s model and to those of `qwen36` and `qwencoder`, and 2026-12-18 to a Qwen3.5 model outside the panel. If that means they are not served after that day (inferred, not confirmed with LLM Lab), the queue has to start in time for lane 1's `qwencoder`, its last config, and for lane 3's `llama33`, its first, to finish first; `llama33` is first in its lane for that reason, and lane 1's order is as it was.
 
 **Estimated duration.**
 
 - **The basis.** The leg checks took 22–31 s per trial, covering fixture, model, reading and teardown. The model's part was 6–11 s, for `sonnet-low`, `sonnet-default` and LLM Lab's `gemma` alike. PP-P3 adds its 60 s second reading. That gives about 144 × 30 s + 8 × 60 s ≈ 80 min per run. The scenarios with several calls (A3–A5, P1–P6) and the thinking models can take longer, so 1.5 h is assumed per run.
 - **agy.** In the readiness panel's wave 2, agy took about 20 s more model time per trial than the Claude configs (80 s against 57–59 s). So 2–2.5 h is assumed per agy run.
 - **A cross-check.** PPAM's own K=8 sweep, 1008 trials one model at a time, took 7.5 h, about 27 s per trial.
-- **Per lane.** Lane 1: 10 runs of about 1.5 h, **about 15 h**. Lane 2: 6 runs of about 1.5 h, then agy's 2 runs of about 2.25 h, **about 13.5 h** (about 9 h without agy).
-- **The queue ends after about 15 h.** A third lane, splitting the LLM Lab configs in two, would bring that to about 10 h, if the host's limits and LLM Lab's rate allow; this has not been tried.
-- **Not known.** LLM Lab's rate with two configs at once. The subscription's limits over 864 Claude trials plus the judge's reading of all 2592 answers. Whether agy's quota on this sign-in covers 288 trials.
+- **Per lane.** Lane 1: 10 runs of about 1.5 h, **about 15 h**. Lane 2: 6 runs of about 1.5 h, then agy's 2 runs of about 2.25 h, **about 13.5 h** (about 9 h without agy). Lane 3: 6 runs of about 1.5 h, **about 9 h**. This is the same basis, with no measure of the trio's own pace: the probe's one request took 1.3 to 1.7 s each, which says the model's part may be short, but not how long a trial's tool calls, reading and teardown take (design/10, "The LLM Lab trio").
+- **The queue ends after about 15 h,** lane 1's length. Lane 3 is not a split of lane 1 (the earlier idea, to bring that to about 10 h): it is the trio's own lane.
+- **Not known.** LLM Lab's rate with two or three configs at once, which no earlier batch tried (lanes 1 and 3 share its one key). Whether the host takes three lanes at once, the earlier batches having gone two at a time. The subscription's limits over 864 Claude trials plus the judge's reading of all the answers (3456 now). Whether agy's quota on this sign-in covers 288 trials.
 
 ### Reporting
 
