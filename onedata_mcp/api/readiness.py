@@ -2311,7 +2311,7 @@ def _noun(n: int) -> str:
     return f"{n} file" if n == 1 else f"{n} files"
 
 
-def _unchecked_sentence(n: int, *, ensure: bool) -> str:
+def _unchecked_sentence(n: int, *, ensure: bool, spent: bool = False) -> str:
     """Files whose state could not be settled, why, and the next step (M-74: Gemma relayed a bare
     "1 file could not be checked." and stopped, where a second read would have settled it).
 
@@ -2319,15 +2319,20 @@ def _unchecked_sentence(n: int, *, ensure: bool) -> str:
     or a follow-up cut off by the time budget (or never started for it), or a distribution that
     gives no size from any source. Which one is not said: the answer keeps no read error. A later
     read may settle each, so the next step is to call again; if it persists, the file's state is
-    not known, which is what to report. ensure's next call reads every file again anyway."""
+    not known, which is what to report. ensure's next call reads every file again anyway; once
+    its time limit is spent (`spent`) no next call is said, only that the state is not known
+    (the external review of design/22)."""
     it, they = ("it", "it") if n == 1 else ("them", "they")
+    known = "whether it is ready is not known" if n == 1 else "whether they are ready is not known"
     sentence = (
         f"{_noun(n)} could not be checked: the provider's answers about {it} failed, ran out of "
-        f"time or did not say enough to judge {it}."
+        f"time or did not say enough to judge {it}"
     )
+    if ensure and spent:
+        return f"{sentence}, so {known}."
+    sentence += "."
     if ensure:
         return f"{sentence} The next call reads {it} again."
-    known = "whether it is ready is not known" if n == 1 else "whether they are ready is not known"
     return (
         f"{sentence} Call again: a later read may settle {it}. If {they} still cannot be checked, "
         f"report {it} as not checked: {known}."
@@ -2362,17 +2367,23 @@ HOLD_CAUSES = (
 )
 
 
-def _hold_sentence(cause: str, n: int) -> str:
+def _hold_sentence(cause: str, n: int, *, spent: bool = False) -> str:
+    """Why a hold is missing, and what the next call does about it, except once the time limit
+    is spent (`spent`): a call made then places nothing, so no next call is promised (the
+    external review of design/22)."""
     files = _noun(n)
+
+    def then(next_call: str) -> str:
+        return "." if spent else f"; {next_call}."
+
     if cause == "refused":
         return (
             f"A hold could not be placed for {files}: the provider refused this token the right "
             "to add QoS requirements."
         )
     if cause == "rejected":
-        return (
-            f"A hold could not be placed for {files}: the provider rejected the request; the "
-            "next call tries again."
+        return f"A hold could not be placed for {files}: the provider rejected the request" + then(
+            "the next call tries again"
         )
     if cause == "impossible":
         return (
@@ -2382,21 +2393,22 @@ def _hold_sentence(cause: str, n: int) -> str:
     if cause == "no_answer":
         return (
             f"For {files}, the request to place a hold got no answer in time: a hold may have "
-            "been placed, and is not listed; the next call looks for it before placing one."
+            "been placed, and is not listed" + then("the next call looks for it before placing one")
         )
     if cause == "not_confirmed":
         return (
             f"For {files}, the hold could not be read back to confirm it (its id is under "
-            "hold_failed); the next call reads it again."
+            "hold_failed)" + then("the next call reads it again")
         )
     if cause == "gone":
-        return (
-            f"For {files}, the hold was removed before this answer; the next call holds the "
-            "file again."
+        return f"For {files}, the hold was removed before this answer" + then(
+            "the next call holds the file again"
         )
     if cause == "limit_spent":
         return f"For {files}, no hold was found, and none is placed: your time limit is spent."
-    return f"For {files}, no hold was placed: the time ran out first; the next call places it."
+    return f"For {files}, no hold was placed: the time ran out first" + then(
+        "the next call places it"
+    )
 
 
 _CAN_WAIT_FOR = ("being_written", "in_transfer", "at_other_site")
@@ -2564,13 +2576,13 @@ def _advice(
     if unresolved:
         what = "item was" if unresolved == 1 else "items were"
         sentences.append(f"{unresolved} declared {what} not resolved (see unresolved).")
+    spent = limit is not None and limit.spent
     if unchecked:
-        sentences.append(_unchecked_sentence(unchecked, ensure=ensure))
+        sentences.append(_unchecked_sentence(unchecked, ensure=ensure, spent=spent))
     for cause in HOLD_CAUSES:
         if hold_causes.get(cause):
-            sentences.append(_hold_sentence(cause, hold_causes[cause]))
+            sentences.append(_hold_sentence(cause, hold_causes[cause], spent=spent))
     waitable = sum(counts.get(reason, 0) for reason in _CAN_WAIT_FOR)
-    spent = limit is not None and limit.spent
     if ensure and (waitable or spent):
         if waitable:
             sentences.extend(_still_to_come(counts, missing_bytes))
