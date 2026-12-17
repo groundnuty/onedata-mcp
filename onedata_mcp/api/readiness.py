@@ -348,9 +348,13 @@ def _drop_clock(clock: _Clock) -> None:
             del _clock_of[file_id]
 
 
-def _clock_for(file_ids: set[str], start: float, token: int, now: float) -> tuple[_Clock, bool]:
+def _clock_for(
+    file_ids: set[str], start: float, token: int, now: float
+) -> tuple[_Clock, bool, float]:
     """The count of a call whose extent resolved `file_ids`, with the call registered as running
-    since `start`; True when the call started it. Idle counts are forgotten first; counts that
+    since `start`; True when the call started it; and the time the count had counted at `start`,
+    before this call (the external review of design/22, BLOCKING 1: "already spent" is decided
+    from it, never from this call's own time). Idle counts are forgotten first; counts that
     share a file with the call become one (the earliest start, both counts' calls and times)."""
     for clock in [c for c in _clocks if c.idle(now)]:
         _drop_clock(clock)
@@ -377,6 +381,7 @@ def _clock_for(file_ids: set[str], start: float, token: int, now: float) -> tupl
     clock.files |= file_ids
     for file_id in clock.files:
         _clock_of[file_id] = clock
+    prior = clock.waited(start)
     clock.running[token] = start
     clock.calls += 1
     clock.last = now
@@ -386,7 +391,7 @@ def _clock_for(file_ids: set[str], start: float, token: int, now: float) -> tupl
         if not idle:
             break
         _drop_clock(min(idle, key=lambda c: c.last))
-    return clock, created
+    return clock, created, prior
 
 
 def _clock_done(
@@ -3183,6 +3188,8 @@ async def ensure_readiness(
     start = _monotonic()
     cap = max_wait_s()  # read once: what one call waits at most, which the advice says (M-57)
     budget, grace = ensure_timing(deadline_s, cap)
+    if time_limit_s is not None:  # the provider's id and the listing too, within the limit
+        budget = min(budget, float(time_limit_s))
     work_end = start + budget  # no new work after this, only the final look
     hard_end = work_end + grace
 
@@ -3200,19 +3207,38 @@ async def ensure_readiness(
     token = id(run)  # this call, among the calls of its count that run at once
     clock: _Clock | None = None
     created = False
+    prior = 0.0
     if ids:  # a call that resolved no file has nothing to wait for, and is counted toward nothing
-        clock, created = _clock_for(ids, start, token, _monotonic())
+        clock, created, prior = _clock_for(ids, start, token, _monotonic())
     held_before = any(f.file_id in _rules for f in files)
     answer: dict[str, Any] | None = None
+    limited = clock is not None and time_limit_s is not None
+
+    def clamp() -> None:
+        """No call waits past the limit: the count's time left is read again (a call that joined
+        the count, or one that ran beside this one, may have used some of it), and the work end,
+        the run's deadline and the hard end are brought in to it (the review, BLOCKING 2)."""
+        nonlocal work_end, hard_end
+        if not limited:
+            return
+        assert clock is not None and time_limit_s is not None
+        now = _monotonic()
+        left = max(0.0, time_limit_s - clock.live().waited(now))
+        work_end = min(work_end, now + left)
+        hard_end = work_end + grace
+        run.deadline = min(run.deadline, work_end)
+
     try:
         limit: _Limit | None = None
-        if clock is not None and time_limit_s is not None:
-            now = _monotonic()
-            left = time_limit_s - clock.live().waited(now)
-            if left < SPENT_BELOW_S:
+        if limited:
+            assert clock is not None and time_limit_s is not None
+            # spent before this call began: it did not wait. Spent only by this call's own
+            # resolving: it took that time, and says so (the review, BLOCKING 1).
+            already = time_limit_s - prior < SPENT_BELOW_S
+            if already or time_limit_s - clock.live().waited(_monotonic()) <= 0:
                 hold = await _spent_pass(run, files, grace)
                 _note_resolved(files)
-                limit = _limit_of(clock.live(), time_limit_s, _monotonic(), waited=False)
+                limit = _limit_of(clock.live(), time_limit_s, _monotonic(), waited=not already)
                 answer = _answer(
                     files,
                     unresolved,
@@ -3224,16 +3250,16 @@ async def ensure_readiness(
                     limit=limit,
                 )
                 return answer
-            work_end = min(work_end, now + left)  # no call waits past the limit
-            hard_end = work_end + grace
-            run.deadline = work_end
+        clamp()
         hold = await _place(run, files)
 
         # Wait: poll every file not yet confirmed ready, until the budget is used up.
         pending = list(files)
         while pending:
+            clamp()
             await _poll_round(run, pending)
             pending = [f for f in pending if f.state != "ready"]
+            clamp()
             now = _monotonic()
             if not pending or now >= work_end:
                 break

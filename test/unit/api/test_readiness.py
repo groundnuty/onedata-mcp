@@ -6546,7 +6546,7 @@ def test_time_limit_the_counts_are_bounded(monkeypatch: pytest.MonkeyPatch) -> N
     first, never one with a call running."""
     monkeypatch.setattr(readiness, "MAX_CLOCK_FILES", 4)
     for n in range(3):
-        clock, _ = readiness._clock_for({f"x{n}", f"y{n}"}, float(n), n, float(n))
+        clock, _, _ = readiness._clock_for({f"x{n}", f"y{n}"}, float(n), n, float(n))
         readiness._clock_done(clock, n, float(n), float(n) + 0.5)
     assert len(readiness._clock_of) <= 4
     assert {"x2", "y2"} <= set(readiness._clock_of)
