@@ -1,6 +1,6 @@
 # Agent findings catalogue: onedata-mcp since PPAM 2026
 
-Compiled 2026-12-14 from `master` at `31d403b` (PR #56). Docs only: no container, model, live test or unit test was run to write it; every number below comes from the source it cites, except counts marked "counted here". Updated 2026-12-15 with the classification of the validation run `rerun2-k8` (design/12 to 14): C-6, C-10 to C-13, C-15, C-19, C-29, C-31, C-32, "Patterns" and "Not yet done"; for M-63, the operator's decision to fix the stop after scheduling and re-run (`sfr3-k8`): C-29 to C-32, C-34, "Patterns" rule 2, "Where the server did not move" and "Not yet done"; and with the readiness tools' gates 3 and 4, run `rd-k8` (design/17 and 18): C-40, C-42 to C-46, C-57, C-72, C-74, the new entries C-95 to C-100, the counts, "Patterns", "Where the server did not move" and "Not yet done". Updated 2026-12-16 with the classification of `sfr3-k8`, `smoke-deferred-1` and `smoke-resolver-1` (design/12 to 16), the scoring rule of 2026-12-15 (design/10) and M-64: C-6, C-10, C-12, C-14, C-15, C-19, C-29 to C-32, C-46, C-51, C-52, C-72, the counts, "Patterns", "Where the server did not move" and "Not yet done". Updated 2026-12-16 with the polish round (branch `feat/polish-round`, not yet run): C-5, C-10, C-14, C-30, C-52, C-72 and "Not yet done". Updated 2026-12-15 again with the fix of C-95 and C-96 (M-57, M-58; design/18, "After `rd-k8`: the fix"), its re-run `rd2-k8` pending: C-95, C-96, the counts, "Patterns" 7, "Where the server did not move" and "Not yet done". Updated 2026-12-16 with the classification of that re-run (design/18): C-40, C-42 to C-46, C-95, C-96, the new entries C-101 to C-103, the counts, "Patterns" 2, 7 and 10, "Where the server did not move", "Not yet done" and the sources index. Updated 2026-12-16 with the polish round's smoke re-run `smoke-polish-1` and the renamed federation's check `smoke-sitenames-1` (design/16): C-5, C-6, C-10, C-11, C-14, C-30, C-33, C-39, C-52, C-72, the new entry C-104, the counts (theme 8 recounted: C-52's Decision has read Fixed since the polish round) and "Not yet done". Updated 2026-12-16 with the last accommodations, M-51 and M-68 (design/16, "Smoke re-run after the last accommodations"), and again after their external review: C-6, C-104, the counts and "Not yet done". Updated 2026-12-16 with the fix of C-101 and C-102 (M-66, M-67; design/18, "After `rd2-k8`: the fix of M-66 and M-67"), `rd3-k8` and `smoke-readiness-1` pending: C-101 to C-103, the counts and "Not yet done". Updated 2026-12-16 with the classification of `smoke-final-1`, the smoke re-run after the last accommodations, with DeepSeek and Gemma beside the smoke pair (design/16): C-6, C-10 to C-12, C-52, C-72, C-104, the new entry C-105, the counts, "Patterns" 5, "Not yet done" and the sources index. Updated 2026-12-16 with the first four runs of the Gemma backfill, `gemma-backfill-qos`, `-sfr`, `-files` and `-stable` (design/19): C-11, C-19, C-51, C-72, the new entry C-106, the counts, "Not yet done" and the sources index. Updated 2026-12-16 with the fix of C-105 and C-106 (M-69, M-70), the final accommodation round, its smoke re-run `smoke-last-1` pending (design/16, "Smoke re-run after the last accommodations (M-69, M-70)"): C-10, C-105, C-106, the counts, "Patterns" 5, the validation runs and "Not yet done"; and again after its external review: C-105.
+Compiled 2026-12-14 from `master` at `31d403b` (PR #56). Docs only: no container, model, live test or unit test was run to write it; every number below comes from the source it cites, except counts marked "counted here". Updated 2026-12-15 with the classification of the validation run `rerun2-k8` (design/12 to 14): C-6, C-10 to C-13, C-15, C-19, C-29, C-31, C-32, "Patterns" and "Not yet done"; for M-63, the operator's decision to fix the stop after scheduling and re-run (`sfr3-k8`): C-29 to C-32, C-34, "Patterns" rule 2, "Where the server did not move" and "Not yet done"; and with the readiness tools' gates 3 and 4, run `rd-k8` (design/17 and 18): C-40, C-42 to C-46, C-57, C-72, C-74, the new entries C-95 to C-100, the counts, "Patterns", "Where the server did not move" and "Not yet done". Updated 2026-12-16 with the classification of `sfr3-k8`, `smoke-deferred-1` and `smoke-resolver-1` (design/12 to 16), the scoring rule of 2026-12-15 (design/10) and M-64: C-6, C-10, C-12, C-14, C-15, C-19, C-29 to C-32, C-46, C-51, C-52, C-72, the counts, "Patterns", "Where the server did not move" and "Not yet done". Updated 2026-12-16 with the polish round (branch `feat/polish-round`, not yet run): C-5, C-10, C-14, C-30, C-52, C-72 and "Not yet done". Updated 2026-12-15 again with the fix of C-95 and C-96 (M-57, M-58; design/18, "After `rd-k8`: the fix"), its re-run `rd2-k8` pending: C-95, C-96, the counts, "Patterns" 7, "Where the server did not move" and "Not yet done". Updated 2026-12-16 with the classification of that re-run (design/18): C-40, C-42 to C-46, C-95, C-96, the new entries C-101 to C-103, the counts, "Patterns" 2, 7 and 10, "Where the server did not move", "Not yet done" and the sources index. Updated 2026-12-16 with the polish round's smoke re-run `smoke-polish-1` and the renamed federation's check `smoke-sitenames-1` (design/16): C-5, C-6, C-10, C-11, C-14, C-30, C-33, C-39, C-52, C-72, the new entry C-104, the counts (theme 8 recounted: C-52's Decision has read Fixed since the polish round) and "Not yet done". Updated 2026-12-16 with the last accommodations, M-51 and M-68 (design/16, "Smoke re-run after the last accommodations"), and again after their external review: C-6, C-104, the counts and "Not yet done". Updated 2026-12-16 with the fix of C-101 and C-102 (M-66, M-67; design/18, "After `rd2-k8`: the fix of M-66 and M-67"), `rd3-k8` and `smoke-readiness-1` pending: C-101 to C-103, the counts and "Not yet done". Updated 2026-12-16 with the classification of `smoke-final-1`, the smoke re-run after the last accommodations, with DeepSeek and Gemma beside the smoke pair (design/16): C-6, C-10 to C-12, C-52, C-72, C-104, the new entry C-105, the counts, "Patterns" 5, "Not yet done" and the sources index. Updated 2026-12-16 with the first four runs of the Gemma backfill, `gemma-backfill-qos`, `-sfr`, `-files` and `-stable` (design/19): C-11, C-19, C-51, C-72, the new entry C-106, the counts, "Not yet done" and the sources index. Updated 2026-12-16 with the fix of C-105 and C-106 (M-69, M-70), the final accommodation round, its smoke re-run `smoke-last-1` pending (design/16, "Smoke re-run after the last accommodations (M-69, M-70)"): C-10, C-105, C-106, the counts, "Patterns" 5, the validation runs and "Not yet done"; and again after its external review: C-105. Updated 2026-12-17 with the classification of the small-model probes' shakedown and backfill, `newmodels-shake-1` and `newmodels-backfill-*` (design/20): C-19, the new entries C-111 to C-118, the counts, "Not yet done" and the sources index. C-107 to C-110 are on the unmerged branch `feat/accommodations-batch-2`.
 
 ## Purpose and how to cite
 
@@ -55,25 +55,25 @@ Notes on the studies:
 
 ## The catalogue
 
-Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-70 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
+Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-70 and M-75 to M-82 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
 
 Counted here, from the Decision fields:
 
 | Theme | Entries | Fixed since PPAM | Fixed in the PPAM snapshot | Not changed | Open |
 |---|---|---|---|---|---|
-| 1. Resolving names and paths (C-1 to C-7) | 7 | 3 | 3 | 0 | 1 |
+| 1. Resolving names and paths (C-1 to C-7, C-112) | 8 | 3 | 3 | 0 | 2 |
 | 2. Ids (C-8 to C-13, C-104, C-105) | 8 | 6 | 0 | 2 | 0 |
-| 3. Error hints (C-14 to C-19) | 6 | 6 | 0 | 0 | 0 |
-| 4. Results a model can act on (C-20 to C-28) | 9 | 4 | 3 | 0 | 2 |
+| 3. Error hints (C-14 to C-19, C-114, C-118) | 8 | 6 | 0 | 0 | 2 |
+| 4. Results a model can act on (C-20 to C-28, C-113) | 10 | 4 | 3 | 0 | 3 |
 | 5. Replication and copy completion (C-29 to C-34) | 6 | 4 | 0 | 1 | 0 |
 | 6. QoS (C-35 to C-39) | 5 | 2 | 1 | 2 | 0 |
-| 7. Readiness (C-40 to C-47, C-95 to C-99, C-101, C-102) | 15 | 11 | 0 | 3 | 1 |
+| 7. Readiness (C-40 to C-47, C-95 to C-99, C-101, C-102, C-115) | 16 | 11 | 0 | 3 | 2 |
 | 8. Listing and paging (C-48 to C-53, C-106) | 7 | 6 | 0 | 1 | 0 |
-| 9. Tool descriptions and surface (C-54 to C-64) | 11 | 6 | 1 | 2 | 2 |
+| 9. Tool descriptions and surface (C-54 to C-64, C-117) | 12 | 6 | 1 | 2 | 3 |
 | 10. Observability, security and operation (C-65 to C-70) | 6 | 5 | 1 | 0 | 0 |
-| 11. Harness and scoring (C-71 to C-81, C-100, C-103) | 13 | 10 | 1 | 1 | 1 |
+| 11. Harness and scoring (C-71 to C-81, C-100, C-103, C-111, C-116) | 15 | 11 | 1 | 2 | 1 |
 | 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94) | 13 | 4 | 6 | 3 | 0 |
-| **All** | **106** | **67** | **16** | **15** | **7** |
+| **All** | **114** | **68** | **16** | **16** | **13** |
 
 An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)". C-32 is counted in none of the columns: it splits into M-33 (not changed) and M-49, fixed by M-63 and verified in `sfr3-k8`. Seven Fixed entries carry a remainder or an accepted residual: C-2, C-8, C-10, C-14 and C-46 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
 
@@ -141,6 +141,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** empty, `.` and `..` components refused before any request, and a creation path must be absolute and start with a space name (PR #35); multi-segment relative paths in `create_file` and `move_file` refuse `.` and `..` (PR #50).
 - **Evidence:** M-15; design/15 gate 1; PR #50.
 - **Effect for agents:** a tool answers success only for the path that was asked for.
+
+#### C-112. A directory or a path passed where a space is asked
+- **Problem:** `list_space_providers` and `list_space_transfers` take a space's id or name. Nanbeige passed a directory's name (33 calls) or a path (31), 67 refused calls in 66 of its 379 trials; Inkling 10 (6 paths). The refusal lists every space's name but not where the space is in a path; one model then listed the providers of all twelve.
+- **Reported by:** Validation (the small-model probes' backfill, 2026-12-17).
+- **Root cause class:** missing feature (a path inside the space not read); error hint.
+- **Decision:** Open. Two families (Nanbeige, Thinking Machines): tool-attributable on the plain reading, though no trial failed by it.
+- **Change:** proposed: a path's first part read as the space; for anything else, the refusal says that a space is a path's first part. A bare directory name is not searched for. Stable tools: ST7, SR1n and ST4 at K=3.
+- **Evidence:** M-76; design/20, "Accommodation candidates" 2.
+- **Effect for agents:** none yet; a wasted round per slip for small models.
 
 ### 2. Ids
 
@@ -269,8 +278,26 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Root cause class:** Onedata behaviour; error hint.
 - **Decision:** Fixed.
 - **Change:** with a token and a 5xx, `list_children` says a token is valid only as returned in the previous page's `nextPageToken`, and to list again without one (PR #35, commit `5e05990`).
-- **Evidence:** M-24; Onedata 22; `test/live/test_files_live.py` (`BAD_TOKEN_STATUS`). A neighbouring case, not changed: a last page carries 25.0's `nextPageToken` beside `isLast: true`; sent back, it draws `400 posix eagain`, which the tool passes on raw, since the hint is keyed on a 5xx. One model did so and read it rightly (M-53; design/14, `rerun2-k8`). Since PR #60 a token answered `400 eagain` gets a conditional hint (M-53); `smoke-deferred-1` drew it in no call (NOT VERIFIED). `gemma-backfill-files`: the first draws of the 5xx hint by a model, Gemma LCp #1 and #4 on tokens it had mis-copied; both acted on it rightly (listed again without one; copied the token exactly), then left the listing (C-106; design/19).
+- **Evidence:** M-24; Onedata 22; `test/live/test_files_live.py` (`BAD_TOKEN_STATUS`). A neighbouring case, not changed: a last page carries 25.0's `nextPageToken` beside `isLast: true`; sent back, it draws `400 posix eagain`, which the tool passes on raw, since the hint is keyed on a 5xx. One model did so and read it rightly (M-53; design/14, `rerun2-k8`). Since PR #60 a token answered `400 eagain` gets a conditional hint (M-53); `smoke-deferred-1` drew it in no call (NOT VERIFIED). `gemma-backfill-files`: the first draws of the 5xx hint by a model, Gemma LCp #1 and #4 on tokens it had mis-copied; both acted on it rightly (listed again without one; copied the token exactly), then left the listing (C-106; design/19). The small-model probes' backfill: the first draws of the `eagain` hint, 6 calls in 6 trials (Qwen4 2, Inkling 4), each after a last page's token was sent back, each read rightly, every trial passed (M-53; design/20): no longer NOT VERIFIED.
 - **Effect for agents:** a model with a wrongly copied token knows to start the listing again.
+
+#### C-114. A space's name looked up through every space, and the error named another space's id
+- **Problem:** to resolve a space's name, the server fetched every space's details from Onezone; one fetch timed out and the raw error named that other space's id. Qwen4 took the id for its space's, answered about `omcp-qwen36`, and failed ST7 (the sites happened to be the same).
+- **Reported by:** Validation (`newmodels-backfill-stable`, Qwen4 ST7 #0, 2026-12-17).
+- **Root cause class:** error hint (an id the caller never gave); Onedata behaviour (a Onezone timeout, the trigger).
+- **Decision:** Open. One family; triggered by a deployment timeout; owed as a defect either way (gate 2).
+- **Change:** proposed: resolve a name from Oneprovider's own space listing, which the resolver already reads and which carries the names; on a failure while resolving, say so and to call again, naming no other space. ST7 at K=3.
+- **Evidence:** M-78; design/20, "Every non-pass".
+- **Effect for agents:** none yet.
+
+#### C-118. Raw Onedata 400s for values the tool could check first
+- **Problem:** `get_file_attributes` passed unknown attribute names to Onedata and returned its raw `400 badValueNotAllowed` (Nanbeige, 4 calls); `get_file_qos_summary`, given a space's trash or archive root from `list_space_providers`' answer, returned the raw `400 notSupported` (Inkling, 4 calls). Every trial went on and passed.
+- **Reported by:** Validation (the small-model probes' backfill, 2026-12-17).
+- **Root cause class:** missing guard; error hint.
+- **Decision:** Open. One family each; no failure.
+- **Change:** proposed: check `attributes` before the request and name the unknown and the valid ones; answer a trash or archive root plainly. FA and V1 at K=3.
+- **Evidence:** M-82; design/20, "Accommodation candidates" 5.
+- **Effect for agents:** none yet.
 
 ### 4. Results a model can act on
 
@@ -354,6 +381,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** the `attributes` field now reads "`xattr.<key>` for one extended attribute" (commit `a77989b`, PR #35).
 - **Evidence:** design/13 "The surface being promoted"; private study notes.
 - **Effect for agents:** the field shows that one names a specific attribute.
+
+#### C-113. ST4: each ended transfer read one by one, until the served context ran out
+- **Problem:** `list_space_transfers` lists bare ids, so finding the transfer that copied a file takes one `get_transfer` per transfer: Qwen4 12 to 40 a trial (one prompt reached 63,265 of its 65,536 tokens), Inkling 4 to 21, Nanbeige up to 90. Nanbeige ST4 #0 and #1 ended at the served context (131,072 tokens). The cost grows with the space's ended transfers, which no run resets.
+- **Reported by:** Validation (`newmodels-backfill-stable`, 2026-12-17).
+- **Root cause class:** result shape.
+- **Decision:** Open. The two cut trials are deployment limits (design/10, "The context limit"), not model failures; three families take the route.
+- **Change:** proposed: the listing names each transfer's file and target (the server reads them); a file filter would change the schema. ST4 and ST4i at K=3, with the small models.
+- **Evidence:** M-77; design/20, NO_RESULT and "Accommodation candidates" 1.
+- **Effect for agents:** none yet.
 
 ### 5. Replication and copy completion
 
@@ -595,6 +631,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** M-67; design/18, "The re-run `rd2-k8`: results" and "After `rd2-k8`: the fix of M-66 and M-67".
 - **Effect for agents:** NOT VERIFIED (two slips in 4,087 records; likely undrawn by both runs).
 
+#### C-115. Asked whether the data are ready, made them ready after the pointer named the tool
+- **Problem:** V4 and V5 ask only whether the files are ready. Nanbeige, in 2 of the 18 trials that saw `check_readiness`'s pointer ("ensure_readiness can wait for them, bring them to your provider and hold them there with a placement rule"), called `ensure_readiness`, citing the advice in its reasoning, and placed five rules nobody asked for. Qwen4 and Inkling: 0 of 36; Gemma 0 of 16.
+- **Reported by:** Validation (`newmodels-backfill-readiness`, V4 #3, V5 #5, 2026-12-17).
+- **Root cause class:** result shape (a pointer read as the next step); model capability on the other reading.
+- **Decision:** Open. One family: model capability by the two-family bar; C-39's reopen clause (a trace from a tool's text to the write, M-29) met in its letter. The operator's call.
+- **Change:** proposed: the pointer tied to the task ("If your task is to make them ready, …"). V4, V5 and RC at K=3, with Nanbeige.
+- **Evidence:** M-79; design/20, "Every non-pass".
+- **Effect for agents:** none yet.
+
 ### 8. Listing and paging
 
 #### C-48. Paging sent `offset` together with the page token
@@ -760,6 +805,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** none.
 - **Evidence:** design/12 "Decisions for the operator"; design/18 "The tool".
 - **Effect for agents:** clients that ask before destructive calls keep asking.
+
+#### C-117. `add_file_qos_requirement`'s description names two tools a scenario may not offer
+- **Problem:** the description says to "poll get_file_qos_summary or list_space_transfers"; RC, RCp and RCi offer the tool without them, and Inkling called them 7 times in 3 trials (refused as not offered; every trial passed). The rule of C-54 (a tool's text names only tools that are offered) on a stable tool.
+- **Reported by:** Validation (the small-model probes' backfill, 2026-12-17).
+- **Root cause class:** tool text.
+- **Decision:** Open. One family; no failure.
+- **Change:** proposed: name what to poll, not the tools. ST1 at K=3.
+- **Evidence:** M-81; design/20, "Accommodation candidates" 7.
+- **Effect for agents:** none yet.
 
 ### 10. Observability, security and operation
 
@@ -936,6 +990,24 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** M-65; design/18. The two readers agree on all 192 stored V6 and V7 answers with a judge reading; across the store (2,883 scored answers, the first panel's included) 26 NEEDS_REVIEW were decided and no stored PASS or FAIL changed.
 - **Effect for agents:** none; 23 of `rd2-k8`'s 26 NEEDS_REVIEW are decided without reading by hand. A wider exception for the advice's own words ("after a total wait of 450 s"), tried with C-101's fix, was withdrawn after two external reviews kept finding prospective and partial answers it read as ready: such an answer now goes to NEEDS_REVIEW (review time, never a false PASS). Stricter-only guards kept in V6/V7's and V2's readers (a present not-ready verdict, a partial answer); 0 of 4,210 stored readings changed.
 
+#### C-111. The readers and one oracle: the small probes' wording
+- **Problem:** right answers of Qwen4, Nanbeige and Inkling went to NEEDS_REVIEW in forms the readers did not know: a denial that anything is left ("no ongoing or pending replication activity", "| Ongoing transfers | None") or a status moved on to done ("from pending to fulfilled") read as "not yet"; the brief's question echoed as a heading ("Why not "not ready"?") or a reason denied read as not ready; an ST4i file named only to deny it read as given. And the required call of the LC scenarios read only `fileId` and `name`, so a listing asked for `attributes` ["path", "type"] showed no entries, and a right trial (Inkling LCp #4) failed.
+- **Reported by:** Validation (`newmodels-shake-1`, `newmodels-backfill-*`, 2026-12-17).
+- **Root cause class:** harness.
+- **Decision:** Fixed (this branch); not externally reviewed.
+- **Change:** the forms are read as the answers mean them; an entry is read by its path's last part when it has neither id nor name. Paired tests: 19 positives fail before and pass after, 22 negatives read the same on both. The whole store read again (4,636 answers, and the first panel's 205): 31 readings and 32 outcomes changed, all in this backfill, one stored FAIL now PASS; no earlier run changed.
+- **Evidence:** M-75; design/20, "Rescore, and the reader fixes".
+- **Effect for agents:** none (the harness); the probes' record no longer counts these right answers against them.
+
+#### C-116. Reasoning that used the whole output budget, with no answer
+- **Problem:** 13 of Nanbeige's 379 trials ended with a round whose reasoning took all 16,000 tokens of `max_tokens`, with no answer; 8 in the two scenarios with a false premise (V3n, SR1n), after the tools had said what was there. About one character a reasoning token in nine (a loop, inferred from the counts).
+- **Reported by:** Validation (the small-model probes' backfill, 2026-12-17).
+- **Root cause class:** none in the tool (model capability); `max_tokens` and the reasoning effort are deployment settings.
+- **Decision:** Not changed: model capability; the tools' answers were accurate. It would reopen on such a loop after an ambiguous or wrong tool answer.
+- **Change:** none.
+- **Evidence:** M-80; design/20, NO_RESULT.
+- **Effect for agents:** none.
+
 ### 12. Onedata 25.0 behaviours that clients must handle
 
 #### C-82. The specification's endpoint paths were wrong
@@ -1095,6 +1167,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **`smoke-final-1` (done, 2026-12-16):** after the last accommodations (M-51, M-68), FA, FAi, LCi, SR1i, ST4 and ST4i at K=3 on the smoke pair plus DeepSeek and Gemma, 72 trials, 69 PASS, with no reader change and no hand classification. No failure from the changes: `schedule_file_replication`, `get_transfer` and the other tools they reach stay stable; `get_file_attributes` and `list_children` are AT RISK on the plain reading of C-105 below, stable on the other. The hint for an id under its directory (C-6) was drawn once and read rightly; the transfer tool's refusals and hint (C-104) were drawn by none; DeepSeek copied every id exactly, so the rewording made for it (C-10) stays NOT VERIFIED. New: Qwen3-Coder read that rewording as a fault in its brief's id (C-105), L3a on the plain reading, which owes a fix and FAi, LCi and SR1i at K=3; the operator's decision (design/16). Decided 2026-12-16: fixed, `smoke-last-1` pending (C-105). Gemma, new to the panel, passed 17 of 18; its one failure repeated a wrong copy to the round cap (C-11).
 - **The Gemma backfill (four of five runs done, 2026-12-16):** Gemma alone at K=8 on every scenario a gate-4 or smoke run has used, at `619b308` (design/19). `gemma-backfill-qos` 32 of 32 (two trials re-judged after the judge's login failed), `-sfr` 32 of 32, `-files` 101 of 104, `-stable` 64 of 64: 229 of 232 after classification, with one reader fix that changed no outcome (C-72). The non-passes: one refused id repeated to the round cap (C-11) and C-106, open; decided 2026-12-16: fixed, `smoke-last-1` pending. The id refusal was drawn in one trial and nothing it wrote shows how it was read. LLM Lab's server changed from vLLM 0.26.0 to 0.35.0 during the `-sfr` run. Evidence on the code at that commit, not a seventh column of earlier records; no control. Pending: the readiness scenarios (`rd3-k8-gemma`, `gemma-backfill-readiness`).
 - **`smoke-last-1` (pending):** after the last accommodations M-69 and M-70, the final accommodation round (the operator's rule: whatever it finds is recorded as open), FAi, LCi, SR1i, LCp and LCo at K=3 on the smoke pair plus DeepSeek and Gemma, 60 trials. It owes the stated length in the id refusal (C-105), drawn only by a mis-copy, and the files-only note's sentence (C-106), whose misreading only a stray LCp trial draws; both may stay NOT VERIFIED (design/16, "Smoke re-run after the last accommodations (M-69, M-70)").
+- **The small-model probes' shakedown and backfill (done, 2026-12-17):** Qwen4, Nanbeige and Inkling, every scenario at K=1 and then the backfill's 42 at K=8, at `e415e8d`, 1,137 trials (design/20). After one oracle fix and the reader fixes (C-111) and hand classification: Qwen4 327 of 336, Nanbeige 313 of 334 (two more cut by the served context, counted apart), Inkling 334 of 336; 13 of the 19 FAILs are SR1i's id rule (C-13, M-32). Open: C-112 (two families, no trial lost), C-113 to C-115, C-117, C-118; M-72's diagnosis in a third family (Nanbeige V7 #3; on the unmerged batch 2, which carries its fix). No control, so no gate-4 run.
 - **`smoke-sitenames-1` (done, 2026-12-16):** the smoke pair at K=1 on SR1, SR1i, SR1n, ST1, ST6 and ST7, the renamed federation's end-to-end check: no harness or deployment fault, the readers handle the site names, 11 of 12 PASS after classification; the SR1n question is anecdotal at K=1 (C-33; design/16).
 
 ### Deferred items
@@ -1109,11 +1182,12 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-51:** the not-found answer for a path whose last part is a file id says so and how to recover (after the lookup, since the external review): made 2026-12-16 (`<dir>/<id>` had recurred in 2 of 3 FAi trials of `smoke-polish-1`, both FAIL); drawn once in `smoke-final-1` and read rightly, NOT VERIFIED for every tool but `get_file_attributes` and in its path-only form; the live case passed at both forms. A remainder for the operator: its "looks like a file id" form tells a broken copy to be passed alone, which sends it on to the id refusal (C-6).
 - **M-52:** the refusal's "from the earlier answer" for an id that came from the request (design/12, decision 9): reworded in the polish round; in `smoke-final-1` followed by Haiku and misread by Qwen3-Coder (M-69); DeepSeek made no mis-copy, so whether the words answer its misreading is NOT VERIFIED (C-10).
 - **M-69:** the reworded refusal read as a fault in the brief's id: fixed in this PR by stating the length the copy's own header gives (the operator's decision, 2026-12-16); `smoke-last-1` pending, drawn only by a mis-copy, so likely NOT VERIFIED after it (C-105).
-- **M-53:** the page-token hint for a 4xx `eagain` (PR #60) shown to no model (C-19).
+- **M-53:** the page-token hint for a 4xx `eagain` (PR #60): seen working in the small-model probes' backfill (6 calls, two families, read rightly each time; C-19); left out of a last page's token, the candidate, not made.
 - **M-54:** the id guard for the stable tools that take a file id (C-10): Fixed (this PR, with #33); drawn by no call in `smoke-resolver-1` (NOT VERIFIED).
 - **M-68:** `get_transfer`'s refusal of a value no transfer id can be (a blank value and a path too, since the external review), and its hint on a not-found: made 2026-12-16; drawn by no call of `smoke-final-1`, NOT VERIFIED; the live case passed at both forms (C-104).
 - **M-70:** after a mis-copied page token, a files-only first page taken for the directory, in a second family with M-48's note shown: fixed in this PR by one sentence in the note, that the listing cannot show a directory has no subdirectories (the operator's decision, 2026-12-16); `smoke-last-1` pending, likely NOT VERIFIED after it (C-106).
-- **Fixes shown to no model (NOT VERIFIED):** `get_qos_requirement`'s id hints (C-9); the refusal of a `providerId=` value that is neither a name nor an id (C-36); `holds_whole_file: null` (C-25); the reworded 403 and `spaceNotSupportedBy` hints for ids (C-10); the refusal of an id with a space inside (C-12); the replication tool's refusal of a value that is neither name nor id (C-15, C-33); the readiness tools' extent refusals and `hold_failed` (C-42, C-44; the hold ids were used in `rd-k8`); the replication tool's report when the copy outlasts its wait, or the blocks cannot be read (C-32, M-63; its whole report was shown in all 95 schedules of `sfr3-k8`); M-50's two hints and M-53's page-token hint (C-10, C-19); `get_transfer`'s note against the misreading it targets, and its note for a replication still running (C-30); the found hold of M-45 (C-46); the shared resolver's hints, rows 1 to 17 of design/16, for every tool #33 changed, and `schedule_file_replication`'s lookup hints since the polish round (C-14); `create_directory`'s directory form and its refusal of what may be a file id (C-5); the reworded id refusal in every tool but `get_file_attributes`, `get_file_metadata` and `list_children`, and its spaced form (C-10, C-12); the hint for an id under its directory in every tool but `get_file_attributes`, and in its path-only form (C-6); `get_transfer`'s refusals and not-found hint (C-104). Not tested live: a 403 on a QoS removal (C-90).
+- **The small-model probes' candidates (design/20, ranked):** the transfer listing names each transfer's file (C-113); a path's first part read as the space (C-112); a space's name resolved from the provider's listing, no other space's id in an error (C-114); `check_readiness`'s pointer tied to the task (C-115); unknown `attributes` and trash or archive roots refused plainly (C-118); an `extent` of one item taken as a list (M-61); `add_file_qos_requirement`'s description without tool names (C-117); none made.
+- **Fixes shown to no model (NOT VERIFIED):** `get_qos_requirement`'s id hints (C-9); the refusal of a `providerId=` value that is neither a name nor an id (C-36); `holds_whole_file: null` (C-25); the reworded 403 and `spaceNotSupportedBy` hints for ids (C-10); the refusal of an id with a space inside (C-12); the replication tool's refusal of a value that is neither name nor id (C-15, C-33); the readiness tools' extent refusals and `hold_failed` (C-42, C-44; the hold ids were used in `rd-k8`); the replication tool's report when the copy outlasts its wait, or the blocks cannot be read (C-32, M-63; its whole report was shown in all 95 schedules of `sfr3-k8`); M-50's two hints (C-10); `get_transfer`'s note against the misreading it targets, and its note for a replication still running (C-30); the found hold of M-45 (C-46); the shared resolver's hints, rows 1 to 17 of design/16, for every tool #33 changed, and `schedule_file_replication`'s lookup hints since the polish round (C-14); `create_directory`'s directory form and its refusal of what may be a file id (C-5); the reworded id refusal in every tool but `get_file_attributes`, `get_file_metadata` and `list_children`, and its spaced form (C-10, C-12); the hint for an id under its directory in every tool but `get_file_attributes`, and in its path-only form (C-6); `get_transfer`'s refusals and not-found hint (C-104). Not tested live: a 403 on a QoS removal (C-90).
 - **Issues:**
   - #1: the upstream candidates behind the preview flag, never measured (C-62).
   - #16: the PPAM sweep on two more models; its harness fixes are on a branch and its results were never posted (C-80; Study A's report in C-15).
@@ -1129,7 +1203,7 @@ Study C's findings from its own runs with the readiness tools frozen at `4791e83
 
 ## Sources index
 
-- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-70, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 26).
+- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-70 and M-75 to M-82, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 26).
 - **PPAM records:** `research/k8-headline-2026-05-03.md`; `research/k8-model-failures-detail-2026-05-03.md`; `benchmark/tool_allowlist.py` at `08e201b` and on `master`.
 - **Design records:** design/07 (readiness tools), 08 (validation panel), 09 (freeze record), 10 (tool maturity), 11 to 15 (promotion records of `remove_qos_requirement`, `schedule_file_replication`, `get_file_attributes`, `list_children`, `create_directory`), 16 (stable-tool smoke scenarios and runs), 17 and 18 (promotion records of the readiness tools).
 - **Code and docs on `master`:** `onedata_mcp/tool_maturity.py`, `onedata_mcp/token_policy.py`, `onedata_mcp/modules/files.py`, `onedata_mcp/api/spaces.py`, `README.md`, `IMPLEMENTATION_NOTES.md`.
