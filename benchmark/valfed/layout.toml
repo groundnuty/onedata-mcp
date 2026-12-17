@@ -108,6 +108,23 @@ owner = "nordic-marine-dc"
 mirrors = ["vistula-dc"]
 baseline = false
 
+# The LLM Lab trio (Bielik, Llama 3.3 and DeepSeek V4.1-Flash; added 2026-12-17), added in place
+# the same way: README.md beside this file, "Adding a space".
+[spaces.omcp-bielik]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
+baseline = false
+
+[spaces.omcp-llama33]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
+baseline = false
+
+[spaces.omcp-deepseek41]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
+baseline = false
+
 [spaces.omcp-smoke]              # no-model checks of the panel's federation layer
 owner = "nordic-marine-dc"
 mirrors = ["vistula-dc"]
@@ -140,5 +157,8 @@ spaces = [
     "omcp-sonnet-low",
     "omcp-sonnet-default",
     "omcp-agy-gemini-low",
+    "omcp-bielik",
+    "omcp-llama33",
+    "omcp-deepseek41",
     "omcp-smoke",
 ]

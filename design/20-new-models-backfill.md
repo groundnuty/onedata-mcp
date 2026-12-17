@@ -225,3 +225,78 @@ What would prevent a failure seen here, done by the server and not by the model,
 - No run here has a control, so none is a gate-4 run (above). On the plain reading, two families are open against a tool: M-76 (`list_space_providers`, `list_space_transfers`, stable; no trial lost at it) and V7 #3, a third family for the stop short with no limit of M-66 and M-72 (`ensure_readiness`, experimental; batch 2's change, `rd4-k8` pending). M-77 is one family here and three with the PPAM re-run's P4 overflows (design/21's record to confirm); M-78, M-79, M-81 and M-82 are one family each; all open with their candidates; the operator decides which to make.
 - Every other tool the runs offer: no failure attributable to it. The small models pass most scenarios 8 of 8, and their non-passes are concentrated where a premise is false (V3n, SR1n), where an id must be used in its id form (SR1i), and in ST4's growing transfer listing.
 - The findings log gives each finding in full (M-75 to M-82, and lines added to M-29, M-31, M-32, M-35, M-53, M-61 and M-66); the catalogue C-111 to C-118.
+
+## The LLM Lab trio: the backfill for `bielik` and `llama33`
+
+> **Changed 2026-12-17 (operator):** `llama33` is not run: an older model that was not in PPAM, and LLM Lab retires it on
+> 2026-12-21. The backfill below runs `bielik` only (336 trials); read the plan without `llama33`, and options (A) and (B)
+> no longer apply.
+
+
+Status: plan, not run (2026-12-17). The operator added `bielik`, `llama33` and `deepseek41` to the standing panel (design/10, "The LLM Lab trio"). design/21's queue (its third lane) gives all three PPAM's 18 scenarios on both servers, which is phase A of design/23. Phase B iterates the server's design with the newer models, and a model used there needs a baseline on the panel's own scenarios too, the ones the batches are measured on. This section plans that baseline for `bielik` and `llama33`, as design/19 did for Gemma and the plan above for the small models. `deepseek41` is not in it: it runs PPAM's scenarios in phase A only.
+
+### What the runs are, and are not
+
+- **Evidence on the code at the runs' commit,** as above: the harness's own server code (no `K2VAL_SERVER_CHECKOUT`), the offered surface hashes checked as for any run, no pass rate compared with an earlier record. **No control trial,** so no run here is a gate-4 run of any tool; each non-pass is classified as in gate 4 (design/10, "Gates for promotion", 4). `bielik` (SpeakLeash) and `llama33` (Meta) are each a family new to the panel, so each counts toward the two-family bar.
+- **No separate shakedown.** The two configs' PPAM runs come first (below) and exercise the key, the spaces and the adapter path. The `qos` run, the smallest (64 trials), goes first and is read before the rest, so a harness or deployment problem shows after 64 trials, not 672.
+- **Settings as design/10 gives them:** `bielik` temperature 0.3, `llama33` temperature 0.6 and top_p 0.9, `max_tokens` 16000 for both, no served context stated (LLM Lab's listing gives none: a `length` finish short of `max_tokens` is a plain one, classified by hand from the rounds' token counts).
+
+### Inventory and trial counts
+
+The same 42 scenarios as "Inventory" above, in its five groups: the scenarios of the tools' gate-4 and smoke runs. PPAM's 18 come from phase A, and V2 is in no run, so it is left out, as there. K=8, both models in each run (one trial at a time per model, so at most two requests in flight).
+
+| Run id | Scenarios | K | Trials per model | Trials |
+|---|---|---|---|---|
+| `llmlab3-backfill-qos` | V3, V3i, V3n, V3o | 8 | 32 | 64 |
+| `llmlab3-backfill-sfr` | SR1, SR1i, SR1n, SR1o | 8 | 32 | 64 |
+| `llmlab3-backfill-files` | FA … CDp (13) | 8 | 104 | 208 |
+| `llmlab3-backfill-readiness` | RC … V7 (13) | 8 | 104 | 208 |
+| `llmlab3-backfill-stable` | ST1 … ST7 (8) | 8 | 64 | 128 |
+
+That is 336 trials per model, **672** in all.
+
+### When they run
+
+- **After phase A's PPAM runs of the same configs** (design/21, lane 3). A config's space is shared by all its runs, so no two runs that include the same config overlap, and the backfill cannot start for a model until its two PPAM runs have ended. The five runs go one after another. No change batch is validated before phase A is complete (design/23).
+- **Pace: not measured.** Two figures bound it. Gemma's backfill ran at about 1.4 min a trial (232 trials in about 5 h 20 min, above): about 8 h for a model's 336 trials. The PPAM re-run's leg checks took 22–31 s a trial (design/21): about 3 h. The two models side by side, a run takes as long as the slower, so the five runs take about 3 to 8 h altogether. The first PPAM runs of these configs give the pace before the backfill starts.
+- **`llama33` may not be served for long.** LLM Lab's listing gives the model a `shutdown_date` of 2026-12-21 (read 2026-12-17). If that means it is not served after that day (inferred, not confirmed with LLM Lab), its two PPAM runs (about 3 h, first in lane 3) and then its 336 backfill trials (3 to 8 h) have to be done by then. Two ways, for the operator to choose:
+  - **(A) As planned,** both models in each run after phase A. If the shutdown comes first, `llama33`'s runs stop where they are, and are continued (`K2VAL_RESUME=1`) only if the model is served again; otherwise its backfill stays partial, with the groups it finished.
+  - **(B) `llama33` first.** Its five groups go straight after its own PPAM runs, with `K2VAL_MODELS=llama33` and the run ids `llmlab3-backfill-<group>-llama33`; `bielik`'s follow when its PPAM runs end, as `llmlab3-backfill-<group>-bielik`. Same scenarios, K and commands, one model a run.
+
+  (B) is the safer if the shutdown is real. It costs ten runs instead of five, with the suffixed ids, and the two models' runs may then overlap, since each model has its own space.
+
+### Before starting
+
+- The spaces and the panel config's two configs: `benchmark/valfed/README.md`, "The LLM Lab trio's spaces", and its one-trial check (`smoke-llmlab3-1`).
+- `$VALFED_HOME/HOLD` does not exist, the study coordinator's limits allow the run, and the models are served: LLM Lab's listing still has both ids, and `llama33`'s `shutdown_date` has not passed.
+- LLM Lab's listing's `max_model_len` for the two, read again: if it gives a value, it goes in `k2val.toml.example` as `served_context` and is committed before the run (design/10, "The context limit").
+
+### Commands
+
+From a checkout at the runs' commit, with the panel config `make valfed-up` wrote there, one run after another (plan A; for plan B, `K2VAL_MODELS` is one model and the run id has its suffix):
+
+    SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
+      K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val K2VAL_MODELS=bielik,llama33 K2VAL_K=8 \
+      K2VAL_RID=llmlab3-backfill-qos K2VAL_SCENARIOS=V3,V3i,V3n,V3o
+    SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
+      K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val K2VAL_MODELS=bielik,llama33 K2VAL_K=8 \
+      K2VAL_RID=llmlab3-backfill-sfr K2VAL_SCENARIOS=SR1,SR1i,SR1n,SR1o
+    SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
+      K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val K2VAL_MODELS=bielik,llama33 K2VAL_K=8 \
+      K2VAL_RID=llmlab3-backfill-files K2VAL_SCENARIOS=FA,FAi,FAn,V1,LC,LCn,LCo,LCp,LCi,CD,CDn,CDo,CDp
+    SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
+      K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val K2VAL_MODELS=bielik,llama33 K2VAL_K=8 \
+      K2VAL_RID=llmlab3-backfill-readiness K2VAL_SCENARIOS=RC,RCn,RCo,RCp,RCi,V4,V5,RE,REn,REo,REp,V6,V7
+    SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
+      K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val K2VAL_MODELS=bielik,llama33 K2VAL_K=8 \
+      K2VAL_RID=llmlab3-backfill-stable K2VAL_SCENARIOS=ST1,ST2,ST3,ST4,ST4i,ST5,ST6,ST7
+
+A run that stops is continued with the same line plus `K2VAL_RESUME=1`; a trial lost to the endpoint (a 503, a refused connection) is an ADAPTER_ERROR and runs again on the resume. Each run writes its report to `research/k2val-<run id>.md`.
+
+### Reading the results
+
+Every non-pass is classified as in gate 4. Cases to look for first, besides those under "Reading the results" above:
+
+- `bielik`: a `length` finish short of 16000 (the server's context may be 32768, as the card's recipe is; its template adds a built-in system prompt of about 1000 tokens to every request, which the probe's prompt count showed); a tool call left in the content as `<tool_call>…</tool_call>`, which the adapter does not parse (a proposed deployment artefact, design/10, "Gemma, the seventh config").
+- `llama33`: a call left in the content as JSON text, the same; and a model that answers without calling.
+- Whether LLM Lab's listing still serves the model's id when a run starts, and its serving fingerprint in each trial.

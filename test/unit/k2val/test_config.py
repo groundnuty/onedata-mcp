@@ -134,6 +134,9 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
         "qwen4",
         "nanbeige",
         "inkling",
+        "bielik",
+        "llama33",
+        "deepseek41",
         "haiku-low",
         "haiku-medium",
         "haiku-high",
@@ -153,6 +156,9 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
         "k2val-qwen4",
         "k2val-nanbeige",
         "k2val-inkling",
+        "k2val-bielik",
+        "k2val-llama33",
+        "k2val-deepseek41",
         "k2val-haiku-low",
         "k2val-haiku-medium",
         "k2val-haiku-high",
@@ -271,10 +277,12 @@ def test_the_example_inkling_config_sends_temperature_only() -> None:
 
 def test_no_earlier_config_states_a_served_context() -> None:
     """Unset, a `length` finish is never read as the context's limit: the earlier configs keep
-    the reading they had."""
+    the reading they had, and so do the LLM Lab trio's, whose context LLM Lab's listing does not
+    give (max_model_len null, 2026-12-17)."""
     models = load_config(EXAMPLE).models
     stated = {name for name, m in models.items() if m.served_context is not None}
     assert stated == {"qwen4", "nanbeige", "inkling"}
+    assert all(models[name].served_context is None for name in ("bielik", "llama33", "deepseek41"))
 
 
 @pytest.mark.parametrize("value", [0, -1, "65536", 6.5e4, True])
@@ -328,6 +336,75 @@ def test_the_small_models_settings_reach_their_adapter(secret_files, name) -> No
     )
     assert (llm.max_tokens, llm.served_context) == (example.max_tokens, example.served_context)
     assert costs == []
+
+
+# --- the LLM Lab trio (design/10, "The LLM Lab trio") ---------------------------------------
+
+LLM_LAB = "https://llmlab.plgrid.pl/api/v1"
+# config -> (served id, space, temperature, top_p): each model's card or generation config
+TRIO = {
+    "bielik": ("speakleash/Bielik-11B-v3.2-Instruct", "k2val-bielik", 0.3, None),
+    "llama33": ("meta-llama/Llama-3.3-70B-Instruct", "k2val-llama33", 0.6, 0.9),
+    "deepseek41": ("deepseek-ai/DeepSeek-V4.1-Flash-1017", "k2val-deepseek41", 1.0, 1.0),
+}
+
+
+@pytest.mark.parametrize(("name", "expected"), sorted(TRIO.items()))
+def test_the_example_trio_configs_carry_each_models_sampling_on_llm_lab(name, expected) -> None:
+    """Same base URL and key file as the other LLM Lab configs; each with its own space, the
+    panel's 16000 `max_tokens`, no stated served context (LLM Lab's listing gives no
+    max_model_len for them) and nothing in extra_body."""
+    models = load_config(EXAMPLE).models
+    api_id, space, temperature, top_p = expected
+    conf, glm = models[name], models["glm"]
+    assert (conf.backend, conf.api_id, conf.space) == ("openai_compat", api_id, space)
+    assert (conf.base_url, conf.key_file) == (LLM_LAB, glm.key_file)
+    assert (conf.temperature, conf.top_p, conf.extra_body) == (temperature, top_p, {})
+    assert (conf.max_tokens, conf.served_context) == (16000, None)
+    assert not (conf.control or conf.is_anthropic or conf.is_claude_sdk or conf.is_cli)
+    assert not conf.thinking
+
+
+def test_the_new_deepseek_keeps_the_old_one_unchanged_beside_it() -> None:
+    """`deepseek` (V4-Flash-0731) stays for continuity; V4.1-Flash-1017's card says top_p 1.0."""
+    models = load_config(EXAMPLE).models
+    assert models["deepseek"].api_id == "deepseek-ai/DeepSeek-V4-Flash-0731"
+    assert (models["deepseek"].temperature, models["deepseek"].top_p) == (1.0, 0.95)
+    assert models["deepseek"].space == "k2val-deepseek"
+    assert models["deepseek41"].api_id != models["deepseek"].api_id
+    assert models["deepseek41"].space != models["deepseek"].space
+
+
+@pytest.mark.parametrize(("name", "expected"), sorted(TRIO.items()))
+def test_the_trios_settings_reach_their_adapter(secret_files, name, expected) -> None:
+    from benchmark.k2val.legs import make_api_adapter_factory
+    from benchmark.llm_adapters import OpenAICompatAdapter
+
+    api_id, space, temperature, top_p = expected
+    example = load_config(EXAMPLE).models[name]
+    raw = raw_config(secret_files)
+    raw["models"][name] = {
+        "backend": "openai_compat",
+        "api_id": example.api_id,
+        "space": example.space,
+        "base_url": example.base_url,
+        "key_file": str(secret_files["lk"]),
+        "max_tokens": example.max_tokens,
+        "sampling": {
+            "temperature": example.temperature,
+            **({"top_p": example.top_p} if example.top_p is not None else {}),
+        },
+    }
+    cfg = parse_config(raw)
+    costs: list[float] = []
+    adapter = make_api_adapter_factory(cfg, None)(cfg.models[name], costs.append)
+
+    assert isinstance(adapter, OpenAICompatAdapter)
+    llm = adapter.config
+    assert (llm.model_id, llm.api_base) == (api_id, LLM_LAB)
+    assert (llm.temperature, llm.top_p, llm.extra) == (temperature, top_p, {})
+    assert (llm.max_tokens, llm.served_context) == (16000, None)
+    assert costs == []  # an LLM Lab config: nothing is priced or put in the spend ledger
 
 
 @pytest.mark.parametrize("value", [0, 2, 9])
