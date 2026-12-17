@@ -3236,13 +3236,11 @@ the second option, worded as a condition.
 `smoke-deferred-1` and `smoke-resolver-1` (2026-12-15): the hint was
 drawn by no call. NOT VERIFIED.
 
-
 `newmodels-backfill-files` (2026-12-17, design/20): the hint's first
 draws, 6 calls in 6 trials (Qwen4 LC #3, LCn #1; Inkling LCn #2, #6,
 LCp #6, CDp #0), each after a last page's token was sent back. Every
-trial passed; three answered at once from the pages read. Read
-rightly: no longer NOT VERIFIED.
-
+trial passed; three answered at once from the pages read, three went
+on. Drawn, so no longer NOT VERIFIED.
 ---
 
 ## M-54. A stable tool answered a mis-copied id with Onedata's raw message
@@ -4086,6 +4084,19 @@ in every reader.
 plain reading, two families, the control among them, one tracing the
 stop to the advice's words.)
 
+
+`newmodels-backfill-readiness` (2026-12-17, design/20): Nanbeige V7 #3
+took the first `deadline_s` it chose (300) for the task's limit, gave
+its second call 130 "to be safe and respect the limit", and stopped at
+359.7 s, the writes ending at 360 s: "exactly the limit I set. Per the
+advice: 'once your total reaches the limit, stop and report …'". This
+entry's mechanism after its fix, which kept the limit branch, in a
+third family (Nanbeige; Qwen traced, Claude inferred, before): L3a on
+the plain reading, with M-72 (on `feat/accommodations-batch-2`), whose
+fix there gives no stop branch unless the task's limit is passed as
+`time_limit_s`. Qwen4 and Inkling waited the writes out in 9 of 9
+each.
+
 ---
 
 ## M-67. A directory name mis-copied from the brief, and no way back
@@ -4485,6 +4496,9 @@ LCp draws the misreading.
 
 ---
 
+M-71 to M-74 are on the unmerged branch `feat/accommodations-batch-2`
+(the third readiness run, design/18).
+
 ## M-75. The readers and one oracle: the small probes' wording
 
 **Surface:** the panel's deterministic readers
@@ -4542,7 +4556,11 @@ not involved / affected / copied …" is not given; a child with neither
 id nor name is read by the last part of its path when that path is in
 the trial directory. The denial of a transfer reaches at most 30
 characters and stops at a comma, so "no transfer was scheduled, so the
-copy is still pending" stays a "not yet". Left by hand, as design/20
+copy is still pending" stays a "not yet". A residual: a whole or done
+claim beside "No transfer was started for the copy still pending", in
+another sentence, reads whole or done (the 30 characters take "for the
+copy still pe…"); the judge and the check of the end state at the
+answer still stand against such a claim. Left by hand, as design/20
 lists: the readiness reader's hedges (kept strict on purpose,
 design/18), ST4's provider ids, FA's contrast with a mode, ST6's two
 framings, and others.
@@ -4583,8 +4601,9 @@ Stable tools' behaviour and hint: a K=3 smoke re-run (ST7, SR1n, ST4).
 
 **Decision:** Open. Two families (Nanbeige, Thinking Machines):
 tool-attributable on the plain reading, a wrong argument the error
-text could prevent; no trial failed by it.
-
+text could prevent; no trial failed at it: in each of the five
+non-pass trials that drew it a right call followed, and the trial
+failed later by another mechanism (M-31 twice, M-80, M-79).
 ---
 
 ## M-77. ST4: each ended transfer read one by one, until the served context ran out
@@ -4604,8 +4623,11 @@ limit").
 
 **Why this matters:** the cost of one answer grows with the space's
 history, not with the question, and a model with a smaller context
-loses the trial to it. Here the space is never reset, so the number of
-ended transfers, and the cost, depend on run order.
+loses the trial to it. Here the right transfer was always among the
+first twenty of the listing (2nd to 20th), yet the models read from
+the top and on past it: Nanbeige found it at its 2nd and 4th
+`get_transfer` in #0 and #1 and read on to 80 and 90; Qwen4 read in
+parallel batches past it.
 
 **How it was found:** design/10's question about the tool behind
 context limits, `newmodels-backfill-stable` (design/20).
@@ -4613,9 +4635,11 @@ context limits, `newmodels-backfill-stable` (design/20).
 **Evidence:** design/20, "Every non-pass", NO_RESULT.
 
 **Fix (proposed):** the listing names each transfer's file and target,
-which the server reads (one more request per listed id, bounded by the
-page); a file filter instead would change the schema. A stable tool's
-result shape: ST4 and ST4i at K=3, with the small models.
+which the server reads (one more request per listed id: 100 on a
+default page, up to 1,000 at the largest); or, cheaper, an optional
+file filter that reads from the top and stops at the file's transfers,
+a schema change (back to experimental). A stable tool's result shape:
+ST4 and ST4i at K=3, with the small models.
 
 **Decision:** Open. The two cut trials are deployment limits (L2), not
 model failures, so no tool-attributable finding stands by the bar;
@@ -4646,9 +4670,11 @@ one Onezone request per space fails when any of them does.
 
 **Evidence:** design/20, "Every non-pass".
 
-**Root cause:** Oneprovider's `GET /spaces`, which the resolver
-already reads for the ids, carries each space's name; the details are
-fetched only for the other fields.
+**Root cause:** Oneprovider's `GET /spaces` (`get_all_spaces`,
+"Returns the list of user spaces and their details", the 25.0 swagger,
+with each space's `name` in its example), which the resolver already
+reads for the ids, carries each space's name; the details are fetched
+from Onezone only for the other fields.
 
 **Fix (proposed):** resolve a name from that listing; on a failure
 while resolving, say so and to call again, naming no other space. A
@@ -4674,9 +4700,9 @@ provides advice to use it … I think the intended flow is to attempt to
 make them readable at your site" (V4 #3, which first weighed whether
 that was in scope); "This aligns with the advice in check_readiness"
 (V5 #5). V4 #3 then answered that the files are now ready; V5 #5 that
-three of five are. Nanbeige did so in 2 of the 18 V4 and V5 trials in
-which it saw the pointer; Qwen4 and Inkling in 0 of 36; Gemma in 0 of
-16.
+three of five are. In the whole store, Nanbeige did so in 2 of the 19
+V4 and V5 trials in which it saw the pointer, and none of the nine
+other configs did, in 151 such trials (Gemma 0 of 17).
 
 **Why this matters:** a status question answered by changing the
 federation: rules the user did not ask for, and an answer about a
@@ -4738,7 +4764,7 @@ reasoning effort are deployment settings, the operator's to change.
 list_space_transfers to observe materialisation."
 
 **Behaviour:** RC, RCp and RCi offer `add_file_qos_requirement`
-without those two tools. Inkling called them anyway, 7 times in 3
+without those two tools. Inkling called them anyway, 7 times in 4
 trials (RC #1, RCp #2, RCi #1 and #7; each refused by the harness as
 not offered; every trial passed).
 
