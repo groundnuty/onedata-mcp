@@ -143,6 +143,22 @@ design/21), are added by the same steps, with these differences:
 - the warning above holds for the three spaces: never `valfed-up` or `valfed-reset` from a
   checkout whose layout lacks them.
 
+### The LLM Lab trio's spaces (2026-12-17)
+
+`omcp-bielik`, `omcp-llama33` and `omcp-deepseek41`, for the configs `bielik`, `llama33` and
+`deepseek41` (design/10, "The LLM Lab trio"; design/20, design/21), are added by the same steps,
+with these differences:
+
+- step 3: the same `VALFED_KEY_DIR` as for the other LLM Lab configs (their `key_file` is
+  `<key dir>/lk`); `VALFED_LOOPBACK_KEY_DIR` and the scan lists play no part. The tokens' check
+  reads `sees all 18 spaces`, and the panel config holds `[models.bielik]`, `[models.llama33]`
+  and `[models.deepseek41]`, each with its own space;
+- step 4: `grep -c` each of the three names in `facts.json`, and one trial per model in its new
+  space: `K2VAL_MODELS=bielik,llama33,deepseek41 K2VAL_K=1 K2VAL_SCENARIOS=V4
+  K2VAL_RID=smoke-llmlab3-1`. It counts against LLM Lab's one key like every LLM Lab run;
+- the warning above holds for the three spaces: never `valfed-up` or `valfed-reset` from a
+  checkout whose layout lacks them.
+
 ## Rebuilding the federation
 
 A provider's key cannot change in a federation that is up. The key is the provider's service,

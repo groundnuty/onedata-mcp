@@ -26,7 +26,10 @@ Every model available now runs PPAM's 18 scenarios at K=8, as in PPAM, against t
 - the newest versions of PPAM's families and settings (Sonnet 5.5 with no effort set, as PPAM's Claude leg ran;
   GLM 5.3; DeepSeek V4-Flash), and PPAM's models that are still served (Gemma 4 31B, Qwen3.6);
 - the configurations added since (Haiku and Sonnet at low effort, Qwen3-Coder, Gemini on the Antigravity CLI);
-- the new probes, including two very small models (Qwen4, Nanbeige 4.3 3B, Inkling 2 Mini; design/20).
+- the new probes, including two very small models (Qwen4, Nanbeige 4.3 3B, Inkling 2 Mini; design/20);
+- three more on LLM Lab (Bielik 11B v3.2, Llama 3.3 70B, DeepSeek V4.1-Flash-1017; design/10, "The LLM Lab trio"), in
+  the third lane of design/21's queue. The first two also get a backfill of the panel's own scenarios as their phase-B
+  baseline (design/20).
 
 The same runs against the server at a fixed current commit (`c5a47c4`, the same for every model) give a second point
 on the server axis. The snapshot is complete when every available model has both runs classified.

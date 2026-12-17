@@ -1,6 +1,6 @@
 # Tool maturity: how a tool goes from experimental to stable
 
-Status: agreed 2026-11-20; tightened the same day after the external reviews of the first promotion package (Codex and Gemini both found ways a tool could pass without the evidence intended). Amended 2026-12-15 by the operator: a trial whose two readings give the same label and the same outcome is decided, the difference recorded ("How a trial is scored"). Extended the same day (the polish round): so is a trial whose two readings are sets of names only, differ, and each fail the answer, which decides a FAIL and never a PASS. Amended 2026-12-16 by the operator: Gemma 4 31B joins the standing panel as a probe of a fourth family ("The standing panel"). Amended 2026-12-17 by the operator: three small models join it as probes, Qwen4-35B-A3B, Nanbeige4.3-3B and Inkling-2-Mini ("The small-model probes"), and a trial that the served context ends is a deployment limit, not a model failure ("The context limit", fixed before any of their results). The same day, three configs for the PPAM re-run, Sonnet 5.5 at low and at its default effort and Gemini 4 Hydrogen through agy ("The PPAM re-run's legs").
+Status: agreed 2026-11-20; tightened the same day after the external reviews of the first promotion package (Codex and Gemini both found ways a tool could pass without the evidence intended). Amended 2026-12-15 by the operator: a trial whose two readings give the same label and the same outcome is decided, the difference recorded ("How a trial is scored"). Extended the same day (the polish round): so is a trial whose two readings are sets of names only, differ, and each fail the answer, which decides a FAIL and never a PASS. Amended 2026-12-16 by the operator: Gemma 4 31B joins the standing panel as a probe of a fourth family ("The standing panel"). Amended 2026-12-17 by the operator: three small models join it as probes, Qwen4-35B-A3B, Nanbeige4.3-3B and Inkling-2-Mini ("The small-model probes"), and a trial that the served context ends is a deployment limit, not a model failure ("The context limit", fixed before any of their results). The same day, three configs for the PPAM re-run, Sonnet 5.5 at low and at its default effort and Gemini 4 Hydrogen through agy ("The PPAM re-run's legs"). The same day, three LLM Lab models join the panel as probes, Bielik-11B-v3.2-Instruct, Llama-3.3-70B-Instruct and DeepSeek-V4.1-Flash-1017 ("The LLM Lab trio"), two of them from families new to it.
 
 Every tool the server registers has a maturity tier, recorded in [`onedata_mcp/tool_maturity.py`](../onedata_mcp/tool_maturity.py). Operators can expose only stable tools (`ONEDATA_MCP_MATURITY=stable`). The tier is model-invisible: it never appears in a tool's description.
 
@@ -79,19 +79,24 @@ Bug fixes that leave both the surface and the behaviour unchanged need only gate
 
 The panel is defined by role, so that it survives model churn. The current instance is configured in the benchmark harness. Models are chosen for the failures they expose, not for their scores.
 
-- **Probes:** at least three open-weight model families of modest capability. Models from the same vendor lineage are **one** family: Qwen3.6-35B-A3B and Qwen3-Coder-30B-A3B count as one (Qwen), so today's probes span six, GLM, Qwen, DeepSeek, Google, Nanbeige and Thinking Machines (operator's decisions, 2026-11-23 and 2026-12-16; the last two families as derived on 2026-12-17 from the models' cards, for the operator to confirm). Today:
+- **Probes:** at least three open-weight model families of modest capability. Models from the same vendor lineage are **one** family: Qwen3.6-35B-A3B and Qwen3-Coder-30B-A3B count as one (Qwen), so today's probes span eight, GLM, Qwen, DeepSeek, Google, Nanbeige, Thinking Machines, SpeakLeash and Meta (operator's decisions, 2026-11-23, 2026-12-16 and 2026-12-17, the last for SpeakLeash and Meta; Nanbeige and Thinking Machines as derived on 2026-12-17 from the models' cards, for the operator to confirm). Today:
   - Qwen3-Coder-30B-A3B, a literal reader of descriptions and argument types;
   - GLM-5.3-Flash;
   - Qwen3.6-35B-A3B;
   - DeepSeek-V4-Flash, which reads "incomplete" as "absent" and claims "done" early;
   - Gemma 4 31B (Google), added 2026-12-16 (config `gemma`, space `omcp-gemma`): the PPAM benchmark's Gemma, 144 of 144 trials in that benchmark's cleaned K=8 headline (`research/k8-headline-2026-05-03.md`). Google is a vendor family new to the panel, so Gemma counts as a family of its own toward the two-family bar for a tool-attributable finding;
-  - the small-model probes, added 2026-12-17 ("The small-model probes" below): Qwen4-35B-A3B (config `qwen4`; Qwen, no new family), Nanbeige4.3-3B (`nanbeige`; Nanbeige, a new family) and Inkling-2-Mini (`inkling`; Thinking Machines Lab, a new family).
+  - the small-model probes, added 2026-12-17 ("The small-model probes" below): Qwen4-35B-A3B (config `qwen4`; Qwen, no new family), Nanbeige4.3-3B (`nanbeige`; Nanbeige, a new family) and Inkling-2-Mini (`inkling`; Thinking Machines Lab, a new family);
+  - the LLM Lab trio, added 2026-12-17 ("The LLM Lab trio" below): Bielik-11B-v3.2-Instruct (config `bielik`; SpeakLeash, a new family), Llama-3.3-70B-Instruct (`llama33`; Meta, a new family) and DeepSeek-V4.1-Flash-1017 (`deepseek41`; DeepSeek, no new family: the existing `deepseek` config, V4-Flash-0731, stays as it is).
 - **A small commercial model at low effort:** Claude Haiku at effort low.
 - **A capable control:** Claude Sonnet at medium effort. A scenario it fails is suspect: fix the scenario, oracle or tool before reading the probes.
 
 The Claude configs run on the operator's subscription through `claude-agent-sdk` (backend `claude_sdk`), so the standing panel needs no Anthropic API key.
 - **The judge**, the second reader of every final answer, is Claude Sonnet 5.5 at medium effort on the same subscription, with no tools and a fixed rubric per scenario (design/08, "Reading the answer"; `[judge]` in the panel's config).
-- **Smoke pair**, for re-validation after wording changes: Qwen3-Coder plus Haiku at effort low.
+- **Smoke pair**, for re-validation after wording changes: Qwen3-Coder plus Haiku at effort low, until 2026-12-21.
+  - **From 2026-12-21 (operator, 2026-12-17):** LLM Lab retires Qwen3-Coder that day, and it is an older model the
+    operator does not want kept on. The smoke set becomes Haiku at effort low plus the two newer, much smaller
+    models, Nanbeige 4.3 3B and Inkling 2 Mini (two families), while their lease runs; when it does not, Bielik 11B
+    (LLM Lab) takes their place. Runs before that date keep their recorded pair.
 
 Prompts are neutral: they name no tool and give no workflow advice. Each model config gets its own space, so trials cannot interfere.
 
@@ -143,6 +148,37 @@ The operator added three configs for the re-run of PPAM's 18 scenarios (design/2
 - **No new family.** By the rule above (one vendor lineage, one family), Sonnet is Claude like Haiku, and Gemini 4 Hydrogen is Google like Gemma, though a commercial model behind a CLI agent where Gemma is open weights on vLLM.
 - **No change to the panel's roles.** Haiku at effort low stays the small commercial model and Sonnet at medium effort the control; these legs serve the re-run. Whether any of them joins later gate runs is the operator's decision.
 - **The agy leg is a CLI leg** (design/08, "CLI legs"): jailed, and run only with a clean, current scan. Its trace's MCP half is the server's own record of the calls, as for the Claude configs.
+
+### The LLM Lab trio (2026-12-17)
+
+The operator added three LLM Lab models as configs 14 to 16, for the evaluation design (design/23): phase A runs every newly available model on PPAM's 18 scenarios against the snapshot server and the pinned current one (design/21), and phase B iterates the server's design with the newer models, each of which needs a phase-A baseline (design/20 plans it for two of them). The operator had checked that each returns structured `tool_calls` on LLM Lab. They use the same base URL and key file as the other LLM Lab configs, and each has its own space (design/08, "Models"). Sources: each model's card and files on Hugging Face, accessed 2026-12-17, as cited.
+
+| Config, space | Model | Maker and family | Sampling sent, and its source | `max_tokens`; served context |
+|---|---|---|---|---|
+| `bielik`, `omcp-bielik` | `speakleash/Bielik-11B-v3.2-Instruct` | SpeakLeash and ACC Cyfronet AGH (the card's "Developed by"): **SpeakLeash**, new to the panel | temperature 0.3 only. The card's metadata gives it (`inference.parameters.temperature`, read through the Hugging Face API's `cardData`), and so does the `generation_config.json` of SpeakLeash's FP8-Dynamic and NVFP4 repositories of the model. The card's text gives no top_p or other sampling. The original repository is gated: its own `generation_config.json` was not read | 16000; not stated |
+| `llama33`, `omcp-llama33` | `meta-llama/Llama-3.3-70B-Instruct` | Meta: **Meta**, new to the panel | temperature 0.6, top_p 0.9, pinned. The card gives no sampling; these are the model's `generation_config.json`, which a vLLM server applies by default. Read in an ungated copy of the repository (`unsloth/Llama-3.3-70B-Instruct`), and stated for Meta's repository by Together AI's parameter reference ("Llama 3.3 70B Instruct lists temperature: 0.6 and top_p: 0.9"). The gated original was not read | 16000; not stated (the card: 128k) |
+| `deepseek41`, `omcp-deepseek41` | `deepseek-ai/DeepSeek-V4.1-Flash-1017` | DeepSeek-AI: **DeepSeek**, already a panel family (`deepseek`) | temperature 1.0, top_p 1.0: the card's "Recommended sampling parameters" | 16000; not stated (the card: a 1M-token window) |
+
+- **Families**, as the operator named them. `bielik` and `llama33` each add a family toward the two-family bar for a tool-attributable finding; `deepseek41` does not, being DeepSeek like `deepseek`. The existing `deepseek` config (V4-Flash-0731) stays as it is, for continuity; it sends top_p 0.95 where V4.1-Flash-1017's card says 1.0, so the two differ in the model and in top_p.
+- **Served context: not stated, for all three.** LLM Lab's model listing gives `max_model_len` and `metadata.limit` as null for them (read 2026-12-17; it gives `max_model_len` 262144 for one other model, so the field is filled when LLM Lab has a value). Nothing else says what it serves: the cards' figures are the models' own (Llama 3.3's 128k, DeepSeek's 1M, and the 32768 of Bielik's vLLM recipe). So `served_context` is unset in the three configs, and a `length` finish below `max_tokens` is never read as the context's limit ("The context limit"): it stays a plain `length`, classified by hand from each round's token counts. If LLM Lab states a context before a run, it goes in the example, committed before the run.
+- **`max_tokens` 16000 for all three**, the panel's default, since neither the cards nor a known context argue otherwise, except as follows.
+  - `bielik`: its reasoning is off by default (`reasoning_effort` "none", and nothing is sent to change it), and the card's examples use 64 and 4096. Its vLLM recipe serves 32768 tokens; what LLM Lab serves is not known. If it is 32768, a prompt over 16768 tokens would have its output cut short of 16000 by the server, a `length` finish that the record would show.
+  - `llama33`: not a reasoning model; the card's context is 128k.
+  - `deepseek41`: **the card recommends `max_tokens` of at least 256K** (with a 1M-token window), which this config does not follow. It keeps 16000 so that the version is the one difference from `deepseek`, whose trials run at 16000; and a figure above what LLM Lab serves would be refused by the server for every request (read as a context limit, "The context limit"), with no stated context to check it against. This is the operator's to decide: one value, `max_tokens`, in the example.
+- **Thinking: off, as each model comes.** Nothing is sent to switch it. Bielik's template defaults to no reasoning; Llama 3.3 does not reason; DeepSeek's is left at the server's default, as for `deepseek`, and the probe's response carried none.
+- **The listing's other flags.** The listing gives Bielik v3.2 `tool_call: false` (v3.0's is true) and `reasoning: false` for all three. The probe below got a structured call from v3.2, so that flag does not match what the endpoint did. The listing also has `deepseek-ai/DeepSeek-V4.1-Flash-1214`, with `owned_by` `none` and `tool_call: false`: newer by its name than 1017, and not used here, the operator having named 1017 the newest on LLM Lab.
+- **Llama 3.3's shutdown.** The listing gives `meta-llama/Llama-3.3-70B-Instruct` a `shutdown_date` of 2026-12-21 (read 2026-12-17), as it does the models of `qwen36` and `qwencoder`. If that means the model is not served after that day (inferred, not confirmed with LLM Lab), `llama33`'s runs must be done before it: design/21's queue puts it first in its lane, and design/20 says what that does to its backfill.
+- **The probe (2026-12-17), one tool-call request per config,** through the harness's own adapter: the panel's factory, from the committed example config, so each request carried the config's model id, sampling and `max_tokens`. The tool was a local stub, `get_current_temperature(city)`, never the Onedata server; one request each, with the adapter's and the SDK's retries off. Prompt: "What is the temperature in Krakow right now?"
+
+  | Config | finish_reason | Tool call | Prompt / completion tokens | Content beside the call | Serving fingerprint |
+  |---|---|---|---|---|---|
+  | `bielik` | `tool_calls` | structured: `get_current_temperature(city="Krakow")` | 1451 / 27 | none | `vllm-0.32.0-6bb2ae69` |
+  | `llama33` | `tool_calls` | structured, the same | 217 / 26 | none | none returned |
+  | `deepseek41` | `tool_calls` | structured, the same | 330 / 49 | 26 characters | `vllm-0.29.1rc1.dev59+g79f0be21f-tp8-da5b1830` |
+
+  Each took 1.3 to 1.7 s, and none left a call in text or carried reasoning. Bielik's prompt was 1451 tokens against 217 and 330 for the same request to the others: its template's built-in system prompt, which the card puts at about 1000 tokens. The probe checks the path; it says nothing of a model's scores.
+- **No like-for-like comparison with earlier runs.** As for Gemma and the small models, their runs start at a later commit than the earlier runs, so their results are evidence on the code as it is then.
+- **Concurrency.** Each is one config like the others, with its own space: no two runs that include the same config may run at once. They share LLM Lab's one key with the other LLM Lab configs.
 
 ### The context limit (2026-12-17, before any result)
 

@@ -211,6 +211,62 @@ served_context = 262144
 [models.inkling.sampling]
 temperature = 1.0
 
+# ---- The LLM Lab trio (design/10, "The LLM Lab trio"; added 2026-12-17) -----------------------
+#
+# Three more models on LLM Lab, with the same base URL and key file as the other LLM Lab configs.
+# None states a served_context: LLM Lab's model listing gives max_model_len null for all three
+# (read 2026-12-17), and nothing else says what it serves. Unset, a `length` finish below
+# max_tokens is never read as the context's limit; it stays a plain `length`, classified by hand.
+# max_tokens is the panel's 16000 for all three (design/10 says why for each).
+
+# Bielik-11B-v3.2-Instruct (SpeakLeash and ACC Cyfronet AGH). Sampling: temperature 0.3 only. The
+# card's metadata gives it (`inference: parameters: temperature: 0.3`, the Hugging Face API's
+# cardData of speakleash/Bielik-11B-v3.2-Instruct, accessed 2026-12-17), and so does the
+# generation_config.json of SpeakLeash's -FP8-Dynamic and -NVFP4 repositories of the model; the
+# card's text gives no top_p or other sampling. The original repository is gated, and its own
+# generation_config.json was not read. Thinking: off, the template's default (reasoning_effort
+# "none", the card's "Reasoning"); nothing is sent to change it.
+[models.bielik]
+backend = "openai_compat"
+api_id = "speakleash/Bielik-11B-v3.2-Instruct"
+space = "k2val-bielik"
+base_url = "https://llmlab.plgrid.pl/api/v1"
+key_file = "<key dir>/lk"
+[models.bielik.sampling]
+temperature = 0.3
+
+# Llama-3.3-70B-Instruct (Meta). The card gives no sampling settings. Sampling: temperature 0.6
+# and top_p 0.9, the model's generation_config.json (which a vLLM server applies by default),
+# pinned so that LLM Lab's server settings cannot change them. Read in an ungated copy of the
+# repository (unsloth/Llama-3.3-70B-Instruct, accessed 2026-12-17), and stated for Meta's own
+# repository by Together AI's parameter reference ("Llama 3.3 70B Instruct lists temperature: 0.6
+# and top_p: 0.9", docs.together.ai/docs/inference/chat/parameters, accessed 2026-12-17); the
+# gated Meta repository's file was not read. The card gives a 128k context.
+[models.llama33]
+backend = "openai_compat"
+api_id = "meta-llama/Llama-3.3-70B-Instruct"
+space = "k2val-llama33"
+base_url = "https://llmlab.plgrid.pl/api/v1"
+key_file = "<key dir>/lk"
+[models.llama33.sampling]
+temperature = 0.6
+top_p = 0.9
+
+# DeepSeek-V4.1-Flash-1017 (DeepSeek-AI), the newest DeepSeek served to this grant. The existing
+# `deepseek` config (V4-Flash-0731) stays as it is. Sampling: the card's "Recommended sampling
+# parameters", temperature 1.0 and top_p 1.0 (huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017,
+# accessed 2026-12-17); `deepseek`'s top_p is 0.95. The card also gives a 1M-token context window
+# and recommends max_tokens of at least 256K, which this config does not follow (design/10).
+[models.deepseek41]
+backend = "openai_compat"
+api_id = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+space = "k2val-deepseek41"
+base_url = "https://llmlab.plgrid.pl/api/v1"
+key_file = "<key dir>/lk"
+[models.deepseek41.sampling]
+temperature = 1.0
+top_p = 1.0
+
 # The Haiku effort sweep: the same model at three efforts.
 [models.haiku-low]
 backend = "claude_sdk"
