@@ -32,6 +32,7 @@ from __future__ import annotations
 import asyncio
 import bisect
 import functools
+import itertools
 import logging
 import math
 import os
@@ -144,6 +145,18 @@ EARLIER_UNCOUNTED = (
 )
 # The configuration-unavailable answer resolved no file, so its time is counted toward nothing.
 NOT_COUNTED = "No file was resolved, so this call's time is not counted toward your time_limit_s."
+# A call that ran out of its deadline_s waiting for another call on the same files (`_take_counts`):
+# it did nothing, and its time is counted toward nothing.
+BUSY = (
+    "another call for these files is still running, and this call's deadline_s ran out while it "
+    "waited for that call to end, so it checked and placed nothing."
+)
+BUSY_NOT_COUNTED = "This call's time is not counted toward your time_limit_s."
+# A call for which the server had no room left to count (MAX_CLOCK_FILES, every count in use).
+FULL_NOT_COUNTED = (
+    "This call's time is not counted toward your time_limit_s: the server already counts the "
+    "time of as many files as it keeps."
+)
 
 # The fixed expression form is the tag that marks this tool's placement rules.
 HOLD_EXPRESSION = "providerId={provider_id} & anyStorage"
@@ -282,72 +295,78 @@ def max_wait_s() -> float:
 # (two counts it touches become one), so a call narrowed to the files not yet ready, or widened,
 # keeps the task's count; a call whose files share none with any count starts one. Every call
 # that resolves a file is counted, with or without `time_limit_s`; only a call given
-# `time_limit_s` is bounded by it. The total is the time of the calls, measured from each call's
-# start to its end, overlapping calls counted once (the panel's REn reads a wait the same way),
-# never the time between calls. A count ends at a ready answer, after CLOCK_IDLE_S with no call
-# for its files, and when the server restarts (it lives in this process only).
+# `time_limit_s` is bounded by it. The total is the time of the calls, overlapping calls counted
+# once (the panel's REn reads a wait the same way), never the time between calls.
+#
+# Calls on the same count are serialized (after the external review of design/22 and its
+# verification: a count that changed under a running call let it pass the limit, and each patch
+# opened another case). A call takes the lock of every count its files touch, all at once or
+# none, before it reads the time and places anything, and holds them until it records its
+# interval; it waits for them within its own budget (`_take_counts`). So no count changes under a
+# running call, the time left is read once, and a count's intervals are disjoint: its total is
+# their sum, exactly. Counts are joined only under their locks. A count ends at a ready answer
+# about all its files with no call waiting for it, after CLOCK_IDLE_S with no call, and when the
+# server restarts (it lives in this process only).
 
 CLOCK_IDLE_S = 900.0  # a count with no call for this long is forgotten
-MAX_CLOCK_FILES = 100_000  # file ids kept in all counts; the counts used least recently go first
-MAX_COUNT_FILES = MAX_FILES  # file ids one count keeps: one call's extent at most (the review)
+MAX_CLOCK_FILES = 100_000  # file ids kept in all counts; idle counts go first, oldest first
+MAX_INTERVALS = 512  # intervals one count keeps; beyond, its two oldest become their hull
+LOCK_POLL_S = 0.5  # how often a call waiting for a count's lock looks again
 SPENT_BELOW_S = 1.0  # less than this left of a time limit is a limit spent (deadline_s >= 1)
-# A call registers on its count only once it has resolved its extent, which it does within its
-# budget (at most the cap); so an interval that ended this long before every running call began,
-# and before now, can overlap no call's interval, running or to come: it is folded into one
-# number (the review: the intervals of a count no call leaves idle for 15 minutes grew without
-# bound). Folded time adds up, so an overlap between calls folded apart is counted twice: the
-# safe side, a limit reached sooner.
-FOLD_AFTER_S = MAX_WAIT_CAP_S + ENSURE_GRACE_S
+
+_clock_ids = itertools.count(1)  # the order counts' locks are taken in
 
 
 @dataclass(eq=False)
 class _Clock:
-    """One task's count: when its first call began, the time its calls took (as disjoint
-    intervals of the monotonic clock), the calls still running, and how many calls it has."""
+    """One task's count: when its first call began, the intervals its calls took (disjoint,
+    in order: its calls are serialized), how many calls it has, and its lock."""
 
     started: float
+    id: int = field(default_factory=lambda: next(_clock_ids))
     files: set[str] = field(default_factory=set)
     done: list[tuple[float, float]] = field(default_factory=list)  # sorted, disjoint
-    running: dict[int, float] = field(default_factory=dict)  # a call's token -> its start
     calls: int = 0
     last: float = 0.0  # when a call last began or ended
-    folded: float = 0.0  # the time of intervals folded into one number (FOLD_AFTER_S)
-    # the count this one was joined into (`_clock_for`): a call that began on this one ends on
-    # that one, so its time and its end are never kept on a count no longer in use
-    merged_into: _Clock | None = None
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    waiting: int = 0  # calls waiting for the lock
 
-    def live(self) -> _Clock:
-        """The count in use now: this one, or the one it was joined into."""
-        clock = self
-        while clock.merged_into is not None:
-            clock = clock.merged_into
-        return clock
+    def total(self) -> float:
+        return sum(end - start for start, end in self.done)
+
+    def end(self) -> float:
+        """When the last recorded interval ended (a new one starts no earlier)."""
+        return self.done[-1][1] if self.done else -math.inf
 
     def add(self, start: float, end: float) -> None:
-        self.done = _union([*self.done, (start, max(start, end))])
-        self.fold(end)
+        """Record a call's interval: from when it began, or when the last one ended if later
+        (its own wait for the lock overlapped that one, which is counted once), to its end."""
+        start = max(start, self.end())
+        self.done.append((start, max(start, end)))
+        self._bound()
 
-    def fold(self, now: float) -> None:
-        """Fold the intervals no running or later call can overlap (FOLD_AFTER_S)."""
-        until = min([*self.running.values(), now]) - FOLD_AFTER_S
-        old = [(a, b) for a, b in self.done if b <= until]
-        if old:
-            self.folded += sum(b - a for a, b in old)
-            self.done = [(a, b) for a, b in self.done if b > until]
+    def join(self, other: _Clock) -> None:
+        """Take another count's calls, intervals (their union, exact: two counts may have run at
+        the same time before a call joined them) and files."""
+        self.done = _union([*self.done, *other.done])
+        self.calls += other.calls
+        self.last = max(self.last, other.last)
+        self.started = min(self.started, other.started)
+        self.files |= other.files
+        self._bound()
 
-    def waited(self, now: float) -> float:
-        """The time the calls took, overlapping ones once; a running call counts to `now`."""
-        spans = [*self.done, *((s, max(s, now)) for s in self.running.values())]
-        return self.folded + sum(end - start for start, end in _union(spans))
+    def _bound(self) -> None:
+        """At most MAX_INTERVALS intervals: beyond, the two oldest become their hull, which
+        counts the gap between them too: an over-count, the safe side (a limit reached sooner)."""
+        while len(self.done) > MAX_INTERVALS:
+            (a, _), (_, d) = self.done[0], self.done[1]
+            self.done[:2] = [(a, d)]
 
-    def waited_before(self, t: float) -> float:
-        """The time the calls had taken by `t`: every interval cut off at `t`."""
-        spans = [(a, min(b, t)) for a, b in self.done if a < t]
-        spans += [(s, t) for s in self.running.values() if s < t]
-        return self.folded + sum(end - start for start, end in _union(spans))
+    def busy(self) -> bool:
+        return self.lock.locked() or self.waiting > 0
 
     def idle(self, now: float) -> bool:
-        return not self.running and now - self.last > CLOCK_IDLE_S
+        return not self.busy() and now - self.last > CLOCK_IDLE_S
 
 
 def _union(spans: Iterable[tuple[float, float]]) -> list[tuple[float, float]]:
@@ -372,94 +391,99 @@ def _drop_clock(clock: _Clock) -> None:
             del _clock_of[file_id]
 
 
-def _clock_for(
-    file_ids: set[str], start: float, token: int, now: float
-) -> tuple[_Clock, bool, float]:
-    """The count of a call whose extent resolved `file_ids`, with the call registered as running
-    since `start`; True when the call started it; and the time the count had counted at `start`,
-    before this call (the external review of design/22, BLOCKING 1: "already spent" is decided
-    from it, never from this call's own time). Idle counts are forgotten first; counts that
-    share a file with the call become one (the earliest start, both counts' calls and times)."""
-    for clock in [c for c in _clocks if c.idle(now)]:
-        _drop_clock(clock)
-    touched: list[_Clock] = []
-    for file_id in file_ids:
-        clock = _clock_of.get(file_id)
-        if clock is not None and clock not in touched:
-            touched.append(clock)
-    created = not touched
-    if created:
-        clock = _Clock(started=start)
-        _clocks.append(clock)
-    else:
-        touched.sort(key=lambda c: c.started)
-        clock, others = touched[0], touched[1:]
-        for other in others:
-            clock.done = _union([*clock.done, *other.done])
-            clock.folded += other.folded
-            clock.running.update(other.running)
-            clock.calls += other.calls
-            clock.last = max(clock.last, other.last)
-            _drop_clock(other)
-            clock.files |= other.files
-            for file_id in other.files:
-                _clock_of[file_id] = clock
-            other.merged_into = clock  # its running calls end on this one
-    clock.files |= file_ids
-    for file_id in file_ids:  # only the files new to it: the others are mapped already
-        _clock_of[file_id] = clock
-    prior = clock.waited_before(start)
-    clock.running[token] = start
-    clock.calls += 1
-    clock.last = now
-    if len(clock.files) > MAX_COUNT_FILES:
-        _keep_only(clock, file_ids)
-    _bound(clock, file_ids)
-    return clock, created, prior
+def _room_for(n: int, now: float) -> bool:
+    """Whether `n` more file ids fit under MAX_CLOCK_FILES, once idle counts (no call for
+    CLOCK_IDLE_S, none holding or waiting) are forgotten, oldest first. No other count is ever
+    dropped or trimmed to make room: a task between its calls keeps its count, and a call with no
+    room is not counted, and says so."""
+    while len(_clock_of) + n > MAX_CLOCK_FILES:
+        idle = [c for c in _clocks if c.idle(now)]
+        if not idle:
+            return False
+        _drop_clock(min(idle, key=lambda c: c.last))
+    return True
 
 
-def _keep_only(clock: _Clock, file_ids: set[str]) -> None:
-    """The count keeps only these files (the latest call's): the others are forgotten by it, so
-    a later call on them alone starts a count of its own (the price of bounded memory)."""
-    for file_id in clock.files - file_ids:
-        if _clock_of.get(file_id) is clock:
-            del _clock_of[file_id]
-    clock.files = set(file_ids)
+@dataclass
+class _Taken:
+    """What `_take_counts` gives a call: its count (held), or why it has none."""
+
+    clock: _Clock | None = None
+    created: bool = False
+    busy: bool = False  # its deadline passed while another call held the count
+    full: bool = False  # no room for a new count (MAX_CLOCK_FILES): this call is not counted
 
 
-def _bound(current: _Clock | None = None, keep: set[str] | None = None) -> None:
-    """All counts together keep at most MAX_CLOCK_FILES file ids: the counts used least recently
-    go first, never one with a call running; if that is not enough, the current count keeps only
-    the current call's files (`keep`). Only running counts can then pass it, each within
-    MAX_COUNT_FILES."""
-    while len(_clock_of) > MAX_CLOCK_FILES:
-        idle = [c for c in _clocks if not c.running and c is not current]
-        if idle:
-            _drop_clock(min(idle, key=lambda c: c.last))
-        elif current is not None and keep is not None and current.files != keep:
-            _keep_only(current, keep)
-        else:
-            break
+async def _take_counts(file_ids: set[str], start: float, until: float) -> _Taken:
+    """Take the count of a call whose extent resolved `file_ids`, its lock held, joined with every
+    count its files touch. The locks of all of them are taken at once or none (each free, taken
+    in order of the counts' ids, which never suspends), and while any is held by another call
+    this one waits, looking again every LOCK_POLL_S, until `until` (its own budget). Counts it
+    touches are joined under their locks into the oldest. Its files new to the count are added
+    only while there is room (`_room_for`); with none, a new count is not made and the call is not
+    counted (`full`). Idle counts are forgotten first."""
+    waited_on: list[_Clock] = []
+    try:
+        while True:
+            now = _monotonic()
+            for clock in [c for c in _clocks if c.idle(now)]:
+                _drop_clock(clock)
+            touched = sorted(
+                {c for f in file_ids if (c := _clock_of.get(f)) is not None}, key=lambda c: c.id
+            )
+            if not touched:
+                if not _room_for(len(file_ids), now):
+                    return _Taken(full=True)
+                clock = _Clock(started=start, files=set(file_ids), last=now)
+                _clocks.append(clock)
+                for file_id in file_ids:
+                    _clock_of[file_id] = clock
+                await clock.lock.acquire()  # new and free: never suspends
+                clock.calls += 1
+                return _Taken(clock, created=True)
+            if not any(c.lock.locked() for c in touched):
+                for c in touched:
+                    await c.lock.acquire()  # free: never suspends
+                clock, others = touched[0], touched[1:]
+                for other in others:
+                    clock.join(other)
+                    _drop_clock(other)
+                    for file_id in other.files:
+                        _clock_of[file_id] = clock
+                    other.lock.release()  # its waiters look again, and find this count
+                new = file_ids - clock.files
+                if new and _room_for(len(new), now):
+                    clock.files |= new
+                    for file_id in new:
+                        _clock_of[file_id] = clock
+                clock.calls += 1
+                clock.last = now
+                return _Taken(clock)
+            if now >= until:
+                return _Taken(busy=True)
+            for c in waited_on:
+                c.waiting -= 1
+            waited_on = touched
+            for c in waited_on:
+                c.waiting += 1
+            await asyncio.sleep(0)  # the call that holds it goes on first
+            if any(c.lock.locked() for c in touched):
+                await _sleep(min(LOCK_POLL_S, max(0.0, until - _monotonic())))
+    finally:
+        for c in waited_on:
+            c.waiting -= 1
 
 
 def _clock_done(
-    clock: _Clock, token: int, start: float, end: float, *, ready_ids: set[str] | None = None
+    clock: _Clock, start: float, end: float, *, ready_ids: set[str] | None = None
 ) -> None:
-    """A call of the count ended, on the count in use now (it may have been joined into another
-    since the call began): its time is added. A ready answer ends the count only when it was
-    about every file of the count (`ready_ids`, the files the ready call resolved): a ready
-    answer about some of them, the others not yet ready, leaves the count to go on, so a call
-    narrowed afterwards to the others does not start a new one. Nor does a ready answer end a
-    count another call is still running on."""
-    clock = clock.live()
-    clock.running.pop(token, None)
+    """A call of the count ended: its interval is recorded and the count's lock released. A
+    ready answer about every file of the count ends it, unless another call waits for it."""
     clock.add(start, end)
     clock.last = end
-    # never while another call runs on it: that call's time would be lost, and a call begun
-    # meanwhile would start a fresh count (the review)
-    if not clock.running and ready_ids is not None and clock.files <= ready_ids:
+    if ready_ids is not None and clock.files <= ready_ids and clock.waiting == 0:
         _drop_clock(clock)
-    _bound()
+    clock.lock.release()
 
 
 @dataclass
@@ -497,8 +521,10 @@ class _Limit:
         return out
 
 
-def _limit_of(clock: _Clock, limit_s: int, now: float, **kw: Any) -> _Limit:
-    total = clock.waited(now)
+def _limit_of(clock: _Clock, limit_s: int, own: float, now: float, **kw: Any) -> _Limit:
+    """The limit as it stands for a call holding `clock`, whose own interval began at `own` and is
+    not yet recorded: the count's total and this call's time so far."""
+    total = clock.total() + max(0.0, now - own)
     return _Limit(limit_s, total, clock.calls, limit_s - total < SPENT_BELOW_S, **kw)
 
 
@@ -2752,6 +2778,7 @@ def _answer(
     local_id: str | None = None,
     read_as: Sequence[str] = (),
     limit: _Limit | None = None,
+    not_counted: bool = False,
 ) -> dict[str, Any]:
     """The answer of either tool. `resolved_files` counts the files the extent resolved to (not
     those unresolved), `ready_files` those of them confirmed ready. ensure's `ready` asks more
@@ -2808,6 +2835,8 @@ def _answer(
         missing_bytes=_missing_counted(by_reason, unresolved, unchecked, local_id),
         limit=limit,
     )
+    if not_counted and not ready:  # a limit given, and no room to count this call (design/22)
+        answer["advice"] += " " + FULL_NOT_COUNTED
     if hold is not None:
         answer["waited_s"] = waited_s
         if limit is not None:  # the task's time limit, as the server counts it (design/22)
@@ -2889,6 +2918,33 @@ def _config_unavailable(
         "qos_requirement_ids": [],
     }
     return answer
+
+
+def _busy_answer(
+    files: list[FileInfo], waited_s: int, cap_s: float | None, *, limited: bool
+) -> dict[str, Any]:
+    """The answer of an ensure call whose deadline_s ran out while it waited for another call on
+    the same files (`_take_counts`): it checked and placed nothing, and its time is counted toward
+    nothing. Nothing is said of the files' state, which it did not read."""
+    cap = _cap_shown(cap_s if cap_s is not None else MAX_WAIT_DEFAULT_S)
+    sentences = [
+        f"Not ready after {waited_s} s: {BUSY}",
+        _time_took(waited_s),
+        GO_AHEAD.format(cap=cap, confirm=""),
+    ]
+    if limited:
+        sentences.append(BUSY_NOT_COUNTED)
+    return {
+        "ready": False,
+        "resolved_files": len(files),
+        "advice": " ".join(sentences),
+        "waited_s": waited_s,
+        "held": {
+            "files": 0,
+            "rule": HOLD_EXPRESSION.format(provider_id="<local provider>"),
+            "qos_requirement_ids": [],
+        },
+    }
 
 
 async def check_readiness(
@@ -3352,41 +3408,29 @@ async def ensure_readiness(
     files, unresolved = await _resolve(run, items)
     _note_resolved(files)  # kept even if the call fails later
     ids = {f.file_id for f in files}
-    token = id(run)  # this call, among the calls of its count that run at once
-    clock: _Clock | None = None
-    created = False
-    prior = 0.0
-    if ids:  # a call that resolved no file has nothing to wait for, and is counted toward nothing
-        clock, created, prior = _clock_for(ids, start, token, _monotonic())
     held_before = any(f.file_id in _rules for f in files)
+    # A call that resolved no file has nothing to wait for, and is counted toward nothing. One
+    # that did takes its count, waiting within its budget for any call running on the same files.
+    taken = await _take_counts(ids, start, work_end) if ids else _Taken()
+    if taken.busy:
+        return _busy_answer(files, elapsed(), cap, limited=time_limit_s is not None)
+    clock = taken.clock
+    own = max(start, clock.end()) if clock is not None else start  # this call's interval begins
     answer: dict[str, Any] | None = None
-    limited = clock is not None and time_limit_s is not None
-
-    def clamp() -> None:
-        """No call waits past the limit: the count's time left is read again (a call that joined
-        the count, or one that ran beside this one, may have used some of it), and the work end,
-        the run's deadline and the hard end are brought in to it (the review, BLOCKING 2)."""
-        nonlocal work_end, hard_end
-        if not limited:
-            return
-        assert clock is not None and time_limit_s is not None
-        now = _monotonic()
-        left = max(0.0, time_limit_s - clock.live().waited(now))
-        work_end = min(work_end, now + left)
-        hard_end = work_end + grace
-        run.deadline = min(run.deadline, work_end)
-
     try:
         limit: _Limit | None = None
-        if limited:
-            assert clock is not None and time_limit_s is not None
+        if clock is not None and time_limit_s is not None:
+            # The count cannot change while this call holds it: its time is read once.
+            prior = clock.total()
+            now = _monotonic()
+            left = time_limit_s - prior - (now - own)
             # spent before this call began: it did not wait. Spent only by this call's own
             # resolving: it took that time, and says so (the review, BLOCKING 1).
             already = time_limit_s - prior < SPENT_BELOW_S
-            if already or time_limit_s - clock.live().waited(_monotonic()) <= 0:
+            if already or left <= 0:
                 hold = await _spent_pass(run, files, grace)
                 _note_resolved(files)
-                limit = _limit_of(clock.live(), time_limit_s, _monotonic(), waited=not already)
+                limit = _limit_of(clock, time_limit_s, own, _monotonic(), waited=not already)
                 answer = _answer(
                     files,
                     unresolved,
@@ -3398,16 +3442,16 @@ async def ensure_readiness(
                     limit=limit,
                 )
                 return answer
-        clamp()
+            work_end = min(work_end, now + left)  # no call waits past the limit
+            hard_end = work_end + grace
+            run.deadline = min(run.deadline, work_end)
         hold = await _place(run, files)
 
         # Wait: poll every file not yet confirmed ready, until the budget is used up.
         pending = list(files)
         while pending:
-            clamp()
             await _poll_round(run, pending)
             pending = [f for f in pending if f.state != "ready"]
-            clamp()
             now = _monotonic()
             if not pending or now >= work_end:
                 break
@@ -3425,10 +3469,11 @@ async def ensure_readiness(
         _note_resolved(files)
         if clock is not None and time_limit_s is not None:
             limit = _limit_of(
-                clock.live(),
+                clock,
                 time_limit_s,
+                own,
                 _monotonic(),
-                earlier_uncounted=created and (held_before or bool(hold.found)),
+                earlier_uncounted=taken.created and (held_before or bool(hold.found)),
             )
         answer = _answer(
             files,
@@ -3439,9 +3484,10 @@ async def ensure_readiness(
             local_id=run.local_id,
             read_as=run.read_as,
             limit=limit,
+            not_counted=taken.full and time_limit_s is not None,
         )
         return answer
     finally:
-        if clock is not None:
+        if clock is not None:  # its interval recorded and its lock released, cancelled or not
             ready = answer is not None and answer.get("ready") is True
-            _clock_done(clock, token, start, _monotonic(), ready_ids=ids if ready else None)
+            _clock_done(clock, start, _monotonic(), ready_ids=ids if ready else None)

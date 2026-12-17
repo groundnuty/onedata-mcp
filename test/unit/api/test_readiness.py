@@ -5006,10 +5006,12 @@ async def test_review_two_concurrent_ensures_place_one_hold_and_report_the_same_
     fed: Fed,
 ) -> None:
     """Codex 6: two calls at once both missed the remembered rule, both placed one, and both
-    reported the second id while the first rule stayed."""
+    reported the second id while the first rule stayed. Since design/22's serialized counts the
+    second waits for the first (on the fake clock its polls for the lock advance the time, so
+    both are given a minute)."""
     fed.add("a.nc", 100, local="full", owner="full")
 
-    first, second = await asyncio.gather(ensure(deadline_s=5), ensure(deadline_s=5))
+    first, second = await asyncio.gather(ensure(deadline_s=60), ensure(deadline_s=60))
 
     assert len(fed.rules) == 1
     (only,) = fed.rules
@@ -6418,39 +6420,20 @@ async def test_time_limit_a_slow_confirmation_keeps_the_total_within_the_limit_a
     assert late["time_limit"]["spent"] is True
 
 
-def test_time_limit_overlapping_calls_are_counted_once() -> None:
-    """Two calls of one count at once: the time is the union of their intervals (as REn's
-    scorer reads a wait), and a call that begins while another runs counts that one up to now."""
-    clock = readiness._Clock(started=0.0)
-    clock.running[1] = 0.0
-    assert clock.waited(100.0) == 100.0
-    clock.running[2] = 50.0
-    assert clock.waited(100.0) == 100.0  # [0, 100] and [50, 100] overlap
-    clock.running.pop(1)
-    clock.add(0.0, 150.0)
-    clock.running.pop(2)
-    clock.add(50.0, 160.0)
-    assert clock.waited(500.0) == 160.0
-    clock.add(200.0, 210.0)
-    assert clock.waited(500.0) == 170.0
-
-
-@pytest.mark.asyncio
-async def test_time_limit_a_call_begun_beside_a_running_one_waits_only_what_is_left(
-    fed: Fed, clock: Clock
-) -> None:
-    """Concurrency: another call of the count is running (registered since 100 s ago); a call
-    beginning now counts its time to now and waits only what is left of the limit."""
-    a = fed.add("a.nc", 100, owner="half")
-    await ensure_limited(clock, deadline_s=1, files=[a.rel])  # the count exists: 1 s
-    clock.now += 200
-    (count,) = readiness._clocks
-    count.running[12345] = clock.now - 100  # a call running for 100 s already
-
-    result, took = await ensure_limited(clock, deadline_s=150, time_limit_s=200, files=[a.rel])
-
-    assert took == 99  # 200 - (1 + 100): the running call's time counted, the same span once
-    assert result["time_limit"]["spent"] is True
+def test_time_limit_a_counts_intervals_are_disjoint_and_a_join_takes_their_union() -> None:
+    """Calls on one count are serialized, so a call's interval starts no earlier than the last
+    one ended (its own wait for the lock overlapped that one, counted once), and the total is the
+    sum. Two counts that ran at the same time are joined by the union of their intervals."""
+    one = readiness._Clock(started=0.0)
+    one.add(0.0, 150.0)
+    one.add(50.0, 160.0)  # began while the first ran: from 150
+    one.add(200.0, 210.0)
+    assert one.done == [(0.0, 150.0), (150.0, 160.0), (200.0, 210.0)]
+    assert one.total() == 170.0
+    two = readiness._Clock(started=100.0)
+    two.add(100.0, 180.0)
+    one.join(two)
+    assert one.done == [(0.0, 180.0), (200.0, 210.0)] and one.total() == 190.0
 
 
 @pytest.mark.asyncio
@@ -6541,13 +6524,17 @@ async def test_time_limit_must_be_a_whole_number_of_seconds(bad: object) -> None
         await readiness.ensure_readiness(extent(), 150, bad)  # type: ignore[arg-type]
 
 
-def test_time_limit_the_counts_are_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The counts keep at most MAX_CLOCK_FILES file ids; the counts used least recently go
-    first, never one with a call running."""
+@pytest.mark.asyncio
+async def test_time_limit_the_counts_are_bounded(
+    clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The counts keep at most MAX_CLOCK_FILES file ids; idle counts go first, oldest first."""
     monkeypatch.setattr(readiness, "MAX_CLOCK_FILES", 4)
     for n in range(3):
-        clock, _, _ = readiness._clock_for({f"x{n}", f"y{n}"}, float(n), n, float(n))
-        readiness._clock_done(clock, n, float(n), float(n) + 0.5)
+        clock.now = n * 1000.0  # each count idle 15 minutes by the next call
+        taken = await readiness._take_counts({f"x{n}", f"y{n}"}, clock.now, clock.now + 1)
+        assert taken.clock is not None
+        readiness._clock_done(taken.clock, clock.now, clock.now + 0.5)
     assert len(readiness._clock_of) <= 4
     assert {"x2", "y2"} <= set(readiness._clock_of)
 
@@ -6589,28 +6576,33 @@ async def test_time_limit_a_ready_answer_on_some_of_the_files_does_not_end_the_c
 
 
 @pytest.mark.asyncio
-async def test_time_limit_calls_running_while_their_counts_are_joined_end_on_the_joined_one(
+async def test_time_limit_a_call_that_joins_two_counts_waits_for_their_calls(
     fed: Fed, clock: Clock
 ) -> None:
-    """Two calls on two files run while a third, on both, joins their counts: the two end on
-    the joined count, so it keeps no running call afterwards, its time stops growing, and it
-    can go idle (a call left running on it would make every later call's limit spent)."""
+    """A call on a.nc and b.nc while another call holds a.nc's count: it takes both counts'
+    locks at once or none, so it waits; once that call ends, it joins the two counts under their
+    locks. The joined count's intervals are disjoint and nothing holds or waits for it after."""
     a = fed.add("a.nc", 100, owner="half")
     b = fed.add("b.nc", 100, owner="half")
+    await ensure_limited(clock, deadline_s=10, time_limit_s=None, files=[b.rel])
+    held = await readiness._take_counts({a.fid}, clock.now, clock.now + 1)  # a running call
+    assert held.clock is not None
+    began = clock.now
+    first = clock.sleeps + 1
 
-    await asyncio.gather(
-        readiness.ensure_readiness(extent(files=[a.rel]), 10, 300),
-        readiness.ensure_readiness(extent(files=[b.rel]), 10, 300),
-        readiness.ensure_readiness(extent(files=[a.rel, b.rel]), 10, 300),
-    )
+    def end_the_running_call(n: int) -> None:
+        if n == first + 19:  # ten seconds of the joining call's polls for the lock
+            readiness._clock_done(held.clock, began, clock.now)
+
+    clock.after_sleep = end_the_running_call
+    joined, took = await ensure_limited(clock, deadline_s=60, files=[a.rel, b.rel])
 
     (count,) = readiness._clocks
-    assert count.running == {} and count.calls == 3
-    total = count.waited(clock.now)
-    assert count.waited(clock.now + 1000) == total  # nothing left running
-    clock.now += 60
-    later, took = await ensure_limited(clock, deadline_s=10, files=[a.rel, b.rel])
-    assert took == 10 and later["time_limit"]["spent"] is False
+    assert not count.busy() and count.calls == 3
+    assert all(x[1] <= y[0] for x, y in zip(count.done, count.done[1:], strict=False))
+    # 10 s (b), 10 s (the running call on a), then the joining call's own 50 s left of its 60
+    assert joined["time_limit"]["calls"] == 3
+    assert joined["time_limit"]["waited_total_s"] == 70 and took == 60
     clock.now += readiness.CLOCK_IDLE_S + 1
     assert readiness._clocks[0].idle(clock.now)
 

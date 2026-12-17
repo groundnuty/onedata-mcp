@@ -116,60 +116,84 @@ async def test_the_limit_caps_the_budget_before_anything_is_resolved(
 async def test_a_slow_resolve_past_the_limit_says_how_long_it_took_not_that_it_did_not_wait(
     fed: Fed, clock: Clock
 ) -> None:
-    """BLOCKING 1.2: a provider whose answers come slowly (40 s for its configuration); the
-    call is the first of its count, so it never says it did not wait."""
+    """BLOCKING 1.2, the branch the verification found untested: the listing's one page takes
+    11 s (below deadline_s, so resolving succeeds) against a 10 s limit. The call is the first of
+    its count, so the limit was not spent before it: it makes the no-wait pass, places nothing,
+    and says how long it took, never that it did not wait."""
     _being_written(fed)
-    fed.route_latency["config"] = 40.0
+    fed.route_latency["listing"] = 11.0
 
     result, took = await call(clock, deadline_s=150, time_limit_s=10)
 
+    assert result["resolved_files"] == 2  # resolving succeeded
     assert DID_NOT_WAIT not in result["advice"]
+    assert "This call took 11 s." in result["advice"]
+    assert result["time_limit"]["spent"] is True and result["time_limit"]["calls"] == 1
     assert not fed.rules  # nothing placed past the limit
+    assert took <= 11 + readiness.ENSURE_GRACE_S
+
+
+# --- the count is serialized: no call runs beside another on the same files -----------------------
+#
+# The verification of the review found a count joined while a call was placing or polling could
+# still carry it past the limit, through a deadline read once. Calls on the same count are now
+# serialized (`_take_counts`): a call waits, within its own budget, for any call holding a count
+# its files touch, and the count cannot change while it is held, so its time is read once.
+
+
+async def _hold(fed: Fed, clock: Clock, ids: set[str]):
+    """A call running on these files' count (its lock held), for the tests to end at will."""
+    taken = await readiness._take_counts(ids, clock.now, clock.now + 1)
+    assert taken.clock is not None and taken.clock.lock.locked()
+    return taken.clock
 
 
 @pytest.mark.asyncio
-async def test_a_call_whose_count_is_joined_while_it_waits_stops_at_the_limit(
+async def test_overlapping_calls_are_serialized_and_the_total_stays_within_the_limit(
     fed: Fed, clock: Clock
 ) -> None:
-    """BLOCKING 2, the review's scenario: counts A (a.nc) and B (b.nc) have 100 s each. Call 3,
-    on a.nc (deadline_s 150, time_limit_s 250), is waiting when another call joins A and B
-    (200 s); call 3 must stop when the joined total reaches 250 s, not wait its 150 s."""
+    """A call on a.nc runs (100 s of it); a call on a.nc and b.nc (time_limit_s 120) waits for
+    it, then has the 20 s left of the limit, read once: the total is the limit, the running
+    call's time counted once, never past it and one confirmation."""
     a = fed.add("a.nc", 100, owner="half")
     b = fed.add("b.nc", 100, owner="half")
-    await call(clock, deadline_s=100, time_limit_s=None, files=[a.rel])
-    await call(clock, deadline_s=100, time_limit_s=None, files=[b.rel])
+    began = clock.now
+    running = await _hold(fed, clock, {a.fid})
+    first = clock.sleeps + 1
 
-    first = clock.sleeps + 1  # the clock counts the sleeps of every call so far
+    def end_after_100_s(n: int) -> None:
+        if n == first + 199:  # 200 polls of 0.5 s for the lock
+            readiness._clock_done(running, began, clock.now)
 
-    def join(n: int) -> None:
-        if n == first:  # five seconds into call 3: a call on both files joins the counts, ends
-            joined = readiness._clock_for({a.fid, b.fid}, clock.now, 4, clock.now)[0]
-            readiness._clock_done(joined, 4, clock.now, clock.now)
-
-    clock.after_sleep = join
-    third, took = await call(clock, deadline_s=150, time_limit_s=250, files=[a.rel])
+    clock.after_sleep = end_after_100_s
+    result, took = await call(clock, deadline_s=150, time_limit_s=120, files=[a.rel, b.rel])
 
     (count,) = readiness._clocks
-    assert count.waited(clock.now) <= 250 + readiness.ENSURE_GRACE_S
-    assert took <= 50 + readiness.ENSURE_GRACE_S
-    assert third["time_limit"]["spent"] is True
+    assert count.done == [(began, began + 100), (began + 100, began + 120)]
+    assert count.total() == 120 <= 120 + readiness.ENSURE_GRACE_S
+    assert result["time_limit"]["calls"] == 2 and result["time_limit"]["spent"] is True
+    assert took == 120  # 100 s waiting for the lock, then the 20 s the limit left
 
 
 @pytest.mark.asyncio
-async def test_a_call_beside_one_that_registered_late_stops_at_the_limit(
+async def test_a_call_whose_deadline_passes_while_it_waits_for_the_lock_says_so(
     fed: Fed, clock: Clock
 ) -> None:
-    """BLOCKING 2, its second case: a call that began earlier registers on the count (its slow
-    resolve done) while this one waits; its time up to now counts, so this one stops sooner."""
+    """Another call holds the count for longer than this call's deadline_s: this one waits its
+    own deadline_s out, checks and places nothing, says that another call for these files is
+    running, and its time is counted toward nothing."""
     a = fed.add("a.nc", 100, owner="half")
+    running = await _hold(fed, clock, {a.fid})
+    total_before = running.total()
 
-    def late(n: int) -> None:
-        if n == 1:  # a call that began 100 s ago joins now, and is still running
-            (count,) = readiness._clocks
-            count.running[77] = clock.now - 100
+    result, took = await call(clock, deadline_s=5, time_limit_s=300, files=[a.rel])
 
-    clock.after_sleep = late
-    result, took = await call(clock, deadline_s=150, time_limit_s=120, files=[a.rel])
-
-    assert took <= 20 + readiness.POLL_INTERVAL_S
-    assert result["time_limit"]["spent"] is True
+    assert took == 5 and result["ready"] is False and "time_limit" not in result
+    assert result["advice"] == (
+        "Not ready after 5 s: another call for these files is still running, and this call's "
+        "deadline_s ran out while it waited for that call to end, so it checked and placed "
+        "nothing. This call took 5 s. Call again to keep waiting (each call waits up to the "
+        "deadline_s you give it, at most about 150 s). This call's time is not counted toward "
+        "your time_limit_s."
+    )
+    assert not fed.rules and running.total() == total_before and running.waiting == 0
