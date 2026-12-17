@@ -109,6 +109,11 @@ Fixed before any result (design/10, "The context limit"): a trial that the serve
 
 ## The LLM Lab trio: the backfill for `bielik` and `llama33`
 
+> **Changed 2026-12-17 (operator):** `llama33` is not run: an older model that was not in PPAM, and LLM Lab retires it on
+> 2026-12-21. The backfill below runs `bielik` only (336 trials); read the plan without `llama33`, and options (A) and (B)
+> no longer apply.
+
+
 Status: plan, not run (2026-12-17). The operator added `bielik`, `llama33` and `deepseek41` to the standing panel (design/10, "The LLM Lab trio"). design/21's queue (its third lane) gives all three PPAM's 18 scenarios on both servers, which is phase A of design/23. Phase B iterates the server's design with the newer models, and a model used there needs a baseline on the panel's own scenarios too, the ones the batches are measured on. This section plans that baseline for `bielik` and `llama33`, as design/19 did for Gemma and the plan above for the small models. `deepseek41` is not in it: it runs PPAM's scenarios in phase A only.
 
 ### What the runs are, and are not

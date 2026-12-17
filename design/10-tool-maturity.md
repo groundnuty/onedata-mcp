@@ -92,7 +92,11 @@ The panel is defined by role, so that it survives model churn. The current insta
 
 The Claude configs run on the operator's subscription through `claude-agent-sdk` (backend `claude_sdk`), so the standing panel needs no Anthropic API key.
 - **The judge**, the second reader of every final answer, is Claude Sonnet 5.5 at medium effort on the same subscription, with no tools and a fixed rubric per scenario (design/08, "Reading the answer"; `[judge]` in the panel's config).
-- **Smoke pair**, for re-validation after wording changes: Qwen3-Coder plus Haiku at effort low.
+- **Smoke pair**, for re-validation after wording changes: Qwen3-Coder plus Haiku at effort low, until 2026-12-21.
+  - **From 2026-12-21 (operator, 2026-12-17):** LLM Lab retires Qwen3-Coder that day, and it is an older model the
+    operator does not want kept on. The smoke set becomes Haiku at effort low plus the two newer, much smaller
+    models, Nanbeige 4.3 3B and Inkling 2 Mini (two families), while their lease runs; when it does not, Bielik 11B
+    (LLM Lab) takes their place. Runs before that date keep their recorded pair.
 
 Prompts are neutral: they name no tool and give no workflow advice. Each model config gets its own space, so trials cannot interfere.
 
