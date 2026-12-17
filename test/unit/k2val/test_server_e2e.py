@@ -293,3 +293,48 @@ async def test_the_harnesss_own_server_requires_the_token_too(secret_files, tmp_
     assert _ended(server)
     written = server.record_path.read_text() + (server.scratch / "mcp-server.log").read_text()
     assert TOKEN_LOCAL not in written and server.auth_token not in written
+
+
+# --- what `k2val scan` serves (scan.serve_listing): the run's own server, for real ----------
+
+
+@pytest.mark.asyncio
+async def test_the_scan_lists_a_checkouts_server_as_a_trial_is_served(tmp_path) -> None:
+    """A set with a preview tool (A3's), from a checkout's server: the scan gets the listing
+    and the instructions the CLI leg would get, through the trial's token."""
+    from types import SimpleNamespace
+
+    import onedata_mcp.main as master
+    from benchmark.k2val.scan import serve_listing
+
+    cfg = SimpleNamespace(path=_shim_config(tmp_path), server=ServerConf(str(ROOT), sys.executable))
+    definitions, instructions = await serve_listing(cfg, A3_SET)
+
+    assert sorted(d["name"] for d in definitions) == sorted(A3_SET)
+    assert all(d["description"] and d["inputSchema"] for d in definitions)
+    assert instructions == master._BASE_INSTRUCTIONS  # the preview flag's reset, as in a trial
+
+
+@pytest.mark.asyncio
+async def test_the_scan_lists_the_harnesss_own_server_and_records_a_refused_set(
+    secret_files, tmp_path
+) -> None:
+    from types import SimpleNamespace
+
+    from benchmark.k2val.scan import collect_listing, serve_listing
+
+    raw = raw_config(secret_files)
+    for site in ("onezone", "local", "owner"):
+        raw["federation"][site]["host"] = NOWHERE
+    config = tmp_path / "k2val.toml"
+    config.write_text(_toml(raw))
+    cfg = SimpleNamespace(path=config, server=None)
+
+    listing = await collect_listing(
+        [frozenset({"list_user_spaces"}), A3_SET],  # A3's preview tool: not served here
+        lambda tools: serve_listing(cfg, tools),
+    )
+
+    assert [d["name"] for d in listing.definitions] == ["list_user_spaces"]
+    assert listing.instructions and listing.instructions[0].strip()
+    assert (listing.served, listing.not_served) == (1, [sorted(A3_SET)])

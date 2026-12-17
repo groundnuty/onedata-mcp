@@ -107,14 +107,23 @@ default.
     function, `jail_cmd(argv, workdir, cli=..., mcp_upstream=..., home_files=...) -> list[str]`, into the jail described
     in "The CLI jail" below. The validation federation's generated config (`make valfed-up`) always names it, and
     holds `[cli.scan]` when `VALFED_SCAN_TOKENS_FILE` (and `VALFED_SCAN_PATTERNS_FILE`) are set (since 2026-12-17).
-  - A clean `k2val scan` record exists for the config. The scan collects sample tool answers through the same server
-    (`list_space_providers`, `get_file_distribution`, `check_readiness` on a fixture), the tool definitions and the
-    prompts, and checks them against a token list file (one token per line, case-insensitive substring) and a regex
-    patterns file. It prints only match counts and categories, never the matched text, and writes a record to the run
-    directory. The record must sit under the run's artefact root: `make k2val-scan K2VAL_ARTEFACT_ROOT=<root>` writes it
-    there (since 2026-12-17). The tool definitions it collects are the K2 set's, served by the harness's own code: a
-    scenario that offers other tools (PPAM's sets, design/21) or another server (`--server-checkout`) shows the CLI
-    definitions the scan has not read.
+  - A clean `k2val scan` record exists for the config and for the server the run uses. The scan collects, from that
+    server, sample tool answers on a fixture, the tool definitions and the server's instructions, and the prompts, and
+    checks them against a token list file (one token per line, matched as a whole term) and a regex patterns file. It
+    prints only match counts and categories, never the matched text, and writes a record to the run directory.
+    Since 2026-12-17 (operator: "scan what they see"):
+    - **Every tool set any scenario offers** is served, each as a trial serves it (`Scenario.offered`, the runner's own
+      rule; the preview flag where the runner sets it), and every definition and instructions text its server lists is
+      scanned. A set the server refuses to start is recorded (`sets_not_served`): a trial of it could not run either.
+    - **The server under test.** `make k2val-scan K2VAL_SERVER_CHECKOUT=<checkout>` scans that checkout's server, as
+      `--server-checkout` serves it to a run; without it, the harness's own code. The record holds the server's
+      kind, commit and dirty flag, and so does the fingerprint, so a scan holds for its server only: the scans of
+      master and of PPAM's snapshot sit side by side, and a run's CLI leg is gated on the latest scan made for its own
+      server. The run applies `--server-checkout` before it gates the CLI legs.
+    - **The sampled answers** come from the same server, for the sample tools it offers (`list_user_spaces`,
+      `list_space_providers`, `get_file_distribution`, `check_readiness`), each called with the argument its own
+      schema names.
+    - **Where it goes.** The record must sit under the run's artefact root: `K2VAL_ARTEFACT_ROOT=<root>` writes it there.
   - The MCP server for a CLI leg runs OUTSIDE the jail, as an HTTP server on `127.0.0.1` (an ephemeral port), started by
     the harness with the token in its own env. The CLI gets only the URL, `http://127.0.0.1:<P>/mcp`, which the jail
     serves inside its own network namespace (codex `-c mcp_servers.onedata.url=...`; agy an

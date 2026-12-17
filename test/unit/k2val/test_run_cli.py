@@ -62,6 +62,74 @@ def test_make_has_the_k2val_targets() -> None:
         check=False,
     )
     assert rooted.returncode == 0 and "--artefact-root /evidence/k2val" in rooted.stdout
+    # ... and it scans the server the run will use (design/21's two servers)
+    served = subprocess.run(
+        [
+            "make",
+            "-n",
+            "k2val-scan",
+            "K2VAL_SERVER_CHECKOUT=../snapshot",
+            "K2VAL_SERVER_PYTHON=/py",
+        ],
+        capture_output=True,
+        text=True,
+        cwd=REPO,
+        check=False,
+    )
+    assert served.returncode == 0
+    assert "--server-checkout ../snapshot" in served.stdout
+    assert "--server-python /py" in served.stdout
+
+
+def test_the_cli_legs_are_gated_on_the_scan_of_the_server_under_test(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    """`--server-checkout` is applied before a CLI leg is gated, so the leg needs a scan of
+    THAT server (`scan.server_identity`), not of the harness's own code."""
+    from benchmark.k2val import cli_agents
+
+    token = tmp_path / "t"
+    token.write_text(TOKEN_LOCAL)
+    toml = tmp_path / "k2val.toml"
+    toml.write_text(
+        f"""
+[federation.onezone]
+host = "https://zone.k2val.datahub.test"
+[federation.local]
+name = "vistula-dc"
+host = "https://local.k2val.datahub.test"
+token_file = "{token}"
+[federation.owner]
+name = "nordic-marine-dc"
+host = "https://owner.k2val.datahub.test"
+token_file = "{token}"
+[run]
+artefact_root = "{tmp_path / "artefacts"}"
+[models.agy-gemini-low]
+backend = "agy"
+binary = "agy"
+api_id = "gemini-4-hydrogen-low"
+effort = "low"
+space = "k2val-agy-gemini-low"
+"""
+    )
+    seen = []
+
+    def gate(cfg, conf, root):
+        seen.append((cfg.server, conf.name, root))
+        return False, "wave 2, disabled: test"
+
+    monkeypatch.setattr(cli_agents, "leg_enabled", gate)
+
+    code = run_module.main(
+        ["--config", str(toml), "--scenarios", "PP-D2", "--server-checkout", "../snapshot"]
+    )
+
+    assert code == 2  # the one model was skipped: nothing to run
+    ((server, name, root),) = seen
+    assert name == "agy-gemini-low" and root == tmp_path / "artefacts"
+    assert server is not None and server.checkout == "../snapshot"
+    assert "SKIPPED agy-gemini-low" in capsys.readouterr().out
 
 
 def test_the_secret_and_local_config_are_gitignored() -> None:

@@ -434,11 +434,15 @@ def jail_home_root(prefix: str = "k2val-cli-") -> Path:
 
 def leg_enabled(cfg: K2valConfig, conf: ModelConf, artefact_root: Path) -> tuple[bool, str]:
     """May this CLI leg run? Needs the jail wrapper AND a clean, current scan record."""
+    from benchmark.k2val.config import ConfigError
     from benchmark.k2val.scan import latest_scan_is_clean
 
     if not jail_available(cfg.jail):
         return False, "wave 2, disabled: [cli.jail] wrapper is not set"
-    ok, why = latest_scan_is_clean(cfg, conf, artefact_root)
+    try:
+        ok, why = latest_scan_is_clean(cfg, conf, artefact_root)
+    except ConfigError as e:  # the server under test cannot be read (`scan.server_identity`)
+        ok, why = False, f"the scan cannot be checked: {e}"
     if not ok:
         return False, f"wave 2, disabled: {why}"
     return True, "enabled"

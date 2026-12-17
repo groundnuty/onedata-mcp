@@ -137,7 +137,8 @@ design/21), are added by the same steps, with these differences:
   its own space;
 - step 4: `grep -c` each of the three names in `facts.json`. The trials that prove the legs are
   design/21's leg checks (PP-D2 and PP-A1 at K=1 on both servers), after `make k2val-scan
-  K2VAL_MODELS=agy-gemini-low K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val`;
+  K2VAL_MODELS=agy-gemini-low K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val` once per server
+  (`K2VAL_SERVER_CHECKOUT`, design/21, "Before the first run");
 - the warning above holds for the three spaces: never `valfed-up` or `valfed-reset` from a
   checkout whose layout lacks them.
 

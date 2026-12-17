@@ -498,12 +498,15 @@ k2val-ppam-report:
 	  $(if $(PPAM_CLASSIFIED),--classified $(PPAM_CLASSIFIED))
 
 # The record goes under K2VAL_ARTEFACT_ROOT when it is set: a run with that root looks for it
-# there (`<root>/scans/<config>/`) before it starts a CLI leg.
+# there (`<root>/scans/<config>/`) before it starts a CLI leg. A scan holds for one server: give
+# it the run's K2VAL_SERVER_CHECKOUT (one scan per server).
 k2val-scan:
 	uv run python -m benchmark.k2val.run scan --config $(K2VAL_CONFIG) \
 	  $(if $(K2VAL_MODELS),--models $(K2VAL_MODELS)) \
 	  $(if $(K2VAL_RID),--run-id $(K2VAL_RID)) \
-	  $(if $(K2VAL_ARTEFACT_ROOT),--artefact-root $(K2VAL_ARTEFACT_ROOT))
+	  $(if $(K2VAL_ARTEFACT_ROOT),--artefact-root $(K2VAL_ARTEFACT_ROOT)) \
+	  $(if $(K2VAL_SERVER_CHECKOUT),--server-checkout $(K2VAL_SERVER_CHECKOUT)) \
+	  $(if $(K2VAL_SERVER_PYTHON),--server-python $(K2VAL_SERVER_PYTHON))
 
 # The CLI jail (design/08, "The CLI jail"). The probe runs no CLI and sends no prompt; it needs
 # bwrap, slirp4netns and nft, and the CLIs' logins under $HOME. The smoke sends ONE fixed,
