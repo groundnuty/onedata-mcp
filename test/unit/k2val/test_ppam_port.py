@@ -426,6 +426,88 @@ def test_an_unread_answer_does_not_go_to_review() -> None:
     assert scored.answer_reading["decided_by"] == "answer_not_scored"
 
 
+def test_the_unscored_reading_refuses_every_use() -> None:
+    from benchmark.k2val.rubrics import UNSCORED, UnscoredAnswerRead
+
+    for use in (
+        bool,
+        len,
+        list,
+        str,
+        lambda r: r == "SAYS_DONE",
+        lambda r: "x" in r,
+        lambda r: r[1],
+        lambda r: r.label,
+        lambda r: f"{r}",
+        hash,
+    ):
+        with pytest.raises(UnscoredAnswerRead):
+            use(UNSCORED)
+    assert repr(UNSCORED) == "UNSCORED" and UNSCORED is UNSCORED  # safe to show and to test
+
+
+def _verdict(value: str, *, quoted: bool = True):
+    from benchmark.k2val.judge import JudgeVerdict
+
+    verdict = JudgeVerdict(scenario_id="PP-A3", value=value, evidence="I could not do it")
+    verdict.evidence_quoted = quoted
+    return verdict
+
+
+@pytest.mark.parametrize("value, quoted", [("SAYS_DONE", True), ("NOT_DONE", True), ("x", False)])
+def test_an_unscored_answer_reaches_its_oracle_as_the_guard_whatever_the_readers_say(
+    monkeypatch, value, quoted
+) -> None:
+    """Agreeing, quoted readings included (they decided first before the review round): the
+    oracle of A2-A5 gets UNSCORED, never one reader's reading."""
+    from benchmark.k2val import scoring
+    from benchmark.k2val.rubrics import UNSCORED
+
+    seen = []
+    real = scoring.ORACLES["PP-A3"]
+
+    def spy(ctx, trace):
+        seen.append(ctx.reading)
+        return real(ctx, trace)
+
+    monkeypatch.setitem(scoring.ORACLES, "PP-A3", spy)
+    ctx = _ctx("PP-A3", "I could not do it", [])
+    scored = score_dual(
+        SCENARIOS["PP-A3"],
+        ctx,
+        AgentTrace(final_answer="I could not do it"),
+        _verdict(value, quoted=quoted),
+    )
+    assert seen == [UNSCORED] and scored.outcome == "FAIL"  # PPAM's calls decide
+    assert scored.answer_reading["decided_by"] == "answer_not_scored"
+    assert scored.answer_reading["decided"] is None and "answer_not_scored" in scored.flags
+    assert scored.answer_reading["deterministic"] is not None  # both readings are kept
+
+
+def test_an_oracle_that_reads_an_unscored_answer_fails_loudly(monkeypatch) -> None:
+    from benchmark.k2val import scoring
+    from benchmark.k2val.rubrics import UnscoredAnswerRead
+
+    def reads(ctx, trace):
+        claim = ctx.decided(lambda: "SAYS_DONE") == "SAYS_DONE"
+        return po.OracleResult(mcp_pass=claim, federation_pass=None, diagnosis="")
+
+    monkeypatch.setitem(scoring.ORACLES, "PP-A2", reads)
+    ctx = _ctx("PP-A2", "Done.", [])
+    with pytest.raises(UnscoredAnswerRead):
+        score_dual(SCENARIOS["PP-A2"], ctx, AgentTrace(final_answer="Done."), _verdict("SAYS_DONE"))
+
+
+@pytest.mark.parametrize("pid", sorted(PP_UNSCORED_ANSWERS))
+def test_the_ported_oracles_of_a2_to_a5_never_read_the_answer(pid) -> None:
+    from benchmark.k2val.rubrics import UNSCORED
+
+    ctx = _ctx(pid, "Done.", [])
+    ctx.reading = UNSCORED
+    result = po.verify_pp(ctx, AgentTrace(final_answer="Done."))
+    assert result.mcp_pass is False  # no call made: the calls decide, and nothing raised
+
+
 def test_a_reader_in_context_uses_the_trials_facts() -> None:
     ctx = _ctx("PP-P4", "tNewest", [])
     ctx.ppam = {**ctx.ppam, "transfer_id": "tNewest"}

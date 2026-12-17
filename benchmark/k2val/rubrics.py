@@ -48,6 +48,39 @@ class _Unread:
 UNREAD = _Unread()
 
 
+class UnscoredAnswerRead(RuntimeError):
+    """An oracle read the answer of a scenario whose answer is not scored."""
+
+
+class _Unscored:
+    """The reading of an answer that no oracle may read (`scoring.PP_UNSCORED_ANSWERS`: PPAM's
+    A2-A5, whose oracles judged the calls alone). Any use of it raises, so an oracle that starts
+    reading such an answer fails loudly, instead of being decided by one reader unnoticed."""
+
+    __slots__ = ()
+
+    def _refuse(self, *args: object, **kwargs: object):
+        raise UnscoredAnswerRead(
+            "this scenario's answer is not scored (scoring.PP_UNSCORED_ANSWERS): its oracle "
+            "must not read it"
+        )
+
+    __bool__ = __len__ = __iter__ = __contains__ = __getitem__ = _refuse
+    __eq__ = __ne__ = __lt__ = __le__ = __gt__ = __ge__ = __hash__ = _refuse  # type: ignore[assignment]
+    __str__ = __format__ = __fspath__ = _refuse  # type: ignore[assignment]
+
+    def __getattr__(self, name: str):
+        if name.startswith("__") and name.endswith("__"):
+            raise AttributeError(name)
+        self._refuse()
+
+    def __repr__(self) -> str:
+        return "UNSCORED"
+
+
+UNSCORED = _Unscored()
+
+
 @dataclass(frozen=True)
 class AnswerSpec:
     kind: Literal["label", "names", "label_names"]

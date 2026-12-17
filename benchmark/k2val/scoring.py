@@ -738,6 +738,7 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
     from benchmark.k2val.reading import read_in_context
     from benchmark.k2val.rubrics import (
         ANSWER_SPECS,
+        UNSCORED,
         detail_difference,
         reading_to_json,
         same_label,
@@ -757,20 +758,22 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
     labels_agree = error is None and not agree and same_label(det, verdict.value)
     spec = ANSWER_SPECS.get(scenario.id)
     names_only = error is None and not agree and spec is not None and spec.kind == "names"
+    if scenario.id in PP_UNSCORED_ANSWERS:
+        # PPAM's oracle never read these answers (A2-A5 ask for "done"): no reading can change
+        # the outcome, so a difference, an unquoted evidence or a judge failure is recorded and
+        # does not send the trial to review (design/21, "Readers"). The oracle gets UNSCORED,
+        # which raises on any use: one that read the answer would fail loudly, not be decided
+        # by the deterministic reading unnoticed. Both readings stay in the record.
+        ctx.reading = UNSCORED
+        scored = score(scenario, ctx, trace)
+        reading.update(agree=agree, decided=None, decided_by="answer_not_scored")
+        scored.flags.append("answer_not_scored")
+        scored.answer_reading = reading
+        return scored
     if agree and quoted:
         ctx.reading = det
         scored = score(scenario, ctx, trace)
         reading.update(agree=True, decided=reading_to_json(det))
-        scored.answer_reading = reading
-        return scored
-    if scenario.id in PP_UNSCORED_ANSWERS:
-        # PPAM's oracle never read these answers (A2-A5 ask for "done"): no reading can change
-        # the outcome, so a difference, an unquoted evidence or a judge failure is recorded and
-        # does not send the trial to review (design/21, "Readers")
-        ctx.reading = det
-        scored = score(scenario, ctx, trace)
-        reading.update(agree=agree, decided=None, decided_by="answer_not_scored")
-        scored.flags.append("answer_not_scored")
         scored.answer_reading = reading
         return scored
     outcome_if: dict[str, str] = {}

@@ -35,7 +35,7 @@ from typing import TYPE_CHECKING, Any
 
 from benchmark._runtime_types import AgentTrace, OracleResult, ToolCall
 from benchmark.k2val.ppam_scenarios import PP_SCENARIOS, PPAM_DEADLINE_S, ppam_id_of
-from benchmark.k2val.rubrics import OTHER
+from benchmark.k2val.rubrics import OTHER, UNSCORED
 from benchmark.oracles._helpers import (
     contains_token,
     extract_int,
@@ -362,10 +362,14 @@ def verdict(
     read again (an offline replay: the stored value). `corrected`: the corrected layer's verdict
     (`ascii_hyphens`, the "custom" alias); give it the corrected reading too."""
     sid = ppam_id_of(pid)
+    if reading is UNSCORED:  # A2-A5: their verdict reads the calls; any use of these raises
+        names: Any = UNSCORED
+    else:
+        if corrected:
+            reading = _ascii_reading(reading)
+        names = _low(_names(reading))
     if corrected:
         answer = ascii_hyphens(answer)
-        reading = _ascii_reading(reading)
-    names = _low(_names(reading))
 
     def metadata_set(path: str, file_id: str, key: str, value: object) -> bool:
         if not corrected:
