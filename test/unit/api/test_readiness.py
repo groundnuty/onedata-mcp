@@ -6122,8 +6122,8 @@ async def test_m59_a_leading_slash_path_in_neither_form_says_what_an_absolute_pa
 
     def absolute_hint(name: str) -> str:
         return (
-            f" An absolute path starts with the space's name, as in '/{SPACE}/…'; read as a path "
-            f"inside the dataset, '{name[1:]}', it is not there either."
+            f" An absolute path starts with the space's name, and one inside this dataset with "
+            f"'/{SPACE}/'; read as a path inside the dataset, '{name[1:]}', it is not there either."
         )
 
     assert result["unresolved"] == [

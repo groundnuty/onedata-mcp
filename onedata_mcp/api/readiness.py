@@ -39,7 +39,7 @@ import re
 import time
 import weakref
 from collections import Counter
-from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Coroutine, Iterable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -1085,6 +1085,15 @@ class _Run:
             self._space_of[space] = _choose_space(space, await self.within(self._space_list()))
         return self._space_of[space]
 
+    def space_names(self) -> set[str]:
+        """The names and ids of the spaces the provider listed for this call (none if unread)."""
+        return {
+            str(value)
+            for entry in self._spaces or []
+            for value in (entry.get("name"), entry.get("spaceId"))
+            if isinstance(value, str) and value
+        }
+
     async def space_id(self, space: str) -> str:
         return (await self.space(space)).space_id
 
@@ -1847,7 +1856,36 @@ def _file_near_entry(
     return ""
 
 
-def _other_form(item: _Item, name: str, known: set[str], complete: bool) -> str | None:
+def _names_a_space(item: _Item, name: str, spaces: Collection[str] = ()) -> bool:
+    """A path with a leading slash whose first segment names a space: the dataset's own (by its
+    name in the listing's paths), the space as the item declared it (a name or an id), or another
+    space the token sees (`spaces`, names and ids). Such a path is an absolute one, outside the
+    dataset's directory when it is not under it, and is never read inside the dataset (the
+    external review of design/22: a subdirectory named like the space would be selected)."""
+    first = name[1:].split("/", 1)[0]
+    own = item.root.lstrip("/").split("/", 1)[0]
+    return first in {own, item.space} or first in spaces
+
+
+def _outside_hint(item: _Item, name: str) -> str:
+    """For such a path (`_names_a_space`) not under the dataset's directory: that it is outside."""
+    return (
+        f" '{name}' starts with a space's name or id, so it is an absolute path, outside the "
+        f"dataset's directory '{item.root.rstrip('/')}': give a path inside that directory, or "
+        "declare as the dataset the directory that holds the file."
+    )
+
+
+def _other_form(
+    item: _Item,
+    name: str,
+    known: set[str],
+    complete: bool,
+    *,
+    spaces: Collection[str] = (),
+    index: ListingIndex | None = None,
+    out_of_time: Callable[[], bool] | None = None,
+) -> str | None:
     """The one listed file a declared path names in its other form, when its own form can name
     none (M-59: Qwen3-Coder gave the files of a space as '/logs-…/log_….dat', with a leading
     slash, read as absolute; every item came back not found, and it answered that the files did
@@ -1861,17 +1899,33 @@ def _other_form(item: _Item, name: str, known: set[str], complete: bool) -> str 
     - A path without a leading slash that names no file inside the dataset is read as an
       absolute path when that is under the dataset's directory: 'omcp-x/logs-a/x.dat' in the
       space 'omcp-x' is '/omcp-x/logs-a/x.dat'. Only from a whole listing: in a partial one its
-      own form may be among the files not listed (a subdirectory named like the space)."""
+      own form may be among the files not listed (a subdirectory named like the space).
+
+    After the external review of design/22: a leading-slash path whose first segment names a
+    space (`_names_a_space`) is an absolute path and is not read inside; and a path without its
+    slash is not read as absolute when the dataset's directory has a child directory named like
+    its first segment (from the listing's tree, `index`; none read, none taken): its own form
+    names that directory."""
     root = item.root.rstrip("/")
     if name.startswith("/"):
-        if _within(name, root):
+        if _within(name, root) or _names_a_space(item, name, spaces):
             return None
         inside = _absolute(root, name[1:])
         return inside if inside in known else None
     if not complete:
         return None
     absolute = "/" + name
-    return absolute if absolute.startswith(root + "/") and absolute in known else None
+    if not (absolute.startswith(root + "/") and absolute in known):
+        return None
+    if index is None:
+        index = ListingIndex.of(sorted(known))
+    try:
+        tree = index.tree(out_of_time)
+    except TimeoutError:
+        return None
+    if tree.get(root, {}).get(name.split("/", 1)[0]) is True:
+        return None
+    return absolute
 
 
 def _read_as(item: _Item, name: str, taken: str) -> str:
@@ -1901,8 +1955,8 @@ def _not_inside_hint(
     root = item.root.rstrip("/")
     inside = name[1:]
     hint = (
-        f" An absolute path starts with the space's name, as in '{root}/…'; read as a path inside "
-        f"the dataset, '{inside}', it is not there either."
+        f" An absolute path starts with the space's name, and one inside this dataset with "
+        f"'{root}/'; read as a path inside the dataset, '{inside}', it is not there either."
     )
     if "/" in inside:
         return hint + _file_near_entry(item, inside, index, out_of_time)
@@ -1964,6 +2018,7 @@ def select_paths(
     index: ListingIndex | None = None,
     near: _NearBudget | None = None,
     read_as: list[str] | None = None,
+    spaces: Collection[str] = (),
 ) -> tuple[list[str], list[str]]:
     """The paths of `paths` (every file listed under the item's dataset, absolute, named by the
     space's name) that an item selects, and a text for each thing it declares that selects no
@@ -2012,7 +2067,20 @@ def select_paths(
         if "/" in name:
             own = name if name.startswith("/") else _absolute(item.root, name)
             matches = [own] if own in known else []
-            if not matches and (other := _other_form(item, name, known, complete)) is not None:
+            other = (
+                None
+                if matches
+                else _other_form(
+                    item,
+                    name,
+                    known,
+                    complete,
+                    spaces=spaces,
+                    index=index,
+                    out_of_time=out_of_time,
+                )
+            )
+            if other is not None:
                 matches = [other]
                 if read_as is not None:
                     read_as.append(_read_as(item, name, other))
@@ -2037,6 +2105,16 @@ def select_paths(
             unresolved.append(
                 f"file '{name}' in '{item.dataset}' not found: it looks like a file id, and "
                 "files are given by their exact name or their absolute path."
+            )
+        elif (
+            not matches
+            and name.startswith("/")
+            and not _within(name, item.root.rstrip("/"))
+            and _names_a_space(item, name, spaces)
+        ):
+            unresolved.append(
+                f"file '{name}' in '{item.dataset}' not found: "
+                "give the exact file name, or its absolute path." + _outside_hint(item, name)
             )
         elif not matches:
             hint = ""
@@ -2101,6 +2179,7 @@ def _select(
     by_path: Mapping[str, FileInfo] | None = None,
     near: _NearBudget | None = None,
     read_as: list[str] | None = None,
+    spaces: Collection[str] = (),
 ) -> list[FileInfo]:
     """The files an item declares (`select_paths`); what selects nothing goes to `unresolved`.
     `index` and `by_path`: the listing's, made once for all its items; `near`: the call's
@@ -2114,6 +2193,7 @@ def _select(
         index=index,
         near=near,
         read_as=read_as,
+        spaces=spaces,
     )
     unresolved.extend(problems)
     tick = _ticker(out_of_time)
@@ -2180,6 +2260,7 @@ async def _resolve(run: _Run, items: list[_Item]) -> tuple[list[FileInfo], list[
                 by_path=by_path,
                 near=near,
                 read_as=run.read_as,
+                spaces=run.space_names(),
             )
         except TimeoutError:
             unresolved.append(not_in_time)
@@ -2710,7 +2791,10 @@ def _answer(
         if unchecked:
             answer["unchecked"] = unchecked
     if read_as:  # declared paths read in their other form (M-59): said, whatever the verdict
-        answer["read_as"] = list(read_as)
+        shown_as = list(read_as[:MAX_UNRESOLVED_SHOWN])  # capped as `unresolved` is (the review)
+        if len(read_as) > len(shown_as):
+            shown_as.append(f"... and {len(read_as) - len(shown_as)} more")
+        answer["read_as"] = shown_as
     answer["advice"] = _advice(
         ready=ready,
         counts={r: len(fs) for r, fs in by_reason.items()},
