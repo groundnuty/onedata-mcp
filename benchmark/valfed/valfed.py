@@ -5,6 +5,7 @@
     make valfed-down              remove it, its data and its tokens
     make valfed-status            containers, CPU and memory caps, peak memory, host load
     make valfed-check             no-model check of the panel's federation layer, in omcp-smoke
+    make k2val-ppam-fixture-check every PP fixture built, read and torn down, N times (no model)
     make valfed-readiness-live    the gated live readiness test, in omcp-live
     make valfed-qos-live          the gated live test of remove_qos_requirement, in omcp-live
     make valfed-transfer-live     the gated live test of schedule_file_replication, in omcp-live
@@ -931,12 +932,139 @@ def check(home: Home) -> None:
     asyncio.run(_fixture_check(cfg))
 
 
+# `make k2val-ppam-fixture-check` (design/21, "The fixture check"): every PP fixture built, its
+# snapshot read, torn down, and every entry of its directory absent at both providers after.
+PPAM_CHECK_PREFIX = "logs-ppcheck"
+GONE_TIMEOUT_S = 60.0
+
+
+async def _absent_at_both(fed: Any, ids: list[str], timeout_s: float) -> dict[str, int]:
+    """Poll until no id answers at either provider: {} then, else what still answers where."""
+    deadline = time.monotonic() + timeout_s
+    while True:
+        left: dict[str, int] = {}
+        for role in ROLES:
+            found = [i for i in ids if await fed.attrs(role, i, ["name"]) is not None]
+            if found:
+                left[role] = len(found)
+        if not left or time.monotonic() >= deadline:
+            return left
+        await asyncio.sleep(2.0)
+
+
+async def _ppam_fixture_check(cfg: Any, space: str, repeats: int, sids: list[str]) -> dict:
+    from benchmark.k2val.clock import REAL_CLOCK
+    from benchmark.k2val.config import read_federation_secrets
+    from benchmark.k2val.federation import FedApi
+    from benchmark.k2val.fixtures import FixtureBuilder
+    from benchmark.k2val.ppam_fixtures import tree_ids
+    from benchmark.k2val.scenarios import SCENARIOS
+    from benchmark.k2val.snapshot import take_snapshot
+
+    fed = FedApi.from_conf(cfg.federation, read_federation_secrets(cfg.federation))
+    builder = FixtureBuilder(fed, space, REAL_CLOCK)
+    stamp = time.strftime("%Y%m%dT%H%M%S", time.gmtime())
+    mine = f"{PPAM_CHECK_PREFIX}-{stamp}"
+    rows: list[dict] = []
+    try:
+        for n in range(repeats):
+            for sid in sids:
+                row: dict[str, Any] = {"scenario": sid, "round": n, "problems": []}
+                rows.append(row)
+                began = time.monotonic()
+                try:
+                    fixture = await builder.build(SCENARIOS[sid].fixture, f"{mine}-{sid}-{n}")
+                except Exception as e:  # noqa: BLE001 - reported; the directory is removed below
+                    row["problems"].append(f"build {type(e).__name__}: {e}")
+                    print(f"{sid} #{n}: BUILD FAILED {type(e).__name__}: {str(e)[:300]}")
+                    continue
+                row["build_s"] = round(time.monotonic() - began, 1)
+                snap = await take_snapshot(fed, fixture, REAL_CLOCK)
+                row["problems"] += [f"snapshot: {e}" for e in snap.errors()]
+                ids, listing = await tree_ids(fed, fixture)
+                ids = [fixture.dir_id, *ids]
+                row["entries"] = len(ids) - 1
+                row["problems"] += [f"tree: {p}" for p in listing]
+                began = time.monotonic()
+                row["problems"] += [f"teardown: {p}" for p in await builder.teardown(fixture)]
+                row["teardown_s"] = round(time.monotonic() - began, 1)
+                began = time.monotonic()
+                left = await _absent_at_both(fed, ids, GONE_TIMEOUT_S)
+                row["gone_s"] = round(time.monotonic() - began, 1)
+                if left:
+                    row["problems"].append(
+                        f"after {GONE_TIMEOUT_S:.0f}s, of the {len(ids)} ids, {left} still "
+                        "answer (orphaned in the space's trash?)"
+                    )
+                print(
+                    f"{sid} #{n}: built in {row['build_s']} s ({row['entries']} entries), "
+                    f"torn down in {row['teardown_s']} s, gone at both providers "
+                    f"{row['gone_s']} s later; problems {row['problems']}",
+                    flush=True,
+                )
+    finally:
+        # only this check's own directories: a config's space holds a run's too
+        root = await fed.lookup("owner", f"/{space}")
+        for kid in await fed.children("owner", root) if root else []:
+            if kid.get("type") == "DIR" and str(kid.get("name", "")).startswith(mine):
+                problems = await builder.purge_dir(kid["fileId"])
+                print(f"removed the check's leftover {kid.get('name')}: problems {problems}")
+    return {"space": space, "repeats": repeats, "stamp": stamp, "trials": rows}
+
+
+def ppam_fixture_check(home: Home) -> None:
+    """No model: build every PP fixture (`PPAM_FIXTURE_SCENARIOS`, default all 18), read one
+    snapshot of it, tear it down, and wait until every entry of its directory is absent at both
+    providers; `PPAM_FIXTURE_REPEATS` rounds (default 3) in `PPAM_FIXTURE_SPACE` (default
+    omcp-smoke: P4's transfers stay in a space's history). Refused while `$VALFED_HOME/HOLD`
+    exists. The record goes to `$VALFED_HOME/evidence/k2val/ppam-fixture-check/`."""
+    from statistics import median
+
+    from benchmark.k2val.config import load_config
+    from benchmark.k2val.ppam_scenarios import PP_IDS
+
+    if (home.root / "HOLD").exists():
+        raise ValfedError(f"{home.root / 'HOLD'} exists: the federation is held")
+    if not PANEL_CONFIG.is_file():
+        raise ValfedError("no panel config; run make valfed-up")
+    space = os.environ.get("PPAM_FIXTURE_SPACE") or SMOKE_SPACE
+    repeats = int(os.environ.get("PPAM_FIXTURE_REPEATS") or 3)
+    wanted = [s for s in (os.environ.get("PPAM_FIXTURE_SCENARIOS") or "").split(",") if s]
+    unknown = sorted(set(wanted) - set(PP_IDS))
+    if unknown or repeats < 1:
+        raise ValfedError(f"unknown PPAM_FIXTURE_SCENARIOS {unknown}, or REPEATS {repeats} < 1")
+    cfg = load_config(PANEL_CONFIG)
+    require_panel_names(cfg.federation)
+    os.environ["SSL_CERT_FILE"] = str(home.bundle)
+    sids = wanted or list(PP_IDS)
+    print(f"PP fixture check: {len(sids)} fixtures x {repeats} in {space}", flush=True)
+    record = asyncio.run(_ppam_fixture_check(cfg, space, repeats, sids))
+    out = home.root / "evidence" / "k2val" / "ppam-fixture-check" / f"{record['stamp']}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    head = f"{'fixture':8} {'built':>6} {'build s min/med/max':>20} {'teardown s':>11}"
+    print(f"\n{head} {'gone s':>7}")
+    for sid in sids:
+        rows = [r for r in record["trials"] if r["scenario"] == sid]
+        built = [r["build_s"] for r in rows if "build_s" in r]
+        down = max((r["teardown_s"] for r in rows if "teardown_s" in r), default="-")
+        gone = max((r["gone_s"] for r in rows if "gone_s" in r), default="-")
+        span = f"{min(built)}/{median(built)}/{max(built)}" if built else "-"
+        print(f"{sid:8} {f'{len(built)}/{len(rows)}':>6} {span:>20} {down:>11} {gone:>7}")
+    failed = [r for r in record["trials"] if r["problems"]]
+    print(f"record -> {out}")
+    if failed:
+        raise ValfedError(f"PP fixture check: {len(failed)} of {len(record['trials'])} failed")
+    print(f"PP fixture check: passed, {len(record['trials'])} of {len(record['trials'])}")
+
+
 COMMANDS = {
     "up": up,
     "reset": reset,
     "down": down,
     "status": status,
     "check": check,
+    "ppam-fixture-check": ppam_fixture_check,
     "readiness-live": readiness_live,
     "qos-live": qos_live,
     "transfer-live": transfer_live,
