@@ -334,3 +334,69 @@ def test_rejudge_reads_stored_answers_offline_with_cached_verdicts(tmp_path, mon
     assert "| V3n | 2 | 1 | 0 | 0 | 0 | 0 | 1 |" in report
     assert "## Stored PASSes the judge reads as a wrong claim" in report
     assert not (run_dir / "glm__V3n.jsonl").read_text().count("agree")  # the run is untouched
+
+
+# --- the PPAM re-run's queue (design/21), prepared, not started --------------------------------
+
+QUEUE = REPO / "benchmark/k2val/ppam_rerun_queue.sh"
+
+
+def _queue(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
+    base = {
+        "PATH": "/usr/bin:/bin",
+        "VALFED_HOME": "/v",
+        "PPAM_SERVER_A": "/a",
+        "PPAM_SERVER_B": "/b",
+    }
+    return subprocess.run(
+        ["bash", str(QUEUE), *args],
+        capture_output=True,
+        text=True,
+        cwd=REPO,
+        env={**base, **(env or {})},
+        check=False,
+    )
+
+
+def test_the_queue_runs_each_configs_a_then_b_in_two_lanes() -> None:
+    out = _queue("--dry-run")
+    assert out.returncode == 0, out.stderr
+    lanes = out.stdout.split("# lane 2\n")
+    assert len(lanes) == 2
+
+    def runs(text: str) -> list[tuple[str, str]]:
+        rows = re.findall(
+            r"K2VAL_RID=(ppam-(master|snapshot)-\S+) K2VAL_SERVER_CHECKOUT=(\S+)", text
+        )
+        return [(rid, server) for rid, _, server in rows]
+
+    lane1, lane2 = runs(lanes[0]), runs(lanes[1])
+    llm_lab = ["gemma", "qwen36", "glm", "deepseek", "qwencoder"]
+    claude_then_agy = ["haiku-low", "sonnet-low", "sonnet-default", "agy-gemini-low"]
+    for lane, configs in ((lane1, llm_lab), (lane2, claude_then_agy)):
+        assert lane == [
+            (f"ppam-{side}-{c}", server)
+            for c in configs
+            for side, server in (("master", "/a"), ("snapshot", "/b"))
+        ]
+    # the new models keep their own run: never in this queue
+    assert not re.search(r"qwen4|nanbeige|inkling", out.stdout)
+    assert all(
+        "K2VAL_K=8" in line and "K2VAL_SCENARIOS=PPAM" in line
+        for line in out.stdout.splitlines()
+        if line.startswith("make k2val ")
+    )
+    assert "K2VAL_ARTEFACT_ROOT=/v/evidence/k2val" in out.stdout
+    # the CLI config is scanned for each server right before its run
+    scans = re.findall(r"make k2val-scan .*K2VAL_SERVER_CHECKOUT=(\S+)", out.stdout)
+    assert scans == ["/a", "/b"]
+    assert _queue("--dry-run", "--lane", "1").stdout.count("make k2val ") == 10
+
+
+def test_the_queue_pins_its_servers_and_needs_its_settings() -> None:
+    text = QUEUE.read_text()
+    assert "PINNED_A=c5a47c489744da53e4f9bb3c9e3634c12d8bb10f" in text
+    assert "PINNED_B=08e201b391560efec5062a612b7a7a4deabba4d6" in text
+    missing = _queue("--dry-run", env={"PPAM_SERVER_A": ""})
+    assert missing.returncode != 0 and "PPAM_SERVER_A" in missing.stderr
+    assert _queue("--lane", "3").returncode == 2

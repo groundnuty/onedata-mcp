@@ -299,21 +299,23 @@ The configs, each in its own space (`omcp-<config>`, but `omcp-sonnet` for the c
 4. The token on each kind of leg: one trial of one scenario on a Claude config and, if CLI legs are in the run, on agy and codex, before anything at K=8. Look in each trial's `raw_trace` for `refused_without_token` (empty) and for MCP calls in the server's record. A CLI leg also needs `make k2val-scan` again first: the scan's fingerprint covers every registered scenario's brief, so the PP scenarios make every earlier scan record stale, and a CLI leg with a stale scan is skipped. The scan needs `[cli.scan]` in the panel config (`VALFED_SCAN_TOKENS_FILE` at `valfed-up`) and `K2VAL_ARTEFACT_ROOT=$ROOT`, so that its record sits where the run looks for it. It scans every tool set any scenario offers, PPAM's included, from the server under test with its instructions, so it is made once per server, with the run's `K2VAL_SERVER_CHECKOUT` (design/08, "CLI legs"):
 
        make k2val-scan K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=agy-gemini-low \
-         K2VAL_ARTEFACT_ROOT=$ROOT K2VAL_SERVER_CHECKOUT=$PWD
+         K2VAL_ARTEFACT_ROOT=$ROOT K2VAL_SERVER_CHECKOUT=<pinned checkout>
        make k2val-scan K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=agy-gemini-low \
          K2VAL_ARTEFACT_ROOT=$ROOT K2VAL_SERVER_CHECKOUT=../onedata-mcp-ppamsnap
 
-   A scan holds for its server's commit and tree: a new master commit needs a new scan of (a). For the PPAM re-run's legs the checks are PP-D2 and PP-A1 at K=1 on `sonnet-low` and `agy-gemini-low`, and PP-D2 on `sonnet-default` (its no-effort path), on both servers, run ids `legcheck-<config>-<master|snapshot>`; each record's `server_under_test.commit` must be its server's, and an agy record's `init` event must name `gemini-4-hydrogen-low`.
+   A scan holds for its server's commit and tree, and for the harness's scenarios, fixtures and lists: a change to any of them needs a new scan. The (a) server is pinned ("The runs"). For the PPAM re-run's legs the checks are PP-D2 and PP-A1 at K=1 on `sonnet-low` and `agy-gemini-low`, and PP-D2 on `sonnet-default` (its no-effort path), on both servers, run ids `legcheck-<config>-<master|snapshot>`; each record's `server_under_test.commit` must be its server's, and an agy record's `init` event must name `gemini-4-hydrogen-low`.
 5. The control: `sonnet-medium`, K=1, all 18, on (a) and on (b), after the preflight. A scenario the control fails is suspect, and is looked at before the probes are read (design/10). The snapshot is the server with the known gaps, so its control matters as much as master's.
 
 ### The runs
 
-From the runner's worktree, with `SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem` and `ROOT=$VALFED_HOME/evidence/k2val`, for each config `<c>`:
+**The (a) server is pinned (operator, 2026-12-17):** master at #72, `c5a47c4`, for every config, served from a checkout at that commit (`<pinned checkout>`; the new models' PPAM run uses the same one). Master moves on (other branches change `ensure_readiness` and some hints), and a pinned server keeps the comparison across models on one server. The harness may be newer: it carries the configs added since. From the harness there, `c5a47c4` is another checkout, not its own, so its surfaces are recorded for it (`surfaces.CHECKOUT_SURFACES`, PPAM's sets only): `make k2val-surfaces ROOT=<pinned checkout>` gave, on 2026-12-17, the same 17 hashes as master's own table, set for set. A run refuses the checkout once it moves off `c5a47c4` or has changes.
 
-    # (a) master
+From the harness's worktree, with `SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem` and `ROOT=$VALFED_HOME/evidence/k2val`, for each config `<c>`:
+
+    # (a) master, pinned
     make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=<c> \
       K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-master-<c> \
-      K2VAL_SERVER_CHECKOUT=$PWD K2VAL_ARTEFACT_ROOT=$ROOT
+      K2VAL_SERVER_CHECKOUT=<pinned checkout> K2VAL_ARTEFACT_ROOT=$ROOT
 
     # (b) the snapshot
     make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=<c> \
@@ -352,7 +354,8 @@ The rules:
 - **A config's two runs never overlap,** since they share its space. Each config runs (a) and then (b) straight after, in the same lane, so both see the federation in the same hours.
 - **Two lanes run side by side, as the earlier batches did.** Lane 1 holds the LLM Lab configs. Lane 2 holds the Claude configs and then agy, so the subscription serves one config's trials (and the judge) at a time.
 - **Before each run,** `$VALFED_HOME/HOLD` must be absent, and the host's load and the coordinator's limits must allow it. The lease run on the loopback endpoint shares the federation.
-- **From one checkout at one commit,** so every (a) run's `server_under_test.commit` is the same. `agy-gemini-low` needs clean scans of that commit and of the snapshot. Its runs go last in lane 2, so the decision on its scan holds nothing up.
+- **The (a) server is the pinned checkout at `c5a47c4`** for every config ("The runs"), so every (a) run's `server_under_test.commit` is the same, the new models' included. `agy-gemini-low` needs clean scans of that checkout and of the snapshot; its runs go last in lane 2.
+- **The script.** `make k2val-ppam-queue` (`benchmark/k2val/ppam_rerun_queue.sh`, with `VALFED_HOME`, `PPAM_SERVER_A` the pinned checkout and `PPAM_SERVER_B` the snapshot) runs the two lanes below side by side, in a tmux session. Before each run it waits while `HOLD` exists, and checks that its server's checkout is still at its pinned commit with a clean tree, refusing the run otherwise. It resumes a run that has a `run.json`, scans the agy config for each server right before its run (the run skips it unless the scan is clean), logs each run to `$ROOT/ppam-queue/<run id>.log`, and goes on after a failed run. `K2VAL_QUEUE_DRY_RUN=1` prints the commands; `K2VAL_QUEUE_LANE=1|2` runs one lane. Prepared, not started: the operator starts it once the federation's current runs allow.
 
 | Order | Lane 1 (LLM Lab) | Lane 2 (subscription, then agy) |
 |---|---|---|

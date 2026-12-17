@@ -299,6 +299,29 @@ def test_the_harnesss_own_checkout_checks_against_the_recorded_surfaces(tmp_path
     assert not other.own
 
 
+PINNED_MASTER = "c5a47c489744da53e4f9bb3c9e3634c12d8bb10f"
+
+
+def test_the_ppam_reruns_pinned_master_server_is_accepted_as_another_checkout() -> None:
+    """The PPAM re-run's (a) server is pinned to master at #72, c5a47c4 (design/21), for every
+    config, while the harness moves on: there it is not the harness's own checkout, so it needs
+    a recorded table. Its PPAM sets hash as this code's (`make k2val-surfaces ROOT=<checkout at
+    c5a47c4>`, design/21), and only PPAM's sets are recorded for it. The table is its own, not
+    a reference to this code's: master's surfaces may move on, the pinned server's do not."""
+    pinned = sut.CheckoutFacts("/x", PINNED_MASTER, dirty=False, own=False)
+    table = sut.surface_table(pinned)
+    assert set(table) == set(PP_TOOL_SETS)
+    assert all(table[tools][0] == name for tools, name in PP_TOOL_SETS.items())
+    _, snapshot = CHECKOUT_SURFACES[SNAPSHOT]
+    by_name = {name: table[tools][1] for tools, name in PP_TOOL_SETS.items()}
+    # two sets that differ from the snapshot (reworded descriptions), as c5a47c4 serves them
+    assert by_name["PPAM_A5"].startswith("4d971a8cbce9")
+    assert by_name["PPAM_P1"].startswith("f1e3f424389b")
+    p1 = next(tools for tools, name in PP_TOOL_SETS.items() if name == "PPAM_P1")
+    assert by_name["PPAM_P1"] != snapshot[p1][1]
+    assert CHECKOUT_SURFACES[PINNED_MASTER][1] is table
+
+
 def test_another_checkout_needs_a_table_recorded_for_its_commit() -> None:
     snapshot = sut.CheckoutFacts("/x", SNAPSHOT, dirty=False, own=False)
     assert sut.surface_table(snapshot) is CHECKOUT_SURFACES[SNAPSHOT][1]
