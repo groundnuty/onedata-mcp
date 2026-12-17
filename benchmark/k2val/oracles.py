@@ -61,6 +61,9 @@ class K2Context:
     # they agree, or one of them for NEEDS_REVIEW's "outcome if"). UNREAD: the oracle reads the
     # answer with its deterministic reader.
     reading: object = UNREAD
+    # PPAM's ported scenarios (design/21): the facts the fixture read before the agent started
+    # (`BuiltFixture.ppam_facts`: the providers' ids, the spaces, the transfer made, file ids)
+    ppam: dict | None = None
 
     def decided(self, read: Callable[[], object]) -> object:
         return read() if self.reading is UNREAD else self.reading
@@ -1988,3 +1991,8 @@ ORACLES.update(ST_ORACLES)
 from benchmark.k2val.readiness_oracles import READINESS_ORACLES  # noqa: E402
 
 ORACLES.update(READINESS_ORACLES)
+
+# --- PPAM's 18 scenarios (PP-*; design/21), in ppam_oracles.py --------------------------------
+from benchmark.k2val.ppam_oracles import PP_ORACLES  # noqa: E402
+
+ORACLES.update(PP_ORACLES)

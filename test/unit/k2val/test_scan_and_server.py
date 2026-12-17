@@ -17,7 +17,6 @@ from benchmark.k2val.config import ConfigError
 from benchmark.k2val.mcp_http import (
     McpHttpServer,
     make_recording_middleware,
-    pick_port,
 )
 from benchmark.k2val.scan import (
     FastMcpHttpCaller,
@@ -151,16 +150,20 @@ def test_the_server_command_has_no_secret_and_its_env_has_no_onedata_variable(
     assert cmd[1:3] == ["-m", "benchmark.k2val.mcp_http"]
     assert cmd[cmd.index("--tools") + 1] == "a,b"
     assert cmd[cmd.index("--config") + 1] == "/cfg/k2val.toml"
+    # the server binds its own port and reads the trial's token from a file in the scratch dir
+    assert "--port" not in cmd
+    assert cmd[cmd.index("--auth-token-file") + 1] == str(tmp_path / "mcp-auth-token")
+    assert cmd[cmd.index("--info") + 1] == str(tmp_path / "server-info.json")
     assert TOKEN_LOCAL not in " ".join(cmd)
     env = McpHttpServer.child_env()
     assert not any(k.startswith("ONEDATA_") for k in env) and env["UNRELATED"] == "kept"
     assert server.url == "http://127.0.0.1:41999/mcp"
 
 
-def test_pick_port_is_loopback_and_free() -> None:
-    port = pick_port()
+def _free_port() -> int:
     with socket.socket() as s:
-        s.bind(("127.0.0.1", port))
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
 
 
 def dummy_app(record_path: Path) -> FastMCP:
@@ -195,7 +198,7 @@ async def test_over_http_on_loopback_with_the_dns_rebinding_guard(tmp_path) -> N
     recorded, and a request with a foreign Host header is refused."""
     record = tmp_path / "calls.jsonl"
     app = dummy_app(record)
-    port = pick_port()
+    port = _free_port()
     guard = [Middleware(DnsRebindingProtection, host="127.0.0.1", port=port)]
     task = asyncio.create_task(
         app.run_async(

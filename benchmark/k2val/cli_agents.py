@@ -14,6 +14,15 @@ What is pinned and what is not:
 - agy takes MCP servers only from `~/.gemini/config/mcp_config.json` (`mcpServers.<name>.
   serverUrl`, the file `agy mcp add` writes); its `--settings` rejects `mcpServers`. The jail
   copies that file, written by the adapter, into the fresh home (`--home-file`);
+- the loopback server requires the trial's bearer token (`mcp_http.McpHttpServer`). Each CLI
+  gets it in a file of its fresh home, never on its command line: agy as the server's `headers`
+  in that same `mcp_config.json`, codex as `http_headers` in `~/.codex/config.toml` (the home
+  holds no other config.toml; the URL stays on the command line). Both key names are read from
+  the binaries (agy 1.5.12's `McpServerSpec` has `headers` beside `serverUrl`; codex 0.174 has
+  `http_headers` for streamable HTTP servers), NOT yet seen in a real run. A CLI that does not
+  send the token sees no tools; the server counts each refused request and the trial is an
+  adapter error (`mcp_http.refused_error`), never a model's failure. The token is the trial's
+  alone and dies with its server, so the vendor seeing it opens nothing;
 - checked against real jailed runs (a one-word prompt, no MCP server): the codex `--json`
   and agy `stream-json` envelopes of a plain answer; see design/08;
 - agy's tool steps were seen in the readiness panel's wave 2 (stored traces, agy 1.5.12):
@@ -49,7 +58,13 @@ from benchmark.k2val.jail import (
     read_jail_file,
     remove_tree,
 )
-from benchmark.k2val.mcp_http import McpHttpServer
+from benchmark.k2val.mcp_http import (
+    McpHttpServer,
+    bearer_header,
+    refused_error,
+    trial_server,
+    write_secret,
+)
 from benchmark.k2val.recording import CallRecord
 from benchmark.k2val.secrets import redact
 from benchmark.llm_adapters._protocol import LLMConfig, TrialDispatch
@@ -58,6 +73,8 @@ MCP_SERVER_NAME = "onedata"
 LAST_MESSAGE_FILE = "last_message.txt"
 AGY_MCP_CONFIG = ".gemini/config/mcp_config.json"  # its place in the jail's fresh home
 AGY_MCP_CONFIG_FILE = "agy-mcp-config.json"  # where the adapter writes it, outside /work
+CODEX_CONFIG = ".codex/config.toml"  # its place in the jail's fresh home (CODEX_HOME)
+CODEX_CONFIG_FILE = "codex-config.toml"  # where the adapter writes it, outside /work
 JAIL_TMPDIR_ENV = "K2VAL_JAIL_TMPDIR"
 JAIL_SHMDIR_ENV = "K2VAL_JAIL_SHMDIR"  # where the jail stages the fresh home: a tmpfs
 TERMINATE_GRACE_S = 10.0
@@ -331,9 +348,10 @@ def parse_agy_events(lines: Iterable[str], known_tools: frozenset[str]) -> Parse
 
 def codex_argv(conf: ModelConf, url: str | None, prompt: str) -> list[str]:
     """`codex exec --json --ephemeral`, model and effort, the MCP server by URL (a per-invocation
-    override; the jail's codex home holds no config.toml at all). Codex's own sandbox and
-    approvals are off: bwrap is the sandbox. The last message goes to a file in /work.
-    `url=None` attaches no MCP server (the jail smoke)."""
+    override; the jail's codex home holds no config.toml but the one `codex_config` writes, with
+    the same URL and the trial's token). Codex's own sandbox and approvals are off: bwrap is the
+    sandbox. The last message goes to a file in /work. `url=None` attaches no MCP server (the
+    jail smoke)."""
     mcp = ["-c", f'mcp_servers.{MCP_SERVER_NAME}.url="{url}"'] if url else []
     return [
         conf.binary,
@@ -353,9 +371,25 @@ def codex_argv(conf: ModelConf, url: str | None, prompt: str) -> list[str]:
     ]
 
 
-def agy_mcp_config(url: str) -> dict:
-    """agy's `mcp_config.json` (the shape `agy mcp add` writes), naming one http server."""
-    return {"mcpServers": {MCP_SERVER_NAME: {"disabled": False, "serverUrl": url}}}
+def agy_mcp_config(url: str, headers: dict[str, str]) -> dict:
+    """agy's `mcp_config.json` (the shape `agy mcp add` writes), naming one http server and the
+    header carrying the trial's token."""
+    return {
+        "mcpServers": {
+            MCP_SERVER_NAME: {"disabled": False, "serverUrl": url, "headers": dict(headers)}
+        }
+    }
+
+
+def codex_config(url: str, headers: dict[str, str]) -> str:
+    """codex's `config.toml` in the fresh home: the server (as `codex_argv` names it) and the
+    header carrying the trial's token. The values are a loopback URL and a URL-safe token, so
+    TOML's basic strings hold them as they are (refused otherwise)."""
+    for value in (url, *headers.keys(), *headers.values()):
+        if any(c in value for c in '"\\\n\r'):
+            raise ValueError("a value that a TOML basic string cannot hold as it is")
+    pairs = ", ".join(f'"{k}" = "{v}"' for k, v in headers.items())
+    return f'[mcp_servers.{MCP_SERVER_NAME}]\nurl = "{url}"\nhttp_headers = {{ {pairs} }}\n'
 
 
 def agy_argv(conf: ModelConf, prompt: str) -> list[str]:
@@ -439,20 +473,28 @@ class CliAdapter:
         workdir.mkdir()
         prompt = f"{system_prompt}\n\n{user_prompt}"
         t0 = time.perf_counter()
-        server = McpHttpServer(self.cfg.path or "", allowed_tools, scratch)
+        server, serving = trial_server(
+            mcp_app, lambda: McpHttpServer(self.cfg.path or "", allowed_tools, scratch)
+        )
         try:
-            async with server:
+            async with serving:
                 home_files: list[tuple[str, str]] = []
+                headers = bearer_header(server)
                 if self.conf.backend == "codex":
                     argv = codex_argv(self.conf, server.url, prompt)
+                    config = scratch / CODEX_CONFIG_FILE
+                    write_secret(config, codex_config(server.url, headers))
+                    home_files.append((CODEX_CONFIG, str(config)))
                 else:
                     config = scratch / AGY_MCP_CONFIG_FILE
-                    config.write_text(json.dumps(agy_mcp_config(server.url)), encoding="utf-8")
+                    write_secret(config, json.dumps(agy_mcp_config(server.url, headers)))
                     home_files.append((AGY_MCP_CONFIG, str(config)))
                     argv = agy_argv(self.conf, prompt)
                 upstream = urlsplit(server.url).netloc  # 127.0.0.1:<P>, the same inside the jail
                 run = await self._run(argv, workdir, scratch, home_root, upstream, home_files)
             records = server.records()
+            refused_requests = server.refused_requests()
+            token_refused = refused_error(server)
         finally:
             # /work is jail-written: never follow, block on, or slurp what is there
             refused: str | None = None
@@ -496,7 +538,9 @@ class CliAdapter:
         if len(mcp_seen) != len(records):
             note = f"cli reported {len(mcp_seen)} MCP calls, the server recorded {len(records)}"
         error = None
-        if run.truncated:
+        if token_refused:  # the CLI did not send the token: it never saw the tools
+            error = token_refused
+        elif run.truncated:
             error = f"the CLI's output passed {MAX_JAIL_OUTPUT_BYTES} bytes; the jail was stopped"
         elif refused:  # something other than a plain file sits where the CLI writes its answer
             error = f"the jail's {LAST_MESSAGE_FILE} was not read: {refused}"
@@ -526,6 +570,7 @@ class CliAdapter:
                 "mcp_calls_from_server": len(records),
                 "builtin_calls": len(builtin),
                 "count_mismatch": note,
+                "refused_without_token": refused_requests,
                 "unparsed_lines": parsed.unparsed,
                 "output_truncated": run.truncated,
                 "refused_jail_file": refused,

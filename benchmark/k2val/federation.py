@@ -13,6 +13,7 @@ Everything is async; waiting goes through an injectable `Clock`.
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -638,16 +639,70 @@ class FedApi:
         """The first page of a space's ended transfers at `limit` (swagger get_all_transfers),
         as the provider lists them. Strict: an answer without a `transfers` list of ids raises,
         never reads as none."""
+        return await self.transfer_ids(role, space_id, "ended", limit)
+
+    async def transfer_ids(self, role: Role, space_id: str, state: str, limit: int) -> list[str]:
+        """The first page of a space's transfers in `state` (waiting, ongoing, ended) at
+        `limit`. Strict, as `ended_transfers`."""
         r = await request(
             self._cfg[role],
             "GET",
             f"/spaces/{quote(space_id, safe='')}/transfers",
-            params={"state": "ended", "limit": limit},
+            params={"state": state, "limit": limit},
         )
         ids = r["body"].get("transfers") if isinstance(r["body"], dict) else None
         if not isinstance(ids, list) or not all(isinstance(t, str) for t in ids):
             raise OnedataApiError("transfer listing without a 'transfers' list", response=r)
         return ids
+
+    # --- PPAM's ported scenarios (design/21) -----------------------------
+
+    async def set_json_metadata(self, role: Role, file_id: str, metadata: dict) -> None:
+        """`PUT /data/{id}/metadata/json` (what `onedata_mcp/api/files.set_file_metadata` sends
+        for the json type)."""
+        await request(
+            self._cfg[role],
+            "PUT",
+            f"/data/{file_id}/metadata/json",
+            body=json.dumps(metadata).encode("utf-8"),
+            additional_headers={"Content-Type": "application/json"},
+        )
+
+    async def json_metadata(self, role: Role, file_id: str) -> Any:
+        """A file's JSON metadata (`GET /data/{id}/metadata/json`), or None when it has none
+        (25.0 answers `enodata`, as `get_file_metadata` reads it)."""
+        try:
+            r = await request(self._cfg[role], "GET", f"/data/{file_id}/metadata/json")
+        except OnedataApiError as e:
+            if e.errno == "enodata":
+                return None
+            raise
+        return r["body"]
+
+    async def user_spaces(self) -> list[tuple[str, int]]:
+        """The spaces the user sees, each (name, number of supporting providers), as the
+        current `list_user_spaces` builds them: the ids from the LOCAL provider's `GET /spaces`,
+        each space's providers from the zone's `GET /spaces/{id}` (D1 and D6's ground truth,
+        read before the agent starts). Strict: a malformed answer raises."""
+        if self._zone is None:
+            raise OnedataApiError("no zone configured: the user's spaces cannot be read")
+        r = await request(self._cfg["local"], "GET", "/spaces")
+        body = r["body"]
+        if not isinstance(body, list):
+            raise OnedataApiError("GET /spaces did not answer a list", response=r)
+        out: list[tuple[str, int]] = []
+        for entry in body:
+            sid = entry.get("spaceId") if isinstance(entry, dict) else None
+            if not isinstance(sid, str) or not sid:
+                raise OnedataApiError("a space without a spaceId in GET /spaces", response=r)
+            d = await request(self._zone, "GET", f"/spaces/{quote(sid, safe='')}")
+            detail = d["body"]
+            name = detail.get("name") if isinstance(detail, dict) else None
+            providers = detail.get("providers") if isinstance(detail, dict) else None
+            if not isinstance(name, str) or not isinstance(providers, dict | type(None)):
+                raise OnedataApiError(f"space {sid} without a name or providers", response=d)
+            out.append((name, len(providers or {})))
+        return out
 
     # --- waiting --------------------------------------------------------
 

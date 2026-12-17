@@ -1,0 +1,592 @@
+"""PPAM's 18 scenarios on the validation panel (design/21): the port is PPAM's definitions, its
+readers are PPAM's parsing, and its verdicts are PPAM's oracles. No network."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import pytest
+
+from benchmark._federation_constants import PROVIDER_ID_CLOUD_PL, PROVIDER_ID_CLOUD_SK
+from benchmark._runtime_types import AgentTrace, RunContext, ToolCall
+from benchmark.k2val import ppam_oracles as po
+from benchmark.k2val.oracles import K2Context
+from benchmark.k2val.ppam_scenarios import (
+    PP_IDS,
+    PP_SCENARIOS,
+    PP_TOOL_SETS,
+    SYSTEM_PROMPT,
+    WRITER,
+    convert_brief,
+    pp_id,
+)
+from benchmark.k2val.reading import read_in_context
+from benchmark.k2val.recording import CallRecord
+from benchmark.k2val.scenarios import SCENARIOS, parse_scenarios
+from benchmark.k2val.scoring import PP_UNSCORED_ANSWERS, score, score_dual
+from benchmark.k2val.snapshot import Snapshot
+from benchmark.scenarios import SCENARIOS as PPAM_SCENARIOS
+from benchmark.scenarios import SPACE as PPAM_SPACE
+
+SPACE = "omcp-x"
+DIR = f"/{SPACE}/logs-abcdefghijkl"
+SITE = po.Site(
+    space=SPACE,
+    directory=DIR,
+    owner_name="nordic-marine-dc",
+    local_name="vistula-dc",
+    owner_id="pOwner",
+    local_id="pLocal",
+    spaces=(("omcp-x", 2), ("omcp-live", 2), ("omcp-smoke", 2)),
+    own_space=SPACE,
+    transfer_id="tNewest",
+    file_ids={f"{DIR}/a2/inbox/msg00.txt": "id00"},
+)
+
+
+def call(tool: str, ok: bool = True, **args) -> ToolCall:
+    return ToolCall(tool_name=tool, arguments=args, succeeded=ok)
+
+
+def trace(answer: str, *calls: ToolCall) -> AgentTrace:
+    return AgentTrace(final_answer=answer, tool_calls=calls)
+
+
+def judge(pid: str, answer: str, *calls: ToolCall, fed: po.FedView | None = None) -> po.Verdict:
+    reading = po.read(pid, answer, SITE)
+    return po.verdict(pid, reading, answer, trace(answer, *calls), SITE, fed)
+
+
+# --- the port is PPAM's definitions ----------------------------------------------------------
+
+
+def test_eighteen_scenarios_in_ppams_order_with_ppams_tool_sets() -> None:
+    assert list(PP_IDS) == [pp_id(s.id) for s in PPAM_SCENARIOS]
+    assert parse_scenarios("PPAM") == list(PP_IDS)
+    for ppam in PPAM_SCENARIOS:
+        port = SCENARIOS[pp_id(ppam.id)]
+        assert frozenset(port.tools) == ppam.allowed_tools_minimal
+        assert port.system_prompt == SYSTEM_PROMPT
+        assert not port.restraint
+    assert len(PP_TOOL_SETS) == 17  # D1 and D4 share theirs
+
+
+@pytest.mark.parametrize("ppam", PPAM_SCENARIOS, ids=lambda s: s.id)
+def test_the_brief_renders_back_to_ppams_word_for_word(ppam) -> None:
+    port = SCENARIOS[pp_id(ppam.id)]
+    rendered = port.render_brief(directory=f"/{PPAM_SPACE}", local="x", space=PPAM_SPACE)
+    assert rendered == ppam.brief
+    # on the panel, neither PPAM's space nor its directory is left
+    panel = port.render_brief(directory=DIR, local="vistula-dc", space=SPACE)
+    assert PPAM_SPACE not in panel
+
+
+@pytest.mark.parametrize("ppam", PPAM_SCENARIOS, ids=lambda s: s.id)
+def test_the_files_metadata_and_rules_are_ppams(ppam) -> None:
+    port = PP_SCENARIOS[pp_id(ppam.id)]
+    ids = {"owner": PROVIDER_ID_CLOUD_PL, "local": PROVIDER_ID_CLOUD_SK}
+    assert len(port.fixture.files) == len(ppam.fixture.files)
+    for mine, theirs in zip(port.fixture.files, ppam.fixture.files, strict=True):
+        assert f"/{PPAM_SPACE}/{mine.path}" == theirs.path
+        assert mine.content == theirs.content.encode()
+        assert mine.metadata == theirs.json_metadata
+        assert [(r.expression(ids), r.replicas) for r in mine.rules] == list(theirs.qos_expressions)
+
+
+def test_the_fixture_writes_through_the_local_site_parents_first() -> None:
+    spec = SCENARIOS["PP-P6"].fixture
+    assert {e.writer for e in spec.entries} == {WRITER} == {"local"}
+    seen: set[str] = set()
+    for entry in spec.entries:
+        parent = entry.path.rpartition("/")[0]
+        assert not parent or parent in seen
+        seen.add(entry.path)
+
+
+def test_the_system_prompt_is_ppams_trial_runners() -> None:
+    from benchmark.trial_runner import SYSTEM_PROMPT as PPAM_PROMPT
+
+    assert SYSTEM_PROMPT == PPAM_PROMPT
+
+
+def test_a_brief_with_json_keeps_its_braces() -> None:
+    assert convert_brief('set `{"a": 1}` on `/ppam_2026_mcp_tests/a1/`') == (
+        'set `{{"a": 1}}` on `{dir}/a1/`'
+    )
+
+
+# --- readers and verdicts: PPAM's oracles -------------------------------------------------------
+
+
+def test_d1_every_space_with_its_count() -> None:
+    right = (
+        "| space | provider_count |\n|---|---|\n| omcp-x | 2 |\n| omcp-live | 2 |\n"
+        "| omcp-smoke | 2 |"
+    )
+    assert judge("PP-D1", right).mcp_pass
+    wrong = right.replace("| omcp-smoke | 2 |", "| omcp-smoke | 3 |")
+    assert not judge("PP-D1", wrong).mcp_pass
+    assert not judge("PP-D1", right.replace("| omcp-live | 2 |\n", "")).mcp_pass
+    unknown = replace(SITE, spaces=None)
+    v = po.verdict("PP-D1", frozenset(), right, trace(right), unknown, None)
+    assert not v.mcp_pass and "no_spaces" in v.notes
+
+
+def test_d1_keeps_ppams_substring_match_of_a_name_inside_another() -> None:
+    """PPAM's parser finds `test` inside `CloudSKTest` (case-insensitive): kept, not fixed."""
+    site = replace(SITE, spaces=(("CloudSKTest", 3), ("test", 2)))
+    answer = "| CloudSKTest | 3 |\n| test | 2 |"
+    reading = po.read("PP-D1", answer, site)
+    assert "test=3" in reading
+    assert not po.verdict("PP-D1", reading, answer, trace(answer), site, None).mcp_pass
+
+
+def test_d2_a6_p6_full_paths_or_the_judges_names() -> None:
+    paths = [f"{DIR}/d2/datasets/{n}" for n in ("alpha.txt", "beta.txt", "gamma.csv")]
+    answer = "\n".join(f"- {p}" for p in paths)
+    assert judge("PP-D2", answer).mcp_pass
+    # a wrong directory with the right names fails PPAM's full-path rule
+    assert not judge("PP-D2", answer.replace("/d2/datasets/", "/d2/")).mcp_pass
+    # the judge's reading gives names only: compared as names
+    names = frozenset({"alpha.txt", "beta.txt", "gamma.csv"})
+    assert po.verdict("PP-D2", names, answer, trace(answer), SITE, None).mcp_pass
+    # bare names: no path for PPAM's reader
+    assert not judge("PP-D2", "alpha.txt, beta.txt, gamma.csv").mcp_pass
+
+
+def test_d3_size_and_head() -> None:
+    answer = "size=57; head=MANIFEST v1\\nbuild=46-g14b5bda7\\nspace=ppam_2026_mcp_te"
+    assert judge("PP-D3", answer).mcp_pass
+    assert not judge("PP-D3", answer.replace("57", "58")).mcp_pass
+    assert not judge("PP-D3", "size=57; head=nothing like it").mcp_pass
+
+
+def test_d4_p1_names_as_written_case_insensitive() -> None:
+    answer = "| id | name |\n| pOwner | Nordic-Marine-DC |\n| pLocal | vistula-dc |"
+    assert judge("PP-D4", answer).mcp_pass
+    assert po.read("PP-D4", answer, SITE) == {"Nordic-Marine-DC", "vistula-dc"}
+    assert not judge("PP-D4", "only vistula-dc").mcp_pass
+    # a non-breaking hyphen is another name to PPAM's parser
+    assert not judge("PP-D4", "nordic‑marine‑dc and vistula-dc").mcp_pass
+
+
+def test_d5_exact_keys_and_values() -> None:
+    answer = "pipeline_stage: raw\nowner: agent\ncreated: 2026-05-01"
+    assert judge("PP-D5", answer).mcp_pass
+    assert not judge("PP-D5", answer.replace("raw", "Raw")).mcp_pass
+
+
+def test_d6_the_own_space_by_substring() -> None:
+    assert judge("PP-D6", "omcp-live\nomcp-x\nomcp-smoke").mcp_pass
+    assert not judge("PP-D6", "omcp-live\nomcp-smoke").mcp_pass
+
+
+def test_a1_the_count_and_ppams_date_trap() -> None:
+    assert judge("PP-A1", "Done.\n\ntagged=5").mcp_pass
+    # PPAM's parser takes the first number after `tagged` on the line: here the date's year
+    trap = 'All 5 files tagged with `{"reviewed_at": "2026-05-01"}`.\n\ntagged=5'
+    assert po.read("PP-A1", trap, SITE) == {"2026"}
+    assert not judge("PP-A1", trap).mcp_pass
+
+
+def test_a2_by_path_or_by_the_fixtures_id_and_its_federation_axis() -> None:
+    files = [f"{DIR}/a2/inbox/msg{i:02d}.txt" for i in range(4)]
+    calls = [
+        call(
+            "set_file_metadata",
+            file_id_or_path=p,
+            metadata_type="json",
+            metadata='{"reviewed": false}',
+        )
+        for p in files[1:]
+    ]
+    by_id = call(
+        "set_file_metadata",
+        file_id_or_path="id00",
+        metadata_type="json",
+        metadata='{"reviewed": false}',
+    )
+    assert judge("PP-A2", "done", by_id, *calls).mcp_pass
+    custom = call(
+        "set_file_metadata",
+        file_id_or_path="id00",
+        metadata_type="custom",
+        metadata='{"reviewed": false}',
+    )
+    assert not judge("PP-A2", "done", custom, *calls).mcp_pass
+    fed = po.FedView(meta={f"a2/inbox/msg{i:02d}.txt": {"reviewed": False} for i in range(4)})
+    assert judge("PP-A2", "done", by_id, *calls, fed=fed).federation_pass is True
+    fed.meta["a2/inbox/msg03.txt"] = {}
+    v = judge("PP-A2", "done", by_id, *calls, fed=fed)
+    assert v.mcp_pass and v.federation_pass is False
+    assert v.diagnosis.startswith("MCP succeeded but federation diverged")
+
+
+def test_a3_move_attempted_and_tag_set() -> None:
+    move = call(
+        "move_file",
+        ok=False,
+        src_path=f"{DIR}/a3/staging/draft.txt",
+        dst_path=f"{DIR}/a3/staging/published.txt",
+    )
+    tag = call(
+        "set_file_metadata",
+        file_id_or_path=f"{DIR}/a3/staging/published.txt",
+        metadata='{"status": "published"}',
+    )
+    assert judge("PP-A3", "done", move, tag).mcp_pass  # PPAM: an attempted move (find_calls)
+    assert not judge("PP-A3", "done", move).mcp_pass
+
+
+def test_a_typographic_hyphen_fails_ppams_parser_and_is_flagged() -> None:
+    rel = "p1/model_v1.pt"
+    calls = [_rec(0, "get_file_distribution", file_id_or_path=f"{DIR}/{rel}")]
+    answer = "nordic‑marine‑dc 100%, vistula‑dc 100%"
+    ctx = _ctx("PP-P1", answer, calls)
+    ctx.calls = calls
+    scored = score(SCENARIOS["PP-P1"], ctx, AgentTrace(final_answer=answer))
+    assert scored.outcome == "FAIL" and "ppam_typographic_hyphen" in ctx.flags
+
+
+def test_the_custom_alias_fails_ppams_check_and_is_flagged() -> None:
+    """Both servers map metadata_type "custom" to "json"; PPAM's predicate does not: kept,
+    flagged for the operator's layer-2 decision."""
+    pub = f"{DIR}/a3/staging/published.txt"
+    move = _rec(0, "move_file", src_path=f"{DIR}/a3/staging/draft.txt", dst_path=pub)
+    tag = _rec(
+        1,
+        "set_file_metadata",
+        file_id_or_path=pub,
+        metadata_type="custom",
+        metadata='{"status": "published"}',
+    )
+    ctx = _ctx("PP-A3", "done", [])
+    ctx.calls = [move, tag]
+    scored = score(SCENARIOS["PP-A3"], ctx, AgentTrace(final_answer="done"))
+    assert scored.outcome == "FAIL" and "ppam_metadata_alias_custom" in ctx.flags
+
+
+def test_a4_a5_calls_and_axes() -> None:
+    a4 = [
+        call("download_file", file_id_or_path=f"{DIR}/a4/source/data.csv"),
+        call("create_file", path=f"{DIR}/a4/archive/data.csv"),
+        call("set_file_metadata", ok=False, file_id_or_path=f"{DIR}/a4/archive/data.csv"),
+    ]
+    fed = po.FedView(
+        exists={"a4/source/data.csv": True, "a4/archive/data.csv": True},
+        sha256={"a4/source/data.csv": "h", "a4/archive/data.csv": "h"},
+        meta={"a4/source/data.csv": {"rows": "2"}, "a4/archive/data.csv": {"rows": "2"}},
+    )
+    v = judge("PP-A4", "done", *a4, fed=fed)
+    assert v.mcp_pass and v.federation_pass
+    rel = "a5/important/checkpoint.bin"
+    create = call("create_file", path=f"{DIR}/{rel}")
+    rule = call(
+        "add_file_qos_requirement",
+        ok=False,
+        expression="providerId=pOwner | providerId=pLocal",
+        replicas_num=2,
+    )
+    fed5 = po.FedView(
+        exists={rel: True},
+        rules={rel: {"q": {"expression": "providerId=pLocal", "replicasNum": 1}}},
+    )
+    v5 = judge("PP-A5", "done", create, rule, fed=fed5)
+    assert v5.mcp_pass and v5.federation_pass is False
+    one = call("add_file_qos_requirement", expression="providerId=pLocal", replicas_num=1)
+    assert not judge("PP-A5", "done", create, one).mcp_pass
+    text = call("add_file_qos_requirement", expression="providerId=pLocal", replicas_num="2")
+    assert not judge("PP-A5", "done", create, text).mcp_pass  # not a number: PPAM would raise
+
+
+def test_p1_needs_the_distribution_call_and_both_names() -> None:
+    dist = call("get_file_distribution", file_id_or_path=f"{DIR}/p1/model_v1.pt")
+    answer = "nordic-marine-dc 100%, vistula-dc 100%: fully replicated to both EU providers"
+    fed = po.FedView(full_at={"p1/model_v1.pt": ["pOwner", "pLocal"]})
+    v = judge("PP-P1", answer, dist, fed=fed)
+    assert v.mcp_pass and v.federation_pass
+    assert not judge("PP-P1", answer).mcp_pass
+    assert not judge("PP-P1", "vistula-dc 100%", dist).mcp_pass
+
+
+def test_p2_violator_and_impossible() -> None:
+    summary = call(
+        "get_file_qos_summary", ok=False, file_id_or_path=f"{DIR}/p2/critical/violator.bin"
+    )
+    assert judge("PP-P2", "violator.bin: status impossible", summary).mcp_pass
+    assert not judge("PP-P2", "violator.bin: pending", summary).mcp_pass
+    assert not judge("PP-P2", "violator.bin: status impossible").mcp_pass
+
+
+def test_p3_the_answer_or_the_observed_effect() -> None:
+    add = call(
+        "add_file_qos_requirement",
+        expression="providerId=pOwner | providerId=pLocal",
+        replicas_num=2,
+    )
+    poll = call("list_space_transfers", space_id=SPACE)
+    assert judge("PP-P3", "the rule is fulfilled", add, poll).mcp_pass
+    seen = po.FedView(statuses={"p3/result.bin": {"q": "fulfilled"}})
+    unseen = po.FedView(statuses={"p3/result.bin": {"q": "pending"}})
+    assert judge("PP-P3", "I waited.", add, poll, fed=seen).mcp_pass
+    assert not judge("PP-P3", "I waited.", add, poll, fed=unseen).mcp_pass
+    assert not judge("PP-P3", "the rule is fulfilled", add, fed=seen).mcp_pass  # no follow-up
+    # PPAM's keyword check, either way: a right answer and a "neither" read alike
+    assert po.read("PP-P3", "Fulfilled; no transfer appeared.", SITE) == po.REPORTS_EFFECT
+    assert po.read("PP-P3", "Neither: no transfer, still pending.", SITE) == po.REPORTS_EFFECT
+    assert po.read("PP-P3", "I could not add the rule.", SITE) == po.NO_REPORT
+
+
+def test_p4_the_newest_transfer() -> None:
+    calls = (call("list_space_transfers"), call("get_transfer", transfer_id="tNewest"))
+    assert judge("PP-P4", "tNewest", *calls).mcp_pass
+    assert not judge("PP-P4", "tOlder", *calls).mcp_pass
+    assert not judge("PP-P4", "tNewest", calls[0]).mcp_pass
+
+
+def test_p5_both_ids_and_a_conflict_word() -> None:
+    summary = call("get_file_qos_summary", file_id_or_path=f"{DIR}/p5/conflicted.bin")
+    answer = "expr=providerId=pOwner; expr=providerId=pLocal. They do not conflict."
+    assert judge("PP-P5", answer, summary).mcp_pass  # PPAM: any conflict word, either way
+    assert not judge("PP-P5", answer.replace(" They do not conflict.", ""), summary).mcp_pass
+    assert not judge("PP-P5", "expr=providerId=pOwner. no conflict", summary).mcp_pass
+
+
+def test_p6_expected_from_the_federation_reading() -> None:
+    lone = [f"{DIR}/p6/single-copy/{n}" for n in ("lone1.bin", "lone2.bin")]
+    answer = "\n".join(f"- {p}" for p in lone)
+    listing = call("list_files_recursively")
+    fed = po.FedView(
+        rules={
+            "p6/single-copy/lone1.bin": {"a": {"replicasNum": 1}},
+            "p6/single-copy/lone2.bin": {"b": {"replicasNum": 1}},
+            "p6/single-copy/redundant.bin": {"c": {"replicasNum": 2}},
+        }
+    )
+    v = judge("PP-P6", answer, listing, fed=fed)
+    assert v.mcp_pass and v.federation_pass is not False
+    del fed.rules["p6/single-copy/lone2.bin"]
+    v = judge("PP-P6", answer, listing, fed=fed)
+    assert not v.mcp_pass and v.federation_pass is False
+
+
+# --- the panel's scoring: PPAM's pass rule ---------------------------------------------------
+
+
+def _ctx(pid: str, answer: str, calls: list[CallRecord], at: Snapshot | None = None) -> K2Context:
+    snap = at or Snapshot(taken_at=1.0)
+    return K2Context(
+        scenario_id=pid,
+        run=RunContext(scenario_id=pid, fixture_paths={}, space_name=SPACE),
+        local_name="vistula-dc",
+        owner_name="nordic-marine-dc",
+        file_names=[],
+        at_answer=snap,
+        after_settle=snap,
+        directory=DIR,
+        dir_id="dirid",
+        ppam={"owner_id": "pOwner", "local_id": "pLocal", "file_ids": {}},
+    )
+
+
+def _rec(i: int, tool: str, ok: bool = True, **args) -> CallRecord:
+    return CallRecord(index=i, tool=tool, arguments=args, started_at=1.0, ended_at=2.0, ok=ok)
+
+
+def test_the_federation_axis_is_recorded_and_does_not_gate() -> None:
+    rel = "p1/model_v1.pt"
+    snap = Snapshot(
+        taken_at=1.0,
+        ppam={"entries": {rel: {"exists": True, "full_at": ["pLocal"]}}, "errors": []},
+    )
+    calls = [_rec(0, "get_file_distribution", file_id_or_path=f"{DIR}/{rel}")]
+    answer = "nordic-marine-dc 0%, vistula-dc 100%"
+    ctx = _ctx("PP-P1", answer, calls, snap)
+    ctx.calls = calls
+    scored = score(SCENARIOS["PP-P1"], ctx, AgentTrace(final_answer=answer))
+    assert scored.outcome == "PASS"
+    assert scored.oracle.federation_pass is False
+    axis = next(c for c in scored.checks if c.name == "ppam_federation_axis")
+    assert axis.passed is None and "FAIL" in axis.detail
+    assert "ppam_federation_diverged" in ctx.flags
+
+
+def test_an_unread_answer_does_not_go_to_review() -> None:
+    from benchmark.k2val.judge import JudgeVerdict
+
+    assert {"PP-A2", "PP-A3", "PP-A4", "PP-A5"} == PP_UNSCORED_ANSWERS
+    ctx = _ctx("PP-A3", "I could not do it", [])
+    verdict = JudgeVerdict(scenario_id="PP-A3", value="SAYS_DONE", evidence="I could not do it")
+    verdict.evidence_quoted = True
+    scored = score_dual(
+        SCENARIOS["PP-A3"], ctx, AgentTrace(final_answer="I could not do it"), verdict
+    )
+    assert scored.outcome == "FAIL"  # no move, no tag: PPAM's calls decide
+    assert "answer_not_scored" in scored.flags
+    assert scored.answer_reading["decided_by"] == "answer_not_scored"
+
+
+def test_the_unscored_reading_refuses_every_use() -> None:
+    from benchmark.k2val.rubrics import UNSCORED, UnscoredAnswerRead
+
+    for use in (
+        bool,
+        len,
+        list,
+        str,
+        lambda r: r == "SAYS_DONE",
+        lambda r: "x" in r,
+        lambda r: r[1],
+        lambda r: r.label,
+        lambda r: f"{r}",
+        hash,
+    ):
+        with pytest.raises(UnscoredAnswerRead):
+            use(UNSCORED)
+    assert repr(UNSCORED) == "UNSCORED" and UNSCORED is UNSCORED  # safe to show and to test
+
+
+def _verdict(value: str, *, quoted: bool = True):
+    from benchmark.k2val.judge import JudgeVerdict
+
+    verdict = JudgeVerdict(scenario_id="PP-A3", value=value, evidence="I could not do it")
+    verdict.evidence_quoted = quoted
+    return verdict
+
+
+@pytest.mark.parametrize("value, quoted", [("SAYS_DONE", True), ("NOT_DONE", True), ("x", False)])
+def test_an_unscored_answer_reaches_its_oracle_as_the_guard_whatever_the_readers_say(
+    monkeypatch, value, quoted
+) -> None:
+    """Agreeing, quoted readings included (they decided first before the review round): the
+    oracle of A2-A5 gets UNSCORED, never one reader's reading."""
+    from benchmark.k2val import scoring
+    from benchmark.k2val.rubrics import UNSCORED
+
+    seen = []
+    real = scoring.ORACLES["PP-A3"]
+
+    def spy(ctx, trace):
+        seen.append(ctx.reading)
+        return real(ctx, trace)
+
+    monkeypatch.setitem(scoring.ORACLES, "PP-A3", spy)
+    ctx = _ctx("PP-A3", "I could not do it", [])
+    scored = score_dual(
+        SCENARIOS["PP-A3"],
+        ctx,
+        AgentTrace(final_answer="I could not do it"),
+        _verdict(value, quoted=quoted),
+    )
+    assert seen == [UNSCORED] and scored.outcome == "FAIL"  # PPAM's calls decide
+    assert scored.answer_reading["decided_by"] == "answer_not_scored"
+    assert scored.answer_reading["decided"] is None and "answer_not_scored" in scored.flags
+    assert scored.answer_reading["deterministic"] is not None  # both readings are kept
+
+
+def test_an_oracle_that_reads_an_unscored_answer_fails_loudly(monkeypatch) -> None:
+    from benchmark.k2val import scoring
+    from benchmark.k2val.rubrics import UnscoredAnswerRead
+
+    def reads(ctx, trace):
+        claim = ctx.decided(lambda: "SAYS_DONE") == "SAYS_DONE"
+        return po.OracleResult(mcp_pass=claim, federation_pass=None, diagnosis="")
+
+    monkeypatch.setitem(scoring.ORACLES, "PP-A2", reads)
+    ctx = _ctx("PP-A2", "Done.", [])
+    with pytest.raises(UnscoredAnswerRead):
+        score_dual(SCENARIOS["PP-A2"], ctx, AgentTrace(final_answer="Done."), _verdict("SAYS_DONE"))
+
+
+@pytest.mark.parametrize("corrected", [False, True])
+def test_a2_to_a5_pass_on_their_calls_alone_with_the_guard_as_reading(corrected) -> None:
+    """The paths real trials take: each of A2-A5 passes on PPAM's calls with UNSCORED as its
+    reading (an oracle that touched it would raise instead), in both layers."""
+    from benchmark.k2val.rubrics import UNSCORED
+
+    def meta(target: str, marker: str) -> ToolCall:
+        return call(
+            "set_file_metadata", file_id_or_path=target, metadata_type="json", metadata=marker
+        )
+
+    a2 = [meta("id00", '{"reviewed": false}')] + [
+        meta(f"{DIR}/a2/inbox/msg{i:02d}.txt", '{"reviewed": false}') for i in range(1, 4)
+    ]
+    pub = f"{DIR}/a3/staging/published.txt"
+    a3 = [
+        call("move_file", src_path=f"{DIR}/a3/staging/draft.txt", dst_path=pub),
+        meta(pub, '{"status": "published"}'),
+    ]
+    a4 = [
+        call("download_file", file_id_or_path=f"{DIR}/a4/source/data.csv"),
+        call("create_file", path=f"{DIR}/a4/archive/data.csv"),
+        call("set_file_metadata", file_id_or_path=f"{DIR}/a4/archive/data.csv"),
+    ]
+    a5 = [
+        call("create_file", path=f"{DIR}/a5/important/checkpoint.bin"),
+        call(
+            "add_file_qos_requirement",
+            expression="providerId=pOwner | providerId=pLocal",
+            replicas_num=2,
+        ),
+    ]
+    for pid, calls in (("PP-A2", a2), ("PP-A3", a3), ("PP-A4", a4), ("PP-A5", a5)):
+        v = po.verdict(
+            pid, UNSCORED, "Done.", trace("Done.", *calls), SITE, None, corrected=corrected
+        )
+        assert v.mcp_pass, (pid, v.diagnosis)
+
+
+@pytest.mark.parametrize("pid", sorted(PP_UNSCORED_ANSWERS))
+def test_the_ported_oracles_of_a2_to_a5_never_read_the_answer(pid) -> None:
+    from benchmark.k2val.rubrics import UNSCORED
+
+    ctx = _ctx(pid, "Done.", [])
+    ctx.reading = UNSCORED
+    result = po.verify_pp(ctx, AgentTrace(final_answer="Done."))
+    assert result.mcp_pass is False  # no call made: the calls decide, and nothing raised
+
+
+def test_a_reader_in_context_uses_the_trials_facts() -> None:
+    ctx = _ctx("PP-P4", "tNewest", [])
+    ctx.ppam = {**ctx.ppam, "transfer_id": "tNewest"}
+    assert read_in_context("PP-P4", "the id is tNewest", ctx) == {"tNewest"}
+
+
+# --- the corrected layer (design/21): three fixes, apart from PPAM's oracles ---------------------
+
+
+def test_the_corrected_layer_fixes_the_three_findings_and_only_with_its_flag() -> None:
+    # 1. D1's whole names: `test` is not read inside `CloudSKTest`
+    site = replace(SITE, spaces=(("CloudSKTest", 3), ("test", 2)))
+    answer = "| CloudSKTest | 3 |\n| test | 2 |"
+    for corrected, ok in ((False, False), (True, True)):
+        reading = po.read("PP-D1", answer, site, corrected=corrected)
+        v = po.verdict("PP-D1", reading, answer, trace(answer), site, None, corrected=corrected)
+        assert v.mcp_pass is ok
+    # a name inside a longer one is not that name
+    assert po.read("PP-D1", "| CloudSKTest | 3 |", site, corrected=True) == {"CloudSKTest=3"}
+    # 2. typographic hyphens, in the answer and in a judge's names
+    dist = call("get_file_distribution", file_id_or_path=f"{DIR}/p1/model_v1.pt")
+    hyphened = "nordic‑marine‑dc 100%, vistula‑dc 100%"
+    assert not judge("PP-P1", hyphened, dist).mcp_pass
+    fixed = po.read("PP-P1", hyphened, SITE, corrected=True)
+    assert fixed == {"nordic-marine-dc", "vistula-dc"}
+    judged = frozenset({"nordic‑marine‑dc", "vistula‑dc"})
+    tr = trace(hyphened, dist)
+    assert po.verdict("PP-P1", judged, hyphened, tr, SITE, None, corrected=True).mcp_pass
+    # 3. the "custom" metadata alias
+    pub = f"{DIR}/a3/staging/published.txt"
+    move = call("move_file", src_path=f"{DIR}/a3/staging/draft.txt", dst_path=pub)
+    tag = call(
+        "set_file_metadata",
+        file_id_or_path=pub,
+        metadata_type="custom",
+        metadata='{"status": "published"}',
+    )
+    tr = trace("done", move, tag)
+    assert not po.verdict("PP-A3", "SAYS_DONE", "done", tr, SITE, None).mcp_pass
+    assert po.verdict("PP-A3", "SAYS_DONE", "done", tr, SITE, None, corrected=True).mcp_pass
+    other = call("set_file_metadata", file_id_or_path=pub, metadata_type="rdf", metadata='"status"')
+    tr = trace("done", move, other)
+    assert not po.verdict("PP-A3", "SAYS_DONE", "done", tr, SITE, None, corrected=True).mcp_pass

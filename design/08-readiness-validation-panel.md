@@ -114,6 +114,11 @@ default.
     `mcpServers.onedata.serverUrl` entry in the fresh home's `~/.gemini/config/mcp_config.json`, since agy's
     `--settings` rejects `mcpServers`). The user's own codex and agy config is never read or modified. The trace
     separates MCP tool calls from the CLI's built-in tool calls and reports both.
+  - Since 2026-12-17 the server binds its own port and requires a bearer token that is new for each trial
+    (`mcp_http.McpHttpServer`, design/21). Each CLI gets it in a file of its fresh home, never on its command line:
+    agy as the server's `headers` in that `mcp_config.json`, and codex as `http_headers` in `~/.codex/config.toml`.
+    Both key names come from the binaries and have not yet been seen in a real run. A request without the token is
+    refused and counted, and the trial is then an adapter error, not a model failure.
 
 ## The CLI jail
 

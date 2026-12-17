@@ -523,3 +523,86 @@ def test_a_panel_config_of_the_role_named_federation_is_refused() -> None:
     valfed.require_panel_names(_federation("vistula-dc", "nordic-marine-dc"))
     with pytest.raises(valfed.ValfedError, match="written for another federation"):
         valfed.require_panel_names(_federation("local", "owner"))
+
+
+# --- the user's Onezone admin privilege for PPAM's snapshot server (design/21) ----------------
+
+
+class _Zone:
+    """Onezone's privileges and space listings, as `valfed.call` reaches them."""
+
+    def __init__(self, held: list[str], listed: list[str], own: list[str], grant: bool = True):
+        self.held, self.listed, self.own, self.grant = list(held), listed, own, grant
+        self.calls: list[tuple[str, str, str]] = []
+
+    def __call__(self, _home, url, token, method="GET", body=None):
+        self.calls.append((method, url.split("/api/v3/onezone", 1)[1], token))
+        if url.endswith("/privileges"):
+            if method == "PATCH":
+                if self.grant:
+                    self.held += [p for p in body["grant"] if p not in self.held]
+                return None
+            return {"privileges": self.held}
+        if url.endswith("/user/effective_spaces"):
+            return {"spaces": self.own}
+        if url.endswith("/onezone/spaces"):
+            return {"spaces": self.listed}
+        raise AssertionError(url)
+
+
+def _zone_home(tmp_path: Path) -> valfed.Home:
+    home = valfed.Home(tmp_path)
+    (home.fed / "secrets").mkdir(parents=True)
+    (home.fed / "secrets" / "admin.token").write_text("admin\n")
+    home.tokens.mkdir(parents=True)
+    home.token_file("tools").write_text("tools\n")
+    return home
+
+
+ZONE_FACTS = {**FACTS, "principals": {valfed.USER: {"user_id": "u1"}}}
+
+
+def test_valfed_grants_oz_spaces_list_once_and_reads_it_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    home = _zone_home(tmp_path)
+    zone = _Zone([], ["s1", "s2"], ["s1", "s2"])
+    monkeypatch.setattr(valfed, "call", zone)
+    valfed.ensure_zone_privileges(home, ZONE_FACTS)
+    patches = [c for c in zone.calls if c[0] == "PATCH"]
+    assert patches == [("PATCH", "/users/u1/privileges", "admin")]
+    assert "granted ['oz_spaces_list']" in capsys.readouterr().out
+    # the listings are read with the user's own token, never the admin's
+    assert {c[2] for c in zone.calls if "spaces" in c[1]} == {"tools"}
+    # idempotent: a second run grants nothing
+    zone.calls.clear()
+    valfed.ensure_zone_privileges(home, ZONE_FACTS)
+    assert not [c for c in zone.calls if c[0] == "PATCH"]
+    out = capsys.readouterr().out
+    assert "holds ['oz_spaces_list']" in out and "the user's own 2 spaces" in out
+
+
+def test_valfed_refuses_a_grant_that_does_not_hold(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(valfed, "call", _Zone([], [], [], grant=False))
+    with pytest.raises(valfed.ValfedError, match="did not grant"):
+        valfed.ensure_zone_privileges(_zone_home(tmp_path), ZONE_FACTS)
+
+
+def test_valfed_reports_an_admin_listing_wider_than_the_users_spaces(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    monkeypatch.setattr(valfed, "call", _Zone(["oz_spaces_list"], ["s1", "x"], ["s1"]))
+    valfed.ensure_zone_privileges(_zone_home(tmp_path), ZONE_FACTS)
+    assert "WARNING the admin listing has 1 space(s)" in capsys.readouterr().out
+
+
+def test_finish_grants_the_zone_privilege_after_the_tokens(monkeypatch) -> None:
+    order: list[str] = []
+    for name in ("apply_caps", "require_caps", "write_bundle", "status"):
+        monkeypatch.setattr(valfed, name, lambda *a, n=name: order.append(n))
+    monkeypatch.setattr(valfed, "facts", lambda home: {})
+    monkeypatch.setattr(valfed, "ensure_tokens", lambda *a: order.append("tokens"))
+    monkeypatch.setattr(valfed, "ensure_zone_privileges", lambda *a: order.append("zone"))
+    monkeypatch.setattr(valfed, "write_panel_config", lambda *a: order.append("config"))
+    valfed.finish(None)
+    assert order.index("tokens") < order.index("zone") < order.index("config")

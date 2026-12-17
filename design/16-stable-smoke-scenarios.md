@@ -104,6 +104,8 @@ The PPAM federation had more providers, real sites and a shared, persistent fixt
 
 ## PPAM scenarios not ported, and the gaps left
 
+All 18 are now also ported as PPAM wrote them, briefs, tool sets and oracles unchanged, for a K=8 re-run of PPAM's benchmark on this federation ([`21-ppam-scenarios-on-valfed.md`](21-ppam-scenarios-on-valfed.md), PP-D1 … PP-P6). The smoke set below keeps its own adapted ports.
+
 - **D2, D3, D5, D6, A1, A2, A3, A4, A6** exercise none of the eight tools. They test listing, download, metadata, move and `list_user_spaces`.
 - **D1** (each space's provider count) needs `list_user_spaces`, which is not one of the eight. ST7 is its `list_space_providers` part.
 - **Gap: P2**, files whose rule is `impossible`. Its fixture needs a rule that 25.0 reports as `impossible`, and whether 25.0 says `impossible` or `pending` for a rule matching no storage is unverified. No scenario tests that a model filters the summary by status: V3, V3n and V3o read whether a rule exists, not its status. To port once a live probe (a rule matching no storage, read back) shows the state 25.0 reports.

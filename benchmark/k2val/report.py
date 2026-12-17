@@ -181,6 +181,12 @@ def build_report(run_dir: Path, cfg: K2valConfig, *, run_id: str, meta: dict | N
     )
     if meta:
         w(f"- K = {meta.get('k')}; scenarios {', '.join(scenarios)}; configs {', '.join(models)}")
+    if served := meta.get("server_under_test"):  # design/21: a checkout's server, every leg
+        w(
+            f"- Server under test: the checkout at `{served.get('commit', '')[:12]}`"
+            + (" (the harness's own)" if served.get("own_checkout") else "")
+            + (", with uncommitted changes" if served.get("dirty") else "")
+        )
     spend = meta.get("spend") or {}
     if spend:
         w(

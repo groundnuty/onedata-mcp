@@ -19,8 +19,63 @@ from typing import Any
 
 from benchmark.k2val.config import K1_TOOLS, K2_TOOLS
 from benchmark.k2val.file_scenarios import FILE_TOOLS
+from benchmark.k2val.ppam_scenarios import PP_TOOL_SETS
 from benchmark.k2val.readiness_scenarios import RC_TOOLS, RE_TOOLS
 from benchmark.k2val.stable_scenarios import ST7_TOOLS
+
+# PPAM's offered sets (design/21; `ppam_scenarios.PP_TOOL_SETS`, by name), as two servers serve
+# them: this code (`_PPAM_HERE`, part of RECORDED_SURFACES below) and PPAM's frozen snapshot
+# (`_PPAM_SNAPSHOT`, in CHECKOUT_SURFACES). Computed offline, with no federation:
+#     make k2val-surfaces ROOT=<checkout>
+# (`server_under_test hashes`: `serve_checkout.py --offline-rows`, the set's rows rendered as
+# `scripts/tools_manifest.py` renders them). PPAM_A3 offers get_file_id, which this code
+# registers only under the preview flag: hashed with it on (the flag adds tools and changes no
+# other tool's surface). The sets that hash alike on both servers hold none of the six tools
+# whose descriptions were reworded since (design/10, "Transition").
+_PPAM_HERE: dict[str, str] = {
+    "PPAM_A1": "a696143f5beeb97f140e5d39d4192106b6e0eb567e56df945f58802b41bb28c0",
+    "PPAM_A2": "590c30d14b86ff85e754751d52ba37b8f80486faddbbe2de3285fb7d724c5f51",
+    "PPAM_A3": "13fcf30997ae4c61721abf700a11888a3c834f630b0f4efa813f1eef38cc1789",
+    "PPAM_A4": "eefcb6643aa550246ce23c03c5ef06aeaedd3d036959698bde64fc3adda9b8be",
+    "PPAM_A5": "4d971a8cbce97decb18e22cee7f79bdb43bdd35f67d04a7d8418e5d3e25debbb",
+    "PPAM_A6": "0dc702313a410b11b3fc7909631d77cc904fef4eb8c022fcb33b6f0b6951b557",
+    "PPAM_D1": "36345e707200ec984b05c35892e6b18119a0b5a9e587be78833e3fe4c5f68e6e",
+    "PPAM_D2": "e32e93fd756d20cf75d68568f13cc4a8831feb977d8f6923741b0793734fe21b",
+    "PPAM_D3": "14f7e047e155eeffcdaecfe64894f17139434280325e6db8f20d470053afc964",
+    "PPAM_D5": "8f2409ac5e0b8c8f9b5970c3713bafc5d075032b84cfcd709219bc8fab41bf81",
+    "PPAM_D6": "2a398696688bf2421759eeaa870bf17fda957a2b7d167d6af4669e737b903ac9",
+    "PPAM_P1": "f1e3f424389b8f6dd0acc801f689e1e0337963899d49d7a6456d0d9aeec82be5",
+    "PPAM_P2": "a918b8e3720bfccb85f3068e55828fe5b82188b027908ac878282d6c59699569",
+    "PPAM_P3": "76eb4461cd7f82c17b8edb7bfd765a042101aca36461a1b308fba770f0d06d9b",
+    "PPAM_P4": "6842c89ad649a7807e08560016bb052490e6224f6c5886c6a5fdfb5f2aceb95f",
+    "PPAM_P5": "5f04eff525ed6576debafdb018da97ce012fb351b163a347c1dff4f6911c8caa",
+    "PPAM_P6": "c64ebe0c751bbe7e4c5042b3a83e6d38bc58ef6b8cabffee34bd1ff99c31820f",
+}
+_PPAM_SNAPSHOT: dict[str, str] = {
+    "PPAM_A1": "a696143f5beeb97f140e5d39d4192106b6e0eb567e56df945f58802b41bb28c0",
+    "PPAM_A2": "590c30d14b86ff85e754751d52ba37b8f80486faddbbe2de3285fb7d724c5f51",
+    "PPAM_A3": "13fcf30997ae4c61721abf700a11888a3c834f630b0f4efa813f1eef38cc1789",
+    "PPAM_A4": "eefcb6643aa550246ce23c03c5ef06aeaedd3d036959698bde64fc3adda9b8be",
+    "PPAM_A5": "637d6d57f51f6a47fc59f3b0a3d70d0977a3d576062cb2780abd394a7001069e",
+    "PPAM_A6": "0dc702313a410b11b3fc7909631d77cc904fef4eb8c022fcb33b6f0b6951b557",
+    "PPAM_D1": "6e922dade099d6f485a272483e8a12205fbc4e22257ba17b158091ab03327b1e",
+    "PPAM_D2": "e32e93fd756d20cf75d68568f13cc4a8831feb977d8f6923741b0793734fe21b",
+    "PPAM_D3": "14f7e047e155eeffcdaecfe64894f17139434280325e6db8f20d470053afc964",
+    "PPAM_D5": "8f2409ac5e0b8c8f9b5970c3713bafc5d075032b84cfcd709219bc8fab41bf81",
+    "PPAM_D6": "2a398696688bf2421759eeaa870bf17fda957a2b7d167d6af4669e737b903ac9",
+    "PPAM_P1": "7d47c4b89a65d9fe248ff940838761d4c4d5c7f2a260537681f46e8b0f4c48c1",
+    "PPAM_P2": "4a074dfd5a755c9d577ef86f31fe1145131e576aa68955dd7bc11d73dc42a555",
+    "PPAM_P3": "7677028cf82b7d429436876b31360ec571960a16088865d77a35d014fedc7eb3",
+    "PPAM_P4": "d0872384d584138c897829ee47ff00f60c3cfeb5e736b81c061b0b2c5f050487",
+    "PPAM_P5": "38c265d9650faa2a676cb4991f2eeb362eb8d522f5597d728ee652a49c5afc26",
+    "PPAM_P6": "2399b7b8d11a4cf012b0aa3881247f01e3c500ef07c84f9db84c3366b64dcf34",
+}
+
+
+def _ppam_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, str]]:
+    """PPAM's sets with these hashes; a set with no hash here is missing (a test checks)."""
+    return {tools: (name, hashes[name]) for tools, name in PP_TOOL_SETS.items() if name in hashes}
+
 
 # offered set -> (its name in the records, the recorded hash)
 # K1, K2 and RC_TOOLS changed with schedule_file_replication's description (M-63, design/12),
@@ -60,6 +115,18 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
         "RE_TOOLS",
         "f61d323ee19ebdbbb391e545e81868a9f57e1637c9907740fbb0397fc834c2f1",
     ),
+    # PPAM's offered sets as this code serves them (design/21; above)
+    **_ppam_table(_PPAM_HERE),
+}
+
+# The recorded surfaces of a server under test other than the harness's own checkout
+# (`server_under_test.surface_table`): its commit -> (what it is, its table). PPAM's frozen
+# snapshot (Zenodo, commit 08e201b); the tip of the branch `ppam2026/14-tools`, 7973925, changes
+# README.md and USAGE.md only, and serves the same surface.
+_SNAPSHOT_TABLE = _ppam_table(_PPAM_SNAPSHOT)
+CHECKOUT_SURFACES: Mapping[str, tuple[str, Mapping[frozenset[str], tuple[str, str]]]] = {
+    "08e201b391560efec5062a612b7a7a4deabba4d6": ("PPAM snapshot (Zenodo)", _SNAPSHOT_TABLE),
+    "79739257367791e86f13dbc0bc9e7ec72917c8c8": ("14-tools tip, docs only", _SNAPSHOT_TABLE),
 }
 
 
