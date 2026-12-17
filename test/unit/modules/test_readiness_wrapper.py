@@ -80,11 +80,11 @@ async def test_descriptions_say_what_the_answer_means_and_advise_nothing_on_the_
     for text in (check, ensure):
         assert "(with both, every file that either selects)" in text
         assert "by its name such as 'my-dataset' or its id" in text
-    # what to do when not ready, in two branches named by the time limit (M-57)
-    # calling again by default; stopping only at a time limit the task set (M-57, M-66)
-    # the no-limit go-ahead first, then the branch for a task that set a limit (M-57, M-66)
-    assert "If your task set no time limit, call again to keep waiting." in ensure
-    assert "once your total reaches the limit, stop and report" in ensure
+    # what to do when not ready: call again until ready; a limit the task sets is passed as
+    # time_limit_s, and the tool counts and stops at it (design/22)
+    assert "call again to keep waiting, until it is ready." in ensure
+    assert "If your task sets a time limit on the wait, pass it as time_limit_s" in ensure
+    assert "then stop and report which files are not ready and why." in ensure
     assert "about 2.5 minutes" in ensure
     # holds are said to be QoS requirements that stay until removed, by the ids the answer lists
     assert "held by a QoS requirement" in ensure and "removed by its id" in ensure
@@ -122,11 +122,10 @@ async def test_m58_ensure_says_its_hold_is_a_placement_rule_and_names_no_tool(
 async def test_m66_ensure_says_deadline_s_bounds_one_call_and_leads_with_the_no_limit_branch(
     readiness_mcp: FastMCP,
 ) -> None:
-    """M-66 and 1.2 of the review of 2026-12-16: the description says deadline_s is required
-    and bounds one call, not a total; then, as the answer says it, the no-limit go-ahead first,
-    with no stop cue before it, and the branch for a task that set a limit after it: the
-    waited_s added up, the next deadline_s sized to fit with its confirmation, the stop at the
-    limit. Never "the time you have left", "Until then" or a bare "only if"."""
+    """M-66: deadline_s is required and bounds one call, not a total. design/22: then the
+    go-ahead (call again until it is ready), with no stop cue before it, and a task's time limit
+    passed as time_limit_s, which the tool counts and stops at, so the agent sizes nothing and
+    adds nothing up. Never "the time you have left", "Until then" or a bare "only if"."""
     tools = await _tools(readiness_mcp)
     ensure = tools["ensure_readiness"].description
 
@@ -136,18 +135,73 @@ async def test_m66_ensure_says_deadline_s_bounds_one_call_and_leads_with_the_no_
     )
     for gone in ("time you have left", "only if", "call it again", "Until then", "until then"):
         assert gone not in ensure, gone
-    go = ensure.index("If your task set no time limit, call again to keep waiting.")
-    branch = ensure.index(
-        "If it set a limit: each call's waited_s adds to your total wait; give each call a "
-        "deadline_s that keeps your total, plus up to 20 s per call to confirm, within the "
-        "limit; once your total reaches the limit, stop and report which files are not ready "
-        "and why."
+    for gone in ("waited_s adds to your total", "give each call a deadline_s", "If it set a"):
+        assert gone not in ensure, gone  # the arithmetic the agent no longer does
+    go = ensure.index("call again to keep waiting, until it is ready.")
+    limit = ensure.index(
+        "If your task sets a time limit on the wait, pass it as time_limit_s, the same on every "
+        "call: the tool adds up the time of every call for the same files, lets no call wait "
+        "past the limit, and says when it is spent; then stop and report which files are not "
+        "ready and why."
     )
-    assert go < branch
-    assert "stop" not in ensure[ensure.index("it says how long this call took (waited_s)") : go]
+    assert go < limit
+    assert "stop" not in ensure[:limit] and ensure.endswith("not ready and why.")
     assert len(re.findall(r"\bcall again\b", ensure, re.I)) == 1
-    deadline = tools["ensure_readiness"].inputSchema["properties"]["deadline_s"]["description"]
+    properties = tools["ensure_readiness"].inputSchema["properties"]
+    deadline = properties["deadline_s"]["description"]
     assert deadline.startswith("Required.") and "not a total over several calls" in deadline
+    assert deadline.endswith("for a total, give time_limit_s")
+
+
+@pytest.mark.asyncio
+async def test_time_limit_s_is_an_optional_integer_given_only_for_a_stated_limit(
+    readiness_mcp: FastMCP,
+) -> None:
+    """design/22: optional, an integer of 1 to 86,400 seconds, published without an anyOf with
+    null (its default stays null, as every optional field's here); its text says it is only for
+    a limit the task sets (M-66: a model with no limit took its own deadline_s for one), in
+    seconds, with the minutes a brief gives converted."""
+    tools = await _tools(readiness_mcp)
+    schema = tools["ensure_readiness"].inputSchema
+    field = schema["properties"]["time_limit_s"]
+
+    assert "time_limit_s" not in schema.get("required", [])
+    assert field["type"] == "integer" and "anyOf" not in field
+    assert (field["minimum"], field["maximum"]) == (1, 86_400)
+    assert field["description"].startswith("Only if your task sets a time limit on the whole wait")
+    assert "(five minutes is 300)" in field["description"]
+    assert "Leave it out when the task sets no limit" in field["description"]
+    assert "time_limit_s" not in tools["check_readiness"].inputSchema["properties"]
+
+
+@pytest.mark.asyncio
+async def test_time_limit_s_is_passed_through_and_null_means_left_out(
+    readiness_mcp: FastMCP, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[object] = []
+
+    async def fake(extent, deadline_s, time_limit_s=None):  # type: ignore[no-untyped-def]
+        seen.append(time_limit_s)
+        return {"ready": True}
+
+    monkeypatch.setattr(module, "api_ensure_readiness", fake)
+    extent = [{"dataset": "my-dataset"}]
+    async with Client(readiness_mcp) as client:
+        await client.call_tool("ensure_readiness", {"extent": extent, "deadline_s": 10})
+        await client.call_tool(
+            "ensure_readiness", {"extent": extent, "deadline_s": 10, "time_limit_s": 300}
+        )
+        await client.call_tool(
+            "ensure_readiness", {"extent": extent, "deadline_s": 10, "time_limit_s": None}
+        )
+        refused = await client.call_tool(
+            "ensure_readiness",
+            {"extent": extent, "deadline_s": 10, "time_limit_s": 0},
+            raise_on_error=False,
+        )
+
+    assert seen == [None, 300, None]
+    assert refused.is_error
 
 
 @pytest.mark.asyncio

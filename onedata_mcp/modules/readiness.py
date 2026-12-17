@@ -1,7 +1,7 @@
 """MCP tool registration for the readiness tools: check_readiness, ensure_readiness."""
 
 from collections.abc import Mapping
-from typing import Annotated, Any
+from typing import Annotated, Any, Optional
 
 from fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -41,10 +41,11 @@ CHECK_DESCRIPTION = (
 # told to set up no placement rule chose this tool from its name and description). `deadline_s`
 # is said to be required and to bound one call, not a total (M-66: a model with no time limit
 # took its first deadline_s for a budget; M-61: one left it out). What to do when the answer is
-# not ready is said as in the answer itself, in two branches, the no-limit go-ahead first: with
-# no time limit, call again; with one, size each deadline_s to keep the total (the calls'
-# waited_s added up, each call's confirmation included) within it, and stop and report at it
-# (M-57, M-66; the review of 2026-12-16).
+# not ready (design/22): call again until it is ready; a time limit the task sets is passed as
+# `time_limit_s`, and the tool keeps the count and stops at it, so the agent does no arithmetic.
+# Three wordings that asked the agent to add up its calls each moved the failures between REn,
+# where agents called past the brief's limit, and V7, where agents with no limit stopped short
+# (M-57, M-66, M-71, M-72).
 ENSURE_DESCRIPTION = (
     "Make the data your analysis needs ready at your provider, and keep them there with a "
     "placement rule. "
@@ -60,12 +61,32 @@ ENSURE_DESCRIPTION = (
     "and readable at your provider now and every file is held there; data_ready says whether "
     "the data alone are, and hold_failed which holds are missing and why. Otherwise it is not "
     "ready, with the reason. If it is not ready because data are being written or in transfer, "
-    "it says how long this call took (waited_s). If your task set no time limit, call again to "
-    "keep waiting. If it set a limit: each call's waited_s adds to your total wait; give each "
-    "call a deadline_s that keeps your total, plus up to 20 s per call to confirm, within the "
-    "limit; once your total reaches the limit, stop and report which files are not ready and "
-    "why."
+    "call again to keep waiting, until it is ready. If your task sets a time limit on the wait, "
+    "pass it as time_limit_s, the same on every call: the tool adds up the time of every call "
+    "for the same files, lets no call wait past the limit, and says when it is spent; then stop "
+    "and report which files are not ready and why."
 )
+
+# The field text of `time_limit_s`: only a limit the task states (M-66: a model with no limit
+# took its own first deadline_s for one), in seconds, with the example a brief's minutes need.
+TIME_LIMIT_FIELD_DESCRIPTION = (
+    "Only if your task sets a time limit on the whole wait: that limit in seconds (five minutes "
+    "is 300), the same on every call. The tool counts the time of all calls for the same files "
+    "against it, lets no call wait past it, and says when it is spent. Leave it out when the "
+    "task sets no limit"
+)
+
+
+def _optional_integer(schema: dict[str, Any]) -> None:
+    """An optional integer published as an integer, not as `anyOf` an integer or null (a literal
+    reader may take the null branch for a value to send). The framework keeps its `default:
+    null`, as for every optional field here; null is accepted and means "left out"."""
+    branches = schema.pop("anyOf", None)
+    if isinstance(branches, list):
+        for branch in branches:
+            if isinstance(branch, dict) and branch.get("type") == "integer":
+                schema.update(branch)
+
 
 # A concrete `extent`, so that a model need not guess its shape (one guessed
 # `{space, paths, date_from, date_to}`). Each item shows one of the two dataset forms.
@@ -191,8 +212,15 @@ def register_module(mcp: FastMCP) -> None:
             description=(
                 "Required. How many seconds this one call may wait: at most about 150, then up "
                 "to 20 more to confirm its answer. It bounds this call only, not a total over "
-                "several calls"
+                "several calls; for a total, give time_limit_s"
             ),
         ),
+        time_limit_s: Optional[int] = Field(
+            default=None,
+            ge=1,
+            le=MAX_DEADLINE_S,
+            description=TIME_LIMIT_FIELD_DESCRIPTION,
+            json_schema_extra=_optional_integer,
+        ),
     ) -> dict[str, Any]:
-        return await api_ensure_readiness(_as_dicts(extent), deadline_s)
+        return await api_ensure_readiness(_as_dicts(extent), deadline_s, time_limit_s)
