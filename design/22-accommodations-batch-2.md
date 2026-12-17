@@ -16,7 +16,7 @@ This round follows design/16's "final accommodation round" for M-69 and M-70. Th
 | 4 | M-69 (C-105) | every tool that takes a file id: `get_file_attributes`, `list_children`, `schedule_file_replication` (stable) and the others | the shared refusal says the check never refuses a file id exactly as Onedata wrote it, then to copy it again from where it was given, the path last; the stated length kept | error wording | `smoke-batch2-1` (FAi, LCi, SR1i) |
 | 5 | M-70 (C-106) | `list_files_recursively`, stable | a page that carries a page token says more files may follow (`more`); the files-only note says a directory's subdirectories are among its own entries | result notes | `smoke-batch2-1` (LCp, LCo) |
 
-Commits, in order: `c35af13` (4), `99d91bc` (5), `df68e24` (2), `8a2eca1` (3), `4955a13` (1); each with its unit tests.
+Commits, in order: `c35af13` (4), `99d91bc` (5), `df68e24` (2), `8a2eca1` (3), `4955a13` (1), each with its unit tests; then `d07f3df`, fixes found by reading the batch over before handing it back (a ready answer about some files ended the whole count; a call running on a count that was joined ended on the dropped one; a spent call reported a found hold as missing; the directory hint ran outside the hint budget), each with a test.
 
 ## 1. `ensure_readiness` keeps the clock (`time_limit_s`)
 
@@ -38,7 +38,7 @@ With no `time_limit_s` (V7's brief sets none), the advice has no stop branch: "�
 
 **What "the same files" means.** A count belongs to a set of files, by their ids: the files a call's extent resolves to, however it names them (names, paths, a date range, a space by name or id). The count is kept by the server's process, not by the model.
 
-- A call whose files share any file with a count joins it. Two counts that one call touches become one, with the earliest start and both counts' calls and times. So a call narrowed to the two files still being written, or one that widens the extent, keeps the task's count; a narrowed extent never restarts the clock, which is the obvious way M-71 would come back.
+- A call whose files share any file with a count joins it. Two counts that one call touches become one, with the earliest start and both counts' calls and times; a call still running on a count so joined ends on the joined one (so no call is left running on a count no longer in use). So a call narrowed to the two files still being written, or one that widens the extent, keeps the task's count; a narrowed extent never restarts the clock, which is the obvious way M-71 would come back.
 - A call whose files share none with any count starts a new one. Two datasets of one task, each called on its own, are two counts (a residual, below).
 - Every call that resolves a file is counted, with or without `time_limit_s`; only a call given `time_limit_s` is bounded by it. An agent that gives the limit on a later call stops at the limit of the whole wait.
 - A call that resolves no file is counted toward nothing, and its answer has no `time_limit`. Nor does the configuration-unavailable answer, which resolved nothing; with a limit given it says "No file was resolved, so this call's time is not counted toward your time_limit_s."
@@ -47,10 +47,10 @@ With no `time_limit_s` (V7's brief sets none), the advice has no stop branch: "�
 
 **How long a call waits.** At most the least of its `deadline_s`, the cap (150 s, or what the operator set) and what is left of the limit when it has resolved its files; then it confirms within the grace (20 s) as before. Each confirmation counts toward the total, so the next call waits less. The whole is therefore at most the limit plus one confirmation, which is REn's rule (300 s and 20 s once). A limit is spent when less than 1 s of it is left (`deadline_s` is at least 1).
 
-**A call made once the limit is spent** does not wait and places no new hold. It reads the files once, and the holds this server placed on them, within the grace, as a call confirms (`_spent_pass`), so that its answer says how things stand now: a ready answer if the data are ready by then, else the reasons. A file this server holds no rule for is reported not held: "For N files, no hold was placed: your time limit is spent." That read is the only time such a call adds to the total: about as long as one call's confirmation (with no request delay on the fake clock, 0 s).
+**A call made once the limit is spent** does not wait and places no new hold. It reads the files once, and their holds, within the grace, as a call confirms (`_spent_pass`), so that its answer says how things stand now: a ready answer if the data are ready by then, else the reasons. The holds read are those this server placed and, on a file it holds no rule for, a hold exactly like its own already there (M-45: read and listed apart, never placed). A file with neither is reported not held: "For N files, no hold was found, and none is placed: your time limit is spent." That read is the only time such a call adds to the total: about as long as one call's confirmation (with no request delay on the fake clock, 0 s).
 
 **When a count ends.**
-- At a ready answer: the task's wait is over, and a later task on the same files starts afresh.
+- At a ready answer about every file of the count: the task's wait is over, and a later task on the same files starts afresh. A ready answer about some of them, the others not yet ready, leaves the count to go on, so a call narrowed afterwards to the others does not start a new one.
 - After 15 minutes with no call for its files (`CLOCK_IDLE_S`). A count with a call running is never forgotten.
 - When the server restarts: the counts live in its process only.
 - The counts keep at most 100,000 file ids (`MAX_CLOCK_FILES`); past that, the counts used least recently go first.
@@ -76,7 +76,9 @@ With no `time_limit_s` (V7's brief sets none), the advice has no stop branch: "�
 - slow confirmations: the whole stays within the limit and one confirmation, and a later call only reads;
 - overlapping calls counted once, and a call begun beside a running one waits only what is left;
 - a spent call that finds the data ready answers ready;
-- a ready answer ends the count; an idle count is forgotten and the note says so; a restart (the state forgotten, the holds found) gives the note;
+- a ready answer about every file ends the count, and one about some of them does not (the three-call sequence: all five, the three ready, the two being written); an idle count is forgotten and the note says so; a restart (the state forgotten, the holds found) gives the note;
+- calls running while their counts are joined (`asyncio.gather`) end on the joined count, which keeps no running call afterwards and can go idle;
+- a spent call reads a hold it does not remember (M-45) and counts it held, and says a file with no hold has none;
 - a call that resolves nothing is not counted; `time_limit_s` must be an integer of 1 to 86,400; the counts are bounded;
 - the numbers said add up, and the idle time said is the one kept.
 
@@ -98,7 +100,7 @@ Qwen3-Coder gave the files of a space as `/logs-…/log_….dat` (a leading slas
 
 The answer says how each such path was read (`read_as`): "file '/logs-a/x.dat' in 'omcp-x': no file of the dataset has that absolute path (an absolute path starts with the space's name), so it was read as a path inside the dataset: '/omcp-x/logs-a/x.dat'." In `ensure_readiness` a hold is placed on that one file, as for any file selected.
 
-A leading-slash path in neither form gets a precise hint: "… not found: give the exact file name, or its absolute path. An absolute path starts with the space's name, as in '/omcp-x/…'; read as a path inside the dataset, 'logs-a/x.dat', it is not there either.", then M-67's nearest entry of that reading, or, for a single name, the dataset's one file of that name. A directory given as a file (M-59's RCi #6) is named, never taken: "'logs-a' is a directory of the dataset, not a file: to select the files in it, give it as the dataset, '/omcp-x/logs-a', or name the files in it." (in the caller's own space form; for a bare name only when one directory has it and the listing gave every directory).
+A leading-slash path in neither form gets a precise hint: "… not found: give the exact file name, or its absolute path. An absolute path starts with the space's name, as in '/omcp-x/…'; read as a path inside the dataset, 'logs-a/x.dat', it is not there either.", then M-67's nearest entry of that reading, or, for a single name, the dataset's one file of that name. A directory given as a file (M-59's RCi #6) is named, never taken: "'logs-a' is a directory of the dataset, not a file: to select the files in it, give it as the dataset, '/omcp-x/logs-a', or name the files in it." (in the caller's own space form; for a bare name only when one directory has it and the listing gave every directory). Both hints share M-67's budget, at most ten in one call, and the directories' names are indexed once per listing (the bound of M-67's review, 2.2).
 
 Scoring reads each call's own record, not the extent, so no stored outcome can change; the extent reader `readiness_oracles.extent_selects` (tests and reports) reads RCp's form as the tool does (a test).
 
