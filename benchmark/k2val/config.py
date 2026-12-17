@@ -218,6 +218,8 @@ class JailConf:
 class ScanConf:
     tokens_file: str = ""
     patterns_file: str = ""
+    # sha256 hashes of token lines that are public: allowed while public (`scan.check_allowed`)
+    allow_file: str = ""
 
 
 @dataclass(frozen=True)
@@ -468,6 +470,7 @@ def parse_config(raw: dict[str, Any], *, path: Path | None = None) -> K2valConfi
         scan=ScanConf(
             tokens_file=scan_raw.get("tokens_file", ""),
             patterns_file=scan_raw.get("patterns_file", ""),
+            allow_file=scan_raw.get("allow_file", ""),
         ),
         tools_k1=tuple(tools.get("k1", K1_TOOLS)),
         tools_k2=tuple(tools.get("k2", K2_TOOLS)),

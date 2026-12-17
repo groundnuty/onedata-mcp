@@ -123,7 +123,18 @@ default.
     - **The sampled answers** come from the same server, for the sample tools it offers (`list_user_spaces`,
       `list_space_providers`, `get_file_distribution`, `check_readiness`), each called with the argument its own
       schema names.
+    - **The PP fixtures' answers** (since the same day, the operator's rule again): every PP scenario's fixture
+      files, from their definitions, as a trial can return them: each path and name, the content (what
+      `download_file` returns), the JSON metadata and the QoS rules' expressions with the federation's provider ids.
     - **Where it goes.** The record must sit under the run's artefact root: `K2VAL_ARTEFACT_ROOT=<root>` writes it there.
+    - **Public tokens (the allow-list; operator, 2026-12-17).** `[cli.scan] allow_file` names a private 0600 file of
+      sha256 hashes of token lines that the operator has found public (one hash per line; the tokens are never written
+      there or anywhere else). Such a token does not block the leg, but only while it occurs, as a whole term, in the
+      tracked files of the server under test's checkout at its commit (the scan's own code aside). That is checked at
+      every scan, whether or not the token was seen, and a token no longer public fails the scan. The record lists
+      each allowed hash with its matches and its public evidence (the number of files); any other match still blocks.
+      The allow file's hash is part of the scan's fingerprint. `make valfed-up` writes it into the panel config from
+      `VALFED_SCAN_ALLOW_FILE`.
   - The MCP server for a CLI leg runs OUTSIDE the jail, as an HTTP server on `127.0.0.1` (an ephemeral port), started by
     the harness with the token in its own env. The CLI gets only the URL, `http://127.0.0.1:<P>/mcp`, which the jail
     serves inside its own network namespace (codex `-c mcp_servers.onedata.url=...`; agy an
@@ -133,7 +144,8 @@ default.
   - Since 2026-12-17 the server binds its own port and requires a bearer token that is new for each trial
     (`mcp_http.McpHttpServer`, design/21). Each CLI gets it in a file of its fresh home, never on its command line:
     agy as the server's `headers` in that `mcp_config.json`, and codex as `http_headers` in `~/.codex/config.toml`.
-    Both key names come from the binaries and have not yet been seen in a real run. A request without the token is
+    Both key names come from the binaries; agy's was seen working in a real run on 2026-12-17 (four jailed leg-check
+    trials, agy 1.5.27, design/21), codex's has not yet been. A request without the token is
     refused and counted, and the trial is then an adapter error, not a model failure.
 
 ## The CLI jail

@@ -11,13 +11,17 @@ names it; else the harness's own code, as a CLI leg then serves it):
 - sample tool answers on a fixture, from the same server, for the sample tools it offers:
   `list_user_spaces`, `list_space_providers`, `get_file_distribution`, `check_readiness`, each
   called with the argument its own schema names;
+- the PP fixtures' answers, from their definitions: every file's path and name, its content
+  (what `download_file` returns), its JSON metadata and its QoS rules' expressions;
 - the provider ids, provider names, space name and fixture paths.
 
 and checks each against a token list file (one token per line, matched case-insensitively as a
-whole term) and an optional regex patterns file. It prints and records only match COUNTS per
-category, never the matched text. A CLI leg refuses to start unless the latest scan made for its
-config AND its server (`server_identity`, in the fingerprint) is clean (`latest_scan_is_clean`);
-the scans of two servers sit side by side.
+whole term) and an optional regex patterns file. A token the allow-list holds (`allow_file`,
+sha256 hashes) does not block while it is public in the server's checkout ("Public tokens"
+below). It prints and records only match COUNTS per category, never the matched text. A CLI
+leg refuses to start unless the latest scan made for its config AND its server
+(`server_identity`, in the fingerprint) is clean (`latest_scan_is_clean`); the scans of two
+servers sit side by side.
 """
 
 from __future__ import annotations
@@ -26,9 +30,12 @@ import argparse
 import asyncio
 import hashlib
 import json
+import os
 import re
 import shutil
+import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
@@ -45,7 +52,8 @@ from benchmark.k2val.config import (
 from benchmark.k2val.scenarios import SCENARIOS, SYSTEM_PROMPT_TEMPLATE
 from benchmark.k2val.secrets import SecretFileError, say
 
-SCAN_VERSION = 2  # 2: every offered set, from the server under test, with its instructions
+SCAN_VERSION = 3  # 2: every offered set, from the server under test, with its instructions;
+# 3: the PP fixtures' answers, and the allow-list of public tokens
 # The tools whose answers are sampled, in this order, when the server offers them.
 SAMPLE_TOOLS = (
     "list_user_spaces",
@@ -121,6 +129,116 @@ def scan_texts(
             "patterns": sum(len(p.findall(text)) for p in patterns),
         }
     return result
+
+
+# ---------------------------------------------------------------------------
+# Public tokens: the allow-list
+# ---------------------------------------------------------------------------
+#
+# `[cli.scan] allow_file` names a private file of sha256 hashes (hex, one per line) of token
+# lines that are public. Such a token does not block a CLI leg, but only while it occurs, as a
+# whole term, in the tracked files of the server under test's checkout at its commit (the scan's
+# own code aside): checked at every scan, whether the token was seen or not, and a token no
+# longer public fails the scan. The record lists the allowed hashes and their evidence (the
+# number of public files), never the tokens. Any other match still blocks.
+
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+_NOT_EVIDENCE = ":!benchmark/k2val/scan.py"  # the scan's own code never makes a token public
+
+
+def token_sha(token: str) -> str:
+    """The hash an allow-list holds for a token line: sha256 of the line, stripped."""
+    return hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
+
+
+def read_allow(path: str) -> set[str]:
+    if not path:
+        return set()
+    out = set()
+    lines = Path(path).expanduser().read_text(encoding="utf-8").splitlines()
+    for n, line in enumerate(lines, start=1):
+        value = line.strip().lower()
+        if not value or value.startswith("#"):
+            continue
+        if not _SHA256.fullmatch(value):
+            # the line number only: what is there is not echoed
+            raise ConfigError(f"allow file: line {n} is not a sha256 hash")
+        out.add(value)
+    return out
+
+
+def split_tokens(tokens: list[str], allow: set[str]) -> tuple[list[str], dict[str, str]]:
+    """(the tokens that block, {hash: token} of those the allow-list holds)."""
+    blocking, allowed = [], {}
+    for token in tokens:
+        h = token_sha(token)
+        if h in allow:
+            allowed[h] = token
+        else:
+            blocking.append(token)
+    return blocking, allowed
+
+
+def evidence_checkout(cfg: K2valConfig) -> Path:
+    """The checkout whose tracked files make a token public: the server under test's, else the
+    harness's own."""
+    from benchmark.k2val.server_under_test import REPO_ROOT
+
+    return cfg.server.checkout_path if cfg.server is not None else REPO_ROOT
+
+
+def _git(checkout: Path, *args: str, text: bool = True) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["git", "-C", str(checkout), *args], capture_output=True, text=text, check=False
+    )
+
+
+def public_files(checkout: Path, token: str, cache: dict[str, str]) -> int:
+    """How many tracked files of the checkout, at its commit, hold the token as a whole term
+    (the scan's own rule). `cache` keeps the files read, by path, across tokens."""
+    fd, pattern = tempfile.mkstemp(prefix="k2val-allow-")
+    try:  # the token goes to git in a 0600 file, never on a command line
+        os.write(fd, (token.strip() + "\n").encode("utf-8"))
+        os.close(fd)
+        found = _git(
+            checkout, "grep", "-F", "-i", "-l", "-f", pattern, "HEAD", "--", ".", _NOT_EVIDENCE
+        )
+    finally:
+        os.unlink(pattern)
+    if found.returncode not in (0, 1):
+        raise ConfigError(f"git grep failed in {checkout} ({found.returncode})")
+    term = _whole_term(token)
+    count = 0
+    for row in found.stdout.splitlines():
+        path = row.split(":", 1)[1]
+        if path not in cache:
+            shown = _git(checkout, "show", f"HEAD:{path}", text=False)
+            cache[path] = shown.stdout.decode("utf-8", errors="replace")
+        count += bool(term.search(cache[path]))
+    return count
+
+
+@dataclass
+class AllowCheck:
+    allowed: list[dict[str, Any]] = field(default_factory=list)  # {sha256, matches, public_files}
+    not_public: list[str] = field(default_factory=list)  # hashes no longer public: the scan fails
+
+    @property
+    def matches(self) -> int:
+        return sum(a["matches"] for a in self.allowed)
+
+
+def check_allowed(sources: dict[str, str], allowed: dict[str, str], checkout: Path) -> AllowCheck:
+    """Each allowed token's matches in what the CLI will see and its public evidence."""
+    check, cache = AllowCheck(), {}
+    for h, token in sorted(allowed.items()):
+        term = _whole_term(token)
+        matches = sum(len(term.findall(text)) for text in sources.values())
+        files = public_files(checkout, token, cache)
+        check.allowed.append({"sha256": h, "matches": matches, "public_files": files})
+        if not files:
+            check.not_public.append(h)
+    return check
 
 
 # ---------------------------------------------------------------------------
@@ -246,6 +364,11 @@ def fingerprint(cfg: K2valConfig, conf: ModelConf) -> str:
         "system_prompts": sorted({s.system_prompt for s in SCENARIOS.values() if s.system_prompt}),
         "tokens_sha": _digest(cfg.scan.tokens_file),
         "patterns_sha": _digest(cfg.scan.patterns_file),
+        "allow_sha": _digest(cfg.scan.allow_file),
+        # the PP fixtures' answers, with placeholder ids (the real ones are the federation's)
+        "pp_fixtures": hashlib.sha256(
+            pp_fixture_texts(conf.space, {"owner": "<owner>", "local": "<local>"}).encode()
+        ).hexdigest(),
     }
     return hashlib.sha256(json.dumps(basis, sort_keys=True).encode()).hexdigest()
 
@@ -294,8 +417,10 @@ def build_record(
     n_tokens: int,
     n_patterns: int,
     listing: Listing | None = None,
+    allow: AllowCheck | None = None,
 ) -> dict:
     listing = listing or Listing()
+    allow = allow or AllowCheck()
     return {
         "config": conf.name,
         "created_at": time.time(),
@@ -309,15 +434,39 @@ def build_record(
         "tokens_in_list": n_tokens,
         "patterns_in_list": n_patterns,
         "categories": result.categories,
-        "total_matches": result.total,
+        "total_matches": result.total,  # of the tokens and patterns that block
+        # the public tokens the allow-list holds, by hash: their matches and their evidence
+        "allowed": allow.allowed,
+        "allowed_matches": allow.matches,
+        "allow_not_public": allow.not_public,  # any one fails the scan
         # an empty token list proves nothing: such a scan is never clean
-        "clean": result.total == 0 and n_tokens > 0,
+        "clean": result.total == 0 and n_tokens > 0 and not allow.not_public,
     }
 
 
 # ---------------------------------------------------------------------------
 # Collecting what a CLI will see
 # ---------------------------------------------------------------------------
+
+
+def pp_fixture_texts(space: str, provider_ids: dict[str, str]) -> str:
+    """What the PP scenarios' fixtures can give back to a CLI, from their definitions: each
+    file's path and name (as a listing gives them, under a trial directory), its content (what
+    `download_file` returns), its JSON metadata, and its QoS rules' expressions with the
+    federation's provider ids (`provider_ids`, by role; a role not given stays `<role>`)."""
+    from benchmark.k2val.ppam_scenarios import PP_SCENARIOS
+
+    ids = {role: provider_ids.get(role, f"<{role}>") for role in ("owner", "local")}
+    parts = []
+    for scenario in PP_SCENARIOS.values():
+        for f in scenario.fixture.files:
+            parts.append(f"/{space}/logs-sample/{f.path}")
+            parts.append(f.name)
+            parts.append(f.content.decode("utf-8", errors="replace"))
+            if f.metadata is not None:
+                parts.append(json.dumps(f.metadata, sort_keys=True, ensure_ascii=False))
+            parts += [rule.expression(ids) for rule in f.rules]
+    return "\n".join(parts)
 
 
 def prompt_sources(cfg: K2valConfig, conf: ModelConf) -> str:
@@ -342,9 +491,11 @@ async def collect_sources(
     fixture_dir: str,
     sample_file: str,
     ids: list[str],
+    provider_ids: dict[str, str] | None = None,
 ) -> dict[str, str]:
     sources = {
         "prompts": prompt_sources(cfg, conf),
+        "fixtures:pp": pp_fixture_texts(conf.space, provider_ids or {}),
         "tool_definitions": json.dumps(listing.definitions, sort_keys=True),
         "instructions": "\n".join(listing.instructions),
         "ids": "\n".join([*ids, conf.space, fixture_dir, sample_file]),
@@ -424,7 +575,9 @@ async def serve_listing(cfg: K2valConfig, tools: frozenset[str]) -> tuple[list[d
 # ---------------------------------------------------------------------------
 
 
-async def _scan_one(cfg: K2valConfig, conf: ModelConf, fed, tokens, patterns, root: Path) -> dict:
+async def _scan_one(
+    cfg: K2valConfig, conf: ModelConf, fed, tokens, patterns, allow: set[str], root: Path
+) -> dict:
     from benchmark.k2val.clock import REAL_CLOCK
     from benchmark.k2val.fixtures import FixtureBuilder
     from benchmark.k2val.mcp_http import new_scratch
@@ -439,7 +592,12 @@ async def _scan_one(cfg: K2valConfig, conf: ModelConf, fed, tokens, patterns, ro
         sample = next(iter(fixture.files.values()))
         samples = frozenset(name for name in SAMPLE_TOOLS if name in listing.schemas())
         ids = [owner_id, local_id, cfg.federation.owner.name, cfg.federation.local.name]
-        where = {"fixture_dir": fixture.dir_path, "sample_file": sample.path, "ids": ids}
+        where = {
+            "fixture_dir": fixture.dir_path,
+            "sample_file": sample.path,
+            "ids": ids,
+            "provider_ids": {"owner": owner_id, "local": local_id},
+        }
         if not samples:  # the server offers no sample tool: no answer to sample
             sources = await collect_sources(cfg, conf, _NoCaller(), listing, **where)
         else:
@@ -449,9 +607,10 @@ async def _scan_one(cfg: K2valConfig, conf: ModelConf, fed, tokens, patterns, ro
     finally:
         await builder.teardown(fixture)
         shutil.rmtree(scratch, ignore_errors=True)
-    return build_record(
-        cfg, conf, scan_texts(sources, tokens, patterns), len(tokens), len(patterns), listing
-    )
+    blocking, allowed = split_tokens(tokens, allow)
+    check = check_allowed(sources, allowed, evidence_checkout(cfg))
+    result = scan_texts(sources, blocking, patterns)
+    return build_record(cfg, conf, result, len(tokens), len(patterns), listing, check)
 
 
 def scan_main(argv: list[str]) -> int:
@@ -487,8 +646,7 @@ def scan_main(argv: list[str]) -> int:
         patterns = compile_patterns(read_lines(cfg.scan.patterns_file))
         if not tokens:
             raise ConfigError("the tokens file is empty: such a scan proves nothing")
-        import os
-
+        allow = read_allow(cfg.scan.allow_file)
         from benchmark.k2val.app import configure_environment
         from benchmark.k2val.federation import FedApi
 
@@ -503,7 +661,7 @@ def scan_main(argv: list[str]) -> int:
     run_dir = root / a.run_id if a.run_id else None
     exit_code = 0
     for conf in confs:
-        record = asyncio.run(_scan_one(cfg, conf, fed, tokens, patterns, root))
+        record = asyncio.run(_scan_one(cfg, conf, fed, tokens, patterns, allow, root))
         path = write_scan_record(root, run_dir, record)
         server = record["server"]
         say(
@@ -514,6 +672,15 @@ def scan_main(argv: list[str]) -> int:
         )
         for tools in record["sets_not_served"]:
             say(f"    not served by this server (a trial of it cannot run either): {tools}")
+        if record["allowed"]:
+            seen = sum(1 for a in record["allowed"] if a["matches"])
+            say(
+                f"    allowed as public: {len(record['allowed'])} tokens of the allow-list, "
+                f"{seen} seen here ({record['allowed_matches']} matches), each in "
+                f"{min(a['public_files'] for a in record['allowed'])} or more public files"
+            )
+        for h in record["allow_not_public"]:
+            say(f"    NOT PUBLIC any more (the scan fails): allowed token {h[:12]}")
         for category, counts in record["categories"].items():
             say(
                 f"    {category}: token matches {counts['tokens']}, "

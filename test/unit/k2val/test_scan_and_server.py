@@ -134,6 +134,7 @@ async def test_the_scan_collects_what_a_cli_will_see(cfg) -> None:
 
     assert set(sources) == {
         "prompts",
+        "fixtures:pp",  # the PP fixtures' answers, from their definitions (test_scan_allow)
         "tool_definitions",
         "instructions",
         "ids",
@@ -303,7 +304,7 @@ def test_the_record_says_what_was_served(cfg) -> None:
     assert record["server"] == server_identity(cfg)
     assert record["offered_sets"] == len(offered_sets(cfg))
     assert (record["sets_served"], record["sets_not_served"]) == (2, [["x"]])
-    assert record["tool_definitions"] == 1 and record["scan_version"] == 2
+    assert record["tool_definitions"] == 1 and record["scan_version"] == 3
 
 
 # --- the loopback server ------------------------------------------------------------------
