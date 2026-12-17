@@ -168,7 +168,48 @@ These are findings about the paper's numbers. They come from the stored data, no
 
 ## Server under test
 
-(Filled in from the server-under-test change; see "The command".)
+By default the panel tests the code it runs from. With `[server] checkout` in the config, `--server-checkout`, or `K2VAL_SERVER_CHECKOUT=<dir>` on `make k2val`, every leg reaches the server of **that** checkout instead (`benchmark/k2val/server_under_test.py`):
+
+- **Its own Python.** The server runs under the checkout's Python, by default `<dir>/.venv/bin/python` (`[server] python`, `--server-python`, `K2VAL_SERVER_PYTHON`).
+- **Behind a shim.** `benchmark/k2val/server_shim/serve_checkout.py`, the only module in its directory, runs from a scratch directory, so neither the harness's `onedata_mcp` nor its modules can be imported in place of the checkout's. It:
+  - reads the federation's hosts and token files itself, so no token is on its argv or in the parent's environment, and applies the panel's host guard;
+  - imports the checkout's own `onedata_mcp.main`, checks that it resolved inside the checkout, removes every tool outside the scenario's set, and serves the rest over loopback HTTP with the checkout's own `main()` (its DNS-rebinding guard);
+  - records every call in the rows `mcp_http` writes.
+- **One server per trial, for every leg.** The runner starts it with the scenario's tools. The API legs (`openai_compat`) call it through a client (`RemoteApp`), wrapped by the usual `RecordingApp`. The Claude (`claude_sdk`) and CLI (`agy`) legs are given its URL instead of starting their own. (a) and (b) both go through this path, so the transport does not differ between them.
+- **The surface is checked against that server's record.** Before the model is called, the listing must hash to the offered set's recorded surface for that server: `surfaces.RECORDED_SURFACES` for the harness's own checkout, `surfaces.CHECKOUT_SURFACES[<commit>]` for another. A checkout with no recorded table is refused. Otherwise the trial is a HARNESS_ERROR.
+- **Each trial records which server ran** (`server_under_test`): its commit, whether its tree was dirty, whether it is the harness's own, the surface hash, the preview flag, the module path, the Python version, whether it has the audit record, and the sha of its instructions. `run.json` names the commit too.
+
+The preview flag is set only for a set holding a tool master registers under it (A3's `get_file_id`); the shim then resets the server's instructions to the base ones.
+
+The surface hashes of PPAM's sets (first 12 characters; the full values are in `surfaces.py`). Compute them with `make k2val-surfaces ROOT=<checkout>`, offline. On master each equals `ONEDATA_MCP_TOOLS=<set> make -s tools-manifest | sha256sum`.
+
+| Set | (a) master | (b) `08e201b` |
+|---|---|---|
+| D1, D4 | `36345e707200` | `6e922dade099` |
+| A5 | `4d971a8cbce9` | `637d6d57f51f` |
+| P1 | `f1e3f424389b` | `7d47c4b89a65` |
+| P2 | `a918b8e3720b` | `4a074dfd5a75` |
+| P3 | `76eb4461cd7f` | `7677028cf82b` |
+| P4 | `6842c89ad649` | `d0872384d584` |
+| P5 | `5f04eff525ed` | `38c265d9650f` |
+| P6 | `c64ebe0c751b` | `2399b7b8d11a` |
+| D2, D3, D5, D6, A1, A2, A3, A4, A6 | the same on both servers (A3: `13fcf30997ae`) | |
+
+The sets in the last row hold none of the six tools whose descriptions were reworded since the snapshot (design/10, "Transition"). A3's hash is taken with the preview flag on master.
+
+### What the snapshot lacks, and how each lack is handled
+
+- **No `ONEDATA_MCP_TOOLS`.** The shim removes the other tools itself.
+- **No `ONEDATA_MCP_DOTENV` switch.** Its `config.py` calls `load_dotenv()` on import. The shim sets every `ONEDATA_*` the snapshot reads, and refuses to start when a `.env` would be found from `<checkout>/onedata_mcp` upward. The main clone's `.env` points at SPICE; it is not on that path, but a copy in a parent directory would be.
+- **No host guard.** The shim checks the hosts.
+- **No per-call audit record of the readiness tools.** `audit` stays None, which the scorer reads as unverified. No PPAM set offers a readiness tool, so nothing in these runs depends on it.
+- **No offered-tools context (`OFFERED_TOOLS`).** It does not matter once the listing is pruned.
+- **Its `list_user_spaces` reads Onezone's admin listing (`GET /onezone/spaces`), which needs the `oz_spaces_list` privilege.** With an ordinary user's token that is a 403 (agent-findings catalogue, C-2, fixed on master by `8c9b10c`). On the snapshot the same lookup also resolves space names: in `list_space_providers` and `list_space_transfers`, and in `get_file_distribution`'s `providerName`. A refusal there would fail PP-D1 and PP-D6 outright, and PP-D4, PP-P1 and PP-P4 wherever the space is given by name. PPAM's own token evidently held the privilege, since its D1 listings show every space in the zone.
+  - Whether the validation user may read the listing is not known: nothing here called the federation.
+  - `make k2val-server-preflight K2VAL_SERVER_CHECKOUT=<dir> K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml` checks it without a model, through the checkout's own tools.
+  - If (b) is refused, the operator decides between two courses:
+    - grant the user `oz_spaces_list` for both servers' runs, so the two stand on the same footing. On the validation federation the admin listing and the user's own spaces are the same set;
+    - or run (b) as it is, and classify those failures as deployment artefacts of the snapshot on this federation.
 
 ## The run plan
 
