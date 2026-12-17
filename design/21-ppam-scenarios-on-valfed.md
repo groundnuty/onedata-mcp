@@ -273,6 +273,18 @@ No master tool's answer changes with it:
 
 Every config of the standing panel (design/10; the three configs of design/20 too, once merged) runs all 18 PP scenarios at K=8, on each server: 18 × 8 = **144 trials per config per server**. The seven configs of today make 1008 trials per server, 2016 for both, the size of PPAM's K=8 sweep per server (PPAM's took 7.5 h, one model at a time).
 
+The configs, each in its own space (`omcp-<config>`, but `omcp-sonnet` for the control):
+
+| Config | Model | Backend | Note |
+|---|---|---|---|
+| `sonnet-medium` | Claude Sonnet 5.5, effort medium | `claude_sdk` | the control |
+| `haiku-low` | Claude Haiku 5.5, effort low | `claude_sdk` | |
+| `glm`, `qwen36`, `qwencoder`, `deepseek`, `gemma` | design/08, "Models" | `openai_compat` (LLM Lab) | |
+| `qwen4`, `nanbeige`, `inkling` | design/20 | `openai_compat` (a loopback vLLM) | their load is reserved for another run |
+| `sonnet-low` (2026-12-17) | Claude Sonnet 5.5, effort low, the lowest | `claude_sdk` | |
+| `sonnet-default` (2026-12-17) | Claude Sonnet 5.5, no effort set: the CLI's own default | `claude_sdk` | PPAM's Claude leg ran Sonnet 4.5 through Claude Code with no effort set; the subscription no longer serves 4.5 |
+| `agy-gemini-low` (2026-12-17) | Gemini 4 Hydrogen, Low | `agy` (Antigravity CLI 1.5.27), jailed | the cheapest Google model agy offers this sign-in (design/08, "Models"); a CLI leg, so it also needs a clean, current scan (below) |
+
 ### Before the first run (no model)
 
 1. The federation and the fixtures:
@@ -283,8 +295,15 @@ Every config of the standing panel (design/10; the three configs of design/20 to
 2. The two servers' checkouts, each with its own venv, and no `.env` in or above them:
    - (a): the runner's own worktree at the merged master (`uv sync` there);
    - (b): the snapshot, `git worktree add --detach ../onedata-mcp-ppamsnap 08e201b && (cd ../onedata-mcp-ppamsnap && uv sync)`.
-3. The server preflight for each, above ("Server under test"), after the `valfed-up` that grants `oz_spaces_list`. (b) must list the same twelve spaces as (a).
-4. The token on each kind of leg: one trial of one scenario on a Claude config and, if CLI legs are in the run, on agy and codex, before anything at K=8. Look in each trial's `raw_trace` for `refused_without_token` (empty) and for MCP calls in the server's record. A CLI leg also needs `make k2val-scan` again first: the scan's fingerprint covers every registered scenario's brief, so the PP scenarios make every earlier scan record stale, and a CLI leg with a stale scan is skipped.
+3. The server preflight for each, above ("Server under test"), after the `valfed-up` that grants `oz_spaces_list`. (b) must list the same spaces as (a): the layout's twelve then, fifteen once the PPAM re-run's legs have their spaces.
+4. The token on each kind of leg: one trial of one scenario on a Claude config and, if CLI legs are in the run, on agy and codex, before anything at K=8. Look in each trial's `raw_trace` for `refused_without_token` (empty) and for MCP calls in the server's record. A CLI leg also needs `make k2val-scan` again first: the scan's fingerprint covers every registered scenario's brief, so the PP scenarios make every earlier scan record stale, and a CLI leg with a stale scan is skipped. The scan needs `[cli.scan]` in the panel config (`VALFED_SCAN_TOKENS_FILE` at `valfed-up`) and `K2VAL_ARTEFACT_ROOT=$ROOT`, so that its record sits where the run looks for it. It scans every tool set any scenario offers, PPAM's included, from the server under test with its instructions, so it is made once per server, with the run's `K2VAL_SERVER_CHECKOUT` (design/08, "CLI legs"):
+
+       make k2val-scan K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=agy-gemini-low \
+         K2VAL_ARTEFACT_ROOT=$ROOT K2VAL_SERVER_CHECKOUT=$PWD
+       make k2val-scan K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=agy-gemini-low \
+         K2VAL_ARTEFACT_ROOT=$ROOT K2VAL_SERVER_CHECKOUT=../onedata-mcp-ppamsnap
+
+   A scan holds for its server's commit and tree: a new master commit needs a new scan of (a). For the PPAM re-run's legs the checks are PP-D2 and PP-A1 at K=1 on `sonnet-low` and `agy-gemini-low`, and PP-D2 on `sonnet-default` (its no-effort path), on both servers, run ids `legcheck-<config>-<master|snapshot>`; each record's `server_under_test.commit` must be its server's, and an agy record's `init` event must name `gemini-4-hydrogen-low`.
 5. The control: `sonnet-medium`, K=1, all 18, on (a) and on (b), after the preflight. A scenario the control fails is suspect, and is looked at before the probes are read (design/10). The snapshot is the server with the known gaps, so its control matters as much as master's.
 
 ### The runs

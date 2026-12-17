@@ -44,7 +44,10 @@ How a trial runs, and how far it is a clean room:
   runs on an API key. The Onedata tokens are blanked in the CLI's environment too.
 - Effort is passed as `--effort` AND as `CLAUDE_CODE_EFFORT_LEVEL`, which the CLI lets override
   the flag. It is not observed: the CLI may still clamp it (a `maxEffort` in managed settings, or
-  a level the model does not offer).
+  a level the model does not offer). `effort = "default"` passes neither: no `--effort`, and the
+  variable blank, which the CLI (2.1.330) reads as no override, so the model runs at the CLI's
+  own default for it, as PPAM's Claude leg did (it set no effort). Not `unset` or `auto`: with
+  those the CLI sends no effort parameter at all.
 - `max_turns` is `[run] max_tool_rounds`; the wall cap is the runner's `asyncio.wait_for` around
   `dispatch`, which cancels it (the SDK client's exit stops the CLI) into `NO_RESULT`.
 """
@@ -75,7 +78,7 @@ from claude_agent_sdk import (
 from claude_agent_sdk.types import PermissionResult, ToolPermissionContext, ToolResultBlock
 
 from benchmark._runtime_types import ToolCall
-from benchmark.k2val.config import K2valConfig, ModelConf
+from benchmark.k2val.config import CLAUDE_DEFAULT_EFFORT, K2valConfig, ModelConf
 from benchmark.k2val.mcp_http import (
     McpHttpServer,
     bearer_header,
@@ -149,7 +152,8 @@ def clean_env(tool_call_cap_s: float, effort: str) -> dict[str, str]:
             "MCP_TOOL_TIMEOUT": str(int(tool_call_cap_s * 1000)),  # ms: one call is bounded
             # The CLI lets this variable override `--effort` (read from the 2.1.329 binary): an
             # operator shell that exports it would otherwise run every config at one effort.
-            "CLAUDE_CODE_EFFORT_LEVEL": effort,
+            # "default": blank, which the CLI reads as no override (2.1.330).
+            "CLAUDE_CODE_EFFORT_LEVEL": "" if effort == CLAUDE_DEFAULT_EFFORT else effort,
         }
     )
     return env
@@ -183,6 +187,7 @@ def build_options(
     thinking = thinking_option(conf.thinking)
     if thinking is not None:
         kwargs["thinking"] = thinking
+    effort = None if conf.effort == CLAUDE_DEFAULT_EFFORT else conf.effort  # None: no --effort
     return ClaudeAgentOptions(
         system_prompt=system_prompt,
         tools=[],
@@ -193,7 +198,7 @@ def build_options(
         can_use_tool=can_use_tool,
         max_turns=max_turns,
         model=conf.api_id,
-        effort=conf.effort,  # type: ignore[arg-type]  # "xhigh": forwarded, not in the SDK's type
+        effort=effort,  # type: ignore[arg-type]  # "xhigh": forwarded, not in the SDK's type
         setting_sources=[],
         cwd=str(cwd),
         env=clean_env(tool_call_cap_s, conf.effort),

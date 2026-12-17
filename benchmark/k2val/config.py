@@ -43,6 +43,9 @@ CLI_BACKENDS = ("codex", "agy")
 # `--effort` of the Claude Code CLI. The SDK's own type lists four of them (no "xhigh"), but it
 # forwards the string unchanged.
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
+# `claude_sdk` only: pass no effort, so the CLI runs the model at its own default (no `--effort`,
+# CLAUDE_CODE_EFFORT_LEVEL blank). Stated, never implied: a missing effort is still refused.
+CLAUDE_DEFAULT_EFFORT = "default"
 CLAUDE_THINKING_MODES = ("adaptive", "disabled")
 # Trials of one config never overlap (design/08, "Isolation"): its trials share its space, and
 # one trial's writes must not be read as another's. Configs still run in parallel. A config
@@ -320,10 +323,11 @@ def _thinking(name: str, value: Any) -> str:
 def _check_claude_sdk(name: str, conf: ModelConf) -> None:
     """A `claude_sdk` config rides on the subscription. A key or a price on it would only
     mislead (nothing reads them, and nothing is billed per token), so they are refused."""
-    if conf.effort not in CLAUDE_EFFORTS:
+    if conf.effort not in (*CLAUDE_EFFORTS, CLAUDE_DEFAULT_EFFORT):
         raise ConfigError(
             f"models.{name}.effort is required for claude_sdk and must be one of "
-            f"{CLAUDE_EFFORTS}; got {conf.effort!r}"
+            f"{CLAUDE_EFFORTS}, or {CLAUDE_DEFAULT_EFFORT!r} for the CLI's own default; "
+            f"got {conf.effort!r}"
         )
     for key, present in (("key_file", conf.key_file), ("price", conf.price)):
         if present:
@@ -391,6 +395,11 @@ def _model(name: str, raw: dict[str, Any]) -> ModelConf:
         raise ConfigError(f"models.{name} (openai_compat) needs base_url and key_file")
     if backend == "anthropic" and not (conf.key_file and conf.effort and conf.price):
         raise ConfigError(f"models.{name} (anthropic) needs key_file, effort and [price]")
+    if backend == "anthropic" and conf.effort == CLAUDE_DEFAULT_EFFORT:
+        raise ConfigError(
+            f"models.{name}.effort {CLAUDE_DEFAULT_EFFORT!r} is for claude_sdk only: the "
+            "anthropic backend sends its effort to the API"
+        )
     if backend == "claude_sdk":
         _check_claude_sdk(name, conf)
     elif conf.thinking:

@@ -1,6 +1,6 @@
 # Tool maturity: how a tool goes from experimental to stable
 
-Status: agreed 2026-11-20; tightened the same day after the external reviews of the first promotion package (Codex and Gemini both found ways a tool could pass without the evidence intended). Amended 2026-12-15 by the operator: a trial whose two readings give the same label and the same outcome is decided, the difference recorded ("How a trial is scored"). Extended the same day (the polish round): so is a trial whose two readings are sets of names only, differ, and each fail the answer, which decides a FAIL and never a PASS. Amended 2026-12-16 by the operator: Gemma 4 31B joins the standing panel as a probe of a fourth family ("The standing panel"). Amended 2026-12-17 by the operator: three small models join it as probes, Qwen4-35B-A3B, Nanbeige4.3-3B and Inkling-2-Mini ("The small-model probes"), and a trial that the served context ends is a deployment limit, not a model failure ("The context limit", fixed before any of their results).
+Status: agreed 2026-11-20; tightened the same day after the external reviews of the first promotion package (Codex and Gemini both found ways a tool could pass without the evidence intended). Amended 2026-12-15 by the operator: a trial whose two readings give the same label and the same outcome is decided, the difference recorded ("How a trial is scored"). Extended the same day (the polish round): so is a trial whose two readings are sets of names only, differ, and each fail the answer, which decides a FAIL and never a PASS. Amended 2026-12-16 by the operator: Gemma 4 31B joins the standing panel as a probe of a fourth family ("The standing panel"). Amended 2026-12-17 by the operator: three small models join it as probes, Qwen4-35B-A3B, Nanbeige4.3-3B and Inkling-2-Mini ("The small-model probes"), and a trial that the served context ends is a deployment limit, not a model failure ("The context limit", fixed before any of their results). The same day, three configs for the PPAM re-run, Sonnet 5.5 at low and at its default effort and Gemini 4 Hydrogen through agy ("The PPAM re-run's legs").
 
 Every tool the server registers has a maturity tier, recorded in [`onedata_mcp/tool_maturity.py`](../onedata_mcp/tool_maturity.py). Operators can expose only stable tools (`ONEDATA_MCP_MATURITY=stable`). The tier is model-invisible: it never appears in a tool's description.
 
@@ -129,6 +129,20 @@ They are served by an OpenAI-compatible vLLM endpoint (0.35.0 or a nightly build
 - **A tool call the server does not parse**, left in the content, is read as the trial's answer, as for Gemma ("Gemma, the seventh config"); the same proposal for its classification applies.
 - **No like-for-like comparison with earlier runs.** Like Gemma's, their runs start at a later commit than the earlier runs, so their results are evidence on the code as it is then, not new columns of the earlier records.
 - **The load rule.** The key is shared, with at most one request in flight per model. One trial at a time per config gives that within a run, so the three may run together in one run, one request each. No two runs that include the same model may overlap: that would break the rule, and the two would share the model's space.
+
+### The PPAM re-run's legs (2026-12-17)
+
+The operator added three configs for the re-run of PPAM's 18 scenarios (design/21). Each has its own space; their settings are in design/08 ("Models").
+
+| Config, space | Model | Family | Setting |
+|---|---|---|---|
+| `sonnet-low`, `omcp-sonnet-low` | Claude Sonnet 5.5, Claude Code on the subscription (`claude_sdk`) | **Claude**, already a panel family (Haiku, and Sonnet as the control) | effort low, the lowest |
+| `sonnet-default`, `omcp-sonnet-default` | the same | **Claude** | no effort set: the CLI's own default for the model, as PPAM's Claude leg (Sonnet 4.5, no effort set; the subscription no longer serves 4.5) |
+| `agy-gemini-low`, `omcp-agy-gemini-low` | Gemini 4 Hydrogen, through the Antigravity CLI (`agy`, 1.5.27), in the jail only | **Google**, already a panel family (Gemma) | Low, its lowest; the cheapest Google model agy offers this sign-in (design/08, "Models", for the evidence) |
+
+- **No new family.** By the rule above (one vendor lineage, one family), Sonnet is Claude like Haiku, and Gemini 4 Hydrogen is Google like Gemma, though a commercial model behind a CLI agent where Gemma is open weights on vLLM.
+- **No change to the panel's roles.** Haiku at effort low stays the small commercial model and Sonnet at medium effort the control; these legs serve the re-run. Whether any of them joins later gate runs is the operator's decision.
+- **The agy leg is a CLI leg** (design/08, "CLI legs"): jailed, and run only with a clean, current scan. Its trace's MCP half is the server's own record of the calls, as for the Claude configs.
 
 ### The context limit (2026-12-17, before any result)
 

@@ -327,13 +327,13 @@ def test_cli_legs_are_off_until_a_wrapper_is_set_and_a_clean_scan_exists(cfg, tm
             rec["fingerprint"] = fp
         write_scan_record(tmp_path, None, rec)
 
+    record(0, fp="stale")  # a scan of other inputs (or of another server) clears nothing
+    ok, why = leg_enabled(jailed, conf, tmp_path)
+    assert not ok and "no current scan" in why and "stale" in why
+
     record(2)
     ok, why = leg_enabled(jailed, conf, tmp_path)
     assert not ok and "not clean (2 matches)" in why
-
-    record(0, fp="stale")
-    ok, why = leg_enabled(jailed, conf, tmp_path)
-    assert not ok and "stale" in why
 
     # the fingerprint of a scan made with one token list is not valid for another
     record(0)
