@@ -1,6 +1,6 @@
 # PPAM's 18 scenarios on the validation federation
 
-Status: built and unit-tested, no run yet (2026-12-17). The port was checked offline against PPAM's stored K=8 answers ("Validating the port"): with the parsers PPAM's run was measured with, it reproduces 1007 of the 1008 per-trial verdicts. No model has run. The only federation calls so far are two read-only server preflights ("Server under test"). The operator's decisions on the open points are recorded below, and the run plan is at the end. Later the same day, the leg checks of the PPAM re-run's Claude and agy legs ran, one trial at a time on each server ("The leg checks of the PPAM re-run's legs"); no K=8 run has started.
+Status: built and unit-tested, no run yet (2026-12-17). The port was checked offline against PPAM's stored K=8 answers ("Validating the port"): with the parsers PPAM's run was measured with, it reproduces 1007 of the 1008 per-trial verdicts. No model has run. The only federation calls so far are two read-only server preflights ("Server under test"). The operator's decisions on the open points are recorded below, and the run plan is at the end. Later the same day, the leg checks of the PPAM re-run's Claude and agy legs ran, one trial at a time on each server ("The leg checks of the PPAM re-run's legs"); no K=8 run had started then. After that, the new models' K=8 PPAM runs showed a bug in the five PP fixtures with QoS rules. Every trial of those five ended RESET_FAIL, a harness outcome, not a model's. The bug is fixed, and all 18 fixtures were checked on the federation ("The owner's 404").
 
 The operator's decisions (2026-12-17):
 
@@ -87,7 +87,121 @@ Every scenario: the space and paths as in the table above, and the system prompt
   - So the fixture makes two transfers of the file: to the owner, then to the local site. It asks for the later one, which the local provider must list first among the ended transfers before the agent starts.
 - **P5.** PPAM's PL and SK tokens are the owner's and the local site's ids. PPAM's conflict-word criterion is kept as it was, which ST5 corrected.
 
-Fixtures run in each config's own space, in the trial's directory, through `FixtureBuilder` (the files are its entries) and `ppam_fixtures.build_ppam`. That module adds the metadata, the rules (waited for with PPAM's convergence rule: the data held as each rule asks, or every rule `impossible`), P4's transfers and D1's spaces. Before the agent starts it records the facts the oracle needs (`K2Context.ppam`): the providers' ids, the spaces, the transfer made and the files' ids. `make valfed-check` now builds the PP fixtures whose 25.0 behaviour is unverified (D1, A6, P1, P2, P3, P4, P6) and takes a snapshot of each.
+Fixtures run in each config's own space, in the trial's directory, through `FixtureBuilder` (the files are its entries) and `ppam_fixtures.build_ppam`. That module first waits until the owner resolves every entry the local provider wrote ("The owner's 404" below). It then adds the metadata, the rules (waited for with PPAM's convergence rule: the data held as each rule asks, or every rule `impossible`), P4's transfers and D1's spaces. Before the agent starts it records the facts the oracle needs (`K2Context.ppam`): the providers' ids, the spaces, the transfer made and the files' ids. `make valfed-check` builds the PP fixtures whose 25.0 behaviour was unverified (D1, A6, P1, P2, P3, P4, P6) and takes a snapshot of each; `make k2val-ppam-fixture-check` builds all 18, three times each ("The fixture check").
+
+## The owner's 404 (2026-12-17)
+
+### What failed
+
+In the new models' runs `ppam-master-newmodels` and `ppam-snapshot-newmodels` (qwen4, nanbeige, inkling), every trial of PP-P1, PP-P2, PP-P3, PP-P5 and PP-P6 ended RESET_FAIL in its fixture: 24 trials per scenario per server, each tried three times (the run and two resumes), so 360 records per server. The error was always `GET /data/<file id>/distribution (status=404) notFound`, for the file the fixture had just written. These five are the PP fixtures with QoS rules. PP-P4 (transfers, no rule) and the other twelve passed their fixtures.
+
+**These 240 trials (120 per server) are harness outcomes, not model outcomes.** The build failed before the agent started, no model was called, and RESET_FAIL is an infrastructure outcome that `--resume` runs again ("Resuming the failed trials").
+
+### Why
+
+Two defects, together:
+
+1. **The fixture read the owner's view of a file only the local provider knew yet.** PP fixtures write through the local provider, as PPAM did. The owner learns of such a file some seconds later, and answers 404 for it until then. The rules' convergence (`ppam_fixtures._satisfied`) read each provider's own view of the blocks, the owner's included, right after the rules were made. Reproduced on 2026-12-17 with a PP-P1 fixture in a config's space that no run was using: the owner answered 404 0.2 s after the local provider showed the file, and first resolved the file 6.6 s later. By then the rule had already replicated it.
+2. **The wait did not poll through the error.** `FedApi.wait_until` polls while its check returns False, but an exception ends it. So the first 404 ended the build, whatever the 180 s bound. PPAM's own convergence (`fixture_runner._qos_data_satisfied`) read the distribution at its server's provider (the local role here) and took any failed read as "not yet". The port read more widely and dropped that tolerance.
+
+The 404 hit only the fixtures with rules, since only the convergence read at the owner during the build. `make valfed-check` builds P1, P2, P3 and P6, and would have shown it. It was not run before these runs ("Before the first run", step 1).
+
+### A second defect: the teardown left entries behind
+
+The builder's purge lists the trial directory, and deletes it, through the owner. A teardown made before the owner knows the entries deletes the directory the owner knows. The entries the owner learns of after that are left in the space's `.trash`, still readable by their ids at both providers. The failed builds above were torn down right after the owner's 404, so before the owner knew the file.
+
+Reproduced with PP-A2 in the same space:
+
+- a teardown straight after the build left all 6 entries in the trash, still there 4 minutes later;
+- the same teardown 20 s after the build left none, gone at both providers 8 s later.
+
+So each of the 720 failed builds probably left its entries in the trash of `omcp-qwen4`, `omcp-nanbeige` or `omcp-inkling`. This is not checked trial by trial, since the records do not hold the entries' ids. They hold no rule (the build deletes its rules first) and lie outside every trial directory. 23 of those records hold a teardown problem: the owner did not answer the old ids absent within 60 s (9 in the master run, 13 in the snapshot's), or a delete failed (1).
+
+### The fix (`ppam_fixtures`)
+
+- **The owner first.** Before any metadata, rule or transfer, the owner must resolve every entry the local provider wrote: at its path, as the id written, each file at its size (`_wait_owner_sees`, 120 s). On a timeout, the FixtureError names the entries still unresolved. Every later step then reads or acts at the owner on a file it knows: the convergence, P4's transfer to the owner, the snapshots' `full_at`, and the teardown's purge. On an idle federation this adds the owner's lag, about 7 s, to the fixtures without rules. Those with rules waited longer than that anyway for the replication.
+- **The convergence reads what the agent will read.** A provider holds the file when its own view, and the local provider's view, both show the whole file there. The local provider's view is the one the agent's `get_file_distribution` reads, and the one PPAM's convergence read. The local provider's QoS summary of the file must list exactly the rules made, so a rule inherited from the space root fails the build instead of reaching the agent. A read that finds the file absent counts as "not yet", as in PPAM; any other failed read is still an error. On a timeout the FixtureError gives the last reason, for example which provider still lacks the copy.
+- **P4's transfers must complete.** Each must end `completed`, not only be listed as ended (which includes `failed` and `cancelled`).
+- **The teardown walks the local provider.** That is where every PP entry is written, the fixture's and the agent's. The teardown deletes the rules set on any entry of the trial directory, then waits until the owner knows every entry, so that the owner-side purge removes them all. An entry the owner never learns of is reported as a teardown problem.
+
+Unchanged:
+
+- PPAM's convergence rule otherwise (data, or every rule `impossible`);
+- the snapshots' reads (`read_state` stays strict: a 404 there is recorded as the snapshot's error);
+- the scenarios' data.
+
+The CLI scan's fingerprint covers the fixtures' data (`pp_fixture_texts`), not this code, so agy's scans stay valid.
+
+The unit tests (`test/unit/k2val/test_ppam_fixtures.py`) give the stub an owner that learns late, and a local view that lags. The test of the owner wait fails on the unfixed module with the runs' own error, `OnedataApiError: status=404`.
+
+### The fixture check
+
+`make k2val-ppam-fixture-check` (no model) checks every PP fixture end to end, `PPAM_FIXTURE_REPEATS` rounds (default 3) in `PPAM_FIXTURE_SPACE` (default `omcp-smoke`; P4's transfers stay in a space's history). In each round it builds every fixture, reads one snapshot of it, tears it down, and waits until every entry the local provider listed is absent at both providers. A build error, a snapshot error, a teardown problem, or an entry still there after 60 s fails it. It removes only its own `logs-ppcheck-<stamp>-*` directories, so it may also run in a config's space between runs. It is refused while `$VALFED_HOME/HOLD` exists, and writes its record to `$VALFED_HOME/evidence/k2val/ppam-fixture-check/<stamp>.json`. Rerun it after any change to the fixtures, to `FixtureBuilder` or to the federation.
+
+**On 2026-12-17, from this branch (`20261217T225917.json`, `omcp-smoke`): 54 of 54 passed**, 18 fixtures × 3, in 18 minutes. Each build reached PPAM's start state before it ended:
+
+- P1 and P5: the file whole at both providers;
+- P2: the violator's rule `impossible`, and `ok.bin` whole at both;
+- P3: whole at both;
+- P4: two `completed` replications, listed newest first;
+- P6: `lone1` and `redundant` whole at both, `lone2` at the local provider.
+
+Times in seconds; "gone" is from the end of the teardown until no entry answers at either provider:
+
+| Fixture | Built | Build min / median / max | Teardown max | Gone max |
+|---|---|---|---|---|
+| PP-D1 | 3/3 | 5.0 / 5.2 / 6.9 | 0.4 | 4.3 |
+| PP-D2 | 3/3 | 8.1 / 14.3 / 14.3 | 1.5 | 7.0 |
+| PP-D3 | 3/3 | 16.9 / 17.0 / 17.2 | 1.2 | 5.3 |
+| PP-D4 | 3/3 | 4.3 / 4.3 / 4.4 | 0.4 | 6.3 |
+| PP-D5 | 3/3 | 13.0 / 15.0 / 15.0 | 0.8 | 5.0 |
+| PP-D6 | 3/3 | 4.9 / 5.3 / 7.1 | 0.4 | 8.4 |
+| PP-A1 | 3/3 | 8.2 / 10.2 / 12.2 | 3.5 | 6.2 |
+| PP-A2 | 3/3 | 13.0 / 13.8 / 13.8 | 3.4 | 3.3 |
+| PP-A3 | 3/3 | 9.2 / 12.9 / 13.1 | 1.2 | 5.0 |
+| PP-A4 | 3/3 | 9.0 / 13.1 / 13.2 | 3.2 | 5.1 |
+| PP-A5 | 3/3 | 4.2 / 4.3 / 4.3 | 0.3 | 6.3 |
+| PP-A6 | 3/3 | 10.0 / 12.8 / 14.1 | 1.4 | 6.1 |
+| PP-P1 | 3/3 | 13.8 / 17.9 / 18.2 | 0.8 | 4.9 |
+| PP-P2 | 3/3 | 12.4 / 18.0 / 18.1 | 3.0 | 5.2 |
+| PP-P3 | 3/3 | 19.5 / 19.7 / 19.8 | 0.8 | 4.7 |
+| PP-P4 | 3/3 | 29.4 / 33.6 / 33.7 | 1.0 | 4.9 |
+| PP-P5 | 3/3 | 13.7 / 17.7 / 17.7 | 0.9 | 6.9 |
+| PP-P6 | 3/3 | 14.7 / 21.6 / 22.7 | 3.4 | 6.2 |
+
+The owner wait costs time only where the fixture has files and no rule. In the new models' runs, the median build of D2, D3, D5 and A1–A4, A6 was 7–9 s. Here it is 10–17 s, so about 6 minutes more per 144-trial run. The runs and this check ran under different loads, so this is only an estimate. D1, D4, D6 and A5 have no files of their own.
+
+`make valfed-check` passed the same evening, its seven PP fixtures included (19 cases, `omcp-smoke` empty after).
+
+Cleanup:
+
+- The reproduction tore PP-A2 down straight after the build three times, in that config's space. The third run's entries, whose ids were known, were deleted by id (`DELETE /data/<id>` through the owner), and were gone at both providers in 6 s. The first run's 6 small entries were still in the trash 130 s later; the second's were not checked. Both runs' ids were not kept, so their entries stay.
+- The failed builds' entries in the new models' spaces can be removed the same way only where their ids are known, and the records do not hold them. They are not removed.
+
+### Resuming the failed trials
+
+`--resume` runs again every planned trial whose last record is an infrastructure outcome (RESET_FAIL, HARNESS_ERROR, ORACLE_ERROR, ADAPTER_ERROR) and skips the rest. Run it from a harness worktree that holds this fix, with the server under test as before: the pinned checkout at `c5a47c4` for (a), the snapshot for (b). Run (a) and then (b), never side by side, since they share the configs' spaces. The new models' endpoint must be up, and the lease's limits apply (see the queue above):
+
+    export SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem ROOT=$VALFED_HOME/evidence/k2val
+    make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=qwen4,nanbeige,inkling \
+      K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-master-newmodels \
+      K2VAL_SERVER_CHECKOUT=<pinned checkout> K2VAL_ARTEFACT_ROOT=$ROOT K2VAL_RESUME=1
+    make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=qwen4,nanbeige,inkling \
+      K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-snapshot-newmodels \
+      K2VAL_SERVER_CHECKOUT=../onedata-mcp-ppamsnap K2VAL_ARTEFACT_ROOT=$ROOT K2VAL_RESUME=1
+
+Checked at function level against both stored runs, read only, from this branch (no trial, no federation call; a dry `--resume` is not used, since one with nothing to run still writes `run.json` and the report):
+
+- **The run id is accepted** (`refuse_run_id`: none), and each server resolves: `c5a47c4`, clean, not the harness's own checkout; `08e201b`, clean. Both commits have recorded surfaces (`surfaces.CHECKOUT_SURFACES`).
+- **The plan:** 432 trials per run, 312 with a valid record, **120 to run**. These are exactly PP-P1, P2, P3, P5 and P6 × qwen4, nanbeige, inkling × 8, each one's last record a RESET_FAIL. The single RESET_FAILs of PP-D4 and PP-D5 already ran again in the runs' own resumes.
+- **The tools snapshot** of a resume compares the harness's own tool definitions with the run's first one. `onedata_mcp/` is the same at `c5a47c4` and at this branch's base, so no warning is expected.
+- **What records the newer harness.** Until now, nothing did: `run.json` had no harness commit, and a resume overwrote `server_under_test` with its own. So the master run's first pass, which shows `own_checkout: true`, ran with the harness at `c5a47c4` itself, and the snapshot run's harness is not known. From this branch on, `run.json` records each start's `harness` (commit, dirty), and a resume appends `{started_at, harness, server_under_test}` to `passes`. The passes before this change appear there as a single entry with `harness` None; `resumed_at` keeps their times. Each trial's record keeps its own `server_under_test`, so the resumed trials show `c5a47c4` with `own_checkout: false`.
+- **The other 13 scenarios' trials stay as they ran.** Their fixtures read nothing at the owner before the agent started, so the owner wait changes only when their entries are known there (for the teardown), not what the agent finds. P4's transfer to the owner, scheduled through the local provider, waited for the owner by itself. Of the 88 fixture transfers in the two runs' 44 P4 trials with facts, the agents read 86, all `completed`.
+- **agy is not in these runs.** For later agy runs, the scans stay valid: their fingerprint is unchanged.
+
+## The pass rule
+
+PPAM's trial outcome was its oracle's `mcp_pass` alone
 
 ## The pass rule
 
@@ -291,7 +405,7 @@ The configs, each in its own space (`omcp-<config>`, but `omcp-sonnet` for the c
 
        make valfed-up && make valfed-reset && make valfed-check
 
-   `valfed-check` builds and tears down the PP fixtures whose behaviour on 25.0 is unverified, and takes a snapshot of each: D1's space listing, A6's metadata, P1's two rules, P2's `impossible`, P3's transfer reads, P4's two transfers listed newest first, and P6's rules. A failure here is fixed before any run.
+   `valfed-check` builds and tears down the PP fixtures whose behaviour on 25.0 is unverified, and takes a snapshot of each: D1's space listing, A6's metadata, P1's two rules, P2's `impossible`, P3's transfer reads, P4's two transfers listed newest first, and P6's rules. A failure here is fixed before any run. This step was not taken before the new models' PPAM runs, and those runs hit the fixture bug it would have shown ("The owner's 404"). `make k2val-ppam-fixture-check` now builds all 18 PP fixtures three times each and checks that their entries are gone after the teardown; run it after any change to the fixtures or to the federation.
 2. The two servers' checkouts, each with its own venv, and no `.env` in or above them:
    - (a): the runner's own worktree at the merged master (`uv sync` there);
    - (b): the snapshot, `git worktree add --detach ../onedata-mcp-ppamsnap 08e201b && (cd ../onedata-mcp-ppamsnap && uv sync)`.
