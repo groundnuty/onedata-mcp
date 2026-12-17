@@ -70,7 +70,7 @@ from claude_agent_sdk.types import PermissionResult, ToolPermissionContext, Tool
 
 from benchmark._runtime_types import ToolCall
 from benchmark.k2val.config import K2valConfig, ModelConf
-from benchmark.k2val.mcp_http import McpHttpServer, new_scratch
+from benchmark.k2val.mcp_http import McpHttpServer, new_scratch, trial_server
 from benchmark.k2val.recording import CallRecord
 from benchmark.k2val.secrets import redact
 from benchmark.llm_adapters._protocol import LLMConfig, TrialDispatch
@@ -402,11 +402,13 @@ class ClaudeSdkAdapter:
         work.mkdir()
         denied: list[dict[str, Any]] = []
         session = _Session(expected_mcp_tools=frozenset(f"{TOOL_PREFIX}{t}" for t in allowed_tools))
-        server = McpHttpServer(self.cfg.path or "", allowed_tools, scratch)
+        server, serving = trial_server(
+            mcp_app, lambda: McpHttpServer(self.cfg.path or "", allowed_tools, scratch)
+        )
         t0 = time.perf_counter()
         records: list[CallRecord] = []
         try:
-            async with server:
+            async with serving:
                 options = build_options(
                     self.conf,
                     system_prompt=system_prompt,
