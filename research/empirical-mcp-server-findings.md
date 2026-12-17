@@ -4847,9 +4847,6 @@ K=3.
 
 ---
 
-M-71 to M-74 are on the unmerged branch `feat/accommodations-batch-2`
-(the third readiness run, design/18).
-
 ## M-75. The readers and one oracle: the small probes' wording
 
 **Surface:** the panel's deterministic readers
