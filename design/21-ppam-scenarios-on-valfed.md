@@ -1,6 +1,6 @@
 # PPAM's 18 scenarios on the validation federation
 
-Status: built and unit-tested, no run yet (2026-12-17). The port was checked offline against PPAM's stored K=8 answers ("Validating the port"): with the parsers PPAM's run was measured with, it reproduces 1007 of the 1008 per-trial verdicts. No model has run. The only federation calls so far are two read-only server preflights ("Server under test"). The operator's decisions on the open points are recorded below, and the run plan is at the end.
+Status: built and unit-tested, no run yet (2026-12-17). The port was checked offline against PPAM's stored K=8 answers ("Validating the port"): with the parsers PPAM's run was measured with, it reproduces 1007 of the 1008 per-trial verdicts. No model has run. The only federation calls so far are two read-only server preflights ("Server under test"). The operator's decisions on the open points are recorded below, and the run plan is at the end. Later the same day, the leg checks of the PPAM re-run's Claude legs ran, one trial per scenario and server ("The leg checks of the PPAM re-run's legs"); no K=8 run has started.
 
 The operator's decisions (2026-12-17):
 
@@ -212,7 +212,7 @@ By default the panel tests the code it runs from. With `[server] checkout` in th
   - The API legs' `RemoteApp` sends the token. The Claude leg sends it in a 0600 `--mcp-config` file; the SDK's `mcp_servers` dict would put it on the CLI's command line. The CLI legs send it in a file of the jail's fresh home: agy's `mcp_config.json` (`headers`) and codex's `config.toml` (`http_headers`). Those two key names are read from the binaries and have not yet been seen in a real run.
   - A request to `/mcp` that the server refused makes the trial an adapter error, never a model failure: a client without the token saw no tools. The message names every refused request (method and path) and whether a wrong token or none was sent. A refusal elsewhere, such as a client's discovery probe, does not fail the trial. Every refusal is kept in the leg's `raw_trace` (`refused_without_token`), so a first run explains itself.
   - The harness's own server (`mcp_http`) is served the same way, by the shim's helpers, so (a) and (b) do not differ here either. Its environment is still the harness's, less `ONEDATA_*`; the allow-list is the checkout server's.
-  - **Not yet seen against a real CLI:** the Claude leg's config file with `headers`, agy's `headers` and codex's `http_headers`. The change reaches every panel's Claude and CLI legs, not only these runs, so one trial per leg type comes before any K=8 run (see the run plan).
+  - **Seen against a real CLI:** the Claude leg's config file with `headers`, in six leg-check trials on 2026-12-17 (Claude Code 2.1.330; "The leg checks" below): the server connected, nothing was refused, and every call was recorded. **Not yet seen:** agy's `headers` and codex's `http_headers`. The change reaches every panel's Claude and CLI legs, not only these runs, so one trial per leg type comes before any K=8 run (see the run plan).
 - **A clean checkout.** A checkout other than the harness's own is refused when it has changes against its commit: tracked files, or untracked files under `onedata_mcp/`. `[server] allow_dirty = true`, or `--server-allow-dirty`, serves it anyway, recorded as dirty.
 - **Bounded waits.** Every client step has a timeout: connecting and listing 30 s, a call the runner's per-call cap plus 30 s, `git` 30 s, the offline listing 180 s. The client's close never raises nor waits past 10 s, so the server's own stop always runs, also when the trial fails or is cancelled. A server cancelled while it starts is killed at once.
 - **One server per trial, for every leg.** The runner starts it with the scenario's tools. The API legs (`openai_compat`) call it through a client (`RemoteApp`), wrapped by the usual `RecordingApp`. The Claude (`claude_sdk`) and CLI (`agy`) legs are given its URL instead of starting their own. (a) and (b) both go through this path, so the transport does not differ between them.
@@ -325,6 +325,51 @@ How to run them:
 - **One run id per config and server.** Each run's report and resume stay per config (`K2VAL_RESUME=1` continues one).
 - **A config's two runs never overlap,** since they share its space. Different configs run side by side within the host's limits: check `$VALFED_HOME/HOLD` and the coordinator's limits first; the earlier runs went in batches of two.
 - **Both servers run through the same path** (the server-under-test launcher), so the transport is not what differs between (a) and (b).
+
+### The leg checks of the PPAM re-run's legs (2026-12-17)
+
+Run one at a time from a worktree at the merged master `4bd3a17`, clean, with the panel config `valfed-up` wrote (15 spaces). Evidence: `$VALFED_HOME/evidence/k2val/legcheck-<config>-<server>/`.
+
+| Run | Trial | `refused_without_token` | Calls the server recorded | `server_under_test.commit` | Outcome |
+|---|---|---|---|---|---|
+| `legcheck-sonnet-low-master` | PP-D2 | empty | 1 | `4bd3a174b77c` (own, clean) | PASS |
+| | PP-A1 | empty | 6 | `4bd3a174b77c` | NEEDS_REVIEW |
+| `legcheck-sonnet-low-snapshot` | PP-D2 | empty | 1 | `08e201b39156` (clean) | PASS |
+| | PP-A1 | empty | 6 | `08e201b39156` | PASS |
+| `legcheck-sonnet-default-master` | PP-D2 | empty | 1 | `4bd3a174b77c` | PASS |
+| `legcheck-sonnet-default-snapshot` | PP-D2 | empty | 1 | `08e201b39156` | PASS |
+
+- Each trial's `init` names `claude-sonnet-5-5`, `api_key_source` none, and the MCP server connected with exactly the scenario's tools. A trial took 22–31 s, of which the model's part was 6–11 s.
+- **PP-A1's NEEDS_REVIEW on master is a reader disagreement, not a judge error.** The answer said each write "returned status 204" and ended `tagged=5`; the deterministic reader took 204 as the count (FAIL), the judge read 5 (PASS). Left as it is here; at K=8 such answers would each need a hand decision.
+- **`agy-gemini-low`: not run.** Its scans of both servers (`scans/agy-gemini-low/`, 2026-12-17) are not clean: the prompts category gave 21 token matches and the tool definitions 3, every other category none. The master server served all 23 offered sets; the snapshot served 19, refusing the 4 that hold tools it lacks. The scan's lists are the operator's to change; until the agy leg has clean scans of both servers, it is skipped.
+
+### The queue for the non-lease legs (2026-12-17)
+
+Nine configs, each on both servers at K=8: `gemma`, `qwen36`, `glm`, `deepseek`, `qwencoder` (LLM Lab, one key), `haiku-low`, `sonnet-low`, `sonnet-default` (the Claude subscription, which the judge shares) and `agy-gemini-low` (the agy sign-in's quota). That is 18 runs of 144 trials, 2592 trials. `qwen4`, `nanbeige` and `inkling` are not in it: their endpoint's load is reserved for their own run.
+
+The rules:
+
+- **A config's two runs never overlap,** since they share its space. Each config runs (a) and then (b) straight after, in the same lane, so both see the federation in the same hours.
+- **Two lanes run side by side, as the earlier batches did.** Lane 1 holds the LLM Lab configs. Lane 2 holds the Claude configs and then agy, so the subscription serves one config's trials (and the judge) at a time.
+- **Before each run,** `$VALFED_HOME/HOLD` must be absent, and the host's load and the coordinator's limits must allow it. The lease run on the loopback endpoint shares the federation.
+- **From one checkout at one commit,** so every (a) run's `server_under_test.commit` is the same. `agy-gemini-low` needs clean scans of that commit and of the snapshot. Its runs go last in lane 2, so the decision on its scan holds nothing up.
+
+| Order | Lane 1 (LLM Lab) | Lane 2 (subscription, then agy) |
+|---|---|---|
+| 1 | `gemma` (a), then (b) | `haiku-low` (a), then (b) |
+| 2 | `qwen36` (a), then (b) | `sonnet-low` (a), then (b) |
+| 3 | `glm` (a), then (b) | `sonnet-default` (a), then (b) |
+| 4 | `deepseek` (a), then (b) | `agy-gemini-low` (a), then (b), once its scans are clean |
+| 5 | `qwencoder` (a), then (b) | |
+
+**Estimated duration.**
+
+- **The basis.** The leg checks took 22–31 s per trial, covering fixture, model, reading and teardown. The model's part was 6–11 s, for `sonnet-low`, `sonnet-default` and LLM Lab's `gemma` alike. PP-P3 adds its 60 s second reading. That gives about 144 × 30 s + 8 × 60 s ≈ 80 min per run. The scenarios with several calls (A3–A5, P1–P6) and the thinking models can take longer, so 1.5 h is assumed per run.
+- **agy.** In the readiness panel's wave 2, agy took about 20 s more model time per trial than the Claude configs (80 s against 57–59 s). So 2–2.5 h is assumed per agy run.
+- **A cross-check.** PPAM's own K=8 sweep, 1008 trials one model at a time, took 7.5 h, about 27 s per trial.
+- **Per lane.** Lane 1: 10 runs of about 1.5 h, **about 15 h**. Lane 2: 6 runs of about 1.5 h, then agy's 2 runs of about 2.25 h, **about 13.5 h** (about 9 h without agy).
+- **The queue ends after about 15 h.** A third lane, splitting the LLM Lab configs in two, would bring that to about 10 h, if the host's limits and LLM Lab's rate allow; this has not been tried.
+- **Not known.** LLM Lab's rate with two configs at once. The subscription's limits over 864 Claude trials plus the judge's reading of all 2592 answers. Whether agy's quota on this sign-in covers 288 trials.
 
 ### Reporting
 
