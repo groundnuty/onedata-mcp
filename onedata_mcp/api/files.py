@@ -906,16 +906,29 @@ async def list_children(
         raise NotADirectoryError(
             f"{_shown(parent_id_or_path)} is a regular file, not a directory; it has no children."
         )
-    return _more_note(_strip_deprecated_fields_in_list(body, "children"))
+    return _more_note(last_page_without_token(_strip_deprecated_fields_in_list(body, "children")))
 
 
 _MORE = "More entries follow: call again with token set to nextPageToken."
+# A last page is passed on without its token (`last_page_without_token`), but a token from an
+# earlier answer, or a mis-copied one, can still be sent back: 25.0 answers a last page's token
+# with `400 posix eagain` (M-53).
 _LAST_PAGE_TOKEN = (
-    "The provider would not continue from this page token (eagain). A last page (isLast: true) "
-    "still carries a nextPageToken, and sending it back is answered like this: if the previous "
-    "page had isLast true, the listing had already ended there and there is nothing more to "
-    "list. To start over, list again without a token."
+    "The provider would not continue from this page token (eagain). A token sent back from a "
+    "page that had isLast true is answered like this: if the previous page had isLast true, the "
+    "listing had already ended there and there is nothing more to list. To start over, list "
+    "again without a token."
 )
+
+
+def last_page_without_token(body: Any) -> Any:
+    """A page marked the last (`isLast: true`) without its `nextPageToken` (M-53). 25.0 gives a
+    last page a token too, which invites one more call: GLM, Qwen4 and Inkling sent it back and
+    got `400 posix eagain`. A null token, any other page, and an answer that does not say are
+    left as they are."""
+    if isinstance(body, dict) and body.get("isLast") is True and body.get("nextPageToken"):
+        del body["nextPageToken"]
+    return body
 
 
 def _more_note(body: Any) -> Any:
@@ -1024,7 +1037,8 @@ async def list_files_recursively(
                 e, parent_id_or_path, "list", copied_id=copied_id, accepts_id=accepts_id
             ) from e
         raise
-    return _strip_deprecated_fields_in_list(response["body"], "files")
+    # a last page without its token (M-53), as list_children's
+    return last_page_without_token(_strip_deprecated_fields_in_list(response["body"], "files"))
 
 
 async def download_file(file_id_or_path: str, *, copied_id: bool = False) -> bytes:

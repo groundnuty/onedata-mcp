@@ -564,8 +564,10 @@ async def test_a_page_with_a_page_token_says_more_files_may_follow(
         )
     else:
         assert "more" not in result.data
-    # the provider's own fields are left as they are
-    assert result.data.get("nextPageToken") == body.get("nextPageToken")
+    # the provider's own fields are left as they are, but for a last page's token (M-53)
+    last = body.get("isLast") is True and body.get("nextPageToken")
+    assert result.data.get("nextPageToken") == (None if last else body.get("nextPageToken"))
+    assert ("nextPageToken" in result.data) is ("nextPageToken" in body and not last)
     assert [f["name"] for f in result.data["files"]] == [f["name"] for f in body["files"]]
 
 

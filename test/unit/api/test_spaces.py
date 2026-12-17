@@ -214,6 +214,23 @@ async def test_list_marketplace_spaces_returns_paginated_detailed_list(
 
 
 @pytest.mark.asyncio
+async def test_a_last_marketplace_page_is_passed_on_without_its_page_token(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    """M-53, as for the file listings: a page marked the last carries no token to send back."""
+    _set_env(monkeypatch)
+    httpx_mock.add_response(
+        method="POST",
+        url="https://onezone.example/api/v3/onezone/spaces/marketplace/list",
+        json={"spaces": [], "isLast": True, "nextPageToken": "last-token"},
+    )
+
+    result = await spaces.list_marketplace_spaces(limit=2)
+
+    assert result == {"spaces": [], "isLast": True}
+
+
+@pytest.mark.asyncio
 async def test_list_marketplace_spaces_rejects_limit_out_of_range(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

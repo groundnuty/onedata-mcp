@@ -320,8 +320,11 @@ async def list_marketplace_spaces(
         for listed_space, space_details in zip(listing["spaces"], details, strict=True)
     ]
 
-    return {
+    page: dict[str, Any] = {
         "spaces": detailed_spaces,
         "isLast": listing["isLast"],
         "nextPageToken": listing["nextPageToken"],
     }
+    if page["isLast"] is True and page["nextPageToken"]:
+        del page["nextPageToken"]  # a last page without its token (M-53), as the file listings'
+    return page

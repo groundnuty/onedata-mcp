@@ -872,11 +872,48 @@ async def test_a_server_error_on_a_page_token_says_how_to_start_over(httpx_mock:
 # page, and `eagain` alone does not say why, so the hint is conditional.
 EAGAIN = onedata_error(400, "posix", "eagain")
 LAST_PAGE_HINT = (
-    "The provider would not continue from this page token (eagain). A last page (isLast: true) "
-    "still carries a nextPageToken, and sending it back is answered like this: if the previous "
-    "page had isLast true, the listing had already ended there and there is nothing more to "
-    "list. To start over, list again without a token."
+    "The provider would not continue from this page token (eagain). A token sent back from a "
+    "page that had isLast true is answered like this: if the previous page had isLast true, the "
+    "listing had already ended there and there is nothing more to list. To start over, list "
+    "again without a token."
 )
+
+
+# M-53's candidate, made: 25.0's last page carries a `nextPageToken` beside `isLast: true`,
+# which invites one more call (sent back 6 times in the small-model probes' backfill: Qwen4 2,
+# Inkling 4). A page marked the last is passed on without it.
+
+
+@pytest.mark.asyncio
+async def test_a_last_page_is_passed_on_without_its_page_token(httpx_mock: HTTPXMock) -> None:
+    page = {"children": TWO, "isLast": True, "nextPageToken": "g2gEZAAQ-last-page"}
+    httpx_mock.add_response(method="GET", url=f"{API}/data/{DIR}/children", json=page)
+
+    out = await files.list_children(DIR, attributes=["name"], limit=10, offset=0)
+
+    assert out == {"children": TWO, "isLast": True}
+
+
+@pytest.mark.asyncio
+async def test_a_page_that_is_not_the_last_keeps_its_page_token(httpx_mock: HTTPXMock) -> None:
+    page = {"children": TWO, "isLast": False, "nextPageToken": "g2gEZAAQ-next"}
+    httpx_mock.add_response(method="GET", url=f"{API}/data/{DIR}/children", json=page)
+
+    out = await files.list_children(DIR, attributes=["name"], limit=2, offset=0)
+
+    assert out["nextPageToken"] == "g2gEZAAQ-next" and out["isLast"] is False
+
+
+@pytest.mark.asyncio
+async def test_a_recursive_listings_last_page_is_passed_on_without_its_page_token(
+    httpx_mock: HTTPXMock,
+) -> None:
+    page = {"files": [{"path": "a.nc"}], "isLast": True, "nextPageToken": "g2gEZAAQ-last"}
+    httpx_mock.add_response(method="GET", url=f"{API}/data/{DIR}/files", json=page)
+
+    out = await files.list_files_recursively(DIR, attributes=["path"], limit=10)
+
+    assert out == {"files": [{"path": "a.nc"}], "isLast": True}
 
 
 @pytest.mark.asyncio
