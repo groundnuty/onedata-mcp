@@ -1234,12 +1234,21 @@ def _norm(path: str) -> str:
     return posixpath.normpath("/" + path.strip()).replace("//", "/")
 
 
+def _read_as(body: Any, space: str) -> bool:
+    """Whether a space tool's answer says it read a path given as `space_id` as `space` (M-76)."""
+    return (
+        bool(space)
+        and isinstance(body, dict)
+        and f"the space {space!r}" in str(body.get("read_as", ""))
+    )
+
+
 def smoke_evidence(row: dict) -> set[str]:
     """The stable tools a stored trial made a TARGET-MATCHED successful call of: a file tool on
     one of its files or its directory (by path or id), get_qos_requirement of one of its rules,
     get_transfer of one of its transfers, list_space_providers or list_space_transfers of its
-    space (by name, or answering for it / listing one of its transfers). The report counts these
-    as the supporting scenarios' evidence (design/16)."""
+    space (by name, or answering for it / listing one of its transfers, or a path read as it,
+    M-76). The report counts these as the supporting scenarios' evidence (design/16)."""
     meta = row.get("oracle_context") or {}
     directory = meta.get("directory") or row.get("directory") or ""
     files = (row.get("fixture_baseline") or {}).get("files") or {}
@@ -1270,11 +1279,11 @@ def smoke_evidence(row: dict) -> set[str]:
                 out.add(tool)
         elif tool == "list_space_providers":
             named = isinstance(body, dict) and body.get("name") == space
-            if str(args.get("space_id", "")).strip() == space or named:
+            if str(args.get("space_id", "")).strip() == space or named or _read_as(body, space):
                 out.add(tool)
         elif tool == "list_space_transfers":
             listed = isinstance(body, dict) and set(body.get("transfers") or ()) & transfers
-            if str(args.get("space_id", "")).strip() == space or listed:
+            if str(args.get("space_id", "")).strip() == space or listed or _read_as(body, space):
                 out.add(tool)
     return out
 

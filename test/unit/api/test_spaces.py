@@ -296,7 +296,7 @@ async def test_resolve_space_unknown_name_lists_only_the_users_own_names(
     _set_env(monkeypatch)
     _mock_provider_listing(httpx_mock, {"sp-a": "Alpha"})
 
-    with pytest.raises(ValueError, match=r"'Gamma' not found\. Available names: \['Alpha'\]"):
+    with pytest.raises(ValueError, match=r"'Gamma' not found\. .* Available names: \['Alpha'\]$"):
         await spaces.resolve_space_id_or_name("Gamma")
 
 

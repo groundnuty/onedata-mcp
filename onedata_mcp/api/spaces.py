@@ -75,9 +75,57 @@ def _one_space(value: str, matches: list[dict[str, Any]]) -> str:
     return matches[0]["spaceId"]
 
 
+# Where a space is in what a model holds (M-76): Nanbeige and Inkling passed a directory's name
+# or a path where a space is asked, and the refusal listed every space's name without saying
+# which part of a path is the space. It names no tool.
+SPACE_IS_FIRST_PART = (
+    "A space is given by its name or its id. In a path /<space_name>/<path>, the space is the "
+    "first part; a directory inside it is not a space."
+)
+
+
 def _not_found(value: str, entries: list[dict[str, Any]]) -> ValueError:
+    """The refusal of a value that names none of the user's spaces: which part of a path was
+    tried, where a space is in a path (M-76), and the names of the user's spaces."""
     names = sorted(e["name"] for e in entries if isinstance(e.get("name"), str) and e["name"])
-    return ValueError(f"Space {value!r} not found. Available names: {names}")
+    parts = [part for part in value.split("/") if part]
+    lead = f"Space {value!r} not found"
+    if "/" in value and parts:
+        lead += f", nor a space named {parts[0]!r}, its first part"
+    return ValueError(f"{lead}. {SPACE_IS_FIRST_PART} Available names: {names}")
+
+
+async def resolve_space_argument(value: str) -> tuple[str, str | None]:
+    """The space a tool's `space_id` names, and how it was read when not as given (M-76).
+
+    A hex spaceId is used as it is, with no request. Anything else is looked up by exact name
+    or id in the provider's own list of the user's spaces (`_provider_space_list`, M-78). A
+    value that names no space but is a path (it has a `/`: '/omcp-x/logs', 'omcp-x/logs',
+    '/omcp-x/') whose first part names one is read as that space, and the second element says
+    so, for the answer to carry: no call acts on a space other than the one its value shows
+    without saying so. Anything else is refused with where a space is in a path and the names
+    of the user's spaces (`_not_found`). A bare directory name is not searched for: it may be in
+    several spaces."""
+    if not isinstance(value, str) or not value:
+        raise ValueError("space identifier must be a non-empty string")
+    if _looks_like_space_id(value):
+        return value, None
+    entries = await _provider_space_list(value)
+    matches = _spaces_named(value, entries)
+    if matches:
+        return _one_space(value, matches), None
+    parts = [part for part in value.split("/") if part]
+    if "/" in value and parts and (matches := _spaces_named(parts[0], entries)):
+        read_as = f"space_id {value!r} was read as the space {parts[0]!r}, its path's first part."
+        return _one_space(parts[0], matches), read_as
+    raise _not_found(value, entries)
+
+
+def with_space_read_as(result: Any, read_as: str | None) -> Any:
+    """A tool's answer with `read_as` when its `space_id` was read as a path's first part."""
+    if read_as and isinstance(result, dict):
+        return {**result, "read_as": read_as}
+    return result
 
 
 async def resolve_space_id_or_name(value: str) -> str:
@@ -96,6 +144,9 @@ async def resolve_space_id_or_name(value: str) -> str:
        (`_provider_space_list`, M-78) and match by `name` or `spaceId`
        equality; two spaces of that name are refused.
     3. Raise ValueError listing the available names if no match.
+
+    Unlike `resolve_space_argument`, a path is not read as its first part: the callers of this
+    one cannot say so in their answers.
     """
     if not isinstance(value, str) or not value:
         raise ValueError("space identifier must be a non-empty string")

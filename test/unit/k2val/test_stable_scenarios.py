@@ -1144,6 +1144,30 @@ def test_smoke_evidence_counts_target_matched_calls_only() -> None:
     assert smoke_evidence(row) == {"get_file_qos_summary"}
 
 
+def test_smoke_evidence_counts_a_path_read_as_the_trials_space() -> None:
+    """M-76: a path given as space_id is read as its first part, and the answer says so."""
+    read = f"space_id '/{SPACE}/logs-x' was read as the space {SPACE!r}, its path's first part."
+    other = "space_id '/omcp-y/logs' was read as the space 'omcp-y', its path's first part."
+    row = {
+        "space": SPACE,
+        "calls": [
+            {
+                "tool": "list_space_transfers",
+                "ok": True,
+                "arguments": {"space_id": f"/{SPACE}/logs-x"},
+                "result_text": json.dumps({"transfers": [], "read_as": read}),
+            },
+            {
+                "tool": "list_space_providers",
+                "ok": True,
+                "arguments": {"space_id": "/omcp-y/logs"},
+                "result_text": json.dumps({"name": "omcp-y", "read_as": other}),
+            },
+        ],
+    }
+    assert smoke_evidence(row) == {"list_space_transfers"}
+
+
 @pytest.mark.asyncio
 async def test_the_report_section_counts_the_evidence_the_shape_and_the_hint(
     cfg, api, fed, clock, tmp_path, tools_app

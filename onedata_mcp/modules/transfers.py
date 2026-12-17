@@ -6,7 +6,7 @@ from fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from onedata_mcp.api.spaces import resolve_space_id_or_name
+from onedata_mcp.api.spaces import resolve_space_argument, with_space_read_as
 from onedata_mcp.api.transfers import (
     get_transfer,
     list_space_transfers,
@@ -64,15 +64,18 @@ def register_module(mcp: FastMCP) -> None:
 
         Note: requires the `space_view_transfers` privilege on the calling token.
         """
-        resolved = await resolve_space_id_or_name(space_id)
+        # A path is read as its first part, and the answer says so (M-76).
+        resolved, read_as = await resolve_space_argument(space_id)
         if file is not None:
             # The server finds the file's transfers, so no model reads them one by one (M-77).
-            return await transfers_of_file(resolved, file, limit=limit, page_token=page_token)
+            found = await transfers_of_file(resolved, file, limit=limit, page_token=page_token)
+            return with_space_read_as(found, read_as)
         listed = await list_space_transfers(
             resolved, state=state, limit=limit, page_token=page_token
         )
         # An empty default listing says that it listed ongoing transfers only (M-64).
-        return with_empty_listing_note(listed, state=state, page_token=page_token)
+        noted = with_empty_listing_note(listed, state=state, page_token=page_token)
+        return with_space_read_as(noted, read_as)
 
     @mcp.tool(name="get_transfer", annotations=ToolAnnotations(readOnlyHint=True))
     async def mcp_get_transfer(
