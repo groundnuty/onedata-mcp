@@ -25,7 +25,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import mean
 
-from benchmark.k2val.artefact import JUDGED, read_trials
+from benchmark.k2val.artefact import CONTEXT_FLAG, JUDGED, read_trials
 from benchmark.k2val.config import K2valConfig
 from benchmark.k2val.scenarios import SCENARIOS
 from benchmark.k2val.secrets import redact
@@ -51,6 +51,17 @@ def ordered_models(cfg: K2valConfig, present: set[str]) -> list[str]:
     return out
 
 
+def _is_context_limit(r: dict) -> bool:
+    """A NO_RESULT because the conversation no longer fit the served context (runner.py): a
+    deployment limit (L2), counted apart from every other outcome (design/10, "The context
+    limit")."""
+    return r.get("outcome") == "NO_RESULT" and CONTEXT_FLAG in (r.get("flags") or [])
+
+
+def _outcome_label(r: dict) -> str:
+    return "NO_RESULT (context limit)" if _is_context_limit(r) else r["outcome"]
+
+
 def _exact_indices(rows: list[dict], k: int | None) -> bool:
     """The cell holds the planned trials exactly: indices 0..K-1, each once."""
     return isinstance(k, int) and sorted(r["trial_ix"] for r in rows) == list(range(k))
@@ -65,7 +76,9 @@ def _cell(rows: list[dict], k: int | None = None, *, planned: bool = True) -> st
     judged = [r for r in rows if r["outcome"] in JUDGED]
     passes = sum(r["outcome"] == "PASS" for r in judged)
     review = sum(r["outcome"] == "NEEDS_REVIEW" for r in rows)
-    extra = Counter(r["outcome"] for r in rows if r["outcome"] not in (*JUDGED, "NEEDS_REVIEW"))
+    extra = Counter(
+        _outcome_label(r) for r in rows if r["outcome"] not in (*JUDGED, "NEEDS_REVIEW")
+    )
     text = f"{passes}/{len(judged)}" if judged else "0/0"
     if not isinstance(k, int):
         pass  # no plan recorded: no pass^K, which needs the K planned indices
@@ -388,7 +401,17 @@ def build_report(run_dir: Path, cfg: K2valConfig, *, run_id: str, meta: dict | N
             f"- {r['llm_name']} / {r['scenario_id']} / trial {r['trial_ix']}: {r['outcome']} "
             f"{_short(r.get('error') or r.get('teardown_problems') or '', 300)}"
         )
-    if not problems:
+    overflows = [r for r in rows if _is_context_limit(r)]
+    if overflows:
+        if problems:
+            w("")
+        w(f"Context limit (a deployment limit, L2; not a model failure): {len(overflows)} trial(s)")
+        for r in overflows:
+            w(
+                f"- {r['llm_name']} / {r['scenario_id']} / trial {r['trial_ix']}: NO_RESULT "
+                f"{_short(r.get('no_result_reason') or '', 300)}"
+            )
+    if not problems and not overflows:
         w("None.")
     w("")
 

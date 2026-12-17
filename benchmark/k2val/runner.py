@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from benchmark._runtime_types import AgentTrace, RunContext, ToolCall
-from benchmark.k2val.artefact import K2TrialArtefact, TrialKey, write_trial
+from benchmark.k2val.artefact import CONTEXT_FLAG, K2TrialArtefact, TrialKey, write_trial
 from benchmark.k2val.clock import REAL_CLOCK, Clock
 from benchmark.k2val.config import MAX_CONCURRENCY_PER_MODEL, K2valConfig, ModelConf
 from benchmark.k2val.federation import FedApi
@@ -63,6 +63,35 @@ CAP_REASONS = {
 SETTLE_POLL_S = 5.0
 # Finish reasons that cut an answer short: NO_RESULT, whatever partial text came with them.
 TRUNCATED = ("max_tokens", "length", "content_filter", "refusal")
+# The conversation no longer fit the served context (the OpenAI-compatible adapter's
+# `raw_trace["context_overflow"]`): NO_RESULT with this reason and the flag below, never an
+# ADAPTER_ERROR (a resume would run it again, to the same end) and never the model's FAIL. A
+# deployment limit, class L2, counted apart from the model's failures (design/10, "The context
+# limit").
+CONTEXT_LIMIT = "context limit"
+
+
+def _context_overflow(dispatch: Any) -> dict | None:
+    if dispatch is None:
+        return None
+    overflow = (dispatch.raw_trace or {}).get(CONTEXT_FLAG)
+    return overflow if isinstance(overflow, dict) else None
+
+
+def _context_limit_reason(overflow: dict, partial: bool) -> str:
+    """`context limit`, then how it showed: the server refused the request, or cut the output
+    to the room its context had left."""
+    where = f"round {overflow.get('round')}"
+    if overflow.get("kind") == "rejected":
+        how = f"the server refused the request (HTTP 400), {where}: {overflow.get('message', '')}"
+    else:
+        how = (
+            f"finish_reason length after {overflow.get('completion_tokens')} output tokens of "
+            f"max_tokens {overflow.get('max_tokens')}, with {overflow.get('prompt_tokens')} "
+            f"prompt tokens: together the served context of {overflow.get('served_context')}, "
+            f"{where}"
+        )
+    return f"{CONTEXT_LIMIT}: {how}" + (" (a partial answer)" if partial else "")
 
 
 def make_trial_id(run_id: str, model: str, scenario_id: str, ix: int) -> str:
@@ -341,7 +370,11 @@ async def run_trial(
 
         final_answer = dispatch.final_answer if dispatch else ""
         finish_reason = dispatch.finish_reason if dispatch else None
-        if dispatch is not None and dispatch.error:
+        overflow = _context_overflow(dispatch)
+        if overflow is not None:
+            # before the error and the caps: the served context ended it, not the model
+            no_result = _context_limit_reason(overflow, bool(final_answer))
+        elif dispatch is not None and dispatch.error:
             error = dispatch.error
         elif dispatch is not None and finish_reason in TRUNCATED:
             # cut by a cap or a filter: a partial answer is no answer (NO_RESULT, never a FAIL)
@@ -387,6 +420,8 @@ async def run_trial(
         flags: list[str] = []
         if writer_record and writer_record.get("error"):
             flags.append("writer_error")
+        if overflow is not None:
+            flags.append(CONTEXT_FLAG)
 
         if error is not None:
             return persist(artefact("ADAPTER_ERROR", error=error, flags=tuple(flags), **common))

@@ -36,6 +36,9 @@ K1_TOOLS = (
 K2_TOOLS = (*K1_TOOLS, "check_readiness", "ensure_readiness")
 
 BACKENDS = ("openai_compat", "anthropic", "claude_sdk", "codex", "agy")
+# `[models.<name>.sampling]` keys sent in `extra_body` (temperature and top_p are sent by name).
+# min_p and presence_penalty: Qwen4's card pins them (design/10, "The small-model probes").
+EXTRA_BODY_SAMPLING = ("top_k", "min_p", "presence_penalty", "repetition_penalty")
 CLI_BACKENDS = ("codex", "agy")
 # `--effort` of the Claude Code CLI. The SDK's own type lists four of them (no "xhigh"), but it
 # forwards the string unchanged.
@@ -169,6 +172,10 @@ class ModelConf:
     space: str
     control: bool = False
     max_tokens: int = 16_000
+    # openai_compat: the served context (vLLM's max_model_len), when stated. Only then is a
+    # `length` finish whose prompt and output fill it exactly read as the context's limit
+    # (design/10, "The context limit"); unset, every `length` finish is a plain one.
+    served_context: int | None = None
     # openai_compat
     base_url: str = ""
     key_file: str = ""
@@ -328,12 +335,11 @@ def _model(name: str, raw: dict[str, Any]) -> ModelConf:
         if not raw.get(need):
             raise ConfigError(f"models.{name}.{need} is required")
     sampling = raw.get("sampling", {})
-    known = {"temperature", "top_p", "top_k", "repetition_penalty"}
-    unknown = set(sampling) - known
+    unknown = set(sampling) - {"temperature", "top_p", *EXTRA_BODY_SAMPLING}
     if unknown:
         raise ConfigError(f"models.{name}.sampling has unknown keys {sorted(unknown)}")
-    # top_k and repetition_penalty are vLLM fields: they travel in extra_body.
-    extra_body = {k: sampling[k] for k in ("top_k", "repetition_penalty") if k in sampling}
+    # The fields the adapter does not send by name travel in extra_body (vLLM reads them there).
+    extra_body = {k: sampling[k] for k in EXTRA_BODY_SAMPLING if k in sampling}
     extra_body.update(raw.get("extra_body", {}))
     price = None
     if "price" in raw:
@@ -349,6 +355,13 @@ def _model(name: str, raw: dict[str, Any]) -> ModelConf:
         except KeyError as e:
             raise ConfigError(f"models.{name}.price needs {e.args[0]}") from None
     thinking = _thinking(name, raw.get("thinking"))
+    served_context = raw.get("served_context")
+    if served_context is not None and (
+        isinstance(served_context, bool)
+        or not isinstance(served_context, int)
+        or served_context < 1
+    ):
+        raise ConfigError(f"models.{name}.served_context must be a positive number of tokens")
     conf = ModelConf(
         name=name,
         backend=backend,
@@ -356,6 +369,7 @@ def _model(name: str, raw: dict[str, Any]) -> ModelConf:
         space=raw["space"],
         control=bool(raw.get("control", False)),
         max_tokens=int(raw.get("max_tokens", 16_000)),
+        served_context=served_context,
         base_url=raw.get("base_url", ""),
         key_file=raw.get("key_file", ""),
         temperature=float(sampling.get("temperature", 1.0)),

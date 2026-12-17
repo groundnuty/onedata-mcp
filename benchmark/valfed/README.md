@@ -101,6 +101,23 @@ declared spaces only: that checkout's `reset` would not empty `omcp-gemma`, and 
 write `facts.json` and its panel config without it. Running `make valfed-up` again from a
 checkout with the new space repairs both.
 
+### The small-model probes' spaces (2026-12-17)
+
+`omcp-qwen4`, `omcp-nanbeige` and `omcp-inkling`, for the configs `qwen4`, `nanbeige` and
+`inkling` (design/10, "The small-model probes"; design/20), are added by the same steps, with
+these differences:
+
+- step 3: also set `VALFED_LOOPBACK_KEY_DIR`, the directory of the key file of the loopback
+  endpoint that serves the three. It fills in `<loopback key dir>` in their `key_file`; without
+  it the placeholder stays and their trials are ADAPTER_ERRORs (no key to read). The tokens'
+  check reads `sees all 12 spaces`, and the panel config holds `[models.qwen4]`,
+  `[models.nanbeige]` and `[models.inkling]`, each with its own space and the key file's path;
+- step 4: `grep -c` each of the three names in `facts.json`, and one trial per model in its new
+  space: `K2VAL_MODELS=qwen4,nanbeige,inkling K2VAL_K=1 K2VAL_SCENARIOS=V4
+  K2VAL_RID=smoke-newmodels-1` (three trials, one request in flight per model);
+- the warning above holds for the three spaces: never `valfed-up` or `valfed-reset` from a
+  checkout whose layout lacks them.
+
 ## Rebuilding the federation
 
 A provider's key cannot change in a federation that is up. The key is the provider's service,

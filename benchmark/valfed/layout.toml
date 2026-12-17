@@ -74,7 +74,24 @@ owner = "nordic-marine-dc"
 mirrors = ["vistula-dc"]
 baseline = false
 
-[spaces.omcp-smoke]               # no-model checks of the panel's federation layer
+# The small-model probes (Qwen4, Nanbeige, Inkling; added 2026-12-17), added in place the same
+# way: README.md beside this file, "Adding a space".
+[spaces.omcp-qwen4]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
+baseline = false
+
+[spaces.omcp-nanbeige]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
+baseline = false
+
+[spaces.omcp-inkling]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
+baseline = false
+
+[spaces.omcp-smoke]              # no-model checks of the panel's federation layer
 owner = "nordic-marine-dc"
 mirrors = ["vistula-dc"]
 baseline = false
@@ -100,5 +117,8 @@ spaces = [
     "omcp-qwencoder",
     "omcp-deepseek",
     "omcp-gemma",
+    "omcp-qwen4",
+    "omcp-nanbeige",
+    "omcp-inkling",
     "omcp-smoke",
 ]

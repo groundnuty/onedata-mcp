@@ -45,6 +45,9 @@ Environment:
   commit from; without it the commit's tarball is downloaded from GitHub.
 - `VALFED_KEY_DIR` (optional): the directory of the panel's model key files, written into the
   generated config; without it the config keeps the example's `<key dir>` placeholder.
+- `VALFED_LOOPBACK_KEY_DIR` (optional): the directory of the key file of the loopback endpoint
+  that serves the small-model probes (`<loopback key dir>` in the example); without it the
+  placeholder stays, and those configs' trials cannot read their key (ADAPTER_ERROR).
 
 No token value is printed; token files are named, never read out.
 """
@@ -106,7 +109,13 @@ PANEL = {
     "qwencoder": "omcp-qwencoder",
     "deepseek": "omcp-deepseek",
     "gemma": "omcp-gemma",  # the seventh, added 2026-12-16 (design/10, "The standing panel")
+    # the small-model probes, added 2026-12-17 (design/10, "The small-model probes")
+    "qwen4": "omcp-qwen4",
+    "nanbeige": "omcp-nanbeige",
+    "inkling": "omcp-inkling",
 }
+# A placeholder of the example's key paths -> the environment variable that fills it in.
+KEY_DIRS = {"<key dir>": "VALFED_KEY_DIR", "<loopback key dir>": "VALFED_LOOPBACK_KEY_DIR"}
 
 
 class ValfedError(RuntimeError):
@@ -513,12 +522,17 @@ def _toml_tables(table: dict[str, Any], prefix: str = "") -> list[str]:
 
 
 def panel_config(
-    found: dict[str, Any], names: dict[str, str], home: Home, key_dir: str = ""
+    found: dict[str, Any],
+    names: dict[str, str],
+    home: Home,
+    key_dir: str = "",
+    loopback_key_dir: str = "",
 ) -> str:
     """The validation panel's config for this federation, from the committed example: its [run],
     [spend] and the PANEL configs, each in its own space here. `names` are the providers' names
     as Onezone lists them, by role: the panel's `federation.local` and `federation.owner`, whose
-    names the briefs give. Paths only, no secret."""
+    names the briefs give. A key path's placeholder (KEY_DIRS) is filled in when its directory
+    is given, and kept otherwise. Paths only, no secret."""
     example = tomllib.loads(PANEL_EXAMPLE.read_text(encoding="utf-8"))
 
     def provider(role: str, token: str) -> dict[str, str]:
@@ -526,10 +540,12 @@ def panel_config(
         return {"name": names[role], "host": url, "token_file": str(home.token_file(token))}
 
     models = {}
+    dirs = {"<key dir>": key_dir, "<loopback key dir>": loopback_key_dir}
     for config, space in PANEL.items():
         model = dict(example["models"][config], space=space)
-        if key_dir and "key_file" in model:
-            model["key_file"] = model["key_file"].replace("<key dir>", key_dir)
+        for placeholder, directory in dirs.items():
+            if directory and "key_file" in model:
+                model["key_file"] = model["key_file"].replace(placeholder, directory)
         models[config] = model
     doc = {
         "federation": {
@@ -570,7 +586,13 @@ def onezone_names(home: Home, found: dict[str, Any]) -> dict[str, str]:
 
 def write_panel_config(home: Home, found: dict[str, Any]) -> None:
     names = onezone_names(home, found)
-    text = panel_config(found, names, home, os.environ.get("VALFED_KEY_DIR", ""))
+    text = panel_config(
+        found,
+        names,
+        home,
+        os.environ.get(KEY_DIRS["<key dir>"], ""),
+        os.environ.get(KEY_DIRS["<loopback key dir>"], ""),
+    )
     from benchmark.k2val.config import parse_config  # its host guard and checks, before writing
 
     parse_config(tomllib.loads(text))
