@@ -637,7 +637,10 @@ async def test_a_damaged_copy_is_checked_as_an_id_not_looked_up_under_the_root(
         # through whole and gives a length the value does not have (M-69)
         assert "is 108 characters, while its header gives 180:" in text, text
     else:
-        assert "not a valid Onedata file id: a character may be missing" in text, text
+        assert (
+            "not a valid Onedata file id. This check never refuses a file id exactly as "
+            "Onedata wrote it" in text
+        ), text
     assert httpx_mock.get_requests() == []  # no lookup under the root, nothing sent as an id
 
 
@@ -694,7 +697,7 @@ async def test_a_copied_id_with_a_space_in_it_is_told_to_remove_the_spaces(
     assert result.is_error
     text = result.content[0].text
     assert "not a valid Onedata file id; remove the spaces: an Onedata file id has" in text
-    assert "or give the path, /<space_name>/<path>" in text
+    assert "you may give it instead: /<space_name>/<path>" in text
     assert httpx_mock.get_requests() == []
 
 

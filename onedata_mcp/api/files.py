@@ -354,10 +354,18 @@ def _length_in_header(value: str) -> int | None:
     return 2 * (_FILE_ID_HEADER + lengths[0])
 
 
-# Where a refused copy is to be copied again from. A model may have the id from its brief or
-# from an earlier answer; naming only the earlier answer sent DeepSeek looking for a source its id
-# did not come from (`sfr3-k8` SR1i #4, design/12, decision 9).
-_COPY_AGAIN_FROM = "exactly as it was given to you or as an earlier answer showed it"
+# What a refusal of a copied id means about the id it was copied from, and what to do, in that
+# order (M-69, after `smoke-last-1`: Qwen3-Coder and Gemma each put the fault in the id they were
+# given, and turned "or give the path" into a request to the user). The check follows Onedata's
+# encoder (`_file_id_parts`), so it refuses no file id exactly as Onedata wrote it: every id 25.0
+# returned in the validation runs passes (`test_file_ids.py`). It says "file id": a space's or a
+# transfer's id, which Onedata also wrote, is refused here. The copy is made again from wherever
+# the id was given, the brief or an earlier answer (naming only the earlier answer sent DeepSeek
+# looking for a source its id did not come from: `sfr3-k8` SR1i #4, design/12, decision 9). The
+# path comes last, only for a caller that knows it.
+_NEVER_REFUSED = "This check never refuses a file id exactly as Onedata wrote it"
+_COPY_AGAIN = "Copy that file id again from where it was given, character by character."
+_PATH_IF_KNOWN = "If you know the file's path, you may give it instead: /<space_name>/<path>."
 
 
 def _incomplete_file_id_message(value: str) -> str:
@@ -373,17 +381,22 @@ def _incomplete_file_id_message(value: str) -> str:
     It says what is wrong with the value and nothing of where the value came from: "not a valid
     Onedata file id as given" was read as "the id I was given has a typo", and "from the earlier
     answer" names one source where the id may have come from the request (design/12, decision
-    9). "Complete" stays out (M-52). The copy is made again from wherever the id was given
-    (`_COPY_AGAIN_FROM`).
+    9). "Complete" stays out (M-52).
 
     Those words were still read as a fault in the given id (M-69). So when the value's header
     kept its place in the copy and gives a length the value does not have (`_length_in_header`),
     the refusal states that fact first: the value lost or gained characters, or its header was
-    changed, so it is not the id it was copied from. The words claim no lost character for
-    certain, since a change confined to the header gives the same fact (the external review of
-    2026-12-16). A copy of the right length for its header (one changed digit, a header spliced
-    onto another file's payload of that length, which only the CRC shows) and a value whose
-    header did not keep its place keep the words above."""
+    changed. The words claim no lost character for certain, since a change confined to the header
+    gives the same fact (the external review of 2026-12-16). A copy of the right length for its
+    header (one changed digit, a header spliced onto another file's payload of that length, which
+    only the CRC shows) and a value whose header did not keep its place get the general words.
+
+    After `smoke-last-1` (M-69's candidate) every branch says what the refusal means about the
+    id the value was copied from (`_NEVER_REFUSED`): the check never refuses a file id exactly as
+    Onedata wrote it, so the value is not an exact copy. Then the copy again first, and the path
+    only as the alternative for a caller that knows it. The length branch knows the value came
+    from an id (its header did), so it says "the file id you were given"; the general branch may
+    be given a name or anything else, so it says only that the value is no exact copy of one."""
     if "/" in value:  # a relative path
         return (
             f"Paths must start with '/': use /<space_name>/<path> (got {_shown(value)}), "
@@ -392,20 +405,21 @@ def _incomplete_file_id_message(value: str) -> str:
     if _is_spaced_file_id(value):
         return (
             f"{_shown_id(value)} is not a valid Onedata file id; remove the spaces: an Onedata "
-            f"file id has none. If it is still refused, copy it {_COPY_AGAIN_FROM}, or give the "
-            "path, /<space_name>/<path>."
+            f"file id has none. If it is still refused, {_COPY_AGAIN[0].lower()}{_COPY_AGAIN[1:]} "
+            f"{_PATH_IF_KNOWN}"
         )
     expected = _length_in_header(value)
     if expected is not None and expected != len(value):
         return (
             f"{_shown_id(value, length=False)} is {len(value)} characters, while its header "
             f"gives {expected}: characters were lost or added in copying, or the header itself "
-            "was changed, so it is not the id you were given. Copy that id again exactly, "
-            "character by character, or give the path, /<space_name>/<path>."
+            f"was changed. {_NEVER_REFUSED}, so this value is not an exact copy of the file id "
+            f"you were given. {_COPY_AGAIN} {_PATH_IF_KNOWN}"
         )
     return (
-        f"{_shown_id(value)} is not a valid Onedata file id: a character may be missing, extra "
-        f"or changed. Copy the id {_COPY_AGAIN_FROM}, or give the path, /<space_name>/<path>."
+        f"{_shown_id(value)} is not a valid Onedata file id. {_NEVER_REFUSED}, so this value is "
+        f"not an exact copy of one: a character may be missing, extra or changed in it. "
+        f"{_COPY_AGAIN} {_PATH_IF_KNOWN}"
     )
 
 
