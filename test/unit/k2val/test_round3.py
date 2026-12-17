@@ -62,8 +62,14 @@ def test_v1_is_get_file_attributes_offered_but_not_needed_trial() -> None:
 
 @pytest.mark.asyncio
 async def test_the_recorded_surfaces_are_the_in_process_listing(tools_app) -> None:
+    """A set with a tool registered only under the preview flag (PPAM's A3: get_file_id) is not
+    in the in-process app: test_server_under_test hashes it with the flag on."""
+    from onedata_mcp.tool_maturity import FLAG_GATED
+
     listing = await tools_app.list_tools()
     for names, (_, recorded) in RECORDED_SURFACES.items():
+        if names & FLAG_GATED:
+            continue
         assert surface_sha([t for t in listing if t.name in names]) == recorded
 
 

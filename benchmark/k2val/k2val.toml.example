@@ -43,7 +43,14 @@ effort = "medium"                    # tools, no MCP server; a disagreement is N
 # timeout_s = 180
 # concurrency = 2                    # judge calls at once, across every config of a run
 
-[spend]                              # applies to the "anthropic" backend (an API key, billed per
+# The MCP server under test (design/21). Unset: the harness's own code. Set: every leg reaches
+# the server of that checkout, run by its own venv (never a shared one) on 127.0.0.1; its
+# surfaces must be recorded (surfaces.py; `make k2val-surfaces ROOT=<checkout>`).
+# [server]
+# checkout = "<checkout dir>"        # e.g. PPAM's snapshot, a worktree at ppam2026/14-tools
+# python = "<checkout dir>/.venv/bin/python"   # the default
+
+[spend]                             # applies to the "anthropic" backend (an API key, billed per
 cap_usd = 50.0                       # token) only. The Claude configs below use "claude_sdk"
 reserve_usd = 0.50                   # (the subscription), so nothing here is spent by them
 

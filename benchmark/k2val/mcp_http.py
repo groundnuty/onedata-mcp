@@ -18,13 +18,16 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
 import os
 import socket
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from benchmark.k2val.recording import CallRecord
 from benchmark.k2val.secrets import redact
@@ -153,6 +156,9 @@ class McpHttpServer:
         self.record_path = scratch / "mcp-calls.jsonl"
         self._log = scratch / "mcp-server.log"
         self._proc: asyncio.subprocess.Process | None = None
+        # the process's working directory (None: the harness's); a checkout's server runs in
+        # the scratch directory (`server_under_test.CheckoutServer`)
+        self.cwd: Path | None = None
 
     @property
     def url(self) -> str:
@@ -182,7 +188,7 @@ class McpHttpServer:
         self.port = pick_port()
         log = self._log.open("wb")
         self._proc = await asyncio.create_subprocess_exec(
-            *self.command(), stdout=log, stderr=log, env=self.child_env()
+            *self.command(), stdout=log, stderr=log, env=self.child_env(), cwd=self.cwd
         )
         deadline = time.monotonic() + START_TIMEOUT_S
         while time.monotonic() < deadline:
@@ -237,6 +243,17 @@ class McpHttpServer:
                 )
             )
         return out
+
+
+def trial_server(mcp_app: object, make: Callable[[], Any]) -> tuple[Any, Any]:
+    """(the server of a Claude or CLI trial, the async context to enter around its use). The
+    runner's own when it gave one (`RecordingApp.http_server`: a server under test, which the
+    runner starts and stops), else `make()`, the leg's own `McpHttpServer`."""
+    shared = getattr(mcp_app, "http_server", None)
+    if shared is not None:
+        return shared, contextlib.nullcontext(shared)
+    server = make()
+    return server, server
 
 
 def new_scratch(prefix: str = "k2val-cli-") -> Path:

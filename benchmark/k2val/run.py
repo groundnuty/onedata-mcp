@@ -69,6 +69,17 @@ def _run_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="run without the judge: every judged trial is then NEEDS_REVIEW (judge_error)",
     )
+    p.add_argument(
+        "--server-checkout",
+        default="",
+        help="the MCP server under test: this checkout's, run by its own venv's Python, for "
+        "every leg (overrides [server] checkout; design/21). Default: the harness's own code",
+    )
+    p.add_argument(
+        "--server-python",
+        default="",
+        help="the Python of --server-checkout (default: <checkout>/.venv/bin/python)",
+    )
     return p
 
 
@@ -173,6 +184,25 @@ def resume_plan(
     return planned & valid_trial_keys(run_dir), len(planned)
 
 
+def resolve_server(cfg: K2valConfig, args: argparse.Namespace):
+    """(the config with `--server-checkout` applied, the resolved server under test or None).
+    A checkout without a server, a Python or recorded surfaces raises ConfigError."""
+    from dataclasses import replace
+
+    from benchmark.k2val.config import ServerConf
+    from benchmark.k2val.server_under_test import ServerUnderTest
+
+    if args.server_checkout:
+        cfg = replace(cfg, server=ServerConf(args.server_checkout, args.server_python))
+    elif args.server_python:
+        raise ConfigError("--server-python needs --server-checkout")
+    if cfg.server is None:
+        return cfg, None
+    if cfg.path is None:
+        raise ConfigError("a server under test needs the config read from a file")
+    return cfg, ServerUnderTest.resolve(cfg.server)
+
+
 def run_main(argv: list[str]) -> int:
     args = _run_parser().parse_args(argv)
     try:
@@ -216,6 +246,7 @@ def run_main(argv: list[str]) -> int:
 
         configure_environment(cfg)
         secrets = read_federation_secrets(cfg.federation)
+        cfg, server = resolve_server(cfg, args)  # refused now, not trial after trial
         for conf in models:  # fail now, not after a fixture is built
             if conf.key_file:
                 read_model_key(conf)
@@ -250,6 +281,7 @@ def run_main(argv: list[str]) -> int:
         adapter_factory=adapter_factory,
         spend=spend,
         judge=None if args.no_judge else make_judge(judge_conf(cfg)),
+        server=server,
     )
     meta = {
         "judge": None if args.no_judge else vars(judge_conf(cfg)),
@@ -258,10 +290,13 @@ def run_main(argv: list[str]) -> int:
         "scenarios": [s.id for s in scenarios],
         "skipped": skipped,
         "started_at": time.time(),
+        # the server under test (design/21); None: the harness's own code, in process
+        "server_under_test": server.to_json() if server is not None else None,
     }
     say(
         f"[k2val] run_id={run_id}  artefacts -> {run_dir}  configs={[m.name for m in models]}  "
         f"scenarios={[s.id for s in scenarios]}  K={args.k}"
+        + (f"  server={server.facts.commit[:12]}" if server is not None else "")
     )
     done: set[TrialKey] = set()
     if args.resume:

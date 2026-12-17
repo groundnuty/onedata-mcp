@@ -49,7 +49,7 @@ from benchmark.k2val.jail import (
     read_jail_file,
     remove_tree,
 )
-from benchmark.k2val.mcp_http import McpHttpServer
+from benchmark.k2val.mcp_http import McpHttpServer, trial_server
 from benchmark.k2val.recording import CallRecord
 from benchmark.k2val.secrets import redact
 from benchmark.llm_adapters._protocol import LLMConfig, TrialDispatch
@@ -439,9 +439,11 @@ class CliAdapter:
         workdir.mkdir()
         prompt = f"{system_prompt}\n\n{user_prompt}"
         t0 = time.perf_counter()
-        server = McpHttpServer(self.cfg.path or "", allowed_tools, scratch)
+        server, serving = trial_server(
+            mcp_app, lambda: McpHttpServer(self.cfg.path or "", allowed_tools, scratch)
+        )
         try:
-            async with server:
+            async with serving:
                 home_files: list[tuple[str, str]] = []
                 if self.conf.backend == "codex":
                     argv = codex_argv(self.conf, server.url, prompt)
