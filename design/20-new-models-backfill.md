@@ -4,7 +4,7 @@ Status: plan, not run (2026-12-17). The operator added three small models to the
 
 ## What the runs are, and are not
 
-- **A shakedown first, then the backfill.** The shakedown runs every scenario once per model, to find harness and deployment problems (the key, the spaces, the parsers, the reasoning, the finish reasons, the context) before 1008 trials are spent. The backfill then runs every scenario used so far at **K=8**, as Gemma's did.
+- **A shakedown first, then the backfill.** The shakedown runs every scenario the panel defines once per model, to find harness and deployment problems (the key, the spaces, the parsers, the reasoning, the finish reasons, the context) before 1008 trials are spent. The backfill then runs every scenario used so far at **K=8**, as Gemma's did.
 - **Evidence on the code at the runs' commit.** The earlier runs had other configs and ran at earlier commits, and the tools' descriptions, results and hints and the panel's readers have changed since. So these results are not new columns of the earlier records, and no pass rate is compared across them. Each run's record names its commit and the offered surface hashes it saw; the runner refuses a trial whose offered set does not hash to the value `surfaces.py` records at that commit.
 - **No control trial,** so no run here is a gate-4 run of any tool. Every non-pass is classified as in gate 4 (design/10, "Gates for promotion", 4). A tool-attributable diagnosis goes to `research/empirical-mcp-server-findings.md` as usual; what it means for a stable tool is the operator's call. `nanbeige` and `inkling` are each a family new to the panel, so each counts toward the two-family bar; `qwen4` is Qwen.
 
@@ -24,7 +24,7 @@ Every scenario the panel defines (`benchmark/k2val/scenarios.py`'s `SCENARIOS`, 
 
 - **design/19's list:** 42 scenarios, 34 used by gate-4 runs and 8 by smoke runs only. For these models its readiness group is run in full, since Gemma's came from two runs (`rd3-k8-gemma` and `gemma-backfill-readiness`, design/19, "Note").
 - **The runs since then** used only scenarios already in that list, so they add runs, not scenarios: `rd3-k8` (RE, REn, REo, REp, V6, V7: the readiness re-run), `smoke-readiness-1` (RC, RCn, RCp, RCi, RCo, REo: M-67's near entry), `smoke-final-1` (FA, FAi, LCi, SR1i, ST4, ST4i) and `smoke-last-1` (FAi, LCi, SR1i, LCp, LCo: the last accommodations, M-69 and M-70).
-- **Not used: V2** (V2 replicate), still in no run. It is left out of both runs, as in design/19. Adding it costs 3 trials in the shakedown and 24 in the backfill.
+- **Not used: V2** (V2 replicate), still in no run. It is left out of the backfill, as in design/19 (adding it would cost 24 trials). The shakedown runs it, since it runs every scenario: 43.
 
 | Group | Scenarios |
 |---|---|
@@ -38,14 +38,14 @@ Every scenario the panel defines (`benchmark/k2val/scenarios.py`'s `SCENARIOS`, 
 
 | Run id | Scenarios | K | Trials per model | Trials |
 |---|---|---|---|---|
-| `newmodels-shake-1` | all 42 | 1 | 42 | 126 |
+| `newmodels-shake-1` | all 43 (the 42 and V2) | 1 | 43 | 129 |
 | `newmodels-backfill-qos` | V3, V3i, V3n, V3o | 8 | 32 | 96 |
 | `newmodels-backfill-sfr` | SR1, SR1i, SR1n, SR1o | 8 | 32 | 96 |
 | `newmodels-backfill-files` | FA … CDp (13) | 8 | 104 | 312 |
 | `newmodels-backfill-readiness` | RC … V7 (13) | 8 | 104 | 312 |
 | `newmodels-backfill-stable` | ST1 … ST7 (8) | 8 | 64 | 192 |
 
-The backfill is 42 × 8 = 336 trials per model, **1008** in all; with the shakedown, 1134. One backfill run per tool record, so each report sits beside the record it extends.
+The backfill is 42 × 8 = 336 trials per model, **1008** in all; with the shakedown, 1137. One backfill run per tool record, so each report sits beside the record it extends.
 
 ## The load rule and the lease
 
@@ -56,7 +56,7 @@ The backfill is 42 × 8 = 336 trials per model, **1008** in all; with the shaked
 ## Before starting
 
 - The three spaces exist and the panel config holds the three configs with the key file's path: `benchmark/valfed/README.md`, "Adding a space" and "The small-model probes' spaces", with `VALFED_LOOPBACK_KEY_DIR` set, including its one-trial check per model, `smoke-newmodels-1`.
-- **The served context in force is recorded for each model** in the run's record, with the server's version. The endpoint's model listing does not give it (on 2026-12-17 it listed the three ids with no `max_model_len`), so it is taken from the deployment, and confirmed again before each run, since Qwen4's was raised that day from 32768 to 65536 (vLLM 0.36.0rc1 nightly). The context-limit reading checks each cut trial against this value (design/10, "The context limit").
+- **The served context in force matches each config's `served_context`** (65536, 131072 and 262144 on 2026-12-17), and the run's record names it and the server's version. The endpoint's model listing does not give it (on 2026-12-17 it listed the three ids with no `max_model_len`), so it is taken from the deployment and confirmed again before each run, since Qwen4's was raised that day from 32768 to 65536 (vLLM 0.36.0rc1 nightly). A changed context is a change to `k2val.toml.example`, committed before the run. A `length` finish is read as the context's limit only when the prompt and the output fill this value exactly, so a stale value never excludes a trial; it only leaves the context's cuts as plain `length` finishes, to be sorted by hand.
 - `$VALFED_HOME/HOLD` does not exist, and the study coordinator's limits allow the run.
 - No `make valfed-reset` is needed: the three spaces start empty and each trial tears down its own directory. If one is run, it empties every space, so it must not run while any other run is in progress.
 
@@ -67,7 +67,12 @@ From a checkout at the runs' commit, with the panel config `make valfed-up` wrot
     SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
       K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val K2VAL_MODELS=qwen4,nanbeige,inkling K2VAL_K=1 \
       K2VAL_RID=newmodels-shake-1 \
-      K2VAL_SCENARIOS=V3,V3i,V3n,V3o,SR1,SR1i,SR1n,SR1o,FA,FAi,FAn,V1,LC,LCn,LCo,LCp,LCi,CD,CDn,CDo,CDp,RC,RCn,RCo,RCp,RCi,V4,V5,RE,REn,REo,REp,V6,V7,ST1,ST2,ST3,ST4,ST4i,ST5,ST6,ST7
+      K2VAL_SCENARIOS=V3,V3i,V3n,V3o,SR1,SR1i,SR1n,SR1o,FA,FAi,FAn,V1,LC,LCn,LCo,LCp,LCi,CD,CDn,CDo,CDp,RC,RCn,RCo,RCp,RCi,V4,V5,RE,REn,REo,REp,V6,V7,ST1,ST2,ST3,ST4,ST4i,ST5,ST6,ST7,V2
+
+Before the backfill, the shakedown's record checks two things the unit tests cannot:
+
+- **What the forward returns for a refusal.** The context-limit reader is tested against vLLM's own error body, not against what the loopback forward passes on. Every ADAPTER_ERROR's text is read against the reader's markers ("maximum context length", "max_model_len"): a context refusal reshaped on the way would be an ADAPTER_ERROR that a resume runs again to the same end, and the reader is fixed before the backfill.
+- **A chat template's own refusal.** Inkling's template refuses a call whose arguments are not an object, and Nanbeige's reads a call's arguments as a mapping; a malformed call echoed back can make the next request fail with HTTP 400. Such a trial is an ADAPTER_ERROR and runs again on a resume, though the malformed call was the model's; its record stays in the run's files, and each one is read and classified by hand.
 
 Then, once the shakedown is classified and what it found is fixed or accepted, the backfill, one run after another:
 
@@ -91,12 +96,13 @@ A run that stops (the end of the lease, a model reloading) is continued with the
 
 ## The context limit
 
-Fixed before any result (design/10, "The context limit"): a trial that the served context ends is NO_RESULT, `context limit …`, with the flag `context_overflow`. It is a deployment limit (L2), counted and reported separately (the report's table shows `NO_RESULT (context limit)`, and "Harness and deployment problems" lists each), and excluded from the model-failure counts. It shows as vLLM's HTTP 400 refusal of a prompt that does not fit, or as a `length` finish below `max_tokens` when vLLM has lowered `max_tokens` to the room left. Each such record keeps the prompt and completion tokens, checked against the served context recorded before the run. It matters most for `qwen4`: its 8192 `max_tokens` leaves prompts up to about 57k tokens their full budget in its 65536 context.
+Fixed before any result (design/10, "The context limit"): a trial that the served context ends is NO_RESULT, `context limit …`, with the flag `context_overflow`. It is a deployment limit (L2), counted and reported separately (the report's table shows `NO_RESULT (context limit)`, and "Harness and deployment problems" lists each), and excluded from the model-failure counts. It shows as vLLM's HTTP 400 refusal of a prompt that does not fit, or as a `length` finish below `max_tokens` with the prompt and the output filling the config's `served_context` exactly, when vLLM has lowered `max_tokens` to the room left. It matters most for `qwen4`. vLLM refuses its request only when the prompt alone fills the 65536 tokens; a prompt from 57345 to 65535 tokens is not refused but given less than its 8192 tokens of room, and a reply that runs into the end is cut there. Up to 57344 prompt tokens, the full 8192 fit.
 
 ## Reading the results
 
 - Every non-pass is classified as in gate 4, after the context limits are set apart. Cases to look for first:
-  - a `length` finish at `max_tokens`: the reasoning used the budget (each round records its reasoning length and token counts). NO_RESULT, not a failure; if it is common for one model, the record says so and the cap is the operator's to change;
+  - a `length` finish outside the context-limit rule: at `max_tokens`, the reasoning used the budget (each round records its reasoning length and token counts); below it, short of the context, some cap in front of the model. NO_RESULT, not a failure; if it is common for one model, the record says so and the cap is the operator's to change;
+  - an ADAPTER_ERROR whose text is a context refusal the reader missed, or a chat template's refusal after a malformed call (above);
   - an answer that is a tool call the server did not parse, in the model's own markup (Qwen's or Nanbeige's `<tool_call>`, Inkling's own tokens), or reasoning left in the content: as for Gemma, a proposed deployment artefact (design/10, "Gemma, the seventh config");
   - a round with no tool call and no answer, and repeated calls to the round cap, which the earlier probes showed (M-35).
 - The record names the runs' commit, each run's surface hashes, the endpoint's serving fingerprint (`serving_fingerprint` in each trial) and each model's served context.
