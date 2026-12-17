@@ -89,10 +89,10 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # both descriptions together: schedule_file_replication's (master alone: 1d8c7220...) and
     # ensure_readiness's: 84e5c03c... at rd2-k8 (M-57, M-58), a93f0621... at rd3-k8 (M-66 and its
     # review, design/18; the first form of M-66's fix had 27492238...); since time_limit_s
-    # (design/22) as below
+    # (design/22) as below (386f05c5... before its external review dropped the null default)
     frozenset(K2_TOOLS): (
         "K2",
-        "386f05c5ebb8c02e947c099274642d2bb90e3094a274ccba55af138d55a0d797",
+        "976b9172f6c8ce3101c7ba337d27c27e6d012ed096c66ae6a98166267ccfbab3",
     ),
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
@@ -111,9 +111,10 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     ),
     # M-57, M-58, M-66 (design/18; at rd-k8 4337b0cc..., at rd2-k8 6a611ad2..., the first form
     # of M-66's fix f0b606cd..., at rd3-k8 6b0a76ea...); since time_limit_s (design/22) as below
+    # (f61d323e... before its external review dropped the null default)
     frozenset(RE_TOOLS): (
         "RE_TOOLS",
-        "f61d323ee19ebdbbb391e545e81868a9f57e1637c9907740fbb0397fc834c2f1",
+        "f18dd7debba7566440bf36e9f265d3ba1a1b9f80902557999a2c72d2c7e650ca",
     ),
     # PPAM's offered sets as this code serves them (design/21; above)
     **_ppam_table(_PPAM_HERE),

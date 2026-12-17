@@ -167,6 +167,9 @@ async def test_time_limit_s_is_an_optional_integer_given_only_for_a_stated_limit
 
     assert "time_limit_s" not in schema.get("required", [])
     assert field["type"] == "integer" and "anyOf" not in field
+    # the external review of design/22: `default: null` beside `type: integer` is no valid JSON
+    # Schema for a strict validator; null is still accepted (the next test)
+    assert "default" not in field
     assert (field["minimum"], field["maximum"]) == (1, 86_400)
     assert field["description"].startswith("Only if your task sets a time limit on the whole wait")
     assert "(five minutes is 300)" in field["description"]

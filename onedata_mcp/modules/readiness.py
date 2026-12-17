@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from typing import Annotated, Any, Optional
 
 from fastmcp import FastMCP
+from fastmcp.tools import Tool
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
@@ -79,8 +80,11 @@ TIME_LIMIT_FIELD_DESCRIPTION = (
 
 def _optional_integer(schema: dict[str, Any]) -> None:
     """An optional integer published as an integer, not as `anyOf` an integer or null (a literal
-    reader may take the null branch for a value to send). The framework keeps its `default:
-    null`, as for every optional field here; null is accepted and means "left out"."""
+    reader may take the null branch for a value to send), and with no `default: null`, which no
+    integer is, so a strict validator refuses the schema (the external review of design/22).
+    The framework writes the default after the field's own schema, so this runs on the
+    registered tool's parameters (`register_module`). null is still accepted, as left out."""
+    schema.pop("default", None)
     branches = schema.pop("anyOf", None)
     if isinstance(branches, list):
         for branch in branches:
@@ -195,11 +199,6 @@ def register_module(mcp: FastMCP) -> None:
         offered = await is_offered(mcp, "ensure_readiness")
         return await api_check_readiness(_as_dicts(extent), ensure_offered=offered)
 
-    @mcp.tool(
-        name="ensure_readiness",
-        description=ENSURE_DESCRIPTION,
-        annotations=ToolAnnotations(destructiveHint=False),
-    )
     async def mcp_ensure_readiness(
         extent: Extent = Field(
             description=EXTENT_FIELD_DESCRIPTION,
@@ -220,7 +219,16 @@ def register_module(mcp: FastMCP) -> None:
             ge=1,
             le=MAX_DEADLINE_S,
             description=TIME_LIMIT_FIELD_DESCRIPTION,
-            json_schema_extra=_optional_integer,
         ),
     ) -> dict[str, Any]:
         return await api_ensure_readiness(_as_dicts(extent), deadline_s, time_limit_s)
+
+    # registered as the decorator does, with `time_limit_s` published as `_optional_integer` says
+    ensure_tool = Tool.from_function(
+        mcp_ensure_readiness,
+        name="ensure_readiness",
+        description=ENSURE_DESCRIPTION,
+        annotations=ToolAnnotations(destructiveHint=False),
+    )
+    _optional_integer(ensure_tool.parameters["properties"]["time_limit_s"])
+    mcp.add_tool(ensure_tool)
