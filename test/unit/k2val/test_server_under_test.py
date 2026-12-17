@@ -5,10 +5,14 @@ with a dummy provider, as scripts/tools_manifest.py does."""
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import importlib.util
 import json
+import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -129,10 +133,32 @@ def test_a_checkout_that_would_read_a_dotenv_is_refused(tmp_path) -> None:
     checkout = _checkout(tmp_path, switch=False)
     shim.check_dotenv(checkout)  # none to find
     (tmp_path / ".env").write_text("ONEDATA_ONEPROVIDER_HOST=https://elsewhere.example\n")
-    assert shim.discoverable_dotenv(checkout) == (tmp_path / ".env").resolve()
+    found = shim.discoverable_dotenv(checkout / "onedata_mcp")
+    assert found is not None and found.resolve() == (tmp_path / ".env").resolve()
     with pytest.raises(shim.ShimError) as e:
         shim.check_dotenv(checkout)
     assert e.value.code == shim.EXIT_DOTENV
+
+
+def test_a_dotenv_above_the_checkouts_linked_path_is_found_too(tmp_path) -> None:
+    """python-dotenv walks up the path the module was imported by, links NOT resolved: a `.env`
+    above a link to the checkout counts, though it is not above the checkout itself."""
+    real = _checkout(tmp_path / "real", switch=False)
+    above = tmp_path / "above"
+    above.mkdir()
+    (above / ".env").write_text("X=1\n")
+    link = above / "repo"
+    link.symlink_to(real)
+    assert shim.discoverable_dotenv(real.resolve() / "onedata_mcp") is None
+    assert shim.discoverable_dotenv(link / "onedata_mcp") == above / ".env"
+    shim.check_dotenv(real.resolve())  # the resolved path alone finds nothing
+    with pytest.raises(shim.ShimError) as e:  # the path the module is imported by does
+        shim.check_dotenv(real.resolve(), link / "onedata_mcp")
+    assert e.value.code == shim.EXIT_DOTENV
+    # and the other way round: a .env above the target, reached through the link
+    (above / ".env").unlink()
+    (tmp_path / "real" / ".env").write_text("X=1\n")
+    assert shim.discoverable_dotenv(link / "onedata_mcp") == tmp_path / "real" / ".env"
 
 
 def test_a_checkout_honouring_the_dotenv_switch_is_served_anyway(tmp_path) -> None:
@@ -205,23 +231,8 @@ async def test_the_shims_recording_middleware_writes_mcp_https_rows(tmp_path) ->
 
 
 def _offline(tools: frozenset[str], *, preview: bool) -> dict:
-    out = subprocess.run(
-        [
-            sys.executable,
-            str(sut.SHIM),
-            "--offline-rows",
-            "--checkout",
-            str(ROOT),
-            "--tools",
-            ",".join(sorted(tools)),
-            *(["--preview"] if preview else []),
-        ],
-        capture_output=True,
-        text=True,
-        cwd=ROOT / "benchmark",  # not the checkout's root: onedata_mcp must come from the venv
-        check=True,
-    )
-    return json.loads(out.stdout)
+    rows, sha = sut.offline_rows(ROOT, Path(sys.executable), tools, preview=preview)
+    return {"rows": rows, "surface_sha": sha}
 
 
 def test_the_set_with_a_preview_only_tool_is_hashed_with_the_flag_on() -> None:
@@ -295,24 +306,57 @@ def test_another_checkout_needs_a_table_recorded_for_its_commit() -> None:
         sut.surface_table(sut.CheckoutFacts("/x", "f" * 40, dirty=False, own=False))
 
 
+LEAKY_ENV = {
+    "ONEDATA_ONEPROVIDER_TOKEN": TOKEN_LOCAL,
+    "HTTPS_PROXY": "http://proxy.invalid:1",
+    "https_proxy": "http://proxy.invalid:1",
+    "ALL_PROXY": "socks5://proxy.invalid:1",
+    "PYTHONPATH": "/somewhere/else",
+    "PYTHONSTARTUP": "/somewhere/start.py",
+    "OTEL_EXPORTER_OTLP_ENDPOINT": "http://otel.invalid",
+    "FASTMCP_PORT": "1",
+    "MCP_PORT": "1",
+    "HOME": "/nonexistent-home",
+    "ANTHROPIC_API_KEY": "sk-not-for-the-server",
+}
+KEPT_ENV = {
+    "PATH": "/usr/bin:/bin",
+    "SSL_CERT_FILE": "/ca/bundle.pem",
+    "LANG": "C.UTF-8",
+    "LC_ALL": "C.UTF-8",
+    "TMPDIR": "/tmp/x",
+}
+
+
 def test_the_checkout_servers_command_and_environment(tmp_path, monkeypatch) -> None:
-    monkeypatch.setenv("ONEDATA_ONEPROVIDER_TOKEN", TOKEN_LOCAL)
+    for k, v in {**LEAKY_ENV, **KEPT_ENV}.items():
+        monkeypatch.setenv(k, v)
     conf = ServerConf(str(tmp_path / "co"), str(tmp_path / "py"))
     server = sut.CheckoutServer(
         "rel/k2val.toml", frozenset({"b", "a"}), tmp_path, conf, preview=True, base_dir=tmp_path
     )
     server.port = 4321
     cmd = server.command()
-    assert cmd[:2] == [str(tmp_path / "py"), str(sut.SHIM)]
+    assert cmd[:3] == [str(tmp_path / "py"), "-I", str(sut.SHIM)]
     assert cmd[cmd.index("--config") + 1] == str(Path("rel/k2val.toml").absolute())
     assert cmd[cmd.index("--checkout") + 1] == str(conf.checkout_path)
     assert cmd[cmd.index("--tools") + 1] == "a,b"
     assert cmd[cmd.index("--base-dir") + 1] == str(tmp_path)
+    assert cmd[cmd.index("--auth-token-file") + 1] == str(tmp_path / "mcp-auth-token")
+    assert cmd[cmd.index("--parent-pid") + 1] == str(os.getpid())
+    assert "--port" not in cmd  # the server binds its own
     assert cmd[-1] == "--preview"
     assert TOKEN_LOCAL not in " ".join(cmd)
-    assert not any(k.startswith("ONEDATA_") for k in server.child_env())
+    assert server.child_env() == KEPT_ENV  # nothing else of the harness's environment
     assert server.cwd == tmp_path and server.url == "http://127.0.0.1:4321/mcp"
     assert isinstance(server, McpHttpServer)
+
+
+def test_the_shim_keeps_the_allow_listed_environment_only() -> None:
+    assert shim.allowed_env({**LEAKY_ENV, **KEPT_ENV, "LC_CTYPE": "C"}) == {
+        **KEPT_ENV,
+        "LC_CTYPE": "C",
+    }
 
 
 @pytest.mark.asyncio
@@ -369,11 +413,57 @@ def test_the_servers_audits_are_attached_only_when_the_calls_pair_up() -> None:
     assert calls[0].audit == {"writes": [1]} and calls[1].audit is None
 
 
-def test_a_trial_server_given_by_the_runner_is_reused_not_started(tmp_path) -> None:
+def _span(i: int, tool: str, start: float, end: float, audit=None) -> CallRecord:
+    return CallRecord(index=i, tool=tool, arguments={}, started_at=start, ended_at=end, audit=audit)
+
+
+def test_overlapping_calls_of_one_tool_get_no_audit_rather_than_a_guessed_one() -> None:
+    """The server writes a call's record when it ends: a long call A and a short call B of the
+    same tool, run at once, are recorded B first. Pairing by order would swap their audits."""
+    calls = [
+        _span(0, "ensure_readiness", 0.0, 10.0),
+        _span(1, "ensure_readiness", 1.0, 2.0),
+        _span(2, "check_readiness", 11.0, 12.0),
+    ]
+    records = [
+        _span(0, "ensure_readiness", 1.0, 2.0, {"for": "B"}),
+        _span(1, "ensure_readiness", 0.0, 10.0, {"for": "A"}),
+        _span(2, "check_readiness", 11.0, 12.0, {"for": "C"}),
+    ]
+    sut.attach_server_audits(calls, records)
+    assert calls[0].audit is None and calls[1].audit is None
+    assert calls[2].audit == {"for": "C"}  # another tool's, unambiguous, still paired
+    # one after the other, the same tool pairs up as before
+    calls = [_span(0, "ensure_readiness", 0.0, 1.0), _span(1, "ensure_readiness", 2.0, 3.0)]
+    records = [
+        _span(0, "ensure_readiness", 0.0, 1.0, {"n": 1}),
+        _span(1, "ensure_readiness", 2.0, 3.0, {"n": 2}),
+    ]
+    sut.attach_server_audits(calls, records)
+    assert [c.audit for c in calls] == [{"n": 1}, {"n": 2}]
+
+
+@pytest.mark.asyncio
+async def test_a_trial_server_given_by_the_runner_is_reused_not_started(tmp_path) -> None:
+    class Shared:
+        entered = exited = 0
+
+        async def __aenter__(self):
+            Shared.entered += 1
+            return self
+
+        async def __aexit__(self, *exc):
+            Shared.exited += 1
+
     made = []
-    shared = object()
+    shared = Shared()
     server, serving = trial_server(SimpleNamespace(http_server=shared), lambda: made.append(1))
     assert server is shared and made == []
+    # the leg enters `serving`, which neither starts nor stops the runner's server
+    assert isinstance(serving, contextlib.nullcontext)
+    async with serving as got:
+        assert got is shared
+    assert Shared.entered == Shared.exited == 0
     own, serving = trial_server(SimpleNamespace(), lambda: "a new one")
     assert own == serving == "a new one"
 
@@ -388,6 +478,8 @@ class FakeCheckoutServer:
         self.tools = sorted(tools)
         self.preview = preview
         self.url = "http://127.0.0.1:1/mcp"
+        self.auth_token = "t" * 43
+        self.client_surface_sha = "s" * 64
         self.stopped = False
         FakeCheckoutServer.started.append(self)
 
@@ -419,10 +511,13 @@ async def test_every_trial_runs_on_the_checkouts_server_and_records_it(
 
     class FakeRemote(FakeToolApp):
         remote = True
+        made: list = []
 
-        def __init__(self, target):
+        def __init__(self, target, **kwargs):
             super().__init__()
             self.target = target
+            self.kwargs = kwargs
+            FakeRemote.made.append(self)
 
         async def __aenter__(self):
             return self
@@ -444,6 +539,55 @@ async def test_every_trial_runs_on_the_checkouts_server_and_records_it(
     assert art.server_under_test["commit"] == SNAPSHOT
     assert art.server_under_test["surface_sha"] == "s" * 64
     assert art.server_under_test["own_checkout"] is False
+    # the API leg's client is the server's, with the trial's token and a call timeout
+    (remote,) = FakeRemote.made
+    assert remote.target == server.url
+    assert remote.kwargs["auth"] == server.auth_token
+    assert remote.kwargs["call_timeout_s"] == cfg.limits.tool_call_cap_s + sut.CALL_MARGIN_S
+
+
+@pytest.mark.asyncio
+async def test_a_trial_runs_on_a_listing_that_matches_the_checkouts_own_table(
+    cfg, api, fed, clock, tmp_path, monkeypatch
+) -> None:
+    """The positive side of the table check: a server whose surface is NOT the harness's
+    (another checkout's descriptions) runs, when its listing hashes to that checkout's table."""
+    from benchmark.k2val.runner import run_trial
+    from benchmark.k2val.scenarios import SCENARIOS
+    from test.unit.k2val.test_runner import FakeToolApp, make_deps, static
+
+    class Reworded(FakeToolApp):
+        remote = True
+
+        def __init__(self, target, **kwargs):
+            super().__init__()
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return None
+
+        async def list_tools(self):
+            return [
+                SimpleNamespace(
+                    name=t.name, description="older words", inputSchema={}, annotations=None
+                )
+                for t in await super().list_tools()
+            ]
+
+    listing = [t for t in await Reworded("x").list_tools() if t.name in K1_TOOLS]
+    theirs = surface_sha(listing)
+    assert theirs != RECORDED_SURFACES[frozenset(K1_TOOLS)][1]
+    monkeypatch.setattr(sut, "CheckoutServer", FakeCheckoutServer)
+    monkeypatch.setattr(sut, "RemoteApp", Reworded)
+    table = {frozenset(K1_TOOLS): ("K1", theirs)}
+    deps = make_deps(cfg, api, clock, tmp_path, static("x"), server=_fake_sut(table))
+
+    art = await run_trial(deps, cfg.models["glm"], SCENARIOS["V3n"], 0)
+
+    assert art.outcome != "HARNESS_ERROR", art.error
+    assert art.offered_surface_sha == theirs
 
 
 @pytest.mark.asyncio
@@ -455,7 +599,7 @@ async def test_a_served_listing_off_the_servers_table_is_a_harness_error(
     from test.unit.k2val.test_runner import FakeToolApp, make_deps, static
 
     class FakeRemote(FakeToolApp):
-        def __init__(self, target):
+        def __init__(self, target, **kwargs):
             super().__init__()
 
         async def __aenter__(self):
@@ -515,3 +659,237 @@ def test_the_preflight_summarises_the_spaces_and_providers_so_two_servers_compar
     )
     assert preflight_summary("list_space_providers", providers) == "s: providers x, y"
     assert preflight_summary("list_user_spaces", "not json") == "not json"
+
+
+# --- the review round (2026-12-17): token, origin, masking, state, timeouts ---------------------
+
+
+def _secret_file(path: Path, value: str, mode: int = 0o600) -> Path:
+    path.write_text(value)
+    path.chmod(mode)
+    return path
+
+
+def test_the_auth_token_is_read_once_from_a_private_file_only(tmp_path) -> None:
+    token = "a" * 43
+    good = _secret_file(tmp_path / "t", token)
+    assert shim.read_auth_token(str(good)) == token
+    assert not good.exists()  # read once: it lives in the two processes only
+    for bad, why in (
+        (_secret_file(tmp_path / "open", token, 0o644), "0600"),
+        (_secret_file(tmp_path / "short", "abc"), "too short"),
+    ):
+        with pytest.raises(shim.ShimError, match=why):
+            shim.read_auth_token(str(bad))
+    link = tmp_path / "link"
+    link.symlink_to(_secret_file(tmp_path / "target", token))
+    with pytest.raises(shim.ShimError, match="0600 regular file"):
+        shim.read_auth_token(str(link))
+    with pytest.raises(shim.ShimError, match="cannot read"):
+        shim.read_auth_token(str(tmp_path / "missing"))
+
+
+@pytest.mark.asyncio
+async def test_bearer_auth_refuses_and_counts_a_request_without_the_token(tmp_path) -> None:
+    seen = []
+
+    async def app(scope, receive, send):
+        seen.append(scope["type"])
+        if scope["type"] == "http":
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": b"ok"})
+
+    refused = tmp_path / "refused.jsonl"
+    guarded = shim.BearerAuth(app, token="t" * 43, refused=refused)
+
+    async def request(headers):
+        sent = []
+
+        async def send(message):
+            sent.append(message)
+
+        await guarded({"type": "http", "method": "POST", "path": "/mcp", "headers": headers},
+                      None, send)  # fmt: skip
+        return sent[0]["status"]
+
+    assert await request([]) == 401
+    assert await request([(b"authorization", b"Bearer wrong")]) == 401
+    assert await request([(b"Authorization", f"Bearer {'t' * 43}".encode())]) == 200
+    await guarded({"type": "lifespan"}, None, None)  # lifespan passes untouched
+    assert seen == ["http", "lifespan"]
+    rows = [json.loads(line) for line in refused.read_text().splitlines()]
+    assert [r["had_header"] for r in rows] == [False, True]
+    assert "wrong" not in refused.read_text()  # no header value is kept
+
+
+@pytest.mark.asyncio
+async def test_the_shim_masks_the_tokens_in_records_and_in_what_the_client_gets(
+    tmp_path, monkeypatch
+) -> None:
+    secret = "tok-" + "s3cr3t" * 4
+    monkeypatch.setattr(shim, "SCRUB", shim.Scrubber())
+    shim.SCRUB.add(secret)
+    app = FastMCP("leaky")
+
+    @app.tool
+    def fails() -> str:
+        raise ValueError(f"upstream said: bad token {secret}")
+
+    @app.tool
+    def echoes() -> dict:
+        return {"header": f"X-Auth-Token: {secret}", "n": [secret]}
+
+    record = tmp_path / "rec.jsonl"
+    app.add_middleware(shim.make_recording_middleware(record))
+    async with Client(app) as client:
+        failed = await client.call_tool("fails", {}, raise_on_error=False)
+        echoed = await client.call_tool("echoes", {})
+    seen = json.dumps(
+        [
+            [getattr(c, "text", "") for c in failed.content],
+            [getattr(c, "text", "") for c in echoed.content],
+            echoed.structured_content,
+        ]
+    )
+    assert secret not in seen and shim.MASK in seen
+    assert secret not in record.read_text() and shim.MASK in record.read_text()
+    rows = [json.loads(line) for line in record.read_text().splitlines()]
+    assert rows[0]["ok"] is False and "bad token ***" in rows[0]["error"]
+    assert rows[1]["ok"] is True and json.loads(rows[1]["result_text"])["n"] == ["***"]
+
+
+def test_the_shims_streams_mask_what_is_printed(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(shim, "SCRUB", shim.Scrubber())
+    shim.SCRUB.add("tok-SECRET-123456")
+    stream = shim.ScrubbedStream(sys.stdout)
+    stream.write("Traceback ... header tok-SECRET-123456\n")
+    assert "tok-SECRET-123456" not in capsys.readouterr().out
+
+
+def test_onedata_mcp_is_located_without_being_imported_and_must_be_the_checkouts(
+    tmp_path,
+) -> None:
+    assert shim.locate_server(ROOT).resolve() == (ROOT / "onedata_mcp" / "__init__.py").resolve()
+    other = tmp_path / "other"
+    (other / "onedata_mcp").mkdir(parents=True)
+    (other / "onedata_mcp" / "__init__.py").write_text("raise SystemExit('ran')\n")
+    with pytest.raises(shim.ShimError) as e:
+        shim.locate_server(other)
+    assert e.value.code == shim.EXIT_NOT_THE_CHECKOUT
+
+
+def test_the_preview_flag_resets_the_instructions_or_is_refused(tmp_path) -> None:
+    mcp = SimpleNamespace(instructions="preview text")
+    module = SimpleNamespace(mcp=mcp, _BASE_INSTRUCTIONS="base text")
+    assert shim.reset_instructions(module, tmp_path, preview=False) is None
+    assert shim.reset_instructions(module, tmp_path, preview=True) is True
+    assert mcp.instructions == "base text"
+    bare = SimpleNamespace(mcp=SimpleNamespace(instructions="x"))
+    (tmp_path / "onedata_mcp").mkdir()
+    (tmp_path / "onedata_mcp" / "main.py").write_text("x = 1\n")
+    assert shim.reset_instructions(bare, tmp_path, preview=True) is False  # flag not read
+    (tmp_path / "onedata_mcp" / "flags.py").write_text("os.environ['ONEDATA_MCP_EXPERIMENTAL']\n")
+    with pytest.raises(shim.ShimError) as e:  # read, but no base text to reset to
+        shim.reset_instructions(bare, tmp_path, preview=True)
+    assert e.value.code == shim.EXIT_SURFACE
+
+
+def test_master_reads_the_preview_flag_and_has_a_base_text_to_reset_to() -> None:
+    """With `--preview`, master's instructions go back to its base text. (PPAM's snapshot reads
+    no such flag: its A3 set's `get_file_id` is a plain tool there, and nothing is reset.)"""
+    import onedata_mcp.main as master
+
+    assert isinstance(master._BASE_INSTRUCTIONS, str) and shim.reads_preview_flag(ROOT)
+
+
+def test_a_dirty_checkout_other_than_the_harnesss_is_refused_unless_allowed(
+    monkeypatch, tmp_path
+) -> None:
+    def facts(dirty, own):
+        return lambda conf, harness_root=None: sut.CheckoutFacts("/co", SNAPSHOT, dirty, own)
+
+    monkeypatch.setattr(sut, "validate", lambda conf: None)
+    monkeypatch.setattr(sut, "checkout_facts", facts(dirty=True, own=False))
+    with pytest.raises(sut.ServerUnderTestError, match="allow_dirty"):
+        sut.ServerUnderTest.resolve(ServerConf("/co"))
+    assert sut.ServerUnderTest.resolve(ServerConf("/co", allow_dirty=True)).facts.dirty
+    monkeypatch.setattr(sut, "checkout_facts", facts(dirty=True, own=True))
+    sut.ServerUnderTest.resolve(ServerConf("/co"))  # the harness's own: recorded, not refused
+
+
+def test_untracked_server_files_make_a_checkout_dirty(tmp_path) -> None:
+    repo = tmp_path / "repo"
+    (repo / "onedata_mcp").mkdir(parents=True)
+    (repo / "onedata_mcp" / "main.py").write_text("")
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}  # fmt: skip
+    for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "x", "--no-gpg-sign"]):
+        subprocess.run(["git", "-C", str(repo), *args], check=True, env=env)
+    clean = sut.checkout_facts(ServerConf(str(repo)), harness_root=tmp_path)
+    assert not clean.dirty and not clean.own
+    (repo / "notes.txt").write_text("not the server")  # untracked elsewhere: not dirty
+    assert not sut.checkout_facts(ServerConf(str(repo)), harness_root=tmp_path).dirty
+    (repo / "onedata_mcp" / "extra.py").write_text("x = 1\n")  # an untracked server module
+    assert sut.checkout_facts(ServerConf(str(repo)), harness_root=tmp_path).dirty
+
+
+def test_the_server_config_reads_allow_dirty(tmp_path) -> None:
+    assert server_conf({"checkout": str(tmp_path), "allow_dirty": True}).allow_dirty
+    assert not server_conf({"checkout": str(tmp_path)}).allow_dirty
+    with pytest.raises(ConfigError):
+        server_conf({"checkout": str(tmp_path), "allow_dirty": "yes"})
+    with pytest.raises(ConfigError):
+        server_conf({"allow_dirty": True})
+
+
+def test_git_that_does_not_answer_is_an_error_not_a_hang(monkeypatch, tmp_path) -> None:
+    def hang(*args, **kwargs):
+        assert kwargs["timeout"] == sut.GIT_TIMEOUT_S
+        raise subprocess.TimeoutExpired(args[0], kwargs["timeout"])
+
+    monkeypatch.setattr(sut.subprocess, "run", hang)
+    with pytest.raises(sut.ServerUnderTestError, match="did not answer"):
+        sut._git(tmp_path, "rev-parse", "HEAD")
+
+
+@pytest.mark.asyncio
+async def test_a_remote_app_gives_up_on_a_server_that_never_answers() -> None:
+    async def silent(reader, writer):
+        await asyncio.sleep(3600)
+
+    server = await asyncio.start_server(silent, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    t0 = time.monotonic()
+    try:
+        with pytest.raises(TimeoutError):
+            await sut.RemoteApp(
+                f"http://127.0.0.1:{port}/mcp", auth="t" * 43, step_timeout_s=0.5
+            ).__aenter__()
+    finally:
+        server.close()
+    assert time.monotonic() - t0 < 10
+
+
+@pytest.mark.asyncio
+async def test_a_remote_app_needs_the_token_for_a_url() -> None:
+    with pytest.raises(ValueError, match="token"):
+        await sut.RemoteApp("http://127.0.0.1:1/mcp").__aenter__()
+
+
+@pytest.mark.asyncio
+async def test_closing_a_remote_app_never_hangs_nor_raises(monkeypatch) -> None:
+    class Stuck:
+        async def __aexit__(self, *exc):
+            await asyncio.sleep(3600)
+
+    class Broken:
+        async def __aexit__(self, *exc):
+            raise RuntimeError("the session's task group failed")
+
+    monkeypatch.setattr(sut, "TEARDOWN_TIMEOUT_S", 0.2)
+    for client in (Stuck(), Broken()):
+        app = sut.RemoteApp("http://127.0.0.1:1/mcp", auth="t" * 43)
+        app._client = client
+        t0 = time.monotonic()
+        await app.__aexit__(None, None, None)  # returns: the server's stop runs next
+        assert time.monotonic() - t0 < 5

@@ -556,6 +556,7 @@ async def _served_app(
         return deps.app, deps.surfaces, None
     from benchmark.k2val.mcp_http import new_scratch
     from benchmark.k2val.server_under_test import (
+        CALL_MARGIN_S,
         CheckoutServer,
         RemoteApp,
         needs_preview,
@@ -569,7 +570,13 @@ async def _served_app(
     )
     await stack.enter_async_context(server)
     record.update(server_record(deps.server, server, server.info()))
-    app = await stack.enter_async_context(RemoteApp(server.url))
+    app = await stack.enter_async_context(
+        RemoteApp(
+            server.url,
+            auth=server.auth_token,
+            call_timeout_s=deps.cfg.limits.tool_call_cap_s + CALL_MARGIN_S,
+        )
+    )
     return app, deps.server.table, server
 
 

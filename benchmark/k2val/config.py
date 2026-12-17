@@ -225,6 +225,9 @@ class ServerConf:
 
     checkout: str
     python: str = ""  # default: <checkout>/.venv/bin/python
+    # serve a checkout other than the harness's own although it has changes against its commit
+    # (`server_under_test.ServerUnderTest.resolve` refuses it otherwise)
+    allow_dirty: bool = False
 
     @property
     def checkout_path(self) -> Path:
@@ -240,13 +243,16 @@ class ServerConf:
 def server_conf(raw: dict[str, Any]) -> ServerConf | None:
     """`[server]` as a ServerConf, or None when it names no checkout."""
     checkout, python = raw.get("checkout", ""), raw.get("python", "")
+    allow_dirty = raw.get("allow_dirty", False)
     if not isinstance(checkout, str) or not isinstance(python, str):
         raise ConfigError("server.checkout and server.python must be strings")
+    if not isinstance(allow_dirty, bool):
+        raise ConfigError("server.allow_dirty must be true or false")
     if not checkout:
-        if python:
-            raise ConfigError("server.python needs server.checkout")
+        if python or allow_dirty:
+            raise ConfigError("server.python and server.allow_dirty need server.checkout")
         return None
-    return ServerConf(checkout, python)
+    return ServerConf(checkout, python, allow_dirty)
 
 
 @dataclass(frozen=True)

@@ -9,10 +9,13 @@ the trial's `raw_trace`.
 How a trial runs, and how far it is a clean room:
 
 - The trial's MCP server is the loopback HTTP server of the CLI legs (`mcp_http.McpHttpServer`,
-  the scenario's tool set, the trial's space tokens in ITS environment only). The SDK's
-  `mcp_servers` takes `{"type": "http", "url": ...}` and hands it to the CLI's `--mcp-config`
-  (`claude_agent_sdk` 0.1.72, `McpHttpServerConfig` and `_build_command`); a real CLI (2.1.329)
-  attached such a server, under `--strict-mcp-config`, in about a second. For that second the
+  the scenario's tool set, the trial's space tokens in ITS environment only), which requires the
+  trial's bearer token. The server goes to the CLI's `--mcp-config` as a FILE (0600, in the
+  trial's scratch directory: `{"type": "http", "url": ..., "headers": {"Authorization": ...}}`),
+  not as the SDK's `mcp_servers` dict, which `_build_command` would put on the CLI's command line
+  as JSON, token included (`claude_agent_sdk` 0.1.72); a real CLI (2.1.329) attached such a
+  server, under `--strict-mcp-config`, in about a second. A request the server refused for
+  want of the token makes the trial an adapter error (`mcp_http.refused_error`). For that second the
   server is `pending`, so the query is held back until `get_mcp_status()` says `connected` with
   every tool of the scenario: a model started without its tools would be scored as failing.
   Every MCP call is recorded by the server itself, as for the CLI legs: that record is the
@@ -47,6 +50,7 @@ How a trial runs, and how far it is a clean room:
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import shutil
 import time
@@ -70,7 +74,14 @@ from claude_agent_sdk.types import PermissionResult, ToolPermissionContext, Tool
 
 from benchmark._runtime_types import ToolCall
 from benchmark.k2val.config import K2valConfig, ModelConf
-from benchmark.k2val.mcp_http import McpHttpServer, new_scratch, trial_server
+from benchmark.k2val.mcp_http import (
+    McpHttpServer,
+    bearer_header,
+    new_scratch,
+    refused_error,
+    trial_server,
+    write_secret,
+)
 from benchmark.k2val.recording import CallRecord
 from benchmark.k2val.secrets import redact
 from benchmark.llm_adapters._protocol import LLMConfig, TrialDispatch
@@ -159,12 +170,13 @@ def build_options(
     max_turns: int,
     tool_call_cap_s: float,
     cwd: Path,
-    mcp_url: str | None,
+    mcp_config: Path | None,
     can_use_tool: Any = None,
     stderr: Any = None,
     cli_path: str | None = None,
 ) -> ClaudeAgentOptions:
-    """The SDK options of one trial. `mcp_url=None` attaches no MCP server (the smoke)."""
+    """The SDK options of one trial: `mcp_config` the trial's MCP config file
+    (`write_mcp_config`); None attaches no MCP server (the smoke)."""
     kwargs: dict[str, Any] = {}
     thinking = thinking_option(conf.thinking)
     if thinking is not None:
@@ -174,7 +186,7 @@ def build_options(
         tools=[],
         allowed_tools=sorted(f"{TOOL_PREFIX}{t}" for t in allowed_tools),
         disallowed_tools=list(BUILTIN_TOOLS),
-        mcp_servers={MCP_SERVER_NAME: {"type": "http", "url": mcp_url}} if mcp_url else {},
+        mcp_servers=str(mcp_config) if mcp_config is not None else {},
         permission_mode="default",
         can_use_tool=can_use_tool,
         max_turns=max_turns,
@@ -188,6 +200,19 @@ def build_options(
         cli_path=cli_path,
         **kwargs,
     )
+
+
+def write_mcp_config(scratch: Path, server: Any) -> Path:
+    """The trial's `--mcp-config` file (0600): the loopback server's URL and the header with the
+    trial's token, which so never appears on a command line."""
+    path = scratch / "mcp-config.json"
+    config = {
+        "mcpServers": {
+            MCP_SERVER_NAME: {"type": "http", "url": server.url, "headers": bearer_header(server)}
+        }
+    }
+    write_secret(path, json.dumps(config))
+    return path
 
 
 def make_can_use_tool(allowed_tools: frozenset[str], denied: list[dict[str, Any]]):
@@ -416,7 +441,7 @@ class ClaudeSdkAdapter:
                     max_turns=self.cfg.limits.max_tool_rounds,
                     tool_call_cap_s=self.cfg.limits.tool_call_cap_s,
                     cwd=work,
-                    mcp_url=server.url,
+                    mcp_config=write_mcp_config(scratch, server),
                     can_use_tool=make_can_use_tool(allowed_tools, denied),
                     stderr=session.on_stderr,
                     cli_path=cli_path,
@@ -436,6 +461,8 @@ class ClaudeSdkAdapter:
                     # Also when the wall cap cancels the trial: what was called stays recorded.
                     try:
                         records = server.records()
+                        if refused := refused_error(server):
+                            session.fatal = session.fatal or refused
                     except Exception as e:  # noqa: BLE001
                         session.exception = session.exception or f"records: {e}"
                     self._publish(mcp_app, records, session)

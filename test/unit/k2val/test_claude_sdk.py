@@ -10,6 +10,7 @@ cap, the config rules, and that the spend tracker never sees the backend.
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import stat
 import sys
@@ -57,6 +58,7 @@ from test.unit.k2val.conftest import raw_config
 
 RUN_ID = "20261120T120000"
 SERVER_URL = "http://127.0.0.1:41999/mcp"
+SERVER_TOKEN = "t0k" * 15
 TOOLS = frozenset({"check_readiness", "ensure_readiness", "get_file_distribution"})
 CTX = ToolPermissionContext()
 
@@ -69,14 +71,19 @@ class FakeServer:
 
     instances: list[FakeServer] = []
     recorded: list[CallRecord] = []
+    refused_requests = 0
 
     def __init__(self, config_path, tools, scratch) -> None:
         self.tools = tools
         self.scratch = scratch
         self.url = SERVER_URL
+        self.auth_token = SERVER_TOKEN
         self.entered = False
         self.exited = False
         FakeServer.instances.append(self)
+
+    def refused(self) -> int:
+        return FakeServer.refused_requests
 
     async def __aenter__(self):
         self.entered = True
@@ -158,12 +165,18 @@ class FakeClient:
         self.status_calls = 0
         self.prompt: str | None = None
         self.cwd_existed_at_connect = False
+        self.mcp_config_at_connect: dict | None = None
+        self.mcp_config_mode: int | None = None
         self.exited = False
         self.cancelled = False
         FakeClient.instances.append(self)
 
     async def __aenter__(self):
         self.cwd_existed_at_connect = Path(self.options.cwd).is_dir()
+        if isinstance(self.options.mcp_servers, str):  # the file the CLI reads at its start
+            config = Path(self.options.mcp_servers)
+            self.mcp_config_at_connect = json.loads(config.read_text())
+            self.mcp_config_mode = config.stat().st_mode & 0o777
         return self
 
     async def __aexit__(self, exc_type, exc, tb) -> bool:
@@ -198,6 +211,7 @@ def fake_sdk(monkeypatch):
     monkeypatch.setattr(claude_sdk, "MCP_READY_POLL_S", 0.001)
     FakeClient.mcp_statuses = None
     FakeClient.instances.clear()
+    FakeServer.refused_requests = 0
     FakeServer.instances.clear()
     FakeServer.recorded = []
     return FakeClient
@@ -280,7 +294,19 @@ async def test_the_trial_is_a_clean_room_over_the_loopback_http_server(cfg, fake
 
     client = FakeClient.instances[0]
     o = client.options
-    assert o.mcp_servers == {"onedata": {"type": "http", "url": SERVER_URL}}
+    # the server goes to the CLI as a 0600 FILE with the trial's token: the SDK would put a
+    # dict on the CLI's command line, token included
+    assert isinstance(o.mcp_servers, str) and SERVER_TOKEN not in o.mcp_servers
+    assert client.mcp_config_at_connect == {
+        "mcpServers": {
+            "onedata": {
+                "type": "http",
+                "url": SERVER_URL,
+                "headers": {"Authorization": f"Bearer {SERVER_TOKEN}"},
+            }
+        }
+    }
+    assert client.mcp_config_mode == 0o600
     assert o.tools == []  # no built-in tool is offered at all
     assert {
         "Bash",
@@ -332,7 +358,7 @@ def test_options_without_an_mcp_server_and_the_thinking_forms(cfg) -> None:
         max_turns=1,
         tool_call_cap_s=1,
         cwd=Path("/tmp"),
-        mcp_url=None,
+        mcp_config=None,
     )
     assert o.mcp_servers == {} and o.allowed_tools == [] and o.thinking is None
     assert thinking_option("") is None
@@ -652,6 +678,21 @@ async def test_the_query_waits_until_the_server_is_connected_with_every_tool(cfg
     assert out.error is None
     assert out.raw_trace["mcp_server"]["status"] == "connected"
     assert out.raw_trace["extra_mcp_tools_exposed"] == []  # an extra tool is fatal (below)
+
+
+@pytest.mark.asyncio
+async def test_a_request_the_server_refused_for_want_of_the_token_is_an_adapter_error(
+    cfg, fake_sdk
+) -> None:
+    """A CLI that did not send the trial's token saw no tools: its answer is no model's."""
+    cfg, conf = sdk_cfg(cfg)
+    FakeServer.refused_requests = 2
+    FakeClient.script = script_of(sdk_init(), assistant(TextBlock("I have no tools")), result())
+
+    out, _ = await dispatch(cfg, conf)
+
+    assert out.finish_reason == "adapter_error"
+    assert "refused 2 request(s) without the trial's bearer token" in out.error
 
 
 @pytest.mark.asyncio

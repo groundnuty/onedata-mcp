@@ -17,7 +17,21 @@ Per trial (`runner.run_trial`), one `CheckoutServer` serves the scenario's tools
   `surfaces.RECORDED_SURFACES`; another one the table recorded for its commit
   (`surfaces.CHECKOUT_SURFACES`), and a checkout with no recorded table is refused.
 - the trial records which server ran (`server_record`): its commit, whether its tree was
-  dirty, whether it is the harness's own, the surface hash and the preview flag.
+  dirty, whether it is the harness's own, the surface hash the client was served (checked
+  against the one the server published) and the preview flag.
+
+How the server is kept to the trial (the shim's docstring has the server's side):
+- a client needs the trial's bearer token (`McpHttpServer`): random per start, handed to the
+  server in a 0600 file, never on a command line or in an environment; the API legs' `RemoteApp`,
+  the Claude leg (a 0600 MCP config file) and the CLI legs (a file in the jail's fresh home)
+  send it, and a request without it is refused and counted (`refused()`);
+- the server binds its own port and publishes it once its tool set is checked;
+- it runs with an allow-listed environment (`serve_checkout.allowed_env`) under `python -I`,
+  dies with the harness, and masks every token in what it records, returns and prints;
+- the checkout must be the commit it says: a non-own checkout with changes (tracked files, or
+  untracked files under `onedata_mcp/`) is refused unless `[server] allow_dirty = true`;
+- every client step has a timeout, and the client's teardown never keeps the server's own stop
+  from running.
 
 What an old checkout lacks is degraded explicitly, never filled in: no `ONEDATA_MCP_TOOLS` (the
 shim removes the other tools itself), no `ONEDATA_MCP_DOTENV` switch (a discoverable `.env` is
@@ -38,18 +52,27 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
+import os
 import shutil
 import subprocess
 import sys
+from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from benchmark.k2val.config import ConfigError, K2valConfig, ServerConf
-from benchmark.k2val.mcp_http import McpHttpServer, new_scratch
+from benchmark.k2val.mcp_http import SHIM_PATH, McpHttpServer, new_scratch, shim
 
-SHIM = Path(__file__).resolve().parent / "server_shim" / "serve_checkout.py"
+SHIM = SHIM_PATH
+GIT_TIMEOUT_S = 30.0
+OFFLINE_ROWS_TIMEOUT_S = 180.0
+# RemoteApp: connecting, listing; a call's own cap is the runner's (+ this margin); teardown
+STEP_TIMEOUT_S = 30.0
+CALL_MARGIN_S = 30.0
+TEARDOWN_TIMEOUT_S = 10.0
 REPO_ROOT = Path(__file__).resolve().parents[2]
 # The tools the preflight serves: the ones PPAM's snapshot resolves space names with.
 PREFLIGHT_TOOLS = frozenset({"list_space_providers", "list_user_spaces"})
@@ -67,7 +90,7 @@ class ServerUnderTestError(ConfigError):
 class CheckoutFacts:
     checkout: str
     commit: str
-    dirty: bool  # tracked files differ from the commit
+    dirty: bool  # tracked files differ from the commit, or untracked files under onedata_mcp/
     own: bool  # the harness's own checkout (its path, or its commit)
 
     def to_json(self) -> dict[str, Any]:
@@ -75,9 +98,18 @@ class CheckoutFacts:
 
 
 def _git(checkout: Path, *args: str) -> str:
-    out = subprocess.run(
-        ["git", "-C", str(checkout), *args], capture_output=True, text=True, check=False
-    )
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(checkout), *args],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=GIT_TIMEOUT_S,
+        )
+    except subprocess.TimeoutExpired:
+        raise ServerUnderTestError(
+            f"git {' '.join(args)} did not answer in {GIT_TIMEOUT_S:.0f}s in {checkout}"
+        ) from None
     if out.returncode != 0:
         raise ServerUnderTestError(
             f"git {' '.join(args)} failed in {checkout}: {out.stderr[-200:]}"
@@ -88,7 +120,9 @@ def _git(checkout: Path, *args: str) -> str:
 def checkout_facts(conf: ServerConf, *, harness_root: Path = REPO_ROOT) -> CheckoutFacts:
     checkout = conf.checkout_path
     commit = _git(checkout, "rev-parse", "HEAD")
-    dirty = bool(_git(checkout, "status", "--porcelain", "--untracked-files=no"))
+    dirty = bool(_git(checkout, "status", "--porcelain", "--untracked-files=no")) or bool(
+        _git(checkout, "status", "--porcelain", "--untracked-files=all", "--", "onedata_mcp")
+    )
     own = checkout == harness_root.resolve()
     if not own:
         try:
@@ -149,6 +183,12 @@ class ServerUnderTest:
     def resolve(cls, conf: ServerConf, *, harness_root: Path = REPO_ROOT) -> ServerUnderTest:
         validate(conf)
         facts = checkout_facts(conf, harness_root=harness_root)
+        if facts.dirty and not facts.own and not conf.allow_dirty:
+            raise ServerUnderTestError(
+                f"the checkout at {facts.commit[:12]} has changes (tracked files, or untracked "
+                "files under onedata_mcp/): its server is not that commit's. Commit or remove "
+                "them, or set [server] allow_dirty = true to run it anyway (recorded as dirty)"
+            )
         return cls(conf, facts, surface_table(facts))
 
     def to_json(self) -> dict[str, Any]:
@@ -160,8 +200,10 @@ class ServerUnderTest:
 
 
 class CheckoutServer(McpHttpServer):
-    """`mcp_http.McpHttpServer` for a checkout: the same loopback URL, the same record format,
-    run by the checkout's Python in the scratch directory, its listing written to `info`."""
+    """`mcp_http.McpHttpServer` for a checkout: the same loopback URL, token and record format,
+    run by the checkout's Python (`-I`, an allow-listed environment) in the scratch directory,
+    its listing written to `info`. Once it serves, a client of its own lists the tools and the
+    hash of that listing (`client_surface_sha`) must be the one the server published."""
 
     def __init__(
         self,
@@ -177,33 +219,47 @@ class CheckoutServer(McpHttpServer):
         self.server = server
         self.preview = preview
         self.base_dir = (base_dir or Path.cwd()).absolute()
-        self.info_path = scratch / "server-info.json"
         self.cwd = scratch
+        self.client_surface_sha: str | None = None
 
     def command(self) -> list[str]:
         return [
             str(self.server.python_path),
+            "-I",  # no PYTHON* variable, no user site, not the script's directory on the path
             str(SHIM),
-            "--config",
-            self.config_path,
+            *self.server_args(),
             "--checkout",
             str(self.server.checkout_path),
-            "--tools",
-            ",".join(self.tools),
-            "--port",
-            str(self.port),
-            "--record",
-            str(self.record_path),
-            "--info",
-            str(self.info_path),
             "--base-dir",
             str(self.base_dir),
             *(["--preview"] if self.preview else []),
         ]
 
-    def info(self) -> dict[str, Any]:
-        """What the shim wrote of the server it serves (the rows, their hash, the module)."""
-        return json.loads(self.info_path.read_text(encoding="utf-8"))
+    @staticmethod
+    def child_env() -> dict[str, str]:
+        """The allow-listed variables only (`serve_checkout.allowed_env`)."""
+        return shim().allowed_env(os.environ)
+
+    async def __aenter__(self) -> CheckoutServer:
+        await super().__aenter__()
+        try:
+            from benchmark.k2val.surfaces import surface_sha
+
+            async with RemoteApp(self.url, auth=self.auth_token) as app:
+                self.client_surface_sha = surface_sha(await app.list_tools())
+            published = (self.info() or {}).get("surface_sha")
+            if self.client_surface_sha != published:
+                raise ServerUnderTestError(
+                    f"the client was served the surface {str(self.client_surface_sha)[:12]}, "
+                    f"the server published {str(published)[:12]}"
+                )
+        except asyncio.CancelledError:
+            self._kill_now()
+            raise
+        except BaseException:
+            await self._stop()
+            raise
+        return self
 
 
 class RemoteTool:
@@ -223,48 +279,97 @@ class RemoteTool:
 
 class RemoteApp:
     """The app interface the API legs and `RecordingApp` use (`list_tools`, `call_tool`), over
-    a client of a loopback server. An error result raises ToolError with its text, as an
-    in-process tool error does. `remote`: the calls are made elsewhere, so no in-process audit
-    record exists for them (`RecordingApp` leaves `audit` None)."""
+    a client of a loopback server, which it authenticates with the trial's token (`auth`). An
+    error result raises ToolError with its text, as an in-process tool error does. `remote`: the
+    calls are made elsewhere, so no in-process audit record exists for them (`RecordingApp`
+    leaves `audit` None).
+
+    Every step has a timeout: connecting and listing `step_timeout_s`, a call `call_timeout_s`
+    (above the runner's own per-call cap, which normally ends a call first). Closing the client
+    never raises, nor waits past `TEARDOWN_TIMEOUT_S` (a cancellation still propagates), so that
+    the server's own stop, entered before this client, always runs."""
 
     remote = True
 
-    def __init__(self, target: Any) -> None:
+    def __init__(
+        self,
+        target: Any,
+        *,
+        auth: str | None = None,
+        call_timeout_s: float = 300.0 + CALL_MARGIN_S,
+        step_timeout_s: float = STEP_TIMEOUT_S,
+    ) -> None:
         self.target = target  # the server's URL (a FastMCP app in the unit tests)
+        self.auth = auth
+        self.call_timeout_s = call_timeout_s
+        self.step_timeout_s = step_timeout_s
         self._client: Any = None
 
     async def __aenter__(self) -> RemoteApp:
         from fastmcp import Client
 
-        self._client = Client(self.target)
-        await self._client.__aenter__()
+        kwargs: dict[str, Any] = {
+            "timeout": self.call_timeout_s,
+            "init_timeout": self.step_timeout_s,
+        }
+        if isinstance(self.target, str):
+            if not self.auth:
+                raise ValueError("a loopback server's client needs the trial's token")
+            kwargs["auth"] = self.auth  # sent as `Authorization: Bearer <token>`
+        client = Client(self.target, **kwargs)
+        try:
+            async with asyncio.timeout(self.step_timeout_s):
+                await client.__aenter__()
+        except asyncio.CancelledError:
+            raise
+        except BaseException:
+            await _close_quietly(client)
+            raise
+        self._client = client
         return self
 
     async def __aexit__(self, *exc: Any) -> None:
-        if self._client is not None:
-            await self._client.__aexit__(*exc)
-            self._client = None
+        client, self._client = self._client, None
+        if client is not None:
+            await _close_quietly(client, *exc)
 
     async def list_tools(self) -> list[RemoteTool]:
-        return [RemoteTool(t) for t in await self._client.list_tools()]
+        async with asyncio.timeout(self.step_timeout_s):
+            return [RemoteTool(t) for t in await self._client.list_tools()]
 
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
         from fastmcp.exceptions import ToolError
 
-        result = await self._client.call_tool(name, arguments, raise_on_error=False)
+        async with asyncio.timeout(self.call_timeout_s):
+            result = await self._client.call_tool(name, arguments, raise_on_error=False)
         if result.is_error:
             text = "".join(getattr(c, "text", "") for c in result.content or [])
             raise ToolError(text or f"tool {name!r} failed")
         return result
 
 
+async def _close_quietly(client: Any, *exc: Any) -> None:
+    """Close a client within TEARDOWN_TIMEOUT_S; an error or a timeout there is dropped (the
+    server is stopped next either way). A cancellation propagates."""
+    exc = exc or (None, None, None)
+    try:
+        async with asyncio.timeout(TEARDOWN_TIMEOUT_S):
+            await client.__aexit__(*exc)
+    except asyncio.CancelledError:
+        raise
+    except Exception:  # noqa: BLE001, S110 - a client that does not close is dropped
+        pass
+
+
 def server_record(sut: ServerUnderTest, server: CheckoutServer, info: dict | None) -> dict:
     """What a trial records of the server that ran: `CheckoutFacts`, the surface the client
-    was served and how the shim served it."""
+    was served (its own listing's hash, checked equal to the one the server published) and how
+    the shim served it."""
     info = info or {}
     return {
         **sut.facts.to_json(),
-        "surface_sha": info.get("surface_sha"),
+        "surface_sha": server.client_surface_sha,
+        "preview_reset": info.get("preview_reset"),
         "preview": server.preview,
         "onedata_mcp_file": info.get("onedata_mcp_file"),
         "python": info.get("python"),
@@ -273,15 +378,34 @@ def server_record(sut: ServerUnderTest, server: CheckoutServer, info: dict | Non
     }
 
 
+def _overlapping_tools(records: Iterable[Any]) -> set[str]:
+    """The tools with two calls that ran at the same time (an unknown end overlaps all later)."""
+    spans: dict[str, list[tuple[float, float]]] = defaultdict(list)
+    for r in records:
+        start = float(r.started_at or 0.0)
+        end = float(r.ended_at or 0.0)
+        spans[r.tool].append((start, end if end >= start else math.inf))
+    out = set()
+    for tool, runs in spans.items():
+        runs.sort()
+        if any(nxt[0] < cur[1] for cur, nxt in zip(runs, runs[1:], strict=False)):
+            out.add(tool)
+    return out
+
+
 def attach_server_audits(calls: list[Any], records: list[Any]) -> None:
     """The readiness tools' audit records, from the server's own record of the calls, onto the
     client's records (`RecordingApp` makes none for a remote server): only when the two lists
     pair up call for call (the same tools in the same order); otherwise every audit stays None
-    (UNVERIFIED), never guessed."""
+    (UNVERIFIED), never guessed. The server writes a call's record when it ends: two calls of one
+    tool that overlap may end in either order, so their audits stay None too."""
     mcp_calls = [c for c in calls if getattr(c, "source", "mcp") == "mcp"]
     if [c.tool for c in mcp_calls] != [r.tool for r in records]:
         return
+    ambiguous = _overlapping_tools(mcp_calls) | _overlapping_tools(records)
     for call, record in zip(mcp_calls, records, strict=True):
+        if call.tool in ambiguous:
+            continue
         if call.audit is None and record.audit is not None:
             call.audit = record.audit
 
@@ -297,22 +421,30 @@ def offline_rows(
     import tempfile
 
     with tempfile.TemporaryDirectory(prefix="k2val-sut-rows-") as scratch:
-        out = subprocess.run(
-            [
-                str(python),
-                str(SHIM),
-                "--offline-rows",
-                "--checkout",
-                str(checkout),
-                "--tools",
-                ",".join(sorted(tools)),
-                *(["--preview"] if preview else []),
-            ],
-            capture_output=True,
-            text=True,
-            cwd=scratch,
-            check=False,
-        )
+        try:
+            out = subprocess.run(
+                [
+                    str(python),
+                    "-I",
+                    str(SHIM),
+                    "--offline-rows",
+                    "--checkout",
+                    str(checkout),
+                    "--tools",
+                    ",".join(sorted(tools)),
+                    *(["--preview"] if preview else []),
+                ],
+                capture_output=True,
+                text=True,
+                cwd=scratch,
+                env=shim().allowed_env(os.environ),
+                check=False,
+                timeout=OFFLINE_ROWS_TIMEOUT_S,
+            )
+        except subprocess.TimeoutExpired:
+            raise ServerUnderTestError(
+                f"offline listing did not end in {OFFLINE_ROWS_TIMEOUT_S:.0f}s"
+            ) from None
     if out.returncode != 0:
         raise ServerUnderTestError(f"offline listing failed: {out.stderr[-400:]}")
     data = json.loads(out.stdout)
@@ -343,7 +475,7 @@ async def _preflight(cfg: K2valConfig, conf: ServerConf, space: str) -> list[str
     scratch = new_scratch("k2val-sut-preflight-")
     try:
         server = CheckoutServer(cfg.path or "", PREFLIGHT_TOOLS, scratch, conf)
-        async with server, RemoteApp(server.url) as app:
+        async with server, RemoteApp(server.url, auth=server.auth_token) as app:
             lines.append(f"served: {server.info().get('names')}")
             for name, args in (
                 ("list_user_spaces", {}),
@@ -391,10 +523,11 @@ def preflight_main(argv: list[str]) -> int:
     p.add_argument("--checkout", required=True)
     p.add_argument("--python", default="")
     p.add_argument("--space", default="", help="default: the first config's space")
+    p.add_argument("--allow-dirty", action="store_true", help="serve a checkout with changes")
     a = p.parse_args(argv)
     cfg = load_config(a.config)  # the host guard runs here
     configure_environment(cfg)  # registers the tokens with the masker (redaction)
-    conf = ServerConf(a.checkout, a.python)
+    conf = ServerConf(a.checkout, a.python, allow_dirty=a.allow_dirty)
     sut = ServerUnderTest.resolve(conf)
     space = a.space or next(iter(cfg.models.values())).space
     say(f"[preflight] server {json.dumps(sut.to_json())}")

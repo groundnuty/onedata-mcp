@@ -80,6 +80,12 @@ def _run_parser() -> argparse.ArgumentParser:
         default="",
         help="the Python of --server-checkout (default: <checkout>/.venv/bin/python)",
     )
+    p.add_argument(
+        "--server-allow-dirty",
+        action="store_true",
+        help="serve --server-checkout although it has changes against its commit (recorded "
+        "as dirty; refused otherwise unless it is the harness's own checkout)",
+    )
     return p
 
 
@@ -193,9 +199,10 @@ def resolve_server(cfg: K2valConfig, args: argparse.Namespace):
     from benchmark.k2val.server_under_test import ServerUnderTest
 
     if args.server_checkout:
-        cfg = replace(cfg, server=ServerConf(args.server_checkout, args.server_python))
-    elif args.server_python:
-        raise ConfigError("--server-python needs --server-checkout")
+        conf = ServerConf(args.server_checkout, args.server_python, args.server_allow_dirty)
+        cfg = replace(cfg, server=conf)
+    elif args.server_python or args.server_allow_dirty:
+        raise ConfigError("--server-python and --server-allow-dirty need --server-checkout")
     if cfg.server is None:
         return cfg, None
     if cfg.path is None:

@@ -49,6 +49,7 @@ effort = "medium"                    # tools, no MCP server; a disagreement is N
 # [server]
 # checkout = "<checkout dir>"        # e.g. PPAM's snapshot, a worktree at ppam2026/14-tools
 # python = "<checkout dir>/.venv/bin/python"   # the default
+# allow_dirty = false                # a checkout with changes against its commit is refused
 
 [spend]                             # applies to the "anthropic" backend (an API key, billed per
 cap_usd = 50.0                       # token) only. The Claude configs below use "claude_sdk"
