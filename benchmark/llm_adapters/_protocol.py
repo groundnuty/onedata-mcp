@@ -37,6 +37,9 @@ class LLMConfig:
     # config that never sets it makes the same request as before. Other vendor fields
     # (top_k, repetition_penalty, ...) go in `extra`, which the adapter sends as `extra_body`.
     top_p: float | None = None
+    # The served context (vLLM's max_model_len), when the config states it. A `length` finish
+    # below max_tokens is read as the context's limit only when prompt + completion equals it.
+    served_context: int | None = None
 
 
 @dataclass(frozen=True)

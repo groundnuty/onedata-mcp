@@ -172,6 +172,10 @@ class ModelConf:
     space: str
     control: bool = False
     max_tokens: int = 16_000
+    # openai_compat: the served context (vLLM's max_model_len), when stated. Only then is a
+    # `length` finish whose prompt and output fill it exactly read as the context's limit
+    # (design/10, "The context limit"); unset, every `length` finish is a plain one.
+    served_context: int | None = None
     # openai_compat
     base_url: str = ""
     key_file: str = ""
@@ -317,6 +321,13 @@ def _model(name: str, raw: dict[str, Any]) -> ModelConf:
         except KeyError as e:
             raise ConfigError(f"models.{name}.price needs {e.args[0]}") from None
     thinking = _thinking(name, raw.get("thinking"))
+    served_context = raw.get("served_context")
+    if served_context is not None and (
+        isinstance(served_context, bool)
+        or not isinstance(served_context, int)
+        or served_context < 1
+    ):
+        raise ConfigError(f"models.{name}.served_context must be a positive number of tokens")
     conf = ModelConf(
         name=name,
         backend=backend,
@@ -324,6 +335,7 @@ def _model(name: str, raw: dict[str, Any]) -> ModelConf:
         space=raw["space"],
         control=bool(raw.get("control", False)),
         max_tokens=int(raw.get("max_tokens", 16_000)),
+        served_context=served_context,
         base_url=raw.get("base_url", ""),
         key_file=raw.get("key_file", ""),
         temperature=float(sampling.get("temperature", 1.0)),

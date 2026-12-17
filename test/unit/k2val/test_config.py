@@ -227,7 +227,7 @@ def test_the_example_qwen4_config_pins_the_cards_thinking_mode_sampling() -> Non
         "presence_penalty": 0.0,
         "repetition_penalty": 1.0,
     }
-    assert qwen4.max_tokens == 8192
+    assert (qwen4.max_tokens, qwen4.served_context) == (8192, 65536)
     assert not (qwen4.control or qwen4.is_anthropic or qwen4.is_cli or qwen4.thinking)
 
 
@@ -239,7 +239,7 @@ def test_the_example_nanbeige_config_is_the_cards_agentic_row_with_top_k_pinned(
     assert (nanbeige.space, nanbeige.base_url) == ("k2val-nanbeige", LOOPBACK)
     assert nanbeige.key_file == LOOPBACK_KEY
     assert (nanbeige.temperature, nanbeige.top_p, nanbeige.extra_body) == (1.0, 0.95, {"top_k": 20})
-    assert nanbeige.max_tokens == 16000
+    assert (nanbeige.max_tokens, nanbeige.served_context) == (16000, 131072)
 
 
 def test_the_example_inkling_config_sends_temperature_only() -> None:
@@ -249,7 +249,23 @@ def test_the_example_inkling_config_sends_temperature_only() -> None:
     assert (inkling.space, inkling.base_url) == ("k2val-inkling", LOOPBACK)
     assert inkling.key_file == LOOPBACK_KEY
     assert (inkling.temperature, inkling.top_p, inkling.extra_body) == (1.0, None, {})
-    assert inkling.max_tokens == 16000
+    assert (inkling.max_tokens, inkling.served_context) == (16000, 262144)
+
+
+def test_no_earlier_config_states_a_served_context() -> None:
+    """Unset, a `length` finish is never read as the context's limit: the earlier configs keep
+    the reading they had."""
+    models = load_config(EXAMPLE).models
+    stated = {name for name, m in models.items() if m.served_context is not None}
+    assert stated == {"qwen4", "nanbeige", "inkling"}
+
+
+@pytest.mark.parametrize("value", [0, -1, "65536", 6.5e4, True])
+def test_a_served_context_must_be_a_positive_whole_number(secret_files, value) -> None:
+    raw = raw_config(secret_files)
+    raw["models"]["glm"]["served_context"] = value
+    with pytest.raises(ConfigError, match="served_context must be a positive number of tokens"):
+        parse_config(raw)
 
 
 def test_min_p_and_presence_penalty_go_in_extra_body(secret_files) -> None:
@@ -274,6 +290,7 @@ def test_the_small_models_settings_reach_their_adapter(secret_files, name) -> No
         "base_url": example.base_url,
         "key_file": str(secret_files["lk"]),
         "max_tokens": example.max_tokens,
+        "served_context": example.served_context,
         "sampling": {
             "temperature": example.temperature,
             **({"top_p": example.top_p} if example.top_p is not None else {}),
@@ -292,7 +309,7 @@ def test_the_small_models_settings_reach_their_adapter(secret_files, name) -> No
         example.top_p,
         example.extra_body,
     )
-    assert llm.max_tokens == example.max_tokens
+    assert (llm.max_tokens, llm.served_context) == (example.max_tokens, example.served_context)
     assert costs == []
 
 

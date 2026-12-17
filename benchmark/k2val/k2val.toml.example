@@ -140,12 +140,16 @@ top_k = 64
 # deployment intend (a reasoning parser on; no chat-template switch is sent). The reasoning
 # counts toward max_tokens: an answer cut there is NO_RESULT (finish_reason "length"), and one
 # the served context cut is NO_RESULT "context limit" (design/10, "The context limit").
+# served_context is the deployment's max_model_len (prompt and reply together), as the
+# deployment states it: a "length" finish is read as the context's limit only when the prompt
+# and the output fill it exactly. Keep it current (design/20, "Before starting"); a stale value
+# only makes such a finish a plain "length", classified by hand.
 
 # Qwen4-35B-A3B (Qwen, Alibaba). Sampling: the card's thinking-mode set, "temperature=1.0,
 # top_p=0.95, top_k=20, min_p=0.0, presence_penalty=0.0, repetition_penalty=1.0"
 # (huggingface.co/Qwen/Qwen4-35B-A3B, "Best Practices", accessed 2026-12-17), all six pinned.
 # Thinking: the card's default, reasoning effort high with preserve_thinking on. max_tokens 8192
-# in a served context of 65536 (prompt and reply together).
+# in a served context of 65536 (raised from 32768 on 2026-12-17).
 [models.qwen4]
 backend = "openai_compat"
 api_id = "Qwen/Qwen4-35B-A3B"
@@ -153,7 +157,8 @@ space = "k2val-qwen4"
 base_url = "http://127.0.0.1:29920/v1"
 key_file = "<loopback key dir>/study.key"
 max_tokens = 8192
-[models.qwen4.sampling]              # all but temperature and top_p go in extra_body (vLLM)
+served_context = 65536
+[models.qwen4.sampling]             # all but temperature and top_p go in extra_body (vLLM)
 temperature = 1.0
 top_p = 0.95
 top_k = 20
@@ -176,6 +181,7 @@ space = "k2val-nanbeige"
 base_url = "http://127.0.0.1:29920/v1"
 key_file = "<loopback key dir>/study.key"
 max_tokens = 16000
+served_context = 131072
 [models.nanbeige.sampling]           # top_k goes in extra_body (vLLM)
 temperature = 1.0
 top_p = 0.95
@@ -193,6 +199,7 @@ space = "k2val-inkling"
 base_url = "http://127.0.0.1:29920/v1"
 key_file = "<loopback key dir>/study.key"
 max_tokens = 16000
+served_context = 262144
 [models.inkling.sampling]
 temperature = 1.0
 

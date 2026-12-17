@@ -299,6 +299,9 @@ def test_the_generated_config_keeps_the_small_models_sampling_and_caps(tmp_path:
     assert nanbeige.extra_body == {"top_k": 20}
     assert (inkling.temperature, inkling.top_p, inkling.max_tokens) == (1.0, None, 16000)
     assert inkling.extra_body == {}
+    contexts = (qwen4.served_context, nanbeige.served_context, inkling.served_context)
+    assert contexts == (65536, 131072, 262144)
+    assert cfg.models["gemma"].served_context is None  # no earlier config states one
     for model in (qwen4, nanbeige, inkling):
         assert not (model.control or model.is_anthropic or model.is_claude_sdk or model.is_cli)
 

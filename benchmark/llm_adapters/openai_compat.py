@@ -38,8 +38,8 @@ TOOL_RESULT_CAP_BYTES = 8 * 1024
 # as NO_RESULT "context limit" with the flag `context_overflow` (design/10, "The context limit").
 CONTEXT_OVERFLOW = "context_overflow"
 
-# How vLLM (0.35.0 and main, both its Python and its Rust front ends) refuses, with HTTP 400, a
-# request that does not fit the served context:
+# How vLLM (read at 0.35.0, 0.36.0rc0 and main, both its Python and its Rust front ends, on
+# 2026-12-17) refuses, with HTTP 400, a request that does not fit the served context:
 # - "This model's maximum context length is N tokens. However, your prompt contains M input
 #   tokens, which exceeds this limit even without any output tokens. ..." (the prompt alone is
 #   over the context; also "... your prompt fills it with N input tokens, leaving no room for
@@ -49,9 +49,9 @@ CONTEXT_OVERFLOW = "context_overflow"
 # - "max_tokens must be at least 1, got 0." (a prompt exactly the context's length: the room
 #   left for output is 0; this adapter never sends a max_tokens of 0 itself).
 # A prompt that fits with max_tokens that does not is NOT refused: vLLM lowers max_tokens to the
-# room left, and the output then ends with finish_reason "length" below max_tokens (see
-# `_clamped_overflow`). Every other 400 (a template's own exception, a bad field) is an adapter
-# error, as before.
+# room left, and the output then ends with finish_reason "length" below max_tokens, the prompt
+# and the output together filling the context (see `_clamped_overflow`). Every other 400 (a
+# template's own exception, a bad field) is an adapter error, as before.
 CONTEXT_LIMIT_MARKERS = (
     "maximum context length",
     "max_model_len",
@@ -96,20 +96,30 @@ def _round_usage(usage: Any) -> dict[str, int]:
     return out
 
 
-def _clamped_overflow(round_ix: int, usage: dict[str, int], max_tokens: int) -> dict | None:
-    """A `length` finish below max_tokens: the server gave the output less room than asked, the
-    room left in its context (vLLM's `max_tokens = min(max_tokens, max_model_len - prompt)`), so
-    the context, not max_tokens, ended it. The counts are kept so that the reading can be checked
-    against the served context (a server-side cap on max_tokens would look the same)."""
-    completion = usage.get("completion_tokens")
-    if completion is None or completion >= max_tokens:
+def _clamped_overflow(
+    round_ix: int, usage: dict[str, int], max_tokens: int, served_context: int | None
+) -> dict | None:
+    """A `length` finish that the served context caused: vLLM lowered max_tokens to the room
+    left (`min(max_tokens, max_model_len - prompt)`), so the output stopped below max_tokens with
+    the prompt and the output together exactly the served context.
+
+    Only that equality decides, against the context the config states. A cap on max_tokens
+    somewhere in front of the model (a gateway, a server's own output cap) also stops the output
+    below max_tokens, but not at the context's end; such a finish, or any finish when the config
+    states no context (or a stale one), stays a plain `length`, its counts in the round's log, to
+    be classified by hand."""
+    prompt, completion = usage.get("prompt_tokens"), usage.get("completion_tokens")
+    if served_context is None or prompt is None or completion is None:
+        return None
+    if completion >= max_tokens or prompt + completion != served_context:
         return None
     return {
         "kind": "clamped",
         "round": round_ix,
-        "prompt_tokens": usage.get("prompt_tokens"),
+        "prompt_tokens": prompt,
         "completion_tokens": completion,
         "max_tokens": max_tokens,
+        "served_context": served_context,
     }
 
 
@@ -350,7 +360,9 @@ class OpenAICompatAdapter:
                 if tool_calls:
                     rounds_log[-1]["tool_calls_not_run"] = [tc.function.name for tc in tool_calls]
                 final_text = msg.content
-                overflow = _clamped_overflow(round_ix, round_usage, self.config.max_tokens)
+                overflow = _clamped_overflow(
+                    round_ix, round_usage, self.config.max_tokens, self.config.served_context
+                )
                 break
 
             if not tool_calls:

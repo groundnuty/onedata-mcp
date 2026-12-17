@@ -562,6 +562,7 @@ def _overflowing(kind: str, answer: str = ""):
             "prompt_tokens": 64000,
             "completion_tokens": 1536,
             "max_tokens": 8192,
+            "served_context": 65536,
         }
     )
     finish = "context_overflow" if kind == "rejected" else "length"
@@ -594,9 +595,10 @@ async def test_a_context_overflow_is_no_result_context_limit_flagged_never_a_fai
             art.no_result_reason
         )
     else:
-        assert "after 1536 output tokens of max_tokens 8192, with 64000 prompt tokens" in (
-            art.no_result_reason
-        )
+        assert (
+            "after 1536 output tokens of max_tokens 8192, with 64000 prompt tokens: together "
+            "the served context of 65536, round 3"
+        ) in art.no_result_reason
     # a result, so a resumed run does not run it again (an ADAPTER_ERROR would be, forever)
     from benchmark.k2val.artefact import is_valid_outcome, valid_trial_keys
 

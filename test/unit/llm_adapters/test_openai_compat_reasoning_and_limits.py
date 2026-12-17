@@ -214,18 +214,23 @@ async def test_reasoning_that_uses_the_whole_budget_leaves_no_answer() -> None:
     assert out.raw_trace["rounds"][0]["reasoning_tokens"] == 8192
 
 
+def _cut(prompt_tokens: int, completion_tokens: int) -> list[httpx.Response]:
+    return [
+        reply(calls=[("echo", {"x": 1})], finish="tool_calls", prompt_tokens=60000),
+        reply(
+            content="half an ans",
+            finish="length",
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+        ),
+    ]
+
+
 @pytest.mark.asyncio
-async def test_a_length_finish_below_max_tokens_is_the_served_contexts_limit() -> None:
-    """vLLM lowers max_tokens to the room left in the context; the output then stops there."""
-    adapter, _ = build(
-        [
-            reply(calls=[("echo", {"x": 1})], finish="tool_calls", prompt_tokens=60000),
-            reply(
-                content="half an ans", finish="length", prompt_tokens=64000, completion_tokens=1536
-            ),
-        ],
-        max_tokens=8192,
-    )
+async def test_a_length_finish_that_fills_the_served_context_is_the_contexts_limit() -> None:
+    """vLLM lowers max_tokens to the room left in the context; the output stops there, the
+    prompt and the output together exactly the context the config states."""
+    adapter, _ = build(_cut(64000, 1536), max_tokens=8192, served_context=65536)
 
     out = await run(adapter)
 
@@ -237,8 +242,34 @@ async def test_a_length_finish_below_max_tokens_is_the_served_contexts_limit() -
         "prompt_tokens": 64000,
         "completion_tokens": 1536,
         "max_tokens": 8192,
+        "served_context": 65536,
     }
     assert len(out.tool_calls) == 1  # the calls before it were run, and are kept
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("served_context", "prompt_tokens", "completion_tokens"),
+    [
+        (65536, 30000, 1536),  # stopped short of the context: a cap in front of the model
+        (65536, 64000, 1000),  # short of it by any amount: equality only
+        (None, 64000, 1536),  # no context stated: never read as the context's limit
+        (65536, 57344, 8192),  # max_tokens reached, even at the context's end: the panel's cap
+    ],
+)
+async def test_any_other_length_finish_stays_a_plain_length(
+    served_context: int | None, prompt_tokens: int, completion_tokens: int
+) -> None:
+    adapter, _ = build(
+        _cut(prompt_tokens, completion_tokens), max_tokens=8192, served_context=served_context
+    )
+
+    out = await run(adapter)
+
+    assert out.finish_reason == "length" and out.error is None
+    assert CONTEXT_OVERFLOW not in out.raw_trace
+    last = out.raw_trace["rounds"][-1]  # the counts stay in the record, for the hand reading
+    assert (last["prompt_tokens"], last["completion_tokens"]) == (prompt_tokens, completion_tokens)
 
 
 # --- the served context refuses the request ----------------------------------------------------

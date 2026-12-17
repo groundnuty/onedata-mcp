@@ -86,7 +86,8 @@ def _context_limit_reason(overflow: dict, partial: bool) -> str:
         how = (
             f"finish_reason length after {overflow.get('completion_tokens')} output tokens of "
             f"max_tokens {overflow.get('max_tokens')}, with {overflow.get('prompt_tokens')} "
-            f"prompt tokens: the room left in the served context, {where}"
+            f"prompt tokens: together the served context of {overflow.get('served_context')}, "
+            f"{where}"
         )
     return f"{CONTEXT_LIMIT}: {how}" + (" (a partial answer)" if partial else "")
 
