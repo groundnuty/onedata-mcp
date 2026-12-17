@@ -141,6 +141,10 @@ class K2TrialArtefact(TrialArtefact):
     answer_reading: dict | None = None
     # Filled in by hand after the run: harness bug / deployment artefact / model failure.
     classification: str = ""
+    # The server under test when `[server]` named a checkout (server_under_test.server_record):
+    # its commit, a dirty tree, whether it is the harness's own, the surface it served, the
+    # preview flag; None: the harness's own code, in process (the default).
+    server_under_test: dict | None = None
 
 
 def artefact_path(run_dir: Path, llm_name: str, scenario_id: str) -> Path:

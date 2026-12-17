@@ -20,6 +20,7 @@
         sweep sweep-cyfronet sweep-deepseek sweep-claude sweep-all \
         sweep-headline sweep-k8 \
         k2val k2val-smoke k2val-rejudge k2val-scan k2val-jail-probe k2val-jail-smoke \
+        k2val-surfaces k2val-server-preflight k2val-ppam-replay k2val-ppam-report \
         test-k2val-jail-live \
         valfed-up valfed-reset valfed-down valfed-status valfed-check valfed-readiness-live \
         valfed-qos-live valfed-transfer-live test-transfer-live \
@@ -88,10 +89,20 @@ help:
 	@echo "                       Each answer is read by its deterministic reader AND a rubric judge"
 	@echo "                       ([judge], default claude-sonnet-5-5 at effort medium, on the"
 	@echo "                       subscription); a disagreement is NEEDS_REVIEW (design/08)"
+	@echo "      make k2val K2VAL_SERVER_CHECKOUT=<checkout>   every leg reaches THAT checkout's server,"
+	@echo "                       run by its own .venv (K2VAL_SERVER_PYTHON=<python> overrides; design/21)"
+	@echo "    k2val-surfaces     the surface hash of each of PPAM's offered sets, as ROOT=<checkout>"
+	@echo "                       serves them (offline: no federation)"
+	@echo "    k2val-server-preflight  CALLS THE FEDERATION, no model: K2VAL_SERVER_CHECKOUT's server"
+	@echo "                       lists the user's spaces and a space's providers (K2VAL_CONFIG=...)"
 	@echo "    k2val-smoke        the stable tools' smoke re-run (design/10, design/16): the smoke"
 	@echo "                       pair at K=3 on K2VAL_SMOKE_SCENARIOS (K2VAL_CONFIG=...)"
 	@echo "    k2val-rejudge      read a run's stored answers again, offline: RID=<run id> (or"
 	@echo "                       K2VAL_RUN_DIRS=\"dir1 dir2\"); cached verdicts are reused; no trial runs"
+	@echo "    k2val-ppam-replay  PPAM's stored K=8 answers read by the ported readers and verdicts,"
+	@echo "                       offline (PPAM_RUN=<PPAM run dir>; PPAM_HELPERS=<another _helpers.py>)"
+	@echo "    k2val-ppam-report  a run of PPAM's scenarios (K2VAL_SCENARIOS=PPAM) in PPAM's three"
+	@echo "                       layers: RID=<run id> or K2VAL_RUN_DIRS=...; PPAM_CLASSIFIED=<json>"
 	@echo "    k2val-scan         pre-flight scan for the CLI legs (wave 2; K2VAL_MODELS=gpt-luna-low,..)"
 	@echo "    k2val-jail-probe   leak probe of the CLI jail: PASS/FAIL table (K2VAL_JAIL_CLIS=codex,agy)"
 	@echo "    k2val-jail-smoke   one harmless prompt per CLI in the jail, no MCP (after the probe)"
@@ -419,6 +430,10 @@ K2VAL_RID ?=
 K2VAL_RESUME ?=
 # Where a run's artefacts go (`--artefact-root`); empty: the config's [run] artefact_root.
 K2VAL_ARTEFACT_ROOT ?=
+# The MCP server under test (design/21): a checkout, run by its own venv's Python (or
+# K2VAL_SERVER_PYTHON). Empty: the config's [server], else the harness's own code.
+K2VAL_SERVER_CHECKOUT ?=
+K2VAL_SERVER_PYTHON ?=
 
 RID ?=
 K2VAL_RUN_DIRS ?= $(if $(RID),$(or $(K2VAL_ARTEFACT_ROOT),artefacts/k2val)/$(RID))
@@ -435,7 +450,23 @@ k2val:
 	  --scenarios $(K2VAL_SCENARIOS) --k $(K2VAL_K) \
 	  $(if $(K2VAL_RID),--run-id $(K2VAL_RID)) \
 	  $(if $(K2VAL_ARTEFACT_ROOT),--artefact-root $(K2VAL_ARTEFACT_ROOT)) \
+	  $(if $(K2VAL_SERVER_CHECKOUT),--server-checkout $(K2VAL_SERVER_CHECKOUT)) \
+	  $(if $(K2VAL_SERVER_PYTHON),--server-python $(K2VAL_SERVER_PYTHON)) \
 	  $(if $(K2VAL_RESUME),--resume)
+
+# The surface hash of each of PPAM's offered sets as a checkout serves them, offline (the
+# values `surfaces.py` records; ROOT defaults to this checkout).
+k2val-surfaces:
+	uv run python -m benchmark.k2val.server_under_test hashes --checkout $(or $(ROOT),.) \
+	  $(if $(K2VAL_SERVER_PYTHON),--python $(K2VAL_SERVER_PYTHON))
+
+# Calls the federation (no model): the server of K2VAL_SERVER_CHECKOUT lists the user's spaces
+# and one config's space's providers. PPAM's snapshot reads Onezone's admin listing there.
+k2val-server-preflight:
+	@test -n "$(K2VAL_SERVER_CHECKOUT)" || { echo "set K2VAL_SERVER_CHECKOUT=<checkout>"; exit 2; }
+	uv run python -m benchmark.k2val.server_under_test preflight --config $(K2VAL_CONFIG) \
+	  --checkout $(K2VAL_SERVER_CHECKOUT) \
+	  $(if $(K2VAL_SERVER_PYTHON),--python $(K2VAL_SERVER_PYTHON))
 
 # The smoke re-run that design/10 ("Staying stable") asks of a stable tool whose description,
 # error hints or result shape changed: the smoke pair (Qwen3-Coder, Haiku at effort low) at K=3
@@ -446,6 +477,24 @@ K2VAL_SMOKE_SCENARIOS ?= V1,V3,V3n,V3o,SR1,SR1i,SR1n,ST1,ST2,ST3,ST4,ST4i,ST5,ST
 k2val-smoke:
 	$(MAKE) k2val K2VAL_MODELS=qwencoder,haiku-low K2VAL_K=3 \
 	  K2VAL_SCENARIOS=$(K2VAL_SMOKE_SCENARIOS)
+
+# PPAM's 18 scenarios on the validation federation (design/21). The replay reads a stored PPAM
+# run (read only) with the ported readers and verdicts; the report gives a run of the PP
+# scenarios in PPAM's three layers.
+PPAM_RUN ?=
+PPAM_REPLAY_OUT ?= artefacts/k2val/ppam-replay
+PPAM_HELPERS ?=
+PPAM_CLASSIFIED ?=
+
+k2val-ppam-replay:
+	@test -n "$(PPAM_RUN)" || { echo "set PPAM_RUN=<a stored PPAM run directory>"; exit 2; }
+	uv run python -m benchmark.k2val.ppam_replay --run-dir $(PPAM_RUN) --out $(PPAM_REPLAY_OUT) \
+	  $(if $(PPAM_HELPERS),--helpers $(PPAM_HELPERS))
+
+k2val-ppam-report:
+	@test -n "$(K2VAL_RUN_DIRS)" || { echo "set RID=<run id> or K2VAL_RUN_DIRS=..."; exit 2; }
+	uv run python -m benchmark.k2val.ppam_report $(foreach d,$(K2VAL_RUN_DIRS),--run-dir $(d)) \
+	  $(if $(PPAM_CLASSIFIED),--classified $(PPAM_CLASSIFIED))
 
 k2val-scan:
 	uv run python -m benchmark.k2val.run scan --config $(K2VAL_CONFIG) \

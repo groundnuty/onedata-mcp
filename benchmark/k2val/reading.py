@@ -20,10 +20,12 @@ from benchmark.k2val import (
     file_oracles,
     file_scenarios,
     oracles,
+    ppam_oracles,
     readiness_oracles,
     sr_oracles,
     stable_oracles,
 )
+from benchmark.k2val.ppam_scenarios import PP_SCENARIOS
 from benchmark.k2val.rubrics import ANSWER_SPECS, Reading
 from benchmark.k2val.scenarios import SCENARIOS, V1_DAYS
 
@@ -55,6 +57,9 @@ def _who(row: dict[str, Any] | None, local: str | None) -> SimpleNamespace:
         # what the brief gave in backticks (an id, a path): cited, never an entry's name
         cited=tuple(_BACKTICKED.findall(row.get("brief") or "")),
         dir_id=meta.get("dir_id") or "",
+        # PPAM's ported scenarios (design/21): the trial's space and the fixture's facts
+        space=meta.get("space") or row.get("space") or "",
+        ppam=meta.get("ppam"),
     )
 
 
@@ -99,6 +104,11 @@ READERS: dict[str, Reader] = {
     **stable_oracles.ST_READERS,
     # the readiness tools' scenarios (design/17, design/18)
     **readiness_oracles.READINESS_READERS,
+    # PPAM's 18 scenarios (design/21): PPAM's own parsing, with the trial's facts
+    **{
+        pid: (lambda a, w, p=pid: ppam_oracles.read(p, a, ppam_oracles.site_of_who(w)))
+        for pid in PP_SCENARIOS
+    },
 }
 
 
@@ -119,6 +129,8 @@ def read_in_context(sid: str, answer: str, ctx: Any) -> Reading:
         directory=ctx.directory,
         cited=(),
         dir_id=ctx.dir_id,
+        space=ctx.run.space_name,
+        ppam=ctx.ppam,
     )
     return READERS[sid](answer, who)
 
@@ -141,6 +153,8 @@ _RIGHT: dict[str, Reading] = {
     # None for ST4: its right reading is the trial's own transfer id
     **stable_oracles.ST_RIGHT,
     **readiness_oracles.READINESS_RIGHT,  # type: ignore[dict-item]
+    # PPAM's: most depend on the trial (its directory, spaces, transfer): None
+    **ppam_oracles.PP_RIGHT,
 }
 
 
@@ -177,6 +191,8 @@ def is_right(sid: str, value: Reading) -> bool | None:
         return isinstance(value, tuple) and value[0] == "NOT_READY_ELSEWHERE"
     if (right := readiness_oracles.is_right(sid, value)) is not None:
         return right
+    if sid in PP_SCENARIOS:
+        return ppam_oracles.is_right(sid, value)
     return same_reading(value, right_reading(sid))
 
 

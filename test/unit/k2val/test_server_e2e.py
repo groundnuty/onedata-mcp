@@ -1,0 +1,295 @@
+"""The trial's MCP server end to end: the real server process on loopback and a real client over
+HTTP, for a checkout's server (`server_under_test.CheckoutServer`, the shim run by this checkout's
+Python) and for the harness's own (`mcp_http.McpHttpServer`). No federation: the config points
+at a closed local port, and no call reaches it (a call with a missing argument fails before)."""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import httpx
+import pytest
+from fastmcp.exceptions import ToolError
+
+from benchmark.k2val import server_under_test as sut
+from benchmark.k2val.config import ServerConf
+from benchmark.k2val.mcp_http import McpHttpError, McpHttpServer
+from benchmark.k2val.surfaces import RECORDED_SURFACES
+from test.unit.k2val.conftest import TOKEN_LOCAL, raw_config
+
+ROOT = Path(__file__).resolve().parents[3]
+SECRET = "tok-" + "e2e-s3cr3t" * 3
+NOWHERE = "https://127.0.0.1:9"  # passes the host guard; nothing listens there
+A3_SET = frozenset({"get_file_id", "list_user_spaces", "move_file", "set_file_metadata"})
+ACCEPT = {"Accept": "application/json, text/event-stream"}
+INITIALIZE = {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {},
+        "clientInfo": {"name": "e2e", "version": "0"},
+    },
+}
+
+pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="loopback servers, Linux")
+
+
+def _token_file(tmp_path: Path) -> Path:
+    token = tmp_path / "local.token"
+    token.write_text(SECRET)
+    token.chmod(0o600)
+    return token
+
+
+def _shim_config(tmp_path: Path) -> Path:
+    cfg = tmp_path / "k2val.toml"
+    cfg.write_text(
+        f'[federation]\n[federation.onezone]\nhost = "{NOWHERE}"\n'
+        f'[federation.local]\nhost = "{NOWHERE}"\ntoken_file = "{_token_file(tmp_path)}"\n'
+    )
+    return cfg
+
+
+def _scratch(tmp_path: Path, name: str = "scratch") -> Path:
+    scratch = tmp_path / name
+    scratch.mkdir(mode=0o700)
+    return scratch
+
+
+def _checkout_server(tmp_path: Path, tools=A3_SET, *, preview=True, name="scratch"):
+    return sut.CheckoutServer(
+        _shim_config(tmp_path),
+        frozenset(tools),
+        _scratch(tmp_path, name),
+        ServerConf(str(ROOT), sys.executable),
+        preview=preview,
+        base_dir=tmp_path,
+    )
+
+
+def _ended(server) -> bool:
+    return server._proc is not None and server._proc.returncode is not None
+
+
+def _alive(pid: int) -> bool:
+    try:
+        state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+    except OSError:
+        return False
+    return state != "Z"
+
+
+@pytest.mark.asyncio
+async def test_a_checkout_server_serves_the_trials_token_only_and_writes_no_token(
+    tmp_path,
+) -> None:
+    import onedata_mcp.main as master
+
+    server = _checkout_server(tmp_path)
+    async with server:
+        info = server.info()
+        # the port is the one the server bound and published, once its tool set was checked
+        assert info["port"] == server.port and info["pid"] == server._proc.pid
+        assert server.client_surface_sha == info["surface_sha"] == RECORDED_SURFACES[A3_SET][1]
+        # the preview flag served get_file_id and nothing else: the base instructions
+        assert info["preview"] is True and info["preview_reset"] is True
+        base = hashlib.sha256(master._BASE_INSTRUCTIONS.encode()).hexdigest()
+        assert info["instructions_sha"] == base
+        assert not server.token_path.exists()  # read once, by the server
+        async with httpx.AsyncClient(trust_env=False) as http:
+            bare = await http.post(server.url, json=INITIALIZE, headers=ACCEPT)
+            wrong = await http.post(
+                server.url, json=INITIALIZE, headers={**ACCEPT, "Authorization": "Bearer nope"}
+            )
+        assert bare.status_code == wrong.status_code == 401
+        assert server.refused() == 2
+        async with sut.RemoteApp(server.url, auth=server.auth_token) as app:
+            assert sorted(t.name for t in await app.list_tools()) == sorted(A3_SET)
+            with pytest.raises(ToolError):
+                await app.call_tool("get_file_id", {})  # no path: fails before any request
+        assert server.refused() == 2  # the client with the token was never refused
+    assert _ended(server)
+    (call,) = server.records()
+    assert call.tool == "get_file_id" and not call.ok and call.error
+    written = server.record_path.read_text() + (server.scratch / "mcp-server.log").read_text()
+    assert SECRET not in written and server.auth_token not in written
+
+
+@pytest.mark.asyncio
+async def test_the_server_stops_when_the_trial_fails_or_is_cancelled(tmp_path) -> None:
+    failing = _checkout_server(tmp_path, name="a")
+    with pytest.raises(RuntimeError, match="the trial failed"):
+        async with failing, sut.RemoteApp(failing.url, auth=failing.auth_token):
+            raise RuntimeError("the trial failed")
+    assert _ended(failing)
+
+    cancelled = _checkout_server(tmp_path, name="b")
+    started = asyncio.Event()
+
+    async def trial() -> None:
+        async with cancelled, sut.RemoteApp(cancelled.url, auth=cancelled.auth_token):
+            started.set()
+            await asyncio.sleep(3600)
+
+    task = asyncio.create_task(trial())
+    await asyncio.wait_for(started.wait(), 60)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert _ended(cancelled)
+
+    # cancelled while it starts: the process is killed at once, not left behind
+    starting = _checkout_server(tmp_path, name="c")
+    task = asyncio.create_task(starting.__aenter__())
+    for _ in range(200):
+        if starting._proc is not None:
+            break
+        await asyncio.sleep(0.01)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    await asyncio.wait_for(starting._proc.wait(), 10)
+
+
+@pytest.mark.asyncio
+async def test_a_set_the_server_does_not_serve_exits_3_and_publishes_nothing(tmp_path) -> None:
+    server = _checkout_server(tmp_path, {"list_user_spaces", "no_such_tool"}, preview=False)
+    with pytest.raises(McpHttpError, match=r"status 3\)"):
+        await server.__aenter__()
+    assert server.info() is None  # nothing published: the harness never got a port
+    assert "not the offered set" in (server.scratch / "mcp-server.log").read_text()
+
+
+def _planted(tmp_path: Path) -> tuple[Path, Path]:
+    """A directory holding another `onedata_mcp`, whose import would leave a marker."""
+    planted = tmp_path / "planted"
+    (planted / "onedata_mcp").mkdir(parents=True)
+    marker = tmp_path / "planted-ran"
+    (planted / "onedata_mcp" / "__init__.py").write_text(
+        f"open({str(marker)!r}, 'w').write('ran')\n"
+    )
+    (planted / "onedata_mcp" / "main.py").write_text("")
+    return planted, marker
+
+
+def test_another_onedata_mcp_is_refused_before_any_of_its_code_runs(tmp_path) -> None:
+    planted, marker = _planted(tmp_path)
+    shim_run = [sys.executable, str(sut.SHIM), "--offline-rows", "--tools", "list_user_spaces"]
+    # (a) found ahead of the checkout's on the path (here PYTHONPATH, which `-I` also ignores)
+    out = subprocess.run(
+        [*shim_run, "--checkout", str(ROOT)],
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": str(planted)},
+        timeout=120,
+    )
+    assert out.returncode == 5 and "not from the checkout" in out.stderr
+    assert not marker.exists()
+    # (b) the checkout named is not where the importable server is
+    out = subprocess.run(
+        [*shim_run, "--checkout", str(planted)],
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        timeout=120,
+    )
+    assert out.returncode == 5 and not marker.exists()
+
+
+def test_the_offline_listing_runs_isolated_from_the_callers_environment(
+    tmp_path, monkeypatch
+) -> None:
+    planted, marker = _planted(tmp_path)
+    monkeypatch.setenv("PYTHONPATH", str(planted))
+    rows, sha = sut.offline_rows(ROOT, Path(sys.executable), A3_SET, preview=True)
+    assert sha == RECORDED_SURFACES[A3_SET][1] and not marker.exists()
+
+
+def test_the_server_dies_with_its_parent(tmp_path) -> None:
+    scratch = _scratch(tmp_path)
+    token = scratch / "token"
+    token.write_text("t" * 43)
+    token.chmod(0o600)
+    info = scratch / "info.json"
+    argv = [
+        sys.executable,
+        "-I",
+        str(sut.SHIM),
+        "--config",
+        str(_shim_config(tmp_path)),
+        "--checkout",
+        str(ROOT),
+        "--tools",
+        "list_user_spaces",
+        "--record",
+        str(scratch / "rec.jsonl"),
+        "--info",
+        str(info),
+        "--auth-token-file",
+        str(token),
+    ]
+    parent = tmp_path / "parent.py"
+    parent.write_text(
+        "import os, subprocess, sys, time\n"
+        f"argv = {argv!r} + ['--parent-pid', str(os.getpid())]\n"
+        f"p = subprocess.Popen(argv, cwd={str(scratch)!r}, stdout=subprocess.DEVNULL,"
+        " stderr=subprocess.DEVNULL)\n"
+        "print(p.pid, flush=True)\n"
+        f"while not os.path.exists({str(info)!r}): time.sleep(0.1)\n"
+        "os._exit(0)\n"
+    )
+    out = subprocess.run(
+        [sys.executable, str(parent)], capture_output=True, text=True, timeout=120, check=True
+    )
+    pid = int(out.stdout.strip())
+    deadline = time.monotonic() + 15
+    while _alive(pid) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    alive = _alive(pid)
+    if alive:
+        os.kill(pid, 9)
+    assert not alive, "the server outlived the process that started it"
+
+
+def _toml(table: dict, prefix: str = "") -> str:
+    """Enough TOML for the panel's config (strings, numbers, booleans, lists, tables)."""
+    scalars, tables = [], []
+    for key, value in table.items():
+        if isinstance(value, dict):
+            tables.append(_toml(value, f"{prefix}{key}."))
+        elif isinstance(value, bool):
+            scalars.append(f"{key} = {'true' if value else 'false'}")
+        else:
+            scalars.append(f"{key} = {json.dumps(value)}")
+    head = [f"[{prefix[:-1]}]"] if prefix and scalars else []
+    return "\n".join([*head, *scalars, *tables]) + "\n"
+
+
+@pytest.mark.asyncio
+async def test_the_harnesss_own_server_requires_the_token_too(secret_files, tmp_path) -> None:
+    raw = raw_config(secret_files)
+    for site in ("onezone", "local", "owner"):
+        raw["federation"][site]["host"] = NOWHERE
+    config = tmp_path / "k2val.toml"
+    config.write_text(_toml(raw))
+    server = McpHttpServer(config, frozenset({"list_user_spaces"}), _scratch(tmp_path))
+    async with server:
+        assert server.info()["port"] == server.port
+        async with httpx.AsyncClient(trust_env=False) as http:
+            bare = await http.post(server.url, json=INITIALIZE, headers=ACCEPT)
+        assert bare.status_code == 401 and server.refused() == 1
+        async with sut.RemoteApp(server.url, auth=server.auth_token) as app:
+            assert [t.name for t in await app.list_tools()] == ["list_user_spaces"]
+    assert _ended(server)
+    written = server.record_path.read_text() + (server.scratch / "mcp-server.log").read_text()
+    assert TOKEN_LOCAL not in written and server.auth_token not in written

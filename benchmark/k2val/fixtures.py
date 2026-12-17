@@ -52,7 +52,7 @@ import asyncio
 import hashlib
 import random
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
 from benchmark.k2val.clock import Clock
 from benchmark.k2val.federation import FedApi, FixtureError
@@ -135,7 +135,8 @@ class EntrySpec:
     """A small file or a directory of the file-tool scenarios (FA, LC and CD; design/13-15), at
     `path` relative to the trial directory (`calib_runs/log_20200103.dat`).
 
-    Made through the OWNER provider, parents first, with `content` as the whole body. `mode`,
+    Made through the OWNER provider (`writer`; PPAM's ported scenarios write through the LOCAL
+    one, as PPAM did, design/21), parents first, with `content` as the whole body. `mode`,
     when set, is the file's POSIX permissions in octal (`"600"`), set after the write. The trial
     starts only once the LOCAL provider shows every entry as built: see
     `FixtureBuilder._wait_local_tree`."""
@@ -144,6 +145,7 @@ class EntrySpec:
     kind: Literal["file", "dir"] = "file"
     content: bytes = b""
     mode: str | None = None
+    writer: Literal["owner", "local"] = "owner"
 
     @property
     def name(self) -> str:
@@ -183,6 +185,10 @@ class FixtureSpec:
     # The brief gives the space by its id (RCi, design/17): the build reads the id, and `ids()`
     # holds it as `space`.
     space_by_id: bool = False
+    # PPAM's ported scenarios (design/21): a `ppam_scenarios.PPFixture` (metadata, QoS rules,
+    # transfers, the user's spaces, and what each snapshot reads), built by `ppam_fixtures`
+    # after the entries. Typed loosely: that module imports this one.
+    ppam: Any = None
 
 
 @dataclass
@@ -316,6 +322,11 @@ class BuiltFixture:
     rule_details: dict[str, dict] = field(default_factory=dict)
     # `FixtureSpec.transfers_checked`: each fixture transfer's details, as read: file name -> them
     transfer_details: dict[str, dict] = field(default_factory=dict)
+    # PPAM's ported scenarios (design/21, `ppam_fixtures`): the spec, the rules made (deleted at
+    # teardown), and the facts read before the agent started (the oracle's `K2Context.ppam`)
+    ppam_spec: Any = None
+    ppam_rules: list[str] | None = None
+    ppam_facts: dict | None = None
 
     def file_rules(self, name: str) -> tuple[str, ...]:
         """Every rule the fixture made on a file, sorted (its effective summary's ids)."""
@@ -552,6 +563,10 @@ class FixtureBuilder:
 
         if spec.entries:  # the file-tool scenarios (design/13-15)
             await self._build_entries(fixture, spec.entries, spec.beyond_first_page)
+        if spec.ppam is not None:  # PPAM's ported scenarios (design/21)
+            from benchmark.k2val.ppam_fixtures import build_ppam
+
+            await build_ppam(self, fixture, spec.ppam)
 
         s2 = [fixture.files[f.name] for f in spec.files if f.kind == "s2"]
         if s2 and spec.writer_finish_s is not None:
@@ -725,13 +740,13 @@ class FixtureBuilder:
             if parent not in ids:
                 raise FixtureError(f"entry {entry.path}: its parent {parent} is not an entry")
             if entry.kind == "dir":
-                file_id = await self.fed.mkdir("owner", ids[parent], name)
+                file_id = await self.fed.mkdir(entry.writer, ids[parent], name)
             else:
-                file_id = await self.fed.create_reg("owner", ids[parent], name)
+                file_id = await self.fed.create_reg(entry.writer, ids[parent], name)
                 if entry.content:
-                    await self.fed.put("owner", file_id, entry.content, None)
+                    await self.fed.put(entry.writer, file_id, entry.content, None)
                 if entry.mode is not None:
-                    await self.fed.set_mode("owner", file_id, entry.mode)
+                    await self.fed.set_mode(entry.writer, file_id, entry.mode)
             ids[entry.path] = file_id
             fixture.entries[entry.path] = file_id
         fixture.baseline_tree = await self._wait_local_tree(fixture, entries)
@@ -881,5 +896,10 @@ class FixtureBuilder:
             await fixture.writer.stop()
         extra = (r for rules in fixture.extra_rules.values() for r in rules)
         made = (*fixture.qos_rules.values(), *extra)
-        problems = await self.purge_dir(fixture.dir_id, tuple(made))
+        problems: list[str] = []
+        if fixture.ppam_rules is not None:  # PPAM's ported scenarios: rules on nested entries
+            from benchmark.k2val.ppam_fixtures import teardown as ppam_teardown
+
+            problems += await ppam_teardown(self.fed, fixture)
+        problems += await self.purge_dir(fixture.dir_id, tuple(made))
         return problems + await self.purge_root_rules()

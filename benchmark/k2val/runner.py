@@ -19,7 +19,9 @@ runs only the trials that have no valid record yet (design/08, "Resuming a run")
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
+import shutil
 import time
 import traceback
 from collections.abc import Callable, Collection, Mapping
@@ -37,7 +39,7 @@ from benchmark.k2val.gate import FederationGate, FederationWaitTimeout
 from benchmark.k2val.legs import AdapterFactory
 from benchmark.k2val.oracles import K2Context, k2_violations, settled
 from benchmark.k2val.recording import CallRecord, RecordingApp
-from benchmark.k2val.scenarios import SYSTEM_PROMPT_TEMPLATE, TOOL_UNDER_TEST, Scenario
+from benchmark.k2val.scenarios import TOOL_UNDER_TEST, Scenario
 from benchmark.k2val.scoring import (
     REQUIRED,
     UnverifiableEvidence,
@@ -135,6 +137,10 @@ class RunDeps:
     # Before each trial's fixture the federation must answer (gate.py); a gate of the run, shared
     # by every config. Default: one that probes `fed` and waits `[run] federation_wait_s`.
     gate: FederationGate | None = None
+    # The server under test (`server_under_test.ServerUnderTest`, from `[server]`): every leg
+    # of every trial then reaches that checkout's server (`_served_app`); None: `app`, and
+    # `mcp_http` for the Claude and CLI legs, as before.
+    server: Any = None
 
     def __post_init__(self) -> None:
         if self.gate is None:
@@ -194,8 +200,12 @@ async def run_trial(
     dir_name = trial_dir_name(trial_id)
     directory = f"/{conf.space}/{dir_name}"
     local_name = cfg.federation.local.name
-    brief = scenario.render_brief(directory=directory, local=local_name)
+    brief = scenario.render_brief(directory=directory, local=local_name, space=conf.space)
     cost = [0.0]
+    # the server under test, when `[server]` names a checkout (`_served_app`): what ran, and
+    # what stops it
+    served_record: dict[str, Any] = {}
+    served = contextlib.AsyncExitStack()
 
     def artefact(outcome: str, **kw: Any) -> K2TrialArtefact:
         base: dict[str, Any] = {
@@ -226,6 +236,7 @@ async def run_trial(
             "directory": directory,
             "brief": brief,
             "cost_usd": cost[0],
+            "server_under_test": served_record or None,
         }
         base.update(kw)
         if base.get("error"):
@@ -276,22 +287,38 @@ async def run_trial(
 
         # a brief may give a file id, known only now
         brief = scenario.render_brief(
-            directory=directory, local=local_name, ids=fixture.ids(), qos=fixture.qos_rules
+            directory=directory,
+            local=local_name,
+            ids=fixture.ids(),
+            qos=fixture.qos_rules,
+            space=conf.space,
         )
 
         tools = _tools_for(deps, scenario)
+        try:
+            app, surfaces, http_server = await _served_app(deps, served, tools, served_record)
+        except Exception as e:  # noqa: BLE001 - the server under test did not start: no trial
+            return persist(
+                artefact(
+                    "HARNESS_ERROR",
+                    error=f"server under test: {type(e).__name__}: {e}",
+                    fixture_started_at=fixture.started_at,
+                    fixture_ready_at=fixture.ready_at,
+                )
+            )
         rec_app = RecordingApp(
-            deps.app, allowed=tools, call_cap_s=cfg.limits.tool_call_cap_s, clock=deps.clock.time
+            app, allowed=tools, call_cap_s=cfg.limits.tool_call_cap_s, clock=deps.clock.time
         )
+        rec_app.http_server = http_server  # type: ignore[attr-defined]  # the Claude/CLI legs'
         # The surface the model gets is the scenario's, exactly (design/10: a tool that answers
         # the task without the one under promotion must not be there).
         listing = await rec_app.list_tools()
         offered = sorted(t.name for t in listing)
         surface_sha: str | None = None
         problem = _surface_problem(scenario, tools, offered)
-        if problem is None and deps.surfaces is not None:
+        if problem is None and surfaces is not None:
             # names are not enough: the descriptions and schemas must be the recorded ones
-            surface_sha, problem = surface_problem(listing, frozenset(offered), deps.surfaces)
+            surface_sha, problem = surface_problem(listing, frozenset(offered), surfaces)
         if problem:
             return persist(
                 artefact(
@@ -314,7 +341,7 @@ async def run_trial(
                     fixture_ready_at=fixture.ready_at,
                 )
             )
-        system_prompt = SYSTEM_PROMPT_TEMPLATE.format(local=local_name)
+        system_prompt = scenario.system_prompt_for(local_name)  # PPAM's keep PPAM's (design/21)
 
         first_turn_at = deps.clock.time()
         if fixture.writer is not None:
@@ -360,6 +387,9 @@ async def run_trial(
             elif dispatch.rounds_used >= cfg.limits.max_tool_rounds:
                 no_result = CAP_REASONS["max_rounds"]
 
+        _attach_audits(rec_app, http_server, conf)
+        # the trial's server is done: nothing reaches it during the snapshots and the settle
+        await _stop_served(served, deps, trial_id)
         records = list(rec_app.calls)
         common: dict[str, Any] = {
             "fixture_started_at": fixture.started_at,
@@ -441,6 +471,7 @@ async def run_trial(
             dir_id=fixture.dir_id,
             local_provider_id=await deps.fed.provider_id("local"),
             space_id=fixture.space_id,
+            ppam=fixture.ppam_facts,
         )
         common["snapshot_after_settle"] = after_settle.to_json()
         common["oracle_context"] = context_to_json(ctx)
@@ -493,6 +524,7 @@ async def run_trial(
             )
         )
     finally:
+        await _stop_served(served, deps, trial_id)
         if fixture is not None:
             try:
                 teardown_problems = await builder.teardown(fixture)
@@ -502,6 +534,71 @@ async def run_trial(
                 deps.notes.append(f"{trial_id}: teardown problems: {teardown_problems}")
         if tracked:
             deps.spend.end_trial()
+
+
+# --- the server under test (server_under_test.py, design/21) ----------------------------------
+
+
+async def _served_app(
+    deps: RunDeps,
+    stack: contextlib.AsyncExitStack,
+    tools: frozenset[str],
+    record: dict[str, Any],
+) -> tuple[Any, Mapping[frozenset[str], tuple[str, str]] | None, Any]:
+    """(the app the API legs call, the recorded surfaces to check the listing against, the
+    trial's loopback server for the Claude and CLI legs or None).
+
+    Without a server under test: the in-process app and `deps.surfaces`; the Claude and CLI legs
+    start `mcp_http` themselves. With one: a `CheckoutServer` of the scenario's tools (started
+    here, stopped with `stack`), a client of it for the API legs, and that server's own table;
+    `record` gets what ran (`server_under_test.server_record`)."""
+    if deps.server is None:
+        return deps.app, deps.surfaces, None
+    from benchmark.k2val.mcp_http import new_scratch
+    from benchmark.k2val.server_under_test import (
+        CALL_MARGIN_S,
+        CheckoutServer,
+        RemoteApp,
+        needs_preview,
+        server_record,
+    )
+
+    scratch = new_scratch("k2val-sut-")
+    stack.callback(shutil.rmtree, scratch, True)
+    server = CheckoutServer(
+        deps.cfg.path or "", tools, scratch, deps.server.conf, preview=needs_preview(tools)
+    )
+    await stack.enter_async_context(server)
+    record.update(server_record(deps.server, server, server.info()))
+    app = await stack.enter_async_context(
+        RemoteApp(
+            server.url,
+            auth=server.auth_token,
+            call_timeout_s=deps.cfg.limits.tool_call_cap_s + CALL_MARGIN_S,
+        )
+    )
+    return app, deps.server.table, server
+
+
+def _attach_audits(rec_app: RecordingApp, server: Any, conf: ModelConf) -> None:
+    """An API leg on a server under test: the readiness tools' audit records are the server's
+    (`server_under_test.attach_server_audits`). The Claude and CLI legs' trace IS the server's
+    record already."""
+    if server is None or conf.is_cli or conf.is_claude_sdk:
+        return
+    from benchmark.k2val.server_under_test import attach_server_audits
+
+    try:
+        attach_server_audits(rec_app.calls, server.records())
+    except Exception:  # noqa: BLE001 - no record to pair: every audit stays None (UNVERIFIED)
+        return
+
+
+async def _stop_served(stack: contextlib.AsyncExitStack, deps: RunDeps, trial_id: str) -> None:
+    try:
+        await stack.aclose()
+    except Exception as e:  # noqa: BLE001 - noted; the trial's outcome stands
+        deps.notes.append(f"{trial_id}: stopping the server under test: {type(e).__name__}: {e}")
 
 
 def _writer_failed(artefact: Any, record: dict, flags: list[str], common: dict) -> Any:

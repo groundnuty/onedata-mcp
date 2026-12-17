@@ -10,7 +10,8 @@
 #   - an empty work dir, at /work (the --workdir, bind-mounted);
 #   - a fresh home, /home/agent, holding nothing but this CLI's login files, copied per run
 #     from $HOME/.codex or $HOME/.gemini of the invoking user, plus any --home-file the caller
-#     writes (the harness: agy's MCP config, which holds only the URL below);
+#     writes (the harness: agy's MCP config or codex's config.toml, holding only the URL below
+#     and that trial's bearer token for it, which dies with the trial's server);
 #   - with --mcp-upstream, the MCP server's URL: http://127.0.0.1:<P>/mcp inside the jail.
 # and otherwise a read-only /usr (with /usr/local hidden), generated /etc files, a private /tmp,
 # /proc of its own PID namespace, and a staged copy of the CLI's binaries at /opt/cli.

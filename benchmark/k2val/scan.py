@@ -192,7 +192,12 @@ def prompt_sources(cfg: K2valConfig, conf: ModelConf) -> str:
     sample_dir = f"/{conf.space}/logs-sample"
     local = cfg.federation.local.name
     parts = [SYSTEM_PROMPT_TEMPLATE.format(local=local)]
-    parts += [s.render_brief(directory=sample_dir, local=local) for s in SCENARIOS.values()]
+    # a scenario's own system prompt (PPAM's, design/21)
+    parts += sorted({s.system_prompt for s in SCENARIOS.values() if s.system_prompt})
+    parts += [
+        s.render_brief(directory=sample_dir, local=local, space=conf.space)
+        for s in SCENARIOS.values()
+    ]
     return "\n".join(parts)
 
 
@@ -223,15 +228,20 @@ async def collect_sources(
 
 
 class FastMcpHttpCaller:
-    """The scan's client: the same loopback HTTP server a CLI would be given."""
+    """The scan's client: the same loopback HTTP server a CLI would be given, and its token
+    (`McpHttpServer.auth_token`; None for a server that asks for none, as in the unit tests)."""
 
-    def __init__(self, url: str) -> None:
+    def __init__(self, url: str, auth: str | None = None) -> None:
         self.url = url
+        self.auth = auth
 
-    async def list_definitions(self) -> str:
+    def _client(self):
         from fastmcp import Client
 
-        async with Client(self.url) as client:
+        return Client(self.url, auth=self.auth) if self.auth else Client(self.url)
+
+    async def list_definitions(self) -> str:
+        async with self._client() as client:
             tools = await client.list_tools()
         return json.dumps(
             [
@@ -242,9 +252,7 @@ class FastMcpHttpCaller:
         )
 
     async def call(self, name: str, arguments: dict[str, Any]) -> str:
-        from fastmcp import Client
-
-        async with Client(self.url) as client:
+        async with self._client() as client:
             result = await client.call_tool(name, arguments, raise_on_error=False)
         return "".join(getattr(c, "text", "") for c in result.content)
 
@@ -270,7 +278,7 @@ async def _scan_one(cfg: K2valConfig, conf: ModelConf, fed, tokens, patterns, ro
             sources = await collect_sources(
                 cfg,
                 conf,
-                FastMcpHttpCaller(server.url),
+                FastMcpHttpCaller(server.url, server.auth_token),
                 fixture_dir=fixture.dir_path,
                 sample_file=sample.path,
                 ids=[owner_id, local_id, cfg.federation.owner.name, cfg.federation.local.name],

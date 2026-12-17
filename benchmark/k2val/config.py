@@ -218,6 +218,44 @@ class ScanConf:
 
 
 @dataclass(frozen=True)
+class ServerConf:
+    """`[server]`: the MCP server under test, from a GIVEN CHECKOUT run by its own Python
+    (`server_under_test.py`, design/21). Unset (the default): the harness's own code, in
+    process and over `mcp_http`, as before."""
+
+    checkout: str
+    python: str = ""  # default: <checkout>/.venv/bin/python
+    # serve a checkout other than the harness's own although it has changes against its commit
+    # (`server_under_test.ServerUnderTest.resolve` refuses it otherwise)
+    allow_dirty: bool = False
+
+    @property
+    def checkout_path(self) -> Path:
+        return Path(self.checkout).expanduser().resolve()
+
+    @property
+    def python_path(self) -> Path:
+        if self.python:
+            return Path(self.python).expanduser().absolute()
+        return self.checkout_path / ".venv" / "bin" / "python"
+
+
+def server_conf(raw: dict[str, Any]) -> ServerConf | None:
+    """`[server]` as a ServerConf, or None when it names no checkout."""
+    checkout, python = raw.get("checkout", ""), raw.get("python", "")
+    allow_dirty = raw.get("allow_dirty", False)
+    if not isinstance(checkout, str) or not isinstance(python, str):
+        raise ConfigError("server.checkout and server.python must be strings")
+    if not isinstance(allow_dirty, bool):
+        raise ConfigError("server.allow_dirty must be true or false")
+    if not checkout:
+        if python or allow_dirty:
+            raise ConfigError("server.python and server.allow_dirty need server.checkout")
+        return None
+    return ServerConf(checkout, python, allow_dirty)
+
+
+@dataclass(frozen=True)
 class JudgeSection:
     """`[judge]`: the second reader of every answer (judge.py), on the subscription."""
 
@@ -242,6 +280,8 @@ class K2valConfig:
     artefact_root: Path = Path("artefacts/k2val")
     research_dir: Path = Path("research")
     path: Path | None = None
+    # the server under test (`[server]`, or `--server-checkout`); None: the harness's own code
+    server: ServerConf | None = None
 
 
 def _table(raw: dict[str, Any], key: str) -> dict[str, Any]:
@@ -409,6 +449,7 @@ def parse_config(raw: dict[str, Any], *, path: Path | None = None) -> K2valConfi
     tools = _table(raw, "tools")
     judge = _judge_section(_table(raw, "judge"))
     return K2valConfig(
+        server=server_conf(_table(raw, "server")),
         judge=judge,
         federation=federation,
         models=models,

@@ -65,10 +65,16 @@ class Scenario:
     # Tools that must never be offered with this scenario (a harness error if they are): a tool
     # that would answer it without the one under promotion.
     excluded_tools: tuple[str, ...] = ()
+    # The system prompt, when not the panel's (`SYSTEM_PROMPT_TEMPLATE`): PPAM's ported
+    # scenarios keep PPAM's (design/21).
+    system_prompt: str | None = None
 
     def __post_init__(self) -> None:
         if self.restraint and self.settle != "quiet":
             raise ValueError(f"{self.id}: a restraint scenario waits out its window (quiet)")
+
+    def system_prompt_for(self, local: str) -> str:
+        return self.system_prompt or SYSTEM_PROMPT_TEMPLATE.format(local=local)
 
     def render_brief(
         self,
@@ -77,9 +83,12 @@ class Scenario:
         local: str,
         ids: Mapping[str, str] | None = None,
         qos: Mapping[str, str] | None = None,
+        space: str = "",
     ) -> str:
-        """`{dir}`, `{dirname}` (its last segment), `{local}`, and `{files}`: the fixture's file
-        names, for a brief that must name what the offered tools cannot list. `{ids[<path>]}`:
+        """`{dir}`, `{dirname}` (its last segment), `{local}`, `{space}` (the trial's space by
+        name, PPAM's briefs; default: the directory's first segment), and `{files}`: the
+        fixture's file names, for a brief that must name what the offered tools cannot list.
+        `{ids[<path>]}`:
         the file id of a fixture entry or log file, `{ids[.]}` the trial directory's,
         `{ids[space]}` the space's (when the fixture reads it); `{qos[<file>]}`: the id of the
         rule the fixture made on a file (all known only once it is built; before that, a
@@ -94,6 +103,7 @@ class Scenario:
             files=files,
             ids=known,
             qos=rules,
+            space=space or directory.strip("/").split("/", 1)[0],
         )
 
 
@@ -335,6 +345,31 @@ for _r in READINESS_SCENARIOS.values():
         excluded_tools=_r.excluded_tools,
     )
 
+# --- PPAM's 18 scenarios (PP-D1 .. PP-P6; design/21) -------------------------------------------
+# Built from benchmark/scenarios.py in ppam_scenarios.py (a leaf module): PPAM's briefs, files and
+# per-scenario tool sets, and PPAM's system prompt. No restraint check (PPAM had none); P3's
+# federation axis is read again after PPAM's 60 s, the others' once, at the answer. Registered
+# before the ST* scenarios, which the smoke registry expects last.
+from benchmark.k2val.ppam_scenarios import PP_IDS, PP_SCENARIOS  # noqa: E402
+from benchmark.k2val.ppam_scenarios import SYSTEM_PROMPT as PP_SYSTEM_PROMPT  # noqa: E402
+
+SCENARIOS.update(
+    {
+        s.id: Scenario(
+            s.id,
+            s.title,
+            "K1",
+            s.brief,
+            s.fixture_spec(),
+            settle=s.settle,
+            tools=s.tools,
+            settle_s=s.settle_s,
+            system_prompt=PP_SYSTEM_PROMPT,
+        )
+        for s in PP_SCENARIOS.values()
+    }
+)
+
 # --- the stable tools' smoke scenarios (ST*; design/16) ---------------------------------------
 # PPAM's scenarios ported to the panel, in stable_scenarios.py (a leaf module: no import cycle).
 from benchmark.k2val.stable_scenarios import ST_SCENARIOS  # noqa: E402
@@ -375,11 +410,15 @@ TOOL_UNDER_TEST: dict[str, str] = {
 
 
 def parse_scenarios(text: str) -> list[str]:
-    """`V1..V7`, `V2,V5`, `V1..V3,V7` -> ordered, unique scenario ids."""
+    """`V1..V7`, `V2,V5`, `V1..V3,V7` -> ordered, unique scenario ids. `PPAM`: the 18 PP-*
+    scenarios (design/21), in PPAM's order."""
     out: list[str] = []
     for part in (p.strip() for p in text.split(",") if p.strip()):
         m = re.fullmatch(r"V(\d+)\.\.V(\d+)", part)
-        ids = [f"V{i}" for i in range(int(m[1]), int(m[2]) + 1)] if m else [part]
+        if part == "PPAM":
+            ids = list(PP_IDS)
+        else:
+            ids = [f"V{i}" for i in range(int(m[1]), int(m[2]) + 1)] if m else [part]
         for sid in ids:
             if sid not in SCENARIOS:
                 raise ValueError(f"unknown scenario {sid!r}; known: {sorted(SCENARIOS)}")

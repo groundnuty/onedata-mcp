@@ -17,10 +17,13 @@ import pytest
 from benchmark.k2val import cli_agents
 from benchmark.k2val.cli_agents import (
     AGY_MCP_CONFIG,
+    CODEX_CONFIG,
+    CODEX_CONFIG_FILE,
     CliAdapter,
     agy_argv,
     agy_mcp_config,
     codex_argv,
+    codex_config,
     leg_enabled,
     parse_agy_events,
     parse_codex_events,
@@ -30,6 +33,8 @@ from benchmark.k2val.jail import REPO_ROOT, JailError, jail_available, jail_cmd
 from benchmark.k2val.recording import CallRecord, RecordingApp
 from benchmark.k2val.scan import build_record, fingerprint, scan_texts, write_scan_record
 from test.unit.k2val.conftest import TOKEN_LOCAL, TOKEN_OWNER, raw_config
+
+SERVER_TOKEN = "t0k" * 15
 
 KNOWN = frozenset({"check_readiness", "ensure_readiness", "get_file_distribution"})
 
@@ -379,11 +384,54 @@ def test_agy_command_line_and_its_mcp_config(cfg) -> None:
         "--print=-the prompt starting with a dash",  # one argv word: never read as a flag
     ]
     assert "--sandbox" not in argv and "--settings" not in argv
-    # the file `agy mcp add` writes, which the jail copies into the fresh home
-    assert agy_mcp_config("http://127.0.0.1:41999/mcp") == {
-        "mcpServers": {"onedata": {"disabled": False, "serverUrl": "http://127.0.0.1:41999/mcp"}}
+    # the file `agy mcp add` writes, which the jail copies into the fresh home, with the header
+    # carrying the trial's token (agy's `McpServerSpec.headers`)
+    bearer = {"Authorization": "Bearer abc"}
+    assert agy_mcp_config("http://127.0.0.1:41999/mcp", bearer) == {
+        "mcpServers": {
+            "onedata": {
+                "disabled": False,
+                "serverUrl": "http://127.0.0.1:41999/mcp",
+                "headers": {"Authorization": "Bearer abc"},
+            }
+        }
     }
     assert AGY_MCP_CONFIG == ".gemini/config/mcp_config.json"
+
+
+def test_codex_gets_the_token_in_its_homes_config_toml() -> None:
+    import tomllib
+
+    text = codex_config("http://127.0.0.1:41999/mcp", {"Authorization": "Bearer abc-_1"})
+    assert tomllib.loads(text) == {
+        "mcp_servers": {
+            "onedata": {
+                "url": "http://127.0.0.1:41999/mcp",
+                "http_headers": {"Authorization": "Bearer abc-_1"},
+            }
+        }
+    }
+    assert CODEX_CONFIG == ".codex/config.toml"
+    with pytest.raises(ValueError):
+        codex_config('http://x/"injected', {})
+
+
+@pytest.mark.asyncio
+async def test_a_request_refused_for_want_of_the_token_is_an_adapter_error(fakes, tmp_path) -> None:
+    cfg, conf, cli_log, jail_log = fakes
+    FakeServer.refused_rows = [{"method": "POST", "path": "/mcp", "had_header": True}] * 3
+
+    out = await CliAdapter(cfg, conf, tmp_path / "run").dispatch(
+        system_prompt="s",
+        user_prompt="u",
+        mcp_app=RecordingApp(object(), allowed=KNOWN),
+        allowed_tools=KNOWN,
+    )
+
+    assert out.finish_reason == "adapter_error"
+    assert "refused 3 request(s) to /mcp without the trial's bearer token" in out.error
+    assert "sent a wrong token" in out.error
+    assert len(out.raw_trace["refused_without_token"]) == 3
 
 
 # --- the parsers -----------------------------------------------------------------------------
@@ -601,11 +649,17 @@ class FakeServer:
 
     instances: list[FakeServer] = []
 
+    refused_rows: list[dict] = []
+
     def __init__(self, config_path, tools, scratch) -> None:
         self.tools = tools
         self.scratch = scratch
         self.url = "http://127.0.0.1:41999/mcp"
+        self.auth_token = SERVER_TOKEN
         FakeServer.instances.append(self)
+
+    def refused_requests(self) -> list[dict]:
+        return list(FakeServer.refused_rows)
 
     async def __aenter__(self):
         return self
@@ -627,6 +681,7 @@ def fakes(tmp_path, monkeypatch, cfg):
     monkeypatch.setenv("K2VAL_JAIL_TMPDIR", str(tmp_path))
     monkeypatch.setenv("K2VAL_JAIL_SHMDIR", str(tmp_path))
     FakeServer.instances.clear()
+    FakeServer.refused_rows = []
     conf = replace(cfg.models["gpt-luna-low"], binary=str(cli))
     jailed = replace(cfg, jail=JailConf(wrapper=str(jail)), models={**cfg.models, conf.name: conf})
     return jailed, conf, cli_log, jail_log
@@ -658,7 +713,12 @@ async def test_a_codex_trial_runs_in_the_jail_with_an_empty_workdir_and_a_url_on
         "--cli": "codex",
         "--workdir": str(scratch / "work"),
         "--mcp-upstream": "127.0.0.1:41999",
+        "--home-file": f"{CODEX_CONFIG}={scratch / CODEX_CONFIG_FILE}",
     }
+    # the trial's token reaches codex in a file of its fresh home, never on its command line
+    assert jail_row["home_files"][CODEX_CONFIG] == codex_config(
+        "http://127.0.0.1:41999/mcp", {"Authorization": f"Bearer {SERVER_TOKEN}"}
+    )
     # the jail script's own env: tools, $HOME for the logins, and the staging root (the
     # trial's scratch, so removing it removes the staging even after a SIGKILL)
     assert set(jail_row["env"]) == {
@@ -677,7 +737,7 @@ async def test_a_codex_trial_runs_in_the_jail_with_an_empty_workdir_and_a_url_on
     assert run["ls"] == [] and run["cwd"].endswith("/work")
     flat = " ".join(run["argv"])
     assert 'mcp_servers.onedata.url="http://127.0.0.1:41999/mcp"' in flat
-    assert TOKEN_LOCAL not in flat and TOKEN_OWNER not in flat
+    assert TOKEN_LOCAL not in flat and TOKEN_OWNER not in flat and SERVER_TOKEN not in flat
     assert "You are an assistant.\n\nAre the files complete?" in run["argv"][-1]
     # the MCP half of the trace is the server's record; the built-in tools are reported too
     assert [(c.tool, c.source) for c in app.calls] == [
@@ -733,8 +793,9 @@ async def test_an_agy_trial_gets_its_mcp_server_through_the_fresh_home(fakes, tm
     (jail_row,) = log_rows(jail_log)
     assert jail_row["opts"][:2] == ["--cli", "agy"]
     assert json.loads(jail_row["home_files"][AGY_MCP_CONFIG]) == agy_mcp_config(
-        "http://127.0.0.1:41999/mcp"
+        "http://127.0.0.1:41999/mcp", {"Authorization": f"Bearer {SERVER_TOKEN}"}
     )
+    assert SERVER_TOKEN not in " ".join(log_rows(cli_log)[0]["argv"])
     (run,) = log_rows(cli_log)
     assert run["ls"] == []  # the MCP config is in the home, not in /work
     assert "--dangerously-skip-permissions" in run["argv"] and "--sandbox" not in run["argv"]

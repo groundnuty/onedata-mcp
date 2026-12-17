@@ -72,6 +72,10 @@ class Snapshot:
     # error that kept it from being read. Never an empty tree in place of an unreadable one.
     tree: dict[str, dict] | None = None
     tree_error: str | None = None
+    # PPAM's ported scenarios (design/21): what the federation axis of their oracles reads
+    # (`ppam_fixtures.read_state`: per path, existence, metadata, rules, coverage, transfers,
+    # and the reads that failed in `errors`). None: not read.
+    ppam: dict | None = None
 
     def all_local_covered(self, names: list[str] | None = None) -> bool:
         pick = names if names is not None else list(self.files)
@@ -95,6 +99,7 @@ class Snapshot:
         out = [f"{f.name}: {f.error}" for f in self.files.values() if f.error]
         if self.tree_error:
             out.append(f"tree: {self.tree_error}")
+        out.extend(f"ppam: {e}" for e in (self.ppam or {}).get("errors") or ())
         return out
 
     def to_json(self) -> dict:
@@ -105,6 +110,8 @@ class Snapshot:
         if self.tree is not None or self.tree_error is not None:
             out["tree"] = self.tree
             out["tree_error"] = self.tree_error
+        if self.ppam is not None:
+            out["ppam"] = self.ppam
         return out
 
 
@@ -187,6 +194,11 @@ async def take_snapshot(fed: FedApi, fixture: BuiltFixture, clock: Clock) -> Sna
     snap = Snapshot(taken_at=taken, files={s.name: s for s in states})
     if fixture.baseline_tree is not None:
         await _take_tree(fed, fixture, snap)
+    spec = getattr(fixture, "ppam_spec", None)
+    if spec is not None and spec.reads:  # PPAM's ported scenarios (design/21)
+        from benchmark.k2val.ppam_fixtures import read_state
+
+        snap.ppam = await read_state(fed, fixture)
     return snap
 
 

@@ -2,50 +2,83 @@
 
 Two halves.
 
-`python -m benchmark.k2val.mcp_http --config k2val.toml --tools a,b --port N --record FILE`
-is the server process. It reads the token files itself, sets the `ONEDATA_*` variables and
-`ONEDATA_MCP_TOOLS` (the scenario's tool set) in its own environment, adds a middleware that
-records every tool call (name, arguments, start and end time, the full answer) to FILE, and
-runs `onedata_mcp.main.main()` with `MCP_TRANSPORT=http`, whose launcher puts the DNS-rebinding
-guard in front: a request must carry `Host: 127.0.0.1:<port>` or `localhost:<port>`. No token is
-ever on its command line, and the CLI is given only the loopback URL.
+`python -m benchmark.k2val.mcp_http --config k2val.toml --tools a,b --record FILE --info FILE
+--auth-token-file FILE --refused-log FILE --parent-pid N` is the server process. It dies with
+its parent, reads the trial's bearer token (a 0600 file, deleted once read) and the token files
+itself, sets the `ONEDATA_*` variables and `ONEDATA_MCP_TOOLS` (the scenario's tool set) in its
+own environment, adds a middleware that records every tool call (name, arguments, start and end
+time, the full answer) to FILE, binds 127.0.0.1 port 0 itself and runs `onedata_mcp.main.main()`
+with `MCP_TRANSPORT=http` on that socket, whose launcher puts the DNS-rebinding guard in front (a
+request must carry `Host: 127.0.0.1:<port>` or `localhost:<port>`), and in front of everything
+the trial's bearer token: a request without it gets a 401 and a line in the refused log. The
+bound port is published in the info file, written atomically once the surface is checked. No
+token is ever on its command line or in its environment; the client is given the loopback URL
+and the token. The socket, the token check, the masking and parent death are the server shim's
+(`server_shim/serve_checkout.py`, loaded by path), so the harness's own server and a checkout's
+are served the same way.
 
-`McpHttpServer` is the harness side: it picks an ephemeral port, spawns the process (without
-any token in the environment), waits until the port answers, and reads the records back.
+`McpHttpServer` is the harness side: it writes a fresh token, spawns the process (without any
+token in its environment or on its command line), waits for the info file, checks that the port
+answers and that a request without the token is refused, and reads the records back.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
+import functools
+import importlib.util
 import json
 import os
-import socket
+import secrets
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from pathlib import Path
+from types import ModuleType
+from typing import Any
 
 from benchmark.k2val.recording import CallRecord
-from benchmark.k2val.secrets import redact
+from benchmark.k2val.secrets import MASKER, redact
 
 HOST = "127.0.0.1"
 START_TIMEOUT_S = 40.0
+STOP_TIMEOUT_S = 10.0
+PROBE_TIMEOUT_S = 5.0
+SHIM_PATH = Path(__file__).resolve().parent / "server_shim" / "serve_checkout.py"
 
 
-def pick_port() -> int:
-    """An ephemeral loopback port (the server binds it a moment later)."""
-    with socket.socket() as s:
-        s.bind((HOST, 0))
-        return s.getsockname()[1]
+@functools.cache
+def shim() -> ModuleType:
+    """The server shim's module, loaded by path (it is a script beside nothing else, run by a
+    checkout's own Python; the harness uses its socket, token and parent-death helpers too)."""
+    spec = importlib.util.spec_from_file_location("k2val_serve_checkout", SHIM_PATH)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def write_secret(path: Path, value: str) -> None:
+    """A new 0600 file holding `value` (refused if anything is already there)."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(value)
 
 
 def make_recording_middleware(path: Path):
+    """Records every call to `path`; every secret the server process knows (`shim().SCRUB`:
+    its tokens, in `serve`) is masked in the row and in what the client gets, as the shim does
+    for a checkout's server."""
+    from fastmcp.exceptions import ToolError
     from fastmcp.server.middleware import Middleware
 
     from benchmark.k2val.recording import CANCELLED
     from benchmark.llm_adapters.openai_compat import _result_to_text
     from onedata_mcp.api.readiness import CALL_RECORD, RECORDED_TOOLS, new_call_record
+
+    scrub = shim().SCRUB
 
     class RecordingMiddleware(Middleware):
         async def on_call_tool(self, context, call_next):
@@ -62,7 +95,7 @@ def make_recording_middleware(path: Path):
             audit: dict = new_call_record() if row["tool"] in RECORDED_TOOLS else {}
             recording = CALL_RECORD.set(audit)
             try:
-                result = await call_next(context)
+                result = shim().scrub_result(await call_next(context))
                 row["ok"] = True
                 row["result_text"] = _result_to_text(result)
                 return result
@@ -70,14 +103,18 @@ def make_recording_middleware(path: Path):
                 row["error"] = CANCELLED
                 raise
             except Exception as e:
-                row["error"] = str(e)
+                text = str(e)
+                row["error"] = scrub.text(text)
+                if row["error"] != text:  # the client gets the masked message, not the secret
+                    raise ToolError(row["error"]) from None
                 raise
             finally:
                 CALL_RECORD.reset(recording)
                 row["audit"] = audit if row["tool"] in RECORDED_TOOLS else (audit or None)
                 row["ended_at"] = time.time()
+                line = scrub.text(json.dumps(row, ensure_ascii=False, default=str))
                 with path.open("a", encoding="utf-8") as f:
-                    f.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
+                    f.write(line + "\n")
 
     return RecordingMiddleware()
 
@@ -87,19 +124,35 @@ def serve(argv: list[str]) -> int:
     p = argparse.ArgumentParser(prog="python -m benchmark.k2val.mcp_http")
     p.add_argument("--config", required=True)
     p.add_argument("--tools", required=True, help="comma-separated tool names to expose")
-    p.add_argument("--port", type=int, required=True)
     p.add_argument("--record", required=True, help="JSONL file of recorded tool calls")
+    p.add_argument("--info", required=True, help="where the bound port is published")
+    p.add_argument("--auth-token-file", required=True, help="the trial's bearer token (0600)")
+    p.add_argument("--refused-log", required=True, help="one line per refused request")
+    p.add_argument("--parent-pid", type=int, default=0)
     a = p.parse_args(argv)
+    helpers = shim()
+    helpers.die_with_parent(a.parent_pid)
+    try:
+        token = helpers.read_auth_token(a.auth_token_file)
+    except helpers.ShimError as e:
+        print(f"mcp_http: {e}", file=sys.stderr)
+        return e.code
 
     from benchmark.k2val.app import configure_environment
     from benchmark.k2val.config import load_config
 
     cfg = load_config(a.config)  # the host guard runs here
     configure_environment(cfg)  # reads the token files, sets ONEDATA_*, re-checks the hosts
+    helpers.SCRUB.add(
+        token, os.environ["ONEDATA_ONEPROVIDER_TOKEN"], os.environ["ONEDATA_ONEZONE_TOKEN"]
+    )
+    helpers.scrub_output()  # its records, results, errors and output hold no token
     os.environ["ONEDATA_MCP_TOOLS"] = a.tools
     os.environ["MCP_TRANSPORT"] = "http"
     os.environ["MCP_HOST"] = HOST
-    os.environ["MCP_PORT"] = str(a.port)
+    sock = helpers.bind_loopback()
+    port = sock.getsockname()[1]
+    os.environ["MCP_PORT"] = str(port)  # what the DNS-rebinding guard allows
     Path(a.record).touch()
 
     from onedata_mcp.main import main as server_main
@@ -108,10 +161,16 @@ def serve(argv: list[str]) -> int:
     # The surface the model will see must be the scenario's set exactly: a server that would
     # expose another tool (or miss one) refuses to start, and the trial is a harness error.
     wanted = {t for t in a.tools.split(",") if t}
-    if problem := served_surface_problem(asyncio.run(mcp.list_tools()), wanted):
+    listing = asyncio.run(mcp.list_tools())
+    if problem := served_surface_problem(listing, wanted):
         print(f"mcp_http: {problem}", file=sys.stderr)
         return 3
+    from benchmark.k2val.surfaces import surface_sha
+
     mcp.add_middleware(make_recording_middleware(Path(a.record)))
+    helpers.install_serving(sock, token, Path(a.refused_log))
+    info = {"port": port, "pid": os.getpid(), "surface_sha": surface_sha(listing)}
+    helpers.write_json_atomic(Path(a.info), info)
     server_main()
     return 0
 
@@ -143,35 +202,59 @@ class McpHttpError(RuntimeError):
 
 
 class McpHttpServer:
-    """Async context manager around the server process of one CLI trial."""
+    """Async context manager around the server process of one trial (the Claude and CLI legs;
+    `server_under_test.CheckoutServer` for every leg on a given checkout).
+
+    Each start writes a fresh bearer token (`auth_token`, 32 random bytes) to a 0600 file in the
+    scratch directory, which the server reads and deletes; a client must send it
+    (`Authorization: Bearer <auth_token>`). The server binds its own port and publishes it in
+    `info_path`; the start waits for that file, for the port to answer, and for a request
+    without the token to be refused (else the server is stopped and the start fails).
+    `refused_requests()` lists the requests refused since then (method, path, whether a header
+    was sent; never its value)."""
 
     def __init__(self, config_path: str | Path, tools: frozenset[str], scratch: Path) -> None:
         self.config_path = str(config_path)
         self.tools = sorted(tools)
         self.scratch = scratch
         self.port = 0
+        self.auth_token = ""
         self.record_path = scratch / "mcp-calls.jsonl"
+        self.info_path = scratch / "server-info.json"
+        self.token_path = scratch / "mcp-auth-token"
+        self.refused_path = scratch / "mcp-auth-refused.jsonl"
         self._log = scratch / "mcp-server.log"
         self._proc: asyncio.subprocess.Process | None = None
+        self._refused_at_start = 0
+        # the process's working directory (None: the harness's); a checkout's server runs in
+        # the scratch directory (`server_under_test.CheckoutServer`)
+        self.cwd: Path | None = None
 
     @property
     def url(self) -> str:
         return f"http://{HOST}:{self.port}/mcp"
 
-    def command(self) -> list[str]:
+    def server_args(self) -> list[str]:
+        """The arguments every server process takes (no token: only the file it is in)."""
         return [
-            sys.executable,
-            "-m",
-            "benchmark.k2val.mcp_http",
             "--config",
             self.config_path,
             "--tools",
             ",".join(self.tools),
-            "--port",
-            str(self.port),
             "--record",
             str(self.record_path),
+            "--info",
+            str(self.info_path),
+            "--auth-token-file",
+            str(self.token_path),
+            "--refused-log",
+            str(self.refused_path),
+            "--parent-pid",
+            str(os.getpid()),
         ]
+
+    def command(self) -> list[str]:
+        return [sys.executable, "-m", "benchmark.k2val.mcp_http", *self.server_args()]
 
     @staticmethod
     def child_env() -> dict[str, str]:
@@ -179,23 +262,99 @@ class McpHttpServer:
         return {k: v for k, v in os.environ.items() if not k.startswith("ONEDATA_")}
 
     async def __aenter__(self) -> McpHttpServer:
-        self.port = pick_port()
-        log = self._log.open("wb")
-        self._proc = await asyncio.create_subprocess_exec(
-            *self.command(), stdout=log, stderr=log, env=self.child_env()
-        )
+        self.auth_token = secrets.token_urlsafe(32)
+        MASKER.register(self.auth_token)
+        write_secret(self.token_path, self.auth_token)
+        with self._log.open("wb") as log:
+            self._proc = await asyncio.create_subprocess_exec(
+                *self.command(), stdout=log, stderr=log, env=self.child_env(), cwd=self.cwd
+            )
+        try:
+            await self._wait_until_served()
+        except asyncio.CancelledError:
+            self._kill_now()
+            raise
+        except BaseException:
+            await self._stop()
+            raise
+        return self
+
+    async def _wait_until_served(self) -> None:
         deadline = time.monotonic() + START_TIMEOUT_S
-        while time.monotonic() < deadline:
+        while True:
+            assert self._proc is not None
             if self._proc.returncode is not None:
-                raise McpHttpError(f"MCP server exited early: {self._tail()}")
-            try:
-                _, writer = await asyncio.open_connection(HOST, self.port)
-                writer.close()
-                return self
-            except OSError:
-                await asyncio.sleep(0.3)
-        await self.__aexit__(None, None, None)
-        raise McpHttpError(f"MCP server did not listen on {HOST}:{self.port}: {self._tail()}")
+                raise McpHttpError(
+                    f"MCP server exited early (status {self._proc.returncode}): {self._tail()}"
+                )
+            info = self.info()
+            if info is not None:
+                self.port = int(info["port"])
+                if await self._answers():
+                    await self._check_the_token_is_required()
+                    self._refused_at_start = self._refused_lines()
+                    return
+            if time.monotonic() > deadline:
+                where = f"{HOST}:{self.port}" if self.port else "its port"
+                raise McpHttpError(f"MCP server did not listen on {where}: {self._tail()}")
+            await asyncio.sleep(0.2)
+
+    async def _answers(self) -> bool:
+        try:
+            _, writer = await asyncio.open_connection(HOST, self.port)
+        except OSError:
+            return False
+        writer.close()
+        return True
+
+    async def _check_the_token_is_required(self) -> None:
+        """A request without the token must get a 401, one with it must not (the server's own
+        port and guard: a 403 there is a server that is not this one's)."""
+        import httpx
+
+        headers = {"Accept": "application/json, text/event-stream"}
+        async with httpx.AsyncClient(timeout=PROBE_TIMEOUT_S, trust_env=False) as client:
+            without = await client.post(self.url, json={}, headers=headers)
+            with_token = await client.post(
+                self.url, json={}, headers={**headers, "Authorization": f"Bearer {self.auth_token}"}
+            )
+        if without.status_code != 401:
+            raise McpHttpError(
+                f"the MCP server answered a request without the trial's token with "
+                f"{without.status_code}, not 401: refusing to use it"
+            )
+        if with_token.status_code in (401, 403):
+            raise McpHttpError(
+                f"the MCP server refused the trial's token ({with_token.status_code})"
+            )
+
+    def info(self) -> dict[str, Any] | None:
+        """What the server published once ready (its port, its surface), or None before."""
+        try:
+            return json.loads(self.info_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+
+    def _refused_rows(self) -> list[dict[str, Any]]:
+        try:
+            lines = self.refused_path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            return []
+        rows = []
+        for line in lines:
+            with contextlib.suppress(ValueError):
+                rows.append(json.loads(line))
+        return rows
+
+    def _refused_lines(self) -> int:
+        return len(self._refused_rows())
+
+    def refused_requests(self) -> list[dict[str, Any]]:
+        """The requests refused for want of the trial's token since the server was ready."""
+        return self._refused_rows()[self._refused_at_start :]
+
+    def refused(self) -> int:
+        return len(self.refused_requests())
 
     def _tail(self) -> str:
         try:
@@ -204,15 +363,30 @@ class McpHttpServer:
             return ""
         return redact(" | ".join(lines))
 
-    async def __aexit__(self, *exc) -> None:
+    def _kill_now(self) -> None:
+        """No await: a cancelled task may not get another one."""
         proc = self._proc
         if proc is not None and proc.returncode is None:
-            proc.terminate()
-            try:
-                await asyncio.wait_for(proc.wait(), 10)
-            except TimeoutError:
+            with contextlib.suppress(ProcessLookupError):
                 proc.kill()
-                await proc.wait()
+
+    async def _stop(self) -> None:
+        proc = self._proc
+        if proc is None or proc.returncode is not None:
+            return
+        with contextlib.suppress(ProcessLookupError):
+            proc.terminate()
+        try:
+            await asyncio.wait_for(proc.wait(), STOP_TIMEOUT_S)
+        except TimeoutError:
+            self._kill_now()
+            await proc.wait()
+        except asyncio.CancelledError:
+            self._kill_now()
+            raise
+
+    async def __aexit__(self, *exc) -> None:
+        await self._stop()
 
     def records(self) -> list[CallRecord]:
         out: list[CallRecord] = []
@@ -237,6 +411,49 @@ class McpHttpServer:
                 )
             )
         return out
+
+
+MCP_PATH = "/mcp"
+
+
+def _on_mcp_path(row: dict[str, Any]) -> bool:
+    path = str(row.get("path") or "")
+    return path == MCP_PATH or path.startswith(MCP_PATH + "/")
+
+
+def refused_error(server: Any) -> str | None:
+    """A trial's error when its MCP server refused a request to the MCP endpoint for want of the
+    trial's token: the client did not send it there, so its tools were not reachable, and its
+    answer is no model's failure. A refused request elsewhere (a client's discovery probe, say)
+    does not fail the trial; it is named in the message when the trial fails, and kept in the
+    leg's `raw_trace` (`refused_without_token`) either way, so a first run explains itself."""
+    rows = server.refused_requests()
+    on_mcp = [r for r in rows if _on_mcp_path(r)]
+    if not on_mcp:
+        return None
+    seen = sorted({f"{r.get('method')} {r.get('path')}" for r in rows})
+    sent = "a wrong token" if any(r.get("had_header") for r in on_mcp) else "no token"
+    return (
+        f"the MCP server refused {len(on_mcp)} request(s) to {MCP_PATH} without the trial's "
+        f"bearer token (the client sent {sent}; refused: {', '.join(seen)}), so its tools "
+        "were not reachable"
+    )
+
+
+def bearer_header(server: Any) -> dict[str, str]:
+    """The header a client of `server` sends (its token is the trial's, never logged)."""
+    return {"Authorization": f"Bearer {server.auth_token}"}
+
+
+def trial_server(mcp_app: object, make: Callable[[], Any]) -> tuple[Any, Any]:
+    """(the server of a Claude or CLI trial, the async context to enter around its use). The
+    runner's own when it gave one (`RecordingApp.http_server`: a server under test, which the
+    runner starts and stops), else `make()`, the leg's own `McpHttpServer`."""
+    shared = getattr(mcp_app, "http_server", None)
+    if shared is not None:
+        return shared, contextlib.nullcontext(shared)
+    server = make()
+    return server, server
 
 
 def new_scratch(prefix: str = "k2val-cli-") -> Path:

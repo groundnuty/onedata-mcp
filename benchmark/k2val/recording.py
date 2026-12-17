@@ -79,9 +79,13 @@ class RecordingApp:
             index=len(self.calls), tool=name, arguments=dict(arguments), started_at=self._clock()
         )
         # the record exists before the first await: a call cancelled while it waits still has
-        # one (empty), and an end time (`finally` below)
-        audit: dict = new_call_record() if name in RECORDED_TOOLS else {}
-        record.audit = audit if name in RECORDED_TOOLS else None
+        # one (empty), and an end time (`finally` below). A remote app's tools run in another
+        # process, which this one's audit record cannot see: none is made here (None, read as
+        # UNVERIFIED), and the server's own is attached afterwards where it pairs up
+        # (`server_under_test.attach_server_audits`).
+        audited = name in RECORDED_TOOLS and not getattr(self._app, "remote", False)
+        audit: dict = new_call_record() if audited else {}
+        record.audit = audit if audited else None
         self.calls.append(record)
         recording = CALL_RECORD.set(audit)
         offered = None
@@ -114,5 +118,5 @@ class RecordingApp:
             CALL_RECORD.reset(recording)
             if offered is not None:
                 OFFERED_TOOLS.reset(offered)
-            record.audit = audit if name in RECORDED_TOOLS else (audit or None)
+            record.audit = audit if audited else (audit or None)
             record.ended_at = self._clock()
