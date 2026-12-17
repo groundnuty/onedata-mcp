@@ -6,6 +6,8 @@ Compiled 2026-12-14 from `master` at `31d403b` (PR #56). Docs only: no container
 
 This catalogue lists every problem that agent studies, and the agents in them, met with this MCP server since the PPAM 2026 evaluation, and the decision taken on each: fixed, deliberately not changed, or still open. It also records the decisions that shaped the server as it is on `master` today. It is written as the main input for a journal extension of the PPAM paper. The project's stated aim (design/10, "Aim") is tools that less capable models can use; the catalogue shows where the server moved towards that aim and where it did not.
 
+A synthesis of these entries, by failure mechanism, server pattern and method, is in `research/mcp-design-insights.md`.
+
 Cite an item as "onedata-mcp agent-findings catalogue, C-n", with the commit of this file. Each entry's **Evidence** names where to check it: findings-log entries M-n (`research/empirical-mcp-server-findings.md`), Onedata entries "Onedata n" (`research/empirical-onedata-25.0-findings.md`), design records (`design/NN`, with the section), pull requests and issues of `groundnuty/onedata-mcp` (#n), commits, and run ids as the records name them. A few items rest only on a study's own material, which is not public; their Evidence says "private study notes". The maintainers hold a key to those notes. Cite such items as reported by the study, not as verified in this repository.
 
 ### Legend
