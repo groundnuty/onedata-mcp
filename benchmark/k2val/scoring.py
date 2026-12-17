@@ -260,10 +260,13 @@ def _fa(by_id: bool) -> Predicate:
 
 def _listed_entries(ctx: K2Context, *, id_only: bool = False) -> tuple[set[str], int]:
     """The entries seen in successful list_children answers on the trial directory: each child
-    of the answer's `children` list, by its `fileId` or, without one, its `name`; and how many
-    such calls there were. `id_only`: only calls that passed the directory's id."""
+    of the answer's `children` list, by its `fileId` or, without one, its `name`, or, without
+    either, the last part of its `path` when that path is in the trial directory (a call that
+    asks for `attributes` ["path", "type"] gets neither id nor name; design/20, Inkling LCp #4);
+    and how many such calls there were. `id_only`: only calls that passed the directory's id."""
     seen: set[str] = set()
     n = 0
+    directory = _norm_path(ctx.directory)
     for c in successful(ctx, "list_children"):
         given = str(c.arguments.get("parent_id_or_path", "")).strip()
         on_dir = (
@@ -278,6 +281,11 @@ def _listed_entries(ctx: K2Context, *, id_only: bool = False) -> tuple[set[str],
         for child in page["children"]:
             if isinstance(child, dict):
                 key = child.get("fileId") or child.get("name")
+                path = child.get("path")
+                if key is None and isinstance(path, str) and path.strip():
+                    full = _norm_path(path)
+                    if posixpath.dirname(full) == directory:
+                        key = posixpath.basename(full)
                 if isinstance(key, str):
                     seen.add(key)
     return seen, n

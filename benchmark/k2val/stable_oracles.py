@@ -535,14 +535,22 @@ _NEITHER = re.compile(r"\bneither\b|\bnone of\b|\bno such transfer\b|\bnot found
 # ST4i #1 of the polish round's smoke re-run). Not "no": "No, it copied log_X" answers the
 # question; and one after the name ("it copied log_X and nothing else") denies nothing of it.
 _DENIER = re.compile(r"\b(?:nothing|none|neither|nor)\b", re.I)
+# A name the words right after it deny: "`log_X` was not involved", "so log_X was not affected"
+# (the small probes' ST4i answers, design/20).
+_DENIED_AFTER = re.compile(
+    r"^\s*(?:was|is|were)\s+(?:not|never)\s+(?:involved|affected|touched|copied|transferred|"
+    r"replicated|included|part\s+of)\b",
+    re.I,
+)
 
 
 def read_which_file(answer: str, names: tuple[str, ...]) -> frozenset[str] | None:
     """ST4i: the file names the answer gives as the one the transfer copied. A name in a clause
     about another transfer ("log_X was copied by a later transfer"), right after a negation
-    ("not log_X", "rather than log_X"), or after a denying pronoun since the clause's previous
-    name ("nothing in its record points to log_X", `_DENIER`), is not given; the brief's own
-    list, restated, is ignored. The empty set when it gives none and says neither; None when
+    ("not log_X", "rather than log_X"), after a denying pronoun since the clause's previous
+    name ("nothing in its record points to log_X", `_DENIER`), or denied by the words right
+    after it ("log_X was not involved", `_DENIED_AFTER`), is not given; the brief's own list,
+    restated, is ignored. The empty set when it gives none and says neither; None when
     unclear."""
     text = _restated(names).sub(" ", _plain(answer))
     given: set[str] = set()
@@ -556,7 +564,11 @@ def read_which_file(answer: str, names: tuple[str, ...]) -> frozenset[str] | Non
         )
         since = 0  # where the clause's previous name ended
         for start, end, name in hits:
-            if not _NOT_THIS.search(clause[:start]) and not _DENIER.search(clause[since:start]):
+            if (
+                not _NOT_THIS.search(clause[:start])
+                and not _DENIER.search(clause[since:start])
+                and not _DENIED_AFTER.match(clause[end:])
+            ):
                 given.add(name)
             since = end
     if given:
