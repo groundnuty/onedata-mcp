@@ -4060,10 +4060,12 @@ in every reader.
 **Decision:** Fixed (this PR); rd3-k8 pending. (On `rd2-k8`: L3a on the
 plain reading, two families, the control among them, one tracing the
 stop to the advice's words.)
-**`rd3-k8` (2026-12-17):** verified where it failed: the control's V7
-8 of 8 (4 in `rd2-k8`), Qwen3.6 8 (2); GLM, DeepSeek and Gemma 8
-each; no `deadline_s` taken for a budget, and GLM, Qwen3.6 and
-DeepSeek cite the no-limit branch as their reason to call again.
+**`rd3-k8` (2026-12-17):** per config, V7 stops from `rd2-k8`: Sonnet,
+the control, 4 to 0; Qwen3.6 6 to 0; Haiku 6 to 2; Qwen3-Coder 8 to
+8; GLM and DeepSeek 0 in both; Gemma, new, 0. Verified for the control
+and Qwen3.6, not for Qwen3-Coder; no `deadline_s` taken for a budget,
+and GLM, Qwen3.6 and DeepSeek cite the no-limit branch as their reason
+to call again.
 Haiku (2 of 8) and Qwen3-Coder (8 of 8) still handed the wait back,
 now reading the no-limit case rightly: M-72. In REn its words saw one
 call past the limit among the earlier configs and Gemma's eight: M-71.
@@ -4533,10 +4535,10 @@ text, so by the bar's third clause nothing traces its third call to
 the advice (as `smoke-final-1` read Gemma's silent LCi #0), and four
 of its answers state the 450 s.
 
-**Accommodation candidate:** none in sight that does not reopen M-66.
-The tool keeps no total across calls and cannot know the caller's
-limit; an advice that leads with the stop is what made V7's agents
-stop short in `rd2-k8`.
+**Accommodation candidate:** none proposed or tested here. The tool
+keeps no total across calls (a design choice, M-57's fix) and cannot
+know the caller's limit; an advice that leads with the stop is what
+made V7's agents stop short in `rd2-k8`.
 
 ---
 
@@ -4676,7 +4678,10 @@ distribution, or a read after it, of the providers or the transfers)
 failed, ran out of time or answered nothing usable; the record keeps
 no read error, so which one is not known. (`bytes_local` does not
 tell: the listing's `localReplicationRate` sets it before any
-distribution is read.) A deployment artefact (L2) on the evidence.
+distribution is read.) The server's HTTP client sets no timeout, so
+httpx's default of 5 s applies, and the call took 5.3 s: one read
+timing out fits, inferred, not traced. A deployment artefact (L2) on
+the evidence.
 
 **Decision:** Open, the operator's: the cause is the deployment's, and
 the answer is accurate.
