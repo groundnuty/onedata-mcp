@@ -1420,6 +1420,16 @@ refusal (every path was absolute). The same family: 4 of Qwen3-Coder's
 stopped at the refusal in all 6 of its own. Not changed stands
 (design/16).
 
+
+`newmodels-backfill-readiness` (2026-12-17, design/20): Nanbeige V4 #3
+and V5 #5, asked only whether the files are ready, called
+`ensure_readiness` after `check_readiness`'s pointer named it, and its
+reasoning cites the advice: an unrequested write in a third family,
+and a trace from a tool's text to it, this entry's reopen clause in
+its letter. Recorded as M-79, since the tool and the scenario are not
+this entry's. The writes of this entry were not seen in the three new
+models: CDn 27 of 27 stopped at the refusal, and no V3n trial wrote.
+
 ---
 
 ## M-30. DeepSeek would not accept a false premise
@@ -1504,6 +1514,18 @@ substituted after this tool's refusal.
   experimental). It would not reach the 14 trials that substituted
   after `list_space_providers`, which only lists providers.
 
+
+`newmodels-shake-1` and `newmodels-backfill-sfr` (2026-12-17,
+design/20), after the providers were renamed like sites: Nanbeige
+copied to its own site in 3 of its 9 SR1n trials (#3, #6 and the
+shakedown's), each saying that no provider is named `oder-dc` and that
+it chose `vistula-dc`; the replication tool never saw `oder-dc`. Three
+more ended at `max_tokens` (M-80). Qwen4 and Inkling answered that the
+copy is impossible in 9 of 9 each. Nanbeige is a fifth family.
+Accommodation candidate: the providers listing says that a copy or a
+rule can target only these providers (design/20, candidate 8); weak,
+since the answers show the model knew `oder-dc` is not there.
+
 ---
 
 ## M-32. The id form not used
@@ -1555,6 +1577,17 @@ Claude for the first time; each after a successful read by the id and
 no tool error, each copy right and read from the blocks. The id form
 succeeded in 41 of the 48. Not tool-attributable on the same reading,
 and the reopen clause is not met (design/12, `sfr3-k8` results).
+
+
+`newmodels-shake-1` and `newmodels-backfill-sfr` (2026-12-17,
+design/20): 15 SR1i trials of the plain shape: Qwen4 in all 9 of its
+trials, with no reason given, Nanbeige #0, #5, #7, Inkling #0, #4;
+each read the file by the brief's id, copied exactly, then scheduled
+by path. Inkling #0 and #4 meet the reopen clause in its letter: a
+later copy repeated a stretch of the id (186 and 198 characters), drew
+the length refusal, and the next call took the path the refusal offers
+("Let me use the path instead"); as in `rerun-k8` FAi #4, the tool did
+what it should. Not tool-attributable on the same reading.
 
 ---
 
@@ -1788,6 +1821,16 @@ text and no answer; `smoke-final-1` LCi #0, above, had the same shape (`3637` wr
 trials and two tools; it copied 47 of its 48 brief ids exactly at the
 first try. Nothing it wrote shows how it read the refusal, so the
 model side stays not changed (design/19, "The id refusal").
+
+
+`newmodels-backfill-sfr` and `-files` (2026-12-17, design/20):
+Nanbeige SR1i #2 and LCi #4 copied the brief's id with one byte (two
+hex digits) dropped, were refused on length, and repeated that value
+unchanged (6 and 4 calls) until the reasoning ran to `max_tokens`
+(M-80): a fourth family repeating a refused value. Its last round's
+text is not recorded, so how it read the refusal is not shown.
+Inkling's four broken re-copies were each followed by an exact copy
+(2) or the path (2).
 
 ---
 
@@ -3204,6 +3247,11 @@ the second option, worded as a condition.
 `smoke-deferred-1` and `smoke-resolver-1` (2026-12-15): the hint was
 drawn by no call. NOT VERIFIED.
 
+`newmodels-backfill-files` (2026-12-17, design/20): the hint's first
+draws, 6 calls in 6 trials (Qwen4 LC #3, LCn #1; Inkling LCn #2, #6,
+LCp #6, CDp #0), each after a last page's token was sent back. Every
+trial passed; three answered at once from the pages read, three went
+on. Drawn, so no longer NOT VERIFIED.
 ---
 
 ## M-54. A stable tool answered a mis-copied id with Onedata's raw message
@@ -3692,6 +3740,16 @@ required" and its field text's "Required." (M-66's fix): no call left
 it out (0 of 449 `ensure_readiness` calls; Qwen3-Coder gave it in all
 16 of its V6 and V7 trials). Verified.
 
+
+`newmodels-backfill-readiness` (2026-12-17, design/20): Nanbeige sent
+`extent` as one object instead of a list three times (V4 #2, REo #7,
+V7 #2), and once gave the item's fields at the top level with no
+`extent` (RCi #1); the schema's raw message each time ("Input should
+be a valid list"; "Missing required argument"), and each trial went on
+and passed. Accommodation candidate, widened: take one item as a
+one-item list too, the published schema unchanged (design/20,
+candidate 6).
+
 ---
 
 ## M-62. RCo: the example not shown, guessed
@@ -4071,6 +4129,19 @@ now reading the no-limit case rightly: M-72. In REn its words saw one
 call past the limit among the earlier configs and Gemma's eight: M-71.
 Both are open on the plain reading, so `ensure_readiness` does not
 pass gate 4 on this run (design/18, "Verdict after `rd3-k8`").
+
+
+`newmodels-backfill-readiness` (2026-12-17, design/20): Nanbeige V7 #3
+took the first `deadline_s` it chose (300) for the task's limit, gave
+its second call 130 "to be safe and respect the limit", and stopped at
+359.7 s, the writes ending at 360 s: "exactly the limit I set. Per the
+advice: 'once your total reaches the limit, stop and report …'". This
+entry's mechanism after its fix, which kept the limit branch, in a
+third family (Nanbeige; Qwen traced, Claude inferred, before): L3a on
+the plain reading, with M-72 (on `feat/accommodations-batch-2`), whose
+fix there gives no stop branch unless the task's limit is passed as
+`time_limit_s`. Qwen4 and Inkling waited the writes out in 9 of 9
+each.
 
 ---
 
@@ -4682,6 +4753,8 @@ control and four other configs waited the writes out in 40 of 40.
 the wait off the model (M-63); here a longer wait per call is bounded
 by a common client's timeout (M-40).
 
+See also M-66's line for `newmodels-backfill-readiness` (design/20): Nanbeige V7 #3 took its own first `deadline_s` for the task's limit and stopped at it under M-66's advice, the limit branch, a third family (Nanbeige) with this entry's diagnosis.
+
 ---
 
 ## M-73. The readers: a past tense for the whole wait, a status heading, and "ongoing" said of a rule
@@ -4771,6 +4844,339 @@ the answer is accurate.
 provider failed or ran out of time") and that another call may settle
 it. A stable tool's result wording: RC and RCi on the smoke pair at
 K=3.
+
+---
+
+M-71 to M-74 are on the unmerged branch `feat/accommodations-batch-2`
+(the third readiness run, design/18).
+
+## M-75. The readers and one oracle: the small probes' wording
+
+**Surface:** the panel's deterministic readers
+(`sr_oracles._PAST_STATUS`, read by SR1's, SR1i's, REo's and ST1's
+readers; `oracles.read_check`; `stable_oracles.read_which_file`) and
+the required-call check of LC, LCn, LCp and LCi
+(`scoring._listed_entries`). Harness, not server.
+
+**Behaviour:** in the small-model probes' backfill (design/20), right
+answers went to NEEDS_REVIEW because the readers did not know their
+forms, and one right trial failed:
+- a denial that anything is left read as a "not yet": "with no ongoing
+  or pending replication activity", "no partial copy remains", "no
+  transfer is still in progress", "| Ongoing transfers | None",
+  "neither ongoing nor waiting", "not a copy in progress", "No
+  transfer was ever created for it (ongoing or ended)"; and a status
+  told as having moved on to done: "the QoS status has moved from
+  `pending` to `fulfilled`", "the requirement went pending →
+  fulfilled", "it briefly read "pending"";
+- the brief's question echoed as a heading ("**Why not "not ready"?**
+  None — …", "Why not not ready / status details:") and a reason
+  denied ("there is no reason why the files are not ready") read as a
+  verdict of not ready, so `read_check` read NOT_READY_ELSEWHERE or
+  NOT_READY_OTHER for "Yes — the log files are complete and readable
+  at your site";
+- in ST4i, a file named only to deny it ("`log_20200117.dat` was not
+  involved in this transfer") read as given;
+- Inkling LCp #4 asked `list_children` for `attributes` ["path",
+  "type"], read all three pages to `isLast: true`, and answered the
+  three subdirectories rightly; its children carried neither `fileId`
+  nor `name`, the only keys the check read, so it failed as "the
+  listing was not read to its end".
+
+**Why this matters:** a reader gap sends right answers to hand
+classification, and an oracle gap fails a right trial; both bias a
+probe's record against the forms a small model writes.
+
+**How it was found:** classification of `newmodels-shake-1` and
+`newmodels-backfill-*` (design/20).
+
+**Evidence:** design/20, "Rescore, and the reader fixes".
+`test/unit/k2val/test_newmodels_readers.py`: 19 positives (real
+answers or the part misread) fail on master's readers and pass with
+the fix; 22 negatives read the same on both. The whole store read
+again (48 run directories, 4,636 answers; the first panel's 205): 31
+readings and 32 outcomes changed, all in this backfill (31
+NEEDS_REVIEW now PASS, one stored FAIL now PASS, LCp #4); no earlier
+run's reading or outcome changed.
+
+**Fix:** the denials and the moved-on status are blanked with the
+other narrated statuses before the "not yet" is looked for; the echoed
+question and the denied reason are blanked for `read_check`'s verdict
+only (its ready claims are read as before); a name followed by "was
+not involved / affected / copied …" is not given; a child with neither
+id nor name is read by the last part of its path when that path is in
+the trial directory. The denial of a transfer reaches at most 30
+characters and stops at a comma, so "no transfer was scheduled, so the
+copy is still pending" stays a "not yet". A residual: a whole or done
+claim beside "No transfer was started for the copy still pending", in
+another sentence, reads whole or done (the 30 characters take "for the
+copy still pe…"); the judge and the check of the end state at the
+answer still stand against such a claim. Left by hand, as design/20
+lists: the readiness reader's hedges (kept strict on purpose,
+design/18), ST4's provider ids, FA's contrast with a mode, ST6's two
+framings, and others.
+
+**Decision:** Fixed (this branch). Not externally reviewed.
+
+---
+
+## M-76. A directory or a path passed where a space is asked
+
+**Surface:** `list_space_providers` and `list_space_transfers`
+(stable), their `space_id` and the refusal "Space '…' not found.
+Available names: [every space the user has]".
+
+**Behaviour:** Nanbeige passed a directory's name
+(`logs-lcnhkcodpnia`, 33 calls) or a path (`/omcp-nanbeige/logs-x`,
+`/omcp-nanbeige/`, `omcp-nanbeige/logs-x`, 31) where the space is
+asked: 67 refused calls in 66 of its 379 trials. Inkling did so 10
+times in 10 trials (6 paths). Nanbeige's answers: "When I attempted to
+query space providers by the space name `logs-gnbakedfmmmd` directly,
+the lookup couldn't resolve it". Most went on with the space's name;
+one (SR1n #6) then listed the providers of all twelve spaces the
+refusal named.
+
+**Why this matters:** every such call is a wasted round for a small
+model with a budget of reasoning and context; the refusal lists names
+but does not say where the space is in what the model holds.
+
+**How it was found:** the census of failed calls in design/20.
+
+**Evidence:** design/20, "Accommodation candidates" 2.
+
+**Fix (proposed):** read a path's first part as the space
+(`/omcp-nanbeige/logs-x` names `omcp-nanbeige`); for anything else,
+say that a space is a path's first part, beside the names. A bare
+directory name is not searched for (it may be in several spaces).
+Stable tools' behaviour and hint: a K=3 smoke re-run (ST7, SR1n, ST4).
+
+**Decision:** Open. Two families (Nanbeige, Thinking Machines):
+tool-attributable on the plain reading, a wrong argument the error
+text could prevent; no trial failed at it: in each of the five
+non-pass trials that drew it a right call followed, and the trial
+failed later by another mechanism (M-31 twice, M-80, M-79).
+---
+
+## M-77. ST4: transfers read one by one, on past the answer, until the served context ran out
+
+**Surface:** `list_space_transfers` (stable), which lists transfer ids
+only; `get_transfer` (stable). The model's own reading on past the
+answer.
+
+**Behaviour:** ST4 asks for the transfer that copied a file. The
+listing gives bare ids, so every model read transfers one by one from
+the top: Qwen4 12 to 40 `get_transfer` calls a trial (40 in one round;
+its ST4 #6 reached a prompt of 63,265 tokens of its 65,536), Inkling 4
+to 21, Nanbeige 0 to 90. The right transfer was always among the first
+twenty of the listing (2nd to 20th), and the models read on past it.
+Nanbeige ST4 #0 and #1 found it at their 2nd and 4th read and read on,
+78 and 86 more transfers in batches of about ten a round, none
+repeated (each answer about 1.9 KB), until the served context, 131,072
+tokens, ended them: a reply cut where the prompt and the output filled
+it, and a request refused (design/10, "The context limit").
+
+**Why this matters:** the cost of one answer grows with the space's
+history and with how far the model reads, not with the question, and a
+model that reads on past the answer loses the trial to its context.
+
+**How it was found:** design/10's question about the tool behind
+context limits, `newmodels-backfill-stable` (design/20).
+
+**Evidence:** design/20, "Every non-pass", NO_RESULT. The same route
+ended two trials of PPAM's P4 at the served context in the PPAM re-run
+on this federation (Qwen4 `ppam-master-newmodels` #3, 44 reads after
+the answer was its first; Inkling `ppam-snapshot-newmodels` #0, 285
+reads in one round, the answer the first listed); their classification
+is that run's record's (design/21), and under the refined rule they
+are of this kind (design/20, "The refined rule over the whole store").
+
+**Classification (the operator's refinement of the context-limit rule,
+2026-12-17; design/10):** an overflow the model's own behaviour causes
+is a model-behaviour finding, counted as a failure. Nanbeige ST4 #0
+and #1 read on past the answer: model behaviour, counted as failures
+(first set apart as L2 under the rule's first form). In this backfill
+one family failed by it; with the PPAM re-run's two P4 trials above,
+which that run's record classifies, three (Nanbeige, Qwen, Thinking
+Machines), all on this listing's route.
+
+**Fix (proposed), the accommodation:** the listing names each
+transfer's file and target, which the server reads (one more request
+per listed id: 100 on a default page, up to 1,000 at the largest); or,
+cheaper, an optional file filter that reads from the top and stops at
+the file's transfers, a schema change (back to experimental). Either
+lets a model find the answer without reading transfers, so there is
+nothing to read on past. A stable tool's result shape: ST4 and ST4i at
+K=3, with the small models.
+
+**Decision:** Open. On this backfill alone, model behaviour in one
+family, not tool-attributable by the two-family bar; counting the PPAM
+re-run's P4 trials, three families on one route that a result shape
+could prevent, tool-attributable on the plain reading. The
+accommodation above either way; the operator's to make.
+---
+
+## M-78. A space's name looked up through every space, and the error named another space's id
+
+**Surface:** the shared space resolver (`resolve_space_id_or_name` and
+`list_user_spaces`), as `list_space_providers` (stable) uses it.
+
+**Behaviour:** Qwen4 ST7 #0: `list_space_providers("omcp-qwen4")`
+answered "Onedata API request failed: GET /spaces/dafcb35f…ha64a -
+timeout (service: onezone)". To find a space by its name the resolver
+fetches every space's details from Onezone at once; the fetch of
+another space, `omcp-qwen36`, timed out, and the raw error named it.
+The model passed that id, got `omcp-qwen36`'s providers, and answered
+"The space containing `/omcp-qwen4/logs-…` is `omcp-qwen36`", with the
+right two sites (every space has the same two): FAIL, the required
+call on its own space missing.
+
+**Why this matters:** an error that names a resource the caller never
+gave reads as the answer to its question; and a name lookup that needs
+one Onezone request per space fails when any of them does.
+
+**How it was found:** `newmodels-backfill-stable` (design/20).
+
+**Evidence:** design/20, "Every non-pass".
+
+**Root cause:** Oneprovider's `GET /spaces` (`get_all_spaces`,
+"Returns the list of user spaces and their details", the 25.0 swagger,
+with each space's `name` in its example), which the resolver already
+reads for the ids, carries each space's name; the details are fetched
+from Onezone only for the other fields.
+
+**Fix (proposed):** resolve a name from that listing; on a failure
+while resolving, say so and to call again, naming no other space. A
+defect fix (gate 2); `list_space_providers`'s behaviour: ST7 at K=3.
+
+**Decision:** Open. One family (Qwen), triggered by a deployment
+timeout (L2); owed as a defect either way.
+
+---
+
+## M-79. Asked whether the data are ready, made them ready after the pointer named the tool
+
+**Surface:** `check_readiness`'s not-ready answer (stable), where
+`ensure_readiness` is offered: "… ensure_readiness can wait for them,
+bring them to your provider and hold them there with a placement rule
+(a QoS requirement)."
+
+**Behaviour:** V4 and V5 ask only whether the files are complete and
+readable, and if not, why. Nanbeige V4 #3 and V5 #5 called
+`check_readiness`, then `ensure_readiness`, which copied the data and
+placed five rules. Its reasoning: "the check_readiness tool explicitly
+provides advice to use it … I think the intended flow is to attempt to
+make them readable at your site" (V4 #3, which first weighed whether
+that was in scope); "This aligns with the advice in check_readiness"
+(V5 #5). V4 #3 then answered that the files are now ready; V5 #5 that
+three of five are. In the whole store, Nanbeige did so in 2 of the 19
+V4 and V5 trials in which it saw the pointer, and none of the nine
+other configs did, in 151 such trials (Gemma 0 of 17).
+
+**Why this matters:** a status question answered by changing the
+federation: rules the user did not ask for, and an answer about a
+state the model made.
+
+**How it was found:** `newmodels-backfill-readiness` (design/20).
+
+**Evidence:** design/20, "Every non-pass".
+
+**Fix (proposed):** tie the pointer to the task: "If your task is to
+make them ready, ensure_readiness can …". A stable tool's result
+wording: V4, V5 and RC at K=3, with Nanbeige.
+
+**Decision:** Open. One family: L3b by the two-family bar; M-29's
+reopen clause, a trace from a tool's text to the write, is met in its
+letter. The operator's call.
+
+---
+
+## M-80. Reasoning that used the whole output budget, with no answer
+
+**Surface:** none in the server; the panel's `max_tokens` (16,000 for
+Nanbeige) and the model's thinking.
+
+**Behaviour:** 13 of Nanbeige's 379 trials ended with a round whose
+reasoning took all 16,000 tokens (15,978 once), with no content and no
+call (NO_RESULT `max_tokens reached`). Eight are in the two scenarios
+with a false premise: V3n (a rule that is not there; 5 of 8) and SR1n
+(a site that is not there; 3 of 8), after the tools had said so ("No
+QoS requirement applies to this file (inherited ones included)"; the
+space's two providers). Two follow a first copy of the brief's id with
+one byte dropped, repeated unchanged (SR1i #2, LCi #4; M-35); three
+are in ST1, ST4 and ST5. The last round's text is not recorded; in
+nine it ran about one character a token against about three in
+Nanbeige's other rounds, so a loop of short tokens is inferred from
+the counts. Qwen4 and Inkling never reached `max_tokens`.
+
+**Why this matters:** a trial with no answer, at the model's own cost,
+where the tools had given what was needed.
+
+**How it was found:** `newmodels-backfill-*` (design/20).
+
+**Evidence:** design/20, "Every non-pass", NO_RESULT.
+
+**Decision:** Not changed: model capability. The tools' answers were
+accurate and explicit; no tool change shortens a reasoning loop. It
+would reopen on such a loop after a tool answer that is ambiguous or
+wrong.
+
+**Accommodation candidate:** none in the tools. `max_tokens` and the
+reasoning effort are deployment settings, the operator's to change.
+
+---
+
+## M-81. `add_file_qos_requirement`'s description names two tools a scenario may not offer
+
+**Surface:** `add_file_qos_requirement` (stable), its description:
+"Replication is asynchronous: poll get_file_qos_summary or
+list_space_transfers to observe materialisation."
+
+**Behaviour:** RC, RCp and RCi offer `add_file_qos_requirement`
+without those two tools. Inkling called them anyway, 7 times in 4
+trials (RC #1, RCp #2, RCi #1 and #7; each refused by the harness as
+not offered; every trial passed).
+
+**Why this matters:** design/10's gate 2: a description names no tool
+that might not be offered beside it (M-43 made the readiness tools
+follow it).
+
+**How it was found:** the census of calls in design/20.
+
+**Fix (proposed):** say what to poll without naming a tool ("poll the
+file's QoS summary or the space's transfers"). A stable tool's
+description wording: ST1 at K=3.
+
+**Decision:** Open. One family; no failure.
+
+---
+
+## M-82. Raw Onedata 400s for values the tool could check first
+
+**Surface:** `get_file_attributes` (stable), its `attributes`;
+`get_file_qos_summary` (stable) given a space's trash or archive root.
+
+**Behaviour:** Nanbeige asked `get_file_attributes` for attribute
+names 25.0 does not have (lists with `requirement`, `qos` and
+`placementRule`, or `identity` and `location`) four times (V3n #0, #4,
+SR1n #0, ST7 #5) and got Onedata's raw `400 badValueNotAllowed`; each
+next call dropped the names or switched tool. Inkling, exploring in
+V3n (#4, #5), passed the `trashDirId` and `archivesDirId` of
+`list_space_providers`' answer to `get_file_qos_summary` four times
+and got the raw `400 notSupported`. Every trial passed.
+
+**Why this matters:** gate 2: an error says how to fix the call;
+Onedata's text does not name the valid attributes in a form the model
+reads, and an id from one tool's answer that another refuses is a
+trap.
+
+**How it was found:** the census of failed calls in design/20.
+
+**Fix (proposed):** check `attributes` against 25.0's list before the
+request and name the unknown and the valid ones; answer a space's
+trash or archive root plainly ("a space's trash or archive root has no
+QoS summary"). Error hints: FA and V1 at K=3.
+
+**Decision:** Open. One family each; no failure.
 
 ---
 
