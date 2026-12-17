@@ -68,6 +68,71 @@ def _reject_deprecated_attributes(attributes: Iterable[str] | None) -> None:
     )
 
 
+# The attribute names Onedata 25.0 takes (oneprovider swagger, `FileAttributeNames`: 33 names and
+# `xattr.*`, one extended attribute by its key). An unknown name was answered with Onedata's raw
+# `400 badValueNotAllowed`, whose text does not name the valid ones in a form a model reads
+# (M-82: Nanbeige asked for `requirement`, `qos`, `placementRule`, `identity` and `location`).
+# The check covers every name the swagger lists, the six the tools' own field text leaves out
+# among them, so that no name Onedata takes is refused here.
+FILE_ATTRIBUTE_NAMES: tuple[str, ...] = (
+    "fileId",
+    "index",
+    "type",
+    "activePermissionsType",
+    "posixPermissions",
+    "acl",
+    "name",
+    "conflictingName",
+    "path",
+    "parentFileId",
+    "displayGid",
+    "displayUid",
+    "creationTime",
+    "atime",
+    "mtime",
+    "ctime",
+    "size",
+    "isFullyReplicatedLocally",
+    "localReplicationRate",
+    "originProviderId",
+    "directShareIds",
+    "ownerUserId",
+    "hardlinkCount",
+    "symlinkValue",
+    "effProtectionFlags",
+    "effDatasetProtectionFlags",
+    "effDatasetInheritancePath",
+    "effQosInheritancePath",
+    "aggregateQosStatus",
+    "archiveRecallRootFileId",
+    "hasCustomMetadata",
+    "hasJsonMetadata",
+    "jsonMetadata",
+)
+_XATTR_PREFIX = "xattr."
+
+
+def _reject_unknown_attributes(attributes: Iterable[str] | None) -> None:
+    """Refuse, before the request, attribute names Onedata 25.0 does not take, naming them and
+    listing the valid ones (M-82). A deprecated name is refused first, with its new name
+    (`_reject_deprecated_attributes`)."""
+    if attributes is None:
+        return
+    known = set(FILE_ATTRIBUTE_NAMES)
+    unknown = [
+        name
+        for name in attributes
+        if name not in known and not (name.startswith(_XATTR_PREFIX) and len(name) > 6)
+    ]
+    if not unknown:
+        return
+    shown = ", ".join(repr(name) for name in dict.fromkeys(unknown))
+    raise ValueError(
+        f"Not attribute names Onedata takes: {shown}. The names are: "
+        f"{', '.join(FILE_ATTRIBUTE_NAMES)}, and xattr.<key> for one extended attribute."
+    )
+
+
 def _strip_deprecated_fields_in_list(
     response_body: dict[str, Any], list_key: str
 ) -> dict[str, Any]:
@@ -749,6 +814,7 @@ async def get_file_attributes(
     config = get_oneprovider_config()
     requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
     _reject_deprecated_attributes(requested_attributes)
+    _reject_unknown_attributes(requested_attributes)
 
     action = "read the attributes of"
     file_id = await _file_id_for(file_id_or_path, action, copied_id=copied_id)
@@ -790,6 +856,7 @@ async def list_children(
     config = get_oneprovider_config()
     requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
     _reject_deprecated_attributes(requested_attributes)
+    _reject_unknown_attributes(requested_attributes)
     if token is not None and offset:
         raise ValueError(
             "Pass token or offset, not both: token continues after the page it came with, "
@@ -932,6 +999,7 @@ async def list_files_recursively(
     parent_segment = _file_id_segment(parent_id)
     requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
     _reject_deprecated_attributes(requested_attributes)
+    _reject_unknown_attributes(requested_attributes)
     request_body: dict[str, Any] = {"limit": limit}
     if token is not None:
         request_body["token"] = token

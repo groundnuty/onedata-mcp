@@ -209,23 +209,74 @@ async def test_a_deprecated_attribute_name_is_refused_with_its_new_name(
 
 
 @pytest.mark.asyncio
-async def test_an_unknown_attribute_name_passes_onedatas_error_on_unchanged(
-    httpx_mock: HTTPXMock,
+@pytest.mark.parametrize(
+    "asked",
+    [
+        ["name", "requirement", "qos", "placementRule"],  # Nanbeige V3n #0 (M-82)
+        ["identity", "location"],  # the field text's group headings, taken for names
+        ["owner"],
+    ],
+)
+async def test_an_unknown_attribute_name_is_refused_before_the_request_with_the_valid_ones(
+    httpx_mock: HTTPXMock, asked: list[str]
 ) -> None:
-    """Onedata's 400 names the bad value and the allowed ones; it is not about the id, so it
-    gets no id hint."""
-    httpx_mock.add_response(
-        method="GET",
-        url=f"{API}/data/{FID}",
-        **onedata_error(400, "badValueListNotAllowed", key="attributes"),
-    )
-
-    with pytest.raises(OnedataApiError) as caught:
-        await files.get_file_attributes(FID, attributes=["owner"])
+    """M-82: Onedata answered such names with a raw `400 badValueNotAllowed`, which does not
+    name the valid ones in a form a model reads. They are refused here, before any request,
+    naming the unknown ones and every name Onedata takes."""
+    with pytest.raises(ValueError) as caught:
+        await files.get_file_attributes(FID, attributes=asked)
 
     text = str(caught.value)
-    assert "badValueListNotAllowed" in text
-    assert "Onedata rejected" not in text and "Nothing exists" not in text
+    unknown = [a for a in asked if a != "name"]
+    assert text.startswith(
+        "Not attribute names Onedata takes: " + ", ".join(repr(a) for a in unknown) + "."
+    )
+    assert "posixPermissions" in text and "aggregateQosStatus" in text
+    assert text.endswith("and xattr.<key> for one extended attribute.")
+    assert provider_requests(httpx_mock) == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "asked",
+    [
+        ["aggregateQosStatus", "effQosInheritancePath"],  # valid, though the field text omits them
+        ["xattr.license", "size"],
+        list(files.FILE_ATTRIBUTE_NAMES),
+    ],
+)
+async def test_every_name_onedata_takes_goes_to_onedata(
+    httpx_mock: HTTPXMock, asked: list[str]
+) -> None:
+    httpx_mock.add_response(method="GET", url=f"{API}/data/{FID}", json={"name": "a.nc"})
+
+    assert await files.get_file_attributes(FID, attributes=asked) == {"name": "a.nc"}
+    assert json.loads(attrs_requests(httpx_mock)[0].content)["attributes"] == asked
+
+
+@pytest.mark.asyncio
+async def test_the_swagger_lists_the_names_the_check_takes() -> None:
+    """The 33 names of the 25.0 swagger's `FileAttributeNames` enum (and `xattr.*`)."""
+    assert len(files.FILE_ATTRIBUTE_NAMES) == len(set(files.FILE_ATTRIBUTE_NAMES)) == 33
+
+
+@pytest.mark.asyncio
+async def test_the_listings_refuse_an_unknown_attribute_name_too(httpx_mock: HTTPXMock) -> None:
+    """The two listings take the same names (the swagger's `GetDirectoryChildrenRequest` and
+    `GetRecursiveFileListRequest` both use `FileAttributeNames`)."""
+    with pytest.raises(ValueError, match=r"^Not attribute names Onedata takes: 'qos'\."):
+        await files.list_children(FID, attributes=["name", "qos"], limit=10, offset=0)
+    with pytest.raises(ValueError, match=r"^Not attribute names Onedata takes: 'location'\."):
+        await files.list_files_recursively(FID, attributes=["path", "location"], limit=10)
+    assert attrs_requests(httpx_mock) == []
+
+
+@pytest.mark.asyncio
+async def test_a_deprecated_name_is_refused_with_its_new_name_before_the_unknown_check(
+    httpx_mock: HTTPXMock,
+) -> None:
+    with pytest.raises(ValueError, match=r"^Deprecated attribute names .* mode->posixPermissions"):
+        await files.get_file_attributes(FID, attributes=["mode", "qos"])
 
 
 # --- error paths with hints ---------------------------------------------------------------------
