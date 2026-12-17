@@ -3647,6 +3647,8 @@ that selects its files, and never taken. Scoring reads each call's own
 record, so no stored outcome changes. NOT VERIFIED until a model draws
 it.
 
+After the external review of design/22: a leading-slash path whose first segment names a space (the dataset's own, the item's, or another the token sees) is never read inside the dataset, and the hint says it is outside the dataset's directory; the reverse is not read when the dataset's directory has a child directory named like the path's first segment; `read_as` is capped at 10.
+
 ---
 
 ## M-60. A file given as `dataset` accepted, its path echoed with "/."
@@ -4441,6 +4443,8 @@ round's rule (no further change) is superseded for this finding by the
 operator's principle of 2026-12-17. NOT VERIFIED until a model draws
 it.
 
+After the external review of design/22: the length branch says "not an exact copy of a valid Onedata file id" (not "of the file id you were given", false when a brief gives a damaged id), the claim names the forms the check reads ("exactly as Onedata 25.0 writes it"), and the spaced branch says it too.
+
 ---
 
 ## M-70. A files-only first page taken for the directory, after a mis-copied page token
@@ -4597,6 +4601,8 @@ here). Result notes only, no surface change. The final round's rule is
 superseded for this finding by the operator's principle of 2026-12-17.
 NOT VERIFIED until a model draws it.
 
+After the external review of design/22: `more` ends "the listing ends at a page with isLast true or with nextPageToken absent or null."
+
 ---
 
 ## M-71. Calls past REn's limit again, after M-66's advice
@@ -4674,6 +4680,8 @@ and to stop and report. A call made once it is spent does not wait and
 places no hold. Gemma's REn shape (three calls of 150 s with a limit of
 300 s) now stops at 300 s in a unit test on the fake clock. A surface
 change: this tool's six scenarios at K=8 on all ten configs.
+
+After the external review of design/22 (2 BLOCKING, each reproduced): the limit also caps the call's budget before it resolves its extent; "did not wait" is said only when the limit was spent before the call began; and the time left is read again before the holds are placed and on every poll, so a count joined while a call waits cannot carry the total past the limit (the review's case gave 350 s against 250). A count is never dropped under a running call, its memory is bounded, and once spent no answer promises a next call. `time_limit_s` is published without a null default: `ensure_readiness` alone `c1f665d0…`.
 
 ---
 

@@ -275,7 +275,7 @@ By the operator's principle of 2026-12-17 ("if we can improve our MCP to make it
 - **M-59 (RCp, RCi):** a path in the form that names no file of the dataset is read in the other form when that names one listed file: a leading slash outside the dataset read inside it (RCp #3 to #6 of `rd-k8`, RCp #1 here), an absolute path without its slash read as absolute. Never more than that one file; the answer says how the path was read (`read_as`). A path in neither form gets a hint saying what an absolute path starts with; a directory given as a file (RCi #6) is named as one, with the dataset that selects its files, never taken.
 - **M-74 (RC, RCi):** "1 file could not be checked: the provider's answers about it failed, ran out of time or did not say enough to judge it. Call again: a later read may settle it. If it still cannot be checked, report it as not checked: whether it is ready is not known." (RCi #7 of `gemma-backfill-readiness`).
 
-The pointer (M-58's words) is unchanged. `ensure_readiness`'s description changed (design/18, "After `rd3-k8`: the clock"), which moves the K2 set's hash (`386f05c5…`) but not this tool's; V4, V5 and RCo are not re-run for it, as after `rd2-k8`.
+The pointer (M-58's words) is unchanged. `ensure_readiness`'s description changed (design/18, "After `rd3-k8`: the clock"), which moves the K2 set's hash (`976b9172…`) but not this tool's; V4, V5 and RCo are not re-run for it, as after `rd2-k8`.
 
 ## External review (done, 2026-11-23; verified twice)
 
