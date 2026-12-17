@@ -21,7 +21,7 @@
         sweep-headline sweep-k8 \
         k2val k2val-smoke k2val-rejudge k2val-scan k2val-jail-probe k2val-jail-smoke \
         k2val-surfaces k2val-server-preflight k2val-ppam-replay k2val-ppam-report \
-        k2val-ppam-queue \
+        k2val-ppam-queue k2val-ppam-fixture-check \
         test-k2val-jail-live \
         valfed-up valfed-reset valfed-down valfed-status valfed-check valfed-readiness-live \
         valfed-qos-live valfed-transfer-live test-transfer-live \
@@ -107,7 +107,10 @@ help:
 	@echo "    k2val-ppam-queue   the PPAM re-run's queue (design/21): two lanes, (a) then (b) per config;"
 	@echo "                       VALFED_HOME, PPAM_SERVER_A, PPAM_SERVER_B; K2VAL_QUEUE_LANE=1|2,"
 	@echo "                       K2VAL_QUEUE_DRY_RUN=1 prints the commands"
-	@echo "    k2val-scan         pre-flight scan for the CLI legs (wave 2; K2VAL_MODELS=agy-gemini-low,..;"
+	@echo "    k2val-ppam-fixture-check  no model: every PP fixture built, read, torn down and seen"
+	@echo "                       gone at both providers, PPAM_FIXTURE_REPEATS times (3) in"
+	@echo "                       PPAM_FIXTURE_SPACE (omcp-smoke); PPAM_FIXTURE_SCENARIOS=PP-P1,..; VALFED_HOME"
+	@echo "    k2val-scan        pre-flight scan for the CLI legs (wave 2; K2VAL_MODELS=agy-gemini-low,..;"
 	@echo "                       K2VAL_ARTEFACT_ROOT=<dir> writes the record where that run looks)"
 	@echo "    k2val-jail-probe   leak probe of the CLI jail: PASS/FAIL table (K2VAL_JAIL_CLIS=codex,agy)"
 	@echo "    k2val-jail-smoke   one harmless prompt per CLI in the jail, no MCP (after the probe)"
@@ -509,6 +512,17 @@ K2VAL_QUEUE_DRY_RUN ?=
 k2val-ppam-queue:
 	benchmark/k2val/ppam_rerun_queue.sh $(if $(K2VAL_QUEUE_LANE),--lane $(K2VAL_QUEUE_LANE)) \
 	  $(if $(K2VAL_QUEUE_DRY_RUN),--dry-run)
+
+# Calls the federation (no model): every PP fixture built, its snapshot read, torn down, and each
+# entry of its directory seen absent at both providers, PPAM_FIXTURE_REPEATS times, in
+# PPAM_FIXTURE_SPACE (design/21, "The fixture check"). Needs VALFED_HOME; refused under HOLD.
+PPAM_FIXTURE_SPACE ?= omcp-smoke
+PPAM_FIXTURE_REPEATS ?= 3
+PPAM_FIXTURE_SCENARIOS ?=
+
+k2val-ppam-fixture-check:
+	PPAM_FIXTURE_SPACE=$(PPAM_FIXTURE_SPACE) PPAM_FIXTURE_REPEATS=$(PPAM_FIXTURE_REPEATS) \
+	  PPAM_FIXTURE_SCENARIOS=$(PPAM_FIXTURE_SCENARIOS) $(VALFED) ppam-fixture-check
 
 # The record goes under K2VAL_ARTEFACT_ROOT when it is set: a run with that root looks for it
 # there (`<root>/scans/<config>/`) before it starts a CLI leg. A scan holds for one server: give
