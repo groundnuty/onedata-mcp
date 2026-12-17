@@ -150,9 +150,8 @@ class RunDeps:
 
 
 def _tools_for(deps: RunDeps, scenario: Scenario) -> frozenset[str]:
-    if scenario.tools is not None:  # a scenario's own set (the file-tool scenarios)
-        return frozenset(scenario.tools)
-    return frozenset(deps.cfg.tools_k2 if scenario.tier == "K2" else deps.cfg.tools_k1)
+    # a scenario's own set (the file-tool scenarios, PPAM's), else its tier's
+    return scenario.offered(deps.cfg.tools_k1, deps.cfg.tools_k2)
 
 
 def _to_toolcall(rec: CallRecord) -> ToolCall:

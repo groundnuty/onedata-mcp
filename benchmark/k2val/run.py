@@ -190,19 +190,26 @@ def resume_plan(
     return planned & valid_trial_keys(run_dir), len(planned)
 
 
-def resolve_server(cfg: K2valConfig, args: argparse.Namespace):
-    """(the config with `--server-checkout` applied, the resolved server under test or None).
-    A checkout without a server, a Python or recorded surfaces raises ConfigError."""
+def with_server_args(cfg: K2valConfig, args: argparse.Namespace) -> K2valConfig:
+    """The config with `--server-checkout` (and its Python and dirty flag) applied, unchecked."""
     from dataclasses import replace
 
     from benchmark.k2val.config import ServerConf
-    from benchmark.k2val.server_under_test import ServerUnderTest
 
     if args.server_checkout:
         conf = ServerConf(args.server_checkout, args.server_python, args.server_allow_dirty)
-        cfg = replace(cfg, server=conf)
-    elif args.server_python or args.server_allow_dirty:
+        return replace(cfg, server=conf)
+    if args.server_python or args.server_allow_dirty:
         raise ConfigError("--server-python and --server-allow-dirty need --server-checkout")
+    return cfg
+
+
+def resolve_server(cfg: K2valConfig, args: argparse.Namespace):
+    """(the config with `--server-checkout` applied, the resolved server under test or None).
+    A checkout without a server, a Python or recorded surfaces raises ConfigError."""
+    from benchmark.k2val.server_under_test import ServerUnderTest
+
+    cfg = with_server_args(cfg, args)
     if cfg.server is None:
         return cfg, None
     if cfg.path is None:
@@ -214,6 +221,8 @@ def run_main(argv: list[str]) -> int:
     args = _run_parser().parse_args(argv)
     try:
         cfg = load_config(args.config)  # the host guard runs here
+        # the server under test before the CLI legs are gated: a leg's scan is per server
+        cfg = with_server_args(cfg, args)
         scenarios = [SCENARIOS[s] for s in parse_scenarios(args.scenarios)]
         selected = _select(cfg, args.models)
     except (ConfigError, ValueError, OSError) as e:

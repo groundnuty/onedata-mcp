@@ -139,6 +139,9 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
         "haiku-high",
         "gpt-luna-low",
         "gemini-flash-low",
+        "sonnet-low",
+        "sonnet-default",
+        "agy-gemini-low",
     }
     assert {m.space for m in cfg.models.values()} == {
         "k2val-sonnet",
@@ -155,6 +158,9 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
         "k2val-haiku-high",
         "k2val-gpt",
         "k2val-gemini",
+        "k2val-sonnet-low",
+        "k2val-sonnet-default",
+        "k2val-agy-gemini-low",
     }
     assert cfg.models["deepseek"].api_id == "deepseek-ai/DeepSeek-V4-Flash-0731"
     assert cfg.models["deepseek"].top_p == 0.95
@@ -165,6 +171,17 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
     assert cfg.jail.wrapper == ""  # the CLI legs are off until a wrapper is set
     # no secret in the example: only placeholder paths
     assert "SECRET" not in EXAMPLE.read_text()
+
+
+def test_the_example_agy_config_is_the_cheapest_google_model_at_its_lowest_setting() -> None:
+    """The PPAM re-run's Google leg (design/21): Gemini 4 Hydrogen, the lowest-priced of the
+    Google models agy offers this sign-in, at Low, the slug agy's model listing gives. A CLI leg:
+    jailed, no key file, its own space."""
+    agy = load_config(EXAMPLE).models["agy-gemini-low"]
+    assert (agy.backend, agy.binary, agy.api_id) == ("agy", "agy", "gemini-4-hydrogen-low")
+    assert agy.effort == "low" and agy.reasoning_effort == ""
+    assert agy.is_cli and not (agy.control or agy.key_file or agy.price)
+    assert agy.space == "k2val-agy-gemini-low"
 
 
 def test_the_example_gemma_config_is_ppams_gemma_on_llm_lab() -> None:

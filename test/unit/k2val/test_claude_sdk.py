@@ -367,6 +367,27 @@ def test_options_without_an_mcp_server_and_the_thinking_forms(cfg) -> None:
     assert thinking_option("8000") == {"type": "enabled", "budget_tokens": 8000}
 
 
+def test_the_default_effort_sends_no_effort_and_leaves_the_cli_its_own(cfg, monkeypatch) -> None:
+    """`effort = "default"` (sonnet-default): no `--effort`, and CLAUDE_CODE_EFFORT_LEVEL blank.
+    The CLI (2.1.330) reads a blank value as no override, so the model's default applies, as for
+    PPAM's Claude leg, which set no effort. Not "unset" or "auto": those make the CLI send no
+    effort parameter at all, which PPAM's path did not do."""
+    monkeypatch.setenv("CLAUDE_CODE_EFFORT_LEVEL", "max")  # an exported value must not leak in
+    _, conf = sdk_cfg(cfg, effort="default")
+    o = build_options(
+        conf,
+        system_prompt="s",
+        allowed_tools=frozenset(),
+        max_turns=1,
+        tool_call_cap_s=1,
+        cwd=Path("/tmp"),
+        mcp_config=None,
+    )
+    assert o.effort is None
+    assert o.env["CLAUDE_CODE_EFFORT_LEVEL"] == ""
+    assert clean_env(300, "default")["CLAUDE_CODE_EFFORT_LEVEL"] == ""
+
+
 # --- the trace -----------------------------------------------------------------------------
 
 
@@ -946,6 +967,18 @@ def test_claude_sdk_config_errors_name_the_key(over: dict, needle: str) -> None:
         parse_config(raw)
 
 
+def test_the_default_effort_is_a_stated_choice_for_claude_sdk_only() -> None:
+    """A Claude config may leave its effort to the CLI, but only by saying so: a missing effort
+    is still refused (above), and the API-key backend, which sends the effort to the API,
+    refuses it."""
+    conf = parse_config(models_of(raw_with_sdk(), effort="default")).models["haiku-sdk"]
+    assert conf.effort == "default"
+    raw = raw_with_sdk()
+    raw["models"]["sonnet-medium"]["effort"] = "default"
+    with pytest.raises(ConfigError, match="models.sonnet-medium.effort"):
+        parse_config(raw)
+
+
 def test_thinking_forms_and_it_is_for_claude_sdk_only() -> None:
     for given, want in (("adaptive", "adaptive"), ("disabled", "disabled"), (8000, "8000")):
         conf = parse_config(models_of(raw_with_sdk(), thinking=given)).models["haiku-sdk"]
@@ -966,6 +999,8 @@ def test_the_example_config_runs_the_claude_configs_on_the_subscription() -> Non
         ("haiku-low", "low"),
         ("haiku-medium", "medium"),
         ("haiku-high", "high"),
+        ("sonnet-low", "low"),  # the PPAM re-run's Sonnet legs (design/21)
+        ("sonnet-default", "default"),
     ):
         conf = cfg.models[name]
         assert conf.backend == "claude_sdk" and conf.effort == effort
@@ -974,6 +1009,9 @@ def test_the_example_config_runs_the_claude_configs_on_the_subscription() -> Non
         cfg.models["sonnet-medium"].api_id == "claude-sonnet-5-5"
         and cfg.models["sonnet-medium"].control
     )
+    for name in ("sonnet-low", "sonnet-default"):  # Sonnet 5.5, neither one the control
+        assert cfg.models[name].api_id == "claude-sonnet-5-5" and not cfg.models[name].control
+        assert cfg.models[name].thinking == ""  # the model's default, like the other Claude configs
     assert all(
         cfg.models[n].api_id == "claude-haiku-5-5"
         for n in ("haiku-low", "haiku-medium", "haiku-high")

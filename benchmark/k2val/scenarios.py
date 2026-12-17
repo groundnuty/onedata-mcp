@@ -76,6 +76,13 @@ class Scenario:
     def system_prompt_for(self, local: str) -> str:
         return self.system_prompt or SYSTEM_PROMPT_TEMPLATE.format(local=local)
 
+    def offered(self, tools_k1: tuple[str, ...], tools_k2: tuple[str, ...]) -> frozenset[str]:
+        """The tools this scenario offers: its own set, else its tier's (the runner's
+        `_tools_for`, and what `k2val scan` serves for a CLI leg)."""
+        if self.tools is not None:
+            return frozenset(self.tools)
+        return frozenset(tools_k2 if self.tier == "K2" else tools_k1)
+
     def render_brief(
         self,
         *,

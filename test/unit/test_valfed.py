@@ -178,10 +178,11 @@ def test_panel_config_passes_the_panels_own_checks(tmp_path: Path) -> None:
     assert cfg.federation.local.token_file == str(tmp_path / "tokens" / "tools.token")
     assert cfg.federation.onezone_token_file == cfg.federation.local.token_file
     assert {m.name: m.space for m in cfg.models.values()} == valfed.PANEL
-    # the Claude configs run on the subscription (claude_sdk) and have no key file
-    keyed = [m for m in cfg.models.values() if not m.is_claude_sdk]
+    # the Claude configs run on the subscription (claude_sdk) and the CLI legs on their CLI's
+    # login: neither has a key file
+    keyed = [m for m in cfg.models.values() if m.backend == "openai_compat"]
     assert keyed and all(m.key_file.startswith(("/keys/", "/svc-keys/")) for m in keyed)
-    assert all(not m.key_file for m in cfg.models.values() if m.is_claude_sdk)
+    assert all(not m.key_file for m in cfg.models.values() if m.is_claude_sdk or m.is_cli)
     assert {m.name for m in keyed if m.key_file.startswith("/svc-keys/")} == set(SMALL)
 
 
@@ -201,7 +202,8 @@ def test_panel_config_keeps_the_example_settings(tmp_path: Path) -> None:
 
 def test_gemma_is_a_panel_config_with_its_own_space_owned_and_mirrored_like_the_others() -> None:
     assert valfed.PANEL["gemma"] == "omcp-gemma"
-    assert len(valfed.PANEL) == 7 + len(SMALL)  # the seventh; then the small-model probes
+    # the seventh; then the small-model probes; then the PPAM re-run's legs
+    assert len(valfed.PANEL) == 7 + len(SMALL) + len(PPAM_LEGS)
     space = LAYOUT["spaces"]["omcp-gemma"]
     assert space == {"owner": "nordic-marine-dc", "mirrors": ["vistula-dc"], "baseline": False}
     assert "omcp-gemma" in LAYOUT["principals"][valfed.USER]["spaces"]
@@ -245,9 +247,85 @@ def test_each_small_model_has_its_own_space_owned_and_mirrored_like_the_others(
     assert valfed.roles() == SITES
 
 
-def test_the_tokens_user_is_a_member_of_every_declared_space_twelve_now() -> None:
+def test_the_tokens_user_is_a_member_of_every_declared_space_fifteen_now() -> None:
     assert sorted(LAYOUT["principals"][valfed.USER]["spaces"]) == sorted(SPACES)
-    assert len(SPACES) == 12  # the token check's "sees all 12 spaces" (README, "Adding a space")
+    assert len(SPACES) == 15  # the token check's "sees all 15 spaces" (README, "Adding a space")
+
+
+# --- the PPAM re-run's legs: two Sonnet efforts and agy (design/21, "The run plan") ---------
+
+PPAM_LEGS = {
+    "sonnet-low": "omcp-sonnet-low",
+    "sonnet-default": "omcp-sonnet-default",
+    "agy-gemini-low": "omcp-agy-gemini-low",
+}
+
+
+@pytest.mark.parametrize(("config", "space"), sorted(PPAM_LEGS.items()))
+def test_each_ppam_leg_has_its_own_space_owned_and_mirrored_like_the_others(
+    config: str, space: str
+) -> None:
+    assert valfed.PANEL[config] == space
+    assert LAYOUT["spaces"][space] == {
+        "owner": "nordic-marine-dc",
+        "mirrors": ["vistula-dc"],
+        "baseline": False,
+    }
+    assert space in LAYOUT["principals"][valfed.USER]["spaces"]
+
+
+def test_the_generated_config_holds_the_ppam_legs_as_the_example_sets_them(
+    tmp_path: Path,
+) -> None:
+    cfg = parse_config(tomllib.loads(_config(tmp_path, "/keys", "/svc-keys")))
+    low, default, agy = (cfg.models[n] for n in PPAM_LEGS)
+    assert (low.backend, low.api_id, low.effort) == ("claude_sdk", "claude-sonnet-5-5", "low")
+    assert (default.backend, default.api_id) == ("claude_sdk", "claude-sonnet-5-5")
+    assert default.effort == "default"  # no --effort: the CLI's own default (design/21)
+    assert (agy.backend, agy.api_id, agy.effort) == ("agy", "gemini-4-hydrogen-low", "low")
+    assert {m.name: m.space for m in (low, default, agy)} == PPAM_LEGS
+    assert not any(m.control for m in (low, default, agy))
+
+
+def test_the_generated_config_runs_the_cli_legs_jailed_and_scanned(tmp_path: Path) -> None:
+    """The jail is always named (a CLI leg never runs without it); the scan's lists only when
+    given, since they are the operator's private files. Without a token list the scan refuses
+    to run, so no CLI leg can have the clean scan it needs: both gates stay."""
+    cfg = parse_config(tomllib.loads(_config(tmp_path, "/keys", "/svc-keys")))
+    assert cfg.jail.wrapper == "benchmark/k2val/jail/cli-jail.sh"
+    assert (cfg.scan.tokens_file, cfg.scan.patterns_file) == ("", "")
+
+    text = valfed.panel_config(
+        FACTS,
+        SITES,
+        valfed.Home(tmp_path),
+        "/keys",
+        "/svc-keys",
+        scan_tokens_file="/scan/tokens.txt",
+        scan_patterns_file="/scan/patterns.txt",
+    )
+    scanned = parse_config(tomllib.loads(text))
+    assert scanned.jail.wrapper == "benchmark/k2val/jail/cli-jail.sh"
+    assert (scanned.scan.tokens_file, scanned.scan.patterns_file) == (
+        "/scan/tokens.txt",
+        "/scan/patterns.txt",
+    )
+
+
+def test_write_panel_config_takes_the_scan_lists_from_their_variables(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(valfed, "onezone_names", lambda _home, _found: SITES)
+    monkeypatch.setattr(valfed, "REPO", tmp_path)
+    monkeypatch.setattr(valfed, "PANEL_CONFIG", tmp_path / "panel.toml")
+    monkeypatch.setenv("VALFED_SCAN_TOKENS_FILE", "/scan/tokens.txt")
+    monkeypatch.delenv("VALFED_SCAN_PATTERNS_FILE", raising=False)
+
+    valfed.write_panel_config(valfed.Home(tmp_path), FACTS)
+
+    cfg = load_config(tmp_path / "panel.toml")
+    assert (cfg.scan.tokens_file, cfg.scan.patterns_file) == ("/scan/tokens.txt", "")
+    assert cfg.jail.wrapper == "benchmark/k2val/jail/cli-jail.sh"
 
 
 def test_the_generated_config_reads_the_small_models_key_from_the_loopback_key_dir(

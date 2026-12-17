@@ -230,6 +230,23 @@ api_id = "claude-haiku-5-5"
 space = "k2val-haiku-high"
 effort = "high"
 
+# The PPAM re-run's Sonnet legs (design/21, "The run plan"; added 2026-12-17). PPAM's Claude leg
+# ran Sonnet 4.5 through Claude Code with no effort set; the subscription no longer serves 4.5.
+# sonnet-low is Sonnet 5.5 at the lowest effort; sonnet-default is Sonnet 5.5 with no effort
+# set: "default" passes no --effort and blanks CLAUDE_CODE_EFFORT_LEVEL, so the CLI runs the
+# model at its own default, as PPAM's leg did. Neither is the control.
+[models.sonnet-low]
+backend = "claude_sdk"
+api_id = "claude-sonnet-5-5"
+space = "k2val-sonnet-low"
+effort = "low"
+
+[models.sonnet-default]
+backend = "claude_sdk"
+api_id = "claude-sonnet-5-5"
+space = "k2val-sonnet-default"
+effort = "default"
+
 # ---- Wave 2: the CLI agent legs (disabled until [cli.jail] wrapper is set AND a clean
 # `k2val scan` exists for the config; otherwise the run skips them and says so) -------------
 
@@ -247,6 +264,19 @@ api_id = "gemini-3.8-flash-low"
 effort = "low"
 space = "k2val-gemini"
 # its MCP server is written into the jail's fresh home (~/.gemini/config/mcp_config.json)
+
+# The PPAM re-run's Google leg (design/21, "The run plan"; added 2026-12-17): the cheapest Google
+# model agy offers this sign-in, at its lowest setting. `agy models` (1.5.27, run in the jail on
+# 2026-12-17) lists Gemini 4 Neon, Carbon and Hydrogen; Google's Gemini API price list
+# (aistudio.google.com/docs/pricing, accessed 2026-12-17) prices Hydrogen lowest, $1.50 in and
+# $7.50 out per million tokens, against Neon's $3.00 / $15.00 and Carbon's $4.00 / $20.00. Low is
+# its lowest setting; the slug is the listing's. The config's name stays model-neutral.
+[models.agy-gemini-low]
+backend = "agy"
+binary = "agy"
+api_id = "gemini-4-hydrogen-low"
+effort = "low"
+space = "k2val-agy-gemini-low"
 
 [cli.jail]
 # REQUIRED for the CLI legs: the jail (design/08, "The CLI jail"). Prove it first with

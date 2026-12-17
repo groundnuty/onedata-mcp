@@ -51,6 +51,9 @@ Environment:
 - `VALFED_LOOPBACK_KEY_DIR` (optional): the directory of the key file of the loopback endpoint
   that serves the small-model probes (`<loopback key dir>` in the example); without it the
   placeholder stays, and those configs' trials cannot read their key (ADAPTER_ERROR).
+- `VALFED_SCAN_TOKENS_FILE` and `VALFED_SCAN_PATTERNS_FILE` (optional): the token list and the
+  regex patterns of the CLI legs' pre-flight scan (`[cli.scan]`); without the token list the scan
+  refuses to run, so the agy leg stays skipped. The jail (`[cli.jail]`) is always named.
 
 No token value is printed; token files are named, never read out.
 """
@@ -121,9 +124,21 @@ PANEL = {
     "qwen4": "omcp-qwen4",
     "nanbeige": "omcp-nanbeige",
     "inkling": "omcp-inkling",
+    # the PPAM re-run's legs, added 2026-12-17 (design/21, "The run plan")
+    "sonnet-low": "omcp-sonnet-low",
+    "sonnet-default": "omcp-sonnet-default",
+    "agy-gemini-low": "omcp-agy-gemini-low",
 }
 # A placeholder of the example's key paths -> the environment variable that fills it in.
 KEY_DIRS = {"<key dir>": "VALFED_KEY_DIR", "<loopback key dir>": "VALFED_LOOPBACK_KEY_DIR"}
+# The CLI legs (agy): the jail, always named, and the scan's lists ([cli.scan]) -> the variable
+# that gives each. A list not given is left out, and the scan then refuses to run, so no CLI leg
+# gets the clean scan it needs (design/08, "CLI legs").
+JAIL_WRAPPER = "benchmark/k2val/jail/cli-jail.sh"
+SCAN_FILES = {
+    "tokens_file": "VALFED_SCAN_TOKENS_FILE",
+    "patterns_file": "VALFED_SCAN_PATTERNS_FILE",
+}
 
 
 class ValfedError(RuntimeError):
@@ -535,12 +550,16 @@ def panel_config(
     home: Home,
     key_dir: str = "",
     loopback_key_dir: str = "",
+    *,
+    scan_tokens_file: str = "",
+    scan_patterns_file: str = "",
 ) -> str:
     """The validation panel's config for this federation, from the committed example: its [run],
     [spend] and the PANEL configs, each in its own space here. `names` are the providers' names
     as Onezone lists them, by role: the panel's `federation.local` and `federation.owner`, whose
     names the briefs give. A key path's placeholder (KEY_DIRS) is filled in when its directory
-    is given, and kept otherwise. Paths only, no secret."""
+    is given, and kept otherwise. The CLI legs get the jail (`[cli.jail]`) always and the scan's
+    lists (`[cli.scan]`) when given. Paths only, no secret."""
     example = tomllib.loads(PANEL_EXAMPLE.read_text(encoding="utf-8"))
 
     def provider(role: str, token: str) -> dict[str, str]:
@@ -555,6 +574,14 @@ def panel_config(
             if directory and "key_file" in model:
                 model["key_file"] = model["key_file"].replace(placeholder, directory)
         models[config] = model
+    scan = {
+        key: path
+        for key, path in (("tokens_file", scan_tokens_file), ("patterns_file", scan_patterns_file))
+        if path
+    }
+    cli: dict[str, Any] = {"jail": {"wrapper": JAIL_WRAPPER}}
+    if scan:
+        cli["scan"] = scan
     doc = {
         "federation": {
             "allow_insecure_tls": False,
@@ -565,6 +592,7 @@ def panel_config(
         "run": example["run"],
         "spend": example["spend"],
         "models": models,
+        "cli": cli,
     }
     header = [
         "# Written by `make valfed-up` (benchmark/valfed/valfed.py): the validation panel against",
@@ -600,6 +628,8 @@ def write_panel_config(home: Home, found: dict[str, Any]) -> None:
         home,
         os.environ.get(KEY_DIRS["<key dir>"], ""),
         os.environ.get(KEY_DIRS["<loopback key dir>"], ""),
+        scan_tokens_file=os.environ.get(SCAN_FILES["tokens_file"], ""),
+        scan_patterns_file=os.environ.get(SCAN_FILES["patterns_file"], ""),
     )
     from benchmark.k2val.config import parse_config  # its host guard and checks, before writing
 
