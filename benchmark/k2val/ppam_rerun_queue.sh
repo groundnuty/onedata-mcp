@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 # The PPAM re-run's queue for the non-lease legs (design/21, "The queue for the non-lease legs"):
-# two lanes side by side, each running its configs in turn, each config's (a) run and then its
-# (b) run, so a config's two runs never overlap (they share its space).
+# three lanes side by side, each running its configs in turn, each config's (a) run and then its
+# (b) run, so a config's two runs never overlap (they share its space). Lane 3 holds the three
+# configs added on 2026-12-17 (bielik, llama33, deepseek41; design/10, "The LLM Lab trio").
 #
-#   benchmark/k2val/ppam_rerun_queue.sh [--lane 1|2] [--dry-run]
-#   (or `make k2val-ppam-queue [K2VAL_QUEUE_LANE=1|2] [K2VAL_QUEUE_DRY_RUN=1]`)
+#   benchmark/k2val/ppam_rerun_queue.sh [--lane 1|2|3] [--dry-run]
+#   (or `make k2val-ppam-queue [K2VAL_QUEUE_LANE=1|2|3] [K2VAL_QUEUE_DRY_RUN=1]`)
+#
+# With no --lane the three lanes run at once. The earlier batches of runs went two at a time (the
+# host's load limit), and lanes 1 and 3 share LLM Lab's one key: if that limit still holds, start
+# lane 3 on its own, once lane 1 or lane 2 has ended (--lane 3).
 #
 # Run it from the harness's checkout (the one whose panel config holds the configs), in a
 # session that outlives the terminal (tmux). It starts nothing else and stops nothing.
@@ -27,17 +32,20 @@ PINNED_A=c5a47c489744da53e4f9bb3c9e3634c12d8bb10f  # master at #72 (design/21)
 PINNED_B=08e201b391560efec5062a612b7a7a4deabba4d6  # PPAM's snapshot, ppam2026/14-tools
 LANE1=(gemma qwen36 glm deepseek qwencoder)                  # LLM Lab
 LANE2=(haiku-low sonnet-low sonnet-default agy-gemini-low)   # the subscription, then agy
+# LLM Lab, the trio of 2026-12-17. llama33 goes first: LLM Lab's model listing gives it a
+# shutdown_date of 2026-12-21 (read 2026-12-17), so after that day it may not be served.
+LANE3=(llama33 bielik deepseek41)
 CLI_CONFIGS=" agy-gemini-low "
 
 LANE="" DRY=0
 while [ $# -gt 0 ]; do
   case $1 in
-    --lane) [ $# -ge 2 ] || { echo "--lane needs 1 or 2" >&2; exit 2; }; LANE=$2; shift 2 ;;
+    --lane) [ $# -ge 2 ] || { echo "--lane needs 1, 2 or 3" >&2; exit 2; }; LANE=$2; shift 2 ;;
     --dry-run) DRY=1; shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
-case $LANE in ""|1|2) ;; *) echo "--lane must be 1 or 2" >&2; exit 2 ;; esac
+case $LANE in ""|1|2|3) ;; *) echo "--lane must be 1, 2 or 3" >&2; exit 2 ;; esac
 : "${VALFED_HOME:?set VALFED_HOME}" "${PPAM_SERVER_A:?set PPAM_SERVER_A}" "${PPAM_SERVER_B:?set PPAM_SERVER_B}"
 CONFIG=${K2VAL_CONFIG:-benchmark/k2val/k2val.valfed.toml}
 ROOT=${K2VAL_ROOT:-$VALFED_HOME/evidence/k2val}
@@ -104,12 +112,15 @@ lane() {
 case $LANE in
   1) lane "${LANE1[@]}" ;;
   2) lane "${LANE2[@]}" ;;
+  3) lane "${LANE3[@]}" ;;
   "")
     if [ "$DRY" = 1 ]; then
       echo "# lane 1"; lane "${LANE1[@]}"; echo "# lane 2"; lane "${LANE2[@]}"
+      echo "# lane 3"; lane "${LANE3[@]}"
     else
       lane "${LANE1[@]}" | sed -u 's/^/[lane 1] /' &
       lane "${LANE2[@]}" | sed -u 's/^/[lane 2] /' &
+      lane "${LANE3[@]}" | sed -u 's/^/[lane 3] /' &
       wait
     fi ;;
 esac

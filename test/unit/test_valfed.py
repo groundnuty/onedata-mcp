@@ -202,8 +202,8 @@ def test_panel_config_keeps_the_example_settings(tmp_path: Path) -> None:
 
 def test_gemma_is_a_panel_config_with_its_own_space_owned_and_mirrored_like_the_others() -> None:
     assert valfed.PANEL["gemma"] == "omcp-gemma"
-    # the seventh; then the small-model probes; then the PPAM re-run's legs
-    assert len(valfed.PANEL) == 7 + len(SMALL) + len(PPAM_LEGS)
+    # the seventh; then the small-model probes, the PPAM re-run's legs and the LLM Lab trio
+    assert len(valfed.PANEL) == 7 + len(SMALL) + len(PPAM_LEGS) + len(TRIO)
     space = LAYOUT["spaces"]["omcp-gemma"]
     assert space == {"owner": "nordic-marine-dc", "mirrors": ["vistula-dc"], "baseline": False}
     assert "omcp-gemma" in LAYOUT["principals"][valfed.USER]["spaces"]
@@ -247,9 +247,9 @@ def test_each_small_model_has_its_own_space_owned_and_mirrored_like_the_others(
     assert valfed.roles() == SITES
 
 
-def test_the_tokens_user_is_a_member_of_every_declared_space_fifteen_now() -> None:
+def test_the_tokens_user_is_a_member_of_every_declared_space_eighteen_now() -> None:
     assert sorted(LAYOUT["principals"][valfed.USER]["spaces"]) == sorted(SPACES)
-    assert len(SPACES) == 15  # the token check's "sees all 15 spaces" (README, "Adding a space")
+    assert len(SPACES) == 18  # the token check's "sees all 18 spaces" (README, "Adding a space")
 
 
 # --- the PPAM re-run's legs: two Sonnet efforts and agy (design/21, "The run plan") ---------
@@ -328,6 +328,61 @@ def test_write_panel_config_takes_the_scan_lists_from_their_variables(
     assert (cfg.scan.tokens_file, cfg.scan.patterns_file) == ("/scan/tokens.txt", "")
     assert cfg.scan.allow_file == "/scan/allow-public.txt"  # the allow-list of public tokens
     assert cfg.jail.wrapper == "benchmark/k2val/jail/cli-jail.sh"
+
+
+# --- the LLM Lab trio: Bielik, Llama 3.3, DeepSeek V4.1-Flash (design/10, "The LLM Lab trio") --
+
+TRIO = {"bielik": "omcp-bielik", "llama33": "omcp-llama33", "deepseek41": "omcp-deepseek41"}
+
+
+@pytest.mark.parametrize(("config", "space"), sorted(TRIO.items()))
+def test_each_trio_model_has_its_own_space_owned_and_mirrored_like_the_others(
+    config: str, space: str
+) -> None:
+    assert valfed.PANEL[config] == space
+    assert LAYOUT["spaces"][space] == {
+        "owner": "nordic-marine-dc",
+        "mirrors": ["vistula-dc"],
+        "baseline": False,
+    }
+    assert space in LAYOUT["principals"][valfed.USER]["spaces"]
+    assert valfed.roles() == SITES
+
+
+def test_the_generated_config_runs_the_trio_on_llm_lab_in_their_own_spaces(
+    tmp_path: Path,
+) -> None:
+    """Same base URL and key file as the other LLM Lab configs (`<key dir>`, not the loopback
+    key); each model's sampling is its card's or generation config's (k2val.toml.example)."""
+    cfg = parse_config(tomllib.loads(_config(tmp_path, "/keys", "/svc-keys")))
+    glm = cfg.models["glm"]
+    bielik, llama33, deepseek41 = (cfg.models[n] for n in ("bielik", "llama33", "deepseek41"))
+    assert {m.name: m.space for m in (bielik, llama33, deepseek41)} == TRIO
+    for model in (bielik, llama33, deepseek41):
+        assert model.backend == "openai_compat"
+        assert (model.base_url, model.key_file) == (glm.base_url, "/keys/lk")
+        assert not (model.control or model.is_anthropic or model.is_claude_sdk or model.is_cli)
+        assert model.max_tokens == 16000  # the panel's default, as for the earlier LLM Lab configs
+        assert model.served_context is None  # LLM Lab's listing gives no max_model_len for them
+        assert model.extra_body == {}
+    assert (bielik.api_id, bielik.temperature, bielik.top_p) == (
+        "speakleash/Bielik-11B-v3.2-Instruct",
+        0.3,
+        None,
+    )
+    assert (llama33.api_id, llama33.temperature, llama33.top_p) == (
+        "meta-llama/Llama-3.3-70B-Instruct",
+        0.6,
+        0.9,
+    )
+    assert (deepseek41.api_id, deepseek41.temperature, deepseek41.top_p) == (
+        "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        1.0,
+        1.0,
+    )
+    # the older DeepSeek config is as it was (design/08: temperature 1.0, top_p 0.95)
+    assert cfg.models["deepseek"].api_id == "deepseek-ai/DeepSeek-V4-Flash-0731"
+    assert cfg.models["deepseek"].top_p == 0.95
 
 
 def test_the_generated_config_reads_the_small_models_key_from_the_loopback_key_dir(

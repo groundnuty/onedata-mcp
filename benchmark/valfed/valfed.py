@@ -129,6 +129,10 @@ PANEL = {
     "sonnet-low": "omcp-sonnet-low",
     "sonnet-default": "omcp-sonnet-default",
     "agy-gemini-low": "omcp-agy-gemini-low",
+    # the LLM Lab trio, added 2026-12-17 (design/10, "The LLM Lab trio")
+    "bielik": "omcp-bielik",
+    "llama33": "omcp-llama33",
+    "deepseek41": "omcp-deepseek41",
 }
 # A placeholder of the example's key paths -> the environment variable that fills it in.
 KEY_DIRS = {"<key dir>": "VALFED_KEY_DIR", "<loopback key dir>": "VALFED_LOOPBACK_KEY_DIR"}
