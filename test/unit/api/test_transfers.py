@@ -293,15 +293,15 @@ async def test_an_id_that_cannot_be_whole_is_refused_before_any_request(
         assert text.startswith(
             f"{files._shown_id(copied, length=False)} is {len(copied)} characters, while its "
             f"header gives {len(FILE_ID)}: characters were lost or added in copying, or the header "
-            "itself was changed. This check never refuses a file id exactly as Onedata wrote it, "
-            "so this value is not an exact copy of the file id you were given."
+            "itself was changed. This check never refuses a file id exactly as Onedata 25.0 "
+            "writes it, so this value is not an exact copy of a valid Onedata file id."
         )
     else:
         assert text.startswith(
             f"{files._shown_id(copied)} is not a valid Onedata file id. This check never"
         )
     assert text.endswith(
-        "Copy that file id again from where it was given, character by character. If you know "
+        "Copy the file id again from where it was given, character by character. If you know "
         "the file's path, you may give it instead: /<space_name>/<path>."
     )
     assert httpx_mock.get_requests() == []  # no lookup, no transfer
@@ -365,7 +365,7 @@ async def test_an_id_of_the_right_length_that_the_encoder_did_not_write_is_never
     text = str(excinfo.value)
     assert (
         "not a valid Onedata file id. This check never refuses a file id exactly as "
-        "Onedata wrote it" in text
+        "Onedata 25.0 writes it" in text
     )
     assert httpx_mock.get_requests() == []  # no listing, no transfer
 

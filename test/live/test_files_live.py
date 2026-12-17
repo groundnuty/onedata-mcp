@@ -236,8 +236,8 @@ async def test_attribute_errors_as_the_model_reads_them(files_mcp: FastMCP, prob
     assert (
         f"is {len(truncated)} characters, while its header gives {len(real_id)}: characters were "
         "lost or added in copying, or the header itself was changed. This check never refuses a "
-        "file id exactly as Onedata wrote it, so this value is not an exact copy of the file id "
-        "you were given." in text
+        "file id exactly as Onedata 25.0 writes it, so this value is not an exact copy of a "
+        "valid Onedata file id." in text
     )
 
     # M-51: the real id put under its directory as a path, as Qwen3-Coder did in FAi. Looked up

@@ -247,7 +247,8 @@ def test_a_payload_of_320_bytes_is_whole_and_its_length_byte_is_modulo_256() -> 
 # cut-short id, though since PR #55 it also answers a whole-length id with one changed digit.
 
 REFUSAL = (
-    "is not a valid Onedata file id. This check never refuses a file id exactly as Onedata wrote it"
+    "is not a valid Onedata file id. This check never refuses a file id exactly as Onedata 25.0 "
+    "writes it"
 )
 
 # An id whose payload is under 65 bytes: its length byte fits two lengths (`_length_in_header`),
@@ -268,7 +269,7 @@ def test_the_refusal_does_not_say_the_id_was_cut_short(value: str) -> None:
     text = _incomplete_file_id_message(value)
     assert REFUSAL in text
     assert text.endswith(
-        "Copy that file id again from where it was given, character by character. If you know "
+        "Copy the file id again from where it was given, character by character. If you know "
         "the file's path, you may give it instead: /<space_name>/<path>."
     )
     assert "complete" not in text and "truncat" not in text
@@ -289,13 +290,14 @@ def test_the_refusal_says_what_is_wrong_and_not_where_the_id_came_from(value: st
     text = _incomplete_file_id_message(value)
     assert text.startswith(repr(value) + " is not a valid Onedata file id")
     assert "file id as given" not in text and "from the earlier answer" not in text
-    assert "copy that file id again from where it was given, character by character." in (
+    assert "copy the file id again from where it was given, character by character." in (
         text.lower()
     )
     assert "If you know the file's path, you may give it instead: /<space_name>/<path>." in text
     assert "complete" not in text  # M-52: read as a cut-short id
     if " " in value:
-        assert "remove the spaces: an Onedata file id has none. If it is still refused" in text
+        assert "remove the spaces: an Onedata file id has none." in text
+        assert "If it is still refused" in text
 
 
 @pytest.mark.parametrize(
@@ -357,18 +359,18 @@ def _first_digit_of_hex_dropped(value: str, two: str) -> str:
 # After `smoke-last-1` (M-69's candidate): what the refusal means about the given id, then the
 # copy again first, and the path only for a caller that knows it.
 COPY_AGAIN = (
-    "Copy that file id again from where it was given, character by character. If you know the "
+    "Copy the file id again from where it was given, character by character. If you know the "
     "file's path, you may give it instead: /<space_name>/<path>."
 )
 LENGTH_FACT = (
     "characters were lost or added in copying, or the header itself was changed. This check never "
-    "refuses a file id exactly as Onedata wrote it, so this value is not an exact copy of the file "
-    f"id you were given. {COPY_AGAIN}"
+    "refuses a file id exactly as Onedata 25.0 writes it, so this value is not an exact copy of a "
+    f"valid Onedata file id. {COPY_AGAIN}"
 )
 GENERAL = (
-    " is not a valid Onedata file id. This check never refuses a file id exactly as Onedata wrote "
-    f"it, so this value is not an exact copy of one: a character may be missing, extra or changed "
-    f"in it. {COPY_AGAIN}"
+    " is not a valid Onedata file id. This check never refuses a file id exactly as Onedata 25.0 "
+    "writes it, so this value is not an exact copy of a valid Onedata file id: a character may be "
+    f"missing, extra or changed in it. {COPY_AGAIN}"
 )
 
 # The six recorded shapes: name -> (the copy, the length its header gives, or None when it gives
@@ -429,8 +431,8 @@ def test_the_length_fact_reads_like_this() -> None:
     assert _incomplete_file_id_message(value) == (
         f"'{value}' is 178 characters, while its header gives 180: characters were lost or added "
         "in copying, or the header itself was changed. This check never refuses a file id exactly "
-        "as Onedata wrote it, so this value is not an exact copy of the file id you were given. "
-        "Copy that file id again from where it was given, character by character. If you know "
+        "as Onedata 25.0 writes it, so this value is not an exact copy of a valid Onedata file id. "
+        "Copy the file id again from where it was given, character by character. If you know "
         "the file's path, you may give it instead: /<space_name>/<path>."
     )
 
@@ -637,19 +639,57 @@ def test_every_id_in_the_recorded_results_is_whole() -> None:
 )
 def test_m69_every_refusal_says_the_copy_differs_then_copy_again_then_the_path(value: str) -> None:
     text = _incomplete_file_id_message(value)
-    copy_again = text.lower().index("copy that file id again from where it was given")
+    copy_again = text.lower().index("copy the file id again from where it was given")
     path = text.index("If you know the file's path, you may give it instead: /<space_name>/<path>.")
     assert copy_again < path and text.endswith("/<space_name>/<path>.")
-    if " " not in value:
-        assert "This check never refuses a file id exactly as Onedata wrote it" in text
-        assert text.index("never refuses") < copy_again
+    assert "This check never refuses a file id exactly as Onedata 25.0 writes it" in text
+    assert text.index("never refuses") < copy_again
     if value.startswith("0000000000") and len(value) == 178:
         assert "is 178 characters, while its header gives 180" in text  # the fact kept
-        assert "not an exact copy of the file id you were given" in text
+        assert "not an exact copy of a valid Onedata file id" in text
 
 
 def test_m69_the_check_refuses_no_id_exactly_as_onedata_wrote_it() -> None:
-    """What the refusal now claims: an id as the encoder writes it passes the check, in every
-    payload form, so a refused value is never an exact copy of one."""
-    for value in (FIRST_25, SECOND_25, WHOLE, SHORT_PAYLOAD):
+    """What the refusal claims: an id as Onedata 25.0's encoder writes it passes the check, in
+    each payload form the check reads (`guid#`, `shareGuid#`, and the older id's Erlang term),
+    so a refused value is never an exact copy of one (the review of design/22: the test claimed
+    every payload form and tested `guid#` ids only)."""
+    for value in (
+        FIRST_25,
+        SECOND_25,
+        WHOLE,
+        SHORT_PAYLOAD,
+        share_file_id(UUID, SPACE_ID, "shareid0123"),
+        term_file_id(UUID, SPACE_ID),
+    ):
         assert _file_id_parts(value) is not None, value
+
+
+# --- M-69 after the external review of design/22 ------------------------------------------------
+#
+# 1. The length branch said the value "is not an exact copy of the file id you were given", which
+#    is false when the brief itself gave a damaged id: it says "of a valid Onedata file id", as
+#    the general branch says it. 2. "never refuses a file id exactly as Onedata wrote it" was
+#    stated of every Onedata id, though the check reads the forms Onedata 25.0 writes (and the
+#    older `{guid, …}` term), not an older share term: it now names 25.0. 3. The spaced branch
+#    says it too.
+
+NEVER_25 = "This check never refuses a file id exactly as Onedata 25.0 writes it"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [SECOND_25[:100] + SECOND_25[102:], _flip(FIRST_25, 40, _other(FIRST_25[40]))],
+    ids=["the length branch", "the general branch"],
+)
+def test_m69_review_the_refusal_says_no_exact_copy_of_a_valid_file_id(value: str) -> None:
+    text = _incomplete_file_id_message(value)
+    assert f"{NEVER_25}, so this value is not an exact copy of a valid Onedata file id" in text
+    assert "you were given" not in text
+
+
+def test_m69_review_the_spaced_branch_says_the_check_never_refuses_an_exact_id() -> None:
+    text = _incomplete_file_id_message(FIRST_25[:60] + " " + FIRST_25[60:])
+    assert "remove the spaces: an Onedata file id has none." in text
+    assert NEVER_25 in text
+    assert text.index(NEVER_25) < text.index("If it is still refused")

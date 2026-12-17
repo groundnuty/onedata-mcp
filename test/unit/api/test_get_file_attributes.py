@@ -587,7 +587,7 @@ async def test_an_id_that_cannot_be_whole_is_refused_before_any_request(
         assert files._shown_id(copied) in shown
         assert (
             "not a valid Onedata file id. This check never refuses a file id exactly as "
-            "Onedata wrote it" in shown
+            "Onedata 25.0 writes it" in shown
         )
         assert "If you know the file's path, you may give it instead" in shown
     assert is_error is True

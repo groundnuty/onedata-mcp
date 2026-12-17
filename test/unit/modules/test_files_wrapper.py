@@ -730,7 +730,7 @@ async def test_a_damaged_copy_is_checked_as_an_id_not_looked_up_under_the_root(
     else:
         assert (
             "not a valid Onedata file id. This check never refuses a file id exactly as "
-            "Onedata wrote it" in text
+            "Onedata 25.0 writes it" in text
         ), text
     assert httpx_mock.get_requests() == []  # no lookup under the root, nothing sent as an id
 

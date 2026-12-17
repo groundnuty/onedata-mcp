@@ -362,9 +362,14 @@ def _length_in_header(value: str) -> int | None:
 # transfer's id, which Onedata also wrote, is refused here. The copy is made again from wherever
 # the id was given, the brief or an earlier answer (naming only the earlier answer sent DeepSeek
 # looking for a source its id did not come from: `sfr3-k8` SR1i #4, design/12, decision 9). The
-# path comes last, only for a caller that knows it.
-_NEVER_REFUSED = "This check never refuses a file id exactly as Onedata wrote it"
-_COPY_AGAIN = "Copy that file id again from where it was given, character by character."
+# path comes last, only for a caller that knows it. After the external review of design/22 the
+# claim names the forms the check reads, Onedata 25.0's (`guid#`, `shareGuid#`; the older
+# `{guid, …}` term too): an older share term is refused, so "as Onedata wrote it" overclaimed. And
+# the value is said to be no exact copy of a valid file id, never of "the id you were given": a
+# brief may itself give a damaged id.
+_NEVER_REFUSED = "This check never refuses a file id exactly as Onedata 25.0 writes it"
+_NOT_A_COPY = "so this value is not an exact copy of a valid Onedata file id"
+_COPY_AGAIN = "Copy the file id again from where it was given, character by character."
 _PATH_IF_KNOWN = "If you know the file's path, you may give it instead: /<space_name>/<path>."
 
 
@@ -393,10 +398,9 @@ def _incomplete_file_id_message(value: str) -> str:
 
     After `smoke-last-1` (M-69's candidate) every branch says what the refusal means about the
     id the value was copied from (`_NEVER_REFUSED`): the check never refuses a file id exactly as
-    Onedata wrote it, so the value is not an exact copy. Then the copy again first, and the path
-    only as the alternative for a caller that knows it. The length branch knows the value came
-    from an id (its header did), so it says "the file id you were given"; the general branch may
-    be given a name or anything else, so it says only that the value is no exact copy of one."""
+    Onedata 25.0 writes it, so the value is not an exact copy of a valid one. Then the copy again
+    first, and the path only as the alternative for a caller that knows it. Never "the file id
+    you were given": a brief may itself give a damaged id (the external review of design/22)."""
     if "/" in value:  # a relative path
         return (
             f"Paths must start with '/': use /<space_name>/<path> (got {_shown(value)}), "
@@ -405,21 +409,19 @@ def _incomplete_file_id_message(value: str) -> str:
     if _is_spaced_file_id(value):
         return (
             f"{_shown_id(value)} is not a valid Onedata file id; remove the spaces: an Onedata "
-            f"file id has none. If it is still refused, {_COPY_AGAIN[0].lower()}{_COPY_AGAIN[1:]} "
-            f"{_PATH_IF_KNOWN}"
+            f"file id has none. {_NEVER_REFUSED}. If it is still refused, "
+            f"{_COPY_AGAIN[0].lower()}{_COPY_AGAIN[1:]} {_PATH_IF_KNOWN}"
         )
     expected = _length_in_header(value)
     if expected is not None and expected != len(value):
         return (
             f"{_shown_id(value, length=False)} is {len(value)} characters, while its header "
             f"gives {expected}: characters were lost or added in copying, or the header itself "
-            f"was changed. {_NEVER_REFUSED}, so this value is not an exact copy of the file id "
-            f"you were given. {_COPY_AGAIN} {_PATH_IF_KNOWN}"
+            f"was changed. {_NEVER_REFUSED}, {_NOT_A_COPY}. {_COPY_AGAIN} {_PATH_IF_KNOWN}"
         )
     return (
-        f"{_shown_id(value)} is not a valid Onedata file id. {_NEVER_REFUSED}, so this value is "
-        f"not an exact copy of one: a character may be missing, extra or changed in it. "
-        f"{_COPY_AGAIN} {_PATH_IF_KNOWN}"
+        f"{_shown_id(value)} is not a valid Onedata file id. {_NEVER_REFUSED}, {_NOT_A_COPY}: a "
+        f"character may be missing, extra or changed in it. {_COPY_AGAIN} {_PATH_IF_KNOWN}"
     )
 
 

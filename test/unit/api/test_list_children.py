@@ -240,14 +240,14 @@ async def test_an_id_that_cannot_be_whole_is_refused_before_any_request(
             assert (
                 f"{files._shown_id(copied, length=False)} is {len(copied)} characters, while its "
                 f"header gives {len(DIR)}: characters were lost or added in copying, or the header "
-                "itself was changed. This check never refuses a file id exactly as Onedata wrote "
-                "it, so this value is not an exact copy of the file id you were given."
+                "itself was changed. This check never refuses a file id exactly as Onedata 25.0 "
+                "writes it, so this value is not an exact copy of a valid Onedata file id."
             ) in shown
         else:
             assert files._shown_id(copied) in shown
             assert (
                 "not a valid Onedata file id. This check never refuses a file id exactly as "
-                "Onedata wrote it" in shown
+                "Onedata 25.0 writes it" in shown
             )
         assert "If you know the file's path, you may give it instead" in shown
     assert is_error is True
