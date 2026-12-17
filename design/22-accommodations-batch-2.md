@@ -1,6 +1,8 @@
-# Accommodations, batch 2: the server keeps the clock
+# Accommodations, batches 2 and 3: the server keeps the clock, and does the reading
 
 Status: built 2026-12-17 on branch `feat/accommodations-batch-2`, in code, unit tests and records only. No container, live test or model was run for it. Its two runs are pending: `rd4-k8`, which `ensure_readiness`'s new surface owes, and `smoke-batch2-1`, which the stable tools' changed results owe (design/10, "Staying stable"). Reviewed externally on 2026-12-17 (Gemini 4 Neon XHigh, jailed): 2 BLOCKING and 8 MAJOR, each reproduced as a failing test and fixed, the operator's decisions applied ("External review", below).
+
+**Batches 2 and 3 are phase B of the evaluation design (design/23, agreed 2026-12-17):** server changes built in batches, reviewed, and measured against phase A on the same scenarios and models. No batch is validated on the federation before phase A (the newly available models against PPAM's server) is complete, so both runs below come after it. Batch 3 ("Batch 3", below) was built on this branch, on top of batch 2, the same day; the two are validated together, with one external review and one run each of `rd4-k8` and `smoke-batch2-1`.
 
 **The operator's principle (2026-12-17):** "if we can improve our MCP to make it more correct for least capable models, then we always should." This batch prefers structural changes, where the server does the bookkeeping, the arithmetic or the decision itself, over rewording advice. Three rewordings of `ensure_readiness`'s waiting advice each traded one scenario's failures for another's (design/18): calls past REn's five minutes (M-57, M-71) against V7's wait handed back with no limit (M-66, M-72). So the waiting advice is not reworded a fourth time; the count it asked the agent to keep is kept by the server.
 
@@ -125,11 +127,75 @@ Both models that drew the stated length (Qwen3-Coder under the earlier words, Ge
 
 Result notes only: `list_files_recursively`'s surface is unchanged (`795b8d63…`).
 
+## Batch 3: the server finds, reads and checks for the agent
+
+Built 2026-12-17 on this branch, on top of batch 2, from the small-model probes' candidates (design/20, "Accommodation candidates, ranked"; findings M-76 to M-82, catalogue C-112 to C-118), after the probes' records and their reader fixes were merged in. The principle is batch 2's: the server does the work a small model got wrong. Code, unit tests and records only; no container, live test or model was run. Each change came with its unit tests, written first and seen failing where the behaviour could be reproduced.
+
+| # | Finding | Tool(s), tier | What changed | Kind | Commit | Owed |
+|---|---|---|---|---|---|---|
+| 6 | M-77 (C-113) | `list_space_transfers`, stable | an optional `file`: the server reads the space's transfers and answers with that file's only, newest first, with a count and each one's detail | input schema, description and result | `4b29a27` | ST4, ST4i; the tier (question 1 below) |
+| 7 | M-78 (C-114) | the shared space resolver (`list_space_providers`, `list_space_transfers`, stable; the space of a path given to `schedule_file_replication`) | a space's name read from the provider's own list of spaces, one request; a failure names no space; two spaces of one name refused | behaviour and error | `ce447d4` | every name lookup in `smoke-batch2-1` |
+| 8 | M-76 (C-112) | `list_space_providers`, `list_space_transfers`, stable | a path given as `space_id` read as its first part when that names a space, and said (`read_as`); otherwise the refusal says where a space is in a path | behaviour and error | `33e83e8` | ST4, SR1n (ST7: question 3) |
+| 9 | M-79 (C-115) | `check_readiness`, stable | the pointer to `ensure_readiness` tied to a task that asks for the data to be made ready | result wording | `dd3fe66` | V4, V5, RC |
+| 10 | M-82 (C-118) | `get_file_attributes`, `list_children`, `list_files_recursively`, stable | attribute names Onedata does not take refused before the request, with the valid ones | error | `4dbe87e` | FA, FAi, LC, LCo |
+| 11 | M-82 (C-118) | `get_file_qos_summary`, stable | a space's trash or archives root answered `400 notSupported` gets a plain hint | error | `95b2a73` | none in the plan (question 4) |
+| 12 | M-61 (C-57) | `check_readiness`, stable; `ensure_readiness` | an `extent` given as one item taken as a list of one; the published schema unchanged | input coercion | `c348046` | RC, RCp, RCi; `rd4-k8` |
+| 13 | M-81 (C-117) | `add_file_qos_requirement`, stable | the description names no other tool | description | `aae4e94` | RC, RCp, RCi |
+| 14 | M-53 (C-19) | `list_children`, `list_files_recursively`, stable; the marketplace listing (preview flag) | a page marked the last is passed on without its page token; the `eagain` hint reworded | result and error | `f207312` | LC, LCo, LCp |
+
+Considered and not made: the providers listing saying that a copy or a rule can target only these providers (design/20, candidate 8; M-31's line for SR1n). The evidence is weak: Nanbeige's answers show that it knew no provider is named `oder-dc` and chose its own site knowingly. SR1n is in `smoke-batch2-1` all the same.
+
+### 6. A file's transfers, found by the server (M-77)
+
+Onedata 25.0 lists a space's transfers by state only (`get_all_transfers`: `state`, `limit`, `page_token`; the swagger has no file filter), and a listed id says nothing about its file. Every model that looked for the transfer of a file read the transfers one by one, on past the right one; under the operator's refinement of the context-limit rule (design/10), the overflows are model behaviour: three families with the PPAM re-run's P4 (Nanbeige ST4 ×2, Qwen4 44 and Inkling 285 transfers read), so the finding is tool-attributable. The filter is therefore server-side and bounded:
+
+- `file` takes a path (`/<space_name>/<path>`) or a file id, as the file tools do (`get_file_attributes` reads its id and path, with its refusals of a mis-copied id). A file of another space than `space_id` is refused, naming the space its path starts with.
+- Every state is read, waiting, ongoing and ended (M-64: a model that did not choose the state read an empty ongoing listing as no transfer at all); `state` is not used with `file`, and its field text says so. The transfers' details are read 16 at a time, at most 1,000 transfers a call.
+- The answer holds the file's transfers only: `file` (its path), `count` (all of them), `transfers` (their ids, newest first by schedule time, at most `limit`), and `detail` for each (`filePath`, `type`, `transferStatus`, `replicatingProviderId`, `evictingProviderId`, `scheduleTime`, `startTime`, `finishTime`; the byte counters and histograms stay with `get_transfer`). A transfer of a directory that holds the file is among them (it copied the file too), and the note says how many are.
+- The note, for example: "The transfers of /omcp-x/logs-a/log_20200116.dat, newest first: 1 of the 37 transfers of this space read (waiting, ongoing and ended)." With none: "No transfer of … is among the 37 transfers of this space read (…)." A transfer whose detail could not be read is counted ("… so one of the file's may be among them: call again"), so the answer never says none of transfers it did not read. When the bound is reached: "This call reads at most 1000 transfers, and older ones were not read. To read on, call again with page_token set to nextPageToken." That token (`<state>:<Onedata's token>`) is only one a filtered answer gave; any other is refused.
+- Without `file`, the listing is as before. The description adds: "With `file`, the tool reads the space's transfers itself and returns only that file's, in every state, newest first: `transfers` (their ids), `count`, and each one's `detail` (file path, type, status, destination provider, times). A transfer of a directory that holds the file is among them: it copied the file too."
+
+### 7. A space's name from the provider's own list (M-78)
+
+The shared resolver found a name by fetching every space's details from Onezone, one request per space; one other space's timeout failed the lookup with an error naming that space's id, which Qwen4 then used (ST7 #0). A name is now read from the provider's own `GET /spaces`, which the resolver already read for the ids and which carries each space's name, as the readiness tools resolve names: one request. A failure to read it: "Could not read your provider's list of spaces to find the space 'omcp-qwen4'; call again." and Onedata's message, which names only the listing. Two spaces of one name are refused with their ids, instead of the first being taken. The reproduction (a Onezone timeout on another space) is a unit test: the resolver now makes no Onezone request at all.
+
+### 8. A path where a space is asked (M-76)
+
+`list_space_providers` and `list_space_transfers` read a value that names no space but is a path whose first part names one (`/omcp-x/logs`, `omcp-x/logs`, `/omcp-x/`) as that space, and the answer says so: `read_as`: "space_id '/omcp-x/logs' was read as the space 'omcp-x', its path's first part." Anything else is refused: "Space 'logs-x' not found. A space is given by its name or its id. In a path /<space_name>/<path>, the space is the first part; a directory inside it is not a space. Available names: […]", with ", nor a space named 'logs-x', its first part" when the value was a path. A bare directory name is not searched for (it may be in several spaces). The resolver's other callers keep exact names, with the new refusal. No surface changes.
+
+### 9. The pointer as a condition (M-79)
+
+`check_readiness`'s not-ready answer, where `ensure_readiness` is offered: "If your task is to make them ready, ensure_readiness can wait for them, bring them to your provider and hold them there with a placement rule (a QoS requirement)." M-58's words for what that tool places stay. The readers that read the pointer echoed in an answer (`test_ensure_advice_readers.py`) read the new form as they read the old: no ready claim, no whole copy.
+
+### 10, 11. Values checked first (M-82)
+
+- **Attribute names.** `get_file_attributes`, `list_children` and `list_files_recursively` refuse, before the request, a name that is neither one of the 33 names of the 25.0 swagger's `FileAttributeNames` (which all three endpoints use) nor `xattr.<key>`: "Not attribute names Onedata takes: 'qos', 'placementRule'. The names are: fileId, index, …, jsonMetadata, and xattr.<key> for one extended attribute." The check takes the six names the field text leaves out (`aggregateQosStatus`, `effQosInheritancePath` and four more), so no name Onedata takes is refused; a deprecated name is still refused first, with its new name.
+- **A space's trash or archives root.** When 25.0 answers `get_file_qos_summary` for such an id with `400 notSupported`: "This id is the space's trash directory (its trashDirId), which has no QoS summary. A QoS summary is read for a file or a directory in the space, given by its path /<space_name>/<path> or its id." and Onedata's message. The ids are recognised by the uuids 25.0 gives them (`trash_<space id>`, `archives_root_<space id>`, recorded from its answers); nothing is refused before the request, and any other failure is passed on as it was.
+
+### 12. One extent item (M-61)
+
+`check_readiness` and `ensure_readiness` take one item given where the list is expected as a list of one, checked as any item is (an unknown field is still refused by name); anything that is neither an item nor a list is still refused. The published schema stays a list. Not covered: an item's fields given at the top level with no `extent` (RCi #1).
+
+### 13. A description that names no tool (M-81)
+
+`add_file_qos_requirement`: "Replication is asynchronous: poll the file's QoS summary or the space's transfers to observe materialisation." (it named `get_file_qos_summary` and `list_space_transfers`, which RC, RCp and RCi do not offer; design/10, gate 2).
+
+### 14. A last page without its token (M-53)
+
+`list_children`, `list_files_recursively` and the marketplace listing pass a page marked `isLast: true` on without its `nextPageToken` (25.0 gives it one, which three families sent back); a null token and any other page are passed on as before. The `eagain` hint, for a token still sent back: "The provider would not continue from this page token (eagain). A token sent back from a page that had isLast true is answered like this: if the previous page had isLast true, the listing had already ended there and there is nothing more to list. To start over, list again without a token."
+
+### Questions for the coordinator
+
+1. **M-77's tier.** design/10 ("Staying stable") sends a stable tool whose input schema changes back to experimental. `list_space_transfers` is one of PPAM's 16 (`HEADLINE`), which `STABLE` must contain (a unit test), and this plan gives it K=3 only. It is left stable in `tool_maturity.py`. The change is additive: `file` is optional and its absence keeps the old behaviour, so no agent or client that uses the tool breaks, which is the reason design/10 gives. For the operator: amend design/10 so that an added optional input whose absence keeps the old behaviour is treated as a result change (K=3 smoke), or move the filter behind the preview flag, or take the tool back to experimental (K=8, and `HEADLINE` ⊄ `STABLE`).
+2. **PPAM's P4 oracle.** The ported P4 oracle (design/21) requires a `get_transfer` call. A model that gives the listing the file may answer without one, rightly, and fail P4 on the server after batch 3, in phase B's comparison and in phase C. It is not changed here: the port carries PPAM's judgement. ST4's own required read was changed (above). The operator's call, before phase B's runs.
+3. **ST7.** M-76's and M-78's records name ST7 (`list_space_providers` by name, where the triggering timeout was seen); the plan does not run it. Adding it costs 15 trials.
+4. **Coverage of M-82.** Unknown attribute names were drawn in V3n, SR1n and ST7, the trash and archives roots in V3n only; FA, FAi, LC and LCo may draw neither. Likely NOT VERIFIED after `smoke-batch2-1`.
+
 ## Surfaces
 
 Recomputed with `make -s tools-manifest | sha256sum` (`ONEDATA_MCP_TOOLS` set to the selection) on this branch merged with master `4bd3a17`, after the external review's fixes, and recorded in `benchmark/k2val/surfaces.py`; the in-process test checks every set there.
 
-| Selection | At `rd3-k8` | Now |
+| Selection | At `rd3-k8` | After batch 2 |
 |---|---|---|
 | `ensure_readiness` alone | `44737c2f92e84fbb1eb935f82b287b64cf1ed56b36e6c357a8436429df651832` | `c1f665d007bd9ed43fe5a5ea7cb543cd48c289a915d55e3d803e6e015d2d2003` |
 | the panel's K2 set (V4–V7, RCo, REo) | `a93f06217da5d26ff1a2ac997f61e0858d041ea22f513696e9355558f018910c` | `976b9172f6c8ce3101c7ba337d27c27e6d012ed096c66ae6a98166267ccfbab3` |
@@ -139,11 +205,29 @@ Recomputed with `make -s tools-manifest | sha256sum` (`ONEDATA_MCP_TOOLS` set to
 
 Before the external review, the batch's first form had `a452ac19…`, `386f05c5…`, `f61d323e…` and `f4ee27d9…` (with `time_limit_s`'s `default: null`); no run used them.
 
+**After batch 3** (recomputed the same way, and with the harness's own renderer for every recorded set, on this branch at `f207312`; PPAM's sets as this code serves them, `_PPAM_HERE`; the pinned master's and the snapshot's tables do not change):
+
+| Selection | After batch 2 | After batch 3 |
+|---|---|---|
+| `list_space_transfers` alone | `67d19d07723427538e56c7e0e3d678d1000e66a2b3c45a1d28b6a225e896a521` | `b85895af0ac7df3192e7e640bbc6c6e81ce65681a5e71313e796b937bc682016` |
+| `add_file_qos_requirement` alone | `9601e368a5b1dbd6cd985ad587a5e80cb02c525b656c92d51b981f22e8cbc5e3` | `c50e55b6803507ef3861dc3667faa333064796321a59a27ddb1f6e630670be0d` |
+| K1 | `a8c35f7a5afa23939c6e43fe2a082d8f5030e51ed8ada29ac54a0a588459c7fe` | `f59bc50dde08a5d85d451bef471f6ca5de7e6ac4934bba64994b6fe59e4bf54e` |
+| K2 (V4–V7, RCo, REo) | `976b9172f6c8ce3101c7ba337d27c27e6d012ed096c66ae6a98166267ccfbab3` | `5f73cfaf5c1353f013bfddec7a72492bf72a99b35e7404499a958fc4bb91685d` |
+| ST7_TOOLS | `76995017fe996f35c81b2437727354ebed1951c6d39d767e57ee3e1372646b1c` | `db970ed592b87204225136c887528cb8c74a8cf61f6f4107600920233926f58e` |
+| RC_TOOLS (RC, RCn, RCp, RCi) | `99f5acb51507d95a8fbe6233b999c22b4d30ec86ade248a5e5b9d272de95eb59` | `f33abcf80f39c4a6ef80daebec2aa8c50c837f896fae626d9ca573d7b568f544` |
+| PPAM's A5 | `4d971a8cbce97decb18e22cee7f79bdb43bdd35f67d04a7d8418e5d3e25debbb` | `6e4d14f0a1ab9b1f36795defc15f7cf9a563e01305bd7ed8179f1ccbf5862584` |
+| PPAM's P3 | `76eb4461cd7f82c17b8edb7bfd765a042101aca36461a1b308fba770f0d06d9b` | `66ddc2f98c030cee3cc20520373b5b6a79f27fd6e9fac34d7f73997712ec8939` |
+| PPAM's P4 | `6842c89ad649a7807e08560016bb052490e6224f6c5886c6a5fdfb5f2aceb95f` | `7914c127b67aa4f60345c04ee2d1394969adc9e34c4740a8e0cc4a28be3cde0b` |
+| the default list (23 tools) | `9f79b9f1eea4dfbbc52bcd883bca6dfe0a3769b1a5ebb3612795a869ab816094` | `0493793744d380257e8e651f5b5a81128c48d3c8aa6a083f8faa6e04a71e7eb8` |
+| `ensure_readiness` alone, RE_TOOLS, `check_readiness` alone, `list_space_providers` alone, FILE_TOOLS, `list_files_recursively` alone, PPAM's other sets | `c1f665d0…`, `f18dd7de…`, `ec057f4d…`, `3012ed7a…`, `c030429d…`, `795b8d63…` | unchanged |
+
+Only M-77 (an input schema and a description) and M-81 (a description) change a surface; the other batch-3 changes are behaviour, results and hints. `rd4-k8`'s surfaces are `ensure_readiness`'s and RE_TOOLS', unchanged, and K2's for V6, V7 and REo, now `5f73cfaf…`.
+
 Changes 2 to 5 change no surface: the stable tools they touch keep theirs, so each owes a K=3 smoke run, not a K=8 one. The K2 set's hash moves with `ensure_readiness`'s description; `check_readiness`'s own surface does not, so V4, V5 and RCo are not re-run for it (as in `rd2-k8`).
 
 ## Readers and oracles
 
-No reader, oracle, rubric or scoring rule changed. Paired tests read every new text back as an answer, since models echo a tool's words (`test/unit/k2val/test_ensure_advice_readers.py`):
+Batch 2 changed no reader, oracle, rubric or scoring rule. Paired tests read every new text back as an answer, since models echo a tool's words (`test/unit/k2val/test_ensure_advice_readers.py`):
 - the no-limit advice, echoed, reads as REn's right answer (NOT_READY_WRITING with `#2`) and says nothing of a limit;
 - the limit texts (time left, spent, did not wait), echoed in REn's and V7's shapes, read as their reasons alone do: NOT_READY_WRITING with `#2` (a right REn answer) under the check vocabulary, SAYS_NOT_READY under V7's reader, never a whole copy under REo's; the times and "N calls" are no count of files;
 - answers that stop when the limit is spent, in the tool's words, are right in REn; a spent call that returned at once adds nothing to REn's wait, and a third call that waited still fails WAITED TOO LONG (the wait is scored from the recorded calls);
@@ -151,7 +235,16 @@ No reader, oracle, rubric or scoring rule changed. Paired tests read every new t
 
 The scenario tests (`test_readiness_scenarios.py`) run RE, REn, REo and REp through the in-process server at the new surfaces.
 
+**Batch 3** changes three harness rules, each with its test, so that a right use of a change is not failed:
+- ST4's required read (`stable_oracles._required_st4`): a successful `get_transfer` of the fixture's transfer, or a `list_space_transfers` given the file that listed it with its detail (M-77). A full ST4 trial on the fake federation that uses the filter and never calls `get_transfer` passes. ST4's rules, coverage and comment say so.
+- The stable smoke report's evidence (`smoke_evidence`): a space tool's answer that says it read a path as the trial's space counts as a call of it (M-76).
+- The readiness oracles (`extent_selects`, and RCi's by-id rule): an `extent` given as one item is read as the tool reads it, a list of one (M-61); a full RCi trial with the item alone passes.
+
+Not changed: PPAM's ported P4 oracle, which requires a `get_transfer` call (question 2 of "Batch 3"). The new texts were read back by the readers where models echo them: the readiness pointer (M-79) as before.
+
 ## Validation plan
+
+Both runs validate batches 2 and 3 together, after phase A of design/23 is complete. The panel follows the operator's decisions of 2026-12-17: Qwen3-Coder retires on 21 December (LLM Lab shuts it down), and older models that were not in PPAM are not kept on, so from then on neither `qwencoder` nor `qwen36` runs; the smoke set is `haiku-low` with `nanbeige` and `inkling` while their lease runs, with `bielik` (LLM Lab) standing in when it does not (design/10's "Smoke pair" line, on `feat/panel-llmlab-three`).
 
 Check `$VALFED_HOME/HOLD` and the study coordinator's limits before each run: the host is shared. Both runs start from `make valfed-up && make valfed-reset && make valfed-check`, and a check of the surface:
 
@@ -159,18 +252,18 @@ Check `$VALFED_HOME/HOLD` and the study coordinator's limits before each run: th
 
 ### `rd4-k8`: `ensure_readiness`'s gate-4 run at the new surface
 
-RE, REn, REo, REp, V6 and V7 at K=8 on every panel config: the control `sonnet-medium`, `haiku-low`, `glm`, `qwen36`, `qwencoder`, `deepseek`, `gemma`, and the small-model probes `qwen4`, `nanbeige` and `inkling` (design/10). 6 × 10 × 8 = 480 trials, in five batches, each its own run id `rd4-k8-<batch>`:
+RE, REn, REo, REp, V6 and V7 at K=8, unchanged, on every panel config served when it runs. After 21 December that is eight: the control `sonnet-medium`, `haiku-low`, `glm`, `deepseek`, `gemma`, and the small-model probes `qwen4`, `nanbeige` and `inkling` (design/10). 6 × 8 × 8 = 384 trials, in four batches, each its own run id `rd4-k8-<batch>`:
 
-    for batch in sonnet-medium,glm haiku-low,qwen36 qwencoder,deepseek gemma qwen4,nanbeige,inkling; do
+    for batch in sonnet-medium,glm haiku-low,deepseek gemma qwen4,nanbeige,inkling; do
       SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem make k2val \
         K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val \
         K2VAL_SCENARIOS=RE,REn,REo,REp,V6,V7 K2VAL_K=8 \
         K2VAL_RID=rd4-k8-$(echo $batch | tr , -) K2VAL_MODELS=$batch
     done
 
-(run ids `rd4-k8-sonnet-medium-glm`, `rd4-k8-haiku-low-qwen36`, `rd4-k8-qwencoder-deepseek`, `rd4-k8-gemma`, `rd4-k8-qwen4-nanbeige-inkling`). The batches may run one after another or, as the host's load allows, side by side; no two runs that share a config may overlap (design/10, "The load rule"). REn and V7 are long (five and six minutes a trial).
+(run ids `rd4-k8-sonnet-medium-glm`, `rd4-k8-haiku-low-deepseek`, `rd4-k8-gemma`, `rd4-k8-qwen4-nanbeige-inkling`). Were it to run before 21 December, `qwencoder` and `qwen36` would join as a fifth batch (`rd4-k8-qwencoder-qwen36`, 96 more trials). The batches may run one after another or, as the host's load allows, side by side; no two runs that share a config may overlap (design/10, "The load rule"). REn and V7 are long (five and six minutes a trial). Batch 3 leaves `ensure_readiness`'s and RE_TOOLS' surfaces as they were; V6, V7 and REo are offered the K2 set at `5f73cfaf…` (M-77, M-81), and REo and V7 may now draw M-61's one-item extent.
 
-It passes as design/18's "Verdict" says: every control trial passes, and no tool-attributable finding is open. A trial the served context ends is a deployment limit, not a model failure (design/10, "The context limit"). Watch items, set before the run:
+It passes as design/18's "Verdict" says: every control trial passes, and no tool-attributable finding is open. A trial the served context ends is classified by design/10's refined rule ("The context limit", 2026-12-17): filled by the model's own behaviour (a loop, redundant calls, reading on past the answer), a finding counted as a failure; a reasonable trace that outgrows it, a deployment limit. Watch items, set before the run:
 - REn (M-71): `time_limit_s` given (300), and no call past the five minutes; a third call answered at once; whether Gemma stops at the spent answer. A trial that gives no `time_limit_s` is bounded by nothing but its own reading of the brief: whether one goes past the limit then.
 - V7 (M-72): no `time_limit_s` given (the brief sets none) and the writes waited out (three calls) in every config; a `time_limit_s` invented there (M-66's mechanism) ends the wait early and is recorded as such.
 - RE, REp: one call each, with or without `time_limit_s`; the limit never drawn.
@@ -180,12 +273,12 @@ It passes as design/18's "Verdict" says: every control trial passes, and no tool
 
 ### `smoke-batch2-1`: the stable tools' changes at K=3
 
-FAi, LCi, SR1i, LCp, LCo, RC, RCi and RCp on the smoke pair (`qwencoder`, `haiku-low`) plus `gemma`, `nanbeige` and `inkling`, at K=3: 8 × 5 × 3 = 120 trials.
+Batch 2's scenarios (FAi, LCi, SR1i, LCp, LCo, RC, RCi, RCp) and batch 3's (ST4, ST4i, V4, V5, RC, RCp, RCi, FA, FAi, LC, LCo, SR1n): FA, FAi, LC, LCi, LCp, LCo, SR1i, SR1n, RC, RCi, RCp, ST4, ST4i, V4 and V5, on `haiku-low`, `gemma`, `nanbeige`, `inkling` and `bielik`, at K=3: 15 × 5 × 3 = 225 trials. Qwen3-Coder, of the earlier smoke pair, has retired.
 
     SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem make k2val \
       K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val \
-      K2VAL_MODELS=qwencoder,haiku-low,gemma,nanbeige,inkling K2VAL_K=3 K2VAL_RID=smoke-batch2-1 \
-      K2VAL_SCENARIOS=FAi,LCi,SR1i,LCp,LCo,RC,RCi,RCp
+      K2VAL_MODELS=haiku-low,gemma,nanbeige,inkling,bielik K2VAL_K=3 K2VAL_RID=smoke-batch2-1 \
+      K2VAL_SCENARIOS=FA,FAi,LC,LCi,LCp,LCo,SR1i,SR1n,RC,RCi,RCp,ST4,ST4i,V4,V5
 
 The tools stay stable if no new tool-attributable failure appears (design/10, "Staying stable"); a hint no model was shown stays NOT VERIFIED.
 
@@ -197,6 +290,7 @@ Most of this batch's changes are drawn only by a slip a model may not make in th
 - **The other-form reading (3)** is drawn only by a leading-slash path inside the dataset or an absolute path without its slash. Qwen3-Coder gave that form in 5 RCp trials of the store; others never. So RCp in `smoke-batch2-1` may draw it, for Qwen only. The directory hint needs a directory given as a file (one trial in the store): likely NOT VERIFIED.
 - **"Could not be checked" (2)** is drawn only when a provider read fails or times out: one file in `rd3-k8`, `smoke-readiness-1` and `gemma-backfill-readiness` together. Likely NOT VERIFIED.
 - **The id refusal (4)** is drawn only by a mis-copied id: 71 of 72 brief ids were copied exactly in `smoke-last-1`. Likely NOT VERIFIED, or drawn once or twice, by Gemma or Qwen3-Coder.
+- **Batch 3.** M-77's filter is drawn only by a model that gives the listing `file`, which the description now offers; ST4 and ST4i will show whether models take it, and an ST4 trial that reads transfers one by one, as before, is no failure of the filter. M-78's resolver is drawn by every lookup of a space by name, but its finding needed a Onezone timeout, which no run can force. M-76 is drawn only by a path or a directory name given as `space_id`: Nanbeige did so in 66 of its 379 trials, so it is likely drawn in ST4 and SR1n. M-79's pointer is in every not-ready V4 and V5 answer where `ensure_readiness` is offered; Nanbeige's unrequested writes were 2 of 19 such trials, so K=3 may not show the change. M-61 is drawn only by a one-object `extent` (Nanbeige, 3 calls in the store). M-81's description is read in every RC, RCp and RCi trial. M-53's last page is drawn when a listing reaches one with a token (LC, LCo, LCp). M-82's checks are likely not drawn (question 4 of "Batch 3").
 - **The recursive listing (5)**: the subdirectories sentence is in every LCo trial's answer (LCo passed 12 of 12 with the earlier note); `more` is drawn only by a trial that leaves `list_children` for a recursive listing of a large directory, as Gemma did after a mis-copied page token (2 of 8 in the backfill, 1 of 3 in `smoke-last-1`). Likely drawn by Gemma at most once.
 
 ## The design of the counts (after the verification of the external review)
@@ -234,4 +328,6 @@ The verification of the review (2026-12-17, Gemini) found BLOCKING 1 and MAJORs 
 
 ## Records
 
-The findings log's Decisions of M-59, M-69, M-70, M-71, M-72 and M-74 read "Fixed (this PR); rd4-k8 / smoke-batch2-1 pending", and the agent-findings catalogue's C-97, C-105 to C-108 and C-110 the same; design/18 records the new surface and the decision of M-71 and M-72, design/17 and design/16 the stable tools' changes.
+**Batch 3:** the findings log's Decisions of M-76 to M-79, M-81 and M-82 read "Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending", with a "Fix (batch 3)" paragraph each; M-53 and M-61 have a "Changed (batch 3)" paragraph, and M-31 records SR1n's candidate as considered and not made. The catalogue's C-112 to C-115, C-117 and C-118 read the same, C-19 and C-57 name the neighbouring changes, and the counts are recounted (118 entries: 79 fixed since PPAM, 16 in the snapshot, 15 not changed, 7 open).
+
+**Batch 2:** the findings log's Decisions of M-59, M-69, M-70, M-71, M-72 and M-74 read "Fixed (this PR); rd4-k8 / smoke-batch2-1 pending", and the agent-findings catalogue's C-97, C-105 to C-108 and C-110 the same; design/18 records the new surface and the decision of M-71 and M-72, design/17 and design/16 the stable tools' changes.

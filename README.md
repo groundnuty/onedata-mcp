@@ -38,7 +38,7 @@ The server registers 23 tools by default. **Access** `W` marks the 9 tools that 
 | `get_qos_requirement` | Read one QoS requirement | R | stable |
 | `remove_qos_requirement` | Remove a QoS requirement | W | stable |
 | `schedule_file_replication` | Copy a file's data to a given provider, then say how much of it the provider holds (it reads the provider's blocks for up to 30 s; `ONEDATA_MCP_REPLICATION_WAIT_S` may lower that) | W | stable |
-| `list_space_transfers` | List the transfers in a space | R | stable |
+| `list_space_transfers` | List the transfers in a space; given a file, only that file's, newest first, read by the server | R | stable |
 | `get_transfer` | Read one transfer: type, destination, bytes moved, timing | R | stable |
 | **Data readiness** | | | |
 | `check_readiness` | Are the declared data complete and readable at this provider, and if not, why | R | stable |

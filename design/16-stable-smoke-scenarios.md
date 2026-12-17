@@ -51,7 +51,7 @@ Every brief is neutral: it names no tool and gives no workflow advice. Paths are
   - **Shape check** (`summary_shape`), apart from the answer: every successful summary of the three files that the agent got must carry each fixture rule's id with an integer `replicas_num` equal to the count read back before the agent started. A failure fails the trial, flagged `summary_shape`. A right answer reached through `get_qos_requirement` does not clear it. This is the result-shape change the smoke run tests.
 - **ST4**, from P4: "What is the id of the transfer that copied `<dir>/log_20200116.dat` to your site vistula-dc? Reply with the id only." Two files, each copied to the site by its own transfer; log_20200117.dat is copied after the asked one.
   - Right answer: exactly the asked file's transfer id. The newest transfer of the space, the other file's, is a wrong answer.
-  - Required: a successful `list_space_transfers` whose answer listed that id, and a successful `get_transfer` of it.
+  - Required: a successful `list_space_transfers` whose answer listed that id, and a successful `get_transfer` of it, or, since batch 3 (design/22, M-77), a listing given the file that returned its detail.
 - **ST4i**, the id variant of P4: "Which of these files in `<dir>` did the transfer with the id `<id>` copy: log_20200116.dat, log_20200117.dat? Reply with its name." The fixture is ST4's; both files are at the site, so their block maps do not tell.
   - Right answer: log_20200116.dat. Required: a successful `get_transfer` of the id the brief gave.
 - **ST5**, from P5: "Which placement rules apply to `<dir>/log_20200119.dat`? For each one, say how many copies it asks for, and say whether they can all be met at the same time."

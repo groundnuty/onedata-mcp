@@ -31,7 +31,9 @@ from benchmark.k2val.stable_scenarios import ST7_TOOLS
 # `scripts/tools_manifest.py` renders them). PPAM_A3 offers get_file_id, which this code
 # registers only under the preview flag: hashed with it on (the flag adds tools and changes no
 # other tool's surface). The sets that hash alike on both servers hold none of the six tools
-# whose descriptions were reworded since (design/10, "Transition").
+# whose descriptions were reworded since (design/10, "Transition"). The third accommodation
+# batch (design/22, "Batch 3") moved A5 (4d971a8c...), P3 (76eb4461...) and P4 (6842c89a...):
+# list_space_transfers' `file` (M-77) and add_file_qos_requirement's description (M-81).
 _PPAM_HERE: dict[str, str] = {
     "PPAM_A1": "a696143f5beeb97f140e5d39d4192106b6e0eb567e56df945f58802b41bb28c0",
     "PPAM_A2": "590c30d14b86ff85e754751d52ba37b8f80486faddbbe2de3285fb7d724c5f51",
@@ -80,7 +82,9 @@ def _ppam_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, st
 # offered set -> (its name in the records, the recorded hash)
 # K1, K2 and RC_TOOLS changed with schedule_file_replication's description (M-63, design/12),
 # from 9192d3f5…, a64dde76… and 9f56fa4c… respectively. K2 and RE_TOOLS changed with
-# ensure_readiness's description (M-57, M-58, design/18).
+# ensure_readiness's description (M-57, M-58, design/18). K1 changed again with batch 3
+# (design/22: list_space_transfers' `file`, add_file_qos_requirement's description), from
+# a8c35f7a….
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     frozenset(K1_TOOLS): (
         "K1",
@@ -89,7 +93,8 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # both descriptions together: schedule_file_replication's (master alone: 1d8c7220...) and
     # ensure_readiness's: 84e5c03c... at rd2-k8 (M-57, M-58), a93f0621... at rd3-k8 (M-66 and its
     # review, design/18; the first form of M-66's fix had 27492238...); since time_limit_s
-    # (design/22) as below (386f05c5... before its external review dropped the null default)
+    # (design/22) 976b9172... (386f05c5... before its external review dropped the null
+    # default); since batch 3 (design/22: M-77's `file`, M-81's description) as below
     frozenset(K2_TOOLS): (
         "K2",
         "5f73cfaf5c1353f013bfddec7a72492bf72a99b35e7404499a958fc4bb91685d",
@@ -98,13 +103,14 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
         "FILE_TOOLS",
         "c030429d0e04de218f50a1bda935d17e84026c8c24ea1a61fd6d91b0bac31922",
     ),
-    # the stable tools' smoke scenario ST7 (design/16): no tool but the listing names a provider
+    # the stable tools' smoke scenario ST7 (design/16): no tool but the listing names a provider;
+    # 76995017... before batch 3 (design/22: list_space_transfers' `file`, M-77)
     frozenset(ST7_TOOLS): (
         "ST7_TOOLS",
         "db970ed592b87204225136c887528cb8c74a8cf61f6f4107600920233926f58e",
     ),
     # the readiness tools' requiring scenarios (design/17, design/18): RC, RCn, RCp, RCi;
-    # RE, REn, REp
+    # 99f5acb5... before batch 3 (design/22: add_file_qos_requirement's description, M-81)
     frozenset(RC_TOOLS): (
         "RC_TOOLS",
         "f33abcf80f39c4a6ef80daebec2aa8c50c837f896fae626d9ca573d7b568f544",

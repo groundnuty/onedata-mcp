@@ -1526,6 +1526,12 @@ Accommodation candidate: the providers listing says that a copy or a
 rule can target only these providers (design/20, candidate 8); weak,
 since the answers show the model knew `oder-dc` is not there.
 
+**Considered for batch 3 (design/22), not made:** candidate 8 (the
+providers listing says that a copy or a rule can target only these
+providers). The evidence is weak: Nanbeige's answers show that it knew
+no provider is named `oder-dc` and chose its own site knowingly. SR1n
+is in `smoke-batch2-1` all the same.
+
 ---
 
 ## M-32. The id form not used
@@ -3252,6 +3258,15 @@ draws, 6 calls in 6 trials (Qwen4 LC #3, LCn #1; Inkling LCn #2, #6,
 LCp #6, CDp #0), each after a last page's token was sent back. Every
 trial passed; three answered at once from the pages read, three went
 on. Drawn, so no longer NOT VERIFIED.
+
+**Changed (batch 3, design/22):** the candidate's first option made:
+`list_children`, `list_files_recursively` and the flag-gated
+marketplace listing pass a page marked `isLast: true` on without its
+`nextPageToken` (a null token is left as it is). The `eagain` hint
+stays, for a token still sent back, without "a last page still carries
+a nextPageToken". Commit `f207312`; LC, LCo and LCp in
+`smoke-batch2-1`.
+
 ---
 
 ## M-54. A stable tool answered a mis-copied id with Onedata's raw message
@@ -3768,6 +3783,12 @@ be a valid list"; "Missing required argument"), and each trial went on
 and passed. Accommodation candidate, widened: take one item as a
 one-item list too, the published schema unchanged (design/20,
 candidate 6).
+
+**Changed (batch 3, design/22):** one item given where the list is
+expected is taken as a list of one and checked as any item; the
+published schema stays a list. Not covered: an item's fields at the
+top level with no `extent` (RCi #1). Commit `c348046`; RC, RCp and
+RCi in `smoke-batch2-1`, `rd4-k8` for `ensure_readiness`.
 
 ---
 
@@ -5032,11 +5053,24 @@ say that a space is a path's first part, beside the names. A bare
 directory name is not searched for (it may be in several spaces).
 Stable tools' behaviour and hint: a K=3 smoke re-run (ST7, SR1n, ST4).
 
-**Decision:** Open. Two families (Nanbeige, Thinking Machines):
+**Decision:** Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending. Two families (Nanbeige, Thinking Machines):
 tool-attributable on the plain reading, a wrong argument the error
 text could prevent; no trial failed at it: in each of the five
 non-pass trials that drew it a right call followed, and the trial
 failed later by another mechanism (M-31 twice, M-80, M-79).
+
+**Fix (batch 3, design/22):** `list_space_providers` and
+`list_space_transfers` read a value that names no space but is a path
+whose first part names one as that space, and say so in the answer's
+`read_as` ("space_id '/omcp-x/logs' was read as the space 'omcp-x',
+its path's first part."). Anything else is refused with where a space
+is in a path ("A space is given by its name or its id. In a path
+/<space_name>/<path>, the space is the first part; a directory inside
+it is not a space."), the first part tried when the value was a path,
+and the names of the user's spaces. A bare directory name is not
+searched for. The shared resolver's other callers keep exact names,
+with the new refusal. No surface change. Commit `33e83e8`.
+
 ---
 
 ## M-77. ST4: transfers read one by one, on past the answer, until the served context ran out
@@ -5090,11 +5124,28 @@ lets a model find the answer without reading transfers, so there is
 nothing to read on past. A stable tool's result shape: ST4 and ST4i at
 K=3, with the small models.
 
-**Decision:** Open. On this backfill alone, model behaviour in one
+**Decision:** Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending. Before it: on this backfill alone, model behaviour in one
 family, not tool-attributable by the two-family bar; counting the PPAM
 re-run's P4 trials, three families on one route that a result shape
 could prevent, tool-attributable on the plain reading. The
 accommodation above either way; the operator's to make.
+
+**Fix (batch 3, design/22):** an optional `file` (a path or a file
+id). Onedata 25.0 lists a space's transfers by state only, so the tool
+reads them itself, in every state, and answers with that file's only:
+`transfers` (their ids, newest first), `count`, and each one's
+`detail` (file path, type, status, destination provider, times). A
+transfer of a directory holding the file is among them, and the note
+says so. The read is bounded at 1,000 transfers a call: when more are
+left, the note says so and `nextPageToken` reads on; a transfer that
+could not be read is counted, so the answer never says none of
+transfers it did not read; a file of another space is refused.
+Without `file` the listing is as before. A schema change on a stable
+tool (design/10: back to experimental), an open question in design/22.
+ST4's required read accepts a listing given the file that returned
+the transfer's detail; PPAM's ported P4 oracle still requires a
+`get_transfer` call (design/22). Commit `4b29a27`.
+
 ---
 
 ## M-78. A space's name looked up through every space, and the error named another space's id
@@ -5130,8 +5181,14 @@ from Onezone only for the other fields.
 while resolving, say so and to call again, naming no other space. A
 defect fix (gate 2); `list_space_providers`'s behaviour: ST7 at K=3.
 
-**Decision:** Open. One family (Qwen), triggered by a deployment
+**Decision:** Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending. One family (Qwen), triggered by a deployment
 timeout (L2); owed as a defect either way.
+
+**Fix (batch 3, design/22):** the shared resolver reads a name from
+the provider's own `GET /spaces`, one request and no Onezone lookup
+per space, as the readiness tools do. A failure to read it says so and
+to call again, naming no space; two spaces of one name are refused
+with their ids. Commit `ce447d4`.
 
 ---
 
@@ -5166,9 +5223,15 @@ state the model made.
 make them ready, ensure_readiness can …". A stable tool's result
 wording: V4, V5 and RC at K=3, with Nanbeige.
 
-**Decision:** Open. One family: L3b by the two-family bar; M-29's
+**Decision:** Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending. One family: L3b by the two-family bar; M-29's
 reopen clause, a trace from a tool's text to the write, is met in its
 letter. The operator's call.
+
+**Fix (batch 3, design/22):** the pointer starts with the condition:
+"If your task is to make them ready, ensure_readiness can wait for
+them, bring them to your provider and hold them there with a placement
+rule (a QoS requirement)." M-58's words for what that tool places
+stay. Commit `dd3fe66`.
 
 ---
 
@@ -5228,7 +5291,11 @@ follow it).
 file's QoS summary or the space's transfers"). A stable tool's
 description wording: ST1 at K=3.
 
-**Decision:** Open. One family; no failure.
+**Decision:** Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending. One family; no failure.
+
+**Fix (batch 3, design/22):** "Replication is asynchronous: poll the
+file's QoS summary or the space's transfers to observe
+materialisation." Commit `aae4e94`.
 
 ---
 
@@ -5258,7 +5325,18 @@ request and name the unknown and the valid ones; answer a space's
 trash or archive root plainly ("a space's trash or archive root has no
 QoS summary"). Error hints: FA and V1 at K=3.
 
-**Decision:** Open. One family each; no failure.
+**Decision:** Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending. One family each; no failure.
+
+**Fix (batch 3, design/22):** `get_file_attributes`, `list_children`
+and `list_files_recursively` refuse, before the request, a name that
+is neither one of the 33 of the 25.0 swagger's `FileAttributeNames`
+nor `xattr.<key>`, naming it and listing the valid ones; a deprecated
+name is still refused first with its new name (`4dbe87e`). When 25.0
+answers a space's trash or archives root id with `400 notSupported`,
+`get_file_qos_summary` says that the id is that root, which has no QoS
+summary, and that a summary is read for a file or directory in the
+space, before Onedata's message; nothing is refused before the request
+(`95b2a73`).
 
 ---
 
