@@ -120,14 +120,42 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     **_ppam_table(_PPAM_HERE),
 }
 
+# Master at #72 (c5a47c4), the PPAM re-run's pinned (a) server (design/21, "The queue"):
+# `make k2val-surfaces ROOT=<checkout at c5a47c4>`, 2026-12-17. Its own values, not a reference
+# to `_PPAM_HERE`: they equal it today, but master's surfaces may move on and these do not.
+_PPAM_PINNED_MASTER: dict[str, str] = {
+    "PPAM_A1": "a696143f5beeb97f140e5d39d4192106b6e0eb567e56df945f58802b41bb28c0",
+    "PPAM_A2": "590c30d14b86ff85e754751d52ba37b8f80486faddbbe2de3285fb7d724c5f51",
+    "PPAM_A3": "13fcf30997ae4c61721abf700a11888a3c834f630b0f4efa813f1eef38cc1789",
+    "PPAM_A4": "eefcb6643aa550246ce23c03c5ef06aeaedd3d036959698bde64fc3adda9b8be",
+    "PPAM_A5": "4d971a8cbce97decb18e22cee7f79bdb43bdd35f67d04a7d8418e5d3e25debbb",
+    "PPAM_A6": "0dc702313a410b11b3fc7909631d77cc904fef4eb8c022fcb33b6f0b6951b557",
+    "PPAM_D1": "36345e707200ec984b05c35892e6b18119a0b5a9e587be78833e3fe4c5f68e6e",
+    "PPAM_D2": "e32e93fd756d20cf75d68568f13cc4a8831feb977d8f6923741b0793734fe21b",
+    "PPAM_D3": "14f7e047e155eeffcdaecfe64894f17139434280325e6db8f20d470053afc964",
+    "PPAM_D5": "8f2409ac5e0b8c8f9b5970c3713bafc5d075032b84cfcd709219bc8fab41bf81",
+    "PPAM_D6": "2a398696688bf2421759eeaa870bf17fda957a2b7d167d6af4669e737b903ac9",
+    "PPAM_P1": "f1e3f424389b8f6dd0acc801f689e1e0337963899d49d7a6456d0d9aeec82be5",
+    "PPAM_P2": "a918b8e3720bfccb85f3068e55828fe5b82188b027908ac878282d6c59699569",
+    "PPAM_P3": "76eb4461cd7f82c17b8edb7bfd765a042101aca36461a1b308fba770f0d06d9b",
+    "PPAM_P4": "6842c89ad649a7807e08560016bb052490e6224f6c5886c6a5fdfb5f2aceb95f",
+    "PPAM_P5": "5f04eff525ed6576debafdb018da97ce012fb351b163a347c1dff4f6911c8caa",
+    "PPAM_P6": "c64ebe0c751bbe7e4c5042b3a83e6d38bc58ef6b8cabffee34bd1ff99c31820f",
+}
+
 # The recorded surfaces of a server under test other than the harness's own checkout
 # (`server_under_test.surface_table`): its commit -> (what it is, its table). PPAM's frozen
 # snapshot (Zenodo, commit 08e201b); the tip of the branch `ppam2026/14-tools`, 7973925, changes
-# README.md and USAGE.md only, and serves the same surface.
+# README.md and USAGE.md only, and serves the same surface. Master at #72, c5a47c4, the PPAM
+# re-run's pinned (a) server, with PPAM's sets only.
 _SNAPSHOT_TABLE = _ppam_table(_PPAM_SNAPSHOT)
 CHECKOUT_SURFACES: Mapping[str, tuple[str, Mapping[frozenset[str], tuple[str, str]]]] = {
     "08e201b391560efec5062a612b7a7a4deabba4d6": ("PPAM snapshot (Zenodo)", _SNAPSHOT_TABLE),
     "79739257367791e86f13dbc0bc9e7ec72917c8c8": ("14-tools tip, docs only", _SNAPSHOT_TABLE),
+    "c5a47c489744da53e4f9bb3c9e3634c12d8bb10f": (
+        "master at #72, the PPAM re-run's (a) server",
+        _ppam_table(_PPAM_PINNED_MASTER),
+    ),
 }
 
 

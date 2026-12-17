@@ -51,9 +51,10 @@ Environment:
 - `VALFED_LOOPBACK_KEY_DIR` (optional): the directory of the key file of the loopback endpoint
   that serves the small-model probes (`<loopback key dir>` in the example); without it the
   placeholder stays, and those configs' trials cannot read their key (ADAPTER_ERROR).
-- `VALFED_SCAN_TOKENS_FILE` and `VALFED_SCAN_PATTERNS_FILE` (optional): the token list and the
-  regex patterns of the CLI legs' pre-flight scan (`[cli.scan]`); without the token list the scan
-  refuses to run, so the agy leg stays skipped. The jail (`[cli.jail]`) is always named.
+- `VALFED_SCAN_TOKENS_FILE`, `VALFED_SCAN_PATTERNS_FILE` and `VALFED_SCAN_ALLOW_FILE` (optional):
+  the CLI legs' pre-flight scan (`[cli.scan]`): its token list, its regex patterns, and the hashes
+  of the tokens allowed while public. Without the token list the scan refuses to run, so the agy
+  leg stays skipped. The jail (`[cli.jail]`) is always named.
 
 No token value is printed; token files are named, never read out.
 """
@@ -138,6 +139,7 @@ JAIL_WRAPPER = "benchmark/k2val/jail/cli-jail.sh"
 SCAN_FILES = {
     "tokens_file": "VALFED_SCAN_TOKENS_FILE",
     "patterns_file": "VALFED_SCAN_PATTERNS_FILE",
+    "allow_file": "VALFED_SCAN_ALLOW_FILE",
 }
 
 
@@ -553,6 +555,7 @@ def panel_config(
     *,
     scan_tokens_file: str = "",
     scan_patterns_file: str = "",
+    scan_allow_file: str = "",
 ) -> str:
     """The validation panel's config for this federation, from the committed example: its [run],
     [spend] and the PANEL configs, each in its own space here. `names` are the providers' names
@@ -576,7 +579,11 @@ def panel_config(
         models[config] = model
     scan = {
         key: path
-        for key, path in (("tokens_file", scan_tokens_file), ("patterns_file", scan_patterns_file))
+        for key, path in (
+            ("tokens_file", scan_tokens_file),
+            ("patterns_file", scan_patterns_file),
+            ("allow_file", scan_allow_file),
+        )
         if path
     }
     cli: dict[str, Any] = {"jail": {"wrapper": JAIL_WRAPPER}}
@@ -630,6 +637,7 @@ def write_panel_config(home: Home, found: dict[str, Any]) -> None:
         os.environ.get(KEY_DIRS["<loopback key dir>"], ""),
         scan_tokens_file=os.environ.get(SCAN_FILES["tokens_file"], ""),
         scan_patterns_file=os.environ.get(SCAN_FILES["patterns_file"], ""),
+        scan_allow_file=os.environ.get(SCAN_FILES["allow_file"], ""),
     )
     from benchmark.k2val.config import parse_config  # its host guard and checks, before writing
 

@@ -21,6 +21,7 @@
         sweep-headline sweep-k8 \
         k2val k2val-smoke k2val-rejudge k2val-scan k2val-jail-probe k2val-jail-smoke \
         k2val-surfaces k2val-server-preflight k2val-ppam-replay k2val-ppam-report \
+        k2val-ppam-queue \
         test-k2val-jail-live \
         valfed-up valfed-reset valfed-down valfed-status valfed-check valfed-readiness-live \
         valfed-qos-live valfed-transfer-live test-transfer-live \
@@ -103,6 +104,9 @@ help:
 	@echo "                       offline (PPAM_RUN=<PPAM run dir>; PPAM_HELPERS=<another _helpers.py>)"
 	@echo "    k2val-ppam-report  a run of PPAM's scenarios (K2VAL_SCENARIOS=PPAM) in PPAM's three"
 	@echo "                       layers: RID=<run id> or K2VAL_RUN_DIRS=...; PPAM_CLASSIFIED=<json>"
+	@echo "    k2val-ppam-queue   the PPAM re-run's queue (design/21): two lanes, (a) then (b) per config;"
+	@echo "                       VALFED_HOME, PPAM_SERVER_A, PPAM_SERVER_B; K2VAL_QUEUE_LANE=1|2,"
+	@echo "                       K2VAL_QUEUE_DRY_RUN=1 prints the commands"
 	@echo "    k2val-scan         pre-flight scan for the CLI legs (wave 2; K2VAL_MODELS=agy-gemini-low,..;"
 	@echo "                       K2VAL_ARTEFACT_ROOT=<dir> writes the record where that run looks)"
 	@echo "    k2val-jail-probe   leak probe of the CLI jail: PASS/FAIL table (K2VAL_JAIL_CLIS=codex,agy)"
@@ -496,6 +500,15 @@ k2val-ppam-report:
 	@test -n "$(K2VAL_RUN_DIRS)" || { echo "set RID=<run id> or K2VAL_RUN_DIRS=..."; exit 2; }
 	uv run python -m benchmark.k2val.ppam_report $(foreach d,$(K2VAL_RUN_DIRS),--run-dir $(d)) \
 	  $(if $(PPAM_CLASSIFIED),--classified $(PPAM_CLASSIFIED))
+
+# The PPAM re-run's queue of K=8 runs (design/21, "The queue for the non-lease legs"). Prepared
+# for the operator to start; it runs for many hours, so start it in tmux.
+K2VAL_QUEUE_LANE ?=
+K2VAL_QUEUE_DRY_RUN ?=
+
+k2val-ppam-queue:
+	benchmark/k2val/ppam_rerun_queue.sh $(if $(K2VAL_QUEUE_LANE),--lane $(K2VAL_QUEUE_LANE)) \
+	  $(if $(K2VAL_QUEUE_DRY_RUN),--dry-run)
 
 # The record goes under K2VAL_ARTEFACT_ROOT when it is set: a run with that root looks for it
 # there (`<root>/scans/<config>/`) before it starts a CLI leg. A scan holds for one server: give

@@ -320,11 +320,13 @@ def test_write_panel_config_takes_the_scan_lists_from_their_variables(
     monkeypatch.setattr(valfed, "PANEL_CONFIG", tmp_path / "panel.toml")
     monkeypatch.setenv("VALFED_SCAN_TOKENS_FILE", "/scan/tokens.txt")
     monkeypatch.delenv("VALFED_SCAN_PATTERNS_FILE", raising=False)
+    monkeypatch.setenv("VALFED_SCAN_ALLOW_FILE", "/scan/allow-public.txt")
 
     valfed.write_panel_config(valfed.Home(tmp_path), FACTS)
 
     cfg = load_config(tmp_path / "panel.toml")
     assert (cfg.scan.tokens_file, cfg.scan.patterns_file) == ("/scan/tokens.txt", "")
+    assert cfg.scan.allow_file == "/scan/allow-public.txt"  # the allow-list of public tokens
     assert cfg.jail.wrapper == "benchmark/k2val/jail/cli-jail.sh"
 
 

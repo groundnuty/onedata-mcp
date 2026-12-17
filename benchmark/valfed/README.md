@@ -129,8 +129,9 @@ these differences:
 design/21), are added by the same steps, with these differences:
 
 - step 3: keep `VALFED_KEY_DIR` and `VALFED_LOOPBACK_KEY_DIR` as before, and set
-  `VALFED_SCAN_TOKENS_FILE` (and `VALFED_SCAN_PATTERNS_FILE`, if there is one): the lists of the
-  CLI legs' pre-flight scan. The panel config then holds `[cli.scan]` with their paths, and always
+  `VALFED_SCAN_TOKENS_FILE` (and `VALFED_SCAN_PATTERNS_FILE` and `VALFED_SCAN_ALLOW_FILE`, if there
+  are ones): the lists of the CLI legs' pre-flight scan, the last the hashes of the tokens allowed
+  while public (design/08, "CLI legs"). The panel config then holds `[cli.scan]` with their paths, and always
   `[cli.jail]` with the jail's script. Without the token list `make k2val-scan` refuses to run, so
   the agy leg stays skipped. The tokens' check reads `sees all 15 spaces`, and the panel config
   holds `[models.sonnet-low]`, `[models.sonnet-default]` and `[models.agy-gemini-low]`, each with
