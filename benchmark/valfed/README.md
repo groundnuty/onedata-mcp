@@ -75,6 +75,10 @@ new config.
    - the core's summary to read `up (already up: checked)`;
    - `token tools: kept` and `token writer: kept`, then `token tools: works at vistula-dc (local)
      and Onezone; sees all 9 spaces` and the same for `writer` at `nordic-marine-dc (owner)`;
+   - `zone privileges: granted ['oz_spaces_list'] to omcp-tools` the first time (later `holds`),
+     then `the admin listing is the user's own <n> spaces`. PPAM's frozen snapshot server lists
+     the user's spaces through Onezone's admin listing, which needs that privilege; master's
+     tools never read it (design/21, "Server under test");
    - `panel config: benchmark/k2val/k2val.valfed.toml (local = vistula-dc, owner =
      nordic-marine-dc; …)`, the file now holding `[models.gemma]` with `space = "omcp-gemma"`;
    - the caps table unchanged: `zone` at 1 CPU, the two providers at 1.5.

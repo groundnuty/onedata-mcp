@@ -33,6 +33,9 @@ This driver adds what the tool leaves to its user:
 - two access tokens of the layout's one user, made with the tool's admin token through Onezone's
   REST API: `tools` (the MCP server's, at the local provider and Onezone) and `writer` (the
   panel's fixtures, at the owner);
+- the user's Onezone admin privilege `oz_spaces_list` (`ZONE_PRIVILEGES`), granted with the
+  admin token if missing, so that PPAM's frozen snapshot server can list the user's spaces
+  (design/21);
 - `benchmark/k2val/k2val.valfed.toml` (gitignored), the panel's config for this federation.
 
 Environment:
@@ -99,6 +102,11 @@ USER = "omcp-tools"
 LIVE_SPACE = "omcp-live"
 SMOKE_SPACE = "omcp-smoke"
 TOKENS = {"tools": "local", "writer": "owner"}  # token file stem -> the role it works at
+# Onezone admin privileges of the layout's user (design/21, "Server under test"). PPAM's
+# snapshot server lists the user's spaces through Onezone's admin listing (`GET /spaces`), which
+# needs `oz_spaces_list`, as PPAM's own token had it; master's tools never read that listing.
+# Every space of this zone is the user's, so the listing is the user's own spaces.
+ZONE_PRIVILEGES = ("oz_spaces_list",)
 REBUILD = 'see benchmark/valfed/README.md, "Rebuilding the federation"'
 # Validation-panel config (k2val.toml.example) -> its space in layout.toml.
 PANEL = {
@@ -633,11 +641,47 @@ def reset(home: Home) -> None:
     finish(home)
 
 
+def ensure_zone_privileges(home: Home, found: dict[str, Any]) -> None:
+    """Grant the layout's user `ZONE_PRIVILEGES` in Onezone, with the admin token, unless it
+    holds them (idempotent), and read them back. Then compare, with the tools token, Onezone's
+    admin listing of spaces with the user's own (effective) spaces: on this federation they are
+    one set, which is why the grant changes nothing the panel judges (design/21). A difference
+    is reported, not refused: the PPAM snapshot's space listing would then also show spaces the
+    user is not a member of, which its D1 and D6 oracles do not count against an answer."""
+    zone, uid = found["zone"]["url"], found["principals"][USER]["user_id"]
+    admin = (home.fed / found["credentials"]["admin_access_token_file"]).read_text().strip()
+    url = f"{zone}/api/v3/onezone/users/{uid}/privileges"
+
+    def held() -> set[str]:
+        return set((call(home, url, admin) or {}).get("privileges") or [])
+
+    missing = [p for p in ZONE_PRIVILEGES if p not in held()]
+    if missing:
+        call(home, url, admin, "PATCH", {"grant": missing, "revoke": []})
+        if lacking := [p for p in ZONE_PRIVILEGES if p not in held()]:
+            raise ValfedError(f"Onezone did not grant {USER} {lacking}")
+        print(f"zone privileges: granted {missing} to {USER}")
+    else:
+        print(f"zone privileges: {USER} holds {list(ZONE_PRIVILEGES)}")
+    tools = home.token_file("tools").read_text().strip()
+    listed = set((call(home, f"{zone}/api/v3/onezone/spaces", tools) or {}).get("spaces") or [])
+    own_url = f"{zone}/api/v3/onezone/user/effective_spaces"
+    own = set((call(home, own_url, tools) or {}).get("spaces") or [])
+    if listed == own:
+        print(f"zone privileges: the admin listing is the user's own {len(own)} spaces")
+    else:
+        print(
+            f"zone privileges: WARNING the admin listing has {len(listed - own)} space(s) the "
+            f"user is not a member of, and lacks {len(own - listed)} of the user's"
+        )
+
+
 def finish(home: Home) -> None:
     apply_caps()
     require_caps()
     found = facts(home)
     ensure_tokens(home, found)
+    ensure_zone_privileges(home, found)
     write_bundle(home)
     write_panel_config(home, found)
     status(home)

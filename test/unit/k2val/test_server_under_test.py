@@ -503,3 +503,15 @@ def test_the_report_names_the_server_under_test_without_a_local_path(cfg, tmp_pa
     text = build_report(tmp_path / "run", cfg, run_id="R", meta={"server_under_test": served})
     assert f"Server under test: the checkout at `{SNAPSHOT[:12]}`" in text
     assert "/somewhere" not in text and "own" not in text.split("Server under test")[1][:40]
+
+
+def test_the_preflight_summarises_the_spaces_and_providers_so_two_servers_compare() -> None:
+    from benchmark.k2val.server_under_test import preflight_summary
+
+    spaces = json.dumps({"result": [{"name": "b"}, {"name": "a"}]})
+    assert preflight_summary("list_user_spaces", spaces) == "2 spaces: a, b"
+    providers = json.dumps(
+        {"name": "s", "providers": [{"providerName": "y"}, {"providerName": "x"}]}
+    )
+    assert preflight_summary("list_space_providers", providers) == "s: providers x, y"
+    assert preflight_summary("list_user_spaces", "not json") == "not json"

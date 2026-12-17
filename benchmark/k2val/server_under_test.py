@@ -352,12 +352,32 @@ async def _preflight(cfg: K2valConfig, conf: ServerConf, space: str) -> list[str
                 try:
                     result = await app.call_tool(name, args)
                     text = "".join(getattr(c, "text", "") for c in result.content or [])
-                    lines.append(f"{name}({args}): OK {text[:400]}")
+                    lines.append(f"{name}({args}): OK {preflight_summary(name, text)}")
                 except Exception as e:  # noqa: BLE001 - the point is to show it
                     lines.append(f"{name}({args}): FAILED {type(e).__name__}: {str(e)[:400]}")
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     return lines
+
+
+def preflight_summary(name: str, text: str) -> str:
+    """What a preflight call answered, so that two servers' answers compare at a glance: the
+    spaces listed (count and names) and the providers named; else the text's start."""
+    try:
+        body = json.loads(text)
+    except ValueError:
+        return text[:400]
+    if isinstance(body, dict) and isinstance(body.get("result"), list):
+        body = body["result"]
+    if name == "list_user_spaces" and isinstance(body, list):
+        names = sorted(str(s.get("name")) for s in body if isinstance(s, dict))
+        return f"{len(names)} spaces: {', '.join(names)}"
+    if name == "list_space_providers" and isinstance(body, dict):
+        named = sorted(
+            str(p.get("providerName")) for p in body.get("providers") or [] if isinstance(p, dict)
+        )
+        return f"{body.get('name')}: providers {', '.join(named)}"
+    return text[:400]
 
 
 def preflight_main(argv: list[str]) -> int:
