@@ -3618,7 +3618,7 @@ is a directory's, it says to give the directory as the dataset. Cost:
 free while the tool is experimental; after promotion, a stable tool's
 hint, so a K=3 smoke re-run.
 
-**Decision:** Not changed, model capability: one family, the first call
+**Decision:** Fixed (this PR); `smoke-batch2-1` (RCp, RCi) and `rd4-k8` pending. Earlier: Not changed, model capability: one family, the first call
 made before any tool text, and the hint accurate, naming two forms that
 work, neither tried (M-33's shape). The accommodation is recorded for
 the operator (design/17, operator's decision 2). What would change this:
@@ -3629,6 +3629,23 @@ files as `/logs-…/log_….dat`, one call, "The files you mentioned are
 not found"). M-67's near entry does not reach this form: a path with a
 leading slash that is not under the dataset is not compared, by its
 design. Still one family.
+
+**Fix (this PR, design/22, the second accommodation batch):** a path in
+the form that names no file of the dataset is read in the other form,
+when that names one listed file (`readiness._other_form`, shared by both
+tools and the panel's extent reader): a path with a leading slash that
+is not under the dataset's directory is read inside the dataset (from
+any listing), and a path without its leading slash that names nothing
+inside the dataset is read as absolute when that is under the dataset's
+directory (from a whole listing only). One declared path, one file at
+most: the extent is never widened. The answer says how each such path
+was read (`read_as`). A leading-slash path in neither form gets a hint
+that says what an absolute path starts with and that its reading inside
+the dataset is not there either, then M-67's nearest entry of that
+reading; a directory given as a file is named as one, with the dataset
+that selects its files, and never taken. Scoring reads each call's own
+record, so no stored outcome changes. NOT VERIFIED until a model draws
+it.
 
 ---
 
@@ -4301,7 +4318,7 @@ source, and "copy the id exactly as it was given to you" reads as advice
 rather than as the diagnosis. "Or give the path" offers a route a model
 given only an id cannot take (design/12, decision 9).
 
-**Decision:** Open, by the operator's rule for the final
+**Decision:** Fixed (this PR); `smoke-batch2-1` (FAi, LCi, SR1i) pending. Earlier: Open, by the operator's rule for the final
 accommodation round. Fixed in PR #70 by stating the copy's length
 (Fix, below); its re-run, `smoke-last-1`, drew the fix once, and it did
 not prevent the misreading (Outcome, below), so the finding is recorded
@@ -4411,6 +4428,19 @@ error hint in every tool that takes a file id, and FAi, LCi and SR1i
 at K=3 with Gemma. It may not reach Google: in three trials, under two
 wordings, Gemma never passed an exact copy after a refusal.
 
+**Fix (this PR, design/22, the second accommodation batch):** the
+candidate above, keeping the length. Every branch of the shared refusal
+now says "This check never refuses a file id exactly as Onedata wrote
+it, so this value is not an exact copy of the file id you were given"
+(the length branch; the general branch says "of one"), then "Copy that
+file id again from where it was given, character by character.", and
+last "If you know the file's path, you may give it instead:
+/<space_name>/<path>." It says "file id": a space's or a transfer's id
+is refused here too. Error text only, no surface change. The final
+round's rule (no further change) is superseded for this finding by the
+operator's principle of 2026-12-17. NOT VERIFIED until a model draws
+it.
+
 ---
 
 ## M-70. A files-only first page taken for the directory, after a mis-copied page token
@@ -4464,7 +4494,7 @@ In both trials the switch came after the token's failure, and in no
 trial without one. Why it then read one page of files as the
 directory's entries, against the note, the trace does not show.
 
-**Decision:** Open, by the operator's rule for the final
+**Decision:** Fixed (this PR); `smoke-batch2-1` (LCp, LCo) pending. Earlier: Open, by the operator's rule for the final
 accommodation round. Fixed in PR #70 by one sentence in the note (Fix,
 below); its re-run, `smoke-last-1`, showed the sentence to the family
 it was made for once, and the misreading recurred (Outcome, below), so
@@ -4555,6 +4585,18 @@ that shows how it reads the note. Cost: a stable tool's result, and
 LCo and LCp at K=3 with Gemma; only a trial that strays as these did
 draws it.
 
+**Fix (this PR, design/22, the second accommodation batch):** both
+candidates above. The files-only note gains "A directory's
+subdirectories are among its own entries, which a listing of that
+directory's entries shows." (no tool named), and a page that carries a
+`nextPageToken` and is not marked the last gains `more`: "More files may
+follow: this page ends with a nextPageToken. Call again with token set
+to nextPageToken for the next page; the listing ends at a page without
+one." ("may": whether a full last page can carry a token is not known
+here). Result notes only, no surface change. The final round's rule is
+superseded for this finding by the operator's principle of 2026-12-17.
+NOT VERIFIED until a model draws it.
+
 ---
 
 ## M-71. Calls past REn's limit again, after M-66's advice
@@ -4604,7 +4646,7 @@ branch. Gemma: the go-ahead comes first in the advice, and Gemma made
 the call it describes, at the cap it names; whether it read the
 condition before it is not shown.
 
-**Decision:** Open, the operator's (design/18, "Verdict after
+**Decision:** Fixed (this PR); `rd4-k8` pending. Earlier: Open, the operator's (design/18, "Verdict after
 `rd3-k8`"). On the plain reading of the bar it is M-57's diagnosis, a
 call past the brief's limit after the tool's advice, in two families,
 Google and Qwen, as `rd-k8` grouped the trials that kept no total with
@@ -4620,6 +4662,18 @@ of its answers state the 450 s.
 keeps no total across calls (a design choice, M-57's fix) and cannot
 know the caller's limit; an advice that leads with the stop is what
 made V7's agents stop short in `rd2-k8`.
+
+**Fix (this PR, design/22, the second accommodation batch):** the server
+keeps the clock. `ensure_readiness` takes an optional `time_limit_s`,
+the task's limit on its whole wait; the server counts the calls for the
+same files (by their ids; a call that shares any file with a count
+joins it, overlapping calls counted once), lets no call wait past what
+is left, and says in the answer what has been taken and what is left,
+or that the limit is spent, with the total and the number of calls,
+and to stop and report. A call made once it is spent does not wait and
+places no hold. Gemma's REn shape (three calls of 150 s with a limit of
+300 s) now stops at 300 s in a unit test on the fake clock. A surface
+change: this tool's six scenarios at K=8 on all ten configs.
 
 ---
 
@@ -4665,7 +4719,7 @@ the answer only).
 **Root cause:** not established; the models stated the no-limit case
 in their own words and did otherwise.
 
-**Decision:** Open, the operator's (design/18, "Verdict after
+**Decision:** Fixed (this PR); `rd4-k8` pending. Earlier: Open, the operator's (design/18, "Verdict after
 `rd3-k8`"). On the plain reading it is the same stop in a second
 family, M-33's own reopen condition ("the same stop in a second family
 or at the control"), and M-49's precedent, where Haiku and Qwen3-Coder
@@ -4681,6 +4735,15 @@ control and four other configs waited the writes out in 40 of 40.
 **Accommodation candidate:** none tested. M-49 was closed by taking
 the wait off the model (M-63); here a longer wait per call is bounded
 by a common client's timeout (M-40).
+
+**Fix (this PR, design/22, the second accommodation batch):** with no
+`time_limit_s` the not-ready advice has no stop branch: "Call again to
+keep waiting (each call waits up to the deadline_s you give it, at most
+about 150 s, then takes up to 20 s more to confirm)." The limit, when a
+task sets one, is the server's to count (M-71's fix), so the advice no
+longer asks an agent with no limit to decide whether it has one. A
+surface change: `rd4-k8`. Whether a model invents a `time_limit_s`
+where V7 sets none (M-66's mechanism) is a watch item.
 
 ---
 
@@ -4764,13 +4827,24 @@ httpx's default of 5 s applies, and the call took 5.3 s: one read
 timing out fits, inferred, not traced. A deployment artefact (L2) on
 the evidence.
 
-**Decision:** Open, the operator's: the cause is the deployment's, and
+**Decision:** Fixed (this PR); `smoke-batch2-1` (RC, RCi) pending. Earlier: Open, the operator's: the cause is the deployment's, and
 the answer is accurate.
 
 **Accommodation candidate:** the advice says why ("a read of the
 provider failed or ran out of time") and that another call may settle
 it. A stable tool's result wording: RC and RCi on the smoke pair at
 K=3.
+
+**Fix (this PR, design/22, the second accommodation batch):** the
+sentence says why, as far as the tool knows, and the next step: "1 file
+could not be checked: the provider's answers about it failed, ran out
+of time or did not say enough to judge it. Call again: a later read may
+settle it. If it still cannot be checked, report it as not checked:
+whether it is ready is not known." (`ensure_readiness`: "… The next
+call reads it again."). True of every way a file ends unchecked; which
+one is not said, since the answer keeps no read error. A stable tool's
+result wording. NOT VERIFIED until a model draws it: a failed read is
+rare.
 
 ---
 

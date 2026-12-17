@@ -268,6 +268,15 @@ It keeps this tool stable if no new tool-attributable failure appears. **Expecte
 
 **The Gemma backfill's readiness run** (`gemma-backfill-readiness`, design/19) is supporting evidence for this tool: 55 of 56. Its one failure, RCi #7, is "1 file could not be checked" relayed faithfully after a provider read inside the tool did not settle a file that was whole locally: a deployment artefact (L2), with an accommodation candidate (findings log M-74).
 
+## After `smoke-readiness-1`: the second accommodation batch (2026-12-17; design/22)
+
+By the operator's principle of 2026-12-17 ("if we can improve our MCP to make it more correct for least capable models, then we always should"), two of this tool's open items are changed on branch `feat/accommodations-batch-2`. Both are its behaviour and result wording, not its surface: `check_readiness` alone stays `ec057f4d…` and RC_TOOLS `99f5acb5…`. Each owes this tool's scenarios on the smoke pair at K=3 (design/10, "Staying stable"): `smoke-batch2-1` runs RC, RCi and RCp with Gemma, Nanbeige and Inkling beside the pair (design/22, "Validation plan").
+
+- **M-59 (RCp, RCi):** a path in the form that names no file of the dataset is read in the other form when that names one listed file: a leading slash outside the dataset read inside it (RCp #3 to #6 of `rd-k8`, RCp #1 here), an absolute path without its slash read as absolute. Never more than that one file; the answer says how the path was read (`read_as`). A path in neither form gets a hint saying what an absolute path starts with; a directory given as a file (RCi #6) is named as one, with the dataset that selects its files, never taken.
+- **M-74 (RC, RCi):** "1 file could not be checked: the provider's answers about it failed, ran out of time or did not say enough to judge it. Call again: a later read may settle it. If it still cannot be checked, report it as not checked: whether it is ready is not known." (RCi #7 of `gemma-backfill-readiness`).
+
+The pointer (M-58's words) is unchanged. `ensure_readiness`'s description changed (design/18, "After `rd3-k8`: the clock"), which moves the K2 set's hash (`386f05c5…`) but not this tool's; V4, V5 and RCo are not re-run for it, as after `rd2-k8`.
+
 ## External review (done, 2026-11-23; verified twice)
 
 The package (both tools' code and tests, `benchmark/k2val/readiness_*.py`, the V5 reading, the scorer, both records) went to two external frontier models, jailed (design/10, gate 5): Codex (7 BLOCKING, 7 MAJOR) and Gemini (5 BLOCKING, 6 MAJOR, 1 MINOR); both said "not ready". Each BLOCKING finding was first reproduced by a test on the merged code (branch commit `b9c845b`, kept as strict xfails), then fixed; the commit that fixed it removed its mark. The same table is in design/18.
