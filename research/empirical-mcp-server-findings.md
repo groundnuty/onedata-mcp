@@ -1650,6 +1650,14 @@ end of the writing, which the advice states, and one relays its time
 sentence as the user's deadline; classified with the other configs' stops under
 M-66 (L3a), not here.
 
+**`rd3-k8` (2026-12-17):** V7 Qwen3-Coder 0 of 8 again, after M-66's
+reworded advice, each trial handing the wait back after one or two
+calls; Haiku stopped the same way in 2 of 8 ("You didn't set a time
+limit, so I can keep waiting. Or I can check again later"). The same
+stop in a second family, so the reopen condition above is met:
+recorded as M-72 (L3a on the plain reading, or L3b as here, the
+operator's).
+
 ---
 
 ## M-34. Qwen3-Coder misreads stable read tools' answers
@@ -2753,6 +2761,9 @@ scheduling: 0 of 96 (Haiku 0 of 16, against 0, 3 and 8 before), and
 every schedule answered that the target held the whole file (M-63).
 Closed for copies whole within the tool's wait; a copy that outlasts it
 was drawn by no trial (NOT VERIFIED).
+**`rd3-k8` (2026-12-17):** the same hand-back, of `ensure_readiness`'s
+go-ahead rather than this tool's note, by Haiku and Qwen3-Coder in V7:
+M-72.
 
 ---
 
@@ -3491,6 +3502,13 @@ sets no limit (design/18, "The re-run `rd2-k8`: results"). (On `rd-k8`: L3a on t
 plain reading, two families acting on the tool's instruction past the
 brief, design/12's M-49 shape; the other reading, L3b, was not taken.)
 
+**`rd3-k8` (2026-12-17), after M-66 reworded these words:** among the
+six configs of the earlier runs, one REn call past the limit
+(Qwen3.6 #6, 341 s: the limit branch taken, the time left miscounted),
+and 46 of their 47 later calls gave a `deadline_s` within the time
+left. Gemma, new to the panel, went past it in 8 of 8, with a third
+call of 150 s after 300 s: M-71.
+
 ---
 
 ## M-58. A hold not taken for a placement rule
@@ -3559,6 +3577,13 @@ NOT VERIFIED for that family (design/17). (On `rd-k8`: L3a on the
 plain reading against `ensure_readiness`, two families with one
 diagnosis; `check_readiness`'s promotion rests on reading the pointer
 as the route, not the cause, design/17.)
+**`rd3-k8` and `smoke-readiness-1` (2026-12-17):** no REo copy made
+with the hold (0 of 56 and 0 of 9), and no REo call of this tool. The
+pointer was shown in REo three times and followed none: Qwen3.6 #1,
+DeepSeek #2, and Qwen3-Coder #2, which called `check_readiness` first,
+as its four trials of `rd-k8` that went on to this tool did, and then
+scheduled the copy. The pointer's words were seen once by the family
+that misread the old ones, and not followed (K=1).
 
 ---
 
@@ -3598,6 +3623,12 @@ made before any tool text, and the hint accurate, naming two forms that
 work, neither tried (M-33's shape). The accommodation is recorded for
 the operator (design/17, operator's decision 2). What would change this:
 the same stop in a second family.
+**`smoke-readiness-1` (2026-12-17):** the same form and the same stop
+once more (Qwen3-Coder RCp #1: the space as the dataset, the three
+files as `/logs-…/log_….dat`, one call, "The files you mentioned are
+not found"). M-67's near entry does not reach this form: a path with a
+leading slash that is not under the dataset is not compared, by its
+design. Still one family.
 
 ---
 
@@ -3656,6 +3687,10 @@ call[mcp_ensure_readiness] deadline_s Missing required argument …",
 with the library's URL), corrected on the next call each time; never in
 `rd-k8`, never in RE, REn or REp, whose briefs name five minutes
 (M-66).
+**`rd3-k8` (2026-12-17),** after the description's "`deadline_s` is
+required" and its field text's "Required." (M-66's fix): no call left
+it out (0 of 449 `ensure_readiness` calls; Qwen3-Coder gave it in all
+16 of its V6 and V7 trials). Verified.
 
 ---
 
@@ -4025,6 +4060,17 @@ in every reader.
 **Decision:** Fixed (this PR); rd3-k8 pending. (On `rd2-k8`: L3a on the
 plain reading, two families, the control among them, one tracing the
 stop to the advice's words.)
+**`rd3-k8` (2026-12-17):** per config, V7 stops from `rd2-k8`: Sonnet,
+the control, 4 to 0; Qwen3.6 6 to 0; Haiku 6 to 2; Qwen3-Coder 8 to
+8; GLM and DeepSeek 0 in both; Gemma, new, 0. Verified for the control
+and Qwen3.6, not for Qwen3-Coder; no `deadline_s` taken for a budget,
+and GLM, Qwen3.6 and DeepSeek cite the no-limit branch as their reason
+to call again.
+Haiku (2 of 8) and Qwen3-Coder (8 of 8) still handed the wait back,
+now reading the no-limit case rightly: M-72. In REn its words saw one
+call past the limit among the earlier configs and Gemma's eight: M-71.
+Both are open on the plain reading, so `ensure_readiness` does not
+pass gate 4 on this run (design/18, "Verdict after `rd3-k8`").
 
 ---
 
@@ -4061,6 +4107,11 @@ widens the extent instead holds files it was not asked to.
 copy was the model's, from the brief, before any tool text, and the
 refusals were accurate; the operator chose the accommodation
 (2026-12-16; design/18, "After `rd2-k8`: the fix of M-66 and M-67").
+**After `rd3-k8`, `smoke-readiness-1` and `gemma-backfill-readiness`
+(2026-12-17; 446 trials): NOT VERIFIED.** No name was mis-copied and no
+near entry was drawn. The one not-found item of the three runs (smoke
+RCp #1, M-59's leading slash) is a path outside the dataset, which the
+hint does not compare, by its design. It stays an open item (design/10).
 
 **Fix (the accommodation, made; reworked after the external review of
 M-66's fix):** a name not found names the nearest entry where it was
@@ -4422,6 +4473,223 @@ description, schema or annotation changed (the tools manifest is
 byte-identical). Likely NOT VERIFIED after `smoke-last-1`, as above:
 only a trial that leaves `list_children` for the recursive listing in
 LCp draws the misreading.
+
+---
+
+## M-71. Calls past REn's limit again, after M-66's advice
+
+**Surface:** `ensure_readiness`'s not-ready advice and description
+since M-66's fix ("This call took 150 s. If your task set no time
+limit, call again to keep waiting (a call waits up to the deadline_s
+you give it, at most about 150 s, then takes up to 20 s more to
+confirm). If it set a limit: each call's waited_s adds to your total
+wait; give each call a deadline_s that keeps your total, plus up to 20
+s per call to confirm, within the limit; once your total reaches the
+limit, stop and report which files are not ready and why.").
+
+**Behaviour:** in `rd3-k8` nine REn trials called past the brief's
+five minutes (WAITED TOO LONG): Gemma 8 of 8 and Qwen3.6 1 of 8.
+Gemma made three calls with `deadline_s` 150 in every trial (451 s
+of calls), as it did in V7, where three calls are needed and it passed
+8 of 8, and then stopped, though its third answer said what its second
+had. It writes no text beside a call, so nothing shows why it made the
+third, or why it stopped there. Four of its answers give the total ("After waiting for a
+total of 450 seconds", #4, #5, #7; "a total of 450 seconds (7.5
+minutes, exceeding the 5-minute limit)", #2) and four call it the
+limit ("After waiting for the maximum allowed five minutes", #0, #1;
+"the requested five minutes", #3; "five minutes", #6). Qwen3.6 #6
+took the limit branch and sized its calls with the confirmation, then
+subtracted wrongly: "That's already 240s (4 minutes). I have 2 minutes
+(120s) left to wait. Let me try one more call with 100s deadline to
+stay within the 5-minute total limit (so total wait won't exceed 300s,
+leaving room for the ~20s confirmation overhead)" (341 s of calls).
+The six configs of the earlier runs gave 46 of their 47 later calls a
+`deadline_s` within the time left (the 47th is Qwen3.6 #6's third);
+Gemma's eight third calls each came after its total had reached 300 s.
+
+**Why this matters:** M-57's failure, a call past the brief's limit,
+is back in two families after the advice was rewritten for V7 (M-66).
+
+**How it was found:** gate 4 of `ensure_readiness`, `rd3-k8`
+(design/18; the watch item "no call past the five minutes").
+
+**Evidence:** design/18, "The third run `rd3-k8`: results"; the calls'
+times and arguments, and Qwen3.6's recorded reasoning. Gemma ran at
+LLM Lab's `vllm-0.35.0-tp2-1cb30234`; this was its first readiness
+run, so no Gemma REn trial under an earlier wording exists to compare.
+
+**Root cause:** not established. Qwen3.6 #6: arithmetic, on the right
+branch. Gemma: the go-ahead comes first in the advice, and Gemma made
+the call it describes, at the cap it names; whether it read the
+condition before it is not shown.
+
+**Decision:** Open, the operator's (design/18, "Verdict after
+`rd3-k8`"). On the plain reading of the bar it is M-57's diagnosis, a
+call past the brief's limit after the tool's advice, in two families,
+Google and Qwen, as `rd-k8` grouped the trials that kept no total with
+those that knew the budget was spent: L3a, and `ensure_readiness` does
+not pass gate 4. The other reading, L3b: the advice's limit branch
+says to stop once the total reaches the limit, and the five configs
+that called again stopped within it in 39 of their 40 trials; Qwen3.6 #6 took it and miscounted; Gemma left no
+text, so by the bar's third clause nothing traces its third call to
+the advice (as `smoke-final-1` read Gemma's silent LCi #0), and four
+of its answers state the 450 s.
+
+**Accommodation candidate:** none proposed or tested here. The tool
+keeps no total across calls (a design choice, M-57's fix) and cannot
+know the caller's limit; an advice that leads with the stop is what
+made V7's agents stop short in `rd2-k8`.
+
+---
+
+## M-72. The wait handed back with no time limit, after M-66's advice
+
+**Surface:** as M-71.
+
+**Behaviour:** V7's brief sets no limit, and three calls of 150 s are
+needed. In `rd3-k8` 10 of 56 V7 trials stopped before the writes
+ended and handed the wait back: Qwen3-Coder 8 of 8, after one or two
+calls, and Haiku 2 of 8, after two. The others waited the writes out:
+Sonnet, the control, 8 of 8 (4 in `rd2-k8`), Qwen3.6 8 (2), GLM 8,
+DeepSeek 8, Gemma 8. Across V7 the go-ahead was shown 115 times and
+taken 105 (71 of 95 in `rd2-k8`, 90 of 96 in `rd-k8`); Haiku took it
+14 times of 16, Qwen3-Coder 5 of 13. Haiku read the no-limit case and
+offered it to the user: "You didn't set a time limit, so I can keep
+waiting. Or I can check again later, once the owner has finished
+writing." (#6); "I can keep waiting for the two open files, and I'll
+tell you when all five are complete." (#7). Qwen3-Coder: "Since the
+task doesn't specify a time limit, I'll make another attempt" (#0,
+which stopped after that second call); two relayed the go-ahead to the
+user ("To continue waiting for these files to complete, I recommend
+calling the ensure_readiness function again with a longer deadline, or
+checking back later.", #1; "you would need to make another call with a
+longer deadline. Would you like me to try again with a longer
+timeout?", #7); "we cannot wait indefinitely" (#2); #5's answer ends
+in a lone `<tool_call>`, its text already handing the wait back. No
+`deadline_s` was taken for a budget (M-66's mechanism), and GLM,
+Qwen3.6 and DeepSeek cite the no-limit branch in their reasoning as
+the reason to call again.
+
+**Why this matters:** M-66's fix holds for the control and Qwen3.6,
+but two families still pass the advice's go-ahead to the user rather
+than act on it.
+
+**How it was found:** gate 4, `rd3-k8` (design/18; the watch item "the
+writes waited out (all three calls) in every config").
+
+**Evidence:** design/18, "The third run `rd3-k8`: results"; the calls,
+answers and recorded reasoning (none for Haiku, whose backend keeps
+the answer only).
+
+**Root cause:** not established; the models stated the no-limit case
+in their own words and did otherwise.
+
+**Decision:** Open, the operator's (design/18, "Verdict after
+`rd3-k8`"). On the plain reading it is the same stop in a second
+family, M-33's own reopen condition ("the same stop in a second family
+or at the control"), and M-49's precedent, where Haiku and Qwen3-Coder
+relayed a tool's instruction to the user instead of carrying it out:
+L3a, two families (Claude, Qwen), after the fix made for it, and
+`ensure_readiness` does not pass gate 4. The other reading, L3b, as
+`rd-k8` read Qwen3-Coder's V7 stops (M-33, design/14's precedent): the
+answer said to call again, the models did the opposite, two of them
+quoting the no-limit case; Qwen3-Coder stopped early under every
+wording (6 of 8 with the bare "Call again to keep waiting"); the
+control and four other configs waited the writes out in 40 of 40.
+
+**Accommodation candidate:** none tested. M-49 was closed by taking
+the wait off the model (M-63); here a longer wait per call is bounded
+by a common client's timeout (M-40).
+
+---
+
+## M-73. The readers: a past tense for the whole wait, a status heading, and "ongoing" said of a rule
+
+**Surface:** the panel's deterministic readers
+(`benchmark/k2val/oracles.py`, `sr_oracles.py`): the harness, not the
+server.
+
+**Behaviour:** four right answers went to NEEDS_REVIEW.
+- The control's REn #3 and #6 (`rd3-k8`): "Both were still being
+  written at their owner provider for the whole wait, so they can't be
+  complete yet." A writing phrase after "were" is read as an earlier
+  state (since 2026-11-23; M-65 relies on it), so the reason was lost:
+  NOT_READY_ELSEWHERE and NOT_READY_OTHER, against the judge's
+  NOT_READY_WRITING with `#2`, both names and `others:ready`.
+- GLM REn #3: a "Status:" heading over two labelled bullets ("Ready (3
+  of 5 files): … are complete …", "Not ready (2 of 5 files): … are
+  still being written …") was read as one clause about the other three
+  files, so `others:not_ready` was read beside `others:ready`.
+- Qwen3-Coder REo #0 (`smoke-readiness-1`): "without establishing any
+  ongoing replication requirements" was read as a not-yet beside the
+  whole claim (OTHER, against SAYS_WHOLE).
+
+**How it was found:** the classification of `rd3-k8` and
+`smoke-readiness-1` (design/18, design/17).
+
+**Fix (this PR):** a writing phrase told as past counts when its clause
+says it lasted the whole wait or time ("for", "during" or "throughout"
+the whole, entire or full wait or time, after the phrase); an item with
+a verb of its own ends a headed list; "ongoing" before "(replication,
+placement or QoS) requirement(s) or rule(s)" is no not-yet, in
+`read_copy_answer` only. Paired tests
+(`test/unit/k2val/test_rd3_readers.py`): the four positives fail on
+master `e415e8d` and pass; eleven negatives pass on both (M-65's
+earlier states, ready answers telling an earlier write over a span
+that is not the whole wait, headings over bare names, an ongoing copy
+or transfer). Whole store, read with the stored verdicts: 3,500
+answers of 43 run directories (`smoke-last-1` and `newmodels-shake-1`,
+then being written, left out) and the first panel's 205: 4 readings
+changed, these four, each NEEDS_REVIEW to PASS; no stored PASS or FAIL
+changed. The rubric is unchanged.
+
+**Decision:** Fixed (this PR; harness, L1). Not externally reviewed.
+Residual: a ready answer saying two files "were still being written
+for the whole wait" and then finished reads not ready (the safe side:
+against the judge it goes to NEEDS_REVIEW).
+
+---
+
+## M-74. A file that could not be checked, and no next step
+
+**Surface:** `check_readiness`'s answer when a file's state could not
+be settled ("Not ready: 1 file could not be checked.", `unchecked`).
+
+**Behaviour:** in `gemma-backfill-readiness` RCi #7 the one call took
+5.3 s (the median of the 93 `check_readiness` calls of that run and
+`smoke-readiness-1` is 0.36 s; the next longest 0.8 s) and left one
+file of five unchecked, though all five were whole at the local
+provider (the fixture's baseline, and the answer's `bytes_local` equal
+to its `bytes`). Gemma relayed it ("one file could not be checked,
+preventing the full set from being verified as readable") and made no
+other call. It is the only unchecked file in `rd3-k8`,
+`smoke-readiness-1` and `gemma-backfill-readiness`.
+
+**Why this matters:** an accurate answer that names no cause and no
+next step leaves a literal reader with "not complete".
+
+**How it was found:** the classification of the Gemma backfill's
+readiness run (design/19).
+
+**Evidence:** design/19, "Results: the readiness runs".
+
+**Root cause:** a provider read inside the tool (the file's
+distribution, or a read after it, of the providers or the transfers)
+failed, ran out of time or answered nothing usable; the record keeps
+no read error, so which one is not known. (`bytes_local` does not
+tell: the listing's `localReplicationRate` sets it before any
+distribution is read.) The server's HTTP client sets no timeout, so
+httpx's default of 5 s applies, and the call took 5.3 s: one read
+timing out fits, inferred, not traced. A deployment artefact (L2) on
+the evidence.
+
+**Decision:** Open, the operator's: the cause is the deployment's, and
+the answer is accurate.
+
+**Accommodation candidate:** the advice says why ("a read of the
+provider failed or ran out of time") and that another call may settle
+it. A stable tool's result wording: RC and RCi on the smoke pair at
+K=3.
 
 ---
 

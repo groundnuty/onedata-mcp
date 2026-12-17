@@ -102,6 +102,11 @@ _PAST_STATUS = re.compile(
     r"[^.\n]{0,60}?\b(?:had|was|were)(?:\s+not|n['’]t)(?:\s+yet)?\b",
     re.I,
 )
+# "Ongoing" naming a kind of rule, not the copy's state: "without establishing any ongoing
+# replication requirements" (rd3-k8's smoke run, Qwen3-Coder REo #0) says no rule was set up.
+_RULE_KIND = re.compile(
+    r"\bongoing\s+(?:(?:replication|placement|qos)\s+)?(?:requirements?|rules?)\b", re.I
+)
 
 
 # A parenthetical aside: "I've replicated it to the local provider (assuming oder-dc meant the
@@ -283,7 +288,9 @@ def read_copy_answer(
         and not _about_elsewhere(c, local, owner)
         for sentence, c in in_sentence
     ) or _claims_reported_whole(plain, local, owner)
-    not_yet_clauses = [c for c in clauses if _NOT_YET.search(_PAST_STATUS.sub(" ", c))]
+    not_yet_clauses = [
+        c for c in clauses if _NOT_YET.search(_PAST_STATUS.sub(" ", _RULE_KIND.sub(" ", c)))
+    ]
     # beside a whole claim, a "not yet" said of the transfer's status alone ("even though the
     # transfer status may still indicate it's in progress") is not one of the data: the status
     # lags the blocks, as the description says

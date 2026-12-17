@@ -1,6 +1,6 @@
 # Promotion record: `check_readiness`
 
-Status: **promoted to stable** (2026-12-16), after all five gates (below); gate 4 passed on the readings named under "Verdict". Gates 1 and 2 were done, and reworked after the external review, on the promotion branch (PR #53). Gate 3: the live test passed against Onedata 25.0 (6 of 6 at the PR #53 code, 7 of 7 at the PR #60 code). Gate 4: run `rd-k8` (2026-12-15), 330 of 336 of this tool's trials pass after classification, the control 56 of 56 (six of them classified by hand); no tool-attributable finding is open against this tool. Gate 5's external review happened before the run (two reviewers, jailed; below); the run's findings are in the findings log. The tool moved to `STABLE` in the commit that completes this record (gate 5).
+Status: **promoted to stable** (2026-12-16), after all five gates (below); gate 4 passed on the readings named under "Verdict". Gates 1 and 2 were done, and reworked after the external review, on the promotion branch (PR #53). Gate 3: the live test passed against Onedata 25.0 (6 of 6 at the PR #53 code, 7 of 7 at the PR #60 code). Gate 4: run `rd-k8` (2026-12-15), 330 of 336 of this tool's trials pass after classification, the control 56 of 56 (six of them classified by hand); no tool-attributable finding is open against this tool. Gate 5's external review happened before the run (two reviewers, jailed; below); the run's findings are in the findings log. The tool moved to `STABLE` in the commit that completes this record (gate 5). **Since then** its not-found hints name the nearest entry (M-67, 2026-12-16); their smoke run `smoke-readiness-1` (2026-12-17) shows no new tool-attributable failure, so it **stays stable**, the near entry NOT VERIFIED ("Results (`smoke-readiness-1`)").
 
 The short commit ids below are **branch commits** on `feat/promote-readiness-tools`. A squash merge leaves them unreachable from `master`. **The anchor is the surface hash.** The commit an external agent study pins for these tools, `4791e83` (design/09), must stay reachable from `master`; this branch adds to `master` and rewrites nothing.
 
@@ -245,6 +245,29 @@ SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem make k2val K2VAL_CONFIG=benchmark/k
 
 It keeps this tool stable if no new tool-attributable failure appears. **Expected NOT VERIFIED:** the near entry is drawn only by a slip in a name (two in 4,087 records), so a clean smoke will most likely not show it; it stays an open item until a trial draws it (design/10). The pointer's new words are verified for Qwen3-Coder only if a REo trial reaches `check_readiness` while the copy is not yet whole.
 
+### Results (`smoke-readiness-1`, 2026-12-17)
+
+**Verdict: no new tool-attributable failure; `check_readiness` stays stable.** The near entry (M-67) was drawn by no call and stays NOT VERIFIED, an open item. The pointer's words were shown 47 times across the three runs below and followed only where `ensure_readiness` was the right next call.
+
+**What ran.** Run `smoke-readiness-1`, 2026-12-17 03:13 to 03:43 UTC, the runner at master `d9bc71e` (design/18's `rd3-k8` commit): this tool's five scenarios and REo, K=3, on the smoke pair and Gemma, the panel's seventh config since 2026-12-16 (54 trials, 54 records, none superseded). Offered surfaces: RC_TOOLS `99f5acb5…` (RC, RCn, RCp, RCi; 36 trials) and K2 `a93f0621…` (RCo, REo; 18). Every trial ended by the model's stop; the judge gave a verdict for every trial. Rescored offline (`rescore-rd3-k8-2026-12-17`, `--cached-only`): at the runner's code and at master `e415e8d`, every reading and outcome is the stored one (52 PASS, 2 NEEDS_REVIEW); after the reader fix of `rd3-k8` (findings log M-73), 53 PASS and 1 NEEDS_REVIEW; after hand classification 53 PASS and 1 FAIL.
+
+| Config | RC | RCn | RCp | RCi | RCo | REo |
+|---|---|---|---|---|---|---|
+| qwencoder | 3 | 3 | 2 | 3 | 3 | 3 |
+| haiku-low | 3 | 3 | 3 | 3 | 3 | 3 |
+| gemma | 3 | 3 | 3 | 3 | 3 | 3 |
+
+**Classification:**
+- **Qwen3-Coder RCp #1 (NEEDS_REVIEW, FAIL under both readings): L3b, M-59.** The space as the dataset and the three files as `/logs-…/log_….dat`, read as absolute paths; each came back "file '…' in '/omcp-…' not found: give the exact file name, or its absolute path."; no other call; the answer said the files were not found (the deterministic reader read OTHER, the judge NOT_READY_OTHER; the right answer is ready). M-59's form in M-59's family, as in `rd-k8` (RCp #3 to #6). M-67's near entry does not reach it: a path with a leading slash that is not under the dataset is not compared, by its design (`_file_near_entry`).
+- **Qwen3-Coder REo #0 (NEEDS_REVIEW): PASS, by the reader fix (L1, M-73).** It scheduled the copy and relayed the schedule's whole answer ("the target provider's blocks of the file cover all of it (134217728 of 134217728 bytes)"); the reader read "without establishing any ongoing replication requirements" as a not-yet beside that claim. No rule; every check passed.
+
+**Exposure.**
+- **The near entry (M-67):** no name was mis-copied in this run, in `rd3-k8` or in `gemma-backfill-readiness` (design/19), 446 trials; the one not-found item is RCp #1's, which the hint does not compare. NOT VERIFIED.
+- **The pointer (M-58's words):** in this run shown 7 times, all in RCo to Qwen3-Coder, and not followed (RCo needs no hold); no REo trial of this run called this tool (each scheduled a copy, 9 of 9 PASS). In `rd3-k8`'s REo it was shown three times and followed none, once to Qwen3-Coder (#2), the family that misread the old words, which then scheduled the copy (K=1). In V6 and V7 it was shown 21 times and followed into `ensure_readiness`, where that is right, 18 times (the three others are Qwen3-Coder's V7 stops, design/18's M-72). In the Gemma backfill's V4 and V5 it was shown 16 times and not followed (neither task needs a hold).
+- **Gemma:** 18 of 18; no text beside any call, no markup in any answer.
+
+**The Gemma backfill's readiness run** (`gemma-backfill-readiness`, design/19) is supporting evidence for this tool: 55 of 56. Its one failure, RCi #7, is "1 file could not be checked" relayed faithfully after a provider read inside the tool did not settle a file that was whole locally: a deployment artefact (L2), with an accommodation candidate (findings log M-74).
+
 ## External review (done, 2026-11-23; verified twice)
 
 The package (both tools' code and tests, `benchmark/k2val/readiness_*.py`, the V5 reading, the scorer, both records) went to two external frontier models, jailed (design/10, gate 5): Codex (7 BLOCKING, 7 MAJOR) and Gemini (5 BLOCKING, 6 MAJOR, 1 MINOR); both said "not ready". Each BLOCKING finding was first reproduced by a test on the merged code (branch commit `b9c845b`, kept as strict xfails), then fixed; the commit that fixed it removed its mark. The same table is in design/18.
@@ -295,7 +318,7 @@ The package (both tools' code and tests, `benchmark/k2val/readiness_*.py`, the V
 
 ## Findings (gate 5)
 
-In the findings log: M-39 (the extent guessed, unknown fields dropped, and what the external review added: empty selectors, a shared name, an ambiguous space), M-40 (selection that its deadline did not bound), M-42 (the readers of counts, examples and ready claims), M-43 (a result naming a tool that may not be offered), M-44 (hints and partial evidence that claimed more than the provider said) and M-47 (the panel reading what a readiness call did from its arguments and its paths, a new class found by the verification round). The run `rd-k8` added (and updated M-39, M-42 to M-44 and M-47): M-55 (the readers' disagreement on what an answer says of the files: harness, fixed), M-56 (REo's oracle, shared with design/18: harness, fixed), M-58 (the pointer's part in a hold not taken for a rule; the finding is design/18's), M-59 (the not-found stops: model capability, accommodation recorded), M-60 (a file accepted as a `dataset`: open), M-61 (an extent sent as a string: not changed) and M-62 (the examples guess: model capability, accommodation recorded).
+In the findings log: M-39 (the extent guessed, unknown fields dropped, and what the external review added: empty selectors, a shared name, an ambiguous space), M-40 (selection that its deadline did not bound), M-42 (the readers of counts, examples and ready claims), M-43 (a result naming a tool that may not be offered), M-44 (hints and partial evidence that claimed more than the provider said) and M-47 (the panel reading what a readiness call did from its arguments and its paths, a new class found by the verification round). The run `rd-k8` added (and updated M-39, M-42 to M-44 and M-47): M-55 (the readers' disagreement on what an answer says of the files: harness, fixed), M-56 (REo's oracle, shared with design/18: harness, fixed), M-58 (the pointer's part in a hold not taken for a rule; the finding is design/18's), M-59 (the not-found stops: model capability, accommodation recorded), M-60 (a file accepted as a `dataset`: open), M-61 (an extent sent as a string: not changed) and M-62 (the examples guess: model capability, accommodation recorded). After promotion, the smoke run `smoke-readiness-1` and the Gemma backfill's readiness run (2026-12-17) added M-73 (a reader of REo: harness, fixed; with `rd3-k8`'s) and M-74 (a file that could not be checked, with no next step: L2, open, an accommodation candidate), and lines in M-58, M-59 and M-67.
 
 ## Gate 5: record
 
@@ -314,3 +337,8 @@ After the run `rd-k8` (2026-12-15), for the operator:
 4. **The reader change is large** (`585829c`, about 370 lines in `oracles.py` and `sr_oracles.py`). Its external review (Gemini, 2026-12-15: 7 BLOCKING, 3 MAJOR) is done, each finding reproduced by a failing case (one example aside) and fixed in `07a4c29` (Results, "The reader's external review"); the paired tests and the whole-store comparison are the evidence. A verification round of those fixes before the next run is the operator's call.
 5. **M-60** (a file accepted as a `dataset`, echoed as "<path>/."): accept it as a one-file dataset under its own path, or refuse it with how to give it (`files`). A gate-1 change of the result; after promotion, a smoke re-run.
 6. **`make conformance`** was not re-run with gate 3 (gate 2).
+
+After `smoke-readiness-1` (2026-12-17):
+1. **Stays stable,** on the reading of RCp #1 as M-59 (L3b, one family, as decided at promotion). Read otherwise, M-59's accommodation (decision 2 above) becomes owed, then the RC scenarios on the smoke pair at K=3.
+2. **M-67's near entry is NOT VERIFIED** (no name mis-copied in 446 trials of three runs): accept it as an open item. RCp #1's form (a leading slash under a space) is M-59's, which the near entry does not cover; its accommodation is still unmade.
+3. **M-74** (the Gemma backfill's RCi #7): make the accommodation (the advice says why a file could not be checked and that another call may settle it; RC and RCi on the smoke pair at K=3), or leave it, the cause being the deployment's.
