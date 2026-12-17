@@ -410,6 +410,35 @@ def test_a_narrower_resume_does_not_shrink_the_recorded_plan(panel) -> None:
     assert meta["k"] == 3 and meta["started_at"] == 1.0 and len(meta["resumed_at"]) == 1
 
 
+def test_each_pass_of_a_resumed_run_keeps_its_harness_and_server() -> None:
+    """A resume may come from a newer harness than the run's first pass (design/21, "Resuming
+    the failed trials"): each pass's harness and server under test stay in `passes`."""
+    first = {"started_at": 1.0, "server_under_test": {"commit": "s0", "own_checkout": True}}
+    second = {
+        "started_at": 2.0,
+        "harness": {"commit": "f1", "dirty": False},
+        "server_under_test": {"commit": "s0", "own_checkout": False},
+    }
+    meta = run_module._merge_meta(first, second)
+    assert meta["passes"] == [
+        {"started_at": 1.0, "harness": None, "server_under_test": first["server_under_test"]},
+        {"started_at": 2.0, **{k: second[k] for k in ("harness", "server_under_test")}},
+    ]
+    assert meta["server_under_test"] == second["server_under_test"]  # the last pass's
+    third = {**second, "started_at": 3.0, "harness": {"commit": "f2", "dirty": False}}
+    again = run_module._merge_meta(meta, third)
+    assert [p["started_at"] for p in again["passes"]] == [1.0, 2.0, 3.0]
+    assert again["passes"][-1]["harness"]["commit"] == "f2"
+
+
+def test_a_run_records_the_harness_commit(panel) -> None:
+    assert panel.go("--scenarios", "V4", "--k", "1", "--run-id", "h1") == 0
+    meta = json.loads((panel.root / "h1" / "run.json").read_text())
+    assert meta["harness"] == run_module.harness_record()
+    assert len(meta["harness"]["commit"]) == 40
+    assert run_module.harness_record(Path("/nonexistent")) is None
+
+
 @pytest.mark.asyncio
 async def test_the_tool_snapshot_of_a_resumed_run_is_kept_or_written_beside(
     cfg, tmp_path, capsys
