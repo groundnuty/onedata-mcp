@@ -105,11 +105,20 @@ HOLD_IDS_ELSEWHERE = (
 )
 # The pointer to the other tool, given only where that tool is offered (decision 4, design/17).
 # It says what that tool places, a placement rule, in the words a task uses for it and in the
-# words of that tool's answer (M-58: a model told to set up no placement rule followed it).
+# words of that tool's answer (M-58: a model told to set up no placement rule followed it). It
+# is tied to a task that asks for the data to be made ready (M-79: asked only whether files were
+# ready, Nanbeige read the pointer as the next step and placed rules no one asked for).
 ENSURE_POINTER = (
-    "ensure_readiness can wait for {them}, bring {them} to your provider and hold {them} there "
-    "with a placement rule (a QoS requirement)."
+    "If your task is to make {them} ready, ensure_readiness can wait for {them}, bring {them} "
+    "to your provider and hold {them} there with a placement rule (a QoS requirement)."
 )
+
+
+def ensure_pointer(n: int) -> str:
+    """ENSURE_POINTER for `n` files."""
+    return ENSURE_POINTER.format(them="it" if n == 1 else "them")
+
+
 # The end of an ensure answer that speaks of waiting (design/22). The tool keeps the count a time
 # limit needs, so the agent does no arithmetic: three wordings that asked it to add up its calls
 # each moved the failures between REn, where agents called past the brief's limit (M-57, M-71),
@@ -2699,7 +2708,7 @@ def _advice(
             sentences.append(_time_took(waited_s))
         sentences.extend(_next_step(cap_s, REPORT_NOT_READY, limit))
     elif ensure_offered and waitable:
-        sentences.append(ENSURE_POINTER.format(them="it" if waitable == 1 else "them"))
+        sentences.append(ensure_pointer(waitable))
     lead = f"Not ready after {waited_s} s:" if ensure else "Not ready:"
     return f"{lead} {' '.join(sentences)}"
 

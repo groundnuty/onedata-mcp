@@ -578,8 +578,8 @@ def _mock_one_remote_file(httpx_mock: HTTPXMock) -> None:
 
 
 POINTER = (
-    "ensure_readiness can wait for it, bring it to your provider and hold it there with a "
-    "placement rule (a QoS requirement)."
+    "If your task is to make it ready, ensure_readiness can wait for it, bring it to your "
+    "provider and hold it there with a placement rule (a QoS requirement)."
 )
 EXTENT = {"extent": [{"dataset": "my-dataset"}]}
 

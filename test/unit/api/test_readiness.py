@@ -4826,12 +4826,31 @@ async def test_check_names_ensure_readiness_only_where_it_is_offered(
 
     # M-58: the pointer says that the tool it names holds the data with a placement rule
     sentence = (
-        "ensure_readiness can wait for it, bring it to your provider and hold it there with a "
-        "placement rule (a QoS requirement)."
+        "If your task is to make it ready, ensure_readiness can wait for it, bring it to your "
+        "provider and hold it there with a placement rule (a QoS requirement)."
     )
     assert (sentence in result["advice"]) is pointer
     assert ("ensure_readiness" in result["advice"]) is pointer
     assert ("placement rule" in result["advice"]) is pointer
+
+
+@pytest.mark.parametrize(("n", "them"), [(1, "it"), (2, "them")])
+def test_m79_the_pointer_is_a_condition_on_the_task(n: int, them: str) -> None:
+    """V4 and V5 ask only whether the files are ready; Nanbeige read the pointer as the
+    intended next step and made them ready ("the check_readiness tool explicitly provides
+    advice to use it", V4 #3; V5 #5), placing rules no one asked for. The pointer is now tied
+    to a task that asks for the data to be made ready."""
+    advice = readiness._advice(
+        ready=False,
+        counts={"at_other_site": n},
+        unresolved=0,
+        unchecked=0,
+        waited_s=None,
+        ensure_offered=True,
+    )
+    pointer = advice.split(". ", 1)[1]
+    assert pointer.startswith(f"If your task is to make {them} ready, ensure_readiness can ")
+    assert pointer == readiness.ensure_pointer(n)
 
 
 @pytest.mark.parametrize(("n", "them"), [(1, "it"), (2, "them"), (14, "them")])
@@ -4851,10 +4870,11 @@ def test_m58_the_pointer_names_the_placement_rule_the_tool_it_names_sets_up(
     )
     pointer = advice.split(". ", 1)[1]
     assert pointer == (
-        f"ensure_readiness can wait for {them}, bring {them} to your provider and hold {them} "
-        "there with a placement rule (a QoS requirement)."
+        f"If your task is to make {them} ready, ensure_readiness can wait for {them}, bring "
+        f"{them} to your provider and hold {them} there with a placement rule (a QoS "
+        "requirement)."
     )
-    assert pointer == readiness.ENSURE_POINTER.format(them=them)
+    assert pointer == readiness.ensure_pointer(n)
     # it names one tool only, and gives no instruction about the task
     assert re.findall(r"\b\w+_readiness\b", pointer) == ["ensure_readiness"]
     assert not re.search(r"\b(?:should|must|do not|use)\b", pointer)
