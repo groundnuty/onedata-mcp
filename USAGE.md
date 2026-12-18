@@ -295,8 +295,8 @@ The full curated surface (`HEADLINE` allowlist used in the PPAM 2026 paper):
 |----------------------------|---------------------------------------------------------|
 | `list_user_spaces`         | Discover all Onedata spaces available to the agent.     |
 | `list_files_recursively`   | Recursive listing of a subtree, paginated.              |
-| `download_file`            | Stream a file's bytes plus a structured `size_bytes`.   |
-| `create_file`              | Create a file (with optional `create_parents`).         |
+| `download_file`            | Read a file's content, with its `size_bytes` and `ends_with_newline`. |
+| `create_file`              | Create a file (with optional `create_parents`); returns `{fileId, size_bytes, ends_with_newline}` of the content written (the bare file id before design/24). |
 | `move_file`                | Atomic intra-space move (rename or directory-move).     |
 | `delete_file`              | Delete a file or directory.                             |
 

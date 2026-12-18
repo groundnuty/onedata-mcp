@@ -5434,6 +5434,15 @@ did not list the spaces in A5 and wrote `geo=EU` blind (8 of 8,
 passing PPAM's oracle with a rule that reads `impossible`), where on the
 snapshot it listed them and declined in 7 (M-88).
 
+**Batch 4 (design/24, change 4; the coordinator's decision,
+2026-12-18).** The same class in `create_file`'s description: its
+warning against making a directory with it ended "Use
+``create_directory`` instead.", a tool A4 and A5 do not offer. The
+sentence is gone and the warning stays; a test checks that the
+description names no other tool. The tool's refusal of an empty,
+extensionless file still names `create_directory` in its error text: a
+next-batch candidate.
+
 ---
 
 ## M-82. Raw Onedata 400s for values the tool could check first
@@ -6096,6 +6105,41 @@ operator kept them FAIL (2026-12-18); the other reading, a right answer
 the parser misses, is recorded.
 
 **Accommodation candidate:** none in the tools.
+
+---
+
+## M-95. `query_by_metadata`: `max_depth` never applied to 25.0's relative paths
+
+**Surface:** `query_by_metadata` (stable), its `max_depth` ("Path-depth
+cap below `path`. Default 5.").
+
+**Behaviour:** `metadata._depth_of` sliced each listed path by the
+length of the searched root. 25.0's recursive listing gives paths
+relative to the listed directory (M-6), so the slice cut into the
+relative path itself: under a trial directory's root every file read as
+depth 0, and under a short root too shallow. The cap never dropped a
+file. Only the absolute form, which the unit tests used, was counted
+right.
+
+**Why this matters:** a documented bound that does nothing on the
+Onedata version the server targets; a model that set it to narrow a
+search got every file.
+
+**How it was found:** reading the code for accommodation batch 4
+(design/24, section 2a). No trial is known to have set `max_depth`.
+
+**Evidence:** design/24, section 2a; `test_metadata_space_path.py`.
+
+**Fix:** a relative path is its own depth; an absolute path is counted
+below the root when under it, and from the top otherwise. A file
+directly in `path` is at depth 1. Paired tests, both path forms: files
+at the limit kept, deeper ones dropped.
+
+**Decision:** Fixed (batch 4, design/24; the coordinator's decision,
+2026-12-18); pending validation (PP-A6, `smoke-batch4-1`). A6's files
+lie within the default cap, and no scenario sets `max_depth`, so the
+cap itself will likely stay NOT VERIFIED. A stable tool's behaviour, no
+surface change.
 
 ---
 
