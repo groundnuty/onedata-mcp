@@ -630,7 +630,9 @@ token always goes with the prefix that made it (whether 25.0 ties a
 token to its prefix is not known; both behaviours unit-tested). A whole
 `.` or `..` part is refused before any request; empty parts are
 dropped (no listed path has either, so only prefixes that named
-nothing change). A directory given by id gets the literal reading. The
+nothing change). The residual: a prefix that rightly asks about an
+empty or absent subdirectory named like the directory's tail now gets
+the directory's files, with `read_as`. A directory given by id gets the literal reading. The
 field's text loses "Absolute paths are NOT supported and silently
 return zero matches." and its pointer to this file; the surfaces of
 every set that offers the tool move. The join was checked: no missing
@@ -1604,8 +1606,14 @@ is in `smoke-batch2-1` all the same.
 is Nanbeige's knowing substitution after the providers listing; the
 replication tool never saw the site's name. Candidate 2 above (a
 refusal that first says the target is no provider's id or name) is
-made (PR #52) and drawn by no recorded trial in that form. Candidate
-8 would state what the listing already shows. A server cannot tell a
+made (`ca645f5`, PR #52). It has been drawn by Inkling (7 SR1n
+trials) and Qwen4 (1), none of which then copied anywhere; and by
+Bielik in 8 SR1n trials of `llmlab3-backfill-sfr` (finished, not yet
+classified), 4 of which then scheduled a copy to one of the space's
+providers. If that run's classification confirms them as copies
+"instead", this entry's reopen condition is met (a second family after
+this tool's refusal, with site-like names): the operator's call.
+Candidate 8 would state what the listing already shows. A server cannot tell a
 knowing substitution from a valid request to copy to that provider:
 nothing checkable is left. The Decision stands.
 
@@ -6140,20 +6148,27 @@ check turned placeholders into the space's real ids.
 **Decision:** Not changed: model capability. The summaries answered
 accurately each time; no tool change stops a polling loop.
 
-**Accommodation candidate:** none in the tools.
+**Accommodation candidate:** none for the loop itself. Upstream, two,
+assessed for batch 5 and left to the operator (below): refuse a
+conjunction of two different providers before the rule is created
+(free: checked from the expression), or check the expression's
+matching storages against `replicas_num` before it is created (one
+request per rule). A stable tool's behaviour: a K=3 smoke re-run; both
+move other families' A5 and P3 verdicts.
 
 **Assessed for batch 5 (design/25, section 4), not made.** Read again
 from the records: 13 trials read the summary 29 to 37 times, each answer
 `impossible` (one `fulfilled`, before the rule). On master the polled
-rule was a real provider's id with `replicas_num` 2 in every polling
-trial (one provider's one storage cannot hold two replicas), in three
-also the two ids joined by `&`; on the snapshot `geo=EU` or placeholder
-providers joined by `&`. The loop itself needs state across calls to
+rules were the two real ids joined by `&` (#2, #5, and among #0's), one
+id with `replicas_num` 2 (#0, #3, #4; one provider's one storage cannot
+hold two replicas) or an id joined by `&` with `geo=EU` (#6); on the
+snapshot `geo=EU`, placeholder ids joined by `&`, or both. The loop itself needs state across calls to
 stop, the class withdrawn in design/22; the status already says
 `impossible`. Upstream, two facts the server could check before the rule
 is created: a conjunction of two different `providerId` operands
-matches no storage (from the expression alone; it does not reach
-master's single-id rules), and the expression's matching storages
+matches no storage (from the expression alone; it reaches master's #2
+and #5 and the snapshot's placeholders, not the single ids with two
+replicas or `geo=EU`), and the expression's matching storages
 (`POST /spaces/{sid}/evaluate_qos_expression`) against `replicas_num`
 (one request per rule; it covers every recorded loop and `geo=EU`).
 Both move other families' A5 and P3 verdicts (provider-id conjunctions
