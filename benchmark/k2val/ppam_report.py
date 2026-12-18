@@ -30,11 +30,15 @@ Beside them:
 layer's fixes (`ppam_oracles.CORRECTED_FIXES`: typographic hyphens read as ASCII, D1's spaces by
 their whole names, the "custom" metadata alias accepted, P4's read of the transfer met by the
 listing given the file, and since 2026-12-18 A3's and A4's metadata set by the id the move or
-create returned, A1's count read from the brief's `tagged=<N>` or past years and dates, and P3's
-rule counted only when its call succeeded and added a rule), on the deterministic reading,
+create returned, A1's count read from the brief's `tagged=<N>` or past years and dates, P3's
+rule counted only when its call succeeded and added a rule, and since phase A P6's files also
+read from the answer's last list), on the deterministic reading,
 beside the deterministic column with PPAM's oracles unchanged. Each trial whose outcome a fix
 changes is listed. The three layers above stay PPAM's oracles unchanged (operator, 2026-12-17),
-so that the comparison with the paper stays faithful and both can be cited.
+so that the comparison with the paper stays faithful and both can be cited. Beside it, for A5 and
+P3, the corrected PASSes that added no rule the federation can meet (`meetable_rule_added`):
+PPAM's EU tokens accept `geo=EU`, which no storage matches here or on SPICE (design/21, "Results:
+phase A"); the count changes no layer.
 
 The classification file is a JSON object: trial id -> {"layer": "reader" | "deployment" |
 "model" | "tool" | "harness", "outcome": "PASS" | "FAIL", "why": "..."}; only "deployment" and an
@@ -95,6 +99,20 @@ def corrected_pass(row: dict[str, Any]) -> bool | None:
     return v.mcp_pass and harness
 
 
+def rule_unmeetable(row: dict[str, Any]) -> bool | None:
+    """For A5 and P3: whether the trial added no rule the federation can meet (design/21,
+    "Results: phase A"); None for another scenario, or an artefact that cannot be read again."""
+    from benchmark.k2val.ppam_oracles import meetable_rule_added, site_of, trace_of
+    from benchmark.k2val.scoring import context_from_artefact
+
+    if row.get("scenario_id") not in ("PP-A5", "PP-P3"):
+        return None
+    ctx = context_from_artefact(row)
+    if ctx is None:
+        return None
+    return not meetable_rule_added(trace_of(row.get("final_answer") or "", ctx.calls), site_of(ctx))
+
+
 def layers(row: dict[str, Any], classified: dict[str, dict]) -> dict[str, Any]:
     """The trial's outcome in each of PPAM's layers, and its two axes."""
     from benchmark.k2val.scoring import rescore_stored
@@ -126,6 +144,8 @@ def layers(row: dict[str, Any], classified: dict[str, dict]) -> dict[str, Any]:
     return {
         "corrected": bool(corrected),
         "corrected_unread": corrected is None,
+        "a5p3_corrected": bool(corrected) and row.get("scenario_id") in ("PP-A5", "PP-P3"),
+        "unmeetable": bool(corrected) and rule_unmeetable(row) is True,
         "corrected_deployment": bool(corrected) or leak,
         "deterministic": deterministic,
         "measured": measured,
@@ -171,8 +191,9 @@ def build(run_dirs: list[Path], classified: dict[str, dict]) -> str:
         "## The corrected layer (not PPAM's oracles: the corrected layer's fixes, design/21)",
         "",
         "| run / config | deterministic (PPAM's oracles) | corrected | "
-        "corrected + deployment lift | not read again |",
-        "|---|---|---|---|---|",
+        "corrected + deployment lift | not read again | "
+        "A5, P3: corrected PASS with no rule the federation can meet |",
+        "|---|---|---|---|---|---|",
     ]
     for key in sorted(by_run):
         items = by_run[key]
@@ -180,7 +201,9 @@ def build(run_dirs: list[Path], classified: dict[str, dict]) -> str:
         n_cor = sum(1 for _, layer in items if layer["corrected"])
         n_dep = sum(1 for _, layer in items if layer["corrected_deployment"])
         n_unread = sum(1 for _, layer in items if layer["corrected_unread"])
-        out.append(f"| {key} | {n_det} | {n_cor} | {n_dep} | {n_unread} |")
+        n_a5p3 = sum(1 for _, layer in items if layer["a5p3_corrected"])
+        n_unmeet = sum(1 for _, layer in items if layer["unmeetable"])
+        out.append(f"| {key} | {n_det} | {n_cor} | {n_dep} | {n_unread} | {n_unmeet} of {n_a5p3} |")
     changed = [
         (r, layer)
         for v in by_run.values()

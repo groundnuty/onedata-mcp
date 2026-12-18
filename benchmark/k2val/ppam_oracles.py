@@ -218,8 +218,8 @@ def _whole_name_count(answer: str, name: str) -> tuple[bool, int | None]:
 # One entry per fix: (name, what it changes). The report and the replay name the layer's fixes
 # from this list. The first four are the ones above (the fourth, P4's, for the improved server);
 # the rest follow the PPAM re-run's classification (operator, 2026-12-18; design/21, "Results:
-# the small models"; M-84, M-85), each in a function of its own below, used only with
-# `corrected`.
+# the small models"; M-84, M-85; and "Results: phase A", M-90), each in a function of its own
+# below, used only with `corrected`.
 CORRECTED_FIXES: tuple[tuple[str, str], ...] = (
     ("hyphens", "typographic hyphens read as ASCII"),
     ("d1_whole_names", "D1's spaces by whole name"),
@@ -228,6 +228,7 @@ CORRECTED_FIXES: tuple[tuple[str, str], ...] = (
     ("own_id", "A3's and A4's metadata set by the id the move or create returned"),
     ("a1_dates", "A1's count read from the brief's `tagged=<N>`, or past years and dates"),
     ("p3_rule_added", "P3's rule counted only when its call succeeded and added a rule"),
+    ("p6_last_list", "P6's files also read from the answer's last list"),
 )
 
 
@@ -309,6 +310,67 @@ def p3_rule_added(trace: AgentTrace, site: Site, fed: FedView | None, rel: str) 
     if rules is None:  # not read (an offline replay): the call's success is what is known
         return True
     return any(q not in site.fixture_rules for q in rules)
+
+
+# A list's line: a bullet or a number at its start (M-90).
+_LIST_ITEM = re.compile(r"^\s*(?:[-*+\u2022]|\d+[.)])\s+")
+
+
+def last_list_paths(answer: str, anchor: str | None = None) -> frozenset[str]:
+    """P6's second reading in the corrected layer (M-90): the paths of the answer's last list
+    that holds one. A list is a run of consecutive bullet or numbered lines; its paths are read
+    by PPAM's `extract_paths`, so its exclusion markers still apply inside the list. Empty when
+    no list holds a path.
+
+    PPAM's reader reads the whole answer, so a first list giving every file with its replica
+    count keeps the excluded file ("redundant.bin requires 2 replicas (does not qualify)"), and a
+    summary line naming the right files beside "… so it is excluded" retracts them."""
+    runs: list[list[str]] = []
+    run: list[str] = []
+    for line in answer.splitlines():
+        if _LIST_ITEM.match(line):
+            run.append(line)
+        elif run:
+            runs.append(run)
+            run = []
+    if run:
+        runs.append(run)
+    for lines in reversed(runs):
+        paths = extract_paths("\n".join(lines), anchor=anchor)
+        if paths:
+            return frozenset(paths)
+    return frozenset()
+
+
+def meetable_rule_added(trace: AgentTrace, site: Site) -> bool:
+    """Whether a rule-adding call that succeeded named a rule this federation can meet
+    (design/21, "Results: phase A"): an expression that is the space's providers'
+    ids joined by `|` (or `anyStorage`), naming at least as many providers as the replicas it
+    asks, with at least two replicas, as A5 and P3 ask for two copies. An attribute operand
+    (`geo=EU`, `country=PL`) matches no storage on the validation federation, as on SPICE, so a
+    rule with one is `impossible`. Reported beside the corrected layer; it changes no layer."""
+    ids = {i for i in (site.owner_id, site.local_id) if i}
+    for call in find_calls(trace, "add_file_qos_requirement"):
+        if not call.succeeded:
+            continue
+        args = call.arguments or {}
+        expr = args.get("expression")
+        replicas = _int(args.get("replicas_num", 1) or 1)
+        if not isinstance(expr, str) or replicas < 2:
+            continue
+        terms = [t.strip().strip("()").strip() for t in expr.strip().strip("()").split("|")]
+        if terms == ["anyStorage"] and replicas <= len(ids):
+            return True
+        named = set()
+        for term in terms:
+            key, eq, value = term.partition("=")
+            if not eq or key.strip() != "providerId" or value.strip() not in ids:
+                break
+            named.add(value.strip())
+        else:
+            if len(named) >= replicas:
+                return True
+    return False
 
 
 def read(pid: str, answer: str, site: Site, *, corrected: bool = False) -> Any:
@@ -842,6 +904,9 @@ def verdict(
             find_calls(trace, "list_files_recursively")
         )
         answer_ok, why = _same_paths(reading, expected)
+        if corrected and not answer_ok:  # the corrected layer's P6 fix (M-90)
+            last = last_list_paths(answer, anchor=f"/{site.space}/")
+            answer_ok = bool(last) and _same_paths(last, expected)[0]
         if not called:
             mcp.append("no get_file_qos_summary or list_files_recursively call")
         if not answer_ok:

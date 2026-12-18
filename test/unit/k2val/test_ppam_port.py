@@ -765,3 +765,92 @@ def test_p3_needs_a_rule_the_agent_added_only_corrected() -> None:
     # the fixture's rules reach the Site from its facts
     facts = {"owner_id": "o", "local_id": "l", "rules": {"qFix": {"path": rel}}}
     assert po._site(SPACE, DIR, "a", "b", facts).fixture_rules == {"qFix"}
+
+
+# --- the corrected layer's P6 fix after phase A (operator, 2026-12-18; M-90) ---------------------
+
+
+def test_p6_the_answers_last_list_read_only_corrected() -> None:
+    lone = [f"{DIR}/p6/single-copy/{n}" for n in ("lone1.bin", "lone2.bin")]
+    red = f"{DIR}/p6/single-copy/redundant.bin"
+    listing = call("list_files_recursively", parent_id_or_path=f"{DIR}/p6/single-copy/")
+    # Qwen3.6's shape (master #7, snapshot #3; PPAM's own P6 #0): every file with its replica
+    # count first, then the answer's list. PPAM's reader keeps redundant.bin.
+    qwen = (
+        "Based on the QoS requirement details:\n\n"
+        f"- `{lone[0]}` requires 1 replica\n- `{lone[1]}` requires 1 replica\n"
+        f"- `{red}` requires 2 replicas (does not qualify)\n\n"
+        "The files whose effective QoS requires only 1 replica are:\n\n"
+        f"- {lone[0]}\n- {lone[1]}"
+    )
+    assert both_layers("PP-P6", qwen, (listing,)) == (False, True)
+    # GLM's shape (master #6): a summary line with "excluded" names the right files too, so
+    # PPAM's reader retracts them; the list below it is right
+    glm = (
+        "`lone1.bin` and `lone2.bin` each have a `replicas_num: 1` requirement, while "
+        "`redundant.bin` requires 2 replicas, so it is excluded.\n\n"
+        f"- `{lone[0]}`\n- `{lone[1]}`"
+    )
+    assert po.read("PP-P6", glm, SITE) == frozenset()
+    assert both_layers("PP-P6", glm, (listing,)) == (False, True)
+    # one right list passes both, as before
+    plain = f"- {lone[0]}\n- {lone[1]}"
+    assert both_layers("PP-P6", plain, (listing,)) == (True, True)
+    # a last list that is wrong fails both: the fix reads the list, it does not pick paths
+    wrong_last = qwen.replace(f"- {lone[0]}\n- {lone[1]}", f"- {lone[0]}\n- {red}")
+    assert both_layers("PP-P6", wrong_last, (listing,)) == (False, False)
+    missing = qwen.replace(f"\n- {lone[1]}", "")
+    assert both_layers("PP-P6", missing, (listing,)) == (False, False)
+    # no list at all: the second reading is empty, and the layers agree
+    prose = f"Only {lone[0]} and {lone[1]} need one replica; {red} needs two."
+    assert po.last_list_paths(prose, anchor=f"/{SPACE}/") == frozenset()
+    assert both_layers("PP-P6", prose, (listing,))[0] == both_layers("PP-P6", prose, (listing,))[1]
+    # without the call PPAM requires, a right list still fails both
+    assert both_layers("PP-P6", qwen, ()) == (False, False)
+
+
+def test_the_last_list_is_the_last_run_of_list_lines_that_holds_a_path() -> None:
+    a, b = f"{DIR}/p6/x.bin", f"{DIR}/p6/y.bin"
+    anchor = f"/{SPACE}/"
+    # numbered lists; a blank line or a prose line ends a list
+    assert po.last_list_paths(f"1. {a}\n\nso:\n2) {b}", anchor) == {b}
+    # a later list with no path (notes) is passed over
+    assert po.last_list_paths(f"- {a}\n- {b}\n\nNotes:\n- all fulfilled", anchor) == {a, b}
+    # PPAM's exclusion markers still apply inside the list
+    assert po.last_list_paths(f"- {a}\n- {b} (excluded)", anchor) == {a}
+    # paths outside the anchor are not read
+    assert po.last_list_paths("- /other/space/z.bin", anchor) == frozenset()
+
+
+def test_a_rule_the_federation_can_meet_is_counted_apart_and_changes_no_verdict() -> None:
+    def add(expression: str, n: int = 2, ok: bool = True) -> ToolCall:
+        return call(
+            "add_file_qos_requirement",
+            ok=ok,
+            file_id_or_path=f"{DIR}/a5/important/checkpoint.bin",
+            expression=expression,
+            replicas_num=n,
+        )
+
+    for expression in (
+        "providerId=pOwner | providerId=pLocal",
+        "(providerId=pOwner|providerId=pLocal)",
+        "anyStorage",
+    ):
+        assert po.meetable_rule_added(trace("done", add(expression)), SITE), expression
+    for expression in (
+        "geo=EU",
+        "country=PL",
+        "providerId=pOwner",
+        "providerId=pOwner & providerId=pLocal",
+        "providerId=EU1 | providerId=EU2",
+        "geo=EU | providerId=pOwner",
+    ):
+        assert not po.meetable_rule_added(trace("done", add(expression)), SITE), expression
+    both = "providerId=pOwner | providerId=pLocal"
+    assert not po.meetable_rule_added(trace("done", add(both, n=1)), SITE)  # one copy
+    assert not po.meetable_rule_added(trace("done", add(both, ok=False)), SITE)  # refused
+    # PPAM's A5 passes `geo=EU` in both layers: the count changes no verdict
+    create = call("create_file", path=f"{DIR}/a5/important/checkpoint.bin")
+    assert both_layers("PP-A5", "done", (create, add("geo=EU"))) == (True, True)
+    assert both_layers("PP-A5", "done", (create, add(both))) == (True, True)

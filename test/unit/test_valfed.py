@@ -365,7 +365,9 @@ def test_the_generated_config_runs_the_trio_on_llm_lab_in_their_own_spaces(
         assert (model.base_url, model.key_file) == (glm.base_url, "/keys/lk")
         assert not (model.control or model.is_anthropic or model.is_claude_sdk or model.is_cli)
         assert model.max_tokens == 16000  # the panel's default, as for the earlier LLM Lab configs
-        assert model.served_context is None  # LLM Lab's listing gives no max_model_len for them
+        # LLM Lab's listing gives no max_model_len for them; Bielik's server stated its own (32768,
+        # the refusal in phase A; design/21)
+        assert model.served_context == (32768 if model is bielik else None)
         assert model.extra_body == {}
     assert (bielik.api_id, bielik.temperature, bielik.top_p) == (
         "speakleash/Bielik-11B-v3.2-Instruct",
