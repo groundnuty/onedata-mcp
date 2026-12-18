@@ -154,3 +154,21 @@ async def test_a_lock_wait_cut_by_the_wait_cap_says_the_cap(
     assert took == 30
     assert "deadline_s ran out" not in result["advice"]
     assert "this call's wait, at most about 30 s a call, ran out" in result["advice"]
+
+
+@pytest.mark.asyncio
+async def test_a_limit_below_deadline_s_ends_a_lock_wait_as_spent_not_busy(
+    fed: Fed, clock: Clock
+) -> None:
+    """time_limit_s 10 with deadline_s 150, another call holding the count: the call stops at
+    the limit, and says the limit was spent while it waited; it never blames deadline_s, nor
+    advises calling again to wait."""
+    a = fed.add("a.nc", 100, owner="half")
+    await _take(clock, {a.fid}, 0.0)
+
+    result, took = await call(clock, deadline_s=150, time_limit_s=10, files=[a.rel])
+
+    assert took <= 10 + readiness.LOCK_POLL_S
+    assert SPENT_WHILE_WAITING in result["advice"]
+    assert "deadline_s ran out" not in result["advice"]
+    assert "Call again to keep waiting" not in result["advice"]
