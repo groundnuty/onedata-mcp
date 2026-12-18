@@ -603,43 +603,43 @@ accommodation candidate is the one this entry left: say in the result
 when the prefix filtered out every entry (a stable tool's result: a
 K=3 smoke re-run).
 
-**Fix (batch 5, design/25, section 1).** M-89's rule one level down.
-The prefix is first sent as given. It "names nothing" when a first page
-(no `token`, no `start_after`) is a whole, readable, empty listing: no
-file, no inaccessible path, no next page. There is no not-found to key
-on, and this stands in for one. Only then, and only when the prefix's
-leading whole parts (closed by a `/`), or the prefix entire when it is
-the directory's whole path from its leading `/`, repeat the listed
-directory's path or its
-last parts, is it read without the longest such run, and
-the answer says so: `read_as`, "The prefix starts with the directory's
-own path, or its last parts, and matches no file under the directory,
-so it was read without them." (no path, no digit, no tool). Bielik's
-`d2/datasets/` under `/<space>/<dir>/d2/datasets/` then lists the
-directory's three files, and V3's `/d2/datasets/alpha` lists
-`alpha.txt`. A last part not closed by a `/` is the start of a name,
-compared only when the prefix is the directory's whole path from its
-leading `/` (every file under it starts with that); `d2/datasets` under
-`.../d2/datasets`, and a bare space name on the space's root, keep the
-literal reading (the review's verification). Every listing of a call lists the one directory a
-single lookup resolved (the external review). A later
-page, or a call with `start_after`, decides the reading again by one
-listing of one entry of the literal prefix from the start, so every
-page of a listing takes one reading with nothing remembered, and a
-token always goes with the prefix that made it (whether 25.0 ties a
-token to its prefix is not known; both behaviours unit-tested). A whole
+**Fix (batch 5, design/25, section 1).** M-89's rule one level down,
+narrowed to the case Bielik showed. The prefix is first sent as given.
+It "names nothing" when a first page (no `token`) is a whole, readable,
+empty listing: no file, no inaccessible path, no next page. There is no
+not-found to key on, and this stands in for one. Only then, and only
+when the prefix is exactly the listed directory's own last parts, two
+or more, closed by a `/`, given without a leading `/` and with nothing
+after them, and no `start_after` is given, is it read as no prefix
+(every file), and the answer says so: `read_as`, "The prefix starts
+with the directory's own path, or its last parts, and matches no file
+under the directory, so it was read without them." (no path, no digit,
+no tool). Bielik's `d2/datasets/` under `/<space>/<dir>/d2/datasets/`
+then lists the directory's three files. Every other form is literal: a
+leading `/` (V3's `/d2/datasets/alpha` too), a part after the repeated
+ones, an unclosed last part, one part alone, a call with `start_after`.
+The first form read all of those; a narrow external review showed it
+misread ordinary prefixes (a filter inside an existing subdirectory
+named like the tail, a rooted path elsewhere, a stray leading `/` on a
+space root), and the coordinator had it shrunk. A later page decides
+the reading again by one listing of one entry of the literal prefix
+from the start, so every page of a listing takes one reading with
+nothing remembered, and a token always goes with the prefix that made
+it (whether 25.0 ties a token to its prefix is not known; both
+behaviours unit-tested); one lookup serves a call's listings. A whole
 `.` or `..` part is refused before any request; empty parts are
 dropped (no listed path has either, so only prefixes that named
 nothing change). The residual: a prefix that rightly asks about an
-empty or absent subdirectory named like the directory's tail now gets
-the directory's files, with `read_as`. A directory given by id gets the literal reading. The
-field's text loses "Absolute paths are NOT supported and silently
-return zero matches." and its pointer to this file; the surfaces of
-every set that offers the tool move. The join was checked: no missing
-`/`. Seen and not changed: `start_after` given as an absolute path (the
-form the tool's answers show) restarts the listing silently, and the
-rewrite to absolute paths keys on the argument before MCP-root
-resolution (design/25, "Next-batch candidates").
+empty or absent subdirectory whose path repeats the directory's last
+two parts or more gets the directory's files, with `read_as`. A
+directory given by id gets the literal reading. The field's text loses
+"Absolute paths are NOT supported and silently return zero matches."
+and its pointer to this file; the surfaces of every set that offers
+the tool move. The join was checked: no missing `/`. Seen and not
+changed: `start_after` given as an absolute path (the form the tool's
+answers show) restarts the listing silently, and the rewrite to
+absolute paths keys on the argument before MCP-root resolution
+(design/25, "Next-batch candidates").
 
 **Decision:** Fixed (batch 5, design/25); pending validation (PP-D2 at
 K=8 on `bielik`, `b5-ppam-bielik`, and `smoke-batch5-1`). A stable
