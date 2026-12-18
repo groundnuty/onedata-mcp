@@ -4762,7 +4762,7 @@ know the caller's limit; an advice that leads with the stop is what
 made V7's agents stop short in `rd2-k8`.
 
 **Fix (this PR, design/22, the second accommodation batch):** the server
-keeps the clock. `ensure_readiness` takes an optional `time_limit_s`,
+kept the clock (until the fallback of 2026-12-18, below). `ensure_readiness` takes an optional `time_limit_s`,
 the task's limit on its whole wait; the server counts the calls for the
 same files (by their ids; a call that shares any file with a count
 joins it, overlapping calls counted once), lets no call wait past what
@@ -4844,7 +4844,7 @@ by a common client's timeout (M-40).
 `time_limit_s` the not-ready advice has no stop branch: "Call again to
 keep waiting (each call waits up to the deadline_s you give it, at most
 about 150 s, then takes up to 20 s more to confirm)." The limit, when a
-task sets one, is the server's to count (M-71's fix), so the advice no
+task sets one, was the server's to count (M-71's fix; since 2026-12-18 a cap on each call only, the cross-call limit open, M-71), so the advice no
 longer asks an agent with no limit to decide whether it has one. A
 surface change: `rd4-k8`. Whether a model invents a `time_limit_s`
 where V7 sets none (M-66's mechanism) is a watch item.
