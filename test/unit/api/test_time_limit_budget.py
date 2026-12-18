@@ -169,7 +169,7 @@ async def test_overlapping_calls_are_serialized_and_the_total_stays_within_the_l
     result, took = await call(clock, deadline_s=150, time_limit_s=120, files=[a.rel, b.rel])
 
     (count,) = readiness._clocks
-    assert count.done == [(began, began + 100), (began + 100, began + 120)]
+    assert count.done == [(began, began + 120)]  # the union: the waiting call's time once
     assert count.total() == 120 <= 120 + readiness.ENSURE_GRACE_S
     assert result["time_limit"]["calls"] == 2 and result["time_limit"]["spent"] is True
     assert took == 120  # 100 s waiting for the lock, then the 20 s the limit left

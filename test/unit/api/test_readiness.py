@@ -6441,14 +6441,15 @@ async def test_time_limit_a_slow_confirmation_keeps_the_total_within_the_limit_a
 
 
 def test_time_limit_a_counts_intervals_are_disjoint_and_a_join_takes_their_union() -> None:
-    """Calls on one count are serialized, so a call's interval starts no earlier than the last
-    one ended (its own wait for the lock overlapped that one, counted once), and the total is the
-    sum. Two counts that ran at the same time are joined by the union of their intervals."""
+    """A count's intervals are the union of its calls', each from when its call began (time a
+    call waited for the lock, or ran beside another before it took the count, is counted once),
+    and the total is their sum. Two counts that ran at the same time are joined by the union of
+    their intervals."""
     one = readiness._Clock(started=0.0)
     one.add(0.0, 150.0)
-    one.add(50.0, 160.0)  # began while the first ran: from 150
+    one.add(50.0, 160.0)  # began while the first ran: the union
     one.add(200.0, 210.0)
-    assert one.done == [(0.0, 150.0), (150.0, 160.0), (200.0, 210.0)]
+    assert one.done == [(0.0, 160.0), (200.0, 210.0)]
     assert one.total() == 170.0
     two = readiness._Clock(started=100.0)
     two.add(100.0, 180.0)
