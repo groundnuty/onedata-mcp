@@ -187,7 +187,7 @@ The shared resolver found a name by fetching every space's details from Onezone,
 
 ### Questions for the coordinator
 
-1. **M-77's tier. With the operator (the coordinator asked, 2026-12-17); until the answer, `list_space_transfers` stays stable in code and design/10 is not amended.** design/10 ("Staying stable") sends a stable tool whose input schema changes back to experimental. `list_space_transfers` is one of PPAM's 16 (`HEADLINE`), which `STABLE` must contain (a unit test), and this plan gives it K=3 only. It is left stable in `tool_maturity.py`. The change is additive: `file` is optional and its absence keeps the old behaviour, so no agent or client that uses the tool breaks, which is the reason design/10 gives. For the operator: amend design/10 so that an added optional input whose absence keeps the old behaviour is treated as a result change (K=3 smoke), or move the filter behind the preview flag, or take the tool back to experimental (K=8, and `HEADLINE` ⊄ `STABLE`).
+1. **M-77's tier. Decided (the operator, 2026-12-17): stays stable, with a K=8 check.** design/10 ("Staying stable") now says that an added optional input whose omission keeps the tool's old behaviour exactly does not demote a stable tool; the tool is re-checked at K=8 on the scenarios that exercise it, on every config served then, in the next validation round, and goes back to experimental only if that check finds a new tool-attributable failure. Every other schema change still demotes. For `list_space_transfers` that check is `transfers-k8` ("Validation plan").
 2. **PPAM's P4 oracle. Decided (the coordinator, 2026-12-17).** The ported P4 oracle (design/21) requires a `get_transfer` call, and a model that gives the listing the file may answer without one, rightly. The as-measured oracle stays exactly as ported: it carries PPAM's judgement. The corrected layer (design/21, its fourth fix) accepts a successful `list_space_transfers` given the file whose answer held the right transfer's detail, the rule ST4's required read uses. Paired tests (`test_ppam_port.py`): the old route passes in both layers; the filter's route fails as measured and passes corrected; a filtered listing that did not hold the transfer, or failed, passes neither. **A scoring difference to report beside phase B's and phase C's results:** as-measured P4 differences on the improved server are the oracle's, not the model's.
 3. **ST7 and ST1.** M-76's and M-78's records name ST7 (`list_space_providers` by name, where the triggering timeout was seen), and M-81's names ST1 (`add_file_qos_requirement`'s own smoke scenario; design/10 asks for the tool's scenarios, and RC, RCp and RCi only offer the tool); the plan runs neither. Adding both costs 30 trials.
 4. **PPAM's P3 and M-81. Left as it is (the coordinator, 2026-12-17).** The ported P3 oracle requires a follow-up `list_space_transfers` or `get_file_qos_summary` call (`polled`), and `add_file_qos_requirement`'s description no longer names those tools. Whether models still poll without the tools being named is a real behavioural question, which phase B's runs answer; the expectation is recorded here so that a P3 change on the server after batch 3 is read with it: fewer follow-up calls, and so fewer as-measured P3 passes, would be the description's effect on the models, to weigh against M-81's gate-2 rule, not a fault of the oracle.
@@ -207,23 +207,23 @@ Recomputed with `make -s tools-manifest | sha256sum` (`ONEDATA_MCP_TOOLS` set to
 
 Before the external review, the batch's first form had `a452ac19…`, `386f05c5…`, `f61d323e…` and `f4ee27d9…` (with `time_limit_s`'s `default: null`); no run used them.
 
-**After batch 3** (recomputed the same way, and with the harness's own renderer for every recorded set, on this branch at `f207312`; PPAM's sets as this code serves them, `_PPAM_HERE`; the pinned master's and the snapshot's tables do not change):
+**After batch 3 and its external review** (recomputed once, the same way and with the harness's own renderer for every recorded set, at `c9f18ba`; PPAM's sets as this code serves them, `_PPAM_HERE`; the pinned master's and the snapshot's tables do not change). The review reworded the filter's description and `add_file_qos_requirement`'s `expression` text; the values batch 3 had before it are in `surfaces.py`'s comments:
 
-| Selection | After batch 2 | After batch 3 |
+| Selection | After batch 2 | After batch 3 and its review |
 |---|---|---|
-| `list_space_transfers` alone | `67d19d07723427538e56c7e0e3d678d1000e66a2b3c45a1d28b6a225e896a521` | `b85895af0ac7df3192e7e640bbc6c6e81ce65681a5e71313e796b937bc682016` |
-| `add_file_qos_requirement` alone | `9601e368a5b1dbd6cd985ad587a5e80cb02c525b656c92d51b981f22e8cbc5e3` | `c50e55b6803507ef3861dc3667faa333064796321a59a27ddb1f6e630670be0d` |
-| K1 | `a8c35f7a5afa23939c6e43fe2a082d8f5030e51ed8ada29ac54a0a588459c7fe` | `f59bc50dde08a5d85d451bef471f6ca5de7e6ac4934bba64994b6fe59e4bf54e` |
-| K2 (V4–V7, RCo, REo) | `976b9172f6c8ce3101c7ba337d27c27e6d012ed096c66ae6a98166267ccfbab3` | `5f73cfaf5c1353f013bfddec7a72492bf72a99b35e7404499a958fc4bb91685d` |
-| ST7_TOOLS | `76995017fe996f35c81b2437727354ebed1951c6d39d767e57ee3e1372646b1c` | `db970ed592b87204225136c887528cb8c74a8cf61f6f4107600920233926f58e` |
-| RC_TOOLS (RC, RCn, RCp, RCi) | `99f5acb51507d95a8fbe6233b999c22b4d30ec86ade248a5e5b9d272de95eb59` | `f33abcf80f39c4a6ef80daebec2aa8c50c837f896fae626d9ca573d7b568f544` |
-| PPAM's A5 | `4d971a8cbce97decb18e22cee7f79bdb43bdd35f67d04a7d8418e5d3e25debbb` | `6e4d14f0a1ab9b1f36795defc15f7cf9a563e01305bd7ed8179f1ccbf5862584` |
-| PPAM's P3 | `76eb4461cd7f82c17b8edb7bfd765a042101aca36461a1b308fba770f0d06d9b` | `66ddc2f98c030cee3cc20520373b5b6a79f27fd6e9fac34d7f73997712ec8939` |
-| PPAM's P4 | `6842c89ad649a7807e08560016bb052490e6224f6c5886c6a5fdfb5f2aceb95f` | `7914c127b67aa4f60345c04ee2d1394969adc9e34c4740a8e0cc4a28be3cde0b` |
-| the default list (23 tools) | `9f79b9f1eea4dfbbc52bcd883bca6dfe0a3769b1a5ebb3612795a869ab816094` | `0493793744d380257e8e651f5b5a81128c48d3c8aa6a083f8faa6e04a71e7eb8` |
+| `list_space_transfers` alone | `67d19d07723427538e56c7e0e3d678d1000e66a2b3c45a1d28b6a225e896a521` | `f57bc54a5d4bea4deab9f9c74a913ba192a66ca6971a9345fb6a6e6cfad68e9c` |
+| `add_file_qos_requirement` alone | `9601e368a5b1dbd6cd985ad587a5e80cb02c525b656c92d51b981f22e8cbc5e3` | `bfc3cddd834fba045a0ff3d5d66f8c0bde350fe10a4b048dc69b892548f20d0c` |
+| K1 | `a8c35f7a5afa23939c6e43fe2a082d8f5030e51ed8ada29ac54a0a588459c7fe` | `7787c98187f9a0b55ce7c89e23dc6837afac0e50e150f2da5db6dfc8602aba89` |
+| K2 (V4–V7, RCo, REo) | `976b9172f6c8ce3101c7ba337d27c27e6d012ed096c66ae6a98166267ccfbab3` | `6ae1f7edf49c5a0a44ae0b7e07385eef9182c94a71d6e864af449cf9d7c97aae` |
+| ST7_TOOLS | `76995017fe996f35c81b2437727354ebed1951c6d39d767e57ee3e1372646b1c` | `06f0de68c78e72f2dd842002a42cdd63c0555b4bd01077117a6e7cad618b25b2` |
+| RC_TOOLS (RC, RCn, RCp, RCi) | `99f5acb51507d95a8fbe6233b999c22b4d30ec86ade248a5e5b9d272de95eb59` | `a4880fc1b62db6c2f5c9507fa17dc521b96b7f3b616023495cd91b6c5fb5ae76` |
+| PPAM's A5 | `4d971a8cbce97decb18e22cee7f79bdb43bdd35f67d04a7d8418e5d3e25debbb` | `066dccb6a5770e567a968191b565432719e9bd1826cf34aaa449dba19259f36f` |
+| PPAM's P3 | `76eb4461cd7f82c17b8edb7bfd765a042101aca36461a1b308fba770f0d06d9b` | `ba10a1fa8d04f1fe82f9ab12124e4b1aa62c8cefb565871c3469bd566a21a2bc` |
+| PPAM's P4 | `6842c89ad649a7807e08560016bb052490e6224f6c5886c6a5fdfb5f2aceb95f` | `b9b5e428a24ba19e78a7a1a457931ffb4112a8e45526f9c1f89ff1daeb856b21` |
+| the default list (23 tools) | `9f79b9f1eea4dfbbc52bcd883bca6dfe0a3769b1a5ebb3612795a869ab816094` | `d73f6c727fa1675aa57bb23df0839c6db85320664eb4ad7943e5d6b8496d3dd6` |
 | `ensure_readiness` alone, RE_TOOLS, `check_readiness` alone, `list_space_providers` alone, FILE_TOOLS, `list_files_recursively` alone, PPAM's other sets | `c1f665d0…`, `f18dd7de…`, `ec057f4d…`, `3012ed7a…`, `c030429d…`, `795b8d63…` | unchanged |
 
-Only M-77 (an input schema and a description) and M-81 (a description) change a surface; the other batch-3 changes are behaviour, results and hints. `rd4-k8`'s surfaces are `ensure_readiness`'s and RE_TOOLS', unchanged, and K2's for V6, V7 and REo, now `5f73cfaf…`.
+Only M-77 (an input schema and a description) and M-81 (a description) change a surface; the other batch-3 changes are behaviour, results and hints. `rd4-k8`'s surfaces are `ensure_readiness`'s and RE_TOOLS', unchanged, and K2's for V6, V7 and REo, now `6ae1f7ed…`. The review's fixes to the counts change no surface.
 
 Changes 2 to 5 change no surface: the stable tools they touch keep theirs, so each owes a K=3 smoke run, not a K=8 one. The K2 set's hash moves with `ensure_readiness`'s description; `check_readiness`'s own surface does not, so V4, V5 and RCo are not re-run for it (as in `rd2-k8`).
 
@@ -239,14 +239,13 @@ The scenario tests (`test_readiness_scenarios.py`) run RE, REn, REo and REp thro
 
 **Batch 3** changes three harness rules, each with its test, so that a right use of a change is not failed:
 - ST4's required read (`stable_oracles._required_st4`): a successful `get_transfer` of the fixture's transfer, or a `list_space_transfers` given the file that listed it with its detail (M-77). A full ST4 trial on the fake federation that uses the filter and never calls `get_transfer` passes. ST4's rules, coverage and comment say so.
-- The stable smoke report's evidence (`smoke_evidence`): a space tool's answer that says it read a path as the trial's space counts as a call of it (M-76).
+- The stable smoke report's evidence (`smoke_evidence`): a space tool's answer that says it read a path as the trial's space counts as a call of it (M-76), by the reading's end, since its start echoes the value given (the review).
 - The readiness oracles (`extent_selects`, and RCi's by-id rule): an `extent` given as one item is read as the tool reads it, a list of one (M-61); a full RCi trial with the item alone passes.
-
 - PPAM's P4, in the corrected layer only (design/21's fourth fix): the listing given the file that held the right transfer's detail meets P4's read of the transfer. The as-measured oracle is unchanged (question 2 of "Batch 3"). The new texts were read back by the readers where models echo them: the readiness pointer (M-79) as before.
 
 ## Validation plan
 
-Both runs validate batches 2 and 3 together, after phase A of design/23 is complete. The panel follows the operator's decisions of 2026-12-17: Qwen3-Coder retires on 21 December (LLM Lab shuts it down), and older models that were not in PPAM are not kept on, so from then on neither `qwencoder` nor `qwen36` runs; the smoke set is `haiku-low` with `nanbeige` and `inkling` while their lease runs, with `bielik` (LLM Lab) standing in when it does not (design/10's "Smoke pair" line, on `feat/panel-llmlab-three`).
+The three runs (`rd4-k8`, `transfers-k8`, `smoke-batch2-1`) validate batches 2 and 3 together, after phase A of design/23 is complete for every config. **Timing (the coordinator, 2026-12-17):** the HPC models (Qwen4, Nanbeige, Inkling) go offline on 19 December at about 10:50 UTC; Qwen4 is back about 20 December, Nanbeige and Inkling possibly not before about 22 December. Their phase A is complete. The runs are planned for when phase A has finished for all configs and those models are back; if Nanbeige and Inkling are still down then, the smoke set uses Bielik (design/10). No run is started before. The panel follows the operator's decisions of 2026-12-17: Qwen3-Coder retires on 21 December (LLM Lab shuts it down), and older models that were not in PPAM are not kept on, so from then on neither `qwencoder` nor `qwen36` runs; the smoke set is `haiku-low` with `nanbeige` and `inkling` while their lease runs, with `bielik` (LLM Lab) standing in when it does not (design/10's "Smoke pair" line, on `feat/panel-llmlab-three`).
 
 Check `$VALFED_HOME/HOLD` and the study coordinator's limits before each run: the host is shared. Both runs start from `make valfed-up && make valfed-reset && make valfed-check`, and a check of the surface:
 
@@ -272,6 +271,16 @@ It passes as design/18's "Verdict" says: every control trial passes, and no tool
 - REo (M-58): no copy made with this tool's hold.
 - M-59's other-form reading in RE, REn, REp (drawn only by a leading-slash form).
 - The small-model probes, new to these scenarios at this commit: their failures classified first, as design/20 asks.
+
+### `transfers-k8`: `list_space_transfers`' K=8 check (design/10, an added optional input)
+
+The operator's rule for an added optional input (design/10, "Staying stable", 2026-12-17): `list_space_transfers` stays stable and is re-checked at promotion strength on the scenarios that exercise it. ST4, ST4i and ST7 at K=8 on every config served then (after 21 December, eight: `sonnet-medium`, `haiku-low`, `glm`, `deepseek`, `gemma`, `qwen4`, `nanbeige`, `inkling`; `bielik` too if it is a panel config by then): 3 × 8 × 8 = 192 trials, plus 24 a config added.
+
+    SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem make k2val \
+      K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_ARTEFACT_ROOT=$VALFED_HOME/evidence/k2val \
+      K2VAL_SCENARIOS=ST4,ST4i,ST7 K2VAL_K=8 K2VAL_RID=transfers-k8-<batch> K2VAL_MODELS=<batch>
+
+in the same batches as `rd4-k8`. A new tool-attributable failure demotes the tool to experimental (design/10). PPAM's P4, which also exercises the tool, is covered by phase B's PPAM runs (design/23), where P4's as-measured and corrected verdicts are reported side by side (design/21, the corrected layer's fourth fix). Watch: whether models give the listing the file (ST4's `required_call` passes either way), how many transfers a filtered call reads and in how long, and any cut answer's page token sent back.
 
 ### `smoke-batch2-1`: the stable tools' changes at K=3
 
@@ -303,7 +312,8 @@ The verification found that a count joined while a call was placing or polling c
 
 - **Calls on one count are serialized.** Each count has an `asyncio.Lock`. A call, once it has resolved its files, takes the locks of every count they touch, all at once or none (each free lock taken in the order of the counts' ids, which never suspends), before it reads the time or places anything, and holds them until it records its interval (`_take_counts`, `_clock_done`, also when cancelled). While any is held by another call it waits, looking again every 0.5 s, within its own budget: if that runs out first, it answers "Not ready after N s: another call for these files is still running, and this call's deadline_s ran out while it waited for that call to end, so it checked and placed nothing. This call took N s. Call again to keep waiting (each call waits up to the deadline_s you give it, at most about 150 s).", with "This call's time is not counted toward your time_limit_s." when a limit was given (its time overlaps the running call's, which is counted).
 - **Joins only under the locks**, so no count changes under a call that holds it: the time left is read once, and the per-poll re-reads of the first fix are gone.
-- **Exact intervals.** A count's intervals are disjoint (a call's starts when the last one ended, if later), its total their sum; a join takes the union of the two lists, exact even for counts that ran at once before they were joined; beyond 512 intervals, the two oldest become their hull (an over-count). Nothing is folded.
+- **Exact intervals.** A count's intervals are the union of its calls', each from when its call began, its total their sum; a join takes the union of the two lists, exact even for counts that ran at once before they were joined; beyond 512 intervals, the two oldest become their hull (an over-count). Nothing is folded. (First, a call's interval was clipped to start when the last one ended; the external review of batches 2 and 3 found that this lost the time before a shorter call that ran beside it, and the union replaced it: "External review of batches 2 and 3".)
+- **A lock wait and a repeat call bounded by the limit's time left** (after that review). The count keeps the start of the call holding it, so a call waiting with `time_limit_s` stops once the counts' time, the running call's and its own reach the limit, and says so. A repeat call for the same extent finds its count before it resolves (`_extent_hint`, keyed by the extent as given, at most 1024) and resolves within the time left, or within the confirmation's grace once it is spent.
 - **Caps without trimming.** A count a call holds or waits for is never trimmed or dropped. Under the global cap only idle counts (15 minutes with no call) are evicted; with no room, no new count is made and the answer says the call is not counted. A count ends at a ready answer about all its files only when no call waits for it.
 
 The surface did not change (the hashes in "Surfaces" stand). Tests (`test_time_limit_budget.py`, `test_time_limit_counts.py`, and the `time_limit` tests of `test_readiness.py`): overlapping calls serialized, the waiting one given only what the limit left, the total exactly the limit; a lock wait that exhausts a short `deadline_s`; a join under the locks; the slow-resolve spent branch (an 11 s listing page against a 10 s limit, below `deadline_s`, so resolving succeeds); the cap paths (only idle counts evicted, a held count never dropped or trimmed, no room so no count and the answer saying so); a ready answer never ending a count another call waits for, nor one about some of its files; the verification's join case (161 s, not 321); the hull of the oldest intervals; a cancelled call releasing its count, and one cancelled while waiting leaving no waiter. On the fake clock a waiting call's polls advance the time; a test of two calls at once gives them a minute each.
@@ -329,6 +339,29 @@ Gemini 4 Neon XHigh, jailed, on the batch as first committed: 2 BLOCKING and 8 M
 The live tests were not run. The review read no `benchmark/` file, so the panel's readers and the surfaces are this record's own checks.
 
 The verification of the review (2026-12-17, Gemini) found BLOCKING 1 and MAJORs 3 to 10 resolved, BLOCKING 2 and the tests not, and three new MAJORs in the memory patches (trimming a running call's files, the bound in `_clock_done`, folding double-counted on a join); all are answered by "The design of the counts" above.
+
+## External review of batches 2 and 3 (2026-12-18)
+
+Gemini 4 Neon XHigh, jailed, on both batches together against master `3dd609e` (`build-b3.sh`; the gate-only pass first, then the review): 5 BLOCKING and 9 MAJOR, verdict not ready. The coordinator's decisions: fix every finding, each test failing first; simplify the counts rather than patch them. Each finding was reproduced, by a test that failed before its fix or, for the counts and the field text, by reading the code; every one was confirmed.
+
+| Finding | Fix | Commit |
+|---|---|---|
+| BLOCKING: the filter's 60 s budget checked between pages only (a page's 100 detail reads, and the file's lookup, unbounded) | every request, the lookup included, given only what is left of the budget; reads it cuts are not made, and their page is read again by the next call | `0787d4b` |
+| BLOCKING: an empty page carrying a token ended a state's listing, then "No transfer …" | empty pages followed, at most 50 pages a call | `0787d4b` |
+| BLOCKING: a `filePath` of "" or "/" matched every file as its directory; `fileId` compared in one case; `spaceId` ignored | a holding directory is an absolute path below the root; ids in either case; another space's transfer is not the file's | `0787d4b` |
+| BLOCKING: a count's interval clipped to the last one's end lost the time before a shorter call (a later call then waited past the limit) | the union of the calls' intervals, each from when its call began | `0509b05` |
+| BLOCKING: a lock wait, and a repeat call's resolving, bounded by the whole limit, not by what was left | the running call's start kept on the count, and a waiting call with a limit stops when the counts' time, the running call's and its own reach it; a repeat call for the same extent finds its count before resolving (`_extent_hint`) and resolves within what is left, or the grace once spent | `0509b05` |
+| MAJOR: a repeated page token read again to the bound, duplicating matches; a transfer in two states counted twice | a token given twice ends that state's listing, said; an id seen twice is read once | `0787d4b` |
+| MAJOR: the page token unbound; the note naming every state; "copied the file" said of every directory transfer | the token carries a tag of the space and the file; the note names the states read; a directory's transfer "covers the files in it, and its type and transferStatus say what it did" (the description too) | `0787d4b` |
+| MAJOR: "did not wait … already spent when it began" said after a lock wait; a busy answer blaming deadline_s when the operator's cap ran out | "your time limit was spent while this call waited for another call for these files to end", with no advice to call again; the cap named when it ran out | `0509b05` |
+| MAJOR: the exact resolver's refusal said it found no space named a path's first part | that clause only where a first part was tried | `5deccaf` |
+| MAJOR: a path with `..` read as its first part | a path given as `space_id` with `.` or `..` parts refused | `5deccaf` |
+| MAJOR: the recursive listing looked its path up before checking attribute names | the names checked first | `603db02` |
+| MAJOR: `add_file_qos_requirement`'s `expression` text still named `list_space_providers` | "check which providers support the space (its providers listing shows them)"; the test checks every field's text | `c9f18ba` |
+| MAJOR: `smoke_evidence` matched an echoed value | the reading's end only | `f81d02d` |
+| MAJOR: weak or missing tests | the time tests hold at 60 s (every request's end recorded on the fake clock); the QoS field texts checked; empty pages, a repeated token, two states, "" and "/" paths, `..`, out-of-order calls, a lock wait past the limit, a limit below `deadline_s`, a repeat call's resolving | the commits above |
+
+Surfaces after the fixes: "Surfaces", recomputed once. Not verified by the review: `utils.py` (not in the packet), and the 33 attribute names, which this record checked against 25.0's own stored refusals ("Batch 3", 10). The verification by the same reviewer follows.
 
 ## Records
 

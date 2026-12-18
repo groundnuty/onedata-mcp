@@ -5142,7 +5142,11 @@ the file itself is matched by its id, so a transfer of an earlier file
 at the same path is not its (25.0 gives a transfer's `fileId` as the
 file's id: the stored ST4 fixtures).
 Without `file` the listing is as before. A schema change on a stable
-tool (design/10: back to experimental), an open question in design/22.
+tool: the operator decided (2026-12-17, design/10) that an added
+optional input keeping the old behaviour exactly does not demote the
+tool, which is re-checked at K=8 instead (`transfers-k8`, design/22).
+The read was bounded in every request after the external review of
+batches 2 and 3 (`0787d4b`, design/22).
 ST4's required read accepts a listing given the file that returned
 the transfer's detail; PPAM's ported P4 oracle still requires a
 `get_transfer` call as measured, and its corrected layer accepts the
