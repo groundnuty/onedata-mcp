@@ -28,6 +28,7 @@ live trial, and from the stored record and PPAM's constants in an offline replay
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -162,11 +163,35 @@ def read_done(answer: str) -> str:
 # --- the corrected layer (design/21, "The corrected layer"; operator, 2026-12-17) -------------
 # PPAM's oracles are kept as they are for the as-measured layer. The report adds a separate,
 # labelled "corrected" layer with three fixes, one per finding about PPAM's record
-# (research/ppam-k8-replay-2026-12-17.md):
+# (research/ppam-k8-replay-2026-12-17.md), and a fourth for the improved server:
 # 1. typographic hyphens read as the ASCII one, in the answer and in any reading's names;
 # 2. D1 finds each space by its whole name, not as a substring of another (`test` inside
 #    `CloudSKTest`), and takes the first count after it on its line;
 # 3. A2 and A3 accept `metadata_type` "custom", which both servers map to "json".
+# And one for the improved server (the coordinator's decision, 2026-12-17; design/21, design/22):
+# 4. P4's required `get_transfer` is also met by a successful `list_space_transfers` given the
+#    file (`file`, batch 3's M-77) whose answer held the right transfer's detail: that listing
+#    reads the transfers on the server, so a model may rightly answer without `get_transfer`.
+#    PPAM's as-measured oracle still requires the call; the difference is reported beside phase
+#    B's and phase C's results as the oracle's, not the model's.
+
+
+def _filtered_listing_read(trace: AgentTrace, transfer_id: str) -> bool:
+    """Whether a successful `list_space_transfers` given a file answered with `transfer_id`'s
+    detail (the filtered listing's `detail`, keyed by transfer id; ids compared as P4 reads
+    them, case-insensitively)."""
+    want = transfer_id.lower()
+    for call in find_calls(trace, "list_space_transfers", lambda a: bool(a.get("file"))):
+        if not call.succeeded:
+            continue
+        try:
+            body = json.loads(call.result or "")
+        except (TypeError, ValueError):
+            continue
+        detail = body.get("detail") if isinstance(body, dict) else None
+        if isinstance(detail, dict) and any(str(k).lower() == want for k in detail):
+            return True
+    return False
 
 
 def ascii_hyphens(text: str) -> str:
@@ -633,6 +658,9 @@ def verdict(
             return Verdict(False, None, "captured_transfer_id unknown", ("no_transfer_id",))
         listed = bool(find_calls(trace, "list_space_transfers"))
         fetched = bool(find_calls(trace, "get_transfer"))
+        if corrected and not fetched:
+            # the corrected layer's fourth fix: the listing given the file read the transfer
+            fetched = _filtered_listing_read(trace, site.transfer_id)
         has_tid = site.transfer_id.lower() in names
         for flag, why in (
             (listed, "no list_space_transfers call"),

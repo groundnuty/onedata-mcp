@@ -208,7 +208,7 @@ def replay_record(rec: dict) -> dict[str, Any]:
         fed_pass_override=rec.get("oracle_federation_pass"),
     )
     want = layer946(rec)
-    # the corrected layer (design/21): PPAM's oracles with its three fixes
+    # the corrected layer (design/21): PPAM's oracles with its four fixes
     corrected = po.verdict(
         pid,
         po.read(pid, answer, site, corrected=True),

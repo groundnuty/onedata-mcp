@@ -26,9 +26,10 @@ Beside them:
 - how many PASSes had PPAM's federation axis fail ("MCP succeeded but federation diverged"),
   and the panel's own rule (both axes) for comparison.
 
-**The corrected layer** is a separate table, labelled as such: PPAM's oracles with the three
+**The corrected layer** is a separate table, labelled as such: PPAM's oracles with the four
 fixes of `ppam_oracles` ("the corrected layer": typographic hyphens read as ASCII, D1's spaces by
-their whole names, the "custom" metadata alias accepted), on the deterministic reading, beside
+their whole names, the "custom" metadata alias accepted, and P4's read of the transfer met by the
+listing given the file), on the deterministic reading, beside
 the deterministic column with PPAM's oracles unchanged. Each trial whose outcome a fix changes is
 listed. The three layers above stay PPAM's oracles unchanged (operator, 2026-12-17), so that the
 comparison with the paper stays faithful and both can be cited.
@@ -164,7 +165,7 @@ def build(run_dirs: list[Path], classified: dict[str, dict]) -> str:
         )
     out += [
         "",
-        "## The corrected layer (not PPAM's oracles: three fixes, design/21)",
+        "## The corrected layer (not PPAM's oracles: four fixes, design/21)",
         "",
         "| run / config | deterministic (PPAM's oracles) | corrected | "
         "corrected + deployment lift | not read again |",

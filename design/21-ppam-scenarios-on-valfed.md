@@ -256,6 +256,9 @@ The report's corrected layer (operator, 2026-12-17) is PPAM's oracles with the t
 1. **Typographic hyphens** read as ASCII, in the answer and in any reading's names.
 2. **D1's spaces by their whole name.** A space name inside a longer one (`test` inside `CloudSKTest`) is not that space. Its count is the first number after the name on its line, as PPAM's `extract_int` takes it.
 3. **The `custom` alias accepted** by A2's and A3's metadata check, as both servers accept it.
+4. **P4's read of the transfer met by the listing given the file** (the coordinator's decision, 2026-12-17). Since batch 3 (design/22, M-77), `list_space_transfers` given the file reads the space's transfers on the server and answers with that file's own, each with its detail, so a model may rightly answer P4 without `get_transfer`. PPAM's oracle requires that call and stays as ported; the corrected layer also accepts a successful `list_space_transfers` given the file whose answer held the right transfer's detail, the rule ST4's required read uses (`ppam_oracles._filtered_listing_read`). Unlike the first three, this is no finding about PPAM's record: PPAM's server had no such filter, and PPAM's stored run has no such call, so the replay's figures below do not move.
+
+**A scoring difference to report beside phase B's and phase C's results** (design/23): on the server after batch 3, a P4 trial that takes the filter's route fails PPAM's as-measured oracle and passes the corrected layer. Such as-measured differences are the oracle's, not the model's, and the report lists each trial the fourth fix changes, as for the others.
 
 The panel's harness checks still apply: a write outside the trial directory fails the trial. The report lists every trial whose outcome a fix changes. PPAM's three layers and the deterministic column stay PPAM's oracles, unchanged.
 

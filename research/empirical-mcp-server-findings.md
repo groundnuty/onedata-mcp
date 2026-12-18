@@ -5145,7 +5145,9 @@ Without `file` the listing is as before. A schema change on a stable
 tool (design/10: back to experimental), an open question in design/22.
 ST4's required read accepts a listing given the file that returned
 the transfer's detail; PPAM's ported P4 oracle still requires a
-`get_transfer` call (design/22). Commit `4b29a27`.
+`get_transfer` call as measured, and its corrected layer accepts the
+filtered listing too (design/21's fourth fix; design/22). Commit
+`4b29a27`.
 
 ---
 
