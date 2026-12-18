@@ -217,10 +217,9 @@ async def test_bielik_s_call_without_the_trailing_slash_on_the_directory(
         # the directory's whole path, with or without its leading slash, and a name after it
         (f"{D2}/", D2_FILES),
         (f"{D2[1:]}/", D2_FILES),
-        # the whole path without its closing slash: every file under the directory starts with
-        # it, whatever its last part is the start of (the lookalike directory is beside it)
+        # the whole path from the top without its closing slash: every file under the directory
+        # starts with it, whatever its last part is the start of (the lookalike is beside it)
         (D2, D2_FILES),
-        (D2[1:], D2_FILES),
         (f"{D2}/alpha", ("alpha.txt",)),
         (f"{D2}/g", ("gamma.csv",)),
         # M-12's first case: the brief's path under the space, with a slash in front (V3)
@@ -256,6 +255,47 @@ async def test_a_closing_slash_on_the_rest_is_kept(
     result = await _list(files_mcp, parent_id_or_path=f"{D2}/", prefix="d2/datasets/sub/")
     assert _paths(result) == [f"{D2}/sub/x.txt"]
     assert [b.get("prefix") for b in fed.listings] == ["d2/datasets/sub/", "sub/"]
+
+
+@pytest.mark.parametrize(
+    "prefix, sent, expected",
+    [
+        # a bare name's start on a space root stays literal, though it spells the space's name
+        ("omcp-bielik", ["omcp-bielik"], []),
+        # the space's path from the top reads as every file under it
+        ("/omcp-bielik", ["omcp-bielik", None], ["a.txt", "logs/b.txt"]),
+        ("omcp-bielik/", ["omcp-bielik/", None], ["a.txt", "logs/b.txt"]),
+    ],
+)
+@pytest.mark.asyncio
+async def test_on_a_space_root_only_the_rooted_path_or_a_closed_part_repeats_it(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP, prefix: str, sent: list, expected: list
+) -> None:
+    """The verification of design/25: with the leading '/' dropped, a bare `omcp-bielik` (files
+    whose names start so) matched the space's one-part path and listed every file."""
+    fed = Fed([f"/{SPACE}/a.txt", f"/{SPACE}/logs/b.txt"])
+    httpx_mock.add_callback(fed, is_reusable=True)
+    result = await _list(files_mcp, parent_id_or_path=f"/{SPACE}", prefix=prefix)
+    assert _paths(result) == [f"/{SPACE}/{name}" for name in expected]
+    assert [b.get("prefix") for b in fed.listings] == sent
+    assert ("read_as" in result.data) == (len(sent) == 2)
+
+
+@pytest.mark.parametrize(
+    "prefix, sent",
+    [
+        ("a/a", ["a/a", "a"]),  # unrooted: the closed part repeats the last part; `a` is kept
+        ("/s/a/a", ["s/a/a", None]),  # rooted: the whole path, every file
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_path_that_repeats_itself_is_read_by_its_form(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP, prefix: str, sent: list
+) -> None:
+    fed = Fed(["/s/a/a/b.txt", "/s/a/a/x.txt"])
+    httpx_mock.add_callback(fed, is_reusable=True)
+    await _list(files_mcp, parent_id_or_path="/s/a/a", prefix=prefix)
+    assert [b.get("prefix") for b in fed.listings] == sent
 
 
 @pytest.mark.asyncio
@@ -331,6 +371,9 @@ async def test_relative_prefixes_read_as_before(
         f"/{SPACE}/logs-x/other/",
         f"/{SPACE}/logs-x/",
         f"/{SPACE}/logs-x/d2",  # the whole path but its last part, unclosed
+        # the whole path without its leading slash, unclosed: its last part may be a name's start
+        # (the verification of design/25), so it is not read as the directory's path
+        D2[1:],
     ],
 )
 @pytest.mark.asyncio

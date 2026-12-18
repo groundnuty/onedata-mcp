@@ -176,12 +176,13 @@ MORE_FILES_NOTE = (
 # reading still comes first. It "names nothing" when a first page (no token, no start_after) is
 # a whole, readable, empty listing (`_names_nothing`): there is no not-found to key on. Only then,
 # and only when the prefix's leading whole parts (those closed by a '/'), or the prefix entire
-# when it is the directory's whole path, repeat the directory's path or its last parts, is the
-# prefix read without them, and the answer says so (`read_as`). A later page, or a listing from
-# start_after, decides the same way by one listing of one entry of the literal prefix from the
-# start, so every page of one listing takes one reading and nothing is remembered between calls;
-# the token goes with the prefix that made it. The directory is looked up once for all of a
-# call's listings (`listing_parent_id`; the external review of design/25).
+# when it is the directory's whole path from its leading '/', repeat the directory's path or its
+# last parts, is the prefix read without them, and the answer says so (`read_as`). A later page,
+# or a listing from start_after, decides the same way by one listing of one entry of the literal
+# prefix from the start, so every page of one listing takes one reading and nothing is
+# remembered between calls; the token goes with the prefix that made it. The directory is
+# looked up once for all of a call's listings (`listing_parent_id`; the external review of
+# design/25).
 PREFIX_READ_AS = (
     "The prefix starts with the directory's own path, or its last parts, and matches no file "
     "under the directory, so it was read without them."
@@ -213,18 +214,21 @@ def _prefix_of(parts: list[str], closed: bool) -> str | None:
     return "/".join(parts) + ("/" if closed else "")
 
 
-def _without_the_directory(directory: str, parts: list[str], closed: bool) -> list[str] | None:
+def _without_the_directory(
+    directory: str, parts: list[str], closed: bool, rooted: bool
+) -> list[str] | None:
     """The prefix's parts after the longest run of its leading whole parts that repeats the
     directory's path or its last parts (`d2/datasets/` listing `/s/x/d2/datasets` leaves none;
     the whole path from the top, `/s/x/d2/datasets/alpha`, leaves `alpha`); None when no whole
     part repeats it. Parts are compared whole, never a part's start. An unclosed last part, the
     start of a name, is compared only when the prefix is the directory's whole path from the
-    top (`/s/x/d2/datasets`): every file under the directory starts with that, whatever else
-    its last part might begin (a `datasets_lookalike` is beside the directory, not in it). As
-    the end of a shorter run (`datasets` listing `/s/x/d2/datasets`) it may mean names that
-    start so, and is never compared (the review of design/25)."""
+    top, its leading '/' given (`/s/x/d2/datasets`): every file under the directory starts with
+    that, whatever else its last part might begin (a `datasets_lookalike` is beside the
+    directory, not in it). Without the leading '/' (`omcp-x` listing the space `/omcp-x`), or as
+    the end of a shorter run (`datasets` listing `/s/x/d2/datasets`), it may mean names that
+    start so, and is never compared (the external review and its verification, design/25)."""
     dir_parts = [part for part in directory.split("/") if part]
-    if not closed and parts and parts == dir_parts:
+    if rooted and not closed and parts and parts == dir_parts:
         return []
     whole = parts if closed else parts[:-1]
     for k in range(min(len(whole), len(dir_parts)), 0, -1):
@@ -274,7 +278,8 @@ async def _listed_by_prefix(
         return await listed(None), None
     parts, closed = _checked_prefix(prefix)
     literal = _prefix_of(parts, closed)
-    rest = _without_the_directory(parent, parts, closed) if parent.startswith("/") else None
+    rooted = prefix.startswith("/")
+    rest = _without_the_directory(parent, parts, closed, rooted) if parent.startswith("/") else None
     if rest is None:
         return await listed(literal), None
     parent_id = await listing_parent_id(parent, attributes=attributes, copied_id=True)
