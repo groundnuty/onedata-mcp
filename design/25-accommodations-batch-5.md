@@ -1,0 +1,238 @@
+# Accommodations, batch 5: a prefix that repeats its directory, a directory's own metadata, and the reasoning in the record
+
+Status: built 2026-12-18 on branch `feat/accommodations-batch-5`, from master `75e31b3` (batch 4, #86), in code, unit tests and records only. No container, live test, federation run or model call was made for it. Its runs are pending ("Validation plan"). External review: see "External review".
+
+**Phase B of the evaluation design (design/23).** The open candidates phase A (design/21) and batch 4 (design/24, "Next-batch candidates") left. The principle is design/10's "Aim" as the operator stated it: "if we can improve our MCP to make it more correct for least capable models, then we always should". Structural changes are preferred over rewording: the server takes the step, or it states a fact it has checked. Model-facing text stays minimal and exact. No parameter is added, and no result, refusal or description names another tool, since the small models misuse extra parameters and follow pointers literally (M-76, M-79, M-81, M-82).
+
+## The changes
+
+| # | Finding | Tool, tier | What changed | Kind | Surface |
+|---|---|---|---|---|---|
+| 1 | M-12 (C-4) | `list_files_recursively`, stable | a `prefix` whose leading whole parts repeat the listed directory's path, or its last parts, and that names nothing is read without them, and said (`read_as`); a whole `.` or `..` part is refused before any request; empty parts are dropped; the field's text loses a sentence that became false and an internal document's name | behaviour, result, field text | moved |
+| 2 | M-81's class (C-117) | `create_file`, stable | its refusal of empty content under a name with no extension names no other tool | refusal text | unchanged |
+| 3 | none | `api.spaces.get_space_providers` | the docstring says what `list_space_providers` returns (no second request per provider) | internal text | unchanged |
+| 4 | M-92 (C-128) | `set_file_metadata`, stable | on a directory, the answer says that the directory's own metadata was set, not its files' (a `note` beside Onedata's fields, after a read of the target's type) | result | unchanged |
+| 5 | L-1 (design/21; M-96, C-132) | the harness's OpenAI-compatible adapter | each round's reasoning text is kept in the round's log, bounded, with the field it came in; nothing new is sent to the model | records only | none |
+
+Assessed and not built: M-93, M-94 and M-31 (section 4).
+
+No tool is renamed, no input schema or annotation changes, and no tool is demoted. Changes 1, 2 and 4 change a stable tool's behaviour, result or text, so each owes a K=3 smoke re-run of the tool's scenarios (design/10, "Staying stable"); change 1 moves the surfaces of every set that offers `list_files_recursively` ("Surfaces").
+
+## 1. A prefix that repeats the listed directory's path (M-12)
+
+**The finding.** `list_files_recursively` takes a directory and an optional `prefix`. Onedata 25.0 lists the directory's files with paths relative to it, lexicographically, and keeps "files with paths that begin with this value" (the swagger's `prefix`; a string prefix, so its last part may be the start of a name). PPAM's D2 brief asks for every file "whose path begins with `/<space>/<dir>/d2/datasets/`". In all 16 of its valid PP-D2 trials, on both servers, Bielik-11B-v3.2 listed `/<space>/<dir>/d2/datasets/` with `prefix` `d2/datasets/`, the directory's own tail. No file under it begins with that, the listing came back empty with no error (`{"nextPageToken": null, "inaccessiblePaths": [], "files": []}`, the records), and every answer said there were no files. It is M-89's join one level down: a path relative to a place, given with that place already in it. In the whole evidence store no other config passed such a prefix; four other calls with a prefix (DeepSeek-V4.1 twice, Nanbeige, GLM-5.3) were relative to the listed directory and named files.
+
+**What stands in for the structured not-found.** `query_by_metadata`'s second reading (M-89, batch 4) is taken only after its lookup answers a structured not-found. A prefix has no lookup: an empty listing is the only sign, and an empty listing is also a correct answer when no file starts with the prefix. The literal reading here "names nothing" when (`_names_nothing`):
+- the call is a first page: no `token` and no `start_after`;
+- the page lists no file;
+- no directory was unreadable (`inaccessiblePaths` empty; a file there might begin with the prefix, so the evidence is partial, M-44's rule);
+- no page follows (`isLast` true, or `nextPageToken` present and null or empty: 25.0 answered a null token and no `isLast` in the phase-A records).
+
+Anything else is left as it is, with one listing.
+
+**The change (`onedata_mcp/modules/files.py`; `api.list_files_recursively`, which the metadata query and the readiness tools call without a prefix, is unchanged).**
+- **The literal reading first, as before.** The prefix is sent as given, but for its empty parts (below). When its listing lists anything, or is not a whole readable empty listing, that is the answer, with no `read_as` and no second request.
+- **The other reading only after the literal one names nothing,** and only when the prefix's leading *whole* parts (parts closed by a `/`) repeat the directory's path or its last parts. Then the prefix is read without the longest such run: `d2/datasets/` listing `/s/x/d2/datasets` leaves no prefix (every file); the directory's whole path from the top, with or without its leading `/`, `/s/x/d2/datasets/alpha`, leaves `alpha`; M-12's first case, `/d2/datasets/alpha` under `/space/d2/datasets` (V3 in PPAM's run), leaves `alpha`. The answer then carries `read_as`:
+
+      The prefix starts with the directory's own path, or its last parts, and matches no file under the directory, so it was read without them.
+
+  It names no path, no tool and no digit, as batch 4's sentence does: models echo a tool's words, and an echo must not add a path to D2's and P6's path readers or a number to A1's count (a paired reader test).
+- **Whole parts only.** The last part of a prefix not closed by a `/` is the start of a name and is never compared: `d2/datasets` listing `/s/x/d2/datasets` keeps the literal reading (D2's fixture has a `datasets_lookalike` directory beside `datasets`, and `datasets` without its slash rightly lists both). Parts are compared whole, never a part's start: `d2/data/` repeats nothing.
+- **Both readings naming nothing.** The answer is the other reading's empty listing, with `read_as`, as batch 4 answers with its second reading's error: the reading depends only on whether the literal prefix names a file, so it is the same on every page (next).
+- **Later pages, and `start_after`.** Paging here crosses calls: the model calls again with `token` and the prefix it gave. Nothing is remembered between calls (the lesson of design/22's four withdrawn designs). When the prefix has another reading and the call has a `token` or `start_after`, one listing of one entry of the literal prefix from the start (no token, no `start_after`) decides the reading as the first page decided it; the call then goes out with that reading's prefix and its own `token` or `start_after`. So a token always goes with the prefix that made it, whether or not 25.0 ties a token to its prefix: that is not known here, and both behaviours are tested on the fake provider (NOT VERIFIED against 25.0). The check costs one small request on such calls only. It also covers the case a memory-less fallback on an empty later page would get wrong: a literal listing that ends exactly on a full page, whose next page is empty, must not continue in the other reading from that token (a test).
+- **`.` and `..`.** A whole `.` or `..` part is refused before any request, since no path 25.0 lists has one, so such a prefix could only name nothing: "prefix '../x' has a '.' or '..' part, which no listed path has: give the start of the paths under the directory without them." A last part not closed by a `/` may start with a dot: `.` lists the dotfiles, as before. The listing cannot leave the directory whatever the prefix (Onedata filters, it does not resolve), so this refusal is about the silent empty answer, not about safety, unlike batch 4's.
+- **Empty parts dropped.** `//` adds no part, and a leading `/` is dropped: no listed path begins with `/` or holds `//`, so this changes only prefixes that named nothing. A prefix of no part at all (`/`, `//`, `""`) sends none, so every file is listed. Every prefix without an empty part (each one recorded as used, and every relative one the field asks for) goes out byte for byte as before.
+- **A directory given by id** gets the literal reading only: its path is not known without a request. A relative directory resolved under the client's MCP root is compared in its resolved form.
+
+**The field's text, before and after.** It said that absolute prefixes "silently return zero matches", which is no longer so for a prefix that begins with the directory's path, and it named an internal document, a pointer a model cannot follow (C-55's class). The two sentences are removed and nothing is added; the rest, which was in place through phase A, stays:
+
+    Filter by relative path prefix under parent_id_or_path. Onedata's recursive listing returns RELATIVE paths (e.g. 'alpha.txt' under '/space/d2/datasets/'), so the prefix MUST be relative too — pass 'alpha' to match 'alpha.txt'. Absolute paths are NOT supported and silently return zero matches. See research/empirical-mcp-server-findings.md M-12.
+    Filter by relative path prefix under parent_id_or_path. Onedata's recursive listing returns RELATIVE paths (e.g. 'alpha.txt' under '/space/d2/datasets/'), so the prefix MUST be relative too — pass 'alpha' to match 'alpha.txt'.
+
+As with `query_by_metadata` (batch 4), the field does not mention the second reading: `read_as` appears only when it happened.
+
+**Why it is structural.** The server takes the step the field already asks the model to take (the prefix relative to the directory), only when the model's own form named nothing, and says that it did; the model is told a fact about its own call, not a rule.
+
+**The join, checked.** Every `/` join on this tool's path: the rewrite of each listed path to an absolute one puts one `/` between the directory and the relative path; `_resolve_with_mcp_root` puts one between the root and a relative value; the other reading joins its remaining parts with `/`. No missing `/` was found. Two things seen on the way, not changed: the rewrite to absolute paths keys on the argument before root resolution, so a directory given relative to the client's root gets relative paths (its comment says otherwise); and `start_after` given as an absolute path, the form this tool's answers show, sorts before every relative path, so such a listing starts again from the first file, silently. No record shows either drawn (the one `start_after` call in the store was relative); `start_after` has no structured sign to key a second reading on, so it is recorded, not built ("Next-batch candidates").
+
+**Code.** `PREFIX_READ_AS`, `PREFIX_DOT_PARTS`, `_checked_prefix`, `_prefix_of`, `_without_the_directory`, `_names_nothing` and `_listed_by_prefix` in `onedata_mcp/modules/files.py`; the tool calls `_listed_by_prefix` and adds `read_as` after the files-only note.
+
+## 2. `create_file`'s refusal names no other tool (M-81's class)
+
+**Before.** The refusal of empty content under a name with no extension (`_looks_like_directory_intent`, M-11) read:
+
+    create_file(path='/space/archive', content='') with no file extension on the basename looks like a mkdir intent. Use create_directory('/space/archive') instead — calling create_file with empty content creates a regular file, not a directory, and every subsequent op under that path will fail with enotdir.
+
+PPAM's A4 and A5 offer `create_file` without `create_directory`; batch 4 removed the same pointer from the description (change 4) and left this one.
+
+**After (`DIRECTORY_INTENT`).** The meaning is kept: nothing was created, why, and what a regular file there would do. It names no tool:
+
+    Nothing was created: '/space/archive' with empty content and no file extension looks like a directory, but this creates a regular file, not a directory, and every later operation under that path would fail with enotdir.
+
+The refusal still comes before any request. A refusal's text is not part of a surface hash.
+
+## 3. The stale docstring (`api.spaces.get_space_providers`)
+
+It said that "the benchmark's `list_space_providers` MCP tool wraps this two-call enrichment" (Onezone's provider details per provider). The tool returns Oneprovider's answer as it is, with `read_as` when its `space_id` was read as a path's first part (M-76), and makes no request per provider (design/24, section 3). The docstring now says so and that Onezone's provider record has the coordinates. Internal text, not model-facing.
+
+## 4. The assessments
+
+For each: would a server change prevent the failure without hurting other models, which change, and why. Built only where the server can check a fact and state it, or take a step, and no other config's records show a cost.
+
+### M-92: metadata set on a directory instead of on its files: built (change 4)
+
+**The failure.** PPAM's A2 asks to tag "every file under" a directory. Bielik made one `set_file_metadata` call, on the directory itself, in all 15 of its valid A2 trials, got Onedata's `{"status_code": 204, "body": ""}` and answered "done"; the files had nothing. It did the same in A1 (16 of 16, one call on `a1/raw/`), which passed because A1's oracle reads only the count in the answer. In the evidence store no other config set a directory's metadata (the other configs' calls flagged by a name without an extension were file ids).
+
+**Would a server change prevent it?** Possibly; it cannot hurt. The server can check one fact the answer lacks: what the metadata was set on. Taking the step (tagging the files) would change what the tool does and is not safe: a model may mean the directory's own metadata.
+
+**The change.** After the write, the tool reads the type of what it wrote to, by the id it wrote to (one request, no second lookup), and on a directory answers Onedata's fields with a `note`:
+
+    {"status_code": 204, "body": "", "note": "This is a directory: the metadata was set on the directory itself, not on the files in it."}
+
+It is exact (a directory's custom metadata is its own; its files get none of it), names no tool, no path and no step, and holds no digit (A1's count reader). A regular file's answer is byte for byte as before. A type that cannot be read (an error, an answer with no `type`, a body that is not JSON) leaves the answer as it was and raises nothing: the write happened. A failed write raises as before and reads no type. The note is present only when it applies, like `read_as`, so the description, which does not list the answer's fields, is unchanged: no surface moves.
+
+**Cost.** One request after each successful write, on every call. In A1 and A2 that is one per file tagged. `api.set_file_metadata`, which the fixtures call, is unchanged; the tool calls `set_file_metadata_and_kind`.
+
+**What it can and cannot do.** It gives Bielik a fact that contradicts "done". Whether Bielik then lists the files and tags them (A2's set offers the listing) is for its run to show; A1, which it passed with the same one call, may change either way, which the run reports.
+
+### M-93: Bielik's P3 polling loops: not built
+
+**The failure, read again from the records.** 15 of Bielik's 16 P3 trials ended with no answer: 14 at the 40-round cap and one at the served context. In 13 of them (6 on master, 7 on the snapshot) it read the file's QoS summary 29 to 37 times after adding a rule, each answer `impossible` (one, before the rule, `fulfilled`). On the snapshot the rule was `geo=EU` or placeholder providers joined by `&` (`providerId=EU1 & providerId=EU2`), which the snapshot accepted. On master the provider check refused the placeholders and the providers' names, naming the space's providers; Bielik then added a real provider's id with `replicas_num` 2 in every polling trial (one provider's one storage cannot hold two replicas), and in three of them also the two ids joined by `&`. Two trials sent one refused expression to the round cap.
+
+**The loop itself.** No server change stops it without state across calls: a refusal of a repeated identical call, or of a poll past some count, is cross-call accounting, which failed four times in design/22 and was withdrawn. The status the model polled already states the fact in one word, `impossible`, which Bielik read 30 times or more; a sentence restating what `impossible` means would be a rewording of a fact already shown.
+
+**Upstream: the rule that cannot be met.** Two structural candidates, each a fact the server could check:
+- **A conjunction of two different providers.** A storage belongs to one provider, so `providerId=A & providerId=B` (A ≠ B), with no `|`, matches no storage; the server could refuse it before the rule is created, as it refuses an unknown provider. Checkable from the expression alone.
+- **The expression against `replicas_num`.** `POST /spaces/{sid}/evaluate_qos_expression` returns the storages an expression matches; fewer than `replicas_num` means `impossible`. One request per rule; it also covers `geo=EU` and one provider with two replicas.
+
+Neither is built. First, both move other families' verdicts in PPAM's A5 and P3. Trials whose added rule is a provider-id conjunction and that PASS PPAM's rule: 6 of Nanbeige's in the PPAM re-run's small-model runs (3 on each server), 1 of DeepSeek-V4-Flash's in phase A (snapshot A5) and 2 of Bielik's own (master A5 and P3). The second candidate would also meet `geo=EU`, which is most of the 165 of the corrected layer's 270 A5 and P3 PASSes in phase A that added no rule the federation can meet. How those are counted is the operator's decision (design/21, "The operator's decisions", 4; M-88's L3b reading), so a change that turns them into meetable rules or into declines is the operator's call, not this batch's. Second, the narrower candidate does not reach master's loops: there the polled rule was one provider's id with two replicas, which only the second candidate (one more request per rule) would catch. And neither stops polling as such: P3's fixture keeps the file at both providers, so a meetable rule is fulfilled at once, but nothing makes a model stop reading a status. **For the operator:** if the upstream is to be built, the second candidate covers every loop recorded here; it is a fact the server checks (the storages that match the expression, against `replicas_num`), stated or refused before the rule is created, and it should be measured on PP-A5 and PP-P3 with Bielik, Nanbeige and one config that wrote `geo=EU`. M-93's Decision stands.
+
+### M-94: Bielik's other failures: none built
+
+Per failure, from the records:
+- **D3, the head cut at the first newline (15 of 15).** `download_file` returns the content whole with its size; the cut is the model's. No change.
+- **D5, the template's labels kept (9).** Answer formatting. No change.
+- **P4, an earlier transfer answered (15 of 15).** M-77's route, read off a listing of bare ids; batch 3's optional `file` filter on `list_space_transfers` is the structural change, pending validation (C-113). Nothing more here.
+- **P6, an expression passed as a rule's id (3, all on the snapshot).** The snapshot passed Onedata's raw 404 through. Master already refuses an id with `=` before any request, saying that it is a QoS expression and where the ids are, naming no tool (`qos._clean_qos_id`); Bielik's master P6 trials passed 6 of 6. Nothing to build.
+- **A4, an unoffered `copy_file`, then invented content (4 FAIL, 3 PASS by PPAM's rule).** The harness refuses calls outside the set; the content is the model's. Batch 4's facts of the copy (`size_bytes`, `ends_with_newline` on both sides) are what the server can state (M-86).
+- **A5, `providerId=eu` (1, on the snapshot).** Master's provider check refuses it and names the space's providers.
+
+### M-31: a copy at the agent's own site "instead": not built
+
+The failure that remains is Nanbeige's (3 of 9 SR1n trials after the providers were renamed like sites): each answer said that no provider is named `oder-dc` and that it chose its own site; the replication tool never saw `oder-dc`. The earlier GLM, Qwen and DeepSeek substitutions came with role-like provider names, since replaced (#42). The candidates:
+- the replication tool's refusal that first says the target is no provider's id or name, before listing the providers: made (PR #52; "Cannot replicate to '…': no provider with that id supports the space of '…', and none of them has that name."), drawn by no recorded trial in this form;
+- a note in the providers listing that a copy can target only these providers: weak, and not built. The answers show the model knew the site was absent; the note would state what the listing already shows.
+
+A server change cannot tell a knowing substitution from a request to copy to that provider, which is a valid call. Nothing checkable is left. M-31's Decision stands.
+
+## 5. The reasoning in the record (harness, records only)
+
+**The gap.** Qwen3.6 ended 12 of its 288 valid phase-A trials with reasoning and no content after a successful call, failing three (PPAM's L-1). Whether the answer went into the reasoning field could not be read: the adapter sends each round's reasoning back on the next request, as `reasoning_content`, so a round's reasoning reached the record only inside the next request's `messages_pre_request`, and the last round's never did (design/21, "Non-passes, by class"; the coordinator's decision 6).
+
+**The change (`benchmark/llm_adapters/openai_compat.py`).** Each round's log entry (`raw_trace["rounds"]`) gains, when the response carries reasoning text:
+- `reasoning_field`: the field it came in, `reasoning` (vLLM 0.35 on, as the small-model probes' and LLM Lab's vLLM return it) or `reasoning_content` (older vLLM and some providers); the adapter reads `reasoning` first, as it always has;
+- `reasoning_text`: the text, bounded per round: whole up to 8,192 characters; beyond that the first 2,048 and the last 6,144, joined by a line `[... N characters cut ...]`;
+- `reasoning_chars_cut`: N, 0 when whole.
+
+The existing `reasoning_text_length` keeps the whole length. The bound is the record's only: the request sends the reasoning back whole, exactly as before, and nothing new is sent (a test compares every request body with what the adapter sent before this change). The tail is the larger part because an answer left in the reasoning field would be at its end. A round with no reasoning text, or a reasoning that is not text, gets no new key.
+
+**What the stored records can and cannot say.** The phase-A records cannot tell which field an endpoint used: the adapter normalised both to `reasoning_content` in the messages it stored. From this change on, `reasoning_field` says which. No raw response was stored by any earlier run, so no field name is claimed here from a record.
+
+**Scope.** Every leg through the OpenAI-compatible adapter (LLM Lab and the HPC vLLM endpoint); not the Claude SDK and CLI legs, which record no rounds. A run gets it only from a runner whose harness is at this commit or later.
+
+## Tests
+
+Each change's tests were written first. M-12's 48 new cases failed before the change and the 25 that passed are the paired negatives, which keep master's behaviour; M-92's and the reasoning record's were run against HEAD's code and 10 failed, the 32 that passed being their paired negatives.
+
+- **M-12** (`test/unit/modules/test_list_prefix.py`, on a fake provider that lists by 25.0's rules: paths relative to the listed directory, lexicographic, a string prefix, `start_after`, pages by `limit`, a token per page, and no `isLast` with a null token on the last page as 25.0 answered): Bielik's exact call (the three files, `read_as`, the requests in order: the literal listing, then the one with no prefix), with and without the directory's trailing slash; nine forms that repeat the path (the whole path with and without its leading slash, a name after it, M-12's first case, the last parts only, empty parts inside); the longest repeat taken. Paired negatives: a directory named like the tail keeps the literal reading, with one listing; five relative prefixes the field asks for (D2's lookalike directory included) go out byte for byte as before; seven prefixes that repeat nothing in whole parts name nothing as before, with one listing; an inaccessible path, a page with a token, a page with neither `isLast` nor a token and an answer with no `files` are not "names nothing"; `isLast` true is; a directory given by id gets one listing. Eight prefixes with a whole `.` or `..` part are refused with no request; six with a dot in a partial last part (`.`, `..`, `.hid`, `d2/.`, `a/..b`, `v1.2`) are sent as given; eight forms of empty parts. Paging: the other reading's later pages stay in it, and the literal reading's in it, each with tokens tied to their prefix and not; a full literal page followed by an empty one never continues in the other reading; `start_after` takes the reading the first page takes; a prefix with no other reading makes no check; a relative directory under the client's root is compared resolved. The field's text says relative, claims no silent zero, names no internal document and no other tool. Through PPAM's readers: an answer that echoes `read_as` before or after its list reads the same paths in D2 and P6, in both layers, and the same A1 count. `test_files_wrapper.py`'s M-12 test now checks the new text.
+- **`create_file`'s refusal** (`test_files_wrapper.py`): the refusal's text names no tool the module registers (FastMCP's own frame, "Error calling tool 'create_file'", is the call's), says nothing was created and why, keeps `enotdir`, and no PUT is sent.
+- **M-92** (`test/unit/modules/test_directory_metadata.py`): Bielik's call on the directory, with and without the trailing slash, answers the note, with the requests in order (the lookup, the PUT, the type read by id); a regular file's answer is unchanged; a directory given by id says so with no lookup; four type reads that fail (500, no `type`, not JSON, a not-found) leave the answer as it was with no error; a failed write raises and reads no type; a refused `metadata_type` sends nothing; the description is unchanged; an A1 answer that echoes the note counts the same. `test_path_resolver.py`'s request table now has the type read after `set_file_metadata`'s PUT (by path, by id and under a root).
+- **The reasoning record** (`test_openai_compat_reasoning_and_limits.py`, through the real OpenAI SDK on a mock transport): each round keeps its text, the last one included (L-1's shape); the `reasoning_content` field kept and named; a long text keeps its head and tail and counts the cut; a text at the bound is kept whole; a `length` round keeps its text (M-80's shape); a reasoning that is not text is not stored; every request body is what the adapter sent before (the stored keys and the cut marker in none, the earlier rounds' reasoning sent back whole).
+- **Live tests.** None was run. No live test calls `list_files_recursively` with a prefix or reads `set_file_metadata`'s answer.
+
+## Surfaces
+
+Recomputed with the harness's renderer (`make k2val-surfaces ROOT=<this checkout> PANEL=1`) and `make -s tools-manifest | sha256sum` (no `ONEDATA_MCP_TOOLS`) for the default list, and recorded in `benchmark/k2val/surfaces.py`; the in-process test checks every recorded set. Only change 1 moves a surface: `list_files_recursively`'s `prefix` field.
+
+| Selection | Before (master `75e31b3`) | After batch 5 |
+|---|---|---|
+| FILE_TOOLS (LC, LCn, LCo, LCp, LCi, CD, CDn, CDo, CDp) | `69695035f45cd9235d207b5a8ff42c4cf3647f5313a30636ba684d6482bf8c8b` | `38b59e1ca75019da6d0cd4217c2f4cc229268fb2c286a5f3bbdcc973c0ebf496` |
+| PPAM's D2 | `e32e93fd756d20cf75d68568f13cc4a8831feb977d8f6923741b0793734fe21b` | `beadd78e1e8b8f3a8685c59a284ac7ed3f2904d5105b270b0d2126a66c23aba8` |
+| PPAM's D3 | `aa3db186931f9205c44395e88412fe03d0a2247baf3afca69ab0e0ca635ef729` | `125bf373af87d8a349ab0a9ade3f355c36f30613fb0e7461eab8a7b1134b70e2` |
+| PPAM's A1 | `a696143f5beeb97f140e5d39d4192106b6e0eb567e56df945f58802b41bb28c0` | `260542f9bf7b3b279b6f2fc4b9e5e2b60c7413efec548443ac7db93069cb7c12` |
+| PPAM's A2 | `590c30d14b86ff85e754751d52ba37b8f80486faddbbe2de3285fb7d724c5f51` | `a7122928c9b4ee2345ba9edab1c93350c2b3cdc31b988e289afc28bbbde74e9e` |
+| PPAM's P2 | `a918b8e3720bfccb85f3068e55828fe5b82188b027908ac878282d6c59699569` | `09b5f64045750643aafedc91f5b5027ddfd707c4760ebf61ab151c4507a505c6` |
+| PPAM's P6 | `c64ebe0c751bbe7e4c5042b3a83e6d38bc58ef6b8cabffee34bd1ff99c31820f` | `aa19cf6091339f6389a3f8e390f7569c6249481e6cbd543fa371cb30b7a3211b` |
+| the default list (23 tools) | `9481ef717006f15c9244c30c7c435f0a865ea9a1a214cba1139fb12e7f8ddf83` | `40aea2e1a4f0a16c90a40c7675491d2da43ddcf0929e65b38dc9d6203a73f91d` |
+| K1, K2, RC_TOOLS, RE_TOOLS, ST7_TOOLS, PPAM's A3 to A6, D1, D5, D6, P1, P3 to P5 | | unchanged |
+
+The pinned server's tables (master at #72, `c5a47c4`) and the snapshot's do not change: phase A's records keep their surfaces.
+
+## Validation plan
+
+The rules are design/22's and design/24's: check `$VALFED_HOME/HOLD` and the study coordinator's limits before each run, start from `make valfed-up && make valfed-reset && make valfed-check`, and never let two runs that share a config overlap (design/10, "The load rule"; a config's runs share its space). The server under test is this code at its merge commit, run in process from a runner of its own (its own checkout and `uv sync`), as batch 4's runs are; each run's `in_process_server` record names the server it measured. Each result is compared trial for trial with the same config's phase-A records of the pinned master (`ppam-master-<config>`; design/21).
+
+**After round 1 and batch 4.** Phase B's round 1 (`ppam-b1-<config>` and its validation lane, from a runner at `ff5ce54`) and batch 4's runs (`b4-ppam-a6-bielik`, `b4-ppam-a4-<config>` and `smoke-batch4-1`, from a runner at `75e31b3`) are in flight. Batch 5's runs come after them and never overlap a run of the same config: Bielik's runs below start only when `ppam-b1-bielik`, `b4-ppam-a6-bielik` and `smoke-batch4-1` have ended, and the Qwen3.6 run only when `ppam-b1-qwen36` and `b4-ppam-a4-qwen36` have. The run ids keep the rounds' records apart.
+
+**Timing.** Qwen3.6 retires on 21 December, so its run below must start before then or not at all. The HPC models go offline on 19 December at about 10:50 UTC; Qwen4 is back about 20 December, Nanbeige and Inkling possibly not before about 22 December. A config not served when a run starts is left out, and the run's report says so. Bielik is served on LLM Lab.
+
+From the harness's worktree, with `SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem` and `ROOT=$VALFED_HOME/evidence/k2val`:
+
+### M-12 and M-92: Bielik, PP-D2, PP-A2 and PP-A1 at K=8
+
+    make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=bielik \
+      K2VAL_SCENARIOS=PP-D2,PP-A2,PP-A1 K2VAL_K=8 K2VAL_RID=b5-ppam-bielik K2VAL_ARTEFACT_ROOT=$ROOT
+
+24 trials. What each measures, against phase A's 16 D2, 15 A2 and 16 A1 trials on master:
+- **D2 (M-12):** whether Bielik's call, the directory with the prefix `d2/datasets/`, now lists the three files with `read_as`, and whether its answers pass PPAM's D2. Phase A: 0 of 16. A failure after the listing is the model's, classified as phase A classified them.
+- **A2 (M-92):** whether, after the note, Bielik tags the files (the federation axis), or answers "done" against it. Phase A: 0 of 15. An answer that repeats "done" after the note is the model's (the fact was in front of it).
+- **A1 (M-92):** A1 passed 16 of 16 with the same one call on the directory, because its oracle reads only the count. The note may change that either way; any new failure is reported beside its trace, and is tool-attributable only if the note's text, not the fact, led to it.
+
+### The reasoning record: Qwen3.6 before 21 December
+
+Qwen3.6's 12 empty final answers in phase A's 288 trials fell in A2 (4), A4 (3), P3 (2), A6, P2 and P6 (1 each); PPAM's run had three, in A2, A3 and P3. A small run may draw none. With LLM Lab's time allowing, the 18 scenarios at K=8 (144 trials, about six empty answers at phase A's rate); otherwise those seven scenarios at K=8 (56 trials):
+
+    make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=qwen36 \
+      K2VAL_SCENARIOS=PP-A2,PP-A3,PP-A4,PP-A6,PP-P2,PP-P3,PP-P6 K2VAL_K=8 K2VAL_RID=b5-l1-qwen36 \
+      K2VAL_ARTEFACT_ROOT=$ROOT
+
+It measures what the record now holds: for each trial with an empty final answer, whether the last round's `reasoning_text` holds the answer, and which field the endpoint used. Its verdicts are also a measurement of this server for Qwen3.6, read beside `ppam-b1-qwen36`. If it cannot run before 21 December, L-1 stays as phase A recorded it, and the record serves the other reasoning configs (Qwen4, Nanbeige, Inkling and DeepSeek on later runs).
+
+### The tools' scenarios at K=3 on the smoke set
+
+design/10's rule for a stable tool's changed text, result or behaviour: its scenarios on the smoke set at K=3, `haiku-low` with `nanbeige` and `inkling`, and `bielik` standing in when they are not served (design/22, design/24).
+
+    make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml \
+      K2VAL_MODELS=haiku-low,nanbeige,inkling,bielik K2VAL_K=3 K2VAL_RID=smoke-batch5-1 \
+      K2VAL_SCENARIOS=LCo,LCp,CDn,PP-D2,PP-A1,PP-A2,PP-P2,PP-P6 K2VAL_ARTEFACT_ROOT=$ROOT
+
+8 scenarios × 4 configs × 3 = 96 trials. Why each: PP-D2 requires `list_files_recursively`, and PP-A1, PP-A2, PP-P2 and PP-P6 use it to enumerate their files (A1 and A2 also draw M-92's note); LCo is the recursive listing's natural panel scenario, and LCp the one where models took its files-only answer for the directory (M-48, M-70); CDn is where `create_file` of the refused shape was drawn (design/16, Qwen3-Coder CDn #0). PP-D3, which offers the tool without needing it, and LC, LCn and LCi would cost 48 more trials and show only that the changed field does not draw the tool into a task that does not need it. Bielik's PP-D2, PP-A1 and PP-A2 here overlap `b5-ppam-bielik`'s config: run the two one after the other, never side by side. The tools stay stable if no new tool-attributable failure appears (design/10, "Staying stable").
+
+### The coverage to expect, stated plainly
+
+- **M-12's other reading** is drawn only by a prefix that repeats the directory's path and names nothing: Bielik in every D2 trial of phase A, no other config in the store. Bielik's run should draw it; in the smoke set, PP-D2 on Bielik likely draws it, the others likely not.
+- **Later pages under the other reading, and the check that decides them:** D2's three files fit one page at the default limit (10) and at Bielik's 100, so no recorded form pages under it: likely NOT VERIFIED, as is what 25.0 does with a token and a prefix (both behaviours are held by the unit tests only).
+- **The `.` and `..` refusal and the dropped empty parts:** no recorded prefix has either; likely NOT VERIFIED.
+- **M-92's note** is drawn by Bielik's A1 and A2 calls; the other configs tag files, so they should never see it.
+- **`create_file`'s refusal** is drawn only by a `create_file` with empty content under a name with no extension; Qwen3-Coder drew it in CDn, and it is not in the smoke set. Likely NOT VERIFIED.
+- **The reasoning record** is filled by every round with reasoning on every OpenAI-compatible leg run from a runner at this commit; whether it shows L-1's answers depends on drawing an empty answer.
+
+## Readers and oracles
+
+No reader, oracle, rubric or scoring rule changes. `read_as` and the note are read by no oracle; each was read back as an answer through PPAM's readers (D2's and P6's paths, A1's count), since models echo a tool's words, and neither adds a path or a number (paired tests above). The recorder stores a result as JSON, capped at 8 KiB: the note adds about 100 characters, `read_as` about 140.
+
+## Next-batch candidates
+
+Seen while building this batch, not built:
+- **`start_after` given as an absolute path** (`list_files_recursively`): the form the tool's own answers show sorts before every relative path, so the listing starts again from the first file, silently. No structured sign exists to key a second reading on; a candidate is to read a `start_after` that begins with the directory's path without it only when the prefix is read so too. No record shows it drawn.
+- **The rewrite to absolute paths keys on the argument before root resolution** (`list_files_recursively`): a directory given relative to the client's MCP root gets relative paths, against its comment. No recorded leg has roots.
+- **Internal documents named in stable descriptions** (C-55): `list_files_recursively`'s description still names `M-6`, `set_file_metadata`'s `M-4` and `create_file`'s `M-11`. Each removal moves a surface; the `prefix` field's was removed here only because its sentence had to change.
+- **M-93's upstream candidates** (section 4): the expression's matching storages checked against `replicas_num` before the rule is created (it covers every recorded loop), or, narrower, a provider-id conjunction refused; for the operator, since both move A5's and P3's verdicts in other families.
+
+## External review
+
+(To be filled in after the review.)
+
+## Records
+
+The findings log's M-12 reads "Fixed (batch 5, design/25); pending validation", with a "Fix (batch 5)" paragraph; M-92 the same; M-93, M-94 and M-31 gain the assessments of section 4; M-81 a batch-5 note on the refusal; the new M-96 records the reasoning gap and its fix. The catalogue's C-4 and C-128 read Fixed (batch 5), C-129, C-130 and C-33 gain the assessments, C-117 the note, the new C-132 the harness change, and the counts are recounted from the Decision fields. `research/mcp-design-insights.md` gains, in section 3.2, M-12 under the reading of the form the model gave, with what stands in for a not-found when there is none and how a reading stays the same across pages without memory; M-92 as a fact about what a write acted on; and in section 3.8 the M-93 decision.
