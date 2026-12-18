@@ -285,13 +285,16 @@ def test_the_example_inkling_config_sends_temperature_only() -> None:
 
 def test_no_earlier_config_states_a_served_context() -> None:
     """Unset, a `length` finish is never read as the context's limit: the earlier configs keep
-    the reading they had, and so do the LLM Lab trio's, whose context LLM Lab's listing does not
-    give (max_model_len null, 2026-12-17)."""
+    the reading they had, and so do two of the LLM Lab trio, whose context LLM Lab's listing does
+    not give (max_model_len null, 2026-12-17). Bielik's was stated since by the server's own
+    refusal ("maximum context length is 32768 tokens", phase A; design/21)."""
     models = load_config(EXAMPLE).models
     stated = {name for name, m in models.items() if m.served_context is not None}
-    # the small-model probes, and the two of the HPC four whose context the framework stated
-    assert stated == {"qwen4", "nanbeige", "inkling", "granite", "ministral"}
-    assert all(models[name].served_context is None for name in ("bielik", "llama33", "deepseek41"))
+    # the small-model probes, the two of the HPC four whose context the framework stated, and
+    # Bielik (the coordinator's decision, 2026-12-18)
+    assert stated == {"qwen4", "nanbeige", "inkling", "granite", "ministral", "bielik"}
+    assert models["bielik"].served_context == 32768
+    assert all(models[name].served_context is None for name in ("llama33", "deepseek41"))
     assert all(models[name].served_context is None for name in ("gemma-e4b", "phi4mini"))
 
 
@@ -455,15 +458,18 @@ TRIO = {
 @pytest.mark.parametrize(("name", "expected"), sorted(TRIO.items()))
 def test_the_example_trio_configs_carry_each_models_sampling_on_llm_lab(name, expected) -> None:
     """Same base URL and key file as the other LLM Lab configs; each with its own space, the
-    panel's 16000 `max_tokens`, no stated served context (LLM Lab's listing gives no
-    max_model_len for them) and nothing in extra_body."""
+    panel's 16000 `max_tokens`, no stated served context but Bielik's (LLM Lab's listing gives
+    no max_model_len for them; Bielik's server stated its own in phase A) and nothing in
+    extra_body."""
     models = load_config(EXAMPLE).models
     api_id, space, temperature, top_p = expected
     conf, glm = models[name], models["glm"]
     assert (conf.backend, conf.api_id, conf.space) == ("openai_compat", api_id, space)
     assert (conf.base_url, conf.key_file) == (LLM_LAB, glm.key_file)
     assert (conf.temperature, conf.top_p, conf.extra_body) == (temperature, top_p, {})
-    assert (conf.max_tokens, conf.served_context) == (16000, None)
+    # Bielik's context, stated by the server's own refusal in phase A (design/21)
+    context = 32768 if name == "bielik" else None
+    assert (conf.max_tokens, conf.served_context) == (16000, context)
     assert not (conf.control or conf.is_anthropic or conf.is_claude_sdk or conf.is_cli)
     assert not conf.thinking
 

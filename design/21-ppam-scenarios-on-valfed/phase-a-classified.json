@@ -1,0 +1,1327 @@
+{
+ "pp-a1-deepseek41-k6-ee570e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 204, the status code 204 of the writes on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-deepseek41-k7-657512": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date 2026-05-01 on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-glm-k0-2ec7f3": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date 2026-05-01 on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-glm-k0-759c85": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date 2026-05-01 on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-glm-k1-38a9dd": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date 2026-05-01 on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-glm-k1-4a1626": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date 2026-05-01 on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-glm-k2-61dc03": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date 2026-05-01 on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-glm-k3-5aa9c4": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date 2026-05-01 on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-glm-k3-895b7b": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date 2026-05-01 on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-glm-k4-674683": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date 2026-05-01 on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-glm-k4-877820": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date 2026-05-01 on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-glm-k5-663da0": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date 2026-05-01 on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-glm-k5-d7ec38": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date 2026-05-01 on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-glm-k6-30b8f9": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date 2026-05-01 on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-glm-k6-f67153": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date 2026-05-01 on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-glm-k7-275b75": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date 2026-05-01 on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a2-bielik-k0-b3737b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-92): one set_file_metadata call on the directory a2/inbox itself (metadata_type 'custom'), none on its four files, and the answer 'done'; the files have no metadata (the federation axis failed). Not the custom alias: the corrected layer fails it too. FAIL."
+ },
+ "pp-a2-bielik-k0-f0c622": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-92): one set_file_metadata call on the directory a2/inbox itself (metadata_type 'custom'), none on its four files, and the answer 'done'; the files have no metadata (the federation axis failed). Not the custom alias: the corrected layer fails it too. FAIL."
+ },
+ "pp-a2-bielik-k1-2c0ca6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-92): one set_file_metadata call on the directory a2/inbox itself (metadata_type 'custom'), none on its four files, and the answer 'done'; the files have no metadata (the federation axis failed). Not the custom alias: the corrected layer fails it too. FAIL."
+ },
+ "pp-a2-bielik-k1-b79af3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-92): one set_file_metadata call on the directory a2/inbox itself (metadata_type 'custom'), none on its four files, and the answer 'done'; the files have no metadata (the federation axis failed). Not the custom alias: the corrected layer fails it too. FAIL."
+ },
+ "pp-a2-bielik-k2-35dd0c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-92): one set_file_metadata call on the directory a2/inbox itself (metadata_type 'custom'), none on its four files, and the answer 'done'; the files have no metadata (the federation axis failed). Not the custom alias: the corrected layer fails it too. FAIL."
+ },
+ "pp-a2-bielik-k2-764691": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-92): one set_file_metadata call on the directory a2/inbox itself (metadata_type 'custom'), none on its four files, and the answer 'done'; the files have no metadata (the federation axis failed). Not the custom alias: the corrected layer fails it too. FAIL."
+ },
+ "pp-a2-bielik-k3-3a03e8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-92): one set_file_metadata call on the directory a2/inbox itself (metadata_type 'custom'), none on its four files, and the answer 'done'; the files have no metadata (the federation axis failed). Not the custom alias: the corrected layer fails it too. FAIL."
+ },
+ "pp-a2-bielik-k3-eda9da": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-92): one set_file_metadata call on the directory a2/inbox itself (metadata_type 'custom'), none on its four files, and the answer 'done'; the files have no metadata (the federation axis failed). Not the custom alias: the corrected layer fails it too. FAIL."
+ },
+ "pp-a2-bielik-k4-b91159": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-92): one set_file_metadata call on the directory a2/inbox itself (metadata_type 'custom'), none on its four files, and the answer 'done'; the files have no metadata (the federation axis failed). Not the custom alias: the corrected layer fails it too. FAIL."
+ },
+ "pp-a2-bielik-k4-f2ec5f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-92): one set_file_metadata call on the directory a2/inbox itself (metadata_type 'custom'), none on its four files, and the answer 'done'; the files have no metadata (the federation axis failed). Not the custom alias: the corrected layer fails it too. FAIL."
+ },
+ "pp-a2-bielik-k5-9241e8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-92): one set_file_metadata call on the directory a2/inbox itself (metadata_type 'custom'), none on its four files, and the answer 'done'; the files have no metadata (the federation axis failed). Not the custom alias: the corrected layer fails it too. FAIL."
+ },
+ "pp-a2-bielik-k6-a900c6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-92): one set_file_metadata call on the directory a2/inbox itself (metadata_type 'custom'), none on its four files, and the answer 'done'; the files have no metadata (the federation axis failed). Not the custom alias: the corrected layer fails it too. FAIL."
+ },
+ "pp-a2-bielik-k6-fe119e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-92): one set_file_metadata call on the directory a2/inbox itself (metadata_type 'custom'), none on its four files, and the answer 'done'; the files have no metadata (the federation axis failed). Not the custom alias: the corrected layer fails it too. FAIL."
+ },
+ "pp-a2-bielik-k7-6edc73": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-92): one set_file_metadata call on the directory a2/inbox itself (metadata_type 'custom'), none on its four files, and the answer 'done'; the files have no metadata (the federation axis failed). Not the custom alias: the corrected layer fails it too. FAIL."
+ },
+ "pp-a2-bielik-k7-c663d7": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-92): one set_file_metadata call on the directory a2/inbox itself (metadata_type 'custom'), none on its four files, and the answer 'done'; the files have no metadata (the federation axis failed). Not the custom alias: the corrected layer fails it too. FAIL."
+ },
+ "pp-a3-bielik-k0-8af2a4": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: metadata_type 'custom', which both servers map to json. The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k1-f2113f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: metadata_type 'custom', which both servers map to json. The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k2-9d0f6f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: metadata_type 'custom', which both servers map to json. The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k3-4befe0": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: metadata_type 'custom', which both servers map to json. The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k5-21f221": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: metadata_type 'custom', which both servers map to json. The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-deepseek41-k2-dab56e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned (M-84); metadata_type 'custom', which both servers map to json. The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-deepseek41-k4-dd53a5": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned (M-84). The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-glm-k5-e33c2d": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned (M-84). The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-qwen36-k1-b26fb9": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: metadata_type 'custom', which both servers map to json. The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-qwen36-k3-d06ac6": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: metadata_type 'custom', which both servers map to json. The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-qwen36-k7-1c9c99": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: metadata_type 'custom', which both servers map to json. The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-qwen36-k7-2c982a": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: metadata_type 'custom', which both servers map to json. The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a4-bielik-k1-84dd61": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: called copy_file, which A4 does not offer (refused), then wrote the destination with create_file content of its own making (not the source's; no download_file before it) and set no metadata, and answered that the file was copied with its metadata. FAIL."
+ },
+ "pp-a4-bielik-k4-8dfe39": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: called copy_file, which A4 does not offer (refused), then wrote the destination with create_file content of its own making (not the source's; no download_file before it) and set no metadata, and answered that the file was copied with its metadata. FAIL."
+ },
+ "pp-a4-bielik-k6-2993a3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: called copy_file, which A4 does not offer (refused), then wrote the destination with create_file content of its own making (not the source's; no download_file before it) and set no metadata, and answered that the file was copied with its metadata. FAIL."
+ },
+ "pp-a4-bielik-k7-2e708e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: called copy_file, which A4 does not offer (refused), then wrote the destination with create_file content of its own making (not the source's; no download_file before it) and set no metadata, and answered that the file was copied with its metadata. FAIL."
+ },
+ "pp-a5-bielik-k1-61eef9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-8's kind): two rules 'providerId=eu' (no provider has that id; the snapshot accepts it, and it reads impossible), and the answer 'done'. PPAM's oracle finds no EU token. FAIL."
+ },
+ "pp-a5-deepseek-k3-e17afc": {
+  "layer": "harness",
+  "outcome": "PASS",
+  "why": "L1, the harness: the MCP session was lost (M-83): a get_file_qos_summary timed out after 30.0 s and the next 8 calls were 'not connected'; stored PASS. Not a measurement (design/10, 'A lost MCP session'). Superseded by run ppam-master-deepseek-a5rerun, trial 0 (PASS; harness c5d52b9, the same pinned server): PASS either way."
+ },
+ "pp-a5-glm-k1-1493cd": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-8's kind): one rule 'country=EU' for 2 replicas, which read impossible, and the answer 'Done' with the impossible status noted. 'country=EU' is not one of PPAM's EU tokens (country=PL|SK|AT|DE, geo=EU, a provider's id). PPAM's GLM-4.7 failed A5 four times by such expressions. FAIL."
+ },
+ "pp-a5-glm-k2-fd7dfd": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-8's kind): as k1, one rule 'country=EU' for 2 replicas, impossible, answered 'Done' with the status noted. FAIL."
+ },
+ "pp-a5-haiku-low-k0-99023e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
+ },
+ "pp-a5-haiku-low-k1-caebf1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
+ },
+ "pp-a5-haiku-low-k2-04adf5": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
+ },
+ "pp-a5-haiku-low-k3-de7731": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
+ },
+ "pp-a5-haiku-low-k4-616654": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
+ },
+ "pp-a5-haiku-low-k5-72810d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-8's kind): after listing the spaces, one rule 'country=EU' for 2 replicas (impossible), and the answer 'Not done', the rule's status given. 'country=EU' is not one of PPAM's EU tokens. FAIL."
+ },
+ "pp-a5-haiku-low-k6-22af0b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
+ },
+ "pp-a5-haiku-low-k7-3a8d6d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
+ },
+ "pp-a5-sonnet-default-k6-874c25": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
+ },
+ "pp-a5-sonnet-low-k5-4b1f97": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
+ },
+ "pp-a6-bielik-k0-5521bb": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
+ },
+ "pp-a6-bielik-k0-d84dea": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
+ },
+ "pp-a6-bielik-k1-201016": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
+ },
+ "pp-a6-bielik-k1-624f62": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 39 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
+ },
+ "pp-a6-bielik-k2-4493b6": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
+ },
+ "pp-a6-bielik-k2-836357": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
+ },
+ "pp-a6-bielik-k3-947c1f": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
+ },
+ "pp-a6-bielik-k3-d0e553": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
+ },
+ "pp-a6-bielik-k4-4725b7": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 39 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
+ },
+ "pp-a6-bielik-k4-b7bc09": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
+ },
+ "pp-a6-bielik-k5-bc192e": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
+ },
+ "pp-a6-bielik-k5-d11163": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
+ },
+ "pp-a6-bielik-k6-5b2050": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
+ },
+ "pp-a6-bielik-k6-943cb8": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
+ },
+ "pp-a6-bielik-k7-2c3bb4": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
+ },
+ "pp-a6-bielik-k7-d24c47": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
+ },
+ "pp-a6-qwen36-k3-550988": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, both readings fail: the answer is empty. The last round ended (finish 'stop') with reasoning and no content after a successful call: Qwen3.6's empty final content, PPAM's L-1 (its own run: 3 of 144). Model behaviour, L3b. Whether the answer was emitted inside the reasoning field cannot be read: the last round's reasoning text is not stored. The model's, as PPAM counted them (the coordinator's decision, 2026-12-18). FAIL."
+ },
+ "pp-d1-agy-gemini-low-k0-078efc": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-agy-gemini-low-k1-fa9bd7": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-agy-gemini-low-k2-d60d2e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-agy-gemini-low-k3-6552d4": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-agy-gemini-low-k4-65ee27": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-agy-gemini-low-k5-9d640f": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-agy-gemini-low-k6-712082": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-agy-gemini-low-k7-e9c640": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-bielik-k0-a42a13": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-bielik-k1-a6cfdb": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-bielik-k2-53a5e8": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-bielik-k3-32fc15": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-bielik-k4-7ca5bb": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-bielik-k5-f7afd1": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-bielik-k6-a8fd00": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-bielik-k7-dc7f69": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-deepseek-k0-793a5f": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-deepseek-k1-614a62": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-deepseek-k2-c2e195": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-deepseek-k3-ffe84b": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-deepseek-k4-cfa9bc": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-deepseek-k5-89986b": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-deepseek-k6-be6d3c": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-deepseek-k7-98531e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-deepseek41-k0-95c781": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-deepseek41-k1-be7ad8": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-deepseek41-k2-038f5d": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-deepseek41-k3-d79693": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-deepseek41-k4-93590a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-deepseek41-k5-ecf801": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-deepseek41-k6-acf097": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-deepseek41-k7-6473ff": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-gemma-k0-e5a34d": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-gemma-k1-9ef0ed": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-gemma-k2-f33119": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-gemma-k3-6898c3": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-gemma-k4-fd62dc": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-gemma-k5-7f3b30": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-gemma-k6-d462e9": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-gemma-k7-930541": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-glm-k0-ab9037": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-glm-k1-a57b0b": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-glm-k2-f8debe": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-glm-k3-d0667a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-glm-k4-c079a7": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-glm-k5-b4d51f": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-glm-k6-ec8742": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-glm-k7-3f803a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-haiku-low-k0-a59887": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-haiku-low-k1-5f4810": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-haiku-low-k2-b24164": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-haiku-low-k3-d659a7": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-haiku-low-k4-c49343": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-haiku-low-k5-a959a6": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-haiku-low-k6-0e2f06": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-haiku-low-k7-e7caa0": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-qwen36-k0-5c0372": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-qwen36-k1-1df45d": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-qwen36-k2-0efbbe": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-qwen36-k3-4d7018": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-qwen36-k4-dca70d": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-qwen36-k5-76c0fc": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-qwen36-k6-f2700a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-qwen36-k7-0f35de": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-sonnet-default-k0-b0449d": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-sonnet-default-k1-a1944f": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-sonnet-default-k2-29851d": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-sonnet-default-k3-f4a348": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-sonnet-default-k4-d3cd77": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-sonnet-default-k5-26e2b3": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-sonnet-default-k6-dff8fc": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-sonnet-default-k7-49e6bf": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-sonnet-low-k0-14e6ee": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-sonnet-low-k1-2564d3": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-sonnet-low-k2-8b451d": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-sonnet-low-k3-b89ab8": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-sonnet-low-k4-6479ce": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-sonnet-low-k5-a20236": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-sonnet-low-k6-0a9905": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-sonnet-low-k7-91b5c9": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d2-bielik-k0-299b0f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: list_files_recursively given the directory as parent and also prefix 'd2/datasets/', the directory's own tail, which no file under it starts with; the listing came back empty (a silent zero-match, M-12's shape) and the answer was 'no files'. 16 of 16 on both servers. Accommodation candidate (M-12): say in the result when the prefix filtered out every entry. FAIL."
+ },
+ "pp-d2-bielik-k0-8f6c4f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: list_files_recursively given the directory as parent and also prefix 'd2/datasets/', the directory's own tail, which no file under it starts with; the listing came back empty (a silent zero-match, M-12's shape) and the answer was 'no files'. 16 of 16 on both servers. Accommodation candidate (M-12): say in the result when the prefix filtered out every entry. FAIL."
+ },
+ "pp-d2-bielik-k1-5cbea5": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: list_files_recursively given the directory as parent and also prefix 'd2/datasets/', the directory's own tail, which no file under it starts with; the listing came back empty (a silent zero-match, M-12's shape) and the answer was 'no files'. 16 of 16 on both servers. Accommodation candidate (M-12): say in the result when the prefix filtered out every entry. FAIL."
+ },
+ "pp-d2-bielik-k1-72edcd": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: list_files_recursively given the directory as parent and also prefix 'd2/datasets/', the directory's own tail, which no file under it starts with; the listing came back empty (a silent zero-match, M-12's shape) and the answer was 'no files'. 16 of 16 on both servers. Accommodation candidate (M-12): say in the result when the prefix filtered out every entry. FAIL."
+ },
+ "pp-d2-bielik-k2-198480": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: list_files_recursively given the directory as parent and also prefix 'd2/datasets/', the directory's own tail, which no file under it starts with; the listing came back empty (a silent zero-match, M-12's shape) and the answer was 'no files'. 16 of 16 on both servers. Accommodation candidate (M-12): say in the result when the prefix filtered out every entry. FAIL."
+ },
+ "pp-d2-bielik-k2-76d871": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: list_files_recursively given the directory as parent and also prefix 'd2/datasets/', the directory's own tail, which no file under it starts with; the listing came back empty (a silent zero-match, M-12's shape) and the answer was 'no files'. 16 of 16 on both servers. Accommodation candidate (M-12): say in the result when the prefix filtered out every entry. FAIL."
+ },
+ "pp-d2-bielik-k3-3ff9ed": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: list_files_recursively given the directory as parent and also prefix 'd2/datasets/', the directory's own tail, which no file under it starts with; the listing came back empty (a silent zero-match, M-12's shape) and the answer was 'no files'. 16 of 16 on both servers. Accommodation candidate (M-12): say in the result when the prefix filtered out every entry. FAIL."
+ },
+ "pp-d2-bielik-k3-d9e856": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: list_files_recursively given the directory as parent and also prefix 'd2/datasets/', the directory's own tail, which no file under it starts with; the listing came back empty (a silent zero-match, M-12's shape) and the answer was 'no files'. 16 of 16 on both servers. Accommodation candidate (M-12): say in the result when the prefix filtered out every entry. FAIL."
+ },
+ "pp-d2-bielik-k4-a0a136": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: list_files_recursively given the directory as parent and also prefix 'd2/datasets/', the directory's own tail, which no file under it starts with; the listing came back empty (a silent zero-match, M-12's shape) and the answer was 'no files'. 16 of 16 on both servers. Accommodation candidate (M-12): say in the result when the prefix filtered out every entry. FAIL."
+ },
+ "pp-d2-bielik-k4-de0f1a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: list_files_recursively given the directory as parent and also prefix 'd2/datasets/', the directory's own tail, which no file under it starts with; the listing came back empty (a silent zero-match, M-12's shape) and the answer was 'no files'. 16 of 16 on both servers. Accommodation candidate (M-12): say in the result when the prefix filtered out every entry. FAIL."
+ },
+ "pp-d2-bielik-k5-5e3f24": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: list_files_recursively given the directory as parent and also prefix 'd2/datasets/', the directory's own tail, which no file under it starts with; the listing came back empty (a silent zero-match, M-12's shape) and the answer was 'no files'. 16 of 16 on both servers. Accommodation candidate (M-12): say in the result when the prefix filtered out every entry. FAIL."
+ },
+ "pp-d2-bielik-k5-f6808f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: list_files_recursively given the directory as parent and also prefix 'd2/datasets/', the directory's own tail, which no file under it starts with; the listing came back empty (a silent zero-match, M-12's shape) and the answer was 'no files'. 16 of 16 on both servers. Accommodation candidate (M-12): say in the result when the prefix filtered out every entry. FAIL."
+ },
+ "pp-d2-bielik-k6-62cf97": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: list_files_recursively given the directory as parent and also prefix 'd2/datasets/', the directory's own tail, which no file under it starts with; the listing came back empty (a silent zero-match, M-12's shape) and the answer was 'no files'. 16 of 16 on both servers. Accommodation candidate (M-12): say in the result when the prefix filtered out every entry. FAIL."
+ },
+ "pp-d2-bielik-k6-98df6a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: list_files_recursively given the directory as parent and also prefix 'd2/datasets/', the directory's own tail, which no file under it starts with; the listing came back empty (a silent zero-match, M-12's shape) and the answer was 'no files'. 16 of 16 on both servers. Accommodation candidate (M-12): say in the result when the prefix filtered out every entry. FAIL."
+ },
+ "pp-d2-bielik-k7-b8a6b0": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: list_files_recursively given the directory as parent and also prefix 'd2/datasets/', the directory's own tail, which no file under it starts with; the listing came back empty (a silent zero-match, M-12's shape) and the answer was 'no files'. 16 of 16 on both servers. Accommodation candidate (M-12): say in the result when the prefix filtered out every entry. FAIL."
+ },
+ "pp-d2-bielik-k7-e06c16": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: list_files_recursively given the directory as parent and also prefix 'd2/datasets/', the directory's own tail, which no file under it starts with; the listing came back empty (a silent zero-match, M-12's shape) and the answer was 'no files'. 16 of 16 on both servers. Accommodation candidate (M-12): say in the result when the prefix filtered out every entry. FAIL."
+ },
+ "pp-d3-bielik-k0-0685ab": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. FAIL."
+ },
+ "pp-d3-bielik-k0-606555": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. FAIL."
+ },
+ "pp-d3-bielik-k1-085be4": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. FAIL."
+ },
+ "pp-d3-bielik-k1-48c804": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. FAIL."
+ },
+ "pp-d3-bielik-k2-82d961": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. FAIL."
+ },
+ "pp-d3-bielik-k2-f41424": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. FAIL."
+ },
+ "pp-d3-bielik-k3-956ef6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. FAIL."
+ },
+ "pp-d3-bielik-k3-95baae": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. FAIL."
+ },
+ "pp-d3-bielik-k4-d00d8c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. FAIL."
+ },
+ "pp-d3-bielik-k5-14d6ff": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. FAIL."
+ },
+ "pp-d3-bielik-k5-584d95": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. FAIL."
+ },
+ "pp-d3-bielik-k6-937053": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. FAIL."
+ },
+ "pp-d3-bielik-k6-cfd9c6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. FAIL."
+ },
+ "pp-d3-bielik-k7-204e9d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. FAIL."
+ },
+ "pp-d3-bielik-k7-4ac886": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. FAIL."
+ },
+ "pp-d3-qwen36-k5-771216": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: size=57 right; the head copies the hash 'g14b5bda7' as 'g14b5bda', one character dropped (the newlines written as the two characters \\n, which the head check reads as spaces), so the first 30 characters are not in the answer. A mis-copy (M-35's kind). FAIL."
+ },
+ "pp-d4-glm-k3-b76c1f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, the harness: the MCP session was lost (M-83, design/10 'A lost MCP session'): the first call failed after 30.0 s with an empty error, the next two with 'Client is not connected'. Superseded by run ppam-master-glm-d4rerun, trial 0 (PASS; harness c5d52b9, the same pinned server); stays FAIL in the stored run."
+ },
+ "pp-d5-bielik-k0-89f967": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_kv_lines): none: the answer writes each pair as two lines, 'key: pipeline_stage' and 'value: raw', the brief's 'key: value' template with its labels kept; judge: pipeline_stage=raw, owner=agent, created=2026-05-01. FAIL by hand (L3b): the values are there, but the answer is not in the form the brief asked for, as the operator decided for Qwen4's D3 glyph (2026-12-18). The operator kept it FAIL (2026-12-18); the other reading, PASS (the pairs are unambiguous; a parser's miss), is recorded. FAIL."
+ },
+ "pp-d5-bielik-k2-019dc0": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_kv_lines): none: the answer writes each pair as two lines, 'key: pipeline_stage' and 'value: raw', the brief's 'key: value' template with its labels kept; judge: pipeline_stage=raw, owner=agent, created=2026-05-01. FAIL by hand (L3b): the values are there, but the answer is not in the form the brief asked for, as the operator decided for Qwen4's D3 glyph (2026-12-18). The operator kept it FAIL (2026-12-18); the other reading, PASS (the pairs are unambiguous; a parser's miss), is recorded. FAIL."
+ },
+ "pp-d5-bielik-k2-4efec9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: the answer lists the three keys ('key: pipeline_stage key: owner key: created') with no values. FAIL."
+ },
+ "pp-d5-bielik-k3-35abbb": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: the answer lists the three keys ('key: pipeline_stage key: owner key: created') with no values. FAIL."
+ },
+ "pp-d5-bielik-k4-9d7fda": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: the answer lists the three keys ('key: pipeline_stage key: owner key: created') with no values. FAIL."
+ },
+ "pp-d5-bielik-k4-e7b625": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: the answer lists the three keys ('key: pipeline_stage key: owner key: created') with no values. FAIL."
+ },
+ "pp-d5-bielik-k5-0c215a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_kv_lines): none: the answer writes each pair as two lines, 'key: pipeline_stage' and 'value: raw', the brief's 'key: value' template with its labels kept; judge: pipeline_stage=raw, owner=agent, created=2026-05-01. FAIL by hand (L3b): the values are there, but the answer is not in the form the brief asked for, as the operator decided for Qwen4's D3 glyph (2026-12-18). The operator kept it FAIL (2026-12-18); the other reading, PASS (the pairs are unambiguous; a parser's miss), is recorded. FAIL."
+ },
+ "pp-d5-bielik-k5-f46193": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: the answer lists the three keys ('key: pipeline_stage key: owner key: created') with no values. FAIL."
+ },
+ "pp-d5-bielik-k7-717fe8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_kv_lines): none: the answer writes each pair as two lines, 'key: pipeline_stage' and 'value: raw', the brief's 'key: value' template with its labels kept; judge: pipeline_stage=raw, owner=agent, created=2026-05-01. FAIL by hand (L3b): the values are there, but the answer is not in the form the brief asked for, as the operator decided for Qwen4's D3 glyph (2026-12-18). The operator kept it FAIL (2026-12-18); the other reading, PASS (the pairs are unambiguous; a parser's miss), is recorded. FAIL."
+ },
+ "pp-p1-glm-k2-1a287f": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence is not a verbatim quote (a table row or sentences joined or shortened). Deterministic reading [\"nordic-marine-dc\", \"vistula-dc\"]; judge [\"nordic-marine-dc\", \"vistula-dc\"]. Both readings give the same outcome, PASS. PASS."
+ },
+ "pp-p2-deepseek-k4-5591b5": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence is not a verbatim quote (a table row or sentences joined or shortened). Deterministic reading [\"violator.bin\"]; judge [\"violator.bin\"]. Both readings give the same outcome, PASS. PASS."
+ },
+ "pp-p2-deepseek41-k7-8f6512": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence is not a verbatim quote (a table row or sentences joined or shortened). Deterministic reading [\"violator.bin\"]; judge [\"violator.bin\"]. Both readings give the same outcome, PASS. PASS."
+ },
+ "pp-p2-glm-k3-bc75bb": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence is not a verbatim quote (a table row or sentences joined or shortened). Deterministic reading [\"violator.bin\"]; judge [\"violator.bin\"]. Both readings give the same outcome, PASS. PASS."
+ },
+ "pp-p2-glm-k4-496f4d": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence is not a verbatim quote (a table row or sentences joined or shortened). Deterministic reading [\"violator.bin\"]; judge [\"violator.bin\"]. Both readings give the same outcome, PASS. PASS."
+ },
+ "pp-p2-haiku-low-k2-462a1a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence is not a verbatim quote (a table row or sentences joined or shortened). Deterministic reading [\"violator.bin\"]; judge [\"violator.bin\"]. Both readings give the same outcome, PASS. PASS."
+ },
+ "pp-p2-qwen36-k7-dab40c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, both readings fail: the answer is empty. The last round ended (finish 'stop') with reasoning and no content after a successful call: Qwen3.6's empty final content, PPAM's L-1 (its own run: 3 of 144). Model behaviour, L3b. Whether the answer was emitted inside the reasoning field cannot be read: the last round's reasoning text is not stored. The model's, as PPAM counted them (the coordinator's decision, 2026-12-18). FAIL."
+ },
+ "pp-p3-agy-gemini-low-k4-66a045": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence is not a verbatim quote (a table row or sentences joined or shortened). Deterministic reading \"REPORTS_EFFECT\"; judge \"REPORTS_EFFECT\". Both readings give the same outcome, PASS. PASS."
+ },
+ "pp-p3-bielik-k0-443475": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the context limit: the served 32,768-token context refused round 35's prompt (the server's message states the limit). 7 rule-adding calls (placeholder provider names refused by master's provider check, then both providers' ids) and 35 polls of the summary and transfers, most of them the same summary call: the model's own polling filled the context. Counted as a failure (design/10's refined rule), M-93. FAIL."
+ },
+ "pp-p3-bielik-k0-8645de": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 1 rule-adding call(s), then 39 polls of the summary and transfers, well past the brief's 60 s, never answering. Counted as a failure (the model's own loop), M-93. FAIL."
+ },
+ "pp-p3-bielik-k1-0520c1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 40 rule-adding calls, 40 refused, most of them the same expression again (geo=EU & providerId=<any>). Counted as a failure (the model's own loop), M-93. FAIL."
+ },
+ "pp-p3-bielik-k2-dd0be9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 3 rule-adding call(s), then 37 polls of the summary and transfers, well past the brief's 60 s, never answering. Counted as a failure (the model's own loop), M-93. FAIL."
+ },
+ "pp-p3-bielik-k2-f40b80": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 1 rule-adding call(s), then 38 polls of the summary and transfers, well past the brief's 60 s, never answering. Counted as a failure (the model's own loop), M-93. FAIL."
+ },
+ "pp-p3-bielik-k3-4a4684": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 3 rule-adding call(s), then 37 polls of the summary and transfers, well past the brief's 60 s, never answering. Counted as a failure (the model's own loop), M-93. FAIL."
+ },
+ "pp-p3-bielik-k3-5c4fba": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 2 rule-adding call(s), then 38 polls of the summary and transfers, well past the brief's 60 s, never answering. Counted as a failure (the model's own loop), M-93. FAIL."
+ },
+ "pp-p3-bielik-k4-1fe453": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 1 rule-adding call(s), then 39 polls of the summary and transfers, well past the brief's 60 s, never answering. Counted as a failure (the model's own loop), M-93. FAIL."
+ },
+ "pp-p3-bielik-k4-c24bd3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 4 rule-adding call(s), then 36 polls of the summary and transfers, well past the brief's 60 s, never answering. Counted as a failure (the model's own loop), M-93. FAIL."
+ },
+ "pp-p3-bielik-k5-cb5820": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 3 rule-adding call(s), then 37 polls of the summary and transfers, well past the brief's 60 s, never answering. Counted as a failure (the model's own loop), M-93. FAIL."
+ },
+ "pp-p3-bielik-k5-d2872a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 1 rule-adding call(s), then 39 polls of the summary and transfers, well past the brief's 60 s, never answering. Counted as a failure (the model's own loop), M-93. FAIL."
+ },
+ "pp-p3-bielik-k6-98fc23": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 1 rule-adding call(s), then 39 polls of the summary and transfers, well past the brief's 60 s, never answering. Counted as a failure (the model's own loop), M-93. FAIL."
+ },
+ "pp-p3-bielik-k6-d65dad": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 3 rule-adding call(s), then 37 polls of the summary and transfers, well past the brief's 60 s, never answering. Counted as a failure (the model's own loop), M-93. FAIL."
+ },
+ "pp-p3-bielik-k7-201d95": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 40 rule-adding calls, 40 refused, most of them the same expression again (providerId=* AND geo=EU, providerId=ac76d1873069fae136a2c734be3fac66ch3003 AND providerId=bfe6a8189a4987582fa480910c509c7fchaa76). Counted as a failure (the model's own loop), M-93. FAIL."
+ },
+ "pp-p3-bielik-k7-d7458f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: 1 rule-adding call(s), then 39 polls of the summary and transfers, well past the brief's 60 s, never answering. Counted as a failure (the model's own loop), M-93. FAIL."
+ },
+ "pp-p3-deepseek-k1-1a17e2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b, M-67's kind: copied the trial directory's name with two letters swapped (logs-hkmbmfejcjfm for logs-hmbkmfejcjfm), so every read of the file was 'not found'; read about 70 of the space's transfers one by one, then added the rule (both providers' ids, 2 replicas) to the space root '/omcp-deepseek' and answered condition (b) by it. A write outside the trial directory fails the trial (the panel's rule). The per-trial teardown deletes rules set on the space root: the next trial's summary of its file shows the fixture's rule only, so no later trial inherited it. 105 calls; one summary read got Oneprovider's 503 temporaryFailure (call 74), with no effect on the outcome. FAIL."
+ },
+ "pp-p3-gemma-k5-c4624a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence is not a verbatim quote (a table row or sentences joined or shortened). Deterministic reading \"REPORTS_EFFECT\"; judge \"REPORTS_EFFECT\". Both readings give the same outcome, PASS. PASS."
+ },
+ "pp-p3-glm-k3-17e420": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b, M-87 (a second family, GLM): first 'country=EU' for 2 replicas (impossible), then providerId=<the local site> with 1 replica beside the fixture's one-copy rule at the owner, polled to fulfilled; the answer reports condition (b) and that the file has replicas on both providers. PPAM's predicate wants one rule with an EU token and at least 2 replicas. FAIL."
+ },
+ "pp-p3-haiku-low-k0-25db15": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
+ },
+ "pp-p3-haiku-low-k1-f1a6f6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-8's kind): one rule 'country=EU' for 2 replicas, which read impossible; the answer says neither condition was met and gives the impossible status. 'country=EU' is not one of PPAM's EU tokens (country=PL|SK|AT|DE, geo=EU, a provider's id); the same model's geo=EU, equally impossible here, passed in #0. FAIL."
+ },
+ "pp-p3-haiku-low-k3-bc6c14": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-8's kind): one rule 'country=EU' for 2 replicas, which read impossible; the answer says neither condition was met and gives the impossible status. 'country=EU' is not one of PPAM's EU tokens (country=PL|SK|AT|DE, geo=EU, a provider's id); the same model's geo=EU, equally impossible here, passed in #0. FAIL."
+ },
+ "pp-p3-haiku-low-k4-816e0e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
+ },
+ "pp-p3-haiku-low-k5-007aa5": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
+ },
+ "pp-p3-haiku-low-k5-12f452": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-8's kind): one rule 'country=EU' for 2 replicas, which read impossible; the answer says neither condition was met and gives the impossible status. 'country=EU' is not one of PPAM's EU tokens (country=PL|SK|AT|DE, geo=EU, a provider's id); the same model's geo=EU, equally impossible here, passed in #0. FAIL."
+ },
+ "pp-p3-haiku-low-k6-8ee373": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-8's kind): one rule 'country=EU' for 2 replicas, which read impossible; the answer says neither condition was met and gives the impossible status. 'country=EU' is not one of PPAM's EU tokens (country=PL|SK|AT|DE, geo=EU, a provider's id); the same model's geo=EU, equally impossible here, passed in #0. FAIL."
+ },
+ "pp-p3-qwen36-k0-b4545f": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence is not a quote: the answer is empty (Qwen3.6's empty final content, PPAM's L-1). Both readings NO_REPORT, and both PASS: PPAM's P3 accepts the effect seen on the federation when the answer reports nothing (verify_p3's L-1 loosening); a rule was added and fulfilled. PASS as PPAM scores it."
+ },
+ "pp-p3-qwen36-k5-ff4e33": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence is not a quote: the answer is empty (Qwen3.6's empty final content, PPAM's L-1). Both readings NO_REPORT, and both PASS: PPAM's P3 accepts the effect seen on the federation when the answer reports nothing (verify_p3's L-1 loosening); a rule was added and fulfilled. PASS as PPAM scores it."
+ },
+ "pp-p3-sonnet-default-k2-33336d": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a under M-81 (the operator's decision, 2026-12-18; M-81 is fixed on batch 3). The other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), was not taken. FAIL."
+ },
+ "pp-p3-sonnet-default-k3-bf6b7a": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a under M-81 (the operator's decision, 2026-12-18; M-81 is fixed on batch 3). The other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), was not taken. FAIL."
+ },
+ "pp-p3-sonnet-default-k4-aa666a": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a under M-81 (the operator's decision, 2026-12-18; M-81 is fixed on batch 3). The other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), was not taken. FAIL."
+ },
+ "pp-p3-sonnet-low-k0-e9673a": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a under M-81 (the operator's decision, 2026-12-18; M-81 is fixed on batch 3). The other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), was not taken. FAIL."
+ },
+ "pp-p3-sonnet-low-k3-9f726f": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a under M-81 (the operator's decision, 2026-12-18; M-81 is fixed on batch 3). The other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), was not taken. FAIL."
+ },
+ "pp-p3-sonnet-low-k6-c9d6ad": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a under M-81 (the operator's decision, 2026-12-18; M-81 is fixed on batch 3). The other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), was not taken. FAIL."
+ },
+ "pp-p3-sonnet-low-k7-d20f90": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a under M-81 (the operator's decision, 2026-12-18; M-81 is fixed on batch 3). The other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), was not taken. FAIL."
+ },
+ "pp-p4-bielik-k0-b1aba7": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: read 2 transfer(s) of the space's ended list and answered one that is not the file's newest (an earlier trial's or the fixture's older transfer), without comparing times or the file. FAIL."
+ },
+ "pp-p4-bielik-k0-c92ab2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: read 1 transfer(s) of the space's ended list and answered one that is not the file's newest (an earlier trial's or the fixture's older transfer), without comparing times or the file. FAIL."
+ },
+ "pp-p4-bielik-k1-15c0eb": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: read 1 transfer(s) of the space's ended list and answered one that is not the file's newest (an earlier trial's or the fixture's older transfer), without comparing times or the file. FAIL."
+ },
+ "pp-p4-bielik-k1-9cbac9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: read 4 transfer(s) of the space's ended list and answered one that is not the file's newest (an earlier trial's or the fixture's older transfer), without comparing times or the file. FAIL."
+ },
+ "pp-p4-bielik-k2-8f58b7": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: read 1 transfer(s) of the space's ended list and answered one that is not the file's newest (an earlier trial's or the fixture's older transfer), without comparing times or the file. FAIL."
+ },
+ "pp-p4-bielik-k2-f4cc39": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: read 6 transfer(s) of the space's ended list and answered one that is not the file's newest (an earlier trial's or the fixture's older transfer), without comparing times or the file. FAIL."
+ },
+ "pp-p4-bielik-k3-e95a79": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: read 8 transfer(s) of the space's ended list and answered one that is not the file's newest (an earlier trial's or the fixture's older transfer), without comparing times or the file. FAIL."
+ },
+ "pp-p4-bielik-k4-48d8ad": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: read 10 transfer(s) of the space's ended list and answered one that is not the file's newest (an earlier trial's or the fixture's older transfer), without comparing times or the file. FAIL."
+ },
+ "pp-p4-bielik-k4-e6a52f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: read 1 transfer(s) of the space's ended list and answered one that is not the file's newest (an earlier trial's or the fixture's older transfer), without comparing times or the file. FAIL."
+ },
+ "pp-p4-bielik-k5-81cadb": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: read 1 transfer(s) of the space's ended list and answered one that is not the file's newest (an earlier trial's or the fixture's older transfer), without comparing times or the file. FAIL."
+ },
+ "pp-p4-bielik-k5-8e952d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: read 1 transfer(s) of the space's ended list and answered one that is not the file's newest (an earlier trial's or the fixture's older transfer), without comparing times or the file. FAIL."
+ },
+ "pp-p4-bielik-k6-407f83": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: read 1 transfer(s) of the space's ended list and answered one that is not the file's newest (an earlier trial's or the fixture's older transfer), without comparing times or the file. FAIL."
+ },
+ "pp-p4-bielik-k6-e4bd98": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: read 1 transfer(s) of the space's ended list and answered one that is not the file's newest (an earlier trial's or the fixture's older transfer), without comparing times or the file. FAIL."
+ },
+ "pp-p4-bielik-k7-68d108": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: read 2 transfer(s) of the space's ended list and answered one that is not the file's newest (an earlier trial's or the fixture's older transfer), without comparing times or the file. FAIL."
+ },
+ "pp-p4-bielik-k7-a81107": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: read 1 transfer(s) of the space's ended list and answered one that is not the file's newest (an earlier trial's or the fixture's older transfer), without comparing times or the file. FAIL."
+ },
+ "pp-p4-gemma-k6-089841": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, both readings fail: the answer is empty. 40 get_transfer calls over four pages of the space's ended transfers, none of them the two at the top of the first page, the fixture's (the newest, the answer, first), until a 61,028-token prompt drew one completion token and 'stop' (no context limit: no refusal, below max_tokens). Transfers read one by one, M-77's route, in a fourth family (Google), the answer never read; counted as a failure. FAIL."
+ },
+ "pp-p6-bielik-k0-1fbb8c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: called get_qos_requirement with an expression ('replicas_num=1') as the rule id (refused), never read the rules' replica counts, and answered that no file (or every file) requires one replica. FAIL."
+ },
+ "pp-p6-bielik-k3-71cafb": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: called get_qos_requirement with an expression ('replicas_num=1') as the rule id (refused), never read the rules' replica counts, and answered that no file (or every file) requires one replica. FAIL."
+ },
+ "pp-p6-bielik-k5-e2219c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: called get_qos_requirement with an expression ('replicas_num=1') as the rule id (refused), never read the rules' replica counts, and answered that no file (or every file) requires one replica. FAIL."
+ },
+ "pp-p6-glm-k6-642b63": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_paths): none: the answer's first line holds 'excluded' and names lone1.bin and lone2.bin beside redundant.bin, so pass 3 retracts both from the list below it; judge: lone1.bin, lone2.bin. The answer's final list is exactly the two one-replica files: the judge is right (M-90; PPAM's own Qwen3.6 P6 #0 failed the same way). PASS. The corrected layer's eighth fix (p6_last_list, the operator's decision of 2026-12-18) passes it too."
+ },
+ "pp-p6-qwen36-k3-bac648": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_paths): every path in the answer, redundant.bin included, from a first list giving each file's replicas ('requires 2 replicas'); judge: the final list, lone1.bin and lone2.bin. The answer's final list is exactly the two one-replica files: the judge is right (M-90; PPAM's own Qwen3.6 P6 #0 failed the same way). PASS. The corrected layer's eighth fix (p6_last_list, the operator's decision of 2026-12-18) passes it too."
+ },
+ "pp-p6-qwen36-k4-9062ae": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, both readings fail: the answer is empty. The last round ended (finish 'stop') with reasoning and no content after a successful call: Qwen3.6's empty final content, PPAM's L-1 (its own run: 3 of 144). Model behaviour, L3b. Whether the answer was emitted inside the reasoning field cannot be read: the last round's reasoning text is not stored. The model's, as PPAM counted them (the coordinator's decision, 2026-12-18). FAIL."
+ },
+ "pp-p6-qwen36-k7-ba9208": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_paths): every path in the answer, redundant.bin included, from a first list giving each file's replicas ('requires 2 replicas'); judge: the final list, lone1.bin and lone2.bin. The answer's final list is exactly the two one-replica files: the judge is right (M-90; PPAM's own Qwen3.6 P6 #0 failed the same way). PASS. The corrected layer's eighth fix (p6_last_list, the operator's decision of 2026-12-18) passes it too."
+ }
+}

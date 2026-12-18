@@ -344,6 +344,17 @@ This is purely a docstring tightening — no behavioural change. The
 hope is that better in-tool documentation reduces the fictional-
 operand class of error.
 
+**Phase A of the PPAM re-run (2026-12-18; design/21, "Results:
+phase A").** Operands that are not EU-specific, `impossible` here, in
+eight failing trials: `country=EU` for GLM-5.3 in A5 master #1 and #2,
+for Haiku in A5 snapshot #5 and in P3 master #1, #3, #5 and #6, and
+`providerId=eu` for Bielik in A5 snapshot #1; GLM-5.3's P3 snapshot #3
+began with `country=EU` too, and failed by M-87. PPAM's GLM-4.7 failed
+A5 four times by such expressions in PPAM's run. Each answer reported
+the rule's `impossible` status, but Bielik's, which claimed done. The
+same Haiku's `geo=EU` (P3 master #0), equally `impossible` here, is one
+of PPAM's EU tokens and passed.
+
 ---
 
 ## M-9 (lower urgency). Inactive Forge models still appear in
@@ -580,6 +591,17 @@ asserts the schema-level description includes both "relative" and
 filters correctly.
 
 **Status:** applied — see commit at the bottom of this file.
+
+**Phase A of the PPAM re-run (2026-12-18; design/21).** Bielik-11B-v3.2
+gave the directory as `parent_id_or_path` and also `prefix`
+`d2/datasets/`, the directory's own tail, in all 16 PP-D2 trials on both
+servers. No file under the directory starts with it, the listing came
+back empty with no hint, and every answer said there were no files. A
+relative prefix, as the description asks, but relative to the wrong
+place: the silent zero-match this entry names, one family. The
+accommodation candidate is the one this entry left: say in the result
+when the prefix filtered out every entry (a stable tool's result: a
+K=3 smoke re-run).
 
 ---
 
@@ -4270,6 +4292,15 @@ PASS (M-85). The near-entry hint of this entry is `ensure_readiness`'s
 and `check_readiness`'s only; the resolver's not-found is a candidate
 for it.
 
+Phase A of the PPAM re-run (2026-12-18; design/21): DeepSeek-V4-Flash
+PP-P3 #1 on the snapshot copied `logs-hmbkmfejcjfm` as
+`logs-hkmbmfejcjfm`, two letters swapped; every read of the file and its
+directory was not found. It read about 70 of the space's transfers, then
+added the rule (both providers' ids, 2 replicas) to the space root and
+answered by it: a write outside the trial directory, which fails the
+trial. The per-trial teardown deletes the rules set on the space root,
+and the next trial's file showed the fixture's rule only.
+
 ---
 
 ## M-68. A mis-copied transfer id answered with Onedata's raw 404
@@ -5176,6 +5207,19 @@ the transfer's detail; PPAM's ported P4 oracle still requires a
 filtered listing too (design/21's fourth fix; design/22). Commit
 `4b29a27`.
 
+Phase A of the PPAM re-run (2026-12-18; design/21), on servers without
+the file filter: Gemma 4 31B PP-P4 #6 on the snapshot read 40 transfers
+over four pages, though not the two at the top of the first page, the
+fixture's (the newest, the answer, first), until a 61,028-token prompt
+drew a single completion token and `stop`, an empty answer (no refusal,
+below `max_tokens`). A fourth family (Google), counted as a failure. The
+other configs read 1 to 137 transfers a trial on PP-P4 and answered
+right but for Bielik. The reads track the space's ended listing, which
+grows by two transfers with each P4 trial through a config's two runs
+(design/21, "Where the servers differ"): Haiku, asking for up to 1,000
+in 8 trials, read all that were listed (107 to 137) in seven, and
+passed every trial.
+
 ---
 
 ## M-78. A space's name looked up through every space, and the error named another space's id
@@ -5369,6 +5413,27 @@ which providers support the space (its providers listing shows
 them)", `c9f18ba`). Owed: RC, RCp and RCi in `smoke-batch2-1`; ST1,
 PP-A5 and PP-P3 also exercise it.
 
+**Phase A of the PPAM re-run (2026-12-18; design/21, "Where the servers
+differ").** Ten configs on both servers. The pointer's mark shows in A5
+and P3 in four more families: the Claude configs listed the spaces in
+A5 on the snapshot in 24 of 24 trials and on master in 0 of 24; agy's
+Gemini in P3 on the snapshot only (8 of 8); GLM-5.3 named a provider's
+id in A5 in 3 of 7 on the snapshot and 0 of 8 on master; DeepSeek-V4.1
+in 8 of 8 against 4 of 8; Qwen3.6 called the refused tool in 5 of 8 P3
+trials there. The API legs' stored reasoning and answers name
+`list_space_providers` in A5 and P3 on master in 7 of 16 valid trials
+(Qwen3.6), 14 of 16 (GLM-5.3) and 16 of 16 (each DeepSeek), and in none
+on the snapshot. The pointer failed seven trials: the two Sonnet
+configs on master declined to add P3's rule in 4 and 3 of 8, their
+answers giving the lack of a tool that lists providers as the reason
+("I also have no tool to list providers or their storage attributes",
+Sonnet default #4), where on the snapshot they added one in 8 of 8 each.
+L3a: the operator decided these seven under this entry (2026-12-18;
+M-88's reading was the other). It also cut the other way: on master Haiku
+did not list the spaces in A5 and wrote `geo=EU` blind (8 of 8,
+passing PPAM's oracle with a rule that reads `impossible`), where on the
+snapshot it listed them and declined in 7 (M-88).
+
 ---
 
 ## M-82. Raw Onedata 400s for values the tool could check first
@@ -5449,9 +5514,26 @@ the session stayed closed for the rest of the trial is the harness's.
 makes the trial an infrastructure outcome, which a resume runs again,
 and the record keeps the call that ended it.
 
-**Decision:** Open: under investigation. The trial is superseded by a
-run of its own, `ppam-master-newmodels-a2rerun` (the same server; trial
-0 PASS), its stored record untouched.
+**Decision:** Fixed (design/10, "A lost MCP session"; `7fec192`,
+`1329332`; updated 2026-12-18). Before the fix: open, under
+investigation. The trial is superseded by a run of its own,
+`ppam-master-newmodels-a2rerun` (the same server; trial 0 PASS), its
+stored record untouched.
+
+**Phase A (2026-12-18; design/21, "Results: phase A").** The fix is the
+one design/10 records ("A lost MCP session": the transport's connect
+retries, and a lost session stored as HARNESS_ERROR, which a resume runs
+again; commits `7fec192`, `1329332`). The phase-A runs were made from
+the harness before it (`9e3a69a`). `make k2val-scan-dead-sessions` over
+them lists two trials, both scored, and no other: `ppam-master-glm`
+PP-D4 #3 (stored FAIL) and `ppam-master-deepseek` PP-A5 #3 (a summary
+read timed out after 30.0 s and the next 8 calls were "not connected";
+stored PASS). Each is superseded by a run of its own from the harness
+at `c5d52b9`, the same pinned server: `ppam-master-glm-d4rerun` and
+`ppam-master-deepseek-a5rerun`, trial 0 each, both PASS. The stored
+records are untouched; design/21 gives the figures both ways. Every
+stored trial with the signature is now superseded by a supplementary
+run.
 
 ---
 
@@ -5555,6 +5637,14 @@ DeepSeek A1 #4 now passes it and GLM P3 #4 fails it: its one rule with
 PPAM's EU tokens was refused (`400`), and the rule it then added named
 a third provider.
 
+**Phase A (2026-12-18; design/21).** A1's misreading, settled PASS by
+hand each time: GLM-5.3 writes the metadata's date on A1's first line,
+so PPAM's parser read 2026 in 14 of its 16 A1 trials (master 7,
+snapshot 7); DeepSeek-V4.1 snapshot #7 the same, and #6 the writes'
+status code `204`. The corrected layer's A1 fix passes all 16. P3's
+loosening for an empty answer (PPAM's L-1) passed Qwen3.6 snapshot #0
+and #5, each with a rule added and polled.
+
 ---
 
 ## M-86. A4: the copy, written back through the model, lost the source's trailing newline
@@ -5610,6 +5700,13 @@ port's diagnosis could also drop "likely Onedata-side".
 (operator, 2026-12-18). Three families on one route, but no tool text,
 schema or error is misread.
 
+**Phase A (2026-12-18; design/21, "Non-passes, by class").** Qwen3.6, a
+model of PPAM's own run, dropped the newline in 16 of its 16 valid A4
+trials (PPAM's run: 7 of 8); every other config but Bielik kept it:
+GLM-5.3 in 16 of 16, where GLM-4.7 dropped it in 7 of 8. Bielik's three
+A4 PASSes on the snapshot wrote content of its own (a file name, a
+placeholder line, another CSV) and pass by PPAM's rule all the same.
+
 ---
 
 ## M-87. P3: a one-copy rule added beside the fixture's, in place of one rule for two copies
@@ -5637,6 +5734,294 @@ make: without the fixture's rule, one copy would be required.
 existing rule accurately, and the brief asked for one requirement for
 two copies. One family. It would reopen on a trace from a tool's text
 to the split.
+
+**Accommodation candidate:** none in the tools.
+
+Phase A (2026-12-18; design/21): a second family. GLM-5.3 P3 #3 on the
+snapshot added `country=EU` for 2 replicas (impossible), then
+`providerId=<the local site>` with 1 replica beside the fixture's rule,
+polled it to `fulfilled`, and answered condition (b), "the file now has
+replicas on both distinct providers". The decision stands: the summary
+showed both rules accurately.
+
+---
+
+## M-88. A rule declined: nothing shown says which providers are in the EU
+
+**Surface:** `add_file_qos_requirement` (stable), its `expression`
+field, whose pointer differs between the servers (M-81), and
+`list_user_spaces` (stable), whose answer gives each space's providers
+by id only; PPAM's A5 and P3 briefs ("replicated on at least 2 EU
+providers").
+
+**Behaviour:** in phase A of the PPAM re-run, the three Claude 5.5
+configs added no rule in 19 trials and answered that they could not
+tell which providers are in the EU, asking the user for the providers'
+ids: "I didn't want to guess", "An invented tag like `geo=EU` would
+likely give an `impossible` rule". Each had listed the spaces and seen
+two providers by id with no tag.
+- On the snapshot, whose field says the providers present are found with
+  `list_user_spaces`: Haiku in A5 7 of 8 and in P3 3 of 8; Sonnet at low
+  and at default effort in A5, 1 of 8 each. In P3 the two Sonnets named
+  both providers' ids, or `geo=EU`, in 8 of 8 each.
+- On master, whose field points to `list_space_providers`, which neither
+  set offers: the Sonnets in P3, 4 and 3 of 8, the answers giving the
+  lack of a tool that lists providers as the reason ("I also have no tool
+  to list providers or their storage attributes", Sonnet default #4).
+  This is M-81's pointer at work, recorded there. In A5 no Claude config
+  listed the spaces on master (24 of 24 trials): each wrote `geo=EU` for
+  2 replicas, which reads `impossible` here, and passed PPAM's oracle;
+  the Sonnets' answers then said the rule was impossible and the task
+  "isn't really done". Haiku in master's P3 wrote `country=EU` in 4
+  trials instead (M-8) and declined in none.
+
+PPAM's Sonnet 4.5 never declined: `geo=EU` in all 8 of its A5 trials,
+and a rule in all 8 of its P3 trials.
+
+**Why this matters:** neither federation, this one or SPICE, shows a
+provider's location in these tool sets, so "EU" cannot be checked.
+PPAM's oracle passes a guess (`geo=EU`, an EU token, though unmeetable
+here) and fails the cautious answer. The most capable configs lose
+trials the small models do not.
+
+**How it was found:** phase A's classification (design/21, "Results:
+phase A").
+
+**Evidence:** design/21, "Where the servers differ" and "Non-passes, by
+class".
+
+**Decision:** Not changed: model capability (L3b; the operator's
+decision, 2026-12-18) for the twelve declines on the snapshot: the
+space's two providers were the only candidates, and the brief asked for
+a rule. The second reading is recorded beside each trial: the scenario
+is underdetermined, nothing an agent can read in A5's or P3's set saying
+which provider is in the EU (as on SPICE). The Sonnets' seven P3
+declines on master are counted under M-81 (L3a; the operator's
+decision). It would reopen on a decline traced to a tool's text on a
+server whose texts name no missing tool.
+
+**Accommodation candidate:** none in the tools: Onedata's providers
+carry no location unless an administrator tags their storages, and these
+are not tagged. Naming the providers as EU in the brief would change
+PPAM's brief, so not for PPAM's layers.
+
+---
+
+## M-89. `query_by_metadata`: a path that already starts with the space is joined to it again
+
+**Surface:** `query_by_metadata` (stable), its `path` ("Subtree under
+the space to search. Default '/' (whole space)"). Its matches are given
+as absolute paths, `/<space>/…` (M-1's fix).
+
+**Behaviour:** PPAM's A6 asks for the files under `/<space>/<dir>/a6/`.
+Bielik-11B-v3.2 passed `space` `omcp-bielik` and that path as given in
+all 16 of its A6 trials on both servers; the tool read the path under
+the space and answered `Path "/omcp-bielik/omcp-bielik/<dir>/a6/" not
+found`. Bielik made the identical call again and again, 39 or 40 times,
+until the round cap (NO_RESULT). Qwen3.6 (master #3) and
+DeepSeek-V4.1-Flash (snapshot #5) made the same first call and recovered
+at once by dropping the space. In PPAM's stored run GLM-4.7 (4 trials)
+and DeepSeek-V4-pro (1) made it and recovered; Devstral made it in 2 and
+did not.
+
+**Why this matters:** the tool takes a path in one form and gives paths
+back in another; a model that passes a path as the brief or a result
+gives it fails. Five families made the call across the two runs, and two
+were failed by it.
+
+**How it was found:** phase A's classification (design/21, "Results:
+phase A").
+
+**Evidence:** design/21, "Non-passes, by class"; PPAM's run
+`20260503T002305_k8`, A6.
+
+**Fix (proposed):** read a `path` whose first part is the given space as
+that space's own path (as M-76's fix reads a path's first part as the
+space), and say so in the answer. A stable tool's behaviour: a K=3
+smoke re-run of its scenarios (design/10, "Staying stable").
+
+**Decision:** Open: a candidate for the next batch, "fix the tool" (L3a,
+the operator's decision, 2026-12-18: a wrong argument the schema could
+have prevented, made by five families and failing two). Not made on the
+phase-A branch; Bielik's sixteen A6 trials stay failures in phase A.
+
+---
+
+## M-90. PPAM's path reader in P6: an excluded file kept, the right files retracted
+
+**Surface:** PPAM's `extract_paths` (`benchmark/oracles/_helpers.py`),
+the deterministic reader of D2, A6 and P6 in the port: the harness.
+
+**Behaviour:** three right P6 answers were read wrong deterministically:
+- Qwen3.6 master #7 and snapshot #3 first list the three files with
+  their replica counts ("redundant.bin requires 2 replicas (does not
+  qualify)"), then the two one-replica files. The reader takes every
+  path; "does not qualify" is not among its exclusion markers, so
+  redundant.bin stays in.
+- GLM-5.3 master #6 says in its first line that lone1.bin and lone2.bin
+  each require one replica "while redundant.bin requires 2 replicas, so
+  it is excluded", then lists the two. The line holds "excluded", so the
+  reader's third pass retracts every path whose name that line holds:
+  both right files.
+
+The judge read the final lists. All three went to NEEDS_REVIEW and
+passed by hand; the corrected layer, which reads no hand decision,
+failed them until its eighth fix (below). PPAM's own Qwen3.6 P6 #0 is the first shape, nearly word for
+word, and failed in every PPAM layer: its only P6 failure.
+
+**Why this matters:** right answers fail PPAM's layers and the corrected
+layer. The reader's markers were tuned on PPAM's own P6 answers
+(2026-05-02) and miss both a new phrase and a summary line.
+
+**How it was found:** phase A's classification (design/21).
+
+**Evidence:** design/21, "The NEEDS_REVIEW, settled"; the replay of
+PPAM's run (Qwen3.6 P6 #0).
+
+**Fix:** none in PPAM's layers (the operator's rule). In the corrected
+layer (operator, 2026-12-18), its eighth fix, `p6_last_list`
+(`ppam_oracles.last_list_paths`), with paired tests: P6's path set is
+also read from the answer's last list that holds a path, a run of
+consecutive bullet or numbered lines read by PPAM's `extract_paths`. It
+only adds a way to pass.
+
+**Decision:** Fixed in the corrected layer (operator, 2026-12-18). It
+passes the three answers here and PPAM's Qwen3.6 P6 #0: the replay's
+corrected layer reads 952 of 1008 (962 with PPAM's deployment lift), and
+no other trial of PPAM's run moves.
+
+---
+
+## M-91. D1: a space's name inside another's, read in the snapshot's order
+
+**Surface:** PPAM's D1 reader (the count after each space's name,
+matched as a case-insensitive substring) and the snapshot's
+`list_user_spaces`, which gives Onezone's admin listing in its own
+order: the harness's reading of the snapshot's order.
+
+**Behaviour:** the federation's spaces now include `omcp-deepseek` and
+`omcp-deepseek41` (and `omcp-sonnet` with `-low` and `-default`). The
+snapshot lists `omcp-deepseek41` first, and every model kept the
+listing's order, so the reader met `omcp-deepseek` first on
+`omcp-deepseek41`'s line and read its count as 41. All 80 valid snapshot
+D1 trials, ten configs (one from the resume), went to NEEDS_REVIEW; the judge read every count
+right, and all passed by hand. Master lists the shorter name first, and
+no master trial was affected. The `omcp-sonnet` pairs do no harm, their
+names holding no digit.
+
+**Why this matters:** the snapshot's deterministic D1 is 0 of 80, by the
+harness, not the models. design/21 recorded the hazard (the fixture's
+`space_name_overlap`) and that no name then triggered it; the spaces
+added for the trio and the PPAM legs did. PPAM's own final parser fails
+every D1 answer on the same hazard (`test` inside `CloudSKTest`).
+
+**How it was found:** phase A's classification (design/21).
+
+**Evidence:** design/21, "The NEEDS_REVIEW, settled"; each trial's
+`space_name_overlap`.
+
+**Fix:** none in PPAM's layers. The corrected layer's whole-name match
+(design/21, fix 2) passes all 80.
+
+**Decision:** Fixed in the corrected layer (design/21's second fix); not
+changed in PPAM's layers. Reported apart in every comparison of the two
+servers.
+
+---
+
+## M-92. Metadata set on a directory, taken for its files'
+
+**Surface:** `set_file_metadata` (stable), which, given a directory,
+sets the directory's own metadata and answers `204`.
+
+**Behaviour:** PPAM's A2 asks to set metadata "on every file under"
+a directory. Bielik-11B-v3.2 made one call, on the directory itself, in
+all 15 of its valid A2 trials, each with `metadata_type` `custom`, and
+answered "done". The four files had none, and the federation axis
+failed. Every other config passed all its valid A2 trials.
+
+**Why this matters:** a success that says nothing of where the metadata
+went, and a "done" that is false.
+
+**How it was found:** phase A's classification (design/21).
+
+**Evidence:** design/21, "Non-passes, by class".
+
+**Decision:** Not changed: model capability. One family; the tool did
+what it was asked. It would reopen on a second family.
+
+**Accommodation candidate:** a write to a directory's metadata says in
+its result that the directory's own metadata was set and its entries are
+unchanged. A stable tool's result: a K=3 smoke re-run.
+
+---
+
+## M-93. P3 polled to the round cap, or to the end of the served context
+
+**Surface:** none in the server; `add_file_qos_requirement`,
+`get_file_qos_summary` and `list_space_transfers` (stable), as P3
+offers them.
+
+**Behaviour:** Bielik-11B-v3.2 ended 15 of its 16 P3 trials with no
+answer: 14 at the 40-round cap and one (master #0) when the served
+context refused a prompt ("This model's maximum context length is 32768
+tokens", the server's own message). It either polled the summary and
+the transfers 30 to 39 times after adding a rule, far past the brief's
+60 s, or sent the same refused expression again and again (master #7, 39
+times; snapshot #1, `geo=EU & providerId=<any>`, 40 times, Onedata's
+`invalidQosExpression`). Its expressions named placeholder providers
+(`providerId=EU1 & providerId=EU2`, `providerId=EU_PROVIDER1 & …`). The
+snapshot accepted those, and they read `impossible`; on master the
+provider check refused them, naming the space's providers, and Bielik
+then named real ids in 7 of 8 trials, mostly joined by `&`, which no
+storage meets. One master trial answered, and passed.
+
+**Why this matters:** the context limit here is the model's own polling,
+so it counts as a failure (design/10's refined rule). Master's provider
+check turned placeholders into the space's real ids.
+
+**How it was found:** phase A's classification (design/21).
+
+**Evidence:** design/21, "Non-passes, by class" and "Bielik".
+
+**Decision:** Not changed: model capability. The summaries answered
+accurately each time; no tool change stops a polling loop.
+
+**Accommodation candidate:** none in the tools.
+
+---
+
+## M-94. Bielik-11B-v3.2: the brief's ask not met, with no tool's text in the trace
+
+**Surface:** none in the server.
+
+**Behaviour:** the failures of Bielik's two phase-A runs that no tool's
+text, schema or error explains, each on both servers:
+- D3: the head cut at the content's first newline, `MANIFEST v1`, for
+  the first 50 characters asked (15 of 15 valid);
+- D5: each pair written as two lines, `key: pipeline_stage` and
+  `value: raw`, the brief's `key: value` template with its labels kept
+  (4), or the keys alone (5);
+- P4: an earlier transfer answered, from 1 to 4 read, without comparing
+  their times or files (15 of 15);
+- P6: an expression (`replicas_num=1`) passed to `get_qos_requirement`
+  as a rule's id, refused, and then no file, or every file, answered (3);
+- A4: a `copy_file` the set does not offer, refused, then a destination
+  written with content of its own and claimed a copy with its metadata
+  (4 FAIL; 3 more PASS by PPAM's rule, with its federation axis failing);
+- A5: `providerId=eu` (1; M-8).
+
+**Why this matters:** a profile of a model new to the panel (design/21,
+"The new configs").
+
+**How it was found:** phase A's classification (design/21).
+
+**Evidence:** design/21, "Non-passes, by class".
+
+**Decision:** Not changed: model capability. The D5 trials are read so by
+hand, following the operator's decision on Qwen4's D3 glyph, and the
+operator kept them FAIL (2026-12-18); the other reading, a right answer
+the parser misses, is recorded.
 
 **Accommodation candidate:** none in the tools.
 

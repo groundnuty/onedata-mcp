@@ -219,6 +219,9 @@ def replay_record(rec: dict) -> dict[str, Any]:
         fed_pass_override=rec.get("oracle_federation_pass"),
         corrected=True,
     ).mcp_pass
+    unmeetable = (
+        corrected and sid in ("A5", "P3") and not po.meetable_rule_added(trace_of(rec), site)
+    )
     deployment = rec.get("lift_kind") in ("deployment-artefact", "parser+deployment")
     calls = [
         SimpleNamespace(
@@ -240,6 +243,7 @@ def replay_record(rec: dict) -> dict[str, Any]:
         "port_pass": v.mcp_pass,
         "port_diagnosis": v.diagnosis,
         "port_pass_corrected": corrected,
+        "corrected_rule_unmeetable": unmeetable,
         "ppam_deployment_lift": deployment,
         "notes": [*notes, *v.notes],
         "ppam_as_measured": rec.get("oracle_mcp_pass_original", rec.get("oracle_mcp_pass")),
@@ -304,11 +308,15 @@ def summarise(rows: list[dict]) -> str:
         )
     corrected = sum(r["port_pass_corrected"] for r in rows)
     lifted = sum(r["port_pass_corrected"] or r["ppam_deployment_lift"] for r in rows)
+    unmeetable = sum(bool(r.get("corrected_rule_unmeetable")) for r in rows)
+    a5p3 = sum(r["port_pass_corrected"] for r in rows if r["scenario"] in ("A5", "P3"))
     lines += [
         "",
         f"The corrected layer (not PPAM's oracles: {po.corrected_fixes_text()}; design/21):",
         "",
         f"- corrected: {corrected} of {total}; with PPAM's deployment-artefact lift: {lifted}",
+        "- A5 and P3, corrected PASSes that added no rule the federation can meet (design/21; "
+        f"no layer changed): {unmeetable} of {a5p3}",
         "",
         "| scenario | port PASS (PPAM's oracles) | corrected | corrected + deployment lift |",
         "|---|---|---|---|",

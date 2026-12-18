@@ -41,3 +41,5 @@ def test_the_three_layers_and_the_federation_axis(tmp_path: Path) -> None:
     # diverged, both axes
     assert cells[2:] == ["6", "6", "3", "2", "3", "4", "1", "1", "1"]
     assert "t4: glm PP-D2" in out
+    # the corrected table names the A5 and P3 count beside it (design/21, decision 5)
+    assert "A5, P3: corrected PASS with no rule the federation can meet" in out

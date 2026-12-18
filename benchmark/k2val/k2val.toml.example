@@ -214,10 +214,13 @@ temperature = 1.0
 # ---- The LLM Lab trio (design/10, "The LLM Lab trio"; added 2026-12-17) -----------------------
 #
 # Three more models on LLM Lab, with the same base URL and key file as the other LLM Lab configs.
-# None states a served_context: LLM Lab's model listing gives max_model_len null for all three
-# (read 2026-12-17), and nothing else says what it serves. Unset, a `length` finish below
-# max_tokens is never read as the context's limit; it stays a plain `length`, classified by hand.
-# max_tokens is the panel's 16000 for all three (design/10 says why for each).
+# LLM Lab's model listing gives max_model_len null for all three (read 2026-12-17). Bielik's is
+# stated since by the server itself: in phase A it refused a prompt with "This model's maximum
+# context length is 32768 tokens" (design/21, "Results: phase A"), so `bielik` states
+# served_context 32768 (the coordinator's decision, 2026-12-18). The other two state none: unset,
+# a `length` finish below max_tokens is never read as the context's limit; it stays a plain
+# `length`, classified by hand. max_tokens is the panel's 16000 for all three (design/10 says why
+# for each); with Bielik's 32768, a prompt over 16768 tokens leaves less than 16000 for the reply.
 
 # Bielik-11B-v3.2-Instruct (SpeakLeash and ACC Cyfronet AGH). Sampling: temperature 0.3 only. The
 # card's metadata gives it (`inference: parameters: temperature: 0.3`, the Hugging Face API's
@@ -232,6 +235,7 @@ api_id = "speakleash/Bielik-11B-v3.2-Instruct"
 space = "k2val-bielik"
 base_url = "https://llmlab.plgrid.pl/api/v1"
 key_file = "<key dir>/lk"
+served_context = 32768
 [models.bielik.sampling]
 temperature = 0.3
 
