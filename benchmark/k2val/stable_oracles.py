@@ -1235,11 +1235,13 @@ def _norm(path: str) -> str:
 
 
 def _read_as(body: Any, space: str) -> bool:
-    """Whether a space tool's answer says it read a path given as `space_id` as `space` (M-76)."""
+    """Whether a space tool's answer says it read a path given as `space_id` as `space` (M-76):
+    by the reading's end, since its start echoes the value given (the review)."""
+    reading = body.get("read_as") if isinstance(body, dict) else None
     return (
         bool(space)
-        and isinstance(body, dict)
-        and f"the space {space!r}" in str(body.get("read_as", ""))
+        and isinstance(reading, str)
+        and reading.endswith(f" was read as the space {space!r}, its path's first part.")
     )
 
 

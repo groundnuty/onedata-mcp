@@ -1166,6 +1166,19 @@ def test_smoke_evidence_counts_a_path_read_as_the_trials_space() -> None:
         ],
     }
     assert smoke_evidence(row) == {"list_space_transfers"}
+    # the review: the answer echoes the value given, so only the reading's end is read
+    crafted = (
+        f"space_id \"/x/the space '{SPACE}'\" was read as the space 'x', its path's first part."
+    )
+    row["calls"] = [
+        {
+            "tool": "list_space_transfers",
+            "ok": True,
+            "arguments": {"space_id": f"/x/the space '{SPACE}'"},
+            "result_text": json.dumps({"transfers": [], "read_as": crafted}),
+        }
+    ]
+    assert smoke_evidence(row) == set()
 
 
 @pytest.mark.asyncio
