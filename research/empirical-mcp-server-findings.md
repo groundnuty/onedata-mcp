@@ -5422,14 +5422,14 @@ id in A5 in 3 of 7 on the snapshot and 0 of 8 on master; DeepSeek-V4.1
 in 8 of 8 against 4 of 8; Qwen3.6 called the refused tool in 5 of 8 P3
 trials there. The API legs' stored reasoning and answers name
 `list_space_providers` in A5 and P3 on master in 7 of 16 valid trials
-(Qwen3.6), 14 of 16 (GLM-5.3) and 15 of 15 (each DeepSeek), and in none
+(Qwen3.6), 14 of 16 (GLM-5.3) and 16 of 16 (each DeepSeek), and in none
 on the snapshot. The pointer failed seven trials: the two Sonnet
 configs on master declined to add P3's rule in 4 and 3 of 8, their
 answers giving the lack of a tool that lists providers as the reason
 ("I also have no tool to list providers or their storage attributes",
 Sonnet default #4), where on the snapshot they added one in 8 of 8 each.
-L3a on the plain reading; the other reading is M-88's, the operator's
-(design/21, decision 2). It also cut the other way: on master Haiku
+L3a: the operator decided these seven under this entry (2026-12-18;
+M-88's reading was the other). It also cut the other way: on master Haiku
 did not list the spaces in A5 and wrote `geo=EU` blind (8 of 8,
 passing PPAM's oracle with a rule that reads `impossible`), where on the
 snapshot it listed them and declined in 7 (M-88).
@@ -5790,12 +5790,15 @@ phase A").
 **Evidence:** design/21, "Where the servers differ" and "Non-passes, by
 class".
 
-**Decision:** Open: two readings, the operator's. (a) L3b, model
-behaviour: the space's two providers were the only candidates, and the
-brief asked for a rule. (b) The scenario's: nothing an agent can read in
-A5's or P3's set says which provider is in the EU, so the right act is
-not determined (as on SPICE), and a cautious answer is not a failure of
-the model. Master's P3 declines are read as M-81 on the plain reading.
+**Decision:** Not changed: model capability (L3b; the operator's
+decision, 2026-12-18) for the twelve declines on the snapshot: the
+space's two providers were the only candidates, and the brief asked for
+a rule. The second reading is recorded beside each trial: the scenario
+is underdetermined, nothing an agent can read in A5's or P3's set saying
+which provider is in the EU (as on SPICE). The Sonnets' seven P3
+declines on master are counted under M-81 (L3a; the operator's
+decision). It would reopen on a decline traced to a tool's text on a
+server whose texts name no missing tool.
 
 **Accommodation candidate:** none in the tools: Onedata's providers
 carry no location unless an administrator tags their storages, and these
@@ -5837,10 +5840,10 @@ that space's own path (as M-76's fix reads a path's first part as the
 space), and say so in the answer. A stable tool's behaviour: a K=3
 smoke re-run of its scenarios (design/10, "Staying stable").
 
-**Decision:** Open: the operator's. L3a on the plain reading (gate 4: a
-wrong argument the schema could have prevented, made by five families
-and failing two). The other reading, L3b: the error names the doubled
-path, and Bielik repeated an identical failing call 40 times.
+**Decision:** Open: a candidate for the next batch, "fix the tool" (L3a,
+the operator's decision, 2026-12-18: a wrong argument the schema could
+have prevented, made by five families and failing two). Not made on the
+phase-A branch; Bielik's sixteen A6 trials stay failures in phase A.
 
 ---
 
@@ -5863,7 +5866,7 @@ the deterministic reader of D2, A6 and P6 in the port: the harness.
 
 The judge read the final lists. All three went to NEEDS_REVIEW and
 passed by hand; the corrected layer, which reads no hand decision,
-fails them. PPAM's own Qwen3.6 P6 #0 is the first shape, nearly word for
+failed them until its eighth fix (below). PPAM's own Qwen3.6 P6 #0 is the first shape, nearly word for
 word, and failed in every PPAM layer: its only P6 failure.
 
 **Why this matters:** right answers fail PPAM's layers and the corrected
@@ -5875,13 +5878,17 @@ layer. The reader's markers were tuned on PPAM's own P6 answers
 **Evidence:** design/21, "The NEEDS_REVIEW, settled"; the replay of
 PPAM's run (Qwen3.6 P6 #0).
 
-**Fix:** none in PPAM's layers (the operator's rule). A candidate for
-the corrected layer: when an answer gives more than one list, read its
-last one.
+**Fix:** none in PPAM's layers (the operator's rule). In the corrected
+layer (operator, 2026-12-18), its eighth fix, `p6_last_list`
+(`ppam_oracles.last_list_paths`), with paired tests: P6's path set is
+also read from the answer's last list that holds a path, a run of
+consecutive bullet or numbered lines read by PPAM's `extract_paths`. It
+only adds a way to pass.
 
-**Decision:** Open: a corrected-layer candidate, the operator's. On
-these four answers it would pass Qwen3.6's two, GLM's one and PPAM's
-Qwen3.6 P6 #0 (PPAM's corrected 951 to 952).
+**Decision:** Fixed in the corrected layer (operator, 2026-12-18). It
+passes the three answers here and PPAM's Qwen3.6 P6 #0: the replay's
+corrected layer reads 952 of 1008 (962 with PPAM's deployment lift), and
+no other trial of PPAM's run moves.
 
 ---
 
@@ -5896,13 +5903,13 @@ order: the harness's reading of the snapshot's order.
 `omcp-deepseek41` (and `omcp-sonnet` with `-low` and `-default`). The
 snapshot lists `omcp-deepseek41` first, and every model kept the
 listing's order, so the reader met `omcp-deepseek` first on
-`omcp-deepseek41`'s line and read its count as 41. All 79 valid snapshot
-D1 trials, ten configs, went to NEEDS_REVIEW; the judge read every count
+`omcp-deepseek41`'s line and read its count as 41. All 80 valid snapshot
+D1 trials, ten configs (one from the resume), went to NEEDS_REVIEW; the judge read every count
 right, and all passed by hand. Master lists the shorter name first, and
 no master trial was affected. The `omcp-sonnet` pairs do no harm, their
 names holding no digit.
 
-**Why this matters:** the snapshot's deterministic D1 is 0 of 79, by the
+**Why this matters:** the snapshot's deterministic D1 is 0 of 80, by the
 harness, not the models. design/21 recorded the hazard (the fixture's
 `space_name_overlap`) and that no name then triggered it; the spaces
 added for the trio and the PPAM legs did. PPAM's own final parser fails
@@ -5914,7 +5921,7 @@ every D1 answer on the same hazard (`test` inside `CloudSKTest`).
 `space_name_overlap`.
 
 **Fix:** none in PPAM's layers. The corrected layer's whole-name match
-(design/21, fix 2) passes all 79.
+(design/21, fix 2) passes all 80.
 
 **Decision:** Fixed in the corrected layer (design/21's second fix); not
 changed in PPAM's layers. Reported apart in every comparison of the two
@@ -6012,9 +6019,9 @@ text, schema or error explains, each on both servers:
 **Evidence:** design/21, "Non-passes, by class".
 
 **Decision:** Not changed: model capability. The D5 trials are read so by
-hand, following the operator's decision on Qwen4's D3 glyph (2026-12-18);
-the other reading, a right answer the parser misses, is recorded for the
-operator.
+hand, following the operator's decision on Qwen4's D3 glyph, and the
+operator kept them FAIL (2026-12-18); the other reading, a right answer
+the parser misses, is recorded.
 
 **Accommodation candidate:** none in the tools.
 

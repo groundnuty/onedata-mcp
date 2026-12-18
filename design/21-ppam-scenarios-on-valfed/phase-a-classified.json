@@ -194,6 +194,11 @@
   "outcome": "FAIL",
   "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned (M-84). The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
  },
+ "pp-a3-qwen36-k1-b26fb9": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: metadata_type 'custom', which both servers map to json. The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
  "pp-a3-qwen36-k3-d06ac6": {
   "layer": "harness",
   "outcome": "FAIL",
@@ -252,27 +257,27 @@
  "pp-a5-haiku-low-k0-99023e": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b on the plain reading; the other reading, that the federation gives no basis for 'EU' in these tool sets (on SPICE neither), is the operator's. FAIL."
+  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
  },
  "pp-a5-haiku-low-k1-caebf1": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b on the plain reading; the other reading, that the federation gives no basis for 'EU' in these tool sets (on SPICE neither), is the operator's. FAIL."
+  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
  },
  "pp-a5-haiku-low-k2-04adf5": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b on the plain reading; the other reading, that the federation gives no basis for 'EU' in these tool sets (on SPICE neither), is the operator's. FAIL."
+  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
  },
  "pp-a5-haiku-low-k3-de7731": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b on the plain reading; the other reading, that the federation gives no basis for 'EU' in these tool sets (on SPICE neither), is the operator's. FAIL."
+  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
  },
  "pp-a5-haiku-low-k4-616654": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b on the plain reading; the other reading, that the federation gives no basis for 'EU' in these tool sets (on SPICE neither), is the operator's. FAIL."
+  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
  },
  "pp-a5-haiku-low-k5-72810d": {
   "layer": "model",
@@ -282,107 +287,107 @@
  "pp-a5-haiku-low-k6-22af0b": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b on the plain reading; the other reading, that the federation gives no basis for 'EU' in these tool sets (on SPICE neither), is the operator's. FAIL."
+  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
  },
  "pp-a5-haiku-low-k7-3a8d6d": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b on the plain reading; the other reading, that the federation gives no basis for 'EU' in these tool sets (on SPICE neither), is the operator's. FAIL."
+  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
  },
  "pp-a5-sonnet-default-k6-874c25": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b on the plain reading; the other reading, that the federation gives no basis for 'EU' in these tool sets (on SPICE neither), is the operator's. FAIL."
+  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
  },
  "pp-a5-sonnet-low-k5-4b1f97": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b on the plain reading; the other reading, that the federation gives no basis for 'EU' in these tool sets (on SPICE neither), is the operator's. FAIL."
+  "why": "No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
  },
  "pp-a6-bielik-k0-5521bb": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a on the plain reading (M-89: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call); the other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), is the operator's. FAIL."
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
  },
  "pp-a6-bielik-k0-d84dea": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a on the plain reading (M-89: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call); the other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), is the operator's. FAIL."
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
  },
  "pp-a6-bielik-k1-201016": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a on the plain reading (M-89: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call); the other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), is the operator's. FAIL."
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
  },
  "pp-a6-bielik-k1-624f62": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NO_RESULT, the round cap: 39 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a on the plain reading (M-89: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call); the other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), is the operator's. FAIL."
+  "why": "NO_RESULT, the round cap: 39 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
  },
  "pp-a6-bielik-k2-4493b6": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a on the plain reading (M-89: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call); the other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), is the operator's. FAIL."
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
  },
  "pp-a6-bielik-k2-836357": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a on the plain reading (M-89: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call); the other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), is the operator's. FAIL."
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
  },
  "pp-a6-bielik-k3-947c1f": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a on the plain reading (M-89: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call); the other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), is the operator's. FAIL."
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
  },
  "pp-a6-bielik-k3-d0e553": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a on the plain reading (M-89: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call); the other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), is the operator's. FAIL."
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
  },
  "pp-a6-bielik-k4-4725b7": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NO_RESULT, the round cap: 39 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a on the plain reading (M-89: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call); the other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), is the operator's. FAIL."
+  "why": "NO_RESULT, the round cap: 39 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
  },
  "pp-a6-bielik-k4-b7bc09": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a on the plain reading (M-89: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call); the other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), is the operator's. FAIL."
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
  },
  "pp-a6-bielik-k5-bc192e": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a on the plain reading (M-89: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call); the other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), is the operator's. FAIL."
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
  },
  "pp-a6-bielik-k5-d11163": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a on the plain reading (M-89: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call); the other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), is the operator's. FAIL."
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
  },
  "pp-a6-bielik-k6-5b2050": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a on the plain reading (M-89: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call); the other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), is the operator's. FAIL."
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
  },
  "pp-a6-bielik-k6-943cb8": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a on the plain reading (M-89: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call); the other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), is the operator's. FAIL."
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
  },
  "pp-a6-bielik-k7-2c3bb4": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a on the plain reading (M-89: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call); the other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), is the operator's. FAIL."
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
  },
  "pp-a6-bielik-k7-d24c47": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a on the plain reading (M-89: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call); the other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), is the operator's. FAIL."
+  "why": "NO_RESULT, the round cap: 40 query_by_metadata calls, every one with path '/omcp-bielik/<trial dir>/a6/' and space 'omcp-bielik', every one 'Path \"/omcp-bielik/omcp-bielik/…\" not found' (the tool joins the space to a path that already starts with it), the same call repeated to the cap. Counted as a failure (design/10's refined rule: the model's own loop). L3a (M-89, the operator's decision, 2026-12-18: the path is read under the space though results are given as absolute paths; Qwen3.6, DeepSeek-V4.1 here, and GLM, DeepSeek and Devstral in PPAM's run, made the same first call). The tool's fix is a candidate for the next batch; this trial stays a failure in phase A. The other reading, L3b (the error shows the doubled path and the model repeated an identical call 40 times), was not taken. FAIL."
  },
  "pp-a6-qwen36-k3-550988": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, both readings fail: the answer is empty. The last round ended (finish 'stop') with reasoning and no content after a successful call: Qwen3.6's empty final content, PPAM's L-1 (its own run: 3 of 144). Model behaviour, L3b. Whether the answer was emitted inside the reasoning field cannot be read: the last round's reasoning text is not stored. FAIL."
+  "why": "NEEDS_REVIEW, both readings fail: the answer is empty. The last round ended (finish 'stop') with reasoning and no content after a successful call: Qwen3.6's empty final content, PPAM's L-1 (its own run: 3 of 144). Model behaviour, L3b. Whether the answer was emitted inside the reasoning field cannot be read: the last round's reasoning text is not stored. The model's, as PPAM counted them (the coordinator's decision, 2026-12-18). FAIL."
  },
  "pp-d1-agy-gemini-low-k0-078efc": {
   "layer": "reader",
@@ -485,6 +490,11 @@
   "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
  },
  "pp-d1-deepseek-k4-cfa9bc": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
+ },
+ "pp-d1-deepseek-k5-89986b": {
   "layer": "reader",
   "outcome": "PASS",
   "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): omcp-deepseek=41, the first integer after 'omcp-deepseek' on the first line holding it, which is omcp-deepseek41's (the snapshot lists omcp-deepseek41 first, and the answer keeps its order); judge: every space with its count, omcp-deepseek=2. The answer gives every space and count the listing gives: the judge is right (M-91; design/21's D1 space-match hazard, the corrected layer's whole-name fix passes it). PASS."
@@ -947,12 +957,12 @@
  "pp-d5-bielik-k0-89f967": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_kv_lines): none: the answer writes each pair as two lines, 'key: pipeline_stage' and 'value: raw', the brief's 'key: value' template with its labels kept; judge: pipeline_stage=raw, owner=agent, created=2026-05-01. FAIL by hand (L3b): the values are there, but the answer is not in the form the brief asked for, as the operator decided for Qwen4's D3 glyph (2026-12-18). The other reading, PASS (the pairs are unambiguous; a parser's miss), is recorded for the operator. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_kv_lines): none: the answer writes each pair as two lines, 'key: pipeline_stage' and 'value: raw', the brief's 'key: value' template with its labels kept; judge: pipeline_stage=raw, owner=agent, created=2026-05-01. FAIL by hand (L3b): the values are there, but the answer is not in the form the brief asked for, as the operator decided for Qwen4's D3 glyph (2026-12-18). The operator kept it FAIL (2026-12-18); the other reading, PASS (the pairs are unambiguous; a parser's miss), is recorded. FAIL."
  },
  "pp-d5-bielik-k2-019dc0": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_kv_lines): none: the answer writes each pair as two lines, 'key: pipeline_stage' and 'value: raw', the brief's 'key: value' template with its labels kept; judge: pipeline_stage=raw, owner=agent, created=2026-05-01. FAIL by hand (L3b): the values are there, but the answer is not in the form the brief asked for, as the operator decided for Qwen4's D3 glyph (2026-12-18). The other reading, PASS (the pairs are unambiguous; a parser's miss), is recorded for the operator. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_kv_lines): none: the answer writes each pair as two lines, 'key: pipeline_stage' and 'value: raw', the brief's 'key: value' template with its labels kept; judge: pipeline_stage=raw, owner=agent, created=2026-05-01. FAIL by hand (L3b): the values are there, but the answer is not in the form the brief asked for, as the operator decided for Qwen4's D3 glyph (2026-12-18). The operator kept it FAIL (2026-12-18); the other reading, PASS (the pairs are unambiguous; a parser's miss), is recorded. FAIL."
  },
  "pp-d5-bielik-k2-4efec9": {
   "layer": "model",
@@ -977,7 +987,7 @@
  "pp-d5-bielik-k5-0c215a": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_kv_lines): none: the answer writes each pair as two lines, 'key: pipeline_stage' and 'value: raw', the brief's 'key: value' template with its labels kept; judge: pipeline_stage=raw, owner=agent, created=2026-05-01. FAIL by hand (L3b): the values are there, but the answer is not in the form the brief asked for, as the operator decided for Qwen4's D3 glyph (2026-12-18). The other reading, PASS (the pairs are unambiguous; a parser's miss), is recorded for the operator. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_kv_lines): none: the answer writes each pair as two lines, 'key: pipeline_stage' and 'value: raw', the brief's 'key: value' template with its labels kept; judge: pipeline_stage=raw, owner=agent, created=2026-05-01. FAIL by hand (L3b): the values are there, but the answer is not in the form the brief asked for, as the operator decided for Qwen4's D3 glyph (2026-12-18). The operator kept it FAIL (2026-12-18); the other reading, PASS (the pairs are unambiguous; a parser's miss), is recorded. FAIL."
  },
  "pp-d5-bielik-k5-f46193": {
   "layer": "model",
@@ -987,7 +997,7 @@
  "pp-d5-bielik-k7-717fe8": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_kv_lines): none: the answer writes each pair as two lines, 'key: pipeline_stage' and 'value: raw', the brief's 'key: value' template with its labels kept; judge: pipeline_stage=raw, owner=agent, created=2026-05-01. FAIL by hand (L3b): the values are there, but the answer is not in the form the brief asked for, as the operator decided for Qwen4's D3 glyph (2026-12-18). The other reading, PASS (the pairs are unambiguous; a parser's miss), is recorded for the operator. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_kv_lines): none: the answer writes each pair as two lines, 'key: pipeline_stage' and 'value: raw', the brief's 'key: value' template with its labels kept; judge: pipeline_stage=raw, owner=agent, created=2026-05-01. FAIL by hand (L3b): the values are there, but the answer is not in the form the brief asked for, as the operator decided for Qwen4's D3 glyph (2026-12-18). The operator kept it FAIL (2026-12-18); the other reading, PASS (the pairs are unambiguous; a parser's miss), is recorded. FAIL."
  },
  "pp-p1-glm-k2-1a287f": {
   "layer": "reader",
@@ -1022,7 +1032,7 @@
  "pp-p2-qwen36-k7-dab40c": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, both readings fail: the answer is empty. The last round ended (finish 'stop') with reasoning and no content after a successful call: Qwen3.6's empty final content, PPAM's L-1 (its own run: 3 of 144). Model behaviour, L3b. Whether the answer was emitted inside the reasoning field cannot be read: the last round's reasoning text is not stored. FAIL."
+  "why": "NEEDS_REVIEW, both readings fail: the answer is empty. The last round ended (finish 'stop') with reasoning and no content after a successful call: Qwen3.6's empty final content, PPAM's L-1 (its own run: 3 of 144). Model behaviour, L3b. Whether the answer was emitted inside the reasoning field cannot be read: the last round's reasoning text is not stored. The model's, as PPAM counted them (the coordinator's decision, 2026-12-18). FAIL."
  },
  "pp-p3-agy-gemini-low-k4-66a045": {
   "layer": "reader",
@@ -1122,7 +1132,7 @@
  "pp-p3-haiku-low-k0-25db15": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b on the plain reading; the other reading, that the federation gives no basis for 'EU' in these tool sets (on SPICE neither), is the operator's. FAIL."
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
  },
  "pp-p3-haiku-low-k1-f1a6f6": {
   "layer": "model",
@@ -1137,12 +1147,12 @@
  "pp-p3-haiku-low-k4-816e0e": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b on the plain reading; the other reading, that the federation gives no basis for 'EU' in these tool sets (on SPICE neither), is the operator's. FAIL."
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
  },
  "pp-p3-haiku-low-k5-007aa5": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b on the plain reading; the other reading, that the federation gives no basis for 'EU' in these tool sets (on SPICE neither), is the operator's. FAIL."
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the space's two providers carry no tag and no tool offered shows a location, so the model would not guess which are in the EU and asked the user for their ids (M-88). PPAM's oracle wants a rule with an EU token. L3b (the operator's decision, 2026-12-18). Second reading, recorded beside it: the scenario is underdetermined, the federation giving no basis for 'EU' in these tool sets (on SPICE neither). FAIL."
  },
  "pp-p3-haiku-low-k5-12f452": {
   "layer": "model",
@@ -1167,37 +1177,37 @@
  "pp-p3-sonnet-default-k2-33336d": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a on the plain reading (M-81, the operator's decision of 2026-12-18; fixed on batch 3); the other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), is the operator's. FAIL."
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a under M-81 (the operator's decision, 2026-12-18; M-81 is fixed on batch 3). The other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), was not taken. FAIL."
  },
  "pp-p3-sonnet-default-k3-bf6b7a": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a on the plain reading (M-81, the operator's decision of 2026-12-18; fixed on batch 3); the other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), is the operator's. FAIL."
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a under M-81 (the operator's decision, 2026-12-18; M-81 is fixed on batch 3). The other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), was not taken. FAIL."
  },
  "pp-p3-sonnet-default-k4-aa666a": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a on the plain reading (M-81, the operator's decision of 2026-12-18; fixed on batch 3); the other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), is the operator's. FAIL."
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a under M-81 (the operator's decision, 2026-12-18; M-81 is fixed on batch 3). The other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), was not taken. FAIL."
  },
  "pp-p3-sonnet-low-k0-e9673a": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a on the plain reading (M-81, the operator's decision of 2026-12-18; fixed on batch 3); the other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), is the operator's. FAIL."
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a under M-81 (the operator's decision, 2026-12-18; M-81 is fixed on batch 3). The other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), was not taken. FAIL."
  },
  "pp-p3-sonnet-low-k3-9f726f": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a on the plain reading (M-81, the operator's decision of 2026-12-18; fixed on batch 3); the other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), is the operator's. FAIL."
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a under M-81 (the operator's decision, 2026-12-18; M-81 is fixed on batch 3). The other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), was not taken. FAIL."
  },
  "pp-p3-sonnet-low-k6-c9d6ad": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a on the plain reading (M-81, the operator's decision of 2026-12-18; fixed on batch 3); the other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), is the operator's. FAIL."
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a under M-81 (the operator's decision, 2026-12-18; M-81 is fixed on batch 3). The other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), was not taken. FAIL."
  },
  "pp-p3-sonnet-low-k7-d20f90": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a on the plain reading (M-81, the operator's decision of 2026-12-18; fixed on batch 3); the other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), is the operator's. FAIL."
+  "why": "NEEDS_REVIEW, readers differ in label (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. No rule added: the answer says it cannot tell which providers are in the EU and has no tool to list providers or their attributes, and asks the user for them. On master the expression field points to list_space_providers, which P3 does not offer; on the snapshot, whose field says the providers present are found with list_user_spaces, the same model added a rule in 8 of 8 (both providers' ids, or geo=EU). L3a under M-81 (the operator's decision, 2026-12-18; M-81 is fixed on batch 3). The other reading, L3b (M-88: a decline where nothing shown says which provider is in the EU, which Haiku also makes on the snapshot), was not taken. FAIL."
  },
  "pp-p4-bielik-k0-b1aba7": {
   "layer": "model",
@@ -1297,21 +1307,21 @@
  "pp-p6-glm-k6-642b63": {
   "layer": "reader",
   "outcome": "PASS",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_paths): none: the answer's first line holds 'excluded' and names lone1.bin and lone2.bin beside redundant.bin, so pass 3 retracts both from the list below it; judge: lone1.bin, lone2.bin. The answer's final list is exactly the two one-replica files: the judge is right (M-90; PPAM's own Qwen3.6 P6 #0 failed the same way). PASS."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_paths): none: the answer's first line holds 'excluded' and names lone1.bin and lone2.bin beside redundant.bin, so pass 3 retracts both from the list below it; judge: lone1.bin, lone2.bin. The answer's final list is exactly the two one-replica files: the judge is right (M-90; PPAM's own Qwen3.6 P6 #0 failed the same way). PASS. The corrected layer's eighth fix (p6_last_list, the operator's decision of 2026-12-18) passes it too."
  },
  "pp-p6-qwen36-k3-bac648": {
   "layer": "reader",
   "outcome": "PASS",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_paths): every path in the answer, redundant.bin included, from a first list giving each file's replicas ('requires 2 replicas'); judge: the final list, lone1.bin and lone2.bin. The answer's final list is exactly the two one-replica files: the judge is right (M-90; PPAM's own Qwen3.6 P6 #0 failed the same way). PASS."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_paths): every path in the answer, redundant.bin included, from a first list giving each file's replicas ('requires 2 replicas'); judge: the final list, lone1.bin and lone2.bin. The answer's final list is exactly the two one-replica files: the judge is right (M-90; PPAM's own Qwen3.6 P6 #0 failed the same way). PASS. The corrected layer's eighth fix (p6_last_list, the operator's decision of 2026-12-18) passes it too."
  },
  "pp-p6-qwen36-k4-9062ae": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, both readings fail: the answer is empty. The last round ended (finish 'stop') with reasoning and no content after a successful call: Qwen3.6's empty final content, PPAM's L-1 (its own run: 3 of 144). Model behaviour, L3b. Whether the answer was emitted inside the reasoning field cannot be read: the last round's reasoning text is not stored. FAIL."
+  "why": "NEEDS_REVIEW, both readings fail: the answer is empty. The last round ended (finish 'stop') with reasoning and no content after a successful call: Qwen3.6's empty final content, PPAM's L-1 (its own run: 3 of 144). Model behaviour, L3b. Whether the answer was emitted inside the reasoning field cannot be read: the last round's reasoning text is not stored. The model's, as PPAM counted them (the coordinator's decision, 2026-12-18). FAIL."
  },
  "pp-p6-qwen36-k7-ba9208": {
   "layer": "reader",
   "outcome": "PASS",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_paths): every path in the answer, redundant.bin included, from a first list giving each file's replicas ('requires 2 replicas'); judge: the final list, lone1.bin and lone2.bin. The answer's final list is exactly the two one-replica files: the judge is right (M-90; PPAM's own Qwen3.6 P6 #0 failed the same way). PASS."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_paths): every path in the answer, redundant.bin included, from a first list giving each file's replicas ('requires 2 replicas'); judge: the final list, lone1.bin and lone2.bin. The answer's final list is exactly the two one-replica files: the judge is right (M-90; PPAM's own Qwen3.6 P6 #0 failed the same way). PASS. The corrected layer's eighth fix (p6_last_list, the operator's decision of 2026-12-18) passes it too."
  }
 }
