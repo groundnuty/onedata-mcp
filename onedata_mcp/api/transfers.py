@@ -19,11 +19,13 @@ to keep the cost of the list call bounded.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import math
 import os
 import re
 import time
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from onedata_mcp.api.files import (
@@ -120,11 +122,18 @@ def with_empty_listing_note(body: Any, *, state: str, page_token: str | None) ->
 # one until the served context ran out (M-77, three families). With `file`, the server reads the
 # transfers itself and answers with the file's transfers only, newest first, with a count and
 # each one's detail: no model pages through transfers of other files. Every state is read, so a
-# model need not know that a finished transfer is listed apart. The read is bounded, by count
-# (MAX_FILE_SCAN) and by time (FILE_SCAN_BUDGET_S, well under the ~180 s many MCP clients allow
-# a call); an answer never says "none" of transfers it did not read.
+# model need not know that a finished transfer is listed apart.
+#
+# The read is bounded (after the external review of batches 2 and 3): by count (MAX_FILE_SCAN
+# transfers), by pages (MAX_FILE_SCAN_PAGES, empty ones included, which are followed while they
+# carry a token), and by time (FILE_SCAN_BUDGET_S, well under the ~180 s many MCP clients allow a
+# call), every request, the file's lookup included, given only what is left of it. A token the
+# provider gives twice ends that state's listing, and an id seen twice (a transfer that moved
+# from one state to the next during the scan) is read once. An answer never says "none" of
+# transfers it did not read: a page whose reads the budget cut is read again by the next call.
 MAX_FILE_SCAN = 1000  # transfers one filtered call reads, every state together
-FILE_SCAN_BUDGET_S = 60.0  # and for how long; checked before each page of the listing
+MAX_FILE_SCAN_PAGES = 50  # listing pages one filtered call asks for, empty ones included
+FILE_SCAN_BUDGET_S = 60.0  # and for how long, every request bounded by what is left
 FILE_SCAN_PAGE = 100  # transfers listed (and their details read) per page of the scan
 FILE_SCAN_CONCURRENCY = 16
 FILE_SCAN_STATES: tuple[TransferState, ...] = ("waiting", "ongoing", "ended")
@@ -140,13 +149,27 @@ FILE_TRANSFER_FIELDS = (
     "startTime",
     "finishTime",
 )
-# A cut filtered answer's page token names the state it continues: `<state>:<Onedata's token>`.
-_STATE_SEP = ":"
+# A cut filtered answer's page token: `<state>:<tag>:<Onedata's token>`, the tag bound to the
+# space and the file (`_scan_tag`), so a token reads on only the listing it came from.
+_SEP = ":"
+_NOT_READ = object()  # a detail read the budget did not let start, or cut
 
 
-def _inside(directory: str, path: str) -> bool:
-    """Whether `path` is inside `directory`, below it (both absolute)."""
-    return path.startswith(directory.rstrip("/") + "/")
+def _scan_tag(space_id: str, file_id: str) -> str:
+    return hashlib.sha256(f"{space_id}\0{file_id}".encode()).hexdigest()[:12]
+
+
+def _holding_directory(directory: Any, path: str) -> bool:
+    """Whether `directory` is an absolute path, below the root, that holds `path`."""
+    if not isinstance(directory, str) or not directory.startswith("/"):
+        return False
+    stem = directory.rstrip("/")
+    return bool(stem.strip("/")) and path.startswith(stem + "/")
+
+
+def _same_id(a: Any, b: str) -> bool:
+    """File ids are hex in either case (`files._file_id_parts`)."""
+    return isinstance(a, str) and a.lower() == b.lower()
 
 
 def _when(body: dict[str, Any]) -> float | None:
@@ -158,19 +181,33 @@ def _when(body: dict[str, Any]) -> float | None:
     return None
 
 
-def _scan_start(page_token: str | None) -> tuple[int, str | None]:
-    """Where a filtered read starts: the index of its first state in FILE_SCAN_STATES and that
-    state's Onedata page token. A token is only one a cut filtered answer gave."""
+_TOKEN_NOT_OURS = (
+    "With file, page_token is only the nextPageToken of an earlier answer about the same file, "
+    "which reads on where that answer stopped. Leave page_token out to read the file's transfers "
+    "from the newest."
+)
+
+
+def _scan_token(page_token: str | None) -> tuple[int, str, str | None] | None:
+    """A filtered answer's page token as (the index of its state, its tag, Onedata's token);
+    None with no token. Any other value is refused."""
     if not page_token:
-        return 0, None
-    state, sep, token = page_token.partition(_STATE_SEP)
-    if not sep or state not in FILE_SCAN_STATES:
-        raise ValueError(
-            "With file, page_token is only the nextPageToken of an earlier answer about the same "
-            "file, which reads on where that answer stopped. Leave page_token out to read the "
-            "file's transfers from the newest."
-        )
-    return FILE_SCAN_STATES.index(state), token or None
+        return None
+    state, sep, rest = page_token.partition(_SEP)
+    tag, sep2, token = rest.partition(_SEP)
+    if not sep or not sep2 or state not in FILE_SCAN_STATES or not tag:
+        raise ValueError(_TOKEN_NOT_OURS)
+    return FILE_SCAN_STATES.index(state), tag, token or None
+
+
+async def _within(deadline: float, awaitable: Any) -> Any:
+    """`awaitable`, given only what is left before `deadline` (TimeoutError when none is)."""
+    remaining = deadline - _monotonic()
+    if remaining <= 0:
+        if asyncio.iscoroutine(awaitable):
+            awaitable.close()
+        raise TimeoutError("the filtered listing's time budget is used up")
+    return await _wait_for(awaitable, remaining)
 
 
 async def transfers_of_file(
@@ -180,22 +217,31 @@ async def transfers_of_file(
     limit: int = 100,
     page_token: str | None = None,
 ) -> dict[str, Any]:
-    """The transfers of one file in a space, newest first: those of the file itself (by its
-    id: an earlier file at the same path is another file) and of the directories that hold it
-    (by their paths; each copied the file too), read by the server (M-77). Onedata 25.0 gives a
-    transfer's `fileId` as the file's id and its `filePath` as the file's absolute path (the
-    stored ST4 fixtures).
+    """The transfers of one file in a space, newest first: those of the file itself (by its id,
+    in either case: an earlier file at the same path is another file) and of the directories
+    that hold it (by their absolute paths, the space's root included; such a transfer covers the
+    file), read by the server (M-77). A transfer whose `spaceId` names another space is not one.
+    Onedata 25.0 gives a transfer's `fileId` as the file's id and its `filePath` as the file's
+    absolute path (the stored ST4 fixtures).
 
     `file` is a path (`/<space_name>/<path>`) or a file id, as the file tools take it; a file
     in another space than `space_id` is refused. Every state is read: waiting, ongoing, ended.
-    At most MAX_FILE_SCAN transfers are read a call, for at most FILE_SCAN_BUDGET_S; when more
-    are left, the answer says so and gives a `nextPageToken` that reads on (`_scan_start`). A
-    transfer whose detail cannot be read is counted, and the answer says that one of the file's
-    may be among them. `limit` caps the number of the file's transfers listed; `count` is all
-    of them.
+    The read is bounded (MAX_FILE_SCAN, MAX_FILE_SCAN_PAGES, FILE_SCAN_BUDGET_S); when more is
+    left, the answer says so and gives a `nextPageToken` that reads on, bound to this space and
+    file (`_scan_token`). A transfer whose detail cannot be read is counted, and the answer says
+    that one of the file's may be among them. `limit` caps the number of the file's transfers
+    listed; `count` is all of them.
     """
-    first, token = _scan_start(page_token)
-    attributes = await get_file_attributes(file, attributes=["fileId", "path"], copied_id=True)
+    resume = _scan_token(page_token)
+    deadline = _monotonic() + FILE_SCAN_BUDGET_S
+    try:
+        attributes = await _within(
+            deadline, get_file_attributes(file, attributes=["fileId", "path"], copied_id=True)
+        )
+    except TimeoutError:
+        raise OnedataError(
+            f"{_shown(file)} could not be looked up within {FILE_SCAN_BUDGET_S:.0f} s; call again."
+        ) from None
     file_id = attributes.get("fileId")
     path = attributes.get("path")
     if not isinstance(file_id, str) or not file_id or not isinstance(path, str) or not path:
@@ -206,52 +252,90 @@ async def transfers_of_file(
             f"{_shown(file)} is not in the space given as space_id: it is in the space its path "
             f"starts with ({path}). Give that space as space_id."
         )
+    tag = _scan_tag(space_id, file_id)
+    first, token = 0, None
+    if resume is not None:
+        first, resume_tag, token = resume
+        if resume_tag != tag:
+            raise ValueError(
+                "This page_token is from an answer about another file or space; it reads on "
+                "only that listing. Leave page_token out to read this file's transfers from the "
+                "newest."
+            )
 
-    read = 0
-    unread = 0
-    found: list[tuple[str, dict[str, Any]]] = []
-    cut: str | None = None  # the token that reads on, when the read stopped at its bound
+    scan = _Scan()
     semaphore = asyncio.Semaphore(FILE_SCAN_CONCURRENCY)
-    deadline = _monotonic() + FILE_SCAN_BUDGET_S
 
-    async def detail(transfer_id: str) -> dict[str, Any] | None:
+    async def detail(transfer_id: str) -> Any:
         async with semaphore:
             try:
-                body = await get_transfer(transfer_id)
+                body = await _within(deadline, get_transfer(transfer_id))
+            except TimeoutError:
+                return _NOT_READ
             except OnedataApiError:
                 return None
         return body if isinstance(body, dict) else None
 
     for state in FILE_SCAN_STATES[first:]:
-        while cut is None:
-            if read >= MAX_FILE_SCAN or _monotonic() >= deadline:
-                cut = f"{state}{_STATE_SEP}{token or ''}"
+        seen_tokens = {token} if token else set()
+        while scan.cut is None:
+            if (
+                scan.listed >= MAX_FILE_SCAN
+                or scan.pages >= MAX_FILE_SCAN_PAGES
+                or _monotonic() >= deadline
+            ):
+                scan.cut = f"{state}{_SEP}{tag}{_SEP}{token or ''}"
                 break
-            page = await list_space_transfers(
-                space_id,
-                state=state,
-                limit=min(MAX_FILE_SCAN - read, FILE_SCAN_PAGE),
-                page_token=token,
-            )
-            ids = [t for t in page.get("transfers") or [] if isinstance(t, str) and t]
+            try:
+                page = await _within(
+                    deadline,
+                    list_space_transfers(
+                        space_id,
+                        state=state,
+                        limit=min(MAX_FILE_SCAN - scan.listed, FILE_SCAN_PAGE),
+                        page_token=token,
+                    ),
+                )
+            except TimeoutError:
+                scan.cut = f"{state}{_SEP}{tag}{_SEP}{token or ''}"
+                break
+            scan.pages += 1
+            if state not in scan.states:
+                scan.states.append(state)
+            listed = page.get("transfers") if isinstance(page, dict) else None
+            ids = [t for t in listed or [] if isinstance(t, str) and t and t not in scan.seen]
+            scan.seen.update(ids)
+            scan.listed += len(ids)
             bodies = await asyncio.gather(*(detail(t) for t in ids))
-            read += len(ids)
+            cut_here = False
             for transfer_id, body in zip(ids, bodies, strict=True):
-                if body is None:
-                    unread += 1
-                elif body.get("fileId") == file_id or (
-                    isinstance(body.get("filePath"), str) and _inside(body["filePath"], path)
-                ):
-                    found.append((transfer_id, body))
-            next_token = page.get("nextPageToken")
-            if not ids or not isinstance(next_token, str) or not next_token:
+                if body is _NOT_READ:
+                    cut_here = True  # this page is read again by the next call
+                    scan.seen.discard(transfer_id)
+                elif body is None:
+                    scan.read += 1
+                    scan.unread += 1
+                else:
+                    scan.read += 1
+                    if _of_file(body, space_id, file_id, path):
+                        scan.found.append((transfer_id, body))
+            if cut_here:
+                scan.cut = f"{state}{_SEP}{tag}{_SEP}{token or ''}"
+                break
+            next_token = page.get("nextPageToken") if isinstance(page, dict) else None
+            if not isinstance(next_token, str) or not next_token:
                 token = None
                 break
+            if next_token in seen_tokens:
+                scan.repeated.append(state)
+                token = None
+                break
+            seen_tokens.add(next_token)
             token = next_token
-        if cut is not None:
+        if scan.cut is not None:
             break
 
-    found.sort(key=lambda item: (_when(item[1]) is None, -(_when(item[1]) or 0.0)))
+    found = sorted(scan.found, key=lambda item: (_when(item[1]) is None, -(_when(item[1]) or 0.0)))
     listed = found[:limit]
     answer: dict[str, Any] = {
         "file": path,
@@ -261,11 +345,41 @@ async def transfers_of_file(
             transfer_id: {key: body[key] for key in FILE_TRANSFER_FIELDS if key in body}
             for transfer_id, body in listed
         },
-        "note": _file_transfers_note(path, file_id, found, len(listed), read, unread, cut),
+        "note": _file_transfers_note(path, file_id, found, len(listed), scan),
     }
-    if cut is not None:
-        answer["nextPageToken"] = cut
+    if scan.cut is not None:
+        answer["nextPageToken"] = scan.cut
     return answer
+
+
+@dataclass
+class _Scan:
+    """What one filtered read has done so far."""
+
+    listed: int = 0  # ids taken from the listing's pages
+    read: int = 0  # of them, those whose detail was read or failed (not cut by the budget)
+    unread: int = 0  # of them, those whose detail could not be read
+    pages: int = 0
+    states: list[str] = field(default_factory=list)  # the states whose listing was asked for
+    repeated: list[str] = field(default_factory=list)  # states whose listing repeated a token
+    seen: set[str] = field(default_factory=set)
+    found: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+    cut: str | None = None  # the token that reads on, when the read stopped at a bound
+
+
+def _of_file(body: dict[str, Any], space_id: str, file_id: str, path: str) -> bool:
+    space = body.get("spaceId")
+    if isinstance(space, str) and space and space != space_id:
+        return False
+    return _same_id(body.get("fileId"), file_id) or _holding_directory(body.get("filePath"), path)
+
+
+def _states_phrase(states: list[str]) -> str:
+    if not states:
+        return "no state's listing reached"
+    if len(states) == 1:
+        return states[0]
+    return f"{', '.join(states[:-1])} and {states[-1]}"
 
 
 def _file_transfers_note(
@@ -273,39 +387,46 @@ def _file_transfers_note(
     file_id: str,
     found: list[tuple[str, dict[str, Any]]],
     listed: int,
-    read: int,
-    unread: int,
-    cut: str | None,
+    scan: _Scan,
 ) -> str:
     """What a filtered answer holds, in words: how many of the transfers read are the file's,
-    how many of those are of a directory holding it, and what was not read."""
-    states = "waiting, ongoing and ended"
+    in which states, how many of those are of a directory holding it, and what was not read."""
+    states = _states_phrase(scan.states)
     if found:
         sentences = [
-            f"The transfers of {path}, newest first: {len(found)} of the {read} transfers of "
-            f"this space read ({states})."
+            f"The transfers of {path}, newest first: {len(found)} of the {scan.read} transfers "
+            f"of this space read ({states})."
         ]
-        of_directories = sum(1 for _, body in found if body.get("fileId") != file_id)
+        of_directories = sum(1 for _, body in found if not _same_id(body.get("fileId"), file_id))
         if of_directories:
             verb = "is" if of_directories == 1 else "are"
             sentences.append(
                 f"{of_directories} of them {verb} of a directory that holds the file (its "
-                "filePath says which), and copied the file with it."
+                "filePath says which): a directory's transfer covers the files in it, and its "
+                "type and transferStatus say what it did."
             )
         if listed < len(found):
             sentences.append(f"The newest {listed} are listed (limit).")
     else:
         sentences = [
-            f"No transfer of {path} is among the {read} transfers of this space read ({states})."
+            f"No transfer of {path} is among the {scan.read} transfers of this space read "
+            f"({states})."
         ]
-    if unread and found:
-        sentences.append(f"{unread} of the transfers could not be read, so the list may miss one.")
-    elif unread:
+    for state in scan.repeated:
         sentences.append(
-            f"{unread} of the transfers could not be read, so one of the file's may be among "
-            "them; a later call may read them."
+            f"The provider gave the same page token twice in its listing of {state} transfers, "
+            "so that listing was read once, up to there."
         )
-    if cut is not None:
+    if scan.unread and found:
+        sentences.append(
+            f"{scan.unread} of the transfers could not be read, so the list may miss one."
+        )
+    elif scan.unread:
+        sentences.append(
+            f"{scan.unread} of the transfers could not be read, so one of the file's may be "
+            "among them; a later call may read them."
+        )
+    if scan.cut is not None:
         sentences.append(
             f"This call reads at most {MAX_FILE_SCAN} transfers, for at most "
             f"{FILE_SCAN_BUDGET_S:.0f} s, so the rest of the space's transfers were not read. "
@@ -622,6 +743,7 @@ REPORT_READ_TIMEOUT_S = 5.0
 
 # One clock, one sleeper and one timer, so tests can run a whole wait on a fake clock.
 _monotonic = time.monotonic
+_wait_for = asyncio.wait_for  # the filtered listing's bound on each request
 _sleep = asyncio.sleep
 _wait_for = asyncio.wait_for
 

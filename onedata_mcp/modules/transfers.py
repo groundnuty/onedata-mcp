@@ -60,7 +60,8 @@ def register_module(mcp: FastMCP) -> None:
         only that file's, in every state, newest first: `transfers` (their
         ids), `count`, and each one's `detail` (file path, type, status,
         destination provider, times). A transfer of a directory that holds the
-        file is among them: it copied the file too.
+        file is among them: such a transfer covers the file, and its type and
+        status say what it did.
 
         Note: requires the `space_view_transfers` privilege on the calling token.
         """
