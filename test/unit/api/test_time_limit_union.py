@@ -8,8 +8,8 @@ bounded by the limit's time left, resolving capped by it on a repeat call, and t
 2. A call waiting for a count's lock with `time_limit_s` stops waiting when the count's time,
    the running call's time so far and its own reach the limit, and says the limit is spent; it
    no longer waits out its whole budget past the limit.
-3. A repeat call for the same extent finds its count before resolving (a hint), and caps its
-   resolving by the time left, plus the confirmation's grace once it is spent.
+3. (A hint that capped a repeat call's resolving was dropped after the second verification:
+   a call's resolving may take up to min(deadline_s, cap, time_limit_s), a stated limit.)
 4. "This call did not wait" is said only of a call that found the limit spent before it began,
    not of one that waited for another call; a call that waited for another until its per-call
    wait cap ran out says that cap, not deadline_s.
@@ -82,40 +82,6 @@ async def test_a_lock_wait_ends_when_the_limit_is_spent(fed: Fed, clock: Clock) 
 
 
 @pytest.mark.asyncio
-async def test_a_repeat_call_caps_its_resolving_by_the_time_left(
-    fed: Fed, clock: Clock, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Two calls spent the 300 s; the third, for the same extent, knows its count before it
-    resolves, so its resolving is given the confirmation's grace, not its deadline_s (a slow
-    listing could otherwise take up to 150 s past the limit). The fake clock cannot cut a slow
-    request, so the deadline the resolving is given is what is checked."""
-    for d in (1, 2):
-        fed.add(f"log_2020010{d}.dat", 100, owner="half")
-    await call(clock, deadline_s=150, time_limit_s=300)
-    second, _ = await call(clock, deadline_s=150, time_limit_s=300)
-    assert second["time_limit"]["spent"] is True
-    given: list[float] = []
-    resolve = readiness._resolve
-
-    async def recorded(run, items):
-        given.append(run.deadline - clock.now)
-        return await resolve(run, items)
-
-    monkeypatch.setattr(readiness, "_resolve", recorded)
-
-    third, took = await call(clock, deadline_s=150, time_limit_s=300)
-
-    assert given and given[0] <= readiness.ENSURE_GRACE_S
-    assert took <= readiness.ENSURE_GRACE_S
-    assert third["time_limit"]["spent"] is True
-    assert "Call again to keep waiting" not in third["advice"]
-    # a first call for another extent knows no count: its resolving has its whole budget
-    given.clear()
-    await call(clock, deadline_s=150, time_limit_s=300, files=["log_20200101.dat"])
-    assert given == [150.0]
-
-
-@pytest.mark.asyncio
 async def test_a_call_that_waited_for_another_is_not_told_it_did_not_wait(
     fed: Fed, clock: Clock
 ) -> None:
@@ -178,45 +144,7 @@ async def test_a_limit_below_deadline_s_ends_a_lock_wait_as_spent_not_busy(
 
 
 @pytest.mark.asyncio
-async def test_calls_without_a_limit_give_their_extent_a_hint_too(
-    fed: Fed, clock: Clock, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Two calls with no limit took 300 s; a call with time_limit_s 300 for the same extent
-    resolves within the grace, as after limited calls."""
-    for d in (1, 2):
-        fed.add(f"log_2020010{d}.dat", 100, owner="half")
-    await call(clock, deadline_s=150, time_limit_s=None)
-    await call(clock, deadline_s=150, time_limit_s=None)
-    given: list[float] = []
-    resolve = readiness._resolve
-
-    async def recorded(run, items):
-        given.append(run.deadline - clock.now)
-        return await resolve(run, items)
-
-    monkeypatch.setattr(readiness, "_resolve", recorded)
-
-    third, _ = await call(clock, deadline_s=150, time_limit_s=300)
-
-    assert given and given[0] <= readiness.ENSURE_GRACE_S
-    assert third["time_limit"]["spent"] is True
-
-
-@pytest.mark.asyncio
-async def test_a_hint_follows_its_count_into_a_join(fed: Fed, clock: Clock) -> None:
-    a = fed.add("a.nc", 100, owner="half")
-    b = fed.add("b.nc", 100, owner="half")
-    await call(clock, deadline_s=5, time_limit_s=None, files=[a.rel])
-    await call(clock, deadline_s=5, time_limit_s=None, files=[b.rel])
-    await call(clock, deadline_s=5, time_limit_s=None, files=[a.rel, b.rel])  # joins the two
-
-    (joined,) = readiness._clocks
-    assert readiness._hinted_clock(readiness._extent_key(extent(files=[a.rel])), 0.0) is joined
-    assert readiness._hinted_clock(readiness._extent_key(extent(files=[b.rel])), 0.0) is joined
-
-
-@pytest.mark.asyncio
-async def test_an_idle_count_hints_nothing_and_a_new_count_has_the_whole_limit(
+async def test_an_idle_count_is_forgotten_and_a_new_count_has_the_whole_limit(
     fed: Fed, clock: Clock
 ) -> None:
     """The verification: a task spent its limit; more than 15 minutes later another task, same
@@ -292,32 +220,6 @@ async def test_a_call_that_stops_waiting_at_the_limit_is_counted(clock: Clock) -
 
 
 @pytest.mark.asyncio
-async def test_a_spent_repeat_call_resolves_and_reads_within_one_grace(
-    fed: Fed, clock: Clock, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Resolving and the one look of a spent repeat call share one grace: a listing that took
-    15 s leaves the look at most 5 s, never a second grace."""
-    for d in (1, 2):
-        fed.add(f"log_2020010{d}.dat", 100, owner="half")
-    await call(clock, deadline_s=150, time_limit_s=300)
-    await call(clock, deadline_s=150, time_limit_s=300)
-    fed.route_latency["listing"] = 15.0
-    given: list[float] = []
-    spent_pass = readiness._spent_pass
-
-    async def recorded(run, files, grace):
-        given.append(grace)
-        return await spent_pass(run, files, grace)
-
-    monkeypatch.setattr(readiness, "_spent_pass", recorded)
-
-    _, took = await call(clock, deadline_s=150, time_limit_s=300)
-
-    assert given and given[0] <= readiness.ENSURE_GRACE_S - 15 + 1
-    assert took <= readiness.ENSURE_GRACE_S + 1
-
-
-@pytest.mark.asyncio
 async def test_a_limit_spent_by_the_calls_own_resolving_while_another_runs_is_said_so(
     fed: Fed, clock: Clock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -346,15 +248,134 @@ async def test_a_limit_spent_by_the_calls_own_resolving_while_another_runs_is_sa
     assert result["time_limit"]["spent"] is True
 
 
-@pytest.mark.asyncio
-async def test_hints_are_bounded_and_go_with_their_count(fed: Fed, clock: Clock) -> None:
-    """A hint's key is a digest of the extent, not the extent itself (up to 20 items of 20,000
-    names), and a count that is dropped takes its hints with it."""
-    a = fed.add("a.nc", 100, owner="half")
-    await call(clock, deadline_s=5, time_limit_s=None, files=[a.rel])
+# --- after the second verification (the contract's numbers in design/22) ------------------------
 
-    (key,) = readiness._extent_hint
-    assert len(key) == 64
-    (count,) = readiness._clocks
-    readiness._drop_clock(count)
-    assert readiness._extent_hint == {}
+
+@pytest.mark.asyncio
+async def test_a_spent_repeat_call_resolves_within_its_budget_and_looks_within_one_grace(
+    fed: Fed, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The stated limit that replaced the hint: a call's resolving may take up to
+    min(deadline_s, cap, time_limit_s); once the limit is spent, its look takes at most one
+    grace."""
+    for d in (1, 2):
+        fed.add(f"log_2020010{d}.dat", 100, owner="half")
+    await call(clock, deadline_s=150, time_limit_s=300)
+    await call(clock, deadline_s=150, time_limit_s=300)
+    given: list[float] = []
+    graces: list[float] = []
+    resolve = readiness._resolve
+    spent_pass = readiness._spent_pass
+
+    async def recorded_resolve(run, items):
+        given.append(run.deadline - clock.now)
+        return await resolve(run, items)
+
+    async def recorded_pass(run, files, grace):
+        graces.append(grace)
+        return await spent_pass(run, files, grace)
+
+    monkeypatch.setattr(readiness, "_resolve", recorded_resolve)
+    monkeypatch.setattr(readiness, "_spent_pass", recorded_pass)
+
+    third, _ = await call(clock, deadline_s=150, time_limit_s=300)
+
+    assert given == [150.0] and graces == [readiness.ENSURE_GRACE_S]
+    assert third["time_limit"]["spent"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_join_hands_the_waiters_on_so_a_ready_answer_keeps_the_count(
+    clock: Clock,
+) -> None:
+    """Counts item 4: a call waiting for count b when b is joined into a is a waiter of a, so a
+    ready answer about a's files does not drop it (the second verification: it did, and the
+    waiter then started a new count at zero)."""
+    a = await _take(clock, {"a"}, 0.0)
+    readiness._clock_done(a, 0.0, 1.0)
+    b = await _take(clock, {"b"}, 1.0)
+    b.waiting += 1  # a call waiting for b
+    readiness._clock_done(b, 1.0, 91.0)
+    joined = await _take(clock, {"a", "b"}, 91.1)
+    readiness._clock_done(joined, 91.1, 91.2, ready_ids={"a", "b"})
+
+    assert joined in readiness._clocks and joined.waiting == 1
+    assert readiness._root(b) is joined
+
+
+@pytest.mark.asyncio
+async def test_a_call_that_stops_waiting_is_recorded_on_every_count_it_touched(
+    clock: Clock,
+) -> None:
+    """The second verification, gap (b)(1): b has 150 s; a call holds a; a call on a and b
+    waits until the limit of 300 s is spent and gives up. Its time is recorded on b too, so a
+    later call on b alone sees the limit spent."""
+    b = await _take(clock, {"b"}, 0.0)
+    readiness._clock_done(b, 0.0, 150.0)
+    await _take(clock, {"a"}, 150.0)  # held by a running call (no limit)
+
+    taken = await readiness._take_counts({"a", "b"}, 150.0, 450.0, limit_s=300)
+
+    assert taken.spent is not None and taken.lock_waited
+    assert b.total() >= 299.0
+
+
+@pytest.mark.asyncio
+async def test_calls_that_stop_waiting_keep_a_count_within_its_interval_bound(
+    clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Counts item 13: the intervals of calls that gave up waiting are bounded like any other
+    (the second verification: a separate list of them was not)."""
+    monkeypatch.setattr(readiness, "MAX_INTERVALS", 8)
+    held = await _take(clock, {"a"}, 0.0)
+    for i in range(20):
+        clock.now = 11.0 + i
+        taken = await readiness._take_counts({"a"}, clock.now - 0.5, clock.now + 1, limit_s=10)
+        assert taken.spent is not None
+
+    assert len(held.done) + len(getattr(held, "pending", [])) <= 8
+
+
+@pytest.mark.asyncio
+async def test_a_short_lock_wait_is_a_lock_wait(
+    fed: Fed, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Counts items 15 and 16, the second verification's case: another call holds the count
+    from the start; this call begins 98.4 s in, resolves for 0.6 s, waits 0.4 s for the lock,
+    and its limit of 100 s is spent while it waits: it says so, not that its own resolving
+    spent it."""
+    a = fed.add("a.nc", 100, owner="half")
+    t0 = clock.now
+    await _take(clock, {a.fid}, t0)  # held from t0, no limit
+    clock.now = t0 + 98.4
+    resolve = readiness._resolve
+
+    async def resolve_in_0_6_s(run, items):
+        result = await resolve(run, items)
+        clock.now = t0 + 99.0
+        return result
+
+    monkeypatch.setattr(readiness, "_resolve", resolve_in_0_6_s)
+
+    result, _ = await call(clock, deadline_s=1, time_limit_s=100, files=[a.rel])
+
+    assert SPENT_WHILE_WAITING in result["advice"]
+    assert "by the time this call had found its files" not in result["advice"]
+
+
+@pytest.mark.asyncio
+async def test_files_left_out_of_a_full_count_are_said_to_be_uncounted(
+    fed: Fed, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The second verification, gap (b)(2): with no room left, a file new to an existing count
+    is not added to it; the answer now says that some files are not counted."""
+    monkeypatch.setattr(readiness, "MAX_CLOCK_FILES", 2)
+    a = fed.add("a.nc", 100, owner="half")
+    b = fed.add("b.nc", 100, owner="half")
+    await call(clock, deadline_s=5, time_limit_s=None, files=[a.rel])
+    other = await _take(clock, {"x"}, clock.now)  # another task's count, in use: no room
+
+    result, _ = await call(clock, deadline_s=5, time_limit_s=300, files=[a.rel, b.rel])
+
+    assert "Some of these files are not counted toward your time_limit_s" in result["advice"]
+    assert other.lock.locked()
