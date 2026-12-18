@@ -130,11 +130,13 @@ def with_empty_listing_note(body: Any, *, state: str, page_token: str | None) ->
 # call), every request, the file's lookup included, given only what is left of it. A token the
 # provider gives twice ends that state's listing, and an id seen twice (a transfer that moved
 # from one state to the next during the scan) is read once. An answer never says "none" of
-# transfers it did not read: a page whose reads the budget cut is read again by the next call.
+# transfers it did not read: a page whose reads the budget cut is read again by the next call,
+# unless it was the call's first (read again, it would be cut again): its unread transfers are
+# then counted as such, and the read goes on after it.
 MAX_FILE_SCAN = 1000  # transfers one filtered call reads, every state together
 MAX_FILE_SCAN_PAGES = 50  # listing pages one filtered call asks for, empty ones included
 FILE_SCAN_BUDGET_S = 60.0  # and for how long, every request bounded by what is left
-FILE_SCAN_PAGE = 100  # transfers listed (and their details read) per page of the scan
+FILE_SCAN_PAGE = 32  # transfers listed per page of the scan: two rounds of detail reads
 FILE_SCAN_CONCURRENCY = 16
 FILE_SCAN_STATES: tuple[TransferState, ...] = ("waiting", "ongoing", "ended")
 # What a filtered answer keeps of each transfer's detail: what it did, to which provider, its
@@ -165,6 +167,15 @@ def _holding_directory(directory: Any, path: str) -> bool:
         return False
     stem = directory.rstrip("/")
     return bool(stem.strip("/")) and path.startswith(stem + "/")
+
+
+def _after(state: TransferState, tag: str, next_token: str | None) -> str:
+    """The token that reads on after a page of `state`: its next page, or the next state's
+    first; "" when the page was the last state's last."""
+    if next_token is not None:
+        return f"{state}{_SEP}{tag}{_SEP}{next_token}"
+    later = FILE_SCAN_STATES[FILE_SCAN_STATES.index(state) + 1 :]
+    return f"{later[0]}{_SEP}{tag}{_SEP}" if later else ""
 
 
 def _same_id(a: Any, b: str) -> bool:
@@ -307,33 +318,39 @@ async def transfers_of_file(
             scan.seen.update(ids)
             scan.listed += len(ids)
             bodies = await asyncio.gather(*(detail(t) for t in ids))
-            cut_here = False
-            for transfer_id, body in zip(ids, bodies, strict=True):
-                if body is _NOT_READ:
-                    cut_here = True  # this page is read again by the next call
-                    scan.seen.discard(transfer_id)
-                elif body is None:
-                    scan.read += 1
-                    scan.unread += 1
-                else:
-                    scan.read += 1
-                    if _of_file(body, space_id, file_id, path):
-                        scan.found.append((transfer_id, body))
-            if cut_here:
-                scan.cut = f"{state}{_SEP}{tag}{_SEP}{token or ''}"
-                break
+            cut_here = any(body is _NOT_READ for body in bodies)
             next_token = page.get("nextPageToken") if isinstance(page, dict) else None
             if not isinstance(next_token, str) or not next_token:
-                token = None
+                next_token = None
+            if cut_here and scan.read > 0:
+                # The budget cut this page after earlier transfers were read: none of it counts,
+                # and the next call reads it again from its start (no match is listed twice).
+                scan.cut = f"{state}{_SEP}{tag}{_SEP}{token or ''}"
                 break
-            if next_token in seen_tokens:
+            # Read in full, or cut before this call read any transfer: read again from its
+            # start, it would be cut again (the verification of the review), so its unread
+            # transfers are counted as such and the read goes on after it.
+            for transfer_id, body in zip(ids, bodies, strict=True):
+                scan.read += 1
+                if body is None or body is _NOT_READ:
+                    scan.unread += 1
+                elif _of_file(body, space_id, file_id, path):
+                    scan.found.append((transfer_id, body))
+            if next_token is not None and next_token in seen_tokens:
                 scan.repeated.append(state)
+                next_token = None
+            if cut_here:
+                scan.cut = _after(state, tag, next_token)
+                break
+            if next_token is None:
                 token = None
                 break
             seen_tokens.add(next_token)
             token = next_token
         if scan.cut is not None:
             break
+    if scan.cut == "":
+        scan.cut = None  # the last state's last page: nothing is left to read
 
     found = sorted(scan.found, key=lambda item: (_when(item[1]) is None, -(_when(item[1]) or 0.0)))
     listed = found[:limit]

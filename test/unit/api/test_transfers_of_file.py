@@ -288,7 +288,8 @@ async def test_the_read_is_bounded_in_time_too(fed: Fed, monkeypatch: pytest.Mon
     # the cut page is read again by the next call, from where this one stopped
     before = len(fed.listed)
     again = await transfers.transfers_of_file(SPACE, PATH, page_token=answer["nextPageToken"])
-    assert fed.listed[before] == ("ended", transfers.FILE_SCAN_PAGE, "200")
+    page = transfers.FILE_SCAN_PAGE
+    assert fed.listed[before] == ("ended", page, str(2 * page))
     assert again["count"] == 0
 
 
@@ -467,3 +468,65 @@ async def test_a_token_is_bound_to_its_space_and_file(fed: Fed) -> None:
             SPACE, "/omcp-x/other.dat", page_token=first["nextPageToken"]
         )
     assert len(fed.listed) == listed
+
+
+@pytest.mark.asyncio
+async def test_a_cut_first_page_is_not_read_again_forever(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The verification of the review: a page whose detail reads never all fit in the budget
+    was read again from its start by every call, and cut again: no call made progress. Cut
+    before any transfer was read, its unread transfers are counted and the read goes on after
+    it, so the next call starts on the next page."""
+    now = [0.0]
+    monkeypatch.setattr(transfers, "_monotonic", lambda: now[0])
+    monkeypatch.setattr(transfers, "_wait_for", _emulated_wait_for(now, []))
+    real = fed.get_transfer
+
+    async def slow(transfer_id: str, *, copied_id: bool = False):
+        now[0] += 20.0
+        return await real(transfer_id)
+
+    monkeypatch.setattr(transfers, "get_transfer", slow)
+    page = transfers.FILE_SCAN_PAGE
+    for i in range(3 * page):
+        fed.add("ended", f"t-{i}", when=-i)
+
+    first = await transfers.transfers_of_file(SPACE, PATH)
+    now[0] = 0.0
+    before = len(fed.listed)
+    second = await transfers.transfers_of_file(SPACE, PATH, page_token=first["nextPageToken"])
+
+    assert fed.listed[before] == ("ended", page, str(page))  # the next page, not the same one
+    assert f"{page - 3} of the transfers could not be read" in first["note"]
+    assert second["nextPageToken"] != first["nextPageToken"]
+
+
+@pytest.mark.asyncio
+async def test_a_page_cut_after_others_were_read_lists_none_of_its_matches(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A page cut after earlier transfers were read is read again by the next call, so this
+    call lists none of its matches: no match is listed by two answers."""
+    now = [0.0]
+    monkeypatch.setattr(transfers, "_monotonic", lambda: now[0])
+    monkeypatch.setattr(transfers, "_wait_for", _emulated_wait_for(now, []))
+    page = transfers.FILE_SCAN_PAGE
+    real = fed.get_transfer
+    reads = [0]
+
+    async def slow_on_the_second_page(transfer_id: str, *, copied_id: bool = False):
+        reads[0] += 1
+        if reads[0] > page:  # the second page's reads take 30 s each
+            now[0] += 30.0
+        return await real(transfer_id)
+
+    monkeypatch.setattr(transfers, "get_transfer", slow_on_the_second_page)
+    for i in range(2 * page):
+        mine = i == page  # the first transfer of the second page is the file's
+        fed.add("ended", f"t-{i}", fid=FILE if mine else OTHER_FILE, path=PATH, when=-i)
+
+    first = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert first["count"] == 0  # its match was on the cut page, read again by the next call
+    assert first["nextPageToken"] == first["nextPageToken"].rsplit(":", 1)[0] + f":{page}"
