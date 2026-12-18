@@ -278,6 +278,47 @@ The `bielik` config comes with master's #76 (`feat/panel-llmlab-three`).
 
 The tools stay stable if no new tool-attributable failure appears (design/10, "Staying stable"); a hint no model was shown stays NOT VERIFIED.
 
+### Round 1: the order, the commands and the durations (2026-12-18)
+
+The three runs are phase B's round 1 (design/23, "Round 1"), run on the improved server in process, with no server
+checkout, by the queue's lane `val`, after PPAM's 18 scenarios have run on the same configs (lanes 1 to 3 of the same queue):
+
+    PHASEB_COMMIT=<the checkout's HEAD> make k2val-phaseb-queue K2VAL_QUEUE_LANE=val    # K2VAL_QUEUE_DRY_RUN=1 prints it
+
+It prints the `make k2val` command of each run, the same as those above with the artefact root and an empty
+`K2VAL_SERVER_CHECKOUT`, and takes a lock per config, so no run it starts begins while another it started holds one of its configs, the PPAM runs
+included (a run started by hand holds none: check the configs are idle first). The order, the batches of `rd4-k8` and `transfers-k8` together (a config's two runs one after the other), the HPC
+batch and the smoke run last; `PHASEB_SKIP=<configs>` leaves out the configs not served (the smoke set then keeps `bielik`
+and loses the HPC pair, as above, and keeps its run id, so a later start resumes it):
+
+| # | run id | configs | trials | rough time |
+|---|---|---|---|---|
+| 1 | `rd4-k8-sonnet-medium-glm` | `sonnet-medium`, `glm` | 96 | 2.4 h |
+| 2 | `transfers-k8-sonnet-medium-glm` | the same | 48 | 0.5 h |
+| 3 | `rd4-k8-haiku-low-deepseek` | `haiku-low`, `deepseek` | 96 | 2.4 h |
+| 4 | `transfers-k8-haiku-low-deepseek` | the same | 48 | 0.5 h |
+| 5 | `rd4-k8-gemma` | `gemma` | 48 | 2.7 h |
+| 6 | `transfers-k8-gemma` | `gemma` | 24 | 0.4 h |
+| 7 | `transfers-k8-bielik` | `bielik` | 24 | 0.9 h |
+| 8 | `rd4-k8-qwen4-nanbeige-inkling` | `qwen4`, `nanbeige`, `inkling` | 144 | 2.9 h |
+| 9 | `transfers-k8-qwen4-nanbeige-inkling` | the same | 72 | 0.7 h |
+| 10 | `smoke-batch2-1` | `haiku-low`, `gemma`, `nanbeige`, `inkling`, `bielik` | 225 | 1.7 h |
+| | | | 825 | 15.2 h |
+
+`rd4-k8` is 384 trials (6 × 8 × 8), `transfers-k8` 216 (192, and `bielik`'s 24), `smoke-batch2-1` 225 (15 × 5 × 3). The times
+are the slowest config of each run (a run's configs go in parallel, a trial at a time each), from the mean trial time of
+each config and scenario in the earlier stored runs (the gate-4 and backfill runs, `smoke-*`; the scenario's mean times the
+config's phase-A speed where a config has fewer than two such trials), so rough: `nanbeige` is the slowest of the small
+models (1.9 times the median config in phase A) and `bielik` the slowest of LLM Lab (1.7 times).
+
+Two readings of the plan above, chosen after 21 December, which is when the runs are planned for. **`qwen36` and
+`qwencoder` do not run** (their fifth batch, `rd4-k8-qwencoder-qwen36`, is not built; run before 21 December it would be
+one more `VAL` line in the script). **`bielik` is in `transfers-k8`**, as a fifth batch of 24 trials (this note: "`bielik`
+too if it is a panel config by then", and it is, since #76); `PHASEB_TRANSFERS_BIELIK=0` leaves it out, for 192.
+
+PPAM's P4 is reported in phase B's PPAM runs, as the plan above says: `make k2val-phaseb-report` gives P4 as measured, under
+PPAM's oracle and corrected, for the snapshot, master and `ppam-b1-<config>` arms side by side.
+
 ### The coverage to expect, stated plainly
 
 Most of this batch's changes are drawn only by a slip a model may not make in the run, so several will likely stay NOT VERIFIED after it:
