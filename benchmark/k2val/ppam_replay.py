@@ -208,7 +208,7 @@ def replay_record(rec: dict) -> dict[str, Any]:
         fed_pass_override=rec.get("oracle_federation_pass"),
     )
     want = layer946(rec)
-    # the corrected layer (design/21): PPAM's oracles with its four fixes
+    # the corrected layer (design/21): PPAM's oracles with the corrected layer's fixes
     corrected = po.verdict(
         pid,
         po.read(pid, answer, site, corrected=True),
@@ -306,8 +306,7 @@ def summarise(rows: list[dict]) -> str:
     lifted = sum(r["port_pass_corrected"] or r["ppam_deployment_lift"] for r in rows)
     lines += [
         "",
-        "The corrected layer (not PPAM's oracles: hyphens read as ASCII, D1's spaces by whole "
-        "name, the `custom` metadata alias accepted; design/21):",
+        f"The corrected layer (not PPAM's oracles: {po.corrected_fixes_text()}; design/21):",
         "",
         f"- corrected: {corrected} of {total}; with PPAM's deployment-artefact lift: {lifted}",
         "",

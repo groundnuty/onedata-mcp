@@ -179,7 +179,7 @@ SR1i's id rule (M-32) accounts for 13 of the 19 backfill FAILs across the three:
 - **The context limit (2): ST4 #0 and #1, model behaviour (M-77), counted as failures** under the operator's refinement of the rule; first set apart as L2. #0: in round 9 the prompt held 130,146 tokens and the reply was cut after 926, together the served 131,072 (finish `length`, below `max_tokens`); #1: in round 10 vLLM refused a prompt of at least 131,073 tokens (HTTP 400). Both had called `get_transfer` on the ended transfers the listing gave, from the top (80 and 90 calls, each result about 1.9 KB). The right transfer was the second and the fourth they read; they read on past it, 78 and 86 reads more, none repeated: the context ran out on reads past the answer, not on a trace that needed them. That is the refined rule's "reading on past the answer": a model-behaviour finding, with the accommodation below. **The question about the tool** (design/10): the route itself comes from one tool's design, `list_space_transfers` listing bare ids (100 a page by default), so a file's transfer is found only by reading transfers one by one (M-77). In every ST4 trial of the three the right transfer was among the first twenty of the listing (2nd to 20th), and every model read from the top: Qwen4 12 to 40 a trial, in parallel batches past it (it asked for up to 1,000 a page and got 230 to 262; its ST4 #6 reached a prompt of 63,265 tokens of its 65,536), Inkling 4 to 21.
 - **The reasoning used `max_tokens` (13).** In each, the last round's reasoning took the whole budget, 16,000 tokens (15,978 in SR1n #2), with no content and no call: V3n #0, #1, #2, #5, #6; SR1n #2, #4, #7; SR1i #2; LCi #4; ST1 #5; ST4 #6; ST5 #2. The last round's reasoning text is not recorded, only its length. In nine (V3n's five, SR1n #7, ST1 #5, ST4 #6, ST5 #2) it is 16,000 to 19,400 characters for 16,000 tokens, about one character a token where Nanbeige's other rounds run near three: a loop of short tokens, inferred from the counts. In SR1n #2 and #4 (about 3.7) and SR1i #2 (2.8) it was long deliberation; LCi #4 lies between (1.5). Eight of the thirteen are in the two scenarios whose brief states a false premise, a rule that is not there (V3n, 5 of 8) and a site that is not there (SR1n, 3 of 8), and in each the tools had already said so ("No QoS requirement applies to this file (inherited ones included)"; the space's two providers). SR1i #2 and LCi #4 came after a first copy of the brief's id with one byte dropped (178 characters), repeated unchanged (6 and 4 calls, M-35). **Model capability (L3b), recorded as M-80**: no tool change would shorten a reasoning loop; `max_tokens` (16,000) and the reasoning effort are the operator's settings. Qwen4 and Inkling had no `length` round.
 
-**The refined rule over the whole store** (every run directory, every record; 2026-12-17). Four NO_RESULTs ended at the served context. Two are Nanbeige ST4 #0 and #1, above. The other two are PPAM's P4 in the PPAM re-run on this federation (design/21), whose record classifies them: Qwen4 `ppam-master-newmodels` #3 (49 calls; the newest transfer of the file was the first listed and its first read; it read 43 more, none repeated, until a 67,514-token prompt was refused) and Inkling `ppam-snapshot-newmodels` #0 (285 `get_transfer` calls in one round, every listed transfer, the answer the first; a 290,696-token prompt refused). Both read on past, or around, an answer they had or could have had at the top of the listing: under the refinement, model behaviour of M-77's kind, no longer L2. Every other `length` NO_RESULT in the store ended at `max_tokens`, outside the context rule, and none had been set apart: this backfill's 13 (M-80); Nanbeige's three in the PPAM re-run (PP-D3 #2, PP-P4 #0, PP-P4 #7, reasoning at 16,000 tokens); and DeepSeek's three earlier ones (`sfr-k8` SR1n #2, `rerun-k8` SR1i #1, `sfr3-k8` SR1i #4), classified in their records. No other classification changes.
+**The refined rule over the whole store** (every run directory, every record; 2026-12-17). Four NO_RESULTs ended at the served context. Two are Nanbeige ST4 #0 and #1, above. The other two are PPAM's P4 in the PPAM re-run on this federation (design/21), whose record classifies them (2026-12-18: model behaviour of M-77's kind, counted as failures): Qwen4 `ppam-master-newmodels` #3 (49 calls; the newest transfer of the file was the first listed and its first read; it read 43 more, none repeated, until a 67,514-token prompt was refused) and Inkling `ppam-snapshot-newmodels` #0 (285 `get_transfer` calls in one round, every listed transfer, the answer the first; a 290,696-token prompt refused). Both read on past, or around, an answer they had or could have had at the top of the listing: under the refinement, model behaviour of M-77's kind, no longer L2. Every other `length` NO_RESULT in the store ended at `max_tokens`, outside the context rule, and none had been set apart: this backfill's 13 (M-80); Nanbeige's three in the PPAM re-run (PP-D3 #2, PP-P4 #0, PP-P4 #7, reasoning at 16,000 tokens); and DeepSeek's three earlier ones (`sfr-k8` SR1n #2, `rerun-k8` SR1i #1, `sfr3-k8` SR1i #4), classified in their records. No other classification changes.
 
 ### How each model uses the tools
 
@@ -208,7 +208,7 @@ All 379 trials of each (shakedown and backfill).
 
 What would prevent a failure seen here, done by the server and not by the model, without making the tools worse for the others (design/10, "Aim"; the operator's principle in design/22, on `feat/accommodations-batch-2`). "Families" counts Qwen, Nanbeige and Thinking Machines among the panel's.
 
-1. **A file's transfer found without reading transfers one by one** (M-77). (a) `list_space_transfers` names each listed transfer's file and target, which the server reads: one more request per listed id, 100 on a default page; or, cheaper, (b) an optional file filter that reads from the top and stops at the file's transfers, a schema change (back to experimental). Either prevents both context limits (Nanbeige ST4 #0, #1, which read on past the right transfer, its 2nd and 4th) and cuts Qwen4's 12 to 40 calls a trial, near its context, and Inkling's 4 to 21. Three families take the one-by-one route; the two cut trials are Nanbeige's model-behaviour failures (design/10's refined rule), which this would prevent. In this backfill one family failed by it, so not tool-attributable by the bar; with the PPAM re-run's two P4 overflows of the same route (Qwen4, Inkling; that run's record classifies them), three families, **tool-attributable on the plain reading**. (a) is a stable tool's result shape: K=3 on ST4 and ST4i, with the small models.
+1. **A file's transfer found without reading transfers one by one** (M-77). (a) `list_space_transfers` names each listed transfer's file and target, which the server reads: one more request per listed id, 100 on a default page; or, cheaper, (b) an optional file filter that reads from the top and stops at the file's transfers, a schema change (back to experimental). Either prevents both context limits (Nanbeige ST4 #0, #1, which read on past the right transfer, its 2nd and 4th) and cuts Qwen4's 12 to 40 calls a trial, near its context, and Inkling's 4 to 21. Three families take the one-by-one route; the two cut trials are Nanbeige's model-behaviour failures (design/10's refined rule), which this would prevent. In this backfill one family failed by it, so not tool-attributable by the bar; with the PPAM re-run's two P4 overflows of the same route (Qwen4, Inkling; that run's record classifies them so, design/21, 2026-12-18), three families, **tool-attributable on the plain reading**. (a) is a stable tool's result shape: K=3 on ST4 and ST4i, with the small models.
 2. **A path where a space is asked is read by its first part, and the refusal says so** (M-76; `list_space_providers`, `list_space_transfers`). "/omcp-nanbeige/logs-x" names the space `omcp-nanbeige`; a bare directory name cannot be resolved, so the refusal says that a space is a path's first part, not only every space's name (which drew one model into listing all twelve). Nanbeige 67 calls in 66 trials (33 directory names, 31 paths), Inkling 10 (6 paths): **two families, tool-attributable on the plain reading** (a wrong argument the error text could prevent), though no trial failed at it: in each of the five non-pass trials that drew it a right call followed, and the trial failed later by another mechanism (M-31 twice, M-80, M-79). Stable tools' behaviour and hint: K=3 on ST7, SR1n and ST4.
 3. **A space's name resolved without one Onezone request per space, and no other space's id in an error** (M-78). Oneprovider's own `GET /spaces`, which the resolver already reads, gives each space's name; a failure while resolving says so and asks for another call. Qwen4 ST7 #0; one family; a defect fix (an error text that names a space the caller never gave). K=3 on ST7.
 4. **`check_readiness`'s pointer tied to the task**: "If your task is to make them ready, ensure_readiness can …" (M-79). Nanbeige V4 #3, V5 #5; one family; batch 2 leaves the pointer as it is. A stable tool's result wording: K=3 on V4, V5 and RC with Nanbeige.
@@ -222,7 +222,7 @@ What would prevent a failure seen here, done by the server and not by the model,
 
 ### What it means for the tools
 
-- No run here has a control, so none is a gate-4 run (above). On the plain reading, two families are open against a tool: M-76 (`list_space_providers`, `list_space_transfers`, stable; no trial lost at it) and V7 #3, a third family for the stop short with no limit of M-66 and M-72 (`ensure_readiness`, experimental; batch 2's change, `rd4-k8` pending). M-77 is one family here and three with the PPAM re-run's P4 overflows (design/21's record to confirm); M-78, M-79, M-81 and M-82 are one family each; all open with their candidates; the operator decides which to make.
+- No run here has a control, so none is a gate-4 run (above). On the plain reading, two families are open against a tool: M-76 (`list_space_providers`, `list_space_transfers`, stable; no trial lost at it) and V7 #3, a third family for the stop short with no limit of M-66 and M-72 (`ensure_readiness`, experimental; batch 2's change, `rd4-k8` pending). M-77 is one family here and three with the PPAM re-run's P4 overflows (confirmed in design/21, "Results: the small models", 2026-12-18); M-78, M-79, M-81 and M-82 are one family each; all open with their candidates; the operator decides which to make.
 - Every other tool the runs offer: no failure attributable to it. The small models pass most scenarios 8 of 8, and their non-passes are concentrated where a premise is false (V3n, SR1n), where an id must be used in its id form (SR1i), and in ST4's growing transfer listing.
 - The findings log gives each finding in full (M-75 to M-82, and lines added to M-29, M-31, M-32, M-35, M-53, M-61 and M-66); the catalogue C-111 to C-118.
 
@@ -300,3 +300,142 @@ Every non-pass is classified as in gate 4. Cases to look for first, besides thos
 - `bielik`: a `length` finish short of 16000 (the server's context may be 32768, as the card's recipe is; its template adds a built-in system prompt of about 1000 tokens to every request, which the probe's prompt count showed); a tool call left in the content as `<tool_call>…</tool_call>`, which the adapter does not parse (a proposed deployment artefact, design/10, "Gemma, the seventh config").
 - `llama33`: a call left in the content as JSON text, the same; and a model that answers without calling.
 - Whether LLM Lab's listing still serves the model's id when a run starts, and its serving fingerprint in each trial.
+
+## The HPC four: plan, not run
+
+Status: plan, not run (2026-12-18). The operator added four small models served by the HPC Burst framework to the standing panel: `granite` (`ibm-granite/granite-4.2-8b`), `ministral` (`mistralai/Ministral-3-8B-Instruct-2512`), `gemma-e4b` (`google/gemma-4-E4B-it`) and `phi4mini` (`microsoft/Phi-4-mini-instruct`), each in its own space (`omcp-<config>`). design/10 ("The HPC four") gives the configs, their sampling and sources, their chat templates and the framework owner's serving notes. **The models are not served yet, and nothing here has been run or called.** They arrive one by one, when the framework says each is ready, so the plan is per model; nothing depends on all four, or on `phi4mini` at all (below).
+
+### What the runs are, and are not
+
+- **Phase A of design/23,** for models that arrive after the baseline: every run is pinned to the baseline servers, whatever master holds by then. The panel scenarios and PPAM's (a) run use the pinned current server, `c5a47c4` (`K2VAL_SERVER_CHECKOUT=<pinned checkout>`); PPAM's (b) run uses `08e201b` (`K2VAL_SERVER_CHECKOUT=<snapshot checkout>`). design/23 ("Models that arrive after the baseline") says why that is the same server as the earlier backfills', and how the surface hashes are checked. No run here uses the harness's own code in process.
+- **No control trial,** so no run here is a gate-4 run of any tool. Every non-pass is classified as in gate 4 (design/10, "Gates for promotion", 4); a tool-attributable diagnosis goes to `research/empirical-mcp-server-findings.md`. `granite`, `ministral` and `phi4mini` are each a family new to the panel, so each counts toward the two-family bar; `gemma-e4b` is Google, as `gemma`.
+- **Evidence on the code at the runs' commit.** No pass rate is compared with an earlier record; where a model's run is set beside the baseline models', both are read by one harness (design/23, point 6).
+
+### The models
+
+| Config | Served id | Sampling sent | `max_tokens` | Served context | Thinking |
+|---|---|---|---|---|---|
+| `granite` | `ibm-granite/granite-4.2-8b` | temperature 1.0, top_p 0.95 (the card) | 16000 | 65536 | on, the template's default (`enable_thinking: false` exists: design/10) |
+| `ministral` | `mistralai/Ministral-3-8B-Instruct-2512` | temperature 0.05 (the card: "below 0.1") | 16000 | 65536 | not a reasoning model |
+| `gemma-e4b` | `google/gemma-4-E4B-it` | temperature 1.0, top_p 0.95, top_k 64 (the card) | 16000 | not stated | off, the template's default |
+| `phi4mini` | `microsoft/Phi-4-mini-instruct` | temperature 0.0 (the card's examples) | 16000 | not stated | not a reasoning model |
+
+All four are served by one OpenAI-compatible vLLM endpoint on the loopback forward the small-model probes use, with auto tool choice on, and one key file; the load rule of "The load rule and the lease" above holds (one request in flight per model; no two runs that include the same config at once).
+
+### Trial counts, per model
+
+| Run | Scenarios | K | Trials per model |
+|---|---|---|---|
+| `hpc4-phi-gate-1` (`phi4mini` only) | RC | 1 | 1 |
+| `hpc4-shake-<config>` | the 43 panel scenarios (the 42 and V2) | 1 | 43 |
+| `ppam-master-<config>` (a) | PPAM's 18 | 8 | 144 |
+| `ppam-snapshot-<config>` (b) | PPAM's 18 | 8 | 144 |
+| `hpc4-backfill-qos` | V3, V3i, V3n, V3o | 8 | 32 |
+| `hpc4-backfill-sfr` | SR1, SR1i, SR1n, SR1o | 8 | 32 |
+| `hpc4-backfill-files` | FA, FAi, FAn, V1, LC, LCn, LCo, LCp, LCi, CD, CDn, CDo, CDp (13) | 8 | 104 |
+| `hpc4-backfill-readiness` | RC, RCn, RCo, RCp, RCi, V4, V5, RE, REn, REo, REp, V6, V7 (13) | 8 | 104 |
+| `hpc4-backfill-stable` | ST1, ST2, ST3, ST4, ST4i, ST5, ST6, ST7 (8) | 8 | 64 |
+
+The backfill is 336 trials per model, as for the small models; with the shakedown and PPAM's two runs, **667 per model**, 2668 for the four and 2001 without `phi4mini` (whose gate trial is one more). V2 is in no run and is left out of the backfill, as before. When several models are ready at once, they may share a run (`K2VAL_MODELS=a,b`, one trial at a time per config, so one request in flight per model): the shakedown as `hpc4-shake-1`, PPAM's as `ppam-master-hpc4` and `ppam-snapshot-hpc4`, the backfill's as `hpc4-backfill-<group>`. A model that is ready later runs alone under the per-config ids (`hpc4-backfill-<group>-<config>`), since a run id that has artefacts is refused. Each run writes its report to `research/k2val-<run id>.md`.
+
+### Before starting, for each model
+
+- The four spaces and the panel config's four configs: `benchmark/valfed/README.md`, "The HPC four's spaces", with `VALFED_LOOPBACK_KEY_DIR` set.
+- The framework says this model is ready (its own start-up tool check passed), and the model's id is served. Model requests go to the framework's owner, who has pre-approved them (design/10, standing rule).
+- **The served context in force matches the config's `served_context`** (65536 for `granite` and `ministral`; unset for `gemma-e4b` and `phi4mini`, unless the framework now states it: then the figure goes in `k2val.toml.example`, committed before the run).
+- **The pinned server is the pinned server.** `<pinned checkout>` is at `c5a47c4` with a clean tree and its own `.venv`, and `<snapshot checkout>` at `08e201b`, as for design/21's queue:
+
+      test "$(git -C <pinned checkout> rev-parse HEAD)" = c5a47c489744da53e4f9bb3c9e3634c12d8bb10f \
+        && test -z "$(git -C <pinned checkout> status --porcelain --untracked-files=no)"
+      make k2val-surfaces ROOT=<pinned checkout> PANEL=1    # the 23 hashes surfaces.py records for c5a47c4
+
+  (design/23 says what the second line shows, and why the panel's six sets are recorded for the pinned commit.)
+- `$VALFED_HOME/HOLD` does not exist, and the study coordinator's limits allow the run. No `make valfed-reset` while any other run is in progress.
+
+### The probe, one per model
+
+Run when the framework says the model is ready, before anything else: a cheap first look at all four, not a gate (`phi4mini`'s gate is a real trial, below). It drives the panel's own adapter (the config's id, sampling, `max_tokens` and key file) through a short conversation against a **stub tool server**, so it touches no federation and makes no Onedata call. It is at most three requests per probe, with retries off. One request would show the call and nothing after it; the second sends the call and its result back, which is where a chat template's handling of ids, results and reasoning shows, and the cap of three leaves room for a model that calls twice:
+
+    make k2val-probe K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=<config>
+
+It runs two probes (`PROBE=weather` or `PROBE=array` for one), each a JSON record on stdout (no key, no token), exit 0 when every probe is ok, 1 when not:
+
+- **`weather`:** one stub tool, `get_current_temperature(city)`, and "What is the temperature in Krakow right now?", the question of the earlier probes. Ok: a structured call, then an answer after the result.
+- **`array`:** the **real `check_readiness`** as the checkout's server lists it, whose `extent` is a **required array of objects that hold arrays**; the question asks whether two named files in a dataset are ready, and the stub's answer to the call is canned. Ok: the call arrives as a structured `tool_calls` entry whose `extent` is a non-empty array of objects each naming a `dataset`, then an answer.
+
+Each probe's record gives, per round, the finish reason, the calls, the content and reasoning lengths and the token counts, and the serving fingerprint, and names any round that ended `stop` with no call and no text (`empty_reply_rounds`). The second request sends the call and its result back, which is where a chat template's handling of ids, results and reasoning shows. What to read, per model:
+
+- `granite`: `reasoning_text_length` above 0 (the reasoning came back in its own field, not in the answer), and no `</think>` in the answer; the array case, since its tool parser is `qwen3_coder`.
+- `ministral`: the second request is not refused (HTTP 400, an ADAPTER_ERROR-shaped `error`): the id round trip.
+- `gemma-e4b`: the call is structured, not left in the text as `<|tool_call>…`; the second request's answer takes the result in (the result named by its call's id).
+- `phi4mini`: the `array` probe is the first look, and a miss there (an `empty_reply_rounds` entry at round 0 is the known one) stops the plan for `phi4mini` at once: the record is the finding, and it goes to the framework's owner. A pass does not open Phi to runs: its gate is the trial below. The probe offers one real tool with a canned answer and its own prompt, which is not the runner's path. The framework may also take Phi out of service when it fails their own start-up check: then `phi4mini` never runs, and the plan is the three others'.
+
+### Order and commands
+
+Per model, once its probe is ok (and, for `phi4mini`, its gate trial has passed): its K=1 shakedown (found problems fixed or accepted first), then phase A (PPAM's (a) and (b) runs), then the backfill (phase A comes first, as design/23 has it). The commands, from the harness's worktree, with `SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem` and `ROOT=$VALFED_HOME/evidence/k2val` (artefacts outside the worktree). `<c>` is one config; for the models ready together, `K2VAL_MODELS=granite,ministral,gemma-e4b,phi4mini` (those that are ready) and the combined run ids replace `<c>`.
+
+**The K=1 shakedown** (every scenario the panel defines, once, on the pinned server; the shape of `newmodels-shake-1`):
+
+    make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_ARTEFACT_ROOT=$ROOT \
+      K2VAL_SERVER_CHECKOUT=<pinned checkout> K2VAL_MODELS=<c> K2VAL_K=1 K2VAL_RID=hpc4-shake-<c> \
+      K2VAL_SCENARIOS=V3,V3i,V3n,V3o,SR1,SR1i,SR1n,SR1o,FA,FAi,FAn,V1,LC,LCn,LCo,LCp,LCi,CD,CDn,CDo,CDp,RC,RCn,RCo,RCp,RCi,V4,V5,RE,REn,REo,REp,V6,V7,ST1,ST2,ST3,ST4,ST4i,ST5,ST6,ST7,V2
+
+Before the next run, its record checks what the unit tests cannot: no trial a HARNESS_ERROR (the recorded surfaces); the readiness group's calls to `check_readiness` and `ensure_readiness` carry their audit (this is the first time panel scenarios go through the checkout-server path, design/23); the endpoint's refusal and each template's own refusals (design/10, "The HPC four") read against the earlier shakedown's two checks ("Before starting" of the small models: the forward's refusal text, and a template's refusal after a malformed call); and the pace, from which the estimate below is redone.
+
+**Phase A: PPAM's 18 at K=8 on both servers** (design/21, "The runs"; run ids `ppam-master-<c>` and `ppam-snapshot-<c>`, or `ppam-master-hpc4` and `ppam-snapshot-hpc4` for models run together):
+
+    # (a) the pinned current server
+    make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=<c> \
+      K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-master-<c> \
+      K2VAL_SERVER_CHECKOUT=<pinned checkout> K2VAL_ARTEFACT_ROOT=$ROOT
+    # (b) PPAM's snapshot
+    make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=<c> \
+      K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-snapshot-<c> \
+      K2VAL_SERVER_CHECKOUT=<snapshot checkout> K2VAL_ARTEFACT_ROOT=$ROOT
+
+A config's two runs never overlap (they share its space). `ppam_rerun_queue.sh` has no lane for these configs and is not changed: design/21's queue is for the PPAM re-run's legs. Each run's `run.json` is read before it is classified: `server_under_test.commit` must be `c5a47c4` or `08e201b` (design/23, point 1).
+
+**The panel backfill at K=8 on the pinned server** (the 42 scenarios in five groups, as "K and trial counts" above; run ids `hpc4-backfill-<group>`, or `hpc4-backfill-<group>-<c>` for a model alone), one run after another:
+
+    make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_ARTEFACT_ROOT=$ROOT \
+      K2VAL_SERVER_CHECKOUT=<pinned checkout> K2VAL_MODELS=<c> K2VAL_K=8 \
+      K2VAL_RID=hpc4-backfill-qos K2VAL_SCENARIOS=V3,V3i,V3n,V3o
+    make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_ARTEFACT_ROOT=$ROOT \
+      K2VAL_SERVER_CHECKOUT=<pinned checkout> K2VAL_MODELS=<c> K2VAL_K=8 \
+      K2VAL_RID=hpc4-backfill-sfr K2VAL_SCENARIOS=SR1,SR1i,SR1n,SR1o
+    make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_ARTEFACT_ROOT=$ROOT \
+      K2VAL_SERVER_CHECKOUT=<pinned checkout> K2VAL_MODELS=<c> K2VAL_K=8 \
+      K2VAL_RID=hpc4-backfill-files K2VAL_SCENARIOS=FA,FAi,FAn,V1,LC,LCn,LCo,LCp,LCi,CD,CDn,CDo,CDp
+    make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_ARTEFACT_ROOT=$ROOT \
+      K2VAL_SERVER_CHECKOUT=<pinned checkout> K2VAL_MODELS=<c> K2VAL_K=8 \
+      K2VAL_RID=hpc4-backfill-readiness K2VAL_SCENARIOS=RC,RCn,RCo,RCp,RCi,V4,V5,RE,REn,REo,REp,V6,V7
+    make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_ARTEFACT_ROOT=$ROOT \
+      K2VAL_SERVER_CHECKOUT=<pinned checkout> K2VAL_MODELS=<c> K2VAL_K=8 \
+      K2VAL_RID=hpc4-backfill-stable K2VAL_SCENARIOS=ST1,ST2,ST3,ST4,ST4i,ST5,ST6,ST7
+
+A run that stops (the framework restarts a model, a reload) is continued with the same line plus `K2VAL_RESUME=1`. A trial lost to the endpoint (a 503, a refused connection) is an ADAPTER_ERROR and runs again on the resume; a context limit is a result and does not. The `qos` run, the smallest, goes first and is read before the rest, so a problem shows after 32 trials per model.
+
+**Pace: not measured.** Gemma 4 31B's backfill ran at about 1.4 min a trial ("The load rule and the lease" above), and thinking makes a model slower: `granite` thinks by default, the other three do not. The shakedown's record gives each model's figure, and the estimate is redone from it before the first long run.
+
+### `phi4mini`: the gate and the rule
+
+- **The gate is a real trial.** Its results are not counted until RC at K=1, on the pinned server, through the harness's own adapter and the checkout server, has shown array arguments come through (design/10). RC's tool under test is `check_readiness`, whose `extent` is a required array of objects that hold arrays:
+
+      make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_ARTEFACT_ROOT=$ROOT \
+        K2VAL_SERVER_CHECKOUT=<pinned checkout> K2VAL_MODELS=phi4mini K2VAL_K=1 \
+        K2VAL_RID=hpc4-phi-gate-1 K2VAL_SCENARIOS=RC
+
+  **It passes when the trial's record holds a `check_readiness` call whose `extent` is a non-empty array, and the record carries no `empty_reply` flag.** Whether the trial passed RC is not the gate: a model that read a result wrongly after a good call has shown that arrays come through. If it does not pass, `phi4mini` goes no further: the record goes to the framework's owner (the parser), and no other `phi4mini` run is started. A run started before the gate is not read.
+- **A classification rule, for `phi4mini` (L2: the parser).** A round with `finish_reason` `stop`, no `tool_calls` and empty content, at a point where the model had to call a tool with array arguments (the readiness group: `check_readiness` and `ensure_readiness`, whose `extent` is a required array), is a **serving fault**, counted apart like the context limit, not a model failure. Elsewhere, where the array is optional (`attributes`, `metadata_types`), an empty reply is read by hand. The rule is Phi's, from the framework owner's known parser limit. No such fault is known for the other three: their empty replies carry the same flag and are read by hand, and extending the rule to them is proposed, for the operator's decision, if a serving cause is found.
+- **The harness flags every such trial, for every model.** A trial whose last round was an empty reply, nothing cutting it (not a cap, not the context, not an error), carries the flag `empty_reply` in its record; its outcome is whatever the empty answer scored. The report lists them under "Harness and deployment problems". Before this change nothing in a record said it: they were found only by reading `final_answer`.
+- **If the rule applies to a share of the readiness group's trials, that share is the finding,** to the framework's owner (the parser), and the group's results for `phi4mini` are read as a serving result, not a model's.
+
+### Reading the results
+
+Every non-pass is classified as in gate 4, after the context limits and `phi4mini`'s empty replies (the rule above) are set apart; any other model's empty reply is read by hand. Cases to look for first, besides those under "Reading the results" above:
+
+- `granite`: a `length` finish at `max_tokens` (the reasoning used the budget; each round's record gives its reasoning length); the context filling from a trial's accumulated reasoning, which its template keeps within the trial's one user turn (design/10); reasoning left in the answer, or a closing `</think>` in it (a missing reasoning parser).
+- `ministral`: an HTTP 400 on the second request of a trial (the id round trip, or the tokenizer's own refusal), an ADAPTER_ERROR that a resume runs again: read by hand.
+- `gemma-e4b`: a call left in the content as `<|tool_call>…<tool_call|>` (a proposed deployment artefact, design/10, "Gemma, the seventh config"); a result the model did not take in.
+- `phi4mini`: empty replies at the array calls (the rule above); a call left in the content as `functools[…]` text; a model that loses the thread after its first call (the result rendered as a plain `tool` turn, design/10).
+- All four: whether the endpoint still serves the model's id when a run starts, and the serving fingerprint in each trial.

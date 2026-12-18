@@ -31,7 +31,10 @@ How the server is kept to the trial (the shim's docstring has the server's side)
 - the checkout must be the commit it says: a non-own checkout with changes (tracked files, or
   untracked files under `onedata_mcp/`) is refused unless `[server] allow_dirty = true`;
 - every client step has a timeout, and the client's teardown never keeps the server's own stop
-  from running.
+  from running;
+- the API legs' client has explicit transport timeouts and retries a stalled connect; a session
+  it loses mid-trial anyway makes the trial a HARNESS_ERROR, never a scored answer (design/10,
+  "A lost MCP session").
 
 What an old checkout lacks is degraded explicitly, never filled in: no `ONEDATA_MCP_TOOLS` (the
 shim removes the other tools itself), no `ONEDATA_MCP_DOTENV` switch (a discoverable `.env` is
@@ -43,14 +46,16 @@ nothing"; none of PPAM's tool sets offers a readiness tool).
     python -m benchmark.k2val.server_under_test preflight --config <toml> --checkout <dir>
 
 `hashes` prints, offline (no federation, no network), the surface hash of each of PPAM's offered
-sets as that checkout serves them. `preflight` calls the federation (no model): it serves the
-checkout's space-listing tools and asks them for the user's spaces and one space's providers.
+sets as that checkout serves them (`--panel`: and of the panel's own six). `preflight` calls the
+federation (no model): it serves the checkout's space-listing tools and asks them for the user's
+spaces and one space's providers.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import itertools
 import json
 import math
 import os
@@ -73,6 +78,21 @@ OFFLINE_ROWS_TIMEOUT_S = 180.0
 STEP_TIMEOUT_S = 30.0
 CALL_MARGIN_S = 30.0
 TEARDOWN_TIMEOUT_S = 10.0
+# RemoteApp's HTTP transport (design/10, "A lost MCP session"). fastmcp's own fixes connect,
+# write and pool at 30 s, STEP_TIMEOUT_S too, and in its streamable-HTTP client a transport error
+# on one request ends the whole session. A connect to the loopback server is tried
+# CONNECT_RETRIES + 1 times, CONNECT_TIMEOUT_S each: httpcore retries a connect only, before any
+# byte of the request is sent, so a request is never sent twice. The whole connect budget, and
+# writing a request or waiting for a pooled connection (TRANSPORT_STEP_TIMEOUT_S), end before a
+# step's timeout, so the transport's own error is the one recorded. Reading an answer is bounded
+# by the call's timeout (the per-call cap plus CALL_MARGIN_S): a tool's whole run, the readiness
+# tools' waits of up to 150 s included, is one open response, never a connect.
+CONNECT_TIMEOUT_S = 5.0
+CONNECT_RETRIES = 2
+TRANSPORT_STEP_TIMEOUT_S = 15.0
+# A trial whose client lost its session: HARNESS_ERROR, its error starting with this, flagged
+SESSION_LOST_ERROR = "MCP session lost"
+SESSION_LOST_FLAG = "mcp_session_lost"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 # The tools the preflight serves: the ones PPAM's snapshot resolves space names with.
 PREFLIGHT_TOOLS = frozenset({"list_space_providers", "list_user_spaces"})
@@ -81,6 +101,19 @@ PREFLIGHT_TOOLS = frozenset({"list_space_providers", "list_user_spaces"})
 class ServerUnderTestError(ConfigError):
     """The server under test cannot be used: a missing checkout or Python, or no recorded
     surfaces for its commit. Refused before any trial."""
+
+
+class McpSessionLost(RuntimeError):
+    """A call made after the client's session to the server ended: it is not sent."""
+
+
+def connect_budget_s() -> float:
+    """The longest a request waits for its connection to the server: every attempt, and
+    httpcore's backoff between them (0 s, then 0.5 s, doubling)."""
+    from httpcore._async.connection import RETRIES_BACKOFF_FACTOR, exponential_backoff
+
+    backoff = sum(itertools.islice(exponential_backoff(RETRIES_BACKOFF_FACTOR), CONNECT_RETRIES))
+    return (CONNECT_RETRIES + 1) * CONNECT_TIMEOUT_S + backoff
 
 
 # --- the checkout --------------------------------------------------------------------------
@@ -285,9 +318,18 @@ class RemoteApp:
     leaves `audit` None).
 
     Every step has a timeout: connecting and listing `step_timeout_s`, a call `call_timeout_s`
-    (above the runner's own per-call cap, which normally ends a call first). Closing the client
-    never raises, nor waits past `TEARDOWN_TIMEOUT_S` (a cancellation still propagates), so that
-    the server's own stop, entered before this client, always runs."""
+    (above the runner's own per-call cap, which normally ends a call first); one that fires says
+    so (never an empty error). Closing the client never raises, nor waits past
+    `TEARDOWN_TIMEOUT_S` (a cancellation still propagates), so that the server's own stop,
+    entered before this client, always runs.
+
+    A loopback server's client has the harness's own HTTP transport (`http_client`: explicit
+    timeouts, a stalled connect retried, no proxy). Its session can still end mid-trial: in the
+    streamable-HTTP client a transport error on one request (a connect that never completes, a
+    server gone) ends the whole session, and every later call would fail. `session_lost()` says
+    why it ended (the transport's own error, the first loss); the runner then stores the trial as
+    HARNESS_ERROR (design/10, "A lost MCP session"). A call made after the loss raises
+    `McpSessionLost` and is not sent."""
 
     remote = True
 
@@ -304,24 +346,59 @@ class RemoteApp:
         self.call_timeout_s = call_timeout_s
         self.step_timeout_s = step_timeout_s
         self._client: Any = None
+        self.lost: str | None = None  # why the session ended before the trial did (the first)
+
+    def http_client(
+        self,
+        headers: dict[str, str] | None = None,
+        auth: Any = None,
+        follow_redirects: bool = True,
+        **_: Any,
+    ) -> Any:
+        """The HTTP client of the streamable-HTTP transport (fastmcp's `httpx_client_factory`):
+        the timeouts above, whatever fastmcp proposes; a connect retried CONNECT_RETRIES times;
+        no environment proxy (a loopback request never goes through one)."""
+        import httpx
+
+        return httpx.AsyncClient(
+            headers=headers,
+            auth=auth,
+            follow_redirects=follow_redirects,
+            timeout=httpx.Timeout(
+                connect=CONNECT_TIMEOUT_S,
+                read=self.call_timeout_s,
+                write=TRANSPORT_STEP_TIMEOUT_S,
+                pool=TRANSPORT_STEP_TIMEOUT_S,
+            ),
+            transport=httpx.AsyncHTTPTransport(retries=CONNECT_RETRIES),
+            trust_env=False,
+        )
 
     async def __aenter__(self) -> RemoteApp:
         from fastmcp import Client
+        from fastmcp.client.transports import StreamableHttpTransport
 
         kwargs: dict[str, Any] = {
             "timeout": self.call_timeout_s,
             "init_timeout": self.step_timeout_s,
         }
-        if isinstance(self.target, str):
+        target = self.target
+        if isinstance(target, str):
             if not self.auth:
                 raise ValueError("a loopback server's client needs the trial's token")
             kwargs["auth"] = self.auth  # sent as `Authorization: Bearer <token>`
-        client = Client(self.target, **kwargs)
+            target = StreamableHttpTransport(target, httpx_client_factory=self.http_client)
+        client = Client(target, **kwargs)
         try:
             async with asyncio.timeout(self.step_timeout_s):
                 await client.__aenter__()
         except asyncio.CancelledError:
             raise
+        except TimeoutError:
+            await _close_quietly(client)
+            raise TimeoutError(
+                f"the MCP server did not answer the client's connection in {self.step_timeout_s:g}s"
+            ) from None
         except BaseException:
             await _close_quietly(client)
             raise
@@ -333,19 +410,106 @@ class RemoteApp:
         if client is not None:
             await _close_quietly(client, *exc)
 
+    def session_lost(self) -> str | None:
+        """Why the client's session ended before the trial did (the transport's own error), or
+        None while it serves. Read before the client is closed."""
+        client = self._client
+        if self.lost is None and client is not None and not _connected(client):
+            self.lost = _loss_reason(client, None)
+        return self.lost
+
+    def _note_loss(self, error: BaseException | None) -> None:
+        client = self._client
+        if self.lost is None and client is not None and not _connected(client):
+            self.lost = _loss_reason(client, error)
+
+    def _refuse_if_lost(self) -> None:
+        if self.session_lost() is not None:
+            raise McpSessionLost(
+                f"the MCP session to the server was lost earlier in this trial ({self.lost}); "
+                "the call was not sent"
+            )
+
     async def list_tools(self) -> list[RemoteTool]:
-        async with asyncio.timeout(self.step_timeout_s):
-            return [RemoteTool(t) for t in await self._client.list_tools()]
+        self._refuse_if_lost()
+        try:
+            async with asyncio.timeout(self.step_timeout_s):
+                return [RemoteTool(t) for t in await self._client.list_tools()]
+        except TimeoutError:
+            self._note_loss(None)
+            raise TimeoutError(
+                f"the MCP server did not answer the tool listing in {self.step_timeout_s:g}s"
+            ) from None
+        except Exception as e:
+            self._note_loss(e)
+            raise
 
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
         from fastmcp.exceptions import ToolError
 
-        async with asyncio.timeout(self.call_timeout_s):
-            result = await self._client.call_tool(name, arguments, raise_on_error=False)
+        self._refuse_if_lost()
+        try:
+            async with asyncio.timeout(self.call_timeout_s):
+                result = await self._client.call_tool(name, arguments, raise_on_error=False)
+        except TimeoutError:
+            self._note_loss(None)
+            raise TimeoutError(
+                f"the MCP server did not answer the call of {name!r} in {self.call_timeout_s:g}s"
+            ) from None
+        except Exception as e:
+            self._note_loss(e)
+            raise
         if result.is_error:
             text = "".join(getattr(c, "text", "") for c in result.content or [])
             raise ToolError(text or f"tool {name!r} failed")
         return result
+
+
+def _connected(client: Any) -> bool:
+    is_connected = getattr(client, "is_connected", None)
+    return True if is_connected is None else bool(is_connected())
+
+
+def _session_failure(client: Any) -> BaseException | None:
+    """The exception that ended a fastmcp client's background session task, if it ended so (best
+    effort: fastmcp's internal state, read at 3.2; None when it is not there)."""
+    state = getattr(client, "_session_state", None)
+    task = getattr(state, "session_task", None)
+    if task is None or not task.done() or task.cancelled():
+        return None
+    return task.exception()
+
+
+def _causes(error: BaseException, depth: int = 0) -> list[BaseException]:
+    """`error` and what it came from (`__cause__`, `__context__`, an exception group's
+    members), depth first, each once."""
+    if depth > 8:
+        return []
+    out = [error]
+    nested: list[BaseException] = list(getattr(error, "exceptions", ()) or ())
+    nested += [e for e in (error.__cause__, error.__context__) if e is not None]
+    for inner in nested:
+        out += [e for e in _causes(inner, depth + 1) if e not in out]
+    return out
+
+
+TRANSPORT_PACKAGES = ("httpx", "httpcore", "anyio")
+
+
+def _loss_reason(client: Any, error: BaseException | None) -> str:
+    """What ended the session, for the trial's record: the session task's own error (else the
+    call's), its message, and the transport errors it is or came from (`[httpx.ConnectTimeout]`:
+    fastmcp reports a connect timeout as "Timed out while waiting for response.")."""
+    cause = _session_failure(client) or error
+    if cause is None:
+        return "the client's session ended (no error recorded)"
+    transport = [
+        f"{type(e).__module__.split('.')[0]}.{type(e).__name__}"
+        for e in _causes(cause)
+        if type(e).__module__.split(".")[0] in TRANSPORT_PACKAGES
+    ]
+    text = f"{type(cause).__name__}: {str(cause)[:300]}"
+    return text + (f" [{', '.join(dict.fromkeys(transport))}]" if transport else "")
 
 
 async def _close_quietly(client: Any, *exc: Any) -> None:
@@ -453,16 +617,23 @@ def offline_rows(
 
 def hashes_main(argv: list[str]) -> int:
     from benchmark.k2val.ppam_scenarios import PP_TOOL_SETS
+    from benchmark.k2val.surfaces import PANEL_TOOL_SETS
 
     p = argparse.ArgumentParser(prog="python -m benchmark.k2val.server_under_test hashes")
     p.add_argument("--checkout", required=True)
     p.add_argument("--python", default="")
+    p.add_argument(
+        "--panel",
+        action="store_true",
+        help="also the panel's own offered sets (surfaces.PANEL_TOOL_SETS)",
+    )
     a = p.parse_args(argv)
     conf = ServerConf(a.checkout, a.python)
     validate(conf)
     facts = checkout_facts(conf)
     print(f"# checkout commit {facts.commit} (dirty: {facts.dirty})")
-    for tools, name in sorted(PP_TOOL_SETS.items(), key=lambda kv: kv[1]):
+    sets = {**PP_TOOL_SETS, **(PANEL_TOOL_SETS if a.panel else {})}
+    for tools, name in sorted(sets.items(), key=lambda kv: kv[1]):
         preview = needs_preview(tools)
         _, sha = offline_rows(conf.checkout_path, conf.python_path, tools, preview=preview)
         flag = " (preview)" if preview else ""

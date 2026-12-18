@@ -125,6 +125,28 @@ owner = "nordic-marine-dc"
 mirrors = ["vistula-dc"]
 baseline = false
 
+# The HPC four (Granite, Ministral, Gemma 4 E4B and Phi-4-mini; added 2026-12-18), added in
+# place the same way: README.md beside this file, "Adding a space".
+[spaces.omcp-granite]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
+baseline = false
+
+[spaces.omcp-ministral]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
+baseline = false
+
+[spaces.omcp-gemma-e4b]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
+baseline = false
+
+[spaces.omcp-phi4mini]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
+baseline = false
+
 [spaces.omcp-smoke]              # no-model checks of the panel's federation layer
 owner = "nordic-marine-dc"
 mirrors = ["vistula-dc"]
@@ -160,5 +182,9 @@ spaces = [
     "omcp-bielik",
     "omcp-llama33",
     "omcp-deepseek41",
+    "omcp-granite",
+    "omcp-ministral",
+    "omcp-gemma-e4b",
+    "omcp-phi4mini",
     "omcp-smoke",
 ]

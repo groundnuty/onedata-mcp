@@ -20,7 +20,7 @@
         sweep sweep-cyfronet sweep-deepseek sweep-claude sweep-all \
         sweep-headline sweep-k8 \
         k2val k2val-smoke k2val-rejudge k2val-scan k2val-jail-probe k2val-jail-smoke \
-        k2val-surfaces k2val-server-preflight k2val-ppam-replay k2val-ppam-report \
+        k2val-surfaces k2val-probe k2val-server-preflight k2val-ppam-replay k2val-ppam-report \
         k2val-ppam-queue k2val-ppam-fixture-check \
         test-k2val-jail-live \
         valfed-up valfed-reset valfed-down valfed-status valfed-check valfed-readiness-live \
@@ -92,8 +92,10 @@ help:
 	@echo "                       subscription); a disagreement is NEEDS_REVIEW (design/08)"
 	@echo "      make k2val K2VAL_SERVER_CHECKOUT=<checkout>   every leg reaches THAT checkout's server,"
 	@echo "                       run by its own .venv (K2VAL_SERVER_PYTHON=<python> overrides; design/21)"
-	@echo "    k2val-surfaces     the surface hash of each of PPAM's offered sets, as ROOT=<checkout>"
-	@echo "                       serves them (offline: no federation)"
+	@echo "    k2val-surfaces     the surface hash of each of PPAM's offered sets (PANEL=1: and the"
+	@echo "                       panel's own six), as ROOT=<checkout> serves them (offline)"
+	@echo "    k2val-probe        a probe of K2VAL_MODELS=<config>'s tool calling (PROBE=weather|array),"
+	@echo "                       through the panel's adapter, against a stub tool server"
 	@echo "    k2val-server-preflight  CALLS THE FEDERATION, no model: K2VAL_SERVER_CHECKOUT's server"
 	@echo "                       lists the user's spaces and a space's providers (K2VAL_CONFIG=...)"
 	@echo "    k2val-smoke        the stable tools' smoke re-run (design/10, design/16): the smoke"
@@ -112,7 +114,9 @@ help:
 	@echo "                       PPAM_FIXTURE_SPACE (omcp-smoke); PPAM_FIXTURE_SCENARIOS=PP-P1,..; VALFED_HOME"
 	@echo "    k2val-scan        pre-flight scan for the CLI legs (wave 2; K2VAL_MODELS=agy-gemini-low,..;"
 	@echo "                       K2VAL_ARTEFACT_ROOT=<dir> writes the record where that run looks)"
-	@echo "    k2val-jail-probe   leak probe of the CLI jail: PASS/FAIL table (K2VAL_JAIL_CLIS=codex,agy)"
+	@echo "    k2val-scan-dead-sessions  no model: the stored trials whose harness MCP session died"
+	@echo "                       (design/10), under K2VAL_ARTEFACT_ROOT; RID=<run id>,.. narrows it"
+	@echo "    k2val-jail-probe  leak probe of the CLI jail: PASS/FAIL table (K2VAL_JAIL_CLIS=codex,agy)"
 	@echo "    k2val-jail-smoke   one harmless prompt per CLI in the jail, no MCP (after the probe)"
 	@echo "    test-k2val-jail-live  the leak probe as a pytest (K2VAL_JAIL_LIVE=1)"
 	@echo ""
@@ -462,11 +466,19 @@ k2val:
 	  $(if $(K2VAL_SERVER_PYTHON),--server-python $(K2VAL_SERVER_PYTHON)) \
 	  $(if $(K2VAL_RESUME),--resume)
 
+# A probe of one model's tool calling through the panel's own adapter, against a stub tool server
+# (no federation): K2VAL_MODELS=<config>, PROBE=weather|array (default both). Run when the
+# model's operator says it is served (design/20, "The HPC four").
+k2val-probe:
+	uv run python -m benchmark.k2val.probe --config $(K2VAL_CONFIG) --model $(K2VAL_MODELS) \
+	  $(if $(PROBE),--probe $(PROBE))
+
 # The surface hash of each of PPAM's offered sets as a checkout serves them, offline (the
-# values `surfaces.py` records; ROOT defaults to this checkout).
+# values `surfaces.py` records; ROOT defaults to this checkout). PANEL=1 adds the panel's own
+# six sets (`surfaces.PANEL_TOOL_SETS`), which a pinned server needs recorded (design/23).
 k2val-surfaces:
 	uv run python -m benchmark.k2val.server_under_test hashes --checkout $(or $(ROOT),.) \
-	  $(if $(K2VAL_SERVER_PYTHON),--python $(K2VAL_SERVER_PYTHON))
+	  $(if $(K2VAL_SERVER_PYTHON),--python $(K2VAL_SERVER_PYTHON)) $(if $(PANEL),--panel)
 
 # Calls the federation (no model): the server of K2VAL_SERVER_CHECKOUT lists the user's spaces
 # and one config's space's providers. PPAM's snapshot reads Onezone's admin listing there.
@@ -534,6 +546,14 @@ k2val-scan:
 	  $(if $(K2VAL_ARTEFACT_ROOT),--artefact-root $(K2VAL_ARTEFACT_ROOT)) \
 	  $(if $(K2VAL_SERVER_CHECKOUT),--server-checkout $(K2VAL_SERVER_CHECKOUT)) \
 	  $(if $(K2VAL_SERVER_PYTHON),--server-python $(K2VAL_SERVER_PYTHON))
+
+# The stored trials whose harness MCP session died (design/10, "A lost MCP session"): every run
+# directory under K2VAL_ARTEFACT_ROOT (default artefacts/k2val), recursively, or RID=<run id>,..
+# Reads only: a scored record is superseded by a supplementary run, never rewritten.
+.PHONY: k2val-scan-dead-sessions
+k2val-scan-dead-sessions:
+	uv run python -m benchmark.k2val.dead_sessions --root $(or $(K2VAL_ARTEFACT_ROOT),artefacts/k2val) \
+	  $(if $(RID),--run-id $(RID))
 
 # The CLI jail (design/08, "The CLI jail"). The probe runs no CLI and sends no prompt; it needs
 # bwrap, slirp4netns and nft, and the CLIs' logins under $HOME. The smoke sends ONE fixed,

@@ -47,6 +47,7 @@ HOST = "127.0.0.1"
 START_TIMEOUT_S = 40.0
 STOP_TIMEOUT_S = 10.0
 PROBE_TIMEOUT_S = 5.0
+DESCRIBE_LOG_CHARS = 1500  # the end of the server's log a trial's error keeps (`describe`)
 SHIM_PATH = Path(__file__).resolve().parent / "server_shim" / "serve_checkout.py"
 
 
@@ -362,6 +363,27 @@ class McpHttpServer:
         except OSError:
             return ""
         return redact(" | ".join(lines))
+
+    def exited(self) -> int | None:
+        """The server process's exit status once it has exited, else None (not started, or
+        running)."""
+        proc = self._proc
+        return None if proc is None else proc.returncode
+
+    def describe(self) -> str:
+        """The server process's state and its log's last lines, masked: what a trial records
+        when its client lost the session, read before the stop removes the scratch directory
+        that holds the log (design/10, "A lost MCP session")."""
+        proc = self._proc
+        if proc is None:
+            state = "not started"
+        elif proc.returncode is None:
+            state = "running"
+        else:
+            state = f"exited (status {proc.returncode})"
+        tail = self._tail()
+        log = f"its log ends: {tail[-DESCRIBE_LOG_CHARS:]}" if tail else "its log is empty"
+        return f"the server process: {state}; {log}"
 
     def _kill_now(self) -> None:
         """No await: a cancelled task may not get another one."""
