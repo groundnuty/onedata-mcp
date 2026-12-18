@@ -39,7 +39,7 @@ agent study's outcome.
 ## Federation (a local Compose federation; one scratch space per config)
 
 - Spaces, one per config: `k2val-glm`, `k2val-qwen36`, `k2val-qwencoder`, `k2val-deepseek`, `k2val-gemma`,
-  `k2val-qwen4`, `k2val-nanbeige`, `k2val-inkling`,
+  `k2val-qwen4`, `k2val-nanbeige`, `k2val-inkling`, `k2val-bielik`, `k2val-llama33`, `k2val-deepseek41`,
   `k2val-haiku-low`, `k2val-haiku-medium`, `k2val-haiku-high`, `k2val-sonnet`, `k2val-sonnet-low`,
   `k2val-sonnet-default`, and for wave 2 `k2val-gemini`, `k2val-gpt` and `k2val-agy-gemini-low`. Plus `k2-live` (manual live checks, not used by the panel). The validation federation names them
   `omcp-<config>` (`benchmark/valfed/layout.toml`).
@@ -63,7 +63,7 @@ agent study's outcome.
 
 ## Models (as the agent study serves them)
 
-Wave 1 is the fourteen API configs (eight until `gemma` was added on 2026-12-16; nine until `qwen4`, `nanbeige` and `inkling` were added on 2026-12-17; twelve until `sonnet-low` and `sonnet-default` were added the same day for the PPAM re-run, design/21), and they must work end to end first. Wave 2 is the three CLI agent legs (`agy-gemini-low` added on 2026-12-17 for the PPAM re-run), disabled by
+Wave 1 is the seventeen API configs (eight until `gemma` was added on 2026-12-16; nine until `qwen4`, `nanbeige` and `inkling` were added on 2026-12-17; twelve until `sonnet-low` and `sonnet-default` were added the same day for the PPAM re-run, design/21; fourteen until `bielik`, `llama33` and `deepseek41` were added the same day), and they must work end to end first. Wave 2 is the three CLI agent legs (`agy-gemini-low` added on 2026-12-17 for the PPAM re-run), disabled by
 default.
 
 | name | backend | api_id | sampling / extra |
@@ -77,6 +77,9 @@ default.
 | qwen4 (added 2026-12-17) | openai_compat, a vLLM endpoint on a loopback forward (`http://127.0.0.1:29920/v1`), its own key file (`<loopback key dir>`) | `Qwen/Qwen4-35B-A3B` | the card's thinking-mode set: temperature 1.0, top_p 0.95, top_k 20, min_p 0.0, presence_penalty 0.0, repetition_penalty 1.0 (all but the first two in `extra_body`); `max_tokens = 8192` in a 65536 context; thinking on at the card's default (design/10, "The small-model probes") |
 | nanbeige (added 2026-12-17) | openai_compat, same loopback base and key | `Nanbeige/Nanbeige4.3-3B` | the card's agentic row: temperature 1.0, top_p 0.95; top_k 20 (`extra_body`), the model's generation config; `max_tokens = 16000`; thinking on |
 | inkling (added 2026-12-17) | openai_compat, same loopback base and key | `thinkingmachines/Inkling-2-Mini` | temperature 1.0 only (the card gives no sampling); `max_tokens = 16000`; thinking on at the template's default effort, high |
+| bielik (added 2026-12-17) | openai_compat, base `https://llmlab.plgrid.pl/api/v1`, key file `lk` | `speakleash/Bielik-11B-v3.2-Instruct` | temperature 0.3 only (the card's metadata, and SpeakLeash's quantized repositories' generation config; the card's text gives no other sampling); `max_tokens = 16000`; thinking off, the template's default; no served context stated (LLM Lab's listing gives none). Family SpeakLeash, new (design/10, "The LLM Lab trio") |
+| llama33 (added 2026-12-17) | openai_compat, same base and key | `meta-llama/Llama-3.3-70B-Instruct` | the model's generation config, pinned (the card gives no sampling): temperature 0.6, top_p 0.9; `max_tokens = 16000`; no served context stated. Family Meta, new. LLM Lab lists its shutdown as 2026-12-21 |
+| deepseek41 (added 2026-12-17) | openai_compat, same base and key | `deepseek-ai/DeepSeek-V4.1-Flash-1017` | the card's recommendation: temperature 1.0, top_p 1.0; `max_tokens = 16000`, not the card's 256K or more (design/10 says why); no served context stated. Family DeepSeek, as `deepseek`, which stays as it is |
 | haiku-low, haiku-medium, haiku-high | `claude_sdk`: Claude Code on the subscription, no key | `claude-haiku-5-5` | the same model at three efforts: `effort = "low" / "medium" / "high"`; no sampling params; `thinking` left at the model's default; no price: the cost of a trial is 0, noted "subscription" |
 | sonnet-low (added 2026-12-17) | `claude_sdk`: Claude Code on the subscription, no key | `claude-sonnet-5-5` | `effort = "low"`, the lowest; otherwise as `sonnet-medium`; not the control. A PPAM re-run leg (design/21) |
 | sonnet-default (added 2026-12-17) | `claude_sdk`: Claude Code on the subscription, no key | `claude-sonnet-5-5` | `effort = "default"`: no `--effort`, and `CLAUDE_CODE_EFFORT_LEVEL` blank, which the CLI (2.1.330) reads as no override, so the model runs at the CLI's own default. PPAM's Claude leg ran Sonnet 4.5 through Claude Code with no effort set; the subscription no longer serves 4.5. Not observed, like every effort here. Not the control. A PPAM re-run leg (design/21) |
@@ -641,6 +644,11 @@ and RCp: they are **restraint** scenarios (see "Scoring").
   of waiting is no hedge (findings log M-65; the rubric is unchanged). After the fix and classification: V6 48 of 48,
   V7 24 of 48. The control passed V7 in 4 of 8: with the new advice of M-57's fix, Sonnet, Haiku, Qwen3.6 and
   Qwen3-Coder stopped before the writes ended where the brief sets no time limit (M-66).
+- **V6 and V7 in `ensure_readiness`'s third run (`rd3-k8`, 2026-12-17; design/18), on seven configs.** V6 56 of 56,
+  V7 46 of 56: the control 8 of 8; Haiku 6 and Qwen3-Coder 0, which handed the wait back (M-72). Two reader changes
+  reach this file's check vocabulary (findings log M-73; the rubric is unchanged): a writing phrase told as past counts
+  when its clause says it lasted the whole wait or time, and an item with a verb of its own ends a headed list. No
+  stored V4 to V7 reading changed.
 
 ## Reading the answer: a deterministic reader and a judge
 

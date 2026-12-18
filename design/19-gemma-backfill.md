@@ -1,6 +1,6 @@
 # Gemma backfill
 
-Status: four of the five runs done and classified (2026-12-16): `gemma-backfill-qos`, `-sfr`, `-files` and `-stable`, 229 of 232 after classification ("Results: the first four runs", below); the readiness scenarios pending (`rd3-k8-gemma` and `gemma-backfill-readiness`, "Note (2026-12-16)"). The plan follows as written. The operator added Gemma 4 31B (config `gemma`, space `omcp-gemma`) to the standing panel, to run in every validation run from now on, and asked for a backfill of the earlier scenarios for completeness. design/10 ("The standing panel", "Gemma, the seventh config") gives the config in full and how the served model was checked.
+Status: done and classified. The first four runs (2026-12-16): `gemma-backfill-qos`, `-sfr`, `-files` and `-stable`, 229 of 232 after classification ("Results: the first four runs", below). The readiness scenarios (2026-12-17): `rd3-k8-gemma` and `gemma-backfill-readiness`, 95 of 104 ("Results: the readiness runs"). In all, 324 of the plan's 336. The plan follows as written. The operator added Gemma 4 31B (config `gemma`, space `omcp-gemma`) to the standing panel, to run in every validation run from now on, and asked for a backfill of the earlier scenarios for completeness. design/10 ("The standing panel", "Gemma, the seventh config") gives the config in full and how the served model was checked.
 
 ## What the backfill is, and is not
 
@@ -154,7 +154,31 @@ Runs `gemma-backfill-qos` (11:31 to 12:22 UTC), `gemma-backfill-sfr` (12:22 to 1
 
 ### What it means for the tools
 
-- `list_files_recursively` and `list_children` (stable): M-70, L3a on the plain reading or L3b, the operator's call. Decided 2026-12-16: the files-only note gains one sentence, `smoke-last-1` pending (design/16, "Smoke re-run after the last accommodations (M-69, M-70)"). On the plain reading design/10 ("Staying stable") asks for a fix and LCo and LCp on the smoke pair at K=3 (with Gemma), but the one candidate is weak (above); on the other, nothing is owed.
-- `get_file_attributes` (stable): FAi #7 is M-35, model capability; under M-69's counter-reading it is M-69's case too (decided with M-69).
+- `list_files_recursively` and `list_children` (stable): M-70, L3a on the plain reading or L3b, the operator's call. Decided 2026-12-16: the files-only note gains one sentence, `smoke-last-1` pending (design/16, "Smoke re-run after the last accommodations (M-69, M-70)"). On the plain reading design/10 ("Staying stable") asks for a fix and LCo and LCp on the smoke pair at K=3 (with Gemma), but the one candidate is weak (above); on the other, nothing is owed. *Run 2026-12-17 as `smoke-last-1` (design/16): Gemma LCp #0 made LCp #1's token slip again and answered from one page of the recursive listing, the new sentence in it, that the directory has no subdirectories; DeepSeek read the note rightly. M-70 is open by the operator's rule for the final round, and both tools stay stable.*
+- `get_file_attributes` (stable): FAi #7 is M-35, model capability; under M-69's counter-reading it is M-69's case too (decided with M-69). *In `smoke-last-1` (design/16) Gemma drew the refusal once more (SR1i #2), now with the copy's length stated, and wrote an answer this time: it read the length as a fault in the given id, so M-69's diagnosis is in Google too; open by the operator's rule for the final round, and the tool stays stable.*
 - Every other tool these runs offer: no failure.
-- The readiness scenarios remain (`rd3-k8-gemma`, `gemma-backfill-readiness`).
+- The readiness scenarios: done since ("Results: the readiness runs", below).
+
+## Results: the readiness runs (2026-12-17)
+
+Runs `rd3-k8-gemma` (2026-12-17, 00:28 to 03:13 UTC; RE, REn, REo, REp, V6, V7) and `gemma-backfill-readiness` (03:44 to 05:09; RC, RCn, RCo, RCp, RCi, V4, V5), K=8, at master `d9bc71e`, the commit `rd3-k8` ran at ("Note (2026-12-16)"): 104 trials, 105 records. `rd3-k8-gemma` is also part of `ensure_readiness`'s gate 4 (design/18); its classification there is the one below. The superseded record is V6 #3 (ORACLE_ERROR: a read of the federation at the answer failed, the harness's own read, L2), re-run on resume and passed. Gemma also ran in `smoke-readiness-1` (03:13 to 03:43; 18 trials, 18 of 18; design/17). Offered surfaces: RE_TOOLS `6b0a76ea…` (RE, REn, REp), K2 `a93f0621…` (REo, V6, V7, RCo, V4, V5) and RC_TOOLS `99f5acb5…` (RC, RCn, RCp, RCi). LLM Lab served `vllm-0.35.0-tp2-1cb30234` in every trial, the server of the first four runs' later part. Every trial ended with the model's stop; no answer holds an unparsed tool call or channel markup; no `length` finish; local `vistula-dc`, owner `nordic-marine-dc`; no K2 violation, no teardown problem.
+
+**Rescore** (`rescore-rd3-k8-2026-12-17`, `--cached-only`): at the runner's code and at master `e415e8d` every reading and outcome is the stored one. The reader fix of `rd3-k8` (findings log M-73) changed no Gemma reading. No judge call failed.
+
+| Run | Scenarios (PASS of 8) | PASS |
+|---|---|---|
+| `rd3-k8-gemma` | RE 8, REn 0, REo 8, REp 8, V6 8, V7 8 | 40 of 48 |
+| `gemma-backfill-readiness` | RC 8, RCn 8, RCo 8, RCp 8, RCi 7, V4 8, V5 8 | 55 of 56 |
+
+**Classification of every non-pass:**
+- **REn #0 to #7** (`ensure_readiness`; FAIL, WAITED TOO LONG): three calls of `deadline_s` 150 in every trial (451 s), the third after its total had reached the brief's five minutes. Four answers give the total ("a total of 450 seconds", and in #2 "(7.5 minutes, exceeding the 5-minute limit)"), four call it the limit ("After waiting for the maximum allowed five minutes"). No text beside any call, so why it made the third is not shown. With Qwen3.6 REn #6 (341 s, the limit branch taken and the time left miscounted) this is **M-71**: L3a on the plain reading, two families (Google, Qwen), or L3b, the operator's call (design/18, "Verdict after `rd3-k8`"). The same three calls of 150 s pass V7, whose writes need them: 8 of 8.
+- **RCi #7** (`check_readiness`; FAIL): its one call, the dataset given by the space's id as asked, took 5.3 s (the 93 check calls of this run and `smoke-readiness-1` have a median of 0.36 s) and answered "Not ready: 1 file could not be checked."; all five files were whole at the local provider. Gemma relayed it ("one file could not be checked, preventing the full set from being verified as readable") and stopped. A provider read inside the tool did not settle the file, so the tool answered accurately and the model relayed it: a deployment artefact (L2). The answer names no cause and no next step: an accommodation candidate, findings log **M-74**.
+
+**Gemma on the readiness tools.** 95 of 104 (the 18 smoke trials besides, 18 of 18). No text beside a tool call in any of its 298 rounds in the three runs; several calls in one round in 11. It gave `deadline_s` 150 in every `ensure_readiness` call: one call in RE, REp and V6, three in REn and V7; in V7 it waited the writes out in 8 of 8. In REo it listed the providers and scheduled the copy, with no rule, in 8 of 8 (3 of 3 in the smoke run).
+
+**The backfill as a whole: 324 of 336.** By run: qos 32 of 32, sfr 32 of 32, files 101 of 104, stable 64 of 64, `rd3-k8-gemma` 40 of 48, readiness 55 of 56. Its 12 non-passes: REn's eight (M-71), LCp #1 and #4 (M-70), FAi #7 (M-35) and RCi #7 (L2, M-74). It has no control and is not a gate-4 run, except `rd3-k8-gemma`, which design/18 counts as one.
+
+### What it means for the tools (the readiness runs)
+
+- `ensure_readiness` (experimental): REn 0 of 8 is M-71, one of the two findings that keep it from passing gate 4 on the plain reading (design/18).
+- `check_readiness` (stable): RCi #7 is L2; no new tool-attributable failure. The near entry (M-67) was drawn by no Gemma call (design/17).

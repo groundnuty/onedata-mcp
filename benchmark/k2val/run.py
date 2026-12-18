@@ -19,6 +19,7 @@ import argparse
 import asyncio
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -37,6 +38,7 @@ from benchmark.k2val.secrets import SecretFileError, redact, say
 
 DEFAULT_CONFIG = "benchmark/k2val/k2val.toml"
 ALL_SCENARIOS = "V1..V7"
+HARNESS_ROOT = Path(__file__).resolve().parents[2]
 
 
 def _run_parser() -> argparse.ArgumentParser:
@@ -142,9 +144,38 @@ async def _tools_snapshot(app, cfg: K2valConfig, run_dir: Path, *, resumed: bool
     path.write_text(json.dumps(snapshot, indent=2, sort_keys=True), encoding="utf-8")
 
 
+def harness_record(root: Path = HARNESS_ROOT) -> dict | None:
+    """The harness's own checkout, whose code built the fixtures and scored the trials: its
+    commit and whether tracked files differ from it. None when git cannot tell."""
+    try:
+        commit = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=30,
+        ).stdout.strip()
+        changes = subprocess.run(
+            ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=no"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=30,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return {"commit": commit, "dirty": bool(changes)}
+
+
+PASS_KEYS = ("started_at", "harness", "server_under_test")
+
+
 def _merge_meta(prev: dict, new: dict) -> dict:
     """A resumed run's `run.json`: the plan of the first run and of this one together (a narrower
-    resume must not shrink what the report counts as planned), the first start, each resume."""
+    resume must not shrink what the report counts as planned), the first start, each resume.
+    `passes` keeps each start's harness and server under test (the top-level ones are the last
+    pass's): a resume may come from a newer harness. A first pass written before `harness` was
+    recorded has it None."""
     out = dict(new)
     for key in ("models", "scenarios"):
         out[key] = list(dict.fromkeys([*(prev.get(key) or []), *(new.get(key) or [])]))
@@ -152,6 +183,8 @@ def _merge_meta(prev: dict, new: dict) -> dict:
     out["k"] = max(ks) if ks else new.get("k")
     out["started_at"] = prev.get("started_at", new.get("started_at"))
     out["resumed_at"] = [*(prev.get("resumed_at") or []), new.get("started_at")]
+    earlier = prev.get("passes") or [{k: prev.get(k) for k in PASS_KEYS}]
+    out["passes"] = [*earlier, {k: new.get(k) for k in PASS_KEYS}]
     return out
 
 
@@ -306,6 +339,8 @@ def run_main(argv: list[str]) -> int:
         "scenarios": [s.id for s in scenarios],
         "skipped": skipped,
         "started_at": time.time(),
+        # the harness's own checkout (its commit), which a resume may change
+        "harness": harness_record(),
         # the server under test (design/21); None: the harness's own code, in process
         "server_under_test": server.to_json() if server is not None else None,
     }

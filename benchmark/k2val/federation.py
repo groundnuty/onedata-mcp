@@ -236,6 +236,12 @@ def _is_absent(e: OnedataApiError) -> bool:
     return e.errno == "enoent" or status == 404
 
 
+def is_absent(e: BaseException) -> bool:
+    """A provider's "no such file" (404 or `enoent`): on this federation also the answer for a
+    file another provider wrote moments ago and this one has not learnt of yet (design/21)."""
+    return isinstance(e, OnedataApiError) and _is_absent(e)
+
+
 class FedApi:
     def __init__(
         self,
