@@ -393,6 +393,7 @@ async def run_trial(
                 no_result = CAP_REASONS["max_rounds"]
 
         _attach_audits(rec_app, http_server, conf)
+        lost = _session_lost(app, http_server)  # before the stop removes the server's log
         # the trial's server is done: nothing reaches it during the snapshots and the settle
         await _stop_served(served, deps, trial_id)
         records = list(rec_app.calls)
@@ -422,6 +423,8 @@ async def run_trial(
         }
         writer_record = fixture.writer.record() if fixture.writer else None
         common["writer"] = writer_record
+        if lost is not None:  # the harness's client lost its session: nothing here is scored
+            return persist(_session_was_lost(artefact, lost, common))
         flags: list[str] = []
         if writer_record and writer_record.get("error"):
             flags.append("writer_error")
@@ -601,6 +604,46 @@ def _attach_audits(rec_app: RecordingApp, server: Any, conf: ModelConf) -> None:
         attach_server_audits(rec_app.calls, server.records())
     except Exception:  # noqa: BLE001 - no record to pair: every audit stays None (UNVERIFIED)
         return
+
+
+def _session_lost(app: Any, server: Any) -> str | None:
+    """Why the trial lost its MCP session to the server under test, with the server process's
+    state and its log's end (masked), read before the runner stops the server; None when the
+    trial has no server under test, or it served to the end. Lost: the API legs' client
+    (`server_under_test.RemoteApp`) says its session ended, or the server process exited during
+    the trial, whichever leg ran (a call the per-call cap ended leaves the client's session
+    open, so a server gone during the model's last call shows only so)."""
+    session_lost = getattr(app, "session_lost", None)
+    reason = session_lost() if callable(session_lost) else None
+    if reason is None:
+        exited = getattr(server, "exited", None)
+        status = exited() if callable(exited) else None
+        if status is not None:
+            reason = f"the server process exited during the trial (status {status})"
+    if reason is None:
+        return None
+    describe = getattr(server, "describe", None)
+    if callable(describe):
+        try:
+            reason = f"{reason}; {describe()}"
+        except Exception as e:  # noqa: BLE001 - the loss is the record; its context is a bonus
+            reason = f"{reason}; the server's state unreadable: {type(e).__name__}"
+    return reason
+
+
+def _session_was_lost(artefact: Any, reason: str, common: dict) -> Any:
+    """The client's session to the server under test ended before the trial did: every later
+    call failed, so the trial measures the harness, not the model (L1, design/10, "A lost MCP
+    session"). HARNESS_ERROR, which a resume runs again, whatever the answer says; the calls,
+    the answer and the trace are kept for the record."""
+    from benchmark.k2val.server_under_test import SESSION_LOST_ERROR, SESSION_LOST_FLAG
+
+    return artefact(
+        "HARNESS_ERROR",
+        error=f"{SESSION_LOST_ERROR}: {reason}",
+        flags=(SESSION_LOST_FLAG,),
+        **common,
+    )
 
 
 async def _stop_served(stack: contextlib.AsyncExitStack, deps: RunDeps, trial_id: str) -> None:
