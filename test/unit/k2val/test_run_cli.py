@@ -358,28 +358,41 @@ def _queue(*args: str, env: dict[str, str] | None = None) -> subprocess.Complete
     )
 
 
-def test_the_queue_runs_each_configs_a_then_b_in_two_lanes() -> None:
+def _runs(text: str) -> list[tuple[str, str]]:
+    rows = re.findall(r"K2VAL_RID=(ppam-(master|snapshot)-\S+) K2VAL_SERVER_CHECKOUT=(\S+)", text)
+    return [(rid, server) for rid, _, server in rows]
+
+
+def _a_then_b(configs: list[str]) -> list[tuple[str, str]]:
+    return [
+        (f"ppam-{side}-{c}", server)
+        for c in configs
+        for side, server in (("master", "/a"), ("snapshot", "/b"))
+    ]
+
+
+LANE1 = ["qwen36", "gemma", "glm", "deepseek"]
+LANE2 = ["haiku-low", "sonnet-low", "sonnet-default", "agy-gemini-low"]
+# the LLM Lab trio of 2026-12-17; llama33 first, since LLM Lab lists its shutdown as 2026-12-21
+LANE3 = ["bielik", "deepseek41"]
+
+
+def test_the_queue_runs_each_configs_a_then_b_in_three_lanes() -> None:
     out = _queue("--dry-run")
     assert out.returncode == 0, out.stderr
-    lanes = out.stdout.split("# lane 2\n")
-    assert len(lanes) == 2
-
-    def runs(text: str) -> list[tuple[str, str]]:
-        rows = re.findall(
-            r"K2VAL_RID=(ppam-(master|snapshot)-\S+) K2VAL_SERVER_CHECKOUT=(\S+)", text
-        )
-        return [(rid, server) for rid, _, server in rows]
-
-    lane1, lane2 = runs(lanes[0]), runs(lanes[1])
-    llm_lab = ["gemma", "qwen36", "glm", "deepseek", "qwencoder"]
-    claude_then_agy = ["haiku-low", "sonnet-low", "sonnet-default", "agy-gemini-low"]
-    for lane, configs in ((lane1, llm_lab), (lane2, claude_then_agy)):
-        assert lane == [
-            (f"ppam-{side}-{c}", server)
-            for c in configs
-            for side, server in (("master", "/a"), ("snapshot", "/b"))
-        ]
-    # the new models keep their own run: never in this queue
+    lanes = re.split(r"^# lane \d\n", out.stdout, flags=re.MULTILINE)
+    assert lanes[0] == "" and len(lanes) == 4
+    assert re.findall(r"^# lane \d$", out.stdout, flags=re.MULTILINE) == [
+        "# lane 1",
+        "# lane 2",
+        "# lane 3",
+    ]
+    lane1, lane2, lane3 = (_runs(text) for text in lanes[1:])
+    for lane, configs in ((lane1, LANE1), (lane2, LANE2), (lane3, LANE3)):
+        assert lane == _a_then_b(configs)
+    # every config in exactly one lane, each of its runs once
+    assert len({rid for rid, _ in lane1 + lane2 + lane3}) == 2 * (len(LANE1 + LANE2 + LANE3))
+    # the small-model probes keep their own run: never in this queue
     assert not re.search(r"qwen4|nanbeige|inkling", out.stdout)
     assert all(
         "K2VAL_K=8" in line and "K2VAL_SCENARIOS=PPAM" in line
@@ -390,7 +403,42 @@ def test_the_queue_runs_each_configs_a_then_b_in_two_lanes() -> None:
     # the CLI config is scanned for each server right before its run
     scans = re.findall(r"make k2val-scan .*K2VAL_SERVER_CHECKOUT=(\S+)", out.stdout)
     assert scans == ["/a", "/b"]
-    assert _queue("--dry-run", "--lane", "1").stdout.count("make k2val ") == 10
+    assert _queue("--dry-run", "--lane", "1").stdout.count("make k2val ") == 2 * len(LANE1)
+    assert _queue("--dry-run", "--lane", "3").stdout.count("make k2val ") == 2 * len(LANE3)
+
+
+def test_a_single_lane_runs_alone_and_the_third_is_one_of_them() -> None:
+    for lane, configs in (("1", LANE1), ("2", LANE2), ("3", LANE3)):
+        out = _queue("--dry-run", "--lane", lane)
+        assert out.returncode == 0, out.stderr
+        assert _runs(out.stdout) == _a_then_b(configs)
+        assert "# lane" not in out.stdout
+
+
+def test_the_third_lane_resumes_a_run_that_has_a_record_and_no_other(tmp_path: Path) -> None:
+    root = tmp_path / "evidence" / "k2val"
+    (root / "ppam-master-bielik").mkdir(parents=True)
+    (root / "ppam-master-bielik" / "run.json").write_text("{}")
+    (root / "ppam-snapshot-llama33").mkdir()  # a directory without a record: started afresh
+    out = _queue("--dry-run", "--lane", "3", env={"VALFED_HOME": str(tmp_path)})
+    assert out.returncode == 0, out.stderr
+    resumed = [
+        re.search(r"K2VAL_RID=(\S+)", line).group(1)
+        for line in out.stdout.splitlines()
+        if "K2VAL_RESUME=1" in line
+    ]
+    assert resumed == ["ppam-master-bielik"]
+
+
+def test_the_third_lane_refuses_a_server_off_its_pinned_commit(tmp_path: Path) -> None:
+    """Each run checks its server's checkout before it starts: two directories that are not the
+    pinned checkouts refuse all six runs, and nothing is started."""
+    servers = {"PPAM_SERVER_A": str(tmp_path / "a"), "PPAM_SERVER_B": str(tmp_path / "b")}
+    out = _queue("--lane", "3", env={"VALFED_HOME": str(tmp_path), **servers})
+    refused = re.findall(r"(ppam-(?:master|snapshot)-\S+): REFUSED", out.stdout)
+    assert refused == [rid for rid, _ in _a_then_b(LANE3)]
+    assert ": start" not in out.stdout
+    assert not (tmp_path / "evidence").exists()  # no log directory, no run
 
 
 def test_the_queue_pins_its_servers_and_needs_its_settings() -> None:
@@ -399,4 +447,6 @@ def test_the_queue_pins_its_servers_and_needs_its_settings() -> None:
     assert "PINNED_B=08e201b391560efec5062a612b7a7a4deabba4d6" in text
     missing = _queue("--dry-run", env={"PPAM_SERVER_A": ""})
     assert missing.returncode != 0 and "PPAM_SERVER_A" in missing.stderr
-    assert _queue("--lane", "3").returncode == 2
+    assert _queue("--lane", "4").returncode == 2
+    assert _queue("--lane", "0").returncode == 2
+    assert _queue("--lane").returncode == 2
