@@ -137,6 +137,10 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
         "bielik",
         "llama33",
         "deepseek41",
+        "granite",
+        "ministral",
+        "gemma-e4b",
+        "phi4mini",
         "haiku-low",
         "haiku-medium",
         "haiku-high",
@@ -159,6 +163,10 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
         "k2val-bielik",
         "k2val-llama33",
         "k2val-deepseek41",
+        "k2val-granite",
+        "k2val-ministral",
+        "k2val-gemma-e4b",
+        "k2val-phi4mini",
         "k2val-haiku-low",
         "k2val-haiku-medium",
         "k2val-haiku-high",
@@ -281,8 +289,10 @@ def test_no_earlier_config_states_a_served_context() -> None:
     give (max_model_len null, 2026-12-17)."""
     models = load_config(EXAMPLE).models
     stated = {name for name, m in models.items() if m.served_context is not None}
-    assert stated == {"qwen4", "nanbeige", "inkling"}
+    # the small-model probes, and the two of the HPC four whose context the framework stated
+    assert stated == {"qwen4", "nanbeige", "inkling", "granite", "ministral"}
     assert all(models[name].served_context is None for name in ("bielik", "llama33", "deepseek41"))
+    assert all(models[name].served_context is None for name in ("gemma-e4b", "phi4mini"))
 
 
 @pytest.mark.parametrize("value", [0, -1, "65536", 6.5e4, True])
@@ -336,6 +346,99 @@ def test_the_small_models_settings_reach_their_adapter(secret_files, name) -> No
     )
     assert (llm.max_tokens, llm.served_context) == (example.max_tokens, example.served_context)
     assert costs == []
+
+
+# --- the HPC four (design/10, "The HPC four") ---------------------------------------------------
+
+# config -> (served id, temperature, top_p, extra_body, served_context): each model's card
+HPC4 = {
+    "granite": ("ibm-granite/granite-4.2-8b", 1.0, 0.95, {}, 65536),
+    "ministral": ("mistralai/Ministral-3-8B-Instruct-2512", 0.05, None, {}, 65536),
+    "gemma-e4b": ("google/gemma-4-E4B-it", 1.0, 0.95, {"top_k": 64}, None),
+    "phi4mini": ("microsoft/Phi-4-mini-instruct", 0.0, None, {}, None),
+}
+
+
+@pytest.mark.parametrize(("name", "expected"), sorted(HPC4.items()))
+def test_the_example_hpc_four_configs_carry_each_cards_sampling_on_the_loopback(
+    name, expected
+) -> None:
+    """The same base URL and key file as qwen4, nanbeige and inkling, each with its own space and
+    the panel's 16000 `max_tokens`; the served context is stated for granite and ministral only
+    (the framework gave 65536 for those), and thinking is left at each model's default."""
+    models = load_config(EXAMPLE).models
+    api_id, temperature, top_p, extra_body, served_context = expected
+    conf = models[name]
+    assert (conf.backend, conf.api_id, conf.space) == ("openai_compat", api_id, f"k2val-{name}")
+    assert (conf.base_url, conf.key_file) == (LOOPBACK, LOOPBACK_KEY)
+    assert (conf.temperature, conf.top_p, conf.extra_body) == (temperature, top_p, extra_body)
+    assert (conf.max_tokens, conf.served_context) == (16000, served_context)
+    assert not (conf.control or conf.is_anthropic or conf.is_claude_sdk or conf.is_cli)
+    assert not conf.thinking
+
+
+def test_granite_runs_as_served_with_thinking_on_and_nothing_sent_to_change_it() -> None:
+    """Granite 4.2 reasons by default (`enable_thinking` true in its template). The config sends
+    no `chat_template_kwargs`: `enable_thinking: false` is a possible second config, not this one
+    (design/10, "The HPC four")."""
+    granite = load_config(EXAMPLE).models["granite"]
+    assert "chat_template_kwargs" not in granite.extra_body
+    assert granite.extra_body == {} and not granite.thinking
+
+
+def test_the_gemma_contrast_has_gemma_4_31bs_sampling_and_its_own_max_tokens() -> None:
+    models = load_config(EXAMPLE).models
+    big, small = models["gemma"], models["gemma-e4b"]
+    assert (big.temperature, big.top_p, big.extra_body) == (
+        small.temperature,
+        small.top_p,
+        small.extra_body,
+    )
+    assert (big.max_tokens, small.max_tokens) == (4096, 16000)  # PPAM's cap, and the panel's
+
+
+def test_ministrals_temperature_is_below_the_cards_bound_and_phi_is_greedy() -> None:
+    """The Ministral card: "a temperature below 0.1" (its examples use 0.15). The Phi-4-mini
+    card gives no sampling and its examples use 0.0; the loader would default to 1.0, so it is
+    set explicitly."""
+    models = load_config(EXAMPLE).models
+    assert 0.0 < models["ministral"].temperature < 0.1
+    assert models["phi4mini"].temperature == 0.0
+
+
+@pytest.mark.parametrize("name", sorted(HPC4))
+def test_the_hpc_fours_settings_reach_their_adapter(secret_files, name) -> None:
+    from benchmark.k2val.legs import make_api_adapter_factory
+    from benchmark.llm_adapters import OpenAICompatAdapter
+
+    example = load_config(EXAMPLE).models[name]
+    raw = raw_config(secret_files)
+    raw["models"][name] = {
+        "backend": "openai_compat",
+        "api_id": example.api_id,
+        "space": example.space,
+        "base_url": example.base_url,
+        "key_file": str(secret_files["lk"]),
+        "max_tokens": example.max_tokens,
+        **({"served_context": example.served_context} if example.served_context else {}),
+        "sampling": {
+            "temperature": example.temperature,
+            **({"top_p": example.top_p} if example.top_p is not None else {}),
+            **example.extra_body,
+        },
+    }
+    cfg = parse_config(raw)
+    adapter = make_api_adapter_factory(cfg, None)(cfg.models[name], lambda c: None)
+
+    assert isinstance(adapter, OpenAICompatAdapter)
+    llm = adapter.config
+    assert (llm.model_id, llm.api_base) == (example.api_id, LOOPBACK)
+    assert (llm.temperature, llm.top_p, llm.extra) == (
+        example.temperature,
+        example.top_p,
+        example.extra_body,
+    )
+    assert (llm.max_tokens, llm.served_context) == (example.max_tokens, example.served_context)
 
 
 # --- the LLM Lab trio (design/10, "The LLM Lab trio") ---------------------------------------
