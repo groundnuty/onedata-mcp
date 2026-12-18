@@ -544,6 +544,7 @@ async def _take_counts(
                     calls = sum(c.calls for c in touched) + 1
                     for c in touched:
                         c.add(start, now)
+                        c.last = now  # so a count it touched is not idle at once
                     touched[0].calls += 1
                     # before it began: it did not wait; during a wait for the lock (it slept at
                     # least once): said so; with no wait, by its own resolving: its own time
@@ -3605,6 +3606,7 @@ async def ensure_readiness(
                     local_id=run.local_id,
                     read_as=run.read_as,
                     limit=limit,
+                    uncounted=taken.uncounted,
                 )
                 return answer
             work_end = min(work_end, now + left)  # no call waits past the limit

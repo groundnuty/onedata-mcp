@@ -379,3 +379,69 @@ async def test_files_left_out_of_a_full_count_are_said_to_be_uncounted(
 
     assert "Some of these files are not counted toward your time_limit_s" in result["advice"]
     assert other.lock.locked()
+
+
+@pytest.mark.asyncio
+async def test_a_waiter_whose_count_is_joined_and_answered_ready_takes_the_survivor(
+    clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The second verification's case end to end, through the real wait loop: a call waits for
+    count b; while it sleeps, b's call ends, a call on a and b joins b into a and answers ready.
+    The waiter, handed on to a, keeps a from being dropped, wakes, takes a with its time, and
+    leaves no waiter behind."""
+    a = await _take(clock, {"a"}, 0.0)
+    readiness._clock_done(a, 0.0, 1.0)
+    b = await _take(clock, {"b"}, 1.0)  # held by a running call
+    clock.now = 90.9
+    real_sleep = readiness._sleep
+    joined: list = []
+
+    async def sleep_while_others_run(seconds: float) -> None:
+        await real_sleep(seconds)
+        if not joined:
+            readiness._clock_done(b, 1.0, clock.now)  # b's call ends, not ready
+            joiner = await readiness._take_counts({"a", "b"}, clock.now, clock.now + 1)
+            joined.append(joiner.clock)
+            readiness._clock_done(joiner.clock, clock.now, clock.now + 0.1, ready_ids={"a", "b"})
+
+    monkeypatch.setattr(readiness, "_sleep", sleep_while_others_run)
+
+    taken = await readiness._take_counts({"b"}, 90.9, 300.0)
+
+    assert taken.clock is joined[0] is a
+    assert taken.clock.total() >= 90.0  # b's call's time, not a count started at zero
+    readiness._clock_done(taken.clock, 90.9, clock.now)
+    assert readiness._root(b).waiting == 0 and a.waiting == 0
+
+
+@pytest.mark.asyncio
+async def test_a_count_a_call_gave_up_on_is_not_idle_at_once(clock: Clock) -> None:
+    """A call that gives up at its limit records its interval on a free count it touched; that
+    count's last activity is then now, so it is not forgotten as idle by the next call."""
+    b = await _take(clock, {"b"}, 0.0)
+    readiness._clock_done(b, 0.0, 10.0)  # last at 10
+    await _take(clock, {"a"}, 905.0)  # held by a running call
+
+    gave_up = await readiness._take_counts({"a", "b"}, 905.0, 1200.0, limit_s=20)
+    assert gave_up.spent is not None
+    clock.now += 1.0
+
+    taken = await readiness._take_counts({"b"}, clock.now, clock.now + 1)
+
+    assert taken.clock is b and b.total() >= 19.0
+
+
+@pytest.mark.asyncio
+async def test_a_spent_call_also_says_when_files_were_left_uncounted(
+    fed: Fed, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(readiness, "MAX_CLOCK_FILES", 2)
+    a = fed.add("a.nc", 100, owner="half")
+    b = fed.add("b.nc", 100, owner="half")
+    await call(clock, deadline_s=5, time_limit_s=5, files=[a.rel])  # spent
+    await _take(clock, {"x"}, clock.now)  # another task's count, in use: no room
+
+    result, _ = await call(clock, deadline_s=5, time_limit_s=5, files=[a.rel, b.rel])
+
+    assert result["time_limit"]["spent"] is True
+    assert "Some of these files are not counted toward your time_limit_s" in result["advice"]
