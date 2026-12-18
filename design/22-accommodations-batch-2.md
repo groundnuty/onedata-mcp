@@ -309,6 +309,8 @@ Most of this batch's changes are drawn only by a slip a model may not make in th
 
 ## The design of the counts (after the verification of the external review)
 
+**Superseded (2026-12-18):** the counts below, and every fix to them, were replaced by an absolute end per file ("The time limit's contract", below), after three verifications each found a blocking defect in them. What follows records how they were.
+
 The verification found that a count joined while a call was placing or polling could still carry it past the limit (a deadline read once inside a bounded gather), and that the patches made for the counts' memory each opened another case: trimming a count dropped a running call's files and let a partial ready answer end it, a bound in `_clock_done` dropped the count that had just answered not ready, and folding old intervals into a number counted twice the time two counts ran at once, once they were joined, giving a false "spent". The operator's decision: simplify so the class cannot happen, rather than patch each case.
 
 - **Calls on one count are serialized.** Each count has an `asyncio.Lock`. A call, once it has resolved its files, takes the locks of every count they touch, all at once or none (each free lock taken in the order of the counts' ids, which never suspends), before it reads the time or places anything, and holds them until it records its interval (`_take_counts`, `_clock_done`, also when cancelled). While any is held by another call it waits, looking again every 0.5 s, within its own budget: if that runs out first, it answers "Not ready after N s: another call for these files is still running, and this call's deadline_s ran out while it waited for that call to end, so it checked and placed nothing. This call took N s. Call again to keep waiting (each call waits up to the deadline_s you give it, at most about 150 s).", with "This call's time is not counted toward your time_limit_s." when a limit was given (its time overlaps the running call's, which is counted).
@@ -319,50 +321,19 @@ The verification found that a count joined while a call was placing or polling c
 
 The surface did not change (the hashes in "Surfaces" stand). Tests (`test_time_limit_budget.py`, `test_time_limit_counts.py`, and the `time_limit` tests of `test_readiness.py`): overlapping calls serialized, the waiting one given only what the limit left, the total exactly the limit; a lock wait that exhausts a short `deadline_s`; a join under the locks; the slow-resolve spent branch (an 11 s listing page against a 10 s limit, below `deadline_s`, so resolving succeeds); the cap paths (only idle counts evicted, a held count never dropped or trimmed, no room so no count and the answer saying so); a ready answer never ending a count another call waits for, nor one about some of its files; the verification's join case (161 s, not 321); the hull of the oldest intervals; a cancelled call releasing its count, and one cancelled while waiting leaving no waiter. On the fake clock a waiting call's polls advance the time; a test of two calls at once gives them a minute each.
 
-### The counts' contract (2026-12-18)
+### The time limit's contract: an absolute end (2026-12-18)
 
-Written before the second verification, so that the code can be checked against it, and amended after it (items marked so): the hint was dropped, the list of calls that gave up was folded into the intervals, and a join now hands on its waiters. Terms, for one `ensure_readiness` call: `start`, when it began; `cap`, the operator's per-call cap (`max_wait_s()`, at most 150 s); `budget = min(deadline_s, cap, time_limit_s)` (the last only when given); `grace = 20 s × cap / 150`; `work_end = start + budget`; `hard_end = work_end + grace`; "spent" is less than `SPENT_BELOW_S` = 1 s left of `time_limit_s`.
+Replaces the counts (the coordinator's decision, after three verifications each found a blocking defect in the machinery that added up in-call time across calls: intervals, locks, waiters, give-ups, joins). The limit is now wall time, counted from the first call that gives it: the honest meaning of a task's limit, the agent's own time between calls included. Terms, for one `ensure_readiness` call: `start`, when it began; `budget = min(deadline_s, cap, time_limit_s)` (`cap` the operator's per-call cap, at most 150 s; `time_limit_s` only when given); `grace = 20 s × cap / 150`; "spent" is less than `SPENT_BELOW_S` = 1 s left.
 
-**What a count is**
+1. **An end per file.** A call that gives `time_limit_s`, once it has resolved its files, sets each file's end to the earlier of its end (if any) and `start + time_limit_s`. So the first call that gives it fixes the end, a later one cannot move it later, and a concurrent call that began earlier moves it earlier.
+2. **A call's end** is the earliest end among its files, whether the call gave `time_limit_s` or not; none, no limit applies. A narrowed or widened extent keeps the ends of the files it shares; its files new to any end get this call's.
+3. **No wait past the end.** A call places and polls until at most `min(start + budget, its end)`, re-reading its end on every poll (a concurrent call may have set an earlier one) and never moving it later; the final look then takes at most `grace`.
+4. **Spent.** If its end left less than 1 s when the call began, it places nothing, makes one look within `grace`, and says "This call did not wait: your time limit was already spent when it began." If the end has passed by the time it has resolved its files, the same look, and it says how long it took. Once spent, no answer advises calling again.
+5. **Resolving** (and the provider's id) is bounded by `start + budget` alone: a call's files, and so their end, are known only once resolved (stated).
+6. **Lifetime and memory.** An end is forgotten `END_MARGIN_S` (900 s) after its instant, when a call's ready answer covers its file, and when the server restarts; a later call that gives `time_limit_s` then starts a new end, and says so when files were already held. At most `MAX_LIMITED_FILES` (100,000) ends: forgotten ones make room first; a file with no room gets no end, and the answer says that some (or all) files are not counted.
+7. **What an answer says.** `time_limit`: the `time_limit_s` of the end used, `waited_total_s` (the time since the call that set it began), `left_s` (floored; at least 1 while not spent) and `spent`; and the advice: the time left, or that it is spent and to stop and report.
 
-1. A count is a set of file ids with the intervals its calls recorded (`done`: sorted, disjoint), how many calls it has, a lock, how many calls wait for it (`waiting`), the start of the call holding it (`holder_start`, None when free), when a call last took or left it, or gave up waiting for it (`last`, amended), and, once joined into another, that count (`merged_into`).
-2. Every file id is in at most one count. A call that resolved at least one file takes a count: if none of its files is in a count, a new count of them (if there is room, item 13); else, once no count its files touch is held (item 7), it takes all their locks at once, joins them into the oldest (the union of their `done`, the sum of their calls and of their waiters, the union of their files; amended: a joined count's waiters become the new count's, so a ready answer cannot drop the count under them) and adds its files new to it, if there is room; files with no room are not counted, and the answer says so (amended). A call that resolved no file takes no count and is counted toward nothing.
-3. A call holds its count's lock from taking it until it records its interval `[start, end]` (`_clock_done`), on every exit, cancellation included; recording also clears `holder_start`. While a call holds a count, nothing but that call changes its `done`, files or calls, except a call that gives up waiting for it at its limit (item 8, amended).
-4. A count is idle when no call holds it or waits for it and `last` is more than `CLOCK_IDLE_S` (900 s) ago. Idle counts are dropped when a call next takes counts, or to make room (item 13). A count is also dropped when a call's ready answer covers all its files and no call waits for it, and all counts when the server restarts. No other count is dropped, and no count is ever trimmed.
-
-**Time**
-
-5. A count's time is the measure of the union of its `done` intervals, each from its call's `start`: time two calls share is counted once, and time between calls not at all. While a call holds it, `time_with(now)` adds `[holder_start, now]`; `time_before(t)` is the time the count had before `t`.
-
-**Which waits are bounded, and by what**
-
-6. The provider's id and resolving end by `work_end` (amended: no hint). Placing and polling end by `work_end`, the final pass by `hard_end`.
-7. A call waiting for a held count its files touch looks again every `LOCK_POLL_S` (0.5 s) and stops at the first of: (a) none of those counts held: it takes them (item 2); (b) with `time_limit_s`, the limit spent counting the touched counts' `done`, the running calls' `[holder_start, now]` and its own `[start, now]`: it gives up spent (item 8); (c) `now ≥ work_end`: it gives up busy. A call has waited for the lock once it has slept at least once in this loop (amended).
-8. A call that gives up spent adds `[start, now]` to the `done` of every count it touched, and one call to the oldest of them (amended: recorded on one held count only, a later call on the others' files did not see it). A call that gives up busy is recorded nowhere.
-9. With `time_limit_s`, a call that took its count reads `left = time_limit_s − time_with(now)` once, at once. If the time before `start` leaves less than 1 s, or `left ≤ 0`, the call places nothing and makes one look at the files and holds (`_spent_pass`) within `grace`. Otherwise `work_end := min(work_end, now + left)`, `hard_end := work_end + grace`, and placing, polling and the final pass keep to them: a call with less than a second left still uses it, and its answer then reads the limit spent (clarified: "spent" in the answers is less than 1 s left; what stops a call from acting is `left ≤ 0`).
-10. Without `time_limit_s`, a call keeps to `work_end` and `hard_end` as computed at `start`.
-
-**No hint** (amended)
-
-11. A call's files, and so its count, are known only once it has resolved its extent, so resolving is bounded by `work_end` alone. A hint that capped a repeat call's resolving by the time its count had left was dropped after the second verification found it fragile (joins, `deadline_s` at or below the grace, replaced files) for what it bought: a bound on a slow listing for a byte-identical extent only.
-12. Stated instead: a call's provider lookup and resolving may take up to `min(deadline_s, cap, time_limit_s)`, its limit spent or not (item 20).
-
-**Memory**
-
-13. At most `MAX_CLOCK_FILES` (100,000) file ids in all counts: to make room, idle counts are dropped, oldest first; with no room left, no new count is made and the call's answer says it is not counted. At most `MAX_INTERVALS` (512) intervals per count, those of calls that gave up included: beyond, the two oldest become their hull (an over-count, the safe side).
-
-**Answers: when each is true**
-
-14. "This call did not wait: your time limit was already spent when it began." — the limit was spent by `time_before(start)`.
-15. "… your time limit was spent while this call waited for another call for these files to end …" — not spent before `start`, the call waited for the lock (item 7), and the limit was spent when it took the count (`left ≤ 0`, item 9) or when it gave up waiting (less than 1 s left, item 7).
-16. A limit spent by the call's own time (resolving, beside other calls or not), with no lock wait (it never slept waiting): the answer says how long the call took and that the limit is spent, neither of the two sentences above.
-17. Busy: "another call for these files is still running, and this call's deadline_s ran out …", or "… this call's wait, at most about N s a call, ran out …" when `cap < deadline_s`; only after waiting until `work_end` with the limit not spent; with `time_limit_s` it adds that its time is not counted.
-18. Once the limit is spent, no answer advises calling again to wait. `waited_s` is the call's whole time; `time_limit.waited_total_s` and `left_s` are the count's time with this call's (`left_s` floored, at least 1 while not spent).
-
-**The promise, and its stated limits**
-
-19. With `time_limit_s`, no call places or polls once the count's recorded time and its own reach the limit; the final look then takes at most `grace`.
-20. Stated limits: (a) a call still resolving is invisible to a count until it takes it or gives up: with calls on the same files running at once, the union of their time may pass the limit by the time such a call resolved before the holding call began; (b) a call's provider lookup and resolving may take up to `min(deadline_s, cap, time_limit_s)`, its limit spent or not (item 12); (c) the final pass may take `grace` past `work_end`; (d) beyond 512 intervals the hull over-counts; (e) a count forgotten (idle, a restart) starts again at zero, and the answer says when files were already held; (f) calls not counted (no file resolved, busy, no room for a new count) and files with no room in a count are counted toward nothing, and each answer says so.
+**The promise:** once a file's end is set, no call for it places or polls past that end, and each call's final look takes at most `grace` after. **Stated limits:** (a) resolving may take up to `budget` past the end (item 5); (b) the final look may take `grace` past it; (c) an end forgotten (item 6) starts again; (d) files beyond the cap are not counted, and the answer says so; (e) a call that gives no `time_limit_s` for files with no end is bounded by `deadline_s` and the cap only.
 
 ### The transfer scan's contract (2026-12-18)
 
