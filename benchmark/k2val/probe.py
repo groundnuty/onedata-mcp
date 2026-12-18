@@ -213,16 +213,17 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     kinds = PROBES if args.probe == "both" else (args.probe,)
     from benchmark.k2val.config import ConfigError
+    from benchmark.k2val.secrets import say
 
     try:
         results = asyncio.run(probe_model(args.config, args.model, kinds))
     except SystemExit as e:
-        print(e, file=sys.stderr)
+        say(e, file=sys.stderr)
         return 2
     except (ConfigError, OSError) as e:  # a missing config or key file: the message has no secret
-        print(f"{type(e).__name__}: {e}", file=sys.stderr)
+        say(f"{type(e).__name__}: {e}", file=sys.stderr)
         return 2
-    print(json.dumps({"model": args.model, "probes": results}, indent=2))
+    say(json.dumps({"model": args.model, "probes": results}, indent=2))
     return 0 if all(r["ok"] for r in results) else 1
 
 

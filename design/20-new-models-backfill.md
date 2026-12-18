@@ -326,6 +326,7 @@ All four are served by one OpenAI-compatible vLLM endpoint on the loopback forwa
 
 | Run | Scenarios | K | Trials per model |
 |---|---|---|---|
+| `hpc4-phi-gate-1` (`phi4mini` only) | RC | 1 | 1 |
 | `hpc4-shake-<config>` | the 43 panel scenarios (the 42 and V2) | 1 | 43 |
 | `ppam-master-<config>` (a) | PPAM's 18 | 8 | 144 |
 | `ppam-snapshot-<config>` (b) | PPAM's 18 | 8 | 144 |
@@ -335,12 +336,12 @@ All four are served by one OpenAI-compatible vLLM endpoint on the loopback forwa
 | `hpc4-backfill-readiness` | RC, RCn, RCo, RCp, RCi, V4, V5, RE, REn, REo, REp, V6, V7 (13) | 8 | 104 |
 | `hpc4-backfill-stable` | ST1, ST2, ST3, ST4, ST4i, ST5, ST6, ST7 (8) | 8 | 64 |
 
-The backfill is 336 trials per model, as for the small models; with the shakedown and PPAM's two runs, **667 per model**, 2668 for the four and 2001 without `phi4mini`. V2 is in no run and is left out of the backfill, as before. When several models are ready at once, they may share a run (`K2VAL_MODELS=a,b`, one trial at a time per config, so one request in flight per model): the shakedown as `hpc4-shake-1`, PPAM's as `ppam-master-hpc4` and `ppam-snapshot-hpc4`, the backfill's as `hpc4-backfill-<group>`. A model that is ready later runs alone under the per-config ids (`hpc4-backfill-<group>-<config>`), since a run id that has artefacts is refused. Each run writes its report to `research/k2val-<run id>.md`.
+The backfill is 336 trials per model, as for the small models; with the shakedown and PPAM's two runs, **667 per model**, 2668 for the four and 2001 without `phi4mini` (whose gate trial is one more). V2 is in no run and is left out of the backfill, as before. When several models are ready at once, they may share a run (`K2VAL_MODELS=a,b`, one trial at a time per config, so one request in flight per model): the shakedown as `hpc4-shake-1`, PPAM's as `ppam-master-hpc4` and `ppam-snapshot-hpc4`, the backfill's as `hpc4-backfill-<group>`. A model that is ready later runs alone under the per-config ids (`hpc4-backfill-<group>-<config>`), since a run id that has artefacts is refused. Each run writes its report to `research/k2val-<run id>.md`.
 
 ### Before starting, for each model
 
 - The four spaces and the panel config's four configs: `benchmark/valfed/README.md`, "The HPC four's spaces", with `VALFED_LOOPBACK_KEY_DIR` set.
-- The framework says this model is ready (its own start-up tool check passed), and the model's id is served. The framework's owner is asked directly for any model, context or restart (design/10, standing rule).
+- The framework says this model is ready (its own start-up tool check passed), and the model's id is served. Model requests go to the framework's owner, who has pre-approved them (design/10, standing rule).
 - **The served context in force matches the config's `served_context`** (65536 for `granite` and `ministral`; unset for `gemma-e4b` and `phi4mini`, unless the framework now states it: then the figure goes in `k2val.toml.example`, committed before the run).
 - **The pinned server is the pinned server.** `<pinned checkout>` is at `c5a47c4` with a clean tree and its own `.venv`, and `<snapshot checkout>` at `08e201b`, as for design/21's queue:
 
@@ -353,7 +354,7 @@ The backfill is 336 trials per model, as for the small models; with the shakedow
 
 ### The probe, one per model
 
-Run when the framework says the model is ready, before anything else. It drives the panel's own adapter (the config's id, sampling, `max_tokens` and key file) through a short conversation against a **stub tool server**, so it touches no federation and makes no Onedata call. It is at most three requests per probe, with retries off:
+Run when the framework says the model is ready, before anything else: a cheap first look at all four, not a gate (`phi4mini`'s gate is a real trial, below). It drives the panel's own adapter (the config's id, sampling, `max_tokens` and key file) through a short conversation against a **stub tool server**, so it touches no federation and makes no Onedata call. It is at most three requests per probe, with retries off. One request would show the call and nothing after it; the second sends the call and its result back, which is where a chat template's handling of ids, results and reasoning shows, and the cap of three leaves room for a model that calls twice:
 
     make k2val-probe K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=<config>
 
@@ -367,11 +368,11 @@ Each probe's record gives, per round, the finish reason, the calls, the content 
 - `granite`: `reasoning_text_length` above 0 (the reasoning came back in its own field, not in the answer), and no `</think>` in the answer; the array case, since its tool parser is `qwen3_coder`.
 - `ministral`: the second request is not refused (HTTP 400, an ADAPTER_ERROR-shaped `error`): the id round trip.
 - `gemma-e4b`: the call is structured, not left in the text as `<|tool_call>…`; the second request's answer takes the result in (the result named by its call's id).
-- `phi4mini`: **the `array` probe decides.** Its tool calling is experimental on this stack, and a call whose arguments hold an array can come back with no `tool_calls` and empty content. If `array` is not ok (an `empty_reply_rounds` entry at round 0 is the known miss), **no `phi4mini` run is started**; the record is the finding, and it goes to the framework's owner. At temperature 0.0 a repeat gives the same reply, so one probe is the sample; the shakedown's readiness group is the wider check once it passes. The framework may also take Phi out of service when it fails their own start-up check: then `phi4mini` never runs, and the plan is the three others'.
+- `phi4mini`: the `array` probe is the first look, and a miss there (an `empty_reply_rounds` entry at round 0 is the known one) stops the plan for `phi4mini` at once: the record is the finding, and it goes to the framework's owner. A pass does not open Phi to runs: its gate is the trial below. The probe offers one real tool with a canned answer and its own prompt, which is not the runner's path. The framework may also take Phi out of service when it fails their own start-up check: then `phi4mini` never runs, and the plan is the three others'.
 
 ### Order and commands
 
-Per model, once its probe is ok: its K=1 shakedown (found problems fixed or accepted first), then phase A (PPAM's (a) and (b) runs), then the backfill (phase A comes first, as design/23 has it). The commands, from the harness's worktree, with `SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem` and `ROOT=$VALFED_HOME/evidence/k2val` (artefacts outside the worktree). `<c>` is one config; for the models ready together, `K2VAL_MODELS=granite,ministral,gemma-e4b,phi4mini` (those that are ready) and the combined run ids replace `<c>`.
+Per model, once its probe is ok (and, for `phi4mini`, its gate trial has passed): its K=1 shakedown (found problems fixed or accepted first), then phase A (PPAM's (a) and (b) runs), then the backfill (phase A comes first, as design/23 has it). The commands, from the harness's worktree, with `SSL_CERT_FILE=$VALFED_HOME/tls/ca-bundle.pem` and `ROOT=$VALFED_HOME/evidence/k2val` (artefacts outside the worktree). `<c>` is one config; for the models ready together, `K2VAL_MODELS=granite,ministral,gemma-e4b,phi4mini` (those that are ready) and the combined run ids replace `<c>`.
 
 **The K=1 shakedown** (every scenario the panel defines, once, on the pinned server; the shape of `newmodels-shake-1`):
 
@@ -418,17 +419,23 @@ A run that stops (the framework restarts a model, a reload) is continued with th
 
 ### `phi4mini`: the gate and the rule
 
-- **Its results are not counted until the `array` probe has shown array arguments come through** (design/10). A run started before then is not read; one started after is read by the rule below.
-- **A classification rule (L2: the parser).** A round with `finish_reason` `stop`, no `tool_calls` and empty content, at a point where the model had to call a tool with array arguments (the readiness group: `check_readiness` and `ensure_readiness`, whose `extent` is a required array), is a **serving fault**, counted apart like the context limit, not a model failure. Elsewhere, where the array is optional (`attributes`, `metadata_types`), an empty reply is read by hand. The rule is for every model, and no model's trial is classified without reading its last round.
-- **The harness flags them.** A trial whose last round was an empty reply, nothing cutting it (not a cap, not the context, not an error), carries the flag `empty_reply` in its record; its outcome is whatever the empty answer scored. The report lists them under "Harness and deployment problems". Before this change nothing in a record said it: they were found only by reading `final_answer`.
+- **The gate is a real trial.** Its results are not counted until RC at K=1, on the pinned server, through the harness's own adapter and the checkout server, has shown array arguments come through (design/10). RC's tool under test is `check_readiness`, whose `extent` is a required array of objects that hold arrays:
+
+      make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_ARTEFACT_ROOT=$ROOT \
+        K2VAL_SERVER_CHECKOUT=<pinned checkout> K2VAL_MODELS=phi4mini K2VAL_K=1 \
+        K2VAL_RID=hpc4-phi-gate-1 K2VAL_SCENARIOS=RC
+
+  **It passes when the trial's record holds a `check_readiness` call whose `extent` is a non-empty array, and the record carries no `empty_reply` flag.** Whether the trial passed RC is not the gate: a model that read a result wrongly after a good call has shown that arrays come through. If it does not pass, `phi4mini` goes no further: the record goes to the framework's owner (the parser), and no other `phi4mini` run is started. A run started before the gate is not read.
+- **A classification rule, for `phi4mini` (L2: the parser).** A round with `finish_reason` `stop`, no `tool_calls` and empty content, at a point where the model had to call a tool with array arguments (the readiness group: `check_readiness` and `ensure_readiness`, whose `extent` is a required array), is a **serving fault**, counted apart like the context limit, not a model failure. Elsewhere, where the array is optional (`attributes`, `metadata_types`), an empty reply is read by hand. The rule is Phi's, from the framework owner's known parser limit. No such fault is known for the other three: their empty replies carry the same flag and are read by hand, and extending the rule to them is proposed, for the operator's decision, if a serving cause is found.
+- **The harness flags every such trial, for every model.** A trial whose last round was an empty reply, nothing cutting it (not a cap, not the context, not an error), carries the flag `empty_reply` in its record; its outcome is whatever the empty answer scored. The report lists them under "Harness and deployment problems". Before this change nothing in a record said it: they were found only by reading `final_answer`.
 - **If the rule applies to a share of the readiness group's trials, that share is the finding,** to the framework's owner (the parser), and the group's results for `phi4mini` are read as a serving result, not a model's.
 
 ### Reading the results
 
-Every non-pass is classified as in gate 4, after the context limits and the empty replies are set apart. Cases to look for first, besides those under "Reading the results" above:
+Every non-pass is classified as in gate 4, after the context limits and `phi4mini`'s empty replies (the rule above) are set apart; any other model's empty reply is read by hand. Cases to look for first, besides those under "Reading the results" above:
 
 - `granite`: a `length` finish at `max_tokens` (the reasoning used the budget; each round's record gives its reasoning length); the context filling from a trial's accumulated reasoning, which its template keeps within the trial's one user turn (design/10); reasoning left in the answer, or a closing `</think>` in it (a missing reasoning parser).
 - `ministral`: an HTTP 400 on the second request of a trial (the id round trip, or the tokenizer's own refusal), an ADAPTER_ERROR that a resume runs again: read by hand.
 - `gemma-e4b`: a call left in the content as `<|tool_call>…<tool_call|>` (a proposed deployment artefact, design/10, "Gemma, the seventh config"); a result the model did not take in.
-- `phi4mini`: empty replies (the rule above); a call left in the content as `functools[…]` text; a model that loses the thread after its first call (the result rendered as a plain `tool` turn, design/10).
+- `phi4mini`: empty replies at the array calls (the rule above); a call left in the content as `functools[…]` text; a model that loses the thread after its first call (the result rendered as a plain `tool` turn, design/10).
 - All four: whether the endpoint still serves the model's id when a run starts, and the serving fingerprint in each trial.
