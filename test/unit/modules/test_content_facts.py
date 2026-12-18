@@ -215,3 +215,17 @@ async def test_the_descriptions_name_the_fields_returned(files_mcp: FastMCP) -> 
     assert "Returns ``{content, size_bytes, ends_with_newline, content_type}``." in download
     assert "Returns ``{fileId, size_bytes, ends_with_newline}``" in create
     assert "Returns the file id of the created file." not in create
+
+
+@pytest.mark.asyncio
+async def test_create_file_s_description_names_no_other_tool(files_mcp: FastMCP) -> None:
+    """M-81's class (design/10, gate 2): a description names no other tool, since a scenario may
+    not offer it (A4 and A5 offer create_file without create_directory). The coordinator's
+    decision on design/24: the sentence pointing to create_directory goes, the warning stays."""
+    async with Client(files_mcp) as client:
+        tools = {t.name: t for t in await client.list_tools()}
+
+    create = tools["create_file"].description or ""
+    for other in set(tools) - {"create_file"}:
+        assert other not in create, other
+    assert "Do NOT use this to create a directory" in create

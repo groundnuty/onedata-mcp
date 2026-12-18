@@ -603,8 +603,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         ## Do NOT use this to create a directory
         Calling ``create_file(path="archive", content="")`` creates a
         regular EMPTY FILE at ``archive`` — every subsequent
-        ``archive/<child>`` op then fails with ``enotdir``. Use
-        ``create_directory`` instead.
+        ``archive/<child>`` op then fails with ``enotdir``.
 
         See research/empirical-mcp-server-findings.md M-11.
         """

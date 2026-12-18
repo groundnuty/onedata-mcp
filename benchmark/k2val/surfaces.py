@@ -35,14 +35,15 @@ from benchmark.k2val.stable_scenarios import ST7_TOOLS
 # batch (design/22, "Batch 3") moved A5 (4d971a8c...), P3 (76eb4461...) and P4 (6842c89a...):
 # list_space_transfers' `file` (M-77) and add_file_qos_requirement's description (M-81), and its
 # external review's rewording of both (A5 6e4d14f0..., P3 66ddc2f9..., P4 7914c127... before).
-# The fourth batch (design/24, M-86) moved D3 (14f7e047...), A4 (eefcb664...) and A5
-# (066dccb6...): download_file's and create_file's descriptions name the fields they return.
+# The fourth batch (design/24) moved D3 (14f7e047...), A4 (eefcb664...) and A5 (066dccb6...):
+# download_file's and create_file's descriptions name the fields they return (M-86), and
+# create_file's names no other tool (M-81's class).
 _PPAM_HERE: dict[str, str] = {
     "PPAM_A1": "a696143f5beeb97f140e5d39d4192106b6e0eb567e56df945f58802b41bb28c0",
     "PPAM_A2": "590c30d14b86ff85e754751d52ba37b8f80486faddbbe2de3285fb7d724c5f51",
     "PPAM_A3": "13fcf30997ae4c61721abf700a11888a3c834f630b0f4efa813f1eef38cc1789",
-    "PPAM_A4": "6cb65ffdd88cd56aaa1f0d3650f9d22c4a1b7149ca4176b410a5c45e8e91aeea",
-    "PPAM_A5": "457f7e06c438c9dd79fb202787396d9b37b264672bbaf3475bed52ce4324b756",
+    "PPAM_A4": "e34bb3af2bd48e58f4238492ac2bb8d72c923fc7a1b599763ad19c42108ef649",
+    "PPAM_A5": "f1c8b7629a1bd9905c9eb3b4ed402acad789aecb302d5c5d737b937bb87c9403",
     "PPAM_A6": "0dc702313a410b11b3fc7909631d77cc904fef4eb8c022fcb33b6f0b6951b557",
     "PPAM_D1": "36345e707200ec984b05c35892e6b18119a0b5a9e587be78833e3fe4c5f68e6e",
     "PPAM_D2": "e32e93fd756d20cf75d68568f13cc4a8831feb977d8f6923741b0793734fe21b",
@@ -107,11 +108,11 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
         "K2",
         "dc614f4e4b374bdaad27b6732cba3943a178a845c4f4d5d6acb124bcead7f227",
     ),
-    # c030429d... before the fourth batch (design/24, M-86: download_file's and create_file's
-    # descriptions name the fields they return)
+    # c030429d... before the fourth batch (design/24: download_file's and create_file's
+    # descriptions name the fields they return, M-86, and create_file's names no other tool)
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
-        "76c95314befdc7de8cdd7fff48e38aabafa6c42df3b16c8d394a9495d01e2bad",
+        "69695035f45cd9235d207b5a8ff42c4cf3647f5313a30636ba684d6482bf8c8b",
     ),
     # the stable tools' smoke scenario ST7 (design/16): no tool but the listing names a provider;
     # 76995017... before batch 3 (design/22: list_space_transfers' `file`, M-77; db970ed5...
