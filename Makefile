@@ -22,6 +22,7 @@
         k2val k2val-smoke k2val-rejudge k2val-scan k2val-jail-probe k2val-jail-smoke \
         k2val-surfaces k2val-probe k2val-server-preflight k2val-ppam-replay k2val-ppam-report \
         k2val-ppam-queue k2val-ppam-fixture-check \
+        k2val-phaseb-queue k2val-phaseb-check k2val-phaseb-report \
         test-k2val-jail-live \
         valfed-up valfed-reset valfed-down valfed-status valfed-check valfed-readiness-live \
         valfed-qos-live valfed-transfer-live test-transfer-live \
@@ -109,6 +110,17 @@ help:
 	@echo "    k2val-ppam-queue   the PPAM re-run's queue (design/21): three lanes, (a) then (b) per config;"
 	@echo "                       VALFED_HOME, PPAM_SERVER_A, PPAM_SERVER_B; K2VAL_QUEUE_LANE=1|2|3,"
 	@echo "                       K2VAL_QUEUE_DRY_RUN=1 prints the commands"
+	@echo "    k2val-phaseb-queue phase B round 1's runs on the improved server (design/23): lane 1 LLM Lab,"
+	@echo "                       lane 2 the subscription then agy, lane 3 the HPC models, lane val the"
+	@echo "                       validation runs of design/22; no lane: 1 and 2 together. Needs VALFED_HOME"
+	@echo "                       and PHASEB_COMMIT=<harness commit>; PHASEB_SKIP=<configs not served>;"
+	@echo "                       K2VAL_QUEUE_LANE=1|2|3|val, K2VAL_QUEUE_DRY_RUN=1 prints the commands"
+	@echo "    k2val-phaseb-check a run's record: in process, clean, on PHASEB_TREE, the last pass at"
+	@echo "                       PHASEB_COMMIT: RID=<run id>, K2VAL_ARTEFACT_ROOT=<root>"
+	@echo "    k2val-phaseb-report each config's phase-A runs beside its ppam-b1 run, in PPAM's layers and"
+	@echo "                       the corrected layer, per scenario: K2VAL_ARTEFACT_ROOT=<root>,"
+	@echo "                       PHASEB_CONFIGS=glm,gemma (default: each with a ppam-b1 run),"
+	@echo "                       PPAM_CLASSIFIED=\"<file.json> ...\", PHASEB_REPORT_OUT=<file.md>"
 	@echo "    k2val-ppam-fixture-check  no model: every PP fixture built, read, torn down and seen"
 	@echo "                       gone at both providers, PPAM_FIXTURE_REPEATS times (3) in"
 	@echo "                       PPAM_FIXTURE_SPACE (omcp-smoke); PPAM_FIXTURE_SCENARIOS=PP-P1,..; VALFED_HOME"
@@ -524,6 +536,36 @@ K2VAL_QUEUE_DRY_RUN ?=
 k2val-ppam-queue:
 	benchmark/k2val/ppam_rerun_queue.sh $(if $(K2VAL_QUEUE_LANE),--lane $(K2VAL_QUEUE_LANE)) \
 	  $(if $(K2VAL_QUEUE_DRY_RUN),--dry-run)
+
+# Phase B, round 1 (design/23): the configs of phase A on the improved server, the harness's own
+# onedata_mcp/ in process. Lane 1: LLM Lab; lane 2: the subscription, then agy; lane 3: the HPC
+# models; lane val: design/22's rd4-k8, transfers-k8 and smoke-batch2-1. Each run takes a lock per
+# config, so no two runs of one config overlap. It runs for many hours: start it in tmux.
+# PHASEB_COMMIT (env or argument) is the harness commit the round runs at; PHASEB_SKIP the
+# configs not served; VALFED_HOME the validation federation's home.
+k2val-phaseb-queue:
+	benchmark/k2val/phaseb_round1_queue.sh $(if $(K2VAL_QUEUE_LANE),--lane $(K2VAL_QUEUE_LANE)) \
+	  $(if $(K2VAL_QUEUE_DRY_RUN),--dry-run)
+
+# A run's record: every pass in process (no server checkout), clean, on PHASEB_TREE (the onedata_mcp/
+# tree object) when given, and the last pass at PHASEB_COMMIT when given.
+PHASEB_COMMIT ?=
+PHASEB_TREE ?=
+k2val-phaseb-check:
+	@test -n "$(K2VAL_RUN_DIRS)" || { echo "set RID=<run id>"; exit 2; }
+	uv run python -m benchmark.k2val.phaseb check --run-dir $(K2VAL_RUN_DIRS) \
+	  $(if $(PHASEB_COMMIT),--commit $(PHASEB_COMMIT)) $(if $(PHASEB_TREE),--tree $(PHASEB_TREE))
+
+# Phase A against phase B: each config's ppam-snapshot-<config> and ppam-master-<config> beside
+# its ppam-b1-<config>, per scenario, in PPAM's layers and the corrected layer, and PPAM's P4 as
+# measured against corrected. Reads the stored records only.
+PHASEB_CONFIGS ?=
+PHASEB_REPORT_OUT ?=
+k2val-phaseb-report:
+	uv run python -m benchmark.k2val.phaseb report --root $(or $(K2VAL_ARTEFACT_ROOT),artefacts/k2val) \
+	  $(if $(PHASEB_CONFIGS),--config $(PHASEB_CONFIGS)) \
+	  $(foreach f,$(PPAM_CLASSIFIED),--classified $(f)) \
+	  $(if $(PHASEB_REPORT_OUT),--out $(PHASEB_REPORT_OUT))
 
 # Calls the federation (no model): every PP fixture built, its snapshot read, torn down, and each
 # entry of its directory seen absent at both providers, PPAM_FIXTURE_REPEATS times, in

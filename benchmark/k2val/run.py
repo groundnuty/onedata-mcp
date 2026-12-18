@@ -271,7 +271,50 @@ def harness_record(root: Path = HARNESS_ROOT) -> dict | None:
     return {"commit": commit, "dirty": bool(changes)}
 
 
-PASS_KEYS = ("started_at", "harness", "server_under_test")
+def in_process_server_record(harness: dict | None, root: Path = HARNESS_ROOT) -> dict | None:
+    """The server of a run that names no `--server-checkout`: the harness's own `onedata_mcp/`,
+    in process, so its commit is the harness's. Recorded because `server_under_test` is null for
+    such a run and says nothing about which server it measured: the commit, the tree object of
+    `onedata_mcp/` at it (equal trees are the same server whatever else changed), and whether
+    that code differs from the commit (tracked changes, or untracked files under `onedata_mcp/`).
+    None when git cannot tell."""
+    if not harness:
+        return None
+    try:
+        tree = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "HEAD:onedata_mcp"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=30,
+        ).stdout.strip()
+        untracked = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(root),
+                "status",
+                "--porcelain",
+                "--untracked-files=all",
+                "--",
+                "onedata_mcp",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=30,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return {
+        "kind": "in_process",
+        "commit": harness["commit"],
+        "onedata_mcp_tree": tree,
+        "dirty": bool(harness["dirty"] or untracked),
+    }
+
+
+PASS_KEYS = ("started_at", "harness", "server_under_test", "in_process_server")
 
 
 def _merge_meta(prev: dict, new: dict) -> dict:
@@ -436,6 +479,7 @@ def run_main(argv: list[str]) -> int:
         judge=None if args.no_judge else make_judge(judge_conf(cfg)),
         server=server,
     )
+    harness = harness_record()
     meta = {
         "judge": None if args.no_judge else vars(judge_conf(cfg)),
         "k": args.k,
@@ -444,9 +488,11 @@ def run_main(argv: list[str]) -> int:
         "skipped": skipped,
         "started_at": time.time(),
         # the harness's own checkout (its commit), which a resume may change
-        "harness": harness_record(),
+        "harness": harness,
         # the server under test (design/21); None: the harness's own code, in process
         "server_under_test": server.to_json() if server is not None else None,
+        # null `server_under_test` means the harness's own `onedata_mcp/`: which one, here
+        "in_process_server": in_process_server_record(harness) if server is None else None,
     }
     say(
         f"[k2val] run_id={run_id}  artefacts -> {run_dir}  configs={[m.name for m in models]}  "

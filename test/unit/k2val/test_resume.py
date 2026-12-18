@@ -421,8 +421,17 @@ def test_each_pass_of_a_resumed_run_keeps_its_harness_and_server() -> None:
     }
     meta = run_module._merge_meta(first, second)
     assert meta["passes"] == [
-        {"started_at": 1.0, "harness": None, "server_under_test": first["server_under_test"]},
-        {"started_at": 2.0, **{k: second[k] for k in ("harness", "server_under_test")}},
+        {
+            "started_at": 1.0,
+            "harness": None,
+            "server_under_test": first["server_under_test"],
+            "in_process_server": None,
+        },
+        {
+            "started_at": 2.0,
+            **{k: second[k] for k in ("harness", "server_under_test")},
+            "in_process_server": None,
+        },
     ]
     assert meta["server_under_test"] == second["server_under_test"]  # the last pass's
     third = {**second, "started_at": 3.0, "harness": {"commit": "f2", "dirty": False}}
@@ -437,6 +446,41 @@ def test_a_run_records_the_harness_commit(panel) -> None:
     assert meta["harness"] == run_module.harness_record()
     assert len(meta["harness"]["commit"]) == 40
     assert run_module.harness_record(Path("/nonexistent")) is None
+
+
+def test_an_in_process_run_records_which_server_it_served(panel) -> None:
+    """With no server checkout `server_under_test` is null, which says nothing of the server: the
+    run records the harness's own `onedata_mcp/` (commit, tree object, changes) beside it."""
+    assert panel.go("--scenarios", "V4", "--k", "1", "--run-id", "ip1") == 0
+    meta = json.loads((panel.root / "ip1" / "run.json").read_text())
+    assert meta["server_under_test"] is None
+    served = meta["in_process_server"]
+    assert served == run_module.in_process_server_record(run_module.harness_record())
+    assert served["kind"] == "in_process" and served["commit"] == meta["harness"]["commit"]
+    assert len(served["onedata_mcp_tree"]) == 40
+    assert run_module.in_process_server_record(None) is None
+
+
+def test_the_in_process_record_sees_untracked_files_under_the_server(tmp_path: Path) -> None:
+    import subprocess
+
+    def git(*args: str) -> None:
+        subprocess.run(["git", "-C", str(tmp_path), *args], check=True, capture_output=True)
+
+    git("init", "-q")
+    (tmp_path / "onedata_mcp").mkdir()
+    (tmp_path / "onedata_mcp" / "a.py").write_text("x = 1\n")
+    git("add", ".")
+    git(
+        "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+        "commit", "-q", "-m", "one",
+    )  # fmt: skip
+    harness = run_module.harness_record(tmp_path)
+    clean = run_module.in_process_server_record(harness, tmp_path)
+    assert clean["dirty"] is False and clean["commit"] == harness["commit"]
+    (tmp_path / "onedata_mcp" / "new.py").write_text("y = 2\n")  # untracked, under the server
+    assert run_module.harness_record(tmp_path)["dirty"] is False  # the harness record misses it
+    assert run_module.in_process_server_record(harness, tmp_path)["dirty"] is True
 
 
 @pytest.mark.asyncio
