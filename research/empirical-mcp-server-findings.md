@@ -608,15 +608,19 @@ The prefix is first sent as given. It "names nothing" when a first page
 (no `token`, no `start_after`) is a whole, readable, empty listing: no
 file, no inaccessible path, no next page. There is no not-found to key
 on, and this stands in for one. Only then, and only when the prefix's
-leading whole parts (closed by a `/`) repeat the listed directory's
-path or its last parts, is it read without the longest such run, and
+leading whole parts (closed by a `/`), or the prefix entire when it is
+the directory's whole path, repeat the listed directory's path or its
+last parts, is it read without the longest such run, and
 the answer says so: `read_as`, "The prefix starts with the directory's
 own path, or its last parts, and matches no file under the directory,
 so it was read without them." (no path, no digit, no tool). Bielik's
 `d2/datasets/` under `/<space>/<dir>/d2/datasets/` then lists the
 directory's three files, and V3's `/d2/datasets/alpha` lists
-`alpha.txt`. A last part not closed by a `/` is the start of a name and
-never compared (`d2/datasets` keeps D2's lookalike directory). A later
+`alpha.txt`. A last part not closed by a `/` is the start of a name,
+compared only when the prefix is the directory's whole path (every file
+under it starts with that); `d2/datasets` under `.../d2/datasets` keeps
+the literal reading. Every listing of a call lists the one directory a
+single lookup resolved (the external review). A later
 page, or a call with `start_after`, decides the reading again by one
 listing of one entry of the literal prefix from the start, so every
 page of a listing takes one reading with nothing remembered, and a
