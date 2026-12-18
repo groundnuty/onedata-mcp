@@ -48,11 +48,15 @@ def _parse_predicate(predicate: str) -> list[tuple[str, str | None]]:
 
 
 def _depth_of(file_path: str, root_path: str) -> int:
-    """Number of path segments below root_path. /space/a/b given /space → 2."""
-    rel = file_path[len(root_path) :].strip("/")
-    if not rel:
-        return 0
-    return len(rel.split("/"))
+    """Number of path segments below root_path: /space/a/b given /space → 2, and a file directly
+    in root_path → 1. 25.0's recursive listing gives a path relative to the listed directory
+    (M-6: 'a/b' listing /space), which is its own depth; an absolute path is counted below the
+    root, or from the top when it is not under it (never less than its depth). Before design/24
+    a relative path was sliced by the root's length, so `max_depth` never dropped a file."""
+    root = root_path.rstrip("/")
+    if file_path.startswith(root + "/"):
+        file_path = file_path[len(root) :]
+    return len([part for part in file_path.split("/") if part])
 
 
 # What the answer says when the path was read as absolute (M-89). It names no path: a model that

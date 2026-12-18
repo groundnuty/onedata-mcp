@@ -539,3 +539,54 @@ async def test_the_tool_s_answer_carries_the_reading(
 
     assert {m["path"] for m in result.data["matches"]} == RIGHT
     assert result.data["read_as"] == _read_as(BRIEF, BRIEF)
+
+
+# --- max_depth on the paths 25.0 gives (the coordinator's decision on design/24) ----------------
+
+
+DEEP_FILES = {
+    "top.txt": {"k": "v"},  # depth 1
+    "d1/two.txt": {"k": "v"},  # depth 2
+    "d1/d2/three.txt": {"k": "v"},  # depth 3
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("max_depth", "kept"),
+    [
+        (1, {"top.txt"}),
+        (2, {"top.txt", "d1/two.txt"}),
+        (3, {"top.txt", "d1/two.txt", "d1/d2/three.txt"}),
+    ],
+)
+@pytest.mark.parametrize("form", ["relative", "absolute"])
+async def test_max_depth_keeps_the_files_at_the_limit_and_drops_deeper_ones(
+    httpx_mock: HTTPXMock, max_depth: int, kept: set[str], form: str
+) -> None:
+    """A file directly in `path` is at depth 1. 25.0's recursive listing gives paths relative to
+    the listed directory (M-6), which `_depth_of` sliced by the root's length, so the cap never
+    dropped a file; the absolute form, which earlier tests used, was counted right."""
+    root = f"/{SPACE}/logs-x/a6"
+    files = DEEP_FILES if form == "relative" else {f"{root}/{n}": m for n, m in DEEP_FILES.items()}
+    fed = Fed({root: files})
+    httpx_mock.add_callback(fed, is_reusable=True)
+
+    result = await metadata.query_by_metadata(SPACE, "k=v", path="/logs-x/a6/", max_depth=max_depth)
+
+    assert _paths(result) == {f"{root}/{n}" for n in kept}
+    assert result["files_visited"] == 3  # every file listed is counted, kept or not
+
+
+@pytest.mark.parametrize(
+    ("file_path", "root", "depth"),
+    [
+        ("top.txt", "/s/a6", 1),
+        ("d1/d2/three.txt", "/s/a6/", 3),
+        ("/s/a6/d1/two.txt", "/s/a6", 2),
+        ("/s/a6/d1/two.txt", "/s/a6/", 2),
+        ("/s/a6x/f.txt", "/s/a6", 3),  # not under the root: counted from the top, never less
+    ],
+)
+def test_depth_of_both_path_forms(file_path: str, root: str, depth: int) -> None:
+    assert metadata._depth_of(file_path, root) == depth
