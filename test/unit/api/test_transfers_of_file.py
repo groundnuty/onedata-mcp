@@ -142,6 +142,18 @@ async def test_no_transfer_of_the_file_says_how_many_were_read(fed: Fed) -> None
 
 
 @pytest.mark.asyncio
+async def test_an_earlier_file_at_the_same_path_is_another_file(fed: Fed) -> None:
+    """A file is matched by its id (25.0 gives the transfer's fileId as the file's id): a
+    transfer of a file deleted earlier at the same path is not this file's."""
+    fed.add("ended", "t-earlier", fid=file_id("uuid-gone", SPACE), path=PATH, when=1)
+    fed.add("ended", "t-asked", fid=FILE, path=PATH, when=2)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == ["t-asked"] and answer["count"] == 1
+
+
+@pytest.mark.asyncio
 async def test_an_unread_transfer_is_never_answered_as_none(fed: Fed) -> None:
     fed.add("ended", "t-other", when=2)
     fed.add("ended", "t-unread", fid=FILE, path=PATH, when=1)
@@ -153,6 +165,21 @@ async def test_an_unread_transfer_is_never_answered_as_none(fed: Fed) -> None:
     assert (
         "1 of the transfers could not be read, so one of the file's may be among them"
         in (answer["note"])
+    )
+    assert "call again" not in answer["note"]  # no loop invited on a transfer never readable
+
+
+@pytest.mark.asyncio
+async def test_with_the_files_transfers_found_an_unread_one_invites_no_call(fed: Fed) -> None:
+    fed.add("ended", "t-asked", fid=FILE, path=PATH, when=2)
+    fed.add("ended", "t-unread", when=1)
+    fed.unreadable.add("t-unread")
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == ["t-asked"]
+    assert answer["note"].endswith(
+        "1 of the transfers could not be read, so the list may miss one."
     )
 
 
@@ -169,7 +196,9 @@ async def test_the_read_is_bounded_and_says_how_to_read_on(fed: Fed) -> None:
 
     assert len(fed.read) == transfers.MAX_FILE_SCAN
     assert first["count"] == 0
-    assert "older ones were not read" in first["note"]
+    assert (
+        "the rest of the space's transfers were not read. To read on, call again" in (first["note"])
+    )
     assert first["nextPageToken"].startswith("ended:")
 
     second = await transfers.transfers_of_file(SPACE, PATH, page_token=first["nextPageToken"])
@@ -206,3 +235,31 @@ async def test_a_page_token_not_from_a_filtered_answer_is_refused(fed: Fed) -> N
     with pytest.raises(ValueError, match="only the nextPageToken of an earlier answer"):
         await transfers.transfers_of_file(SPACE, PATH, page_token="g2gDZAAKbGlua190b2tl")
     assert fed.listed == []
+
+
+@pytest.mark.asyncio
+async def test_the_read_is_bounded_in_time_too(fed: Fed, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A loaded provider must not hold the call past what a client allows: the scan stops
+    when FILE_SCAN_BUDGET_S has passed, as at the count bound, and says how to read on."""
+    now = [0.0]
+    monkeypatch.setattr(transfers, "_monotonic", lambda: now[0])
+    listing = fed.list_space_transfers
+
+    async def slow_listing(*args, **kwargs):
+        page = await listing(*args, **kwargs)
+        if page["transfers"]:
+            now[0] += 25.0  # a slow provider: each page of transfers takes 25 s to read
+        return page
+
+    monkeypatch.setattr(transfers, "list_space_transfers", slow_listing)
+    fed.add("ended", "t-asked", fid=FILE, path=PATH, when=10_000)  # the newest
+    for i in range(500):
+        fed.add("ended", f"t-{i}", when=-i)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert len(fed.read) == 3 * transfers.FILE_SCAN_PAGE  # pages at 0, 25 and 50 s; none at 75
+    assert answer["transfers"] == ["t-asked"]
+    assert answer["nextPageToken"].startswith("ended:")
+    assert "for at most 60 s" in answer["note"]
+    assert "To look among them too, call again with page_token" in answer["note"]

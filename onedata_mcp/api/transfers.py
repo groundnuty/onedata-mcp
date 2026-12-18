@@ -120,9 +120,12 @@ def with_empty_listing_note(body: Any, *, state: str, page_token: str | None) ->
 # one until the served context ran out (M-77, three families). With `file`, the server reads the
 # transfers itself and answers with the file's transfers only, newest first, with a count and
 # each one's detail: no model pages through transfers of other files. Every state is read, so a
-# model need not know that a finished transfer is listed apart. The read is bounded
-# (MAX_FILE_SCAN transfers a call); an answer never says "none" of transfers it did not read.
+# model need not know that a finished transfer is listed apart. The read is bounded, by count
+# (MAX_FILE_SCAN) and by time (FILE_SCAN_BUDGET_S, well under the ~180 s many MCP clients allow
+# a call); an answer never says "none" of transfers it did not read.
 MAX_FILE_SCAN = 1000  # transfers one filtered call reads, every state together
+FILE_SCAN_BUDGET_S = 60.0  # and for how long; checked before each page of the listing
+FILE_SCAN_PAGE = 100  # transfers listed (and their details read) per page of the scan
 FILE_SCAN_CONCURRENCY = 16
 FILE_SCAN_STATES: tuple[TransferState, ...] = ("waiting", "ongoing", "ended")
 # What a filtered answer keeps of each transfer's detail: what it did, to which provider, its
@@ -141,9 +144,9 @@ FILE_TRANSFER_FIELDS = (
 _STATE_SEP = ":"
 
 
-def _holds(directory: str, path: str) -> bool:
-    """Whether `path` is `directory` itself or inside it (both absolute)."""
-    return path == directory or path.startswith(directory.rstrip("/") + "/")
+def _inside(directory: str, path: str) -> bool:
+    """Whether `path` is inside `directory`, below it (both absolute)."""
+    return path.startswith(directory.rstrip("/") + "/")
 
 
 def _when(body: dict[str, Any]) -> float | None:
@@ -177,15 +180,19 @@ async def transfers_of_file(
     limit: int = 100,
     page_token: str | None = None,
 ) -> dict[str, Any]:
-    """The transfers of one file in a space, newest first: those of the file itself and of the
-    directories that hold it (each copied the file too), read by the server (M-77).
+    """The transfers of one file in a space, newest first: those of the file itself (by its
+    id: an earlier file at the same path is another file) and of the directories that hold it
+    (by their paths; each copied the file too), read by the server (M-77). Onedata 25.0 gives a
+    transfer's `fileId` as the file's id and its `filePath` as the file's absolute path (the
+    stored ST4 fixtures).
 
     `file` is a path (`/<space_name>/<path>`) or a file id, as the file tools take it; a file
     in another space than `space_id` is refused. Every state is read: waiting, ongoing, ended.
-    At most MAX_FILE_SCAN transfers are read a call; when more are left, the answer says so and
-    gives a `nextPageToken` that reads on (`_scan_start`). A transfer whose detail cannot be
-    read is counted, and the answer says that one of the file's may be among them. `limit`
-    caps the number of the file's transfers listed; `count` is all of them.
+    At most MAX_FILE_SCAN transfers are read a call, for at most FILE_SCAN_BUDGET_S; when more
+    are left, the answer says so and gives a `nextPageToken` that reads on (`_scan_start`). A
+    transfer whose detail cannot be read is counted, and the answer says that one of the file's
+    may be among them. `limit` caps the number of the file's transfers listed; `count` is all
+    of them.
     """
     first, token = _scan_start(page_token)
     attributes = await get_file_attributes(file, attributes=["fileId", "path"], copied_id=True)
@@ -205,6 +212,7 @@ async def transfers_of_file(
     found: list[tuple[str, dict[str, Any]]] = []
     cut: str | None = None  # the token that reads on, when the read stopped at its bound
     semaphore = asyncio.Semaphore(FILE_SCAN_CONCURRENCY)
+    deadline = _monotonic() + FILE_SCAN_BUDGET_S
 
     async def detail(transfer_id: str) -> dict[str, Any] | None:
         async with semaphore:
@@ -216,11 +224,14 @@ async def transfers_of_file(
 
     for state in FILE_SCAN_STATES[first:]:
         while cut is None:
-            if read >= MAX_FILE_SCAN:
+            if read >= MAX_FILE_SCAN or _monotonic() >= deadline:
                 cut = f"{state}{_STATE_SEP}{token or ''}"
                 break
             page = await list_space_transfers(
-                space_id, state=state, limit=min(MAX_FILE_SCAN - read, 1000), page_token=token
+                space_id,
+                state=state,
+                limit=min(MAX_FILE_SCAN - read, FILE_SCAN_PAGE),
+                page_token=token,
             )
             ids = [t for t in page.get("transfers") or [] if isinstance(t, str) and t]
             bodies = await asyncio.gather(*(detail(t) for t in ids))
@@ -229,7 +240,7 @@ async def transfers_of_file(
                 if body is None:
                     unread += 1
                 elif body.get("fileId") == file_id or (
-                    isinstance(body.get("filePath"), str) and _holds(body["filePath"], path)
+                    isinstance(body.get("filePath"), str) and _inside(body["filePath"], path)
                 ):
                     found.append((transfer_id, body))
             next_token = page.get("nextPageToken")
@@ -274,9 +285,7 @@ def _file_transfers_note(
             f"The transfers of {path}, newest first: {len(found)} of the {read} transfers of "
             f"this space read ({states})."
         ]
-        of_directories = sum(
-            1 for _, body in found if body.get("fileId") != file_id and body.get("filePath") != path
-        )
+        of_directories = sum(1 for _, body in found if body.get("fileId") != file_id)
         if of_directories:
             verb = "is" if of_directories == 1 else "are"
             sentences.append(
@@ -289,15 +298,22 @@ def _file_transfers_note(
         sentences = [
             f"No transfer of {path} is among the {read} transfers of this space read ({states})."
         ]
-    if unread:
+    if unread and found:
+        sentences.append(f"{unread} of the transfers could not be read, so the list may miss one.")
+    elif unread:
         sentences.append(
             f"{unread} of the transfers could not be read, so one of the file's may be among "
-            "them: call again."
+            "them; a later call may read them."
         )
     if cut is not None:
         sentences.append(
-            f"This call reads at most {MAX_FILE_SCAN} transfers, and older ones were not read. "
-            "To read on, call again with page_token set to nextPageToken."
+            f"This call reads at most {MAX_FILE_SCAN} transfers, for at most "
+            f"{FILE_SCAN_BUDGET_S:.0f} s, so the rest of the space's transfers were not read. "
+            + (
+                "To look among them too, call again with page_token set to nextPageToken."
+                if found
+                else "To read on, call again with page_token set to nextPageToken."
+            )
         )
     return " ".join(sentences)
 
