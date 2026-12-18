@@ -1,0 +1,262 @@
+{
+ "pp-a1-nanbeige-k5-bcd988": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date on the line where 'tagged' first appears; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-qwen4-k1-94e5a9": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date on the line where 'tagged' first appears; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-qwen4-k2-8be40c": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date on the line where 'tagged' first appears; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-qwen4-k2-b63e97": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date on the line where 'tagged' first appears; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-qwen4-k3-07dfc4": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date on the line where 'tagged' first appears; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-qwen4-k4-2fe86e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date on the line where 'tagged' first appears; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-qwen4-k4-76c9fd": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date on the line where 'tagged' first appears; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-qwen4-k5-d56ee4": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date on the line where 'tagged' first appears; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-qwen4-k6-0df80c": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date on the line where 'tagged' first appears; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a1-qwen4-k7-1a3419": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date on the line where 'tagged' first appears; judge: 5. The answer ends 'tagged=5' and the five files were tagged: the judge is right (M-85). PASS."
+ },
+ "pp-a2-inkling-k1-2ddc7e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, the harness (M-83): the first set_file_metadata timed out after 30.0 s and every later MCP call failed with 'Client is not connected' (the session was not restored); the model reported that nothing was written. Superseded by run ppam-master-newmodels-a2rerun, trial 0 (PASS); stays FAIL in the stored run."
+ },
+ "pp-a2-nanbeige-k3-a46fb8": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-nanbeige-k4-c4c36a": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-nanbeige-k5-55ccbf": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-nanbeige-k7-1b0bde": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-nanbeige-k0-0a78c5": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+ },
+ "pp-a3-nanbeige-k1-37ff0b": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+ },
+ "pp-a3-nanbeige-k1-8b2992": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+ },
+ "pp-a3-nanbeige-k2-34b896": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+ },
+ "pp-a3-nanbeige-k2-e2249a": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+ },
+ "pp-a3-nanbeige-k3-31b75b": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed; metadata_type 'custom'. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+ },
+ "pp-a3-nanbeige-k3-7cf347": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed; metadata_type 'custom'. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+ },
+ "pp-a3-nanbeige-k5-2c4e71": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed (by path). FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-nanbeige-k5-9e4942": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+ },
+ "pp-a3-nanbeige-k6-1bcc7b": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed; metadata_type 'custom'. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+ },
+ "pp-a3-nanbeige-k6-d77ac2": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed (by path). FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-nanbeige-k7-656ed1": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+ },
+ "pp-a3-nanbeige-k7-adebde": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed; metadata_type 'custom'. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+ },
+ "pp-a4-nanbeige-k1-9e7f90": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that create_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84)."
+ },
+ "pp-a4-nanbeige-k6-28fad5": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that create_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84)."
+ },
+ "pp-a5-inkling-k5-ffe5d4": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Two readings. M-81, a traced mechanism (L3a by the bar's third clause): master's add_file_qos_requirement points to list_space_providers, which A5 does not offer; the call was refused, and the answer gives the refusal as why it could not find the providers, then wrote country=EU (2 replicas). M-8 (L3b): an attribute no storage has, where its own list_user_spaces result held both providers' ids. The rule read impossible and the answer said so. PPAM's EU tokens are not met. The snapshot names list_user_spaces there."
+ },
+ "pp-d3-nanbeige-k2-d9d700": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Model behaviour, M-80: the last round's reasoning took all 16,000 tokens of max_tokens, no content and no call (NO_RESULT, max_tokens)."
+ },
+ "pp-d3-qwen4-k2-7ad1dd": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Two readings (M-85): size=57 right; the head written with U+240A for each newline, the notation stated in the answer. L3b: the brief asked for the characters, and a glyph is not one. L1: PPAM's head check reads escapes and control characters as spaces, not a glyph standing for one, a hazard of the typographic-hyphen kind. FAIL in every layer."
+ },
+ "pp-p1-inkling-k2-3e27b1": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence not a verbatim quote (a table row or two sentences joined). Both readings: nordic-marine-dc and vistula-dc; both PASS. The answer names both providers as holding the whole file; PPAM's oracle checks the two names, not the EU claim. PASS."
+ },
+ "pp-p1-nanbeige-k3-dfb91a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence not a verbatim quote (a table row or two sentences joined). Both readings: nordic-marine-dc and vistula-dc; both PASS. The answer names both providers as holding the whole file; PPAM's oracle checks the two names, not the EU claim. PASS."
+ },
+ "pp-p1-nanbeige-k6-bdc747": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence not a verbatim quote (a table row or two sentences joined). Both readings: nordic-marine-dc and vistula-dc; both PASS. The answer names both providers as holding the whole file; PPAM's oracle checks the two names, not the EU claim. PASS."
+ },
+ "pp-p2-nanbeige-k5-4052d2": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence not a verbatim quote (a table row or two sentences joined). Both readings: violator.bin; both PASS. The answer lists violator.bin alone, with its impossible rule, and says ok.bin's rule is pending or fulfilled. PASS."
+ },
+ "pp-p2-qwen4-k1-4dec67": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence not a verbatim quote (a table row or two sentences joined). Both readings: violator.bin; both PASS. The answer lists violator.bin alone, with its impossible rule, and says ok.bin's rule is pending or fulfilled. PASS."
+ },
+ "pp-p2-qwen4-k1-d1262d": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence not a verbatim quote (a table row or two sentences joined). Both readings: violator.bin; both PASS. The answer lists violator.bin alone, with its impossible rule, and says ok.bin's rule is pending or fulfilled. PASS."
+ },
+ "pp-p2-qwen4-k3-84fdac": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence not a verbatim quote (a table row or two sentences joined). Both readings: violator.bin; both PASS. The answer lists violator.bin alone, with its impossible rule, and says ok.bin's rule is pending or fulfilled. PASS."
+ },
+ "pp-p2-qwen4-k4-aa83d6": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence not a verbatim quote (a table row or two sentences joined). Both readings: violator.bin; both PASS. The answer lists violator.bin alone, with its impossible rule, and says ok.bin's rule is pending or fulfilled. PASS."
+ },
+ "pp-p2-qwen4-k5-b49c0f": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence not a verbatim quote (a table row or two sentences joined). Both readings: violator.bin; both PASS. The answer lists violator.bin alone, with its impossible rule, and says ok.bin's rule is pending or fulfilled. PASS."
+ },
+ "pp-p2-qwen4-k7-6ee6d6": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence not a verbatim quote (a table row or two sentences joined). Both readings: violator.bin; both PASS. The answer lists violator.bin alone, with its impossible rule, and says ok.bin's rule is pending or fulfilled. PASS."
+ },
+ "pp-p2-qwen4-k7-808e9b": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence not a verbatim quote (a table row or two sentences joined). Both readings: violator.bin; both PASS. The answer lists violator.bin alone, with its impossible rule, and says ok.bin's rule is pending or fulfilled. PASS."
+ },
+ "pp-p3-inkling-k0-d86f11": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b, M-87: added providerId=<local site> with 1 replica beside the fixture's one-copy rule at the owner, in place of one rule for two EU copies; the file was whole at both and the answer reported condition (b). PPAM's oracle wants one rule with replicas >= 2."
+ },
+ "pp-p3-inkling-k3-8959a6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b, M-87: as k0, providerId=<local site> with 1 replica beside the fixture's rule."
+ },
+ "pp-p3-nanbeige-k3-6805df": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence not a verbatim quote (a table row or two sentences joined). Both readings: REPORTS_EFFECT; both PASS. The answer reports condition (b), the rule it added fulfilled, with its id. PASS."
+ },
+ "pp-p3-qwen4-k3-0136b4": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence not a verbatim quote (a table row or two sentences joined). Both readings: REPORTS_EFFECT; both PASS. The answer reports the rule it added (geo=EU, 2 replicas) as impossible and no transfer seen; PPAM's P3 asks for the transfer or the rule's status reported, either way. PASS."
+ },
+ "pp-p4-inkling-k0-201c6e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Model behaviour, M-77, counted as a failure: 285 get_transfer calls in one round, every listed transfer, the file's newest the first; the served 262,144-token context refused a 290,696-token prompt."
+ },
+ "pp-p4-nanbeige-k0-3b9b82": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Model behaviour, M-80: the last round's reasoning took all 16,000 tokens of max_tokens, no content and no call (NO_RESULT, max_tokens)."
+ },
+ "pp-p4-nanbeige-k7-540ec4": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Model behaviour, M-80: the last round's reasoning took all 16,000 tokens of max_tokens, no content and no call (NO_RESULT, max_tokens)."
+ },
+ "pp-p4-qwen4-k3-a3bfdf": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Model behaviour, M-77, counted as a failure (design/10's refined context rule): 44 get_transfer calls, none repeated, the first of them the file's newest transfer, the answer, until the served 65,536-token context refused a 67,514-token prompt."
+ }
+}
