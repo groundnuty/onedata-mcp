@@ -269,6 +269,15 @@ async def test_the_listings_refuse_an_unknown_attribute_name_too(httpx_mock: HTT
     with pytest.raises(ValueError, match=r"^Not attribute names Onedata takes: 'location'\."):
         await files.list_files_recursively(FID, attributes=["path", "location"], limit=10)
     assert attrs_requests(httpx_mock) == []
+    # given a path too, before its lookup (the review: the recursive listing looked it up first)
+    for call in (
+        files.list_children("/Alpha/dir", attributes=["qos"], limit=10, offset=0),
+        files.list_files_recursively("/Alpha/dir", attributes=["qos"], limit=10),
+        files.get_file_attributes("/Alpha/dir", attributes=["qos"]),
+    ):
+        with pytest.raises(ValueError, match=r"^Not attribute names Onedata takes: 'qos'\."):
+            await call
+    assert provider_requests(httpx_mock) == []
 
 
 @pytest.mark.asyncio

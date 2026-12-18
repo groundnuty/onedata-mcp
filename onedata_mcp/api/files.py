@@ -1006,13 +1006,14 @@ async def list_files_recursively(
     as Onedata gave it. `accepts_id` false: the caller took a path only (the metadata query), so
     no advice mentions an id."""
     config = get_oneprovider_config()
+    # the names are checked before any request, the path's lookup included (the review)
+    requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
+    _reject_deprecated_attributes(requested_attributes)
+    _reject_unknown_attributes(requested_attributes)
     parent_id = await _file_id_for(
         parent_id_or_path, "list", copied_id=copied_id, accepts_id=accepts_id
     )
     parent_segment = _file_id_segment(parent_id)
-    requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
-    _reject_deprecated_attributes(requested_attributes)
-    _reject_unknown_attributes(requested_attributes)
     request_body: dict[str, Any] = {"limit": limit}
     if token is not None:
         request_body["token"] = token
