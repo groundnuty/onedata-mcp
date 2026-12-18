@@ -4219,10 +4219,11 @@ extent.
 
 **The same slip with a stable tool (2026-12-18).** Nanbeige PP-P3 #7 in
 `ppam-master-newmodels` copied the trial directory's name without one
-letter. All six of its `add_file_qos_requirement` calls, and every
-`get_file_qos_summary` read, answered `Path "…" not found`, which the
-shared resolver gives without a near entry; it never found the slip and
-answered that the file does not exist. PPAM's P3 oracle scores it a
+letter. Its six `add_file_qos_requirement` calls failed, four with
+`Path "…" not found`, which the shared resolver gives without a near
+entry, and two of its retries without the space refused as not starting
+with `/`; every `get_file_qos_summary` read answered not found. It never
+found the slip and answered that the file does not exist. PPAM's P3 oracle scores it a
 PASS (M-85). The near-entry hint of this entry is `ensure_readiness`'s
 and `check_readiness`'s only; the resolver's not-found is a candidate
 for it.
@@ -5176,16 +5177,25 @@ servers differ"):
   and its one rule was `country=EU`, `impossible` (FAIL; M-8 is the
   other reading).
 - Qwen4 in P3 listed the spaces in 0 of 8 trials on master and wrote
-  `geo=EU` for two copies, `impossible` here, in 8 of 8; on the
-  snapshot it listed them in 8 of 8 and named both providers' ids in 8
-  of 8. PPAM's oracle passes both.
+  `geo=EU` for two copies, `impossible` here, in 8 of 8, its reasoning
+  tying the two ("The list_space_providers tool doesn't exist — only
+  list_user_spaces. So, I'll add the QoS with expression geo=EU", #2);
+  on the snapshot it listed them in 8 of 8, quoting that text ("We need
+  to discover the available providers via list_user_spaces.", #1), and
+  named both providers' ids in 8 of 8. PPAM's oracle passes both.
+- The three models' stored reasoning and text name
+  `list_space_providers` in 47 of the 48 A5 and P3 trials on master and
+  in none on the snapshot. Other differences of these sets between the
+  servers (the summary's `replicas_num`, the provider check on add) are
+  not ruled out, but the traces name the pointer.
 - Rules naming a provider's id in A5: Inkling 1 of 8 on master against
   5 of 8 on the snapshot, Nanbeige 4 against 8.
 
 **Decision:** Open. One family and no failure in the backfill. With the
 PPAM re-run, two families (Thinking Machines, Qwen) acted differently
-on master's pointer, and one trial failed by it on one reading:
-tool-attributable on the plain reading. The proposed fix, naming no
+on master's pointer, traced in their answers and reasoning, and one
+trial failed by it on one reading: tool-attributable on the plain
+reading. The proposed fix, naming no
 tool, covers the pointer too ("the providers' ids, from the space's
 listing"); K=3 on ST1, PP-A5 and PP-P3.
 
@@ -5242,9 +5252,10 @@ and is found only by reading the calls.
 **How it was found:** the classification of the PPAM re-run's
 small-model runs (design/21, "Results: the small models").
 
-**Evidence:** design/21, "Non-passes, by class". The same signature,
-nine calls refused as not connected but with no timeout first, is in
-`ppam-master-glm` PP-D4 #3, outside that record and not classified.
+**Evidence:** design/21, "Non-passes, by class". `ppam-master-glm`
+PP-D4 #3, read for that record only, has the same shape: three calls,
+the first failing after 30.0 s with an empty error, the next two "not
+connected". It is outside that record and not classified.
 
 **Root cause:** not established. Which side stalled for 30 s is not
 known (oneprovider timeouts ended four fixtures of the same runs); that
@@ -5254,9 +5265,9 @@ the session stayed closed for the rest of the trial is the harness's.
 makes the trial an infrastructure outcome, which a resume runs again,
 and the record keeps the call that ended it.
 
-**Decision:** Open: under investigation (operator, 2026-12-18). The
-trial is superseded by a run of its own, `ppam-master-newmodels-a2rerun`
-(the same server; trial 0 PASS), its stored record untouched.
+**Decision:** Open: under investigation. The trial is superseded by a
+run of its own, `ppam-master-newmodels-a2rerun` (the same server; trial
+0 PASS), its stored record untouched.
 
 ---
 

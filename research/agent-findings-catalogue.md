@@ -854,10 +854,10 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Effect for agents:** clients that ask before destructive calls keep asking.
 
 #### C-117. `add_file_qos_requirement`'s description names tools a scenario may not offer
-- **Problem:** the description says to "poll get_file_qos_summary or list_space_transfers"; RC, RCp and RCi offer the tool without them, and Inkling called them 7 times in 4 trials (refused as not offered; every trial passed). The rule of C-54 (a tool's text names only tools that are offered) on a stable tool. Its `expression` field, since `378db5f`, says "use list_space_providers"; PPAM's A5 and P3 offer the tool without that one (the snapshot's text named `list_user_spaces`, which they offer). In the PPAM re-run Inkling called it in 14 trials on master and none on the snapshot, and in A5 #5 gave the refusal as the reason for an `impossible` rule; Qwen4 in P3 listed the spaces in 0 of 8 trials on master and wrote `geo=EU` in all 8, against listing them and naming both providers' ids in 8 of 8 on the snapshot.
+- **Problem:** the description says to "poll get_file_qos_summary or list_space_transfers"; RC, RCp and RCi offer the tool without them, and Inkling called them 7 times in 4 trials (refused as not offered; every trial passed). The rule of C-54 (a tool's text names only tools that are offered) on a stable tool. Its `expression` field, since `378db5f`, says "use list_space_providers"; PPAM's A5 and P3 offer the tool without that one (the snapshot's text named `list_user_spaces`, which they offer). In the PPAM re-run Inkling called it in 14 trials on master and none on the snapshot, and in A5 #5 gave the refusal as the reason for an `impossible` rule; Qwen4 in P3 listed the spaces in 0 of 8 trials on master and wrote `geo=EU` in all 8, its reasoning tying that to the missing tool, against listing them and naming both providers' ids in 8 of 8 on the snapshot.
 - **Reported by:** Validation (the small-model probes' backfill, 2026-12-17; the PPAM re-run, 2026-12-18).
 - **Root cause class:** tool text.
-- **Decision:** Open. With the PPAM re-run, two families (Thinking Machines, Qwen) acted differently on master's pointer and one trial failed by it on one reading: tool-attributable on the plain reading.
+- **Decision:** Open. With the PPAM re-run, two families (Thinking Machines, Qwen) acted differently on master's pointer, traced in their answers and reasoning, and one trial failed by it on one reading: tool-attributable on the plain reading.
 - **Change:** proposed: name what to poll and where the providers' ids are, not the tools. ST1, PP-A5 and PP-P3 at K=3.
 - **Evidence:** M-81; design/20, "Accommodation candidates" 7; design/21, "Where the servers differ".
 - **Effect for agents:** none yet.
@@ -1068,7 +1068,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** in Inkling PP-A2 #1 (`ppam-master-newmodels`) the first call timed out after 30 s, and the eight later calls failed with "Client is not connected": the session was not restored. The model reported that nothing was written; the trial was scored FAIL, a valid outcome, which a resume does not run again.
 - **Reported by:** Validation (the PPAM re-run's classification, 2026-12-18).
 - **Root cause class:** harness.
-- **Decision:** Open: under investigation. The trial is superseded by a run of its own (`ppam-master-newmodels-a2rerun`, PASS); the same signature in `ppam-master-glm` PP-D4 #3 is not classified yet.
+- **Decision:** Open: under investigation. The trial is superseded by a run of its own (`ppam-master-newmodels-a2rerun`, PASS); the same shape in `ppam-master-glm` PP-D4 #3 (a 30 s first call, then "not connected") is not classified yet.
 - **Change:** proposed: a call after the session has ended makes the trial an infrastructure outcome, which a resume runs again.
 - **Evidence:** M-83; design/21, "Non-passes, by class".
 - **Effect for agents:** none (the harness).
