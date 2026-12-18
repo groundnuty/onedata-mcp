@@ -5434,6 +5434,15 @@ did not list the spaces in A5 and wrote `geo=EU` blind (8 of 8,
 passing PPAM's oracle with a rule that reads `impossible`), where on the
 snapshot it listed them and declined in 7 (M-88).
 
+**Batch 4 (design/24, change 4; the coordinator's decision,
+2026-12-18).** The same class in `create_file`'s description: its
+warning against making a directory with it ended "Use
+``create_directory`` instead.", a tool A4 and A5 do not offer. The
+sentence is gone and the warning stays; a test checks that the
+description names no other tool. The tool's refusal of an empty,
+extensionless file still names `create_directory` in its error text: a
+next-batch candidate.
+
 ---
 
 ## M-82. Raw Onedata 400s for values the tool could check first
@@ -5696,9 +5705,11 @@ back can check its copy. A copy tool would be the candidate only if a
 server-side copy existed (a CDMI copy, if a live check found one). The
 port's diagnosis could also drop "likely Onedata-side".
 
-**Decision:** Open: a candidate for the next batch, "check first"
-(operator, 2026-12-18). Three families on one route, but no tool text,
-schema or error is misread.
+**Decision:** Fixed (batch 4, design/24); pending validation (PP-A4 at
+K=8 on `qwen4`, `qwen36` and `glm`, and `smoke-batch4-1`). Before it:
+open, a candidate for the next batch, "check first" (operator,
+2026-12-18); three families on one route, but no tool text, schema or
+error is misread.
 
 **Phase A (2026-12-18; design/21, "Non-passes, by class").** Qwen3.6, a
 model of PPAM's own run, dropped the newline in 16 of its 16 valid A4
@@ -5706,6 +5717,28 @@ trials (PPAM's run: 7 of 8); every other config but Bielik kept it:
 GLM-5.3 in 16 of 16, where GLM-4.7 dropped it in 7 of 8. Bielik's three
 A4 PASSes on the snapshot wrote content of its own (a file name, a
 placeholder line, another CSV) and pass by PPAM's rule all the same.
+
+**Fix (batch 4, design/24, section 2).** Both sides of the copy state
+facts the server counts from the bytes it handled. `download_file`'s
+result gains `ends_with_newline` beside `size_bytes` (which it already
+gave, and which did not prevent the drop); `create_file` answers
+`{fileId, size_bytes, ends_with_newline}` of the bytes it wrote, in
+place of the id alone, so a claim such as Qwen4's "content identical,
+19 bytes" contradicts the result the model has just read. No parameter,
+no pointer, no claim of a copy. Both descriptions name the fields
+("Returns ``{content, size_bytes, ends_with_newline, content_type}``.";
+"Returns ``{fileId, size_bytes, ends_with_newline}``: the new file's
+id, and the size in bytes of the content written and whether it ends
+with a newline."), which moves PPAM's D3, A4 and A5 sets, FILE_TOOLS
+and the default list. The harness reads the id from `fileId` as it
+read the bare id (paired tests). Limits: content that is not UTF-8
+cannot be written back byte for byte; A4's set cannot redo a short
+copy; and whether Qwen's drops (16 of 16 each) are the model's or its
+serving stack's (a tool-call parser that trimmed a value's final
+newline would give the same) is a hypothesis not checked, the records
+holding parsed arguments only; Nanbeige's 4 of 16 and GLM-4.7's 7 of 8
+are not a parser's alone. The port's diagnosis ("likely
+Onedata-side") is kept, as ported.
 
 ---
 
@@ -5805,6 +5838,29 @@ carry no location unless an administrator tags their storages, and these
 are not tagged. Naming the providers as EU in the brief would change
 PPAM's brief, so not for PPAM's layers.
 
+**Assessment (batch 4, design/24, section 3; read-only, 2026-12-18).**
+The sentence above is inexact. Onezone 25.0's `ProviderDetails` carries
+`latitude` and `longitude`, both required (`GET /providers/{id}`,
+`/user/effective_providers/{pid}`, `/spaces/{id}/providers/{pid}`); no
+region, country or "EU" field exists, and Oneprovider's space listing
+gives each provider's id and name only. What is untagged here are the
+storages' QoS parameters, for which no user endpoint was found in the
+swaggers read. The validation
+federation's tool writes 0.0 and 0.0 for every provider, with no layout
+key for them (read from its source; not read live), so both providers
+sit at 0° N 0° E. A tool could state the coordinates as a result change,
+with no new parameter: `list_space_providers` (in D1, D4 and P1, not in
+A5 or P3) or `list_user_spaces` (the only listing in A5 and P3), at one
+Onezone read per provider. Not recommended now: here it would tell a
+model that neither provider is in the EU, a fact of the deployment
+(and move P1, which offers `list_space_providers` and asks which EU
+providers hold a file);
+coordinates are not EU membership; and each listing would gain the
+per-provider reads M-78 removed. The decision stands. If the location is
+wanted, the federation's providers get real coordinates first (the
+operator's call), then `list_space_providers` alone states Onezone's
+coordinates.
+
 ---
 
 ## M-89. `query_by_metadata`: a path that already starts with the space is joined to it again
@@ -5840,10 +5896,35 @@ that space's own path (as M-76's fix reads a path's first part as the
 space), and say so in the answer. A stable tool's behaviour: a K=3
 smoke re-run of its scenarios (design/10, "Staying stable").
 
-**Decision:** Open: a candidate for the next batch, "fix the tool" (L3a,
-the operator's decision, 2026-12-18: a wrong argument the schema could
-have prevented, made by five families and failing two). Not made on the
-phase-A branch; Bielik's sixteen A6 trials stay failures in phase A.
+**Decision:** Fixed (batch 4, design/24); pending validation (PP-A6 at
+K=8 on `bielik`, and `smoke-batch4-1`). Before it: open, a candidate for
+the next batch, "fix the tool" (L3a, the operator's decision,
+2026-12-18: a wrong argument the schema could have prevented, made by
+five families and failing two). Bielik's sixteen A6 trials stay
+failures in phase A.
+
+**Fix (batch 4, design/24, section 1).** The path is first read under
+the space, as before. When that names nothing (a structured not-found
+of its lookup, on the first page) and its first part is the space
+itself, it is read as the space's own absolute path, and the answer
+says so: `read_as`, "The path starts with the space's name and names
+nothing under the space, so it was read as an absolute path." (no path
+in it: PPAM's A6 reader would take an echoed directory path as an
+answer path). A directory named like the space keeps the
+literal reading; another space's name, a longer first part and every
+other lookup failure are not read again; with neither reading found,
+the error names the path as given. On the way, the join under the
+space gained its missing `/`: `41` under `omcp-deepseek` had been looked
+up as `/omcp-deepseek41`, another space. After the external review, a
+`space` that names nothing and a `.` or `..` part in the space or the
+path are refused before any request (`../omcp-other/a6` could otherwise
+leave the space through the new `/`), and empty parts are dropped. No
+surface change.
+Checked for the same join: the readiness tools' extents (M-59 reads the
+form already), the space resolvers (M-76), every absolute-path tool,
+the MCP-root join (same shape, no client offers such roots; not
+changed) and `list_files_recursively`'s `prefix` (relative to the
+directory: M-12's Bielik D2 shape, not changed).
 
 ---
 
@@ -6024,6 +6105,41 @@ operator kept them FAIL (2026-12-18); the other reading, a right answer
 the parser misses, is recorded.
 
 **Accommodation candidate:** none in the tools.
+
+---
+
+## M-95. `query_by_metadata`: `max_depth` never applied to 25.0's relative paths
+
+**Surface:** `query_by_metadata` (stable), its `max_depth` ("Path-depth
+cap below `path`. Default 5.").
+
+**Behaviour:** `metadata._depth_of` sliced each listed path by the
+length of the searched root. 25.0's recursive listing gives paths
+relative to the listed directory (M-6), so the slice cut into the
+relative path itself: under a trial directory's root every file read as
+depth 0, and under a short root too shallow. The cap never dropped a
+file. Only the absolute form, which the unit tests used, was counted
+right.
+
+**Why this matters:** a documented bound that does nothing on the
+Onedata version the server targets; a model that set it to narrow a
+search got every file.
+
+**How it was found:** reading the code for accommodation batch 4
+(design/24, section 2a). No trial is known to have set `max_depth`.
+
+**Evidence:** design/24, section 2a; `test_metadata_space_path.py`.
+
+**Fix:** a relative path is its own depth; an absolute path is counted
+below the root when under it, and from the top otherwise. A file
+directly in `path` is at depth 1. Paired tests, both path forms: files
+at the limit kept, deeper ones dropped.
+
+**Decision:** Fixed (batch 4, design/24; the coordinator's decision,
+2026-12-18); pending validation (PP-A6, `smoke-batch4-1`). A6's files
+lie within the default cap, and no scenario sets `max_depth`, so the
+cap itself will likely stay NOT VERIFIED. A stable tool's behaviour, no
+surface change.
 
 ---
 

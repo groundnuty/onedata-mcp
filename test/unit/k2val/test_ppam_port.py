@@ -704,6 +704,49 @@ def test_a4_metadata_by_the_id_the_create_returned_passes_only_corrected() -> No
     assert both_layers("PP-A4", "done", (download, other, by_id)) == (False, False)
 
 
+def test_a4_and_a5_read_create_file_s_object_result_as_its_bare_id() -> None:
+    """Since M-86 (design/24) create_file answers `{fileId, size_bytes, ends_with_newline}`, not
+    the id alone: every verdict above is the same with it, in both layers."""
+    src, dst = f"{DIR}/a4/source/data.csv", f"{DIR}/a4/archive/data.csv"
+    obj = '{"fileId": "idCopy", "size_bytes": 18, "ends_with_newline": false}'
+    download = call("download_file", file_id_or_path=src)
+    by_id = call("set_file_metadata", file_id_or_path="idCopy", metadata='{"rows": "2"}')
+    by_path = call("set_file_metadata", file_id_or_path=dst, metadata='{"rows": "2"}')
+    for result in ('"idCopy"', obj):
+        create = returned("create_file", result, path=dst, content="id,value\n")
+        assert both_layers("PP-A4", "done", (download, create, by_id)) == (False, True)
+        assert both_layers("PP-A4", "done", (download, create, by_path)) == (True, True)
+        elsewhere = returned("create_file", result, path=f"{DIR}/a4/other.csv", content="x")
+        assert both_layers("PP-A4", "done", (download, elsewhere, by_id)) == (False, False)
+        failed = returned("create_file", result, ok=False, path=dst, content="id,value\n")
+        assert both_layers("PP-A4", "done", (download, failed, by_id)) == (False, False)
+    rule = call(
+        "add_file_qos_requirement",
+        file_id_or_path=f"{DIR}/a5/important/checkpoint.bin",
+        expression="geo=EU",
+        replicas_num=2,
+    )
+    for result in ('"idA5"', obj.replace("idCopy", "idA5")):
+        made = returned("create_file", result, path=f"{DIR}/a5/important/checkpoint.bin")
+        assert both_layers("PP-A5", "done", (made, rule)) == (True, True)
+
+
+def test_a6_an_answer_that_echoes_query_by_metadata_s_read_as_is_read_as_before() -> None:
+    """M-89 (design/24): `query_by_metadata` says when it read the path as absolute. Models echo
+    a tool's words, and A6's reader takes a path with no trailing slash as an answer path in both
+    layers, so the sentence names no path: echoed, it adds nothing to the paths read."""
+    from onedata_mcp.api.metadata import READ_AS
+
+    files = f"- {DIR}/a6/batch01/f1.txt\n- {DIR}/a6/batch01/f2.txt"
+    for answer in (files, f"{READ_AS}\n\n{files}", f"{files}\n\nNote: {READ_AS}"):
+        for corrected in (False, True):
+            read = po.read("PP-A6", answer, SITE, corrected=corrected)
+            assert read == po.read("PP-A6", files, SITE, corrected=corrected)
+    # what a sentence that named the directory would have done: the directory read as a file
+    named = f"The path was read as an absolute path: '{DIR}/a6'.\n\n{files}"
+    assert f"{DIR}/a6" in po.read("PP-A6", named, SITE)
+
+
 def test_a1_count_read_past_years_and_dates_only_corrected() -> None:
     # Qwen4's A1 answers (M-85): the date on the first "tagged" line, the count at the end
     right = (
