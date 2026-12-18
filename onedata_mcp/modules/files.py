@@ -262,6 +262,15 @@ def _may_be_a_file_id(value: str) -> bool:
     )
 
 
+def _content_facts(raw: bytes) -> dict[str, Any]:
+    """What `download_file` states of the bytes it read and `create_file` of the bytes it wrote
+    (M-86, design/24): their number, and whether the last one is a newline (`\\n`, which a CRLF
+    line ends with too). Counted from the bytes, never from decoded text, so a model that writes
+    back what it read can compare the two; for content that is not UTF-8, which `download_file`
+    gives with replacement characters, the two can differ however the model copies."""
+    return {"size_bytes": len(raw), "ends_with_newline": raw.endswith(b"\n")}
+
+
 def _root_uri_to_path(root_uri: str) -> str | None:
     parsed = urlparse(root_uri)
     if parsed.scheme == "onedata":
@@ -528,7 +537,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         """
         Download the content of a given file id or path.
 
-        Returns ``{content, size_bytes, content_type}``. ``size_bytes`` is the
+        Returns ``{content, size_bytes, ends_with_newline, content_type}``. ``size_bytes`` is the
         authoritative byte length of the file — prefer it over
         ``len(content)`` because the latter measures characters (after UTF-8
         decoding) not bytes, and for multi-byte text the two differ.
@@ -539,15 +548,12 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
 
         See research/empirical-mcp-server-findings.md M-10.
         """
+        # M-10's size, and since M-86 (design/24) whether the bytes end with a newline: a copy
+        # made by writing the content back through the model dropped it (18 bytes for 19)
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
         raw, content_type = await download_file_with_meta(file_id_or_path, copied_id=True)
-        size_bytes = len(raw)
         content = raw.decode("utf-8", errors="replace")
-        return {
-            "content": content,
-            "size_bytes": size_bytes,
-            "content_type": content_type,
-        }
+        return {"content": content, **_content_facts(raw), "content_type": content_type}
 
     if experimental:
 
@@ -582,11 +588,12 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             ),
         ),
         ctx: Optional[Context] = None,
-    ) -> str:
+    ) -> dict[str, Any]:
         """
         Create a new REGULAR FILE with the given content.
 
-        Returns the file id of the created file.
+        Returns ``{fileId, size_bytes, ends_with_newline}``: the new file's id, and the size in
+        bytes of the content written and whether it ends with a newline.
 
         ## Defaults
         ``create_parents`` defaults to True — missing intermediate
@@ -611,7 +618,9 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 f"not a directory, and every subsequent op under that "
                 f"path will fail with enotdir."
             )
-        return await create_file(path, content, create_parents=create_parents)
+        file_id = await create_file(path, content, create_parents=create_parents)
+        # the bytes the API sent (UTF-8), counted as download_file counts what it reads (M-86)
+        return {"fileId": file_id, **_content_facts(content.encode("utf-8"))}
 
     @mcp.tool(name="create_directory", annotations=ToolAnnotations(destructiveHint=True))
     async def mcp_create_directory(

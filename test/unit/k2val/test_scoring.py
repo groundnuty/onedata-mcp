@@ -639,3 +639,21 @@ def test_a_hold_placed_by_a_call_with_no_record_stays_unverified() -> None:
     )
     with pytest.raises(UnverifiableEvidence, match=r"no record of its own.*remove_qos"):
         run(make_ctx("V6", covered, calls=calls), "All five files are ready at vistula-dc.")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "new-fid",  # create_file before M-86: the id alone
+        '"new-fid"',
+        '{"fileId": "new-fid", "size_bytes": 18, "ends_with_newline": false}',  # since M-86
+        '{"fileId": "new-fid", "path": "/k2val-glm/x/archive"}',  # create_directory
+    ],
+)
+def test_a_create_call_s_id_is_read_from_every_result_form(text: str) -> None:
+    """The ids the trial's own create calls returned place their entries (`entry_ids`): since
+    M-86 (design/24) create_file answers an object with the id in `fileId`, as create_directory
+    does, and the id is read from it as from the bare id before."""
+    from benchmark.k2val.scoring import _created_id
+
+    assert _created_id(text) == "new-fid"

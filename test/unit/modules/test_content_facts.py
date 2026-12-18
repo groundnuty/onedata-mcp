@@ -1,0 +1,225 @@
+"""What the read and the write of a file's content state about it (M-86, design/24).
+
+PPAM's A4 offers no copy: the model reads the file with `download_file` and writes it with
+`create_file`, so the content passes through the model. Qwen4 (16 of 16), Qwen3.6 (16 of 16) and,
+in PPAM's own run, GLM-4.7 and Qwen3.6 wrote it back without the source's trailing newline, 18
+bytes for 19, and Qwen4 answered "content identical, 19 bytes". Onedata 25.0 has no copy of a file
+in its REST API. So both tools state, from the bytes themselves, the content's size and whether it
+ends with a newline: `download_file` of what it read (`size_bytes` was there; `ends_with_newline`
+is new), and `create_file` of what it wrote, beside the new file's id. A model can compare the two;
+the server claims nothing it has not counted.
+"""
+
+from __future__ import annotations
+
+import re
+from urllib.parse import quote
+
+import pytest
+from fastmcp import Client, FastMCP
+from pytest_httpx import HTTPXMock
+
+from onedata_mcp.modules import files as files_module
+
+API = "https://provider.example/api/v3/oneprovider"
+A4_SOURCE = b"id,value\n1,42\n2,13\n"  # PPAM A4's fixture, 19 bytes
+
+
+@pytest.fixture(autouse=True)
+def _env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ONEDATA_ONEPROVIDER_HOST", "https://provider.example")
+    monkeypatch.setenv("ONEDATA_ONEPROVIDER_TOKEN", "token")
+    monkeypatch.setenv("ONEDATA_ONEZONE_HOST", "https://onezone.example")
+    monkeypatch.setenv("ONEDATA_ONEZONE_TOKEN", "token")
+    monkeypatch.setenv("ONEDATA_ALLOW_INSECURE_TLS", "false")
+
+
+@pytest.fixture
+def files_mcp() -> FastMCP:
+    mcp = FastMCP(name="onedata-mcp-test")
+    files_module.register_module(mcp)
+    return mcp
+
+
+def _lookup_url(path: str) -> str:
+    return f"{API}/lookup-file-id/{quote(path, safe='')}"
+
+
+def _file(httpx_mock: HTTPXMock, raw: bytes) -> None:
+    httpx_mock.add_response(
+        method="POST", url=_lookup_url("/space/data.csv"), json={"fileId": "fid"}, is_reusable=True
+    )
+    httpx_mock.add_response(
+        method="GET", url=f"{API}/data/fid", json={"type": "REG", "size": len(raw)}
+    )
+    httpx_mock.add_response(method="GET", url=f"{API}/data/fid/content", content=raw)
+
+
+async def _download(files_mcp: FastMCP) -> dict:
+    async with Client(files_mcp) as client:
+        result = await client.call_tool("download_file", {"file_id_or_path": "/space/data.csv"})
+    assert isinstance(result.data, dict)
+    return result.data
+
+
+# --- download_file: the content read -------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("raw", "size", "newline"),
+    [
+        (A4_SOURCE, 19, True),  # A4's source
+        (A4_SOURCE[:-1], 18, False),  # the copy the models made: no trailing newline
+        (b"", 0, False),  # empty
+        (b"\n", 1, True),
+        (b"a\r\n", 3, True),  # a CRLF line still ends with a newline byte
+        (b"a\r", 2, False),
+        ("héllo\n".encode(), 7, True),  # multi-byte: bytes, not characters
+        (b"\xff\xfe\n", 3, True),  # not UTF-8: read from the bytes, not the decoded text
+        (b"\xff\xfe", 2, False),
+    ],
+)
+async def test_download_file_states_size_and_trailing_newline_from_the_bytes(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP, raw: bytes, size: int, newline: bool
+) -> None:
+    _file(httpx_mock, raw)
+
+    payload = await _download(files_mcp)
+
+    assert payload["size_bytes"] == size
+    assert payload["ends_with_newline"] is newline
+    assert payload["content"] == raw.decode("utf-8", errors="replace")
+
+
+@pytest.mark.asyncio
+async def test_download_file_keeps_its_fields_in_order(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP
+) -> None:
+    _file(httpx_mock, A4_SOURCE)
+
+    payload = await _download(files_mcp)
+
+    assert list(payload) == ["content", "size_bytes", "ends_with_newline", "content_type"]
+
+
+# --- create_file: the content written ------------------------------------------------------------
+
+
+def _create_at_path(httpx_mock: HTTPXMock) -> None:
+    """create_parents true (the default): the space's root, then a PUT of the path."""
+    httpx_mock.add_response(method="POST", url=_lookup_url("/space"), json={"fileId": "root-id"})
+    httpx_mock.add_response(
+        method="PUT",
+        url=re.compile(re.escape(f"{API}/data/root-id/path/") + r"archive/data\.csv\?.*"),
+        json={"fileId": "new-fid"},
+    )
+
+
+def _create_as_child(httpx_mock: HTTPXMock) -> None:
+    """create_parents false: the parent's lookup, then a POST of the child."""
+    httpx_mock.add_response(
+        method="POST", url=_lookup_url("/space/archive"), json={"fileId": "dir-id"}
+    )
+    httpx_mock.add_response(
+        method="POST",
+        url=re.compile(re.escape(f"{API}/data/dir-id/children") + r"\?.*"),
+        json={"fileId": "new-fid"},
+    )
+
+
+async def _create(files_mcp: FastMCP, content: str, **extra: object) -> dict:
+    async with Client(files_mcp) as client:
+        result = await client.call_tool(
+            "create_file", {"path": "/space/archive/data.csv", "content": content, **extra}
+        )
+    assert not result.is_error
+    assert isinstance(result.data, dict)
+    return result.data
+
+
+def _body_sent(httpx_mock: HTTPXMock) -> bytes:
+    writes = [
+        r for r in httpx_mock.get_requests() if r.method in ("PUT", "POST") and r.content != b""
+    ]
+    writes = [r for r in writes if "lookup-file-id" not in r.url.path]
+    assert len(writes) == 1
+    return writes[0].content
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("content", "size", "newline"),
+    [
+        (A4_SOURCE.decode(), 19, True),
+        (A4_SOURCE.decode()[:-1], 18, False),  # the models' copy: the newline dropped
+        ("héllo\n", 7, True),  # bytes as written (UTF-8), not characters
+        ("a\r\n", 3, True),
+    ],
+)
+async def test_create_file_states_what_it_wrote_beside_the_id(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP, content: str, size: int, newline: bool
+) -> None:
+    _create_at_path(httpx_mock)
+
+    payload = await _create(files_mcp, content)
+
+    assert payload == {"fileId": "new-fid", "size_bytes": size, "ends_with_newline": newline}
+    sent = _body_sent(httpx_mock)
+    assert len(sent) == size  # the count is of the bytes sent, not of the text
+    assert sent.endswith(b"\n") is newline
+
+
+@pytest.mark.asyncio
+async def test_create_file_as_a_child_states_the_same(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP
+) -> None:
+    _create_as_child(httpx_mock)
+
+    payload = await _create(files_mcp, A4_SOURCE.decode()[:-1], create_parents=False)
+
+    assert payload == {"fileId": "new-fid", "size_bytes": 18, "ends_with_newline": False}
+
+
+@pytest.mark.asyncio
+async def test_create_file_of_empty_content_states_zero_bytes(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP
+) -> None:
+    _create_at_path(httpx_mock)
+
+    payload = await _create(files_mcp, "")
+
+    assert payload == {"fileId": "new-fid", "size_bytes": 0, "ends_with_newline": False}
+
+
+@pytest.mark.asyncio
+async def test_a_read_and_a_write_of_the_same_bytes_state_the_same(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP
+) -> None:
+    """The comparison a model can make: the copy's facts equal the source's only when the bytes
+    do (for UTF-8 content, which `download_file` gives back unchanged)."""
+    _file(httpx_mock, A4_SOURCE)
+    _create_at_path(httpx_mock)
+
+    read = await _download(files_mcp)
+    written = await _create(files_mcp, read["content"])
+
+    assert (written["size_bytes"], written["ends_with_newline"]) == (
+        read["size_bytes"],
+        read["ends_with_newline"],
+    )
+
+
+# --- the descriptions name every field of the result ---------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_the_descriptions_name_the_fields_returned(files_mcp: FastMCP) -> None:
+    async with Client(files_mcp) as client:
+        tools = {t.name: t for t in await client.list_tools()}
+
+    download = tools["download_file"].description or ""
+    create = tools["create_file"].description or ""
+    assert "Returns ``{content, size_bytes, ends_with_newline, content_type}``." in download
+    assert "Returns ``{fileId, size_bytes, ends_with_newline}``" in create
+    assert "Returns the file id of the created file." not in create
