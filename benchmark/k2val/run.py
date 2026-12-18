@@ -110,37 +110,141 @@ def _select(cfg: K2valConfig, wanted: str) -> list[ModelConf]:
     return [cfg.models[n] for n in names]
 
 
-async def _tools_snapshot(app, cfg: K2valConfig, run_dir: Path, *, resumed: bool = False) -> None:
+SNAPSHOT_FILE = "tools_snapshot.json"
+
+
+def _snapshot_source(server, harness: dict | None) -> dict:
+    """Which server a snapshot describes, beside its hash (which covers the tool rows only): the
+    server under test, by its commit, or the harness's own in-process server, by the harness's."""
+    if server is not None:
+        return {"kind": "server_under_test", **server.to_json()}
+    harness = harness or {}
+    return {"kind": "in_process", "commit": harness.get("commit"), "dirty": harness.get("dirty")}
+
+
+def _source_text(source: dict) -> str:
+    commit = (source.get("commit") or "")[:12] or "commit not recorded"
+    if source.get("kind") == "server_under_test":
+        return f"the server under test ({commit})"
+    return f"the harness's in-process server ({commit})"
+
+
+def _snapshot_kind(snapshot: dict) -> str:
+    """A snapshot written before the source was recorded came from the in-process server: the
+    only one there was, whatever server under test the run had."""
+    return (snapshot.get("source") or {}).get("kind") or "in_process"
+
+
+def _earlier_snapshots(run_dir: Path) -> list[dict | None]:
+    """The snapshots this run has on file, the first one first; None for one that cannot be read."""
+    files = [run_dir / SNAPSHOT_FILE, *sorted(run_dir.glob("tools_snapshot.*.json"))]
+    out: list[dict | None] = []
+    for file in files:
+        try:
+            data = json.loads(file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = None
+        out.append(data if isinstance(data, dict) else None)
+    return out
+
+
+def _beside(run_dir: Path, label: str) -> Path:
+    stamp = time.strftime("%Y%m%dT%H%M%S", time.gmtime())
+    path = run_dir / f"tools_snapshot.{label}-{stamp}.json"
+    n = 1
+    while path.exists():  # the stamp has a resolution of one second
+        n += 1
+        path = run_dir / f"tools_snapshot.{label}-{stamp}-{n}.json"
+    return path
+
+
+async def _tools_snapshot(
+    app,
+    cfg: K2valConfig,
+    run_dir: Path,
+    *,
+    resumed: bool = False,
+    server=None,
+    harness: dict | None = None,
+) -> None:
     """The tool definitions the models see, written once per run: a later change to a
-    description shows as a difference between two runs' snapshots. A resumed run keeps the
-    snapshot it has; definitions that changed since go to a file of their own, with a warning."""
+    description shows as a difference between two runs' snapshots.
+
+    They are the server under test's (`server`, a `ServerUnderTest`): the shim's offline listing
+    of the checkout, run by the checkout's own Python (`server_under_test.offline_rows`: the way
+    the recorded surfaces were computed, and so what every trial's listing is checked against).
+    It starts no server, makes no token and needs no federation. Without one they are the
+    in-process app's. The snapshot says which (`source`: the server's commit, or the harness's).
+    A checkout that cannot list the panel's tools is recorded as such, with the reason, and the
+    run goes on: its trials say the same themselves, and the snapshot never falls back to the
+    harness's tools.
+
+    A resumed run keeps the snapshots it has. A pass whose tool hash differs from every earlier
+    snapshot of its own kind of source gets a file of its own, with a warning. Earlier snapshots
+    all of the other kind (a run's first pass was written from the harness's server, this one
+    serves a checkout) are not a difference: the note says where they came from, and this
+    pass's snapshot goes beside them."""
     import hashlib
 
-    async def collect() -> dict:
+    offered = sorted(set(cfg.tools_k1) | set(cfg.tools_k2))
+    source = _snapshot_source(server, harness)
+    snapshot: dict = {"source": source}
+    rows: dict[str, dict] | None
+    if server is None:
         tools = {t.name: t for t in await app.list_tools()}
-        offered = sorted(set(cfg.tools_k1) | set(cfg.tools_k2))
         rows = {
             n: {"description": tools[n].description, "parameters": tools[n].parameters}
             for n in offered
             if n in tools
         }
-        digest = hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
-        return {"sha256": digest, "tools": rows}
+    else:
+        from benchmark.k2val import server_under_test as sut
 
-    snapshot = await collect()
-    path = run_dir / "tools_snapshot.json"
-    if resumed and path.exists():
         try:
-            same = json.loads(path.read_text(encoding="utf-8")).get("sha256") == snapshot["sha256"]
-        except (OSError, ValueError):
-            same = False
-        if same:
-            return
-        stamp = time.strftime("%Y%m%dT%H%M%S", time.gmtime())
-        path = run_dir / f"tools_snapshot.resumed-{stamp}.json"
-        say(
-            f"[k2val] WARNING: the tool definitions differ from this run's first snapshot -> {path}"
-        )
+            listed, _ = await asyncio.to_thread(
+                sut.offline_rows,
+                server.conf.checkout_path,
+                server.conf.python_path,
+                offered,
+                preview=sut.needs_preview(offered),
+            )
+            rows = {
+                row["name"]: {"description": row["description"], "parameters": row["inputSchema"]}
+                for row in listed
+            }
+        except Exception as e:  # noqa: BLE001 - recorded: the trials meet the same server
+            rows = None
+            snapshot["error"] = redact(f"{type(e).__name__}: {e}")[:400]
+            say(
+                f"[k2val] WARNING: no tool snapshot could be taken from "
+                f"{_source_text(source)}: {snapshot['error']}"
+            )
+    snapshot["tools"] = rows or {}
+    snapshot["sha256"] = None
+    if rows is not None:
+        snapshot["sha256"] = hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
+
+    path = run_dir / SNAPSHOT_FILE
+    if resumed and path.exists():
+        earlier = _earlier_snapshots(run_dir)
+        # an earlier snapshot that cannot be read may be of any kind: it counts as one of this
+        alike = [d for d in earlier if d is None or _snapshot_kind(d) == source["kind"]]
+        if any(d is not None and d.get("sha256") == snapshot["sha256"] for d in alike):
+            return  # this pass's tools are on record already
+        if alike:
+            path = _beside(run_dir, "resumed")
+            say(
+                f"[k2val] WARNING: the tool definitions differ from this run's first snapshot "
+                f"-> {path}"
+            )
+        else:
+            first = next(d for d in earlier if d is not None)
+            path = _beside(run_dir, "corrected" if server is not None else "resumed")
+            say(
+                f"[k2val] NOTE: this run's earlier tool snapshot came from "
+                f"{_source_text(first.get('source') or {})}, not from the server this pass "
+                f"serves ({_source_text(source)}); this pass's snapshot -> {path}"
+            )
     path.write_text(json.dumps(snapshot, indent=2, sort_keys=True), encoding="utf-8")
 
 
@@ -368,7 +472,9 @@ def run_main(argv: list[str]) -> int:
 
     async def go() -> None:
         # one event loop for the snapshot and the sweep: the app is used in no other
-        await _tools_snapshot(app, cfg, run_dir, resumed=args.resume)
+        await _tools_snapshot(
+            app, cfg, run_dir, resumed=args.resume, server=server, harness=meta["harness"]
+        )
         await run_sweep(
             deps, models, scenarios, args.k, on_trial=on_trial, **({"skip": done} if done else {})
         )
