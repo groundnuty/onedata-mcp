@@ -262,6 +262,17 @@ def _may_be_a_file_id(value: str) -> bool:
     )
 
 
+# create_file's refusal of empty content under a name with no extension (M-11), which names no
+# tool since batch 5 (design/25), as its description does since batch 4: A4 and A5 offer
+# create_file without create_directory (M-81's class). It said "Use create_directory(...)
+# instead"; the meaning is kept: nothing was created, why, and what a regular file there does.
+DIRECTORY_INTENT = (
+    "Nothing was created: {shown} with empty content and no file extension looks like a "
+    "directory, but this creates a regular file, not a directory, and every later operation "
+    "under that path would fail with enotdir."
+)
+
+
 def _content_facts(raw: bytes) -> dict[str, Any]:
     """What `download_file` states of the bytes it read and `create_file` of the bytes it wrote
     (M-86, design/24): their number, and whether the last one is a newline (`\\n`, which a CRLF
@@ -609,14 +620,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         """
         path = await _resolve_with_mcp_root(path, ctx)
         if _looks_like_directory_intent(path, content):
-            raise ValueError(
-                f"create_file(path={path!r}, content='') with no file "
-                f"extension on the basename looks like a mkdir intent. "
-                f"Use create_directory({path!r}) instead — calling "
-                f"create_file with empty content creates a regular file, "
-                f"not a directory, and every subsequent op under that "
-                f"path will fail with enotdir."
-            )
+            raise ValueError(DIRECTORY_INTENT.format(shown=repr(path)))
         file_id = await create_file(path, content, create_parents=create_parents)
         # the bytes the API sent (UTF-8), counted as download_file counts what it reads (M-86)
         return {"fileId": file_id, **_content_facts(content.encode("utf-8"))}

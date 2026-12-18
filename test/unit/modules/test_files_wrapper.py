@@ -206,17 +206,21 @@ async def test_create_file_defaults_create_parents_true(
 @pytest.mark.asyncio
 async def test_create_file_rejects_empty_content_no_extension(
     monkeypatch: pytest.MonkeyPatch,
+    httpx_mock: HTTPXMock,
     files_mcp: FastMCP,
 ) -> None:
     """The V3/GLM A4 trap: create_file('archive', '') would silently make
     a regular file at 'archive', then archive/<x> ops fail with enotdir.
 
-    The wrapper must refuse this shape with a ValueError pointing at
-    create_directory.
+    The wrapper refuses this shape before any request. Since batch 5 (design/25) the refusal
+    names no tool, as the description does since batch 4: A4 and A5 offer create_file without
+    create_directory (M-81's class). Its meaning stays: nothing was created, why, and what a
+    regular file there would do.
     """
     _set_env(monkeypatch)
 
     async with Client(files_mcp) as client:
+        tools = {t.name for t in await client.list_tools()}
         result = await client.call_tool(
             "create_file",
             {"path": "/space/archive", "content": ""},
@@ -228,8 +232,14 @@ async def test_create_file_rejects_empty_content_no_extension(
     assert result.is_error is True
     text_blocks = [c.text for c in result.content if hasattr(c, "text")]
     joined = "\n".join(text_blocks)
-    assert "create_directory" in joined
+    assert files_module.DIRECTORY_INTENT.format(shown="'/space/archive'") in joined
+    for tool in tools:  # FastMCP's frame names the tool called ("Error calling tool ..."), not ours
+        assert tool not in files_module.DIRECTORY_INTENT, tool
+        assert tool == "create_file" or tool not in joined, tool
+    assert "Nothing was created" in joined
+    assert "regular file, not a directory" in joined
     assert "enotdir" in joined
+    assert not [r for r in httpx_mock.get_requests() if r.method == "PUT"]
 
 
 @pytest.mark.asyncio
