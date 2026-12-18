@@ -131,9 +131,9 @@ BY_ID_OR_PATH: dict[str, tuple[Any, list[tuple[str, str]]]] = {
         lambda v: {"file_id_or_path": v, "metadata_types": ["json"]},
         [("GET", "/data/FID/metadata/json")],
     ),
-    "set_file_metadata": (
+    "set_file_metadata": (  # then the type of what was written to, by its id (M-92, design/25)
         lambda v: {"file_id_or_path": v, "metadata_type": "json", "metadata": "{}"},
-        [("PUT", "/data/FID/metadata/json")],
+        [("PUT", "/data/FID/metadata/json"), ("GET", "/data/FID")],
     ),
     "get_file_distribution": (
         lambda v: {"file_id_or_path": v},

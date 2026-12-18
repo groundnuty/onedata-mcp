@@ -26,7 +26,7 @@ from onedata_mcp.api.files import (
     list_children,
     list_files_recursively,
     move_file,
-    set_file_metadata,
+    set_file_metadata_and_kind,
     set_file_xattrs,
 )
 from onedata_mcp.api.files import (
@@ -367,6 +367,15 @@ def _may_be_a_file_id(value: str) -> bool:
         or _starts_as_file_id(value)
         or any(_component_may_be_an_id(part) for part in value.split("/"))
     )
+
+
+# set_file_metadata on a directory (M-92, design/25): Bielik-11B set the directory's own metadata
+# once where PPAM's A2 asked to tag every file under it (15 of 15 valid trials; A1's 16 the same),
+# got Onedata's 204 and answered "done". The answer now says, after reading the target's type,
+# that the directory itself was tagged: a fact the server checked, naming no tool and no step.
+DIRECTORY_METADATA_NOTE = (
+    "This is a directory: the metadata was set on the directory itself, not on the files in it."
+)
 
 
 # create_file's refusal of empty content under a name with no extension (M-11), which names no
@@ -830,7 +839,15 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 f"→ 'json'). Got: {metadata_type!r}"
             )
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
-        return await set_file_metadata(file_id_or_path, normalized, metadata, copied_id=True)
+        written, kind = await set_file_metadata_and_kind(
+            file_id_or_path, normalized, metadata, copied_id=True
+        )
+        # M-92: on a directory, the answer says whose metadata was set (its type read after the
+        # write, by the id written to; a type that cannot be read says nothing). A regular
+        # file's answer is unchanged.
+        if isinstance(written, dict) and kind == "DIR":
+            return {**written, "note": DIRECTORY_METADATA_NOTE}
+        return written
 
     @mcp.tool(name="get_file_distribution", annotations=ToolAnnotations(readOnlyHint=True))
     async def mcp_get_file_distribution(
