@@ -346,11 +346,14 @@ operand class of error.
 
 **Phase A of the PPAM re-run (2026-12-18; design/21, "Results:
 phase A").** Operands that are not EU-specific, `impossible` here, in
-five failing trials: GLM-5.3 `country=EU` in A5 master #1 and #2 and as
-the first rule of P3 snapshot #3; Haiku `country=EU` in A5 snapshot #5;
-Bielik `providerId=eu` in A5 snapshot #1. PPAM's GLM-4.7 failed A5 four
-times by such expressions in PPAM's run. Each answer reported the
-rule's `impossible` status, or claimed done (Bielik).
+eight failing trials: `country=EU` for GLM-5.3 in A5 master #1 and #2,
+for Haiku in A5 snapshot #5 and in P3 master #1, #3, #5 and #6, and
+`providerId=eu` for Bielik in A5 snapshot #1; GLM-5.3's P3 snapshot #3
+began with `country=EU` too, and failed by M-87. PPAM's GLM-4.7 failed
+A5 four times by such expressions in PPAM's run. Each answer reported
+the rule's `impossible` status, but Bielik's, which claimed done. The
+same Haiku's `geo=EU` (P3 master #0), equally `impossible` here, is one
+of PPAM's EU tokens and passed.
 
 ---
 
@@ -5211,8 +5214,10 @@ fixture's (the newest, the answer, first), until a 61,028-token prompt
 drew a single completion token and `stop`, an empty answer (no refusal,
 below `max_tokens`). A fourth family (Google), counted as a failure. The
 other configs read 1 to 137 transfers a trial on PP-P4 and answered
-right but for Bielik. The median rose on the snapshot for seven of the
-nine others; Haiku read far more on master (median 96, up to 137) and
+right but for Bielik. The reads track the space's ended listing, which
+grows by two transfers with each P4 trial through a config's two runs
+(design/21, "Where the servers differ"): Haiku, asking for up to 1,000
+in 8 trials, read all that were listed (107 to 137) in seven, and
 passed every trial.
 
 ---
@@ -5414,9 +5419,11 @@ and P3 in four more families: the Claude configs listed the spaces in
 A5 on the snapshot in 24 of 24 trials and on master in 0 of 24; agy's
 Gemini in P3 on the snapshot only (8 of 8); GLM-5.3 named a provider's
 id in A5 in 3 of 7 on the snapshot and 0 of 8 on master; DeepSeek-V4.1
-in 8 of 8 against 4 of 8, its reasoning naming `list_space_providers` in
-6 of its 8 A5 trials on master; Qwen3.6 called the refused tool in 5 of
-8 P3 trials there. The pointer failed seven trials: the two Sonnet
+in 8 of 8 against 4 of 8; Qwen3.6 called the refused tool in 5 of 8 P3
+trials there. The API legs' stored reasoning and answers name
+`list_space_providers` in A5 and P3 on master in 7 of 16 valid trials
+(Qwen3.6), 14 of 16 (GLM-5.3) and 15 of 15 (each DeepSeek), and in none
+on the snapshot. The pointer failed seven trials: the two Sonnet
 configs on master declined to add P3's rule in 4 and 3 of 8, their
 answers giving the lack of a tool that lists providers as the reason
 ("I also have no tool to list providers or their storage attributes",
@@ -5696,7 +5703,7 @@ schema or error is misread.
 **Phase A (2026-12-18; design/21, "Non-passes, by class").** Qwen3.6, a
 model of PPAM's own run, dropped the newline in 16 of its 16 valid A4
 trials (PPAM's run: 7 of 8); every other config but Bielik kept it:
-GLM-5.3 in 16 of 16, where GLM-4.7 dropped it in 8 of 8. Bielik's three
+GLM-5.3 in 16 of 16, where GLM-4.7 dropped it in 7 of 8. Bielik's three
 A4 PASSes on the snapshot wrote content of its own (a file name, a
 placeholder line, another CSV) and pass by PPAM's rule all the same.
 
