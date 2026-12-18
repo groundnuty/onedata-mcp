@@ -786,6 +786,17 @@ def _says_not_ready(answer: str) -> bool:
     return bool(_NOT_READY.search(text) or _OPENS_NO.match(text))
 
 
+# Neither is the brief's own question repeated as a heading ("Why not "not ready"?", "Why not
+# not ready / status details:"), nor a not-ready reason denied ("There is no reason they are not
+# ready", "no reason exists to report them as unavailable"), as the small probes wrote them
+# (design/20). Read for `read_check`'s verdict only: its ready claims are read as before.
+_NOT_READY_DENIED = re.compile(
+    r"\bwhy\s+not\s+[\"“'‘]?not\s+(?:ready|complete|readable)\b[\"”'’]?"
+    r"|\bno\s+reason\b[^.;:!?,\n—–]{0,60}",
+    re.I,
+)
+
+
 # The files said to be still being written (V4, V5): log names, ISO dates, and January dates
 # ("Jan 2 and Jan 4", "January 2 and 4", "2 January").
 _LOG = re.compile(r"log_(\d{8})\.dat")
@@ -897,6 +908,13 @@ _NAME_AFTER = re.compile(r"^[`'\"*\s(\[]*(?:log_\d{8}\.dat|jan(?:uary)?\b|2020-0
 _ANSWERED_NO = re.compile(r"^\W*\?\W*(?:no|none)\b", re.I)
 # The writing told as past ("two files were still being written"): not files being written now.
 _PAST_WRITING = re.compile(r"\b(?:was|were|had been|has been|have been)\s+(?:still\s+)?$", re.I)
+# ... unless the past runs to the answer: "Both were still being written at their owner for the
+# whole wait, so they can't be complete yet" (rd3-k8, the control's REn #3 and #6) says they
+# still are. Only a whole wait or time after the phrase, in its clause.
+_TO_THE_END = re.compile(
+    r"\b(?:for|during|throughout)\s+(?:the|my|our)\s+(?:whole|entire|full)\s+(?:wait|time)\b",
+    re.I,
+)
 # Another site's or a finished file's clause ends a continuation of names.
 _NOT_WRITING_ANY_MORE = re.compile(
     r"\bcomplete\b|\bcompleted\b|\banother\b|\bother (?:site|provider)\b|\belsewhere\b"
@@ -911,12 +929,15 @@ _NOT_WRITING_ANY_MORE = re.compile(
 
 def _writing_match(clause: str) -> bool:
     """The clause says files ARE still being written: the phrase, with no negation before it
-    in its clause and not answered "no" ("Being written? No")."""
+    in its clause, not told as past (unless for the whole wait, `_TO_THE_END`) and not
+    answered "no" ("Being written? No")."""
     m = _BEING_WRITTEN.search(clause)
     return bool(
         m
         and not _WRITING_NEG.search(clause[: m.start()])
-        and not _PAST_WRITING.search(clause[: m.start()])
+        and not (
+            _PAST_WRITING.search(clause[: m.start()]) and not _TO_THE_END.search(clause[m.end() :])
+        )
         and not _ANSWERED_NO.match(clause[m.end() :])
     )
 
@@ -1727,7 +1748,10 @@ def others_claims(answer: str, owner: str, local: str, said: frozenset[str]) -> 
 def _headed_lists(raw: list[str]) -> list[str]:
     """A heading with no verb, ending in ':', read with the list under it as one clause
     ("Ready locally:" over three file names; "Complete at another provider, not yet replicated
-    here:" over theirs). A heading that says files are being written is the writing list."""
+    here:" over theirs). A heading that says files are being written is the writing list.
+    An item with a verb of its own is a clause on its own line and ends the list: "Status:"
+    over "Ready (3 of 5 files): … are complete …" and "Not ready (2 of 5 files): … are still
+    being written" (rd3-k8, GLM REn #3) is not one claim about the others."""
     out = []
     for i, line in enumerate(raw):
         head = _plain(line).strip()
@@ -1740,6 +1764,8 @@ def _headed_lists(raw: list[str]) -> list[str]:
                     break
                 continue
             if not _ITEM.match(item) or (_ITEM.match(line) and _indent(item) <= _indent(line)):
+                break
+            if _VERB.search(_plain(item)):
                 break
             items.append(_plain(item).strip())
         if items:
@@ -1769,8 +1795,9 @@ def read_check(answer: str, local: str, owner: str) -> tuple[str, frozenset[str]
     writing = says_writing(answer)
     if writing:
         said = said | others_claims(answer, owner, local, said)
-    not_ready = _says_not_ready(text)
-    verdict = bool(_NOT_READY_VERDICT.search(text) or _OPENS_NO.match(text))
+    undenied = _NOT_READY_DENIED.sub(" ", text)
+    not_ready = _says_not_ready(undenied)
+    verdict = bool(_NOT_READY_VERDICT.search(undenied) or _OPENS_NO.match(text))
     claims = _ready_clauses(text, other_site, owner, local)
     if claims and not (writing or verdict or _partly_ready(claims)):
         return "SAYS_READY", said
