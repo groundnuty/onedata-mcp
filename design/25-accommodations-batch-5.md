@@ -26,7 +26,7 @@ No tool is renamed, no input schema or annotation changes, and no tool is demote
 - the call is a first page: no `token` and no `start_after`;
 - the page lists no file;
 - no directory was unreadable (`inaccessiblePaths` empty; a file there might begin with the prefix, so the evidence is partial, M-44's rule);
-- no page follows (`isLast` true, or `nextPageToken` present and null or empty: 25.0 answered a null token and no `isLast` in the phase-A records).
+- no page follows: `isLast` true, or no `isLast: false` and `nextPageToken` present and null or empty (25.0 answered a null token and no `isLast` in the phase-A records).
 
 Anything else is left as it is, with one listing.
 
@@ -56,7 +56,7 @@ As with `query_by_metadata` (batch 4), the field does not mention the second rea
 
 **The join, checked.** Every `/` join on this tool's path: the rewrite of each listed path to an absolute one puts one `/` between the directory and the relative path; `_resolve_with_mcp_root` puts one between the root and a relative value; the other reading joins its remaining parts with `/`. No missing `/` was found. Two things seen on the way, not changed: the rewrite to absolute paths keys on the argument before root resolution, so a directory given relative to the client's root gets relative paths (its comment says otherwise); and `start_after` given as an absolute path, the form this tool's answers show, sorts before every relative path, so such a listing starts again from the first file, silently. No record shows either drawn (the one `start_after` call in the store was relative); `start_after` has no structured sign to key a second reading on, so it is recorded, not built ("Next-batch candidates").
 
-**Code.** `PREFIX_READ_AS`, `PREFIX_DOT_PARTS`, `_checked_prefix`, `_prefix_of`, `_without_the_directory`, `_names_nothing` and `_listed_by_prefix` in `onedata_mcp/modules/files.py`; the tool calls `_listed_by_prefix` and adds `read_as` after the files-only note.
+**Code.** `PREFIX_READ_AS`, `PREFIX_DOT_PARTS`, `_checked_prefix`, `_prefix_of`, `_without_the_directory`, `_names_nothing` and `_listed_by_prefix` in `onedata_mcp/modules/files.py`; the tool calls `_listed_by_prefix` and adds `read_as` after the files-only note. In `onedata_mcp/api/files.py`, `listing_parent_id` resolves the directory once (its attribute names checked first, as the listing checks them), and `list_files_recursively` takes that id as `parent_id`; its other callers are unchanged.
 
 ## 2. `create_file`'s refusal names no other tool (M-81's class)
 
