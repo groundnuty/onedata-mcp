@@ -996,6 +996,7 @@ async def list_files_recursively(
     prefix: str | None = None,
     copied_id: bool = False,
     accepts_id: bool = True,
+    parent_id: str | None = None,
 ) -> dict[str, Any]:
     """One page of the files under a directory, at any depth, given by path or id.
 
@@ -1004,15 +1005,18 @@ async def list_files_recursively(
     `spaceNotSupportedBy` of the listing itself says that this provider does not support the
     space, which may still exist (`_file_error`); every other failure of the listing passes on
     as Onedata gave it. `accepts_id` false: the caller took a path only (the metadata query), so
-    no advice mentions an id."""
+    no advice mentions an id. `parent_id`: the directory's id, when the caller has resolved it
+    already (`listing_parent_id`), so that several listings of one call list one directory with
+    one lookup; errors still name `parent_id_or_path`."""
     config = get_oneprovider_config()
     # the names are checked before any request, the path's lookup included (the review)
     requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
     _reject_deprecated_attributes(requested_attributes)
     _reject_unknown_attributes(requested_attributes)
-    parent_id = await _file_id_for(
-        parent_id_or_path, "list", copied_id=copied_id, accepts_id=accepts_id
-    )
+    if parent_id is None:
+        parent_id = await _file_id_for(
+            parent_id_or_path, "list", copied_id=copied_id, accepts_id=accepts_id
+        )
     parent_segment = _file_id_segment(parent_id)
     request_body: dict[str, Any] = {"limit": limit}
     if token is not None:
@@ -1040,6 +1044,22 @@ async def list_files_recursively(
         raise
     # a last page without its token (M-53), as list_children's
     return last_page_without_token(_strip_deprecated_fields_in_list(response["body"], "files"))
+
+
+async def listing_parent_id(
+    parent_id_or_path: str,
+    *,
+    attributes: Iterable[str] | None = DEFAULT_FILE_ATTRIBUTE_KEYS,
+    copied_id: bool = False,
+) -> str:
+    """The id of the directory `list_files_recursively` would list, its attribute names checked
+    first as the listing checks them (before any request): for a caller that lists one directory
+    more than once in one call (the `prefix` of M-12, design/25), one lookup for every listing,
+    so that they cannot list two directories if the path changes between them."""
+    requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
+    _reject_deprecated_attributes(requested_attributes)
+    _reject_unknown_attributes(requested_attributes)
+    return await _file_id_for(parent_id_or_path, "list", copied_id=copied_id)
 
 
 async def download_file(file_id_or_path: str, *, copied_id: bool = False) -> bytes:

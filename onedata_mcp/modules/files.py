@@ -25,6 +25,7 @@ from onedata_mcp.api.files import (
     grep_file_content,
     list_children,
     list_files_recursively,
+    listing_parent_id,
     move_file,
     set_file_metadata_and_kind,
     set_file_xattrs,
@@ -174,11 +175,13 @@ MORE_FILES_NOTE = (
 # trials, and got an empty listing with no error: M-89's join, one level down. The literal
 # reading still comes first. It "names nothing" when a first page (no token, no start_after) is
 # a whole, readable, empty listing (`_names_nothing`): there is no not-found to key on. Only then,
-# and only when the prefix's leading whole parts (those closed by a '/') repeat the directory's
-# path or its last parts, is the prefix read without them, and the answer says so (`read_as`). A
-# later page, or a listing from start_after, decides the same way by one listing of one entry of
-# the literal prefix from the start, so every page of one listing takes one reading and nothing
-# is remembered between calls; the token goes with the prefix that made it.
+# and only when the prefix's leading whole parts (those closed by a '/'), or the prefix entire
+# when it is the directory's whole path, repeat the directory's path or its last parts, is the
+# prefix read without them, and the answer says so (`read_as`). A later page, or a listing from
+# start_after, decides the same way by one listing of one entry of the literal prefix from the
+# start, so every page of one listing takes one reading and nothing is remembered between calls;
+# the token goes with the prefix that made it. The directory is looked up once for all of a
+# call's listings (`listing_parent_id`; the external review of design/25).
 PREFIX_READ_AS = (
     "The prefix starts with the directory's own path, or its last parts, and matches no file "
     "under the directory, so it was read without them."
@@ -214,8 +217,15 @@ def _without_the_directory(directory: str, parts: list[str], closed: bool) -> li
     """The prefix's parts after the longest run of its leading whole parts that repeats the
     directory's path or its last parts (`d2/datasets/` listing `/s/x/d2/datasets` leaves none;
     the whole path from the top, `/s/x/d2/datasets/alpha`, leaves `alpha`); None when no whole
-    part repeats it. Parts are compared whole, never a part's start."""
+    part repeats it. Parts are compared whole, never a part's start. An unclosed last part, the
+    start of a name, is compared only when the prefix is the directory's whole path from the
+    top (`/s/x/d2/datasets`): every file under the directory starts with that, whatever else
+    its last part might begin (a `datasets_lookalike` is beside the directory, not in it). As
+    the end of a shorter run (`datasets` listing `/s/x/d2/datasets`) it may mean names that
+    start so, and is never compared (the review of design/25)."""
     dir_parts = [part for part in directory.split("/") if part]
+    if not closed and parts and parts == dir_parts:
+        return []
     whole = parts if closed else parts[:-1]
     for k in range(min(len(whole), len(dir_parts)), 0, -1):
         if whole[:k] == dir_parts[-k:]:
@@ -233,7 +243,9 @@ def _names_nothing(page: Any) -> bool:
         return False
     if page.get("isLast") is True:
         return True
-    return "nextPageToken" in page and not page.get("nextPageToken")
+    if page.get("isLast") is False:  # more follow, whatever the token says (the review)
+        return False
+    return "nextPageToken" in page and page.get("nextPageToken") in (None, "")
 
 
 async def _listed_by_prefix(
@@ -249,11 +261,13 @@ async def _listed_by_prefix(
     directory's path (M-12; the rules above). `parent` is the resolved directory, a path or an
     id; the other reading needs its path, so a directory given by id gets the literal one."""
 
+    parent_id: str | None = None  # one lookup for every listing of this call (the review)
+
     async def listed(sent: str | None, **override: Any) -> dict[str, Any]:
         args: dict[str, Any] = {"limit": limit, "token": token, "start_after": start_after}
         args.update(override)
         return await list_files_recursively(
-            parent, attributes=attributes, prefix=sent, copied_id=True, **args
+            parent, attributes=attributes, prefix=sent, copied_id=True, parent_id=parent_id, **args
         )
 
     if prefix is None:
@@ -263,6 +277,7 @@ async def _listed_by_prefix(
     rest = _without_the_directory(parent, parts, closed) if parent.startswith("/") else None
     if rest is None:
         return await listed(literal), None
+    parent_id = await listing_parent_id(parent, attributes=attributes, copied_id=True)
     other = _prefix_of(rest, closed)
     if token is None and start_after is None:
         page = await listed(literal)
