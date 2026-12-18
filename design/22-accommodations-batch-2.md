@@ -318,6 +318,64 @@ The verification found that a count joined while a call was placing or polling c
 
 The surface did not change (the hashes in "Surfaces" stand). Tests (`test_time_limit_budget.py`, `test_time_limit_counts.py`, and the `time_limit` tests of `test_readiness.py`): overlapping calls serialized, the waiting one given only what the limit left, the total exactly the limit; a lock wait that exhausts a short `deadline_s`; a join under the locks; the slow-resolve spent branch (an 11 s listing page against a 10 s limit, below `deadline_s`, so resolving succeeds); the cap paths (only idle counts evicted, a held count never dropped or trimmed, no room so no count and the answer saying so); a ready answer never ending a count another call waits for, nor one about some of its files; the verification's join case (161 s, not 321); the hull of the oldest intervals; a cancelled call releasing its count, and one cancelled while waiting leaving no waiter. On the fake clock a waiting call's polls advance the time; a test of two calls at once gives them a minute each.
 
+### The counts' contract (2026-12-18)
+
+Written before the second verification, so that the code can be checked against it. Terms, for one `ensure_readiness` call: `start`, when it began; `cap`, the operator's per-call cap (`max_wait_s()`, at most 150 s); `budget = min(deadline_s, cap, time_limit_s)` (the last only when given); `grace = 20 s × cap / 150`; `work_end = start + budget`; `hard_end = work_end + grace`; "spent" is less than `SPENT_BELOW_S` = 1 s left of `time_limit_s`.
+
+**What a count is**
+
+1. A count is a set of file ids with the intervals its calls recorded (`done`: sorted, disjoint), the intervals of calls that gave up waiting for it (`pending`, item 8), how many calls it has, a lock, the start of the call holding it (`holder_start`, None when free), and when a call last took or left it (`last`).
+2. Every file id is in at most one count. A call that resolved at least one file takes a count: if none of its files is in a count, a new count of them (if there is room, item 13); else, once no count its files touch is held (item 7), it takes all their locks at once, joins them into the oldest (the union of their `done` and `pending`, the sum of their calls, the union of their files) and adds its files new to it, if there is room. A call that resolved no file takes no count and is counted toward nothing.
+3. A call holds its count's lock from taking it until it records its interval `[start, end]` (`_clock_done`), on every exit, cancellation included; recording also merges the count's `pending` into `done`, adds their calls, and clears `holder_start`. While a call holds a count, nothing but that call changes its `done`, files or calls; only `pending` may grow (item 8).
+4. A count is idle when no call holds it or waits for it and `last` is more than `CLOCK_IDLE_S` (900 s) ago. Idle counts are dropped when a call next takes counts, or to make room (item 13). A count is also dropped when a call's ready answer covers all its files and no call waits for it, and all counts when the server restarts. No other count is dropped, and no count is ever trimmed.
+
+**Time**
+
+5. A count's time is the measure of the union of its `done` and `pending` intervals, each from its call's `start`: time two calls share is counted once, and time between calls not at all. While a call holds it, `time_with(now)` adds `[holder_start, now]`; `time_before(t)` is the time the count had before `t`.
+
+**Which waits are bounded, and by what**
+
+6. The provider's id and resolving end by `resolve_end` (`work_end`, or less with a hint: item 11). Placing and polling end by `work_end`, the final pass by `hard_end`.
+7. A call waiting for a held count its files touch looks again every `LOCK_POLL_S` (0.5 s) and stops at the first of: (a) none of those counts held: it takes them (item 2); (b) with `time_limit_s`, the limit spent counting the touched counts' `done` and `pending`, the running calls' `[holder_start, now]` and its own `[start, now]`: it gives up spent (item 8); (c) `now ≥ work_end`: it gives up busy.
+8. A call that gives up spent appends `[start, now]` and one call to the `pending` of a touched count that is held; that count's holder merges them when it records (item 3). A call that gives up busy is recorded nowhere.
+9. With `time_limit_s`, a call that took its count reads `left = time_limit_s − time_with(now)` once, at once. If the limit is spent (by the time before `start`, or `left ≤ 0`), the call places nothing and makes one look at the files and holds (`_spent_pass`), within `grace`, or within what is left of `resolve_end` when a hint capped resolving and the count taken is the hinted one. Otherwise `work_end := min(work_end, now + left)`, `hard_end := work_end + grace`, and placing, polling and the final pass keep to them.
+10. Without `time_limit_s`, a call keeps to `work_end` and `hard_end` as computed at `start`.
+
+**The hint**
+
+11. `_extent_hint` maps a digest of the extent as given to the count the last call for that extent took (repointed when that count is joined into another; removed when it is dropped). It is used only by a call with `time_limit_s`, only when the count is live and not idle at the call's `start`; then `resolve_end = min(work_end, start + max(0, time_limit_s − count.time_with(start)) + grace)`. It bounds the provider's id and resolving only: the time a call then has for placing and polling comes from the count it takes (item 9), which may be another.
+12. Its stated limit: only the identical extent is hinted. A call whose extent differs in any way (narrowed, widened, reordered, renamed) resolves within `work_end`.
+
+**Memory**
+
+13. At most `MAX_CLOCK_FILES` (100,000) file ids in all counts: to make room, idle counts are dropped, oldest first; with no room left, no new count is made and the call's answer says it is not counted. At most `MAX_INTERVALS` (512) intervals per count: beyond, the two oldest become their hull (an over-count, the safe side). At most `MAX_EXTENT_HINTS` (1024) hints, oldest first out; a hint's key is a 64-character digest.
+
+**Answers: when each is true**
+
+14. "This call did not wait: your time limit was already spent when it began." — the limit was spent by `time_before(start)`.
+15. "… your time limit was spent while this call waited for another call for these files to end …" — not spent before `start`, the call waited for the lock at least `LOCK_POLL_S`, and the limit was spent when it took the count or gave up waiting.
+16. A limit spent by the call's own time (resolving, beside other calls or not), with no lock wait: the answer says how long the call took and that the limit is spent, neither of the two sentences above.
+17. Busy: "another call for these files is still running, and this call's deadline_s ran out …", or "… this call's wait, at most about N s a call, ran out …" when `cap < deadline_s`; only after waiting until `work_end` with the limit not spent; with `time_limit_s` it adds that its time is not counted.
+18. Once the limit is spent, no answer advises calling again to wait. `waited_s` is the call's whole time; `time_limit.waited_total_s` and `left_s` are the count's time with this call's (`left_s` floored, at least 1 while not spent).
+
+**The promise, and its stated limits**
+
+19. With `time_limit_s`, no call places or polls once the count's recorded time and its own reach the limit; the final look then takes at most `grace`.
+20. Stated limits: (a) a call still resolving is invisible to a count until it takes it or gives up: with calls on the same files running at once, the union of their time may pass the limit by the time such a call resolved before the holding call began; (b) a call whose extent is not identical to an earlier one's resolves within `work_end` (item 12); (c) the final pass may take `grace` past `work_end`; (d) beyond 512 intervals the hull over-counts; (e) a count forgotten (idle, a restart) starts again at zero, and the answer says when files were already held.
+
+### The transfer scan's contract (2026-12-18)
+
+For one `list_space_transfers` call given `file` (`transfers_of_file`):
+
+1. **Budget.** `FILE_SCAN_BUDGET_S` (60 s) from before the file's lookup. Every request (the lookup, each page's listing, each transfer's detail) is given only what is left of it; a request with nothing left is not made.
+2. **Bounds.** At most `MAX_FILE_SCAN` (1000) ids taken from the listing's pages, `MAX_FILE_SCAN_PAGES` (50) page requests (empty ones included), and the budget.
+3. **Pages.** `FILE_SCAN_PAGE` (32) ids a page, their details read `FILE_SCAN_CONCURRENCY` (16) at a time; an id already taken in this call is skipped; a page with no ids and a token is followed; a token the provider gives twice in one state's listing ends that listing, and the note says so; a page with no token ends the state. The states are read in order: waiting, ongoing, ended.
+4. **Cuts.** A bound reached before a page: the read stops, and the token reads on from that page. The budget cutting a page's detail reads: if a transfer was read earlier in this call, the page counts for nothing and the token reads on from its start; if none was, its unread transfers are counted as unread and the token reads on after it (its next page, or the next state's first), so no page is read again by every call.
+5. **Tokens.** `<state>:<tag>:<Onedata's token>`, `tag` the first 12 hex digits of SHA-256 of the space's id and the file's id. A token of another form is refused before the lookup; a tag of another space or file after it. A token continues that state's listing, then the later states.
+6. **Matching.** A transfer is the file's when its `spaceId`, if given, is the space, and its `fileId` equals the file's id in either case, or its `filePath` is an absolute path below the root of a directory that holds the file's path.
+7. **The answer.** `count`: every match; `transfers`: the matches newest first (`scheduleTime`, else `startTime`, those with neither last), at most `limit`; `detail`: those fields only; `nextPageToken` only when the read stopped at a bound.
+8. **The note may claim only** what was read: "N of the M transfers of this space read (the states asked)", M being the transfers whose detail was read or failed; no transfer of the file "among the M … read"; how many could not be read; a repeated token; the bound and how to read on; that a directory's transfer covers the files in it, its type and status saying what it did. It never says that none exists among transfers it did not read.
+
 ## External review (2026-12-17)
 
 Gemini 4 Neon XHigh, jailed, on the batch as first committed: 2 BLOCKING and 8 MAJOR. Each was reproduced first as a failing test (the review's own scenario where it gave one), then fixed in its own commit, by the operator's decisions:
