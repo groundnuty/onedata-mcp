@@ -140,9 +140,9 @@ async def test_m66_ensure_says_deadline_s_bounds_one_call_and_leads_with_the_no_
     go = ensure.index("call again to keep waiting, until it is ready.")
     limit = ensure.index(
         "If your task sets a time limit on the wait, pass it as time_limit_s, the same on every "
-        "call: the tool adds up the time of every call for the same files, lets no call wait "
-        "past the limit, and says when it is spent; then stop and report which files are not "
-        "ready and why."
+        "call: the limit is counted from your first call that gives it for these files, the "
+        "time between calls included; the tool lets no call wait past it, and says when it is "
+        "spent; then stop and report which files are not ready and why."
     )
     assert go < limit
     assert "stop" not in ensure[:limit] and ensure.endswith("not ready and why.")
@@ -173,6 +173,9 @@ async def test_time_limit_s_is_an_optional_integer_given_only_for_a_stated_limit
     assert (field["minimum"], field["maximum"]) == (1, 86_400)
     assert field["description"].startswith("Only if your task sets a time limit on the whole wait")
     assert "(five minutes is 300)" in field["description"]
+    # the absolute end (design/22): wall time from the first call that gives it
+    assert "counted from your first call that gives it" in field["description"]
+    assert "the time between calls included" in field["description"]
     assert "Leave it out when the task sets no limit" in field["description"]
     assert "time_limit_s" not in tools["check_readiness"].inputSchema["properties"]
 

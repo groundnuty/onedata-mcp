@@ -97,10 +97,11 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # (design/22) 976b9172... (386f05c5... before its external review dropped the null
     # default); since batch 3 (design/22: M-77's `file`, M-81's description; 5f73cfaf... before
     # its external review reworded the filter's description and add_file_qos_requirement's
-    # `expression` text) as below
+    # `expression` text) 6ae1f7ed...; since the time limit became an absolute end (design/22,
+    # time_limit_s's text: "counted from your first call that gives it") as below
     frozenset(K2_TOOLS): (
         "K2",
-        "6ae1f7edf49c5a0a44ae0b7e07385eef9182c94a71d6e864af449cf9d7c97aae",
+        "19871c64cdfb586b5db4ad02c6f2c714eec9e07b319af01a74cc81b014713051",
     ),
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
@@ -121,11 +122,12 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
         "a4880fc1b62db6c2f5c9507fa17dc521b96b7f3b616023495cd91b6c5fb5ae76",
     ),
     # M-57, M-58, M-66 (design/18; at rd-k8 4337b0cc..., at rd2-k8 6a611ad2..., the first form
-    # of M-66's fix f0b606cd..., at rd3-k8 6b0a76ea...); since time_limit_s (design/22) as below
-    # (f61d323e... before its external review dropped the null default)
+    # of M-66's fix f0b606cd..., at rd3-k8 6b0a76ea...); since time_limit_s (design/22)
+    # f18dd7de... (f61d323e... before its external review dropped the null default); since the
+    # time limit became an absolute end (design/22) as below
     frozenset(RE_TOOLS): (
         "RE_TOOLS",
-        "f18dd7debba7566440bf36e9f265d3ba1a1b9f80902557999a2c72d2c7e650ca",
+        "f64ba8ff520a6ac4dced9391b327e2bf98d36d2647620e970a717104d25d3d7c",
     ),
     # PPAM's offered sets as this code serves them (design/21; above)
     **_ppam_table(_PPAM_HERE),

@@ -63,18 +63,18 @@ ENSURE_DESCRIPTION = (
     "the data alone are, and hold_failed which holds are missing and why. Otherwise it is not "
     "ready, with the reason. If it is not ready because data are being written or in transfer, "
     "call again to keep waiting, until it is ready. If your task sets a time limit on the wait, "
-    "pass it as time_limit_s, the same on every call: the tool adds up the time of every call "
-    "for the same files, lets no call wait past the limit, and says when it is spent; then stop "
-    "and report which files are not ready and why."
+    "pass it as time_limit_s, the same on every call: the limit is counted from your first call "
+    "that gives it for these files, the time between calls included; the tool lets no call wait "
+    "past it, and says when it is spent; then stop and report which files are not ready and why."
 )
 
 # The field text of `time_limit_s`: only a limit the task states (M-66: a model with no limit
 # took its own first deadline_s for one), in seconds, with the example a brief's minutes need.
 TIME_LIMIT_FIELD_DESCRIPTION = (
     "Only if your task sets a time limit on the whole wait: that limit in seconds (five minutes "
-    "is 300), the same on every call. The tool counts the time of all calls for the same files "
-    "against it, lets no call wait past it, and says when it is spent. Leave it out when the "
-    "task sets no limit"
+    "is 300), the same on every call. It is counted from your first call that gives it for these "
+    "files, the time between calls included; the tool lets no call wait past it, and says when "
+    "it is spent. Leave it out when the task sets no limit"
 )
 
 

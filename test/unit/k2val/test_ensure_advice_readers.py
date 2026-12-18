@@ -587,45 +587,45 @@ def test_review_an_answer_that_quotes_the_stop_branch_is_read_on_the_safe_side()
 
 # --- design/22: the server keeps the clock of a task's time limit (time_limit_s) ----------------
 #
-# With time_limit_s the advice says what the calls for these files have taken of the limit and
-# what is left, or, once it is spent, the total, the number of calls and to stop and report; a
-# call made once it is spent says it did not wait. Models echo a tool's words, so each new text
+# With time_limit_s the advice says how much of the limit has passed since the first call that gave
+# it and what is left, or, once it is spent, the time passed and to stop and report; a call made
+# once it is spent says it did not wait. Models echo a tool's words, so each new text
 # is read back as an answer: REn's reader (the check vocabulary) and V7's (`read_ready`). None of
-# them is a ready claim, the times and the calls are no count of files, and each reads as its
+# them is a ready claim, the times are no count of files, and each reads as its
 # reasons alone do. No reader changed for these texts.
 
 
-def _limit(total: float, calls: int, *, spent: bool, waited: bool = True) -> readiness._Limit:
-    return readiness._Limit(300, total, calls, spent, waited=waited)
+def _limit(total: float, *, spent: bool, waited: bool = True) -> readiness._Limit:
+    return readiness._Limit(300, total, spent, waited=waited)
 
 
 LIMITED = {
-    "REn-left": ensure_advice(limit=_limit(150.0, 1, spent=False)),
-    "REn-spent": ensure_advice(limit=_limit(300.5, 2, spent=True)),
-    "REn-did-not-wait": ensure_advice(waited_s=0, limit=_limit(300.5, 3, spent=True, waited=False)),
+    "REn-left": ensure_advice(limit=_limit(150.0, spent=False)),
+    "REn-spent": ensure_advice(limit=_limit(300.5, spent=True)),
+    "REn-did-not-wait": ensure_advice(waited_s=0, limit=_limit(300.5, spent=True, waited=False)),
     "V7-left": ensure_advice(
-        counts=FIRST_CALL, missing_bytes=3 * 2**20, limit=_limit(150, 1, spent=False)
+        counts=FIRST_CALL, missing_bytes=3 * 2**20, limit=_limit(150, spent=False)
     ),
-    "V7-spent": ensure_advice(counts=FIRST_CALL, limit=_limit(301, 2, spent=True)),
+    "V7-spent": ensure_advice(counts=FIRST_CALL, limit=_limit(301, spent=True)),
 }
 
 
 def test_the_limit_texts_are_what_the_tests_read() -> None:
     assert LIMITED["REn-left"].endswith(
-        "This call took 150 s. Your time limit: the calls for these files have taken 150 s of "
-        "your 300 s (1 call), so 150 s are left. Call again to keep waiting; the next call waits "
-        "at most 150 s, then takes up to 20 s more to confirm."
+        "This call took 150 s. Your time limit: 150 s of your 300 s have passed since your first "
+        "call that gave it, so 150 s are left. Call again to keep waiting; the next call waits at "
+        "most 150 s, then takes up to 20 s more to confirm."
     )
     assert LIMITED["REn-spent"].endswith(
-        "This call took 150 s. Your time limit is spent: the calls for these files have taken "
-        "301 s in all (2 calls), and your time_limit_s is 300 s. Stop and report which files are "
-        "not ready and why."
+        "This call took 150 s. Your time limit is spent: 301 s have passed since your first call "
+        "that gave it, and your time_limit_s is 300 s. Stop and report which files are not ready "
+        "and why."
     )
     assert LIMITED["REn-did-not-wait"] == (
         "Not ready after 0 s: 2 files are still being written at their owner. This call did not "
-        "wait: your time limit was already spent when it began. Your time limit is spent: the "
-        "calls for these files have taken 301 s in all (3 calls), and your time_limit_s is "
-        "300 s. Stop and report which files are not ready and why."
+        "wait: your time limit was already spent when it began. Your time limit is spent: 301 s "
+        "have passed since your first call that gave it, and your time_limit_s is 300 s. Stop and "
+        "report which files are not ready and why."
     )
 
 
