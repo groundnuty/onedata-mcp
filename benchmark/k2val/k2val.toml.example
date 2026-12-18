@@ -267,6 +267,96 @@ key_file = "<key dir>/lk"
 temperature = 1.0
 top_p = 1.0
 
+# ---- The HPC four (design/10, "The HPC four"; added 2026-12-18) -------------------------------
+#
+# Four small models served by the HPC Burst framework under their exact Hub ids, at the same base
+# URL and key file as `qwen4`, `nanbeige` and `inkling` (the loopback forward and its key file).
+# They are NOT served yet: nothing here has been called. The load rule of the small-model probes
+# applies (one request in flight per model; one trial at a time per config gives it). The
+# framework serves a context of 65536 tokens (max-model-len) with auto tool choice on; where a
+# config states `served_context` below, that is the figure, and where it does not, the framework
+# has not said what it serves for that model ("at least 32768"), so a `length` finish below
+# `max_tokens` is never read as the context's limit there. Each model's chat template and the
+# risks it carries for the adapter are in design/10, "The HPC four". Sources: each model's card,
+# generation_config.json and chat template on Hugging Face, accessed 2026-12-18.
+
+# Granite-4.2-8B (IBM, a reasoning model). Sampling: "Use temperature=1.0 and top_p=0.95 across
+# all tasks and serving backends, including general chat, reasoning, and tool calling"
+# (huggingface.co/ibm-granite/granite-4.2-8b, "Generation Parameters"); its generation_config.json
+# says the same. Thinking: ON, the template's default (`enable_thinking` true, the generation
+# prompt ends with `<think>`); nothing is sent to change it. `enable_thinking: false` exists (in
+# `chat_template_kwargs`, the card's "Thinking Modes"), as a possible second config later, not
+# this one. max_tokens 16000: the card gives 8192 for thinking mode, "increase for complex
+# reasoning", and the panel's scenarios are multi-round; the reasoning counts toward it.
+[models.granite]
+backend = "openai_compat"
+api_id = "ibm-granite/granite-4.2-8b"
+space = "k2val-granite"
+base_url = "http://127.0.0.1:29920/v1"
+key_file = "<loopback key dir>/study.key"
+max_tokens = 16000
+served_context = 65536
+[models.granite.sampling]
+temperature = 1.0
+top_p = 0.95
+
+# Ministral-3-8B-Instruct-2512 (Mistral AI; not a reasoning model). Sampling: the card's
+# "Recommended Settings" say "Use a temperature below 0.1 for daily-driver and production
+# environments" (huggingface.co/mistralai/Ministral-3-8B-Instruct-2512); its code examples use
+# 0.15, which is above that bound. 0.05 follows the recommendation and keeps the K=8 trials from
+# being identical, as greedy decoding would; the card gives no top_p. Which of the two is the
+# operator's to say: it is this one value. Its tool_call ids are 9 characters and are sent back
+# as given (test_openai_compat_tool_call_ids.py).
+[models.ministral]
+backend = "openai_compat"
+api_id = "mistralai/Ministral-3-8B-Instruct-2512"
+space = "k2val-ministral"
+base_url = "http://127.0.0.1:29920/v1"
+key_file = "<loopback key dir>/study.key"
+max_tokens = 16000
+served_context = 65536
+[models.ministral.sampling]
+temperature = 0.05
+
+# Gemma-4-E4B-it (Google), a small contrast to `gemma` (Gemma 4 31B). Sampling: the card's
+# "Best Practices", "Use the following standardized sampling configuration across all use
+# cases": temperature 1.0, top_p 0.95, top_k 64 (huggingface.co/google/gemma-4-E4B-it); the same
+# three values as `gemma`, which also pins them. Thinking: OFF, the template's default (it adds
+# `<|think|>` only when `enable_thinking` is set), as for `gemma`. max_tokens 16000, where
+# `gemma` keeps PPAM's 4096 (that cap is the PPAM benchmark's own, for a 32K server): so the two
+# differ in size and in max_tokens. The model's context is 128K; the served one is not known, so
+# served_context is unset.
+[models.gemma-e4b]
+backend = "openai_compat"
+api_id = "google/gemma-4-E4B-it"
+space = "k2val-gemma-e4b"
+base_url = "http://127.0.0.1:29920/v1"
+key_file = "<loopback key dir>/study.key"
+max_tokens = 16000
+[models.gemma-e4b.sampling]          # top_k goes in extra_body (vLLM)
+temperature = 1.0
+top_p = 0.95
+top_k = 64
+
+# Phi-4-mini-instruct (Microsoft; not a reasoning model). The card gives no sampling
+# recommendation and its generation_config.json holds none; its code examples (vLLM and
+# Transformers) use temperature 0.0 (huggingface.co/microsoft/Phi-4-mini-instruct, "Inference
+# with vLLM"), which is what is sent: greedy, so the K=8 trials of a scenario are near-identical
+# and K=8 says less than it does for the others (the operator's to change: this one value).
+# Tool calling is EXPERIMENTAL on this stack (design/10, "The HPC four"): served with vLLM's
+# example tool template, and a known parser limit drops a call whose arguments hold an array.
+# max_tokens 16000; the model's context is 128K and the served one is not known, so
+# served_context is unset.
+[models.phi4mini]
+backend = "openai_compat"
+api_id = "microsoft/Phi-4-mini-instruct"
+space = "k2val-phi4mini"
+base_url = "http://127.0.0.1:29920/v1"
+key_file = "<loopback key dir>/study.key"
+max_tokens = 16000
+[models.phi4mini.sampling]
+temperature = 0.0
+
 # The Haiku effort sweep: the same model at three efforts.
 [models.haiku-low]
 backend = "claude_sdk"

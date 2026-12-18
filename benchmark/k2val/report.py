@@ -25,7 +25,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import mean
 
-from benchmark.k2val.artefact import CONTEXT_FLAG, JUDGED, read_trials
+from benchmark.k2val.artefact import CONTEXT_FLAG, EMPTY_REPLY_FLAG, JUDGED, read_trials
 from benchmark.k2val.config import K2valConfig
 from benchmark.k2val.scenarios import SCENARIOS
 from benchmark.k2val.secrets import redact
@@ -411,7 +411,20 @@ def build_report(run_dir: Path, cfg: K2valConfig, *, run_id: str, meta: dict | N
                 f"- {r['llm_name']} / {r['scenario_id']} / trial {r['trial_ix']}: NO_RESULT "
                 f"{_short(r.get('no_result_reason') or '', 300)}"
             )
-    if not problems and not overflows:
+    empties = [r for r in rows if EMPTY_REPLY_FLAG in (r.get("flags") or [])]
+    if empties:
+        if problems or overflows:
+            w("")
+        w(
+            "Empty replies (no text and no call, nothing cut it; a serving fault, L2, or the "
+            f"model's, classified by hand): {len(empties)} trial(s)"
+        )
+        for r in empties:
+            w(
+                f"- {r['llm_name']} / {r['scenario_id']} / trial {r['trial_ix']}: {r['outcome']} "
+                f"after {r.get('rounds_used')} round(s)"
+            )
+    if not problems and not overflows and not empties:
         w("None.")
     w("")
 

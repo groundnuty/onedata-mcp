@@ -53,6 +53,13 @@ INFRASTRUCTURE_OUTCOMES = ("RESET_FAIL", "HARNESS_ERROR", "ORACLE_ERROR", "ADAPT
 # limit"). Being a NO_RESULT, a resume does not run it again.
 CONTEXT_FLAG = "context_overflow"
 
+# The flag of a trial whose last round came back with no text and no tool call, so that it ended
+# with no answer, though nothing cut it (not a cap, not the context, not an error): an empty
+# reply. The record's outcome is unchanged (the answer is judged as it is, empty); the flag only
+# makes such trials findable. Whether one is a serving fault (the tool parser dropping a call
+# whose arguments hold an array, design/20, "The HPC four") or the model's own is decided by hand.
+EMPTY_REPLY_FLAG = "empty_reply"
+
 # (config name, scenario id, trial index): one planned trial of a run.
 TrialKey = tuple[str, str, int]
 

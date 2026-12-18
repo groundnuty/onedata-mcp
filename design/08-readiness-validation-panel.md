@@ -40,6 +40,7 @@ agent study's outcome.
 
 - Spaces, one per config: `k2val-glm`, `k2val-qwen36`, `k2val-qwencoder`, `k2val-deepseek`, `k2val-gemma`,
   `k2val-qwen4`, `k2val-nanbeige`, `k2val-inkling`, `k2val-bielik`, `k2val-llama33`, `k2val-deepseek41`,
+  `k2val-granite`, `k2val-ministral`, `k2val-gemma-e4b`, `k2val-phi4mini`,
   `k2val-haiku-low`, `k2val-haiku-medium`, `k2val-haiku-high`, `k2val-sonnet`, `k2val-sonnet-low`,
   `k2val-sonnet-default`, and for wave 2 `k2val-gemini`, `k2val-gpt` and `k2val-agy-gemini-low`. Plus `k2-live` (manual live checks, not used by the panel). The validation federation names them
   `omcp-<config>` (`benchmark/valfed/layout.toml`).
@@ -63,7 +64,7 @@ agent study's outcome.
 
 ## Models (as the agent study serves them)
 
-Wave 1 is the seventeen API configs (eight until `gemma` was added on 2026-12-16; nine until `qwen4`, `nanbeige` and `inkling` were added on 2026-12-17; twelve until `sonnet-low` and `sonnet-default` were added the same day for the PPAM re-run, design/21; fourteen until `bielik`, `llama33` and `deepseek41` were added the same day), and they must work end to end first. Wave 2 is the three CLI agent legs (`agy-gemini-low` added on 2026-12-17 for the PPAM re-run), disabled by
+Wave 1 is the twenty-one API configs (seventeen until `granite`, `ministral`, `gemma-e4b` and `phi4mini` were added on 2026-12-18; eight until `gemma` was added on 2026-12-16; nine until `qwen4`, `nanbeige` and `inkling` were added on 2026-12-17; twelve until `sonnet-low` and `sonnet-default` were added the same day for the PPAM re-run, design/21; fourteen until `bielik`, `llama33` and `deepseek41` were added the same day), and they must work end to end first. Wave 2 is the three CLI agent legs (`agy-gemini-low` added on 2026-12-17 for the PPAM re-run), disabled by
 default.
 
 | name | backend | api_id | sampling / extra |
@@ -80,6 +81,10 @@ default.
 | bielik (added 2026-12-17) | openai_compat, base `https://llmlab.plgrid.pl/api/v1`, key file `lk` | `speakleash/Bielik-11B-v3.2-Instruct` | temperature 0.3 only (the card's metadata, and SpeakLeash's quantized repositories' generation config; the card's text gives no other sampling); `max_tokens = 16000`; thinking off, the template's default; no served context stated (LLM Lab's listing gives none). Family SpeakLeash, new (design/10, "The LLM Lab trio") |
 | llama33 (added 2026-12-17) | openai_compat, same base and key | `meta-llama/Llama-3.3-70B-Instruct` | the model's generation config, pinned (the card gives no sampling): temperature 0.6, top_p 0.9; `max_tokens = 16000`; no served context stated. Family Meta, new. LLM Lab lists its shutdown as 2026-12-21 |
 | deepseek41 (added 2026-12-17) | openai_compat, same base and key | `deepseek-ai/DeepSeek-V4.1-Flash-1017` | the card's recommendation: temperature 1.0, top_p 1.0; `max_tokens = 16000`, not the card's 256K or more (design/10 says why); no served context stated. Family DeepSeek, as `deepseek`, which stays as it is |
+| granite (added 2026-12-18) | openai_compat, a vLLM endpoint on a loopback forward (`http://127.0.0.1:29920/v1`), the loopback key file (`<loopback key dir>`) | `ibm-granite/granite-4.2-8b` | the card's: temperature 1.0, top_p 0.95; `max_tokens = 16000` (the card gives 8192 for thinking mode, "increase for complex reasoning"); `served_context = 65536`; thinking ON, the template's default (`enable_thinking: false` exists and is not sent). Family IBM Granite (design/10, "The HPC four") |
+| ministral (added 2026-12-18) | openai_compat, same loopback base and key | `mistralai/Ministral-3-8B-Instruct-2512` | the card's "temperature below 0.1": 0.05 (its examples use 0.15); no top_p; `max_tokens = 16000`; `served_context = 65536`. Tool-call ids are 9 characters and are sent back as given. Family Mistral |
+| gemma-e4b (added 2026-12-18) | openai_compat, same loopback base and key | `google/gemma-4-E4B-it` | the card's: temperature 1.0, top_p 0.95, top_k 64 (`extra_body`); `max_tokens = 16000`, where `gemma` keeps 4096; thinking off, the template's default; no served context stated. A small contrast to `gemma`; family Google, as `gemma` |
+| phi4mini (added 2026-12-18) | openai_compat, same loopback base and key | `microsoft/Phi-4-mini-instruct` | the card gives no sampling and its examples use temperature 0.0: 0.0, sent explicitly; `max_tokens = 16000`; no served context stated. Tool calling EXPERIMENTAL on this stack (design/10, "The HPC four"). Family Microsoft Phi |
 | haiku-low, haiku-medium, haiku-high | `claude_sdk`: Claude Code on the subscription, no key | `claude-haiku-5-5` | the same model at three efforts: `effort = "low" / "medium" / "high"`; no sampling params; `thinking` left at the model's default; no price: the cost of a trial is 0, noted "subscription" |
 | sonnet-low (added 2026-12-17) | `claude_sdk`: Claude Code on the subscription, no key | `claude-sonnet-5-5` | `effort = "low"`, the lowest; otherwise as `sonnet-medium`; not the control. A PPAM re-run leg (design/21) |
 | sonnet-default (added 2026-12-17) | `claude_sdk`: Claude Code on the subscription, no key | `claude-sonnet-5-5` | `effort = "default"`: no `--effort`, and `CLAUDE_CODE_EFFORT_LEVEL` blank, which the CLI (2.1.330) reads as no override, so the model runs at the CLI's own default. PPAM's Claude leg ran Sonnet 4.5 through Claude Code with no effort set; the subscription no longer serves 4.5. Not observed, like every effort here. Not the control. A PPAM re-run leg (design/21) |

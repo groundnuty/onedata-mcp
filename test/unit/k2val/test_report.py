@@ -280,3 +280,22 @@ def test_a_context_limit_is_counted_apart_as_a_deployment_limit(cfg, tmp_path) -
     assert "Context limit (a deployment limit, L2; not a model failure): 1 trial(s)" in section
     assert f"glm / V4 / trial 1: NO_RESULT {reason}" in section
     assert "qwen36" not in section and "None." not in section
+
+
+def test_an_empty_reply_is_listed_with_the_deployments_problems(cfg, tmp_path) -> None:
+    """design/20, "The HPC four": a trial that ended with no text and no call, with nothing to
+    cut it, carries `empty_reply`. The report lists it so that it can be classified by hand (a
+    serving fault, L2, or the model's own); its outcome is whatever the empty answer scored."""
+    arts = [
+        art("glm", "V4", 0, "PASS"),
+        art("glm", "V4", 1, "FAIL", final_answer="", flags=("empty_reply",)),
+        art("qwen36", "V4", 0, "PASS"),
+    ]
+
+    text = build(cfg, tmp_path, arts)
+
+    section = text.split("## Harness and deployment problems")[1].split("\n## ")[0]
+    assert "Empty replies (no text and no call, nothing cut it;" in section
+    assert ": 1 trial(s)" in section
+    assert "- glm / V4 / trial 1: FAIL after 3 round(s)" in section
+    assert "qwen36" not in section and "None." not in section

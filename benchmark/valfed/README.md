@@ -159,6 +159,23 @@ with these differences:
 - the warning above holds for the three spaces: never `valfed-up` or `valfed-reset` from a
   checkout whose layout lacks them.
 
+### The HPC four's spaces (2026-12-18)
+
+`omcp-granite`, `omcp-ministral`, `omcp-gemma-e4b` and `omcp-phi4mini`, for the configs `granite`,
+`ministral`, `gemma-e4b` and `phi4mini` (design/10, "The HPC four"; design/20, "The HPC four:
+plan, not run"), are added by the same steps, with these differences:
+
+- step 3: `VALFED_LOOPBACK_KEY_DIR`, as for the small-model probes: the four are served by the
+  same loopback endpoint and use its one key file (their `key_file` is `<loopback key dir>/
+  study.key`); `VALFED_KEY_DIR` and the scan lists play no part. The tokens' check reads
+  `sees all 22 spaces`, and the panel config holds `[models.granite]`, `[models.ministral]`,
+  `[models.gemma-e4b]` and `[models.phi4mini]`, each with its own space and the key file's path;
+- step 4: `grep -c` each of the four names in `facts.json`. The models are not served when the
+  spaces are added, so no trial runs then; the one-trial check per model is design/20's
+  shakedown (`hpc4-shake-<config>`), run when the framework says that model is ready;
+- the warning above holds for the four spaces: never `valfed-up` or `valfed-reset` from a
+  checkout whose layout lacks them.
+
 ## Rebuilding the federation
 
 A provider's key cannot change in a federation that is up. The key is the provider's service,

@@ -141,18 +141,53 @@ _PPAM_PINNED_MASTER: dict[str, str] = {
     "PPAM_P6": "c64ebe0c751bbe7e4c5042b3a83e6d38bc58ef6b8cabffee34bd1ff99c31820f",
 }
 
+# The panel's own offered sets (the K1 to ST7 sets of RECORDED_SURFACES, by the names it records
+# them under). A run of a checkout other than the harness's own (`--server-checkout`) checks
+# every offered set against THAT commit's table, so a pinned server that panel scenarios run
+# against needs these recorded for it too (design/23, "Models that arrive after the baseline").
+PANEL_TOOL_SETS: Mapping[frozenset[str], str] = {
+    frozenset(K1_TOOLS): "K1",
+    frozenset(K2_TOOLS): "K2",
+    frozenset(FILE_TOOLS): "FILE_TOOLS",
+    frozenset(ST7_TOOLS): "ST7_TOOLS",
+    frozenset(RC_TOOLS): "RC_TOOLS",
+    frozenset(RE_TOOLS): "RE_TOOLS",
+}
+
+# The panel's sets as master at #72 (c5a47c4) serves them, computed offline from a checkout at
+# that commit (`make k2val-surfaces ROOT=<checkout> PANEL=1`, 2026-12-18). Its own values, not a
+# reference to RECORDED_SURFACES: master's surfaces move with each accommodation batch, and this
+# pinned server's do not. They are the values the earlier backfills recorded at e415e8d
+# (design/20, "Results"); `onedata_mcp/` is the same tree at both commits.
+_PANEL_PINNED_MASTER: dict[str, str] = {
+    "K1": "a8c35f7a5afa23939c6e43fe2a082d8f5030e51ed8ada29ac54a0a588459c7fe",
+    "K2": "a93f06217da5d26ff1a2ac997f61e0858d041ea22f513696e9355558f018910c",
+    "FILE_TOOLS": "c030429d0e04de218f50a1bda935d17e84026c8c24ea1a61fd6d91b0bac31922",
+    "ST7_TOOLS": "76995017fe996f35c81b2437727354ebed1951c6d39d767e57ee3e1372646b1c",
+    "RC_TOOLS": "99f5acb51507d95a8fbe6233b999c22b4d30ec86ade248a5e5b9d272de95eb59",
+    "RE_TOOLS": "6b0a76ea0a994170e52e5d0fca4f8d9b2d07e570a1cd50eb3079352b3c324aa2",
+}
+
+
+def _panel_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, str]]:
+    """The panel's sets with these hashes; a set with no hash here is missing (a test checks)."""
+    return {
+        tools: (name, hashes[name]) for tools, name in PANEL_TOOL_SETS.items() if name in hashes
+    }
+
+
 # The recorded surfaces of a server under test other than the harness's own checkout
 # (`server_under_test.surface_table`): its commit -> (what it is, its table). PPAM's frozen
 # snapshot (Zenodo, commit 08e201b); the tip of the branch `ppam2026/14-tools`, 7973925, changes
-# README.md and USAGE.md only, and serves the same surface. Master at #72, c5a47c4, the PPAM
-# re-run's pinned (a) server, with PPAM's sets only.
+# README.md and USAGE.md only, and serves the same surface. Master at #72, c5a47c4, the pinned
+# (a) server of the PPAM re-run and of the late models' phase-A runs: PPAM's sets and the panel's.
 _SNAPSHOT_TABLE = _ppam_table(_PPAM_SNAPSHOT)
 CHECKOUT_SURFACES: Mapping[str, tuple[str, Mapping[frozenset[str], tuple[str, str]]]] = {
     "08e201b391560efec5062a612b7a7a4deabba4d6": ("PPAM snapshot (Zenodo)", _SNAPSHOT_TABLE),
     "79739257367791e86f13dbc0bc9e7ec72917c8c8": ("14-tools tip, docs only", _SNAPSHOT_TABLE),
     "c5a47c489744da53e4f9bb3c9e3634c12d8bb10f": (
-        "master at #72, the PPAM re-run's (a) server",
-        _ppam_table(_PPAM_PINNED_MASTER),
+        "master at #72, the pinned (a) server",
+        {**_ppam_table(_PPAM_PINNED_MASTER), **_panel_table(_PANEL_PINNED_MASTER)},
     ),
 }
 
