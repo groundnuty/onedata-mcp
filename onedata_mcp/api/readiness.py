@@ -358,14 +358,23 @@ class _Clock:
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     waiting: int = 0  # calls waiting for the lock
     holder_start: float | None = None  # when the call holding the lock began
+    # Calls that stopped waiting for the lock at their limit: their intervals and number, merged
+    # when the holding call records its own (`_clock_done`), so no time is lost (the
+    # verification of the review) and the count does not change under the holding call.
+    pending: list[tuple[float, float]] = field(default_factory=list)
+    pending_calls: int = 0
 
     def total(self) -> float:
-        return sum(end - start for start, end in self.done)
+        return _union_total([*self.done, *self.pending])
 
     def time_with(self, now: float, *spans: tuple[float, float]) -> float:
         """The count's time with the holding call's time so far and `spans`, each instant once."""
         running = [(self.holder_start, now)] if self.holder_start is not None else []
-        return _union_total([*self.done, *running, *spans])
+        return _union_total([*self.done, *self.pending, *running, *spans])
+
+    def time_before(self, start: float) -> float:
+        """The count's time before `start`: what was spent before a call that began then."""
+        return _union_total((a, min(b, start)) for a, b in [*self.done, *self.pending] if a < start)
 
     def add(self, start: float, end: float) -> None:
         """Record a call's interval, from when it began to its end, into the union: time it
@@ -377,8 +386,8 @@ class _Clock:
     def join(self, other: _Clock) -> None:
         """Take another count's calls, intervals (their union, exact: two counts may have run at
         the same time before a call joined them) and files."""
-        self.done = _union([*self.done, *other.done])
-        self.calls += other.calls
+        self.done = _union([*self.done, *other.done, *other.pending])
+        self.calls += other.calls + other.pending_calls
         self.last = max(self.last, other.last)
         self.started = min(self.started, other.started)
         self.files |= other.files
@@ -426,9 +435,20 @@ def _extent_key(extent: Sequence[Mapping[str, Any]]) -> str | None:
         return None
 
 
-def _hinted_clock(key: str | None) -> _Clock | None:
+def _hinted_clock(key: str | None, now: float) -> _Clock | None:
+    """The live count a call for this extent took last, if it is not idle: an idle count is
+    forgotten by the next call that takes one, and hints nothing (the verification)."""
     clock = _extent_hint.get(key) if key is not None else None
-    return clock if clock is not None and clock in _clocks else None
+    if clock is None or clock not in _clocks or clock.idle(now):
+        return None
+    return clock
+
+
+def _repoint_hints(old: _Clock, new: _Clock) -> None:
+    """Hints to a count joined into another point to that one (the verification)."""
+    for key, clock in _extent_hint.items():
+        if clock is old:
+            _extent_hint[key] = new
 
 
 def _remember_extent(key: str | None, clock: _Clock) -> None:
@@ -518,6 +538,7 @@ async def _take_counts(
                 for other in others:
                     clock.join(other)
                     _drop_clock(other)
+                    _repoint_hints(other, clock)
                     for file_id in other.files:
                         _clock_of[file_id] = clock
                     other.lock.release()  # its waiters look again, and find this count
@@ -533,13 +554,26 @@ async def _take_counts(
             if limit_s is not None:
                 spans = [(start, now)]
                 for c in touched:
-                    spans.extend(c.done)
+                    spans.extend([*c.done, *c.pending])
                     if c.holder_start is not None:
                         spans.append((c.holder_start, now))
                 total = _union_total(spans)
                 if limit_s - total < SPENT_BELOW_S:
-                    calls = sum(c.calls for c in touched) + 1
-                    limit = _Limit(limit_s, total, calls, True, waited=False, lock_waited=True)
+                    # spent before this call began, or while it waited (said apart); its own
+                    # interval and its call are counted when the holding call records its own
+                    before = _union_total((a, min(b, start)) for a, b in spans[1:] if a < start)
+                    calls = sum(c.calls + c.pending_calls for c in touched) + 1
+                    holder = next(c for c in touched if c.lock.locked())
+                    holder.pending.append((start, now))
+                    holder.pending_calls += 1
+                    limit = _Limit(
+                        limit_s,
+                        total,
+                        calls,
+                        True,
+                        waited=False,
+                        lock_waited=limit_s - before >= SPENT_BELOW_S,
+                    )
                     return _Taken(spent=limit, waited_s=now - first)
             if now >= until:
                 return _Taken(busy=True, waited_s=now - first)
@@ -562,6 +596,11 @@ def _clock_done(
     """A call of the count ended: its interval is recorded and the count's lock released. A
     ready answer about every file of the count ends it, unless another call waits for it."""
     clock.add(start, end)
+    if clock.pending:
+        clock.done = _union([*clock.done, *clock.pending])
+        clock.calls += clock.pending_calls
+        clock.pending, clock.pending_calls = [], 0
+        clock._bound()
     clock.last = end
     clock.holder_start = None
     if ready_ids is not None and clock.files <= ready_ids and clock.waiting == 0:
@@ -608,8 +647,9 @@ class _Limit:
 def _limit_of(clock: _Clock, limit_s: int, start: float, now: float, **kw: Any) -> _Limit:
     """The limit as it stands for a call holding `clock`, which began at `start` and whose
     interval is not yet recorded: the union of the count's intervals and this call's so far."""
-    total = _union_total([*clock.done, (start, now)])
-    return _Limit(limit_s, total, clock.calls, limit_s - total < SPENT_BELOW_S, **kw)
+    total = _union_total([*clock.done, *clock.pending, (start, now)])
+    calls = clock.calls + clock.pending_calls
+    return _Limit(limit_s, total, calls, limit_s - total < SPENT_BELOW_S, **kw)
 
 
 # ---------------------------------------------------------------------------
@@ -3043,11 +3083,19 @@ def _spent_waiting_answer(
     """The answer of an ensure call whose time limit was spent while it waited for another call
     on the same files (`_take_counts`): it checked and placed nothing; it says the limit is
     spent and to stop and report, never to call again to wait."""
-    sentences = [
-        f"Not ready after {waited_s} s: {SPENT_WHILE_WAITING}, so it checked and placed nothing.",
-        _time_took(waited_s),
-        *_next_step(cap_s, REPORT_NOT_READY, limit),
-    ]
+    if limit.lock_waited:
+        lead = [
+            f"Not ready after {waited_s} s: {SPENT_WHILE_WAITING}, so it checked and placed "
+            "nothing.",
+            _time_took(waited_s),
+        ]
+    else:  # spent before this call began
+        lead = [
+            f"Not ready after {waited_s} s: another call for these files is still running, and "
+            "this call checked and placed nothing.",
+            DID_NOT_WAIT,
+        ]
+    sentences = [*lead, *_next_step(cap_s, REPORT_NOT_READY, limit)]
     return {
         "ready": False,
         "resolved_files": len(files),
@@ -3508,19 +3556,19 @@ async def ensure_readiness(
     cap = max_wait_s()  # read once: what one call waits at most, which the advice says (M-57)
     budget, grace = ensure_timing(deadline_s, cap)
     by_cap = cap < deadline_s  # the operator's cap, not deadline_s, bounds this call's wait
-    key = _extent_key(extent) if time_limit_s is not None else None
-    resolve_grace = 0.0
+    key = _extent_key(extent)
     if time_limit_s is not None:  # the provider's id and the listing too, within the limit
         budget = min(budget, float(time_limit_s))
-        hinted = _hinted_clock(key)
-        if hinted is not None:  # a repeat call: within what its count has left (`_extent_hint`)
-            left_before = time_limit_s - hinted.time_with(start, (start, start))
-            if left_before < budget:
-                budget = max(0.0, left_before)
-                resolve_grace = grace  # resolving, like the final look, may take the grace
     work_end = start + budget  # no new work after this, only the final look
     hard_end = work_end + grace
-    resolve_end = work_end + resolve_grace
+    # A repeat call resolves within what its count has left, or within the grace once that is
+    # spent (`_extent_hint`); only resolving is capped so: the time it then has comes from the
+    # count it takes, which may be another (the verification of the review).
+    resolve_end = work_end
+    hinted = _hinted_clock(key, start) if time_limit_s is not None else None
+    if hinted is not None and time_limit_s is not None:
+        left_before = time_limit_s - hinted.time_with(start, (start, start))
+        resolve_end = min(work_end, start + max(0.0, left_before) + grace)
 
     def elapsed() -> int:
         return int(round(_monotonic() - start))
@@ -3544,31 +3592,30 @@ async def ensure_readiness(
     clock = taken.clock
     if clock is not None:
         _remember_extent(key, clock)
+    capped = clock is not None and clock is hinted and resolve_end < work_end
     answer: dict[str, Any] | None = None
     try:
         limit: _Limit | None = None
         if clock is not None and time_limit_s is not None:
             # The count cannot change while this call holds it: its time is read once.
-            prior = clock.total()
             now = _monotonic()
             left = time_limit_s - clock.time_with(now)  # this call's own time included
-            # Spent before this call could wait: it did not wait, before it began or while it
-            # waited for another call (said apart). Spent only by this call's own resolving: it
-            # took that time, and says so (the review, BLOCKING 1).
-            already = time_limit_s - prior < SPENT_BELOW_S
+            # Spent before this call began: it did not wait. Spent while it waited for another
+            # call: it did not wait either, and says when. Spent by its own resolving, beside
+            # other calls or not: it took that time, and says so (the review, BLOCKING 1).
+            already = time_limit_s - clock.time_before(start) < SPENT_BELOW_S
             if already or left <= 0:
-                spent_grace = max(
-                    0.0, min(grace, hard_end - _monotonic()) if resolve_grace else grace
-                )
-                hold = await _spent_pass(run, files, spent_grace)
+                in_wait = not already and taken.waited_s >= LOCK_POLL_S
+                end = resolve_end + grace if capped else _monotonic() + grace
+                hold = await _spent_pass(run, files, max(0.0, min(grace, end - _monotonic())))
                 _note_resolved(files)
                 limit = _limit_of(
                     clock,
                     time_limit_s,
                     start,
                     _monotonic(),
-                    waited=not already,
-                    lock_waited=already and taken.waited_s >= LOCK_POLL_S,
+                    waited=not (already or in_wait),
+                    lock_waited=in_wait,
                 )
                 answer = _answer(
                     files,
@@ -3583,7 +3630,7 @@ async def ensure_readiness(
                 return answer
             work_end = min(work_end, now + left)  # no call waits past the limit
             hard_end = work_end + grace
-            run.deadline = min(run.deadline, work_end)
+            run.deadline = work_end
         hold = await _place(run, files)
 
         # Wait: poll every file not yet confirmed ready, until the budget is used up.
