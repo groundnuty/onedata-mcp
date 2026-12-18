@@ -530,3 +530,26 @@ async def test_a_page_cut_after_others_were_read_lists_none_of_its_matches(
 
     assert first["count"] == 0  # its match was on the cut page, read again by the next call
     assert first["nextPageToken"] == first["nextPageToken"].rsplit(":", 1)[0] + f":{page}"
+
+
+@pytest.mark.asyncio
+async def test_an_id_repeated_on_one_page_is_read_once(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The scan's contract, items 3 and 7 (the second verification): an id the provider lists
+    twice on one page is read and listed once."""
+    real = fed.list_space_transfers
+
+    async def listing(space_id, *, state, limit, page_token=None):
+        page = await real(space_id, state=state, limit=limit, page_token=page_token)
+        if state == "ended":
+            page["transfers"] = page["transfers"] * 2
+        return page
+
+    monkeypatch.setattr(transfers, "list_space_transfers", listing)
+    fed.add("ended", "t-asked", fid=FILE, path=PATH, when=1)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == ["t-asked"] and answer["count"] == 1
+    assert fed.read == ["t-asked"]

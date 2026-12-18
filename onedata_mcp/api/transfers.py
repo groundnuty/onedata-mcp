@@ -314,7 +314,12 @@ async def transfers_of_file(
             if state not in scan.states:
                 scan.states.append(state)
             listed = page.get("transfers") if isinstance(page, dict) else None
-            ids = [t for t in listed or [] if isinstance(t, str) and t and t not in scan.seen]
+            # each id once, even one a page lists twice (the second verification)
+            ids = list(
+                dict.fromkeys(
+                    t for t in listed or [] if isinstance(t, str) and t and t not in scan.seen
+                )
+            )
             scan.seen.update(ids)
             scan.listed += len(ids)
             bodies = await asyncio.gather(*(detail(t) for t in ids))
