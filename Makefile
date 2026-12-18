@@ -112,7 +112,9 @@ help:
 	@echo "                       PPAM_FIXTURE_SPACE (omcp-smoke); PPAM_FIXTURE_SCENARIOS=PP-P1,..; VALFED_HOME"
 	@echo "    k2val-scan        pre-flight scan for the CLI legs (wave 2; K2VAL_MODELS=agy-gemini-low,..;"
 	@echo "                       K2VAL_ARTEFACT_ROOT=<dir> writes the record where that run looks)"
-	@echo "    k2val-jail-probe   leak probe of the CLI jail: PASS/FAIL table (K2VAL_JAIL_CLIS=codex,agy)"
+	@echo "    k2val-scan-dead-sessions  no model: the stored trials whose harness MCP session died"
+	@echo "                       (design/10), under K2VAL_ARTEFACT_ROOT; RID=<run id>,.. narrows it"
+	@echo "    k2val-jail-probe  leak probe of the CLI jail: PASS/FAIL table (K2VAL_JAIL_CLIS=codex,agy)"
 	@echo "    k2val-jail-smoke   one harmless prompt per CLI in the jail, no MCP (after the probe)"
 	@echo "    test-k2val-jail-live  the leak probe as a pytest (K2VAL_JAIL_LIVE=1)"
 	@echo ""
@@ -534,6 +536,14 @@ k2val-scan:
 	  $(if $(K2VAL_ARTEFACT_ROOT),--artefact-root $(K2VAL_ARTEFACT_ROOT)) \
 	  $(if $(K2VAL_SERVER_CHECKOUT),--server-checkout $(K2VAL_SERVER_CHECKOUT)) \
 	  $(if $(K2VAL_SERVER_PYTHON),--server-python $(K2VAL_SERVER_PYTHON))
+
+# The stored trials whose harness MCP session died (design/10, "A lost MCP session"): every run
+# directory under K2VAL_ARTEFACT_ROOT (default artefacts/k2val), recursively, or RID=<run id>,..
+# Reads only: a scored record is superseded by a supplementary run, never rewritten.
+.PHONY: k2val-scan-dead-sessions
+k2val-scan-dead-sessions:
+	uv run python -m benchmark.k2val.dead_sessions --root $(or $(K2VAL_ARTEFACT_ROOT),artefacts/k2val) \
+	  $(if $(RID),--run-id $(RID))
 
 # The CLI jail (design/08, "The CLI jail"). The probe runs no CLI and sends no prompt; it needs
 # bwrap, slirp4netns and nft, and the CLIs' logins under $HOME. The smoke sends ONE fixed,

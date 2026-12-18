@@ -64,15 +64,22 @@ class RecordingApp:
         self._offered: frozenset[str] | None = None
 
     async def list_tools(self) -> list[Any]:
-        """The scenario's tools only: a model never sees a tool it may not call."""
-        return [t for t in await self._app.list_tools() if t.name in self.allowed]
+        """The scenario's tools only: a model never sees a tool it may not call. The first
+        listing (the runner's, before the model is called) is the offered set (`offered`)."""
+        tools = [t for t in await self._app.list_tools() if t.name in self.allowed]
+        if self._offered is None:
+            self._offered = frozenset(t.name for t in tools)
+        return tools
 
     async def offered(self) -> frozenset[str]:
         """The tools the model is offered: those the app registers AND the scenario allows (a
-        name on the allow-list that the app does not register is not offered)."""
+        name on the allow-list that the app does not register is not offered). Known from the
+        first listing, so that a call does not list the tools again: a listing inside the
+        model's first call put a harness step, and its failure, into that call's record
+        (design/10, "A lost MCP session")."""
         if self._offered is None:
-            self._offered = frozenset(t.name for t in await self.list_tools())
-        return self._offered
+            await self.list_tools()
+        return self._offered or frozenset()
 
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
         record = CallRecord(
