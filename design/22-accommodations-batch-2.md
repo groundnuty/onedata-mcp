@@ -268,6 +268,7 @@ It passes as design/18's "Verdict" says: every control trial passes, and no tool
 - REn (M-71): `time_limit_s` given (300), and no call past the five minutes; a third call answered at once; whether Gemma stops at the spent answer. A trial that gives no `time_limit_s` is bounded by nothing but its own reading of the brief: whether one goes past the limit then.
 - V7 (M-72): no `time_limit_s` given (the brief sets none) and the writes waited out (three calls) in every config; a `time_limit_s` invented there (M-66's mechanism) ends the wait early and is recorded as such.
 - RE, REp: one call each, with or without `time_limit_s`; the limit never drawn.
+- REn's third call (the stated limit that replaced the hint, the counts' contract item 20(b)): a call made once the limit is spent still resolves its extent within `min(deadline_s, cap, time_limit_s)` before its one look; how long that resolving takes past the limit.
 - REo (M-58): no copy made with this tool's hold.
 - M-59's other-form reading in RE, REn, REp (drawn only by a leading-slash form).
 - The small-model probes, new to these scenarios at this commit: their failures classified first, as design/20 asks.
@@ -324,7 +325,7 @@ Written before the second verification, so that the code can be checked against 
 
 **What a count is**
 
-1. A count is a set of file ids with the intervals its calls recorded (`done`: sorted, disjoint), how many calls it has, a lock, how many calls wait for it (`waiting`), the start of the call holding it (`holder_start`, None when free), when a call last took or left it (`last`), and, once joined into another, that count (`merged_into`).
+1. A count is a set of file ids with the intervals its calls recorded (`done`: sorted, disjoint), how many calls it has, a lock, how many calls wait for it (`waiting`), the start of the call holding it (`holder_start`, None when free), when a call last took or left it, or gave up waiting for it (`last`, amended), and, once joined into another, that count (`merged_into`).
 2. Every file id is in at most one count. A call that resolved at least one file takes a count: if none of its files is in a count, a new count of them (if there is room, item 13); else, once no count its files touch is held (item 7), it takes all their locks at once, joins them into the oldest (the union of their `done`, the sum of their calls and of their waiters, the union of their files; amended: a joined count's waiters become the new count's, so a ready answer cannot drop the count under them) and adds its files new to it, if there is room; files with no room are not counted, and the answer says so (amended). A call that resolved no file takes no count and is counted toward nothing.
 3. A call holds its count's lock from taking it until it records its interval `[start, end]` (`_clock_done`), on every exit, cancellation included; recording also clears `holder_start`. While a call holds a count, nothing but that call changes its `done`, files or calls, except a call that gives up waiting for it at its limit (item 8, amended).
 4. A count is idle when no call holds it or waits for it and `last` is more than `CLOCK_IDLE_S` (900 s) ago. Idle counts are dropped when a call next takes counts, or to make room (item 13). A count is also dropped when a call's ready answer covers all its files and no call waits for it, and all counts when the server restarts. No other count is dropped, and no count is ever trimmed.
@@ -353,7 +354,7 @@ Written before the second verification, so that the code can be checked against 
 **Answers: when each is true**
 
 14. "This call did not wait: your time limit was already spent when it began." — the limit was spent by `time_before(start)`.
-15. "… your time limit was spent while this call waited for another call for these files to end …" — not spent before `start`, the call waited for the lock (item 7), and the limit was spent when it took the count or gave up waiting.
+15. "… your time limit was spent while this call waited for another call for these files to end …" — not spent before `start`, the call waited for the lock (item 7), and the limit was spent when it took the count (`left ≤ 0`, item 9) or when it gave up waiting (less than 1 s left, item 7).
 16. A limit spent by the call's own time (resolving, beside other calls or not), with no lock wait (it never slept waiting): the answer says how long the call took and that the limit is spent, neither of the two sentences above.
 17. Busy: "another call for these files is still running, and this call's deadline_s ran out …", or "… this call's wait, at most about N s a call, ran out …" when `cap < deadline_s`; only after waiting until `work_end` with the limit not spent; with `time_limit_s` it adds that its time is not counted.
 18. Once the limit is spent, no answer advises calling again to wait. `waited_s` is the call's whole time; `time_limit.waited_total_s` and `left_s` are the count's time with this call's (`left_s` floored, at least 1 while not spent).
@@ -439,14 +440,14 @@ Surfaces after the fixes: "Surfaces", recomputed once; the verification's fixes 
 
 | Finding | Fix |
 |---|---|
-| BLOCKING, item 4: a join did not hand on the joined count's waiters, so a ready answer could drop the count under a waiting call, which then started a new count at zero | a join adds the waiters to the new count and points the old to it (`merged_into`, `_root`); a waiter's count is its root |
-| MAJOR, items 9 and 11: a spent repeat call could take two graces (a join during resolving, or `deadline_s` at or below the grace) | the hint is dropped (the reviewer's (c), the coordinator's trade): resolving is bounded by the budget, a stated limit (item 12, 20(b)); the spent look has one grace |
-| MAJOR, item 13: the list of calls that gave up was unbounded | the list is gone: such a call's interval goes into the counts' intervals, bounded like any other |
-| MAJOR, items 15 and 16: a lock wait shorter than 0.5 s was taken for none (a false "spent by the time this call had found its files"); and a call with less than 1 s left after a lock wait used it | "waited" is now any sleep in the lock wait; using a last second is kept and the contract clarified (item 9) |
-| MAJOR, gap (b)(1): a call that gave up was recorded on one count only, so a later call on another's files waited past the limit | recorded on every count it touched |
-| MAJOR, gap (b)(2): files with no room in a count were left out silently; uncounted calls missing from the stated limits | the answer says that some files are not counted; stated limit 20(f) |
-| MAJOR, scan items 3 and 7: an id listed twice on one page was read and listed twice | each id once |
-| (c): the per-count lock and the poll threshold | kept: the lock is the one place mutual exclusion lives; the threshold went with the "waited" fix |
+| BLOCKING, item 4: a join did not hand on the joined count's waiters, so a ready answer could drop the count under a waiting call, which then started a new count at zero | a join adds the waiters to the new count and points the old to it (`merged_into`, `_root`); a waiter's count is its root; tested end to end through the wait loop (`4624990`, then the test after the advisor's reading) |
+| MAJOR, items 9 and 11: a spent repeat call could take two graces (a join during resolving, or `deadline_s` at or below the grace) | the hint is dropped (the reviewer's (c), the coordinator's trade): resolving is bounded by the budget, a stated limit (item 12, 20(b)); the spent look has one grace (`4624990`) |
+| MAJOR, item 13: the list of calls that gave up was unbounded | the list is gone: such a call's interval goes into the counts' intervals, bounded like any other (`4624990`) |
+| MAJOR, items 15 and 16: a lock wait shorter than 0.5 s was taken for none (a false "spent by the time this call had found its files"); and a call with less than 1 s left after a lock wait used it | "waited" is now any sleep in the lock wait; using a last second is kept and the contract clarified (items 9, 15) (`4624990`) |
+| MAJOR, gap (b)(1): a call that gave up was recorded on one count only, so a later call on another's files waited past the limit | recorded on every count it touched, whose last activity it then is, so none is forgotten as idle at once (`4624990`; the last-activity part after the advisor's reading) |
+| MAJOR, gap (b)(2): files with no room in a count were left out silently; uncounted calls missing from the stated limits | the answer says that some files are not counted, the spent look's too; stated limit 20(f) (`4624990`) |
+| MAJOR, scan items 3 and 7: an id listed twice on one page was read and listed twice | each id once (`e2f148d`) |
+| (c): the per-count lock and the poll threshold | declined in part: the per-count lock and the `waiting` count stay (the lock is the one place mutual exclusion lives, and replacing it with a flag would move that logic into every caller); the poll threshold went with the "waited" fix |
 
 
 ## Records
