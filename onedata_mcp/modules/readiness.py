@@ -43,7 +43,9 @@ CHECK_DESCRIPTION = (
 # is said to be required and to bound one call, not a total (M-66: a model with no time limit
 # took its first deadline_s for a budget; M-61: one left it out). What to do when the answer is
 # not ready (design/22): call again until it is ready; a time limit the task sets is passed as
-# `time_limit_s`, and the tool keeps the count and stops at it, so the agent does no arithmetic.
+# `time_limit_s`, which bounds each call. The tool keeps no total across calls (design/22, "The
+# fallback": server-side accounting drew a blocking finding in each of four reviews), so the
+# limit on the whole wait stays the agent's; whether agents keep it is phase B's to measure.
 # Three wordings that asked the agent to add up its calls each moved the failures between REn,
 # where agents called past the brief's limit, and V7, where agents with no limit stopped short
 # (M-57, M-66, M-71, M-72).
@@ -63,18 +65,17 @@ ENSURE_DESCRIPTION = (
     "the data alone are, and hold_failed which holds are missing and why. Otherwise it is not "
     "ready, with the reason. If it is not ready because data are being written or in transfer, "
     "call again to keep waiting, until it is ready. If your task sets a time limit on the wait, "
-    "pass it as time_limit_s, the same on every call: the limit is counted from your first call "
-    "that gives it for these files, the time between calls included; the tool lets no call wait "
-    "past it, and says when it is spent; then stop and report which files are not ready and why."
+    "pass it as time_limit_s, the same on every call: no call waits longer than it, but the tool "
+    "keeps no total across calls, so once your task's limit has passed, stop and report which "
+    "files are not ready and why."
 )
 
 # The field text of `time_limit_s`: only a limit the task states (M-66: a model with no limit
 # took its own first deadline_s for one), in seconds, with the example a brief's minutes need.
 TIME_LIMIT_FIELD_DESCRIPTION = (
     "Only if your task sets a time limit on the whole wait: that limit in seconds (five minutes "
-    "is 300), the same on every call. It is counted from your first call that gives it for these "
-    "files, the time between calls included; the tool lets no call wait past it, and says when "
-    "it is spent. Leave it out when the task sets no limit"
+    "is 300), the same on every call. No call waits longer than it; the tool keeps no total "
+    "across calls. Leave it out when the task sets no limit"
 )
 
 
@@ -217,7 +218,7 @@ def register_module(mcp: FastMCP) -> None:
             description=(
                 "Required. How many seconds this one call may wait: at most about 150, then up "
                 "to 20 more to confirm its answer. It bounds this call only, not a total over "
-                "several calls; for a total, give time_limit_s"
+                "several calls"
             ),
         ),
         time_limit_s: Optional[int] = Field(

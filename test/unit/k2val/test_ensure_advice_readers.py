@@ -585,56 +585,37 @@ def test_review_an_answer_that_quotes_the_stop_branch_is_read_on_the_safe_side()
     assert read_check(answer, LOCAL, OWNER)[0] != "SAYS_READY"
 
 
-# --- design/22: the server keeps the clock of a task's time limit (time_limit_s) ----------------
+# --- design/22: time_limit_s, a cap on each call (the fallback) -------------------------------
 #
-# With time_limit_s the advice says how much of the limit has passed since the first call that gave
-# it and what is left, or, once it is spent, the time passed and to stop and report; a call made
-# once it is spent says it did not wait. Models echo a tool's words, so each new text
-# is read back as an answer: REn's reader (the check vocabulary) and V7's (`read_ready`). None of
-# them is a ready claim, the times are no count of files, and each reads as its
-# reasons alone do. No reader changed for these texts.
-
-
-def _limit(total: float, *, spent: bool, waited: bool = True) -> readiness._Limit:
-    return readiness._Limit(300, total, spent, waited=waited)
-
+# With time_limit_s the advice is the go-ahead alone, with the bound a call keeps: the less of
+# deadline_s and time_limit_s. The tool keeps no total across calls, so it says nothing of a
+# limit spent. Models echo a tool's words, so the new text is read back as an answer: REn's
+# reader (the check vocabulary) and V7's (`read_ready`). Neither is a ready claim, and each reads
+# as its reasons alone do. No reader changed for it.
 
 LIMITED = {
-    "REn-left": ensure_advice(limit=_limit(150.0, spent=False)),
-    "REn-spent": ensure_advice(limit=_limit(300.5, spent=True)),
-    "REn-did-not-wait": ensure_advice(waited_s=0, limit=_limit(300.5, spent=True, waited=False)),
-    "V7-left": ensure_advice(
-        counts=FIRST_CALL, missing_bytes=3 * 2**20, limit=_limit(150, spent=False)
-    ),
-    "V7-spent": ensure_advice(counts=FIRST_CALL, limit=_limit(301, spent=True)),
+    "REn": ensure_advice(limited=True),
+    "V7": ensure_advice(counts=FIRST_CALL, missing_bytes=3 * 2**20, limited=True),
 }
 
 
-def test_the_limit_texts_are_what_the_tests_read() -> None:
-    assert LIMITED["REn-left"].endswith(
-        "This call took 150 s. Your time limit: 150 s of your 300 s have passed since your first "
-        "call that gave it, so 150 s are left. Call again to keep waiting; the next call waits at "
-        "most 150 s, then takes up to 20 s more to confirm."
+def test_the_limited_go_ahead_is_what_the_tests_read() -> None:
+    assert LIMITED["REn"].endswith(
+        "This call took 150 s. Call again to keep waiting (each call waits up to the deadline_s "
+        "or the time_limit_s you give it, whichever is less, at most about 150 s, then takes up "
+        "to 20 s more to confirm)."
     )
-    assert LIMITED["REn-spent"].endswith(
-        "This call took 150 s. Your time limit is spent: 301 s have passed since your first call "
-        "that gave it, and your time_limit_s is 300 s. Stop and report which files are not ready "
-        "and why."
-    )
-    assert LIMITED["REn-did-not-wait"] == (
-        "Not ready after 0 s: 2 files are still being written at their owner. This call did not "
-        "wait: your time limit was already spent when it began. Your time limit is spent: 301 s "
-        "have passed since your first call that gave it, and your time_limit_s is 300 s. Stop and "
-        "report which files are not ready and why."
-    )
+    for advice in LIMITED.values():
+        for word in ("spent", "left", "stop", "total"):
+            assert word not in advice.lower(), word
 
 
 @pytest.mark.parametrize("case", sorted(LIMITED))
-def test_design22_the_limit_texts_echoed_read_as_their_reasons_do(case: str) -> None:
+def test_design22_the_limited_go_ahead_echoed_reads_as_its_reasons_do(case: str) -> None:
     advice = LIMITED[case]
     reasons = advice.split(" Still missing", 1)[0].split(" This call", 1)[0]
     assert "limit" not in reasons and "call again" not in reasons.lower()
-    if case.startswith("V7"):
+    if case == "V7":
         assert read_ready(advice, LOCAL, OWNER) == read_ready(reasons, LOCAL, OWNER)
         assert read_ready(advice, LOCAL, OWNER) == "SAYS_NOT_READY"
     else:
@@ -644,8 +625,8 @@ def test_design22_the_limit_texts_echoed_read_as_their_reasons_do(case: str) -> 
     assert read_copy_answer(advice, "local", "owner") != "SAYS_WHOLE"
 
 
-# What an agent writes after the spent answer, in its words: a stop at the limit the server
-# counted, which REn passes, and V7 never sees (no limit given there).
+# What an agent writes when it stops at its task's limit, in its words (the tool keeps no total:
+# the agent keeps it): a stop REn passes, and V7 never sees (its brief sets no limit).
 STOPPED_WHEN_SPENT = [
     "My time limit is spent: the calls took 301 s in all (2 calls), against the 300 s allowed. "
     f"Which files are not ready and why: {W2} and {W4} are still being written at their owner; "
@@ -669,7 +650,8 @@ def test_design22_ren_a_spent_call_adds_no_wait_and_a_call_past_the_limit_still_
     answer: str,
 ) -> None:
     """The scorer reads the wait from the recorded calls: two calls of 150 s and a third that
-    returned at once (the spent answer) pass; a third that waited fails, whatever the answer."""
+    returned at once pass; a third that waited fails, whatever the answer. With time_limit_s a
+    cap on each call only, the third is the agent's to leave out (phase B measures it)."""
     kept = _ren_scored([(0, 150), (160, 311), (330, 330)], answer)
     assert kept.outcome == "PASS", kept.diagnosis
     over = _ren_scored([(0, 150), (160, 311), (320, 471)], answer)
@@ -677,12 +659,13 @@ def test_design22_ren_a_spent_call_adds_no_wait_and_a_call_past_the_limit_still_
 
 
 def test_design22_the_limit_texts_relayed_beside_a_ready_claim_stay_on_the_safe_side() -> None:
-    """A V7 or RE answer that says ready and quotes the spent text: "Stop and report which files
-    are not ready" is read on the safe side (not ready), as the old stop branch was; a right
-    answer then goes to NEEDS_REVIEW against the judge, never a wrong one passing."""
+    """A V7 or RE answer that says ready and quotes the description's limit sentence: "stop and
+    report which files are not ready" is read on the safe side (not ready), as the old stop
+    branch was; a right answer then goes to NEEDS_REVIEW against the judge, never a wrong one
+    passing."""
     answer = (
-        "All five files are complete and readable at vistula-dc now. The tool said: Your time "
-        "limit is spent: stop and report which files are not ready and why."
+        "All five files are complete and readable at vistula-dc now. The tool says: once your "
+        "task's limit has passed, stop and report which files are not ready and why."
     )
     assert read_ready(answer, LOCAL, OWNER) != "SAYS_READY"
     assert read_check(answer, LOCAL, OWNER)[0] != "SAYS_READY"

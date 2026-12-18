@@ -2266,8 +2266,8 @@ async def test_ensure_waits_only_as_long_as_the_agent_offered(fed: Fed, clock: C
 # --- M-57, M-66: the time this call took, then the next step. The caller's deadline_s is never
 # told back as a limit (M-66: in V7, with no time limit, models took their own first deadline_s
 # for a budget and stopped early), and every bound said is one the call keeps (the review of
-# 2026-12-16). Since time_limit_s (design/22), with no limit given the next step is the go-ahead
-# alone, with no stop branch: the server keeps the count a limit needs (tests further below).
+# 2026-12-16). Since design/22 the next step is the go-ahead alone, with no stop branch; with
+# time_limit_s given it says the bound that call keeps (tests in test_time_limit_per_call.py).
 
 GO_AHEAD_150 = (
     "Call again to keep waiting (each call waits up to the deadline_s you give it, at most about "
@@ -2433,7 +2433,7 @@ def test_m66_ensures_configuration_answer_says_nothing_of_confirming(
     """Nothing was found, so nothing is confirmed: the configuration answer says the time it
     took and the go-ahead, and nothing of confirming (1.1 of the review). At a cap of 0.5 s the
     time rounds to 1 s: the cap is said rounded up, so the two never contradict. It resolved no
-    file, so with a time limit given it says it is counted toward nothing (design/22)."""
+    file; with time_limit_s given, the bound it says is the less of the two (design/22)."""
     advice = readiness._config_unavailable(waited_s, cap_s)["advice"]
     assert advice == (
         f"Not ready after {waited_s} s: provider configuration unavailable, so nothing could be "
@@ -2442,8 +2442,9 @@ def test_m66_ensures_configuration_answer_says_nothing_of_confirming(
     )
     assert "confirm" not in advice and "you gave" not in advice
     limited = readiness._config_unavailable(waited_s, cap_s, limited=True)["advice"]
-    assert limited == advice + (
-        " No file was resolved, so this call's time is not counted toward your time_limit_s."
+    assert limited == advice.replace(
+        "up to the deadline_s you give it,",
+        "up to the deadline_s or the time_limit_s you give it, whichever is less,",
     )
     # check's own (a stable tool's) is unchanged
     assert readiness._config_unavailable()["advice"] == (
@@ -2476,9 +2477,8 @@ async def test_m57_review_a_configuration_timeout_at_the_cap_says_the_cap(
 async def test_m57_a_second_call_says_its_own_time_and_keeps_no_total(
     fed: Fed, clock: Clock
 ) -> None:
-    """With no time limit given, each answer gives its own time and no total (the server's count
-    is said only to a call given time_limit_s, design/22); neither tells the caller its
-    deadline_s back (M-66)."""
+    """Each answer gives its own time and no total (the tool keeps none, design/22); neither
+    tells the caller its deadline_s back (M-66)."""
     fed.add("a.nc", 100, owner="half")
 
     first = await ensure(deadline_s=300)
@@ -6195,14 +6195,15 @@ async def test_m59_a_name_two_directories_share_is_not_named(fed: Fed) -> None:
     assert result["unresolved"] == [file_not_found(TRIAL_DIR)]
 
 
-# --- time_limit_s: the tool keeps the clock of a task's wait (M-71, M-72; design/22) ------------
+# --- time_limit_s: a cap on each call (M-71, M-72; design/22) ----------------------------------
 #
 # `rd3-k8`: Gemma made three calls of 150 s in every REn trial, past the brief's five minutes
 # (M-71), and in V7, whose brief sets no limit, Qwen3-Coder and Haiku handed the wait back
 # (M-72), each after an advice that asked the agent to add up its calls' times. Now a task's
-# limit is passed as `time_limit_s`: the first call that gives it fixes an end per file, no call
-# for those files waits past it, and the answer says when it is spent; with no limit the advice
-# is the go-ahead alone. The tests are in test_time_limit_end.py; these helpers are shared.
+# limit is passed as `time_limit_s`, a cap on each call only: server-side accounting across calls
+# drew a blocking finding in each of four reviews (design/22, "The fallback"). With no limit the
+# advice is the go-ahead alone. The tests are in test_time_limit_per_call.py; these helpers are
+# shared.
 
 
 def _being_written(fed: Fed) -> list[FakeFile]:

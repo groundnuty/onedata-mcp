@@ -504,6 +504,8 @@ design/10's rule for two readings with the same label and the same outcome decid
 
 **The external review (2026-12-17)** of the batch found 2 BLOCKING and 8 MAJOR, each reproduced and fixed (design/22, "External review"); for this tool: the limit caps the budget before resolving, "did not wait" only when spent before the call, the time left read again before placing and on every poll, a count never dropped under a running call, a count's memory bounded, no next call promised once spent, and `time_limit_s` published without a null default (the hashes above are after it). Its verification found a count could still change under a running call; calls on one count are now serialized (design/22, "The design of the counts"), with no surface change.
 
+**Since 2026-12-18, the fallback** (design/22, section 1): the counts were replaced by an absolute end per file, whose one review found blocking defects; by the stop point the coordinator set before it, `time_limit_s` is now a cap on each call only (`min(deadline_s, cap, time_limit_s)`), the tool keeps no total across calls, and the answer is the go-ahead with the bound a call keeps. M-71 is open again, stated, for `rd4-k8` to measure; M-72's go-ahead stands. Surfaces: `ensure_readiness` alone `22c1c058…`, K2 `64b4c747…`, RE_TOOLS `86d9861f…`.
+
 **The re-run, `rd4-k8`:** RE, REn, REo, REp, V6 and V7 at K=8 on all ten configs, five batches, run ids `rd4-k8-<batch>` (design/22, "Validation plan", with the commands and the watch items). It passes as "Verdict" says: every control trial passes, and no tool-attributable finding is open.
 
 ## External review (done, 2026-11-23; verified twice)
@@ -590,7 +592,7 @@ After the third run `rd3-k8` (2026-12-17):
    - in M-72 both families state the no-limit case in their own words and do the opposite (M-33's reading, design/14's precedent), and Qwen3-Coder has stopped early in V7 under every wording;
    - three wordings have moved these failures between REn and V7; the tool keeps no total across calls, by design, and cannot know a caller's limit.
 
-   **Decided 2026-12-17: (a), by a structural change** (the server keeps the clock, `time_limit_s`; design/22 and "After `rd3-k8`: the clock"); `rd4-k8` pending.
+   **Decided 2026-12-17: (a), by a structural change** (the server keeps the clock, `time_limit_s`; design/22 and "After `rd3-k8`: the clock"); `rd4-k8` pending. Since 2026-12-18 `time_limit_s` caps each call only (the fallback), so M-71's cross-call limit is open again.
 
    Against a sign-off: M-33's own reopen condition is met; M-49, the same hand-back in the same two families, was read as L3a and fixed; Gemma's 8 of 8 is a consistent behaviour of a probe, which the Aim weighs (design/10). For a change (a), none is proposed or tested here; any candidate would have to be tested on REn and V7 at K=8 on all seven configs, since each wording so far moved failures between them. My lean (the choice is the operator's): (b) for both, with the reasons above in this record; failing that, (a) only with a candidate first checked against both briefs.
 2. **The reader fix (M-73):** three narrow changes, checked against the whole store (four readings changed, no stored PASS or FAIL) but not externally reviewed. Confirm it, or have it reviewed.

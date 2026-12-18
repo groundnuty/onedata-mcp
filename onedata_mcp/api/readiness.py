@@ -118,49 +118,20 @@ def ensure_pointer(n: int) -> str:
     return ENSURE_POINTER.format(them="it" if n == 1 else "them")
 
 
-# The end of an ensure answer that speaks of waiting (design/22). The tool keeps the limit a task
-# needs, so the agent does no arithmetic: three wordings that asked it to add up its calls each
-# moved the failures between REn, where agents called past the brief's limit (M-57, M-71), and
-# V7, where agents with no limit stopped short (M-66, M-72). With no limit the advice is the
-# go-ahead alone, with no stop branch. With one, it says how much of it has passed since the first
-# call that gave it and what is left (the tool lets no call wait past it), or, once it is spent,
-# to stop and report. Every bound said is one a call keeps: a call waits up to deadline_s, at most
-# about the cap, then confirms within ENSURE_GRACE_S.
+# The end of an ensure answer that speaks of waiting (design/22): the go-ahead alone, with no
+# stop branch, as M-72's fix made it (in V7, whose brief sets no limit, agents stopped at a stop
+# branch). The bound it says is the one a call keeps: deadline_s, or time_limit_s when that is
+# less, at most about the cap, then the confirmation within ENSURE_GRACE_S. time_limit_s bounds
+# one call only: the tool keeps no total across calls (design/22, "The fallback").
 GO_AHEAD = (
     "Call again to keep waiting (each call waits up to the deadline_s you give it, at most about "
     "{cap} s{confirm})."
 )
+GO_AHEAD_LIMITED = (
+    "Call again to keep waiting (each call waits up to the deadline_s or the time_limit_s you "
+    "give it, whichever is less, at most about {cap} s{confirm})."
+)
 CONFIRM_AFTER = ", then takes up to {grace} s more to confirm"
-LIMIT_LEFT = (
-    "Your time limit: {total} s of your {limit} s have passed since your first call that gave "
-    "it, so {left} s are left. Call again to keep waiting; the next call waits at most {next} "
-    "s{confirm}."
-)
-LIMIT_SPENT = (
-    "Your time limit is spent: {total} s have passed since your first call that gave it, and "
-    "your time_limit_s is {limit} s. Stop and report {report}."
-)
-# A call made once its task's limit was spent (`_spent_pass`): it read, and did not wait.
-DID_NOT_WAIT = "This call did not wait: your time limit was already spent when it began."
-REPORT_NOT_READY = "which files are not ready and why"
-# A new end on files already held when the call began: an earlier limit may have been forgotten
-# (design/22, the time limit's contract, item 6).
-EARLIER_UNCOUNTED = (
-    "Your time limit counts from this call, though some of these files were already held when "
-    "it began: a limit is forgotten at a ready answer, 15 minutes after it ends, and when this "
-    "server restarts, so earlier calls of your task, if any, are not in waited_total_s."
-)
-# The configuration-unavailable answer resolved no file, so no limit applies to it.
-NOT_COUNTED = "No file was resolved, so this call's time is not counted toward your time_limit_s."
-# No room left to keep a limit for this call's files (MAX_LIMITED_FILES), or for some of them.
-FULL_NOT_COUNTED = (
-    "This call's time is not counted toward your time_limit_s: the server already keeps the "
-    "limits of as many files as it can."
-)
-PARTLY_COUNTED = (
-    "Some of these files are not counted toward your time_limit_s: the server already keeps the "
-    "limits of as many files as it can, so a later call for those files alone starts at zero."
-)
 
 # The fixed expression form is the tag that marks this tool's placement rules.
 HOLD_EXPRESSION = "providerId={provider_id} & anyStorage"
@@ -258,14 +229,13 @@ _hold_plain = False  # True once Onedata rejected the primary expression form
 
 
 def reset_state() -> None:
-    """Forget the cached provider id, the placement rules, the expression form and the files'
-    time limits (`_ends`): what a server restart forgets."""
+    """Forget the cached provider id, the placement rules and the expression form: what a server
+    restart forgets."""
     global _local_provider_id, _hold_plain
     _local_provider_id = None
     _hold_plain = False
     _rules.clear()
     _placing.clear()
-    _ends.clear()
 
 
 def max_wait_s() -> float:
@@ -284,114 +254,6 @@ def max_wait_s() -> float:
             return min(value, float(MAX_WAIT_CAP_S))
         logger.warning("%s is not a positive number; using %s s", MAX_WAIT_ENV, MAX_WAIT_DEFAULT_S)
     return float(MAX_WAIT_DEFAULT_S)
-
-
-# ---------------------------------------------------------------------------
-# The time limit of a task, across calls (M-71, M-72; design/22)
-# ---------------------------------------------------------------------------
-#
-# An absolute end per file (design/22, "The time limit's contract"). The first call that gives
-# `time_limit_s` for a file fixes its end, `start + time_limit_s`; a later one can only move it
-# earlier. A call is bounded by the earliest end among its files, re-read on every poll. The limit
-# is wall time since that first call, the agent's own time between calls included. This replaced
-# counts that added up in-call time across calls (intervals, locks, waiters, joins), in which
-# three verifications each found a blocking defect.
-
-END_MARGIN_S = 900.0  # an end is forgotten this long after its instant
-MAX_LIMITED_FILES = 100_000  # files with an end, at most
-SPENT_BELOW_S = 1.0  # less than this left of a time limit is a limit spent (deadline_s >= 1)
-
-
-@dataclass(frozen=True)
-class _End:
-    """A file's end: when the call that set it began, and the limit it gave."""
-
-    since: float
-    limit_s: int
-
-    @property
-    def at(self) -> float:
-        return self.since + self.limit_s
-
-
-_ends: dict[str, _End] = {}  # file id -> its end
-
-
-def _end_of(file_id: str, now: float) -> _End | None:
-    """The file's end, unless forgotten (END_MARGIN_S past its instant)."""
-    end = _ends.get(file_id)
-    if end is not None and end.at + END_MARGIN_S < now:
-        del _ends[file_id]
-        return None
-    return end
-
-
-def _earliest_end(file_ids: Iterable[str], now: float) -> _End | None:
-    """The earliest end among the files (item 2); None when none has one."""
-    ends = [end for file_id in file_ids if (end := _end_of(file_id, now)) is not None]
-    return min(ends, key=lambda end: end.at) if ends else None
-
-
-def _set_ends(file_ids: set[str], since: float, limit_s: int, now: float) -> tuple[int, bool]:
-    """Each file's end becomes the earlier of its end and `since + limit_s` (item 1). Returns how
-    many files had no room (MAX_LIMITED_FILES, forgotten ends making room first) and whether any
-    file got a new end."""
-    new = _End(since, limit_s)
-    no_room, created, swept = 0, False, False
-    for file_id in sorted(file_ids):
-        end = _end_of(file_id, now)
-        if end is None:
-            if len(_ends) >= MAX_LIMITED_FILES and not swept:  # once a call, not once a file
-                for stale in [f for f, e in _ends.items() if e.at + END_MARGIN_S < now]:
-                    del _ends[stale]
-                swept = True
-            if len(_ends) >= MAX_LIMITED_FILES:
-                no_room += 1
-                continue
-            _ends[file_id] = new
-            created = True
-        elif new.at < end.at:
-            _ends[file_id] = new
-    return no_room, created
-
-
-@dataclass
-class _Limit:
-    """What an answer says of the task's time limit (`time_limit_s`)."""
-
-    limit_s: int
-    total_s: float  # the time since the call that set the end began
-    spent: bool  # less than SPENT_BELOW_S left
-    waited: bool = True  # False: the limit was spent when this call began, so it did not wait
-    earlier_uncounted: bool = False  # this call's own new end bounds it, on files already held
-
-    @property
-    def left_shown(self) -> int:
-        return 0 if self.spent else max(1, math.floor(self.limit_s - self.total_s))
-
-    @property
-    def total_shown(self) -> int:
-        """The time as said: with time left, the limit less what is left; once spent, at least
-        the limit."""
-        if self.spent:
-            return max(math.ceil(self.total_s), self.limit_s)
-        return self.limit_s - self.left_shown
-
-    def as_field(self) -> dict[str, Any]:
-        out: dict[str, Any] = {
-            "time_limit_s": self.limit_s,
-            "waited_total_s": self.total_shown,
-            "left_s": self.left_shown,
-            "spent": self.spent,
-        }
-        if self.earlier_uncounted:
-            out["note"] = EARLIER_UNCOUNTED
-        return out
-
-
-def _limit_of(end: _End, now: float, **kw: Any) -> _Limit:
-    total = now - end.since
-    return _Limit(end.limit_s, total, end.limit_s - total < SPENT_BELOW_S, **kw)
 
 
 # ---------------------------------------------------------------------------
@@ -2284,7 +2146,7 @@ def _noun(n: int) -> str:
     return f"{n} file" if n == 1 else f"{n} files"
 
 
-def _unchecked_sentence(n: int, *, ensure: bool, spent: bool = False) -> str:
+def _unchecked_sentence(n: int, *, ensure: bool) -> str:
     """Files whose state could not be settled, why, and the next step (M-74: Gemma relayed a bare
     "1 file could not be checked." and stopped, where a second read would have settled it).
 
@@ -2292,17 +2154,13 @@ def _unchecked_sentence(n: int, *, ensure: bool, spent: bool = False) -> str:
     or a follow-up cut off by the time budget (or never started for it), or a distribution that
     gives no size from any source. Which one is not said: the answer keeps no read error. A later
     read may settle each, so the next step is to call again; if it persists, the file's state is
-    not known, which is what to report. ensure's next call reads every file again anyway; once
-    its time limit is spent (`spent`) no next call is said, only that the state is not known
-    (the external review of design/22)."""
+    not known, which is what to report. ensure's next call reads every file again anyway."""
     it, they = ("it", "it") if n == 1 else ("them", "they")
     known = "whether it is ready is not known" if n == 1 else "whether they are ready is not known"
     sentence = (
         f"{_noun(n)} could not be checked: the provider's answers about {it} failed, ran out of "
         f"time or did not say enough to judge {it}"
     )
-    if ensure and spent:
-        return f"{sentence}, so {known}."
     sentence += "."
     if ensure:
         return f"{sentence} The next call reads {it} again."
@@ -2336,18 +2194,15 @@ HOLD_CAUSES = (
     "not_confirmed",
     "gone",
     "out_of_time",
-    "limit_spent",
 )
 
 
-def _hold_sentence(cause: str, n: int, *, spent: bool = False) -> str:
-    """Why a hold is missing, and what the next call does about it, except once the time limit
-    is spent (`spent`): a call made then places nothing, so no next call is promised (the
-    external review of design/22)."""
+def _hold_sentence(cause: str, n: int) -> str:
+    """Why a hold is missing, and what the next call does about it."""
     files = _noun(n)
 
     def then(next_call: str) -> str:
-        return "." if spent else f"; {next_call}."
+        return f"; {next_call}."
 
     if cause == "refused":
         return (
@@ -2377,8 +2232,6 @@ def _hold_sentence(cause: str, n: int, *, spent: bool = False) -> str:
         return f"For {files}, the hold was removed before this answer" + then(
             "the next call holds the file again"
         )
-    if cause == "limit_spent":
-        return f"For {files}, no hold was found, and none is placed: your time limit is spent."
     return f"For {files}, no hold was placed: the time ran out first" + then(
         "the next call places it"
     )
@@ -2421,26 +2274,14 @@ def _time_took(waited_s: int) -> str:
     return f"This call took {waited_s} s."
 
 
-def _next_step(cap_s: float | None, report: str, limit: _Limit | None) -> list[str]:
-    """The end of an ensure answer that speaks of waiting (design/22). With no time limit: the
-    go-ahead alone (`GO_AHEAD`), no stop branch. With one: how much of it has passed since the
-    first call that gave it and what is left, and how long the next call waits at most
-    (`LIMIT_LEFT`); once it is spent, the time passed and to stop and report (`LIMIT_SPENT`)."""
+def _go_ahead(cap_s: float | None, *, limited: bool, confirm: bool = True) -> str:
+    """The end of an ensure answer that speaks of waiting (design/22): the go-ahead alone, no stop
+    branch, with the bound a call keeps: deadline_s, or with `time_limit_s` given (`limited`)
+    the less of the two, at most about the cap; then the confirmation, unless nothing was found
+    to confirm (`confirm`)."""
     cap = _cap_shown(cap_s if cap_s is not None else MAX_WAIT_DEFAULT_S)
-    confirm = CONFIRM_AFTER.format(grace=_seconds(ENSURE_GRACE_S))
-    if limit is None:
-        return [GO_AHEAD.format(cap=cap, confirm=confirm)]
-    if limit.spent:
-        return [LIMIT_SPENT.format(total=limit.total_shown, limit=limit.limit_s, report=report)]
-    return [
-        LIMIT_LEFT.format(
-            total=limit.total_shown,
-            limit=limit.limit_s,
-            left=limit.left_shown,
-            next=min(int(cap), limit.left_shown),
-            confirm=confirm,
-        )
-    ]
+    after = CONFIRM_AFTER.format(grace=_seconds(ENSURE_GRACE_S)) if confirm else ""
+    return (GO_AHEAD_LIMITED if limited else GO_AHEAD).format(cap=cap, confirm=after)
 
 
 def _missing_bytes(files: Sequence[FileInfo], local_id: str) -> int | None:
@@ -2499,7 +2340,7 @@ def _advice(
     ensure_offered: bool = False,
     cap_s: float | None = None,
     missing_bytes: int = 0,
-    limit: _Limit | None = None,
+    limited: bool = False,
 ) -> str:
     """Plain sentences: what the answer means. Every reason a file is not ready is named, in
     REASONS order, then what was not resolved or checked, then why holds are missing (ensure),
@@ -2508,9 +2349,7 @@ def _advice(
     (`ensure_offered`), for files whose reason ensure_readiness can act on.
 
     Where ensure's data could still come by waiting, it says what is still to come, how long
-    this call took, then the next step (`_next_step`): with no time limit (`limit` None) the
-    go-ahead alone; with one, what is left of it, or, once it is spent (whether or not waiting
-    could help), to stop and report (design/22).
+    this call took, then the go-ahead (`_go_ahead`), with no stop branch (design/22).
 
     Never advice on what the agent does with the data.
     """
@@ -2539,21 +2378,17 @@ def _advice(
     if unresolved:
         what = "item was" if unresolved == 1 else "items were"
         sentences.append(f"{unresolved} declared {what} not resolved (see unresolved).")
-    spent = limit is not None and limit.spent
     if unchecked:
-        sentences.append(_unchecked_sentence(unchecked, ensure=ensure, spent=spent))
+        sentences.append(_unchecked_sentence(unchecked, ensure=ensure))
     for cause in HOLD_CAUSES:
         if hold_causes.get(cause):
-            sentences.append(_hold_sentence(cause, hold_causes[cause], spent=spent))
+            sentences.append(_hold_sentence(cause, hold_causes[cause]))
     waitable = sum(counts.get(reason, 0) for reason in _CAN_WAIT_FOR)
-    if ensure and (waitable or spent):
-        if waitable:
-            sentences.extend(_still_to_come(counts, missing_bytes))
-        if limit is not None and not limit.waited:
-            sentences.append(DID_NOT_WAIT)
-        elif cap_s is not None:
+    if ensure and waitable:
+        sentences.extend(_still_to_come(counts, missing_bytes))
+        if cap_s is not None:
             sentences.append(_time_took(waited_s))
-        sentences.extend(_next_step(cap_s, REPORT_NOT_READY, limit))
+        sentences.append(_go_ahead(cap_s, limited=limited))
     elif ensure_offered and waitable:
         sentences.append(ensure_pointer(waitable))
     lead = f"Not ready after {waited_s} s:" if ensure else "Not ready:"
@@ -2633,9 +2468,7 @@ def _answer(
     cap_s: float | None = None,
     local_id: str | None = None,
     read_as: Sequence[str] = (),
-    limit: _Limit | None = None,
-    not_counted: bool = False,
-    uncounted: int = 0,
+    limited: bool = False,
 ) -> dict[str, Any]:
     """The answer of either tool. `resolved_files` counts the files the extent resolved to (not
     those unresolved), `ready_files` those of them confirmed ready. ensure's `ready` asks more
@@ -2690,16 +2523,10 @@ def _answer(
         ensure_offered=ensure_offered and hold is None,
         cap_s=cap_s,
         missing_bytes=_missing_counted(by_reason, unresolved, unchecked, local_id),
-        limit=limit,
+        limited=limited,
     )
-    if not_counted and not ready:  # a limit given, and no room to count this call (design/22)
-        answer["advice"] += " " + FULL_NOT_COUNTED
-    elif uncounted and not ready:  # a limit given, and no room for some of its files
-        answer["advice"] += " " + PARTLY_COUNTED
     if hold is not None:
         answer["waited_s"] = waited_s
-        if limit is not None:  # the task's time limit, as the server counts it (design/22)
-            answer["time_limit"] = limit.as_field()
         ids = hold.ids(files)
         # Each id is a QoS requirement that keeps its file here until it is removed: the
         # answer says which, so the holds can be released (design/18, decision 3).
@@ -2748,8 +2575,8 @@ def _config_unavailable(
 ) -> dict[str, Any]:
     """The answer when the provider's own id could not be read in time: nothing was checked.
     ensure's says how long the call took and the go-ahead, saying nothing of confirming: nothing
-    was found to confirm (M-57, M-66). It resolved no file, so it is counted toward no time
-    limit, and with one given (`limited`) it says so (design/22)."""
+    was found to confirm (M-57, M-66); with `time_limit_s` given (`limited`), the bound it says
+    is the less of the two (design/22)."""
     answer: dict[str, Any] = {"ready": False}
     if waited_s is not None:
         answer["data_ready"] = False
@@ -2760,15 +2587,12 @@ def _config_unavailable(
             "Call again."
         )
         return answer
-    cap = _cap_shown(cap_s if cap_s is not None else MAX_WAIT_DEFAULT_S)
     sentences = [
         f"Not ready after {waited_s} s: provider configuration unavailable, so nothing could "
         "be placed or checked.",
         _time_took(waited_s),
-        GO_AHEAD.format(cap=cap, confirm=""),
+        _go_ahead(cap_s, limited=limited, confirm=False),
     ]
-    if limited:
-        sentences.append(NOT_COUNTED)
     answer["advice"] = " ".join(sentences)
     answer["waited_s"] = waited_s
     answer["held"] = {
@@ -3167,40 +2991,6 @@ def _check_seconds(name: str, value: Any) -> None:
         raise ValueError(f"{name} must be an integer from 1 to {MAX_DEADLINE_S}")
 
 
-async def _spent_pass(run: _Run, files: list[FileInfo], grace: float) -> _Hold:
-    """A call made once its task's time limit is spent (design/22): no wait and no new hold.
-    It reads the files and their holds once, within the grace (as a call confirms what it
-    found), so that its answer says how things stand now: the holds this server placed, and,
-    for a file it holds no rule for, a hold exactly like its own already there (M-45, read and
-    listed apart, never placed). A file with neither is reported not held ("limit_spent").
-    Never raises."""
-    run.deadline = _monotonic() + grace
-    await _assess(run, files, raise_errors=False)
-    hold = _Hold(_hold_expression(run.local_id))
-
-    async def one(f: FileInfo) -> None:
-        rule = _rules.get(f.file_id)
-        if rule is not None:
-            hold.held[f.file_id] = rule
-            return
-        # a hold exactly like this tool's, which this process does not remember (a restart, a
-        # create whose answer was lost): read, never placed (M-45)
-        found = await _existing_hold(run, f, run.deadline)
-        if found is None:
-            hold.fail(f, "limit_spent")
-        elif found[1]:
-            hold.fail(f, "impossible", found[0], found=True)
-        else:
-            hold.found[f.file_id] = found[0]
-
-    results = await _bounded(PLACE_CONCURRENCY, files, one, run.deadline)
-    for f, result in zip(files, results, strict=True):
-        if result is _SKIPPED:
-            hold.fail(f, "limit_spent")
-    await _reconfirm_holds(run, files, hold)
-    return hold
-
-
 async def ensure_readiness(
     extent: Sequence[Mapping[str, Any]], deadline_s: int, time_limit_s: int | None = None
 ) -> dict[str, Any]:
@@ -3211,12 +3001,9 @@ async def ensure_readiness(
     final pass (re-confirm the files and the holds, classify the rest) within the grace (20 s
     at the default cap). The answer's `waited_s` is the call's time, measured at return.
 
-    `time_limit_s` (design/22, "The time limit's contract"): the task's limit on its whole wait,
-    counted from the first call that gives it for these files. Each file's end is fixed by that
-    call (`_set_ends`); a call waits at most until the earliest end among its files, besides
-    `deadline_s` and the cap, re-reading it on every poll; once it has passed, the call does not
-    wait and places no hold (`_spent_pass`), and its answer says so. The end bounds every call for
-    those files, with or without the limit.
+    `time_limit_s` (design/22, "The fallback"): a cap on this call, besides `deadline_s` and the
+    operator's cap. The tool keeps no total across calls: a task's limit on its whole wait is
+    the caller's to keep.
     """
     _check_seconds("deadline_s", deadline_s)
     if time_limit_s is not None:
@@ -3225,13 +3012,11 @@ async def ensure_readiness(
     start = _monotonic()
     cap = max_wait_s()  # read once: what one call waits at most, which the advice says (M-57)
     budget, grace = ensure_timing(deadline_s, cap)
-    if time_limit_s is not None:  # the provider's id and the listing too, within the limit
+    if time_limit_s is not None:  # one call's cap only (design/22, "The fallback")
         budget = min(budget, float(time_limit_s))
-    # No new work after work_end, only the final look. A call's files, and so their end, are known
-    # only once resolved, so resolving is bounded by the budget alone (the time limit's contract,
-    # item 5).
-    work_end = start + budget
+    work_end = start + budget  # no new work after this, only the final look
     hard_end = work_end + grace
+    limited = time_limit_s is not None
 
     def elapsed() -> int:
         return int(round(_monotonic() - start))
@@ -3239,98 +3024,39 @@ async def ensure_readiness(
     try:
         local_id = await _local_id_within(work_end)
     except TimeoutError:  # the budget ran out reading the provider's id
-        return _config_unavailable(elapsed(), cap, limited=time_limit_s is not None)
+        return _config_unavailable(elapsed(), cap, limited=limited)
     run = _Run(local_id, work_end)
     files, unresolved = await _resolve(run, items)
     _note_resolved(files)  # kept even if the call fails later
-    ids = {f.file_id for f in files}
-    held_before = any(f.file_id in _rules for f in files)
-    no_room, created = 0, False
-    if time_limit_s is not None and ids:  # item 1: each file's end, the earlier one kept
-        no_room, created = _set_ends(ids, start, time_limit_s, _monotonic())
-    end = _earliest_end(ids, _monotonic())  # item 2: the earliest end among its files
-    answer: dict[str, Any] | None = None
-    try:
-        limit: _Limit | None = None
-        if end is not None:
-            now = _monotonic()
-            already = end.at - start < SPENT_BELOW_S  # spent before this call began
-            if already or end.at - now < SPENT_BELOW_S:  # item 4: no wait and no hold, one look
-                hold = await _spent_pass(run, files, grace)
-                _note_resolved(files)
-                limit = _limit_of(end, _monotonic(), waited=not already)
-                answer = _answer(
-                    files,
-                    unresolved,
-                    hold=hold,
-                    waited_s=elapsed(),
-                    cap_s=cap,
-                    local_id=run.local_id,
-                    read_as=run.read_as,
-                    limit=limit,
-                    uncounted=no_room,
-                )
-                return answer
-            work_end = min(work_end, end.at)  # item 3: no call waits past its end
-            hard_end = work_end + grace
-            run.deadline = work_end
-        hold = await _place(run, files)
+    hold = await _place(run, files)
 
-        # Wait: poll every file not yet confirmed ready, until the budget is used up, re-reading
-        # the files' end before and after every poll: a concurrent call that began earlier may
-        # have set an earlier one (item 3). The end is never moved later.
-        def tighten() -> None:
-            nonlocal end, work_end, hard_end
-            later = _earliest_end(ids, _monotonic())
-            if later is not None and later.at < work_end:
-                end, work_end = later, later.at
-                hard_end = work_end + grace
-                run.deadline = min(run.deadline, work_end)
+    # Wait: poll every file not yet confirmed ready, until the budget is used up.
+    pending = list(files)
+    while pending:
+        await _poll_round(run, pending)
+        pending = [f for f in pending if f.state != "ready"]
+        now = _monotonic()
+        if not pending or now >= work_end:
+            break
+        await _sleep(min(POLL_INTERVAL_S, work_end - now))
 
-        pending = list(files)
-        while pending:
-            tighten()
-            if _monotonic() >= work_end:
-                break
-            await _poll_round(run, pending)
-            pending = [f for f in pending if f.state != "ready"]
-            tighten()
-            now = _monotonic()
-            if not pending or now >= work_end:
-                break
-            await _sleep(min(POLL_INTERVAL_S, work_end - now))
-
-        # A file confirmed ready during the wait is not ready for good: read every one of them
-        # again in one final pass, and judge what failed it (and what was never confirmed) anew.
-        # Every rule counted as held is read again too. This pass never raises: a read that
-        # fails leaves its file unchecked, or its hold not confirmed.
-        run.deadline = work_end + grace / 2
-        await _reconfirm(run, [f for f in files if f.state == "ready"])
-        await _reconfirm_holds(run, files, hold)
-        run.deadline = hard_end - grace / 20
-        await _assess(run, [f for f in files if f.state is None], raise_errors=False)
-        _note_resolved(files)
-        if end is not None:
-            # The note only when the end that bounds this call is the one it set itself: a call
-            # bounded by an older end (a widened extent's new files) counts from that one.
-            own = created and end.since == start
-            limit = _limit_of(
-                end, _monotonic(), earlier_uncounted=own and (held_before or bool(hold.found))
-            )
-        answer = _answer(
-            files,
-            unresolved,
-            hold=hold,
-            waited_s=elapsed(),
-            cap_s=cap,
-            local_id=run.local_id,
-            read_as=run.read_as,
-            limit=limit,
-            not_counted=time_limit_s is not None and bool(ids) and no_room == len(ids),
-            uncounted=no_room,
-        )
-        return answer
-    finally:
-        if answer is not None and answer.get("ready") is True:
-            for file_id in ids:  # item 6: a ready answer forgets its files' ends
-                _ends.pop(file_id, None)
+    # A file confirmed ready during the wait is not ready for good: read every one of them
+    # again in one final pass, and judge what failed it (and what was never confirmed) anew.
+    # Every rule counted as held is read again too. This pass never raises: a read that
+    # fails leaves its file unchecked, or its hold not confirmed.
+    run.deadline = work_end + grace / 2
+    await _reconfirm(run, [f for f in files if f.state == "ready"])
+    await _reconfirm_holds(run, files, hold)
+    run.deadline = hard_end - grace / 20
+    await _assess(run, [f for f in files if f.state is None], raise_errors=False)
+    _note_resolved(files)
+    return _answer(
+        files,
+        unresolved,
+        hold=hold,
+        waited_s=elapsed(),
+        cap_s=cap,
+        local_id=run.local_id,
+        read_as=run.read_as,
+        limited=limited,
+    )

@@ -81,10 +81,11 @@ async def test_descriptions_say_what_the_answer_means_and_advise_nothing_on_the_
         assert "(with both, every file that either selects)" in text
         assert "by its name such as 'my-dataset' or its id" in text
     # what to do when not ready: call again until ready; a limit the task sets is passed as
-    # time_limit_s, and the tool counts and stops at it (design/22)
+    # time_limit_s, which bounds each call; the tool keeps no total (design/22, the fallback)
     assert "call again to keep waiting, until it is ready." in ensure
     assert "If your task sets a time limit on the wait, pass it as time_limit_s" in ensure
-    assert "then stop and report which files are not ready and why." in ensure
+    assert "the tool keeps no total across calls" in ensure
+    assert "stop and report which files are not ready and why." in ensure
     assert "about 2.5 minutes" in ensure
     # holds are said to be QoS requirements that stay until removed, by the ids the answer lists
     assert "held by a QoS requirement" in ensure and "removed by its id" in ensure
@@ -124,8 +125,8 @@ async def test_m66_ensure_says_deadline_s_bounds_one_call_and_leads_with_the_no_
 ) -> None:
     """M-66: deadline_s is required and bounds one call, not a total. design/22: then the
     go-ahead (call again until it is ready), with no stop cue before it, and a task's time limit
-    passed as time_limit_s, which the tool counts and stops at, so the agent sizes nothing and
-    adds nothing up. Never "the time you have left", "Until then" or a bare "only if"."""
+    passed as time_limit_s, which bounds each call; the tool keeps no total across calls (the
+    fallback), and says so. Never "the time you have left", "Until then" or a bare "only if"."""
     tools = await _tools(readiness_mcp)
     ensure = tools["ensure_readiness"].description
 
@@ -140,9 +141,8 @@ async def test_m66_ensure_says_deadline_s_bounds_one_call_and_leads_with_the_no_
     go = ensure.index("call again to keep waiting, until it is ready.")
     limit = ensure.index(
         "If your task sets a time limit on the wait, pass it as time_limit_s, the same on every "
-        "call: the limit is counted from your first call that gives it for these files, the "
-        "time between calls included; the tool lets no call wait past it, and says when it is "
-        "spent; then stop and report which files are not ready and why."
+        "call: no call waits longer than it, but the tool keeps no total across calls, so once "
+        "your task's limit has passed, stop and report which files are not ready and why."
     )
     assert go < limit
     assert "stop" not in ensure[:limit] and ensure.endswith("not ready and why.")
@@ -150,7 +150,7 @@ async def test_m66_ensure_says_deadline_s_bounds_one_call_and_leads_with_the_no_
     properties = tools["ensure_readiness"].inputSchema["properties"]
     deadline = properties["deadline_s"]["description"]
     assert deadline.startswith("Required.") and "not a total over several calls" in deadline
-    assert deadline.endswith("for a total, give time_limit_s")
+    assert deadline.endswith("not a total over several calls")  # as before design/22
 
 
 @pytest.mark.asyncio
@@ -173,9 +173,11 @@ async def test_time_limit_s_is_an_optional_integer_given_only_for_a_stated_limit
     assert (field["minimum"], field["maximum"]) == (1, 86_400)
     assert field["description"].startswith("Only if your task sets a time limit on the whole wait")
     assert "(five minutes is 300)" in field["description"]
-    # the absolute end (design/22): wall time from the first call that gives it
-    assert "counted from your first call that gives it" in field["description"]
-    assert "the time between calls included" in field["description"]
+    # a per-call cap only (design/22, the fallback): it bounds each call, and no total is kept
+    assert (
+        "No call waits longer than it; the tool keeps no total across calls."
+        in (field["description"])
+    )
     assert "Leave it out when the task sets no limit" in field["description"]
     assert "time_limit_s" not in tools["check_readiness"].inputSchema["properties"]
 

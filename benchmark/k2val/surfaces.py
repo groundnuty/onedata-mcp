@@ -97,11 +97,12 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # (design/22) 976b9172... (386f05c5... before its external review dropped the null
     # default); since batch 3 (design/22: M-77's `file`, M-81's description; 5f73cfaf... before
     # its external review reworded the filter's description and add_file_qos_requirement's
-    # `expression` text) 6ae1f7ed...; since the time limit became an absolute end (design/22,
-    # time_limit_s's text: "counted from your first call that gives it") as below
+    # `expression` text) 6ae1f7ed...; with the time limit as an absolute end (design/22)
+    # 19871c64..., used by no run; since time_limit_s became a cap on each call only (design/22,
+    # "The fallback") as below
     frozenset(K2_TOOLS): (
         "K2",
-        "19871c64cdfb586b5db4ad02c6f2c714eec9e07b319af01a74cc81b014713051",
+        "64b4c74750dd63713726e96fde633247aee1074218f788b021a82bc02e6fe8e7",
     ),
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
@@ -123,11 +124,12 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     ),
     # M-57, M-58, M-66 (design/18; at rd-k8 4337b0cc..., at rd2-k8 6a611ad2..., the first form
     # of M-66's fix f0b606cd..., at rd3-k8 6b0a76ea...); since time_limit_s (design/22)
-    # f18dd7de... (f61d323e... before its external review dropped the null default); since the
-    # time limit became an absolute end (design/22) as below
+    # f18dd7de... (f61d323e... before its external review dropped the null default); with the
+    # time limit as an absolute end (design/22) f64ba8ff..., used by no run; since time_limit_s
+    # became a cap on each call only (design/22, "The fallback") as below
     frozenset(RE_TOOLS): (
         "RE_TOOLS",
-        "f64ba8ff520a6ac4dced9391b327e2bf98d36d2647620e970a717104d25d3d7c",
+        "86d9861fedf9534065dfb053f4e841954498c824ad85fcf7ffb3cd3a1c43555b",
     ),
     # PPAM's offered sets as this code serves them (design/21; above)
     **_ppam_table(_PPAM_HERE),
