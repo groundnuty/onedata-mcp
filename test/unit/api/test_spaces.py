@@ -418,3 +418,20 @@ async def test_list_user_spaces_refuses_an_entry_without_a_space_id(
 
     with pytest.raises(ValueError, match="an entry without a spaceId"):
         await spaces.list_user_spaces()
+
+
+@pytest.mark.asyncio
+async def test_the_exact_resolver_does_not_say_it_tried_a_paths_first_part(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    """The review: `resolve_space_id_or_name` (exact names only) said "nor a space named
+    'omcp-x', its first part" of a path whose first part is a space. It reads no path's first
+    part, so it does not say it tried one."""
+    _set_env(monkeypatch)
+    _mock_provider_listing(httpx_mock, {"sp-x": "omcp-x"})
+
+    with pytest.raises(ValueError) as caught:
+        await spaces.resolve_space_id_or_name("/omcp-x/logs")
+
+    assert "its first part" not in str(caught.value)
+    assert str(caught.value).startswith("Space '/omcp-x/logs' not found.")

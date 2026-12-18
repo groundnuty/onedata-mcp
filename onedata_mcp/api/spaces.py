@@ -84,14 +84,16 @@ SPACE_IS_FIRST_PART = (
 )
 
 
-def _not_found(value: str, entries: list[dict[str, Any]]) -> ValueError:
-    """The refusal of a value that names none of the user's spaces: which part of a path was
-    tried, where a space is in a path (M-76), and the names of the user's spaces."""
+def _not_found(
+    value: str, entries: list[dict[str, Any]], *, first_part: str | None = None
+) -> ValueError:
+    """The refusal of a value that names none of the user's spaces: the first part of a path,
+    when one was tried (`first_part`), where a space is in a path (M-76), and the names of the
+    user's spaces."""
     names = sorted(e["name"] for e in entries if isinstance(e.get("name"), str) and e["name"])
-    parts = [part for part in value.split("/") if part]
     lead = f"Space {value!r} not found"
-    if "/" in value and parts:
-        lead += f", nor a space named {parts[0]!r}, its first part"
+    if first_part is not None:
+        lead += f", nor a space named {first_part!r}, its first part"
     return ValueError(f"{lead}. {SPACE_IS_FIRST_PART} Available names: {names}")
 
 
@@ -115,10 +117,18 @@ async def resolve_space_argument(value: str) -> tuple[str, str | None]:
     if matches:
         return _one_space(value, matches), None
     parts = [part for part in value.split("/") if part]
-    if "/" in value and parts and (matches := _spaces_named(parts[0], entries)):
+    if "/" not in value or not parts:
+        raise _not_found(value, entries)
+    if any(part in (".", "..") for part in parts):
+        # '/a/../b' leaves a: read as a, the call would act on a space the path does not end in
+        raise ValueError(
+            f"Space {value!r} not found: a path given as space_id may have no '.' or '..' "
+            f"parts. {SPACE_IS_FIRST_PART}"
+        )
+    if matches := _spaces_named(parts[0], entries):
         read_as = f"space_id {value!r} was read as the space {parts[0]!r}, its path's first part."
         return _one_space(parts[0], matches), read_as
-    raise _not_found(value, entries)
+    raise _not_found(value, entries, first_part=parts[0])
 
 
 def with_space_read_as(result: Any, read_as: str | None) -> Any:

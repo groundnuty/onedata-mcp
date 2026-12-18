@@ -129,3 +129,24 @@ async def test_a_path_whose_first_part_is_no_space_says_which_part_was_tried(
     assert "nor a space named 'logs-x', its first part" in text
     assert SPACE_IS_FIRST_PART in text
     assert len(httpx_mock.get_requests()) == 1  # no space's transfers were listed
+
+
+# --- after the external review of batches 2 and 3 ------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "given", ["/omcp-other/../omcp-nanbeige/f.dat", "/omcp-nanbeige/./logs", "omcp-nanbeige/.."]
+)
+async def test_a_path_with_dot_parts_is_refused_not_read_as_its_first_part(
+    mcp: FastMCP, httpx_mock: HTTPXMock, given: str
+) -> None:
+    """'/omcp-a/../omcp-b/f' leaves omcp-a: read as omcp-a it would act on a space the path
+    does not end in. A path with '.' or '..' parts is refused, and nothing is listed."""
+    httpx_mock.add_response(method="GET", url=f"{BASE}/spaces", json=LISTING)
+
+    ok, text = await _call(mcp, "list_space_providers", given)
+
+    assert not ok
+    assert "'.' or '..'" in text
+    assert len(httpx_mock.get_requests()) == 1  # no space's providers were read
