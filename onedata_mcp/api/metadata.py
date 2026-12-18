@@ -55,6 +55,16 @@ def _depth_of(file_path: str, root_path: str) -> int:
     return len(rel.split("/"))
 
 
+# What the answer says when the path was read as absolute (M-89). It names no path: a model that
+# echoes it in an answer must not have the searched directory read as one of its files (PPAM's A6
+# reader takes a path with no trailing slash as an answer path, in both layers; design/24). The
+# model has the path it gave, and the matches are absolute paths.
+READ_AS = (
+    "The path starts with the space's name and names nothing under the space, so it was read "
+    "as an absolute path."
+)
+
+
 def _parts(value: str) -> list[str]:
     """The non-empty '/'-separated parts of a value: '//' and a leading or trailing '/' add none."""
     return [part for part in value.split("/") if part]
@@ -194,10 +204,7 @@ async def query_by_metadata(
             if absolute is None:
                 raise
             root_path = absolute
-            read_as = (
-                f"path {path!r} starts with the space's name, so it was read as an absolute "
-                f"path: {absolute!r}."
-            )
+            read_as = READ_AS
             page = await list_files_recursively(
                 root_path,
                 attributes=["fileId", "path"],

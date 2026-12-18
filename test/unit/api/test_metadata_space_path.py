@@ -118,10 +118,17 @@ def _paths(result: dict[str, Any]) -> set[str]:
     return {m["path"] for m in result["matches"]}
 
 
-def _read_as(given: str, absolute: str) -> str:
-    return (
-        f"path {given!r} starts with the space's name, so it was read as an absolute path: "
-        f"{absolute!r}."
+def _read_as(*_given: str) -> str:
+    """The answer's `read_as`: one sentence for every path, naming none (an echo of it in an answer
+    must not be read as an answer path; test_ppam_port)."""
+    return metadata.READ_AS
+
+
+def test_read_as_names_no_path() -> None:
+    assert "/" not in metadata.READ_AS
+    assert metadata.READ_AS == (
+        "The path starts with the space's name and names nothing under the space, so it was "
+        "read as an absolute path."
     )
 
 

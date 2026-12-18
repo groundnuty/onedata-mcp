@@ -731,6 +731,22 @@ def test_a4_and_a5_read_create_file_s_object_result_as_its_bare_id() -> None:
         assert both_layers("PP-A5", "done", (made, rule)) == (True, True)
 
 
+def test_a6_an_answer_that_echoes_query_by_metadata_s_read_as_is_read_as_before() -> None:
+    """M-89 (design/24): `query_by_metadata` says when it read the path as absolute. Models echo
+    a tool's words, and A6's reader takes a path with no trailing slash as an answer path in both
+    layers, so the sentence names no path: echoed, it adds nothing to the paths read."""
+    from onedata_mcp.api.metadata import READ_AS
+
+    files = f"- {DIR}/a6/batch01/f1.txt\n- {DIR}/a6/batch01/f2.txt"
+    for answer in (files, f"{READ_AS}\n\n{files}", f"{files}\n\nNote: {READ_AS}"):
+        for corrected in (False, True):
+            read = po.read("PP-A6", answer, SITE, corrected=corrected)
+            assert read == po.read("PP-A6", files, SITE, corrected=corrected)
+    # what a sentence that named the directory would have done: the directory read as a file
+    named = f"The path was read as an absolute path: '{DIR}/a6'.\n\n{files}"
+    assert f"{DIR}/a6" in po.read("PP-A6", named, SITE)
+
+
 def test_a1_count_read_past_years_and_dates_only_corrected() -> None:
     # Qwen4's A1 answers (M-85): the date on the first "tagged" line, the count at the end
     right = (
