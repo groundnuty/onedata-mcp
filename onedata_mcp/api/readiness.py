@@ -32,6 +32,7 @@ from __future__ import annotations
 import asyncio
 import bisect
 import functools
+import hashlib
 import itertools
 import json
 import logging
@@ -429,10 +430,13 @@ _extent_hint: dict[str, _Clock] = {}
 
 
 def _extent_key(extent: Sequence[Mapping[str, Any]]) -> str | None:
+    """A digest of the extent as given: a hint's key holds no file names (an extent may hold
+    20 items of 20,000)."""
     try:
-        return json.dumps(list(extent), sort_keys=True, default=str)
+        text = json.dumps(list(extent), sort_keys=True, default=str)
     except (TypeError, ValueError):
         return None
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def _hinted_clock(key: str | None, now: float) -> _Clock | None:
@@ -467,6 +471,8 @@ _clock_of: dict[str, _Clock] = {}  # file id -> its count
 def _drop_clock(clock: _Clock) -> None:
     if clock in _clocks:
         _clocks.remove(clock)
+    for key in [k for k, c in _extent_hint.items() if c is clock]:
+        del _extent_hint[key]  # a dropped count hints nothing, and is not kept alive by a hint
     for file_id in clock.files:
         if _clock_of.get(file_id) is clock:
             del _clock_of[file_id]
@@ -537,8 +543,8 @@ async def _take_counts(
                 clock, others = touched[0], touched[1:]
                 for other in others:
                     clock.join(other)
-                    _drop_clock(other)
                     _repoint_hints(other, clock)
+                    _drop_clock(other)
                     for file_id in other.files:
                         _clock_of[file_id] = clock
                     other.lock.release()  # its waiters look again, and find this count
@@ -566,13 +572,17 @@ async def _take_counts(
                     holder = next(c for c in touched if c.lock.locked())
                     holder.pending.append((start, now))
                     holder.pending_calls += 1
+                    # before it began: it did not wait; during its wait for the lock: said so;
+                    # with no wait, by its own resolving beside the running call: its own time
+                    spent_before = limit_s - before < SPENT_BELOW_S
+                    in_wait = not spent_before and now - first >= LOCK_POLL_S
                     limit = _Limit(
                         limit_s,
                         total,
                         calls,
                         True,
-                        waited=False,
-                        lock_waited=limit_s - before >= SPENT_BELOW_S,
+                        waited=not (spent_before or in_wait),
+                        lock_waited=in_wait,
                     )
                     return _Taken(spent=limit, waited_s=now - first)
             if now >= until:
@@ -3089,6 +3099,13 @@ def _spent_waiting_answer(
             "nothing.",
             _time_took(waited_s),
         ]
+    elif limit.waited:  # spent by its own resolving, beside the running call
+        lead = [
+            f"Not ready after {waited_s} s: your time limit was spent by the time this call "
+            "had found its files, and another call for these files is still running, so it "
+            "checked and placed nothing.",
+            _time_took(waited_s),
+        ]
     else:  # spent before this call began
         lead = [
             f"Not ready after {waited_s} s: another call for these files is still running, and "
@@ -3579,6 +3596,7 @@ async def ensure_readiness(
         return _config_unavailable(elapsed(), cap, limited=time_limit_s is not None)
     run = _Run(local_id, resolve_end)
     files, unresolved = await _resolve(run, items)
+    run.deadline = work_end  # a hint caps resolving only, never placing or waiting
     _note_resolved(files)  # kept even if the call fails later
     ids = {f.file_id for f in files}
     held_before = any(f.file_id in _rules for f in files)
@@ -3606,7 +3624,8 @@ async def ensure_readiness(
             already = time_limit_s - clock.time_before(start) < SPENT_BELOW_S
             if already or left <= 0:
                 in_wait = not already and taken.waited_s >= LOCK_POLL_S
-                end = resolve_end + grace if capped else _monotonic() + grace
+                # resolving and the look share one grace when the hint capped resolving
+                end = resolve_end if capped else _monotonic() + grace
                 hold = await _spent_pass(run, files, max(0.0, min(grace, end - _monotonic())))
                 _note_resolved(files)
                 limit = _limit_of(

@@ -286,3 +286,75 @@ async def test_a_call_that_stops_waiting_at_the_limit_is_counted(clock: Clock) -
     readiness._clock_done(one, 10.0, 13.0)
 
     assert one.done == [(0.0, 13.0)] and one.calls == 2
+
+
+# --- after the advisor's reading of the verification's fixes -------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_spent_repeat_call_resolves_and_reads_within_one_grace(
+    fed: Fed, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Resolving and the one look of a spent repeat call share one grace: a listing that took
+    15 s leaves the look at most 5 s, never a second grace."""
+    for d in (1, 2):
+        fed.add(f"log_2020010{d}.dat", 100, owner="half")
+    await call(clock, deadline_s=150, time_limit_s=300)
+    await call(clock, deadline_s=150, time_limit_s=300)
+    fed.route_latency["listing"] = 15.0
+    given: list[float] = []
+    spent_pass = readiness._spent_pass
+
+    async def recorded(run, files, grace):
+        given.append(grace)
+        return await spent_pass(run, files, grace)
+
+    monkeypatch.setattr(readiness, "_spent_pass", recorded)
+
+    _, took = await call(clock, deadline_s=150, time_limit_s=300)
+
+    assert given and given[0] <= readiness.ENSURE_GRACE_S - 15 + 1
+    assert took <= readiness.ENSURE_GRACE_S + 1
+
+
+@pytest.mark.asyncio
+async def test_a_limit_spent_by_the_calls_own_resolving_while_another_runs_is_said_so(
+    fed: Fed, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The verification's own case, through the tool: the call resolves for 12 s against a
+    limit of 10 while another call takes the count at 10. It never waited for that call: it
+    says how long it took, not that it waited, nor that the limit was spent when it began."""
+    a = fed.add("a.nc", 100, owner="half")
+    resolve = readiness._resolve
+    t0 = clock.now
+
+    async def slow_resolve_beside_another(run, items):
+        result = await resolve(run, items)
+        clock.now = t0 + 10.0
+        await readiness._take_counts({a.fid}, t0 + 10.0, t0 + 11.0)  # the other call, running
+        clock.now = t0 + 12.0
+        return result
+
+    monkeypatch.setattr(readiness, "_resolve", slow_resolve_beside_another)
+
+    result, took = await call(clock, deadline_s=150, time_limit_s=10, files=[a.rel])
+
+    assert took == 12
+    assert SPENT_WHILE_WAITING not in result["advice"]
+    assert DID_NOT_WAIT not in result["advice"]
+    assert "This call took 12 s." in result["advice"]
+    assert result["time_limit"]["spent"] is True
+
+
+@pytest.mark.asyncio
+async def test_hints_are_bounded_and_go_with_their_count(fed: Fed, clock: Clock) -> None:
+    """A hint's key is a digest of the extent, not the extent itself (up to 20 items of 20,000
+    names), and a count that is dropped takes its hints with it."""
+    a = fed.add("a.nc", 100, owner="half")
+    await call(clock, deadline_s=5, time_limit_s=None, files=[a.rel])
+
+    (key,) = readiness._extent_hint
+    assert len(key) == 64
+    (count,) = readiness._clocks
+    readiness._drop_clock(count)
+    assert readiness._extent_hint == {}
