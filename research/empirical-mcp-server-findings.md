@@ -5724,9 +5724,11 @@ with a newline."), which moves PPAM's D3, A4 and A5 sets, FILE_TOOLS
 and the default list. The harness reads the id from `fileId` as it
 read the bare id (paired tests). Limits: content that is not UTF-8
 cannot be written back byte for byte; A4's set cannot redo a short
-copy; and whether Qwen's drops are the model's or its serving stack's
-(how the tool-call parser trims a value's newlines) is not established,
-the records holding parsed arguments only. The port's diagnosis ("likely
+copy; and whether Qwen's drops (16 of 16 each) are the model's or its
+serving stack's (a tool-call parser that trimmed a value's final
+newline would give the same) is a hypothesis not checked, the records
+holding parsed arguments only; Nanbeige's 4 of 16 and GLM-4.7's 7 of 8
+are not a parser's alone. The port's diagnosis ("likely
 Onedata-side") is kept, as ported.
 
 ---
@@ -5833,14 +5835,17 @@ The sentence above is inexact. Onezone 25.0's `ProviderDetails` carries
 `/user/effective_providers/{pid}`, `/spaces/{id}/providers/{pid}`); no
 region, country or "EU" field exists, and Oneprovider's space listing
 gives each provider's id and name only. What is untagged here are the
-storages' QoS parameters, which a user cannot list. The validation
+storages' QoS parameters, for which no user endpoint was found in the
+swaggers read. The validation
 federation's tool writes 0.0 and 0.0 for every provider, with no layout
 key for them (read from its source; not read live), so both providers
 sit at 0° N 0° E. A tool could state the coordinates as a result change,
 with no new parameter: `list_space_providers` (in D1, D4 and P1, not in
 A5 or P3) or `list_user_spaces` (the only listing in A5 and P3), at one
 Onezone read per provider. Not recommended now: here it would tell a
-model that neither provider is in the EU, a fact of the deployment;
+model that neither provider is in the EU, a fact of the deployment
+(and move P1, which offers `list_space_providers` and asks which EU
+providers hold a file);
 coordinates are not EU membership; and each listing would gain the
 per-provider reads M-78 removed. The decision stands. If the location is
 wanted, the federation's providers get real coordinates first (the
@@ -5893,9 +5898,10 @@ failures in phase A.
 the space, as before. When that names nothing (a structured not-found
 of its lookup, on the first page) and its first part is the space
 itself, it is read as the space's own absolute path, and the answer
-says so: `read_as`, "path '/omcp-bielik/logs-x/a6/' starts with the
-space's name, so it was read as an absolute path:
-'/omcp-bielik/logs-x/a6/'." A directory named like the space keeps the
+says so: `read_as`, "The path starts with the space's name and names
+nothing under the space, so it was read as an absolute path." (no path
+in it: PPAM's A6 reader would take an echoed directory path as an
+answer path). A directory named like the space keeps the
 literal reading; another space's name, a longer first part and every
 other lookup failure are not read again; with neither reading found,
 the error names the path as given. On the way, the join under the

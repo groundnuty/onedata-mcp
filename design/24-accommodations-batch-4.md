@@ -20,9 +20,9 @@ No input schema, name or annotation changes, so no tool is demoted; each change 
 
 **The change (`onedata_mcp/api/metadata.py`).** The literal reading comes first, as before: the path under the space. Only when its lookup answers a structured not-found (`FileNotFoundError`, a 4xx `enoent` or `notFound`), on the first page, and the path's first part is the space itself, is the path read as absolute: the space's own path, `/` + the path as given (a trailing slash kept). The answer then carries `read_as`:
 
-    path '/omcp-bielik/logs-x/a6/' starts with the space's name, so it was read as an absolute path: '/omcp-bielik/logs-x/a6/'.
+    The path starts with the space's name and names nothing under the space, so it was read as an absolute path.
 
-and the matches are absolute paths under it, as always. The rules, each tested:
+and the matches are absolute paths under it, as always. The sentence names no path, by design: models echo a tool's words, and PPAM's A6 reader takes a path with no trailing slash as one of the answer's paths in both layers, so a sentence that quoted the directory (as the first form did, `path '/omcp-bielik/logs-x/a6' … read as an absolute path: '/omcp-bielik/logs-x/a6'.`) would have failed an A6 answer that echoed it, whatever its list. Found by reading the text back through the reader before the runs (a paired test, "Readers and oracles"). The model has the path it gave, and the matches show where the search ran. The rules, each tested:
 
 - **The literal reading wins whenever it names something.** A space with a top-level directory named like itself keeps the path under the space, with no `read_as` and no second lookup: batch 2's rule for M-59, after its external review ("a form that names a file keeps its own reading").
 - **Only the space's own name.** The first part is compared whole with `space` (stripped of slashes, as the join strips it): `/omcp-bielik2/…` and another space's `/omcp-other/…` are read under the space only, as before, and their not-found names that path.
@@ -39,15 +39,15 @@ and the matches are absolute paths under it, as always. The rules, each tested:
 
 ### Other tools that take a path relative to a space
 
-Checked by reading every place `onedata_mcp/` joins a path to something, not by signature:
+Checked by a sweep of every `/` join in `onedata_mcp/` (f-strings, `"/".join`, `+ "/"`), not by signature; the joins not in the table build URLs from encoded ids, rewrite a listing's output paths to absolute, or build hint text:
 
 | Tool, input | Relative to | The same join? | Done |
 |---|---|---|---|
 | `query_by_metadata`, `path` | the space | yes (M-89), and the missing `/` | fixed here |
-| `check_readiness`, `ensure_readiness`, an extent's `files` | the dataset (a space, or a directory in one) | no: a path starting with the space's name without its slash, which names no file inside the dataset, is read as absolute, and said (`read_as`, M-59, batch 2, `readiness._other_form`); with its slash it is absolute already | none needed |
+| `check_readiness`, `ensure_readiness`, an extent's `files` | the dataset (a space, or a directory in one) | the join itself, yes (`readiness._absolute` puts a path without its slash under the dataset); but a path that then names no file of the dataset is read as absolute, and said (`read_as`, M-59, batch 2, `readiness._other_form`), from a whole listing (in a partial one its own form may be among the files not listed); with its slash it is absolute already; the dataset's own `.`, `..` and empty parts are refused | none needed |
 | `list_space_providers`, `list_space_transfers` (`space_id`), the space of a path given to `schedule_file_replication` | none: a space | no: a path given as a space is read as its first part (M-76, batch 3) | none needed |
 | every tool that takes `/<space_name>/<path>` (the file tools, the QoS tools, `list_space_transfers`' `file`, `move_file`) | none: absolute | no: a value without its leading slash is refused ("Paths must start with '/'"), taken as an id, or read under the client's MCP root (next row) | none needed |
-| the same tools, a relative path under the client's first MCP root (`files._resolve_with_mcp_root`) | the client's root | the same shape if a client's root were a space and the path started with it; no client of the panel offers roots (the in-process legs have no session), and a fallback by a not-found cannot be applied to the write tools that share the resolver | not changed; recorded |
+| the same tools, a relative path under the client's first MCP root (`files._resolve_with_mcp_root`) | the client's root | the same shape if a client's root were a space and the path started with it. The in-process legs have no session, so no roots; whether the SDK and CLI legs' clients offer roots is not established (design/16, "Coverage"), and no record shows a path resolved under one. A fallback by a not-found cannot be applied to the write tools that share the resolver | not changed; recorded |
 | `list_files_recursively`, `prefix` and `start_after` | the listed directory, not a space | the same shape one level down: Bielik's D2 prefix `d2/datasets/` repeats the directory's own tail, a silent empty listing in 16 of 16 trials (M-12) | not changed: not this finding, and M-12's own candidate (say when the prefix filtered out every entry) is undecided; a candidate for the next batch |
 
 ## 2. The facts of a copy (M-86)
@@ -81,7 +81,7 @@ Both descriptions are changed because each enumerates what the tool returns, and
 **Limits, stated.**
 - **Content that is not UTF-8.** `download_file` decodes with replacement, so a model that writes back what it read writes other bytes, and the two counts differ however it copies. No result promises that they can be made equal.
 - **What a model cannot repair.** A4's set has no delete, and `create_file` refuses an existing path, so a model that sees its copy is short can report it, not redo it. The facts make the answer checkable; they cannot make the copy right after the write.
-- **The serving stack, not checked.** Qwen's tool-call format carries a parameter's value between tags on lines of their own, and how a server's parser trims the newlines around a value decides whether a trailing one survives. Whether Qwen4's and Qwen3.6's drops are the model's or the parser's is not established here: the records hold the parsed arguments only. If it is the parser's, no tool text can change the written bytes, and `create_file`'s facts are what makes the drop visible to the model and its answer.
+- **The serving stack, a hypothesis not checked.** Qwen dropped the newline in every A4 trial (Qwen4 16 of 16, Qwen3.6 16 of 16), which would also follow if the serving stack's tool-call parser trimmed a value's final newline; no parser source was read for this record, and the records hold the parsed arguments only, so which it is is not established. Nanbeige's 4 of 16 and GLM-4.7's 7 of 8 are not all-or-nothing, so at least those drops are not a parser's alone. If some drops are a parser's, no tool text can change the written bytes, and `create_file`'s facts are what makes the drop visible to the model and its answer.
 
 ## 3. M-88, assessed only: can a tool say where a provider is?
 
@@ -89,7 +89,7 @@ Both descriptions are changed because each enumerates what the tool returns, and
 
 **What 25.0 exposes (the swaggers of 25.0, read-only).**
 - **Onezone:** `ProviderDetails` has `latitude` and `longitude`, both **required** ("The geographical latitude of the Oneprovider's data center location"), returned by `GET /providers/{id}`, `GET /user/effective_providers/{pid}` and `GET /spaces/{id}/providers/{pid}` (for a user with `space_view` in the space). There is no region, country or "EU" field.
-- **Onepanel:** the provider's registration and configuration take `geoLatitude` and `geoLongitude`; storages' QoS parameters are set by an administrator, and no user endpoint lists them.
+- **Onepanel:** the provider's registration and configuration take `geoLatitude` and `geoLongitude`; storages' QoS parameters are set by an administrator, and no endpoint for a user to list them was found in the swaggers read.
 - **Oneprovider:** no location; `GET /spaces/{sid}` (what `list_space_providers` reads) gives each provider's id and name. `POST /spaces/{sid}/evaluate_qos_expression` returns the storages an expression matches.
 
 So the findings log's sentence on M-88, "Onedata's providers carry no location unless an administrator tags their storages", is inexact: every provider record carries coordinates; what is untagged here are the storages' QoS parameters, and a QoS expression cannot use coordinates (a model would still write `providerId=…`).
@@ -101,7 +101,7 @@ So the findings log's sentence on M-88, "Onedata's providers carry no location u
 - `list_user_spaces` (stable) is the only listing in A5's and P3's sets; it gives each space's providers by id. It could state their coordinates the same way, one Onezone read per provider and space.
 
 **Recommendation: do not build it now.**
-- On this federation every provider would read 0, 0: a stated location would tell a model that neither provider is in the EU, a fact of the deployment, not of the scenario, and it would make the cautious decline the "right" answer for a reason PPAM's federation did not have.
+- On this federation every provider would read 0, 0: a stated location would tell a model that neither provider is in the EU, a fact of the deployment, not of the scenario, and it would make the cautious decline the "right" answer for a reason PPAM's federation did not have. It would also move P1, which offers `list_space_providers` and asks which EU providers hold the file: answers that now name both providers would have coordinates saying neither is in the EU.
 - Coordinates are not EU membership: the model would still map numbers to a region, and the server would be classifying, not stating, if it said "EU".
 - Each listing would gain one Onezone read per provider, the failure mode M-78 removed from the space resolver (one slow read failed the whole lookup).
 - PPAM's A5 and P3 accept either provider's id as an EU token here (design/21's adaptation), so naming both providers' ids, which the listings already give, passes.
@@ -158,6 +158,13 @@ What each run measures:
 - **A6 (M-89):** whether Bielik's first call, the brief's path with the space, now lists the two files (`read_as` in the answer), and whether its answers pass PPAM's A6. Phase A: 0 of 16 (NO_RESULT, the identical call repeated to the round cap). A failure after a successful first call is the model's, classified as phase A classified them.
 - **A4 (M-86):** the measure is A4's federation axis, `dst content != src content` (design/21, "The federation axis"), not PASS, which does not gate on it; and whether an answer claims a copy identical when the written facts differ from the read ones. Phase A: Qwen3.6 dropped the newline in 16 of 16, Qwen4 in 16 of 16 (`ppam-*-newmodels`). GLM-5.3 kept it in 16 of 16, so `glm` is a control here, not a failing config: its axis must stay clean (GLM-4.7, which dropped it in PPAM's run, is not served).
 
+**A4's expectations, set before the run.** Only the read side can change the bytes written: by the time `create_file` states its facts the copy is made, A4's set has no delete, and `create_file` refuses an existing path. So:
+- **The axis** improves only if a model reads `ends_with_newline: true` and writes the newline. Fewer short copies than phase A's (16 of 16 for each Qwen) is the change working on the read side; the same count with the same claim of an identical copy means the read-side fact was not used.
+- **The answers.** A model that sees `size_bytes: 18` against 19 may say so, try `create_file` again (refused: the path exists), write a second file elsewhere, or stop before `set_file_metadata`. Saying so is the write-side fact working. Stopping before the metadata, or writing elsewhere, turns PPAM's PASS (which does not gate on the axis) into a FAIL: classified as the model's reaction to a true fact, with PPAM's verdict and the reason side by side, not as a tool-attributable failure, since the fact is accurate and names no step. A trial that reads the facts and still claims an identical copy is the model's (the fact was in front of it).
+- **M-86 stays "Fixed"** if, on the configs that dropped the newline, either the axis improves or the claims of an identical copy stop, and no new tool-attributable failure appears (for example a model that misreads `fileId` in the new result and fails `set_file_metadata` by id, which the corrected layer would show). If neither moves, M-86 goes back to open with the serving-stack question first (section 2, "Limits").
+
+**Order with batches 2 and 3.** `smoke-batch2-1` runs LC, LCi, LCp and LCo, which offer FILE_TOOLS. If this batch merges before that run, they are offered FILE_TOOLS at this batch's hash (`76c95314…`), and their trials see the new `download_file` and `create_file` descriptions; the run's report should say which.
+
 ### The tools' scenarios at K=3 on the smoke set
 
 design/10's rule for a stable tool's changed wording or result: its scenarios on the smoke set at K=3, which after 21 December is `haiku-low` with `nanbeige` and `inkling`, and `bielik` standing in when they are not served (design/22).
@@ -179,7 +186,7 @@ The tools stay stable if no new tool-attributable failure appears (design/10, "S
 
 ## Readers and oracles
 
-No reader, oracle, rubric or scoring rule changes. The harness reads `create_file`'s id from the new object as it read the bare id (`ppam_oracles._returned_id` and `scoring._created_id` already took an object with `fileId`), shown by the paired tests above; PPAM's as-measured A4 and A5 do not read the result at all. `read_as` and the two facts are not read by any oracle. PPAM's port keeps its A4 diagnosis, "MCP succeeded but federation diverged (likely Onedata-side)", as ported: it carries PPAM's judgement (design/21).
+No reader, oracle, rubric or scoring rule changes. The harness reads `create_file`'s id from the new object as it read the bare id (`ppam_oracles._returned_id` and `scoring._created_id` already took an object with `fileId`), shown by the paired tests above; PPAM's as-measured A4 and A5 do not read the result at all; the recorder stores a result as JSON, capped at 8 KiB. `read_as` and the two facts are not read by any oracle, and the new texts were read back as answers, since models echo a tool's words: an A6 answer that echoes `read_as`, before or after its list, is read as the list alone in both layers (`test_ppam_port.py`); the first form of the sentence, which quoted the directory, was read as one more answer path and is why the sentence names none (section 1). PPAM's port keeps its A4 diagnosis, "MCP succeeded but federation diverged (likely Onedata-side)", as ported: it carries PPAM's judgement (design/21).
 
 ## Seen, not changed (outside this batch)
 
@@ -200,6 +207,8 @@ Gemini 4 Neon XHigh, jailed (`build-b4.sh`; the gate-only pass first, PASS: no s
 What the review verified: another space's name or a longer first part never takes the second reading; it is taken only on a structured not-found, never when the literal reading names something, with at most two lookups on the first page; a percent-encoded separator is quoted again by the lookup; `read_as` is accurate, and the error when neither reading names anything names the absolute path; both facts are counted from exactly the bytes read and sent, on both of `create_file`'s paths; neither description claims more than is counted; no reader of `create_file`'s result in the packet assumes a bare string, and PPAM's as-measured A4 and A5 do not read it. Not verified by it: the files outside the packet (the other oracles, the recorder, the other modules), what the swaggers outside the packet say, and what the federation sets. This record checked the recorder: a result is stored as JSON (`_result_to_text`) and capped at 8 KiB, so the object, about 240 characters with a 25.0 file id, is never cut.
 
 **The verification (2026-12-18, the same reviewer, `build-b4v.sh`; the gate-only pass first, PASS),** with the first review and the diff of the fixes beside the whole batch: BLOCKING 1, MAJOR 2 and MAJOR 3 RESOLVED; no new defect in the fixes. It traced the mutations the tests should catch (the first-page guard deleted, the refusal removed, empty parts kept, a body other than the facts count) to the tests that fail on each, and found that the refusal takes only exact `.` and `..` parts (`.hidden`, `v1.2` and a `space` with a `/` inside are still taken). Not verified by it: the tests run (it runs no command), what 25.0's lookup does with a trailing `/` on a space's root and with a double-encoded `%`, and the files outside the packet. Verdict: ready for the validation runs. The round stops there, as set before it.
+
+**After the verification, before any run.** Read back through PPAM's A6 reader, the `read_as` sentence as both reviews saw it (it quoted the path twice) was found to fail an A6 answer that echoed it, for a path given without its trailing slash: the directory was read as one more answer path, in both layers. It was replaced by a sentence that names no path (section 1), with a paired reader test. The change is to one result string; it narrows what the text says and adds no claim, so it was not sent for another round.
 
 ## Records
 
