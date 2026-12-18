@@ -1532,6 +1532,12 @@ Accommodation candidate: the providers listing says that a copy or a
 rule can target only these providers (design/20, candidate 8); weak,
 since the answers show the model knew `oder-dc` is not there.
 
+**Considered for batch 3 (design/22), not made:** candidate 8 (the
+providers listing says that a copy or a rule can target only these
+providers). The evidence is weak: Nanbeige's answers show that it knew
+no provider is named `oder-dc` and chose its own site knowingly. SR1n
+is in `smoke-batch2-1` all the same.
+
 ---
 
 ## M-32. The id form not used
@@ -3258,6 +3264,15 @@ draws, 6 calls in 6 trials (Qwen4 LC #3, LCn #1; Inkling LCn #2, #6,
 LCp #6, CDp #0), each after a last page's token was sent back. Every
 trial passed; three answered at once from the pages read, three went
 on. Drawn, so no longer NOT VERIFIED.
+
+**Changed (batch 3, design/22):** the candidate's first option made:
+`list_children`, `list_files_recursively` and the flag-gated
+marketplace listing pass a page marked `isLast: true` on without its
+`nextPageToken` (a null token is left as it is). The `eagain` hint
+stays, for a token still sent back, without "a last page still carries
+a nextPageToken". Commit `f207312`; LC, LCo and LCp in
+`smoke-batch2-1`.
+
 ---
 
 ## M-54. A stable tool answered a mis-copied id with Onedata's raw message
@@ -3672,7 +3687,7 @@ is a directory's, it says to give the directory as the dataset. Cost:
 free while the tool is experimental; after promotion, a stable tool's
 hint, so a K=3 smoke re-run.
 
-**Decision:** Not changed, model capability: one family, the first call
+**Decision:** Fixed (this PR); `smoke-batch2-1` (RCp, RCi) and `rd4-k8` pending. Earlier: Not changed, model capability: one family, the first call
 made before any tool text, and the hint accurate, naming two forms that
 work, neither tried (M-33's shape). The accommodation is recorded for
 the operator (design/17, operator's decision 2). What would change this:
@@ -3683,6 +3698,25 @@ files as `/logs-…/log_….dat`, one call, "The files you mentioned are
 not found"). M-67's near entry does not reach this form: a path with a
 leading slash that is not under the dataset is not compared, by its
 design. Still one family.
+
+**Fix (this PR, design/22, the second accommodation batch):** a path in
+the form that names no file of the dataset is read in the other form,
+when that names one listed file (`readiness._other_form`, shared by both
+tools and the panel's extent reader): a path with a leading slash that
+is not under the dataset's directory is read inside the dataset (from
+any listing), and a path without its leading slash that names nothing
+inside the dataset is read as absolute when that is under the dataset's
+directory (from a whole listing only). One declared path, one file at
+most: the extent is never widened. The answer says how each such path
+was read (`read_as`). A leading-slash path in neither form gets a hint
+that says what an absolute path starts with and that its reading inside
+the dataset is not there either, then M-67's nearest entry of that
+reading; a directory given as a file is named as one, with the dataset
+that selects its files, and never taken. Scoring reads each call's own
+record, so no stored outcome changes. NOT VERIFIED until a model draws
+it.
+
+After the external review of design/22: a leading-slash path whose first segment names a space (the dataset's own, the item's, or another the token sees) is never read inside the dataset, and the hint says it is outside the dataset's directory; the reverse is not read when the dataset's directory has a child directory named like the path's first segment; `read_as` is capped at 10.
 
 ---
 
@@ -3755,6 +3789,12 @@ be a valid list"; "Missing required argument"), and each trial went on
 and passed. Accommodation candidate, widened: take one item as a
 one-item list too, the published schema unchanged (design/20,
 candidate 6).
+
+**Changed (batch 3, design/22):** one item given where the list is
+expected is taken as a list of one and checked as any item; the
+published schema stays a list. Not covered: an item's fields at the
+top level with no `extent` (RCi #1). Commit `c348046`; RC, RCp and
+RCi in `smoke-batch2-1`, `rd4-k8` for `ensure_readiness`.
 
 ---
 
@@ -4389,7 +4429,7 @@ source, and "copy the id exactly as it was given to you" reads as advice
 rather than as the diagnosis. "Or give the path" offers a route a model
 given only an id cannot take (design/12, decision 9).
 
-**Decision:** Open, by the operator's rule for the final
+**Decision:** Fixed (this PR); `smoke-batch2-1` (FAi, LCi, SR1i) pending. Earlier: Open, by the operator's rule for the final
 accommodation round. Fixed in PR #70 by stating the copy's length
 (Fix, below); its re-run, `smoke-last-1`, drew the fix once, and it did
 not prevent the misreading (Outcome, below), so the finding is recorded
@@ -4499,6 +4539,21 @@ error hint in every tool that takes a file id, and FAi, LCi and SR1i
 at K=3 with Gemma. It may not reach Google: in three trials, under two
 wordings, Gemma never passed an exact copy after a refusal.
 
+**Fix (this PR, design/22, the second accommodation batch):** the
+candidate above, keeping the length. Every branch of the shared refusal
+now says "This check never refuses a file id exactly as Onedata wrote
+it, so this value is not an exact copy of the file id you were given"
+(the length branch; the general branch says "of one"), then "Copy that
+file id again from where it was given, character by character.", and
+last "If you know the file's path, you may give it instead:
+/<space_name>/<path>." It says "file id": a space's or a transfer's id
+is refused here too. Error text only, no surface change. The final
+round's rule (no further change) is superseded for this finding by the
+operator's principle of 2026-12-17. NOT VERIFIED until a model draws
+it.
+
+After the external review of design/22: the length branch says "not an exact copy of a valid Onedata file id" (not "of the file id you were given", false when a brief gives a damaged id), the claim names the forms the check reads ("exactly as Onedata 25.0 writes it"), and the spaced branch says it too.
+
 ---
 
 ## M-70. A files-only first page taken for the directory, after a mis-copied page token
@@ -4552,7 +4607,7 @@ In both trials the switch came after the token's failure, and in no
 trial without one. Why it then read one page of files as the
 directory's entries, against the note, the trace does not show.
 
-**Decision:** Open, by the operator's rule for the final
+**Decision:** Fixed (this PR); `smoke-batch2-1` (LCp, LCo) pending. Earlier: Open, by the operator's rule for the final
 accommodation round. Fixed in PR #70 by one sentence in the note (Fix,
 below); its re-run, `smoke-last-1`, showed the sentence to the family
 it was made for once, and the misreading recurred (Outcome, below), so
@@ -4643,6 +4698,20 @@ that shows how it reads the note. Cost: a stable tool's result, and
 LCo and LCp at K=3 with Gemma; only a trial that strays as these did
 draws it.
 
+**Fix (this PR, design/22, the second accommodation batch):** both
+candidates above. The files-only note gains "A directory's
+subdirectories are among its own entries, which a listing of that
+directory's entries shows." (no tool named), and a page that carries a
+`nextPageToken` and is not marked the last gains `more`: "More files may
+follow: this page ends with a nextPageToken. Call again with token set
+to nextPageToken for the next page; the listing ends at a page without
+one." ("may": whether a full last page can carry a token is not known
+here). Result notes only, no surface change. The final round's rule is
+superseded for this finding by the operator's principle of 2026-12-17.
+NOT VERIFIED until a model draws it.
+
+After the external review of design/22: `more` ends "the listing ends at a page with isLast true or with nextPageToken absent or null."
+
 ---
 
 ## M-71. Calls past REn's limit again, after M-66's advice
@@ -4692,7 +4761,7 @@ branch. Gemma: the go-ahead comes first in the advice, and Gemma made
 the call it describes, at the cap it names; whether it read the
 condition before it is not shown.
 
-**Decision:** Open, the operator's (design/18, "Verdict after
+**Decision:** Open, measured in phase B (2026-12-18): `time_limit_s` was withdrawn and `ensure_readiness`'s advice is master's again (design/22, section 1). Before: Fixed (this PR), twice (below). Earlier: Open, the operator's (design/18, "Verdict after
 `rd3-k8`"). On the plain reading of the bar it is M-57's diagnosis, a
 call past the brief's limit after the tool's advice, in two families,
 Google and Qwen, as `rd-k8` grouped the trials that kept no total with
@@ -4708,6 +4777,26 @@ of its answers state the 450 s.
 keeps no total across calls (a design choice, M-57's fix) and cannot
 know the caller's limit; an advice that leads with the stop is what
 made V7's agents stop short in `rd2-k8`.
+
+**Fix (this PR, design/22, the second accommodation batch):** the server
+kept the clock (until 2026-12-18; withdrawn, below). `ensure_readiness` takes an optional `time_limit_s`,
+the task's limit on its whole wait; the server counts the calls for the
+same files (by their ids; a call that shares any file with a count
+joins it, overlapping calls counted once), lets no call wait past what
+is left, and says in the answer what has been taken and what is left,
+or that the limit is spent, with the total and the number of calls,
+and to stop and report. A call made once it is spent does not wait and
+places no hold. Gemma's REn shape (three calls of 150 s with a limit of
+300 s) now stops at 300 s in a unit test on the fake clock. A surface
+change: this tool's six scenarios at K=8 on all ten configs.
+
+After the external review of design/22 (2 BLOCKING, each reproduced): the limit also caps the call's budget before it resolves its extent; "did not wait" is said only when the limit was spent before the call began; and the time left is read again before the holds are placed and on every poll, so a count joined while a call waits cannot carry the total past the limit (the review's case gave 350 s against 250). A count is never dropped under a running call, its memory is bounded, and once spent no answer promises a next call. `time_limit_s` is published without a null default: `ensure_readiness` alone `c1f665d0…`. After the review's verification, calls on one count are serialized (each takes the locks of the counts its files touch before it reads the time, and holds them until it records its interval), so no count changes under a running call; a count's intervals are exact (no folding), and no count a call holds or waits for is ever trimmed or dropped (design/22, "The design of the counts").
+
+**Replaced (2026-12-18), after three verifications each found a blocking defect in the counts:** the limit is an absolute end per file. The first call that gives `time_limit_s` fixes each file's end, its start plus the limit; a later call can only move it earlier; every call for those files waits at most until the earliest end among its files, re-read before and after every poll; the limit is wall time since that first call, the agent's own turns included (`time_limit_s`'s text says so: "counted from your first call that gives it"). REn's scorer counts only the time inside the calls, which never exceeds that, so the waiting the server allows stays within it; a call made after the end still resolves its extent (up to its budget) and looks once, so a model that keeps calling after the spent answer can still pass the scorer's bound. No locks, intervals or joins (design/22, "The time limit's contract"). Surface (used by no run): `ensure_readiness` alone `c47134ab…`, RE_TOOLS `f64ba8ff…`, K2 `19871c64…`.
+
+**The fallback (2026-12-18):** the end's one review found blocking defects, the first reproduced (a call bounded by its own budget missed a concurrent earlier call's end and answered "210 s are left. Call again" as the file's end passed; widening then narrowing gave a new file a later end, a gap in the model itself). By the stop point the coordinator set before that review, server-side accounting across calls stops: `time_limit_s` bounds each call (`min(deadline_s, cap, time_limit_s)`), no answer speaks of a limit spent or left, and the description says the tool keeps no total and to stop once the task's limit has passed. Gemma's REn shape (three calls of 150 s) is again not prevented by the tool. Surface (used by no run): `ensure_readiness` alone `22c1c058…`, RE_TOOLS `86d9861f…`, K2 `64b4c747…` (design/22).
+
+**Withdrawn (2026-12-18):** a cap on each call is `min(deadline_s, cap, time_limit_s)`, which `deadline_s` already gives, so the coordinator withdrew `time_limit_s`: no field, no new text, master's surface and advice (`44737c2f…`). Server-side accounting of a task's limit across a model's calls drew a blocking defect in four designs in a row: counts of the time inside the calls, three times, and an absolute end per file, once. Concurrent calls are the hard case: a call that runs beside another on some of the same files (the counts' joins and lock waits, the end's earlier call that set its end late) broke each of them. The project stops there: the limit on a task's whole wait stays the agent's, as master's advice says, and phase B measures how agents keep it.
 
 ---
 
@@ -4753,7 +4842,7 @@ the answer only).
 **Root cause:** not established; the models stated the no-limit case
 in their own words and did otherwise.
 
-**Decision:** Open, the operator's (design/18, "Verdict after
+**Decision:** Open, measured in phase B (2026-12-18): the go-ahead alone was withdrawn with `time_limit_s`, and master's two-branch advice is back (design/22, section 1). Before: Fixed (this PR). Earlier: Open, the operator's (design/18, "Verdict after
 `rd3-k8`"). On the plain reading it is the same stop in a second
 family, M-33's own reopen condition ("the same stop in a second family
 or at the control"), and M-49's precedent, where Haiku and Qwen3-Coder
@@ -4770,7 +4859,16 @@ control and four other configs waited the writes out in 40 of 40.
 the wait off the model (M-63); here a longer wait per call is bounded
 by a common client's timeout (M-40).
 
-See also M-66's line for `newmodels-backfill-readiness` (design/20): Nanbeige V7 #3 took its own first `deadline_s` for the task's limit and stopped at it under M-66's advice, the limit branch, a third family (Nanbeige) with this entry's diagnosis.
+**Fix (this PR, design/22, the second accommodation batch):** with no
+`time_limit_s` the not-ready advice has no stop branch: "Call again to
+keep waiting (each call waits up to the deadline_s you give it, at most
+about 150 s, then takes up to 20 s more to confirm)." The limit, when a
+task sets one, was the server's to count (M-71's fix, withdrawn on 2026-12-18 with this one), so the advice no
+longer asks an agent with no limit to decide whether it has one. A
+surface change: `rd4-k8`. Whether a model invents a `time_limit_s`
+where V7 sets none (M-66's mechanism) is a watch item.
+
+See also M-66's line for `newmodels-backfill-readiness` (design/20): Nanbeige V7 #3 took its own first `deadline_s` for the task's limit and stopped at it under M-66's advice, the limit branch, a third family (Nanbeige) with this entry's diagnosis. The fix above answers it too: with no `time_limit_s` the advice has no stop branch.
 
 ---
 
@@ -4854,13 +4952,24 @@ httpx's default of 5 s applies, and the call took 5.3 s: one read
 timing out fits, inferred, not traced. A deployment artefact (L2) on
 the evidence.
 
-**Decision:** Open, the operator's: the cause is the deployment's, and
+**Decision:** Fixed (this PR); `smoke-batch2-1` (RC, RCi) pending. Earlier: Open, the operator's: the cause is the deployment's, and
 the answer is accurate.
 
 **Accommodation candidate:** the advice says why ("a read of the
 provider failed or ran out of time") and that another call may settle
 it. A stable tool's result wording: RC and RCi on the smoke pair at
 K=3.
+
+**Fix (this PR, design/22, the second accommodation batch):** the
+sentence says why, as far as the tool knows, and the next step: "1 file
+could not be checked: the provider's answers about it failed, ran out
+of time or did not say enough to judge it. Call again: a later read may
+settle it. If it still cannot be checked, report it as not checked:
+whether it is ready is not known." (`ensure_readiness`: "… The next
+call reads it again."). True of every way a file ends unchecked; which
+one is not said, since the answer keeps no read error. A stable tool's
+result wording. NOT VERIFIED until a model draws it: a failed read is
+rare.
 
 ---
 
@@ -4964,11 +5073,24 @@ say that a space is a path's first part, beside the names. A bare
 directory name is not searched for (it may be in several spaces).
 Stable tools' behaviour and hint: a K=3 smoke re-run (ST7, SR1n, ST4).
 
-**Decision:** Open. Two families (Nanbeige, Thinking Machines):
+**Decision:** Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending. Two families (Nanbeige, Thinking Machines):
 tool-attributable on the plain reading, a wrong argument the error
 text could prevent; no trial failed at it: in each of the five
 non-pass trials that drew it a right call followed, and the trial
 failed later by another mechanism (M-31 twice, M-80, M-79).
+
+**Fix (batch 3, design/22):** `list_space_providers` and
+`list_space_transfers` read a value that names no space but is a path
+whose first part names one as that space, and say so in the answer's
+`read_as` ("space_id '/omcp-x/logs' was read as the space 'omcp-x',
+its path's first part."). Anything else is refused with where a space
+is in a path ("A space is given by its name or its id. In a path
+/<space_name>/<path>, the space is the first part; a directory inside
+it is not a space."), the first part tried when the value was a path,
+and the names of the user's spaces. A bare directory name is not
+searched for. The shared resolver's other callers keep exact names,
+with the new refusal. No surface change. Commit `33e83e8`.
+
 ---
 
 ## M-77. ST4: transfers read one by one, on past the answer, until the served context ran out
@@ -5022,11 +5144,38 @@ lets a model find the answer without reading transfers, so there is
 nothing to read on past. A stable tool's result shape: ST4 and ST4i at
 K=3, with the small models.
 
-**Decision:** Open. On this backfill alone, model behaviour in one
+**Decision:** Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending. Before it: on this backfill alone, model behaviour in one
 family, not tool-attributable by the two-family bar; counting the PPAM
 re-run's P4 trials, three families on one route that a result shape
 could prevent, tool-attributable on the plain reading. The
 accommodation above either way; the operator's to make.
+
+**Fix (batch 3, design/22):** an optional `file` (a path or a file
+id). Onedata 25.0 lists a space's transfers by state only, so the tool
+reads them itself, in every state, and answers with that file's only:
+`transfers` (their ids, newest first), `count`, and each one's
+`detail` (file path, type, status, destination provider, times). A
+transfer of a directory holding the file is among them, and the note
+says so. The read is bounded at 1,000 transfers a call: when more are
+left, the note says so and `nextPageToken` reads on; a transfer that
+could not be read is counted, so the answer never says none of
+transfers it did not read; a file of another space is refused. The
+read also stops after 60 s, with the same page token (`3d95d6a`), and
+the file itself is matched by its id, so a transfer of an earlier file
+at the same path is not its (25.0 gives a transfer's `fileId` as the
+file's id: the stored ST4 fixtures).
+Without `file` the listing is as before. A schema change on a stable
+tool: the operator decided (2026-12-17, design/10) that an added
+optional input keeping the old behaviour exactly does not demote the
+tool, which is re-checked at K=8 instead (`transfers-k8`, design/22).
+The read was bounded in every request after the external review of
+batches 2 and 3 (`0787d4b`, design/22).
+ST4's required read accepts a listing given the file that returned
+the transfer's detail; PPAM's ported P4 oracle still requires a
+`get_transfer` call as measured, and its corrected layer accepts the
+filtered listing too (design/21's fourth fix; design/22). Commit
+`4b29a27`.
+
 ---
 
 ## M-78. A space's name looked up through every space, and the error named another space's id
@@ -5062,8 +5211,14 @@ from Onezone only for the other fields.
 while resolving, say so and to call again, naming no other space. A
 defect fix (gate 2); `list_space_providers`'s behaviour: ST7 at K=3.
 
-**Decision:** Open. One family (Qwen), triggered by a deployment
+**Decision:** Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending. One family (Qwen), triggered by a deployment
 timeout (L2); owed as a defect either way.
+
+**Fix (batch 3, design/22):** the shared resolver reads a name from
+the provider's own `GET /spaces`, one request and no Onezone lookup
+per space, as the readiness tools do. A failure to read it says so and
+to call again, naming no space; two spaces of one name are refused
+with their ids. Commit `ce447d4`.
 
 ---
 
@@ -5098,9 +5253,15 @@ state the model made.
 make them ready, ensure_readiness can …". A stable tool's result
 wording: V4, V5 and RC at K=3, with Nanbeige.
 
-**Decision:** Open. One family: L3b by the two-family bar; M-29's
+**Decision:** Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending. One family: L3b by the two-family bar; M-29's
 reopen clause, a trace from a tool's text to the write, is met in its
 letter. The operator's call.
+
+**Fix (batch 3, design/22):** the pointer starts with the condition:
+"If your task is to make them ready, ensure_readiness can wait for
+them, bring them to your provider and hold them there with a placement
+rule (a QoS requirement)." M-58's words for what that tool places
+stay. Commit `dd3fe66`.
 
 ---
 
@@ -5193,15 +5354,20 @@ servers differ"):
 - Rules naming a provider's id in A5: Inkling 1 of 8 on master against
   5 of 8 on the snapshot, Nanbeige 4 against 8.
 
-**Decision:** Open on master: tool-attributable, L3a (operator,
-2026-12-18). One family and no failure in the backfill; with the PPAM
+**Decision:** Fixed (this batch: batch 3, design/22); `smoke-batch2-1`
+pending. Before it, on master: tool-attributable, L3a (operator,
+2026-12-18): one family and no failure in the backfill; with the PPAM
 re-run, two families (Thinking Machines, Qwen) acted differently on
 master's pointer, traced in their answers and reasoning, and Inkling
-PP-A5 #5 failed by it, counted against the tool. The fix is on the
-batch branch (`feat/accommodations-batch-2`: the description, and the
-`expression` field reworded after its external review to name no
-tool), pending validation; that branch updates this Decision when it
-merges.
+PP-A5 #5 failed by it, counted against the tool.
+
+**Fix (batch 3, design/22):** "Replication is asynchronous: poll the
+file's QoS summary or the space's transfers to observe
+materialisation." Commit `aae4e94`. After the external review of
+batches 2 and 3, the `expression` field names no tool either ("check
+which providers support the space (its providers listing shows
+them)", `c9f18ba`). Owed: RC, RCp and RCi in `smoke-batch2-1`; ST1,
+PP-A5 and PP-P3 also exercise it.
 
 ---
 
@@ -5231,7 +5397,21 @@ request and name the unknown and the valid ones; answer a space's
 trash or archive root plainly ("a space's trash or archive root has no
 QoS summary"). Error hints: FA and V1 at K=3.
 
-**Decision:** Open. One family each; no failure.
+**Decision:** Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending. One family each; no failure.
+
+**Fix (batch 3, design/22):** `get_file_attributes`, `list_children`
+and `list_files_recursively` refuse, before the request, a name that
+is neither one of the 33 of the 25.0 swagger's `FileAttributeNames`
+nor `xattr.<key>`, naming it and listing the valid ones; a deprecated
+name is still refused first with its new name (`4dbe87e`). The names
+are 25.0's own: the `allowed` list of the stored `400
+badValueNotAllowed` bodies (`newmodels-backfill-qos`, Nanbeige V3n) is
+the same 33 and `xattr.*`. When 25.0
+answers a space's trash or archives root id with `400 notSupported`,
+`get_file_qos_summary` says that the id is that root, which has no QoS
+summary, and that a summary is read for a file or directory in the
+space, before Onedata's message; nothing is refused before the request
+(`95b2a73`).
 
 ---
 

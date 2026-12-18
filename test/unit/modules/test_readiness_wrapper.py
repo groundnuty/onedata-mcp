@@ -521,8 +521,8 @@ def _mock_one_remote_file(httpx_mock: HTTPXMock) -> None:
 
 
 POINTER = (
-    "ensure_readiness can wait for it, bring it to your provider and hold it there with a "
-    "placement rule (a QoS requirement)."
+    "If your task is to make it ready, ensure_readiness can wait for it, bring it to your "
+    "provider and hold it there with a placement rule (a QoS requirement)."
 )
 EXTENT = {"extent": [{"dataset": "my-dataset"}]}
 
@@ -667,3 +667,56 @@ async def test_the_http_recorder_keeps_a_cancelled_calls_record_as_unconfirmed(t
     assert row["audit"]["writes"] == [
         {"file_id": "f1", "space_id": "s1", "path": "/my-dataset/a.nc"}
     ]
+
+
+# --- M-61: an extent given as one item, not a list of one --------------------------------------
+#
+# Nanbeige sent `extent` as one object three times (V4 #2, REo #7, V7 #2) and got the schema's
+# raw "Input should be a valid list"; each trial went on. One item is now taken as a one-item
+# list, and the published schema stays a list.
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("tool", "extra"), [("check_readiness", {}), ("ensure_readiness", {"deadline_s": 60})]
+)
+async def test_one_extent_item_is_taken_as_a_list_of_one(
+    readiness_mcp: FastMCP, monkeypatch: pytest.MonkeyPatch, tool: str, extra: dict
+) -> None:
+    seen: list = []
+
+    async def api(extent, *args, **kwargs):
+        seen.append(extent)
+        return {"ready": True}
+
+    monkeypatch.setattr(module, "api_check_readiness", api)
+    monkeypatch.setattr(module, "api_ensure_readiness", api)
+    item = {"dataset": "my-dataset", "files": ["data_20180801.nc"]}
+
+    async with Client(readiness_mcp) as client:
+        await client.call_tool(tool, {"extent": item, **extra})
+
+    assert seen == [[item]]
+    schema = (await _tools(readiness_mcp))[tool].inputSchema["properties"]["extent"]
+    assert schema["type"] == "array"
+
+
+@pytest.mark.asyncio
+async def test_one_item_with_an_unknown_field_is_still_refused_by_name(
+    readiness_mcp: FastMCP,
+) -> None:
+    async with Client(readiness_mcp) as client:
+        with pytest.raises(ToolError, match="paths"):
+            await client.call_tool(
+                "check_readiness", {"extent": {"dataset": "x", "paths": ["a.nc"]}}
+            )
+
+
+@pytest.mark.asyncio
+async def test_an_extent_that_is_no_item_and_no_list_is_still_refused(
+    readiness_mcp: FastMCP,
+) -> None:
+    async with Client(readiness_mcp) as client:
+        for value in ("my-dataset", 3, None):
+            with pytest.raises(ToolError):
+                await client.call_tool("check_readiness", {"extent": value})

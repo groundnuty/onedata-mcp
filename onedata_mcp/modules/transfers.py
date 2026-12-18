@@ -6,11 +6,12 @@ from fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from onedata_mcp.api.spaces import resolve_space_id_or_name
+from onedata_mcp.api.spaces import resolve_space_argument, with_space_read_as
 from onedata_mcp.api.transfers import (
     get_transfer,
     list_space_transfers,
     schedule_file_replication,
+    transfers_of_file,
     with_completion_note,
     with_empty_listing_note,
 )
@@ -24,7 +25,10 @@ def register_module(mcp: FastMCP) -> None:
         space_id: str = Field(description="Space id OR human-readable name"),
         state: Literal["waiting", "ongoing", "ended"] = Field(
             default="ongoing",
-            description="Transfer state filter. Defaults to 'ongoing'.",
+            description=(
+                "Transfer state filter. Defaults to 'ongoing'. Not used with `file`, which "
+                "reads every state"
+            ),
         ),
         limit: int = Field(
             default=100,
@@ -36,23 +40,43 @@ def register_module(mcp: FastMCP) -> None:
             default=None,
             description="Pagination token from a previous response's nextPageToken",
         ),
+        file: str | None = Field(
+            default=None,
+            description=(
+                "A file, by path /<space_name>/<path> or by file id: list only the transfers "
+                "of this file, newest first"
+            ),
+        ),
     ) -> dict[str, Any]:
         """List transfer ids in a space.
 
         `space_id` accepts either the hex spaceId or the space name; an
         internal lookup resolves names.
 
-        The response contains transfer ids only; for source / destination /
-        bytes / state detail, follow up with get_transfer per id.
+        Without `file`, the response contains transfer ids only; for source /
+        destination / bytes / state detail, follow up with get_transfer per id.
+
+        With `file`, the tool reads the space's transfers itself and returns
+        only that file's, in every state, newest first: `transfers` (their
+        ids), `count`, and each one's `detail` (file path, type, status,
+        destination provider, times). A transfer of a directory that holds the
+        file is among them: such a transfer covers the file, and its type and
+        status say what it did.
 
         Note: requires the `space_view_transfers` privilege on the calling token.
         """
-        resolved = await resolve_space_id_or_name(space_id)
+        # A path is read as its first part, and the answer says so (M-76).
+        resolved, read_as = await resolve_space_argument(space_id)
+        if file is not None:
+            # The server finds the file's transfers, so no model reads them one by one (M-77).
+            found = await transfers_of_file(resolved, file, limit=limit, page_token=page_token)
+            return with_space_read_as(found, read_as)
         listed = await list_space_transfers(
             resolved, state=state, limit=limit, page_token=page_token
         )
         # An empty default listing says that it listed ongoing transfers only (M-64).
-        return with_empty_listing_note(listed, state=state, page_token=page_token)
+        noted = with_empty_listing_note(listed, state=state, page_token=page_token)
+        return with_space_read_as(noted, read_as)
 
     @mcp.tool(name="get_transfer", annotations=ToolAnnotations(readOnlyHint=True))
     async def mcp_get_transfer(

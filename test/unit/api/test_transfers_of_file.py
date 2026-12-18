@@ -1,0 +1,555 @@
+"""list_space_transfers' file filter (M-77): the server reads the transfers and answers with one
+file's only, newest first, with a count.
+
+The motivating behaviour: the listing gave bare ids, so every model read the transfers one by
+one to find the file's, and read on past it (Nanbeige ST4 #0 and #1, 80 and 90 get_transfer
+calls, until the served context ran out; Qwen4 and Inkling 44 and 285 on PPAM's P4). The fake
+federation below lists transfers by state and answers each one's detail, as Onedata 25.0's
+`GET /spaces/{id}/transfers` and `GET /transfers/{id}` do.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from onedata_mcp.api import transfers
+from onedata_mcp.utils import OnedataApiError, OnedataError
+from test.unit.object_ids import file_id
+
+SPACE = "9742830720c0ef94496dad1d96595736ch776e"
+OTHER_SPACE = "1111111111c0ef94496dad1d96595736ch1111"
+PATH = "/omcp-x/logs-a/log_20200116.dat"
+FILE = file_id("uuid-asked", SPACE)
+OTHER_FILE = file_id("uuid-other", SPACE)
+
+
+class Fed:
+    """A space's transfers by state (newest first, as listed) and their details."""
+
+    def __init__(self) -> None:
+        self.by_state: dict[str, list[str]] = {"waiting": [], "ongoing": [], "ended": []}
+        self.details: dict[str, dict[str, Any]] = {}
+        self.unreadable: set[str] = set()
+        self.listed: list[tuple[str, int, str | None]] = []
+        self.read: list[str] = []
+        self.files = {PATH: (FILE, PATH), FILE: (FILE, PATH)}
+
+    def add(
+        self,
+        state: str,
+        tid: str,
+        *,
+        fid: str = OTHER_FILE,
+        path: str = "/omcp-x/logs-a/x.dat",
+        when: int = 0,
+        **extra: Any,
+    ) -> None:
+        self.by_state[state].append(tid)
+        self.details[tid] = {
+            "type": "replication",
+            "fileId": fid,
+            "filePath": path,
+            "transferStatus": "completed" if state == "ended" else "active",
+            "replicatingProviderId": "p-local",
+            "scheduleTime": when,
+            "startTime": when + 1,
+            "finishTime": when + 2,
+            "bytesReplicated": 1024,
+            "minHist": {"p-remote": [1, 2, 3]},
+            **extra,
+        }
+
+    async def list_space_transfers(
+        self, space_id: str, *, state: str, limit: int, page_token: str | None = None
+    ) -> dict[str, Any]:
+        assert space_id == SPACE
+        assert 1 <= limit <= 1000
+        self.listed.append((state, limit, page_token))
+        ids = self.by_state[state]
+        start = int(page_token) if page_token else 0
+        page = ids[start : start + limit]
+        more = start + limit < len(ids)
+        return {"transfers": page, "nextPageToken": str(start + limit) if more else None}
+
+    async def get_transfer(self, transfer_id: str, *, copied_id: bool = False) -> dict[str, Any]:
+        self.read.append(transfer_id)
+        if transfer_id in self.unreadable:
+            raise OnedataApiError("Onedata API request failed: GET /transfers/x - timeout", {})
+        return dict(self.details[transfer_id])
+
+    async def get_file_attributes(
+        self, value: str, *, attributes: Any = None, copied_id: bool = False
+    ) -> dict[str, Any]:
+        fid, path = self.files[value]
+        return {"fileId": fid, "path": path}
+
+
+@pytest.fixture
+def fed(monkeypatch: pytest.MonkeyPatch) -> Fed:
+    fake = Fed()
+    monkeypatch.setattr(transfers, "list_space_transfers", fake.list_space_transfers)
+    monkeypatch.setattr(transfers, "get_transfer", fake.get_transfer)
+    monkeypatch.setattr(transfers, "get_file_attributes", fake.get_file_attributes)
+    return fake
+
+
+@pytest.mark.asyncio
+async def test_only_the_files_transfers_newest_first_with_a_count(fed: Fed) -> None:
+    for i in range(30):  # other files' transfers, as a space's history grows
+        fed.add("ended", f"t-other-{i}", when=1000 - i)
+    fed.add("ended", "t-asked-old", fid=FILE, path=PATH, when=100)
+    fed.add("ended", "t-asked-new", fid=FILE, path=PATH, when=900)
+    fed.add("ongoing", "t-dir", fid="dir-id", path="/omcp-x/logs-a", when=950)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == ["t-dir", "t-asked-new", "t-asked-old"]
+    assert answer["count"] == 3
+    assert answer["file"] == PATH
+    detail = answer["detail"]["t-asked-new"]
+    assert detail["transferStatus"] == "completed"
+    assert detail["replicatingProviderId"] == "p-local"
+    assert "minHist" not in detail and "bytesReplicated" not in detail
+    assert "newest first: 3 of the 33 transfers" in answer["note"]
+    assert "1 of them is of a directory that holds the file" in answer["note"]
+    assert "nextPageToken" not in answer
+    assert {state for state, _, _ in fed.listed} == {"waiting", "ongoing", "ended"}
+
+
+@pytest.mark.asyncio
+async def test_a_file_given_by_id_is_matched_by_its_id_and_path(fed: Fed) -> None:
+    fed.add("ended", "t-asked", fid=FILE, path=PATH, when=5)
+    fed.add("ended", "t-other", when=6)
+
+    answer = await transfers.transfers_of_file(SPACE, FILE)
+
+    assert answer["transfers"] == ["t-asked"]
+    assert answer["count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_no_transfer_of_the_file_says_how_many_were_read(fed: Fed) -> None:
+    for i in range(4):
+        fed.add("ended", f"t-other-{i}")
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == [] and answer["count"] == 0
+    assert answer["note"].startswith(f"No transfer of {PATH} is among the 4 transfers")
+    assert "could not be read" not in answer["note"]
+
+
+@pytest.mark.asyncio
+async def test_an_earlier_file_at_the_same_path_is_another_file(fed: Fed) -> None:
+    """A file is matched by its id (25.0 gives the transfer's fileId as the file's id): a
+    transfer of a file deleted earlier at the same path is not this file's."""
+    fed.add("ended", "t-earlier", fid=file_id("uuid-gone", SPACE), path=PATH, when=1)
+    fed.add("ended", "t-asked", fid=FILE, path=PATH, when=2)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == ["t-asked"] and answer["count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_an_unread_transfer_is_never_answered_as_none(fed: Fed) -> None:
+    fed.add("ended", "t-other", when=2)
+    fed.add("ended", "t-unread", fid=FILE, path=PATH, when=1)
+    fed.unreadable.add("t-unread")
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["count"] == 0
+    assert (
+        "1 of the transfers could not be read, so one of the file's may be among them"
+        in (answer["note"])
+    )
+    assert "call again" not in answer["note"]  # no loop invited on a transfer never readable
+
+
+@pytest.mark.asyncio
+async def test_with_the_files_transfers_found_an_unread_one_invites_no_call(fed: Fed) -> None:
+    fed.add("ended", "t-asked", fid=FILE, path=PATH, when=2)
+    fed.add("ended", "t-unread", when=1)
+    fed.unreadable.add("t-unread")
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == ["t-asked"]
+    assert answer["note"].endswith(
+        "1 of the transfers could not be read, so the list may miss one."
+    )
+
+
+@pytest.mark.asyncio
+async def test_the_read_is_bounded_and_says_how_to_read_on(fed: Fed) -> None:
+    n = transfers.MAX_FILE_SCAN + 500
+    for i in range(n):
+        if i == transfers.MAX_FILE_SCAN + 200:
+            fed.add("ended", "t-asked", fid=FILE, path=PATH, when=-i)
+        else:
+            fed.add("ended", f"t-{i}", when=-i)
+
+    first = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert len(fed.read) == transfers.MAX_FILE_SCAN
+    assert first["count"] == 0
+    assert (
+        "the rest of the space's transfers were not read. To read on, call again" in (first["note"])
+    )
+    assert first["nextPageToken"].startswith("ended:")
+
+    second = await transfers.transfers_of_file(SPACE, PATH, page_token=first["nextPageToken"])
+
+    assert second["transfers"] == ["t-asked"]
+    assert "nextPageToken" not in second
+    assert len(fed.read) == n
+
+
+@pytest.mark.asyncio
+async def test_limit_caps_the_list_and_count_is_all(fed: Fed) -> None:
+    for i in range(5):
+        fed.add("ended", f"t-asked-{i}", fid=FILE, path=PATH, when=i)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH, limit=2)
+
+    assert answer["transfers"] == ["t-asked-4", "t-asked-3"]
+    assert answer["count"] == 5
+    assert set(answer["detail"]) == {"t-asked-4", "t-asked-3"}
+    assert "The newest 2 are listed (limit)." in answer["note"]
+
+
+@pytest.mark.asyncio
+async def test_a_file_of_another_space_is_refused_before_any_listing(fed: Fed) -> None:
+    fed.files["/omcp-y/f.dat"] = (file_id("u", OTHER_SPACE), "/omcp-y/f.dat")
+
+    with pytest.raises(ValueError, match=r"not in the space given as space_id.*\(/omcp-y/f\.dat\)"):
+        await transfers.transfers_of_file(SPACE, "/omcp-y/f.dat")
+    assert fed.listed == []
+
+
+@pytest.mark.asyncio
+async def test_a_page_token_not_from_a_filtered_answer_is_refused(fed: Fed) -> None:
+    with pytest.raises(ValueError, match="only the nextPageToken of an earlier answer"):
+        await transfers.transfers_of_file(SPACE, PATH, page_token="g2gDZAAKbGlua190b2tl")
+    assert fed.listed == []
+
+
+def _emulated_wait_for(now: list[float], deadlines: list[float]):
+    """`asyncio.wait_for` on the fake clock: the work runs, and when it took longer than the
+    timeout the result is dropped and the clock set to the cut, as a real cut would. Each call's
+    end of time (its start plus its timeout) is recorded."""
+
+    async def wait_for(aw, timeout):
+        began = now[0]
+        deadlines.append(began + timeout)
+        result = await aw
+        if now[0] - began > timeout:
+            now[0] = began + timeout
+            raise TimeoutError
+        return result
+
+    return wait_for
+
+
+@pytest.mark.asyncio
+async def test_the_read_is_bounded_in_time_too(fed: Fed, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A loaded provider must not hold the call past what a client allows: every request is
+    given only what is left of FILE_SCAN_BUDGET_S, and a page cut by it is read again by the next
+    call (the review of batches 2 and 3: the first form checked the time between pages only, and
+    its test accepted 75 s)."""
+    now = [0.0]
+    deadlines: list[float] = []
+    monkeypatch.setattr(transfers, "_monotonic", lambda: now[0])
+    monkeypatch.setattr(transfers, "_wait_for", _emulated_wait_for(now, deadlines))
+    listing = fed.list_space_transfers
+
+    async def slow_listing(*args, **kwargs):
+        page = await listing(*args, **kwargs)
+        if page["transfers"]:
+            now[0] += 25.0  # a slow provider: each page of transfers takes 25 s to list
+        return page
+
+    monkeypatch.setattr(transfers, "list_space_transfers", slow_listing)
+    fed.add("ended", "t-asked", fid=FILE, path=PATH, when=10_000)  # the newest
+    for i in range(500):
+        fed.add("ended", f"t-{i}", when=-i)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert max(deadlines) <= transfers.FILE_SCAN_BUDGET_S and now[0] <= 60.0
+    assert len(fed.read) == 2 * transfers.FILE_SCAN_PAGE  # pages at 0 and 25 s; the third cut
+    assert answer["transfers"] == ["t-asked"]
+    assert answer["nextPageToken"].startswith("ended:")
+    assert "for at most 60 s" in answer["note"]
+    assert "To look among them too, call again with page_token" in answer["note"]
+    # the cut page is read again by the next call, from where this one stopped
+    before = len(fed.listed)
+    again = await transfers.transfers_of_file(SPACE, PATH, page_token=answer["nextPageToken"])
+    page = transfers.FILE_SCAN_PAGE
+    assert fed.listed[before] == ("ended", page, str(2 * page))
+    assert again["count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_slow_details_keep_the_budget(fed: Fed, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each detail read takes 20 s: the reads not started by the end of the budget are not made,
+    and the page is read again by the next call; the call ends within 60 s."""
+    now = [0.0]
+    deadlines: list[float] = []
+    monkeypatch.setattr(transfers, "_monotonic", lambda: now[0])
+    monkeypatch.setattr(transfers, "_wait_for", _emulated_wait_for(now, deadlines))
+    real = fed.get_transfer
+
+    async def slow(transfer_id: str, *, copied_id: bool = False):
+        now[0] += 20.0
+        return await real(transfer_id)
+
+    monkeypatch.setattr(transfers, "get_transfer", slow)
+    for i in range(300):
+        fed.add("ended", f"t-{i}", when=-i)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert now[0] <= transfers.FILE_SCAN_BUDGET_S and max(deadlines) <= 60.0
+    assert answer["nextPageToken"].startswith("ended:") and answer["count"] == 0
+    assert "No transfer of" in answer["note"] and "To read on" in answer["note"]
+
+
+@pytest.mark.asyncio
+async def test_the_files_lookup_is_within_the_budget(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = [0.0]
+    deadlines: list[float] = []
+    monkeypatch.setattr(transfers, "_monotonic", lambda: now[0])
+    monkeypatch.setattr(transfers, "_wait_for", _emulated_wait_for(now, deadlines))
+    lookup = fed.get_file_attributes
+
+    async def slow_lookup(*args, **kwargs):
+        now[0] += 90.0
+        return await lookup(*args, **kwargs)
+
+    monkeypatch.setattr(transfers, "get_file_attributes", slow_lookup)
+
+    with pytest.raises(OnedataError, match="could not be looked up within 60 s"):
+        await transfers.transfers_of_file(SPACE, PATH)
+    assert deadlines == [60.0] and fed.listed == []
+
+
+@pytest.mark.asyncio
+async def test_an_empty_page_with_a_token_is_followed(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Onedata may answer a page with no ids and a token: the listing goes on, never reading the
+    page as the end and the file as having no transfer."""
+    real = fed.list_space_transfers
+
+    async def listing(space_id, *, state, limit, page_token=None):
+        if state == "ended" and page_token is None:
+            return {"transfers": [], "nextPageToken": "0"}
+        return await real(space_id, state=state, limit=limit, page_token=page_token)
+
+    monkeypatch.setattr(transfers, "list_space_transfers", listing)
+    fed.add("ended", "t-asked", fid=FILE, path=PATH, when=1)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == ["t-asked"] and "nextPageToken" not in answer
+
+
+@pytest.mark.asyncio
+async def test_empty_pages_are_bounded(fed: Fed, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def listing(space_id, *, state, limit, page_token=None):
+        fed.listed.append((state, limit, page_token))
+        return {"transfers": [], "nextPageToken": str(int(page_token or 0) + 1)}
+
+    monkeypatch.setattr(transfers, "list_space_transfers", listing)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert len(fed.listed) == transfers.MAX_FILE_SCAN_PAGES
+    assert answer["count"] == 0 and answer["nextPageToken"]
+
+
+@pytest.mark.asyncio
+async def test_a_repeated_page_token_ends_that_listing(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A provider that gives the same token again would be read again and again: the state's
+    listing ends there, said, with no token that repeats it."""
+    real = fed.list_space_transfers
+
+    async def listing(space_id, *, state, limit, page_token=None):
+        page = await real(space_id, state=state, limit=limit, page_token=None)
+        if state == "ended":
+            page["nextPageToken"] = "same"
+        return page
+
+    monkeypatch.setattr(transfers, "list_space_transfers", listing)
+    fed.add("ended", "t-asked", fid=FILE, path=PATH, when=1)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["count"] == 1 and answer["transfers"] == ["t-asked"]
+    assert len([x for x in fed.listed if x[0] == "ended"]) == 2
+    assert "nextPageToken" not in answer
+    assert "gave the same page token twice" in answer["note"]
+
+
+@pytest.mark.asyncio
+async def test_a_transfer_listed_in_two_states_is_counted_once(fed: Fed) -> None:
+    fed.add("ongoing", "t-asked", fid=FILE, path=PATH, when=1)
+    fed.by_state["ended"].append("t-asked")  # it ended while the scan went on
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == ["t-asked"] and answer["count"] == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("file_path", ["", "/", "//", "omcp-x"])
+async def test_no_holding_directory_but_an_absolute_one_below_the_root(
+    fed: Fed, file_path: str
+) -> None:
+    fed.add("ended", "t-odd", fid="other-id", path=file_path, when=1)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == []
+
+
+@pytest.mark.asyncio
+async def test_the_space_root_is_a_holding_directory_and_said_so(fed: Fed) -> None:
+    fed.add("ended", "t-root", fid="root-id", path="/omcp-x", when=1, type="eviction")
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == ["t-root"]
+    assert "a directory's transfer covers the files in it" in answer["note"]
+    assert "its type and transferStatus say what it did" in answer["note"]
+    assert "copied the file" not in answer["note"]
+
+
+@pytest.mark.asyncio
+async def test_the_file_id_is_compared_in_either_case_and_the_space_checked(fed: Fed) -> None:
+    fed.add("ended", "t-lower", fid=FILE.lower(), path="/omcp-x/renamed.dat", when=2)
+    fed.add("ended", "t-elsewhere", fid=FILE, path=PATH, when=1, spaceId=OTHER_SPACE)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == ["t-lower"]
+
+
+@pytest.mark.asyncio
+async def test_the_note_names_the_states_read(fed: Fed) -> None:
+    for i in range(transfers.MAX_FILE_SCAN + 10):
+        fed.add("ended", f"t-{i}", when=-i)
+    first = await transfers.transfers_of_file(SPACE, PATH)
+    assert "(waiting, ongoing and ended)" in first["note"]
+
+    second = await transfers.transfers_of_file(SPACE, PATH, page_token=first["nextPageToken"])
+
+    assert "transfers of this space read (ended)" in second["note"]
+
+
+@pytest.mark.asyncio
+async def test_a_token_is_bound_to_its_space_and_file(fed: Fed) -> None:
+    for i in range(transfers.MAX_FILE_SCAN + 10):
+        fed.add("ended", f"t-{i}", when=-i)
+    fed.files["/omcp-x/other.dat"] = (OTHER_FILE, "/omcp-x/other.dat")
+    first = await transfers.transfers_of_file(SPACE, PATH)
+    listed = len(fed.listed)
+
+    with pytest.raises(ValueError, match="from an answer about another file or space"):
+        await transfers.transfers_of_file(
+            SPACE, "/omcp-x/other.dat", page_token=first["nextPageToken"]
+        )
+    assert len(fed.listed) == listed
+
+
+@pytest.mark.asyncio
+async def test_a_cut_first_page_is_not_read_again_forever(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The verification of the review: a page whose detail reads never all fit in the budget
+    was read again from its start by every call, and cut again: no call made progress. Cut
+    before any transfer was read, its unread transfers are counted and the read goes on after
+    it, so the next call starts on the next page."""
+    now = [0.0]
+    monkeypatch.setattr(transfers, "_monotonic", lambda: now[0])
+    monkeypatch.setattr(transfers, "_wait_for", _emulated_wait_for(now, []))
+    real = fed.get_transfer
+
+    async def slow(transfer_id: str, *, copied_id: bool = False):
+        now[0] += 20.0
+        return await real(transfer_id)
+
+    monkeypatch.setattr(transfers, "get_transfer", slow)
+    page = transfers.FILE_SCAN_PAGE
+    for i in range(3 * page):
+        fed.add("ended", f"t-{i}", when=-i)
+
+    first = await transfers.transfers_of_file(SPACE, PATH)
+    now[0] = 0.0
+    before = len(fed.listed)
+    second = await transfers.transfers_of_file(SPACE, PATH, page_token=first["nextPageToken"])
+
+    assert fed.listed[before] == ("ended", page, str(page))  # the next page, not the same one
+    assert f"{page - 3} of the transfers could not be read" in first["note"]
+    assert second["nextPageToken"] != first["nextPageToken"]
+
+
+@pytest.mark.asyncio
+async def test_a_page_cut_after_others_were_read_lists_none_of_its_matches(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A page cut after earlier transfers were read is read again by the next call, so this
+    call lists none of its matches: no match is listed by two answers."""
+    now = [0.0]
+    monkeypatch.setattr(transfers, "_monotonic", lambda: now[0])
+    monkeypatch.setattr(transfers, "_wait_for", _emulated_wait_for(now, []))
+    page = transfers.FILE_SCAN_PAGE
+    real = fed.get_transfer
+    reads = [0]
+
+    async def slow_on_the_second_page(transfer_id: str, *, copied_id: bool = False):
+        reads[0] += 1
+        if reads[0] > page:  # the second page's reads take 30 s each
+            now[0] += 30.0
+        return await real(transfer_id)
+
+    monkeypatch.setattr(transfers, "get_transfer", slow_on_the_second_page)
+    for i in range(2 * page):
+        mine = i == page  # the first transfer of the second page is the file's
+        fed.add("ended", f"t-{i}", fid=FILE if mine else OTHER_FILE, path=PATH, when=-i)
+
+    first = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert first["count"] == 0  # its match was on the cut page, read again by the next call
+    assert first["nextPageToken"] == first["nextPageToken"].rsplit(":", 1)[0] + f":{page}"
+
+
+@pytest.mark.asyncio
+async def test_an_id_repeated_on_one_page_is_read_once(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The scan's contract, items 3 and 7 (the second verification): an id the provider lists
+    twice on one page is read and listed once."""
+    real = fed.list_space_transfers
+
+    async def listing(space_id, *, state, limit, page_token=None):
+        page = await real(space_id, state=state, limit=limit, page_token=page_token)
+        if state == "ended":
+            page["transfers"] = page["transfers"] * 2
+        return page
+
+    monkeypatch.setattr(transfers, "list_space_transfers", listing)
+    fed.add("ended", "t-asked", fid=FILE, path=PATH, when=1)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == ["t-asked"] and answer["count"] == 1
+    assert fed.read == ["t-asked"]

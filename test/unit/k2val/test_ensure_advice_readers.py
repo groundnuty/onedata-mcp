@@ -51,7 +51,7 @@ def ensure_advice(**kw) -> str:
 
 
 def check_pointer(n: int) -> str:
-    return readiness.ENSURE_POINTER.format(them="it" if n == 1 else "them")
+    return readiness.ensure_pointer(n)
 
 
 # --- REn: the tool's own advice, read back as an answer ---------------------------------------

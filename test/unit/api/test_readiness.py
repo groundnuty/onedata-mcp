@@ -1261,6 +1261,13 @@ async def test_check_rejects_a_malformed_extent(bad: list) -> None:
         await readiness.check_readiness(bad)
 
 
+UNCHECKED_30 = (
+    "Not ready: 30 files could not be checked: the provider's answers about them failed, ran out "
+    "of time or did not say enough to judge them. Call again: a later read may settle them. If "
+    "they still cannot be checked, report them as not checked: whether they are ready is not known."
+)
+
+
 @pytest.mark.asyncio
 async def test_check_budget_runs_out_and_the_rest_is_unchecked(fed: Fed, clock: Clock) -> None:
     for i in range(30):
@@ -1280,7 +1287,7 @@ async def test_check_budget_runs_out_and_the_rest_is_unchecked(fed: Fed, clock: 
     assert result["resolved_files"] == 30
     assert result["unchecked"] == 30
     assert result["unresolved"] == []
-    assert result["advice"] == "Not ready: 30 files could not be checked."
+    assert result["advice"] == UNCHECKED_30
     assert not any("/distribution" in p for _, p in fed.requests)
 
 
@@ -1344,6 +1351,80 @@ async def test_check_one_unreadable_file_is_unchecked_not_a_failure(fed: Fed) ->
 
     assert result["ready"] is False
     assert result["unchecked"] == 1
+
+
+# --- M-74: a file that could not be checked, and the next step ------------------------------------
+#
+# `gemma-backfill-readiness` RCi #7: one read of five took 5.3 s (httpx's default timeout is 5 s)
+# and left one whole file unchecked; the answer said "1 file could not be checked." and Gemma
+# relayed it and stopped. The sentence now says why, as far as the tool knows, and the next step:
+# call again, since a later read may settle it; if it persists, its state is not known.
+
+
+UNCHECKED_1 = (
+    "Not ready: 1 file could not be checked: the provider's answers about it failed, ran out of "
+    "time or did not say enough to judge it. Call again: a later read may settle it. If it still "
+    "cannot be checked, report it as not checked: whether it is ready is not known."
+)
+
+
+@pytest.mark.asyncio
+async def test_m74_one_read_that_timed_out_leaves_a_file_unchecked_with_a_next_step(
+    fed: Fed,
+) -> None:
+    """RCi #7's shape: five files whole here, one distribution read times out."""
+    files = [fed.add(f"log_2020010{i}.dat", 100, local="full", owner="full") for i in range(1, 6)]
+    original = fed._distribution
+    slow = files[2].fid
+
+    def timing_out(fid: str) -> httpx.Response:
+        if fid == slow:
+            raise httpx.ReadTimeout("timed out")
+        return original(fid)
+
+    fed._distribution = timing_out  # type: ignore[method-assign]
+
+    first = await check()
+
+    assert first["ready"] is False and first["unchecked"] == 1 and first["ready_files"] == 4
+    assert first["advice"] == UNCHECKED_1
+    assert "not_ready" not in first  # no reason is claimed for it
+
+    # the next step, taken: a second call reads it again and settles it
+    fed._distribution = original  # type: ignore[method-assign]
+    second = await check()
+    assert second["ready"] is True and second["ready_files"] == 5
+
+
+@pytest.mark.parametrize(
+    ("n", "expected"),
+    [
+        (1, UNCHECKED_1.removeprefix("Not ready: ")),
+        (2, UNCHECKED_30.removeprefix("Not ready: ").replace("30 files", "2 files")),
+    ],
+)
+def test_m74_the_unchecked_sentence_names_no_tool_and_claims_no_cause(
+    n: int, expected: str
+) -> None:
+    text = readiness._unchecked_sentence(n, ensure=False)
+    assert text == expected
+    for word in ("check_readiness", "ensure_readiness", "missing", "not found", "incomplete"):
+        assert word not in text, word
+
+
+def test_m74_in_ensure_the_unchecked_sentence_says_the_next_call_reads_again() -> None:
+    assert readiness._unchecked_sentence(1, ensure=True) == (
+        "1 file could not be checked: the provider's answers about it failed, ran out of time or "
+        "did not say enough to judge it. The next call reads it again."
+    )
+    advice = readiness._advice(
+        ready=False, counts={}, unresolved=0, unchecked=2, waited_s=3, cap_s=150.0
+    )
+    assert advice == (
+        "Not ready after 3 s: 2 files could not be checked: the provider's answers about them "
+        "failed, ran out of time or did not say enough to judge them. The next call reads them "
+        "again."
+    )
 
 
 @pytest.mark.asyncio
@@ -2323,7 +2404,12 @@ def test_m66_the_no_limit_go_ahead_leads_and_the_limit_branch_is_scoped() -> Non
     texts.append(readiness._config_unavailable(1, 150.0)["advice"])
     calling = 0
     for text in texts:
-        sentences = re.findall(r"[^.]*\bcall again\b[^.]*", text, re.I)
+        # the unchecked sentence's own next step (M-74) is no go-ahead to wait
+        sentences = [
+            s
+            for s in re.findall(r"[^.]*\bcall again\b[^.]*", text, re.I)
+            if "a later read may settle" not in s
+        ]
         if not sentences:
             assert "time limit" not in text and "set a limit" not in text, text
             continue
@@ -3630,7 +3716,7 @@ async def test_check_reads_that_all_failed_with_the_rest_skipped_at_the_deadline
 
     assert result["ready"] is False
     assert result["unchecked"] == 40
-    assert result["advice"] == "Not ready: 40 files could not be checked."
+    assert result["advice"] == UNCHECKED_30.replace("30 files", "40 files")
 
 
 # --- 11. the hold claim -----------------------------------------------------------------------
@@ -4758,12 +4844,31 @@ async def test_check_names_ensure_readiness_only_where_it_is_offered(
 
     # M-58: the pointer says that the tool it names holds the data with a placement rule
     sentence = (
-        "ensure_readiness can wait for it, bring it to your provider and hold it there with a "
-        "placement rule (a QoS requirement)."
+        "If your task is to make it ready, ensure_readiness can wait for it, bring it to your "
+        "provider and hold it there with a placement rule (a QoS requirement)."
     )
     assert (sentence in result["advice"]) is pointer
     assert ("ensure_readiness" in result["advice"]) is pointer
     assert ("placement rule" in result["advice"]) is pointer
+
+
+@pytest.mark.parametrize(("n", "them"), [(1, "it"), (2, "them")])
+def test_m79_the_pointer_is_a_condition_on_the_task(n: int, them: str) -> None:
+    """V4 and V5 ask only whether the files are ready; Nanbeige read the pointer as the
+    intended next step and made them ready ("the check_readiness tool explicitly provides
+    advice to use it", V4 #3; V5 #5), placing rules no one asked for. The pointer is now tied
+    to a task that asks for the data to be made ready."""
+    advice = readiness._advice(
+        ready=False,
+        counts={"at_other_site": n},
+        unresolved=0,
+        unchecked=0,
+        waited_s=None,
+        ensure_offered=True,
+    )
+    pointer = advice.split(". ", 1)[1]
+    assert pointer.startswith(f"If your task is to make {them} ready, ensure_readiness can ")
+    assert pointer == readiness.ensure_pointer(n)
 
 
 @pytest.mark.parametrize(("n", "them"), [(1, "it"), (2, "them"), (14, "them")])
@@ -4783,10 +4888,11 @@ def test_m58_the_pointer_names_the_placement_rule_the_tool_it_names_sets_up(
     )
     pointer = advice.split(". ", 1)[1]
     assert pointer == (
-        f"ensure_readiness can wait for {them}, bring {them} to your provider and hold {them} "
-        "there with a placement rule (a QoS requirement)."
+        f"If your task is to make {them} ready, ensure_readiness can wait for {them}, bring "
+        f"{them} to your provider and hold {them} there with a placement rule (a QoS "
+        "requirement)."
     )
-    assert pointer == readiness.ENSURE_POINTER.format(them=them)
+    assert pointer == readiness.ensure_pointer(n)
     # it names one tool only, and gives no instruction about the task
     assert re.findall(r"\b\w+_readiness\b", pointer) == ["ensure_readiness"]
     assert not re.search(r"\b(?:should|must|do not|use)\b", pointer)
@@ -5921,3 +6027,211 @@ async def test_m67_the_dataset_hint_reads_nothing_past_the_deadline(
 
     assert result.problems == [no_such_directory(dataset)]
     assert not any(path.endswith("/children") for _, path in fed.requests)
+
+
+# --- M-59: a path in the form that names no file of the dataset, read in the other form ----------
+#
+# `rd-k8` RCp #3 to #6 and `smoke-readiness-1` RCp #1: Qwen3-Coder gave the space as the dataset and
+# the files as '/logs-…/log_….dat' (a leading slash: read as absolute, which no file of the space
+# has), got "not found" for each, and answered that the files did not exist. Such a path is now
+# read inside the dataset, and the reverse ('<space>/logs-…/x.dat', no leading slash) as an
+# absolute path, each only when it names one listed file; the answer says so (`read_as`). A path
+# that names none in either form gets a hint that says what an absolute path is. RCi #6 gave a
+# directory as a file: it is named as one, never taken.
+
+REL = f"{TRIAL_DIR}/log_20200101.dat"
+
+
+def read_inside(name: str, dataset: str = SPACE) -> str:
+    return (
+        f"file '{name}' in '{dataset}': no file of the dataset has that absolute path (an "
+        "absolute path starts with the space's name), so it was read as a path inside the "
+        f"dataset: '/{SPACE}/{name.lstrip('/')}'."
+    )
+
+
+@pytest.mark.asyncio
+async def test_m59_a_leading_slash_path_inside_the_dataset_is_read_there_and_said(
+    fed: Fed,
+) -> None:
+    """RCp's form: the space as the dataset, three files with a leading slash."""
+    _logs(fed, days=range(1, 6))
+    asked = [f"/{TRIAL_DIR}/log_2020010{d}.dat" for d in (1, 3, 5)]
+
+    result = await check(files=asked)
+
+    assert result["ready"] is True and result["resolved_files"] == 3  # the three, not five
+    assert result["read_as"] == [read_inside(name) for name in asked]
+    assert "unresolved" not in result
+
+
+@pytest.mark.asyncio
+async def test_m59_a_path_without_its_leading_slash_is_read_as_absolute(fed: Fed) -> None:
+    _logs(fed)
+    asked = f"{SPACE}/{REL}"
+
+    result = await check(files=[asked])
+
+    assert result["ready"] is True and result["resolved_files"] == 1
+    assert result["read_as"] == [
+        f"file '{asked}' in '{SPACE}': no file is at that path inside the dataset, so it was read "
+        f"as an absolute path: '/{SPACE}/{REL}'."
+    ]
+
+
+@pytest.mark.asyncio
+async def test_m59_a_form_that_names_a_file_is_taken_as_it_is(fed: Fed) -> None:
+    """The other form is read only when the path's own form names no file: an absolute path
+    under the dataset and a path inside it that both exist keep their own reading, with nothing
+    said, even where the other form names a file too."""
+    _logs(fed)
+    fed.add(f"{SPACE}/{REL}", 100, local="full", owner="full")  # a subdirectory named like it
+
+    result = await check(files=[f"/{SPACE}/{REL}", f"{SPACE}/{REL}"])
+
+    assert result["resolved_files"] == 2 and "read_as" not in result
+    assert result["ready"] is True
+
+
+@pytest.mark.asyncio
+async def test_m59_ensure_holds_only_the_file_read_inside_and_says_how(fed: Fed) -> None:
+    """In ensure a path read in its other form leads to a hold: only on the one file it names,
+    and the answer says how the path was read."""
+    _logs(fed, days=range(1, 6))
+    asked = f"/{TRIAL_DIR}/log_20200102.dat"
+
+    result = await readiness.ensure_readiness(extent(files=[asked]), 60)
+
+    assert result["ready"] is True and result["held"]["files"] == 1
+    assert result["read_as"] == [read_inside(asked)]
+    (rule,) = fed.rules.values()
+    assert fed.files[rule["fileId"]].rel == f"{TRIAL_DIR}/log_20200102.dat"
+
+
+def test_m59_the_other_form_never_selects_more_than_the_one_file() -> None:
+    """One declared path, one file at most, in either form; a path under the dataset's directory
+    that is not found, a path outside it whose reading inside is not a file, and a reverse
+    reading outside the dataset select nothing."""
+    item = readiness._normalise_extent([{"dataset": f"/{SPACE}/{TRIAL_DIR}"}])[0]
+    paths = [f"/{SPACE}/{TRIAL_DIR}/log_2020010{d}.dat" for d in (1, 2, 3)]
+    for name, expected in [
+        ("/log_20200101.dat", [paths[0]]),  # inside the dataset's directory
+        (f"/{SPACE}/{TRIAL_DIR}/log_20200109.dat", []),  # under it, not found: no other form
+        ("/elsewhere/log_20200101.dat", []),  # its reading inside is no file
+        (f"{SPACE}/{TRIAL_DIR}/log_20200102.dat", [paths[1]]),  # the reverse, under the dataset
+        (f"{SPACE}/other/log_20200102.dat", []),  # the reverse, outside the dataset's directory
+        ("log_2020010", []),  # a bare name is never read as a path
+    ]:
+        notes: list[str] = []
+        selected, _ = readiness.select_paths(replace(item, files=[name]), paths, read_as=notes)
+        assert selected == expected, name
+        assert len(notes) == len(expected), name
+
+
+def test_m59_a_partial_listing_reads_a_leading_slash_inside_but_never_the_reverse() -> None:
+    """A partial listing ("a path seen is taken"): a leading-slash path outside the dataset can
+    name no file of it as absolute, so its reading inside is taken when seen; a path inside the
+    dataset that is not seen may be among the files not listed, so it is never read as absolute
+    (it stays unknown)."""
+    item = readiness._normalise_extent([{"dataset": SPACE}])[0]
+    paths = [f"/{SPACE}/{REL}"]
+
+    inside, _ = readiness.select_paths(replace(item, files=[f"/{REL}"]), paths, complete=False)
+    assert inside == paths
+    reverse, problems = readiness.select_paths(
+        replace(item, files=[f"{SPACE}/{REL}"]), paths, complete=False
+    )
+    assert reverse == [] and "is unknown" in problems[0]
+
+
+@pytest.mark.asyncio
+async def test_m59_a_leading_slash_path_in_neither_form_says_what_an_absolute_path_is(
+    fed: Fed,
+) -> None:
+    """Neither reading is a file: the hint says what an absolute path starts with, that the
+    reading inside is not there either, and the nearest entry of that reading (M-67), or for a
+    single name the dataset's one file of that name."""
+    _logs(fed)
+    slip = f"/{MISCOPIED}/log_20200101.dat"
+    gone = f"/{TRIAL_DIR}/log_20200109.dat"
+    single = "/log_20200102.dat"  # the file is one level down
+
+    result = await check(files=[slip, gone, single])
+
+    def absolute_hint(name: str) -> str:
+        return (
+            f" An absolute path starts with the space's name, and one inside this dataset with "
+            f"'/{SPACE}/'; read as a path inside the dataset, '{name[1:]}', it is not there either."
+        )
+
+    assert result["unresolved"] == [
+        file_not_found(slip)
+        + absolute_hint(slip)
+        + f" The nearest existing path is '{TRIAL_DIR}/log_20200101.dat'.",
+        file_not_found(gone) + absolute_hint(gone),
+        file_not_found(single)
+        + absolute_hint(single)
+        + " The dataset's one file named 'log_20200102.dat' is at "
+        + f"'/{SPACE}/{TRIAL_DIR}/log_20200102.dat'.",
+    ]
+    assert result["resolved_files"] == 0 and "read_as" not in result
+
+
+@pytest.mark.asyncio
+async def test_m59_a_directory_given_as_a_file_is_named_and_never_taken(fed: Fed) -> None:
+    """RCi #6's shape: the directory given as a file (a bare name, and as paths). It is named as a
+    directory with the dataset that selects its files, in the caller's space form; nothing is
+    selected."""
+    _logs(fed)
+    fed.add("other/log_20200101.dat", 100, local="full", owner="full")
+    asked = [TRIAL_DIR, f"/{SPACE}/{TRIAL_DIR}", f"/{TRIAL_DIR}"]
+
+    by_name = await check(files=asked)
+    by_id = await readiness.check_readiness([{"dataset": SPACE_ID, "files": [TRIAL_DIR]}])
+
+    def hint(name: str, space: str = SPACE) -> str:
+        return (
+            f" '{name}' is a directory of the dataset, not a file: to select the files in it, give "
+            f"it as the dataset, '/{space}/{TRIAL_DIR}', or name the files in it."
+        )
+
+    assert by_name["unresolved"] == [file_not_found(n) + hint(n) for n in asked]
+    assert by_name["resolved_files"] == 0
+    assert by_id["unresolved"] == [file_not_found(TRIAL_DIR, SPACE_ID) + hint(TRIAL_DIR, SPACE_ID)]
+    assert by_id["resolved_files"] == 0
+
+
+@pytest.mark.asyncio
+async def test_m59_a_name_two_directories_share_is_not_named(fed: Fed) -> None:
+    _logs(fed, directory=f"a/{TRIAL_DIR}")
+    _logs(fed, directory=f"b/{TRIAL_DIR}")
+
+    result = await check(files=[TRIAL_DIR])
+
+    assert result["unresolved"] == [file_not_found(TRIAL_DIR)]
+
+
+def test_m59_the_directory_hints_of_a_call_are_bounded_and_index_the_tree_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The directory hint shares M-67's budget (at most MAX_NEAR_HINTS hints of either kind in
+    one call), and the directories' names are indexed once per listing, not scanned per name."""
+    asked = [f"logs-batch{i:02d}abcdef" for i in range(15)]
+    paths = [f"/{SPACE}/{d}/log_20200101.dat" for d in asked]
+    item = readiness._normalise_extent([{"dataset": SPACE}])[0]
+    tree = readiness.ListingIndex.tree
+    built: list[int] = []
+
+    def counting(self, out_of_time=None):  # type: ignore[no-untyped-def]
+        if self._tree is None:
+            built.append(1)
+        return tree(self, out_of_time)
+
+    monkeypatch.setattr(readiness.ListingIndex, "tree", counting)
+
+    selected, problems = readiness.select_paths(replace(item, files=asked), paths)
+
+    hinted = [u for u in problems if "is a directory of the dataset" in u]
+    assert selected == [] and len(problems) == 15
+    assert len(hinted) == readiness.MAX_NEAR_HINTS
+    assert built == [1]  # the tree, and the names' index from it, made once for all 15

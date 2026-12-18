@@ -2,7 +2,7 @@ import asyncio
 from typing import Any, Literal, TypedDict
 
 from onedata_mcp.config import get_oneprovider_config, get_onezone_config
-from onedata_mcp.utils import id_segment, request
+from onedata_mcp.utils import OnedataApiError, OnedataError, id_segment, request
 
 DatasetState = Literal["attached", "detached"]
 
@@ -22,6 +22,122 @@ class MarketplaceListResponse(TypedDict):
     nextPageToken: str | None
 
 
+def _looks_like_space_id(value: str) -> bool:
+    """A hex spaceId of Onedata 25.0: about 38 characters with a `ch` separator near the tail
+    (e.g. '9742830720c0ef94496dad1d96595736ch776e')."""
+    return (
+        len(value) >= 30
+        and "ch" in value
+        and all(c in "0123456789abcdef" for c in value.replace("ch", ""))
+    )
+
+
+async def _provider_space_list(value: str) -> list[dict[str, Any]]:
+    """The user's spaces as the local Oneprovider lists them (`GET /spaces`), each with its
+    `name` and `spaceId`, for finding the space `value` names (M-78).
+
+    One request, and no Onezone request per space, as the readiness tools resolve names
+    (`readiness._Run._space_list`). A name used to be resolved through every space's details
+    from Onezone, so one other space's failed fetch failed the lookup, with an error that named
+    that space's id, which a model then took for its own space's (Qwen4 ST7 #0). A failure here
+    names no space: it says that the list could not be read and to call again, followed by
+    Onedata's message, which names only the listing."""
+    try:
+        response = await request(get_oneprovider_config(), "GET", "/spaces")
+        _space_ids_of_provider_listing(response["body"])
+    except OnedataApiError as error:
+        raise OnedataApiError(
+            f"Could not read your provider's list of spaces to find the space {value!r}; "
+            f"call again. {error}",
+            error.response,
+        ) from error
+    except ValueError as error:
+        raise OnedataError(
+            f"Could not read your provider's list of spaces to find the space {value!r} "
+            f"({error}); call again."
+        ) from error
+    return response["body"]
+
+
+def _spaces_named(value: str, entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The spaces whose id or name is exactly `value`."""
+    return [e for e in entries if value in (e.get("spaceId"), e.get("name"))]
+
+
+def _one_space(value: str, matches: list[dict[str, Any]]) -> str:
+    """The id of the one space `matches` holds. Two spaces of one name are refused, with their
+    ids (each names one of them): the call never acts on one of them by chance."""
+    if len(matches) > 1:
+        ids = sorted(e["spaceId"] for e in matches)
+        raise ValueError(
+            f"{value!r} names more than one of your spaces; give the id of the one meant: {ids}"
+        )
+    return matches[0]["spaceId"]
+
+
+# Where a space is in what a model holds (M-76): Nanbeige and Inkling passed a directory's name
+# or a path where a space is asked, and the refusal listed every space's name without saying
+# which part of a path is the space. It names no tool.
+SPACE_IS_FIRST_PART = (
+    "A space is given by its name or its id. In a path /<space_name>/<path>, the space is the "
+    "first part; a directory inside it is not a space."
+)
+
+
+def _not_found(
+    value: str, entries: list[dict[str, Any]], *, first_part: str | None = None
+) -> ValueError:
+    """The refusal of a value that names none of the user's spaces: the first part of a path,
+    when one was tried (`first_part`), where a space is in a path (M-76), and the names of the
+    user's spaces."""
+    names = sorted(e["name"] for e in entries if isinstance(e.get("name"), str) and e["name"])
+    lead = f"Space {value!r} not found"
+    if first_part is not None:
+        lead += f", nor a space named {first_part!r}, its first part"
+    return ValueError(f"{lead}. {SPACE_IS_FIRST_PART} Available names: {names}")
+
+
+async def resolve_space_argument(value: str) -> tuple[str, str | None]:
+    """The space a tool's `space_id` names, and how it was read when not as given (M-76).
+
+    A hex spaceId is used as it is, with no request. Anything else is looked up by exact name
+    or id in the provider's own list of the user's spaces (`_provider_space_list`, M-78). A
+    value that names no space but is a path (it has a `/`: '/omcp-x/logs', 'omcp-x/logs',
+    '/omcp-x/') whose first part names one is read as that space, and the second element says
+    so, for the answer to carry: no call acts on a space other than the one its value shows
+    without saying so. Anything else is refused with where a space is in a path and the names
+    of the user's spaces (`_not_found`). A bare directory name is not searched for: it may be in
+    several spaces."""
+    if not isinstance(value, str) or not value:
+        raise ValueError("space identifier must be a non-empty string")
+    if _looks_like_space_id(value):
+        return value, None
+    entries = await _provider_space_list(value)
+    matches = _spaces_named(value, entries)
+    if matches:
+        return _one_space(value, matches), None
+    parts = [part for part in value.split("/") if part]
+    if "/" not in value or not parts:
+        raise _not_found(value, entries)
+    if any(part in (".", "..") for part in parts):
+        # '/a/../b' leaves a: read as a, the call would act on a space the path does not end in
+        raise ValueError(
+            f"Space {value!r} not found: a path given as space_id may have no '.' or '..' "
+            f"parts. {SPACE_IS_FIRST_PART}"
+        )
+    if matches := _spaces_named(parts[0], entries):
+        read_as = f"space_id {value!r} was read as the space {parts[0]!r}, its path's first part."
+        return _one_space(parts[0], matches), read_as
+    raise _not_found(value, entries, first_part=parts[0])
+
+
+def with_space_read_as(result: Any, read_as: str | None) -> Any:
+    """A tool's answer with `read_as` when its `space_id` was read as a path's first part."""
+    if read_as and isinstance(result, dict):
+        return {**result, "read_as": read_as}
+    return result
+
+
 async def resolve_space_id_or_name(value: str) -> str:
     """Polymorphic resolver: return a hex spaceId for either a hex
     spaceId or a human-readable space name.
@@ -34,30 +150,23 @@ async def resolve_space_id_or_name(value: str) -> str:
     Resolution rules:
     1. If `value` looks like a hex spaceId (≥30 hex chars + a `ch`
        suffix marker, the Onedata 25.0 ID shape), return as-is.
-    2. Otherwise, list user spaces and match by `name` (preferred) or
-       `spaceId` field equality.
+    2. Otherwise, read the provider's own list of the user's spaces
+       (`_provider_space_list`, M-78) and match by `name` or `spaceId`
+       equality; two spaces of that name are refused.
     3. Raise ValueError listing the available names if no match.
+
+    Unlike `resolve_space_argument`, a path is not read as its first part: the callers of this
+    one cannot say so in their answers.
     """
     if not isinstance(value, str) or not value:
         raise ValueError("space identifier must be a non-empty string")
-    # Heuristic: hex spaceId in Onedata 25.0 is ~38 chars with a `ch`
-    # separator near the tail (e.g. '9742830720c0ef94496dad1d96595736ch776e').
-    is_likely_id = (
-        len(value) >= 30
-        and "ch" in value
-        and all(c in "0123456789abcdef" for c in value.replace("ch", ""))
-    )
-    if is_likely_id:
+    if _looks_like_space_id(value):
         return value
-
-    spaces = await list_user_spaces()
-    for s in spaces:
-        if s.get("name") == value or s.get("spaceId") == value:
-            sid = s.get("spaceId")
-            if isinstance(sid, str):
-                return sid
-    available = sorted(s.get("name", "?") for s in spaces if s.get("name"))
-    raise ValueError(f"Space {value!r} not found. Available names: {available}")
+    entries = await _provider_space_list(value)
+    matches = _spaces_named(value, entries)
+    if matches:
+        return _one_space(value, matches)
+    raise _not_found(value, entries)
 
 
 async def list_space_datasets(
@@ -221,8 +330,11 @@ async def list_marketplace_spaces(
         for listed_space, space_details in zip(listing["spaces"], details, strict=True)
     ]
 
-    return {
+    page: dict[str, Any] = {
         "spaces": detailed_spaces,
         "isLast": listing["isLast"],
         "nextPageToken": listing["nextPageToken"],
     }
+    if page["isLast"] is True and page["nextPageToken"]:
+        del page["nextPageToken"]  # a last page without its token (M-53), as the file listings'
+    return page

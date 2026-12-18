@@ -31,13 +31,16 @@ from benchmark.k2val.stable_scenarios import ST7_TOOLS
 # `scripts/tools_manifest.py` renders them). PPAM_A3 offers get_file_id, which this code
 # registers only under the preview flag: hashed with it on (the flag adds tools and changes no
 # other tool's surface). The sets that hash alike on both servers hold none of the six tools
-# whose descriptions were reworded since (design/10, "Transition").
+# whose descriptions were reworded since (design/10, "Transition"). The third accommodation
+# batch (design/22, "Batch 3") moved A5 (4d971a8c...), P3 (76eb4461...) and P4 (6842c89a...):
+# list_space_transfers' `file` (M-77) and add_file_qos_requirement's description (M-81), and its
+# external review's rewording of both (A5 6e4d14f0..., P3 66ddc2f9..., P4 7914c127... before).
 _PPAM_HERE: dict[str, str] = {
     "PPAM_A1": "a696143f5beeb97f140e5d39d4192106b6e0eb567e56df945f58802b41bb28c0",
     "PPAM_A2": "590c30d14b86ff85e754751d52ba37b8f80486faddbbe2de3285fb7d724c5f51",
     "PPAM_A3": "13fcf30997ae4c61721abf700a11888a3c834f630b0f4efa813f1eef38cc1789",
     "PPAM_A4": "eefcb6643aa550246ce23c03c5ef06aeaedd3d036959698bde64fc3adda9b8be",
-    "PPAM_A5": "4d971a8cbce97decb18e22cee7f79bdb43bdd35f67d04a7d8418e5d3e25debbb",
+    "PPAM_A5": "066dccb6a5770e567a968191b565432719e9bd1826cf34aaa449dba19259f36f",
     "PPAM_A6": "0dc702313a410b11b3fc7909631d77cc904fef4eb8c022fcb33b6f0b6951b557",
     "PPAM_D1": "36345e707200ec984b05c35892e6b18119a0b5a9e587be78833e3fe4c5f68e6e",
     "PPAM_D2": "e32e93fd756d20cf75d68568f13cc4a8831feb977d8f6923741b0793734fe21b",
@@ -46,8 +49,8 @@ _PPAM_HERE: dict[str, str] = {
     "PPAM_D6": "2a398696688bf2421759eeaa870bf17fda957a2b7d167d6af4669e737b903ac9",
     "PPAM_P1": "f1e3f424389b8f6dd0acc801f689e1e0337963899d49d7a6456d0d9aeec82be5",
     "PPAM_P2": "a918b8e3720bfccb85f3068e55828fe5b82188b027908ac878282d6c59699569",
-    "PPAM_P3": "76eb4461cd7f82c17b8edb7bfd765a042101aca36461a1b308fba770f0d06d9b",
-    "PPAM_P4": "6842c89ad649a7807e08560016bb052490e6224f6c5886c6a5fdfb5f2aceb95f",
+    "PPAM_P3": "ba10a1fa8d04f1fe82f9ab12124e4b1aa62c8cefb565871c3469bd566a21a2bc",
+    "PPAM_P4": "b9b5e428a24ba19e78a7a1a457931ffb4112a8e45526f9c1f89ff1daeb856b21",
     "PPAM_P5": "5f04eff525ed6576debafdb018da97ce012fb351b163a347c1dff4f6911c8caa",
     "PPAM_P6": "c64ebe0c751bbe7e4c5042b3a83e6d38bc58ef6b8cabffee34bd1ff99c31820f",
 }
@@ -80,36 +83,52 @@ def _ppam_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, st
 # offered set -> (its name in the records, the recorded hash)
 # K1, K2 and RC_TOOLS changed with schedule_file_replication's description (M-63, design/12),
 # from 9192d3f5…, a64dde76… and 9f56fa4c… respectively. K2 and RE_TOOLS changed with
-# ensure_readiness's description (M-57, M-58, design/18).
+# ensure_readiness's description (M-57, M-58, design/18). K1 changed again with batch 3
+# (design/22: list_space_transfers' `file`, add_file_qos_requirement's description), from
+# a8c35f7a…, and after its external review (f59bc50d… before).
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     frozenset(K1_TOOLS): (
         "K1",
-        "a8c35f7a5afa23939c6e43fe2a082d8f5030e51ed8ada29ac54a0a588459c7fe",
+        "7787c98187f9a0b55ce7c89e23dc6837afac0e50e150f2da5db6dfc8602aba89",
     ),
     # both descriptions together: schedule_file_replication's (master alone: 1d8c7220...) and
-    # ensure_readiness's: 84e5c03c... at rd2-k8 (M-57, M-58); since M-66 and its review
-    # (design/18) as below (the first form of M-66's fix had 27492238...)
+    # ensure_readiness's: 84e5c03c... at rd2-k8 (M-57, M-58), a93f0621... at rd3-k8 (M-66 and its
+    # review, design/18; the first form of M-66's fix had 27492238...); since time_limit_s
+    # (design/22) 976b9172... (386f05c5... before its external review dropped the null
+    # default); since batch 3 (design/22: M-77's `file`, M-81's description; 5f73cfaf... before
+    # its external review reworded the filter's description and add_file_qos_requirement's
+    # `expression` text) 6ae1f7ed...; with the time limit as an absolute end (design/22)
+    # 19871c64..., and as a cap on each call 64b4c747..., neither used by any run; since
+    # time_limit_s was withdrawn (design/22, section 1: ensure_readiness's surface is master's
+    # again, the batch-3 changes to the other tools kept) as below
     frozenset(K2_TOOLS): (
         "K2",
-        "a93f06217da5d26ff1a2ac997f61e0858d041ea22f513696e9355558f018910c",
+        "dc614f4e4b374bdaad27b6732cba3943a178a845c4f4d5d6acb124bcead7f227",
     ),
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
         "c030429d0e04de218f50a1bda935d17e84026c8c24ea1a61fd6d91b0bac31922",
     ),
-    # the stable tools' smoke scenario ST7 (design/16): no tool but the listing names a provider
+    # the stable tools' smoke scenario ST7 (design/16): no tool but the listing names a provider;
+    # 76995017... before batch 3 (design/22: list_space_transfers' `file`, M-77; db970ed5...
+    # before its external review reworded the filter's description)
     frozenset(ST7_TOOLS): (
         "ST7_TOOLS",
-        "76995017fe996f35c81b2437727354ebed1951c6d39d767e57ee3e1372646b1c",
+        "06f0de68c78e72f2dd842002a42cdd63c0555b4bd01077117a6e7cad618b25b2",
     ),
     # the readiness tools' requiring scenarios (design/17, design/18): RC, RCn, RCp, RCi;
-    # RE, REn, REp
+    # 99f5acb5... before batch 3 (design/22: add_file_qos_requirement's description, M-81;
+    # f33abcf8... before its external review reworded the `expression` text)
     frozenset(RC_TOOLS): (
         "RC_TOOLS",
-        "99f5acb51507d95a8fbe6233b999c22b4d30ec86ade248a5e5b9d272de95eb59",
+        "a4880fc1b62db6c2f5c9507fa17dc521b96b7f3b616023495cd91b6c5fb5ae76",
     ),
     # M-57, M-58, M-66 (design/18; at rd-k8 4337b0cc..., at rd2-k8 6a611ad2..., the first form
-    # of M-66's fix f0b606cd...)
+    # of M-66's fix f0b606cd..., at rd3-k8 6b0a76ea...); since time_limit_s (design/22)
+    # f18dd7de... (f61d323e... before its external review dropped the null default); with the
+    # time limit as an absolute end (design/22) f64ba8ff..., and as a cap on each call
+    # 86d9861f..., neither used by any run; since time_limit_s was withdrawn (design/22, section
+    # 1) master's again, as below
     frozenset(RE_TOOLS): (
         "RE_TOOLS",
         "6b0a76ea0a994170e52e5d0fca4f8d9b2d07e570a1cd50eb3079352b3c324aa2",

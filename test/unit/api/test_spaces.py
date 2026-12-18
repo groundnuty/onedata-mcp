@@ -1,7 +1,9 @@
+import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
 from onedata_mcp.api import spaces
+from onedata_mcp.utils import OnedataApiError
 
 
 def _set_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -212,6 +214,23 @@ async def test_list_marketplace_spaces_returns_paginated_detailed_list(
 
 
 @pytest.mark.asyncio
+async def test_a_last_marketplace_page_is_passed_on_without_its_page_token(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    """M-53, as for the file listings: a page marked the last carries no token to send back."""
+    _set_env(monkeypatch)
+    httpx_mock.add_response(
+        method="POST",
+        url="https://onezone.example/api/v3/onezone/spaces/marketplace/list",
+        json={"spaces": [], "isLast": True, "nextPageToken": "last-token"},
+    )
+
+    result = await spaces.list_marketplace_spaces(limit=2)
+
+    assert result == {"spaces": [], "isLast": True}
+
+
+@pytest.mark.asyncio
 async def test_list_marketplace_spaces_rejects_limit_out_of_range(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -271,26 +290,12 @@ async def test_get_space_providers_calls_oneprovider_not_onezone(
 # ---------------------------------------------------------------------------
 
 
-def _mock_user_spaces(httpx_mock: HTTPXMock, spaces_by_id: dict[str, str]) -> None:
-    httpx_mock.add_response(
-        method="GET",
-        url=PROVIDER_SPACES_URL,
-        json=[_provider_listing_entry(sid, name) for sid, name in spaces_by_id.items()],
-    )
-    for sid, name in spaces_by_id.items():
-        httpx_mock.add_response(
-            method="GET",
-            url=f"https://onezone.example/api/v3/onezone/spaces/{sid}",
-            json={"spaceId": sid, "name": name, "providers": {"p1": 1024}},
-        )
-
-
 @pytest.mark.asyncio
 async def test_resolve_space_name_reads_the_provider_listing_not_the_onezone_admin_listing(
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
 ) -> None:
     _set_env(monkeypatch)
-    _mock_user_spaces(httpx_mock, {"sp-a": "Alpha", "sp-b": "Beta"})
+    _mock_provider_listing(httpx_mock, {"sp-a": "Alpha", "sp-b": "Beta"})
 
     result = await spaces.resolve_space_id_or_name("Beta")
 
@@ -306,10 +311,80 @@ async def test_resolve_space_unknown_name_lists_only_the_users_own_names(
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
 ) -> None:
     _set_env(monkeypatch)
-    _mock_user_spaces(httpx_mock, {"sp-a": "Alpha"})
+    _mock_provider_listing(httpx_mock, {"sp-a": "Alpha"})
 
-    with pytest.raises(ValueError, match=r"'Gamma' not found\. Available names: \['Alpha'\]"):
+    with pytest.raises(ValueError, match=r"'Gamma' not found\. .* Available names: \['Alpha'\]$"):
         await spaces.resolve_space_id_or_name("Gamma")
+
+
+# --- M-78: a name resolved from the provider's own list, with no Onezone request per space -------
+#
+# Qwen4 ST7 #0: `list_space_providers("omcp-qwen4")` answered "Onedata API request failed: GET
+# /spaces/<another space's id> - timeout (service: onezone)": to find a space by name, the
+# resolver fetched every space's details from Onezone, one of them timed out, and the raw error
+# named that space's id, which the model then used.
+
+
+def _mock_provider_listing(httpx_mock: HTTPXMock, spaces_by_id: dict[str, str]) -> None:
+    httpx_mock.add_response(
+        method="GET",
+        url=PROVIDER_SPACES_URL,
+        json=[_provider_listing_entry(sid, name) for sid, name in spaces_by_id.items()],
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_name_resolves_from_the_provider_listing_with_no_onezone_request(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    _set_env(monkeypatch)
+    _mock_provider_listing(httpx_mock, {"sp-mine": "omcp-qwen4", "sp-other": "omcp-qwen36"})
+    # the fetch that timed out: another space's details at Onezone, never needed for a name
+    httpx_mock.add_exception(
+        httpx.ReadTimeout("timed out"),
+        method="GET",
+        url="https://onezone.example/api/v3/onezone/spaces/sp-other",
+        is_optional=True,
+    )
+    httpx_mock.add_response(
+        method="GET",
+        url="https://onezone.example/api/v3/onezone/spaces/sp-mine",
+        json={"spaceId": "sp-mine", "name": "omcp-qwen4"},
+        is_optional=True,
+    )
+
+    assert await spaces.resolve_space_id_or_name("omcp-qwen4") == "sp-mine"
+    assert [r.url.host for r in httpx_mock.get_requests()] == ["oneprovider.example"]
+
+
+@pytest.mark.asyncio
+async def test_a_failed_listing_says_so_and_names_no_space(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    _set_env(monkeypatch)
+    httpx_mock.add_exception(httpx.ReadTimeout("timed out"), method="GET", url=PROVIDER_SPACES_URL)
+
+    with pytest.raises(OnedataApiError) as caught:
+        await spaces.resolve_space_id_or_name("omcp-qwen4")
+
+    text = str(caught.value)
+    assert text.startswith(
+        "Could not read your provider's list of spaces to find the space 'omcp-qwen4'; call again."
+    )
+    assert "sp-" not in text
+
+
+@pytest.mark.asyncio
+async def test_two_spaces_of_one_name_are_refused_with_their_ids(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    _set_env(monkeypatch)
+    _mock_provider_listing(httpx_mock, {"sp-a": "Twin", "sp-b": "Twin", "sp-c": "Other"})
+
+    with pytest.raises(
+        ValueError, match=r"'Twin' names more than one of your spaces.*\['sp-a', 'sp-b'\]"
+    ):
+        await spaces.resolve_space_id_or_name("Twin")
 
 
 @pytest.mark.asyncio
@@ -343,3 +418,20 @@ async def test_list_user_spaces_refuses_an_entry_without_a_space_id(
 
     with pytest.raises(ValueError, match="an entry without a spaceId"):
         await spaces.list_user_spaces()
+
+
+@pytest.mark.asyncio
+async def test_the_exact_resolver_does_not_say_it_tried_a_paths_first_part(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    """The review: `resolve_space_id_or_name` (exact names only) said "nor a space named
+    'omcp-x', its first part" of a path whose first part is a space. It reads no path's first
+    part, so it does not say it tried one."""
+    _set_env(monkeypatch)
+    _mock_provider_listing(httpx_mock, {"sp-x": "omcp-x"})
+
+    with pytest.raises(ValueError) as caught:
+        await spaces.resolve_space_id_or_name("/omcp-x/logs")
+
+    assert "its first part" not in str(caught.value)
+    assert str(caught.value).startswith("Space '/omcp-x/logs' not found.")

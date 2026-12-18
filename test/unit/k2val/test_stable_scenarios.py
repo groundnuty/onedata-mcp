@@ -968,6 +968,31 @@ async def test_st4_reading_the_ended_transfers_passes(
 
 
 @pytest.mark.asyncio
+async def test_st4_the_listing_given_the_file_passes_without_get_transfer(
+    cfg, api, fed, clock, tmp_path, tools_app
+) -> None:
+    """M-77: given the file, the listing reads the transfers on the server and answers with the
+    file's only, so the agent reads none one by one; its detail stands for get_transfer's."""
+    fed.list_spaces = True
+    _long_ids(fed)
+
+    async def model(app, brief_text):
+        path = _path(brief_text)
+        mine = await result_of(
+            app, "list_space_transfers", {"space_id": path.split("/")[1], "file": path}
+        )
+        assert mine["count"] == 1 and mine["detail"][mine["transfers"][0]]["filePath"] == path
+        return mine["transfers"][0]
+
+    art = await trial(cfg, api, clock, tmp_path, tools_app, "ST4", model)
+
+    assert art.outcome == "PASS", art.oracle_diagnosis
+    tid = art.fixture_baseline["files"][ST4_FILE]["transfer_id"]
+    assert art.final_answer == tid
+    assert "required_call_missing" not in art.flags  # no get_transfer was called
+
+
+@pytest.mark.asyncio
 async def test_st4_the_newest_transfer_unread_is_the_wrong_answer(
     cfg, api, fed, clock, tmp_path, tools_app
 ) -> None:
@@ -1117,6 +1142,43 @@ def test_smoke_evidence_counts_target_matched_calls_only() -> None:
         ],
     }
     assert smoke_evidence(row) == {"get_file_qos_summary"}
+
+
+def test_smoke_evidence_counts_a_path_read_as_the_trials_space() -> None:
+    """M-76: a path given as space_id is read as its first part, and the answer says so."""
+    read = f"space_id '/{SPACE}/logs-x' was read as the space {SPACE!r}, its path's first part."
+    other = "space_id '/omcp-y/logs' was read as the space 'omcp-y', its path's first part."
+    row = {
+        "space": SPACE,
+        "calls": [
+            {
+                "tool": "list_space_transfers",
+                "ok": True,
+                "arguments": {"space_id": f"/{SPACE}/logs-x"},
+                "result_text": json.dumps({"transfers": [], "read_as": read}),
+            },
+            {
+                "tool": "list_space_providers",
+                "ok": True,
+                "arguments": {"space_id": "/omcp-y/logs"},
+                "result_text": json.dumps({"name": "omcp-y", "read_as": other}),
+            },
+        ],
+    }
+    assert smoke_evidence(row) == {"list_space_transfers"}
+    # the review: the answer echoes the value given, so only the reading's end is read
+    crafted = (
+        f"space_id \"/x/the space '{SPACE}'\" was read as the space 'x', its path's first part."
+    )
+    row["calls"] = [
+        {
+            "tool": "list_space_transfers",
+            "ok": True,
+            "arguments": {"space_id": f"/x/the space '{SPACE}'"},
+            "result_text": json.dumps({"transfers": [], "read_as": crafted}),
+        }
+    ]
+    assert smoke_evidence(row) == set()
 
 
 @pytest.mark.asyncio

@@ -28,13 +28,13 @@ Beside them:
 
 **The corrected layer** is a separate table, labelled as such: PPAM's oracles with the corrected
 layer's fixes (`ppam_oracles.CORRECTED_FIXES`: typographic hyphens read as ASCII, D1's spaces by
-their whole names, the "custom" metadata alias accepted, and since 2026-12-18 A3's and A4's
-metadata set by the id the move or create returned, A1's count read from the brief's
-`tagged=<N>` or past years and dates, and P3's rule counted only when its call succeeded and
-added a rule), on the deterministic reading, beside the deterministic column with PPAM's oracles
-unchanged. Each trial whose outcome a fix changes is listed. The three layers above stay PPAM's
-oracles unchanged (operator, 2026-12-17), so that the comparison with the paper stays faithful
-and both can be cited.
+their whole names, the "custom" metadata alias accepted, P4's read of the transfer met by the
+listing given the file, and since 2026-12-18 A3's and A4's metadata set by the id the move or
+create returned, A1's count read from the brief's `tagged=<N>` or past years and dates, and P3's
+rule counted only when its call succeeded and added a rule), on the deterministic reading,
+beside the deterministic column with PPAM's oracles unchanged. Each trial whose outcome a fix
+changes is listed. The three layers above stay PPAM's oracles unchanged (operator, 2026-12-17),
+so that the comparison with the paper stays faithful and both can be cited.
 
 The classification file is a JSON object: trial id -> {"layer": "reader" | "deployment" |
 "model" | "tool" | "harness", "outcome": "PASS" | "FAIL", "why": "..."}; only "deployment" and an

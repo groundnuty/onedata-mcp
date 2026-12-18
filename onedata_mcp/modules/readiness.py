@@ -135,7 +135,13 @@ class ExtentItem(BaseModel):
 def _hint_first(value: Any) -> Any:
     """Before the schema refuses an item with its own generic words ("Extra inputs are not
     permitted", "Input should be a valid list"), refuse it with the API's hint: the fields an
-    item has, and that an explicitly empty selector selects nothing (design/17, gate 1)."""
+    item has, and that an explicitly empty selector selects nothing (design/17, gate 1).
+
+    One item given where the list is expected is taken as a list of one (M-61: Nanbeige sent
+    one object three times, and got "Input should be a valid list"); its fields are checked as
+    any item's. The published schema stays a list."""
+    if isinstance(value, Mapping):
+        value = [value]
     if isinstance(value, list):
         for index, raw in enumerate(value):
             if isinstance(raw, Mapping):

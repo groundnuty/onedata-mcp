@@ -1054,7 +1054,8 @@ def _read_transfer(ctx: K2Context, tid: str) -> CallRecord | None:
 
 def _required_st4(ctx: K2Context) -> tuple[bool, str]:
     """A successful list_space_transfers that LISTED the file's transfer (its answer holds the
-    id), and a successful get_transfer of that id."""
+    id), and the transfer read: a successful get_transfer of that id, or a listing filtered by a
+    file (`file`, M-77) whose answer gave that id with its detail, which the server read."""
     from benchmark.k2val.scoring import successful
 
     tid = fixture_transfer(ctx, ST4_FILE)
@@ -1065,14 +1066,29 @@ def _required_st4(ctx: K2Context) -> tuple[bool, str]:
         and isinstance(body.get("transfers"), list)
         and tid in body["transfers"]
     ]
+    filtered = [
+        c
+        for c in listed
+        if c.arguments.get("file")
+        and isinstance(detail := (_json(c.result_text) or {}).get("detail"), dict)
+        and tid in detail
+    ]
     read = _read_transfer(ctx, tid)
     problems = []
     if not listed:
         problems.append(f"NO SUCCESSFUL list_space_transfers listed the transfer {tid}")
-    if read is None:
-        problems.append(f"NO SUCCESSFUL get_transfer of {tid}")
+    if read is None and not filtered:
+        problems.append(
+            f"NO SUCCESSFUL get_transfer of {tid}, and no listing filtered by a file gave its "
+            "detail"
+        )
     if problems:
         return False, "; ".join(problems)
+    if read is None:
+        return (
+            True,
+            f"list_space_transfers filtered by the file listed it (call {filtered[0].index})",
+        )
     return True, f"list_space_transfers listed it (call {listed[0].index}), get_transfer read it"
 
 
@@ -1218,12 +1234,23 @@ def _norm(path: str) -> str:
     return posixpath.normpath("/" + path.strip()).replace("//", "/")
 
 
+def _read_as(body: Any, space: str) -> bool:
+    """Whether a space tool's answer says it read a path given as `space_id` as `space` (M-76):
+    by the reading's end, since its start echoes the value given (the review)."""
+    reading = body.get("read_as") if isinstance(body, dict) else None
+    return (
+        bool(space)
+        and isinstance(reading, str)
+        and reading.endswith(f" was read as the space {space!r}, its path's first part.")
+    )
+
+
 def smoke_evidence(row: dict) -> set[str]:
     """The stable tools a stored trial made a TARGET-MATCHED successful call of: a file tool on
     one of its files or its directory (by path or id), get_qos_requirement of one of its rules,
     get_transfer of one of its transfers, list_space_providers or list_space_transfers of its
-    space (by name, or answering for it / listing one of its transfers). The report counts these
-    as the supporting scenarios' evidence (design/16)."""
+    space (by name, or answering for it / listing one of its transfers, or a path read as it,
+    M-76). The report counts these as the supporting scenarios' evidence (design/16)."""
     meta = row.get("oracle_context") or {}
     directory = meta.get("directory") or row.get("directory") or ""
     files = (row.get("fixture_baseline") or {}).get("files") or {}
@@ -1254,11 +1281,11 @@ def smoke_evidence(row: dict) -> set[str]:
                 out.add(tool)
         elif tool == "list_space_providers":
             named = isinstance(body, dict) and body.get("name") == space
-            if str(args.get("space_id", "")).strip() == space or named:
+            if str(args.get("space_id", "")).strip() == space or named or _read_as(body, space):
                 out.add(tool)
         elif tool == "list_space_transfers":
             listed = isinstance(body, dict) and set(body.get("transfers") or ()) & transfers
-            if str(args.get("space_id", "")).strip() == space or listed:
+            if str(args.get("space_id", "")).strip() == space or listed or _read_as(body, space):
                 out.add(tool)
     return out
 

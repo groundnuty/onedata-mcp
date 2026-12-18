@@ -651,8 +651,8 @@ async def test_a_mis_copied_id_is_refused_before_any_request(
 
     text = await _error_text(server, tool, arguments(DAMAGED[damage]), roots=roots)
 
-    assert "is not a valid Onedata file id: a character may be missing, extra or" in text
-    assert "or give the path, /<space_name>/<path>." in text
+    assert "is not a valid Onedata file id. This check never refuses a file id" in text
+    assert "If you know the file's path, you may give it instead: /<space_name>/<path>." in text
     assert httpx_mock.get_requests() == []
 
 
@@ -664,19 +664,23 @@ async def test_a_mis_copied_id_is_refused_before_any_request(
 # (an 82-byte payload, 180 digits), synthesized.
 
 ID_25 = file_id("4f0c9e2a7d81b3657701e9c4a2d8f3b0ch4e21", "c3a9f1e07b2d4c86e5a1f09d3b7e2c41ch5a10")
+COPY_AGAIN = (
+    "Copy the file id again from where it was given, character by character. If you know the "
+    "file's path, you may give it instead: /<space_name>/<path>."
+)
 GENERAL = (
-    " is not a valid Onedata file id: a character may be missing, extra or changed. Copy the id "
-    "exactly as it was given to you or as an earlier answer showed it, or give the path, "
-    "/<space_name>/<path>."
+    " is not a valid Onedata file id. This check never refuses a file id exactly as Onedata 25.0 "
+    "writes it, so this value is not an exact copy of a valid Onedata file id: a character may be "
+    f"missing, extra or changed in it. {COPY_AGAIN}"
 )
 # shape -> (the copy, the whole refusal)
 COPIES_25 = {
     "two digits dropped (the length stated)": (
         ID_25[:100] + ID_25[102:],
         f"{ID_25[:100] + ID_25[102:]!r} is 178 characters, while its header gives 180: "
-        "characters were lost or added in copying, or the header itself was changed, so it is not "
-        "the id you were given. Copy that id again exactly, character by character, or give the "
-        "path, /<space_name>/<path>.",
+        "characters were lost or added in copying, or the header itself was changed. This check "
+        "never refuses a file id exactly as Onedata 25.0 writes it, so this value is not an exact "
+        f"copy of a valid Onedata file id. {COPY_AGAIN}",
     ),
     "a digit changed (the CRC: general)": (
         ID_25[:100] + ("0" if ID_25[100] != "0" else "1") + ID_25[101:],
@@ -1451,9 +1455,7 @@ async def test_create_parents_false_under_the_root_looks_up_the_parent(
 BARE_VALUES = {
     "a bare name": (
         "a.dat",
-        "'a.dat' is not a valid Onedata file id: a character may be missing, extra or "
-        "changed. Copy the id exactly as it was given to you or as an earlier answer showed "
-        "it, or give the path, /<space_name>/<path>.",
+        f"'a.dat'{GENERAL}",
     ),
     "empty": ("", "The file id or path is empty. Give a path, /<space_name>/<path>, or a file id."),
     "a dot": (

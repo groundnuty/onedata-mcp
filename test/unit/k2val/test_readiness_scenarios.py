@@ -187,10 +187,16 @@ PATHS = [f"{DIR}/{n}" for n in FIVE] + ["/sp/other/log_20200101.dat"]
         ([{"dataset": DIR, "files": ASKED}], ASKED),
         ([{"dataset": "sp", "files": [f"{DIR}/{n}" for n in ASKED]}], ASKED),
         ([{"dataset": "sp", "files": [f"logs-abcdefabcdef/{n}" for n in ASKED]}], ASKED),
+        # M-59: RCp's form, a leading slash on a path inside the space, read inside it
+        ([{"dataset": "sp", "files": [f"/logs-abcdefabcdef/{n}" for n in ASKED]}], ASKED),
+        # and the reverse, an absolute path without its leading slash
+        ([{"dataset": "sp", "files": [f"{DIR.lstrip('/')}/{n}" for n in ASKED]}], ASKED),
         ([{"dataset": "/sp/nowhere"}], []),
         ([{"dataset": DIR, "paths": ASKED}], []),  # refused by the tool: selects nothing
         ([{"dataset": f"{DIR}/.."}], []),
         ("not an extent", []),
+        # M-61: one item given alone, as the tool takes it, a list of one
+        ({"dataset": DIR, "files": ASKED}, ASKED),
     ],
 )
 def test_extent_selects_what_the_tool_would(extent, selected) -> None:
@@ -1365,6 +1371,16 @@ async def test_rci_a_check_by_the_spaces_id_passes_and_one_by_its_name_misses_th
 
     art = await _trial(cfg, api, clock, tmp_path / "name", ready_tools, "RCi", by_name)
     assert art.outcome == "FAIL" and "required_call_missing" in art.flags
+
+    async def one_item_by_id(app, brief_text):
+        # M-61: the item alone, not in a list; the tool takes it as a list of one
+        (item,) = _by_dates(_dir_of(brief_text))
+        answer = await result_of(app, "check_readiness", {"extent": item})
+        assert answer["ready"] is True and answer["resolved_files"] == 5, answer
+        return "Yes: all five log files are complete and readable at vistula-dc."
+
+    art = await _trial(cfg, api, clock, tmp_path / "one", ready_tools, "RCi", one_item_by_id)
+    assert art.outcome == "PASS", art.oracle_diagnosis
 
 
 @pytest.mark.parametrize(

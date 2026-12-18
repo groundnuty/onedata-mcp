@@ -290,7 +290,7 @@ async def test_an_id_that_cannot_be_one_is_refused_before_any_request(
     assert result.is_error is True
     # six digits short, its header whole: the refusal states the length (M-69)
     assert "characters, while its header gives" in text
-    assert "or the header itself was changed, so it is not the id you were given." in text
+    assert "so this value is not an exact copy of a valid Onedata file id." in text
     assert httpx_mock.get_requests() == []
 
 
@@ -899,3 +899,38 @@ async def test_the_api_without_the_mcp_tool_keeps_the_segment_guard(
         await transfers_api.get_transfer(value)
 
     assert httpx_mock.get_requests() == []
+
+
+# --- list_space_transfers' file filter (M-77): the server reads the transfers -------------------
+
+
+@pytest.mark.asyncio
+async def test_a_file_lists_only_its_transfers_through_the_server(
+    transfers_mcp: FastMCP, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[tuple] = []
+
+    async def of_file(space_id: str, file: str, *, limit: int, page_token: str | None) -> dict:
+        seen.append((space_id, file, limit, page_token))
+        return {"file": file, "count": 1, "transfers": ["t1"], "detail": {"t1": {}}, "note": "n"}
+
+    monkeypatch.setattr(transfers_module, "transfers_of_file", of_file)
+
+    answer = await _list(transfers_mcp, file="/space/dir/f.dat", limit=7, page_token="ended:x")
+
+    assert answer["transfers"] == ["t1"] and answer["count"] == 1
+    assert seen == [(LISTED_SPACE, "/space/dir/f.dat", 7, "ended:x")]
+
+
+@pytest.mark.asyncio
+async def test_the_file_filter_is_an_optional_string_and_the_state_keeps_its_default(
+    transfers_mcp: FastMCP,
+) -> None:
+    async with Client(transfers_mcp) as client:
+        tool = next(t for t in await client.list_tools() if t.name == "list_space_transfers")
+    properties = tool.inputSchema["properties"]
+
+    assert "file" not in tool.inputSchema.get("required", [])
+    assert {"type": "string"} in properties["file"]["anyOf"]
+    assert properties["state"]["default"] == "ongoing"
+    assert "With `file`" in (tool.description or "")

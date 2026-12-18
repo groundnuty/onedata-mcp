@@ -68,6 +68,71 @@ def _reject_deprecated_attributes(attributes: Iterable[str] | None) -> None:
     )
 
 
+# The attribute names Onedata 25.0 takes (oneprovider swagger, `FileAttributeNames`: 33 names and
+# `xattr.*`, one extended attribute by its key). An unknown name was answered with Onedata's raw
+# `400 badValueNotAllowed`, whose text does not name the valid ones in a form a model reads
+# (M-82: Nanbeige asked for `requirement`, `qos`, `placementRule`, `identity` and `location`).
+# The check covers every name the swagger lists, the six the tools' own field text leaves out
+# among them, so that no name Onedata takes is refused here.
+FILE_ATTRIBUTE_NAMES: tuple[str, ...] = (
+    "fileId",
+    "index",
+    "type",
+    "activePermissionsType",
+    "posixPermissions",
+    "acl",
+    "name",
+    "conflictingName",
+    "path",
+    "parentFileId",
+    "displayGid",
+    "displayUid",
+    "creationTime",
+    "atime",
+    "mtime",
+    "ctime",
+    "size",
+    "isFullyReplicatedLocally",
+    "localReplicationRate",
+    "originProviderId",
+    "directShareIds",
+    "ownerUserId",
+    "hardlinkCount",
+    "symlinkValue",
+    "effProtectionFlags",
+    "effDatasetProtectionFlags",
+    "effDatasetInheritancePath",
+    "effQosInheritancePath",
+    "aggregateQosStatus",
+    "archiveRecallRootFileId",
+    "hasCustomMetadata",
+    "hasJsonMetadata",
+    "jsonMetadata",
+)
+_XATTR_PREFIX = "xattr."
+
+
+def _reject_unknown_attributes(attributes: Iterable[str] | None) -> None:
+    """Refuse, before the request, attribute names Onedata 25.0 does not take, naming them and
+    listing the valid ones (M-82). A deprecated name is refused first, with its new name
+    (`_reject_deprecated_attributes`)."""
+    if attributes is None:
+        return
+    known = set(FILE_ATTRIBUTE_NAMES)
+    unknown = [
+        name
+        for name in attributes
+        if name not in known and not (name.startswith(_XATTR_PREFIX) and len(name) > 6)
+    ]
+    if not unknown:
+        return
+    shown = ", ".join(repr(name) for name in dict.fromkeys(unknown))
+    raise ValueError(
+        f"Not attribute names Onedata takes: {shown}. The names are: "
+        f"{', '.join(FILE_ATTRIBUTE_NAMES)}, and xattr.<key> for one extended attribute."
+    )
+
+
 def _strip_deprecated_fields_in_list(
     response_body: dict[str, Any], list_key: str
 ) -> dict[str, Any]:
@@ -354,10 +419,23 @@ def _length_in_header(value: str) -> int | None:
     return 2 * (_FILE_ID_HEADER + lengths[0])
 
 
-# Where a refused copy is to be copied again from. A model may have the id from its brief or
-# from an earlier answer; naming only the earlier answer sent DeepSeek looking for a source its id
-# did not come from (`sfr3-k8` SR1i #4, design/12, decision 9).
-_COPY_AGAIN_FROM = "exactly as it was given to you or as an earlier answer showed it"
+# What a refusal of a copied id means about the id it was copied from, and what to do, in that
+# order (M-69, after `smoke-last-1`: Qwen3-Coder and Gemma each put the fault in the id they were
+# given, and turned "or give the path" into a request to the user). The check follows Onedata's
+# encoder (`_file_id_parts`), so it refuses no file id exactly as Onedata wrote it: every id 25.0
+# returned in the validation runs passes (`test_file_ids.py`). It says "file id": a space's or a
+# transfer's id, which Onedata also wrote, is refused here. The copy is made again from wherever
+# the id was given, the brief or an earlier answer (naming only the earlier answer sent DeepSeek
+# looking for a source its id did not come from: `sfr3-k8` SR1i #4, design/12, decision 9). The
+# path comes last, only for a caller that knows it. After the external review of design/22 the
+# claim names the forms the check reads, Onedata 25.0's (`guid#`, `shareGuid#`; the older
+# `{guid, …}` term too): an older share term is refused, so "as Onedata wrote it" overclaimed. And
+# the value is said to be no exact copy of a valid file id, never of "the id you were given": a
+# brief may itself give a damaged id.
+_NEVER_REFUSED = "This check never refuses a file id exactly as Onedata 25.0 writes it"
+_NOT_A_COPY = "so this value is not an exact copy of a valid Onedata file id"
+_COPY_AGAIN = "Copy the file id again from where it was given, character by character."
+_PATH_IF_KNOWN = "If you know the file's path, you may give it instead: /<space_name>/<path>."
 
 
 def _incomplete_file_id_message(value: str) -> str:
@@ -373,17 +451,21 @@ def _incomplete_file_id_message(value: str) -> str:
     It says what is wrong with the value and nothing of where the value came from: "not a valid
     Onedata file id as given" was read as "the id I was given has a typo", and "from the earlier
     answer" names one source where the id may have come from the request (design/12, decision
-    9). "Complete" stays out (M-52). The copy is made again from wherever the id was given
-    (`_COPY_AGAIN_FROM`).
+    9). "Complete" stays out (M-52).
 
     Those words were still read as a fault in the given id (M-69). So when the value's header
     kept its place in the copy and gives a length the value does not have (`_length_in_header`),
     the refusal states that fact first: the value lost or gained characters, or its header was
-    changed, so it is not the id it was copied from. The words claim no lost character for
-    certain, since a change confined to the header gives the same fact (the external review of
-    2026-12-16). A copy of the right length for its header (one changed digit, a header spliced
-    onto another file's payload of that length, which only the CRC shows) and a value whose
-    header did not keep its place keep the words above."""
+    changed. The words claim no lost character for certain, since a change confined to the header
+    gives the same fact (the external review of 2026-12-16). A copy of the right length for its
+    header (one changed digit, a header spliced onto another file's payload of that length, which
+    only the CRC shows) and a value whose header did not keep its place get the general words.
+
+    After `smoke-last-1` (M-69's candidate) every branch says what the refusal means about the
+    id the value was copied from (`_NEVER_REFUSED`): the check never refuses a file id exactly as
+    Onedata 25.0 writes it, so the value is not an exact copy of a valid one. Then the copy again
+    first, and the path only as the alternative for a caller that knows it. Never "the file id
+    you were given": a brief may itself give a damaged id (the external review of design/22)."""
     if "/" in value:  # a relative path
         return (
             f"Paths must start with '/': use /<space_name>/<path> (got {_shown(value)}), "
@@ -392,20 +474,19 @@ def _incomplete_file_id_message(value: str) -> str:
     if _is_spaced_file_id(value):
         return (
             f"{_shown_id(value)} is not a valid Onedata file id; remove the spaces: an Onedata "
-            f"file id has none. If it is still refused, copy it {_COPY_AGAIN_FROM}, or give the "
-            "path, /<space_name>/<path>."
+            f"file id has none. {_NEVER_REFUSED}. If it is still refused, "
+            f"{_COPY_AGAIN[0].lower()}{_COPY_AGAIN[1:]} {_PATH_IF_KNOWN}"
         )
     expected = _length_in_header(value)
     if expected is not None and expected != len(value):
         return (
             f"{_shown_id(value, length=False)} is {len(value)} characters, while its header "
             f"gives {expected}: characters were lost or added in copying, or the header itself "
-            "was changed, so it is not the id you were given. Copy that id again exactly, "
-            "character by character, or give the path, /<space_name>/<path>."
+            f"was changed. {_NEVER_REFUSED}, {_NOT_A_COPY}. {_COPY_AGAIN} {_PATH_IF_KNOWN}"
         )
     return (
-        f"{_shown_id(value)} is not a valid Onedata file id: a character may be missing, extra "
-        f"or changed. Copy the id {_COPY_AGAIN_FROM}, or give the path, /<space_name>/<path>."
+        f"{_shown_id(value)} is not a valid Onedata file id. {_NEVER_REFUSED}, {_NOT_A_COPY}: a "
+        f"character may be missing, extra or changed in it. {_COPY_AGAIN} {_PATH_IF_KNOWN}"
     )
 
 
@@ -733,6 +814,7 @@ async def get_file_attributes(
     config = get_oneprovider_config()
     requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
     _reject_deprecated_attributes(requested_attributes)
+    _reject_unknown_attributes(requested_attributes)
 
     action = "read the attributes of"
     file_id = await _file_id_for(file_id_or_path, action, copied_id=copied_id)
@@ -774,6 +856,7 @@ async def list_children(
     config = get_oneprovider_config()
     requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
     _reject_deprecated_attributes(requested_attributes)
+    _reject_unknown_attributes(requested_attributes)
     if token is not None and offset:
         raise ValueError(
             "Pass token or offset, not both: token continues after the page it came with, "
@@ -823,16 +906,29 @@ async def list_children(
         raise NotADirectoryError(
             f"{_shown(parent_id_or_path)} is a regular file, not a directory; it has no children."
         )
-    return _more_note(_strip_deprecated_fields_in_list(body, "children"))
+    return _more_note(last_page_without_token(_strip_deprecated_fields_in_list(body, "children")))
 
 
 _MORE = "More entries follow: call again with token set to nextPageToken."
+# A last page is passed on without its token (`last_page_without_token`), but a token from an
+# earlier answer, or a mis-copied one, can still be sent back: 25.0 answers a last page's token
+# with `400 posix eagain` (M-53).
 _LAST_PAGE_TOKEN = (
-    "The provider would not continue from this page token (eagain). A last page (isLast: true) "
-    "still carries a nextPageToken, and sending it back is answered like this: if the previous "
-    "page had isLast true, the listing had already ended there and there is nothing more to "
-    "list. To start over, list again without a token."
+    "The provider would not continue from this page token (eagain). A token sent back from a "
+    "page that had isLast true is answered like this: if the previous page had isLast true, the "
+    "listing had already ended there and there is nothing more to list. To start over, list "
+    "again without a token."
 )
+
+
+def last_page_without_token(body: Any) -> Any:
+    """A page marked the last (`isLast: true`) without its `nextPageToken` (M-53). 25.0 gives a
+    last page a token too, which invites one more call: GLM, Qwen4 and Inkling sent it back and
+    got `400 posix eagain`. A null token, any other page, and an answer that does not say are
+    left as they are."""
+    if isinstance(body, dict) and body.get("isLast") is True and body.get("nextPageToken"):
+        del body["nextPageToken"]
+    return body
 
 
 def _more_note(body: Any) -> Any:
@@ -910,12 +1006,14 @@ async def list_files_recursively(
     as Onedata gave it. `accepts_id` false: the caller took a path only (the metadata query), so
     no advice mentions an id."""
     config = get_oneprovider_config()
+    # the names are checked before any request, the path's lookup included (the review)
+    requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
+    _reject_deprecated_attributes(requested_attributes)
+    _reject_unknown_attributes(requested_attributes)
     parent_id = await _file_id_for(
         parent_id_or_path, "list", copied_id=copied_id, accepts_id=accepts_id
     )
     parent_segment = _file_id_segment(parent_id)
-    requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
-    _reject_deprecated_attributes(requested_attributes)
     request_body: dict[str, Any] = {"limit": limit}
     if token is not None:
         request_body["token"] = token
@@ -940,7 +1038,8 @@ async def list_files_recursively(
                 e, parent_id_or_path, "list", copied_id=copied_id, accepts_id=accepts_id
             ) from e
         raise
-    return _strip_deprecated_fields_in_list(response["body"], "files")
+    # a last page without its token (M-53), as list_children's
+    return last_page_without_token(_strip_deprecated_fields_in_list(response["body"], "files"))
 
 
 async def download_file(file_id_or_path: str, *, copied_id: bool = False) -> bytes:

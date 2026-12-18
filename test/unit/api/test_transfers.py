@@ -293,17 +293,17 @@ async def test_an_id_that_cannot_be_whole_is_refused_before_any_request(
         assert text.startswith(
             f"{files._shown_id(copied, length=False)} is {len(copied)} characters, while its "
             f"header gives {len(FILE_ID)}: characters were lost or added in copying, or the header "
-            "itself was changed, so it is not the id you were given."
+            "itself was changed. This check never refuses a file id exactly as Onedata 25.0 "
+            "writes it, so this value is not an exact copy of a valid Onedata file id."
         )
-        assert "Copy that id again exactly, character by character, or give the path" in text
     else:
         assert text.startswith(
-            f"{files._shown_id(copied)} is not a valid Onedata file id: a character"
+            f"{files._shown_id(copied)} is not a valid Onedata file id. This check never"
         )
-        assert (
-            "Copy the id exactly as it was given to you or as an earlier answer showed it, or "
-            "give the path" in text
-        )
+    assert text.endswith(
+        "Copy the file id again from where it was given, character by character. If you know "
+        "the file's path, you may give it instead: /<space_name>/<path>."
+    )
     assert httpx_mock.get_requests() == []  # no lookup, no transfer
 
 
@@ -363,7 +363,10 @@ async def test_an_id_of_the_right_length_that_the_encoder_did_not_write_is_never
         )
 
     text = str(excinfo.value)
-    assert "not a valid Onedata file id: a character may be missing" in text
+    assert (
+        "not a valid Onedata file id. This check never refuses a file id exactly as "
+        "Onedata 25.0 writes it" in text
+    )
     assert httpx_mock.get_requests() == []  # no listing, no transfer
 
 
@@ -444,7 +447,7 @@ async def test_a_value_with_url_characters_is_refused_as_a_file_id_before_any_re
     """It cannot be a whole id, so it never reaches the request (nor its URL)."""
     _set_env(monkeypatch)
 
-    with pytest.raises(ValueError, match="is not a valid Onedata file id: a character"):
+    with pytest.raises(ValueError, match="is not a valid Onedata file id. This check never"):
         await transfers.schedule_file_replication("abc?x=1#frag", "pLocal")
 
     assert httpx_mock.get_requests() == []
@@ -851,15 +854,14 @@ async def test_without_a_space_to_list_the_hint_falls_back_to_plain_words(
     _set_env(monkeypatch)
     _resolves(httpx_mock, PLAIN_ID)
     _post_error(httpx_mock, 400, {"error": {"id": "spaceNotSupportedBy"}})
+    # the provider's list of spaces names none of them (M-78: a name is read from that list
+    # alone, with no Onezone request per space)
     httpx_mock.add_response(method="GET", url=f"{BASE}/spaces", json=[{"spaceId": SPACE_ID}])
-    httpx_mock.add_response(
-        method="GET", url=f"{ONEZONE}/spaces/{SPACE_ID}", status_code=404, json={"error": {}}
-    )
 
     text = await _failure(PATH, "vistula-dc")
 
     assert "Give the id (not the name) of a provider that supports the file's space." in text
-    assert len(httpx_mock.get_requests()) == 4  # lookup, transfer, and the space-name lookup
+    assert len(httpx_mock.get_requests()) == 3  # lookup, transfer, and the space-name lookup
 
 
 @pytest.mark.asyncio
@@ -1122,11 +1124,10 @@ def _resolves(httpx_mock: HTTPXMock, file_id: str = PLAIN_ID) -> None:
 
 
 def _space_name_resolves(httpx_mock: HTTPXMock) -> None:
-    """The space name `k2val-x` to its id: the user's spaces at the provider, each named by
-    Onezone; then the space's providers."""
-    httpx_mock.add_response(method="GET", url=f"{BASE}/spaces", json=[{"spaceId": SPACE_ID}])
-    named = {"spaceId": SPACE_ID, "name": "k2val-x"}
-    httpx_mock.add_response(method="GET", url=f"{ONEZONE}/spaces/{SPACE_ID}", json=named)
+    """The space name `k2val-x` to its id: the user's spaces at the provider, each with its
+    name in that list (M-78: no Onezone request per space); then the space's providers."""
+    named = [{"spaceId": SPACE_ID, "name": "k2val-x"}]
+    httpx_mock.add_response(method="GET", url=f"{BASE}/spaces", json=named)
     httpx_mock.add_response(method="GET", url=f"{BASE}/spaces/{SPACE_ID}", json=PROVIDERS)
 
 

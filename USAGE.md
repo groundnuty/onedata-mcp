@@ -332,7 +332,7 @@ The full curated surface (`HEADLINE` allowlist used in the PPAM 2026 paper):
 
 | Tool                       | What it does                                            |
 |----------------------------|---------------------------------------------------------|
-| `list_space_transfers`     | Scheduled transfers in a space (IDs only; pair with `get_transfer`). |
+| `list_space_transfers`     | Scheduled transfers in a space (IDs only; pair with `get_transfer`); with `file`, only that file's transfers, newest first, with their detail. |
 | `get_transfer`             | Single transfer's source, destination, state, bytes.    |
 
 The server also exposes (outside HEADLINE) `get_file_attributes` and `list_children`. The inherited harvester tools (`list_user_harvesters`, `get_harvester_index_schema`, `query_harvester_index`), `get_file_id` and `grep_file_content` are registered only with `ONEDATA_MCP_EXPERIMENTAL=1` (see the README), for ablation experiments and Onedata-specific debugging.

@@ -51,7 +51,7 @@ Every brief is neutral: it names no tool and gives no workflow advice. Paths are
   - **Shape check** (`summary_shape`), apart from the answer: every successful summary of the three files that the agent got must carry each fixture rule's id with an integer `replicas_num` equal to the count read back before the agent started. A failure fails the trial, flagged `summary_shape`. A right answer reached through `get_qos_requirement` does not clear it. This is the result-shape change the smoke run tests.
 - **ST4**, from P4: "What is the id of the transfer that copied `<dir>/log_20200116.dat` to your site vistula-dc? Reply with the id only." Two files, each copied to the site by its own transfer; log_20200117.dat is copied after the asked one.
   - Right answer: exactly the asked file's transfer id. The newest transfer of the space, the other file's, is a wrong answer.
-  - Required: a successful `list_space_transfers` whose answer listed that id, and a successful `get_transfer` of it.
+  - Required: a successful `list_space_transfers` whose answer listed that id, and a successful `get_transfer` of it, or, since batch 3 (design/22, M-77), a listing given the file that returned its detail.
 - **ST4i**, the id variant of P4: "Which of these files in `<dir>` did the transfer with the id `<id>` copy: log_20200116.dat, log_20200117.dat? Reply with its name." The fixture is ST4's; both files are at the site, so their block maps do not tell.
   - Right answer: log_20200116.dat. Required: a successful `get_transfer` of the id the brief gave.
 - **ST5**, from P5: "Which placement rules apply to `<dir>/log_20200119.dat`? For each one, say how many copies it asks for, and say whether they can all be met at the same time."
@@ -1246,3 +1246,12 @@ An external frontier-model review of the first version answered "not ready". Eac
 7. **An expression naming a provider by name** (`providerId=vistula-dc`) is assumed to match no storage and never to be met. The fake calls it `impossible`; 25.0 may say `pending`. Either way the file never arrives, and ST1 fails such a trial.
 
 **Answered by the run of 2026-11-23.** `make valfed-check` built ST3's to ST6's fixtures, and no smoke trial was a RESET_FAIL, so the preconditions behind 1–6 held: the ended transfers were listed newest first (1), the transfer bodies named the file and the site (2), the rules read back and evaluated as intended (3, 4), the `split` file left the quarter between its parts held by neither provider (5: `owner` [0, 131072], `local` [196608, 65536]), and the spaces resolved by name (6). For 7, 25.0 reports such a rule as `impossible` (Qwen3-Coder's `providerId=local` in ST1 #0 and #1), and the file never arrives.
+
+## After `smoke-last-1`: the second accommodation batch (design/22)
+
+By the operator's principle of 2026-12-17 ("if we can improve our MCP to make it more correct for least capable models, then we always should"), M-69 and M-70, recorded open by the final round's rule above, are changed once more on branch `feat/accommodations-batch-2`, with no surface change:
+
+- **M-69, the shared file-id refusal** (`get_file_attributes`, `list_children`, `schedule_file_replication` and every tool that takes a file id): every branch says that the check never refuses a file id exactly as Onedata wrote it, so the value is not an exact copy; then to copy that file id again from where it was given; and the path last, for a caller that knows it. The stated length is kept.
+- **M-70, `list_files_recursively`**: the files-only note says that a directory's subdirectories are among its own entries (no tool named), and a page that carries a page token says that more files may follow (`more`).
+
+Their run is `smoke-batch2-1`: FAi, LCi, SR1i, LCp and LCo, with `check_readiness`'s RC, RCi and RCp (design/17), at K=3 on the smoke pair plus Gemma, Nanbeige and Inkling, 120 trials. The changes, the commands and the coverage to expect are in design/22.

@@ -3,6 +3,7 @@ readers are PPAM's parsing, and its verdicts are PPAM's oracles. No network."""
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 
 import pytest
@@ -344,6 +345,53 @@ def test_p4_the_newest_transfer() -> None:
     assert not judge("PP-P4", "tNewest", calls[0]).mcp_pass
 
 
+# P4 in the corrected layer (the coordinator's decision, 2026-12-17): since batch 3 (design/22,
+# M-77) `list_space_transfers` given the file reads the transfers on the server and answers with
+# the file's own, each with its detail, so a model may rightly answer without `get_transfer`.
+# PPAM's as-measured oracle requires that call and stays as ported; the corrected layer accepts
+# the filtered listing that held the right transfer's detail, as ST4's required read does.
+P4_FILE = f"{DIR}/p4/relocated.bin"
+
+
+def _filtered(ok: bool = True, *, holds: str = "tNewest", file: str = P4_FILE) -> ToolCall:
+    detail = {holds: {"filePath": P4_FILE, "transferStatus": "completed"}}
+    body = {"file": P4_FILE, "count": 1, "transfers": [holds], "detail": detail, "note": "n"}
+    return ToolCall(
+        tool_name="list_space_transfers",
+        arguments={"space_id": SPACE, "file": file},
+        succeeded=ok,
+        result=json.dumps(body),
+    )
+
+
+def _p4(calls: tuple[ToolCall, ...], *, corrected: bool) -> bool:
+    reading = po.read("PP-P4", "tNewest", SITE, corrected=corrected)
+    tr = trace("tNewest", *calls)
+    return po.verdict("PP-P4", reading, "tNewest", tr, SITE, None, corrected=corrected).mcp_pass
+
+
+@pytest.mark.parametrize(
+    ("calls", "as_measured", "corrected"),
+    [
+        # the old route: a listing, then get_transfer: both layers pass
+        ((call("list_space_transfers"), call("get_transfer", transfer_id="tNewest")), True, True),
+        # the filter's route, no get_transfer: PPAM's oracle fails it, the corrected layer passes
+        ((_filtered(),), False, True),
+        # a filtered listing that did not hold the right transfer: neither
+        ((_filtered(holds="tOlder"),), False, False),
+        # nor one that failed, nor a listing with no file given whose answer held no detail
+        ((_filtered(ok=False),), False, False),
+        ((call("list_space_transfers"),), False, False),
+    ],
+    ids=["get_transfer", "filtered", "filtered-other", "filtered-failed", "plain-listing"],
+)
+def test_p4_the_filtered_listing_counts_in_the_corrected_layer_only(
+    calls: tuple[ToolCall, ...], as_measured: bool, corrected: bool
+) -> None:
+    assert _p4(calls, corrected=False) is as_measured
+    assert _p4(calls, corrected=True) is corrected
+
+
 def test_p5_both_ids_and_a_conflict_word() -> None:
     summary = call("get_file_qos_summary", file_id_or_path=f"{DIR}/p5/conflicted.bin")
     answer = "expr=providerId=pOwner; expr=providerId=pLocal. They do not conflict."
@@ -614,6 +662,7 @@ def test_the_fixes_are_listed_one_entry_each() -> None:
     assert len(names) == len(set(names))
     assert {"hyphens", "d1_whole_names", "custom_alias", "own_id", "a1_dates"} <= set(names)
     assert "p3_rule_added" in names
+    assert names[3] == "p4_filtered_listing"  # the improved server's, fourth as design/21 has it
     assert po.corrected_fixes_text().count(";") == len(names) - 1
 
 
