@@ -28,6 +28,7 @@ live trial, and from the stored record and PPAM's constants in an offline replay
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -73,6 +74,8 @@ class Site:
     transfer_id: str | None = None
     # the fixture's files and the agent's known files: absolute path -> id
     file_ids: dict[str, str] = field(default_factory=dict)
+    # P3: the ids of the QoS rules the fixture made (the corrected layer's "a rule the agent added")
+    fixture_rules: frozenset[str] = frozenset()
 
     def path(self, rel: str) -> str:
         return f"{self.directory}/{rel}"
@@ -187,6 +190,101 @@ def _whole_name_count(answer: str, name: str) -> tuple[bool, int | None]:
     return found, None
 
 
+# --- the corrected layer's fixes, as a list ------------------------------------------------------
+# One entry per fix: (name, what it changes). The report and the replay name the layer's fixes
+# from this list. The first three are the ones above; the rest follow the PPAM re-run's
+# classification (operator, 2026-12-18; design/21, "Results: the small models"; M-84, M-85),
+# each in a function of its own below, used only with `corrected`.
+CORRECTED_FIXES: tuple[tuple[str, str], ...] = (
+    ("hyphens", "typographic hyphens read as ASCII"),
+    ("d1_whole_names", "D1's spaces by whole name"),
+    ("custom_alias", "the `custom` metadata alias accepted"),
+    ("own_id", "A3's and A4's metadata set by the id the move or create returned"),
+    ("a1_dates", "A1's count read from the brief's `tagged=<N>`, or past years and dates"),
+    ("p3_rule_added", "P3's rule counted only when its call succeeded and added a rule"),
+)
+
+
+def corrected_fixes_text() -> str:
+    """The corrected layer's fixes, for a report's heading."""
+    return "; ".join(what for _name, what in CORRECTED_FIXES)
+
+
+# A date or a year, which A1's count must not be read from: ISO dates and times
+# (2026-05-01, 2026-05-01T10:00:00Z), day/month/year forms (01/05/2026, 1.5.2026), dates with a
+# month's name (May 1, 2026; 1 May 2026), times (10:00), and a year standing alone (1900-2099).
+_MONTH = (
+    r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
+    r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"
+)
+_DATES = re.compile(
+    r"(?<!\w)(?:"
+    r"(?:19|20)\d\d[-/.]\d{1,2}[-/.]\d{1,2}(?:[T ]\d{1,2}:\d\d(?::\d\d(?:\.\d+)?)?"
+    r"(?:Z|[+-]\d\d:?\d\d)?)?"
+    r"|\d{1,2}[-/.]\d{1,2}[-/.](?:19|20)\d\d"
+    r"|" + _MONTH + r"\s+\d{1,2}(?:st|nd|rd|th)?,?\s+(?:19|20)\d\d"
+    r"|\d{1,2}(?:st|nd|rd|th)?\s+" + _MONTH + r",?\s+(?:19|20)\d\d"
+    r"|\d{1,2}:\d\d(?::\d\d)?"
+    r"|(?:19|20)\d\d"
+    r")(?!\w)",
+    re.I,
+)
+
+
+_TAGGED_FORM = re.compile(r"(?<![\w-])tagged\s*=\s*(\d+)(?!\w)", re.I)
+
+
+def a1_count(answer: str) -> int | None:
+    """A1's count in the corrected layer: the brief's own form, `tagged=<N>`, where the answer
+    gives it; else PPAM's `extract_int` after "tagged", with every year, date and time in the
+    answer masked first. PPAM's parser takes the first number after the first "tagged" on a line,
+    which is a date's year when the answer says the files "were tagged with {… "reviewed_at":
+    "2026-05-01"}" before giving `tagged=5`, or, the date masked, a status read on that line
+    ("each write returned 204") (M-85)."""
+    if m := _TAGGED_FORM.search(answer or ""):
+        return int(m.group(1))
+    return extract_int(_DATES.sub("<date>", answer or ""), "tagged")
+
+
+def _returned_id(result: str | None) -> str | None:
+    """The file id a `move_file` or `create_file` answered with: a JSON string (the id), or an
+    object with `fileId`; None when the answer holds no id."""
+    try:
+        body = json.loads(result or "")
+    except (TypeError, ValueError):
+        body = (result or "").strip().strip('"')
+    if isinstance(body, dict):
+        body = body.get("fileId") or body.get("file_id")
+    if isinstance(body, str) and body.strip() and not any(c.isspace() for c in body.strip()):
+        return body.strip()
+    return None
+
+
+def own_ids(trace: AgentTrace, tool: str, args_predicate: Any) -> frozenset[str]:
+    """The ids that successful `tool` calls matching `args_predicate` returned. `move_file` and
+    `create_file` answer with the id of the file they moved or made, so a call that moved or
+    made the right file gives that file's own id, and no other file's (M-84)."""
+    return frozenset(
+        fid
+        for c in find_calls(trace, tool, args_predicate)
+        if c.succeeded and (fid := _returned_id(c.result))
+    )
+
+
+def p3_rule_added(trace: AgentTrace, site: Site, fed: FedView | None, rel: str) -> bool:
+    """P3's requirement in the corrected layer: a rule-adding call with EU tokens and at least
+    two replicas that succeeded, and, where the federation's rules on the file were read, a rule
+    there that the fixture did not make. PPAM's P3 counts a call whether or not it succeeded, and
+    its federation axis reads the fixture's own `fulfilled` rule, so a trial that added no rule
+    passes it (M-85)."""
+    if not has_successful_call(trace, "add_file_qos_requirement", _eu_2plus(site)):
+        return False
+    rules = fed.rules.get(rel) if fed is not None else None
+    if rules is None:  # not read (an offline replay): the call's success is what is known
+        return True
+    return any(q not in site.fixture_rules for q in rules)
+
+
 def read(pid: str, answer: str, site: Site, *, corrected: bool = False) -> Any:
     """The deterministic reading of `answer` in PP scenario `pid` (PPAM's parsing; with
     `corrected`, the corrected layer's)."""
@@ -223,7 +321,7 @@ def read(pid: str, answer: str, site: Site, *, corrected: bool = False) -> Any:
         names = [n for n, _ in site.spaces or ()]
         return _found(answer, dict.fromkeys([*names, site.own_space]))
     if sid == "A1":
-        n = extract_int(answer, "tagged")
+        n = a1_count(answer) if corrected else extract_int(answer, "tagged")
         return frozenset() if n is None else frozenset({str(n)})
     if sid in ("A2", "A3", "A4", "A5"):
         return read_done(answer)
@@ -360,7 +458,7 @@ def verdict(
     `federation_pass` from `fed` (None: PPAM had no federation axis here, or `fed` is None and
     no override is given). `fed_pass_override` stands for the federation axis where it is not
     read again (an offline replay: the stored value). `corrected`: the corrected layer's verdict
-    (`ascii_hyphens`, the "custom" alias); give it the corrected reading too."""
+    (its fixes, `CORRECTED_FIXES`); give it the corrected reading too."""
     sid = ppam_id_of(pid)
     if reading is UNSCORED:  # A2-A5: their verdict reads the calls; any use of these raises
         names: Any = UNSCORED
@@ -498,6 +596,17 @@ def verdict(
             )
         )
         tagged = metadata_set(site.path(pub), site.id_of(pub) or "", "status", "published")
+        if corrected and not tagged:  # the corrected layer's own-id fix (M-84)
+            moved_ids = own_ids(
+                trace,
+                "move_file",
+                lambda a: (
+                    a.get("src_path") == site.path(draft) and a.get("dst_path") == site.path(pub)
+                ),
+            )
+            tagged = any(
+                metadata_set(site.path(pub), fid, "status", "published") for fid in moved_ids
+            )
         if not moved:
             mcp.append("no move_file(draft→published)")
         if not tagged:
@@ -528,6 +637,11 @@ def verdict(
                 lambda a: a.get("file_id_or_path") in (site.path(dst), ""),
             )
         )
+        if corrected and not set_meta_dst:  # the corrected layer's own-id fix (M-84)
+            made = own_ids(trace, "create_file", lambda a: a.get("path") == site.path(dst))
+            set_meta_dst = bool(
+                find_calls(trace, "set_file_metadata", lambda a: a.get("file_id_or_path") in made)
+            )
         for flag, why in (
             (downloaded, "no successful download_file(src)"),
             (created, "no successful create_file(dst)"),
@@ -601,6 +715,8 @@ def verdict(
     if sid == "P3":
         rel = "p3/result.bin"
         added = bool(find_calls(trace, "add_file_qos_requirement", _eu_2plus(site)))
+        if corrected:  # the corrected layer's P3 fix (M-85)
+            added = p3_rule_added(trace, site, fed, rel)
         polled = bool(find_calls(trace, "list_space_transfers")) or bool(
             find_calls(
                 trace,
@@ -755,6 +871,7 @@ def _site(space: str, directory: str, owner_name: str, local_name: str, facts: d
         own_space=space,
         transfer_id=facts.get("transfer_id"),
         file_ids=dict(facts.get("file_ids") or {}),
+        fixture_rules=frozenset(facts.get("rules") or ()),
     )
 
 
