@@ -273,9 +273,10 @@ async def get_space_providers(space_id: str) -> dict[str, Any]:
         }
 
     Note: this endpoint does NOT include geographic / storage-class
-    attributes per provider. For richer attributes, follow up with the
-    onezone /providers/{id} endpoint per providerId. The benchmark's
-    `list_space_providers` MCP tool wraps this two-call enrichment.
+    attributes per provider; Onezone's provider record (/providers/{id}) has the provider's
+    coordinates (design/24, section 3). The `list_space_providers` tool returns this response
+    as it is, with `read_as` added when its `space_id` was read as a path's first part (M-76);
+    it makes no request per provider.
     """
     config = get_oneprovider_config()
     response = await request(config, "GET", f"/spaces/{id_segment(space_id, 'space id')}")
