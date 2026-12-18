@@ -5896,11 +5896,15 @@ itself, it is read as the space's own absolute path, and the answer
 says so: `read_as`, "path '/omcp-bielik/logs-x/a6/' starts with the
 space's name, so it was read as an absolute path:
 '/omcp-bielik/logs-x/a6/'." A directory named like the space keeps the
-literal reading; another space's name, a longer first part, `.` or `..`
-parts and every other lookup failure are not read again; with neither
-reading found, the error names the path as given. On the way, the join
-under the space gained its missing `/`: `41` under `omcp-deepseek` had
-been looked up as `/omcp-deepseek41`, another space. No surface change.
+literal reading; another space's name, a longer first part and every
+other lookup failure are not read again; with neither reading found,
+the error names the path as given. On the way, the join under the
+space gained its missing `/`: `41` under `omcp-deepseek` had been looked
+up as `/omcp-deepseek41`, another space. After the external review, a
+`space` that names nothing and a `.` or `..` part in the space or the
+path are refused before any request (`../omcp-other/a6` could otherwise
+leave the space through the new `/`), and empty parts are dropped. No
+surface change.
 Checked for the same join: the readiness tools' extents (M-59 reads the
 form already), the space resolvers (M-76), every absolute-path tool,
 the MCP-root join (same shape, no client offers such roots; not
