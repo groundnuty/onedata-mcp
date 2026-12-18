@@ -166,6 +166,113 @@ MORE_FILES_NOTE = (
 )
 
 
+# --- list_files_recursively's `prefix` when it repeats the directory's path (M-12, design/25) ---
+#
+# Onedata 25.0 keeps the files whose path, relative to the listed directory, begins with `prefix`
+# (a string prefix, its last part the start of a name). Bielik-11B listed `/<space>/<dir>/d2/
+# datasets/` with `prefix` `d2/datasets/`, the directory's own tail, in all 16 of its PPAM D2
+# trials, and got an empty listing with no error: M-89's join, one level down. The literal
+# reading still comes first. It "names nothing" when a first page (no token, no start_after) is
+# a whole, readable, empty listing (`_names_nothing`): there is no not-found to key on. Only then,
+# and only when the prefix's leading whole parts (those closed by a '/') repeat the directory's
+# path or its last parts, is the prefix read without them, and the answer says so (`read_as`). A
+# later page, or a listing from start_after, decides the same way by one listing of one entry of
+# the literal prefix from the start, so every page of one listing takes one reading and nothing
+# is remembered between calls; the token goes with the prefix that made it.
+PREFIX_READ_AS = (
+    "The prefix starts with the directory's own path, or its last parts, and matches no file "
+    "under the directory, so it was read without them."
+)
+PREFIX_DOT_PARTS = (
+    "prefix {shown} has a '.' or '..' part, which no listed path has: give the start of the "
+    "paths under the directory without them."
+)
+
+
+def _checked_prefix(prefix: str) -> tuple[list[str], bool]:
+    """The prefix's non-empty parts, and whether its last part is closed by a '/'. Empty parts
+    are dropped (no listed path begins with '/' or holds '//', so this changes only prefixes
+    that named nothing); a whole '.' or '..' part is refused before any request, since no
+    listed path has one. A last part not closed by a '/' is the start of a name and kept:
+    '.' lists the files whose names begin with a dot."""
+    parts = [part for part in prefix.split("/") if part]
+    closed = prefix.endswith("/")
+    whole = parts if closed else parts[:-1]
+    if any(part in (".", "..") for part in whole):
+        raise ValueError(PREFIX_DOT_PARTS.format(shown=repr(prefix)))
+    return parts, closed
+
+
+def _prefix_of(parts: list[str], closed: bool) -> str | None:
+    """The prefix to send: its parts joined by '/', a closing '/' kept; None for no part."""
+    if not parts:
+        return None
+    return "/".join(parts) + ("/" if closed else "")
+
+
+def _without_the_directory(directory: str, parts: list[str], closed: bool) -> list[str] | None:
+    """The prefix's parts after the longest run of its leading whole parts that repeats the
+    directory's path or its last parts (`d2/datasets/` listing `/s/x/d2/datasets` leaves none;
+    the whole path from the top, `/s/x/d2/datasets/alpha`, leaves `alpha`); None when no whole
+    part repeats it. Parts are compared whole, never a part's start."""
+    dir_parts = [part for part in directory.split("/") if part]
+    whole = parts if closed else parts[:-1]
+    for k in range(min(len(whole), len(dir_parts)), 0, -1):
+        if whole[:k] == dir_parts[-k:]:
+            return parts[k:]
+    return None
+
+
+def _names_nothing(page: Any) -> bool:
+    """A whole, readable, empty listing: no file, no directory it could not read (whose files
+    might begin with the prefix), and no page after it (isLast true, or no next-page token:
+    25.0 answered a null token and no isLast in the phase-A records)."""
+    if not isinstance(page, dict) or page.get("files") != []:
+        return False
+    if page.get("inaccessiblePaths"):
+        return False
+    if page.get("isLast") is True:
+        return True
+    return "nextPageToken" in page and not page.get("nextPageToken")
+
+
+async def _listed_by_prefix(
+    parent: str,
+    prefix: str | None,
+    *,
+    attributes: list[str] | None,
+    limit: int,
+    token: str | None,
+    start_after: str | None,
+) -> tuple[dict[str, Any], str | None]:
+    """One page of the recursive listing, and `read_as` when the prefix was read without the
+    directory's path (M-12; the rules above). `parent` is the resolved directory, a path or an
+    id; the other reading needs its path, so a directory given by id gets the literal one."""
+
+    async def listed(sent: str | None, **override: Any) -> dict[str, Any]:
+        args: dict[str, Any] = {"limit": limit, "token": token, "start_after": start_after}
+        args.update(override)
+        return await list_files_recursively(
+            parent, attributes=attributes, prefix=sent, copied_id=True, **args
+        )
+
+    if prefix is None:
+        return await listed(None), None
+    parts, closed = _checked_prefix(prefix)
+    literal = _prefix_of(parts, closed)
+    rest = _without_the_directory(parent, parts, closed) if parent.startswith("/") else None
+    if rest is None:
+        return await listed(literal), None
+    other = _prefix_of(rest, closed)
+    if token is None and start_after is None:
+        page = await listed(literal)
+        if not _names_nothing(page):
+            return page, None
+    elif not _names_nothing(await listed(literal, token=None, start_after=None, limit=1)):
+        return await listed(literal), None
+    return await listed(other), PREFIX_READ_AS
+
+
 def _with_files_only_note(result: Any) -> Any:
     """list_files_recursively's answer with `note` (FILES_ONLY_NOTE), on every page, an empty
     one included: an empty listing of a directory that holds only empty subdirectories must not
@@ -489,9 +596,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 "Onedata's recursive listing returns RELATIVE paths "
                 "(e.g. 'alpha.txt' under '/space/d2/datasets/'), so the "
                 "prefix MUST be relative too — pass 'alpha' to match "
-                "'alpha.txt'. Absolute paths are NOT supported and "
-                "silently return zero matches. "
-                "See research/empirical-mcp-server-findings.md M-12."
+                "'alpha.txt'."
             ),
         ),
         ctx: Optional[Context] = None,
@@ -513,16 +618,17 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         paths are passed through unchanged — the caller chose the id
         form and presumably knows what to compose with.
         """
+        if prefix is not None:
+            _checked_prefix(prefix)  # a '.' or '..' part: refused before anything else (M-12)
         original_arg = parent_id_or_path
         parent_id_or_path = await _resolve_with_mcp_root(parent_id_or_path, ctx)
-        result = await list_files_recursively(
+        result, read_as = await _listed_by_prefix(
             parent_id_or_path,
+            prefix,
             attributes=attributes,
             limit=limit,
             token=token,
             start_after=start_after,
-            prefix=prefix,
-            copied_id=True,
         )
         # Enrich each returned file with absolute path when the caller
         # gave us a path to begin with. We use the caller's original
@@ -536,7 +642,10 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                         rel = entry.get("path")
                         if isinstance(rel, str) and not rel.startswith("/"):
                             entry["path"] = f"{prefix_path}/{rel.lstrip('/')}"
-        return _with_files_only_note(result)
+        result = _with_files_only_note(result)
+        if read_as is not None and isinstance(result, dict):
+            result["read_as"] = read_as  # said only when the prefix was read the other way
+        return result
 
     @mcp.tool(name="download_file", annotations=ToolAnnotations(readOnlyHint=True))
     async def mcp_download_file(

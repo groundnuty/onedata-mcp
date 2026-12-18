@@ -37,25 +37,28 @@ from benchmark.k2val.stable_scenarios import ST7_TOOLS
 # external review's rewording of both (A5 6e4d14f0..., P3 66ddc2f9..., P4 7914c127... before).
 # The fourth batch (design/24) moved D3 (14f7e047...), A4 (eefcb664...) and A5 (066dccb6...):
 # download_file's and create_file's descriptions name the fields they return (M-86), and
-# create_file's names no other tool (M-81's class).
+# create_file's names no other tool (M-81's class). The fifth (design/25) moved D2 (e32e93fd...),
+# D3 (aa3db186...), A1 (a696143f...), A2 (590c30d1...), P2 (a918b8e3...) and P6 (c64ebe0c...):
+# list_files_recursively's `prefix` field no longer says that an absolute prefix silently
+# matches nothing, nor cites an internal document (M-12).
 _PPAM_HERE: dict[str, str] = {
-    "PPAM_A1": "a696143f5beeb97f140e5d39d4192106b6e0eb567e56df945f58802b41bb28c0",
-    "PPAM_A2": "590c30d14b86ff85e754751d52ba37b8f80486faddbbe2de3285fb7d724c5f51",
+    "PPAM_A1": "260542f9bf7b3b279b6f2fc4b9e5e2b60c7413efec548443ac7db93069cb7c12",
+    "PPAM_A2": "a7122928c9b4ee2345ba9edab1c93350c2b3cdc31b988e289afc28bbbde74e9e",
     "PPAM_A3": "13fcf30997ae4c61721abf700a11888a3c834f630b0f4efa813f1eef38cc1789",
     "PPAM_A4": "e34bb3af2bd48e58f4238492ac2bb8d72c923fc7a1b599763ad19c42108ef649",
     "PPAM_A5": "f1c8b7629a1bd9905c9eb3b4ed402acad789aecb302d5c5d737b937bb87c9403",
     "PPAM_A6": "0dc702313a410b11b3fc7909631d77cc904fef4eb8c022fcb33b6f0b6951b557",
     "PPAM_D1": "36345e707200ec984b05c35892e6b18119a0b5a9e587be78833e3fe4c5f68e6e",
-    "PPAM_D2": "e32e93fd756d20cf75d68568f13cc4a8831feb977d8f6923741b0793734fe21b",
-    "PPAM_D3": "aa3db186931f9205c44395e88412fe03d0a2247baf3afca69ab0e0ca635ef729",
+    "PPAM_D2": "beadd78e1e8b8f3a8685c59a284ac7ed3f2904d5105b270b0d2126a66c23aba8",
+    "PPAM_D3": "125bf373af87d8a349ab0a9ade3f355c36f30613fb0e7461eab8a7b1134b70e2",
     "PPAM_D5": "8f2409ac5e0b8c8f9b5970c3713bafc5d075032b84cfcd709219bc8fab41bf81",
     "PPAM_D6": "2a398696688bf2421759eeaa870bf17fda957a2b7d167d6af4669e737b903ac9",
     "PPAM_P1": "f1e3f424389b8f6dd0acc801f689e1e0337963899d49d7a6456d0d9aeec82be5",
-    "PPAM_P2": "a918b8e3720bfccb85f3068e55828fe5b82188b027908ac878282d6c59699569",
+    "PPAM_P2": "09b5f64045750643aafedc91f5b5027ddfd707c4760ebf61ab151c4507a505c6",
     "PPAM_P3": "ba10a1fa8d04f1fe82f9ab12124e4b1aa62c8cefb565871c3469bd566a21a2bc",
     "PPAM_P4": "b9b5e428a24ba19e78a7a1a457931ffb4112a8e45526f9c1f89ff1daeb856b21",
     "PPAM_P5": "5f04eff525ed6576debafdb018da97ce012fb351b163a347c1dff4f6911c8caa",
-    "PPAM_P6": "c64ebe0c751bbe7e4c5042b3a83e6d38bc58ef6b8cabffee34bd1ff99c31820f",
+    "PPAM_P6": "aa19cf6091339f6389a3f8e390f7569c6249481e6cbd543fa371cb30b7a3211b",
 }
 _PPAM_SNAPSHOT: dict[str, str] = {
     "PPAM_A1": "a696143f5beeb97f140e5d39d4192106b6e0eb567e56df945f58802b41bb28c0",
@@ -109,10 +112,11 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
         "dc614f4e4b374bdaad27b6732cba3943a178a845c4f4d5d6acb124bcead7f227",
     ),
     # c030429d... before the fourth batch (design/24: download_file's and create_file's
-    # descriptions name the fields they return, M-86, and create_file's names no other tool)
+    # descriptions name the fields they return, M-86, and create_file's names no other tool);
+    # 69695035... before the fifth (design/25: list_files_recursively's `prefix` field, M-12)
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
-        "69695035f45cd9235d207b5a8ff42c4cf3647f5313a30636ba684d6482bf8c8b",
+        "38b59e1ca75019da6d0cd4217c2f4cc229268fb2c286a5f3bbdcc973c0ebf496",
     ),
     # the stable tools' smoke scenario ST7 (design/16): no tool but the listing names a provider;
     # 76995017... before batch 3 (design/22: list_space_transfers' `file`, M-77; db970ed5...

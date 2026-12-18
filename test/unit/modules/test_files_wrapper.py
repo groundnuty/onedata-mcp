@@ -358,9 +358,12 @@ async def test_create_directory_then_create_file_under_it(
 async def test_list_files_recursively_prefix_param_doc_relative_only(
     files_mcp: FastMCP,
 ) -> None:
-    """The prefix param docstring must explicitly state RELATIVE-only —
+    """The prefix param docstring must explicitly state RELATIVE —
     M-12 surfaced V3 silently getting `{files: []}` from passing an
-    absolute prefix like '/space/d2/datasets/alpha'."""
+    absolute prefix like '/space/d2/datasets/alpha'. Since batch 5 (design/25) a prefix that
+    starts with the directory's own path is read without it, and said (`read_as`), so the
+    field no longer says that absolute prefixes silently match nothing; nor does it cite an
+    internal document (test_list_prefix.py)."""
     async with Client(files_mcp) as client:
         tools = await client.list_tools()
 
@@ -370,10 +373,10 @@ async def test_list_files_recursively_prefix_param_doc_relative_only(
     prefix_field = properties.get("prefix", {})
     description = prefix_field.get("description", "")
 
-    # The contract: must mention "relative" and "Absolute paths are NOT
-    # supported" so an LLM reading the schema knows not to pass /space/...
+    # The contract: must mention "relative" and the example of a relative prefix
     assert "relative" in description.lower()
-    assert "absolute" in description.lower()
+    assert "pass 'alpha' to match 'alpha.txt'" in description
+    assert "NOT supported" not in description
 
 
 @pytest.mark.asyncio
