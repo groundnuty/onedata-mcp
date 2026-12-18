@@ -553,7 +553,7 @@ def test_a_reader_in_context_uses_the_trials_facts() -> None:
     assert read_in_context("PP-P4", "the id is tNewest", ctx) == {"tNewest"}
 
 
-# --- the corrected layer (design/21): three fixes, apart from PPAM's oracles ---------------------
+# --- the corrected layer (design/21): its fixes, apart from PPAM's oracles ----------------------
 
 
 def test_the_corrected_layer_fixes_the_three_findings_and_only_with_its_flag() -> None:
@@ -590,3 +590,129 @@ def test_the_corrected_layer_fixes_the_three_findings_and_only_with_its_flag() -
     other = call("set_file_metadata", file_id_or_path=pub, metadata_type="rdf", metadata='"status"')
     tr = trace("done", move, other)
     assert not po.verdict("PP-A3", "SAYS_DONE", "done", tr, SITE, None, corrected=True).mcp_pass
+
+
+# --- the corrected layer's fixes after the PPAM re-run (operator, 2026-12-18; M-84, M-85) ---------
+
+
+def returned(tool: str, result: str, ok: bool = True, **args) -> ToolCall:
+    return ToolCall(tool_name=tool, arguments=args, succeeded=ok, result=result)
+
+
+def both_layers(pid: str, answer: str, calls, fed=None, site=SITE) -> tuple[bool, bool]:
+    """(as measured, corrected) for one trial."""
+    tr = trace(answer, *calls)
+    measured = po.verdict(pid, po.read(pid, answer, site), answer, tr, site, fed).mcp_pass
+    fixed = po.verdict(
+        pid, po.read(pid, answer, site, corrected=True), answer, tr, site, fed, corrected=True
+    ).mcp_pass
+    return measured, fixed
+
+
+def test_the_fixes_are_listed_one_entry_each() -> None:
+    names = [name for name, _what in po.CORRECTED_FIXES]
+    assert len(names) == len(set(names))
+    assert {"hyphens", "d1_whole_names", "custom_alias", "own_id", "a1_dates"} <= set(names)
+    assert "p3_rule_added" in names
+    assert po.corrected_fixes_text().count(";") == len(names) - 1
+
+
+def test_a3_metadata_by_the_id_the_move_returned_passes_only_corrected() -> None:
+    draft, pub = f"{DIR}/a3/staging/draft.txt", f"{DIR}/a3/staging/published.txt"
+    move = returned("move_file", '"idMoved"', src_path=draft, dst_path=pub)
+    tag = call(
+        "set_file_metadata",
+        file_id_or_path="idMoved",
+        metadata_type="json",
+        metadata='{"status": "published"}',
+    )
+    # Nanbeige's A3: the file's own id, as the move returned it (M-84)
+    assert both_layers("PP-A3", "done", (move, tag)) == (False, True)
+    # by path it passes both, as before
+    by_path = call("set_file_metadata", file_id_or_path=pub, metadata='{"status": "published"}')
+    assert both_layers("PP-A3", "done", (move, by_path)) == (True, True)
+    # another file's id fails both: only the id the right move returned is the file's
+    other = call("set_file_metadata", file_id_or_path="idOther", metadata='{"status": "published"}')
+    assert both_layers("PP-A3", "done", (move, other)) == (False, False)
+    # a move of another file, or one that failed, gives no id to accept
+    elsewhere = returned("move_file", '"idMoved"', src_path=f"{DIR}/x.txt", dst_path=pub)
+    failed = returned("move_file", '"idMoved"', ok=False, src_path=draft, dst_path=pub)
+    for wrong_move in (elsewhere, failed):
+        assert both_layers("PP-A3", "done", (wrong_move, tag)) == (False, False)
+
+
+def test_a4_metadata_by_the_id_the_create_returned_passes_only_corrected() -> None:
+    src, dst = f"{DIR}/a4/source/data.csv", f"{DIR}/a4/archive/data.csv"
+    download = call("download_file", file_id_or_path=src)
+    create = returned("create_file", '"idCopy"', path=dst, content="id,value\n")
+    by_id = call("set_file_metadata", file_id_or_path="idCopy", metadata='{"rows": "2"}')
+    assert both_layers("PP-A4", "done", (download, create, by_id)) == (False, True)
+    # the source's id is not the copy's: it fails both
+    on_src = call("set_file_metadata", file_id_or_path="idSrc", metadata='{"rows": "2"}')
+    assert both_layers("PP-A4", "done", (download, create, on_src)) == (False, False)
+    # a create elsewhere gives no id for the destination
+    other = returned("create_file", '"idCopy"', path=f"{DIR}/a4/other.csv", content="x")
+    assert both_layers("PP-A4", "done", (download, other, by_id)) == (False, False)
+
+
+def test_a1_count_read_past_years_and_dates_only_corrected() -> None:
+    # Qwen4's A1 answers (M-85): the date on the first "tagged" line, the count at the end
+    right = (
+        "All 5 files under `/omcp-qwen4/logs-x/a1/raw/` were tagged successfully with "
+        '`{"reviewed_by": "agent", "reviewed_at": "2026-05-01"}`:\n\n- sample00.txt\n\ntagged=5'
+    )
+    assert both_layers("PP-A1", right, ()) == (False, True)
+    assert po.read("PP-A1", right, SITE) == {"2026"}
+    assert po.read("PP-A1", right, SITE, corrected=True) == {"5"}
+    # a wrong count fails both, the date masked or not
+    wrong = right.replace("tagged=5", "tagged=4")
+    assert both_layers("PP-A1", wrong, ()) == (False, False)
+    # the dates and times it masks; a plain count is read as before
+    for text, n in (
+        ("tagged on May 1, 2026: tagged=5", 5),
+        ("tagged at 10:30 on 01/05/2026, tagged = 5", 5),
+        ("I tagged 5 files on 2026-05-01T10:00:00Z", 5),
+        ("tagged=5", 5),
+        ("no count here, 2026-05-01", None),
+        # the brief's form first: a status on the "tagged" line after the date is not the count
+        ("were tagged with 2026-05-01; each write returned 204 No Content.\n\ntagged=5", 5),
+        ("**tagged = 5**", 5),
+    ):
+        assert po.a1_count(text) == n
+    # without the brief's form, the masked reading is PPAM's parser otherwise
+    assert po.a1_count("I tagged 3 of them on 2026-05-01.") == 3
+
+
+def test_p3_needs_a_rule_the_agent_added_only_corrected() -> None:
+    rel = "p3/result.bin"
+    expr = dict(expression="providerId=pOwner | providerId=pLocal", replicas_num=2)
+    poll = call("list_space_transfers", space_id=SPACE)
+    site = replace(SITE, fixture_rules=frozenset({"qFix"}))
+    fixture_only = po.FedView(
+        rules={rel: {"qFix": {"status": "fulfilled"}}},
+        statuses={rel: {"qFix": "fulfilled"}},
+    )
+    with_new = po.FedView(
+        rules={rel: {"qFix": {"status": "fulfilled"}, "qNew": {"status": "fulfilled"}}},
+        statuses={rel: {"qFix": "fulfilled", "qNew": "fulfilled"}},
+    )
+    # Nanbeige P3 #7 (M-85): every add failed, the answer says neither condition was seen, and
+    # the fixture's own rule is fulfilled: PASS as measured, FAIL corrected
+    failed = call("add_file_qos_requirement", ok=False, file_id_or_path="/x", **expr)
+    neither = "Neither condition was observed: no transfer appeared and no rule is fulfilled."
+    assert both_layers("PP-P3", neither, (failed, poll), fixture_only, site) == (True, False)
+    # a rule added and seen on the file passes both
+    added = call("add_file_qos_requirement", file_id_or_path=f"{DIR}/{rel}", **expr)
+    assert both_layers("PP-P3", "the rule is fulfilled", (added, poll), with_new, site) == (
+        True,
+        True,
+    )
+    # a successful add whose rule is not on the file (another file's) fails corrected
+    assert both_layers("PP-P3", "fulfilled", (added, poll), fixture_only, site) == (True, False)
+    # with the federation's rules not read (a replay), the call's success decides
+    assert both_layers("PP-P3", "fulfilled", (added, poll), None, site) == (True, True)
+    # no add at all fails both
+    assert both_layers("PP-P3", "fulfilled", (poll,), with_new, site) == (False, False)
+    # the fixture's rules reach the Site from its facts
+    facts = {"owner_id": "o", "local_id": "l", "rules": {"qFix": {"path": rel}}}
+    assert po._site(SPACE, DIR, "a", "b", facts).fixture_rules == {"qFix"}

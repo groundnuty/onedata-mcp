@@ -34,8 +34,10 @@ from benchmark.k2val.ppam_scenarios import PP_TOOL_SETS
 from benchmark.k2val.recording import CANCELLED, CallRecord, RecordingApp
 from benchmark.k2val.surfaces import (
     CHECKOUT_SURFACES,
+    PANEL_TOOL_SETS,
     RECORDED_SURFACES,
     manifest_text,
+    surface_problem,
     surface_sha,
 )
 from benchmark.llm_adapters.openai_compat import _result_to_text
@@ -300,18 +302,34 @@ def test_the_harnesss_own_checkout_checks_against_the_recorded_surfaces(tmp_path
 
 
 PINNED_MASTER = "c5a47c489744da53e4f9bb3c9e3634c12d8bb10f"
+# the tree id of onedata_mcp/ at c5a47c4, at e415e8d (where the earlier backfills ran) and at the
+# commit this table was recorded on (`git rev-parse <commit>:onedata_mcp`, design/23)
+PINNED_TREE = "0d6a72a641e946e95b63c1f900985e438856ceda"
+# the panel's six sets, as c5a47c4 serves them: the first 12 characters of each, the values the
+# earlier backfills recorded at e415e8d (design/20, "Results")
+PINNED_PANEL = {
+    "K1": "a8c35f7a5afa",
+    "K2": "a93f06217da5",
+    "FILE_TOOLS": "c030429d0e04",
+    "ST7_TOOLS": "76995017fe99",
+    "RC_TOOLS": "99f5acb51507",
+    "RE_TOOLS": "6b0a76ea0a99",
+}
 
 
-def test_the_ppam_reruns_pinned_master_server_is_accepted_as_another_checkout() -> None:
-    """The PPAM re-run's (a) server is pinned to master at #72, c5a47c4 (design/21), for every
+def test_the_pinned_master_server_is_accepted_as_another_checkout() -> None:
+    """The (a) server is pinned to master at #72, c5a47c4 (design/21, design/23), for every
     config, while the harness moves on: there it is not the harness's own checkout, so it needs
-    a recorded table. Its PPAM sets hash as this code's (`make k2val-surfaces ROOT=<checkout at
-    c5a47c4>`, design/21), and only PPAM's sets are recorded for it. The table is its own, not
-    a reference to this code's: master's surfaces may move on, the pinned server's do not."""
+    a recorded table. PPAM's sets hash as this code's did (`make k2val-surfaces ROOT=<checkout at
+    c5a47c4>`, design/21), and the panel's six sets are recorded for it too (`PANEL=1`): a panel
+    scenario offers one of them, and a set with no record is a HARNESS_ERROR. The table is its
+    own, not a reference to this code's: master's surfaces may move on, the pinned server's do
+    not."""
     pinned = sut.CheckoutFacts("/x", PINNED_MASTER, dirty=False, own=False)
     table = sut.surface_table(pinned)
-    assert set(table) == set(PP_TOOL_SETS)
+    assert set(table) == set(PP_TOOL_SETS) | set(PANEL_TOOL_SETS)
     assert all(table[tools][0] == name for tools, name in PP_TOOL_SETS.items())
+    assert all(table[tools][0] == name for tools, name in PANEL_TOOL_SETS.items())
     _, snapshot = CHECKOUT_SURFACES[SNAPSHOT]
     by_name = {name: table[tools][1] for tools, name in PP_TOOL_SETS.items()}
     # two sets that differ from the snapshot (reworded descriptions), as c5a47c4 serves them
@@ -320,6 +338,93 @@ def test_the_ppam_reruns_pinned_master_server_is_accepted_as_another_checkout() 
     p1 = next(tools for tools, name in PP_TOOL_SETS.items() if name == "PPAM_P1")
     assert by_name["PPAM_P1"] != snapshot[p1][1]
     assert CHECKOUT_SURFACES[PINNED_MASTER][1] is table
+
+
+def test_the_pinned_servers_table_records_the_panels_six_sets_by_their_own_values() -> None:
+    """A panel scenario offers K1, K2, FILE_TOOLS, ST7_TOOLS, RC_TOOLS or RE_TOOLS. Run against
+    the pinned checkout from a harness that is not at its commit, each is checked against the
+    pinned table; without a record the set is refused (`no recorded surface hash`), and every
+    trial of the run ends in a HARNESS_ERROR."""
+    table = CHECKOUT_SURFACES[PINNED_MASTER][1]
+    assert len(PANEL_TOOL_SETS) == 6 and set(PANEL_TOOL_SETS.values()) == set(PINNED_PANEL)
+    assert not set(PANEL_TOOL_SETS) & set(PP_TOOL_SETS)  # no set is in both lists
+    for tools, name in PANEL_TOOL_SETS.items():
+        assert table[tools][0] == name
+        assert table[tools][1].startswith(PINNED_PANEL[name]) and len(table[tools][1]) == 64
+    # a set that is not recorded is a problem, whatever the listing says
+    listing = [SimpleNamespace(name="x", description="d", inputSchema={}, annotations=None)]
+    _, problem = surface_problem(listing, frozenset({"x"}), table)
+    assert problem is not None and "no recorded surface hash" in problem
+
+
+def test_the_pinned_servers_panel_records_do_not_follow_masters(monkeypatch) -> None:
+    """Master's own table moves with every accommodation batch (K1, K2 and the file and
+    readiness sets); the pinned server's must not, or a newer harness would check the old
+    server's surface against the new one's hash."""
+    from benchmark.k2val import surfaces
+
+    table = CHECKOUT_SURFACES[PINNED_MASTER][1]
+    before = {tools: table[tools][1] for tools in PANEL_TOOL_SETS}
+    moved = {tools: (name, "f" * 64) for tools, (name, _) in surfaces.RECORDED_SURFACES.items()}
+    monkeypatch.setattr(surfaces, "RECORDED_SURFACES", moved)
+    own = sut.CheckoutFacts("/x", "a" * 40, dirty=False, own=True)
+    assert sut.surface_table(own) is moved  # master's table is the moved one ...
+    pinned = sut.CheckoutFacts("/x", PINNED_MASTER, dirty=False, own=False)
+    after = sut.surface_table(pinned)
+    assert {tools: after[tools][1] for tools in PANEL_TOOL_SETS} == before  # ... the pinned is not
+
+
+def _onedata_mcp_tree() -> str | None:
+    """This checkout's `onedata_mcp/` tree id, or None when it has changes against it."""
+
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=True, timeout=30
+        ).stdout.strip()
+
+    try:
+        if git("status", "--porcelain", "--untracked-files=all", "--", "onedata_mcp"):
+            return None
+        return git("rev-parse", "HEAD:onedata_mcp")
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+@pytest.mark.skipif(
+    _onedata_mcp_tree() != PINNED_TREE,
+    reason="this checkout's onedata_mcp/ is no longer the tree of c5a47c4 (or has changes): the "
+    "pinned values cannot be re-derived from here; recompute them from a checkout at c5a47c4 "
+    "(`make k2val-surfaces ROOT=<checkout> PANEL=1`)",
+)
+@pytest.mark.parametrize("name", sorted(PINNED_PANEL))
+def test_while_this_code_is_the_pinned_tree_it_serves_the_pinned_panel_surfaces(name) -> None:
+    """The recorded values are what the server serves, checked here while `onedata_mcp/` is the
+    tree of c5a47c4 (the identity design/23 relies on)."""
+    tools = next(t for t, n in PANEL_TOOL_SETS.items() if n == name)
+    table = CHECKOUT_SURFACES[PINNED_MASTER][1]
+    served = _offline(tools, preview=sut.needs_preview(tools))["surface_sha"]
+    assert served == table[tools][1]
+
+
+def test_the_hashes_command_adds_the_panels_sets_only_on_request(monkeypatch, capsys) -> None:
+    seen: list[frozenset[str]] = []
+
+    def fake_rows(checkout, python, tools, *, preview):
+        seen.append(frozenset(tools))
+        return [], "0" * 64
+
+    monkeypatch.setattr(sut, "offline_rows", fake_rows)
+    monkeypatch.setattr(sut, "validate", lambda conf: None)
+    monkeypatch.setattr(
+        sut, "checkout_facts", lambda conf: sut.CheckoutFacts("/x", "c" * 40, False, False)
+    )
+    assert sut.hashes_main(["--checkout", "/x", "--python", "/x/py"]) == 0
+    assert set(seen) == set(PP_TOOL_SETS)
+    seen.clear()
+    assert sut.hashes_main(["--checkout", "/x", "--python", "/x/py", "--panel"]) == 0
+    assert set(seen) == set(PP_TOOL_SETS) | set(PANEL_TOOL_SETS)
+    names = {line.split("\t")[0] for line in capsys.readouterr().out.splitlines()[1:]}
+    assert set(PANEL_TOOL_SETS.values()) <= names
 
 
 def test_another_checkout_needs_a_table_recorded_for_its_commit() -> None:

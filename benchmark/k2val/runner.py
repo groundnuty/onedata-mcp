@@ -30,7 +30,13 @@ from pathlib import Path
 from typing import Any
 
 from benchmark._runtime_types import AgentTrace, RunContext, ToolCall
-from benchmark.k2val.artefact import CONTEXT_FLAG, K2TrialArtefact, TrialKey, write_trial
+from benchmark.k2val.artefact import (
+    CONTEXT_FLAG,
+    EMPTY_REPLY_FLAG,
+    K2TrialArtefact,
+    TrialKey,
+    write_trial,
+)
 from benchmark.k2val.clock import REAL_CLOCK, Clock
 from benchmark.k2val.config import MAX_CONCURRENCY_PER_MODEL, K2valConfig, ModelConf
 from benchmark.k2val.federation import FedApi
@@ -424,6 +430,10 @@ async def run_trial(
             flags.append("writer_error")
         if overflow is not None:
             flags.append(CONTEXT_FLAG)
+        nothing_said = not final_answer.strip()
+        if dispatch is not None and error is None and no_result is None and nothing_said:
+            # the last round had no text and no call, and nothing cut it: findable by hand
+            flags.append(EMPTY_REPLY_FLAG)
 
         if error is not None:
             return persist(artefact("ADAPTER_ERROR", error=error, flags=tuple(flags), **common))

@@ -18,7 +18,7 @@ import pytest
 # trial below failing under load, that is the likely cause; the cap is 120 s now.
 from anthropic.types import Message, TextBlock, ThinkingBlock, ToolUseBlock, Usage
 
-from benchmark.k2val.artefact import read_trials
+from benchmark.k2val.artefact import EMPTY_REPLY_FLAG, read_trials
 from benchmark.k2val.config import PriceTiers
 from benchmark.k2val.fixtures import FILE_SIZE
 from benchmark.k2val.report import build_report
@@ -549,6 +549,53 @@ async def test_a_refusal_with_no_answer_is_no_result(cfg, api, fed, clock, tmp_p
         make_deps(cfg, api, clock, tmp_path, script_for), cfg.models["glm"], SCENARIOS["V4"], 0
     )
     assert art.outcome == "NO_RESULT" and "refused" in art.no_result_reason
+
+
+def _answering(answer: str, finish: str):
+    def script_for(conf, on_cost):
+        async def script(app, brief):
+            return TrialDispatch(answer, (), 2, finish)
+
+        return script
+
+    return script_for
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answer", ["", "  \n"])
+async def test_an_empty_reply_is_flagged_and_its_outcome_is_unchanged(
+    cfg, api, fed, clock, tmp_path, answer
+) -> None:
+    """A last round with no text and no call, ended by `stop` (nothing cut it): the answer is
+    judged as it is, empty, and the record carries `empty_reply` so that such trials can be found
+    (design/20, "The HPC four": a parser may drop a call whose arguments hold an array)."""
+    deps = make_deps(cfg, api, clock, tmp_path, _answering(answer, "stop"))
+
+    art = await run_trial(deps, cfg.models["glm"], SCENARIOS["V4"], 0)
+
+    assert EMPTY_REPLY_FLAG == "empty_reply" and EMPTY_REPLY_FLAG in art.flags
+    assert art.outcome not in ("NO_RESULT", "ADAPTER_ERROR") and art.error is None
+    assert art.finish_reason == "stop" and art.final_answer == answer
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("answer", "finish"),
+    [
+        ("an answer", "stop"),  # a reply with text
+        ("", "length"),  # cut at max_tokens: NO_RESULT, its own reason
+        ("", "refusal"),  # a refusal: NO_RESULT
+        ("", "content_filter"),
+    ],
+)
+async def test_a_reply_with_text_or_a_cut_one_is_not_flagged_as_empty(
+    cfg, api, fed, clock, tmp_path, answer, finish
+) -> None:
+    deps = make_deps(cfg, api, clock, tmp_path, _answering(answer, finish))
+
+    art = await run_trial(deps, cfg.models["glm"], SCENARIOS["V4"], 0)
+
+    assert EMPTY_REPLY_FLAG not in art.flags
 
 
 def _overflowing(kind: str, answer: str = ""):

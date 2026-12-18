@@ -20,7 +20,7 @@
         sweep sweep-cyfronet sweep-deepseek sweep-claude sweep-all \
         sweep-headline sweep-k8 \
         k2val k2val-smoke k2val-rejudge k2val-scan k2val-jail-probe k2val-jail-smoke \
-        k2val-surfaces k2val-server-preflight k2val-ppam-replay k2val-ppam-report \
+        k2val-surfaces k2val-probe k2val-server-preflight k2val-ppam-replay k2val-ppam-report \
         k2val-ppam-queue k2val-ppam-fixture-check \
         test-k2val-jail-live \
         valfed-up valfed-reset valfed-down valfed-status valfed-check valfed-readiness-live \
@@ -92,8 +92,10 @@ help:
 	@echo "                       subscription); a disagreement is NEEDS_REVIEW (design/08)"
 	@echo "      make k2val K2VAL_SERVER_CHECKOUT=<checkout>   every leg reaches THAT checkout's server,"
 	@echo "                       run by its own .venv (K2VAL_SERVER_PYTHON=<python> overrides; design/21)"
-	@echo "    k2val-surfaces     the surface hash of each of PPAM's offered sets, as ROOT=<checkout>"
-	@echo "                       serves them (offline: no federation)"
+	@echo "    k2val-surfaces     the surface hash of each of PPAM's offered sets (PANEL=1: and the"
+	@echo "                       panel's own six), as ROOT=<checkout> serves them (offline)"
+	@echo "    k2val-probe        a probe of K2VAL_MODELS=<config>'s tool calling (PROBE=weather|array),"
+	@echo "                       through the panel's adapter, against a stub tool server"
 	@echo "    k2val-server-preflight  CALLS THE FEDERATION, no model: K2VAL_SERVER_CHECKOUT's server"
 	@echo "                       lists the user's spaces and a space's providers (K2VAL_CONFIG=...)"
 	@echo "    k2val-smoke        the stable tools' smoke re-run (design/10, design/16): the smoke"
@@ -464,11 +466,19 @@ k2val:
 	  $(if $(K2VAL_SERVER_PYTHON),--server-python $(K2VAL_SERVER_PYTHON)) \
 	  $(if $(K2VAL_RESUME),--resume)
 
+# A probe of one model's tool calling through the panel's own adapter, against a stub tool server
+# (no federation): K2VAL_MODELS=<config>, PROBE=weather|array (default both). Run when the
+# model's operator says it is served (design/20, "The HPC four").
+k2val-probe:
+	uv run python -m benchmark.k2val.probe --config $(K2VAL_CONFIG) --model $(K2VAL_MODELS) \
+	  $(if $(PROBE),--probe $(PROBE))
+
 # The surface hash of each of PPAM's offered sets as a checkout serves them, offline (the
-# values `surfaces.py` records; ROOT defaults to this checkout).
+# values `surfaces.py` records; ROOT defaults to this checkout). PANEL=1 adds the panel's own
+# six sets (`surfaces.PANEL_TOOL_SETS`), which a pinned server needs recorded (design/23).
 k2val-surfaces:
 	uv run python -m benchmark.k2val.server_under_test hashes --checkout $(or $(ROOT),.) \
-	  $(if $(K2VAL_SERVER_PYTHON),--python $(K2VAL_SERVER_PYTHON))
+	  $(if $(K2VAL_SERVER_PYTHON),--python $(K2VAL_SERVER_PYTHON)) $(if $(PANEL),--panel)
 
 # Calls the federation (no model): the server of K2VAL_SERVER_CHECKOUT lists the user's spaces
 # and one config's space's providers. PPAM's snapshot reads Onezone's admin listing there.

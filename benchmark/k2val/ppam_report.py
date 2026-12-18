@@ -26,15 +26,19 @@ Beside them:
 - how many PASSes had PPAM's federation axis fail ("MCP succeeded but federation diverged"),
   and the panel's own rule (both axes) for comparison.
 
-**The corrected layer** is a separate table, labelled as such: PPAM's oracles with the three
-fixes of `ppam_oracles` ("the corrected layer": typographic hyphens read as ASCII, D1's spaces by
-their whole names, the "custom" metadata alias accepted), on the deterministic reading, beside
-the deterministic column with PPAM's oracles unchanged. Each trial whose outcome a fix changes is
-listed. The three layers above stay PPAM's oracles unchanged (operator, 2026-12-17), so that the
-comparison with the paper stays faithful and both can be cited.
+**The corrected layer** is a separate table, labelled as such: PPAM's oracles with the corrected
+layer's fixes (`ppam_oracles.CORRECTED_FIXES`: typographic hyphens read as ASCII, D1's spaces by
+their whole names, the "custom" metadata alias accepted, and since 2026-12-18 A3's and A4's
+metadata set by the id the move or create returned, A1's count read from the brief's
+`tagged=<N>` or past years and dates, and P3's rule counted only when its call succeeded and
+added a rule), on the deterministic reading, beside the deterministic column with PPAM's oracles
+unchanged. Each trial whose outcome a fix changes is listed. The three layers above stay PPAM's
+oracles unchanged (operator, 2026-12-17), so that the comparison with the paper stays faithful
+and both can be cited.
 
 The classification file is a JSON object: trial id -> {"layer": "reader" | "deployment" |
-"model" | "harness", "outcome": "PASS" | "FAIL", "why": "..."}.
+"model" | "tool" | "harness", "outcome": "PASS" | "FAIL", "why": "..."}; only "deployment" and an
+outcome of "PASS" change a layer.
 """
 
 from __future__ import annotations
@@ -164,7 +168,7 @@ def build(run_dirs: list[Path], classified: dict[str, dict]) -> str:
         )
     out += [
         "",
-        "## The corrected layer (not PPAM's oracles: three fixes, design/21)",
+        "## The corrected layer (not PPAM's oracles: the corrected layer's fixes, design/21)",
         "",
         "| run / config | deterministic (PPAM's oracles) | corrected | "
         "corrected + deployment lift | not read again |",

@@ -183,7 +183,8 @@ def test_panel_config_passes_the_panels_own_checks(tmp_path: Path) -> None:
     keyed = [m for m in cfg.models.values() if m.backend == "openai_compat"]
     assert keyed and all(m.key_file.startswith(("/keys/", "/svc-keys/")) for m in keyed)
     assert all(not m.key_file for m in cfg.models.values() if m.is_claude_sdk or m.is_cli)
-    assert {m.name for m in keyed if m.key_file.startswith("/svc-keys/")} == set(SMALL)
+    # the loopback key file serves the small-model probes and the HPC four
+    assert {m.name for m in keyed if m.key_file.startswith("/svc-keys/")} == set(SMALL) | set(HPC4)
 
 
 def test_panel_config_keeps_the_example_settings(tmp_path: Path) -> None:
@@ -202,8 +203,9 @@ def test_panel_config_keeps_the_example_settings(tmp_path: Path) -> None:
 
 def test_gemma_is_a_panel_config_with_its_own_space_owned_and_mirrored_like_the_others() -> None:
     assert valfed.PANEL["gemma"] == "omcp-gemma"
-    # the seventh; then the small-model probes, the PPAM re-run's legs and the LLM Lab trio
-    assert len(valfed.PANEL) == 7 + len(SMALL) + len(PPAM_LEGS) + len(TRIO)
+    # the seventh; then the small-model probes, the PPAM re-run's legs, the LLM Lab trio and the
+    # HPC four
+    assert len(valfed.PANEL) == 7 + len(SMALL) + len(PPAM_LEGS) + len(TRIO) + len(HPC4)
     space = LAYOUT["spaces"]["omcp-gemma"]
     assert space == {"owner": "nordic-marine-dc", "mirrors": ["vistula-dc"], "baseline": False}
     assert "omcp-gemma" in LAYOUT["principals"][valfed.USER]["spaces"]
@@ -247,9 +249,9 @@ def test_each_small_model_has_its_own_space_owned_and_mirrored_like_the_others(
     assert valfed.roles() == SITES
 
 
-def test_the_tokens_user_is_a_member_of_every_declared_space_eighteen_now() -> None:
+def test_the_tokens_user_is_a_member_of_every_declared_space_twenty_two_now() -> None:
     assert sorted(LAYOUT["principals"][valfed.USER]["spaces"]) == sorted(SPACES)
-    assert len(SPACES) == 18  # the token check's "sees all 18 spaces" (README, "Adding a space")
+    assert len(SPACES) == 22  # the token check's "sees all 22 spaces" (README, "Adding a space")
 
 
 # --- the PPAM re-run's legs: two Sonnet efforts and agy (design/21, "The run plan") ---------
@@ -383,6 +385,81 @@ def test_the_generated_config_runs_the_trio_on_llm_lab_in_their_own_spaces(
     # the older DeepSeek config is as it was (design/08: temperature 1.0, top_p 0.95)
     assert cfg.models["deepseek"].api_id == "deepseek-ai/DeepSeek-V4-Flash-0731"
     assert cfg.models["deepseek"].top_p == 0.95
+
+
+# --- the HPC four: Granite, Ministral, Gemma 4 E4B, Phi-4-mini (design/10, "The HPC four") ----
+
+HPC4 = {
+    "granite": "omcp-granite",
+    "ministral": "omcp-ministral",
+    "gemma-e4b": "omcp-gemma-e4b",
+    "phi4mini": "omcp-phi4mini",
+}
+
+
+@pytest.mark.parametrize(("config", "space"), sorted(HPC4.items()))
+def test_each_hpc_model_has_its_own_space_owned_and_mirrored_like_the_others(
+    config: str, space: str
+) -> None:
+    assert valfed.PANEL[config] == space
+    assert LAYOUT["spaces"][space] == {
+        "owner": "nordic-marine-dc",
+        "mirrors": ["vistula-dc"],
+        "baseline": False,
+    }
+    assert space in LAYOUT["principals"][valfed.USER]["spaces"]
+    assert valfed.roles() == SITES
+
+
+def test_every_panel_config_has_a_distinct_space_in_the_layout() -> None:
+    """One space per config, so trials never meet: no two share one, and each is declared."""
+    spaces = list(valfed.PANEL.values())
+    assert len(spaces) == len(set(spaces))
+    assert set(spaces) <= SPACES
+
+
+def test_the_generated_config_runs_the_hpc_four_on_the_loopback_endpoint(tmp_path: Path) -> None:
+    """Same base URL and key file as qwen4, nanbeige and inkling (the loopback key dir, never
+    LLM Lab's); each model's sampling, max_tokens and stated context are in k2val.toml.example."""
+    cfg = parse_config(tomllib.loads(_config(tmp_path, "/keys", "/svc-keys")))
+    qwen4 = cfg.models["qwen4"]
+    models = {name: cfg.models[name] for name in HPC4}
+    assert {m.name: m.space for m in models.values()} == HPC4
+    for model in models.values():
+        assert model.backend == "openai_compat"
+        assert (model.base_url, model.key_file) == (qwen4.base_url, "/svc-keys/study.key")
+        assert not (model.control or model.is_anthropic or model.is_claude_sdk or model.is_cli)
+        assert model.max_tokens == 16000
+    granite, ministral, gemma, phi = (models[n] for n in HPC4)
+    assert (granite.api_id, granite.temperature, granite.top_p, granite.extra_body) == (
+        "ibm-granite/granite-4.2-8b",
+        1.0,
+        0.95,
+        {},
+    )
+    assert (ministral.api_id, ministral.temperature, ministral.top_p, ministral.extra_body) == (
+        "mistralai/Ministral-3-8B-Instruct-2512",
+        0.05,
+        None,
+        {},
+    )
+    assert (gemma.api_id, gemma.temperature, gemma.top_p, gemma.extra_body) == (
+        "google/gemma-4-E4B-it",
+        1.0,
+        0.95,
+        {"top_k": 64},
+    )
+    assert (phi.api_id, phi.temperature, phi.top_p, phi.extra_body) == (
+        "microsoft/Phi-4-mini-instruct",
+        0.0,
+        None,
+        {},
+    )
+    # served_context: stated where the framework gave it, unset where it did not
+    assert (granite.served_context, ministral.served_context) == (65536, 65536)
+    assert (gemma.served_context, phi.served_context) == (None, None)
+    # the earlier loopback configs are as they were
+    assert (qwen4.max_tokens, qwen4.served_context) == (8192, 65536)
 
 
 def test_the_generated_config_reads_the_small_models_key_from_the_loopback_key_dir(

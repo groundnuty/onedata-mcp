@@ -46,8 +46,9 @@ nothing"; none of PPAM's tool sets offers a readiness tool).
     python -m benchmark.k2val.server_under_test preflight --config <toml> --checkout <dir>
 
 `hashes` prints, offline (no federation, no network), the surface hash of each of PPAM's offered
-sets as that checkout serves them. `preflight` calls the federation (no model): it serves the
-checkout's space-listing tools and asks them for the user's spaces and one space's providers.
+sets as that checkout serves them (`--panel`: and of the panel's own six). `preflight` calls the
+federation (no model): it serves the checkout's space-listing tools and asks them for the user's
+spaces and one space's providers.
 """
 
 from __future__ import annotations
@@ -616,16 +617,23 @@ def offline_rows(
 
 def hashes_main(argv: list[str]) -> int:
     from benchmark.k2val.ppam_scenarios import PP_TOOL_SETS
+    from benchmark.k2val.surfaces import PANEL_TOOL_SETS
 
     p = argparse.ArgumentParser(prog="python -m benchmark.k2val.server_under_test hashes")
     p.add_argument("--checkout", required=True)
     p.add_argument("--python", default="")
+    p.add_argument(
+        "--panel",
+        action="store_true",
+        help="also the panel's own offered sets (surfaces.PANEL_TOOL_SETS)",
+    )
     a = p.parse_args(argv)
     conf = ServerConf(a.checkout, a.python)
     validate(conf)
     facts = checkout_facts(conf)
     print(f"# checkout commit {facts.commit} (dirty: {facts.dirty})")
-    for tools, name in sorted(PP_TOOL_SETS.items(), key=lambda kv: kv[1]):
+    sets = {**PP_TOOL_SETS, **(PANEL_TOOL_SETS if a.panel else {})}
+    for tools, name in sorted(sets.items(), key=lambda kv: kv[1]):
         preview = needs_preview(tools)
         _, sha = offline_rows(conf.checkout_path, conf.python_path, tools, preview=preview)
         flag = " (preview)" if preview else ""
