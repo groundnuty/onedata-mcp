@@ -2244,8 +2244,12 @@ async def test_ensure_returns_not_ready_at_the_wait_cap_with_the_reason(
     assert result["advice"] == (
         "Not ready after 150 s: 14 files are still being written at their owner. "
         "This call took 150 s. "
-        "Call again to keep waiting (each call waits up to the deadline_s you give it, at most "
-        "about 150 s, then takes up to 20 s more to confirm)."
+        "If your task set no time limit, call again to keep waiting (a call waits up to the "
+        "deadline_s you give it, at most about 150 s, then takes up to 20 s more to confirm). "
+        "If it set a limit: each call's waited_s adds to your total wait; give each call a "
+        "deadline_s that keeps your total, plus up to 20 s per call to confirm, within the "
+        "limit; once your total reaches the limit, stop and report which files are not ready "
+        "and why."
     )
     assert clock.elapsed <= readiness.MAX_WAIT_DEFAULT_S + readiness.ENSURE_GRACE_S
 
@@ -2263,18 +2267,22 @@ async def test_ensure_waits_only_as_long_as_the_agent_offered(fed: Fed, clock: C
     )
 
 
-# --- M-57, M-66: the time this call took, then the next step. The caller's deadline_s is never
-# told back as a limit (M-66: in V7, with no time limit, models took their own first deadline_s
-# for a budget and stopped early), and every bound said is one the call keeps (the review of
-# 2026-12-16). Since design/22 the next step is the go-ahead alone, with no stop branch; with
-# time_limit_s given it says the bound that call keeps (tests in test_time_limit_per_call.py).
+# --- M-57, M-66: the time this call took, then the no-limit go-ahead first and the branch for a
+# task that set a limit. The caller's deadline_s is never told back as a limit (M-66: in V7, with
+# no time limit, models took their own first deadline_s for a budget and stopped early), and every
+# bound said is one the call keeps (the review of 2026-12-16).
 
 GO_AHEAD_150 = (
-    "Call again to keep waiting (each call waits up to the deadline_s you give it, at most about "
-    "150 s, then takes up to 20 s more to confirm)."
+    "If your task set no time limit, call again to keep waiting (a call waits up to the "
+    "deadline_s you give it, at most about 150 s, then takes up to 20 s more to confirm)."
 )
-# how every ensure advice that speaks of calling again ends, when no time limit was given
-CALL_AGAIN = GO_AHEAD_150
+LIMIT = (
+    "If it set a limit: each call's waited_s adds to your total wait; give each call a "
+    "deadline_s that keeps your total, plus up to 20 s per call to confirm, within the limit; "
+    "once your total reaches the limit, stop and report which files are not ready and why."
+)
+# how every ensure advice that speaks of calling again ends: the go-ahead, then the limit branch
+CALL_AGAIN = f"{GO_AHEAD_150} {LIMIT}"
 
 
 def _ensure_advice(**kw) -> str:
@@ -2313,14 +2321,14 @@ def test_m66_the_advice_says_what_the_call_took_and_bounds_it_keeps(
     advice = _ensure_advice(waited_s=waited_s, cap_s=cap_s)
 
     assert advice.startswith(f"Not ready after {waited_s} s: 2 files are still being written")
-    assert f"This call took {waited_s} s. Call again to keep waiting" in advice
+    assert f"This call took {waited_s} s. If your task set no time limit" in advice
     assert f"at most about {cap_said} s, then takes up to 20 s more to confirm)" in advice
     # the bounds said hold for the time measured: the cap said and the confirmation
     assert waited_s <= int(cap_said) + 20
     # the caller's deadline_s is never told back, as a number, a limit or a budget (M-66)
     for gone in ("you gave", "time you have left", "never waits longer", "Until then", "waited "):
         assert gone not in advice, gone
-    assert advice.endswith(CALL_AGAIN.replace("150 s", f"{cap_said} s"))
+    assert advice.endswith(LIMIT)
 
 
 @pytest.mark.parametrize(
@@ -2366,11 +2374,12 @@ def test_m57_the_advice_says_what_waiting_longer_would_still_wait_for(
     assert advice.endswith(CALL_AGAIN)
 
 
-def test_m66_with_no_limit_the_go_ahead_stands_alone() -> None:
-    """Every not-ready advice of ensure that speaks of calling again, with no time_limit_s: the
-    go-ahead alone, with no stop cue anywhere (no limit, no total, no "stop", no "only if"; the
-    branches that moved the failures between REn and V7, design/22); check's answer never says
-    any of it."""
+def test_m66_the_no_limit_go_ahead_leads_and_the_limit_branch_is_scoped() -> None:
+    """Every not-ready advice of ensure that speaks of calling again: the no-limit go-ahead
+    first, with no stop cue before it (no "Until then", no total, no unknown end); the stop
+    only inside the branch for a task that set a limit, with how to size the next deadline_s
+    (1.2 of the review of 2026-12-16). Never "call again to keep waiting" for a caller with a
+    limit unconditionally (M-57); check's answer never says any of it."""
     texts = [
         readiness._advice(
             ready=False,
@@ -2395,8 +2404,6 @@ def test_m66_with_no_limit_the_go_ahead_stands_alone() -> None:
     texts.append(readiness._config_unavailable(1, 150.0)["advice"])
     calling = 0
     for text in texts:
-        for cue in ("limit", "total", "stop", "only if", "Until then", "will end is not known"):
-            assert cue not in text, (cue, text)
         # the unchecked sentence's own next step (M-74) is no go-ahead to wait
         sentences = [
             s
@@ -2404,15 +2411,22 @@ def test_m66_with_no_limit_the_go_ahead_stands_alone() -> None:
             if "a later read may settle" not in s
         ]
         if not sentences:
+            assert "time limit" not in text and "set a limit" not in text, text
             continue
         calling += 1
         assert len(sentences) == 1, text
-        assert "Call again to keep waiting (each call waits up to the deadline_s" in text
+        go = text.index("If your task set no time limit, call again to keep waiting")
+        branch = text.index("If it set a limit: each call's waited_s adds to your total wait")
+        assert go < branch < text.index("stop and report"), text
+        before = text[:go]
+        for cue in ("Until then", "not known", "total wait", "stop", "only if"):
+            assert cue not in before, (cue, text)
     assert calling > 0
     assert (
         readiness.GO_AHEAD.format(cap="150", confirm=readiness.CONFIRM_AFTER.format(grace="20"))
         == GO_AHEAD_150
     )
+    assert readiness.LIMIT_BRANCH.format(grace="20", report=readiness.REPORT_NOT_READY) == LIMIT
 
 
 def test_m57_no_call_again_where_waiting_cannot_help() -> None:
@@ -2423,6 +2437,12 @@ def test_m57_no_call_again_where_waiting_cannot_help() -> None:
     assert "time limit" not in advice
 
 
+UNCHECKED_LIMIT = (
+    "If it set a limit: each call's waited_s adds to your total wait; once your total reaches "
+    "the limit, stop and report that nothing could be checked, and why."
+)
+
+
 @pytest.mark.parametrize(
     ("waited_s", "cap_s", "cap_said"),
     [(1, 150.0, "150"), (150, 150.0, "150"), (151, 150.0, "150"), (1, 0.5, "1"), (0, 0.5, "1")],
@@ -2431,20 +2451,18 @@ def test_m66_ensures_configuration_answer_says_nothing_of_confirming(
     waited_s: int, cap_s: float, cap_said: str
 ) -> None:
     """Nothing was found, so nothing is confirmed: the configuration answer says the time it
-    took and the go-ahead, and nothing of confirming (1.1 of the review). At a cap of 0.5 s the
-    time rounds to 1 s: the cap is said rounded up, so the two never contradict. It resolved no
-    file; with time_limit_s given, the bound it says is the less of the two (design/22)."""
+    took and the two branches, and nothing of confirming (1.1 of the review). At a cap of 0.5 s
+    the time rounds to 1 s: the cap is said rounded up, so the two never contradict."""
     advice = readiness._config_unavailable(waited_s, cap_s)["advice"]
     assert advice == (
         f"Not ready after {waited_s} s: provider configuration unavailable, so nothing could be "
-        f"placed or checked. This call took {waited_s} s. Call again to keep waiting (each call "
-        f"waits up to the deadline_s you give it, at most about {cap_said} s)."
+        f"placed or checked. This call took {waited_s} s. If your task set no time limit, call "
+        "again to keep waiting (a call waits up to the deadline_s you give it, at most about "
+        f"{cap_said} s). {UNCHECKED_LIMIT}"
     )
     assert "confirm" not in advice and "you gave" not in advice
-    limited = readiness._config_unavailable(waited_s, cap_s, limited=True)["advice"]
-    assert limited == advice.replace(
-        "up to the deadline_s you give it,",
-        "up to the deadline_s or the time_limit_s you give it, whichever is less,",
+    assert readiness.LIMIT_BRANCH_UNCHECKED.format(report=readiness.REPORT_UNCHECKED) == (
+        UNCHECKED_LIMIT
     )
     # check's own (a stable tool's) is unchanged
     assert readiness._config_unavailable()["advice"] == (
@@ -2477,8 +2495,8 @@ async def test_m57_review_a_configuration_timeout_at_the_cap_says_the_cap(
 async def test_m57_a_second_call_says_its_own_time_and_keeps_no_total(
     fed: Fed, clock: Clock
 ) -> None:
-    """Each answer gives its own time and no total (the tool keeps none, design/22); neither
-    tells the caller its deadline_s back (M-66)."""
+    """The tool keeps no total across calls: each answer gives its own time, which the advice
+    says to add up (M-57); neither tells the caller its deadline_s back (M-66)."""
     fed.add("a.nc", 100, owner="half")
 
     first = await ensure(deadline_s=300)
@@ -5026,12 +5044,10 @@ async def test_review_two_concurrent_ensures_place_one_hold_and_report_the_same_
     fed: Fed,
 ) -> None:
     """Codex 6: two calls at once both missed the remembered rule, both placed one, and both
-    reported the second id while the first rule stayed. Since design/22's serialized counts the
-    second waits for the first (on the fake clock its polls for the lock advance the time, so
-    both are given a minute)."""
+    reported the second id while the first rule stayed."""
     fed.add("a.nc", 100, local="full", owner="full")
 
-    first, second = await asyncio.gather(ensure(deadline_s=60), ensure(deadline_s=60))
+    first, second = await asyncio.gather(ensure(deadline_s=5), ensure(deadline_s=5))
 
     assert len(fed.rules) == 1
     (only,) = fed.rules
@@ -6193,48 +6209,6 @@ async def test_m59_a_name_two_directories_share_is_not_named(fed: Fed) -> None:
     result = await check(files=[TRIAL_DIR])
 
     assert result["unresolved"] == [file_not_found(TRIAL_DIR)]
-
-
-# --- time_limit_s: a cap on each call (M-71, M-72; design/22) ----------------------------------
-#
-# `rd3-k8`: Gemma made three calls of 150 s in every REn trial, past the brief's five minutes
-# (M-71), and in V7, whose brief sets no limit, Qwen3-Coder and Haiku handed the wait back
-# (M-72), each after an advice that asked the agent to add up its calls' times. Now a task's
-# limit is passed as `time_limit_s`, a cap on each call only: server-side accounting across calls
-# drew a blocking finding in each of four reviews (design/22, "The fallback"). With no limit the
-# advice is the go-ahead alone. The tests are in test_time_limit_per_call.py; these helpers are
-# shared.
-
-
-def _being_written(fed: Fed) -> list[FakeFile]:
-    """REn's shape: three files complete at the owner, two still being written there (the
-    writes never end within these tests)."""
-    files = [fed.add(f"log_2020010{d}.dat", 100, owner="full") for d in (1, 3, 5)]
-    files += [fed.add(f"log_2020010{d}.dat", 100, owner="half") for d in (2, 4)]
-    return files
-
-
-def _land_complete(fed: Fed, clock: Clock) -> None:
-    """The three complete files reach the local provider after the first poll."""
-
-    def land(n: int) -> None:
-        for f in fed.files.values():
-            if f.blocks[OWNER] == [[0, f.size]]:
-                f.blocks[LOCAL] = [[0, f.size]]
-
-    clock.after_sleep = land
-
-
-async def ensure_limited(
-    clock: Clock, *, deadline_s: int = 150, time_limit_s: int | None = 300, **item
-) -> tuple[dict, float]:
-    """One call, as an agent makes it, and how long it took on the fake clock."""
-    began = clock.now
-    result = await readiness.ensure_readiness(extent(**item), deadline_s, time_limit_s)
-    return result, clock.now - began
-
-
-WRITTEN_2 = "Not ready after {s} s: 2 files are still being written at their owner."
 
 
 def test_m59_the_directory_hints_of_a_call_are_bounded_and_index_the_tree_once(

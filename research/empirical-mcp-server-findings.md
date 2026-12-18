@@ -4744,7 +4744,7 @@ branch. Gemma: the go-ahead comes first in the advice, and Gemma made
 the call it describes, at the cap it names; whether it read the
 condition before it is not shown.
 
-**Decision:** Open, stated (2026-12-18, design/22, "The fallback"): `time_limit_s` is a cap on each call only; the tool keeps no total across calls, so the limit on the whole wait is the agent's to keep, for phase B (`rd4-k8`) to measure. Before the fallback: Fixed (this PR), twice (below). Earlier: Open, the operator's (design/18, "Verdict after
+**Decision:** Open, measured in phase B (2026-12-18): `time_limit_s` was withdrawn and `ensure_readiness`'s advice is master's again (design/22, section 1). Before: Fixed (this PR), twice (below). Earlier: Open, the operator's (design/18, "Verdict after
 `rd3-k8`"). On the plain reading of the bar it is M-57's diagnosis, a
 call past the brief's limit after the tool's advice, in two families,
 Google and Qwen, as `rd-k8` grouped the trials that kept no total with
@@ -4762,7 +4762,7 @@ know the caller's limit; an advice that leads with the stop is what
 made V7's agents stop short in `rd2-k8`.
 
 **Fix (this PR, design/22, the second accommodation batch):** the server
-kept the clock (until the fallback of 2026-12-18, below). `ensure_readiness` takes an optional `time_limit_s`,
+kept the clock (until 2026-12-18; withdrawn, below). `ensure_readiness` takes an optional `time_limit_s`,
 the task's limit on its whole wait; the server counts the calls for the
 same files (by their ids; a call that shares any file with a count
 joins it, overlapping calls counted once), lets no call wait past what
@@ -4777,7 +4777,9 @@ After the external review of design/22 (2 BLOCKING, each reproduced): the limit 
 
 **Replaced (2026-12-18), after three verifications each found a blocking defect in the counts:** the limit is an absolute end per file. The first call that gives `time_limit_s` fixes each file's end, its start plus the limit; a later call can only move it earlier; every call for those files waits at most until the earliest end among its files, re-read before and after every poll; the limit is wall time since that first call, the agent's own turns included (`time_limit_s`'s text says so: "counted from your first call that gives it"). REn's scorer counts only the time inside the calls, which never exceeds that, so the waiting the server allows stays within it; a call made after the end still resolves its extent (up to its budget) and looks once, so a model that keeps calling after the spent answer can still pass the scorer's bound. No locks, intervals or joins (design/22, "The time limit's contract"). Surface (used by no run): `ensure_readiness` alone `c47134ab…`, RE_TOOLS `f64ba8ff…`, K2 `19871c64…`.
 
-**The fallback (2026-12-18):** the end's one review found blocking defects, the first reproduced (a call bounded by its own budget missed a concurrent earlier call's end and answered "210 s are left. Call again" as the file's end passed; widening then narrowing gave a new file a later end, a gap in the model itself). By the stop point the coordinator set before that review, server-side accounting across calls stops: `time_limit_s` bounds each call (`min(deadline_s, cap, time_limit_s)`), no answer speaks of a limit spent or left, and the description says the tool keeps no total and to stop once the task's limit has passed. Gemma's REn shape (three calls of 150 s) is again not prevented by the tool. Surface: `ensure_readiness` alone `22c1c058…`, RE_TOOLS `86d9861f…`, K2 `64b4c747…` (design/22).
+**The fallback (2026-12-18):** the end's one review found blocking defects, the first reproduced (a call bounded by its own budget missed a concurrent earlier call's end and answered "210 s are left. Call again" as the file's end passed; widening then narrowing gave a new file a later end, a gap in the model itself). By the stop point the coordinator set before that review, server-side accounting across calls stops: `time_limit_s` bounds each call (`min(deadline_s, cap, time_limit_s)`), no answer speaks of a limit spent or left, and the description says the tool keeps no total and to stop once the task's limit has passed. Gemma's REn shape (three calls of 150 s) is again not prevented by the tool. Surface (used by no run): `ensure_readiness` alone `22c1c058…`, RE_TOOLS `86d9861f…`, K2 `64b4c747…` (design/22).
+
+**Withdrawn (2026-12-18):** a cap on each call is `min(deadline_s, cap, time_limit_s)`, which `deadline_s` already gives, so the coordinator withdrew `time_limit_s`: no field, no new text, master's surface and advice (`44737c2f…`). Server-side accounting of a task's limit across a model's calls drew a blocking defect in four designs in a row: counts of the time inside the calls, three times, and an absolute end per file, once. Concurrent calls are the hard case: a call that runs beside another on some of the same files (the counts' joins and lock waits, the end's earlier call that set its end late) broke each of them. The project stops there: the limit on a task's whole wait stays the agent's, as master's advice says, and phase B measures how agents keep it.
 
 ---
 
@@ -4823,7 +4825,7 @@ the answer only).
 **Root cause:** not established; the models stated the no-limit case
 in their own words and did otherwise.
 
-**Decision:** Fixed (this PR); `rd4-k8` pending. Earlier: Open, the operator's (design/18, "Verdict after
+**Decision:** Open, measured in phase B (2026-12-18): the go-ahead alone was withdrawn with `time_limit_s`, and master's two-branch advice is back (design/22, section 1). Before: Fixed (this PR). Earlier: Open, the operator's (design/18, "Verdict after
 `rd3-k8`"). On the plain reading it is the same stop in a second
 family, M-33's own reopen condition ("the same stop in a second family
 or at the control"), and M-49's precedent, where Haiku and Qwen3-Coder
@@ -4844,7 +4846,7 @@ by a common client's timeout (M-40).
 `time_limit_s` the not-ready advice has no stop branch: "Call again to
 keep waiting (each call waits up to the deadline_s you give it, at most
 about 150 s, then takes up to 20 s more to confirm)." The limit, when a
-task sets one, was the server's to count (M-71's fix; since 2026-12-18 a cap on each call only, the cross-call limit open, M-71), so the advice no
+task sets one, was the server's to count (M-71's fix, withdrawn on 2026-12-18 with this one), so the advice no
 longer asks an agent with no limit to decide whether it has one. A
 surface change: `rd4-k8`. Whether a model invents a `time_limit_s`
 where V7 sets none (M-66's mechanism) is a watch item.

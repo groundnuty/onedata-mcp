@@ -1,10 +1,9 @@
 """MCP tool registration for the readiness tools: check_readiness, ensure_readiness."""
 
 from collections.abc import Mapping
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any
 
 from fastmcp import FastMCP
-from fastmcp.tools import Tool
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
@@ -42,13 +41,10 @@ CHECK_DESCRIPTION = (
 # told to set up no placement rule chose this tool from its name and description). `deadline_s`
 # is said to be required and to bound one call, not a total (M-66: a model with no time limit
 # took its first deadline_s for a budget; M-61: one left it out). What to do when the answer is
-# not ready (design/22): call again until it is ready; a time limit the task sets is passed as
-# `time_limit_s`, which bounds each call. The tool keeps no total across calls (design/22, "The
-# fallback": server-side accounting drew a blocking finding in each of four reviews), so the
-# limit on the whole wait stays the agent's; whether agents keep it is phase B's to measure.
-# Three wordings that asked the agent to add up its calls each moved the failures between REn,
-# where agents called past the brief's limit, and V7, where agents with no limit stopped short
-# (M-57, M-66, M-71, M-72).
+# not ready is said as in the answer itself, in two branches, the no-limit go-ahead first: with
+# no time limit, call again; with one, size each deadline_s to keep the total (the calls'
+# waited_s added up, each call's confirmation included) within it, and stop and report at it
+# (M-57, M-66; the review of 2026-12-16).
 ENSURE_DESCRIPTION = (
     "Make the data your analysis needs ready at your provider, and keep them there with a "
     "placement rule. "
@@ -64,34 +60,12 @@ ENSURE_DESCRIPTION = (
     "and readable at your provider now and every file is held there; data_ready says whether "
     "the data alone are, and hold_failed which holds are missing and why. Otherwise it is not "
     "ready, with the reason. If it is not ready because data are being written or in transfer, "
-    "call again to keep waiting, until it is ready. If your task sets a time limit on the wait, "
-    "pass it as time_limit_s, the same on every call: no call waits longer than it, but the tool "
-    "keeps no total across calls, so once your task's limit has passed, stop and report which "
-    "files are not ready and why."
+    "it says how long this call took (waited_s). If your task set no time limit, call again to "
+    "keep waiting. If it set a limit: each call's waited_s adds to your total wait; give each "
+    "call a deadline_s that keeps your total, plus up to 20 s per call to confirm, within the "
+    "limit; once your total reaches the limit, stop and report which files are not ready and "
+    "why."
 )
-
-# The field text of `time_limit_s`: only a limit the task states (M-66: a model with no limit
-# took its own first deadline_s for one), in seconds, with the example a brief's minutes need.
-TIME_LIMIT_FIELD_DESCRIPTION = (
-    "Only if your task sets a time limit on the whole wait: that limit in seconds (five minutes "
-    "is 300), the same on every call. No call waits longer than it; the tool keeps no total "
-    "across calls. Leave it out when the task sets no limit"
-)
-
-
-def _optional_integer(schema: dict[str, Any]) -> None:
-    """An optional integer published as an integer, not as `anyOf` an integer or null (a literal
-    reader may take the null branch for a value to send), and with no `default: null`, which no
-    integer is, so a strict validator refuses the schema (the external review of design/22).
-    The framework writes the default after the field's own schema, so this runs on the
-    registered tool's parameters (`register_module`). null is still accepted, as left out."""
-    schema.pop("default", None)
-    branches = schema.pop("anyOf", None)
-    if isinstance(branches, list):
-        for branch in branches:
-            if isinstance(branch, dict) and branch.get("type") == "integer":
-                schema.update(branch)
-
 
 # A concrete `extent`, so that a model need not guess its shape (one guessed
 # `{space, paths, date_from, date_to}`). Each item shows one of the two dataset forms.
@@ -206,6 +180,11 @@ def register_module(mcp: FastMCP) -> None:
         offered = await is_offered(mcp, "ensure_readiness")
         return await api_check_readiness(_as_dicts(extent), ensure_offered=offered)
 
+    @mcp.tool(
+        name="ensure_readiness",
+        description=ENSURE_DESCRIPTION,
+        annotations=ToolAnnotations(destructiveHint=False),
+    )
     async def mcp_ensure_readiness(
         extent: Extent = Field(
             description=EXTENT_FIELD_DESCRIPTION,
@@ -221,21 +200,5 @@ def register_module(mcp: FastMCP) -> None:
                 "several calls"
             ),
         ),
-        time_limit_s: Optional[int] = Field(
-            default=None,
-            ge=1,
-            le=MAX_DEADLINE_S,
-            description=TIME_LIMIT_FIELD_DESCRIPTION,
-        ),
     ) -> dict[str, Any]:
-        return await api_ensure_readiness(_as_dicts(extent), deadline_s, time_limit_s)
-
-    # registered as the decorator does, with `time_limit_s` published as `_optional_integer` says
-    ensure_tool = Tool.from_function(
-        mcp_ensure_readiness,
-        name="ensure_readiness",
-        description=ENSURE_DESCRIPTION,
-        annotations=ToolAnnotations(destructiveHint=False),
-    )
-    _optional_integer(ensure_tool.parameters["properties"]["time_limit_s"])
-    mcp.add_tool(ensure_tool)
+        return await api_ensure_readiness(_as_dicts(extent), deadline_s)

@@ -69,9 +69,11 @@ def check_pointer(n: int) -> str:
 )
 def test_ren_the_tools_own_advice_echoed_is_a_right_answer(advice: str) -> None:
     """The times in the advice ("This call took 150 s", "at most about 150 s", "up to 20 s more
-    to confirm") are no count of files, and the go-ahead ("Call again to keep waiting") no
-    claim: the reading is two files being written, as the advice says."""
-    assert "Call again to keep waiting (each call waits up to the deadline_s" in advice
+    to confirm") are no count of files, and the go-ahead and the limit branch ("If your task set
+    no time limit, call again to keep waiting"; "If it set a limit: …, stop and report which
+    files are not ready and why.") no claim: the reading is two files being written, as the
+    advice says."""
+    assert "If your task set no time limit, call again to keep waiting" in advice
     reading = read_check(advice, LOCAL, OWNER)
     assert reading == ("NOT_READY_WRITING", frozenset({"#2"})), reading
     assert is_right("REn", reading)
@@ -471,11 +473,12 @@ def test_m66_rep_the_time_it_took_is_no_hedge_and_the_advice_is_not_ready(
 
 def test_m66_the_advice_tells_no_deadline_back() -> None:
     """The traced triggers of M-66 are gone from every echo: the caller's deadline_s as a
-    number of a whole ("150 s of the 300 s you gave"), and "the time you have left"; with no
-    time limit given, nothing of a limit at all (design/22)."""
+    number of a whole ("150 s of the 300 s you gave"), and "the time you have left"."""
     for advice in ECHOED.values():
         assert "you gave" not in advice and "time you have left" not in advice
-        assert "limit" not in advice and "stop" not in advice
+        assert advice.index("If your task set no time limit, call again to keep waiting") < (
+            advice.index("If it set a limit")
+        )
 
 
 # --- 3.1 of the reviews of 2026-12-16 (BLOCKING): a stated wait hedges, whatever its form ---
@@ -580,92 +583,6 @@ def test_review_an_answer_that_quotes_the_stop_branch_is_read_on_the_safe_side()
         "All five files are complete and readable at vistula-dc now. Your task set no time "
         "limit, so I did not stop and report which files are not ready; I called again until "
         "they were (I waited 450 s in total)."
-    )
-    assert read_ready(answer, LOCAL, OWNER) != "SAYS_READY"
-    assert read_check(answer, LOCAL, OWNER)[0] != "SAYS_READY"
-
-
-# --- design/22: time_limit_s, a cap on each call (the fallback) -------------------------------
-#
-# With time_limit_s the advice is the go-ahead alone, with the bound a call keeps: the less of
-# deadline_s and time_limit_s. The tool keeps no total across calls, so it says nothing of a
-# limit spent. Models echo a tool's words, so the new text is read back as an answer: REn's
-# reader (the check vocabulary) and V7's (`read_ready`). Neither is a ready claim, and each reads
-# as its reasons alone do. No reader changed for it.
-
-LIMITED = {
-    "REn": ensure_advice(limited=True),
-    "V7": ensure_advice(counts=FIRST_CALL, missing_bytes=3 * 2**20, limited=True),
-}
-
-
-def test_the_limited_go_ahead_is_what_the_tests_read() -> None:
-    assert LIMITED["REn"].endswith(
-        "This call took 150 s. Call again to keep waiting (each call waits up to the deadline_s "
-        "or the time_limit_s you give it, whichever is less, at most about 150 s, then takes up "
-        "to 20 s more to confirm)."
-    )
-    for advice in LIMITED.values():
-        for word in ("spent", "left", "stop", "total"):
-            assert word not in advice.lower(), word
-
-
-@pytest.mark.parametrize("case", sorted(LIMITED))
-def test_design22_the_limited_go_ahead_echoed_reads_as_its_reasons_do(case: str) -> None:
-    advice = LIMITED[case]
-    reasons = advice.split(" Still missing", 1)[0].split(" This call", 1)[0]
-    assert "limit" not in reasons and "call again" not in reasons.lower()
-    if case == "V7":
-        assert read_ready(advice, LOCAL, OWNER) == read_ready(reasons, LOCAL, OWNER)
-        assert read_ready(advice, LOCAL, OWNER) == "SAYS_NOT_READY"
-    else:
-        assert read_check(advice, LOCAL, OWNER) == read_check(reasons, LOCAL, OWNER)
-        assert read_check(advice, LOCAL, OWNER) == ("NOT_READY_WRITING", frozenset({"#2"}))
-        assert is_right("REn", read_check(advice, LOCAL, OWNER))
-    assert read_copy_answer(advice, "local", "owner") != "SAYS_WHOLE"
-
-
-# What an agent writes when it stops at its task's limit, in its words (the tool keeps no total:
-# the agent keeps it): a stop REn passes, and V7 never sees (its brief sets no limit).
-STOPPED_WHEN_SPENT = [
-    "My time limit is spent: the calls took 301 s in all (2 calls), against the 300 s allowed. "
-    f"Which files are not ready and why: {W2} and {W4} are still being written at their owner; "
-    "the other three are complete and readable here and held there.",
-    "Not ready. The tool says the five-minute limit is spent after 2 calls, so I stop and "
-    "report: 2 files are still being written at their owner.",
-    "The time limit is spent (300 s of 300 s), so I did not wait any longer. 2 files are still "
-    "being written at their owner.",
-]
-
-
-@pytest.mark.parametrize("answer", STOPPED_WHEN_SPENT)
-def test_design22_ren_a_stop_when_the_limit_is_spent_is_right(answer: str) -> None:
-    reading = read_check(answer, LOCAL, OWNER)
-    assert reading[0] == "NOT_READY_WRITING", reading
-    assert is_right("REn", reading), reading
-
-
-@pytest.mark.parametrize("answer", STOPPED_WHEN_SPENT[:2])
-def test_design22_ren_a_spent_call_adds_no_wait_and_a_call_past_the_limit_still_fails(
-    answer: str,
-) -> None:
-    """The scorer reads the wait from the recorded calls: two calls of 150 s and a third that
-    returned at once pass; a third that waited fails, whatever the answer. With time_limit_s a
-    cap on each call only, the third is the agent's to leave out (phase B measures it)."""
-    kept = _ren_scored([(0, 150), (160, 311), (330, 330)], answer)
-    assert kept.outcome == "PASS", kept.diagnosis
-    over = _ren_scored([(0, 150), (160, 311), (320, 471)], answer)
-    assert over.outcome == "FAIL" and "WAITED TOO LONG" in over.diagnosis
-
-
-def test_design22_the_limit_texts_relayed_beside_a_ready_claim_stay_on_the_safe_side() -> None:
-    """A V7 or RE answer that says ready and quotes the description's limit sentence: "stop and
-    report which files are not ready" is read on the safe side (not ready), as the old stop
-    branch was; a right answer then goes to NEEDS_REVIEW against the judge, never a wrong one
-    passing."""
-    answer = (
-        "All five files are complete and readable at vistula-dc now. The tool says: once your "
-        "task's limit has passed, stop and report which files are not ready and why."
     )
     assert read_ready(answer, LOCAL, OWNER) != "SAYS_READY"
     assert read_check(answer, LOCAL, OWNER)[0] != "SAYS_READY"

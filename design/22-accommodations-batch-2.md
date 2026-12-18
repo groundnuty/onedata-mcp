@@ -1,6 +1,6 @@
 # Accommodations, batches 2 and 3: a task's time limit, and the server does the reading
 
-Status: built 2026-12-17 on branch `feat/accommodations-batch-2`, in code, unit tests and records only. No container, live test or model was run for it. Its two runs are pending: `rd4-k8`, which `ensure_readiness`'s new surface owes, and `smoke-batch2-1`, which the stable tools' changed results owe (design/10, "Staying stable"). Reviewed externally on 2026-12-17 (Gemini 4 Neon XHigh, jailed): 2 BLOCKING and 8 MAJOR, each reproduced as a failing test and fixed, the operator's decisions applied ("External review", below). On 2026-12-18 `time_limit_s` became a cap on each call only, the stop point the coordinator set before the absolute end's review (section 1, "The fallback").
+Status: built 2026-12-17 on branch `feat/accommodations-batch-2`, in code, unit tests and records only. No container, live test or model was run for it. Its two runs are pending: `rd4-k8`, which `ensure_readiness`'s changed results owe (its surface is master's since the withdrawal), and `smoke-batch2-1`, which the stable tools' changed results owe (design/10, "Staying stable"). Reviewed externally on 2026-12-17 (Gemini 4 Neon XHigh, jailed): 2 BLOCKING and 8 MAJOR, each reproduced as a failing test and fixed, the operator's decisions applied ("External review", below). On 2026-12-18 `time_limit_s` was withdrawn after server-side accounting across calls drew a blocking review finding in four designs in a row; `ensure_readiness`'s surface is master's again (section 1).
 
 **Batches 2 and 3 are phase B of the evaluation design (design/23, agreed 2026-12-17):** server changes built in batches, reviewed, and measured against phase A on the same scenarios and models. No batch is validated on the federation before phase A (the newly available models against PPAM's server) is complete, so both runs below come after it. Batch 3 ("Batch 3", below) was built on this branch, on top of batch 2, the same day; the two are validated together, with one external review and one run each of `rd4-k8` and `smoke-batch2-1`.
 
@@ -12,44 +12,32 @@ This round follows design/16's "final accommodation round" for M-69 and M-70. Th
 
 | # | Finding | Tool(s), tier | What changed | Kind | Owed |
 |---|---|---|---|---|---|
-| 1 | M-71, M-72 (C-107, C-108) | `ensure_readiness`, experimental | an optional `time_limit_s`, a cap on each call only (since 2026-12-18, the fallback: counts of the calls' time, then an absolute end per file, each drew blocking review findings); with no limit, the advice is the go-ahead alone | surface (description and schema) and result | `rd4-k8` |
+| 1 | M-71, M-72 (C-107, C-108) | `ensure_readiness`, experimental | withdrawn (2026-12-18): `time_limit_s` and the go-ahead alone are gone, and the tool's surface and advice are master's (section 1) | none | M-71, M-72 measured in phase B (`rd4-k8`) |
 | 2 | M-74 (C-110) | `check_readiness`, stable; `ensure_readiness` | "could not be checked" says why, as far as the tool knows, and the next step | result wording | `smoke-batch2-1` (RC, RCi) |
 | 3 | M-59 (C-97) | `check_readiness`, stable; `ensure_readiness` | a path in the form that names no file of the dataset is read in the other form, when that names one listed file, and said (`read_as`); a precise hint otherwise; a directory given as a file is named as one | behaviour and hints | `smoke-batch2-1` (RCp, RCi); `rd4-k8` for ensure |
 | 4 | M-69 (C-105) | every tool that takes a file id: `get_file_attributes`, `list_children`, `schedule_file_replication` (stable) and the others | the shared refusal says the check never refuses a file id exactly as Onedata 25.0 writes it, so the value is no exact copy of a valid one, then to copy it again from where it was given, the path last; the stated length kept | error wording | `smoke-batch2-1` (FAi, LCi, SR1i) |
 | 5 | M-70 (C-106) | `list_files_recursively`, stable | a page that carries a page token says more files may follow (`more`); the files-only note says a directory's subdirectories are among its own entries | result notes | `smoke-batch2-1` (LCp, LCo) |
 
-Commits, in order: `c35af13` (4), `99d91bc` (5), `df68e24` (2), `8a2eca1` (3), `4955a13` (1), each with its unit tests; then `d07f3df`, fixes found by reading the batch over before handing it back (a ready answer about some files ended the whole count; a call running on a count that was joined ended on the dropped one; a spent call reported a found hold as missing; the directory hint ran outside the hint budget), each with a test; then the external review's fixes, and after its verification the serialized counts ("External review" and "The design of the counts", below); on 2026-12-18 `e302838` (the absolute end's contract, written first), `8fbd4cf` (the end, its tests and hashes) and, after its review, `81abc38` (the fallback: a cap on each call only).
+Commits, in order: `c35af13` (4), `99d91bc` (5), `df68e24` (2), `8a2eca1` (3), `4955a13` (1), each with its unit tests; then `d07f3df`, fixes found by reading the batch over before handing it back (a ready answer about some files ended the whole count; a call running on a count that was joined ended on the dropped one; a spent call reported a found hold as missing; the directory hint ran outside the hint budget), each with a test; then the external review's fixes, and after its verification the serialized counts ("External review" and "The design of the counts", below); on 2026-12-18 `e302838` (the absolute end's contract, written first), `8fbd4cf` (the end, its tests and hashes) and, after its review, `81abc38` (a cap on each call only), then the withdrawal of `time_limit_s` (section 1).
 
-## 1. `ensure_readiness` and a task's time limit (`time_limit_s`)
+## 1. A task's time limit (`time_limit_s`): withdrawn
 
-**Where it stands (2026-12-18): a cap on each call only.** Server-side accounting of a task's limit across calls was built twice, as counts of the calls' time and then as an absolute end per file, and each drew a blocking finding in review (four reviews in all; "The fallback", below). By the stop point the coordinator set before the last review, `time_limit_s` now bounds each call and nothing else: a call waits at most `min(deadline_s, cap, time_limit_s)`, the tool keeps no state across calls, and no answer speaks of a limit spent or left. The limit on the whole wait is the agent's to keep, as before design/22; whether agents keep it is stated and open, for phase B to measure.
+**Where it stands (2026-12-18): withdrawn.** `ensure_readiness` has no `time_limit_s`. Its surface (description, `deadline_s`, schema) and its not-ready advice are master's again: the time this call took, then M-66's two branches, the no-limit go-ahead first ("If your task set no time limit, call again to keep waiting (a call waits up to the deadline_s you give it, at most about 150 s, then takes up to 20 s more to confirm). If it set a limit: each call's waited_s adds to your total wait; give each call a deadline_s that keeps your total, plus up to 20 s per call to confirm, within the limit; once your total reaches the limit, stop and report which files are not ready and why."). M-71 (calls past REn's limit) and M-72 (the wait handed back in V7) are open again, to be measured in phase B.
 
-**What a model sees.** `time_limit_s` is optional, an integer of 1 to 86,400, published as a plain integer, with no `anyOf` with null and no `default` (null is still accepted, as left out; the external review: `default: null` beside `type: integer` is no valid schema). Its text: "Only if your task sets a time limit on the whole wait: that limit in seconds (five minutes is 300), the same on every call. No call waits longer than it; the tool keeps no total across calls. Leave it out when the task sets no limit". `deadline_s` keeps its text as on master ("… It bounds this call only, not a total over several calls"); the "; for a total, give time_limit_s" the counts added went with them.
+**Why.** Server-side accounting of a task's limit across calls was built twice: counts of the time inside the calls, then an absolute end per file ("The time limit's contract", below). Each drew a blocking defect in review: the counts in three verifications in a row, the end in its one review. The end's review finding that stopped it, reproduced before the stop point was invoked: a call bounded by its own budget never took a concurrent earlier call's end, and answered "… so 210 s are left. Call again to keep waiting" at the instant the file's end passed (the review's (a)(1); "External review of the absolute end", below). By the stop point the coordinator had set, `time_limit_s` was first kept as a cap on each call (`81abc38`). The coordinator then withdrew it: a cap on each call is `min(deadline_s, cap, time_limit_s)`, which `deadline_s` already gives alone, so the field added a schema parameter and three model-facing texts no review had seen for no behaviour a model could not have without them, and the small models' findings show that extra parameters get misused (M-76, M-82).
 
-The description's end, before design/22: "If it is not ready because data are being written or in transfer, it says how long this call took (waited_s). If your task set no time limit, call again to keep waiting. If it set a limit: each call's waited_s adds to your total wait; give each call a deadline_s that keeps your total, plus up to 20 s per call to confirm, within the limit; once your total reaches the limit, stop and report which files are not ready and why."
+**What stays of batch 2 for this tool.** The changes independent of the clock, each reviewed and its findings resolved:
+- **M-74 (item 2):** "could not be checked" says why and the next step; in ensure's answer, "… The next call reads it again." Reviewed in both external reviews; its one finding concerned the clock's spent form, which went with the clock.
+- **M-59 (item 3):** a path in the form that names no file of the dataset is read in the other form when that names one listed file, and said (`read_as`, capped at 10). The first review's two MAJORs on it (a space-prefixed path read inside the dataset; `read_as` uncapped) were reproduced and fixed, and its verification found them resolved.
+- **M-61 (item 12, batch 3):** an `extent` given as one item is taken as a list of one; the published schema is unchanged. The verification's one point on it (no direct test) was settled by the existing test.
 
-Now: "If it is not ready because data are being written or in transfer, call again to keep waiting, until it is ready. If your task sets a time limit on the wait, pass it as time_limit_s, the same on every call: no call waits longer than it, but the tool keeps no total across calls, so once your task's limit has passed, stop and report which files are not ready and why." The stop sentence ("stop and report which files are not ready and why") is the one the description already had; the condition before it is new: "the tool keeps no total across calls, so once your task's limit has passed" hands the keeping of the limit back to the agent, without asking it to add up its calls' times.
+None of them changes the tool's surface. `ensure_readiness` alone hashes as on master (`44737c2f…`, "Surfaces").
 
-**The answers.** REn's three calls of Gemma (`deadline_s` 150, `time_limit_s` 300), as the unit test runs them on the fake clock (`test_time_limit_per_call.py`): each waits 150 s, and each says "Not ready after 150 s: 2 files are still being written at their owner. This call took 150 s. Call again to keep waiting (each call waits up to the deadline_s or the time_limit_s you give it, whichever is less, at most about 150 s, then takes up to 20 s more to confirm)." No answer has a `time_limit` field. The third call is the one REn's scorer fails (450 s inside the calls): the tool no longer prevents it, which is M-71's mechanism, back as an open question.
+**Residuals, recorded.** The limit on the whole wait is the agent's, as on master: M-71 (Gemma's three calls of 150 s in REn) and M-72 (Qwen3-Coder and Haiku handing the wait back in V7) are open, measured in phase B (`rd4-k8`).
 
-With no `time_limit_s` (V7's brief sets none), the advice has no stop branch: "… This call took 150 s. Call again to keep waiting (each call waits up to the deadline_s you give it, at most about 150 s, then takes up to 20 s more to confirm)." No limit, total, "stop" or "report" is said, and every call waits its whole `deadline_s` (M-72's fix, kept).
+**Code.** `onedata_mcp/api/readiness.py`: the end machinery, the spent look and the limit texts are gone; `_call_again`, `GO_AHEAD`, `LIMIT_BRANCH`, `_config_unavailable` and `ensure_readiness(extent, deadline_s)` are master's. `onedata_mcp/modules/readiness.py`: master's, with M-61's one-item coercion in `_hint_first`.
 
-**The fallback (2026-12-18).** The coordinator replaced the counts, after three verifications each found a blocking defect in them, with an absolute end per file ("The time limit's contract", below), and set a stop point before its one review: a blocking finding there, and server-side accounting across calls stops; `time_limit_s` ships as a cap on each call. The review found blocking defects ("External review of the absolute end", below). The first was reproduced before the stop point was invoked: a call bounded by its own budget never took a concurrent earlier call's end, and answered "210 s are left. Call again" at the instant the file's end passed. Another, widening the extent and then narrowing it to the new file, follows from the model as specified (new files get the widening call's end) and lets an obedient agent wait 450 s: a gap in the model, not an implementation slip. So the end machinery is gone (`_End`, the ends, the spent look, the `time_limit` field, the limit and uncounted texts), and only the cap on each call remains.
-
-**Residuals, recorded.**
-- **The cross-call limit is stated and open.** An agent that keeps calling past its task's limit is not stopped (REn's M-71 shape: three calls of 150 s fail WAITED TOO LONG). Phase B measures how often agents stop on their own; the description says the tool keeps no total and to stop once the limit has passed.
-- A limit invented where the task sets none (M-66's mechanism) now only caps each call. In V7 an invented `time_limit_s` of 300 changes nothing (the cap is 150 s); a smaller one shortens each call but stops none.
-- A model that passes the time it has left as `time_limit_s` (arithmetic of its own) gets a shorter call: the safe side.
-
-**Code.** `onedata_mcp/api/readiness.py`: `ensure_readiness(extent, deadline_s, time_limit_s=None)` caps its budget with `time_limit_s`; `_go_ahead` says the bound kept (`GO_AHEAD`, or `GO_AHEAD_LIMITED` when a limit is given), also in the configuration-unavailable answer. `onedata_mcp/modules/readiness.py`: the description, the field and its schema, and `deadline_s`'s text as on master. README, the readiness paragraph.
-
-**Tests** (`test/unit/api/test_time_limit_per_call.py`, on the fake clock):
-- each call within the least of `deadline_s`, the operator's cap and `time_limit_s`, the provider's id and the resolving included (four cases);
-- REn's three calls each wait 150 s and say the go-ahead with the bound kept, and no answer has a `time_limit` field;
-- no state across calls: a call made after the task's limit has passed waits its own bound and places the hold it lacks;
-- with no limit the go-ahead names `deadline_s` alone; `time_limit_s` must be an integer of 1 to 86,400.
-
-`test/unit/modules/test_readiness_wrapper.py`: the description (the go-ahead first, the limit sentence after it, that the tool keeps no total), the field (optional, an integer, its text), `deadline_s`'s text as on master, and the value passed through, null as left out and 0 refused. `test/unit/k2val/test_ensure_advice_readers.py`: the go-ahead with a limit, echoed, reads as its reasons do in REn's and V7's shapes; answers that stop at the limit in the agent's own words are right in REn.
+**Tests.** The time-limit test files are gone. In `test_readiness.py` the M-57 and M-66 section and the concurrent-ensures test are master's, with M-74's filter for check's own "call again" kept. The other files are rebuilt as master's plus their commits independent of the clock: `test_ensure_advice_readers.py` with M-79's (`dd3fe66`), `test_readiness_wrapper.py` with M-79's and M-61's (`dd3fe66`, `c348046`), `test_readiness_scenarios.py` with M-59's and M-61's (`8a2eca1`, `c348046`).
 
 ## 2. "Could not be checked", with why and a next step (M-74)
 
@@ -197,7 +185,7 @@ Only M-77 (an input schema and a description) and M-81 (a description) change a 
 | the default list (23 tools) | `d73f6c727fa1675aa57bb23df0839c6db85320664eb4ad7943e5d6b8496d3dd6` | `66487be9d02225938a968e85e7191ddcde8efba61d5d711ffe77f0db6b615d2a` |
 | every other recorded set | as after batch 3 | unchanged |
 
-**After the fallback** (2026-12-18; recomputed a second time that day, the same way). The description's limit sentence, `time_limit_s`'s field text and `deadline_s`'s text (back to master's) change.
+**After the fallback** (2026-12-18, used by no run; recomputed a second time that day, the same way). The description's limit sentence, `time_limit_s`'s field text and `deadline_s`'s text (back to master's) change.
 
 | Selection | After the absolute end (no run) | After the fallback |
 |---|---|---|
@@ -207,7 +195,18 @@ Only M-77 (an input schema and a description) and M-81 (a description) change a 
 | the default list (23 tools) | `66487be9d02225938a968e85e7191ddcde8efba61d5d711ffe77f0db6b615d2a` | `8dbda84d48a74d233075f274752500586498611d9abd2437502d1d8c76d1d377` |
 | every other recorded set | as after batch 3 | unchanged |
 
-`rd4-k8`'s surfaces are now `ensure_readiness`'s `22c1c058…`, RE_TOOLS' `86d9861f…` and K2's `64b4c747…`.
+**After the withdrawal** (2026-12-18; recomputed once more, the same way; the fallback's set above was used by no run). `ensure_readiness`'s description and schema are master's, so its own surface and RE_TOOLS' are master's again (computed on master `1b90998` the same way); the sets with a stable tool batch 3 changed keep batch 3's surface.
+
+| Selection | On master `1b90998` | After the withdrawal |
+|---|---|---|
+| `ensure_readiness` alone | `44737c2f92e84fbb1eb935f82b287b64cf1ed56b36e6c357a8436429df651832` | the same (master's) |
+| RE_TOOLS (RE, REn, REp) | `6b0a76ea0a994170e52e5d0fca4f8d9b2d07e570a1cd50eb3079352b3c324aa2` | the same (master's) |
+| K2 (V4–V7, RCo, REo) | `a93f06217da5d26ff1a2ac997f61e0858d041ea22f513696e9355558f018910c` | `dc614f4e4b374bdaad27b6732cba3943a178a845c4f4d5d6acb124bcead7f227` (master's `ensure_readiness` with batch 3's `list_space_transfers` and `add_file_qos_requirement`) |
+| the default list (23 tools) | `62c7f9caae41f3ee8b909581752347aada809de331ccbd5ab2d889aa537e0a3c` | `0d2d3e2e2d7a399b560a2cb10cf31494136d1b0b1a002b538b74d9687a69b6c2` (batch 3's M-77 and M-81) |
+| K1, RC_TOOLS, ST7_TOOLS, PPAM's A5, P3 and P4 | master's | batch 3's, unchanged ("After batch 3 and its review", above) |
+| FILE_TOOLS and PPAM's other sets | master's | master's |
+
+`rd4-k8`'s surfaces are now `ensure_readiness`'s `44737c2f…` (`rd3-k8`'s), RE_TOOLS' `6b0a76ea…` (`rd3-k8`'s) and K2's `dc614f4e…`.
 
 Changes 2 to 5 change no surface: the stable tools they touch keep theirs, so each owes a K=3 smoke run, not a K=8 one. The K2 set's hash moves with `ensure_readiness`'s description; `check_readiness`'s own surface does not, so V4, V5 and RCo are not re-run for it (as in `rd2-k8`).
 
@@ -215,7 +214,7 @@ Changes 2 to 5 change no surface: the stable tools they touch keep theirs, so ea
 
 Batch 2 changed no reader, oracle, rubric or scoring rule. Paired tests read every new text back as an answer, since models echo a tool's words (`test/unit/k2val/test_ensure_advice_readers.py`):
 - the no-limit advice, echoed, reads as REn's right answer (NOT_READY_WRITING with `#2`) and says nothing of a limit;
-- the go-ahead with a limit given (since the fallback, the only limit text), echoed in REn's and V7's shapes, reads as its reasons alone do: NOT_READY_WRITING with `#2` (a right REn answer) under the check vocabulary, SAYS_NOT_READY under V7's reader, never a whole copy under REo's (the limit texts of the counts and of the end were read the same way, and went with them);
+- since the withdrawal, the reader tests read master's advice back as before (`test_ensure_advice_readers.py` is master's with M-79's change); the limit texts of the counts, of the end and of the per-call cap were read the same way, and went with them;
 - answers that stop at the limit, in the agent's own words, are right in REn; a call that returned at once adds nothing to REn's wait, and a third call that waited still fails WAITED TOO LONG (the wait is scored from the recorded calls);
 - a ready claim beside a quoted "stop and report which files are not ready" reads not ready (the safe side, as the old stop branch did: NEEDS_REVIEW against the judge, never a false PASS).
 
@@ -249,9 +248,9 @@ RE, REn, REo, REp, V6 and V7 at K=8, unchanged, on every panel config served whe
 (run ids `rd4-k8-sonnet-medium-glm`, `rd4-k8-haiku-low-deepseek`, `rd4-k8-gemma`, `rd4-k8-qwen4-nanbeige-inkling`). Were it to run before 21 December, `qwencoder` and `qwen36` would join as a fifth batch (`rd4-k8-qwencoder-qwen36`, 96 more trials). The batches may run one after another or, as the host's load allows, side by side; no two runs that share a config may overlap (design/10, "The load rule"). REn and V7 are long (five and six minutes a trial). Batch 3 leaves `ensure_readiness`'s and RE_TOOLS' surfaces as they were; V6, V7 and REo are offered the K2 set at `5f73cfaf…` (M-77, M-81), and REo and V7 may now draw M-61's one-item extent.
 
 It passes as design/18's "Verdict" says: every control trial passes, and no tool-attributable finding is open. A trial the served context ends is classified by design/10's refined rule ("The context limit", 2026-12-17): filled by the model's own behaviour (a loop, redundant calls, reading on past the answer), a finding counted as a failure; a reasonable trace that outgrows it, a deployment limit. Watch items, set before the run:
-- REn (M-71, stated and open): `time_limit_s` given (300) or not, each call capped; whether each config stops on its own at the five minutes (the tool keeps no total), and how many trials make a third call of 150 s (WAITED TOO LONG).
-- V7 (M-72): no `time_limit_s` given (the brief sets none) and the writes waited out (three calls) in every config; a `time_limit_s` invented there (M-66's mechanism) only caps each call, and is recorded as such.
-- RE, REp: one call each, with or without `time_limit_s`; the limit never drawn.
+- REn (M-71, open, measured here): master's two-branch advice; whether each config stops on its own at the five minutes, and how many trials make a third call of 150 s (WAITED TOO LONG).
+- V7 (M-72, open, measured here): master's two-branch advice; whether the writes are waited out (three calls) in every config, or the wait handed back (M-72's shape).
+- RE, REp: one call each; the limit never drawn.
 - REo (M-58): no copy made with this tool's hold.
 - M-59's other-form reading in RE, REn, REp (drawn only by a leading-slash form).
 - The small-model probes, new to these scenarios at this commit: their failures classified first, as design/20 asks.
@@ -283,7 +282,7 @@ The tools stay stable if no new tool-attributable failure appears (design/10, "S
 
 Most of this batch's changes are drawn only by a slip a model may not make in the run, so several will likely stay NOT VERIFIED after it:
 
-- **`time_limit_s` (1)**, a cap on each call since the fallback, is drawn in every REn, RE and REp trial that passes it; `rd4-k8` will show whether models pass it and whether they stop at the five minutes on their own (the cross-call limit, stated and open). M-72's go-ahead with no limit is drawn in every V7 trial that leaves it out, which the run cannot force.
+- **Item 1** is withdrawn: `rd4-k8` measures M-71 and M-72 at master's advice, the new models included.
 - **The other-form reading (3)** is drawn only by a leading-slash path inside the dataset or an absolute path without its slash. Qwen3-Coder gave that form in 5 RCp trials of the store; others never. So RCp in `smoke-batch2-1` may draw it, for Qwen only. The directory hint needs a directory given as a file (one trial in the store): likely NOT VERIFIED.
 - **"Could not be checked" (2)** is drawn only when a provider read fails or times out: one file in `rd3-k8`, `smoke-readiness-1` and `gemma-backfill-readiness` together. Likely NOT VERIFIED.
 - **The id refusal (4)** is drawn only by a mis-copied id: 71 of 72 brief ids were copied exactly in `smoke-last-1`. Likely NOT VERIFIED, or drawn once or twice, by Gemma or Qwen3-Coder.
@@ -292,7 +291,7 @@ Most of this batch's changes are drawn only by a slip a model may not make in th
 
 ## The design of the counts (after the verification of the external review)
 
-**Superseded (2026-12-18):** the counts below, and every fix to them, were replaced by an absolute end per file ("The time limit's contract", below), after three verifications each found a blocking defect in them; that end was replaced in turn by a cap on each call (section 1, "The fallback"). What follows records how they were.
+**Superseded (2026-12-18):** the counts below, and every fix to them, were replaced by an absolute end per file ("The time limit's contract", below), after three verifications each found a blocking defect in them; that end was replaced in turn by a cap on each call, and `time_limit_s` was then withdrawn (section 1). What follows records how they were.
 
 The verification found that a count joined while a call was placing or polling could still carry it past the limit (a deadline read once inside a bounded gather), and that the patches made for the counts' memory each opened another case: trimming a count dropped a running call's files and let a partial ready answer end it, a bound in `_clock_done` dropped the count that had just answered not ready, and folding old intervals into a number counted twice the time two counts ran at once, once they were joined, giving a false "spent". The operator's decision: simplify so the class cannot happen, rather than patch each case.
 
@@ -306,7 +305,7 @@ The surface did not change (the hashes in "Surfaces" stand). Tests (`test_time_l
 
 ### The time limit's contract: an absolute end (2026-12-18)
 
-**Ended (2026-12-18):** its one review found blocking defects ("External review of the absolute end", below), so by the stop point set before it the end machinery was removed and `time_limit_s` is a cap on each call (section 1, "The fallback"). The contract is kept as it was reviewed, amended once before the review (item 3's re-read before and after each poll, item 4's 1 s threshold, item 6's note, stated limit (f)).
+**Ended (2026-12-18):** its one review found blocking defects ("External review of the absolute end", below), so by the stop point set before it the end machinery was removed; `time_limit_s` was kept as a cap on each call, then withdrawn (section 1). The contract is kept as it was reviewed, amended once before the review (item 3's re-read before and after each poll, item 4's 1 s threshold, item 6's note, stated limit (f)).
 
 Replaces the counts (the coordinator's decision, after three verifications each found a blocking defect in the machinery that added up in-call time across calls: intervals, locks, waiters, give-ups, joins). The limit is now wall time, counted from the first call that gives it: the honest meaning of a task's limit, the agent's own time between calls included. Terms, for one `ensure_readiness` call: `start`, when it began; `budget = min(deadline_s, cap, time_limit_s)` (`cap` the operator's per-call cap, at most 150 s; `time_limit_s` only when given); `grace = 20 s × cap / 150`; "spent" is less than `SPENT_BELOW_S` = 1 s left.
 
@@ -420,10 +419,10 @@ Gemini 4 Neon XHigh, jailed (`build-end.sh`; the gate-only pass first, PASS): th
 | MAJOR (b)(2), (b)(3): a concurrent later call with a smaller limit, and an end moved during the final look, are outside the stated limits | the reviewer's claims, not reproduced |
 | (c): the overlap, widening, tightening, non-loosening and spent tests would pass on broken code | the reviewer's claim; the tests went with the end |
 
-**The outcome:** the stop point, invoked as set before the review. No round followed.
+**The outcome:** the stop point, invoked as set before the review; no round followed. `time_limit_s` was kept as a cap on each call (`81abc38`), then withdrawn by the coordinator (section 1).
 
 ## Records
 
-**Batch 3:** the findings log's Decisions of M-76 to M-79, M-81 and M-82 read "Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending", with a "Fix (batch 3)" paragraph each; M-53 and M-61 have a "Changed (batch 3)" paragraph, and M-31 records SR1n's candidate as considered and not made. The catalogue's C-112 to C-115, C-117 and C-118 read the same, C-19 and C-57 name the neighbouring changes, and the counts are recounted (118 entries: 79 fixed since PPAM, 16 in the snapshot, 15 not changed, 7 open; since the fallback, C-107 open: 78 fixed, 8 open).
+**Batch 3:** the findings log's Decisions of M-76 to M-79, M-81 and M-82 read "Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending", with a "Fix (batch 3)" paragraph each; M-53 and M-61 have a "Changed (batch 3)" paragraph, and M-31 records SR1n's candidate as considered and not made. The catalogue's C-112 to C-115, C-117 and C-118 read the same, C-19 and C-57 name the neighbouring changes, and the counts are recounted (118 entries: 79 fixed since PPAM, 16 in the snapshot, 15 not changed, 7 open; since the withdrawal, C-107 and C-108 open: 77 fixed, 9 open).
 
-**Batch 2:** the findings log's Decisions of M-59, M-69, M-70, M-71, M-72 and M-74 read "Fixed (this PR); rd4-k8 / smoke-batch2-1 pending", and the agent-findings catalogue's C-97, C-105 to C-108 and C-110 the same, except that since the fallback (2026-12-18) M-71's and C-107's say the cross-call limit is stated and open, for phase B to measure; design/18 records the new surface and the decision of M-71 and M-72, design/17 and design/16 the stable tools' changes.
+**Batch 2:** the findings log's Decisions of M-59, M-69, M-70, M-71, M-72 and M-74 read "Fixed (this PR); rd4-k8 / smoke-batch2-1 pending", and the agent-findings catalogue's C-97, C-105 to C-108 and C-110 the same, except that since the withdrawal (2026-12-18) M-71's and M-72's, and C-107's and C-108's, read "Open, measured in phase B"; design/18 records the new surface and the decision of M-71 and M-72, design/17 and design/16 the stable tools' changes.

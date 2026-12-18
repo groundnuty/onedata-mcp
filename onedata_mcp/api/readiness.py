@@ -118,20 +118,33 @@ def ensure_pointer(n: int) -> str:
     return ENSURE_POINTER.format(them="it" if n == 1 else "them")
 
 
-# The end of an ensure answer that speaks of waiting (design/22): the go-ahead alone, with no
-# stop branch, as M-72's fix made it (in V7, whose brief sets no limit, agents stopped at a stop
-# branch). The bound it says is the one a call keeps: deadline_s, or time_limit_s when that is
-# less, at most about the cap, then the confirmation within ENSURE_GRACE_S. time_limit_s bounds
-# one call only: the tool keeps no total across calls (design/22, "The fallback").
+# The end of an ensure answer that speaks of calling again (M-57, M-66), in two branches, the
+# no-limit default first. A task that set no time limit calls again: its go-ahead leads, with no
+# stop cue before it ("Until then", a total, the writing's unknown end): in `rd2-k8`'s V7 the
+# stop branch first made agents with no limit stop short, the control among them. A task that
+# set a limit keeps its total within it: each call's waited_s adds to the total, and the next
+# deadline_s is sized so that the call, with its confirmation, still fits (M-57: REn had calls
+# past the brief's five minutes). The caller's own deadline_s is never told back as a limit or
+# a budget, and every bound said is one the call keeps: a call waits up to deadline_s, at most
+# about the cap, then confirms within ENSURE_GRACE_S (the review of 2026-12-16).
 GO_AHEAD = (
-    "Call again to keep waiting (each call waits up to the deadline_s you give it, at most about "
-    "{cap} s{confirm})."
-)
-GO_AHEAD_LIMITED = (
-    "Call again to keep waiting (each call waits up to the deadline_s or the time_limit_s you "
-    "give it, whichever is less, at most about {cap} s{confirm})."
+    "If your task set no time limit, call again to keep waiting (a call waits up to the "
+    "deadline_s you give it, at most about {cap} s{confirm})."
 )
 CONFIRM_AFTER = ", then takes up to {grace} s more to confirm"
+LIMIT_BRANCH = (
+    "If it set a limit: each call's waited_s adds to your total wait; give each call a "
+    "deadline_s that keeps your total, plus up to {grace} s per call to confirm, within the "
+    "limit; once your total reaches the limit, stop and report {report}."
+)
+# The configuration-unavailable answer confirmed nothing, so it says nothing of confirming.
+LIMIT_BRANCH_UNCHECKED = (
+    "If it set a limit: each call's waited_s adds to your total wait; once your total reaches "
+    "the limit, stop and report {report}."
+)
+REPORT_NOT_READY = "which files are not ready and why"
+# The configuration-unavailable answer checked no file, so its report says that.
+REPORT_UNCHECKED = "that nothing could be checked, and why"
 
 # The fixed expression form is the tag that marks this tool's placement rules.
 HOLD_EXPRESSION = "providerId={provider_id} & anyStorage"
@@ -229,8 +242,7 @@ _hold_plain = False  # True once Onedata rejected the primary expression form
 
 
 def reset_state() -> None:
-    """Forget the cached provider id, the placement rules and the expression form: what a server
-    restart forgets."""
+    """Forget the cached provider id, the placement rules and the expression form."""
     global _local_provider_id, _hold_plain
     _local_provider_id = None
     _hold_plain = False
@@ -2198,20 +2210,16 @@ HOLD_CAUSES = (
 
 
 def _hold_sentence(cause: str, n: int) -> str:
-    """Why a hold is missing, and what the next call does about it."""
     files = _noun(n)
-
-    def then(next_call: str) -> str:
-        return f"; {next_call}."
-
     if cause == "refused":
         return (
             f"A hold could not be placed for {files}: the provider refused this token the right "
             "to add QoS requirements."
         )
     if cause == "rejected":
-        return f"A hold could not be placed for {files}: the provider rejected the request" + then(
-            "the next call tries again"
+        return (
+            f"A hold could not be placed for {files}: the provider rejected the request; the "
+            "next call tries again."
         )
     if cause == "impossible":
         return (
@@ -2221,20 +2229,19 @@ def _hold_sentence(cause: str, n: int) -> str:
     if cause == "no_answer":
         return (
             f"For {files}, the request to place a hold got no answer in time: a hold may have "
-            "been placed, and is not listed" + then("the next call looks for it before placing one")
+            "been placed, and is not listed; the next call looks for it before placing one."
         )
     if cause == "not_confirmed":
         return (
             f"For {files}, the hold could not be read back to confirm it (its id is under "
-            "hold_failed)" + then("the next call reads it again")
+            "hold_failed); the next call reads it again."
         )
     if cause == "gone":
-        return f"For {files}, the hold was removed before this answer" + then(
-            "the next call holds the file again"
+        return (
+            f"For {files}, the hold was removed before this answer; the next call holds the "
+            "file again."
         )
-    return f"For {files}, no hold was placed: the time ran out first" + then(
-        "the next call places it"
-    )
+    return f"For {files}, no hold was placed: the time ran out first; the next call places it."
 
 
 _CAN_WAIT_FOR = ("being_written", "in_transfer", "at_other_site")
@@ -2274,14 +2281,21 @@ def _time_took(waited_s: int) -> str:
     return f"This call took {waited_s} s."
 
 
-def _go_ahead(cap_s: float | None, *, limited: bool, confirm: bool = True) -> str:
-    """The end of an ensure answer that speaks of waiting (design/22): the go-ahead alone, no stop
-    branch, with the bound a call keeps: deadline_s, or with `time_limit_s` given (`limited`)
-    the less of the two, at most about the cap; then the confirmation, unless nothing was found
-    to confirm (`confirm`)."""
+def _call_again(cap_s: float | None, report: str, *, confirmed: bool = True) -> list[str]:
+    """The end of an answer that speaks of calling again (M-57, M-66): the no-limit go-ahead,
+    then the branch for a task that set a limit (`GO_AHEAD`, `LIMIT_BRANCH`). `confirmed` False
+    (nothing was found to confirm): nothing of confirming is said."""
     cap = _cap_shown(cap_s if cap_s is not None else MAX_WAIT_DEFAULT_S)
-    after = CONFIRM_AFTER.format(grace=_seconds(ENSURE_GRACE_S)) if confirm else ""
-    return (GO_AHEAD_LIMITED if limited else GO_AHEAD).format(cap=cap, confirm=after)
+    grace = _seconds(ENSURE_GRACE_S)
+    if not confirmed:
+        return [
+            GO_AHEAD.format(cap=cap, confirm=""),
+            LIMIT_BRANCH_UNCHECKED.format(report=report),
+        ]
+    return [
+        GO_AHEAD.format(cap=cap, confirm=CONFIRM_AFTER.format(grace=grace)),
+        LIMIT_BRANCH.format(grace=grace, report=report),
+    ]
 
 
 def _missing_bytes(files: Sequence[FileInfo], local_id: str) -> int | None:
@@ -2340,7 +2354,6 @@ def _advice(
     ensure_offered: bool = False,
     cap_s: float | None = None,
     missing_bytes: int = 0,
-    limited: bool = False,
 ) -> str:
     """Plain sentences: what the answer means. Every reason a file is not ready is named, in
     REASONS order, then what was not resolved or checked, then why holds are missing (ensure),
@@ -2349,7 +2362,8 @@ def _advice(
     (`ensure_offered`), for files whose reason ensure_readiness can act on.
 
     Where ensure's data could still come by waiting, it says what is still to come, how long
-    this call took, then the go-ahead (`_go_ahead`), with no stop branch (design/22).
+    this call took, then the no-limit go-ahead and the branch for a task that set a limit
+    (M-57, M-66).
 
     Never advice on what the agent does with the data.
     """
@@ -2388,7 +2402,7 @@ def _advice(
         sentences.extend(_still_to_come(counts, missing_bytes))
         if cap_s is not None:
             sentences.append(_time_took(waited_s))
-        sentences.append(_go_ahead(cap_s, limited=limited))
+        sentences.extend(_call_again(cap_s, REPORT_NOT_READY))
     elif ensure_offered and waitable:
         sentences.append(ensure_pointer(waitable))
     lead = f"Not ready after {waited_s} s:" if ensure else "Not ready:"
@@ -2468,7 +2482,6 @@ def _answer(
     cap_s: float | None = None,
     local_id: str | None = None,
     read_as: Sequence[str] = (),
-    limited: bool = False,
 ) -> dict[str, Any]:
     """The answer of either tool. `resolved_files` counts the files the extent resolved to (not
     those unresolved), `ready_files` those of them confirmed ready. ensure's `ready` asks more
@@ -2523,7 +2536,6 @@ def _answer(
         ensure_offered=ensure_offered and hold is None,
         cap_s=cap_s,
         missing_bytes=_missing_counted(by_reason, unresolved, unchecked, local_id),
-        limited=limited,
     )
     if hold is not None:
         answer["waited_s"] = waited_s
@@ -2570,13 +2582,10 @@ def _answer(
 # ---------------------------------------------------------------------------
 
 
-def _config_unavailable(
-    waited_s: int | None = None, cap_s: float | None = None, *, limited: bool = False
-) -> dict[str, Any]:
+def _config_unavailable(waited_s: int | None = None, cap_s: float | None = None) -> dict[str, Any]:
     """The answer when the provider's own id could not be read in time: nothing was checked.
-    ensure's says how long the call took and the go-ahead, saying nothing of confirming: nothing
-    was found to confirm (M-57, M-66); with `time_limit_s` given (`limited`), the bound it says
-    is the less of the two (design/22)."""
+    ensure's says how long the call took, then the same two branches as a wait that ends not
+    ready, saying nothing of confirming: nothing was found to confirm (M-57, M-66)."""
     answer: dict[str, Any] = {"ready": False}
     if waited_s is not None:
         answer["data_ready"] = False
@@ -2589,10 +2598,10 @@ def _config_unavailable(
         return answer
     sentences = [
         f"Not ready after {waited_s} s: provider configuration unavailable, so nothing could "
-        "be placed or checked.",
-        _time_took(waited_s),
-        _go_ahead(cap_s, limited=limited, confirm=False),
+        "be placed or checked."
     ]
+    sentences.append(_time_took(waited_s))
+    sentences.extend(_call_again(cap_s, REPORT_UNCHECKED, confirmed=False))
     answer["advice"] = " ".join(sentences)
     answer["waited_s"] = waited_s
     answer["held"] = {
@@ -2986,37 +2995,26 @@ def ensure_timing(deadline_s: float, cap: float | None = None) -> tuple[float, f
     return min(float(deadline_s), cap), ENSURE_GRACE_S * cap / MAX_WAIT_DEFAULT_S
 
 
-def _check_seconds(name: str, value: Any) -> None:
-    if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= MAX_DEADLINE_S:
-        raise ValueError(f"{name} must be an integer from 1 to {MAX_DEADLINE_S}")
-
-
-async def ensure_readiness(
-    extent: Sequence[Mapping[str, Any]], deadline_s: int, time_limit_s: int | None = None
-) -> dict[str, Any]:
+async def ensure_readiness(extent: Sequence[Mapping[str, Any]], deadline_s: int) -> dict[str, Any]:
     """Make the declared data ready at the local provider and hold them there.
 
     On one clock: the provider's id, resolve, place, poll, all within the caller's effective
     budget (`ensure_timing`: `min(deadline_s, max_wait_s())`, never above 150 s); then the
     final pass (re-confirm the files and the holds, classify the rest) within the grace (20 s
     at the default cap). The answer's `waited_s` is the call's time, measured at return.
-
-    `time_limit_s` (design/22, "The fallback"): a cap on this call, besides `deadline_s` and the
-    operator's cap. The tool keeps no total across calls: a task's limit on its whole wait is
-    the caller's to keep.
     """
-    _check_seconds("deadline_s", deadline_s)
-    if time_limit_s is not None:
-        _check_seconds("time_limit_s", time_limit_s)
+    if (
+        not isinstance(deadline_s, int)
+        or isinstance(deadline_s, bool)
+        or not 1 <= deadline_s <= MAX_DEADLINE_S
+    ):
+        raise ValueError(f"deadline_s must be an integer from 1 to {MAX_DEADLINE_S}")
     items = _normalise_extent(extent)
     start = _monotonic()
     cap = max_wait_s()  # read once: what one call waits at most, which the advice says (M-57)
     budget, grace = ensure_timing(deadline_s, cap)
-    if time_limit_s is not None:  # one call's cap only (design/22, "The fallback")
-        budget = min(budget, float(time_limit_s))
     work_end = start + budget  # no new work after this, only the final look
     hard_end = work_end + grace
-    limited = time_limit_s is not None
 
     def elapsed() -> int:
         return int(round(_monotonic() - start))
@@ -3024,7 +3022,7 @@ async def ensure_readiness(
     try:
         local_id = await _local_id_within(work_end)
     except TimeoutError:  # the budget ran out reading the provider's id
-        return _config_unavailable(elapsed(), cap, limited=limited)
+        return _config_unavailable(elapsed(), cap)
     run = _Run(local_id, work_end)
     files, unresolved = await _resolve(run, items)
     _note_resolved(files)  # kept even if the call fails later
@@ -3058,5 +3056,4 @@ async def ensure_readiness(
         cap_s=cap,
         local_id=run.local_id,
         read_as=run.read_as,
-        limited=limited,
     )
