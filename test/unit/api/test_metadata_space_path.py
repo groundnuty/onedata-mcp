@@ -10,6 +10,8 @@ absolute, and the answer says so (`read_as`), as batch 3 reads a path given as a
 
 from __future__ import annotations
 
+import json
+import posixpath
 from typing import Any
 from urllib.parse import unquote
 
@@ -20,6 +22,7 @@ from pytest_httpx import HTTPXMock
 
 from onedata_mcp.api import metadata
 from onedata_mcp.modules import metadata as metadata_module
+from onedata_mcp.utils import OnedataApiError, OnedataSpaceNotSupportedError
 
 API = "https://provider.example/api/v3/oneprovider"
 SPACE = "omcp-bielik"
@@ -45,38 +48,58 @@ def _enoent() -> httpx.Response:
 class Fed:
     """Directories (absolute path -> their files, relative, with JSON metadata) at one provider.
 
+    A lookup resolves its path as POSIX does (`..`, `.` and empty parts), so a path that left
+    the space would be found here: a test that no such path is ever looked up means something.
     A lookup of a path that is not a directory here answers a structured not-found, as 25.0 does
-    (the M-89 trials' `Path "..." not found`); `lookup` may replace that answer."""
+    (the M-89 trials' `Path "..." not found`); `lookup` may replace that answer, and a directory
+    in `gone_after` stops resolving after that many lookups. A listing gives `page` files a page,
+    each page but the last with a token."""
 
     def __init__(
         self,
         dirs: dict[str, dict[str, dict[str, Any]]],
         lookup: httpx.Response | None = None,
+        *,
+        page: int = 1000,
+        gone_after: dict[str, int] | None = None,
     ) -> None:
         self.dirs = {d.rstrip("/"): files for d, files in dirs.items()}
         self.ids = {d: f"dir{i}" for i, d in enumerate(self.dirs)}
         self.meta: dict[str, dict[str, Any]] = {}
         self.lookup = lookup
+        self.page = page
+        self.gone_after = {d.rstrip("/"): n for d, n in (gone_after or {}).items()}
         self.looked_up: list[str] = []
+        self.requests: list[str] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         rel = request.url.raw_path.decode().removeprefix("/api/v3/oneprovider")
+        self.requests.append(f"{request.method} {rel}")
         if request.method == "POST" and rel.startswith("/lookup-file-id/"):
             path = unquote(rel.removeprefix("/lookup-file-id/"))
             self.looked_up.append(path)
-            key = path.rstrip("/") or "/"
+            key = posixpath.normpath(path) if path else "/"
+            key = "/" + key.lstrip("/")
+            seen = sum(1 for p in self.looked_up if posixpath.normpath(p) == key)
+            if key in self.gone_after and seen > self.gone_after[key]:
+                return _enoent()
             if key in self.ids:
                 return httpx.Response(200, json={"fileId": self.ids[key]})
             return self.lookup if self.lookup is not None else _enoent()
         if request.method == "GET" and rel.endswith("/files"):
             dir_id = rel.split("/")[2]
             directory = next(d for d, i in self.ids.items() if i == dir_id)
+            start = int(json.loads(request.content or b"{}").get("token") or 0)
+            names = list(self.dirs[directory].items())
             files = []
-            for n, (name, meta) in enumerate(self.dirs[directory].items()):
+            for n, (name, meta) in enumerate(names[start : start + self.page], start):
                 fid = f"{dir_id}f{n}"
                 self.meta[fid] = meta
                 files.append({"fileId": fid, "path": name})
-            return httpx.Response(200, json={"files": files, "isLast": True, "nextPageToken": None})
+            last = start + self.page >= len(names)
+            token = None if last else str(start + self.page)
+            body = {"files": files, "isLast": last, "nextPageToken": token}
+            return httpx.Response(200, json=body)
         if request.method == "GET" and rel.endswith("/metadata/json"):
             return httpx.Response(200, json=self.meta[rel.split("/")[2]])
         raise AssertionError(f"unexpected request {request.method} {rel}")
@@ -260,17 +283,155 @@ async def test_another_space_s_path_is_not_read_as_absolute(httpx_mock: HTTPXMoc
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("given", [f"/{SPACE}/../omcp-other/a6", f"/{SPACE}/./logs-x/a6"])
-async def test_a_path_with_dot_parts_is_not_read_as_absolute(
+@pytest.mark.parametrize(
+    "given",
+    [
+        f"/{SPACE}/../omcp-other/a6",
+        f"/{SPACE}/./logs-x/a6",
+        "../omcp-other/a6",  # the join's '/' would have made '/omcp-bielik/../omcp-other/a6'
+        "/../omcp-other/a6",
+        f"/{SPACE}/../../omcp-other/a6",
+        "./logs-x/a6",
+        "/logs-x/a6/..",
+    ],
+)
+async def test_a_path_with_dot_parts_is_refused_before_any_request(
     httpx_mock: HTTPXMock, given: str
 ) -> None:
-    """'/omcp-bielik/../omcp-other' read as absolute would search a space other than `space`."""
+    """The external review: a path with '..' can leave the space in either reading, and the
+    fake provider here resolves '..' as POSIX does, so a lookup of it would find another space."""
     fed = Fed({"/omcp-other/a6": A6_FILES, f"/{SPACE}/logs-x/a6": A6_FILES})
+    httpx_mock.add_callback(fed, is_reusable=True, is_optional=True)
+
+    with pytest.raises(ValueError, match=r"has a '\.' or '\.\.' part"):
+        await metadata.query_by_metadata(SPACE, "k=v", path=given)
+    assert fed.requests == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("space", ["", "/", "//", "..", ".", f"{SPACE}/../omcp-other", "./x"])
+async def test_a_space_that_names_no_space_or_has_dot_parts_is_refused_before_any_request(
+    httpx_mock: HTTPXMock, space: str
+) -> None:
+    fed = Fed({"/omcp-other/a6": A6_FILES})
+    httpx_mock.add_callback(fed, is_reusable=True, is_optional=True)
+
+    with pytest.raises(ValueError, match=r"space"):
+        await metadata.query_by_metadata(space, "k=v", path="/omcp-other/a6")
+    assert fed.requests == []
+
+
+# --- empty parts: one canonical path everywhere ---------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("given", "joined"),
+    [
+        ("", f"/{SPACE}"),
+        ("//", f"/{SPACE}"),
+        ("///", f"/{SPACE}"),
+        ("/logs-x//a6/", f"/{SPACE}/logs-x/a6/"),
+        ("logs-x//a6", f"/{SPACE}/logs-x/a6"),
+    ],
+)
+async def test_empty_parts_are_dropped_from_the_path_looked_up(
+    httpx_mock: HTTPXMock, given: str, joined: str
+) -> None:
+    fed = Fed({f"/{SPACE}/logs-x/a6": A6_FILES, f"/{SPACE}": {}})
     httpx_mock.add_callback(fed, is_reusable=True)
 
-    with pytest.raises(FileNotFoundError):
-        await metadata.query_by_metadata(SPACE, "k=v", path=given)
-    assert fed.looked_up == [f"/{SPACE}{given}"]
+    result = await metadata.query_by_metadata(SPACE, "pipeline_stage=raw", path=given)
+
+    assert fed.looked_up == [joined]
+    assert "read_as" not in result
+    if "a6" in joined:
+        assert _paths(result) == RIGHT  # no '//' in the matches either
+
+
+@pytest.mark.asyncio
+async def test_the_absolute_reading_drops_empty_parts_from_read_as_and_matches(
+    httpx_mock: HTTPXMock,
+) -> None:
+    given = f"/{SPACE}//logs-x/a6/"
+    fed = Fed({f"/{SPACE}/logs-x/a6": A6_FILES})
+    httpx_mock.add_callback(fed, is_reusable=True)
+
+    result = await metadata.query_by_metadata(SPACE, "pipeline_stage=raw", path=given)
+
+    assert fed.looked_up == [f"/{SPACE}/{SPACE}/logs-x/a6/", BRIEF]
+    assert result["read_as"] == _read_as(given, BRIEF)
+    assert _paths(result) == RIGHT
+
+
+# --- the reading is decided once, on the first page ---------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_after_the_absolute_reading_every_page_is_read_there(
+    httpx_mock: HTTPXMock,
+) -> None:
+    fed = Fed({f"/{SPACE}/logs-x/a6": A6_FILES}, page=1)
+    httpx_mock.add_callback(fed, is_reusable=True)
+
+    result = await metadata.query_by_metadata(SPACE, "pipeline_stage=raw", path=BRIEF)
+
+    assert _paths(result) == RIGHT
+    assert result["files_visited"] == 4
+    assert result["read_as"] == _read_as(BRIEF, BRIEF)
+    # the literal lookup once, then the absolute path on each of the four pages
+    assert fed.looked_up == [f"/{SPACE}{BRIEF}"] + [BRIEF] * 4
+
+
+@pytest.mark.asyncio
+async def test_the_absolute_reading_gone_after_the_first_page_is_raised(
+    httpx_mock: HTTPXMock,
+) -> None:
+    """A not-found on a later page (the directory removed between pages) is raised, under the
+    reading the first page took: never the literal reading tried again."""
+    fed = Fed({f"/{SPACE}/logs-x/a6": A6_FILES}, page=1, gone_after={f"/{SPACE}/logs-x/a6": 1})
+    httpx_mock.add_callback(fed, is_reusable=True)
+
+    with pytest.raises(FileNotFoundError, match=f'Path "{BRIEF}" not found'):
+        await metadata.query_by_metadata(SPACE, "pipeline_stage=raw", path=BRIEF)
+    assert fed.looked_up == [f"/{SPACE}{BRIEF}", BRIEF, BRIEF]
+
+
+@pytest.mark.asyncio
+async def test_the_literal_reading_gone_after_the_first_page_is_not_read_as_absolute(
+    httpx_mock: HTTPXMock,
+) -> None:
+    """A space with a directory named like itself: the first page reads the literal path; if it
+    is gone on the second, the listing must not go on in the other directory, mixing the two."""
+    literal = f"/{SPACE}/{SPACE}/logs-x/a6"
+    fed = Fed(
+        {
+            literal: {"inner.txt": {"k": "v"}, "inner2.txt": {"k": "v"}},
+            f"/{SPACE}/logs-x/a6": A6_FILES,
+        },
+        page=1,
+        gone_after={literal: 1},
+    )
+    httpx_mock.add_callback(fed, is_reusable=True)
+
+    with pytest.raises(FileNotFoundError, match=f'Path "{literal}/" not found'):
+        await metadata.query_by_metadata(SPACE, "k=v", path=BRIEF)
+    assert BRIEF not in fed.looked_up
+
+
+@pytest.mark.asyncio
+async def test_a_space_given_as_a_path_without_dot_parts_is_joined_as_before(
+    httpx_mock: HTTPXMock,
+) -> None:
+    """A `space` with a '/' inside was joined as a path before batch 4, and still is."""
+    fed = Fed({f"/{SPACE}/logs-x/a6": A6_FILES})
+    httpx_mock.add_callback(fed, is_reusable=True)
+
+    result = await metadata.query_by_metadata(f"{SPACE}/logs-x", "pipeline_stage=raw", path="/a6/")
+
+    assert fed.looked_up == [BRIEF]
+    assert _paths(result) == RIGHT
+    assert "read_as" not in result
 
 
 # --- when neither reading names anything, or the lookup fails otherwise -------------------------
@@ -297,23 +458,50 @@ async def test_neither_reading_found_names_the_path_as_given_not_the_doubled_one
 
 
 @pytest.mark.asyncio
+async def test_a_not_found_by_error_id_alone_also_takes_the_second_reading(
+    httpx_mock: HTTPXMock,
+) -> None:
+    """A structured not-found is an `enoent` errno or the `notFound` error id (`_is_not_found`)."""
+    not_found = httpx.Response(404, json={"error": {"id": "notFound", "description": "no"}})
+    fed = Fed({f"/{SPACE}/logs-x/a6": A6_FILES}, lookup=not_found)
+    httpx_mock.add_callback(fed, is_reusable=True)
+
+    result = await metadata.query_by_metadata(SPACE, "pipeline_stage=raw", path=BRIEF)
+
+    assert _paths(result) == RIGHT
+    assert result["read_as"] == _read_as(BRIEF, BRIEF)
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "answer",
+    ("answer", "kind"),
     [
-        httpx.Response(404, text="no such thing"),  # a bare 404: not a structured not-found
-        httpx.Response(
-            500, json={"error": {"id": "posix", "details": {"errno": "enoent"}}}
-        ),  # a 5xx that mentions a missing item: not established
-        httpx.Response(403, json={"error": {"id": "forbidden"}}),
+        # a bare 404: not a structured not-found
+        (httpx.Response(404, text="no such thing"), OnedataApiError),
+        # a 5xx that mentions a missing item: not established
+        (
+            httpx.Response(500, json={"error": {"id": "posix", "details": {"errno": "enoent"}}}),
+            OnedataApiError,
+        ),
+        (httpx.Response(403, json={"error": {"id": "forbidden"}}), OnedataApiError),
+        # a component that is a regular file
+        (
+            httpx.Response(400, json={"error": {"id": "posix", "details": {"errno": "enotdir"}}}),
+            OnedataApiError,
+        ),
+        (
+            httpx.Response(400, json={"error": {"id": "spaceNotSupportedBy", "details": {}}}),
+            OnedataSpaceNotSupportedError,
+        ),
     ],
 )
 async def test_other_lookup_failures_do_not_try_the_second_reading(
-    httpx_mock: HTTPXMock, answer: httpx.Response
+    httpx_mock: HTTPXMock, answer: httpx.Response, kind: type[Exception]
 ) -> None:
     fed = Fed({}, lookup=answer)
     httpx_mock.add_callback(fed, is_reusable=True)
 
-    with pytest.raises(Exception) as caught:
+    with pytest.raises(kind) as caught:
         await metadata.query_by_metadata(SPACE, "k=v", path=BRIEF)
     assert not isinstance(caught.value, FileNotFoundError)
     assert fed.looked_up == [f"/{SPACE}{BRIEF}"]

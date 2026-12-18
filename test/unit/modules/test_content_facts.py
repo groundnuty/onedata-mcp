@@ -139,57 +139,49 @@ async def _create(files_mcp: FastMCP, content: str, **extra: object) -> dict:
 
 
 def _body_sent(httpx_mock: HTTPXMock) -> bytes:
+    """The body of the one write request (the PUT of a path or the POST of a child), empty
+    bodies included: never a lookup's."""
     writes = [
-        r for r in httpx_mock.get_requests() if r.method in ("PUT", "POST") and r.content != b""
+        r
+        for r in httpx_mock.get_requests()
+        if (r.method == "PUT" and "/path/" in r.url.path)
+        or (r.method == "POST" and r.url.path.endswith("/children"))
     ]
-    writes = [r for r in writes if "lookup-file-id" not in r.url.path]
     assert len(writes) == 1
     return writes[0].content
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("content", "size", "newline"),
-    [
-        (A4_SOURCE.decode(), 19, True),
-        (A4_SOURCE.decode()[:-1], 18, False),  # the models' copy: the newline dropped
-        ("héllo\n", 7, True),  # bytes as written (UTF-8), not characters
-        ("a\r\n", 3, True),
-    ],
-)
-async def test_create_file_states_what_it_wrote_beside_the_id(
-    httpx_mock: HTTPXMock, files_mcp: FastMCP, content: str, size: int, newline: bool
-) -> None:
-    _create_at_path(httpx_mock)
+CREATED = [
+    (A4_SOURCE.decode(), 19, True),
+    (A4_SOURCE.decode()[:-1], 18, False),  # the models' copy: the newline dropped
+    ("héllo\n", 7, True),  # bytes as written (UTF-8), not characters
+    ("a\r\n", 3, True),
+    ("", 0, False),
+]
 
-    payload = await _create(files_mcp, content)
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("create_parents", [True, False])
+@pytest.mark.parametrize(("content", "size", "newline"), CREATED)
+async def test_create_file_states_what_it_wrote_beside_the_id(
+    httpx_mock: HTTPXMock,
+    files_mcp: FastMCP,
+    content: str,
+    size: int,
+    newline: bool,
+    create_parents: bool,
+) -> None:
+    """On both request paths (create_parents true: the PUT of the path; false: the POST of a
+    child), the facts are of exactly the bytes sent (the external review)."""
+    (_create_at_path if create_parents else _create_as_child)(httpx_mock)
+
+    payload = await _create(files_mcp, content, create_parents=create_parents)
 
     assert payload == {"fileId": "new-fid", "size_bytes": size, "ends_with_newline": newline}
     sent = _body_sent(httpx_mock)
+    assert sent == content.encode("utf-8")
     assert len(sent) == size  # the count is of the bytes sent, not of the text
     assert sent.endswith(b"\n") is newline
-
-
-@pytest.mark.asyncio
-async def test_create_file_as_a_child_states_the_same(
-    httpx_mock: HTTPXMock, files_mcp: FastMCP
-) -> None:
-    _create_as_child(httpx_mock)
-
-    payload = await _create(files_mcp, A4_SOURCE.decode()[:-1], create_parents=False)
-
-    assert payload == {"fileId": "new-fid", "size_bytes": 18, "ends_with_newline": False}
-
-
-@pytest.mark.asyncio
-async def test_create_file_of_empty_content_states_zero_bytes(
-    httpx_mock: HTTPXMock, files_mcp: FastMCP
-) -> None:
-    _create_at_path(httpx_mock)
-
-    payload = await _create(files_mcp, "")
-
-    assert payload == {"fileId": "new-fid", "size_bytes": 0, "ends_with_newline": False}
 
 
 @pytest.mark.asyncio

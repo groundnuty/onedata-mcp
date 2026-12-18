@@ -254,7 +254,8 @@ def test_every_ppam_set_has_a_surface_here_and_in_the_snapshot() -> None:
     for tools, name in PP_TOOL_SETS.items():
         assert RECORDED_SURFACES[tools][0] == name
         assert snapshot[tools][0] == name
-    # the six reworded descriptions (design/10, "Transition") show in the sets that hold them
+    # the six reworded descriptions (design/10, "Transition") show in the sets that hold them, and
+    # since the fourth batch (design/24, M-86) download_file's and create_file's
     reworded = {
         "add_file_qos_requirement",
         "get_file_distribution",
@@ -262,6 +263,8 @@ def test_every_ppam_set_has_a_surface_here_and_in_the_snapshot() -> None:
         "get_transfer",
         "list_space_providers",
         "list_space_transfers",
+        "download_file",
+        "create_file",
     }
     for tools, name in PP_TOOL_SETS.items():
         same = RECORDED_SURFACES[tools][1] == snapshot[tools][1]
