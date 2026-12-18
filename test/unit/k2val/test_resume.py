@@ -467,6 +467,33 @@ async def test_the_tool_snapshot_of_a_resumed_run_is_kept_or_written_beside(
     assert len(beside) == 1 and "differ" in capsys.readouterr().out
 
 
+def test_a_run_snapshots_the_server_it_serves_and_says_which(panel, monkeypatch) -> None:
+    """`run_main` hands `_tools_snapshot` the server under test and the harness it recorded:
+    the snapshot of a checkout run holds the checkout's tools, an in-process run's the
+    harness's, each with its source (design/10, "The tool snapshot of a server under test")."""
+    from benchmark.k2val import server_under_test as sut
+    from test.unit.k2val.test_tools_snapshot import Listing, checkout
+
+    assert panel.go("--scenarios", "V4", "--k", "1", "--run-id", "here") == 0
+    here = json.loads((panel.root / "here" / "tools_snapshot.json").read_text())
+    harness = json.loads((panel.root / "here" / "run.json").read_text())["harness"]
+    assert here["source"] == {
+        "kind": "in_process",
+        "commit": harness["commit"],
+        "dirty": harness["dirty"],
+    }
+
+    server = checkout()
+    monkeypatch.setattr(run_module, "resolve_server", lambda cfg, args: (cfg, server))
+    monkeypatch.setattr(sut, "offline_rows", Listing())
+    assert panel.go("--scenarios", "V4", "--k", "1", "--run-id", "there") == 0
+    there = json.loads((panel.root / "there" / "tools_snapshot.json").read_text())
+    assert there["source"]["kind"] == "server_under_test"
+    assert there["source"]["commit"] == server.facts.commit
+    assert {row["description"] for row in there["tools"].values()} == {"the checkout's words"}
+    assert there["sha256"] != here["sha256"]
+
+
 def test_make_passes_resume_to_the_run_command() -> None:
     def dry(*args: str) -> str:
         out = subprocess.run(
