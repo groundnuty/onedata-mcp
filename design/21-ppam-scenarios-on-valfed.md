@@ -1,6 +1,6 @@
 # PPAM's 18 scenarios on the validation federation
 
-Status: built and unit-tested (2026-12-17); the small models' two K=8 runs classified (2026-12-18, "Results: the small models"). The port was checked offline against PPAM's stored K=8 answers ("Validating the port"): with the parsers PPAM's run was measured with, it reproduces 1007 of the 1008 per-trial verdicts. Before any model ran, the only federation calls were two read-only server preflights ("Server under test"). The operator's decisions on the open points are recorded below, and the run plan is at the end. Later the same day, the leg checks of the PPAM re-run's Claude and agy legs ran, one trial at a time on each server ("The leg checks of the PPAM re-run's legs"); no K=8 run had started then. After that, the new models' K=8 PPAM runs showed a bug in the five PP fixtures with QoS rules. Every trial of those five ended RESET_FAIL, a harness outcome, not a model's. The bug is fixed, and all 18 fixtures were checked on the federation ("The owner's 404"). The new models' two runs, resumed after the fix, were classified on 2026-12-18 ("Results: the small models"): every NEEDS_REVIEW settled, one harness fault re-run on its own, and a fourth hazard of PPAM's oracles found, the id form of a moved or created file (M-84).
+Status: built and unit-tested (2026-12-17); the small models' two K=8 runs classified (2026-12-18, "Results: the small models"). The port was checked offline against PPAM's stored K=8 answers ("Validating the port"): with the parsers PPAM's run was measured with, it reproduces 1007 of the 1008 per-trial verdicts. Before any model ran, the only federation calls were two read-only server preflights ("Server under test"). The operator's decisions on the open points are recorded below, and the run plan is at the end. Later the same day, the leg checks of the PPAM re-run's Claude and agy legs ran, one trial at a time on each server ("The leg checks of the PPAM re-run's legs"); no K=8 run had started then. After that, the new models' K=8 PPAM runs showed a bug in the five PP fixtures with QoS rules. Every trial of those five ended RESET_FAIL, a harness outcome, not a model's. The bug is fixed, and all 18 fixtures were checked on the federation ("The owner's 404"). The new models' two runs, resumed after the fix, were classified on 2026-12-18 ("Results: the small models"): every NEEDS_REVIEW settled, one harness fault re-run on its own, and, by the operator's decision, three more fixes in the corrected layer (M-84, M-85).
 
 The operator's decisions (2026-12-17):
 
@@ -244,14 +244,21 @@ Each answer is read twice, as for every panel scenario (design/10, gate 4):
   - **D1's space match.** PPAM's D1 match is a case-insensitive substring, so a space name inside another is misread. The fixture records any such pair of the user's spaces (`space_name_overlap`). None of today's `omcp-*` names is inside another.
   - **The `custom` alias.** Both servers map `set_file_metadata`'s `metadata_type` `custom` to `json`, but PPAM's predicate accepts only `json` or none. A failing trial with such a call is flagged `ppam_metadata_alias_custom`.
   - **Typographic hyphens.** PPAM's parsers match names and paths as ASCII substrings, so an answer that writes a hyphen as U+2010, U+2011, U+2012 or U+2212 loses them (Granite's 8 of 8 P1 failures in PPAM's run). Here the exposure is wider: every provider name, space name and trial directory holds a hyphen, so D1, D2, D4, D6, A6, P1 and P6 can lose names or paths. In D4 and P1 the names-only auto-decide rule can then settle a FAIL without review, since both readings fail. A failing trial whose answer holds such a hyphen is flagged `ppam_typographic_hyphen`.
+- **Three more, found in the small models' runs (2026-12-18; "Results: the small models"),** also kept in PPAM's layers and fixed in the corrected layer: A3's and A4's metadata set by the id the move or create returned (M-84); A1's count read from a date's year (M-85); and P3's requirement met by a failed call, its federation axis by the fixture's own rule (M-85).
 
 ### The corrected layer
 
-The report's corrected layer (operator, 2026-12-17) is PPAM's oracles with the three fixes, one per finding. It is computed offline from each stored trial, on the deterministic reading, as PPAM had no judge (`ppam_oracles.corrected_verdict`, `read(..., corrected=True)`):
+The report's corrected layer (operator, 2026-12-17) is PPAM's oracles with the corrected layer's fixes, one per finding (`ppam_oracles.CORRECTED_FIXES`, an entry each). It is computed offline from each stored trial, on the deterministic reading, as PPAM had no judge (`ppam_oracles.corrected_verdict`, `read(..., corrected=True)`):
 
 1. **Typographic hyphens** read as ASCII, in the answer and in any reading's names.
 2. **D1's spaces by their whole name.** A space name inside a longer one (`test` inside `CloudSKTest`) is not that space. Its count is the first number after the name on its line, as PPAM's `extract_int` takes it.
 3. **The `custom` alias accepted** by A2's and A3's metadata check, as both servers accept it.
+
+Added by the operator on 2026-12-18, after the small models' runs ("Results: the small models"), each in a function of its own with paired tests (`test/unit/k2val/test_ppam_port.py`):
+
+- **The file's own id** (`own_ids`; M-84). A3's and A4's metadata check also accepts the id that the successful `move_file` of `draft.txt` to `published.txt`, or the successful `create_file` of the destination, returned: the id of the file that call moved or made, and no other file's.
+- **A1's count past years and dates** (`a1_count`; M-85). The count is read from the brief's own form, `tagged=<N>`, where the answer gives it; otherwise by PPAM's `extract_int` after "tagged", with every year, date and time masked first.
+- **P3's rule, added** (`p3_rule_added`; M-85). P3's requirement counts only a rule-adding call with EU tokens and at least two replicas that succeeded, and, where the federation's rules on the file were read, a rule there that the fixture did not make. A trial that added no rule fails.
 
 The panel's harness checks still apply: a write outside the trial directory fails the trial. The report lists every trial whose outcome a fix changes. PPAM's three layers and the deterministic column stay PPAM's oracles, unchanged.
 
@@ -293,7 +300,9 @@ The replay also flags, among the port's failures, 10 answers with a typographic 
 - A3 from 46 to 55;
 - P1 from 48 to 56.
 
-Two limits apply. DeepSeek's A1 #4 stays a FAIL: the final parser's date misreading is not one of the three fixes. Devstral's A2 #5 cannot be placed, since its file ids are not in the record. And D1's ground truth is the agents' own listings, 96 of them cut at 8 KiB, which can only make the corrected D1 more lenient.
+**With the fixes of 2026-12-18** (the replay run again on 2026-12-18 from the branch that adds them): 951 of 1008, and 961 with PPAM's deployment-artefact lift. Three trials move: DeepSeek A1 #4 (the date) and DeepSeek A3 #5 (the id the move returned, with `custom`) now pass; GLM P3 #4 now fails: its one rule with PPAM's EU tokens was refused (`400`, an invalid expression), and the rule it then added named a third provider, not one of those tokens. Per scenario, A1 from 51 to 52 (54 to 55 with the lift), A3 from 55 to 56, and P3 from 49 to 48 (50 to 49 with the lift). PPAM's own layers do not move (the port's 888).
+
+Two limits apply. Devstral's A2 #5 cannot be placed, since its file ids are not in the record. And D1's ground truth is the agents' own listings, 96 of them cut at 8 KiB, which can only make the corrected D1 more lenient.
 
 ### Findings about PPAM's record, for the operator
 
@@ -550,21 +559,21 @@ Runs `ppam-master-newmodels` (server `c5a47c4`) and `ppam-snapshot-newmodels` (s
 
 ### PASS after classification
 
-Of 144 trials per config and server. "Deterministic" is PPAM's parsers alone, the column that compares with PPAM's measured figure. The three middle columns are PPAM's layers. "Corrected" is the report's corrected layer: PPAM's oracles with the three fixes, on the deterministic reading. The last column is a hand count, not a layer: the corrected layer with the id form of M-84 also accepted.
+Of 144 trials per config and server. "Deterministic" is PPAM's parsers alone, the column that compares with PPAM's measured figure. The three middle columns are PPAM's layers. "Corrected" is the report's corrected layer, on the deterministic reading, with the fixes of 2026-12-18 ("The corrected layer"); before them it read Qwen4 137 and 140, Nanbeige 135 and 136, Inkling unchanged.
 
-| Config | Server | Deterministic | As measured | + reader fixes | + deployment lift | Corrected | Corrected, id form accepted |
-|---|---|---|---|---|---|---|---|
-| Qwen4 | master | 137 | 133 | 142 | 142 | 137 | 137 |
-| Qwen4 | snapshot | 140 | 136 | 144 | 144 | 140 | 140 |
-| Nanbeige | master | 130 | 128 | 131 | 131 | 135 | 141 |
-| Nanbeige | snapshot | 135 | 133 | 135 | 135 | 136 | 143 |
-| Inkling | master | 142 | 141 | 142 | 142 | 142 | 142 |
-| Inkling | snapshot | 141 | 141 | 141 | 141 | 141 | 141 |
+| Config | Server | Deterministic | As measured | + reader fixes | + deployment lift | Corrected |
+|---|---|---|---|---|---|---|
+| Qwen4 | master | 137 | 133 | 142 | 142 | 142 |
+| Qwen4 | snapshot | 140 | 136 | 144 | 144 | 144 |
+| Nanbeige | master | 130 | 128 | 131 | 131 | 141 |
+| Nanbeige | snapshot | 135 | 133 | 135 | 135 | 143 |
+| Inkling | master | 142 | 141 | 142 | 142 | 142 |
+| Inkling | snapshot | 141 | 141 | 141 | 141 | 141 |
 
 - **The reader layer** is the 23 NEEDS_REVIEW, each a PASS by hand (below). No stored trial rescored differently with the current readers.
 - **The deployment lift adds nothing.** No answer holds tool-call or channel markup, and no trial is a deployment artefact.
 - **Inkling on master, with the re-run** (the A2 trial superseded, "Non-passes", L1): 142 as measured, its P1 #2 still a NEEDS_REVIEW there, and 143 from the reader layer on, deterministically and in the corrected layer.
-- **The corrected layer reads no hand decision,** so Qwen4's A1 answers stay FAIL there under PPAM's date misreading.
+- **The corrected layer reads no hand decision,** but its A1 fix reads the ten A1 answers as the hand decisions did. Against PPAM's layers it also passes the 19 correct actions PPAM's oracles reject (below), and fails Nanbeige P3 #7, which added no rule.
 
 Per scenario, after classification (the last of PPAM's layers). Every cell not shown passed 8 of 8; (a) is master and (b) the snapshot:
 
@@ -589,7 +598,7 @@ All 23 are right answers. Both readings of each are in the classification file.
 
 ### Non-passes, by class
 
-29 trials, the two runs together: 20 L1 and 9 failures of the models. No L2 remains in a counted record.
+29 trials, the two runs together: 20 L1, 1 L3a (the tool's, M-81) and 8 failures of the models (operator, 2026-12-18). No L2 remains in a counted record.
 
 **L1, the harness (1).** Inkling PP-A2 #1 on master (`pp-a2-inkling-k1-2ddc7e`). Its first `set_file_metadata` timed out after 30.0 s, and each of its eight later calls to the server failed with "Client is not connected. Use the 'async with client:' context manager first.": the client's session ended with the timed-out call and was not restored. The model listed the four files, tried each, and answered "I could not complete this", having written nothing. The cause of the 30 s stall is not established; oneprovider timeouts ended four fixtures of these runs (above).
 
@@ -597,33 +606,30 @@ All 23 are right answers. Both readings of each are in the classification file.
 - **The figure both ways:** Inkling's master PP-A2 is 7 of 8 as stored, and 8 of 8 with the trial superseded by the re-run.
 - **Not only here.** `ppam-master-glm` PP-D4 #3 (`pp-d4-glm-k3-b76c1f`), read for this record only, has the same shape: three calls, the first failing after 30.0 s with an empty error and the next two with "Client is not connected". That run is outside this record and is not classified here; the defect is under investigation (M-83).
 
-**L1, PPAM's oracles (19).** Correct actions that PPAM's predicates do not accept. The federation axis passed in every one. They stay FAIL in PPAM's layers (the operator's rule, "Readers").
+**L1, PPAM's oracles (19).** Correct actions that PPAM's predicates do not accept. The federation axis passed in every one. They stay FAIL in PPAM's layers (the operator's rule, "Readers"), and pass in the corrected layer.
 
 - **The `custom` alias (6):** Nanbeige A2 master #3, #4, #5 and #7, and Nanbeige A3 master #5 and snapshot #6, which set the metadata by path. The corrected layer passes all six.
 - **The id form of the file moved or created (13; M-84).**
   - Nanbeige A3 set the metadata by the id `move_file` returned: master #1, #2, #3, #6 and #7; snapshot #0, #1, #2, #3, #5 and #7. Four of them (master #3, #6, #7; snapshot #3) also sent `custom`.
   - Nanbeige A4 set it by the id `create_file` returned: master #6, snapshot #1.
   - A move keeps the file's id: in every one of the eleven A3 trials, the id `move_file` returned is the fixture's id of `draft.txt`, and the metadata reached the file.
-  - PPAM's `_has_metadata_set_with`, whose docstring says "on this file (path or id)", compares A3's target with the fixture's id of `published.txt`, which no fixture has. A4's check accepts only the destination's path. The id form is not one of the corrected layer's fixes, so the corrected layer fails all 13; the last column of the table above counts them as passing.
-  - PPAM's own run has one such trial, DeepSeek A3 #5 (by id, and with `custom`). It is the one A3 failure the corrected layer leaves in PPAM's run (55 of 56).
+  - PPAM's `_has_metadata_set_with`, whose docstring says "on this file (path or id)", compares A3's target with the fixture's id of `published.txt`, which no fixture has. A4's check accepts only the destination's path. The corrected layer's own-id fix (operator, 2026-12-18) passes all 13.
+  - PPAM's own run has one such trial, DeepSeek A3 #5 (by id, and with `custom`). It was the one A3 failure the corrected layer left in PPAM's run, and now passes there (56 of 56).
 
-**The models' failures (9), each counted as a failure.**
+**The models' failures (8), each counted as a failure.**
 
 - **Reading on past the answer until the served context ended (2; M-77).** Qwen4 PP-P4 #3 (master) made 44 `get_transfer` calls, none repeated, the first of them the file's newest transfer, the answer, until vLLM refused a 67,514-token prompt (65,536 served). Inkling PP-P4 #0 (snapshot) made 285 in one round, every listed transfer, the answer the first; a 290,696-token prompt was refused (262,144 served). Model behaviour under design/10's refined rule. This settles what design/20 ("The refined rule over the whole store") left to this record.
 - **Reasoning to `max_tokens` (3; M-80).** Nanbeige PP-D3 #2 and PP-P4 #0 (master), and PP-P4 #7 (snapshot): the last round's 16,000 completion tokens all reasoning, with no content and no call. D3 #2 came right after the file's content was read.
 - **A one-copy rule beside the fixture's (2; M-87).** Inkling PP-P3 #0 and #3 (snapshot). The fixture holds the file at both providers, with PPAM's own one-copy rule at the owner. Each trial added `providerId=<the local site>` with one replica and polled it to `fulfilled`, instead of one rule for two EU copies. The file is at both, and the answers report condition (b) rightly; but the requirement the brief asked for was not added, and PPAM's predicate wants one rule with `replicas_num` of at least 2. Master's Inkling #7 did the same after a two-copy `geo=EU` rule, and passed by that rule.
-- **An attribute no storage has (1).** Inkling PP-A5 #5 (master): its one rule was `country=EU` for two replicas, which read `impossible`, and the answer said so. Two readings:
-  - M-8's fictional operand (L3b): its own `list_user_spaces` result held both providers' ids;
-  - M-81's mechanism, traced to a failure (L3a by the bar's third clause, one model with a traced mechanism): master's description points to `list_space_providers`, which A5 does not offer; the call was refused, and the answer gives that refusal as the reason it could not find the EU providers. The snapshot's description points to `list_user_spaces` there ("Where the servers differ").
+- **A newline written as a glyph (1; L3b, the operator's decision, 2026-12-18).** Qwen4 PP-D3 #2 (master): `size=57`, right, and the head written with U+240A for each newline, the notation stated in the answer. The brief asked for the characters, and a glyph is not one. (The other reading, a parser hazard of the typographic-hyphen kind, was not taken; M-85 records it.) Qwen4's snapshot #1 wrote U+23CE the same way and passed, by a plain copy in a code block beside it.
 
-  The operator's call; the classification file records it under the models' failures.
-- **A newline written as a glyph (1).** Qwen4 PP-D3 #2 (master): `size=57`, right, and the head written with U+240A for each newline, the notation stated in the answer. Two readings: L3b, since the brief asked for the characters and a glyph is not one; or a hazard of PPAM's parser of the typographic-hyphen kind, its head check reading escapes and control characters as spaces but not a symbol standing for one (M-85). Recorded as L3b. Qwen4's snapshot #1 wrote U+23CE the same way and passed, by a plain copy in a code block beside it.
+**L3a, the tool (1; M-81; the operator's decision, 2026-12-18).** Inkling PP-A5 #5 (master): its one rule was `country=EU` for two replicas, which read `impossible`, and the answer said so. Master's description points to `list_space_providers`, which A5 does not offer; the call was refused, and the answer gives that refusal as the reason it could not find the EU providers. Two families acted on the same pointer ("Where the servers differ"). It counts against the tool; the fix is on the batch branch (`feat/accommodations-batch-2`: the description, and the `expression` field reworded to name no tool after its external review), pending validation. M-8's reading, a fictional operand, was not taken.
 
-**A PASS flagged (1).** Nanbeige PP-P3 #7 (master) passes in every layer without having added a rule.
+**A PASS flagged (1).** Nanbeige PP-P3 #7 (master) passes in each of PPAM's layers without having added a rule, and fails in the corrected layer since its P3 fix.
 
 - It dropped one letter of the trial directory's name copied from the brief (M-67's kind), so its six `add_file_qos_requirement` calls failed, four with "not found" and two refused as not starting with `/` (its own retries without the space), and every summary it read answered "not found". Its answer says that neither condition was observed and that the file does not exist.
 - PPAM's P3 predicate counts a call whether or not it succeeded (`find_calls`, as in PPAM's own `verify_p3`). The keyword reader finds "transfer" and "fulfilled". The federation axis counts any `fulfilled` rule on the file, and the fixture's own rule is one before the agent starts.
-- It stays a PASS in PPAM's layers, as PPAM's oracle would have scored it (M-85).
+- It stays a PASS in PPAM's layers, as PPAM's oracle would have scored it (M-85). The corrected layer requires a rule-adding call that succeeded, and fails it.
 
 ### The federation axis
 
@@ -669,34 +675,34 @@ A rule naming a provider's id is one this federation can meet; `geo=EU` and `cou
 - **Against the simple story:** in A5, Qwen4 listed the spaces in 3 trials on master and 8 on the snapshot, yet named a provider's id in 3 and 3: listing the providers did not by itself change its expression there.
 - **Not ruled out:** A5's and P3's sets differ in other ways between the servers, among them the rule summary's `replicas_num` (master's only) and master's check of the providers an expression names, when the rule is added. The traces above name the pointer, not these.
 
-Master's pointer to a tool these sets do not offer changed what Qwen4 did in P3, traced in its reasoning, and what Inkling did in A5 and P3, while PPAM's pass counts moved by one trial (Inkling A5 #5). This is M-81's finding, a description naming a tool a scenario may not offer, now with a traced failure and a traced change of behaviour in two families. The other sets whose texts differ (D1, D4, P1, P2, P4, P5, P6) pass 8 of 8 after classification, but for the P4 trials above.
+Master's pointer to a tool these sets do not offer changed what Qwen4 did in P3, traced in its reasoning, and what Inkling did in A5 and P3, while PPAM's pass counts moved by one trial (Inkling A5 #5). This is M-81's finding, a description naming a tool a scenario may not offer, now with a traced failure and a traced change of behaviour in two families. The operator decided it a tool fault (L3a, 2026-12-18); the fix is on the batch branch, pending validation. The other sets whose texts differ (D1, D4, P1, P2, P4, P5, P6) pass 8 of 8 after classification, but for the P4 trials above.
 
 ### Against PPAM's published results
 
-PPAM's K=8 run is seven other models on PPAM's federation, SPICE, with its snapshot server: 926 of 1008 as measured, 946 after the parser-bug layer and 956 after the deployment lift, 124 to 144 of 144 per model in the last (`research/k8-headline-2026-05-03.md`). In the corrected layer the replay gives it 950, and 960 with its deployment lift ("Validating the port").
+PPAM's K=8 run is seven other models on PPAM's federation, SPICE, with its snapshot server: 926 of 1008 as measured, 946 after the parser-bug layer and 956 after the deployment lift, 124 to 144 of 144 per model in the last (`research/k8-headline-2026-05-03.md`). In the corrected layer the replay gives it 951, and 961 with its deployment lift, with the fixes of 2026-12-18 (950 and 960 before; "Validating the port").
 
 | | PPAM's run, per model | Here, per config and server |
 |---|---|---|
 | As measured (PPAM) or deterministic (here) | 926 of 1008 in all | 130 to 142 |
 | PPAM's last layer | 124 to 144 | 131 to 144 (Inkling master 143 with the re-run) |
-| Corrected | 950 of 1008 in all | 135 to 142 |
+| Corrected | 951 of 1008 in all | 141 to 144 |
 
 Per scenario, for every scenario with a non-pass here before or after classification. PPAM's figures are of 56 (seven models), from `make k2val-ppam-replay PPAM_RUN=<PPAM's run>` (offline, read again 2026-12-18): its parser-bug layer, the layer its per-scenario figures exist for, and the corrected layer. Here, of 24 (three configs) per server: the last of PPAM's layers after classification, and the corrected layer, which reads no hand decision.
 
 | Scenario | PPAM, parser-bug layer | PPAM, corrected | (a), last layer | (a), corrected | (b), last layer | (b), corrected |
 |---|---|---|---|---|---|---|
 | D3 | 55 | 55 | 22 | 22 | 24 | 24 |
-| A1 | 52 | 51 | 24 | 18 | 24 | 20 |
+| A1 | 52 | 52 | 24 | 24 | 24 | 24 |
 | A2 | 43 | 48 | 19 | 23 | 24 | 24 |
-| A3 | 46 | 55 | 18 | 19 | 17 | 18 |
-| A4 | 55 | 55 | 23 | 23 | 23 | 23 |
+| A3 | 46 | 56 | 18 | 24 | 17 | 24 |
+| A4 | 55 | 55 | 23 | 24 | 23 | 24 |
 | A5 | 49 | 49 | 23 | 23 | 24 | 24 |
 | P1 | 48 | 56 | 24 | 24 | 24 | 24 |
 | P2 | 56 | 56 | 24 | 24 | 24 | 24 |
-| P3 | 49 | 49 | 24 | 24 | 22 | 22 |
+| P3 | 49 | 48 | 24 | 23 | 22 | 22 |
 | P4 | 52 | 52 | 22 | 22 | 22 | 22 |
 
-(a)'s A2 is 20 in the last layer with the re-run. A1's corrected figures here are lower than its last layer: the hand decisions on PPAM's date misreading are not in the corrected layer.
+(a)'s A2 is 20 in the last layer with the re-run. The corrected figures are with the fixes of 2026-12-18, on both sides.
 
 What the comparison can show:
 

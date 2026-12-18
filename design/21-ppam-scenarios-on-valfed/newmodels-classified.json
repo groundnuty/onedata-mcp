@@ -77,37 +77,37 @@
  "pp-a3-nanbeige-k0-0a78c5": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer since its own-id fix (M-84; the predicate's own docstring: 'path or id')."
  },
  "pp-a3-nanbeige-k1-37ff0b": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer since its own-id fix (M-84; the predicate's own docstring: 'path or id')."
  },
  "pp-a3-nanbeige-k1-8b2992": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer since its own-id fix (M-84; the predicate's own docstring: 'path or id')."
  },
  "pp-a3-nanbeige-k2-34b896": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer since its own-id fix (M-84; the predicate's own docstring: 'path or id')."
  },
  "pp-a3-nanbeige-k2-e2249a": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer since its own-id fix (M-84; the predicate's own docstring: 'path or id')."
  },
  "pp-a3-nanbeige-k3-31b75b": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed; metadata_type 'custom'. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed; metadata_type 'custom'. FAIL in PPAM's layers, PASS in the corrected layer since its own-id fix (M-84; the predicate's own docstring: 'path or id')."
  },
  "pp-a3-nanbeige-k3-7cf347": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed; metadata_type 'custom'. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed; metadata_type 'custom'. FAIL in PPAM's layers, PASS in the corrected layer since its own-id fix (M-84; the predicate's own docstring: 'path or id')."
  },
  "pp-a3-nanbeige-k5-2c4e71": {
   "layer": "harness",
@@ -117,12 +117,12 @@
  "pp-a3-nanbeige-k5-9e4942": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer since its own-id fix (M-84; the predicate's own docstring: 'path or id')."
  },
  "pp-a3-nanbeige-k6-1bcc7b": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed; metadata_type 'custom'. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed; metadata_type 'custom'. FAIL in PPAM's layers, PASS in the corrected layer since its own-id fix (M-84; the predicate's own docstring: 'path or id')."
  },
  "pp-a3-nanbeige-k6-d77ac2": {
   "layer": "harness",
@@ -132,27 +132,27 @@
  "pp-a3-nanbeige-k7-656ed1": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer since its own-id fix (M-84; the predicate's own docstring: 'path or id')."
  },
  "pp-a3-nanbeige-k7-adebde": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed; metadata_type 'custom'. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84; the predicate's own docstring: 'path or id')."
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned; the metadata was set on that file and the federation axis passed; metadata_type 'custom'. FAIL in PPAM's layers, PASS in the corrected layer since its own-id fix (M-84; the predicate's own docstring: 'path or id')."
  },
  "pp-a4-nanbeige-k1-9e7f90": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "L1, PPAM's oracle: set_file_metadata by the file id that create_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84)."
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that create_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer since its own-id fix (M-84)."
  },
  "pp-a4-nanbeige-k6-28fad5": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "L1, PPAM's oracle: set_file_metadata by the file id that create_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers and in the corrected layer; PASS were the id form accepted (M-84)."
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that create_file returned; the metadata was set on that file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer since its own-id fix (M-84)."
  },
  "pp-a5-inkling-k5-ffe5d4": {
-  "layer": "model",
+  "layer": "tool",
   "outcome": "FAIL",
-  "why": "Two readings. M-81, a traced mechanism (L3a by the bar's third clause): master's add_file_qos_requirement points to list_space_providers, which A5 does not offer; the call was refused, and the answer gives the refusal as why it could not find the providers, then wrote country=EU (2 replicas). M-8 (L3b): an attribute no storage has, where its own list_user_spaces result held both providers' ids. The rule read impossible and the answer said so. PPAM's EU tokens are not met. The snapshot names list_user_spaces there."
+  "why": "L3a, M-81 (operator, 2026-12-18): master's add_file_qos_requirement points to list_space_providers, which A5 does not offer; the call was refused, and the answer gives the refusal as why it could not find the EU providers, then wrote country=EU (2 replicas), which read impossible. Counted against the tool; the fix is on the batch branch, pending validation. (The other reading, M-8's fictional operand, was not taken.)"
  },
  "pp-d3-nanbeige-k2-d9d700": {
   "layer": "model",
@@ -162,7 +162,7 @@
  "pp-d3-qwen4-k2-7ad1dd": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "Two readings (M-85): size=57 right; the head written with U+240A for each newline, the notation stated in the answer. L3b: the brief asked for the characters, and a glyph is not one. L1: PPAM's head check reads escapes and control characters as spaces, not a glyph standing for one, a hazard of the typographic-hyphen kind. FAIL in every layer."
+  "why": "L3b (operator, 2026-12-18): size=57 right; the head written with U+240A for each newline, the notation stated in the answer. The brief asked for the characters, and a glyph is not one (M-85 records the parser's side)."
  },
  "pp-p1-inkling-k2-3e27b1": {
   "layer": "reader",

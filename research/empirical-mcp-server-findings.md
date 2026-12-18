@@ -328,7 +328,9 @@ EU-replicas≥2 rule by any sensible reading. In the PPAM re-run on the
 validation federation (design/21, 2026-12-18) Inkling wrote
 `country=EU` in 9 A5 trials (master 5, snapshot 4), every time beside a
 second rule but in master #5, where it was the only one, read
-`impossible`, and failed the trial (M-81 gives the other reading).
+`impossible`, and failed the trial; that failure is counted against the
+tool, the pointer of M-81 (operator, 2026-12-18), not as this
+entry's.
 
 **Fix:** strengthen the docstring with explicit guidance:
 - name the always-safe implicit operands (providerId, storageId,
@@ -5191,13 +5193,15 @@ servers differ"):
 - Rules naming a provider's id in A5: Inkling 1 of 8 on master against
   5 of 8 on the snapshot, Nanbeige 4 against 8.
 
-**Decision:** Open. One family and no failure in the backfill. With the
-PPAM re-run, two families (Thinking Machines, Qwen) acted differently
-on master's pointer, traced in their answers and reasoning, and one
-trial failed by it on one reading: tool-attributable on the plain
-reading. The proposed fix, naming no
-tool, covers the pointer too ("the providers' ids, from the space's
-listing"); K=3 on ST1, PP-A5 and PP-P3.
+**Decision:** Open on master: tool-attributable, L3a (operator,
+2026-12-18). One family and no failure in the backfill; with the PPAM
+re-run, two families (Thinking Machines, Qwen) acted differently on
+master's pointer, traced in their answers and reasoning, and Inkling
+PP-A5 #5 failed by it, counted against the tool. The fix is on the
+batch branch (`feat/accommodations-batch-2`: the description, and the
+`expression` field reworded after its external review to name no
+tool), pending validation; that branch updates this Decision when it
+merges.
 
 ---
 
@@ -5300,14 +5304,18 @@ and `ppam-snapshot-newmodels` (design/21).
 one trial is of this kind, DeepSeek A3 #5 (by id, and with `custom`):
 the one A3 failure the corrected layer leaves there (55 of 56).
 
-**Fix (proposed):** accept the id of the file the agent's own call
-returned, the fixture's id of `draft.txt` in A3 and the id
-`create_file` returned in A4, as a fourth fix of the corrected layer.
-PPAM's layers stay as they are. With it, Nanbeige's corrected layer
-reads 141 and 143 of 144 on the two servers, against 135 and 136.
+**Fix:** the corrected layer's own-id fix (`ppam_oracles.own_ids`):
+A3's and A4's metadata check also accepts the id that the successful
+`move_file` of `draft.txt` to `published.txt`, or `create_file` of the
+destination, returned, the id of the file that call moved or made and
+no other. PPAM's layers stay as they are. Paired tests: the id the move
+or create returned passes corrected and fails as measured; another
+file's id, a move of another file or a failed move fails both.
 
-**Decision:** Open: the operator's call, the corrected layer's fixes
-being the operator's (design/21, "The corrected layer").
+**Decision:** Fixed in the corrected layer (operator, 2026-12-18; this
+branch). Nanbeige's corrected layer now reads 141 and 143 of 144 on the
+two servers, against 135 and 136. In PPAM's run (the replay, read again
+2026-12-18) DeepSeek A3 #5 now passes it: A3 56 of 56.
 
 ---
 
@@ -5349,13 +5357,23 @@ fixture.
 **Evidence:** design/21, "The NEEDS_REVIEW, settled" and "Non-passes,
 by class".
 
-**Fix (proposed):** none in PPAM's layers (the operator's rule).
-Candidates for the corrected layer: read A1's count from `tagged=<N>`
-first; read U+240A and U+23CE as newlines in D3's head; count P3's
-requirement only when its call succeeded, and its effect only from a
-rule the agent added.
+**Fix:** none in PPAM's layers (the operator's rule). In the corrected
+layer (operator, 2026-12-18), each a function with paired tests:
+A1's count is read from the brief's own form, `tagged=<N>`, where the
+answer gives it, else by PPAM's parser with every year, date and time
+masked (`a1_count`); P3's requirement counts only a rule-adding call
+that succeeded, and, where the federation's rules on the file were
+read, a rule there that the fixture did not make (`p3_rule_added`).
+D3's glyph is not changed: the operator decided Qwen4's D3 #2 a model
+failure (L3b), the brief asking for the characters.
 
-**Decision:** Open: the operator's call.
+**Decision:** Fixed in the corrected layer for A1 and P3 (operator,
+2026-12-18; this branch); not changed for D3 (L3b). In the small
+models' runs the corrected layer now passes the ten A1 answers and fails
+Nanbeige P3 #7. In PPAM's run (the replay, read again 2026-12-18)
+DeepSeek A1 #4 now passes it and GLM P3 #4 fails it: its one rule with
+PPAM's EU tokens was refused (`400`), and the rule it then added named
+a third provider.
 
 ---
 
@@ -5390,15 +5408,27 @@ report (design/21, "The federation axis").
 **Root cause:** the model re-emits the content it read; three families
 (Qwen, Nanbeige; GLM in PPAM's run) drop the final newline.
 
-**Fix (proposed):** a copy the server makes, so that no content passes
-through the model: a copy tool, or `create_file` from a source file.
-Either is a new surface (experimental). No wording of the existing
-tools would make a model keep a byte. The port's diagnosis could also
-drop "likely Onedata-side".
+**Does Onedata 25.0 copy a file itself? (checked 2026-12-18, read
+only.)** Not in its REST API: the Oneprovider, Onezone and Onepanel
+swaggers of 25.0 have no endpoint that copies one file to another.
+What they call copying is a transfer, which replicates the same file
+to another provider, and an archive's recall, which copies a dataset's
+archive. CDMI, whose PUT with a `move` field the server's `move_file`
+uses (design/01), is named in the Oneprovider swagger's introduction
+only, with a link to Onedata's documentation; the swaggers do not
+document a CDMI copy, and whether 25.0's CDMI accepts one was not
+tried on the federation.
 
-**Decision:** Open. Three families on one route, but no tool text,
-schema or error is misread: a missing feature, not tool-attributable by
-design/10's definition. The operator's call.
+**Fix (proposed), by the operator's rule (2026-12-18):** with no copy
+in the API, the read tool's result states the content's byte count and
+whether it ends with a newline, so that a model writing the content
+back can check its copy. A copy tool would be the candidate only if a
+server-side copy existed (a CDMI copy, if a live check found one). The
+port's diagnosis could also drop "likely Onedata-side".
+
+**Decision:** Open: a candidate for the next batch, "check first"
+(operator, 2026-12-18). Three families on one route, but no tool text,
+schema or error is misread.
 
 ---
 

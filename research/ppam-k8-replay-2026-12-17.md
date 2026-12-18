@@ -39,11 +39,17 @@ Each answer names both providers with U+2011 non-breaking hyphens (`Cloud‑SK`,
 
 ## The corrected layer
 
-The operator decided on 2026-12-17 to keep PPAM's oracles unchanged in PPAM's layers, and to report the three fixes as a separate, labelled corrected layer (design/21, "The corrected layer"):
+The operator decided on 2026-12-17 to keep PPAM's oracles unchanged in PPAM's layers, and to report fixes as a separate, labelled corrected layer (design/21, "The corrected layer"):
 
 - hyphens read as ASCII;
 - D1's spaces matched by whole name;
 - the `custom` alias accepted.
+
+On 2026-12-18, after the PPAM re-run's small-model runs, the operator added three more (design/21; findings log M-84, M-85):
+
+- A3's and A4's metadata set by the id that the move or create of the right file returned;
+- A1's count read from the brief's `tagged=<N>`, or else past years, dates and times;
+- P3's requirement met only by a rule-adding call that succeeded, and a rule the fixture did not make.
 
 `make k2val-ppam-replay` gives PPAM's run in that layer: 950 of 1008 with PPAM's final parsers, and 960 with PPAM's own deployment-artefact lift, against the paper's cleaned 956. Per scenario the fixes move:
 
@@ -52,6 +58,8 @@ The operator decided on 2026-12-17 to keep PPAM's oracles unchanged in PPAM's la
 - A3 from 46 to 55;
 - P1 from 48 to 56.
 
-DeepSeek's A1 #4 stays a FAIL: the final parser's date misreading is not one of the fixes. Devstral's A2 #5 cannot be placed from the record.
+With the first three fixes, DeepSeek's A1 #4 stayed a FAIL, the final parser's date misreading being none of them. Devstral's A2 #5 cannot be placed from the record.
+
+**With the fixes of 2026-12-18** (`make k2val-ppam-replay`, run again 2026-12-18 from the branch that adds them): 951 of 1008, and 961 with PPAM's deployment-artefact lift. Three trials move. DeepSeek A1 #4 (the date) and DeepSeek A3 #5 (the id the move returned, with `custom`) now pass. GLM P3 #4 now fails: its one rule with PPAM's EU tokens was refused (`400`, an invalid expression), and the rule it then added named a third provider. Per scenario, A1 moves from 51 to 52 (54 to 55 with the lift), A3 from 55 to 56, and P3 from 49 to 48 (50 to 49 with the lift). PPAM's own layers do not move.
 
 On the validation federation the port keeps PPAM's oracles in PPAM's layers. Each trial carries flags: `ppam_metadata_alias_custom` and `ppam_typographic_hyphen` on the trial, and `space_name_overlap` in the fixture's facts. The corrected layer is the report's second table.
