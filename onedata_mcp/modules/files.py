@@ -173,16 +173,18 @@ MORE_FILES_NOTE = (
 # (a string prefix, its last part the start of a name). Bielik-11B listed `/<space>/<dir>/d2/
 # datasets/` with `prefix` `d2/datasets/`, the directory's own tail, in all 16 of its PPAM D2
 # trials, and got an empty listing with no error: M-89's join, one level down. The literal
-# reading still comes first. It "names nothing" when a first page (no token, no start_after) is
-# a whole, readable, empty listing (`_names_nothing`): there is no not-found to key on. Only then,
-# and only when the prefix's leading whole parts (those closed by a '/'), or the prefix entire
-# when it is the directory's whole path from its leading '/', repeat the directory's path or its
-# last parts, is the prefix read without them, and the answer says so (`read_as`). A later page,
-# or a listing from start_after, decides the same way by one listing of one entry of the literal
-# prefix from the start, so every page of one listing takes one reading and nothing is
-# remembered between calls; the token goes with the prefix that made it. The directory is
-# looked up once for all of a call's listings (`listing_parent_id`; the external review of
-# design/25).
+# reading still comes first. It "names nothing" when a first page (no token) is a whole,
+# readable, empty listing (`_names_nothing`): there is no not-found to key on. Only then, and only
+# in the case Bielik showed (`_repeats_the_directory`: the prefix is exactly the directory's own
+# last parts, two or more, closed by a '/', with no leading '/' and nothing after them, and no
+# start_after is given), is the prefix read as no prefix, and the answer says so (`read_as`). A
+# later page decides the same way by one listing of one entry of the literal prefix from the
+# start, so every page of one listing takes one reading and nothing is remembered between calls;
+# the token goes with the prefix that made it. The directory is looked up once for all of a
+# call's listings (`listing_parent_id`). The first form read any repeated run, kept the rest,
+# read rooted paths and start_after; a narrow external review showed it misread ordinary
+# prefixes (a filter inside a subdirectory named like the tail, a rooted path elsewhere, a
+# name's start with a stray '/'), so it was narrowed to this (design/25).
 PREFIX_READ_AS = (
     "The prefix starts with the directory's own path, or its last parts, and matches no file "
     "under the directory, so it was read without them."
@@ -214,27 +216,18 @@ def _prefix_of(parts: list[str], closed: bool) -> str | None:
     return "/".join(parts) + ("/" if closed else "")
 
 
-def _without_the_directory(
-    directory: str, parts: list[str], closed: bool, rooted: bool
-) -> list[str] | None:
-    """The prefix's parts after the longest run of its leading whole parts that repeats the
-    directory's path or its last parts (`d2/datasets/` listing `/s/x/d2/datasets` leaves none;
-    the whole path from the top, `/s/x/d2/datasets/alpha`, leaves `alpha`); None when no whole
-    part repeats it. Parts are compared whole, never a part's start. An unclosed last part, the
-    start of a name, is compared only when the prefix is the directory's whole path from the
-    top, its leading '/' given (`/s/x/d2/datasets`): every file under the directory starts with
-    that, whatever else its last part might begin (a `datasets_lookalike` is beside the
-    directory, not in it). Without the leading '/' (`omcp-x` listing the space `/omcp-x`), or as
-    the end of a shorter run (`datasets` listing `/s/x/d2/datasets`), it may mean names that
-    start so, and is never compared (the external review and its verification, design/25)."""
+def _repeats_the_directory(directory: str, parts: list[str], closed: bool, rooted: bool) -> bool:
+    """Whether the prefix is exactly the directory's own last parts, two or more, closed by a
+    '/', given without a leading '/' and with nothing after them: Bielik's `d2/datasets/`
+    listing `/s/x/d2/datasets` (M-12), or more of the path up to all of it. Nothing else is read
+    another way: a leading '/' makes an absolute path, which names a place, not this one's tail;
+    a part after the repeated ones may be a filter inside a subdirectory named like the tail; an
+    unclosed last part may be the start of names; one part alone is too often a common name (the
+    narrow review of design/25)."""
+    if rooted or not closed or len(parts) < 2:
+        return False
     dir_parts = [part for part in directory.split("/") if part]
-    if rooted and not closed and parts and parts == dir_parts:
-        return []
-    whole = parts if closed else parts[:-1]
-    for k in range(min(len(whole), len(dir_parts)), 0, -1):
-        if whole[:k] == dir_parts[-k:]:
-            return parts[k:]
-    return None
+    return len(parts) <= len(dir_parts) and parts == dir_parts[-len(parts) :]
 
 
 def _names_nothing(page: Any) -> bool:
@@ -261,9 +254,10 @@ async def _listed_by_prefix(
     token: str | None,
     start_after: str | None,
 ) -> tuple[dict[str, Any], str | None]:
-    """One page of the recursive listing, and `read_as` when the prefix was read without the
-    directory's path (M-12; the rules above). `parent` is the resolved directory, a path or an
-    id; the other reading needs its path, so a directory given by id gets the literal one."""
+    """One page of the recursive listing, and `read_as` when the prefix was read as no prefix
+    (M-12; the rules above). `parent` is the resolved directory, a path or an id; the other
+    reading needs its path, so a directory given by id gets the literal one, as does a call with
+    `start_after`, whose value would be compared with paths read the other way."""
 
     parent_id: str | None = None  # one lookup for every listing of this call (the review)
 
@@ -278,19 +272,21 @@ async def _listed_by_prefix(
         return await listed(None), None
     parts, closed = _checked_prefix(prefix)
     literal = _prefix_of(parts, closed)
-    rooted = prefix.startswith("/")
-    rest = _without_the_directory(parent, parts, closed, rooted) if parent.startswith("/") else None
-    if rest is None:
+    repeats = (
+        start_after is None
+        and parent.startswith("/")
+        and _repeats_the_directory(parent, parts, closed, prefix.startswith("/"))
+    )
+    if not repeats:
         return await listed(literal), None
     parent_id = await listing_parent_id(parent, attributes=attributes, copied_id=True)
-    other = _prefix_of(rest, closed)
-    if token is None and start_after is None:
+    if token is None:
         page = await listed(literal)
         if not _names_nothing(page):
             return page, None
-    elif not _names_nothing(await listed(literal, token=None, start_after=None, limit=1)):
+    elif not _names_nothing(await listed(literal, token=None, limit=1)):
         return await listed(literal), None
-    return await listed(other), PREFIX_READ_AS
+    return await listed(None), PREFIX_READ_AS
 
 
 def _with_files_only_note(result: Any) -> Any:

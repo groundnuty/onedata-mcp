@@ -8,12 +8,14 @@ starts with it, the listing came back empty with no error, and every answer said
 files. The same join as M-89, one level down.
 
 There is no not-found to key on: the literal reading's "names nothing" is a whole, readable,
-empty listing (no file, no inaccessible path, no next page) of a first page (no `token`, no
-`start_after`). Only then, and only when the prefix's leading whole parts (parts closed by a `/`)
-repeat the directory's own path or its last parts, is the prefix read without them, and the
-answer says so (`read_as`). A later page, or a listing from `start_after`, decides the reading
-the same way, by one listing of one entry of the literal prefix from the start: nothing is
-remembered between calls.
+empty listing (no file, no inaccessible path, no next page) of a first page (no `token`). Only
+then, and only in the case Bielik showed, is the prefix read the other way: the prefix is exactly
+the directory's own last parts, two or more, closed by a `/`, given without a leading `/`, with
+nothing after them, and no `start_after` is given. It is then read as no prefix (every file), and
+the answer says so (`read_as`). A later page decides the reading the same way, by one listing of
+one entry of the literal prefix from the start: nothing is remembered between calls. The wider
+first form (any repeated run, the rest kept, rooted paths, `start_after`) misread ordinary
+prefixes, as a narrow external review showed; those forms are literal now (design/25).
 """
 
 from __future__ import annotations
@@ -79,9 +81,10 @@ class Fed:
         tied_tokens: bool = False,
         is_last: bool | None = None,
         inaccessible: list[str] | None = None,
+        dirs: list[str] | None = None,
     ) -> None:
         self.files = sorted(files)
-        self.dirs = {posixpath.dirname(f) for f in files}
+        self.dirs = {posixpath.dirname(f) for f in files} | set(dirs or ())
         for d in list(self.dirs):
             while d not in ("/", ""):
                 self.dirs.add(d)
@@ -212,100 +215,107 @@ async def test_bielik_s_call_without_the_trailing_slash_on_the_directory(
 
 
 @pytest.mark.parametrize(
-    "prefix, expected",
+    "prefix, sent",
     [
-        # the directory's whole path, with or without its leading slash, and a name after it
-        (f"{D2}/", D2_FILES),
-        (f"{D2[1:]}/", D2_FILES),
-        # the whole path from the top without its closing slash: every file under the directory
-        # starts with it, whatever its last part is the start of (the lookalike is beside it)
-        (D2, D2_FILES),
-        (f"{D2}/alpha", ("alpha.txt",)),
-        (f"{D2}/g", ("gamma.csv",)),
-        # M-12's first case: the brief's path under the space, with a slash in front (V3)
-        ("/d2/datasets/alpha", ("alpha.txt",)),
-        # the last parts only, more or fewer of them
-        ("datasets/", D2_FILES),
-        ("datasets/beta", ("beta.txt",)),
-        ("logs-x/d2/datasets/", D2_FILES),
-        # empty parts add nothing
-        ("d2//datasets//alpha", ("alpha.txt",)),
+        ("d2/datasets/", "d2/datasets/"),  # Bielik's
+        ("logs-x/d2/datasets/", "logs-x/d2/datasets/"),  # more of the directory's last parts
+        (f"{D2[1:]}/", f"{D2[1:]}/"),  # all of them: the whole path without its leading slash
+        ("d2//datasets/", "d2/datasets/"),  # empty parts add nothing
     ],
 )
 @pytest.mark.asyncio
-async def test_a_prefix_that_repeats_the_directory_s_path_is_read_without_it(
-    httpx_mock: HTTPXMock, files_mcp: FastMCP, prefix: str, expected: tuple[str, ...]
+async def test_the_directory_s_own_last_parts_read_as_every_file(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP, prefix: str, sent: str
 ) -> None:
     fed = _d2()
     httpx_mock.add_callback(fed, is_reusable=True)
     result = await _list(files_mcp, parent_id_or_path=f"{D2}/", prefix=prefix)
-    assert _paths(result) == [f"{D2}/{name}" for name in expected]
+    assert _paths(result) == [f"{D2}/{name}" for name in D2_FILES]
     assert result.data["read_as"] == files_module.PREFIX_READ_AS
-    assert len(fed.listings) == 2
+    assert [b.get("prefix") for b in fed.listings] == [sent, None]
     assert _lookups(fed) == 1
 
 
 @pytest.mark.asyncio
-async def test_a_closing_slash_on_the_rest_is_kept(
+async def test_two_repeated_parts_of_one_name_read_as_every_file(
     httpx_mock: HTTPXMock, files_mcp: FastMCP
 ) -> None:
-    """`d2/datasets/sub/` leaves `sub/`, not `sub`, which would also list `sub_lookalike`."""
-    fed = Fed([f"{D2}/sub/x.txt", f"{D2}/sub_lookalike/no.txt", f"{D2}/alpha.txt"])
+    fed = Fed(["/s/a/a/b.txt", "/s/a/a/x.txt"])
     httpx_mock.add_callback(fed, is_reusable=True)
-    result = await _list(files_mcp, parent_id_or_path=f"{D2}/", prefix="d2/datasets/sub/")
-    assert _paths(result) == [f"{D2}/sub/x.txt"]
-    assert [b.get("prefix") for b in fed.listings] == ["d2/datasets/sub/", "sub/"]
-
-
-@pytest.mark.parametrize(
-    "prefix, sent, expected",
-    [
-        # a bare name's start on a space root stays literal, though it spells the space's name
-        ("omcp-bielik", ["omcp-bielik"], []),
-        # the space's path from the top reads as every file under it
-        ("/omcp-bielik", ["omcp-bielik", None], ["a.txt", "logs/b.txt"]),
-        ("omcp-bielik/", ["omcp-bielik/", None], ["a.txt", "logs/b.txt"]),
-    ],
-)
-@pytest.mark.asyncio
-async def test_on_a_space_root_only_the_rooted_path_or_a_closed_part_repeats_it(
-    httpx_mock: HTTPXMock, files_mcp: FastMCP, prefix: str, sent: list, expected: list
-) -> None:
-    """The verification of design/25: with the leading '/' dropped, a bare `omcp-bielik` (files
-    whose names start so) matched the space's one-part path and listed every file."""
-    fed = Fed([f"/{SPACE}/a.txt", f"/{SPACE}/logs/b.txt"])
-    httpx_mock.add_callback(fed, is_reusable=True)
-    result = await _list(files_mcp, parent_id_or_path=f"/{SPACE}", prefix=prefix)
-    assert _paths(result) == [f"/{SPACE}/{name}" for name in expected]
-    assert [b.get("prefix") for b in fed.listings] == sent
-    assert ("read_as" in result.data) == (len(sent) == 2)
+    result = await _list(files_mcp, parent_id_or_path="/s/a/a", prefix="a/a/")
+    assert _paths(result) == ["/s/a/a/b.txt", "/s/a/a/x.txt"]
+    assert [b.get("prefix") for b in fed.listings] == ["a/a/", None]
 
 
 @pytest.mark.parametrize(
     "prefix, sent",
     [
-        ("a/a", ["a/a", "a"]),  # unrooted: the closed part repeats the last part; `a` is kept
-        ("/s/a/a", ["s/a/a", None]),  # rooted: the whole path, every file
+        # the narrowing (design/25): each of these was read the other way by the wider first form
+        (f"{D2}/", f"{D2[1:]}/"),  # a leading slash: an absolute path, never read another way
+        ("/d2/datasets/", "d2/datasets/"),
+        (D2, D2[1:]),  # unclosed
+        ("d2/datasets", "d2/datasets"),
+        ("datasets/", "datasets/"),  # one part only
+        ("d2/datasets/alpha", "d2/datasets/alpha"),  # something after the repeated parts
+        ("datasets/beta", "datasets/beta"),
+        ("d2/datasets/sub/", "d2/datasets/sub/"),
+        ("d2//datasets//alpha", "d2/datasets/alpha"),
+        (f"{D2}/alpha", f"{D2[1:]}/alpha"),
+        ("/d2/datasets/alpha", "d2/datasets/alpha"),  # M-12's first case (V3): literal again
     ],
 )
 @pytest.mark.asyncio
-async def test_a_path_that_repeats_itself_is_read_by_its_form(
-    httpx_mock: HTTPXMock, files_mcp: FastMCP, prefix: str, sent: list
+async def test_every_other_form_keeps_the_literal_reading(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP, prefix: str, sent: str
 ) -> None:
-    fed = Fed(["/s/a/a/b.txt", "/s/a/a/x.txt"])
+    fed = _d2()
     httpx_mock.add_callback(fed, is_reusable=True)
-    await _list(files_mcp, parent_id_or_path="/s/a/a", prefix=prefix)
-    assert [b.get("prefix") for b in fed.listings] == sent
+    result = await _list(files_mcp, parent_id_or_path=f"{D2}/", prefix=prefix)
+    assert _paths(result) == []
+    assert "read_as" not in result.data
+    assert [b.get("prefix") for b in fed.listings] == [sent]
+    assert _lookups(fed) == 1
 
 
+@pytest.mark.parametrize(
+    "parent, files, prefix",
+    [
+        # the narrow review's ordinary misreadings of the wider form, each literal now:
+        # a filter inside an existing subdirectory named like the tail
+        (
+            "/space/data",
+            ["/space/data/data/2024/old.csv", "/space/data/2025/new.csv"],
+            "data/2025/",
+        ),
+        # a rooted path to another place whose first part is the tail's
+        (
+            "/archive/2024/datasets",
+            ["/archive/2024/datasets/raw/a.csv", "/archive/2024/datasets/x.csv"],
+            "/datasets/raw/",
+        ),
+        # a name's start with a stray leading slash on a space root, closed or not
+        ("/data", ["/data/alpha.txt", "/data/beta.txt"], "/data"),
+        ("/data", ["/data/alpha.txt", "/data/beta.txt"], "/data/"),
+        ("/data", ["/data/alpha.txt", "/data/beta.txt"], "data/"),
+        ("/data", ["/data/alpha.txt", "/data/beta.txt"], "data"),
+        # and the contrived ones: a longer run over a shorter one, with a name after it
+        (
+            "/s/data/data",
+            ["/s/data/data/alpha.txt", "/s/data/data/data/alpha.txt"],
+            "data/data/alpha",
+        ),
+    ],
+)
 @pytest.mark.asyncio
-async def test_the_longest_repeat_is_taken(httpx_mock: HTTPXMock, files_mcp: FastMCP) -> None:
-    """`/s/a/a` listed with `a/a/b`: the prefix repeats the last two parts, not just one."""
-    fed = Fed(["/s/a/a/b.txt", "/s/a/a/a/b.txt"])
+async def test_the_review_s_misreadings_keep_the_literal_reading(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP, parent: str, files: list[str], prefix: str
+) -> None:
+    fed = Fed(files)
     httpx_mock.add_callback(fed, is_reusable=True)
-    result = await _list(files_mcp, parent_id_or_path="/s/a/a", prefix="a/a/b")
-    assert _paths(result) == ["/s/a/a/b.txt"]
-    assert [b.get("prefix") for b in fed.listings] == ["a/a/b", "b"]
+    result = await _list(files_mcp, parent_id_or_path=parent, prefix=prefix)
+    assert _paths(result) == []
+    assert "read_as" not in result.data
+    assert len(fed.listings) == 1
 
 
 # --- the literal reading wins, and what is not read the other way ----------------------------
@@ -422,14 +432,14 @@ async def test_both_readings_naming_nothing_answer_the_other_reading_s_empty_lis
     httpx_mock: HTTPXMock, files_mcp: FastMCP
 ) -> None:
     """The reading depends only on whether the literal prefix names a file, on every page; so
-    when it names none the answer is the other reading's, empty too (as batch 4's second
-    reading's error), and says how the prefix was read."""
-    fed = _d2()
+    when it names none the answer is the other reading's, empty too (an empty directory), and
+    says how the prefix was read."""
+    fed = Fed([], dirs=[D2])
     httpx_mock.add_callback(fed, is_reusable=True)
-    result = await _list(files_mcp, parent_id_or_path=f"{D2}/", prefix="d2/datasets/zeta")
+    result = await _list(files_mcp, parent_id_or_path=f"{D2}/", prefix="d2/datasets/")
     assert _paths(result) == []
     assert result.data["read_as"] == files_module.PREFIX_READ_AS
-    assert [b.get("prefix") for b in fed.listings] == ["d2/datasets/zeta", "zeta"]
+    assert [b.get("prefix") for b in fed.listings] == ["d2/datasets/", None]
 
 
 @pytest.mark.asyncio
@@ -696,17 +706,23 @@ async def test_a_page_after_a_page_that_filled_exactly_never_mixes_the_readings(
 
 
 @pytest.mark.asyncio
-async def test_start_after_takes_the_reading_the_first_page_takes(
+async def test_start_after_keeps_the_literal_reading(
     httpx_mock: HTTPXMock, files_mcp: FastMCP
 ) -> None:
+    """The narrow review: a `start_after` written the way the prefix was (`d2/datasets/b`) would
+    be compared with paths read the other way; so with `start_after` the prefix is literal, one
+    listing, no check."""
     fed = _d2()
     httpx_mock.add_callback(fed, is_reusable=True)
     result = await _list(
-        files_mcp, parent_id_or_path=f"{D2}/", prefix="d2/datasets/", start_after="alpha.txt"
+        files_mcp,
+        parent_id_or_path=f"{D2}/",
+        prefix="d2/datasets/",
+        start_after="d2/datasets/beta.txt",
     )
-    assert _paths(result) == [f"{D2}/beta.txt", f"{D2}/gamma.csv"]
-    assert result.data["read_as"] == files_module.PREFIX_READ_AS
-    assert _prefixes(fed) == [("d2/datasets/", None, None, 1), (None, None, "alpha.txt", 10)]
+    assert _paths(result) == []
+    assert "read_as" not in result.data
+    assert _prefixes(fed) == [("d2/datasets/", None, "d2/datasets/beta.txt", 10)]
 
 
 @pytest.mark.asyncio
@@ -723,10 +739,7 @@ async def test_start_after_past_the_literal_matches_stays_literal(
     )
     assert _paths(result) == []
     assert "read_as" not in result.data
-    assert _prefixes(fed) == [
-        ("d2/datasets/", None, None, 1),
-        ("d2/datasets/", None, "d2/datasets/b", 10),
-    ]
+    assert _prefixes(fed) == [("d2/datasets/", None, "d2/datasets/b", 10)]
 
 
 @pytest.mark.asyncio
@@ -775,13 +788,13 @@ async def test_a_prefix_holding_the_client_s_root_is_compared_with_the_resolved_
     httpx_mock: HTTPXMock, files_mcp: FastMCP
 ) -> None:
     """The root is part of the directory's path once resolved: a prefix that gives the whole
-    path, root included, repeats it."""
+    path, root included (without a leading slash, closed), repeats it."""
     fed = _d2()
     httpx_mock.add_callback(fed, is_reusable=True)
     async with Client(files_mcp, roots=[f"file:///{SPACE}"]) as client:
         result = await client.call_tool(
             "list_files_recursively",
-            {"parent_id_or_path": "logs-x/d2/datasets/", "prefix": f"{D2}/"},
+            {"parent_id_or_path": "logs-x/d2/datasets/", "prefix": f"{D2[1:]}/"},
         )
     assert sorted(f["path"].rsplit("/", 1)[-1] for f in result.data["files"]) == list(D2_FILES)
     assert result.data["read_as"] == files_module.PREFIX_READ_AS
