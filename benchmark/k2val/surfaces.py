@@ -33,13 +33,14 @@ from benchmark.k2val.stable_scenarios import ST7_TOOLS
 # other tool's surface). The sets that hash alike on both servers hold none of the six tools
 # whose descriptions were reworded since (design/10, "Transition"). The third accommodation
 # batch (design/22, "Batch 3") moved A5 (4d971a8c...), P3 (76eb4461...) and P4 (6842c89a...):
-# list_space_transfers' `file` (M-77) and add_file_qos_requirement's description (M-81).
+# list_space_transfers' `file` (M-77) and add_file_qos_requirement's description (M-81), and its
+# external review's rewording of both (A5 6e4d14f0..., P3 66ddc2f9..., P4 7914c127... before).
 _PPAM_HERE: dict[str, str] = {
     "PPAM_A1": "a696143f5beeb97f140e5d39d4192106b6e0eb567e56df945f58802b41bb28c0",
     "PPAM_A2": "590c30d14b86ff85e754751d52ba37b8f80486faddbbe2de3285fb7d724c5f51",
     "PPAM_A3": "13fcf30997ae4c61721abf700a11888a3c834f630b0f4efa813f1eef38cc1789",
     "PPAM_A4": "eefcb6643aa550246ce23c03c5ef06aeaedd3d036959698bde64fc3adda9b8be",
-    "PPAM_A5": "6e4d14f0a1ab9b1f36795defc15f7cf9a563e01305bd7ed8179f1ccbf5862584",
+    "PPAM_A5": "066dccb6a5770e567a968191b565432719e9bd1826cf34aaa449dba19259f36f",
     "PPAM_A6": "0dc702313a410b11b3fc7909631d77cc904fef4eb8c022fcb33b6f0b6951b557",
     "PPAM_D1": "36345e707200ec984b05c35892e6b18119a0b5a9e587be78833e3fe4c5f68e6e",
     "PPAM_D2": "e32e93fd756d20cf75d68568f13cc4a8831feb977d8f6923741b0793734fe21b",
@@ -48,8 +49,8 @@ _PPAM_HERE: dict[str, str] = {
     "PPAM_D6": "2a398696688bf2421759eeaa870bf17fda957a2b7d167d6af4669e737b903ac9",
     "PPAM_P1": "f1e3f424389b8f6dd0acc801f689e1e0337963899d49d7a6456d0d9aeec82be5",
     "PPAM_P2": "a918b8e3720bfccb85f3068e55828fe5b82188b027908ac878282d6c59699569",
-    "PPAM_P3": "66ddc2f98c030cee3cc20520373b5b6a79f27fd6e9fac34d7f73997712ec8939",
-    "PPAM_P4": "7914c127b67aa4f60345c04ee2d1394969adc9e34c4740a8e0cc4a28be3cde0b",
+    "PPAM_P3": "ba10a1fa8d04f1fe82f9ab12124e4b1aa62c8cefb565871c3469bd566a21a2bc",
+    "PPAM_P4": "b9b5e428a24ba19e78a7a1a457931ffb4112a8e45526f9c1f89ff1daeb856b21",
     "PPAM_P5": "5f04eff525ed6576debafdb018da97ce012fb351b163a347c1dff4f6911c8caa",
     "PPAM_P6": "c64ebe0c751bbe7e4c5042b3a83e6d38bc58ef6b8cabffee34bd1ff99c31820f",
 }
@@ -84,36 +85,40 @@ def _ppam_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, st
 # from 9192d3f5…, a64dde76… and 9f56fa4c… respectively. K2 and RE_TOOLS changed with
 # ensure_readiness's description (M-57, M-58, design/18). K1 changed again with batch 3
 # (design/22: list_space_transfers' `file`, add_file_qos_requirement's description), from
-# a8c35f7a….
+# a8c35f7a…, and after its external review (f59bc50d… before).
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     frozenset(K1_TOOLS): (
         "K1",
-        "f59bc50dde08a5d85d451bef471f6ca5de7e6ac4934bba64994b6fe59e4bf54e",
+        "7787c98187f9a0b55ce7c89e23dc6837afac0e50e150f2da5db6dfc8602aba89",
     ),
     # both descriptions together: schedule_file_replication's (master alone: 1d8c7220...) and
     # ensure_readiness's: 84e5c03c... at rd2-k8 (M-57, M-58), a93f0621... at rd3-k8 (M-66 and its
     # review, design/18; the first form of M-66's fix had 27492238...); since time_limit_s
     # (design/22) 976b9172... (386f05c5... before its external review dropped the null
-    # default); since batch 3 (design/22: M-77's `file`, M-81's description) as below
+    # default); since batch 3 (design/22: M-77's `file`, M-81's description; 5f73cfaf... before
+    # its external review reworded the filter's description and add_file_qos_requirement's
+    # `expression` text) as below
     frozenset(K2_TOOLS): (
         "K2",
-        "5f73cfaf5c1353f013bfddec7a72492bf72a99b35e7404499a958fc4bb91685d",
+        "6ae1f7edf49c5a0a44ae0b7e07385eef9182c94a71d6e864af449cf9d7c97aae",
     ),
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
         "c030429d0e04de218f50a1bda935d17e84026c8c24ea1a61fd6d91b0bac31922",
     ),
     # the stable tools' smoke scenario ST7 (design/16): no tool but the listing names a provider;
-    # 76995017... before batch 3 (design/22: list_space_transfers' `file`, M-77)
+    # 76995017... before batch 3 (design/22: list_space_transfers' `file`, M-77; db970ed5...
+    # before its external review reworded the filter's description)
     frozenset(ST7_TOOLS): (
         "ST7_TOOLS",
-        "db970ed592b87204225136c887528cb8c74a8cf61f6f4107600920233926f58e",
+        "06f0de68c78e72f2dd842002a42cdd63c0555b4bd01077117a6e7cad618b25b2",
     ),
     # the readiness tools' requiring scenarios (design/17, design/18): RC, RCn, RCp, RCi;
-    # 99f5acb5... before batch 3 (design/22: add_file_qos_requirement's description, M-81)
+    # 99f5acb5... before batch 3 (design/22: add_file_qos_requirement's description, M-81;
+    # f33abcf8... before its external review reworded the `expression` text)
     frozenset(RC_TOOLS): (
         "RC_TOOLS",
-        "f33abcf80f39c4a6ef80daebec2aa8c50c837f896fae626d9ca573d7b568f544",
+        "a4880fc1b62db6c2f5c9507fa17dc521b96b7f3b616023495cd91b6c5fb5ae76",
     ),
     # M-57, M-58, M-66 (design/18; at rd-k8 4337b0cc..., at rd2-k8 6a611ad2..., the first form
     # of M-66's fix f0b606cd..., at rd3-k8 6b0a76ea...); since time_limit_s (design/22) as below

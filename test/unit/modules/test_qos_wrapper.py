@@ -394,4 +394,8 @@ async def test_adding_a_requirement_names_no_other_tool(qos_mcp: FastMCP) -> Non
         tool = next(t for t in await client.list_tools() if t.name == "add_file_qos_requirement")
     text = tool.description or ""
     assert not any(name in text for name in ALL_KNOWN | FLAG_GATED)
+    # nor does any field's text (the review: `expression` still named list_space_providers)
+    for name, prop in tool.inputSchema["properties"].items():
+        field_text = prop.get("description", "")
+        assert not any(t in field_text for t in ALL_KNOWN | FLAG_GATED), name
     assert "poll the file's QoS summary or the space's transfers" in " ".join(text.split())
