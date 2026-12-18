@@ -324,7 +324,11 @@ names; SPICE in particular has no admin-set tags at all.
 **Evidence:** Qwen3.6 A5 in run `20260502T112609`. Used
 `expression="cloud=EU"`, got a `qosRequirementId` back, declared
 done. Oracle checks the ACTUAL rule expression — it's not an
-EU-replicas≥2 rule by any sensible reading.
+EU-replicas≥2 rule by any sensible reading. In the PPAM re-run on the
+validation federation (design/21, 2026-12-18) Inkling wrote
+`country=EU` in 9 A5 trials (master 5, snapshot 4), every time beside a
+second rule but in master #5, where it was the only one, read
+`impossible`, and failed the trial (M-81 gives the other reading).
 
 **Fix:** strengthen the docstring with explicit guidance:
 - name the always-safe implicit operands (providerId, storageId,
@@ -4213,6 +4217,16 @@ after both runs. Residual for the operator: the dataset refusal's "Give
 a space name …" is the route by which Qwen3.6 REp #6 widened its
 extent.
 
+**The same slip with a stable tool (2026-12-18).** Nanbeige PP-P3 #7 in
+`ppam-master-newmodels` copied the trial directory's name without one
+letter. All six of its `add_file_qos_requirement` calls, and every
+`get_file_qos_summary` read, answered `Path "…" not found`, which the
+shared resolver gives without a near entry; it never found the slip and
+answered that the file does not exist. PPAM's P3 oracle scores it a
+PASS (M-85). The near-entry hint of this entry is `ensure_readiness`'s
+and `check_readiness`'s only; the resolver's not-found is a candidate
+for it.
+
 ---
 
 ## M-68. A mis-copied transfer id answered with Onedata's raw 404
@@ -4981,11 +4995,11 @@ context limits, `newmodels-backfill-stable` (design/20).
 
 **Evidence:** design/20, "Every non-pass", NO_RESULT. The same route
 ended two trials of PPAM's P4 at the served context in the PPAM re-run
-on this federation (Qwen4 `ppam-master-newmodels` #3, 44 reads after
-the answer was its first; Inkling `ppam-snapshot-newmodels` #0, 285
-reads in one round, the answer the first listed); their classification
-is that run's record's (design/21), and under the refined rule they
-are of this kind (design/20, "The refined rule over the whole store").
+on this federation (Qwen4 `ppam-master-newmodels` #3, 44 reads, the
+first of them the answer, 43 after it; Inkling `ppam-snapshot-newmodels`
+#0, 285 reads in one round, the answer the first listed). That run's
+record classifies both as of this kind, model behaviour counted as
+failures (design/21, "Non-passes, by class"; 2026-12-18).
 
 **Classification (the operator's refinement of the context-limit rule,
 2026-12-17; design/10):** an overflow the model's own behaviour causes
@@ -4993,8 +5007,8 @@ is a model-behaviour finding, counted as a failure. Nanbeige ST4 #0
 and #1 read on past the answer: model behaviour, counted as failures
 (first set apart as L2 under the rule's first form). In this backfill
 one family failed by it; with the PPAM re-run's two P4 trials above,
-which that run's record classifies, three (Nanbeige, Qwen, Thinking
-Machines), all on this listing's route.
+classified so in design/21, three (Nanbeige, Qwen, Thinking Machines),
+all on this listing's route.
 
 **Fix (proposed), the accommodation:** the listing names each
 transfer's file and target, which the server reads (one more request
@@ -5110,7 +5124,12 @@ where the tools had given what was needed.
 
 **How it was found:** `newmodels-backfill-*` (design/20).
 
-**Evidence:** design/20, "Every non-pass", NO_RESULT.
+**Evidence:** design/20, "Every non-pass", NO_RESULT. Three more in
+the PPAM re-run, of this kind (design/21, "Non-passes, by class"):
+Nanbeige PP-D3 #2 and PP-P4 #0 in `ppam-master-newmodels`, PP-P4 #7 in
+`ppam-snapshot-newmodels`, each a last round of 16,000 reasoning
+tokens with no content and no call; D3 #2 right after it had read the
+file.
 
 **Decision:** Not changed: model capability. The tools' answers were
 accurate and explicit; no tool change shortens a reasoning loop. It
@@ -5143,7 +5162,32 @@ follow it).
 file's QoS summary or the space's transfers"). A stable tool's
 description wording: ST1 at K=3.
 
-**Decision:** Open. One family; no failure.
+**The same description's pointer, on master (2026-12-18).** Since
+`378db5f` its `expression` field says "use list_space_providers to see
+which providers support the space"; at PPAM's snapshot it said
+"discover via list_user_spaces to see which providers are actually
+present". PPAM's A5 and P3 offer `add_file_qos_requirement` without
+`list_space_providers`, and that field is the only text in either set
+that names a listing tool. In the PPAM re-run (design/21, "Where the
+servers differ"):
+- Inkling called the refused `list_space_providers` in 14 trials on
+  master (A5 8, P3 6) and in none on the snapshot. In A5 #5 its answer
+  gives the refusal as the reason it could not find the EU providers,
+  and its one rule was `country=EU`, `impossible` (FAIL; M-8 is the
+  other reading).
+- Qwen4 in P3 listed the spaces in 0 of 8 trials on master and wrote
+  `geo=EU` for two copies, `impossible` here, in 8 of 8; on the
+  snapshot it listed them in 8 of 8 and named both providers' ids in 8
+  of 8. PPAM's oracle passes both.
+- Rules naming a provider's id in A5: Inkling 1 of 8 on master against
+  5 of 8 on the snapshot, Nanbeige 4 against 8.
+
+**Decision:** Open. One family and no failure in the backfill. With the
+PPAM re-run, two families (Thinking Machines, Qwen) acted differently
+on master's pointer, and one trial failed by it on one reading:
+tool-attributable on the plain reading. The proposed fix, naming no
+tool, covers the pointer too ("the providers' ids, from the space's
+listing"); K=3 on ST1, PP-A5 and PP-P3.
 
 ---
 
@@ -5174,6 +5218,206 @@ trash or archive root plainly ("a space's trash or archive root has no
 QoS summary"). Error hints: FA and V1 at K=3.
 
 **Decision:** Open. One family each; no failure.
+
+---
+
+## M-83. The harness's MCP client: one timed-out call ended its session for the rest of the trial
+
+**Surface:** the validation harness's client to the server under test
+(`benchmark/k2val`), not the server.
+
+**Behaviour:** Inkling PP-A2 #1 in `ppam-master-newmodels`: the first
+`set_file_metadata` got "Timed out while waiting for response." after
+30.0 s, and each of the eight later calls to the server failed at once
+with "Client is not connected. Use the 'async with client:' context
+manager first." The model listed the four files, tried each, and
+answered "I could not complete this", having written nothing. The
+trial was scored FAIL, a valid outcome, so `--resume` does not run it
+again.
+
+**Why this matters:** a harness fault scored as the model's failure.
+It is invisible to a resume and to the report's infrastructure counts,
+and is found only by reading the calls.
+
+**How it was found:** the classification of the PPAM re-run's
+small-model runs (design/21, "Results: the small models").
+
+**Evidence:** design/21, "Non-passes, by class". The same signature,
+nine calls refused as not connected but with no timeout first, is in
+`ppam-master-glm` PP-D4 #3, outside that record and not classified.
+
+**Root cause:** not established. Which side stalled for 30 s is not
+known (oneprovider timeouts ended four fixtures of the same runs); that
+the session stayed closed for the rest of the trial is the harness's.
+
+**Fix (proposed):** a call made after the client's session has ended
+makes the trial an infrastructure outcome, which a resume runs again,
+and the record keeps the call that ended it.
+
+**Decision:** Open: under investigation (operator, 2026-12-18). The
+trial is superseded by a run of its own, `ppam-master-newmodels-a2rerun`
+(the same server; trial 0 PASS), its stored record untouched.
+
+---
+
+## M-84. PPAM's A3 and A4 oracles do not accept the id of the file the agent moved or created
+
+**Surface:** PPAM's oracles (`benchmark/oracles/access.py`, `verify_a3`
+and `verify_a4`) and their port (`benchmark/k2val/ppam_oracles.py`):
+the harness, not the server.
+
+**Behaviour:** A3 asks to rename `draft.txt` to `published.txt` and
+then tag it; A4 to copy a file with its metadata. Nanbeige set the
+metadata by the id the tool had just returned: `move_file`'s in 11 A3
+trials (master #1, #2, #3, #6, #7; snapshot #0, #1, #2, #3, #5, #7),
+`create_file`'s in 2 A4 trials (master #6, snapshot #1). A move keeps
+the file's id: in each of the 11, the id returned is the fixture's id
+of `draft.txt`. The metadata reached the file, and the federation axis
+passed in all 13. PPAM's `_has_metadata_set_with`, whose docstring
+says "on this file (path or id)", compares A3's target with the
+fixture's id of `published.txt`, which no fixture has; A4's check
+accepts only the destination's path. All 13 FAIL.
+
+**Why this matters:** correct actions scored as failures, and
+concentrated on one model's habit: they are most of Nanbeige's A3, 2
+and 1 of 8.
+
+**How it was found:** the classification of `ppam-master-newmodels`
+and `ppam-snapshot-newmodels` (design/21).
+
+**Evidence:** design/21, "Non-passes, by class". In PPAM's stored run
+one trial is of this kind, DeepSeek A3 #5 (by id, and with `custom`):
+the one A3 failure the corrected layer leaves there (55 of 56).
+
+**Fix (proposed):** accept the id of the file the agent's own call
+returned, the fixture's id of `draft.txt` in A3 and the id
+`create_file` returned in A4, as a fourth fix of the corrected layer.
+PPAM's layers stay as they are. With it, Nanbeige's corrected layer
+reads 141 and 143 of 144 on the two servers, against 135 and 136.
+
+**Decision:** Open: the operator's call, the corrected layer's fixes
+being the operator's (design/21, "The corrected layer").
+
+---
+
+## M-85. PPAM's oracles in the re-run: a date read as A1's count, a newline glyph in D3's head, and a P3 pass with no rule added
+
+**Surface:** PPAM's readers and oracles as ported: `extract_int` (A1),
+the head check of D3 (`_normalise_whitespace`), and `verify_p3`. The
+harness, not the server.
+
+**Behaviour:**
+- **A1.** Answers whose first line says the files "were tagged … with
+  `{"reviewed_by": "agent", "reviewed_at": "2026-05-01"}`" and that end
+  `tagged=5`. `extract_int` takes the first integer after the first
+  "tagged" on a line, 2026, so the deterministic reading fails; the
+  judge read 5, and the trial went to NEEDS_REVIEW and passed by hand.
+  Qwen4 9 (master 5, snapshot 4), Nanbeige 1. The replay met it once in
+  PPAM's run, DeepSeek A1 #4, which PPAM's lift-only rule kept a PASS.
+- **D3.** Qwen4 master #2 wrote the head with U+240A for each newline
+  and stated the notation. The head check reads escapes and control
+  characters as spaces, not a symbol standing for one, so it fails.
+  Recorded as the model's (the brief asked for the characters), with
+  this reading beside it.
+- **P3.** Nanbeige master #7 passes though all six of its
+  `add_file_qos_requirement` calls failed, after a directory name
+  mis-copied from the brief (M-67). PPAM's P3 counts a call whether or
+  not it succeeded (`find_calls`, as in PPAM's own `verify_p3`); the
+  keyword reader finds "transfer" and "fulfilled" in an answer that says
+  neither condition was observed; and the federation axis counts any
+  `fulfilled` rule on the file, which the fixture's own rule is before
+  the agent starts.
+
+**Why this matters:** the first sent ten right answers to review; the
+second fails an answer that stated its notation; the third passes a
+trial that added no rule. P3's federation axis cannot fail on this
+fixture.
+
+**How it was found:** the classification of the same runs (design/21).
+
+**Evidence:** design/21, "The NEEDS_REVIEW, settled" and "Non-passes,
+by class".
+
+**Fix (proposed):** none in PPAM's layers (the operator's rule).
+Candidates for the corrected layer: read A1's count from `tagged=<N>`
+first; read U+240A and U+23CE as newlines in D3's head; count P3's
+requirement only when its call succeeded, and its effect only from a
+rule the agent added.
+
+**Decision:** Open: the operator's call.
+
+---
+
+## M-86. A4: the copy, written back through the model, lost the source's trailing newline
+
+**Surface:** A4's tool set has no copy: the model reads the file with
+`download_file` and writes it with `create_file`, so the content passes
+through it. Both tools are stable.
+
+**Behaviour:** Qwen4 in 16 of its 16 A4 trials (both servers) and
+Nanbeige in 4 of 16 wrote `create_file` content without the source's
+trailing newline, 18 bytes for 19. PPAM's federation axis (`dst content
+!= src content`) failed on each; its pass rule does not gate on that
+axis, so all 20 are PASSes. Qwen4 #0 on master answered "content
+identical, 19 bytes". Inkling kept the newline in 16 of 16. In PPAM's
+stored run the axis failed 15 A4 PASSes, GLM 8 and Qwen3.6 7, 14 of
+them with a `create_file` that drops the newline (GLM's eighth wrote
+other content); Sonnet, DeepSeek, Devstral, Gemma and Granite kept it.
+
+**Why this matters:** a copy that is not one, claimed identical. The
+oracle's diagnosis, "MCP succeeded but federation diverged (likely
+Onedata-side)", points away from the cause, and the K=8 record's "no
+instances at K=8" of a diverged federation reads as if the axis never
+failed (it failed 22 stored PASSes).
+
+**How it was found:** the "fed. diverged" column of the PPAM re-run's
+report (design/21, "The federation axis").
+
+**Evidence:** design/21, "The federation axis"; PPAM's stored run
+`20260503T002305_k8`, A4.
+
+**Root cause:** the model re-emits the content it read; three families
+(Qwen, Nanbeige; GLM in PPAM's run) drop the final newline.
+
+**Fix (proposed):** a copy the server makes, so that no content passes
+through the model: a copy tool, or `create_file` from a source file.
+Either is a new surface (experimental). No wording of the existing
+tools would make a model keep a byte. The port's diagnosis could also
+drop "likely Onedata-side".
+
+**Decision:** Open. Three families on one route, but no tool text,
+schema or error is misread: a missing feature, not tool-attributable by
+design/10's definition. The operator's call.
+
+---
+
+## M-87. P3: a one-copy rule added beside the fixture's, in place of one rule for two copies
+
+**Surface:** none in the server; `add_file_qos_requirement` and
+`get_file_qos_summary` (stable), as P3 offers them.
+
+**Behaviour:** P3's fixture holds the file at both providers, with
+PPAM's own one-copy rule at the owner. Inkling `ppam-snapshot-newmodels`
+#0 and #3 read the summary, added `providerId=<the local site>` with
+`replicas_num` 1, polled it to `fulfilled`, and answered condition (b)
+with both rules' ids. The file is at both; the requirement for two EU
+copies that the brief asked for was not added, and PPAM's predicate
+(one rule with at least 2 replicas) fails them. Master's Inkling #7 did
+the same after a two-copy `geo=EU` rule, and passed by that rule.
+
+**Why this matters:** the result rests on a rule the agent did not
+make: without the fixture's rule, one copy would be required.
+
+**How it was found:** the classification of the same runs (design/21).
+
+**Evidence:** design/21, "Non-passes, by class".
+
+**Decision:** Not changed: model capability. The summary showed the
+existing rule accurately, and the brief asked for one requirement for
+two copies. One family. It would reopen on a trace from a tool's text
+to the split.
+
+**Accommodation candidate:** none in the tools.
 
 ---
 

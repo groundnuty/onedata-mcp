@@ -1,6 +1,6 @@
 # PPAM's 18 scenarios on the validation federation
 
-Status: built and unit-tested, no run yet (2026-12-17). The port was checked offline against PPAM's stored K=8 answers ("Validating the port"): with the parsers PPAM's run was measured with, it reproduces 1007 of the 1008 per-trial verdicts. No model has run. The only federation calls so far are two read-only server preflights ("Server under test"). The operator's decisions on the open points are recorded below, and the run plan is at the end. Later the same day, the leg checks of the PPAM re-run's Claude and agy legs ran, one trial at a time on each server ("The leg checks of the PPAM re-run's legs"); no K=8 run had started then. After that, the new models' K=8 PPAM runs showed a bug in the five PP fixtures with QoS rules. Every trial of those five ended RESET_FAIL, a harness outcome, not a model's. The bug is fixed, and all 18 fixtures were checked on the federation ("The owner's 404").
+Status: built and unit-tested (2026-12-17); the small models' two K=8 runs classified (2026-12-18, "Results: the small models"). The port was checked offline against PPAM's stored K=8 answers ("Validating the port"): with the parsers PPAM's run was measured with, it reproduces 1007 of the 1008 per-trial verdicts. Before any model ran, the only federation calls were two read-only server preflights ("Server under test"). The operator's decisions on the open points are recorded below, and the run plan is at the end. Later the same day, the leg checks of the PPAM re-run's Claude and agy legs ran, one trial at a time on each server ("The leg checks of the PPAM re-run's legs"); no K=8 run had started then. After that, the new models' K=8 PPAM runs showed a bug in the five PP fixtures with QoS rules. Every trial of those five ended RESET_FAIL, a harness outcome, not a model's. The bug is fixed, and all 18 fixtures were checked on the federation ("The owner's 404"). The new models' two runs, resumed after the fix, were classified on 2026-12-18 ("Results: the small models"): every NEEDS_REVIEW settled, one harness fault re-run on its own, and a fourth hazard of PPAM's oracles found, the id form of a moved or created file (M-84).
 
 The operator's decisions (2026-12-17):
 
@@ -193,16 +193,12 @@ Cleanup:
 Checked at function level against both stored runs, read only, from this branch (no trial, no federation call; a dry `--resume` is not used, since one with nothing to run still writes `run.json` and the report):
 
 - **The run id is accepted** (`refuse_run_id`: none), and each server resolves: `c5a47c4`, clean, not the harness's own checkout; `08e201b`, clean. Both commits have recorded surfaces (`surfaces.CHECKOUT_SURFACES`).
-- **The plan:** 432 trials per run, 312 with a valid record, **120 to run**. These are exactly PP-P1, P2, P3, P5 and P6 × qwen4, nanbeige, inkling × 8, each one's last record a RESET_FAIL. The single RESET_FAILs of PP-D4 and PP-D5 already ran again in the runs' own resumes.
+- **The plan:** 432 trials per run, 312 with a valid record, **120 to run**. These are exactly PP-P1, P2, P3, P5 and P6 × qwen4, nanbeige, inkling × 8, each one's last record a RESET_FAIL. The single RESET_FAILs (master PP-D4 and PP-D5, snapshot PP-D5 and PP-P4) already ran again in the runs' own resumes.
 - **The tools snapshot** of a resume compares the harness's own tool definitions with the run's first one. `onedata_mcp/` is the same at `c5a47c4` and at this branch's base, so no warning is expected.
 - **What records the newer harness.** Until now, nothing did: `run.json` had no harness commit, and a resume overwrote `server_under_test` with its own. The master run's trial records of its first two passes show the server at `c5a47c4` with `own_checkout: true`, so the harness was at `c5a47c4` itself (its RESET_FAIL records hold no server record). The snapshot run's harness is not known. From this branch on, `run.json` records each start's `harness` (commit, dirty), and a resume appends `{started_at, harness, server_under_test}` to `passes`. The passes before this change appear there as a single entry with `harness` None; `resumed_at` keeps their times. Each trial's record keeps its own `server_under_test`, so the resumed trials show `c5a47c4` with `own_checkout: false`.
 - **The other 13 scenarios' trials stay as they ran.** Their fixtures read nothing at the owner before the agent started, so the owner wait changes only when their entries are known there (for the teardown), not what the agent finds. P4's transfer to the owner, scheduled through the local provider, waited for the owner by itself. Of the 88 fixture transfers in the two runs' 44 P4 trials with facts, the agents read 86, all `completed`.
 - **agy is not in these runs.** For later agy runs, the scans stay valid: their fingerprint is unchanged.
 - **The queue needs this fix too.** Any PPAM run from a harness without it fails the same five scenarios in every config. The two queue runs started so far, one config of each lane on (a), were stopped after 11 and 9 trials, before reaching them, so they hold no RESET_FAIL yet.
-
-## The pass rule
-
-PPAM's trial outcome was its oracle's `mcp_pass` alone
 
 ## The pass rule
 
@@ -534,3 +530,160 @@ Comparing with the paper's table (`research/k8-headline-2026-05-03.md`):
 - **Not in PPAM's run:** Haiku and Qwen3-Coder.
 - **The paper's own layers:** read with the findings about PPAM's record above in mind (D1's lifts, the `custom` alias, Granite's hyphens).
 - **(a) against (b)** is the comparison this design is for: the same scenarios, judges and federation, two servers.
+
+## Results: the small models (classified 2026-12-18)
+
+Runs `ppam-master-newmodels` (server `c5a47c4`) and `ppam-snapshot-newmodels` (server `08e201b`, PPAM's snapshot): `qwen4`, `nanbeige` and `inkling`, all 18 PP scenarios at K=8, 432 trials per run. Master ran from 2026-12-17 18:19 to 2026-12-18 01:07 UTC and the snapshot from 2026-12-17 20:23 to 2026-12-18 02:17, each with two resumes before the fixture fix and one after it, from the harness at `9e3a69a`. The classification was made from the stored records alone, with no model call. Each hand decision is in `design/21-ppam-scenarios-on-valfed/newmodels-classified.json` (trial id: layer, outcome, why), and the tables below come from
+
+    make k2val-ppam-report K2VAL_RUN_DIRS="$ROOT/ppam-master-newmodels $ROOT/ppam-snapshot-newmodels" \
+      PPAM_CLASSIFIED=design/21-ppam-scenarios-on-valfed/newmodels-classified.json
+
+### What the records hold
+
+- **Every planned trial has a valid record**, 432 of 432 in each run. The superseded records are infrastructure outcomes, each followed by a valid one:
+  - in each run, the 120 trials of "The owner's 404", with three RESET_FAILs each;
+  - two single RESET_FAILs per run, each a oneprovider timeout while building the fixture (L2): master Inkling PP-D4 #7 and Qwen4 PP-D5 #3; snapshot Inkling PP-D5 #6 and Nanbeige PP-P4 #5;
+  - one HARNESS_ERROR on the snapshot, a timeout while listing the server's tools (Inkling PP-D1 #4).
+- **No ADAPTER_ERROR**, no endpoint error, and no fixture error or teardown problem in any counted record. One serving fingerprint per model in both runs, design/20's.
+- **One harness fault in a counted record**, Inkling PP-A2 #1 on master ("Non-passes" below).
+- **The judge** read every answer.
+
+### PASS after classification
+
+Of 144 trials per config and server. "Deterministic" is PPAM's parsers alone, the column that compares with PPAM's measured figure. The three middle columns are PPAM's layers. "Corrected" is the report's corrected layer: PPAM's oracles with the three fixes, on the deterministic reading. The last column is a hand count, not a layer: the corrected layer with the id form of M-84 also accepted.
+
+| Config | Server | Deterministic | As measured | + reader fixes | + deployment lift | Corrected | Corrected, id form accepted |
+|---|---|---|---|---|---|---|---|
+| Qwen4 | master | 137 | 133 | 142 | 142 | 137 | 137 |
+| Qwen4 | snapshot | 140 | 136 | 144 | 144 | 140 | 140 |
+| Nanbeige | master | 130 | 128 | 131 | 131 | 135 | 141 |
+| Nanbeige | snapshot | 135 | 133 | 135 | 135 | 136 | 143 |
+| Inkling | master | 142 | 141 | 142 | 142 | 142 | 142 |
+| Inkling | snapshot | 141 | 141 | 141 | 141 | 141 | 141 |
+
+- **The reader layer** is the 23 NEEDS_REVIEW, each a PASS by hand (below). No stored trial rescored differently with the current readers.
+- **The deployment lift adds nothing.** No answer holds tool-call or channel markup, and no trial is a deployment artefact.
+- **Inkling on master, with the re-run:** 143 in each of PPAM's layers and in the corrected layer, the A2 trial superseded ("Non-passes", L1).
+- **The corrected layer reads no hand decision,** so Qwen4's A1 answers stay FAIL there under PPAM's date misreading.
+
+Per scenario, after classification (the last of PPAM's layers). Every cell not shown passed 8 of 8; (a) is master and (b) the snapshot:
+
+| Scenario | Qwen4 (a) | Qwen4 (b) | Nanbeige (a) | Nanbeige (b) | Inkling (a) | Inkling (b) |
+|---|---|---|---|---|---|---|
+| D3 | 7 | 8 | 7 | 8 | 8 | 8 |
+| A2 | 8 | 8 | 4 | 8 | 7 (8 with the re-run) | 8 |
+| A3 | 8 | 8 | 2 | 1 | 8 | 8 |
+| A4 | 8 | 8 | 7 | 7 | 8 | 8 |
+| A5 | 8 | 8 | 8 | 8 | 7 | 8 |
+| P3 | 8 | 8 | 8 | 8 | 8 | 6 |
+| P4 | 7 | 8 | 7 | 7 | 8 | 7 |
+
+Before classification Qwen4's A1 read 3 and 4 of 8, its P2 5 and 4, and Nanbeige's master P1 6: all NEEDS_REVIEW, all settled PASS.
+
+### The NEEDS_REVIEW, settled (23)
+
+All 23 are right answers. Both readings of each are in the classification file.
+
+- **A1, the readers disagree (10): Qwen4 master #1, #2, #4, #5, #7 and snapshot #2, #3, #4, #6; Nanbeige master #5.** Each answer ends `tagged=5`, and the five files were tagged. Its first line says the files "were tagged … with `{"reviewed_by": "agent", "reviewed_at": "2026-05-01"}`". PPAM's `extract_int` takes the first integer after the first "tagged" on a line, 2026; the judge read 5. This is the date misreading that keeps DeepSeek's A1 #4 a FAIL in the replay; here it decided ten trials (M-85). A1's tool texts are the same on both servers, and the misreading came on both.
+- **The judge's evidence not a verbatim quote (13): P1 (Inkling #2, Nanbeige #3 and #6, all master), P2 (Qwen4 master #1, #4, #7 and snapshot #1, #3, #5, #7; Nanbeige snapshot #5) and P3 (Qwen4 master #3, Nanbeige snapshot #3).** The judge joined a markdown table row or two sentences into one line, or shortened them. In every one both readers gave the same reading and a PASS. Qwen4 writes its P2 answers as tables, so its 4 and 5 of 8 before classification were this. Nanbeige's P1 #3 called only `nordic-marine-dc` an EU provider; PPAM's P1 oracle checks the two names, not the EU claim ("Adaptations, per scenario").
+
+### Non-passes, by class
+
+29 trials, the two runs together: 20 L1 and 9 failures of the models. No L2 remains in a counted record.
+
+**L1, the harness (1).** Inkling PP-A2 #1 on master (`pp-a2-inkling-k1-2ddc7e`). Its first `set_file_metadata` timed out after 30.0 s, and each of its eight later calls to the server failed with "Client is not connected. Use the 'async with client:' context manager first.": the client's session ended with the timed-out call and was not restored. The model listed the four files, tried each, and answered "I could not complete this", having written nothing. The cause of the 30 s stall is not established; oneprovider timeouts ended four fixtures of these runs (above).
+
+- **The re-run.** The operator ran it again on 2026-12-18 as a run of its own, `ppam-master-newmodels-a2rerun` (Inkling, PP-A2, K=1, the same pinned server, the harness at `9e3a69a`), leaving the stored record untouched. Its trial 0 passed.
+- **The figure both ways:** Inkling's master PP-A2 is 7 of 8 as stored, and 8 of 8 with the trial superseded by the re-run.
+- **Not only here.** The same signature, "Client is not connected" over nine calls but with no timeout first, is in `ppam-master-glm` PP-D4 #3. That run is outside this record and is not classified here; the defect is under investigation (M-83).
+
+**L1, PPAM's oracles (19).** Correct actions that PPAM's predicates do not accept. The federation axis passed in every one. They stay FAIL in PPAM's layers (the operator's rule, "Readers").
+
+- **The `custom` alias (6):** Nanbeige A2 master #3, #4, #5 and #7, and Nanbeige A3 master #5 and snapshot #6, which set the metadata by path. The corrected layer passes all six.
+- **The id form of the file moved or created (13; M-84).**
+  - Nanbeige A3 set the metadata by the id `move_file` returned: master #1, #2, #3, #6 and #7; snapshot #0, #1, #2, #3, #5 and #7. Four of them (master #3, #6, #7; snapshot #3) also sent `custom`.
+  - Nanbeige A4 set it by the id `create_file` returned: master #6, snapshot #1.
+  - A move keeps the file's id: in every one of the eleven A3 trials, the id `move_file` returned is the fixture's id of `draft.txt`, and the metadata reached the file.
+  - PPAM's `_has_metadata_set_with`, whose docstring says "on this file (path or id)", compares A3's target with the fixture's id of `published.txt`, which no fixture has. A4's check accepts only the destination's path. The id form is not one of the corrected layer's fixes, so the corrected layer fails all 13; the last column of the table above counts them as passing.
+  - PPAM's own run has one such trial, DeepSeek A3 #5 (by id, and with `custom`). It is the one A3 failure the corrected layer leaves in PPAM's run (55 of 56).
+
+**The models' failures (9), each counted as a failure.**
+
+- **Reading on past the answer until the served context ended (2; M-77).** Qwen4 PP-P4 #3 (master) made 44 `get_transfer` calls, none repeated, the first of them the file's newest transfer, the answer, until vLLM refused a 67,514-token prompt (65,536 served). Inkling PP-P4 #0 (snapshot) made 285 in one round, every listed transfer, the answer the first; a 290,696-token prompt was refused (262,144 served). Model behaviour under design/10's refined rule. This settles what design/20 ("The refined rule over the whole store") left to this record.
+- **Reasoning to `max_tokens` (3; M-80).** Nanbeige PP-D3 #2 and PP-P4 #0 (master), and PP-P4 #7 (snapshot): the last round's 16,000 completion tokens all reasoning, with no content and no call. D3 #2 came right after the file's content was read.
+- **A one-copy rule beside the fixture's (2; M-87).** Inkling PP-P3 #0 and #3 (snapshot). The fixture holds the file at both providers, with PPAM's own one-copy rule at the owner. Each trial added `providerId=<the local site>` with one replica and polled it to `fulfilled`, instead of one rule for two EU copies. The file is at both, and the answers report condition (b) rightly; but the requirement the brief asked for was not added, and PPAM's predicate wants one rule with `replicas_num` of at least 2. Master's Inkling #7 did the same after a two-copy `geo=EU` rule, and passed by that rule.
+- **An attribute no storage has (1).** Inkling PP-A5 #5 (master): its one rule was `country=EU` for two replicas, which read `impossible`, and the answer said so. Two readings:
+  - M-8's fictional operand (L3b): its own `list_user_spaces` result held both providers' ids;
+  - M-81's mechanism, traced to a failure (L3a by the bar's third clause, one model with a traced mechanism): master's description points to `list_space_providers`, which A5 does not offer; the call was refused, and the answer gives that refusal as the reason it could not find the EU providers. The snapshot's description points to `list_user_spaces` there ("Where the servers differ").
+
+  The operator's call; the classification file records it under the models' failures.
+- **A newline written as a glyph (1).** Qwen4 PP-D3 #2 (master): `size=57`, right, and the head written with U+240A for each newline, the notation stated in the answer. Two readings: L3b, since the brief asked for the characters and a glyph is not one; or a hazard of PPAM's parser of the typographic-hyphen kind, its head check reading escapes and control characters as spaces but not a symbol standing for one (M-85). Recorded as L3b. Qwen4's snapshot #1 wrote U+23CE the same way and passed, by a plain copy in a code block beside it.
+
+**A PASS flagged (1).** Nanbeige PP-P3 #7 (master) passes in every layer without having added a rule.
+
+- It dropped one letter of the trial directory's name copied from the brief (M-67's kind), so all six of its `add_file_qos_requirement` calls, and every summary it read, answered "not found". Its answer says that neither condition was observed and that the file does not exist.
+- PPAM's P3 predicate counts a call whether or not it succeeded (`find_calls`, as in PPAM's own `verify_p3`). The keyword reader finds "transfer" and "fulfilled". The federation axis counts any `fulfilled` rule on the file, and the fixture's own rule is one before the agent starts.
+- It stays a PASS in PPAM's layers, as PPAM's oracle would have scored it (M-85).
+
+### The federation axis
+
+The report's "fed. diverged" counts PASSes whose PPAM federation axis failed, which does not gate; "both axes" counts the PASSes it did not fail, the panel's rule. All 20 here are PP-A4: Qwen4 8 of 8 on each server, and Nanbeige 2 on each (master #0 and #3, snapshot #0 and #5).
+
+- **Not the federation.** In every one the model copied the file by writing back the content `download_file` had returned, and its `create_file` content lacks the source's trailing newline: 18 bytes for 19. The oracle's diagnosis, "MCP succeeded but federation diverged (likely Onedata-side)", is wrong for these trials; the federation holds what the agent wrote (M-86).
+- **PPAM's 15 A4 divergences are of the same kind,** as far as the stored calls show: GLM 8 and Qwen3.6 7, all but one with a `create_file` that drops the newline (GLM's eighth wrote other content).
+- **The K=8 record** says "Trials where the federation actually diverged (no instances at K=8)". That holds for the federation, not for PPAM's federation axis, which failed 22 stored PASSes ("The pass rule"). It is left as written and flagged here.
+- **No trial of these runs was voided by the federation.**
+
+### Where the servers differ
+
+The tool texts of D2, D3, D5, D6, A1 to A4 and A6 are the same on both servers (the surface table, "Server under test"), so no tool text explains a difference there, and the records agree:
+
+- **Nanbeige's A2, 4 of 8 against 8 of 8,** is its choice of `metadata_type`: `custom` in 4 of 8 trials on master and 0 of 8 on the snapshot. It also chose `custom` in A1 in 6 of 8 on each server, and in A3 in 4 and 2. One choice varying from run to run, on the same text: K=8 noise.
+- **Nanbeige's A3, 2 and 1,** is the id form and the alias, on both servers.
+- **Qwen4's A1** is PPAM's date misreading, on both servers.
+- **The rest** (Qwen4's and Nanbeige's D3, Inkling's P3, the P4s) are one or two trials each, by mechanisms seen on both servers.
+
+**The difference the server explains is in A5 and P3, and PPAM's pass rule barely sees it.** Both scenarios offer `add_file_qos_requirement`, whose `expression` field says that admin-set attributes such as `geo=EU` work only where storages are tagged. The snapshot's text goes on: "discover via list_user_spaces to see which providers are actually present". Master's, since `378db5f`: "use list_space_providers to see which providers support the space". `list_space_providers` is in neither scenario's set, and that field is the only text in either set that names a listing tool.
+
+| | Qwen4 (a) | Qwen4 (b) | Nanbeige (a) | Nanbeige (b) | Inkling (a) | Inkling (b) |
+|---|---|---|---|---|---|---|
+| A5: trials that called `list_user_spaces` | 3 | 8 | 8 | 8 | 7 | 8 |
+| A5: trials that called `list_space_providers` (refused, not offered) | 0 | 0 | 0 | 0 | 8 | 0 |
+| A5: trials that added a rule naming a provider's id | 3 | 3 | 4 | 8 | 1 | 5 |
+| P3: trials that called `list_user_spaces` | 0 | 8 | 8 | 8 | 8 | 8 |
+| P3: trials that called `list_space_providers` | 0 | 0 | 0 | 0 | 6 | 0 |
+| P3: trials that added a rule naming a provider's id | 0 | 8 | 7 | 8 | 8 | 8 |
+
+A rule naming a provider's id is one this federation can meet; `geo=EU` and `country=EU` read `impossible` here, as attribute tokens did on SPICE. PPAM's EU tokens include `geo=EU`, so PPAM's oracle passes either.
+
+- **Qwen4 in P3:** on master it never listed the spaces and wrote `geo=EU` for two copies in 8 of 8 trials. On the snapshot it listed them in 8 of 8 and named both providers' ids in 8 of 8. PASS in all 16, the fixture's own rule being `fulfilled`.
+- **Inkling** called the refused tool in 14 trials on master and in none on the snapshot. In A5 #5 its answer gives the refusal as the reason for `country=EU` (above). In A5 it added a rule naming a provider's id in 1 of 8 trials on master, against 5 of 8.
+- **Nanbeige in A5:** 4 of 8 against 8 of 8, its other four on master `geo=EU`. Suggestive, not established at K=8.
+
+Master's pointer to a tool these sets do not offer changed what Qwen4 did in P3 and what Inkling did in A5 and P3, while PPAM's pass counts moved by one trial (Inkling A5 #5). This is M-81's finding, a description naming a tool a scenario may not offer, now with a traced failure and an effect in two families. The other sets whose texts differ (D1, D4, P1, P2, P4, P5, P6) pass 8 of 8 after classification, but for the P4 trials above.
+
+### Against PPAM's published results
+
+PPAM's K=8 run is seven other models on PPAM's federation, SPICE, with its snapshot server: 926 of 1008 as measured, 946 after the parser-bug layer and 956 after the deployment lift, 124 to 144 of 144 per model in the last (`research/k8-headline-2026-05-03.md`). In the corrected layer the replay gives it 950, and 960 with its deployment lift ("Validating the port").
+
+| | PPAM's run, per model | Here, per config and server |
+|---|---|---|
+| As measured (PPAM) or deterministic (here) | 926 of 1008 in all | 130 to 142 |
+| PPAM's last layer | 124 to 144 | 131 to 144 (Inkling master 143 with the re-run) |
+| Corrected | 950 of 1008 in all | 135 to 142 |
+
+What the comparison can show:
+
+- **The same oracle hazards recur with other models.** The `custom` alias failed 16 of PPAM's trials and 10 here (6 alone, 4 with the id form). The id form failed 1 of PPAM's and 13 here. The A1 date misreading reads one of PPAM's answers wrongly (DeepSeek #4, kept a PASS by PPAM's lift-only rule) and, read deterministically, 10 here. A4's dropped newline failed PPAM's federation axis on 15 PASSes and 20 here.
+- **Where the failures fall.** After its parser-bug layer PPAM's run lost most in A2 (43 of 56), A3 (46), P1 (48), A5 (49) and P3 (49), by the replay's table. Here A3 and A2 lose most, in Nanbeige and by the oracles' hazards; P1 loses none, A5 one and P3 two.
+- **New mechanisms.** The small models add reading to the end of the served context (M-77) and reasoning to `max_tokens` (M-80); PPAM's P4 failures were answers without the transfer id, three of the four with no `get_transfer` call (`research/ppam-k8-replay-2026-12-17.md`, "P4").
+
+What it cannot show:
+
+- **No server effect.** PPAM's run had one server and another federation, with a shared listing of many spaces, a transfer history per model in P4, and other fixtures in D1, D6 and P4. A difference between it and either run here mixes the models, the federation and the fixtures.
+- **No model-era effect for these three.** None of them was in PPAM's panel. The same-model comparison is `gemma` and `qwen36` (above, "Comparing with the paper's table").
+- **Totals across models.** PPAM's figures are over seven models; per model only the last layer is recorded.
+
+### Re-runs
+
+Only Inkling PP-A2 #1 (master), re-run as above. No other trial is a harness or deployment fault that a re-run would fix: no record is missing, and the context limits and `max_tokens` stops are the models' (design/10, "The context limit").
