@@ -55,6 +55,28 @@ def _depth_of(file_path: str, root_path: str) -> int:
     return len(rel.split("/"))
 
 
+def _joined(space: str, path: str) -> str:
+    """The subtree `path` names under the space, as the tool's field says: '/' (or nothing) is the
+    whole space; any other path is put under it with one '/' between them. (Before M-89's fix the
+    join put none: 'a6' under 'omcp-x' was '/omcp-xa6', and '41' under 'omcp-deepseek' another
+    space, '/omcp-deepseek41'.)"""
+    if path in ("", "/"):
+        return f"/{space}"
+    return f"/{space}/{path.lstrip('/')}"
+
+
+def _as_absolute(space: str, path: str) -> str | None:
+    """`path` read as an absolute path, when its first part is the space itself (M-89): Bielik gave
+    the brief's '/omcp-x/<dir>/a6/', which the join made '/omcp-x/omcp-x/<dir>/a6/'. The space's
+    own path, with a leading '/' (and a trailing one kept as given). None for any other first
+    part, and for a path with '.' or '..' parts, which could leave the space (batch 3's review of
+    the same reading for a space, M-76)."""
+    parts = [part for part in path.split("/") if part]
+    if not parts or parts[0] != space or any(part in (".", "..") for part in parts):
+        return None
+    return "/" + path.lstrip("/")
+
+
 def _matches(metadata: Any, clauses: list[tuple[str, str | None]]) -> tuple[bool, list[str]]:
     """Return (all_clauses_matched, list_of_matched_keys).
 
@@ -104,7 +126,14 @@ async def query_by_metadata(
           "matches": [{"path": str, "fileId": str, "matched_keys": [str]}],
           "truncated": bool,    # True if any cap fired
           "files_visited": int, # actual count
+          "read_as": str,       # only when `path` was read as an absolute path (M-89)
         }
+
+    A `path` is first read under the space, as the field says. When that names nothing (its
+    lookup answers a structured not-found) and the path's first part is the space, it is read as
+    an absolute path, the space's own, and the answer says so in `read_as` (M-89; as batch 3
+    reads a path given as a space, M-76). A space with a top-level directory named like itself
+    keeps the reading under the space. Any other failure of the lookup is raised as before.
     """
     if max_depth < 1:
         raise ValueError("max_depth must be >= 1")
@@ -112,25 +141,46 @@ async def query_by_metadata(
         raise ValueError("max_results must be >= 1")
 
     clauses = _parse_predicate(predicate)
-    root_path = f"/{space.strip('/')}{path}" if path != "/" else f"/{space.strip('/')}"
+    space_name = space.strip("/")
+    root_path = _joined(space_name, path)
+    read_as: str | None = None
 
     matches: list[dict[str, Any]] = []
     files_visited = 0
     truncated = False
     next_token: str | None = None
+    first_page = True
 
     while files_visited < MAX_FILES_VISITED and len(matches) < max_results:
         page_limit = min(
             LIST_PAGE_LIMIT,
             MAX_FILES_VISITED - files_visited,
         )
-        page = await list_files_recursively(
-            root_path,
-            attributes=["fileId", "path"],
-            limit=page_limit,
-            token=next_token,
-            accepts_id=False,  # a space and a subtree under it: no advice mentions an id
-        )
+        try:
+            page = await list_files_recursively(
+                root_path,
+                attributes=["fileId", "path"],
+                limit=page_limit,
+                token=next_token,
+                accepts_id=False,  # a space and a subtree under it: no advice mentions an id
+            )
+        except FileNotFoundError:
+            absolute = _as_absolute(space_name, path) if first_page else None
+            if absolute is None:
+                raise
+            root_path = absolute
+            read_as = (
+                f"path {path!r} starts with the space's name, so it was read as an absolute "
+                f"path: {absolute!r}."
+            )
+            page = await list_files_recursively(
+                root_path,
+                attributes=["fileId", "path"],
+                limit=page_limit,
+                token=next_token,
+                accepts_id=False,
+            )
+        first_page = False
         files = page.get("files", [])
         if not files:
             break
@@ -178,8 +228,11 @@ async def query_by_metadata(
     if files_visited >= MAX_FILES_VISITED:
         truncated = True
 
-    return {
+    result: dict[str, Any] = {
         "matches": matches,
         "truncated": truncated,
         "files_visited": files_visited,
     }
+    if read_as is not None:
+        result["read_as"] = read_as
+    return result
