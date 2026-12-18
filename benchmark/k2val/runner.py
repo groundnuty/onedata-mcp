@@ -597,12 +597,19 @@ def _attach_audits(rec_app: RecordingApp, server: Any, conf: ModelConf) -> None:
 
 
 def _session_lost(app: Any, server: Any) -> str | None:
-    """Why the client of the server under test (`server_under_test.RemoteApp`) lost its MCP
-    session during the trial, with the server process's state and its log's end (masked), read
-    while the server still runs; None when it served to the end, or when the trial has no such
-    client (the in-process app)."""
+    """Why the trial lost its MCP session to the server under test, with the server process's
+    state and its log's end (masked), read before the runner stops the server; None when the
+    trial has no server under test, or it served to the end. Lost: the API legs' client
+    (`server_under_test.RemoteApp`) says its session ended, or the server process exited during
+    the trial, whichever leg ran (a call the per-call cap ended leaves the client's session
+    open, so a server gone during the model's last call shows only so)."""
     session_lost = getattr(app, "session_lost", None)
     reason = session_lost() if callable(session_lost) else None
+    if reason is None:
+        exited = getattr(server, "exited", None)
+        status = exited() if callable(exited) else None
+        if status is not None:
+            reason = f"the server process exited during the trial (status {status})"
     if reason is None:
         return None
     describe = getattr(server, "describe", None)

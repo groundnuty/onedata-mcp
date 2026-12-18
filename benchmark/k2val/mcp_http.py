@@ -364,6 +364,12 @@ class McpHttpServer:
             return ""
         return redact(" | ".join(lines))
 
+    def exited(self) -> int | None:
+        """The server process's exit status once it has exited, else None (not started, or
+        running)."""
+        proc = self._proc
+        return None if proc is None else proc.returncode
+
     def describe(self) -> str:
         """The server process's state and its log's last lines, masked: what a trial records
         when its client lost the session, read before the stop removes the scratch directory

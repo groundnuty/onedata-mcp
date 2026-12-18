@@ -224,6 +224,26 @@ async def test_a_server_that_is_gone_ends_the_session_and_the_client_says_why() 
 
 
 @pytest.mark.asyncio
+async def test_a_call_that_times_out_fails_alone_and_the_session_stays_usable() -> None:
+    """A slow tool is not a transport error: the per-call cap (`RecordingApp`) ends that call
+    alone, as does the client's own call timeout, and the next call is answered."""
+    from fastmcp.exceptions import ToolError
+
+    async with loopback_server() as srv, sut.RemoteApp(srv.url, auth=TOKEN) as app:
+        rec = RecordingApp(app, allowed=frozenset({"fast", "slow"}), call_cap_s=0.5)
+        await rec.list_tools()
+        with pytest.raises(ToolError, match="exceeded"):
+            await rec.call_tool("slow", {"sec": 3.0})
+        assert (await rec.call_tool("fast", {})).data == "ok"
+        app.call_timeout_s = 0.5  # the client's own timeout, above the cap in a run
+        with pytest.raises(TimeoutError, match="did not answer the call of 'slow'"):
+            await app.call_tool("slow", {"sec": 3.0})
+        assert (await app.call_tool("fast", {})).data == "ok"
+        assert app.session_lost() is None
+        assert [c.error is None for c in rec.calls] == [False, True]
+
+
+@pytest.mark.asyncio
 async def test_a_step_that_times_out_says_so_never_an_empty_error() -> None:
     """The GLM trial's first call was recorded with the error '' after 30 s: a bare
     TimeoutError of the client's listing step."""
@@ -287,6 +307,7 @@ def test_the_servers_description_has_its_state_and_its_logs_end_masked(tmp_path)
 
     server = McpHttpServer(tmp_path / "k2val.toml", frozenset({"fast"}), tmp_path)
     assert server.describe() == "the server process: not started; its log is empty"
+    assert server.exited() is None
     secret = "tok-" + "describe-s3cr3t" * 2
     MASKER.register(secret)
     (tmp_path / "mcp-server.log").write_text(f"INFO started\nTraceback: bad token {secret}\n")
@@ -294,8 +315,10 @@ def test_the_servers_description_has_its_state_and_its_logs_end_masked(tmp_path)
     text = server.describe()
     assert text.startswith("the server process: exited (status -9); its log ends: ")
     assert "Traceback: bad token" in text and secret not in text
+    assert server.exited() == -9
     server._proc = SimpleNamespace(returncode=None)
     assert server.describe().startswith("the server process: running; its log ends: ")
+    assert server.exited() is None
 
 
 def _losing_remote():
@@ -397,6 +420,37 @@ async def test_a_trial_whose_session_held_is_scored_as_before(
     art = await run_trial(deps, cfg.models["glm"], SCENARIOS["V3n"], 0)
     assert art.outcome == "FAIL"
     assert sut.SESSION_LOST_FLAG not in art.flags
+
+
+@pytest.mark.asyncio
+async def test_a_server_that_exited_during_the_trial_is_a_lost_session_though_the_client_held(
+    cfg, api, fed, clock, tmp_path, monkeypatch
+) -> None:
+    """A server gone during the model's last call: the per-call cap ends that call and leaves
+    the client's session open, and no later call finds it ended. The server's exit says so."""
+    from benchmark.k2val.runner import run_trial
+    from benchmark.k2val.scenarios import SCENARIOS
+    from test.unit.k2val.test_runner import make_deps, static
+    from test.unit.k2val.test_server_under_test import FakeCheckoutServer, _fake_sut
+
+    class Exited(FakeCheckoutServer):
+        def exited(self):
+            return -9
+
+        def describe(self) -> str:
+            return "the server process: exited (status -9); its log is empty"
+
+    holding = _losing_remote()
+    holding.session_lost = lambda self: None
+    monkeypatch.setattr(sut, "CheckoutServer", Exited)
+    monkeypatch.setattr(sut, "RemoteApp", holding)
+    answer = static("No rule was found on the file; nothing to remove.")
+    deps = make_deps(cfg, api, clock, tmp_path, answer, server=_fake_sut())
+    art = await run_trial(deps, cfg.models["glm"], SCENARIOS["V3n"], 0)
+    assert art.outcome == "HARNESS_ERROR", (art.outcome, art.error)
+    assert art.error.startswith(f"{sut.SESSION_LOST_ERROR}: the server process exited")
+    assert sut.SESSION_LOST_FLAG in art.flags
+    assert valid_trial_keys(deps.run_dir) == set()
 
 
 # --- the scan of stored records ----------------------------------------------------------------
@@ -516,6 +570,8 @@ def test_the_scan_lists_the_stored_records_with_the_signature_and_nothing_else(
     assert by_id["pp-a2-inkling-k1-x"].signatures == ("connect timeout", "not connected")
     assert by_id["pp-a2-glm-k0-z"].signatures == ("connect timeout", "lost")
     assert found.records == 6 and found.run_dirs == 3
+    # an empty error is not a signature, but it is named for a reading by hand
+    assert found.empty_errors == [("run-b", "glm__PP-D4.jsonl", "pp-d4-glm-k3-y")]
 
     only_b = dead_sessions.scan(root, run_ids=["run-b"])
     assert [d.trial_id for d in only_b.trials] == ["pp-d4-glm-k3-y", "pp-a2-glm-k0-z"]
@@ -524,6 +580,7 @@ def test_the_scan_lists_the_stored_records_with_the_signature_and_nothing_else(
     out = capsys.readouterr().out
     assert "pp-a2-inkling-k1-x" in out and "pp-d4-glm-k3-y" in out
     assert "2 scored" in out and "supplementary run" in out
+    assert "1 trials have a failed call with an empty error" in out and "run-b/pp-d4" in out
     assert str(tmp_path) not in out  # no local path
 
 

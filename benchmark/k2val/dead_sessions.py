@@ -13,6 +13,10 @@ the calls' recorded errors only (an answer or a trace that quotes the words is n
 - `session closed`: a call answered "Server session was closed unexpectedly";
 - `lost`: a record the fixed runner wrote (HARNESS_ERROR, flag `mcp_session_lost`).
 
+Not a signature, but counted and named: a trial with a failed call whose recorded error is
+empty. The pre-fix client's step timeout gave such an error (the GLM trial's first call), but so
+can other exceptions; such a trial is read by hand.
+
 It reads and never writes. A record with a scored outcome (one a resume keeps) stays as it is: it
 is superseded only by a supplementary run, decided when its run is classified. A record already
 an infrastructure outcome is run again by `--resume`. The output names run ids, file names and
@@ -111,6 +115,12 @@ class ScanResult:
     trials: list[DeadSession]
     records: int  # trial records read
     run_dirs: int  # directories holding them
+    # (run id, file, trial id) of each record with a failed call whose error is empty
+    empty_errors: list[tuple[str, str, str]]
+
+
+def has_empty_error(row: dict) -> bool:
+    return any(_error(c) == "" for c in row.get("calls") or () if isinstance(c, dict))
 
 
 def _trial_rows(path: Path) -> list[dict]:
@@ -131,19 +141,23 @@ def scan(root: Path, run_ids: Sequence[str] | None = None) -> ScanResult:
     dirs = [root / rid for rid in run_ids] if run_ids else [root]
     files = sorted({p for d in dirs for p in d.rglob("*.jsonl") if p.is_file()})
     trials: list[DeadSession] = []
+    empty: list[tuple[str, str, str]] = []
     records = 0
     holding: set[Path] = set()
     for path in files:
         for row in _trial_rows(path):
             records += 1
             holding.add(path.parent)
+            run_id = str(row.get("run_id") or path.parent.name)
+            if has_empty_error(row):
+                empty.append((run_id, path.name, str(row["trial_id"])))
             found = signatures_of(row)
             if not found:
                 continue
             calls = row["calls"]
             trials.append(
                 DeadSession(
-                    run_id=str(row.get("run_id") or path.parent.name),
+                    run_id=run_id,
                     file=path.name,
                     trial_id=str(row["trial_id"]),
                     llm_name=str(row.get("llm_name")),
@@ -155,7 +169,7 @@ def scan(root: Path, run_ids: Sequence[str] | None = None) -> ScanResult:
                     ending_call=ending_call(calls),
                 )
             )
-    return ScanResult(trials, records, len(holding))
+    return ScanResult(trials, records, len(holding), empty)
 
 
 def render(result: ScanResult, at: datetime) -> list[str]:
@@ -167,6 +181,11 @@ def render(result: ScanResult, at: datetime) -> list[str]:
         "result: superseded only by a supplementary run, decided at classification), "
         f"{len(result.trials) - scored} infrastructure (`--resume` runs them again)",
     ]
+    named = ", ".join(f"{r}/{t}" for r, _, t in result.empty_errors)
+    lines.append(
+        f"# {len(result.empty_errors)} trials have a failed call with an empty error (not a "
+        f"signature; read by hand){': ' + named if named else ''}"
+    )
     if not result.trials:
         return lines
     lines.append(
