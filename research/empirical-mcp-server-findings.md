@@ -5139,7 +5139,11 @@ transfer of a directory holding the file is among them, and the note
 says so. The read is bounded at 1,000 transfers a call: when more are
 left, the note says so and `nextPageToken` reads on; a transfer that
 could not be read is counted, so the answer never says none of
-transfers it did not read; a file of another space is refused.
+transfers it did not read; a file of another space is refused. The
+read also stops after 60 s, with the same page token (`3d95d6a`), and
+the file itself is matched by its id, so a transfer of an earlier file
+at the same path is not its (25.0 gives a transfer's `fileId` as the
+file's id: the stored ST4 fixtures).
 Without `file` the listing is as before. A schema change on a stable
 tool (design/10: back to experimental), an open question in design/22.
 ST4's required read accepts a listing given the file that returned
@@ -5331,7 +5335,10 @@ QoS summary"). Error hints: FA and V1 at K=3.
 and `list_files_recursively` refuse, before the request, a name that
 is neither one of the 33 of the 25.0 swagger's `FileAttributeNames`
 nor `xattr.<key>`, naming it and listing the valid ones; a deprecated
-name is still refused first with its new name (`4dbe87e`). When 25.0
+name is still refused first with its new name (`4dbe87e`). The names
+are 25.0's own: the `allowed` list of the stored `400
+badValueNotAllowed` bodies (`newmodels-backfill-qos`, Nanbeige V3n) is
+the same 33 and `xattr.*`. When 25.0
 answers a space's trash or archives root id with `400 notSupported`,
 `get_file_qos_summary` says that the id is that root, which has no QoS
 summary, and that a summary is read for a file or directory in the
