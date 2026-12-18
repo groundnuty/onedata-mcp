@@ -181,14 +181,10 @@ async def test_list_files_recursively_rejects_deprecated_attribute_names(
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
 ) -> None:
     _set_env(monkeypatch)
-    httpx_mock.add_response(
-        method="POST",
-        url=_lookup_url("/space/path"),
-        json={"fileId": "parent-id"},
-    )
 
     with pytest.raises(ValueError, match="Deprecated attribute names"):
         await files.list_files_recursively("/space/path", attributes=["mode"], limit=10)
+    assert httpx_mock.get_requests() == []  # refused before the path's lookup (the review)
 
 
 @pytest.mark.asyncio
