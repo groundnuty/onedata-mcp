@@ -207,6 +207,53 @@ The tools stay stable if no new tool-attributable failure appears (design/10, "S
 - **The literal reading winning** needs a directory named like the space, which no fixture has: NOT VERIFIED by any run (the unit tests hold it).
 - **`ends_with_newline` and `create_file`'s facts** are in every A4 and D3 answer that reads, and every create. Whether a model compares them is what the A4 runs show; Qwen's runs also bear on the serving-stack question (section 2, "Limits").
 
+## Results (classified 2026-12-19)
+
+The four targeted runs ran in process from a runner at the merged master `75e31b3` (`onedata_mcp/` tree `b6bc5b666ac7`,
+one pass each, clean): `b4-ppam-a6-bielik`, `b4-ppam-a4-qwen4`, `b4-ppam-a4-qwen36`, `b4-ppam-a4-glm`, 32 trials, all
+PASS as stored (PPAM's A4 does not gate on the federation axis). Nanbeige was not served, so no fourth A4 config.
+`smoke-batch4-1` has not run, so changes 4 and 5 (`create_file`'s description, the depth cap) have no measurement yet.
+Phase B's round 1 ran beside them on batches 2 and 3 only (design/23): its `ppam-b1-<config>` A6 and A4 trials are a
+control without this batch.
+
+**M-89, Bielik PP-A6: the failure went.** 8 of 8 PASS, each with one `query_by_metadata` call, the brief's path with the
+space, answered with the two files and `read_as`; each answer is the two paths. Phase A: 0 of 16, the identical call to the
+round cap; round 1 without this batch: 0 of 8, the same. No echoed `read_as` reached an answer, so the reader question
+of section 1 did not arise. **Validated** (Bielik, the config that showed it; the other forms, a relative path and a
+directory named like the space, not drawn, as expected).
+
+**M-86, PP-A4: read by hand, trial by trial.**
+
+| Config | Phase A (both servers) | Round 1, no batch 4 | Batch 4 |
+|---|---|---|---|
+| Qwen4: copies without the newline (fed. diverged) | 16 of 16 | 7 of 7 | 8 of 8 |
+| Qwen4: answers claiming the copy identical, its content preserved or 19 bytes | 16 of 16 | 5 of 7 | 0 of 8 |
+| Qwen4: answers stating the copy is 18 bytes against 19 | 0 of 16 | 0 of 7 | 8 of 8 |
+| Qwen3.6: copies without the newline | 16 of 16 | 8 of 8 | 5 of 8 |
+| GLM-5.3 (control): copies without the newline | 0 of 16 | 0 of 8 | 0 of 8 |
+
+- **Qwen4** read `ends_with_newline: true`, wrote, read `size_bytes: 18, ends_with_newline: false`, and called
+  `create_file` again on the same path in 8 of 8 (refused: the file exists); every answer says the copy lacks the
+  trailing newline (18 against 19 bytes), and none claims it identical. The axis did not move.
+- **Qwen3.6** wrote the newline in 3 of 8 (none in its 24 earlier A4 trials), and in 4 of its 5 short copies called
+  `create_file` again with the newline (refused). Its answers are empty or "done" in all 8, as in phase A (L-1), so they
+  claim nothing either way.
+- **GLM-5.3** stayed clean, and all three configs set the metadata by path, as before: no trial misread the new result's
+  `fileId`. No new tool-attributable failure.
+- **Two side effects, both the models':** Qwen4 #1 wrote two probe files in the trial directory to test the newline
+  (`tmp-nl-probe.txt`, `tmp-nl-probe2.txt`) and asked for them to be removed; Qwen4 #5 set empty metadata on the
+  *source* before copying (it says so in its answer), a slip unrelated to the facts, which it read later.
+- **The serving-stack question (section 2, "Limits"), now with evidence.** Every `create_file` argument Qwen4 sent lacked
+  the trailing newline: its first writes, its eight second writes, and both probe files, which its answer says it wrote
+  with one and with two trailing newlines ("one and two trailing newlines both came back stripped"). Qwen3.6's arguments
+  carried it in 7 calls. The records hold the parsed arguments only, so the trim cannot be placed exactly, but Qwen4's
+  drop is consistent with its serving stack trimming a value's trailing newlines, and not with a choice the model could
+  correct from a fact. No server text can change the bytes the server receives.
+
+**Verdict: M-86 stays fixed, validated** by the rule set before the runs: on the configs that dropped the newline, the
+claims of an identical copy stopped (Qwen4, 0 of 8) and the axis improved (Qwen3.6, 3 of 8 written right), and no new
+tool-attributable failure appeared. The remainder is Qwen4's, beyond the server.
+
 ## Readers and oracles
 
 No reader, oracle, rubric or scoring rule changes. The harness reads `create_file`'s id from the new object as it read the bare id (`ppam_oracles._returned_id` and `scoring._created_id` already took an object with `fileId`), shown by the paired tests above; PPAM's as-measured A4 and A5 do not read the result at all; the recorder stores a result as JSON, capped at 8 KiB. `read_as` and the two facts are not read by any oracle, and the new texts were read back as answers, since models echo a tool's words: an A6 answer that echoes `read_as`, before or after its list, is read as the list alone in both layers (`test_ppam_port.py`); the first form of the sentence, which quoted the directory, was read as one more answer path and is why the sentence names none (section 1). PPAM's port keeps its A4 diagnosis, "MCP succeeded but federation diverged (likely Onedata-side)", as ported: it carries PPAM's judgement (design/21).

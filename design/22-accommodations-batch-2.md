@@ -330,6 +330,71 @@ Most of this batch's changes are drawn only by a slip a model may not make in th
 - **Batch 3.** M-77's filter is drawn only by a model that gives the listing `file`, which the description now offers; ST4 and ST4i will show whether models take it, and an ST4 trial that reads transfers one by one, as before, is no failure of the filter. M-78's resolver is drawn by every lookup of a space by name, but its finding needed a Onezone timeout, which no run can force. M-76 is drawn only by a path or a directory name given as `space_id`: Nanbeige did so in 66 of its 379 trials, so it is likely drawn in ST4 and SR1n. M-79's pointer is in every not-ready V4 and V5 answer where `ensure_readiness` is offered; Nanbeige's unrequested writes were 2 of 19 such trials, so K=3 may not show the change. M-61 is drawn only by a one-object `extent` (Nanbeige, 3 calls in the store). M-81's description is read in every RC, RCp and RCi trial. M-53's last page is drawn when a listing reaches one with a token (LC, LCo, LCp). M-82's checks are likely not drawn (question 5 of "Batch 3").
 - **The recursive listing (5)**: the subdirectories sentence is in every LCo trial's answer (LCo passed 12 of 12 with the earlier note); `more` is drawn only by a trial that leaves `list_children` for a recursive listing of a large directory, as Gemma did after a mis-copied page token (2 of 8 in the backfill, 1 of 3 in `smoke-last-1`). Likely drawn by Gemma at most once.
 
+## Results: round 1, first part (classified 2026-12-19)
+
+Phase B's round 1 (design/23, "Round 1: results, first part") ran these batches on the improved server in process, at
+`ff5ce54` (the `onedata_mcp/` tree of `f4d6b58`), with PPAM's scenarios beside them. Finished and classified: the HPC
+batch of `rd4-k8` and `transfers-k8` with Qwen4 and Inkling (Nanbeige was not served), and `smoke-batch2-1` with Inkling
+alone. The rest of the val lane runs from 19 December, 11:17 UTC (about 15 h) and is classified in a second part. Each
+hand decision is in `design/23-evaluation-design/round-1-classified.json`; the per-finding verdicts, with phase A beside
+them, are design/23's table.
+
+**`rd4-k8-qwen4-nanbeige-inkling`** (96 trials): 95 of 95 valid PASS after classification; one ORACLE_ERROR (Inkling REn
+#2, the federation's reading timed out), to be resumed. Four NEEDS_REVIEW settled PASS (RE Inkling #1 and Qwen4 #6, REp
+Inkling #7, REn Qwen4 #3). The watch items:
+- **REn (M-71):** every valid trial within the five minutes; a third call in five (Qwen4 #2, #5; Inkling #1, #4, #6),
+  the recorded waits totalling 275 to 300 s; no WAITED TOO LONG. M-71's config, Gemma, runs in `rd4-k8-gemma`.
+- **V7 (M-72):** the writes waited out with three calls in 16 of 16 (waits of 315 to 365 s); no wait handed back. M-72's
+  remaining config, Haiku, runs in `rd4-k8-haiku-low-deepseek`.
+- **RE, REp:** one call each, but Qwen4 RE #1 and #6, which first declared the folder as a file (below).
+- **REo (M-58):** no `ensure_readiness` call in 16 of 16; no copy made with its hold.
+- **M-59:** the directory hint ("'…' is a directory of the dataset, not a file …") drawn in Qwen4 RE #1, #6, REn #4 and
+  V6 #6, each followed by a call with the folder as the dataset; the other-form reading not drawn.
+- **M-76 (batch 3):** Inkling REp #3 (`read_as`) and REo #6 (the refusal), each followed by a right call.
+- **The small-model probes, new to these scenarios on this server:** no failure.
+
+**`transfers-k8-qwen4-nanbeige-inkling`** (48 trials): 48 of 48 PASS. ST4: the file given in 16 of 16, a median of 2
+(Qwen4) and 4 (Inkling) calls a trial against 22.5 and 18 in the backfill on master (`newmodels-backfill-stable`), and a
+median of 10,618 and 19,111 input tokens a trial against 54,628 and 80,371. ST4i, which gives the transfer's file by id:
+mostly `get_transfer` first (the filter in 5 of 16). ST7: 16 of 16 (Qwen4's backfill had M-78's failure, #0). Two
+filtered answers counted transfers whose detail could not be read (2 and 9), and both trials passed; no page token was
+sent back, and no call reached the bound.
+
+**`smoke-batch2-1`, Inkling** (45 trials): 42 PASS, one NEEDS_REVIEW settled PASS (V5 #1) and 2 FAIL, SR1i #1 and #2:
+each passed `get_file_distribution` a mis-copied id (198 and 108 characters for 180), drew M-69's reworded refusal, said
+in its answer that the id was not an exact copy, and worked by the path, which the refusal allows; the copy was made and
+read rightly, but SR1i's rule requires the call by the given id (M-32, classed as design/12 classed the route). Drawn here:
+M-69 (2 trials), M-76 (V5 #2, ST4i #0, #2), M-79's pointer (V4 3, V5 3, no write made), M-70's note (LCo 3 of 3, every
+recursive listing), M-53 (4 page tokens sent back from pages that were not the last, each answered). Not drawn: M-59's
+other form, M-61, M-74, M-70's `more`, M-82.
+
+**The changes, after this part** (design/23 has the table with phase A):
+
+| # | Finding | Drawn in round 1 so far | Verdict so far |
+|---|---|---|---|
+| 1 | M-71, M-72 (withdrawn: master's advice) | REn and V7, Qwen4 and Inkling: neither seen | pending: Gemma (M-71) and Haiku (M-72) still run |
+| 2 | M-74 | not drawn | pending |
+| 3 | M-59 | the directory hint 4 times (Qwen4), each followed by a right call; the other form not drawn | the hint validated where drawn; the other form pending |
+| 4 | M-69 | 2 trials (Inkling SR1i): read rightly, the path taken; no blame of the brief, no question to the user | validated where drawn; Gemma pending |
+| 5 | M-70 | the subdirectories note in every recursive listing (474 trials across round 1); `more` not drawn | `more` pending (Gemma) |
+| 6 | M-77 | every P4 trial of twelve configs (96 of 96 valid) and every ST4 trial (16 of 16) gave the file; P4 a median of 1 call; no overflow | validated; the K=8 check partial (below) |
+| 7 | M-78 | every name lookup; none failed; Qwen4 ST7 8 of 8 | validated for the resolver; `list_user_spaces` has the same class (M-97) |
+| 8 | M-76 | 14 trials (Bielik P3 8, Inkling 6), each followed by a right call | validated for Bielik and Inkling; Nanbeige pending |
+| 9 | M-79 | the pointer in 25 not-ready answers; no write in Inkling's 6 V4 and V5 trials | pending (Nanbeige) |
+| 10 | M-82 | attribute names refused before the request twice (GLM P6 #6, Inkling P6 #2), each followed by a right call | validated where drawn |
+| 11 | M-82 | not drawn | pending |
+| 12 | M-61 | not drawn | pending |
+| 13 | M-81 | every A5 and P3 trial: the unoffered `list_space_providers` named in 1 of 127 API-leg traces (85 of 128 on master), called 0 times (20); the models list the spaces again; the Claude configs then decline (M-88) | the pointer's effect went; PPAM's PASS rate fell for the Claude configs (design/23, decision 2) |
+| 14 | M-53 | 4 tokens from pages that were not the last; no `eagain` | not drawn |
+
+**`list_space_transfers`' K=8 check (design/10's rule for an added optional input), so far:** no new tool-attributable
+failure in the 48 trials of two configs, of the 216 planned (192 for eight configs and Bielik's 24). Beside it, the P4
+evidence the operator may weigh: every config gave the file in P4 (96 of 96); Bielik answered the older of the two
+transfers the filter listed, newest first, in 6 of 8 (its phase-A P4 failures were the same choice after reading one by
+one; classified the model's, the second reading recorded); one call gave `file` without the space's name (Qwen3.6 P4 #2)
+and the next gave the whole path; seven answers counted unreadable transfer details (1 to 9) and no answer was misled.
+**The check is not complete:** seven configs remain, and a new tool-attributable failure there would demote the tool.
+
 ## The design of the counts (after the verification of the external review)
 
 **Superseded (2026-12-18):** the counts below, and every fix to them, were replaced by an absolute end per file ("The time limit's contract", below), after three verifications each found a blocking defect in them; that end was replaced in turn by a cap on each call, and `time_limit_s` was then withdrawn (section 1). What follows records how they were.
