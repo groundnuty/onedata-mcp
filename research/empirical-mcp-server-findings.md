@@ -6145,8 +6145,11 @@ check turned placeholders into the space's real ids.
 
 **Evidence:** design/21, "Non-passes, by class" and "Bielik".
 
-**Decision:** Not changed: model capability. The summaries answered
-accurately each time; no tool change stops a polling loop.
+**Decision:** Fixed (batch 5, design/25, change 6; the operator's
+decision, 2026-12-19, "state the fact"); pending validation (PP-P3 at
+K=8 on `bielik`, `b5-ppam-p3-bielik`, and `smoke-batch5-1`). Before it:
+not changed, model capability; the summaries answered accurately each
+time, and no tool change stops a polling loop.
 
 **Accommodation candidate:** none for the loop itself. Upstream, two,
 assessed for batch 5 and left to the operator (below): refuse a
@@ -6177,6 +6180,22 @@ DeepSeek-V4-Flash's in phase A and 2 of Bielik's; `geo=EU` most of the
 165 PASSes with no meetable rule), whose counting is the operator's
 decision: the operator's call, the second candidate recommended if
 either is built.
+
+**Fix (batch 5, the operator's decision: state the fact).** The rule is
+still created, so PPAM's A5 and P3 acceptance is unchanged. After
+creating it, the server evaluates its expression against the space's
+storages with Onedata 25.0's own `POST /spaces/{sid}/evaluate_qos_expression`
+(one request; a pure evaluation, so it does not race the requirement's
+own status, which can read `pending` first), and when fewer storages
+match than `replicas_num` the answer adds `note`: "This requirement
+cannot be met: its expression matches 0 storages of the space, and it
+asks for 2 copies." (singular forms for one). It names no tool, and
+neither "transfer" nor "fulfilled" (P3's answer reader). An evaluation
+that fails adds nothing and raises nothing, nor does an answer with a
+storage lacking a non-empty string id (the narrow review); the readiness
+tools and the fixtures do not evaluate. No description change, no surface move. It
+reaches every polled rule recorded here; it does not stop a model that
+polls anyway, nor the two trials that resent a refused expression.
 
 ---
 
