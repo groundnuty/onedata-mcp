@@ -458,6 +458,9 @@ K2VAL_ARTEFACT_ROOT ?=
 # K2VAL_SERVER_PYTHON). Empty: the config's [server], else the harness's own code.
 K2VAL_SERVER_CHECKOUT ?=
 K2VAL_SERVER_PYTHON ?=
+# The commit a run's in-process server is pinned to (phase B's round, set by its queue): a harness
+# at another commit runs only as a harness-only change from it (`run --harness-base`).
+K2VAL_HARNESS_BASE ?=
 
 RID ?=
 K2VAL_RUN_DIRS ?= $(if $(RID),$(or $(K2VAL_ARTEFACT_ROOT),artefacts/k2val)/$(RID))
@@ -476,6 +479,7 @@ k2val:
 	  $(if $(K2VAL_ARTEFACT_ROOT),--artefact-root $(K2VAL_ARTEFACT_ROOT)) \
 	  $(if $(K2VAL_SERVER_CHECKOUT),--server-checkout $(K2VAL_SERVER_CHECKOUT)) \
 	  $(if $(K2VAL_SERVER_PYTHON),--server-python $(K2VAL_SERVER_PYTHON)) \
+	  $(if $(K2VAL_HARNESS_BASE),--harness-base $(K2VAL_HARNESS_BASE)) \
 	  $(if $(K2VAL_RESUME),--resume)
 
 # A probe of one model's tool calling through the panel's own adapter, against a stub tool server
@@ -548,13 +552,16 @@ k2val-phaseb-queue:
 	  $(if $(K2VAL_QUEUE_DRY_RUN),--dry-run)
 
 # A run's record: every pass in process (no server checkout), clean, on PHASEB_TREE (the onedata_mcp/
-# tree object) when given, and the last pass at PHASEB_COMMIT when given.
+# tree object) when given, at PHASEB_BASE (the round's pinned commit; default the first pass's) or
+# at a recorded harness-only change from it, and the last pass at PHASEB_COMMIT when given.
 PHASEB_COMMIT ?=
 PHASEB_TREE ?=
+PHASEB_BASE ?=
 k2val-phaseb-check:
 	@test -n "$(K2VAL_RUN_DIRS)" || { echo "set RID=<run id>"; exit 2; }
 	uv run python -m benchmark.k2val.phaseb check --run-dir $(K2VAL_RUN_DIRS) \
-	  $(if $(PHASEB_COMMIT),--commit $(PHASEB_COMMIT)) $(if $(PHASEB_TREE),--tree $(PHASEB_TREE))
+	  $(if $(PHASEB_COMMIT),--commit $(PHASEB_COMMIT)) $(if $(PHASEB_TREE),--tree $(PHASEB_TREE)) \
+	  $(if $(PHASEB_BASE),--base $(PHASEB_BASE))
 
 # Phase A against phase B: each config's ppam-snapshot-<config> and ppam-master-<config> beside
 # its ppam-b1-<config>, per scenario, in PPAM's layers and the corrected layer, and PPAM's P4 as
