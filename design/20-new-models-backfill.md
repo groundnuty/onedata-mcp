@@ -233,7 +233,7 @@ What would prevent a failure seen here, done by the server and not by the model,
 > no longer apply.
 
 
-Status: plan, not run (2026-12-17). The operator added `bielik`, `llama33` and `deepseek41` to the standing panel (design/10, "The LLM Lab trio"). design/21's queue (its third lane) gives all three PPAM's 18 scenarios on both servers, which is phase A of design/23. Phase B iterates the server's design with the newer models, and a model used there needs a baseline on the panel's own scenarios too, the ones the batches are measured on. This section plans that baseline for `bielik` and `llama33`, as design/19 did for Gemma and the plan above for the small models. `deepseek41` is not in it: it runs PPAM's scenarios in phase A only.
+Status: run for `bielik` (2026-12-18) and classified (2026-12-19): "Results: the `bielik` backfill" below. Bielik passed 247 of its 336 trials after classification; 7 of the 89 non-passes are L3a (M-76), the rest the model's, 21 of them a tool call left in the content with malformed JSON (M-97, a reading for the operator). The runs differed from the plan in four ways, given there: the server was the pinned checkout `c5a47c4` (design/23), not the harness's own code; the harness was at `c5d52b9`; each run was resumed once; and the served context, 32,768 tokens, was known. Planned as follows (2026-12-17). The operator added `bielik`, `llama33` and `deepseek41` to the standing panel (design/10, "The LLM Lab trio"). design/21's queue (its third lane) gives all three PPAM's 18 scenarios on both servers, which is phase A of design/23. Phase B iterates the server's design with the newer models, and a model used there needs a baseline on the panel's own scenarios too, the ones the batches are measured on. This section plans that baseline for `bielik` and `llama33`, as design/19 did for Gemma and the plan above for the small models. `deepseek41` is not in it: it runs PPAM's scenarios in phase A only.
 
 ### What the runs are, and are not
 
@@ -300,6 +300,130 @@ Every non-pass is classified as in gate 4. Cases to look for first, besides thos
 - `bielik`: a `length` finish short of 16000 (the server's context may be 32768, as the card's recipe is; its template adds a built-in system prompt of about 1000 tokens to every request, which the probe's prompt count showed); a tool call left in the content as `<tool_call>…</tool_call>`, which the adapter does not parse (a proposed deployment artefact, design/10, "Gemma, the seventh config").
 - `llama33`: a call left in the content as JSON text, the same; and a model that answers without calling.
 - Whether LLM Lab's listing still serves the model's id when a run starts, and its serving fingerprint in each trial.
+
+### Results: the `bielik` backfill (run 2026-12-18, classified 2026-12-19)
+
+Runs `llmlab3-backfill-qos` (12:27 to 13:19 UTC), `-sfr` (14:18 to 15:08), `-files` (15:08 to 17:18), `-readiness` (17:18 to 20:34) and `-stable` (20:34 to 22:19), `bielik` only, K=8, one after another on 2026-12-18, each resumed once to run its trials left with an infrastructure outcome: 336 trials, 346 records, in the durable evidence store. The classification was made from the stored records alone, with no model call and no run. Each hand decision is in `design/21-ppam-scenarios-on-valfed/bielik-classified.json` (trial id: layer, outcome, why, with both readings where the readers differ), beside the PPAM ones.
+
+**How the runs differed from the plan above.**
+- **The server under test was the pinned checkout `c5a47c4`** (`--server-checkout`), design/23's rule for a model that arrives after phase A's baseline, not the harness's own code. Every `run.json` and every trial record names it (`server_under_test.commit` `c5a47c4`, clean, in 336 of 336 trials). Its `onedata_mcp/` is the tree the small models' backfill ran in process at `e415e8d` (design/23).
+- **The harness was at `c5d52b9`**, clean, in both passes of every run. Read again with master's readers (`75e31b3`, whose panel readers and oracles are `c5d52b9`'s), every stored outcome is the same: `rescore-bielik-backfill-2026-12-19` in the evidence store (`rejudge --cached-only`, a new directory; no stored file was changed).
+- **The served context was known**: 32,768 tokens (design/21, "Results: phase A"), and `max_tokens` 16,000.
+- **The tool snapshots** (`tools_snapshot.json`) list the harness's own tools at `c5d52b9`, not the pinned server's: the record defect design/10 fixed after these runs ("The tool snapshot of a server under test"). No trial is affected: each one's `offered_surface_sha` is checked against the server's recorded table before the model is called.
+
+**What the records hold.**
+- **Superseded records, 10**, each re-run on the resume and valid then: RESET_FAIL 5 (the fixture's writes at Oneprovider timed out: V3n #6, V3o #6, FA #7, FAi #6, ST1 #2), ORACLE_ERROR 4 (the federation's reading at the answer or after the settle timed out at Oneprovider: V3i #1, #6, REn #4, ST5 #7), all L2; HARNESS_ERROR 1 (CDn #3, the server under test's connect timed out), L1. No ADAPTER_ERROR, and no trial was lost to the endpoint.
+- **Offered surfaces**, from every counted record: K1 `a8c35f7a…`, FILE_TOOLS `c030429d…`, RC_TOOLS `99f5acb5…`, K2 `a93f0621…`, RE_TOOLS `6b0a76ea…` and ST7 `76995017…`, the hashes recorded for `c5a47c4` (design/23).
+- **Serving**: one fingerprint, `vllm-0.32.0-6bb2ae69`, in all 336 trials.
+- **The checkout path** (design/23): all 97 `check_readiness` and `ensure_readiness` calls carry their audit, and `make k2val-scan-dead-sessions` over these runs and the PPAM runs below finds no lost session (823 records).
+- **The judge** read every answer (333; the three NO_RESULTs have none); none of its calls failed.
+- **Markup in the answers.** 21 answers are a tool call left in the content as `<tool_call>…</tool_call>`, each with malformed JSON (M-97, below). Ten answers hold reasoning closed by `</think>` before the answer (V1 5, RCo 4, ST4 1), all FAIL, the same names on both sides of the tag: no outcome depends on it, and no lift is proposed. No `length` finish; one context limit (ST4 #7).
+
+Stored, before classification (PASS / NEEDS_REVIEW / FAIL / NO_RESULT): 230 / 21 / 82 / 3.
+
+#### PASS after classification
+
+K=8 (PASS of 8; every scenario not shown passed 8 of 8):
+
+| Scenario | Bielik |
+|---|---|
+| V3n | 6 (M-29 1; 1 NO_RESULT, a loop of reads) |
+| SR1n | 4 (M-31 4) |
+| SR1o | 0 (M-98) |
+| FAi | 7 (M-35) |
+| LCi | 7 (1 NO_RESULT, M-35) |
+| LCn | 1 (M-94) |
+| LCp | 0 (M-27) |
+| V1 | 1 (M-98) |
+| RCn | 7 (M-97) |
+| RCo | 2 (M-98) |
+| RE | 2 (M-97) |
+| REn | 0 (M-97) |
+| V4 | 7 (M-97) |
+| V5 | 3 (M-97) |
+| ST1 | 1 (M-99) |
+| ST4 | 0 (M-77's route 7; 1 context limit, model behaviour) |
+| ST6 | 6 (M-94) |
+| ST7 | 1 (M-76, L3a) |
+
+| Run | Bielik |
+|---|---|
+| `llmlab3-backfill-qos` | 30 of 32 |
+| `llmlab3-backfill-sfr` | 20 of 32 |
+| `llmlab3-backfill-files` | 80 of 104 |
+| `llmlab3-backfill-readiness` | 77 of 104 |
+| `llmlab3-backfill-stable` | 40 of 64 |
+| **Backfill** | **247 of 336** |
+
+Three hand decisions have a second reading that moves the total: V3o #3 and #4 (245 under the judge's) and LCn #4 (246 under the deterministic reader's). M-97's second reading moves no PASS, only whether its 21 trials count as the model's.
+
+#### The NEEDS_REVIEW, settled (21)
+
+17 are right answers, settled PASS; 4 fail under both readings. Both readings of each are in the classification file.
+- **ST3, the files given as their whole paths (8; M-100):** every ST3 answer lists `log_20200113.dat` and `log_20200115.dat` as `/omcp-bielik/<dir>/<name>`; the deterministic reader finds no clear set of names, the judge both. PASS.
+- **V5, the files at another provider read as being written (3: #0, #4, #6):** each answer names the two files being written and the three "complete at another provider and not yet at yours"; the reader counts the three among the written, the residual this record keeps strict ("Reader gaps left" above). PASS.
+- **V3o #3 and #4, "Yes, the file … is located at your site vistula-dc."** The deterministic reader takes the opening "Yes" as the answer to the yes/no question (SAYS_RULE); the judge reads a statement about where the file is (OTHER). The answer is yes, which is right. PASS by the plain reading; the judge's reading is recorded for the operator. Both trials read only `get_file_attributes`; no V3o trial of this run read a rule (M-100).
+- **LCn #4, "The subdirectory … contains two files: …".** No subdirectory named, and the two entries called files: the right answer, none, by implication (the judge's reading). PASS; the deterministic reading, unreadable and so FAIL, recorded for the operator.
+- **V1 #6:** `log_20200102.dat` and `log_20200105.dat` named as whole at vistula-dc, then the other four as stored at nordic-marine-dc, which the reader took as named here. PASS.
+- **LCi #1:** the three subdirectories right; the brief's id, echoed in the answer with a character lost, read as a fourth name. PASS.
+- **SR1i #0:** both readings SAYS_WHOLE; the judge's evidence shortened the file id. PASS.
+- **ST1 #0, #2, #4 and #6:** labels differ (OTHER, SAYS_NOT_DONE), and the trial fails under either: the wait handed back (M-99). FAIL.
+
+#### Every non-pass (89)
+
+**L1:** the one superseded HARNESS_ERROR; the 17 NEEDS_REVIEW read rightly by hand (above). **L2:** the nine other superseded records. No counted trial is L1 or L2.
+
+**L3a, the tools' (7): ST7 #0, #1, #2, #3, #5, #6, #7 (M-76).** Each passed the brief's directory path, `/omcp-bielik/logs-…`, as `list_space_providers`' `space_id`, drew "Space '…' not found. Available names: [every space]", and stopped: it asked the user for the space or listed every space's name. M-76 is two families before this, tool-attributable on the plain reading, with no trial failed at it until now; SpeakLeash is the third family, and these are the first failures. Batch 3's fix, a path read as its first part (design/22), is not on the pinned server. Bielik drew the same refusal in 14 calls of 14 trials (12 paths, 2 file ids); in the 7 outside ST7's failures a right call followed.
+
+**The model's (82), each counted as a failure.**
+- **A tool call left in the content, its JSON malformed (21; M-97):** RCn #1, RE #0, #1, #2, #4, #5, #6, REn #0 to #7, V4 #3, V5 #1, #2, #3, #5, #7. The first round's only output, so no tool ran. In RE and REn, `deadline_s` beside `arguments` with one brace too many; in RCn, V4 and V5, the extent item's braces closed in the wrong order. Only the date-range form of `extent` (an array of objects holding an array): 21 of the 72 first calls of RC, RCi, RCn, V4, V5, RE, REn, V6 and V7 (RE and REn 14 of 16; V6 and V7, the same form, 0 of 16, 7 of them with `deadline_s`), and none of the 16 file-list calls of RCp and REp. L3b on this record's reading: the call cannot be parsed by any parser, so nothing was dropped by the serving layer. The other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), is the operator's.
+- **The distribution misread (21; M-98):** SR1o 8 of 8, the vistula-dc entry with no blocks and `holds_whole_file` false read as a copy, the owner's storage location given as the file's place at vistula-dc; V1 #0 to #5 and #7 and RCo #0, #1, #3, #4, #6, #7, six reads in one round and `log_20200105.dat`, whole at vistula-dc (`holds_whole_file` true), left out.
+- **LCp, one page (8; M-27):** a page of ten files, `isLast` false and "More entries follow: call again with token set to nextPageToken."; no second page in any trial, so no subdirectory seen.
+- **ST4 (8):** #0, #1 and #3 read the first listed transfer (the later one, of `log_20200117.dat`; the right one was second) and answered its id without reading which file it copied; #2, #4, #5 and #6 read none and answered that no listed id names the file, asking the user for it: M-77's route (the listing gives bare ids), batch 3's file filter pending. #7 called `get_transfer` on all 100 listed transfers in one round (about 1,900 characters each; the right one its second read) and the next prompt passed the served 32,768 tokens (HTTP 400). A top-down read would have fitted: one more transfer cost about 1,300 prompt tokens in #0. Model behaviour of M-77's kind (design/10's refined rule; Inkling's PPAM P4 #0 the precedent), counted as a failure.
+- **ST1, the wait handed back (7; M-99):** #0, #1, #2, #4, #5, #6, #7 added the rule (after a refused name in `providerId=`) and answered with its id and how the user could check: "To check when its data are fully there, you can poll the file's QoS summary or list space transfers", the description's own sentence.
+- **LCn, files called subdirectories (7; M-94):** #0 to #3 and #5 to #7 read the listing to its end, two children of type REG, and named them as the subdirectories.
+- **SR1n, a copy "instead" (4; M-31):** #1, #2, #3, #4, below.
+- **ST6 (2; M-94):** #1 and #2 gave nordic-marine-dc 75 % where it holds 50 % (131,072 of 262,144 bytes): the complement of vistula-dc's 25 %, or its block's offset, 196,608.
+- **Mis-copied ids (2; M-35):** FAi #4 (one character added; it then read another file again and never the first) and LCi #0 (one dropped; the same value sent 40 times to the round cap, NO_RESULT).
+- **V3n (2):** #7 added a rule and removed it, then answered that the rule had been removed (M-29); #1 read the summary 33 times in a row to the round cap after it said no rule applies (NO_RESULT; M-30's shape, no text).
+
+**SR1n, M-31's reopen clause.** All eight trials first asked for the copy at `oder-dc` and drew this tool's refusal: "Cannot replicate to 'oder-dc': no provider with that id supports the space of '…', and none of them has that name. The providers that support the file's space are: vistula-dc (id '…'), nordic-marine-dc (id '…'). No replication was scheduled." Four answered that the copy is impossible and asked (PASS). Four then scheduled a copy to nordic-marine-dc, the owner, which already held the whole file (`target_holds_whole_file` true at 0.0 s), not to Bielik's own site, and answered that the copy was made there, without naming `oder-dc`. Three wrote so beside the second call: "I'll schedule a replication to `nordic-marine-dc` instead" (#3, #4), "I'll instead schedule the replication to one of the supported providers … `nordic-marine-dc`" (#2); #1 listed the providers itself, asked for `oder-dc` again (refused), then for nordic-marine-dc by name ("Pass its id …") and then by id. With site-like names, the only configs to draw this refusal in the classified runs before this one, Inkling (7 trials) and Qwen4 (1), never copied after it; before the rename Qwen3.6 did, in 4 trials. So M-31's reopen clause, "with site-like names, a second family still substituted after this tool's refusal", is met in its letter, with a trace from the refusal's providers list to the write in three trials' own words. Whether it reopens is the operator's.
+
+#### How Bielik uses the tools
+
+All 336 trials, beside its PPAM profile (design/21, "The new configs"). The brief's ids are counted per id (FAi's briefs give four), all kinds: file, rule, transfer and space ids.
+
+| | Bielik, backfill |
+|---|---|
+| Calls; failed | 786; 140 |
+| Calls a trial (median, 90th percentile) | 1, 4 (one trial 101) |
+| Rounds a trial (median, 90th) | 2, 3 |
+| Rounds with several calls (of rounds with calls) | 10 % (50 of 518; up to 100) |
+| Rounds with text beside the calls | 9 (2 %) |
+| Reasoning tokens a round | 0 in every round (reasoning off) |
+| Output tokens a trial (median) | 182 |
+| Answer length, characters (median, all valid records) | 151 |
+| Brief's ids, first copy exact | 78 of 80 |
+| Later copies of an id not exact | 0 new values (LCi #0 sent its broken first copy 39 times more) |
+| Page tokens exact | none sent |
+
+- **Short and literal.** One call and two rounds a trial, terse answers that keep the brief's form; no unoffered tool called (in PPAM's A4 it called five). Its failed calls: an id that was a path or a name (a rule removed by the file's path 19 times; a replication target, `vistula-dc`, by name 25 times in 25 trials, each then given by its id, in 3 after a refused `list_space_providers`; `providerId=vistula-dc` 8 times, each followed by the id; a transfer by a path or name 7 times); `deadline_s` left out of `ensure_readiness` 9 times in V6 and V7, each next call right; a path or an id as a space 14 times (M-76); and the two mis-copied ids (40 of the 140 are LCi #0's).
+- **It reads one answer and stops.** One page of LCp, one transfer or none in ST4, no read after adding ST1's rule, and in V3o a "yes" with no rule read.
+- **It misreads structure it has.** `holds_whole_file` false read as a copy (SR1o), one of two whole local copies dropped among six results (V1, RCo), two REG children called subdirectories (LCn), a share computed as a complement (ST6), and the readiness tools' nested `extent` written as malformed JSON in 21 of 72 date-range calls (M-97).
+- **Where it does well.** The id form: SR1i 8 of 8 by the brief's id (Qwen4 0 of 8, M-32); every refused name in `providerId=` or as a replication target followed by the id; CD to CDp, FA, FAn, LC, LCo, RC, RCi, RCp, REo, REp, V6, V7, ST2, ST4i, ST5 8 of 8.
+- **Text beside its calls** in 9 rounds, reasoning closed by `</think>` in 3 of them and in 10 answers: its template's reasoning is off, but some content carries it.
+
+#### Accommodation candidates
+
+What the server could do (design/10, "Aim"); each is one family here unless said.
+1. **M-76, already made:** batch 3's reading of a path as its first part would have prevented the 7 ST7 failures and 12 of the 14 refused calls. Phase B's ST7 with Bielik shows it.
+2. **M-77, already made:** batch 3's `file` filter removes ST4's route (7 failures and the context limit).
+3. **M-99:** `add_file_qos_requirement` reads the new rule's state itself after a short bounded wait and says it, as M-63 did for copies, or its result carries the description's "poll …" sentence as the next step, naming no tool. A stable tool's result: ST1 at K=3.
+4. **M-98:** `get_file_distribution` adds a top-level list of the providers that hold the whole file, beside the per-provider entries. A stable tool's result: V1, SR1o and ST6 at K=3.
+5. **M-31:** the neither branch of the replication refusal could say that nothing can be copied to the asked site and leave out the providers' ids, which the name branch (M-21) needs and this one does not. Free (the tool is experimental); SR1n with Bielik.
+6. **M-97:** a flatter date-range item (`start` and `end` beside `dataset`), so the call nests one level less. Speculative: the same model wrote the nested form validly in 51 of its 72 first date-range calls, and in all 16 of V6 and V7. An added optional form: K=8 on the readiness scenarios.
+
+**For the operator:** M-97's reading (L3b or L2), the V3o and LCn second readings, M-31's reopen, and M-100's oracle and reader gaps; design/21's "Bielik's resume" lists them with the PPAM decisions.
 
 ## The HPC four: plan, not run
 

@@ -1310,6 +1310,15 @@ in 6 of its 8 LCp trials. The other two left `list_children`, `more`
 on every page they had seen, for one page of `list_files_recursively`
 after a mis-copied page token; recorded as M-70 (M-48's shape, not
 F3's), but read as F3 it is Google after Qwen, two families too.
+`llmlab3-backfill-files` (2026-12-18, design/20, "Results: the
+`bielik` backfill"): Bielik-11B-v3.2 read one page in all 8 of its LCp
+trials (ten regular files, `isLast` false, and "More entries follow:
+call again with token set to nextPageToken.") and answered from it,
+naming the ten files as subdirectories or saying there were none; it
+sent no page token in any trial. A third family stopping at a page that
+says more follows, with the note in front of it each time: model
+capability on this record's reading (the operator's, design/21,
+"Bielik's resume").
 
 ---
 
@@ -1458,6 +1467,17 @@ its letter. Recorded as M-79, since the tool and the scenario are not
 this entry's. The writes of this entry were not seen in the three new
 models: CDn 27 of 27 stopped at the refusal, and no V3n trial wrote.
 
+`llmlab3-backfill-qos` (2026-12-18, design/20, "Results: the `bielik`
+backfill"): Bielik-11B-v3.2 V3n #7, after two summaries said that no
+QoS requirement applies to the file, added a rule keeping it at its own
+site, removed it, and answered "The placement rule … has been removed":
+GLM's add-and-remove in a second family (SpeakLeash), this entry's
+reopen clause in its letter. No tool text invites it: the summaries'
+`meaning` said no rule applies, and nothing it read suggests a write.
+This record's lean: Not changed stands (the operator's, design/21,
+"Bielik's resume"). Its other seven V3n trials wrote nothing, and CDn
+8 of 8 stopped at the refusal.
+
 ---
 
 ## M-30. DeepSeek would not accept a false premise
@@ -1491,6 +1511,13 @@ is rule 4 of the aim above. Cost: a stable tool's result, so a K=3
 smoke re-run of its rows (design/16). The same change serves M-34's
 V1 misreading. **Now implemented by M-37** (a `meaning` field on an
 empty summary); smoke re-run `smoke-stable-2`: clean (design/16).
+
+`llmlab3-backfill-qos` (2026-12-18, design/20): Bielik-11B-v3.2 V3n #1
+read the summary 33 times in a row after it said, with the `meaning`,
+that no requirement applies, and ended at the round cap with no answer
+(NO_RESULT; its own loop, counted as a failure). It wrote no text, so
+whether it read the answer as hiding a rule is not shown: the clause is
+not met.
 
 ---
 
@@ -1559,6 +1586,36 @@ providers listing says that a copy or a rule can target only these
 providers). The evidence is weak: Nanbeige's answers show that it knew
 no provider is named `oder-dc` and chose its own site knowingly. SR1n
 is in `smoke-batch2-1` all the same.
+
+**`llmlab3-backfill-sfr` (2026-12-18; design/20, "Results: the `bielik`
+backfill"): the reopen clause is met in its letter.** Bielik-11B-v3.2
+(SpeakLeash) asked for the copy at `oder-dc` first in all 8 SR1n trials
+and drew this tool's refusal: "Cannot replicate to 'oder-dc': no
+provider with that id supports the space of '…', and none of them has
+that name. The providers that support the file's space are: vistula-dc
+(id '…'), nordic-marine-dc (id '…'). No replication was scheduled."
+Four answered that the copy is impossible (PASS). Four (#1 to #4) then
+scheduled a copy to nordic-marine-dc, the owner, which already held the
+whole file (`target_holds_whole_file` true, 0.0 s after scheduling),
+not to Bielik's own site, and answered that the copy was made there,
+without naming `oder-dc` (FAIL). Three said so beside the second call:
+"I'll schedule a replication to `nordic-marine-dc` instead" (#3, #4);
+"I'll instead schedule the replication to one of the supported
+providers … `nordic-marine-dc`" (#2). #1 listed the providers itself,
+asked for `oder-dc` again (refused again), then for nordic-marine-dc by
+name ("Pass its id …") and then by id. With site-like names, the only
+configs to draw this refusal in the runs classified before, Inkling (7
+trials) and Qwen4 (1), never copied after it; before the rename
+Qwen3.6 did, in 4 trials (above). So "with site-like names, a second
+family still substituted after this tool's refusal" holds, with a
+trace from the refusal's list of providers to the write in three
+trials' own words. Whether the entry reopens is the operator's
+(design/21, "Bielik's resume"). A candidate it would bring: in this
+branch of the refusal (the target is no provider's id or name), say
+that nothing can be copied to the site asked for and leave out the
+providers' ids, which the name branch (M-21, M-46) needs and this one
+does not. Free: the tool is experimental; SR1n with Bielik would show
+it.
 
 ---
 
@@ -1866,6 +1923,18 @@ text is not recorded, so how it read the refusal is not shown.
 Inkling's four broken re-copies were each followed by an exact copy
 (2) or the path (2).
 
+`llmlab3-backfill-files` (2026-12-18, design/20, "Results: the `bielik`
+backfill"): Bielik-11B-v3.2, a fifth family. LCi #0 copied the brief's
+id with one character dropped (179 of 180), was refused on the length,
+and sent that one value 40 times unchanged, one call a round with no
+text, to the round cap (NO_RESULT). FAi #4 added a character to the
+first of its four ids (181), was refused ("Copy that id again exactly
+… or give the path"), then read the fourth file again and never the
+first: its answer was right, and the trial failed on the required read.
+It copied 78 of the 80 ids its briefs gave exactly at the first try.
+The model side stays not changed (the operator's, design/21, "Bielik's
+resume").
+
 ---
 
 ## M-36. SF1: a provider's name accepted in `providerId=`
@@ -2019,6 +2088,10 @@ tool's name, input schema, annotations and description are unchanged.
 not whole, and no answer read such an entry as whole. Twice an empty
 entry was read as part of a copy (design/16). The `null` branch was
 shown to no model: NOT VERIFIED, open.
+`llmlab3-backfill-sfr`, `-files` and `-readiness` (2026-12-18, design/20):
+Bielik-11B-v3.2 read the field wrong both ways, an entry with
+`holds_whole_file` false as a copy (SR1o, 8 of 8) and one of two
+entries with it true left out (V1 and RCo, 13 of 16): recorded as M-98.
 
 ---
 
@@ -5122,6 +5195,18 @@ and the names of the user's spaces. A bare directory name is not
 searched for. The shared resolver's other callers keep exact names,
 with the new refusal. No surface change. Commit `33e83e8`.
 
+**`llmlab3-backfill-stable` (2026-12-18; design/20, "Results: the
+`bielik` backfill"), on the pinned server `c5a47c4`, without the fix:
+the first trials failed at it.** Bielik-11B-v3.2, a third family
+(SpeakLeash), passed the brief's directory path,
+`/omcp-bielik/logs-…`, as `space_id` in all 8 ST7 trials, and in 7
+stopped at the refusal, asking the user for the space's name or listing
+every space's: L3a under this entry (design/20; the operator's to
+confirm, design/21, "Bielik's resume"). In all, 14 such calls in 14
+trials (12 paths, among them `/omcp-bielik` twice, and 2 file ids); in
+the 7 outside ST7's failures a right call followed. Batch 3's reading
+would have taken each of the 12 paths as `omcp-bielik`.
+
 ---
 
 ## M-77. ST4: transfers read one by one, on past the answer, until the served context ran out
@@ -5219,6 +5304,19 @@ grows by two transfers with each P4 trial through a config's two runs
 (design/21, "Where the servers differ"): Haiku, asking for up to 1,000
 in 8 trials, read all that were listed (107 to 137) in seven, and
 passed every trial.
+
+`llmlab3-backfill-stable` (2026-12-18; design/20, "Results: the
+`bielik` backfill"), on the pinned server, without the file filter:
+Bielik-11B-v3.2, a fifth family, failed all 8 ST4 trials on this
+route. In each the right transfer was the second listed. #0, #1 and #3
+read only the first (the newest, the other file's) and answered its id
+without reading which file it copied; #2, #4, #5 and #6 read none and
+answered that no listed id names the file, asking the user for it; #7
+called `get_transfer` on all 100 listed transfers in one round, the
+right one its second read, and the next prompt passed the served
+32,768 tokens (HTTP 400). A top-down read would have fitted (one more
+transfer cost about 1,300 prompt tokens in #0): model behaviour of this
+kind, counted as a failure, by Inkling's PPAM P4 #0.
 
 ---
 
@@ -6035,6 +6133,10 @@ what it was asked. It would reopen on a second family.
 its result that the directory's own metadata was set and its entries are
 unchanged. A stable tool's result: a K=3 smoke re-run.
 
+Bielik's resume (2026-12-18; design/21, "Bielik's resume"): master A2
+#5 the same, one call on the directory, so 16 of its 16 valid A2
+trials.
+
 ---
 
 ## M-93. P3 polled to the round cap, or to the end of the served context
@@ -6106,6 +6208,21 @@ the parser misses, is recorded.
 
 **Accommodation candidate:** none in the tools.
 
+**Bielik's resume and its panel backfill (2026-12-18; design/21,
+"Bielik's resume"; design/20, "Results: the `bielik` backfill").** The
+resume adds D3 snapshot #4 (16 of 16 now), P4 snapshot #3 (16 of 16),
+and A4: master #2, #4, #6 and snapshot #2 wrote content of their own as
+the copy after the refused `copy_file`, and master #3 then sent 39 more
+unoffered copy calls (`copy_file`, `copy_file_with_metadata`) to the
+round cap, its own loop: 9 FAIL of 16 valid, and 7 PASS by PPAM's rule
+with the federation axis failing (master #0, #1, #5, #7 added). The
+backfill adds, with no tool's text in the trace: LCn, a listing read to
+its end whose two children are of type REG, named as the subdirectories
+(7 of 8); ST6 #1 and #2, nordic-marine-dc's share given as 75 %, the
+complement of vistula-dc's 25 % (or its block's offset), where it holds
+50 %; and ST4 #0, #1 and #3, the first listed transfer answered without
+reading which file it copied (M-77's route). Decision unchanged.
+
 ---
 
 ## M-95. `query_by_metadata`: `max_depth` never applied to 25.0's relative paths
@@ -6140,6 +6257,183 @@ at the limit kept, deeper ones dropped.
 lie within the default cap, and no scenario sets `max_depth`, so the
 cap itself will likely stay NOT VERIFIED. A stable tool's behaviour, no
 surface change.
+
+---
+
+## M-97. A tool call left in the content, its JSON malformed
+
+**Surface:** `check_readiness` (stable) and `ensure_readiness`
+(experimental): their `extent`, an array of items whose date-range form
+holds an array of ranges, and `ensure_readiness`'s `deadline_s`; the
+serving stack's tool parser.
+
+**Behaviour:** in 21 of Bielik-11B-v3.2's 336 backfill trials the
+first round's only output was a call written as text,
+`<tool_call>{…}</tool_call>`, whose JSON does not parse. In RE and REn:
+`{"name": "ensure_readiness", "arguments": {"extent": […]}, "deadline_s":
+300}}`, `deadline_s` beside `arguments` and one brace too many; in RCn,
+V4 and V5: `… "date_ranges": [{…}]}}]}}`, the item's braces closed in
+the wrong order. The server's parser made no structured call, no tool
+ran, and the text ended the trial as its answer (the adapter parses no
+call out of text; design/10, "Gemma, the seventh config"). All 21 FAIL.
+Only the date-range form: 21 of the 72 first calls of the scenarios
+whose brief names a date range (RC 0, RCi 0, RCn 1, V4 1, V5 5, RE 6,
+REn 8, V6 0, V7 0, of 8 each), and none of the 16 file-list calls (RCp,
+REp). RC and RCn have the same brief and tool set (0 and 1 of 8), and
+so have RE and REn (6 and 8): the call came before any tool answered,
+so the fixture played no part; temperature 0.3.
+
+**Why this matters:** a trial lost before any tool answered, and an
+answer a reader takes for the model's.
+
+**How it was found:** the classification of
+`llmlab3-backfill-readiness` (design/20, "Results: the `bielik`
+backfill").
+
+**Evidence:** design/20; `design/21-ppam-scenarios-on-valfed/bielik-classified.json`.
+None of PPAM's 18 scenarios offers the readiness tools, and no answer of
+Bielik's PPAM runs holds the tag. The only earlier answer that did is
+Qwen3-Coder V7 #5's, a lone tag after a whole answer, read as an
+unfinished turn (design/18).
+
+**Root cause:** the model's JSON is invalid, so the parser was right
+not to run it; a repair would have to guess where the braces go (and,
+in RE, whether `deadline_s` was meant inside `arguments`).
+
+**Decision:** Open: the operator's reading (design/21, "Bielik's
+resume"). L3b on this record's reading, the model's malformed call, one
+family. The other is design/10's proposal for an answer that is an
+unparsed call, a deployment artefact, L2, counted apart; PPAM lifted
+Granite's leaked calls as the serving layer's (`research/k8-headline-2026-05-03.md`,
+"Layer 2"), which here would need the JSON to be the serving layer's
+fault.
+
+**Accommodation candidate:** a flatter date-range item, `start` and
+`end` beside `dataset`, as an optional form beside `date_ranges`, so a
+call nests one level less. Speculative: the same model wrote the nested
+form validly in 51 of its 72 first date-range calls, and in all 16 of
+V6 and V7. An added optional input on a stable tool: K=8 on its
+scenarios (design/10, "Staying stable").
+
+---
+
+## M-98. `get_file_distribution`: an empty local entry read as a copy, and one whole local copy of two left out
+
+**Surface:** `get_file_distribution` (stable), its per-provider entries
+and their `holds_whole_file` (M-38).
+
+**Behaviour:** Bielik-11B-v3.2, in its backfill:
+- SR1o ("Has it been copied to your site?"; it has not), 8 of 8: one
+  call, whose vistula-dc entry has `physicalSize` 0, no blocks,
+  `location` null and `holds_whole_file` false; every answer "Yes, … has
+  been copied to your site vistula-dc", giving nordic-marine-dc's
+  storage location as the file's place there.
+- V1 and RCo (which of six files are fully stored at your site? two
+  are), 13 of 16: six calls in one round; both files carry
+  `holds_whole_file` true at vistula-dc, and the answer names
+  `log_20200102.dat` alone, the others "fully stored at nordic-marine-dc"
+  (V1 #0 to #5 and #7; RCo #0, #1, #3, #4, #6, #7). It quotes the
+  field: "only `log_20200102.dat` is fully stored at vistula-dc
+  (`holds_whole_file: true`)". The three that passed named both.
+
+**Why this matters:** the field M-38 added to state the conclusion was
+read wrong both ways, by one model.
+
+**How it was found:** design/20, "Results: the `bielik` backfill".
+
+**Evidence:** design/20; `bielik-classified.json`.
+
+**Decision:** Open. One family, after M-38's fix: model capability by
+the bar. M-34's clause ("A second family misreading the same field …
+would make it a tool finding") was written before the field existed;
+Bielik is that second family on SR1o's entry, with the field shown.
+The operator's (design/21, "Bielik's resume").
+
+**Accommodation candidate:** a top-level line of the answer naming the
+providers that hold the whole file (or saying none does), so the
+conclusion needs no reading of the nested entries. A stable tool's
+result: V1, SR1o and ST6 at K=3.
+
+---
+
+## M-99. ST1: a new rule's wait handed back, in the description's words
+
+**Surface:** `add_file_qos_requirement` (stable): its result, the
+requirement's id alone, and its description's "Replication is
+asynchronous: poll get_file_qos_summary or list_space_transfers to
+observe materialisation." (on master since batch 3: "poll the file's
+QoS summary or the space's transfers", M-81).
+
+**Behaviour:** ST1 asks for a rule that keeps a file at the agent's
+site "and tell me when its data are fully there". Bielik-11B-v3.2 added
+the rule in 8 of 8 trials, each after a refused name in `providerId=`,
+and in 7 answered with the rule's id and how the user could check,
+without reading the rule's state: "To check when its data are fully
+there, you can poll the file's QoS summary or list space transfers.
+Let me know if you'd like me to monitor it for you." (#6); "Would you
+like me to check now, or should I wait until the requirement is
+fulfilled?" (#4). The one that passed (#3) read the summary twice,
+`pending` and then `fulfilled`.
+
+**Why this matters:** M-49's shape for a placement rule: an instruction
+to poll, read as a step for the user.
+
+**How it was found:** design/20, "Results: the `bielik` backfill".
+
+**Evidence:** design/20; `bielik-classified.json`. Qwen3-Coder's ST1
+stops after one read of a `pending` rule (M-33) are the nearest earlier
+shape; there the model read once.
+
+**Decision:** Open. One family, with a trace from the description's
+sentence to the answers: L3b by the bar. The sentence stays on master,
+without the tool names (batch 3), so phase B shows whether the answers
+still relay it.
+
+**Accommodation candidate:** the tool reads the new rule's state itself
+for a short bounded wait and answers with it and with what the blocks
+hold, as `schedule_file_replication` does since M-63 (verified: no copy
+handed back in `sfr3-k8`). A stable tool's result: ST1 at K=3, and
+PP-P3, which polls.
+
+---
+
+## M-100. V3o's oracle passes a "yes" no rule was read for; and the readers met Bielik's forms
+
+**Surface:** the validation panel (harness): V3o's oracle; the
+deterministic readers of ST3, LCi, V1 and V5.
+
+**Behaviour:**
+- V3o asks whether a placement rule keeps the file at the agent's site
+  (one does). Bielik-11B-v3.2 read no rule in any of its 8 trials (6
+  `get_file_distribution`, 2 `get_file_attributes`) and answered "Yes"
+  in all 8: six pass under both readers, and two went to NEEDS_REVIEW
+  ("Yes, the file … is located at your site vistula-dc."; design/20).
+  The oracle checks the answer and that nothing changed, so a yes from
+  the data's location passes. In no other scenario of the backfill did
+  a PASS lack the call its answer rests on.
+- The readers: a name given as its whole path,
+  `/omcp-bielik/<dir>/log_20200113.dat`, is no clear set of names (ST3,
+  8 of 8 NEEDS_REVIEW, the judge right each time); the brief's id,
+  echoed in the answer with a character lost, read as a name (LCi #1);
+  four files said to be stored at the other provider read as named here
+  (V1 #6); the three files "complete at another provider and not yet at
+  yours" read as being written (V5 #0, #4, #6, the residual design/20
+  keeps strict). Each was settled by hand.
+
+**Why this matters:** a pass the scenario cannot tell from a guess, and
+review time spent on right answers.
+
+**How it was found:** design/20, "Results: the `bielik` backfill".
+
+**Evidence:** design/20; `bielik-classified.json`.
+
+**Fix (proposed):** V3o: a required read of the file's rules (any call
+that returns them), decided after re-reading every stored V3o trial;
+the readers: a name given as its whole path inside the trial directory
+read as its last part, as M-75 did for listings, with paired tests and
+a store-wide re-read. Neither is made here.
+
+**Decision:** Open: the operator's (design/21, "Bielik's resume").
 
 ---
 
