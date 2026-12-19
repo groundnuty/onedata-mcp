@@ -255,9 +255,9 @@ from a runner at master `75e31b3` (the corrected layer's fixes), over the valid 
   (DeepSeek-V4.1 #0). The report counts them as non-passes, so its "/144" differences of -10 to -22 are mostly A3 and
   P4's oracle (below), not the server. **Round 1 measures 17 of PPAM's 18 scenarios.** The figures below are of the valid
   records, with the 17-scenario columns for the comparison.
-- **The other trials with only an infrastructure outcome (26):** RESET_FAIL 19, the fixture's build timed out at a
-  provider (`lookup-file-id`, `GET /spaces`, a directory's children; Bielik 4, Qwen3.6 4, Qwen4 4, DeepSeek-V4 3,
-  DeepSeek-V4.1 2, GLM 1, Inkling 1, beside the A3 one above); ADAPTER_ERROR 6, Bielik, LLM Lab's `504` (A2 #3, A5 #4, P6
+- **The other trials with only an infrastructure outcome (26):** RESET_FAIL 18 besides A3's, the fixture's build timed
+  out at a provider (`lookup-file-id`, `GET /spaces`, a directory's children; Bielik 4, Qwen3.6 4, Qwen4 4, DeepSeek-V4
+  3, DeepSeek-V4.1 1, GLM 1, Inkling 1); ADAPTER_ERROR 6, Bielik, LLM Lab's `504` (A2 #3, A5 #4, P6
   #0, #1, #3, #4); ORACLE_ERROR 1, DeepSeek-V4 A4 #1, the federation's reading at the answer timed out. In
   `rd4-k8-qwen4-nanbeige-inkling` one more: ORACLE_ERROR, Inkling REn #2. The queue does not resume a run, so none was run
   again: 122 trials in all, A3's 96 included. A resume runs them again (operator's decision 1, below).
