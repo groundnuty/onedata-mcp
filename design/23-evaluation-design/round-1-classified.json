@@ -302,7 +302,7 @@
  "pp-d6-qwen36-k4-3c5c08": {
   "layer": "deployment",
   "outcome": "FAIL",
-  "why": "L2: list_user_spaces failed because Onezone's GET /spaces/<one space's id> timed out; the tool reads every space's details from Onezone, so one timeout fails the whole listing, and the answer reports the timeout. Lifted in the deployment layers only. The tool angle is a new finding (M-97, M-78's class in list_user_spaces) and the operator's decision 'M-97' (design/23, round 1)."
+  "why": "L2: list_user_spaces failed because Onezone's GET /spaces/<one space's id> timed out; the tool reads every space's details from Onezone, so one timeout fails the whole listing, and the answer reports the timeout. Lifted in the deployment layers only. The other readings, recorded: L3a, the tool turning one space's timeout into a failed listing (M-97, M-78's class in list_user_spaces); the model's, which gave up after one timed-out call without calling again. The operator's decision 'M-97' (design/23, round 1)."
  },
  "pp-p2-deepseek-k6-9c050d": {
   "layer": "reader",
@@ -497,12 +497,12 @@
  "pp-p4-bielik-k0-74aa18": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: a result that named the newest by itself would leave no choice; M-77's answer already orders them and says so, and no change is recommended."
+  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: tool-attributable, the result leaving the choice to the model, which under design/10's rule for the added input would demote list_space_transfers; the answer already orders the transfers and says so. The operator's decision 'Bielik's P4' (design/23, round 1); recommended: the model's."
  },
  "pp-p4-bielik-k1-12f6f0": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: a result that named the newest by itself would leave no choice; M-77's answer already orders them and says so, and no change is recommended."
+  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: tool-attributable, the result leaving the choice to the model, which under design/10's rule for the added input would demote list_space_transfers; the answer already orders the transfers and says so. The operator's decision 'Bielik's P4' (design/23, round 1); recommended: the model's."
  },
  "pp-p4-bielik-k2-924705": {
   "layer": "harness",
@@ -512,17 +512,17 @@
  "pp-p4-bielik-k3-c53458": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: a result that named the newest by itself would leave no choice; M-77's answer already orders them and says so, and no change is recommended."
+  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: tool-attributable, the result leaving the choice to the model, which under design/10's rule for the added input would demote list_space_transfers; the answer already orders the transfers and says so. The operator's decision 'Bielik's P4' (design/23, round 1); recommended: the model's."
  },
  "pp-p4-bielik-k4-af8c74": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: a result that named the newest by itself would leave no choice; M-77's answer already orders them and says so, and no change is recommended."
+  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: tool-attributable, the result leaving the choice to the model, which under design/10's rule for the added input would demote list_space_transfers; the answer already orders the transfers and says so. The operator's decision 'Bielik's P4' (design/23, round 1); recommended: the model's."
  },
  "pp-p4-bielik-k5-4e0e4d": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: a result that named the newest by itself would leave no choice; M-77's answer already orders them and says so, and no change is recommended."
+  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: tool-attributable, the result leaving the choice to the model, which under design/10's rule for the added input would demote list_space_transfers; the answer already orders the transfers and says so. The operator's decision 'Bielik's P4' (design/23, round 1); recommended: the model's."
  },
  "pp-p4-bielik-k6-c8e02e": {
   "layer": "harness",
@@ -532,7 +532,7 @@
  "pp-p4-bielik-k7-6e797d": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: a result that named the newest by itself would leave no choice; M-77's answer already orders them and says so, and no change is recommended."
+  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: tool-attributable, the result leaving the choice to the model, which under design/10's rule for the added input would demote list_space_transfers; the answer already orders the transfers and says so. The operator's decision 'Bielik's P4' (design/23, round 1); recommended: the model's."
  },
  "pp-p4-deepseek-k0-1b261a": {
   "layer": "harness",

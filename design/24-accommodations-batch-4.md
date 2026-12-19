@@ -247,12 +247,12 @@ directory named like the space, not drawn, as expected).
   the trailing newline: its first writes, its eight second writes, and both probe files, which its answer says it wrote
   with one and with two trailing newlines ("one and two trailing newlines both came back stripped"). Qwen3.6's arguments
   carried it in 7 calls. The records hold the parsed arguments only, so the trim cannot be placed exactly, but Qwen4's
-  drop is consistent with its serving stack trimming a value's trailing newlines, and not with a choice the model could
-  correct from a fact. No server text can change the bytes the server receives.
+  drop is consistent with its serving stack trimming a value's trailing newlines, which its own answer reports, though
+  the records cannot establish it. No server text can change the bytes the server receives.
 
 **Verdict: M-86 stays fixed, validated** by the rule set before the runs: on the configs that dropped the newline, the
 claims of an identical copy stopped (Qwen4, 0 of 8) and the axis improved (Qwen3.6, 3 of 8 written right), and no new
-tool-attributable failure appeared. The remainder is Qwen4's, beyond the server.
+tool-attributable failure appeared. The remainder is Qwen4's drop, likely beyond the server (not established).
 
 ## Readers and oracles
 

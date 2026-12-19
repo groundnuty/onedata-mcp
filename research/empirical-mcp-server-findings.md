@@ -3297,8 +3297,7 @@ a nextPageToken". Commit `f207312`; LC, LCo and LCp in
 
 **Round 1 (phase B, design/23, classified 2026-12-19, first part):** not
 drawn. No `eagain` in any finished run; Inkling sent back four page
-tokens from pages that were not the last (`smoke-batch2-1`, LC), each
-answered.
+tokens from pages that were not the last (`smoke-batch2-1`, LCp, each from a page marked `isLast: false`), each answered.
 
 ---
 
@@ -3714,7 +3713,7 @@ is a directory's, it says to give the directory as the dataset. Cost:
 free while the tool is experimental; after promotion, a stable tool's
 hint, so a K=3 smoke re-run.
 
-**Decision:** Fixed (this PR); the directory hint validated where drawn in round 1 (Qwen4, 2026-12-19), the other-form reading not drawn, pending the rest of `rd4-k8` and `smoke-batch2-1`. Earlier: Not changed, model capability: one family, the first call
+**Decision:** Fixed (this PR); pending validation: in round 1 (2026-12-19) the directory hint was read rightly where drawn (Qwen4; the family that showed it has retired), the other-form reading not drawn. Earlier: Not changed, model capability: one family, the first call
 made before any tool text, and the hint accurate, naming two forms that
 work, neither tried (M-33's shape). The accommodation is recorded for
 the operator (design/17, operator's decision 2). What would change this:
@@ -4476,7 +4475,7 @@ source, and "copy the id exactly as it was given to you" reads as advice
 rather than as the diagnosis. "Or give the path" offers a route a model
 given only an id cannot take (design/12, decision 9).
 
-**Decision:** Fixed (this PR); validated where drawn in round 1 (Inkling SR1i, 2026-12-19); Gemma's `smoke-batch2-1` pending. Earlier: Open, by the operator's rule for the final
+**Decision:** Fixed (this PR); pending validation: read rightly in round 1 by Inkling (2026-12-19), which never showed the failure; Gemma's `smoke-batch2-1` pending. Earlier: Open, by the operator's rule for the final
 accommodation round. Fixed in PR #70 by stating the copy's length
 (Fix, below); its re-run, `smoke-last-1`, drew the fix once, and it did
 not prevent the misreading (Outcome, below), so the finding is recorded
@@ -5172,8 +5171,7 @@ with the new refusal. No surface change. Commit `33e83e8`.
 
 **Round 1 (phase B, design/23, classified 2026-12-19, first part):**
 drawn in 14 trials: `read_as` in 13 (Bielik PP-P3 #0 to #7, polling
-`list_space_transfers` with a path as the space; Inkling `rd4-k8` REp
-#3, `transfers-k8` ST4i #0 and #2, `smoke-batch2-1` V5 #2, PP-P1 #1) and
+`list_space_transfers` with a path as the space; Inkling `rd4-k8` REp #3, `transfers-k8` ST4i #0, `smoke-batch2-1` ST4i #2 and V5 #2, PP-P1 #1) and
 the refusal in one (Inkling REo #6). Every one was followed by a right
 call; Bielik's P3 NO_RESULTs are M-93's polling to the round cap, not
 the reading. No failure attributable. Nanbeige, the family with 66 such
@@ -5332,7 +5330,7 @@ from Onezone only for the other fields.
 while resolving, say so and to call again, naming no other space. A
 defect fix (gate 2); `list_space_providers`'s behaviour: ST7 at K=3.
 
-**Decision:** Fixed (batch 3, design/22); validated in round 1 for the resolver (2026-12-19); the class persists in `list_user_spaces` (M-97). One family (Qwen), triggered by a deployment
+**Decision:** Fixed (batch 3, design/22); pending validation: no regression in round 1 (2026-12-19), but the trigger (a Onezone timeout during a name lookup) was not drawn; the class persists in `list_user_spaces` (M-97). One family (Qwen), triggered by a deployment
 timeout (L2); owed as a defect either way.
 
 **Fix (batch 3, design/22):** the shared resolver reads a name from
@@ -5487,7 +5485,7 @@ servers differ"):
 - Rules naming a provider's id in A5: Inkling 1 of 8 on master against
   5 of 8 on the snapshot, Nanbeige 4 against 8.
 
-**Decision:** Fixed (batch 3, design/22): the pointer's effect went in round 1 (2026-12-19), but PPAM's PASS rate did not come back and fell for the Claude configs (M-88; design/23, decision 2). Before it, on master: tool-attributable, L3a (operator,
+**Decision:** Fixed (batch 3, design/22): the pointer's effect went in round 1 (2026-12-19), but PPAM's PASS rate did not come back and fell for the Claude configs (M-88; design/23, decisions 2 and 3). Before it, on master: tool-attributable, L3a (operator,
 2026-12-18): one family and no failure in the backfill; with the PPAM
 re-run, two families (Thinking Machines, Qwen) acted differently on
 master's pointer, traced in their answers and reasoning, and Inkling
@@ -5577,7 +5575,7 @@ request and name the unknown and the valid ones; answer a space's
 trash or archive root plainly ("a space's trash or archive root has no
 QoS summary"). Error hints: FA and V1 at K=3.
 
-**Decision:** Fixed (batch 3, design/22); validated where drawn in round 1 (attribute names, 2026-12-19); the trash hint not drawn. One family each; no failure.
+**Decision:** Fixed (batch 3, design/22); pending validation: the attribute names read rightly where drawn in round 1 (GLM, Inkling, 2026-12-19), Nanbeige pending; the trash hint not drawn. One family each; no failure.
 
 **Fix (batch 3, design/22):** `get_file_attributes`, `list_children`
 and `list_files_recursively` refuse, before the request, a name that
@@ -5816,7 +5814,7 @@ back can check its copy. A copy tool would be the candidate only if a
 server-side copy existed (a CDMI copy, if a live check found one). The
 port's diagnosis could also drop "likely Onedata-side".
 
-**Decision:** Fixed (batch 4, design/24); validated in round 1's targeted runs (2026-12-19): the claims stopped (Qwen4), the copies improved (Qwen3.6); Qwen4's own drop is its serving stack's; `smoke-batch4-1` pending. Before it:
+**Decision:** Fixed (batch 4, design/24); validated in round 1's targeted runs (2026-12-19): the claims stopped (Qwen4), the copies improved (Qwen3.6); Qwen4's own drop is consistent with its serving stack trimming the newline, not established; `smoke-batch4-1` pending. Before it:
 open, a candidate for the next batch, "check first" (operator,
 2026-12-18); three families on one route, but no tool text, schema or
 error is misread.
@@ -6010,6 +6008,15 @@ differ. Candidate (not built): restore a factual sentence that the
 space's providers, which its listing names, are the ones a rule can
 place copies on (design/20's candidate 8, considered and not made in
 batch 3).
+
+The Decision's reopen clause, read: round 1's server names no missing
+tool, and all 14 of its declines echo the `expression` field's warning
+that admin-set attributes such as `geo=EU` or `country=…` work only if
+an admin has tagged the storages. The clause is met in its letter. The
+warning is the same on all three servers and true, and what it removes
+is the blind `geo=EU` guess that passes PPAM's oracle with a rule this
+federation cannot meet; so the recommendation is to keep L3b, the
+operator's decision 2 (design/23, round 1).
 
 ---
 
@@ -6336,7 +6343,7 @@ missing. A stable tool's behaviour and result: a K=3 smoke re-run of its
 scenarios.
 
 **Decision:** Open: a candidate for the next batch (design/23, round 1,
-the operator's decision 3).
+the operator's decision 4).
 
 ---
 
@@ -6364,8 +6371,9 @@ oracle, not the server, unless read over the valid records.
 "What the records hold".
 
 **Accommodation candidate (the harness):** the in-process path registers a
-flag-gated tool for a scenario whose set needs it, as the checkout server
-does, with a test that runs PP-A3's set in process; then a resume of each
+flag-gated tool for a scenario whose set needs it and keeps the server's
+base instructions (the flag also switches them; the checkout shim resets
+them), as the checkout server does, or A3 is not comparable; with a test that runs PP-A3's set in process; then a resume of each
 `ppam-b1-<config>` runs A3 (and the other infrastructure-only trials)
 again on the same tree.
 

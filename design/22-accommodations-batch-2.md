@@ -346,7 +346,7 @@ Inkling #7, REn Qwen4 #3). The watch items:
   the recorded waits totalling 275 to 300 s; no WAITED TOO LONG. M-71's config, Gemma, runs in `rd4-k8-gemma`.
 - **V7 (M-72):** the writes waited out with three calls in 16 of 16 (waits of 315 to 365 s); no wait handed back. M-72's
   remaining config, Haiku, runs in `rd4-k8-haiku-low-deepseek`.
-- **RE, REp:** one call each, but Qwen4 RE #1 and #6, which first declared the folder as a file (below).
+- **RE, REp:** one call in 29 of 32 trials; two in Qwen4 RE #1 and #6, which first declared the folder as a file (below), and in Inkling RE #2.
 - **REo (M-58):** no `ensure_readiness` call in 16 of 16; no copy made with its hold.
 - **M-59:** the directory hint ("'…' is a directory of the dataset, not a file …") drawn in Qwen4 RE #1, #6, REn #4 and
   V6 #6, each followed by a call with the folder as the dataset; the other-form reading not drawn.
@@ -356,7 +356,7 @@ Inkling #7, REn Qwen4 #3). The watch items:
 **`transfers-k8-qwen4-nanbeige-inkling`** (48 trials): 48 of 48 PASS. ST4: the file given in 16 of 16, a median of 2
 (Qwen4) and 4 (Inkling) calls a trial against 22.5 and 18 in the backfill on master (`newmodels-backfill-stable`), and a
 median of 10,618 and 19,111 input tokens a trial against 54,628 and 80,371. ST4i, which gives the transfer's file by id:
-mostly `get_transfer` first (the filter in 5 of 16). ST7: 16 of 16 (Qwen4's backfill had M-78's failure, #0). Two
+mostly `get_transfer` first (the filter in 5 of 16; M-76's `read_as` in Inkling ST4i #0). ST7: 16 of 16 (Qwen4's backfill had M-78's failure, #0). Two
 filtered answers counted transfers whose detail could not be read (2 and 9), and both trials passed; no page token was
 sent back, and no call reached the bound.
 
@@ -364,8 +364,8 @@ sent back, and no call reached the bound.
 each passed `get_file_distribution` a mis-copied id (198 and 108 characters for 180), drew M-69's reworded refusal, said
 in its answer that the id was not an exact copy, and worked by the path, which the refusal allows; the copy was made and
 read rightly, but SR1i's rule requires the call by the given id (M-32, classed as design/12 classed the route). Drawn here:
-M-69 (2 trials), M-76 (V5 #2, ST4i #0, #2), M-79's pointer (V4 3, V5 3, no write made), M-70's note (LCo 3 of 3, every
-recursive listing), M-53 (4 page tokens sent back from pages that were not the last, each answered). Not drawn: M-59's
+M-69 (2 trials), M-76 (V5 #2, ST4i #2), M-79's pointer (V4 3, V5 3, no write made), M-70's note (LCo 3 of 3, every
+recursive listing), M-53 (4 page tokens sent back in LCp, each from a page marked `isLast: false`, each answered). Not drawn: M-59's
 other form, M-61, M-74, M-70's `more`, M-82.
 
 **The changes, after this part** (design/23 has the table with phase A):
@@ -374,24 +374,24 @@ other form, M-61, M-74, M-70's `more`, M-82.
 |---|---|---|---|
 | 1 | M-71, M-72 (withdrawn: master's advice) | REn and V7, Qwen4 and Inkling: neither seen | pending: Gemma (M-71) and Haiku (M-72) still run |
 | 2 | M-74 | not drawn | pending |
-| 3 | M-59 | the directory hint 4 times (Qwen4), each followed by a right call; the other form not drawn | the hint validated where drawn; the other form pending |
-| 4 | M-69 | 2 trials (Inkling SR1i): read rightly, the path taken; no blame of the brief, no question to the user | validated where drawn; Gemma pending |
+| 3 | M-59 | the directory hint 4 times (Qwen4), each followed by a right call; the other form not drawn | pending: the hint read rightly (the family that showed it has retired); the other form not drawn |
+| 4 | M-69 | 2 trials (Inkling SR1i): read rightly, the path taken; no blame of the brief, no question to the user | pending: read rightly by Inkling, which never showed the failure; Gemma pending |
 | 5 | M-70 | the subdirectories note in every recursive listing (474 trials across round 1); `more` not drawn | `more` pending (Gemma) |
 | 6 | M-77 | every P4 trial of twelve configs (96 of 96 valid) and every ST4 trial (16 of 16) gave the file; P4 a median of 1 call; no overflow | validated; the K=8 check partial (below) |
-| 7 | M-78 | every name lookup; none failed; Qwen4 ST7 8 of 8 | validated for the resolver; `list_user_spaces` has the same class (M-97) |
-| 8 | M-76 | 14 trials (Bielik P3 8, Inkling 6), each followed by a right call | validated for Bielik and Inkling; Nanbeige pending |
+| 7 | M-78 | every name lookup; none failed; Qwen4 ST7 8 of 8 | pending: no regression, but the trigger (a Onezone timeout during a lookup) not drawn; `list_user_spaces` has the same class (M-97) |
+| 8 | M-76 | 14 trials (Bielik P3 8, Inkling 6), each followed by a right call | validated for Inkling, a family that showed it, and Bielik; Nanbeige pending |
 | 9 | M-79 | the pointer in 25 not-ready answers; no write in Inkling's 6 V4 and V5 trials | pending (Nanbeige) |
-| 10 | M-82 | attribute names refused before the request twice (GLM P6 #6, Inkling P6 #2), each followed by a right call | validated where drawn |
+| 10 | M-82 | attribute names refused before the request twice (GLM P6 #6, Inkling P6 #2), each followed by a right call | pending: read rightly where drawn; Nanbeige, which showed it, pending |
 | 11 | M-82 | not drawn | pending |
 | 12 | M-61 | not drawn | pending |
-| 13 | M-81 | every A5 and P3 trial: the unoffered `list_space_providers` named in 1 of 127 API-leg traces (85 of 128 on master), called 0 times (20); the models list the spaces again; the Claude configs then decline (M-88) | the pointer's effect went; PPAM's PASS rate fell for the Claude configs (design/23, decision 2) |
+| 13 | M-81 | every A5 and P3 trial: the unoffered `list_space_providers` named in 1 of 127 API-leg traces (85 of 128 on master), called in no trial (20 on master); the models list the spaces again; the Claude configs then decline (M-88) | the pointer's effect went; PPAM's PASS rate fell for the Claude configs (design/23, decisions 2 and 3) |
 | 14 | M-53 | 4 tokens from pages that were not the last; no `eagain` | not drawn |
 
 **`list_space_transfers`' K=8 check (design/10's rule for an added optional input), so far:** no new tool-attributable
 failure in the 48 trials of two configs, of the 216 planned (192 for eight configs and Bielik's 24). Beside it, the P4
 evidence the operator may weigh: every config gave the file in P4 (96 of 96); Bielik answered the older of the two
 transfers the filter listed, newest first, in 6 of 8 (its phase-A P4 failures were the same choice after reading one by
-one; classified the model's, the second reading recorded); one call gave `file` without the space's name (Qwen3.6 P4 #2)
+one; classified the model's, the second reading, which would demote the tool, recorded: design/23, decision 5); one call gave `file` without the space's name (Qwen3.6 P4 #2)
 and the next gave the whole path; seven answers counted unreadable transfer details (1 to 9) and no answer was misled.
 **The check is not complete:** seven configs remain, and a new tool-attributable failure there would demote the tool.
 
