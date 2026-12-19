@@ -40,8 +40,14 @@
 #                     be it, the tracked files unchanged, no untracked file under onedata_mcp/,
 #                     and onedata_mcp/ the tree the round is defined on (SERVER_TREE below).
 #                     The first run writes it to $K2VAL_ROOT/ppam-queue/phaseb-round-1.commit:
-#                     every later run, lane and start must be at it too (one commit per round;
-#                     delete the file to start the round again at another).
+#                     every later run, lane and start must be at it too, or at a harness-only
+#                     change from it: a commit that descends from it with onedata_mcp/ and the
+#                     dependencies (pyproject.toml, uv.lock, .python-version) unchanged, such as a
+#                     harness fix the round's runs resume from (one server per round; delete the
+#                     file to start the round again at another). The file is never rewritten:
+#                     each run is given the pinned commit (`run --harness-base`), checks that its
+#                     harness is that commit or such a change, and records which in run.json
+#                     (each pass's `harness_change`); `make k2val-phaseb-check` checks it again.
 #   PHASEB_SERVER_TREE  the tree object of onedata_mcp/ the round is defined on (default: the
 #                     tree at f4d6b58, SERVER_TREE below). Set it only to run the round on another
 #                     server on purpose (after a later change to onedata_mcp/, e.g. batch 4): the
@@ -60,8 +66,9 @@
 # tree object of onedata_mcp/, dirty). The queue empties K2VAL_SERVER_CHECKOUT and
 # K2VAL_SERVER_PYTHON on every make line, refuses a panel config with a [server] table, and reads
 # each run's run.json (`make k2val-phaseb-check`): before a resume, every pass in process, clean,
-# on SERVER_TREE (a harness fix between a run and its resume does not strand it); after every run,
-# the last pass at the commit too.
+# on SERVER_TREE, and at the pinned commit or at a recorded harness-only change from it (a harness
+# fix between a run and its resume does not strand it); after every run, the last pass at the
+# commit too.
 #
 # The locks cover only runs this queue starts: a run started by hand, or by another checkout's
 # queue, holds none. Before starting a lane, check that no other run of its configs is live.
@@ -219,7 +226,8 @@ lane_title() {
 
 build_args() {  # <run id> <configs> <scenarios> <k>: ARGS = the make k2val arguments
   ARGS=(K2VAL_CONFIG="$CONFIG" K2VAL_MODELS="$2" K2VAL_SCENARIOS="$3" K2VAL_K="$4" K2VAL_RID="$1"
-        K2VAL_ARTEFACT_ROOT="$ROOT" K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON=)
+        K2VAL_ARTEFACT_ROOT="$ROOT" K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON=
+        K2VAL_HARNESS_BASE="$(cat "$PIN" 2>/dev/null)")
   [ -f "$ROOT/$1/run.json" ] && ARGS+=(K2VAL_RESUME=1)
   return 0
 }
@@ -264,8 +272,22 @@ wait_hold() {
 
 refuse() { say "$1: REFUSED, $2"; return 1; }
 
-check_round() {  # <run id>: the harness is at the round's commit, clean, with the round's server
-  local want head tree tmp
+# The paths a harness-only change leaves alone: the server and its dependencies (run.SERVER_PATHS).
+SERVER_PATHS=(onedata_mcp pyproject.toml uv.lock .python-version)
+
+harness_change_problem() {  # <pinned> <head>: nothing when head is a harness-only change from pinned
+  local pinned=$1 head=$2 changed
+  git rev-parse --verify -q "$pinned^{commit}" >/dev/null || { echo "it is no commit of this checkout"; return; }
+  git merge-base --is-ancestor "$pinned" "$head" 2>/dev/null ||
+    { echo "HEAD does not descend from it"; return; }
+  [ "$(git rev-parse "$pinned:onedata_mcp" 2>/dev/null)" = "$SERVER_TREE" ] ||
+    { echo "its onedata_mcp/ is not the round's tree"; return; }
+  changed=$(git diff --name-only "$pinned" "$head" -- "${SERVER_PATHS[@]}" | tr '\n' ' ')
+  [ -z "$changed" ] || echo "HEAD changes the server: ${changed% }"
+}
+
+check_round() {  # <run id>: the harness is at the round's commit (or a harness-only change from it), clean, with the round's server
+  local want head tree tmp pinned why
   [ -n "${PHASEB_COMMIT:-}" ] || { refuse "$1" "set PHASEB_COMMIT to the commit this round runs at"; return 1; }
   want=$(git rev-parse --verify -q "$PHASEB_COMMIT^{commit}") ||
     { refuse "$1" "PHASEB_COMMIT=$PHASEB_COMMIT is no commit of this checkout"; return 1; }
@@ -285,17 +307,24 @@ check_round() {  # <run id>: the harness is at the round's commit, clean, with t
   printf '%s\n' "$head" >"$tmp"
   if ln "$tmp" "$PIN" 2>/dev/null; then
     say "round 1 is pinned to ${head:0:12} ($PIN)"
-  elif [ "$(cat "$PIN" 2>/dev/null)" != "$head" ]; then
-    rm -f "$tmp"
-    refuse "$1" "round 1 was started at $(cat "$PIN" 2>/dev/null | cut -c1-12): one commit per round"
-    return 1
+  else
+    pinned=$(cat "$PIN" 2>/dev/null)
+    if [ "$pinned" != "$head" ]; then
+      why=$(harness_change_problem "$pinned" "$head")
+      if [ -n "$why" ]; then
+        rm -f "$tmp"
+        refuse "$1" "round 1 was started at ${pinned:0:12}, and HEAD ${head:0:12} is no harness-only change from it: $why"
+        return 1
+      fi
+      say "$1: round 1 is pinned to ${pinned:0:12}; HEAD ${head:0:12} is a harness-only change from it (the same onedata_mcp/ tree and dependencies)"
+    fi
   fi
   rm -f "$tmp"
 }
 
-check_record() {  # <run id> [commit]: run.json says in process, clean, on the round's tree (and the last pass at commit)
+check_record() {  # <run id> [commit]: run.json says in process, clean, on the round's tree, at the pin or a harness-only change from it (and the last pass at commit)
   local out rc line
-  out=$(make -s k2val-phaseb-check K2VAL_ARTEFACT_ROOT="$ROOT" RID="$1" PHASEB_COMMIT="${2:-}" PHASEB_TREE="$SERVER_TREE" 2>&1)
+  out=$(make -s k2val-phaseb-check K2VAL_ARTEFACT_ROOT="$ROOT" RID="$1" PHASEB_COMMIT="${2:-}" PHASEB_TREE="$SERVER_TREE" PHASEB_BASE="$(cat "$PIN" 2>/dev/null)" 2>&1)
   rc=$?
   while IFS= read -r line; do [ -n "$line" ] && say "$1: $line"; done <<<"$out"
   return $rc
