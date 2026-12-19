@@ -160,8 +160,9 @@ async def _matching_storages(file_id: str, expression: str, config: OnedataConfi
     `matchingStorageBackends`, or its deprecated `matchingStorages`), the space read from the
     file's id. A pure evaluation of the expression against the storages, so it does not race the
     requirement's own status, which is computed after creation and can read `pending` first.
-    None, never an error, when the id has no space, the request fails, or the answer is not a
-    list of storages: then nothing is said (M-93, design/25)."""
+    Each storage is counted once by its id. None, never an error, when the id has no space, the
+    request fails, or the answer is not a list of storages each with a non-empty string id: then
+    nothing is said (M-93, design/25)."""
     parts = _file_id_parts(file_id)
     if parts is None:
         return None
@@ -180,10 +181,12 @@ async def _matching_storages(file_id: str, expression: str, config: OnedataConfi
     storages = body.get("matchingStorageBackends")
     if not isinstance(storages, list):
         storages = body.get("matchingStorages")
-    if not isinstance(storages, list) or not all(isinstance(s, dict) for s in storages):
+    if not isinstance(storages, list):
         return None
-    ids = {s.get("id") for s in storages}
-    return len(ids) if None not in ids else len(storages)
+    ids = [s.get("id") if isinstance(s, dict) else None for s in storages]
+    if not all(isinstance(i, str) and i for i in ids):
+        return None  # a storage without a usable id: the count is not known (the review)
+    return len(set(ids))
 
 
 async def add_qos_requirement(

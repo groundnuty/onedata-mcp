@@ -184,6 +184,19 @@ async def test_a_storage_listed_twice_is_counted_once(httpx_mock: HTTPXMock) -> 
         {"status_code": 200, "json": {"matchingStorageBackends": "s1"}},  # not a list
         {"status_code": 200, "json": {"matchingStorageBackends": [{"id": "s1"}, "s2"]}},
         {"status_code": 200, "text": "not json"},
+        # the review of design/25's change 6: a storage whose id is not a non-empty string
+        {"status_code": 200, "json": {"matchingStorageBackends": [{"id": ["s1"]}]}},
+        {"status_code": 200, "json": {"matchingStorageBackends": [{"id": {}}]}},
+        {"status_code": 200, "json": {"matchingStorageBackends": [{}]}},
+        {"status_code": 200, "json": {"matchingStorageBackends": [{"id": ""}, {"id": ""}]}},
+        {"status_code": 200, "json": {"matchingStorageBackends": [{"id": 7}]}},
+        {
+            "status_code": 200,
+            "json": {"matchingStorageBackends": [{"id": "s1"}, {"id": "s1"}, {"name": "s2"}]},
+        },
+        # a body that is not an object
+        {"status_code": 200, "json": []},
+        {"status_code": 200, "json": None},
     ],
 )
 @pytest.mark.asyncio
