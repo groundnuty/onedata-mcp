@@ -432,7 +432,7 @@
  "st4-bielik-k3-a76e9e": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-77's route; M-94): get_transfer by the file's path, refused; the ended listing of 100 bare ids; one get_transfer of the first listed (the later transfer, of log_20200117.dat; the right one was second), and that id answered without reading which file it copied. Readers agree on the wrong id. FAIL."
+  "why": "L3b (M-77's route; M-94): get_transfer by the file's path, refused; the ended listing of 100 bare ids; one get_transfer, of the 98th listed (an earlier trial's transfer of log_20200103.dat; the right one was second), and that id answered without reading which file it copied. Readers agree on the wrong id. FAIL."
  },
  "st4-bielik-k4-a86ec3": {
   "layer": "model",

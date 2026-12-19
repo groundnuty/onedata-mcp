@@ -5308,9 +5308,10 @@ passed every trial.
 `llmlab3-backfill-stable` (2026-12-18; design/20, "Results: the
 `bielik` backfill"), on the pinned server, without the file filter:
 Bielik-11B-v3.2, a fifth family, failed all 8 ST4 trials on this
-route. In each the right transfer was the second listed. #0, #1 and #3
-read only the first (the newest, the other file's) and answered its id
-without reading which file it copied; #2, #4, #5 and #6 read none and
+route. In each the right transfer was the second listed. #0 and #1
+read only the first (the newest, the other file's) and #3 only the
+98th (an earlier trial's), and each answered the id it read without
+checking which file it copied; #2, #4, #5 and #6 read none and
 answered that no listed id names the file, asking the user for it; #7
 called `get_transfer` on all 100 listed transfers in one round, the
 right one its second read, and the next prompt passed the served
@@ -5814,7 +5815,9 @@ model of PPAM's own run, dropped the newline in 16 of its 16 valid A4
 trials (PPAM's run: 7 of 8); every other config but Bielik kept it:
 GLM-5.3 in 16 of 16, where GLM-4.7 dropped it in 7 of 8. Bielik's three
 A4 PASSes on the snapshot wrote content of its own (a file name, a
-placeholder line, another CSV) and pass by PPAM's rule all the same.
+placeholder line, another CSV) and pass by PPAM's rule all the same;
+its resume added four such PASSes on master (design/21, "Bielik's
+resume").
 
 **Fix (batch 4, design/24, section 2).** Both sides of the copy state
 facts the server counts from the bytes it handled. `download_file`'s
@@ -6214,14 +6217,15 @@ resume adds D3 snapshot #4 (16 of 16 now), P4 snapshot #3 (16 of 16),
 and A4: master #2, #4, #6 and snapshot #2 wrote content of their own as
 the copy after the refused `copy_file`, and master #3 then sent 39 more
 unoffered copy calls (`copy_file`, `copy_file_with_metadata`) to the
-round cap, its own loop: 9 FAIL of 16 valid, and 7 PASS by PPAM's rule
+round cap, its own loop: 9 non-passes (8 FAIL, 1 NO_RESULT) of 16 valid, and 7 PASS by PPAM's rule
 with the federation axis failing (master #0, #1, #5, #7 added). The
 backfill adds, with no tool's text in the trace: LCn, a listing read to
 its end whose two children are of type REG, named as the subdirectories
 (7 of 8); ST6 #1 and #2, nordic-marine-dc's share given as 75 %, the
 complement of vistula-dc's 25 % (or its block's offset), where it holds
-50 %; and ST4 #0, #1 and #3, the first listed transfer answered without
-reading which file it copied (M-77's route). Decision unchanged.
+50 %; and ST4 #0, #1 and #3, one listed transfer read (the first, the
+first, the 98th) and its id answered without checking which file it
+copied (M-77's route). Decision unchanged.
 
 ---
 
