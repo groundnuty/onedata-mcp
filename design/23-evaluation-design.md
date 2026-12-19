@@ -420,7 +420,12 @@ whole path at once: not a failure; recorded under M-77.
    same reason. Two readings: (a) **M-88, L3b**, the scenario underdetermined, for round 1's eleven and, on re-reading,
    phase A's seven too; (b) keep phase A's seven L3a, round 1's being a different cause. Recommended: (a) for round 1
    (done in the file, L3b with the second reading), and reclassify phase A's seven to M-88 with M-81's reading beside
-   them, since round 1 shows the declines without the pointer. M-81's change stays: the pointer's mark is gone.
+   them, since round 1 shows the declines without the pointer. M-81's change stays: the pointer's mark is gone. A
+   candidate beside it, not built and not recommended before the operator weighs M-88's L3b: on the snapshot, whose field
+   said "discover via list_user_spaces to see which providers are actually present", the Sonnets added a rule in P3 in
+   16 of 16 (naming the providers' ids in 8), though Haiku declined there too (A5 7 of 8, P3 3 of 8); a factual sentence that the space's providers, which its listing names, are the ones a rule can place
+   copies on (design/20's candidate 8) might do the same without naming a tool. At K=8 the snapshot's sentence cannot be
+   separated from the other texts that differ.
 3. **M-97.** Two readings of Qwen3.6 D6 #4: (a) L2, the deployment's timeout, lifted in the deployment layer (as
    classified); (b) L3a, the tool turning one space's timeout into a failed listing. Recommended: (a) for the trial, and
    take M-97's candidate into the next batch (the server can prevent it, design/10's "Aim").
