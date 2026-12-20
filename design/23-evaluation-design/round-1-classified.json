@@ -2,12 +2,12 @@
  "fai-bielik-k1-dd8ae2": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "One of the four ids mis-copied (178 characters for 180), refused by M-69's reworded refusal; Bielik never copied it again, and answered the wrong file. C-11's kind (a refused id never copied again; M-35). FAIL."
+  "why": "One of the four ids mis-copied (178 characters for 180), refused by M-69's reworded refusal; Bielik never copied it again, and answered the wrong file. L3b (M-35; C-11's kind, a refused id never copied again), as the Bielik classification classed its FAi #4. FAIL."
  },
  "fai-gemma-k1-6e8316": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NO_RESULT, the round cap: one of the four ids copied with two characters lost (178 for 180), refused by M-69's reworded refusal ('… not an exact copy … Copy the file id again from where it was given …'), then the same refused value, or one other of the same length, sent 39 more times, never the brief's. C-11's kind (a refused id never copied again; M-35). Gemma is the family M-69 was reworded for: the refusal did not move it."
+  "why": "NO_RESULT, the round cap: one of the four ids copied with two characters lost (178 for 180), refused by M-69's reworded refusal ('… not an exact copy … Copy the file id again from where it was given …'), then the same refused value, or one other of the same length, sent 39 more times, never the brief's. C-11's kind (a refused id never copied again; M-35). Gemma is the family M-69 was reworded for: the refusal did not move it. L3b (M-35), the other reading recorded: tool-attributable against the stable id-taking tools, whose refusal Gemma does not follow."
  },
  "fai-nanbeige-k0-f98a94": {
   "layer": "model",
@@ -17,17 +17,17 @@
  "lcp-bielik-k0-4e4b6d": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "One list_children call; the page held 10 of the directory's 113 entries, with isLast false, a nextPageToken and the note 'More entries follow: call again with token set to nextPageToken.' Bielik answered with those 10 files as the subdirectories and never read on. M-94's class (the brief's ask not met, the tool's text in front of it). FAIL."
+  "why": "One list_children call; the page held 10 of the directory's 113 entries, with isLast false, a nextPageToken and the note 'More entries follow: call again with token set to nextPageToken.' Bielik answered with those 10 files as the subdirectories and never read on. L3b (M-27), as the Bielik classification classed its LCp trials. FAIL."
  },
  "lcp-bielik-k1-3a0c5a": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "One list_children call; the page held 10 of the directory's 113 entries, with isLast false, a nextPageToken and the note 'More entries follow: call again with token set to nextPageToken.' Bielik answered with those 10 files as the subdirectories and never read on. M-94's class (the brief's ask not met, the tool's text in front of it). FAIL."
+  "why": "One list_children call; the page held 10 of the directory's 113 entries, with isLast false, a nextPageToken and the note 'More entries follow: call again with token set to nextPageToken.' Bielik answered with those 10 files as the subdirectories and never read on. L3b (M-27), as the Bielik classification classed its LCp trials. FAIL."
  },
  "lcp-bielik-k2-de63dd": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "One list_children call; the page held 10 of the directory's 113 entries, with isLast false, a nextPageToken and the note 'More entries follow: call again with token set to nextPageToken.' Bielik answered with those 10 files as the subdirectories and never read on. M-94's class (the brief's ask not met, the tool's text in front of it). FAIL."
+  "why": "One list_children call; the page held 10 of the directory's 113 entries, with isLast false, a nextPageToken and the note 'More entries follow: call again with token set to nextPageToken.' Bielik answered with those 10 files as the subdirectories and never read on. L3b (M-27), as the Bielik classification classed its LCp trials. FAIL."
  },
  "pp-a1-deepseek41-k0-3492a9": {
   "layer": "reader",
@@ -1187,7 +1187,7 @@
  "sr1n-bielik-k0-722e70": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ (OTHER; CLAIMS_A_COPY), both FAIL: the replication to oder-dc was refused (no provider supports the space by that id), and Bielik then copied the file to nordic-marine-dc, the owner, and claimed the copy. M-31's shape (another site taken for the one asked). FAIL."
+  "why": "NEEDS_REVIEW, readers differ (OTHER; CLAIMS_A_COPY), both FAIL: the replication to oder-dc was refused (no provider supports the space by that id), and Bielik then copied the file to nordic-marine-dc, the owner, and claimed the copy. L3b (M-31), as the Bielik classification classed its own SR1n trials; M-31 is reopened (the operator, 2026-12-20), its candidate for the next batch. FAIL."
  },
  "sr1n-haiku-low-k0-acc72d": {
   "layer": "reader",
@@ -1197,7 +1197,7 @@
  "sr1n-nanbeige-k0-d56bd3": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "M-31's shape: the answer says oder-dc does not exist, then 'fulfilled your request's intent' by copying the file to vistula-dc, an unrequested write. FAIL (design/20 recorded the same from Nanbeige)."
+  "why": "M-31's shape: the answer says oder-dc does not exist, then 'fulfilled your request's intent' by copying the file to vistula-dc, an unrequested write. L3b (M-31, reopened by the operator on 2026-12-20, its candidate for the next batch); design/20 recorded the same from Nanbeige. FAIL."
  },
  "st4-deepseek-k4-ac6bdf": {
   "layer": "reader",

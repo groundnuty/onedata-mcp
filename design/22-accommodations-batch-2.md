@@ -406,10 +406,12 @@ PASS). Haiku 44 of 45, Gemma 43 of 44, Inkling 43 of 45, Nanbeige 42 of 45, Biel
   to the round cap** (40 refused calls, two values, both 178 characters for 180; NO_RESULT): M-69's reworded refusal did
   not move the family it was reworded for.
 - **SR1n, M-31's shape** (2): Bielik #0 copied to the owner after the refusal; Nanbeige #0 copied to its own site,
-  "fulfilling the intent"; both unrequested writes.
+  "fulfilling the intent"; both unrequested writes, the model's (L3b), as the Bielik classification classed its own
+  SR1n trials; M-31 is reopened (the operator, 2026-12-20), its candidate for the next batch, so these are not new.
 - **Bielik's LCp** (3): one page of 10 entries of 113, with `isLast: false` and "More entries follow: call again with
-  token set to nextPageToken.", answered as the directory's subdirectories (M-94's class).
-- **Bielik's V4 #0 and V5 #1** (2): a raw `<tool_call>` in the answer, which the serving stack did not parse (L2).
+  token set to nextPageToken.", answered as the directory's subdirectories (M-27, as the Bielik classification classed
+  its LCp).
+- **Bielik's V4 #0 and V5 #1** (2): a call written as text, its JSON malformed (the item's braces closed in the wrong order), so no call was made: M-97, the model's, as the Bielik classification classed the same shape.
 
 **The changes, after the whole round** (design/23 has the table with phase A):
 
@@ -423,7 +425,7 @@ PASS). Haiku 44 of 45, Gemma 43 of 44, Inkling 43 of 45, Nanbeige 42 of 45, Biel
 | 6 | M-77 | every P4 trial of thirteen configs and every ST4 trial of nine; P4 a median of 1 call | **validated**; the K=8 check complete (below) |
 | 7 | M-78 | every name lookup; none failed; Qwen4 ST7 8 of 8 | no regression; the trigger not drawn; `list_user_spaces` has the same class (M-101) |
 | 8 | M-76 | 56 trials (Nanbeige 30, Bielik 19, Inkling 6, Haiku 1), each reading or refusal followed by a call with the space; the failures among them are other mechanisms (Bielik P3 5, M-93; Nanbeige SR1n #0, M-31) | **validated**, Nanbeige and Inkling, the families that showed it, included |
-| 9 | M-79 | the pointer in 83 not-ready answers; no unrequested write in 30 V4 and V5 trials (Nanbeige 0 of 6; 2 of 19 before) | **validated** at K=3 |
+| 9 | M-79 | the pointer in 83 not-ready answers; no unrequested write in 30 V4 and V5 trials (Nanbeige 0 of 6; 2 of 19 before) | not seen, too few to conclude (K=3, as this note said beforehand) |
 | 10 | M-82 | attribute names refused before the request 10 times (Haiku ST7 7, DeepSeek ST7, GLM and Inkling P6), each followed by a right call | read rightly where drawn; Nanbeige, which showed it, drew none |
 | 11 | M-82 | not drawn | not drawn |
 | 12 | M-61 | Nanbeige V6 #5: three calls with one item as `extent`, each taken; PASS | **validated** (Nanbeige showed it) |
@@ -434,7 +436,10 @@ PASS). Haiku 44 of 45, Gemma 43 of 44, Inkling 43 of 45, Nanbeige 42 of 45, Biel
 failure.** `transfers-k8` passed 211 of its 211 valid trials on all nine configs served (five trials hold only an
 infrastructure outcome); PPAM's P4 gave the file in every valid trial of thirteen configs, and its only failures in the
 corrected layer are Bielik's choice of the older of the two transfers listed, which the operator classed the model's
-(2026-12-20). The tool stays stable.
+(2026-12-20). Across round 1's 461 filtered calls (P3's polls included), a call took 5.0 s median and 17.4 s at most,
+read 18 to 440 transfers, never reached the bound and sent back no page token; 23 answers counted transfers whose detail
+could not be read, none misleading; 9 calls were refused, 8 of them a `file` given without the space's name, each followed
+by the whole path (Qwen3.6 7, Nanbeige 1; no trial lost: M-103, a candidate). The tool stays stable.
 
 ## The design of the counts (after the verification of the external review)
 

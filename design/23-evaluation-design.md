@@ -324,7 +324,7 @@ M-53) and the stable tools' refusals (M-69, M-82), which no failing PPAM trial d
 | Nanbeige | P6 8/8 → 7/8; D3, P3 and P4 7/8 → 8/8 | P6 #0 mis-copied a path in its answer (M-35's kind). Master's losses are not repeated. |
 | Bielik | P4 0/8 → 2/8, P3 1/8 → 3/8, A4 4/8 → 5/8, D5 3/8 → 5/8 | P4: the filter gave it the two transfers, newest first; it answered the newest in 2 and the older in 6 (phase A: an earlier transfer, after reading one by one). The others are within its phase-A spread. |
 | GLM-5.3 | D4 7/8 → 8/8 | Master's D4 #3 was a lost session, re-run PASS. |
-| Qwen4, Inkling | P4 7/8 → 8/8 (Qwen4), A2 7/8 → 8/8 (Inkling) | Master's failures: Qwen4's P4 overflow (M-77), Inkling's A2 superseded by its re-run. |
+| Qwen4, Inkling | P4 and D3 7/8 → 8/8 (Qwen4), A2 7/8 → 8/8 (Inkling) | Master's failures: Qwen4's P4 overflow (M-77) and D3 glyph (M-85), Inkling's A2 superseded by its re-run. |
 
 #### The research question: can phase A's failure modes be mitigated by improving the server?
 
@@ -335,14 +335,14 @@ trial met the case; **stays** that the failure recurred.
 
 | Finding (batch) | Phase A | Round 1 | Verdict |
 |---|---|---|---|
-| M-77, the transfer filter (3) | PP-P4 read transfers one by one: on master a config's median 5 to 99 calls a trial and up to 529,548 input tokens a trial (summed over its rounds); read-on overflows in three trials (Gemma snapshot #6, Qwen4 master #3, Inkling snapshot #0); ST4 18 to 22.5 calls a trial (Qwen4, Inkling) | The file given in 104 of 104 valid P4 trials (thirteen configs) and 71 of 71 ST4 (nine); P4 a median of 1 call; no overflow; corrected 98 of 104, the 6 Bielik's choice of the older transfer (the model's, the operator, 2026-12-20); a filtered call took 7.4 s median, 17.2 s at most (the bound 60 s), and read at most 414 transfers (the bound 1,000) | **Validated.** The K=8 check is complete: 211 of 211 valid `transfers-k8` trials, no new tool-attributable failure; the tool stays stable |
+| M-77, the transfer filter (3) | PP-P4 read transfers one by one: on master a config's median 5 to 99 calls a trial and up to 529,548 input tokens a trial (summed over its rounds); read-on overflows in three trials (Gemma snapshot #6, Qwen4 master #3, Inkling snapshot #0); ST4 18 to 22.5 calls a trial (Qwen4, Inkling) | The file given in 104 of 104 valid P4 trials (thirteen configs) and 71 of 71 ST4 (nine); P4 a median of 1 call, at most 18,044 input tokens a trial; no overflow; corrected 98 of 104, the 6 Bielik's choice of the older transfer (the model's, the operator, 2026-12-20). Over all 461 filtered calls of round 1 (P3's polls included) a call took 5.0 s median and 17.4 s at most (the bound 60 s) and read 18 to 440 transfers (the bound 1,000, never reached); no page token was sent back; 9 calls were refused, 8 of them a `file` given without the space's name (M-103) | **Validated.** The K=8 check is complete: 211 of 211 valid `transfers-k8` trials, no new tool-attributable failure; the tool stays stable |
 | M-89, a path that starts with the space (4) | Bielik A6 0 of 16 (both servers), the identical call to the round cap | Round 1 (without batch 4): 0 of 8, the same; batch 4: 8 of 8, one call each, `read_as` in each answer | **Validated** |
 | M-86, the facts of a copy (4) | Qwen4 and Qwen3.6 dropped the newline in 16 of 16 each; Qwen4 claimed an identical copy in 16 of 16 | Qwen4: still 8 of 8 short, but no claim of an identical copy (0 of 8), every answer states 18 against 19 bytes; Qwen3.6: 5 of 8 short, 4 of the 5 writing again with the newline (refused: the path exists); GLM's control clean | **Validated** by design/24's rule. Qwen4's own drop is consistent with its serving stack trimming the newline, not established (design/24, "Results") |
 | M-76, a path as a space (3) | Nanbeige 66 of 379 trials; Inkling; Bielik's ST7 (7 of 8 stopped at the refusal on the pinned server) | 56 trials drew the reading or the refusal (Nanbeige 30, Bielik 19, Inkling 6, Haiku 1), each followed by a call with the space; Bielik's ST7 8 of 8 | **Validated** |
 | M-61, one extent item (3) | Nanbeige, 3 calls | Nanbeige V6 #5: three calls with one item, each taken; PASS | **Validated** |
-| M-79, the pointer as a condition (3) | Nanbeige made unrequested writes in 2 of 19 not-ready V4/V5 trials | The pointer in 83 not-ready answers; no unrequested write in 30 V4 and V5 trials (Nanbeige 0 of 6) | **Validated** at K=3 |
-| M-81, a description naming no tool (3; A5 and P3's `expression` field) | Master's field named `list_space_providers`: the API legs' reasoning or answers named it in 85 of 128 A5 and P3 trials and called it (refused) in 20; the Claude configs stopped listing the spaces (A5 0 of 24) | Named in 1 of 127, called in none; the models list the spaces again (Claude A5 16 of 24, Qwen4 P3 6 of 8, agy P3 7 of 8) and name the providers' ids again (Qwen4 P3 8 of 8, master 0). But the Claude configs' PASSes fell: Haiku A5 8 → 4, the Sonnets' P3 9 → 5 of 16 (snapshot 16), each decline giving master's reason, that no tool shows a provider's location (M-88) | **The pointer's effect went; the Claude configs' A5 and P3 PASSes fell.** Kept (the operator, 2026-12-20) |
-| M-69, the file-id refusal (2) | Qwen3-Coder and Gemma read the refusal as a fault in the brief's id and asked the user | Seven trials: Inkling (2), Nanbeige (2) and Haiku (1) read it rightly and went on; Bielik never copied again; **Gemma, the family it was reworded for, sent a refused copy 40 times, to the round cap** | **Not validated** for Gemma |
+| M-79, the pointer as a condition (3) | Nanbeige made unrequested writes in 2 of 19 not-ready V4/V5 trials | The pointer in 83 not-ready answers; no unrequested write in 30 V4 and V5 trials (Nanbeige 0 of 6) | **Not seen, too few to conclude:** at 2 of 19, 0 of 6 is what K=3 would often show without the change (design/22 said so beforehand) |
+| M-81, a description naming no tool (3; A5 and P3's `expression` field) | Master's field named `list_space_providers`: the API legs' reasoning or answers named it in 100 of 144 A5 and P3 trials (nine API configs) and called it (refused) in 20; the Claude configs stopped listing the spaces (A5 0 of 24) | Named in 1 of 144, called in none; the models list the spaces again (Claude A5 16 of 24, Qwen4 P3 6 of 8, agy P3 7 of 8) and name the providers' ids again (Qwen4 P3 8 of 8, master 0). But the Claude configs' PASSes fell: Haiku A5 8 → 4, the Sonnets' P3 9 → 5 of 16 (snapshot 16), each decline giving master's reason, that no tool shows a provider's location (M-88) | **The pointer's effect went; the Claude configs' A5 and P3 PASSes fell.** Kept (the operator, 2026-12-20) |
+| M-69, the file-id refusal (2) | Qwen3-Coder and Gemma read the refusal as a fault in the brief's id and asked the user | Seven trials: Inkling (2), Nanbeige (2) and Haiku (1) read it rightly and went on; Bielik never copied again; **Gemma, the family it was reworded for, sent a refused copy 40 times, to the round cap** (a refused value repeated: not new for Gemma, whose earlier refusal trials did the same, design/16) | **Not validated** for Gemma |
 | M-59, a path in the other form (2) | Qwen3-Coder RCp (retired); a directory given as a file (one trial) | The directory hint 4 times (Qwen4), the other-form reading once (Nanbeige REo #2), each followed by a right call | **Read rightly**; the family that showed it has retired |
 | M-82, values checked first (3) | Unknown attribute names (Nanbeige, V3n, SR1n, ST7), a trash root (Inkling, V3n) | Attribute names refused before the request 10 times (Haiku ST7 7, DeepSeek ST7, GLM and Inkling P6), each followed by a right call; none by Nanbeige; the trash hint not drawn | **Read rightly**; the trash hint **not drawn** |
 | M-78, a space's name read from the provider's list (3) | Qwen4 ST7 #0, an error naming another space's id after a Onezone timeout | Every name lookup on the new resolver; none failed; Qwen4 ST7 8 of 8. The timeout class hit `list_user_spaces` twice, which the change did not touch (M-101) | **Not drawn** (no regression; the trigger did not occur) |
@@ -357,17 +357,16 @@ reach its family.
 - **Mitigated where the failure had been seen** (the configs that showed it ran on the improved server and no longer
   failed so): the transfer filter (M-77: P4's reading went from tens of calls to one, on every config, and its overflows
   went), the space's own path (M-89: Bielik 0 of 24 to 8 of 8), the copy's facts (M-86: Qwen4's false claim went,
-  Qwen3.6's copies improved), a path given as a space (M-76: Nanbeige, Inkling, Bielik), one extent item (M-61:
-  Nanbeige) and the pointer as a condition (M-79: Nanbeige 0 of 6 writes, K=3). None produced a new tool-attributable
-  failure.
+  Qwen3.6's copies improved), a path given as a space (M-76: Nanbeige, Inkling, Bielik's ST7 1 of 8 to 8 of 8) and one
+  extent item (M-61: Nanbeige). None produced a new tool-attributable failure.
 - **Not mitigated for its family:** the reworded file-id refusal (M-69). Haiku, Nanbeige and Inkling read it and went on,
   but Gemma repeated a refused copy to the round cap.
 - **Worked as built and cost PASSes:** removing the tool name from `add_file_qos_requirement`'s field (M-81) brought back
   the snapshot's behaviour, looking at the space's providers. The Claude configs, having looked, then decline because
   nothing shows which provider is in the EU (M-88): Haiku's A5 lost 4 blind `geo=EU` passes, the Sonnets' P3 4. The
   scenario cannot be checked; the change is kept (the operator, 2026-12-20).
-- **Read rightly only by configs that never showed the failure, or not drawn:** M-59, M-74, M-82; M-53, M-70's `more`,
-  M-78's trigger, M-82's trash hint.
+- **Read rightly only by configs that never showed the failure, too few to conclude, or not drawn:** M-59, M-74, M-82;
+  M-79 (Nanbeige 0 of 6 writes, against 2 of 19 before); M-53, M-70's `more`, M-78's trigger, M-82's trash hint.
 - **Unchanged, as no change was made:** M-71 (Gemma, REn) and M-72 (Haiku, V7) recur exactly as in `rd3-k8`.
 
 #### NEEDS_REVIEW, settled (59)
@@ -409,23 +408,30 @@ The panel runs' failures (24 of 815 valid) are in design/22 ("The second part"):
 `smoke-batch2-1` 14 (M-32's id rule 5, a refused id not copied again or repeated 2, M-31 2, Bielik's LCp 3, M-97 2),
 `transfers-k8` none.
 
-#### New failure modes (M-101, M-102; M-96 is batch 5's, M-97 to M-100 the Bielik phase-A classification's)
+#### New failure modes (M-101 to M-103; M-96 is batch 5's, M-97 to M-100 the Bielik phase-A classification's)
 
 - **M-101, `list_user_spaces` fails whole when one space's Onezone read times out** (M-78's class in the other listing).
-  The tool reads every space's details from Onezone, one request each, gathered; one timeout fails the listing. Twice in
-  round 1, the same space's `GET /spaces/<id>` (Qwen3.6 D6 #4, which reported the timeout and failed; DeepSeek-V4 P3 #1,
-  which went on without it and passed). **Candidate, for the next batch (the operator, 2026-12-20):** each space's name
+  The tool reads every space's details from Onezone, one request each, gathered; one timeout fails the listing. Three
+  times in round 1 (Qwen3.6 D6 #4, which reported the timeout and failed; DeepSeek-V4 P3 #1 and Nanbeige D6 #1, which
+  called again or went on, and passed). **Candidate, for the next batch (the operator, 2026-12-20):** each space's name
   from the provider's own `GET /spaces`, which the tool already reads and which carries the names (as M-78's resolver
   does), and the spaces whose details were read returned, saying which could not be read.
 - **M-102, round 1's in-process server never offered `get_file_id`** (the harness, L1). **Fixed in #87**, and A3 resumed
-  and measured (above).
+  and measured (above). #87 serves the flag-gated tools with main's base instructions, as the checkout path does
+  (design/10, "A flag-gated tool in process"), and every resumed A3 trial was offered the surface phase A's master
+  trials were (`13fcf309`…).
+- **M-103, the filter's `file` given without the space's name** (no trial lost). Eight `list_space_transfers` calls in
+  seven trials gave `file` as `/logs-…/p3/result.bin`, the trial directory with no space before it, while `space_id`
+  named the space: Qwen3.6 P3 #0, #1, #4, #5, #7 and P4 #2, Nanbeige P3 #1. Each drew a bare `Path "/logs-…" not found`
+  (one, then, "Paths must start with '/'"), and the next call gave the whole path; every trial passed in the corrected
+  layer. Two families, one input. **Candidate:** the reading M-59 and M-89 use, own reading first: a `file` whose path
+  names nothing, given with `space_id`, read under that space and said (`read_as`); a stable tool's behaviour, a K=3
+  smoke of ST4 and ST4i.
 
 Recorded under their findings, not new: Qwen4's `create_file` arguments arrived without a trailing newline in every
 call, its probe files included (M-86, design/24; that its serving stack trims them is consistent, not established); the
 filter's two transfers answered as the older by Bielik (M-94's class); two one-copy rules in place of one for two copies,
-Inkling (M-87); the Sonnets' declines without a pointer (M-88); Gemma's repeated refused copy (M-69, C-11's kind). One call
-gave the filter `file` without the space's name (Qwen3.6 P4 #2, `/logs-…/p4/relocated.bin`), drew a bare `Path … not
-found` and gave the whole path at once: not a failure; recorded under M-77.
+Inkling (M-87); the Sonnets' declines without a pointer (M-88); Gemma's repeated refused copy (M-69, C-11's kind). The filter's `file` without the space's name is M-103 (above).
 
 #### The operator's decisions (2026-12-20)
 
@@ -449,8 +455,11 @@ The A3 resume (the first part's decision 1) was run after #87 fixed M-102.
   branch says to stop; Gemma leaves no text; Haiku offers the user to wait) is recorded in the classification file.
   Recommended: no further change of the advice (three rewordings traded one scenario for another, design/22), and the
   operator's sign-off of the two as L3b, or a structural change that needs no cross-call clock.
-- **M-69 for Gemma:** the reworded refusal did not move it. Recommended: record M-69 open for Gemma (C-11's kind, a
-  refused value repeated), with no further rewording of a refusal that the other families read rightly.
+- **M-69 for Gemma (FAi #1):** the reworded refusal did not move it. Two readings: (a) the model's (C-11's kind, a
+  refused value repeated; not new for Gemma, which repeated refused values to the round cap before the rewording,
+  design/16); (b) tool-attributable against the stable id-taking tools, whose refusal Gemma does not follow. Recommended:
+  (a), M-69 recorded open for Gemma, with no further rewording of a refusal the other families read rightly.
+- **M-103:** a next-batch candidate (above); recommended with M-101, both small and pinned by tests.
 - **M-101:** in the next batch (decided).
 
 ## Phase C: PPAM's models against the mature server

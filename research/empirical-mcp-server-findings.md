@@ -5533,6 +5533,15 @@ tool-attributable failure: the tool stays stable. Bielik's six P4
 answers of the older transfer are the model's (the operator,
 2026-12-20).
 
+**The filter over the whole round (2026-12-20):** across round 1's 461
+filtered calls, P3's polls included, a call took 5.0 s median and 17.4 s
+at most and read 18 to 440 transfers; none reached the bound, and no
+page token was sent back; 23 answers counted transfers whose detail
+could not be read, none misleading. Nine calls were refused, eight of
+them a `file` given without the space's name (Qwen3.6 7, Nanbeige 1;
+each followed by the whole path, no trial lost: M-103), one a
+`file_id_or_path` passed to this tool (DeepSeek-V4 P3 #3).
+
 ---
 
 ## M-78. A space's name looked up through every space, and the error named another space's id
@@ -5616,7 +5625,7 @@ state the model made.
 make them ready, ensure_readiness can …". A stable tool's result
 wording: V4, V5 and RC at K=3, with Nanbeige.
 
-**Decision:** Fixed (batch 3, design/22); validated at K=3 in round 1 (2026-12-20): no unrequested write in 30 V4 and V5 trials, Nanbeige's 6 included. One family: L3b by the two-family bar; M-29's
+**Decision:** Fixed (batch 3, design/22); not seen in round 1, too few to conclude (2026-12-20): no unrequested write in 30 V4 and V5 trials, Nanbeige's 6 among them, against 2 of 19 before. One family: L3b by the two-family bar; M-29's
 reopen clause, a trace from a tool's text to the write, is met in its
 letter. The operator's call.
 
@@ -5633,7 +5642,7 @@ trials. Nanbeige, the family that made the unrequested writes, is
 pending.
 
 **Round 1, second part (classified 2026-12-20; design/22 and
-design/23):** validated at K=3: the pointer was in 83 not-ready answers
+design/23):** not seen, too few to conclude: the pointer was in 83 not-ready answers
 across round 1, and no V4 or V5 trial made an unrequested write (30
 trials, five configs; Nanbeige 0 of 6, against 2 of 19 before the
 change).
@@ -5759,7 +5768,8 @@ answers giving the lack of a tool that lists providers as the reason
 ("I also have no tool to list providers or their storage attributes",
 Sonnet default #4), where on the snapshot they added one in 8 of 8 each.
 L3a: the operator decided these seven under this entry (2026-12-18;
-M-88's reading was the other). It also cut the other way: on master Haiku
+M-88's reading was the other), and moved them to M-88 on 2026-12-20,
+phase B's round 1 having shown the declines without the pointer. It also cut the other way: on master Haiku
 did not list the spaces in A5 and wrote `geo=EU` blind (8 of 8,
 passing PPAM's oracle with a rule that reads `impossible`), where on the
 snapshot it listed them and declined in 7 (M-88).
@@ -6227,8 +6237,9 @@ space's two providers were the only candidates, and the brief asked for
 a rule. The second reading is recorded beside each trial: the scenario
 is underdetermined, nothing an agent can read in A5's or P3's set saying
 which provider is in the EU (as on SPICE). The Sonnets' seven P3
-declines on master are counted under M-81 (L3a; the operator's
-decision). It would reopen on a decline traced to a tool's text on a
+declines on master, first counted under M-81 (L3a; the operator's
+decision, 2026-12-18), are this finding's since 2026-12-20 (the
+operator; below). It would reopen on a decline traced to a tool's text on a
 server whose texts name no missing tool.
 
 **Accommodation candidate:** none in the tools: Onedata's providers
@@ -6904,10 +6915,11 @@ Onezone's `GET /spaces/{id}`, one request per space, gathered; one
 failed request fails the call.
 
 **Behaviour:** in round 1 of phase B one space's Onezone read timed out
-twice, the same space id each time: Qwen3.6 PP-D6 #4 got `Onedata API
-request failed: GET /spaces/<id> - timeout (service: onezone)`, reported
-that it could not list the spaces, and failed; DeepSeek-V4 PP-P3 #1 got
-the same error and went on without the listing, and passed.
+three times, the same space id each time: Qwen3.6 PP-D6 #4 got `Onedata
+API request failed: GET /spaces/<id> - timeout (service: onezone)`,
+reported that it could not list the spaces, and failed; DeepSeek-V4
+PP-P3 #1 and Nanbeige PP-D6 #1 got the same error, called again or went
+on without the listing, and passed.
 
 **Why this matters:** M-78's class, in the other listing: one slow space
 that is not the one asked about turns a listing of every space into a
@@ -6917,7 +6929,8 @@ failure, under a federation's load.
 "Round 1: results, first part"), scanning every call that failed on a
 timeout.
 
-**Evidence:** `ppam-b1-qwen36` PP-D6 #4, `ppam-b1-deepseek` PP-P3 #1;
+**Evidence:** `ppam-b1-qwen36` PP-D6 #4, `ppam-b1-deepseek` PP-P3 #1,
+`ppam-b1-nanbeige` PP-D6 #1;
 design/23, round 1, "New failure modes".
 
 **Classification:** the trial is L2, the deployment's timeout, lifted in
@@ -6977,6 +6990,40 @@ serves flag-gated tools as the checkout path does. Every
 `ppam-b1-<config>` was resumed from harness `c75dde2`, a harness-only
 change on the same server tree recorded in each `run.json`, and A3 was
 measured (design/23, "Round 1: results").
+
+---
+
+## M-103. `list_space_transfers`: a `file` given without the space's name
+
+**Surface:** `list_space_transfers` (stable), its `file` (batch 3, M-77):
+"a path (`/<space_name>/<path>`) or a file id".
+
+**Behaviour:** in phase B's round 1 eight calls in seven PPAM trials gave
+`file` as the trial directory's path with no space before it,
+`/logs-…/p3/result.bin`, while `space_id` named the space: Qwen3.6 P3
+#0, #1, #4, #5, #7 and P4 #2, Nanbeige P3 #1. Each drew a bare
+`Path "/logs-…/…" not found` (Qwen3.6 P3 #5, then, "Paths must start
+with '/'" for the path without its slash); the next call gave the whole
+path, and every trial passed in the corrected layer.
+
+**Why this matters:** a new input drew the slip M-59 and M-89 met
+elsewhere (a path relative to a place it already names), in two
+families; no trial was lost, but each cost a refused call.
+
+**How it was found:** the scan of round 1's filtered calls (design/23,
+"Round 1: results").
+
+**Evidence:** `ppam-b1-qwen36` PP-P3 and PP-P4 #2, `ppam-b1-nanbeige`
+PP-P3 #1; design/23, round 1, "New failure modes".
+
+**Accommodation candidate:** the reading M-59 and M-89 use, own reading
+first: a `file` path that names nothing, given with `space_id`, is read
+under that space and said (`read_as`). A stable tool's behaviour, no
+surface change: a K=3 smoke of ST4 and ST4i.
+
+**Decision:** Open: a next-batch candidate (design/23, round 1; the
+operator's). Not a failure, so not a new tool-attributable failure for
+`list_space_transfers`' K=8 check.
 
 ---
 
