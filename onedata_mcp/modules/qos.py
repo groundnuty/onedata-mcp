@@ -146,6 +146,7 @@ def register_module(mcp: FastMCP) -> None:
             replicas_num=replicas_num,
             check_providers=True,
             copied_id=True,
+            state_unmet=True,  # M-93: a rule the space's storages cannot meet is said so
         )
 
     @mcp.tool(name="get_qos_requirement", annotations=ToolAnnotations(readOnlyHint=True))

@@ -1,0 +1,207 @@
+"""`set_file_metadata` on a directory says that the directory's own metadata was set (M-92,
+design/25).
+
+PPAM's A2 asks to tag every file under a directory. Bielik-11B-v3.2 made one call, on the
+directory itself, in all 15 of its valid A2 trials (and the same in A1's 16), got Onedata's
+`{"status_code": 204, "body": ""}` and answered "done": the files had nothing. After a write the
+server now reads the target's type, and when it is a directory the answer says so beside the
+same fields: a fact the server checked, naming no tool and no step. A regular file's answer is
+unchanged, and a type that cannot be read leaves the answer as it was: the write happened.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+from urllib.parse import unquote
+
+import httpx
+import pytest
+from fastmcp import Client, FastMCP
+from pytest_httpx import HTTPXMock
+
+from benchmark.k2val import ppam_oracles as po
+from onedata_mcp.modules import files as files_module
+from test.unit.object_ids import file_id
+
+INBOX = "/omcp-bielik/logs-x/a2/inbox"
+MSG = f"{INBOX}/msg00.txt"
+FILE_ID = file_id("0cb444f249735948f20eaf93a2dfe54bch3e33", "s0")
+WRITTEN = {"status_code": 204, "body": ""}
+
+
+@pytest.fixture(autouse=True)
+def _env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ONEDATA_ONEPROVIDER_HOST", "https://provider.example")
+    monkeypatch.setenv("ONEDATA_ONEPROVIDER_TOKEN", "token-p")
+    monkeypatch.setenv("ONEDATA_ONEZONE_HOST", "https://onezone.example")
+    monkeypatch.setenv("ONEDATA_ONEZONE_TOKEN", "token-z")
+    monkeypatch.setenv("ONEDATA_ALLOW_INSECURE_TLS", "false")
+
+
+@pytest.fixture
+def files_mcp() -> FastMCP:
+    mcp = FastMCP(name="onedata-mcp-test")
+    files_module.register_module(mcp)
+    return mcp
+
+
+class Fed:
+    """Paths -> (id, type). A PUT of metadata answers 204, or `put_answer`; a read of `type`
+    answers the type, or `type_answer` in its place (a failure)."""
+
+    def __init__(
+        self,
+        entries: dict[str, tuple[str, str]],
+        *,
+        type_answer: httpx.Response | None = None,
+        put_answer: httpx.Response | None = None,
+    ) -> None:
+        self.entries = entries
+        self.types = dict(entries.values())
+        self.type_answer = type_answer
+        self.put_answer = put_answer
+        self.requests: list[str] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        rel = request.url.raw_path.decode().removeprefix("/api/v3/oneprovider")
+        self.requests.append(f"{request.method} {rel.split('?')[0]}")
+        if request.method == "POST" and rel.startswith("/lookup-file-id/"):
+            path = unquote(rel.removeprefix("/lookup-file-id/")).rstrip("/")
+            if path in self.entries:
+                return httpx.Response(200, json={"fileId": self.entries[path][0]})
+            return httpx.Response(
+                400, json={"error": {"id": "posix", "details": {"errno": "enoent"}}}
+            )
+        if request.method == "PUT" and "/metadata/" in rel:
+            return self.put_answer or httpx.Response(204)
+        if request.method == "GET" and rel.startswith("/data/"):
+            if self.type_answer is not None:
+                return self.type_answer
+            asked = json.loads(request.content or b"{}").get("attributes")
+            assert asked == ["type"], asked
+            return httpx.Response(200, json={"type": self.types[rel.split("/")[2]]})
+        raise AssertionError(f"unexpected request {request.method} {rel}")
+
+
+def _a2() -> dict[str, tuple[str, str]]:
+    return {INBOX: ("dirInbox", "DIR"), MSG: ("fileMsg", "REG"), "/omcp-bielik": ("root", "DIR")}
+
+
+async def _set(mcp: FastMCP, target: str, **extra: Any) -> Any:
+    args = {"file_id_or_path": target, "metadata_type": "custom", "metadata": '{"reviewed": false}'}
+    async with Client(mcp) as client:
+        return await client.call_tool("set_file_metadata", {**args, **extra}, raise_on_error=False)
+
+
+def _answer(result: Any) -> Any:
+    """What the model reads: the text the harness records (`_result_to_text`)."""
+    return json.loads(result.content[0].text)
+
+
+def test_the_note_names_no_tool_path_or_digit() -> None:
+    note = files_module.DIRECTORY_METADATA_NOTE
+    assert note == (
+        "This is a directory: the metadata was set on the directory itself, not on the files in it."
+    )
+    assert "/" not in note and not any(c.isdigit() for c in note)
+    assert "_file" not in note and "list_" not in note
+
+
+@pytest.mark.parametrize("target", [INBOX, f"{INBOX}/"])
+@pytest.mark.asyncio
+async def test_bielik_s_call_on_the_directory_says_so(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP, target: str
+) -> None:
+    fed = Fed(_a2())
+    httpx_mock.add_callback(fed, is_reusable=True)
+    result = await _set(files_mcp, target)
+    assert not result.is_error
+    assert _answer(result) == {**WRITTEN, "note": files_module.DIRECTORY_METADATA_NOTE}
+    # the write first, as before; then the type of what was written to, by its id (no second
+    # lookup, which could name another entry by then)
+    assert fed.requests == [
+        f"POST /lookup-file-id/{target.replace('/', '%2F')}",
+        "PUT /data/dirInbox/metadata/json",
+        "GET /data/dirInbox",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_regular_file_s_answer_is_unchanged(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP
+) -> None:
+    fed = Fed(_a2())
+    httpx_mock.add_callback(fed, is_reusable=True)
+    result = await _set(files_mcp, MSG)
+    assert _answer(result) == WRITTEN
+    assert "PUT /data/fileMsg/metadata/json" in fed.requests
+
+
+@pytest.mark.asyncio
+async def test_a_directory_given_by_id_says_so_too(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP
+) -> None:
+    fed = Fed({"/omcp-bielik/d": (FILE_ID, "DIR")})
+    httpx_mock.add_callback(fed, is_reusable=True)
+    result = await _set(files_mcp, FILE_ID, metadata_type="json")
+    assert _answer(result) == {**WRITTEN, "note": files_module.DIRECTORY_METADATA_NOTE}
+    assert not [r for r in fed.requests if "lookup" in r]
+
+
+@pytest.mark.parametrize(
+    "fed",
+    [
+        Fed(_a2(), type_answer=httpx.Response(500, json={"error": {"id": "internalServerError"}})),
+        Fed(_a2(), type_answer=httpx.Response(200, json={"name": "inbox"})),  # no type
+        Fed(_a2(), type_answer=httpx.Response(200, text="not json")),
+        Fed(_a2(), type_answer=httpx.Response(400, json={"error": {"id": "notFound"}})),
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_type_that_cannot_be_read_leaves_the_answer_as_it_was(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP, fed: Fed
+) -> None:
+    """The write happened: no error, and nothing said about what the target is."""
+    httpx_mock.add_callback(fed, is_reusable=True)
+    result = await _set(files_mcp, INBOX)
+    assert not result.is_error
+    assert _answer(result) == WRITTEN
+
+
+@pytest.mark.asyncio
+async def test_a_failed_write_raises_as_before_and_reads_no_type(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP
+) -> None:
+    fed = Fed(_a2(), put_answer=httpx.Response(403, json={"error": {"id": "forbidden"}}))
+    httpx_mock.add_callback(fed, is_reusable=True)
+    result = await _set(files_mcp, INBOX)
+    assert result.is_error
+    assert not [r for r in fed.requests if r.startswith("GET")]
+
+
+@pytest.mark.asyncio
+async def test_a_refused_metadata_type_makes_no_request(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP
+) -> None:
+    result = await _set(files_mcp, INBOX, metadata_type="tags")
+    assert result.is_error
+    assert not httpx_mock.get_requests()
+
+
+@pytest.mark.asyncio
+async def test_the_description_does_not_change(files_mcp: FastMCP) -> None:
+    """The note is present only when it applies, like `read_as`: the description, which does
+    not list the answer's fields, is left as it was, and no surface moves."""
+    async with Client(files_mcp) as client:
+        tools = {t.name: t for t in await client.list_tools()}
+    description = tools["set_file_metadata"].description or ""
+    assert description.startswith("Set metadata for a given file id or path by metadata type.")
+    assert "directory" not in description
+
+
+def test_an_a1_answer_that_echoes_the_note_counts_as_before() -> None:
+    """A1's reader takes a count; the note has no digit."""
+    note = files_module.DIRECTORY_METADATA_NOTE
+    assert po.a1_count(f"{note}\n\ntagged=5") == 5
+    assert po.a1_count(f"tagged=5\n\n{note}") == 5

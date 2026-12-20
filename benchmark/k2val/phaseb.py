@@ -1,10 +1,12 @@
 """Phase B, round 1's helpers (design/23, "Phase B, round 1"): the check of a run's record, and the
 report that puts each config's phase-A runs beside its round-1 run.
 
-    python -m benchmark.k2val.phaseb check --run-dir <run> [--commit <sha>] [--tree <sha>]
+    python -m benchmark.k2val.phaseb check --run-dir <run> [--commit <sha>] [--tree <sha>] \
+        [--base <sha>]
     python -m benchmark.k2val.phaseb report --root <artefact root> [--config <name> ...] \
         [--classified <file.json> ...] [--out <file.md>]
-    make k2val-phaseb-check RID=<run id> [PHASEB_COMMIT=<sha>] [PHASEB_TREE=<sha>]
+    make k2val-phaseb-check RID=<run id> [PHASEB_COMMIT=<sha>] [PHASEB_TREE=<sha>] \
+        [PHASEB_BASE=<sha>]
     make k2val-phaseb-report [PHASEB_CONFIGS=glm,gemma] [PPAM_CLASSIFIED="a.json b.json"]
 
 **check.** Round 1 runs on the improved server: the harness's own `onedata_mcp/`, in process, so
@@ -12,9 +14,13 @@ report that puts each config's phase-A runs beside its round-1 run.
 (commit, dirty) and `in_process_server` (commit, the tree object of `onedata_mcp/`, dirty), per
 pass (`passes`, a resume may come from another commit). `check` reads them and fails when a pass
 was dirty, named a server checkout, recorded no in-process server or another `onedata_mcp/` tree
-than `--tree`, or (with `--commit`) when the last pass was not at the commit. Earlier passes may
-be at other commits, as a harness fix between a run and its resume makes them; the report notes
-it. The queue calls it before a resume (the tree only) and after every run (the commit too).
+than `--tree`, or (with `--commit`) when the last pass was not at the commit. A pass may be at
+another commit than the round's (`--base`, the queue's pinned commit; default the first pass's)
+only as a harness-only change from it, as a harness fix between a run and its resume makes one:
+the pass records it (`harness_change`, written by `run --harness-base`) and git confirms it (the
+commit descends from the round's, and `onedata_mcp/` and the dependencies are unchanged,
+`run.SERVER_PATHS`). Anything else at another commit fails. The queue calls it before a resume
+(the tree and the base) and after every run (the commit too).
 
 **report.** One section per config, with three arms, each read by the same code (`ppam_report.
 layers`: the current readers and the stored judge verdicts, so one harness reads all three):
@@ -48,6 +54,7 @@ from typing import Any
 from benchmark.k2val.artefact import read_trials
 from benchmark.k2val.ppam_report import layers
 from benchmark.k2val.ppam_scenarios import PP_IDS, PP_SCENARIOS
+from benchmark.k2val.run import HARNESS_ROOT, harness_change
 
 SNAPSHOT_COMMIT = "08e201b391560efec5062a612b7a7a4deabba4d6"  # PPAM's server, ppam2026/14-tools
 MASTER_COMMIT = "c5a47c489744da53e4f9bb3c9e3634c12d8bb10f"  # master at #72, phase A's second point
@@ -74,13 +81,51 @@ def _same_commit(a: Any, b: str) -> bool:
     return isinstance(a, str) and bool(a) and bool(b) and (a.startswith(b) or b.startswith(a))
 
 
+def _harness_change_problem(
+    label: str, p: dict, base: str, repo: Path
+) -> tuple[str | None, str | None]:
+    """(the pass's commit when it differs from the round's `base`, why it is not a harness-only
+    change from it or None). It must say so itself (`harness_change`, from `base` to its own
+    commit) and git must agree (`run.harness_change`): a recorded claim alone is not enough."""
+    at = (p.get("harness") or {}).get("commit")
+    if not at or _same_commit(at, base):
+        return None, None
+    recorded = p.get("harness_change") or {}
+    if not (
+        recorded.get("harness_only") is True
+        and _same_commit(recorded.get("from"), base)
+        and _same_commit(recorded.get("to"), at)
+    ):
+        return at, (
+            f"{label}: harness commit {at[:12]}, not the round's {base[:12]}, and the pass records "
+            "no harness-only change from it"
+        )
+    found = harness_change(base, at, repo)
+    if found is None:
+        return at, f"{label}: git cannot tell how {at[:12]} differs from {base[:12]}"
+    if not found["descends"]:
+        return at, f"{label}: harness commit {at[:12]} does not descend from {base[:12]}"
+    if found["server_paths_changed"]:
+        return at, (
+            f"{label}: harness commit {at[:12]} changes the server against {base[:12]}: "
+            + ", ".join(found["server_paths_changed"])
+        )
+    return at, None
+
+
 def check_record(
-    run_dir: Path, commit: str | None = None, tree: str | None = None
+    run_dir: Path,
+    commit: str | None = None,
+    tree: str | None = None,
+    base: str | None = None,
+    repo: Path = HARNESS_ROOT,
 ) -> tuple[bool, list[str]]:
     """(ok, lines): every pass of the run's `run.json` is in process, clean, and (with `tree`) on
     that `onedata_mcp/` tree; with `commit`, the last pass is at it too. The commit is asked of
     the pass just run, not of the earlier ones: a harness fix may land between a run's start and
-    its resume, and the server is the same while the tree is."""
+    its resume. A pass at another commit than `base` (the round's; default the first pass's) is
+    accepted only as a harness-only change from it, recorded in the pass and confirmed by git in
+    `repo` (`_harness_change_problem`)."""
     try:
         meta = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -88,11 +133,18 @@ def check_record(
         return False, [f"RECORD PROBLEM: no readable run.json in {run_dir.name} ({name})"]
     passes = meta.get("passes") or [meta]
     problems: list[str] = []
+    base = base or (passes[0].get("harness") or {}).get("commit") or ""
+    changed: list[str] = []
     for ix, p in enumerate(passes, start=1):
         label = f"pass {ix} of {len(passes)}"
         harness = p.get("harness") or {}
         in_proc = p.get("in_process_server") or {}
         last = ix == len(passes)
+        at, problem = _harness_change_problem(label, p, base, repo)
+        if problem:
+            problems.append(problem)
+        elif at and at[:12] not in changed:
+            changed.append(at[:12])
         if p.get("server_under_test") is not None:
             problems.append(f"{label}: ran against a server checkout, not in process")
         if harness.get("dirty") is not False:
@@ -119,11 +171,10 @@ def check_record(
                 )
     if problems:
         return False, [f"RECORD PROBLEM: {p}" for p in problems]
-    commits = {str((p.get("harness") or {}).get("commit"))[:12] for p in passes}
     served = str((passes[-1].get("in_process_server") or {}).get("onedata_mcp_tree"))[:12]
     note = (
-        f"; the passes' harness commits differ ({', '.join(sorted(commits))})"
-        if len(commits) > 1
+        f"; harness-only change(s) from the round's {base[:12]}: {', '.join(changed)}"
+        if changed
         else ""
     )
     return True, [
@@ -189,12 +240,16 @@ def _b1_label(run_dirs: list[Path], rows: list[dict]) -> tuple[str, list[str]]:
     flags: list[str] = []
     commits: list[str] = []
     trees: list[str] = []
+    harness_only: set[str] = set()  # commits recorded as a harness-only change from the first
     for d in run_dirs:
         meta = _run_meta(d)
         for p in meta.get("passes") or ([meta] if meta else []):
             commit = (p.get("harness") or {}).get("commit")
             if commit and commit not in commits:
                 commits.append(commit)
+            change = p.get("harness_change") or {}
+            if commit and change.get("harness_only") is True and change.get("to") == commit:
+                harness_only.add(commit)
             tree = (p.get("in_process_server") or {}).get("onedata_mcp_tree")
             if tree and tree not in trees:
                 trees.append(tree)
@@ -202,7 +257,12 @@ def _b1_label(run_dirs: list[Path], rows: list[dict]) -> tuple[str, list[str]]:
                 flags.append(f"{d.name}: a pass ran against a server checkout, not in process")
             if (p.get("harness") or {}).get("dirty"):
                 flags.append(f"{d.name}: a pass ran with a dirty harness")
-    if len(commits) > 1:
+    if len(commits) > 1 and len(trees) == 1 and set(commits[1:]) <= harness_only:
+        flags.append(
+            "harness-only change between passes (the same onedata_mcp/ tree): "
+            + " -> ".join(c[:10] for c in commits)
+        )
+    elif len(commits) > 1:
         flags.append("MIXED PASSES: harness commits " + ", ".join(c[:10] for c in commits))
     if len(trees) > 1:
         flags.append("MIXED PASSES: onedata_mcp/ trees " + ", ".join(t[:10] for t in trees))
@@ -498,6 +558,12 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--run-dir", required=True)
     c.add_argument("--commit", default="", help="the harness commit of the last pass")
     c.add_argument("--tree", default="", help="the onedata_mcp/ tree object of every pass")
+    c.add_argument(
+        "--base",
+        default="",
+        help="the round's commit: a pass at another one must be a harness-only change from it "
+        "(default: the first pass's commit)",
+    )
     r = sub.add_parser("report", help="snapshot, master and b1 beside each other, per config")
     r.add_argument("--root", required=True, help="the artefact root holding the run directories")
     r.add_argument(
@@ -507,7 +573,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--out", default="", help="write the report here (default: stdout)")
     a = p.parse_args(argv)
     if a.cmd == "check":
-        ok, lines = check_record(Path(a.run_dir), a.commit or None, a.tree or None)
+        ok, lines = check_record(Path(a.run_dir), a.commit or None, a.tree or None, a.base or None)
         print("\n".join(lines))
         return 0 if ok else 1
     root = Path(a.root)

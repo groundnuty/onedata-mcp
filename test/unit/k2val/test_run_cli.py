@@ -450,3 +450,110 @@ def test_the_queue_pins_its_servers_and_needs_its_settings() -> None:
     assert _queue("--lane", "4").returncode == 2
     assert _queue("--lane", "0").returncode == 2
     assert _queue("--lane").returncode == 2
+
+
+# --- --harness-base: a pass at another commit than its round's, recorded as harness-only --------
+
+
+def _minimal_config(tmp_path: Path) -> Path:
+    token = tmp_path / "t"
+    token.write_text(TOKEN_LOCAL)
+    key = tmp_path / "k"
+    key.write_text("lk-key-for-the-test")
+    toml = tmp_path / "k2val.toml"
+    toml.write_text(
+        f"""
+[federation.onezone]
+host = "https://zone.k2val.datahub.test"
+[federation.local]
+name = "vistula-dc"
+host = "https://local.k2val.datahub.test"
+token_file = "{token}"
+[federation.owner]
+name = "nordic-marine-dc"
+host = "https://owner.k2val.datahub.test"
+token_file = "{token}"
+[run]
+artefact_root = "{tmp_path / "artefacts"}"
+research_dir = "{tmp_path / "research"}"
+[models.glm]
+backend = "openai_compat"
+api_id = "zai-org/GLM-5.3-Flash"
+space = "k2val-glm"
+base_url = "https://llmlab.example/api/v1"
+key_file = "{key}"
+"""
+    )
+    return toml
+
+
+@pytest.fixture
+def quiet_run(monkeypatch):
+    from benchmark.k2val import runner
+
+    for var in (
+        "ONEDATA_MCP_DOTENV",
+        "ONEDATA_ONEPROVIDER_HOST",
+        "ONEDATA_ONEPROVIDER_TOKEN",
+        "ONEDATA_ONEZONE_HOST",
+        "ONEDATA_ONEZONE_TOKEN",
+        "ONEDATA_ALLOW_INSECURE_TLS",
+    ):
+        monkeypatch.setenv(var, "restored-by-monkeypatch")
+
+    async def fake_sweep(deps, models, scenarios, k, *, on_trial=None, skip=None):
+        return []
+
+    monkeypatch.setattr(runner, "run_sweep", fake_sweep)
+    harness = {"commit": "f" * 40, "dirty": False}
+    monkeypatch.setattr(run_module, "harness_record", lambda root=None: harness)
+    return harness
+
+
+def test_a_run_whose_harness_is_no_harness_only_change_from_the_base_never_starts(
+    tmp_path, monkeypatch, capsys, quiet_run
+) -> None:
+    def refuse(base, harness, root=None):
+        assert base == "a" * 40 and harness == quiet_run
+        return None, "--harness-base: the harness changes the server: uv.lock"
+
+    monkeypatch.setattr(run_module, "harness_base_problem", refuse)
+    args = ["--config", str(_minimal_config(tmp_path)), "--scenarios", "V4", "--k", "1"]
+    code = run_module.main([*args, "--run-id", "r1", "--harness-base", "a" * 40])
+    assert code == 2 and "changes the server: uv.lock" in capsys.readouterr().err
+    assert not (tmp_path / "artefacts" / "r1").exists()
+
+
+def test_each_pass_records_its_harness_change_from_the_base(
+    tmp_path, monkeypatch, quiet_run
+) -> None:
+    import json
+
+    changes = iter(
+        [
+            {"from": "a" * 40, "to": "a" * 40, "harness_only": True},
+            {"from": "a" * 40, "to": "f" * 40, "harness_only": True},
+        ]
+    )
+    monkeypatch.setattr(run_module, "harness_base_problem", lambda *a, **k: (next(changes), None))
+    args = ["--config", str(_minimal_config(tmp_path)), "--scenarios", "V4", "--k", "1"]
+    base = ["--run-id", "r1", "--harness-base", "a" * 40, "--no-report"]
+    assert run_module.main([*args, *base]) == 0
+    assert run_module.main([*args, *base, "--resume"]) == 0
+    meta = json.loads((tmp_path / "artefacts" / "r1" / "run.json").read_text())
+    assert [p["harness_change"]["to"] for p in meta["passes"]] == ["a" * 40, "f" * 40]
+    assert meta["harness_change"]["to"] == "f" * 40
+
+
+def test_the_make_target_passes_the_harness_base() -> None:
+    out = subprocess.run(
+        ["make", "-n", "k2val", "K2VAL_HARNESS_BASE=abc", "K2VAL_CONFIG=x.toml"],
+        capture_output=True,
+        text=True,
+        cwd=REPO,
+    ).stdout
+    assert "--harness-base abc" in out
+    bare = subprocess.run(
+        ["make", "-n", "k2val", "K2VAL_CONFIG=x.toml"], capture_output=True, text=True, cwd=REPO
+    ).stdout
+    assert "--harness-base" not in bare
