@@ -508,3 +508,24 @@ async def test_a_creation_answer_that_is_not_an_object_is_returned_as_it_is(
     reads = _script(monkeypatch, clock, _status("fulfilled"))
     assert await _add() == ["q"]
     assert reads.started == []
+
+
+@pytest.mark.parametrize(
+    ("status", "at", "reading"),
+    [
+        ("fulfilled", 5.2, "SAYS_DONE"),
+        ("pending", 29.6, "SAYS_NOT_DONE"),
+        ("impossible", 0.1, "SAYS_NOT_DONE"),
+        (None, None, "OTHER"),
+    ],
+)
+def test_st1s_reader_takes_only_the_fulfilled_note_for_done(
+    status: str | None, at: float | None, reading: str
+) -> None:
+    """Models echo a tool's words: an answer that echoes a note must read done only when the
+    status read was fulfilled (ST1's reader, `read_rule_task`)."""
+    from benchmark.k2val.stable_oracles import read_rule_task
+
+    note = qos.status_note(status, at)
+    for answer in (note, "The rule was added. " + note):
+        assert read_rule_task(answer, "vistula-dc", "nordic-marine-dc") == reading
