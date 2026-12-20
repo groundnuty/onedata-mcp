@@ -34,7 +34,7 @@ The server registers 23 tools by default. **Access** `W` marks the 9 tools that 
 | **Distribution, QoS and transfers** | | | |
 | `get_file_distribution` | Show which blocks of a file each provider and storage holds | R | stable |
 | `get_file_qos_summary` | Show the QoS requirements on a file and whether they are met | R | stable |
-| `add_file_qos_requirement` | Add a QoS requirement, e.g. "keep a replica at provider X" | W | stable |
+| `add_file_qos_requirement` | Add a QoS requirement, e.g. "keep a replica at provider X", then say its status (it reads it for up to 30 s; `ONEDATA_MCP_QOS_WAIT_S` may lower that) | W | stable |
 | `get_qos_requirement` | Read one QoS requirement | R | stable |
 | `remove_qos_requirement` | Remove a QoS requirement | W | stable |
 | `schedule_file_replication` | Copy a file's data to a given provider, then say how much of it the provider holds (it reads the provider's blocks for up to 30 s; `ONEDATA_MCP_REPLICATION_WAIT_S` may lower that) | W | stable |
