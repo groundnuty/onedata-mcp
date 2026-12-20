@@ -6831,8 +6831,8 @@ read wrong both ways, by one model.
 **Evidence:** design/20; `bielik-classified.json`.
 
 **Decision:** Fixed (batch 6, design/26, change 4); pending validation
-(SR1o, V1 and RCo on `bielik` at K=8, a targeted run recommended
-there, and the stable tool's K=3 smoke: ST6, V1, SR1, SR1i, P1).
+(SR1o, V1 and RCo on `bielik` at K=8, `b6-bielik-1`, and the stable
+tool's K=3 smoke, `b6-smoke-1` and P1 in `ppam-b2`; design/26).
 Before batch 6: Open. One family, after M-38's fix: model capability by
 the bar. M-34's clause ("A second family misreading the same field …
 would make it a tool finding") was written before the field existed;
@@ -6889,8 +6889,8 @@ shape; there the model read once.
 
 **Decision:** Fixed (batch 6, design/26, change 5; the coordinator's
 choice of the bounded wait, 2026-12-20); pending validation (ST1 on
-`bielik` at K=8, a targeted run recommended, and the stable tool's
-K=3 smoke: ST1, A5, P3). Before batch 6: Open. One family, with a trace
+`bielik` at K=8, `b6-bielik-1`, the stable tool's K=3 smoke,
+`b6-smoke-1`, and A5 and P3 in `ppam-b2`; design/26). Before batch 6: Open. One family, with a trace
 from the description's sentence to the answers: L3b by the bar. The
 sentence stays on master, without the tool names (batch 3), so phase B
 shows whether the answers still relay it. The candidate below was a

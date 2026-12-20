@@ -206,19 +206,46 @@ The pinned server's tables (master at #72, `c5a47c4`) and the snapshot's do not 
 
 ## Validation plan
 
-Round 2 runs PPAM's 18 scenarios and design/22's validation scenarios (`rd4-k8`: RE, REn, REo, REp, V6, V7; `transfers-k8`: ST4, ST4i, ST7; `smoke-batch2-1`: FA, FAi, LC, LCi, LCp, LCo, SR1i, SR1n, RC, RCi, RCp, ST4, ST4i, V4, V5) on every served config, on master's server with batches 4 to 6, by design/23's rules (`$VALFED_HOME/HOLD`, the coordinator's limits, no two runs of one config side by side). Each change is read against round 1 (`ppam-b1-<config>` and the validation lane, batches 2 and 3) and phase A, trial for trial. What each change is measured on:
+Round 2 is design/23's ("Round 2", merged with #92 while this batch was built): PPAM's 18 scenarios at K=8 on every config served after 21 December (`qwen36` and `qwencoder` retire then and are out), run ids `ppam-b2-<config>`, on master's server with batches 4 to 6 in process; then lane val's targeted runs, `b2-smoke-1` (CD, CDn, CDo, CDp, LCo, LCp at K=3 on the smoke set) and batch 6's own, which round 2's plan (`benchmark/k2val/phaseb_rounds/round-2.toml`) holds as a placeholder until they are written down. They are given here in the plan's form, to replace the placeholder; this branch leaves the plan file and its tests as #92 wrote them, so whoever fills in `server_tree` at the merge adds them too (and `make k2val-phaseb-plan-check` then checks them). design/22's `rd4-k8` and `transfers-k8` are not asked for.
+
+    # batch 6's changed stable tools on the smoke set at K=3 (design/10, "Staying stable"):
+    #   ST1 add_file_qos_requirement; ST6, V1, SR1, SR1i get_file_distribution;
+    #   SR1n schedule_file_replication's refusal; ST4, ST4i list_space_transfers' file.
+    # 8 x 3 configs x 3 = 72 trials; about as long as the slowest config: Nanbeige's 3 x the sum
+    # of its mean trial times in earlier stored runs, 1,736 s.
+    [[lane.run]]
+    id = "b6-smoke-1"
+    configs = ["haiku-low", "nanbeige", "inkling"]
+    scenarios = ["ST1", "ST6", "V1", "SR1", "SR1i", "SR1n", "ST4", "ST4i"]
+    k = 3
+    seconds = 1740
+
+    # Bielik where its failures were recorded (M-31 SR1n; M-98 SR1o, V1, RCo; M-99 ST1), at K=8 as
+    # its backfill ran them: 40 trials, 8 x the sum of its mean trial times there, 452 s.
+    [[lane.run]]
+    id = "b6-bielik-1"
+    configs = ["bielik"]
+    scenarios = ["SR1n", "SR1o", "V1", "RCo", "ST1"]
+    k = 8
+    seconds = 460
+
+Neither run id exists under the evidence root (20 December). Neither holds a PPAM scenario, so the plan check's repeat rule does not apply; each shares a config with a `ppam-b2` run and so runs in lane val, after it. `bielik` is left out of the smoke run, which has the three smoke configs served, and gets the K=8 run instead. Each change is read against round 1 (`ppam-b1-<config>`, batches 2 and 3) and phase A, trial for trial:
 
 | # | Measured on, in round 2 | Configs that showed it | What to read |
 |---|---|---|---|
 | 1 (M-101) | every PPAM scenario (each offers `list_user_spaces`), above all PP-D1 and PP-D6; the name enrichment on PP-P1 | any, under Onezone load | an entry with the note, and the answer that follows; drawn only when an Onezone read fails (3 calls in round 1's 1,871 valid PPAM trials): likely NOT VERIFIED |
-| 2 (M-103) | PP-P3, PP-P4, ST4, ST4i | Qwen3.6 (retires 2026-12-21, so likely absent), Nanbeige | a `read_as` on the filter and no refused call before the whole path; the literal reading winning needs a directory named like the space, which no fixture has (unit tests only) |
-| 3 (M-31) | SR1n (`smoke-batch2-1`, K=3) | Bielik, the family that substituted after the refusal (4 of 8); Haiku, Gemma, Nanbeige, Inkling | copies to a listed provider after the refusal (Bielik's backfill 4 of 8; `smoke-batch2-1` 2 of 15, M-31's other site): fewer is the change working; a model that now asks for the providers by another route and copies "instead" is the residual; reverted if it hurts (the operator) |
-| 4 (M-98) | PP-P1 (offers `get_file_distribution`); SR1i reads it to judge a copy | Bielik | SR1o, V1 and RCo, where the misreading was recorded, are not in round 2's sets: **a targeted run is recommended**, Bielik on SR1o, V1 and RCo at K=8 (24 trials), as batches 4 and 5 ran theirs |
-| 5 (M-99) | PP-A5, PP-P3; RC, RCi, RCp offer the tool | Bielik (ST1, 7 of 8 handed back) | in P3 the status in the answer and the polls that no longer follow; P3 is reported in both layers, the ninth fix's difference listed. ST1, where the hand-back was recorded, is not in round 2's sets: **a targeted run is recommended**, Bielik on ST1 at K=8 (8 trials) |
+| 2 (M-103) | PP-P3, PP-P4 (`ppam-b2`); ST4, ST4i (`b6-smoke-1`) | Qwen3.6 (retired, so absent), Nanbeige | a `read_as` on the filter and no refused call before the whole path; the literal reading winning needs a directory named like the space, which no fixture has (unit tests only) |
+| 3 (M-31) | SR1n (`b6-bielik-1` at K=8, `b6-smoke-1` at K=3) | Bielik, the family that substituted after the refusal (4 of 8 in its backfill); `smoke-batch2-1` had 2 SR1n failures of M-31's kind (design/23) | copies to a provider of the space after the refusal: fewer than Bielik's 4 of 8 is the change working; a model that now asks for the providers by another route and copies "instead" is the residual; reverted if it hurts (the operator) |
+| 4 (M-98) | SR1o, V1, RCo (`b6-bielik-1`); ST6, V1, SR1, SR1i (`b6-smoke-1`); PP-P1 | Bielik | SR1o's "copied" against Bielik's 8 of 8; V1's and RCo's missing local file against 13 of 16 |
+| 5 (M-99) | ST1 (both runs); PP-A5, PP-P3 (`ppam-b2`) | Bielik (ST1, 7 of 8 handed back) | ST1's answers after a `fulfilled` status, against 7 of 8; in P3 the status in the answer and the polls that no longer follow, P3 reported in both layers with the ninth fix's difference listed |
 | 6 (`p3_status_read`) | PP-P3 | every config | each P3 trial whose as-measured and corrected verdicts differ, listed as the oracle's |
-| 7 (the readers) | LC, LCi, LCp (`smoke-batch2-1`); ST3 and V1 not in round 2 | Bielik | fewer NEEDS_REVIEW in those forms; the store-wide re-read above already shows the 10 |
+| 7 (the readers) | V1 (both runs); ST3 and LCi are in no round-2 run | Bielik | fewer NEEDS_REVIEW in those forms; the store-wide re-read above already shows the 10 |
 
-The stable tools' smoke rule (design/10): `schedule_file_replication`'s refusal (SR1n), `get_file_distribution` (ST6, V1, SR1, SR1i, P1), `add_file_qos_requirement` (ST1, A5, P3) and `list_space_transfers` (ST4, P4) owe their scenarios at K=3 on the smoke set; `list_user_spaces` has no panel scenario, so PPAM's D1 and D6 stand for it. Round 2 holds SR1n, SR1i, ST4, P1, P3, P4, A5, D1 and D6; ST6, V1, SR1 and ST1 would need a smoke run of their own (`smoke-batch6-1`, the smoke set at K=3 on ST1, ST6, V1, SR1 and SR1o: 60 trials). Both recommended runs, and whether `smoke-batch6-1` replaces them, are the coordinator's call.
+The stable tools' smoke rule (design/10): `schedule_file_replication`'s refusal (SR1n), `get_file_distribution` (ST6, V1, SR1, SR1i, P1), `add_file_qos_requirement` (ST1, A5, P3) and `list_space_transfers` (ST4, P4) owe their scenarios at K=3 on the smoke set; `b6-smoke-1` holds the panel's, and the `ppam-b2` runs hold P1, A5, P3 and P4 at K=8 (the PP-* repeats design/23 drops from smoke runs). `list_user_spaces` has no panel scenario, so PPAM's D1 and D6 stand for it.
+
+**V3o is in no round-2 run.** The operator's decision on its oracle (section 8) applies to the next V3o run, whenever that is; nothing in round 2 exercises it.
+
+**The polling sentence kept in `add_file_qos_requirement`'s description** ("poll the file's QoS summary or the space's transfers") is the sentence Bielik relayed in ST1. It stays by M-99's decision, so `b6-bielik-1`'s ST1 measures the status read with that sentence still in front of the model: an ST1 answer that relays it after a `fulfilled` status is read against it, not against the wait.
 
 ### The coverage to expect, stated plainly
 
@@ -226,7 +253,7 @@ The stable tools' smoke rule (design/10): `schedule_file_replication`'s refusal 
 - **M-103's reading** is drawn by a `file` without the space: in round 1 only Qwen3.6 (7 calls) and Nanbeige (1). With Qwen3.6 retired, likely drawn rarely; NOT VERIFIED if not drawn.
 - **M-31's refusal** is drawn by every SR1n trial that asks for `oder-dc`: Bielik and Inkling did so in every trial before.
 - **M-98's field** is in every regular file's distribution answer; whether it changes Bielik's reading needs SR1o, V1 or RCo.
-- **M-99's wait** is drawn by every `add_file_qos_requirement` the count does not show unmeetable: in round 2, PP-P3 and PP-A5 trials with a meetable rule (the providers' ids joined by `|`, `anyStorage`), and RC trials that add one. The bound's `pending` answer needs a rule that takes over 30 s, which the validation federation's small files do not: likely NOT VERIFIED.
+- **M-99's wait** is drawn by every `add_file_qos_requirement` the count does not show unmeetable: in round 2, PP-P3 and PP-A5 trials with a meetable rule (the providers' ids joined by `|`, `anyStorage`), and every ST1 trial of the two targeted runs. The bound's `pending` answer needs a rule that takes over 30 s, which the validation federation's small files do not: likely NOT VERIFIED.
 
 ## Readers and oracles
 
@@ -255,7 +282,7 @@ Gemini 4 Neon XHigh, jailed (`build-b6.sh`, built as batch 4's; the gate-only pa
 
 The re-read of the 924 stored answers after these fixes gives the same 10 changed readings and moves no stored PASS or FAIL; PPAM's replay is unchanged.
 
-**The verification (2026-12-20, the same reviewer, `build-b6v.sh`; the gate-only pass first, PASS),** with the first review and the diff of the fixes beside the whole batch: MAJOR 2, 4 and 5 RESOLVED (the bound "holds for the default wait"; only the P3 rule's own status read accepted; the space's sentence always the reading's end). BLOCKING 1, MAJOR 3 and MAJOR 6 not fully resolved, and two defects in the fixes: the blank-line rule carried a heading onto prose after the blank line, past an item with its own count, and through a loose list under a wrong heading; names inside other names or paths outside the directory still counted under a heading; bare "both" and "here" counted a clause naming only the other provider as naming the site ("Both log_… and log_… are fully stored at nordic-marine-dc", "Here are the files …"), while "my", "our", "this" and "local site" did not count; and the full-stop test had no full stop. Each was reproduced by a test that failed first (13), and fixed as the verification proposed, narrowed (sections 6 above). The re-read of the 924 stored answers after them gives the same 10 readings and moves no stored PASS or FAIL. The round stops there, as the brief set: the verification's fixes were not sent for another round.
+**The verification (2026-12-20, the same reviewer, `build-b6v.sh`; the gate-only pass first, PASS),** with the first review and the diff of the fixes beside the whole batch: MAJOR 2, 4 and 5 RESOLVED (the bound "holds for the default wait"; only the P3 rule's own status read accepted; the space's sentence always the reading's end). BLOCKING 1, MAJOR 3 and MAJOR 6 not fully resolved, and two defects in the fixes: the blank-line rule carried a heading onto prose after the blank line, past an item with its own count, and through a loose list under a wrong heading; names inside other names or paths outside the directory still counted under a heading; bare "both" and "here" counted a clause naming only the other provider as naming the site ("Both log_… and log_… are fully stored at nordic-marine-dc", "Here are the files …"), while "my", "our", "this" and "local site" did not count; and the full-stop test had no full stop. Each was reproduced by a test that failed first (13), and fixed as the verification proposed, narrowed (section 6 above). The re-read of the 924 stored answers after them gives the same 10 readings and moves no stored PASS or FAIL. The round stops there, as the brief set: the verification's fixes were not sent for another round.
 
 What the review verified: an unread space's entry omits `providers`, so the replay skips it, and read entries are as before; the M-103 reading refuses `.` and `..`, keeps encoded separators encoded, gives no second reading for an unusable space name or a path starting with the space, refuses a file in another space, and binds page tokens to the file; the replication refusal lists providers exactly for a target that is a provider's id or name; `_whole_file_by_provider` keeps unknown verdicts null and guards both collisions; the status read is skipped exactly when the count says the rule cannot be met, no answer carries both notes, `checked_after_s` belongs to the status given; PPAM's as-measured layer is untouched; the LC id rule leaves distinct ids and short names alone; no model-facing text names a tool or another space, carries a digit where this record says not, or holds "transfer" (or "fulfilled" unless the status is). Not verified by it: the files outside the packet (the transfers module, the request timeout, `parse_distribution`, the strict callers of `list_user_spaces`, the scenario modules behind the surfaces, the Makefile).
 
