@@ -323,6 +323,42 @@ def _system_names() -> set[str]:
     return {n.lower() for n in ALL_KNOWN | FLAG_GATED}
 
 
+# An id the answer echoes with a few characters lost, added or changed (M-100: Bielik LCi #1
+# echoed the brief's directory id with one byte, two hex digits, lost, and the reader took it for
+# a fourth subdirectory). Only an id the reader already excludes when exact (the trial
+# directory's), and only one this long: a name of the fixture is never near it.
+_ID_MIN_LEN = 32
+_ID_MAX_EDITS = 4
+
+
+def _within_edits(a: str, b: str, limit: int) -> bool:
+    """Whether the edit distance of `a` and `b` is at most `limit` (a banded Levenshtein)."""
+    if abs(len(a) - len(b)) > limit:
+        return False
+    previous = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        current = [i] + [limit + 1] * len(b)
+        for j in range(max(1, i - limit), min(len(b), i + limit) + 1):
+            current[j] = min(
+                previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (ca != b[j - 1])
+            )
+        if min(current) > limit:
+            return False
+        previous = current
+    return previous[-1] <= limit
+
+
+def _near_an_excluded_id(name: str, exclude: set[str]) -> bool:
+    """`name` is one of the excluded long ids, copied with a few characters lost, added or
+    changed (case aside)."""
+    if len(name) < _ID_MIN_LEN:
+        return False
+    low = name.lower()
+    return any(
+        len(e) >= _ID_MIN_LEN and _within_edits(low, e.lower(), _ID_MAX_EDITS) for e in exclude
+    )
+
+
 def _dir_like(token: str, exclude: set[str]) -> str | None:
     """`token` as a directory name the answer gives, or None (a file, a word, a system name, an
     extension or a pattern)."""
@@ -333,6 +369,8 @@ def _dir_like(token: str, exclude: set[str]) -> str | None:
     if not re.fullmatch(r"[A-Za-z0-9][\w.-]*", name or "-") or name.isdigit():
         return None
     if name.lower() in _NOT_A_NAME or name.lower() in exclude or _FIXTURE_FILE.match(name):
+        return None
+    if _near_an_excluded_id(name, exclude):
         return None
     return name
 

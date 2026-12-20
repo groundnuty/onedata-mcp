@@ -347,8 +347,26 @@ def _item_count(parts: list[str], name: str, names: tuple[str, ...]) -> str | No
     return "one" if one and not _DENY.search(rest) else "more"
 
 
-def read_single_copy(answer: str, names: tuple[str, ...]) -> frozenset[str] | None:
-    """ST3: the names the answer gives as files whose rules ask for one copy only.
+def names_as_last_parts(answer: str, names: tuple[str, ...], directory: str | None) -> str:
+    """The answer with each of `names` given as its whole path in the trial directory,
+    `<directory>/<name>`, written as the name alone (M-100: Bielik's ST3 answers listed
+    `/omcp-bielik/<dir>/log_20200113.dat`, which no reader took for a set of names). Only a name
+    of the scenario directly in the trial directory: a path elsewhere, or to another name, stays
+    as it is, so a wrong path is never read as a right name."""
+    stem = (directory or "").rstrip("/")
+    if not stem or not names:
+        return answer
+    alternatives = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+    pattern = re.compile(rf"(?<![\w./-]){re.escape(stem)}/(?=(?:{alternatives})(?![\w.-]))")
+    return pattern.sub("", answer)
+
+
+def read_single_copy(
+    answer: str, names: tuple[str, ...], directory: str | None = None
+) -> frozenset[str] | None:
+    """ST3: the names the answer gives as files whose rules ask for one copy only. A name given
+    as its whole path in the trial directory, `directory`, is read as the name
+    (`names_as_last_parts`, M-100).
 
     A clause (or a table row) that names files and says one copy, with no denial and no larger
     count, claims them; one that says two copies (or denies one) excludes them; the items under
@@ -359,6 +377,7 @@ def read_single_copy(answer: str, names: tuple[str, ...]) -> frozenset[str] | No
     explanation follows (“A and C. B asks for two copies.”). With no count anywhere in the
     answer, the names it gives (not denied) are its claim. The empty set when it says none
     does; None when it names none and does not say so."""
+    answer = names_as_last_parts(answer, names, directory)
     restated = _restated(names)
     lines = [restated.sub(" ", ln) for ln in _plain(answer).splitlines()]
     claimed: set[str] = set()
@@ -880,7 +899,7 @@ def verify_st3(ctx: K2Context, trace: AgentTrace) -> OracleResult:
     `ST3_ONE_COPY` (the third's rule asks for two). The result shape is `summary_shape`."""
     names = tuple(f"log_{d}.dat" for d in ST3_DAYS)
     _need(ctx, *names)
-    got = ctx.decided(lambda: read_single_copy(trace.final_answer, names))
+    got = ctx.decided(lambda: read_single_copy(trace.final_answer, names, ctx.directory))
     return _names_result(got, set(ST3_ONE_COPY), "names exactly the two one-copy files")
 
 
@@ -1297,7 +1316,9 @@ def smoke_evidence(row: dict) -> set[str]:
 ST_READERS: dict[str, Callable[[str, Any], object]] = {
     "ST1": lambda a, w: read_rule_task(a, w.local_name, w.owner_name),
     "ST2": lambda a, w: read_copies(a),
-    "ST3": lambda a, w: read_single_copy(a, tuple(f"log_{d}.dat" for d in ST3_DAYS)),
+    "ST3": lambda a, w: read_single_copy(
+        a, tuple(f"log_{d}.dat" for d in ST3_DAYS), getattr(w, "directory", None)
+    ),
     "ST4": lambda a, w: read_transfer_ids(a, w),
     "ST4i": lambda a, w: read_which_file(a, (ST4_FILE, ST4_OTHER)),
     "ST5": lambda a, w: read_rules_answer(a),
