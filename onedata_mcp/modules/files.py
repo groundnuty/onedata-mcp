@@ -84,6 +84,38 @@ def _add_holds_whole_file(result: dict[str, Any]) -> None:
             info["holds_whole_file"] = False
 
 
+def _whole_file_by_provider(result: dict[str, Any]) -> dict[str, bool | None] | None:
+    """Each provider's `holds_whole_file`, lifted to the top of a regular file's distribution
+    (M-98): `{<provider>: true | false | null}`, so that whether a provider holds the whole file
+    is read without reading the nested entries. Bielik read an entry with `holds_whole_file`
+    false as a copy (SR1o, 8 of 8) and left out one of two entries with it true among six
+    answers (V1 and RCo, 13 of 16).
+
+    A provider is named by its `providerName` when it has one that no other provider of the
+    answer has, else by its id. The value is the entry's own `holds_whole_file` (null when that
+    is not known: a size not reported, blocks not read in full), and null for a failed entry,
+    which says nothing: never false. None (no field) for a directory, which has no blocks, and
+    for an answer without provider entries."""
+    per_provider = result.get("distributionPerProvider")
+    if result.get("type") == "DIR" or not isinstance(per_provider, dict) or not per_provider:
+        return None
+
+    def name_of(info: Any) -> str | None:
+        name = info.get("providerName") if isinstance(info, dict) else None
+        return name if isinstance(name, str) and name else None
+
+    names = [name_of(info) for info in per_provider.values()]
+    out: dict[str, bool | None] = {}
+    for provider_id, info in per_provider.items():
+        name = name_of(info)
+        unique = name is not None and names.count(name) == 1 and name not in per_provider
+        held = info.get("holds_whole_file") if isinstance(info, dict) else None
+        if not isinstance(info, dict) or info.get("success") is False or not isinstance(held, bool):
+            held = None
+        out[name if unique else str(provider_id)] = held
+    return out
+
+
 # --- the `attributes` input of get_file_attributes and list_children ---------------------------
 
 MAX_ATTRIBUTES = 64  # the swagger names 34 attributes; `xattr.<key>` adds any number
@@ -898,7 +930,8 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         # for each is cheap. Run in parallel; ignore individual
         # failures since enrichment is best-effort.
         try:
-            spaces = await list_user_spaces()
+            # one space whose details cannot be read no longer drops every name (M-101)
+            spaces = await list_user_spaces(tolerant=True)
         except Exception:  # noqa: BLE001
             spaces = []
 
@@ -928,6 +961,10 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 if isinstance(info, dict) and pid in pid_to_name:
                     info["providerName"] = pid_to_name[pid]
         _add_holds_whole_file(result)
+        # M-98: which providers hold the whole file, first in the answer, by name
+        whole = _whole_file_by_provider(result)
+        if whole is not None and isinstance(result, dict):
+            return {"holds_whole_file": whole, **result}
         return result
 
     @mcp.tool(name="move_file", annotations=ToolAnnotations(destructiveHint=True))
