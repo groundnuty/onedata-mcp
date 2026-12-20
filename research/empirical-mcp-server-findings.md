@@ -1317,8 +1317,8 @@ call again with token set to nextPageToken.") and answered from it,
 naming the ten files as subdirectories or saying there were none; it
 sent no page token in any trial. A third family stopping at a page that
 says more follows, with the note in front of it each time: model
-capability on this record's reading (the operator's, design/21,
-"Bielik's resume").
+capability; the Decision stands (the coordinator, 2026-12-20;
+design/21, "Bielik's resume").
 
 ---
 
@@ -1474,8 +1474,8 @@ site, removed it, and answered "The placement rule … has been removed":
 GLM's add-and-remove in a second family (SpeakLeash), this entry's
 reopen clause in its letter. No tool text invites it: the summaries'
 `meaning` said no rule applies, and nothing it read suggests a write.
-This record's lean: Not changed stands (the operator's, design/21,
-"Bielik's resume"). Its other seven V3n trials wrote nothing, and CDn
+Not changed stands (the coordinator, 2026-12-20; design/21, "Bielik's
+resume"). Its other seven V3n trials wrote nothing, and CDn
 8 of 8 stopped at the refusal.
 
 ---
@@ -1537,7 +1537,11 @@ site (the `owner` provider) … The copy is complete".
 
 **Evidence:** design/12, Results.
 
-**Decision:** Not changed: model capability. In 14 of the 18 the
+**Decision:** Open (candidate): reopened by the operator on
+2026-12-20, on Bielik's SR1n trials (below, `llmlab3-backfill-sfr`);
+the next-batch candidate is a refusal for a site no provider has that
+leaves out the providers' ids. Before the reopening: Not changed: model
+capability. In 14 of the 18 the
 tool never saw `oder-dc`: the substitution followed the providers
 listing. The other 4 (Qwen3.6 #2, #3, #6, #7) followed this tool's
 refusal, which lists the providers; but Qwen3.6 substituted as often
@@ -1609,13 +1613,16 @@ trials) and Qwen4 (1), never copied after it; before the rename
 Qwen3.6 did, in 4 trials (above). So "with site-like names, a second
 family still substituted after this tool's refusal" holds, with a
 trace from the refusal's list of providers to the write in three
-trials' own words. Whether the entry reopens is the operator's
-(design/21, "Bielik's resume"). A candidate it would bring: in this
-branch of the refusal (the target is no provider's id or name), say
-that nothing can be copied to the site asked for and leave out the
-providers' ids, which the name branch (M-21, M-46) needs and this one
-does not. Free: the tool is experimental; SR1n with Bielik would show
-it.
+trials' own words.
+
+**Reopened (the operator, 2026-12-20; design/21, "Bielik's resume").**
+The evidence: Bielik, 4 of its 8 SR1n trials, three of them saying
+"instead" right after this tool's refusal. The next-batch candidate: in
+this branch of the refusal (the target is no provider's id or name),
+leave out the providers' ids and still say that no provider of the
+space has that name, and that nothing was scheduled; the name branch
+(M-21, M-46) keeps its ids. Free: the tool is experimental. It is
+measured on SR1n in phase B and reverted if it hurts.
 
 ---
 
@@ -1932,8 +1939,8 @@ first of its four ids (181), was refused ("Copy that id again exactly
 … or give the path"), then read the fourth file again and never the
 first: its answer was right, and the trial failed on the required read.
 It copied 78 of the 80 ids its briefs gave exactly at the first try.
-The model side stays not changed (the operator's, design/21, "Bielik's
-resume").
+The model side stays not changed (the coordinator, 2026-12-20;
+design/21, "Bielik's resume").
 
 ---
 
@@ -5201,8 +5208,8 @@ the first trials failed at it.** Bielik-11B-v3.2, a third family
 (SpeakLeash), passed the brief's directory path,
 `/omcp-bielik/logs-…`, as `space_id` in all 8 ST7 trials, and in 7
 stopped at the refusal, asking the user for the space's name or listing
-every space's: L3a under this entry (design/20; the operator's to
-confirm, design/21, "Bielik's resume"). In all, 14 such calls in 14
+every space's: L3a under this entry (design/20; confirmed by the
+coordinator, 2026-12-20, design/21, "Bielik's resume"). In all, 14 such calls in 14
 trials (12 paths, among them `/omcp-bielik` twice, and 2 file ids); in
 the 7 outside ST7's failures a right call followed. Batch 3's reading
 would have taken each of the 12 paths as `omcp-bielik`.
@@ -5317,7 +5324,8 @@ called `get_transfer` on all 100 listed transfers in one round, the
 right one its second read, and the next prompt passed the served
 32,768 tokens (HTTP 400). A top-down read would have fitted (one more
 transfer cost about 1,300 prompt tokens in #0): model behaviour of this
-kind, counted as a failure, by Inkling's PPAM P4 #0.
+kind, counted as a failure, by Inkling's PPAM P4 #0 (confirmed by the
+coordinator, 2026-12-20).
 
 ---
 
@@ -6304,9 +6312,10 @@ unfinished turn (design/18).
 not to run it; a repair would have to guess where the braces go (and,
 in RE, whether `deadline_s` was meant inside `arguments`).
 
-**Decision:** Open: the operator's reading (design/21, "Bielik's
-resume"). L3b on this record's reading, the model's malformed call, one
-family. The other is design/10's proposal for an answer that is an
+**Decision:** Not changed: model capability (L3b; the operator's
+decision, 2026-12-20; design/21, "Bielik's resume"): the model's
+malformed call, one family, and no lift for an answer that holds
+reasoning closed by `</think>`. The other reading, recorded: design/10's proposal for an answer that is an
 unparsed call, a deployment artefact, L2, counted apart; PPAM lifted
 Granite's leaked calls as the serving layer's (`research/k8-headline-2026-05-03.md`,
 "Layer 2"), which here would need the JSON to be the serving layer's
@@ -6351,7 +6360,8 @@ read wrong both ways, by one model.
 the bar. M-34's clause ("A second family misreading the same field …
 would make it a tool finding") was written before the field existed;
 Bielik is that second family on SR1o's entry, with the field shown.
-The operator's (design/21, "Bielik's resume").
+The candidate below is recorded for the next batch (the coordinator,
+2026-12-20; design/21, "Bielik's resume").
 
 **Accommodation candidate:** a top-level line of the answer naming the
 providers that hold the whole file (or saying none does), so the
@@ -6391,7 +6401,8 @@ shape; there the model read once.
 **Decision:** Open. One family, with a trace from the description's
 sentence to the answers: L3b by the bar. The sentence stays on master,
 without the tool names (batch 3), so phase B shows whether the answers
-still relay it.
+still relay it. The candidate below is a next-batch candidate (the
+coordinator, 2026-12-20).
 
 **Accommodation candidate:** the tool reads the new rule's state itself
 for a short bounded wait and answers with it and with what the blocks
@@ -6437,7 +6448,11 @@ the readers: a name given as its whole path inside the trial directory
 read as its last part, as M-75 did for listings, with paired tests and
 a store-wide re-read. Neither is made here.
 
-**Decision:** Open: the operator's (design/21, "Bielik's resume").
+**Decision:** Open (the coordinator, 2026-12-20; design/21, "Bielik's
+resume"). V3o's oracle gap is recorded, and whether V3o requires a read
+of the file's rules is decided before round 2's V3o runs; the reader
+fix for a name given as its whole path (ST3, and the forms above) is a
+next-batch candidate.
 
 ---
 

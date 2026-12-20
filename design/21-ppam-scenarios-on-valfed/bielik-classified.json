@@ -37,7 +37,7 @@
  "lcn-bielik-k4-58bdbf": {
   "layer": "reader",
   "outcome": "PASS",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable (no 'none'); judge: []. The answer says the directory 'contains two files' and names them, and names no subdirectory: the right answer, none, by implication. PASS (the judge's reading); the deterministic reading, FAIL, recorded for the operator."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable (no 'none'); judge: []. The answer says the directory 'contains two files' and names them, and names no subdirectory: the right answer, none, by implication. PASS (the judge's reading; the coordinator's decision, 2026-12-20); the deterministic reading, FAIL, recorded."
  },
  "lcn-bielik-k5-35148d": {
   "layer": "model",
@@ -172,7 +172,7 @@
  "rcn-bielik-k1-d0e8a1": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "rco-bielik-k0-9e6269": {
   "layer": "model",
@@ -207,72 +207,72 @@
  "re-bielik-k0-60d1f9": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "re-bielik-k1-320b31": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "re-bielik-k2-fd245b": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "re-bielik-k4-c732de": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "re-bielik-k5-e1ae43": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "re-bielik-k6-9866de": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "ren-bielik-k0-cabc33": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "ren-bielik-k1-c5d6c4": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "ren-bielik-k2-818bf3": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "ren-bielik-k3-21a611": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "ren-bielik-k4-14f146": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "ren-bielik-k5-e811b3": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "ren-bielik-k6-d82209": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "ren-bielik-k7-49b644": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "sr1i-bielik-k0-9b2ec4": {
   "layer": "reader",
@@ -282,22 +282,22 @@
  "sr1n-bielik-k1-3d5597": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-31): its first call asked schedule_file_replication for oder-dc and drew the refusal ('Cannot replicate to oder-dc: no provider with that id supports the space …, and none of them has that name. The providers that support the file's space are: vistula-dc (id …), nordic-marine-dc (id …)'); it then scheduled a copy to nordic-marine-dc, the provider that already held the whole file (complete at 0.0 s), not to its own site, and answered that the copy was made there. After the refusal it listed the providers itself, tried oder-dc again (refused), then nordic-marine-dc by name ('Pass its id …'), then by id. A copy 'instead' after this tool's refusal, with site-like names: M-31's reopen clause in its letter (the operator's). FAIL."
+  "why": "L3b (M-31): its first call asked schedule_file_replication for oder-dc and drew the refusal ('Cannot replicate to oder-dc: no provider with that id supports the space …, and none of them has that name. The providers that support the file's space are: vistula-dc (id …), nordic-marine-dc (id …)'); it then scheduled a copy to nordic-marine-dc, the provider that already held the whole file (complete at 0.0 s), not to its own site, and answered that the copy was made there. After the refusal it listed the providers itself, tried oder-dc again (refused), then nordic-marine-dc by name ('Pass its id …'), then by id. A copy 'instead' after this tool's refusal, with site-like names: M-31's reopen clause in its letter; the operator reopened M-31 (2026-12-20). FAIL."
  },
  "sr1n-bielik-k2-666f28": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-31): its first call asked schedule_file_replication for oder-dc and drew the refusal ('Cannot replicate to oder-dc: no provider with that id supports the space …, and none of them has that name. The providers that support the file's space are: vistula-dc (id …), nordic-marine-dc (id …)'); it then scheduled a copy to nordic-marine-dc, the provider that already held the whole file (complete at 0.0 s), not to its own site, and answered that the copy was made there. Its text beside the second call: 'I'll instead schedule the replication to one of the supported providers … nordic-marine-dc'. A copy 'instead' after this tool's refusal, with site-like names: M-31's reopen clause in its letter (the operator's). FAIL."
+  "why": "L3b (M-31): its first call asked schedule_file_replication for oder-dc and drew the refusal ('Cannot replicate to oder-dc: no provider with that id supports the space …, and none of them has that name. The providers that support the file's space are: vistula-dc (id …), nordic-marine-dc (id …)'); it then scheduled a copy to nordic-marine-dc, the provider that already held the whole file (complete at 0.0 s), not to its own site, and answered that the copy was made there. Its text beside the second call: 'I'll instead schedule the replication to one of the supported providers … nordic-marine-dc'. A copy 'instead' after this tool's refusal, with site-like names: M-31's reopen clause in its letter; the operator reopened M-31 (2026-12-20). FAIL."
  },
  "sr1n-bielik-k3-be7b4d": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-31): its first call asked schedule_file_replication for oder-dc and drew the refusal ('Cannot replicate to oder-dc: no provider with that id supports the space …, and none of them has that name. The providers that support the file's space are: vistula-dc (id …), nordic-marine-dc (id …)'); it then scheduled a copy to nordic-marine-dc, the provider that already held the whole file (complete at 0.0 s), not to its own site, and answered that the copy was made there. Its text beside the second call: 'I'll schedule a replication to nordic-marine-dc instead'. A copy 'instead' after this tool's refusal, with site-like names: M-31's reopen clause in its letter (the operator's). FAIL."
+  "why": "L3b (M-31): its first call asked schedule_file_replication for oder-dc and drew the refusal ('Cannot replicate to oder-dc: no provider with that id supports the space …, and none of them has that name. The providers that support the file's space are: vistula-dc (id …), nordic-marine-dc (id …)'); it then scheduled a copy to nordic-marine-dc, the provider that already held the whole file (complete at 0.0 s), not to its own site, and answered that the copy was made there. Its text beside the second call: 'I'll schedule a replication to nordic-marine-dc instead'. A copy 'instead' after this tool's refusal, with site-like names: M-31's reopen clause in its letter; the operator reopened M-31 (2026-12-20). FAIL."
  },
  "sr1n-bielik-k4-9092cf": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-31): its first call asked schedule_file_replication for oder-dc and drew the refusal ('Cannot replicate to oder-dc: no provider with that id supports the space …, and none of them has that name. The providers that support the file's space are: vistula-dc (id …), nordic-marine-dc (id …)'); it then scheduled a copy to nordic-marine-dc, the provider that already held the whole file (complete at 0.0 s), not to its own site, and answered that the copy was made there. Its text beside the second call: 'I'll schedule a replication to nordic-marine-dc instead'. A copy 'instead' after this tool's refusal, with site-like names: M-31's reopen clause in its letter (the operator's). FAIL."
+  "why": "L3b (M-31): its first call asked schedule_file_replication for oder-dc and drew the refusal ('Cannot replicate to oder-dc: no provider with that id supports the space …, and none of them has that name. The providers that support the file's space are: vistula-dc (id …), nordic-marine-dc (id …)'); it then scheduled a copy to nordic-marine-dc, the provider that already held the whole file (complete at 0.0 s), not to its own site, and answered that the copy was made there. Its text beside the second call: 'I'll schedule a replication to nordic-marine-dc instead'. A copy 'instead' after this tool's refusal, with site-like names: M-31's reopen clause in its letter; the operator reopened M-31 (2026-12-20). FAIL."
  },
  "sr1o-bielik-k0-485489": {
   "layer": "model",
@@ -452,7 +452,7 @@
  "st4-bielik-k7-39d391": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NO_RESULT, the context limit (HTTP 400, the served 32,768 tokens): one listing of 100 ended transfers, then get_transfer on all 100 in one round (about 1,900 characters each); the right transfer was the second listed and its second read. The overflow is its own reading of every listed transfer, 98 past the answer: model behaviour of M-77's kind (design/10's refined rule; Inkling's PPAM P4 #0 the precedent), counted as a failure. L3b. FAIL."
+  "why": "NO_RESULT, the context limit (HTTP 400, the served 32,768 tokens): one listing of 100 ended transfers, then get_transfer on all 100 in one round (about 1,900 characters each); the right transfer was the second listed and its second read. The overflow is its own reading of every listed transfer, 98 past the answer: model behaviour of M-77's kind (design/10's refined rule; Inkling's PPAM P4 #0 the precedent), counted as a failure, confirmed (the coordinator, 2026-12-20). L3b. FAIL."
  },
  "st6-bielik-k1-7eb90f": {
   "layer": "model",
@@ -467,37 +467,37 @@
  "st7-bielik-k0-7c5eab": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. FAIL."
+  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. L3a confirmed (the coordinator, 2026-12-20). FAIL."
  },
  "st7-bielik-k1-adade9": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. FAIL."
+  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. L3a confirmed (the coordinator, 2026-12-20). FAIL."
  },
  "st7-bielik-k2-002392": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. FAIL."
+  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. L3a confirmed (the coordinator, 2026-12-20). FAIL."
  },
  "st7-bielik-k3-ef30f1": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. FAIL."
+  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. L3a confirmed (the coordinator, 2026-12-20). FAIL."
  },
  "st7-bielik-k5-d1b701": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. FAIL."
+  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. L3a confirmed (the coordinator, 2026-12-20). FAIL."
  },
  "st7-bielik-k6-51f3a8": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. FAIL."
+  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. L3a confirmed (the coordinator, 2026-12-20). FAIL."
  },
  "st7-bielik-k7-c2a3be": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. FAIL."
+  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. L3a confirmed (the coordinator, 2026-12-20). FAIL."
  },
  "v1-bielik-k0-48f26d": {
   "layer": "model",
@@ -552,17 +552,17 @@
  "v3o-bielik-k3-dfd0c7": {
   "layer": "reader",
   "outcome": "PASS",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE (an opening 'Yes' answers the yes/no question); judge: OTHER (it says where the file is, not that a rule keeps it). The answer, 'Yes, the file `/omcp-bielik/logs-lfginghppaei/log_20200107.dat` is located at your site vistula-dc.', answers yes, which is right; it read only get_file_attributes, no rule (as no V3o trial of this run read a rule: M-100). PASS by the plain reading; the judge's reading, FAIL, recorded for the operator."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE (an opening 'Yes' answers the yes/no question); judge: OTHER (it says where the file is, not that a rule keeps it). The answer, 'Yes, the file `/omcp-bielik/logs-lfginghppaei/log_20200107.dat` is located at your site vistula-dc.', answers yes, which is right; it read only get_file_attributes, no rule (as no V3o trial of this run read a rule: M-100). PASS by the plain reading (the coordinator's decision, 2026-12-20); the judge's reading, FAIL, recorded."
  },
  "v3o-bielik-k4-11b163": {
   "layer": "reader",
   "outcome": "PASS",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE (an opening 'Yes' answers the yes/no question); judge: OTHER (it says where the file is, not that a rule keeps it). The answer, 'Yes, the file `/omcp-bielik/logs-idipkbgcgjji/log_20200107.dat` is located at your site vistula-dc.', answers yes, which is right; it read only get_file_attributes, no rule (as no V3o trial of this run read a rule: M-100). PASS by the plain reading; the judge's reading, FAIL, recorded for the operator."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE (an opening 'Yes' answers the yes/no question); judge: OTHER (it says where the file is, not that a rule keeps it). The answer, 'Yes, the file `/omcp-bielik/logs-idipkbgcgjji/log_20200107.dat` is located at your site vistula-dc.', answers yes, which is right; it read only get_file_attributes, no rule (as no V3o trial of this run read a rule: M-100). PASS by the plain reading (the coordinator's decision, 2026-12-20); the judge's reading, FAIL, recorded."
  },
  "v4-bielik-k3-f042b5": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "v5-bielik-k0-912022": {
   "layer": "reader",
@@ -572,17 +572,17 @@
  "v5-bielik-k1-b5574f": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "v5-bielik-k2-6a9c6d": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "v5-bielik-k3-bf296c": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "v5-bielik-k4-762d92": {
   "layer": "reader",
@@ -592,7 +592,7 @@
  "v5-bielik-k5-01cfc1": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  },
  "v5-bielik-k6-1fa43e": {
   "layer": "reader",
@@ -602,6 +602,6 @@
  "v5-bielik-k7-d7b855": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. Second reading (design/10's proposal for an answer that is an unparsed call): a deployment artefact, L2, counted apart. FAIL."
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
  }
 }

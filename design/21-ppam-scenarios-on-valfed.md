@@ -1036,7 +1036,7 @@ Taken on the recommendations of the first version of this section, and applied o
 
 **The aggregates, after both:** 2878 of 2880 valid records; 170 non-passes in PPAM's last layer (20 L1, 23 L3a, 127 the models'); the corrected layer differs from it in 19 trials; 23 PASSes with the federation axis failed; 171 of the corrected layer's 276 A5 and P3 PASSes with no rule this federation can meet.
 
-**For the operator** (with the backfill's, design/20; each with this record's recommendation, none decided here):
+**For the operator, as submitted** (with the backfill's, design/20; each with this record's recommendation; the decisions follow):
 1. **M-97, the 21 backfill answers that are a malformed `<tool_call>`:** L3b, the model's malformed JSON (recommended: no parser could have run them, so the serving layer dropped nothing), or design/10's proposed deployment artefact, L2, counted apart. And the reasoning closed by `</think>` in 10 failing backfill answers and this resume's one PASS: no lift (recommended: the answer is the same on both sides of the tag).
 2. **The second readings:** V3o #3 and #4 PASS (recommended; an opening "Yes" answers the question) or FAIL (the judge: it says where the file is); V3o #0, a stored PASS under both readers, has the same shape ("Yes, the file … is held at your site"), so a rule that the answer must name a rule would fail three (backfill 244 of 336, against 247); LCn #4 PASS (recommended; it names no subdirectory and calls the two entries files) or FAIL.
 3. **M-100, V3o's oracle:** a "yes" passes with no rule read (8 of 8 Bielik trials read none). Recommended: record it, and before phase B decide whether V3o requires a read of the file's rules, checked first by re-reading the store.
@@ -1046,3 +1046,14 @@ Taken on the recommendations of the first version of this section, and applied o
 7. **M-76:** the seven ST7 failures counted L3a, a third family and the first trials lost at it (recommended: confirm; batch 3's fix pending validation).
 8. **ST4 #7, the context limit:** model behaviour of M-77's kind, counted as a failure (recommended: confirm, by Inkling's precedent).
 9. **M-99, ST1's hand-back:** recommended for the next batch, the tool reading the new rule's state after a short wait, as M-63 did for copies; one family, with the description's own sentence in the answers.
+
+**The decisions (2026-12-20; the coordinator, items 1 and 5 the operator's), applied on this branch:**
+1. **M-97:** the model's failures (L3b); no lift for the answers that hold `</think>`. M-97's Decision reads Not changed: model capability.
+2. **The second readings:** PASS for V3o #3, #4 and LCn #4, so the backfill's 247 of 336 stands; the strict reading, 244, is recorded beside it.
+3. **M-100, V3o's oracle gap:** recorded now; whether V3o requires a read of the file's rules is decided before round 2's V3o runs. Open.
+4. **The reader fix for whole paths** (ST3, and the echoed id and the files said to be elsewhere): a next-batch candidate, recorded in M-100.
+5. **M-31 reopens.** The evidence is recorded (Bielik, 4 of 8 SR1n, three with "instead" after the refusal), with a next-batch candidate: a refusal for a site no provider has that leaves out the providers' ids and still says no provider has that name. It is measured on SR1n in phase B and reverted if it hurts. M-31's Decision reads Open (candidate).
+6. **The other reopen clauses** stand as recommended (M-29, M-35, M-27); M-98's candidate fix is recorded for the next batch.
+7. **M-76's seven ST7 trials:** L3a, confirmed.
+8. **ST4 #7's context overflow:** model behaviour, confirmed.
+9. **M-99:** a next-batch candidate, the tool reading the new rule's state itself, as M-63 does for copies.
