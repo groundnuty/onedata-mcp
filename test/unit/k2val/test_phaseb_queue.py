@@ -263,7 +263,10 @@ def test_the_command_line_and_the_settings_are_checked() -> None:
 
 def test_make_has_the_phase_b_targets() -> None:
     def make(*args: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["make", "-n", *args], capture_output=True, text=True, cwd=REPO)
+        # --no-print-directory: under `make test` (a parent make) the child adds directory lines
+        return subprocess.run(
+            ["make", "-n", "--no-print-directory", *args], capture_output=True, text=True, cwd=REPO
+        )
 
     q = make("k2val-phaseb-queue", "K2VAL_QUEUE_LANE=val", "K2VAL_QUEUE_DRY_RUN=1")
     assert (
