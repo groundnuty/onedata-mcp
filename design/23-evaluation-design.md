@@ -122,7 +122,8 @@ Its runs, for the configs served when it runs:
 2. **design/22's three validation runs**, `rd4-k8`, `transfers-k8` and `smoke-batch2-1`, as its "Validation plan" defines
    them (configs, scenarios, K, batches).
 
-`benchmark/k2val/phaseb_round1_queue.sh` (`make k2val-phaseb-queue`) holds the order. It is run from a checkout at one
+`benchmark/k2val/phaseb_queue.sh` at round 1 (`phaseb_round1_queue.sh` is its shim; `make k2val-phaseb-queue`; the run list is
+`benchmark/k2val/phaseb_rounds/round-1.toml`, "Round 2" below) holds the order. It is run from a checkout at one
 commit, in tmux, with the panel config in place (the checkout needs its own `uv sync`; a venv is never shared):
 
     export VALFED_HOME=<the validation federation's home> PHASEB_COMMIT=<the checkout's HEAD>
@@ -223,7 +224,9 @@ arm is the record's own server (`server_under_test.commit`: `08e201b`, `c5a47c4`
 directory's name; a record that names another server than its directory is left out and listed, and a b1 run made of
 passes at different commits or not in process is flagged. The HPC models' phase-A runs, which share
 `ppam-{master,snapshot}-newmodels`, are read for the config's records only. The phase-A classification files merge with
-the round's own (`PPAM_CLASSIFIED`); open NEEDS_REVIEW trials are listed per arm.
+the round's own (`PPAM_CLASSIFIED`); open NEEDS_REVIEW trials are listed per arm. With later rounds the report takes one
+arm per round (`b2`, ...), and an in-process record's round is told by the tree of `onedata_mcp/` its run recorded, not by
+its directory ("Round 2", "The report").
 
 Round 1 is not a validation of the batches by itself. A model's failure on the improved server is classified as in phase
 A (design/10, "How failures are counted") before it is read as a change of the server.
@@ -461,6 +464,128 @@ The A3 resume (the first part's decision 1) was run after #87 fixed M-102.
   (a), M-69 recorded open for Gemma, with no further rewording of a refusal the other families read rightly.
 - **M-103:** a next-batch candidate (above); recommended with M-101, both small and pinned by tests.
 - **M-101:** in the next batch (decided).
+
+### Round 2 (prepared 2026-12-20)
+
+Round 2 measures accommodation batches 4, 5 and 6 together (design/24, design/25, design/26) on master's server once batch 6
+has merged. Like round 1 it runs that server in process (this checkout's own `onedata_mcp/`, no `K2VAL_SERVER_CHECKOUT`).
+Its arm in the report is `b2`, beside `snapshot`, `master` (`c5a47c4`) and `b1` (round 1: batches 2 and 3 only), so a change
+between `b1` and `b2` is the three batches', and each is read against phase A as round 1 was.
+
+**The queue takes a round.** `benchmark/k2val/phaseb_queue.sh` (`make k2val-phaseb-queue PHASEB_ROUND=<N>`, default 1) reads
+`benchmark/k2val/phaseb_rounds/round-<N>.toml` through `phaseb_plan.py` (standard library only; the format is in its
+docstring): the lanes and their stages, the order, each run's configs, scenarios, K and rough seconds, the lanes a bare start
+runs together, the tree of `onedata_mcp/` the round is defined on. A round's PPAM runs are `ppam-b<N>-<config>`; its pin file is
+`phaseb-round-<N>.commit`. The config locks stay one directory for every round, so a resume of a round-1 run and a round-2
+run of the same config take turns (a test starts them together). `phaseb_round1_queue.sh` is the general script at round 1,
+so round 1's commands are unchanged: its dry runs (all lanes, each lane, `PHASEB_SKIP`, `PHASEB_TRANSFERS_BIELIK=0`,
+`PHASEB_COMMIT`, `PHASEB_SERVER_TREE`) are byte for byte what they printed before the plan files, kept as the test's golden
+files (`test/unit/k2val/golden/phaseb_round1_dry_run`). `make k2val-phaseb-plan-check` (`phaseb_plan.py check`; run it after
+editing a plan) asserts of a plan what the queue relies on: a
+run id once, one PPAM run per config, the lanes of a stage share no config, two runs that share a config are in one lane or in
+different stages, and a targeted run of PPAM scenarios only, at K=8 or less, repeats nothing a config's own `ppam-b<N>` run
+holds.
+
+    export VALFED_HOME=<the validation federation's home> PHASEB_COMMIT=<the checkout's HEAD>
+    make k2val-phaseb-queue PHASEB_ROUND=2 K2VAL_QUEUE_DRY_RUN=1               # the commands, in order; starts nothing
+    make k2val-phaseb-queue PHASEB_ROUND=2                                     # lanes 1 and 2 together
+    make k2val-phaseb-queue PHASEB_ROUND=2 K2VAL_QUEUE_LANE=3                  # the HPC models, when they are served
+    make k2val-phaseb-queue PHASEB_ROUND=2 K2VAL_QUEUE_LANE=val                # the targeted runs, after the PPAM runs
+
+`PHASEB_SKIP=<configs>` leaves out the configs not served, as in round 1.
+
+**Two things the plan does not hold yet.**
+- **The server's tree.** `round-2.toml` has `server_tree = ""`: batch 6 has not merged, so the server round 2 measures does not
+  exist. The dry run says so, and a real start refuses ("round 2's plan names no onedata_mcp/ tree yet") until the plan names
+  it (`git rev-parse <batch 6's merge commit>:onedata_mcp`) or `PHASEB_SERVER_TREE` does. The report needs it too: the tree is
+  what tells `b2`'s records from `b1`'s. Fill it in at the merge, in the commit the round runs from.
+- **Batch 6's targeted runs.** design/26 is being written on `feat/accommodations-batch-6`. The plan has a marked placeholder
+  (`pending` on lane val): the dry run and the start of the lane print "PENDING, not in the queue" until each run of
+  design/26's validation plan is added to `round-2.toml` as a `[[lane.run]]` (run id, configs, scenarios, K, seconds) after
+  `b2-smoke-1`, with a run id no run under the evidence root has. design/22's `rd4-k8` and `transfers-k8` are not in round 2
+  unless design/26 asks for them.
+
+**What round 2 runs.** PPAM's 18 scenarios at K=8 on every config served after 21 December: LLM Lab (`gemma`, `glm`,
+`deepseek`, `deepseek41`, `bielik`), the subscription (`haiku-low`, `sonnet-low`, `sonnet-default`, then `agy-gemini-low`,
+scanned first) and the HPC models (`qwen4`, `nanbeige`, `inkling`, `granite`, `ministral`, their own lane). `qwen36` and
+`qwencoder` retire on 21 December and are out. Then one targeted run, `b2-smoke-1`. The dry run's order and run ids:
+
+| lane (stage) | runs, in order | trials | rough time |
+|---|---|---|---|
+| 1 (1) LLM Lab | `ppam-b2-gemma`, `-glm`, `-deepseek`, `-deepseek41`, `-bielik` | 720 | 8.9 h (1.4 h each; `bielik` 3.4 h) |
+| 2 (1) subscription | `ppam-b2-haiku-low`, `-sonnet-low`, `-sonnet-default`, `-agy-gemini-low` | 576 | 6.4 h (1.6 h each; `agy` 1.8 h) |
+| 3 (1) HPC models | `ppam-b2-qwen4`, `-nanbeige`, `-inkling`, `-granite`, `-ministral` | 720 | 10.1 h (1.5, 2.5, 1.6, 3.2 and 1.4 h) |
+| val (2) targeted | `b2-smoke-1`; batch 6's, pending | 72 | 0.3 h |
+
+Round 2 has 2,088 trials: 2,016 of PPAM's scenarios and 72 targeted. A bare start runs lanes 1 and 2 together (8.9 h); lane 3
+starts when the framework serves its models (10.1 h alone); lane val starts after the PPAM runs of its four configs. All three
+PPAM lanes at once take about 10.1 h and the smoke run 0.3 h after them. As in round 1, a third lane beside two is the
+operator's call, since the host is shared.
+
+**Durations.** The twelve configs that round 1 also ran take round 1's measured time: the sum of the "DONE in" lines of each
+`ppam-b1-<config>` log (queue logs, read only): the first pass, then the resumes of 20 December, which ran A3 and the retried
+trials. A first pass alone would undercount, since its A3 trials were refused before the model was called. Round 1 ran two or
+three lanes at once on one host, as round 2 will. **Granite and Ministral are guesses on another basis:** they were not in round
+1, and their phase-A runs on master were cut short when the HPC models went offline on 19 December (Ministral: 124 valid
+trials of 17 scenarios, mean 34.0 s; Granite: 73 valid trials of 10 scenarios, D1 to A4). Ministral's figure is 144 trials at
+the 17 scenarios' mean times, P6 taken at P5's, plus the 7 % a run adds; Granite's is Ministral's times 2.2, the ratio of
+their times on the ten scenarios both ran. The first run of each replaces them. `b2-smoke-1` takes about as long as its
+slowest config: Nanbeige's 3 times the sum of its mean trial times per scenario in earlier stored runs, 1,237 s.
+
+Per config, the trials it runs and the time of its own trials, one after another (the configs of a run overlap, so these do
+not add up to the lanes' times):
+
+| config | PPAM | targeted | total trials | rough time of its trials |
+|---|---|---|---|---|
+| `gemma`, `glm`, `deepseek`, `deepseek41` | 144 | 0 | 144 each | 1.4 h each |
+| `bielik` | 144 | 18 | 162 | 3.7 h |
+| `haiku-low` | 144 | 18 | 162 | 1.9 h |
+| `sonnet-low`, `sonnet-default` | 144 | 0 | 144 each | 1.6 h each |
+| `agy-gemini-low` | 144 | 0 | 144 | 1.8 h |
+| `qwen4` | 144 | 0 | 144 | 1.5 h |
+| `nanbeige` | 144 | 18 | 162 | 2.8 h |
+| `inkling` | 144 | 18 | 162 | 1.9 h |
+| `granite` | 144 | 0 | 144 | 3.2 h (guess) |
+| `ministral` | 144 | 0 | 144 | 1.4 h (guess) |
+
+**No two runs of one config overlap.** The same four rules as round 1 ("Why no two runs of one config overlap"), here read
+from the listing: each config has one PPAM run, in one stage 1 lane; the three stage 1 lanes share no config; the only runs
+that share a config are `b2-smoke-1` and the PPAM runs of `haiku-low` (lane 2), `bielik` (lane 1), `nanbeige` and `inkling`
+(lane 3), and it is the later stage; and every run holds a lock on each of its configs and on its run id, so a lane val started
+early waits. Tests assert it of the dry run and run all four lanes at once against a stub `make`.
+
+**From design/24's and design/25's validation plans.** Round 1 did not cover them: batches 4 and 5 came after its server.
+What is left once round 2's own PPAM runs are counted:
+
+| Planned run | State | In round 2 |
+|---|---|---|
+| design/24: `b4-ppam-a6-bielik` (A6, K=8) | ran 19 December | No: `ppam-b2-bielik` holds A6 at K=8 |
+| `b4-ppam-a4-qwen4`, `b4-ppam-a4-glm` (A4, K=8) | ran | No: `ppam-b2-qwen4` and `ppam-b2-glm` hold A4 (and `ppam-b2-nanbeige` the optional fourth config's) |
+| `b4-ppam-a4-qwen36` | ran | No: `qwen36` retires on 21 December |
+| `smoke-batch4-1` | ran 20 December on batch 4 alone (tree `b6bc5b666ac7`; 96 trials, `haiku-low`, `nanbeige`, `inkling`, `bielik`) | Re-run with batches 5 and 6: its panel scenarios (CD, CDn, CDo, CDp) are in `b2-smoke-1`; its PP-D3, A4, A5, A6 are in the four configs' `ppam-b2` runs |
+| design/25: `b5-ppam-bielik` (D2, A2, A1, K=8) and `b5-ppam-p3-bielik` (P3, K=8) | not run | No: `ppam-b2-bielik` holds all four at K=8 |
+| `b5-l1-qwen36` | ran 20 December on batch 5's merge (`edba4ef`, tree `724185d350ae`) | No: it ran, and `qwen36` retires on 21 December |
+| `smoke-batch5-1` | not run | Folded into `b2-smoke-1`: its LCo, LCp and CDn are there; its PP-D2, A1, A2, A3, A4, A5, P2, P3, P6 are in the four configs' `ppam-b2` runs |
+
+`b2-smoke-1` is design/24's and design/25's smoke runs in one, K=3, on `haiku-low`, `nanbeige`, `inkling` and `bielik`
+(design/10, "Staying stable"): CD, CDn, CDo, CDp, LCo, LCp, 6 scenarios, 72 trials. The eleven PP-* scenarios of the two
+smoke lists are left out because all four configs have a `ppam-b2` run, which holds each of them at K=8 on the same server;
+more trials of the same scenarios would show nothing the PPAM runs will not. The smoke run keeps what only the panel's
+scenarios exercise: `create_file` and `download_file` (the CD family), and `list_files_recursively` (LCo, LCp). Adding PP-*
+scenarios back is a one-line change to the plan, and `make k2val-phaseb-plan-check` will say why it is redundant. Note that
+design/23's round-1 results, written before it had run, say `smoke-batch4-1` has not run; it ran on 20 December (its
+`run.json` records tree `b6bc5b666ac7`, `75e31b3`), and it is not classified here.
+
+**The report.** `make k2val-phaseb-report` takes N arms per config: `snapshot`, `master` (`c5a47c4`, the pinned server), `b1`,
+`b2`, ... in PPAM's layers and the corrected layer, as totals and per scenario, each round's difference against both phase-A
+arms and, from round 2, against the round before, and PPAM's P4 as measured against corrected for every arm. An arm is each
+record's own: a record that names a server checkout by `server_under_test.commit`; an in-process record (`server_under_test`
+null, as every round's is) by the `onedata_mcp/` tree of the pass of its run, in `run.json`, that wrote it (the last pass that
+had started when the trial did), matched to the tree each round's plan names. `PHASEB_TREES="2=<tree>"` overrides a plan's
+tree, as `PHASEB_SERVER_TREE` does for the queue. The directory's name only finds the records: one on another server than
+its directory's is left out and listed, a record with no `run.json`, no recorded tree or a tree no round names is in no round's
+arm, and two rounds that name one tree are refused. `PHASEB_ROUNDS=1,2` limits the rounds (default: each with a
+`ppam-b<N>-<config>` run).
 
 ## Phase C: PPAM's models against the mature server
 
