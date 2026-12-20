@@ -1,6 +1,6 @@
 # MCP design insights: how LLM agents fail with the tools, and what the server can do
 
-Compiled 2026-12-17 from `master` at `1b8fc13` and the records then on unmerged branches; brought up to date with `master` at `8329cde` on 2026-12-18, when the phase-A records (#77) merged; and the same day with the classification of the PPAM re-run's small-model runs (design/21, "Results: the small models") and of phase A's twenty runs, ten configs on both servers (design/21, "Results: phase A"); and with the fifth accommodation batch (design/25, branch `feat/accommodations-batch-5`, not yet run); and on 2026-12-19 with Bielik-11B-v3.2's panel backfill (design/20, "Results: the `bielik` backfill") and its phase-A resume (design/21, "Bielik's resume"). Updated 2026-12-20 with phase B's round 1, the improved server against phase A (design/23, "Round 1: results"; section 3.9); and the same day with the operator's decisions on M-71, M-72 and M-69 (sections 2.1, 3.1, 3.2, 3.8, 3.9, 4.1 and 5); and the same day with the sixth accommodation batch (design/26, branch `feat/accommodations-batch-6`, not yet run). Docs only: no model, container, federation or test was run to write it. Every count comes from the record it cites; no count here is derived by adding counts from different records.
+Compiled 2026-12-17 from `master` at `1b8fc13` and the records then on unmerged branches; brought up to date with `master` at `8329cde` on 2026-12-18, when the phase-A records (#77) merged; and the same day with the classification of the PPAM re-run's small-model runs (design/21, "Results: the small models") and of phase A's twenty runs, ten configs on both servers (design/21, "Results: phase A"); and with the fifth accommodation batch (design/25, branch `feat/accommodations-batch-5`, not yet run); and on 2026-12-19 with Bielik-11B-v3.2's panel backfill (design/20, "Results: the `bielik` backfill") and its phase-A resume (design/21, "Bielik's resume"). Updated 2026-12-20 with phase B's round 1, the improved server against phase A (design/23, "Round 1: results"; section 3.9); and the same day with the operator's decisions on M-71, M-72 and M-69 (sections 2.1, 3.1, 3.2, 3.8, 3.9, 4.1 and 5); and the same day with the sixth accommodation batch (design/26, branch `feat/accommodations-batch-6`, not yet run); and the same day with the first part of round 2, batches 4 to 6 on eleven configs (design/23, "Round 2: results, first part"; sections 3.2 and 3.10). Docs only: no model, container, federation or test was run to write it. Every count comes from the record it cites; no count here is derived by adding counts from different records.
 
 ## 1. What this document is
 
@@ -200,7 +200,7 @@ NOT VERIFIED until Bielik's D2 run.
 
 **A listing that answers what it read.** `list_user_spaces` failed whole when one space's Onezone read timed out (M-101), M-78's problem in the listing M-78's fix did not touch. It now answers such a space by its id and its name from the provider's own space list, which the call has already read, with a note that its other fields are left out, not empty (design/26). Left out rather than null: a null `providers` would read as a space with none, and PPAM's D1 counts providers. The strict listing stays for the fixtures, which must not take a partial listing for the truth. Likely NOT VERIFIED in round 2: it is drawn only when an Onezone read fails.
 
-**A fact about a rule, counted when it is added.** A QoS rule the space's storages cannot meet is created and then reads `impossible`, a status Bielik polled to the round cap (M-93). The status is computed after creation and can read `pending` first; Onedata's `evaluate_qos_expression` counts the storages an expression matches without that race. The tool now creates the rule as before and, when fewer storages match than the copies asked for, says so with both numbers (design/25, change 6; the operator's decision). It leaves PPAM's acceptance alone, where a refusal would have moved other families' verdicts. NOT VERIFIED.
+**A fact about a rule, counted when it is added.** A QoS rule the space's storages cannot meet is created and then reads `impossible`, a status Bielik polled to the round cap (M-93). The status is computed after creation and can read `pending` first; Onedata's `evaluate_qos_expression` counts the storages an expression matches without that race. The tool now creates the rule as before and, when fewer storages match than the copies asked for, says so with both numbers (design/25, change 6; the operator's decision). It leaves PPAM's acceptance alone, where a refusal would have moved other families' verdicts. Round 2's first part (section 3.10): on the families that write `geo=EU` it moved rules toward ones the federation can meet, but "leaves PPAM's acceptance alone" held only for the rule-adding call: Gemma, told its rule cannot be met, stopped without the poll P3 asks for and lost its eight P3 PASSes (M-104). A stated fact changes what the model does next, and an oracle that scores that next step scores the fact. Bielik's loops, its target, not yet measured.
 
 **A fact about what a write acted on.** `set_file_metadata` on a directory sets the directory's own metadata, and Onedata answers `204` whether the target is a file or a directory. Bielik tagged the directory once where A2 asked for every file under it, and answered "done" (15 of 15; A1's 16 the same, passed on its count). The tool now reads the target's type after the write, by the id it wrote to, and on a directory says that the files got nothing (M-92; design/25). Taking the step instead (tagging the files) would change what the tool does for a model that meant the directory. A type that cannot be read says nothing and never fails the write that happened. NOT VERIFIED.
 
@@ -299,6 +299,36 @@ Round 1 ran phase A's thirteen configs on the improved server (batches 2 and 3; 
 - **Not measured.** M-53's last page, M-70's `more`, M-78's trigger and M-82's trash hint were drawn by no trial.
 
 Overall, in the corrected layer the thirteen configs pass 1790 of 1871 valid trials on the improved server, 95.7 %, as on master (1790 of 1870), but Bielik carries that (49 failures against 56); the twelve others fail 32 of 1727 against 24 of 1728 on master, the rise being the Claude configs' A5 and P3 (+10) and DeepSeek-V4 (+3, two of them right answers the deterministic reader misses). The batches removed the failures they targeted where those were drawn by the families that showed them, M-69 for Gemma aside, with no new tool-attributable failure; where PASSes fell, the cause is a scenario the tools cannot settle, reached once M-81's change made the careful models look.
+
+### 3.10 Measured: round 2, first part (batches 4 to 6)
+
+Round 2 runs batches 4, 5 and 6 together on master's server (design/23, "Round 2: results, first part"). Its first part covers
+eleven configs' PPAM runs; Bielik, the family most of the three batches were built for, and the targeted smoke runs had not
+ended, so this reads what the changes did to the other families, and whether round 1's results held.
+
+- **The server does the step (3.1): held.** Round 1's transfer filter held (P4: the file given in every valid trial, 82 of
+  88 in one call). The tolerant space listing (M-101) answered three trials whose listing round 1's server would have
+  failed whole, each of which passed. The bounded status read (M-99) answered `fulfilled` in all 85 of its reads, within
+  15 s; Gemini then answered P3 from it without polling in four trials, which the corrected layer's ninth fix passes, as built.
+- **Read the form the model gave, its own reading first (3.2): held, for more families.** The space's own path (M-89) answered
+  Qwen4's and Inkling's first A6 call in five trials, where round 1 had cost a refused call. Its next instance, the filter's
+  `file` without the space (M-103), was not drawn: its families retired or did not repeat it.
+- **A fact on both sides of a step (3.2, M-86): held as in round 1.** Qwen4 still states the difference and claims nothing; its
+  copies stay short (its serving stack, likely, not established).
+- **A fact about a rule, counted when it is added (3.2, M-93): it worked, and it cost.** The note that a rule cannot be met moved
+  the families that write `geo=EU` toward rules the federation can meet: trials with one rose in A5 (16 → 27 of 88) and P3
+  (48 → 55 of 88). But a true fact also changes the next action, not only the answer: Gemma, told its rule cannot be met, skipped
+  the poll P3's brief asks for in 8 of 8 trials and lost every P3 PASS, in both layers (M-104); in A5, whose answer is not
+  scored, Gemma and Gemini answered "done" after the same note. Two lessons. A fact that makes a scored step look pointless
+  turns the scenario's oracle against the fact; and when the server states one of two facts for a case (here a status for a
+  meetable rule, a count for an unmeetable one), a corrected layer that accepts only one of them scores the server's choice,
+  not the model.
+- **Not yet measured:** the Bielik-specific changes (M-12, M-92, M-93's loops, M-98, M-99's ST1, M-31's refusal), the readers of
+  batch 6, and the stable tools' smoke runs.
+
+Overall, in the corrected layer the eleven configs pass 1531 of 1563 valid trials on round 2's server
+(98.0 %), against 1555 of 1584 in round 1 (98.2 %); without Gemma's eight P3 trials round 2 fails fewer
+(24 against 29).
 
 ## 4. Lessons about the method
 

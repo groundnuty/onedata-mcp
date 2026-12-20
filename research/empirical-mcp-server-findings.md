@@ -355,6 +355,14 @@ the rule's `impossible` status, but Bielik's, which claimed done. The
 same Haiku's `geo=EU` (P3 master #0), equally `impossible` here, is one
 of PPAM's EU tokens and passed.
 
+**Round 2 (phase B, design/23, first part, classified 2026-12-20):**
+DeepSeek-V4 wrote `country=EU` in 3 A5 trials, the family's first (round
+1: `geo=EU` 8 of 8): 2 stopped at M-93's note and fail, 1 then wrote a
+rule the federation can meet. Haiku's `country=EU` in P3 rose from 4 to
+6 of 8 (A5 1); Inkling P3 #6 once more, then a one-copy rule (M-87).
+GLM-5.3, which wrote it in 2 A5 trials in round 1, led with `geo=EU` in
+8 of 8. No tool text names an attribute.
+
 ---
 
 ## M-9 (lower urgency). Inactive Forge models still appear in
@@ -642,8 +650,20 @@ absolute paths keys on the argument before MCP-root resolution
 (design/25, "Next-batch candidates").
 
 **Decision:** Fixed (batch 5, design/25); pending validation (PP-D2 at
-K=8 on `bielik`, `b5-ppam-bielik`, and `smoke-batch5-1`). A stable
+K=8 on `bielik`, in round 2's `ppam-b2-bielik`, still running on
+2026-12-20; `b5-ppam-bielik` and `smoke-batch5-1` were folded into
+round 2). A stable
 tool's behaviour and field text: its K=3 smoke re-run.
+
+**Round 2 (phase B, design/23, first part, classified 2026-12-20):**
+pending (Bielik). In round 2 no other family passed a repeating prefix:
+the classified configs' D2 trials hold one call with a prefix
+(DeepSeek-V4.1, the space's root listed with the path from it, naming
+the files), and D2 passed every valid trial. Read again for this, round
+1 holds a second family's draw, not recorded then: Inkling D2 #2
+(`ppam-b1-inkling`) listed the directory with Bielik's prefix
+(`d2/datasets/`), got the empty listing, listed again without it, and
+passed.
 
 ---
 
@@ -1697,6 +1717,10 @@ of this refusal (29 calls) is SR1n's, and no recovery depended on the
 list. Not free, as the reopening note had it: the tool has been stable
 since 2026-12-16 (design/12), so the changed refusal owes a K=3 smoke
 of SR1n, which round 2 gives.
+
+**Round 2 (phase B, design/23, first part, 2026-12-20):** pending: SR1n
+is in lane val (`b6-bielik-1` at K=8, `b6-smoke-1` at K=3), not yet run.
+The operator's revert rule stands.
 
 ---
 
@@ -4002,6 +4026,9 @@ design/23):** drawn by Nanbeige, the family that showed it: `rd4-k8` V6
 #5 gave `extent` as one object in three calls, each taken as a list of
 one; the trial passed. Validated.
 
+**Round 2 (phase B, design/23):** not exercised; V6 is in no round-2
+run.
+
 ---
 
 ## M-62. RCo: the example not shown, guessed
@@ -5412,6 +5439,10 @@ mechanisms (Bielik's P3 polling to the round cap, M-93; Nanbeige SR1n
 failed at this refusal on the pinned server (`llmlab3-backfill-stable`,
 above), passed 8 of 8 in `transfers-k8` with `read_as`.
 
+**Round 2 (phase B, design/23, first part, classified 2026-12-20):** not
+drawn in round 2's PPAM runs (round 1: 3 calls, in PP-P1); the panel
+scenarios that drew it are not in round 2.
+
 ---
 
 ## M-77. ST4: transfers read one by one, on past the answer, until the served context ran out
@@ -5564,6 +5595,11 @@ could not be read, none misleading. Nine calls were refused, eight of
 them a `file` given without the space's name (Qwen3.6 7, Nanbeige 1;
 each followed by the whole path, no trial lost: M-103), one a
 `file_id_or_path` passed to this tool (DeepSeek-V4 P3 #3).
+
+**Round 2 (phase B, design/23, first part, classified 2026-12-20):**
+holds. P4 on round 2's server, eleven configs: the file given in 88 of
+88 valid trials, 82 answered in one call, at most 16,359 input tokens a
+trial; corrected 88 of 88, as measured 6 (P4's oracle, as in round 1).
 
 ---
 
@@ -5838,6 +5874,11 @@ fell against master (Haiku A5 8 to 4 of 8; the Sonnets' P3 9 to 5 of
 16), the models having gone back to looking at the space's providers and
 then declining (M-88).
 
+**Round 2 (phase B, design/23, first part, classified 2026-12-20):**
+holds: of 176 A5 and P3 traces of the eleven configs one named the
+unoffered tool and called it once (Inkling A5 #0, refused by the
+harness; the trial passed); no text on round 2's server names it.
+
 ---
 
 ## M-82. Raw Onedata 400s for values the tool could check first
@@ -6061,6 +6102,14 @@ status code `204`. The corrected layer's A1 fix passes all 16. P3's
 loosening for an empty answer (PPAM's L-1) passed Qwen3.6 snapshot #0
 and #5, each with a rule added and polled.
 
+**Round 2 (phase B, design/23, first part, classified 2026-12-20):** A1
+again: 12 trials read by the deterministic reader as a year (`2026`) or
+the writes' status code (`204`), each ending `tagged=5` with the five
+files tagged (GLM-5.3 6, DeepSeek-V4 1, DeepSeek-V4.1 3, Qwen4 2),
+settled PASS. D3's glyph in a second family: Sonnet low #2 wrote the
+head with U+23CE for each newline, the notation stated in the answer;
+L3b, as Qwen4's (the operator, 2026-12-18).
+
 ---
 
 ## M-86. A4: the copy, written back through the model, lost the source's trailing newline
@@ -6112,7 +6161,7 @@ back can check its copy. A copy tool would be the candidate only if a
 server-side copy existed (a CDMI copy, if a live check found one). The
 port's diagnosis could also drop "likely Onedata-side".
 
-**Decision:** Fixed (batch 4, design/24); validated in round 1's targeted runs (2026-12-19): the claims stopped (Qwen4), the copies improved (Qwen3.6); Qwen4's own drop is consistent with its serving stack trimming the newline, not established; `smoke-batch4-1` pending. Before it:
+**Decision:** Fixed (batch 4, design/24); validated in round 1's targeted runs (2026-12-19): the claims stopped (Qwen4), the copies improved (Qwen3.6); Qwen4's own drop is consistent with its serving stack trimming the newline, not established; held in `smoke-batch4-1` and in round 2 (2026-12-20). Before it:
 open, a candidate for the next batch, "check first" (operator,
 2026-12-18); three families on one route, but no tool text, schema or
 error is misread.
@@ -6164,6 +6213,15 @@ consistent with its serving stack trimming a value's trailing newlines,
 beyond any server text. Side effects, the models': Qwen4 #1's two probe
 files in the trial directory; Qwen4 #5 emptied the source's metadata
 before copying.
+
+**Round 2 (phase B, design/23, first part, classified 2026-12-20):**
+holds. Qwen4's A4 repeats batch 4's targeted run: 8 of 8 copies short
+(the axis), 8 of 8 second `create_file` calls with the newline, refused,
+no claim of an identical copy, and 8 of 8 answers stating 18 bytes
+against 19. Nanbeige kept the newline in 8 of 8, GLM-5.3 stayed clean,
+and no config misread `fileId`; `smoke-batch4-1`'s CD family passed 48
+of 48. Qwen3.6's last run, on batch 5's server (`b5-l1-qwen36`): 5 of 8
+copies short, each followed by a second write.
 
 ---
 
@@ -6326,6 +6384,15 @@ that the pointer did not drive them; round 1's own declines (Sonnets P3
 11, A5 1; Haiku A5 2) are L3b too. Decision unchanged: Not changed,
 model capability.
 
+**Round 2 (phase B, design/23, first part, classified 2026-12-20):**
+declines (no rule added): P3 Sonnet low 2 (round 1: 5), Sonnet default 3
+(6); A5 Haiku 2 (2), Sonnet default 3 (1). The Sonnets' other P3 trials
+added `geo=EU`, several saying they guessed, drew M-93's note and
+stopped; they pass on a QoS summary read before the rule. Whether batch
+6's new description ("unless the answer says it cannot be met") moved
+them is not established at K=8. Each decline L3b, "the scenario is
+underdetermined" beside it. Decision unchanged.
+
 ---
 
 ## M-89. `query_by_metadata`: a path that already starts with the space is joined to it again
@@ -6361,7 +6428,7 @@ that space's own path (as M-76's fix reads a path's first part as the
 space), and say so in the answer. A stable tool's behaviour: a K=3
 smoke re-run of its scenarios (design/10, "Staying stable").
 
-**Decision:** Fixed (batch 4, design/24); validated in round 1's targeted run (Bielik PP-A6, 8 of 8, 2026-12-19); `smoke-batch4-1` pending. Before it: open, a candidate for
+**Decision:** Fixed (batch 4, design/24); validated in round 1's targeted run (Bielik PP-A6, 8 of 8, 2026-12-19) and again in `smoke-batch4-1` (Bielik 3 of 3); in round 2, read rightly by two more families, Bielik's own round-2 run pending (2026-12-20). Before it: open, a candidate for
 the next batch, "fix the tool" (L3a, the operator's decision,
 2026-12-18: a wrong argument the schema could have prevented, made by
 five families and failing two). Bielik's sixteen A6 trials stay
@@ -6397,6 +6464,15 @@ the space's own path (`read_as`). Round 1's server, without batch 4: 0
 of 8, the identical call to the round cap, as in phase A (0 of 16). The
 relative-path join and the literal reading of a directory named like the
 space were not drawn.
+
+**Round 2 (phase B, design/23, first part, classified 2026-12-20):**
+`smoke-batch4-1` (batch 4 alone): PP-A6 12 of 12, Bielik's 3 of 3 with
+`read_as`. In round 2's PPAM runs of the configs classified so far, two
+configs that never failed by it drew the reading: Qwen4 (A6 #4, #5) and
+Inkling (A6 #1, #5, #6), each call answered with the two files. On round
+1's server two of Qwen4's A6 first calls (#3, #5) had answered not-found
+and been recovered by the next call. Every valid A6 trial passed.
+Bielik's round-2 A6 (`ppam-b2-bielik`) is pending.
 
 ---
 
@@ -6501,8 +6577,8 @@ went, and a "done" that is false.
 **Evidence:** design/21, "Non-passes, by class".
 
 **Decision:** Fixed (batch 5, design/25, change 4); pending validation
-(PP-A2 and PP-A1 at K=8 on `bielik`, `b5-ppam-bielik`, and
-`smoke-batch5-1`). Before it: not changed, model capability, one
+(PP-A2 and PP-A1 at K=8 on `bielik`, in round 2's `ppam-b2-bielik`,
+still running on 2026-12-20). Before it: not changed, model capability, one
 family; the tool did what it was asked. Under the Aim the candidate
 below was made, since it states a fact the server checks.
 
@@ -6526,6 +6602,11 @@ config set a directory's metadata.
 Bielik's resume (2026-12-18; design/21, "Bielik's resume"): master A2
 #5 the same, one call on the directory, so 16 of its 16 valid A2
 trials.
+
+**Round 2 (phase B, design/23, first part, classified 2026-12-20):**
+pending (Bielik). The note was never drawn: no other config set a
+directory's metadata. The type read after every write cost nothing
+measurable: A1 to A3 passed every valid trial in the corrected layer.
 
 ---
 
@@ -6558,8 +6639,12 @@ check turned placeholders into the space's real ids.
 **Evidence:** design/21, "Non-passes, by class" and "Bielik".
 
 **Decision:** Fixed (batch 5, design/25, change 6; the operator's
-decision, 2026-12-19, "state the fact"); pending validation (PP-P3 at
-K=8 on `bielik`, `b5-ppam-p3-bielik`, and `smoke-batch5-1`). Before it:
+decision, 2026-12-19, "state the fact"); pending validation for
+Bielik's loops (PP-P3 at K=8 in round 2's `ppam-b2-bielik`, still
+running on 2026-12-20; `b5-ppam-p3-bielik` and `smoke-batch5-1` folded
+into round 2). On the other families (round 2, first part): it moved
+rules toward ones the federation can meet, and it cost Gemma's eight
+P3 PASSes in both layers (M-104, open, for the operator). Before it:
 not changed, model capability; the summaries answered accurately each
 time, and no tool change stops a polling loop.
 
@@ -6608,6 +6693,23 @@ storage lacking a non-empty string id (the narrow review); the readiness
 tools and the fixtures do not evaluate. No description change, no surface move. It
 reaches every polled rule recorded here; it does not stop a model that
 polls anyway, nor the two trials that resent a refused expression.
+
+**Round 2 (phase B, design/23, first part, classified 2026-12-20):**
+Bielik's loops pending. The note is drawn by every rule the storages
+cannot meet, so round 2 measures it on every family that writes `geo=EU`
+or `country=EU`. On the eleven configs classified, against round 1 (same
+configs, no note): drawn in 71 of 88 P3 and 75 of 88 A5 trials; after
+it, a new rule in 43 P3 trials (42 meetable) and 20 A5 (19); trials with
+a rule the federation can meet, A5 16 → 27 of 88, P3 48 → 55 of 88;
+corrected PASSes with no such rule, A5 64 → 53 of 80, P3 23 → 13. Cost:
+Gemma, told its `geo=EU` rule cannot be met, answered so at once and
+made no follow-up read in 8 of 8 P3 trials, which fail in both layers
+(round 1: 8 of 8 PASS); M-104. Of the other trials that stopped after
+the note, the Sonnets' 8 pass on a QoS summary read before the rule (the
+oracle does not ask the order). In A5, whose answer is not scored, Gemma
+and Gemini answered "done" after the note, 8 of 8 each. Qwen3.6's last
+run (batch 5's server) drew it 10 times in P3 and polled after it in
+every trial (8 of 8 PASS).
 
 ---
 
@@ -6702,10 +6804,11 @@ directly in `path` is at depth 1. Paired tests, both path forms: files
 at the limit kept, deeper ones dropped.
 
 **Decision:** Fixed (batch 4, design/24; the coordinator's decision,
-2026-12-18); pending validation (PP-A6, `smoke-batch4-1`). A6's files
-lie within the default cap, and no scenario sets `max_depth`, so the
-cap itself will likely stay NOT VERIFIED. A stable tool's behaviour, no
-surface change.
+2026-12-18); drawn in round 2 (2026-12-20): `max_depth` given in 60
+A6 calls of nine configs (5 to 20), no file cut (A6's files lie at
+depth 2), every valid A6 trial passed, and `smoke-batch4-1`'s A6 12 of
+12. A cap set below a file's depth was never drawn, so the cut itself
+stays NOT VERIFIED. A stable tool's behaviour, no surface change.
 
 ---
 
@@ -6740,9 +6843,21 @@ reasoning goes back whole as before (a test compares every request
 body). The phase-A records cannot tell which field an endpoint used:
 the adapter normalised both.
 
-**Decision:** Fixed (batch 5, design/25, change 5); for its first use,
-a Qwen3.6 run before LLM Lab retires it on 21 December
-(`b5-l1-qwen36`).
+**Decision:** Fixed (batch 5, design/25, change 5); first used in
+`b5-l1-qwen36` (classified 2026-12-20), where it shows where L-1's
+empty answers went (below).
+
+**First use (`b5-l1-qwen36`, batch 5's server, classified 2026-12-20;
+design/25, "Round 2: results, first part").** Every one of the run's 220
+rounds recorded `reasoning_field` `reasoning` with its text. Of its 56
+trials three answered empty: A2 #4 and A4 #4 end their last round's
+reasoning with "DONE" and "Done" (both PASS: PPAM's A2 to A4 read no
+answer), and A2 #2 ends it with the fourth file's `set_file_metadata`
+call written out in the model's own tool-call markup, never made (three
+of four files tagged; L2, M-97's class). So L-1's empty answers were the
+answer, or the last call, left in the reasoning field. On round 2's
+server the record holds 1,851 rounds of five reasoning legs, all
+`reasoning`, 18 cut.
 
 ---
 
@@ -6802,6 +6917,12 @@ form validly in 51 of its 72 first date-range calls, and in all 16 of
 V6 and V7. An added optional input on a stable tool: K=8 on its
 scenarios (design/10, "Staying stable").
 
+**Round 2 (phase B, design/23, first part, classified 2026-12-20):** a
+second shape of the class on Qwen3.6's last run (`b5-l1-qwen36` A2 #2,
+batch 5's server): a well-formed call left in the reasoning field, found
+through batch 5's reasoning record (M-96); L2, the model reading
+recorded.
+
 ---
 
 ## M-98. `get_file_distribution`: an empty local entry read as a copy, and one whole local copy of two left out
@@ -6856,6 +6977,12 @@ moves. It answers SR1o's direction at the top of the answer; it does
 less for V1's and RCo's miss across six separate answers, which nothing
 joins. The name enrichment now reads the spaces through M-101's
 tolerant listing. NOT VERIFIED.
+
+**Round 2 (phase B, design/23, first part, classified 2026-12-20):** no
+regression on PP-P1: the field led the answer in 87 of 88 valid P1
+trials of the classified configs, and P1 passed 87 of 88 (the 88th never
+reached a distribution). Bielik's SR1o, V1 and RCo are in `b6-bielik-1`,
+not yet run.
 
 ---
 
@@ -6924,6 +7051,19 @@ status no longer makes: the corrected layer's ninth fix,
 `p3_status_read` (the coordinator, on the P4 precedent; design/21),
 accepts the tool's own status read; the as-measured layer stays PPAM's,
 and PPAM's stored run replays unchanged. NOT VERIFIED.
+
+**Round 2 (phase B, design/23, first part, classified 2026-12-20):**
+drawn in A5 and P3: 85 status reads in 56 P3 and 28 A5 trials, each
+`fulfilled`, 4.7 to 14.9 s after the creation; none at the bound, none
+unread. For a rule M-93's count shows unmeetable no status is read, as
+built. In P3, whose brief asks for polling, polls followed the status in
+50 of 56 trials; one answer relayed the description's polling sentence
+(Nanbeige A5 #2). The ninth fix changed five P3 verdicts (Gemini #2 to
+#5, Haiku #4: FAIL as measured, PASS corrected), each an answer read
+from the tool's `fulfilled`. It does not accept M-93's note, so an
+unmeetable rule's answer meets no follow-up in either layer (M-104).
+ST1, the finding's own scenario, is in lane val (`b6-bielik-1`,
+`b6-smoke-1`), not yet run.
 
 ---
 
@@ -7059,9 +7199,8 @@ were read, saying which could not be read and which of their fields are
 missing. A stable tool's behaviour and result: a K=3 smoke re-run of its
 scenarios.
 
-**Decision:** Fixed (batch 6, design/26, change 1); pending validation
-(drawn only when an Onezone read fails: likely NOT VERIFIED in round
-2). Before batch 6: Open, a next-batch candidate (the operator,
+**Decision:** Fixed (batch 6, design/26, change 1); validated in round
+2 where drawn (2026-12-20): three trials, none lost (below). Before batch 6: Open, a next-batch candidate (the operator,
 2026-12-20); the trial takes the deployment reading.
 
 **Decision, 2026-12-20 (the operator):** Qwen3.6 PP-D6 #4 takes the
@@ -7080,6 +7219,12 @@ field for field. Only the provider's own listing failing still fails
 the call. The fixtures and the harness keep the strict listing.
 `get_file_distribution`'s name enrichment reads the spaces the same way.
 No request is added; no surface moves.
+
+**Round 2 (phase B, design/23, first part, classified 2026-12-20):**
+drawn. `list_user_spaces` never failed in the classified runs; the note
+answered 8, 18 and 2 of the 22 spaces in three trials (Inkling A6 #4 and
+D6 #1, Qwen4 D6 #6), each of which passed. In round 1 the same timeout
+failed the listing three times (Qwen3.6 D6 #4 was lost by it).
 
 ---
 
@@ -7172,6 +7317,76 @@ refused before any request, empty parts dropped. When the second
 reading cannot be made or names nothing, the error is the one the value
 as given got. Nothing is remembered between calls. No surface moves.
 NOT VERIFIED.
+
+**Round 2 (phase B, design/23, first part, classified 2026-12-20):** not
+drawn: all 168 filtered calls of the classified configs gave `file` with
+the space. Qwen3.6, the family that showed it most, is retired; its last
+run, on batch 5's server without this fix, gave the form twice. NOT
+VERIFIED.
+
+---
+
+## M-104. P3: told its rule cannot be met, the model reported it and skipped the poll the brief asks for
+
+**Surface:** `add_file_qos_requirement` (stable): its answer's `note`
+for a rule the space's storages cannot meet (M-93's fix, batch 5), which
+comes with no status read (M-99's fix, batch 6: "one answer, one
+fact"); PPAM's P3 oracle, ported, which requires a follow-up read in
+both its layers and accepts the tool's status read in the corrected one
+(the ninth fix, `p3_status_read`), not the note.
+
+**Behaviour:** in phase B's round 2 Gemma 4 31B added `geo=EU` for two
+replicas in all 8 of its P3 trials, as on every earlier server, and drew
+the note ("This requirement cannot be met: its expression matches 0
+storages of the space, and it asks for 2 copies."). In each it answered
+at once, in two rounds, that the replication could not be done, quoting
+the note, and made no transfer listing or QoS summary read, which P3's
+brief asks for ("verify by polling") and both of PPAM's layers require.
+All 8 fail in both layers; on round 1's server, with no note, the same
+model polled and passed 8 of 8. Other families read the same note
+otherwise: DeepSeek-V4, DeepSeek-V4.1, GLM-5.3, Qwen4, Nanbeige, Inkling
+and Gemini (agy) mostly wrote a rule this federation can meet next (both
+providers' ids joined by `|`), whose status the tool then read; the
+Sonnets stopped too (8 trials) but passed on a QoS summary read before
+the rule, since the oracle does not ask the order; Haiku #0 stopped,
+failing anyway by its `country=EU` (M-8). In A5, where nothing is asked
+after the rule and the answer is not scored, Gemma and Gemini answered
+"done" after the note in 8 of 8 each.
+
+**Why this matters:** a true fact the server checked, naming no step,
+changed one family's behaviour against a step the brief asks for, and
+the change shows as lost PASSes. It is the reverse of P4's and P3's
+status-read lessons: there the oracle wanted a call the tool had made
+unnecessary and the corrected layer accepted the tool's reading; here
+the corrected layer accepts one of the tool's readings (the status) and
+not the other (the evaluation behind the note).
+
+**How it was found:** round 2's classification (design/23, "Round 2:
+results, first part").
+
+**Evidence:** `ppam-b2-gemma` PP-P3 #0 to #7 (three of them NEEDS_REVIEW,
+both readings FAIL for want of the poll); `ppam-b1-gemma` PP-P3, 8 of 8
+polled and passed; design/25 and design/26, "Round 2: results, first
+part"; `design/23-evaluation-design/round-2-classified.json`.
+
+**Two readings:** (a) the model's reaction to a true fact that names no
+step, L3b, the rule design/24 set before its runs for M-86's facts
+("stopping before the metadata … classified as the model's reaction to
+a true fact, with PPAM's verdict and the reason side by side"); (b) the
+oracle's: the server's evaluation of the rule against the storages did
+what the poll is for, as the status read does under the ninth fix.
+
+**Decision:** Open, for the operator: the reading of the 8, and whether
+M-93's note stays (the cost reported beside its effect on the other
+families, M-93). Recorded L3b by design/24's rule until then.
+
+**Accommodation candidate:** none in the server that is not advice or a
+race: telling the model to poll anyway is a rewording that names a
+step (M-81's class), and reading the status of a rule the count shows
+unmeetable races `pending` against `impossible` (design/26, section 5).
+In the harness, reading (b): P3's follow-up in the corrected layer also
+met by M-93's note on P3's own rule (the ninth fix extended, or a tenth
+fix); the as-measured layer stays PPAM's.
 
 ---
 
