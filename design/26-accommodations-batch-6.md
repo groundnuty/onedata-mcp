@@ -206,7 +206,7 @@ The pinned server's tables (master at #72, `c5a47c4`) and the snapshot's do not 
 
 ## Validation plan
 
-Round 2 is design/23's ("Round 2", merged with #92 while this batch was built): PPAM's 18 scenarios at K=8 on every config served after 21 December (`qwen36` and `qwencoder` retire then and are out), run ids `ppam-b2-<config>`, on master's server with batches 4 to 6 in process; then lane val's targeted runs, `b2-smoke-1` (CD, CDn, CDo, CDp, LCo, LCp at K=3 on the smoke set) and batch 6's own, which round 2's plan (`benchmark/k2val/phaseb_rounds/round-2.toml`) holds as a placeholder until they are written down. They are given here in the plan's form, to replace the placeholder; this branch leaves the plan file and its tests as #92 wrote them, so whoever fills in `server_tree` at the merge adds them too (and `make k2val-phaseb-plan-check` then checks them). design/22's `rd4-k8` and `transfers-k8` are not asked for.
+Round 2 is design/23's ("Round 2", merged with #92 while this batch was built): PPAM's 18 scenarios at K=8 on every config served after 21 December (`qwen36` and `qwencoder` retire then and are out), run ids `ppam-b2-<config>`, on master's server with batches 4 to 6 in process; then lane val's targeted runs, `b2-smoke-1` (CD, CDn, CDo, CDp, LCo, LCp at K=3 on the smoke set) and batch 6's own. They are in round 2's plan (`benchmark/k2val/phaseb_rounds/round-2.toml`) in place of its placeholder, after `b2-smoke-1`, and the plan names `server_tree = "b0983a3977066fc287f7e4c68ef065c8da432d9f"`, this branch's `onedata_mcp/` tree (the coordinator's request, 2026-12-20); #92's tests pin the filled plan, and the branches for an unfilled one stay tested on a copy. `make k2val-phaseb-plan-check` passes. design/22's `rd4-k8` and `transfers-k8` are not asked for. As the plan holds them:
 
     # batch 6's changed stable tools on the smoke set at K=3 (design/10, "Staying stable"):
     #   ST1 add_file_qos_requirement; ST6, V1, SR1, SR1i get_file_distribution;
@@ -229,7 +229,7 @@ Round 2 is design/23's ("Round 2", merged with #92 while this batch was built): 
     k = 8
     seconds = 460
 
-Neither run id exists under the evidence root (20 December). Neither holds a PPAM scenario, so the plan check's repeat rule does not apply; each shares a config with a `ppam-b2` run and so runs in lane val, after it. `bielik` is left out of the smoke run, which has the three smoke configs served, and gets the K=8 run instead. Each change is read against round 1 (`ppam-b1-<config>`, batches 2 and 3) and phase A, trial for trial:
+Round 2's dry run (`make k2val-phaseb-queue PHASEB_ROUND=2 K2VAL_QUEUE_DRY_RUN=1`): lanes 1 to 3 as design/23 has them, then lane val (stage 2), 3 runs, 184 trials, about 1.0 h: `b2-smoke-1` (72, 0.3 h), `b6-smoke-1` (72, 0.5 h), `b6-bielik-1` (40, 0.1 h). Neither batch-6 run id exists under the evidence root (20 December). Neither holds a PPAM scenario, so the plan check's repeat rule does not apply; each shares a config with a `ppam-b2` run and so runs in lane val, after it. `bielik` is left out of the smoke run, which has the three smoke configs served, and gets the K=8 run instead. Each change is read against round 1 (`ppam-b1-<config>`, batches 2 and 3) and phase A, trial for trial:
 
 | # | Measured on, in round 2 | Configs that showed it | What to read |
 |---|---|---|---|
