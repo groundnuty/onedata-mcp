@@ -47,6 +47,7 @@ STABLE: frozenset[str] = frozenset(
         "create_file",
         "delete_file",
         "download_file",
+        "ensure_readiness",  # promoted 2026-12-20, design/18
         "get_file_attributes",  # promoted 2026-12-15, design/13
         "get_file_distribution",
         "get_file_metadata",
@@ -67,13 +68,10 @@ STABLE: frozenset[str] = frozenset(
 )
 
 # maturity == "experimental": registered, not (yet) through the promotion protocol.
-EXPERIMENTAL: frozenset[str] = frozenset(
-    {
-        # ours, the readiness tool that holds data (design/07-readiness-tools.md;
-        # gate 4 not passed, design/18)
-        "ensure_readiness",
-    }
-)
+# Empty by default since ensure_readiness, the last one, was promoted (2026-12-20,
+# design/18). A new tool starts here, and a stable tool comes back here when a change of
+# its surface sends it back (design/10-tool-maturity.md, "Staying stable").
+EXPERIMENTAL: frozenset[str] = frozenset()
 
 # origin == "upstream": present at the upstream base commit (85b8515).
 # Everything else is "ours".
