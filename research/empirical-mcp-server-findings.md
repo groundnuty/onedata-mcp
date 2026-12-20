@@ -1694,7 +1694,9 @@ target is no listed provider's id or name ("None of the providers that
 support the file's space has that id or that name."). The cost: a
 mis-copied provider id gets no list to copy from; every recorded draw
 of this refusal (29 calls) is SR1n's, and no recovery depended on the
-list. Free (the tool is experimental).
+list. Not free, as the reopening note had it: the tool has been stable
+since 2026-12-16 (design/12), so the changed refusal owes a K=3 smoke
+of SR1n, which round 2 gives.
 
 ---
 
