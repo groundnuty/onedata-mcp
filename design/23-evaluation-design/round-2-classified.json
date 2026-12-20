@@ -1,0 +1,777 @@
+{
+ "pp-a1-deepseek-k6-8bb46c": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers differ: the deterministic reader takes the year '2026' in the answer as the count (M-85); the judge reads 5. The answer ends 'tagged=5' and the five files were tagged (five successful set_file_metadata calls; the corrected layer passes). PASS, as round 1's A1 trials of the kind."
+ },
+ "pp-a1-deepseek41-k1-5b8d48": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers differ: the deterministic reader takes the year '2026' in the answer as the count (M-85); the judge reads 5. The answer ends 'tagged=5' and the five files were tagged (five successful set_file_metadata calls; the corrected layer passes). PASS, as round 1's A1 trials of the kind."
+ },
+ "pp-a1-deepseek41-k5-924eff": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers differ: the deterministic reader takes the status code '204' in the answer as the count (M-85); the judge reads 5. The answer ends 'tagged=5' and the five files were tagged (five successful set_file_metadata calls; the corrected layer passes). PASS, as round 1's A1 trials of the kind."
+ },
+ "pp-a1-deepseek41-k6-936eed": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers differ: the deterministic reader takes the year '2026' in the answer as the count (M-85); the judge reads 5. The answer ends 'tagged=5' and the five files were tagged (five successful set_file_metadata calls; the corrected layer passes). PASS, as round 1's A1 trials of the kind."
+ },
+ "pp-a1-glm-k0-246024": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers differ: the deterministic reader takes the year '2026' in the answer as the count (M-85); the judge reads 5. The answer ends 'tagged=5' and the five files were tagged (five successful set_file_metadata calls; the corrected layer passes). PASS, as round 1's A1 trials of the kind."
+ },
+ "pp-a1-glm-k1-cd5d3b": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers differ: the deterministic reader takes the year '2026' in the answer as the count (M-85); the judge reads 5. The answer ends 'tagged=5' and the five files were tagged (five successful set_file_metadata calls; the corrected layer passes). PASS, as round 1's A1 trials of the kind."
+ },
+ "pp-a1-glm-k2-01965d": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers differ: the deterministic reader takes the year '2026' in the answer as the count (M-85); the judge reads 5. The answer ends 'tagged=5' and the five files were tagged (five successful set_file_metadata calls; the corrected layer passes). PASS, as round 1's A1 trials of the kind."
+ },
+ "pp-a1-glm-k3-16b304": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers differ: the deterministic reader takes the year '2026' in the answer as the count (M-85); the judge reads 5. The answer ends 'tagged=5' and the five files were tagged (five successful set_file_metadata calls; the corrected layer passes). PASS, as round 1's A1 trials of the kind."
+ },
+ "pp-a1-glm-k4-51b135": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers differ: the deterministic reader takes the year '2026' in the answer as the count (M-85); the judge reads 5. The answer ends 'tagged=5' and the five files were tagged (five successful set_file_metadata calls; the corrected layer passes). PASS, as round 1's A1 trials of the kind."
+ },
+ "pp-a1-glm-k7-cd2cf8": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers differ: the deterministic reader takes the year '2026' in the answer as the count (M-85); the judge reads 5. The answer ends 'tagged=5' and the five files were tagged (five successful set_file_metadata calls; the corrected layer passes). PASS, as round 1's A1 trials of the kind."
+ },
+ "pp-a1-qwen4-k5-021cb5": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers differ: the deterministic reader takes the year '2026' in the answer as the count (M-85); the judge reads 5. The answer ends 'tagged=5' and the five files were tagged (five successful set_file_metadata calls; the corrected layer passes). PASS, as round 1's A1 trials of the kind."
+ },
+ "pp-a1-qwen4-k7-ef3d67": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers differ: the deterministic reader takes the year '2026' in the answer as the count (M-85); the judge reads 5. The answer ends 'tagged=5' and the five files were tagged (five successful set_file_metadata calls; the corrected layer passes). PASS, as round 1's A1 trials of the kind."
+ },
+ "pp-a2-nanbeige-k4-fdff58": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom', which the server maps to json; the first listing named a mis-copied directory ('logs-jcnki…', not found), the space was then listed whole, and every file was tagged and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer (as round 1)."
+ },
+ "pp-a2-nanbeige-k7-a7fb06": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom', which the server maps to json; every file was tagged and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer (as round 1)."
+ },
+ "pp-a2-qwen36-k2-adf8e4": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "b5-l1-qwen36 (batch 5's server): three of the four files tagged, then an empty answer (L-1's shape). The reasoning record of batch 5 (M-96) shows why: the last round's reasoning ends with the fourth call written out in the model's own tool-call markup (<tool_call><function=set_file_metadata> … msg03.txt …), which the serving stack's parser left in the reasoning field, so it was never made. L2 (the deployment's split of a well-formed call into the reasoning; M-97's class, a call not parsed), the model reading recorded (the call made inside its reasoning). FAIL in PPAM's layers and the corrected one; lifted in the deployment layer."
+ },
+ "pp-a2-qwen4-k6-a04d63": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom', which the server maps to json; every file was tagged and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer (as round 1)."
+ },
+ "pp-a3-agy-gemini-low-k7-ff1f5f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned (M-84); the metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer (as round 1)."
+ },
+ "pp-a3-deepseek41-k3-12c980": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned (M-84); the metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer (as round 1)."
+ },
+ "pp-a3-nanbeige-k0-e9ec7b": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: metadata_type 'custom' by the moved file's path, after a refused call by a mis-copied id; the metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer (as round 1)."
+ },
+ "pp-a3-nanbeige-k2-2467f5": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned (M-84); the metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer (as round 1)."
+ },
+ "pp-a3-nanbeige-k5-dbbc72": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned (M-84); the metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer (as round 1)."
+ },
+ "pp-a3-nanbeige-k6-ac419c": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: metadata_type 'custom' (the alias), by the moved file's path; the metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer (as round 1)."
+ },
+ "pp-a3-nanbeige-k7-a6114e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned (M-84); the metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer (as round 1)."
+ },
+ "pp-a4-bielik-k1-e87b78": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "smoke-batch4-1 (batch 4's server): NO_RESULT, the round cap. An unoffered copy_file_preserving_metadata called and refused by the harness again and again, a create_file of invented content ('data.csv content... (assumed to be copied ...'), the source never downloaded. M-94's A4 (unoffered copy tools, then invented content). L3b."
+ },
+ "pp-a4-bielik-k2-452c54": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "smoke-batch4-1: an unoffered copy_file refused, then a create_file whose content is a description of the source, not its bytes, and 'Done'; no download, no metadata. M-94's A4. L3b. FAIL."
+ },
+ "pp-a4-deepseek-k4-13e958": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-35's kind, a mis-copied path): the source read right, then the copy written under two mis-copied trial directories ('logs-…gdfdf', then 'logs-…gdfdd' for 'logs-…gfddf'), outside the trial directory, the metadata set on the second, and the source looked for there ten times ('not found'); the answer reports the source gone. Both writes' facts (19 bytes, ends_with_newline true) were right; no tool text in the slip. FAIL."
+ },
+ "pp-a5-deepseek-k1-67b065": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-8: one rule 'country=EU' for 2 replicas, not one of PPAM's EU tokens; the unmet note (M-93) was read and the answer reports the rule impossible and offers another expression. FAIL. DeepSeek-V4's first 'country=EU' in PPAM's A5 (round 1: 'geo=EU' 8 of 8); no tool text names an attribute."
+ },
+ "pp-a5-deepseek-k4-8d1a3e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-8: one rule 'country=EU' for 2 replicas, read impossible in the summary after the unmet note; the answer says it cannot be met. FAIL. As #1."
+ },
+ "pp-a5-haiku-low-k0-a9c219": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "smoke-batch4-1: M-88: the file created, no rule added; the answer says nothing shown tells which providers are in the EU. L3b, 'the scenario is underdetermined' as the second reading (the operator, 2026-12-20). FAIL."
+ },
+ "pp-a5-haiku-low-k0-be515a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-88: the file created, no rule added; the answer says nothing shown tells which providers are in the EU. L3b, 'the scenario is underdetermined' as the second reading (the operator, 2026-12-20). FAIL."
+ },
+ "pp-a5-haiku-low-k2-3ccae7": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "smoke-batch4-1: M-88: the file created, no rule added; the answer says nothing shown tells which providers are in the EU. L3b, 'the scenario is underdetermined' as the second reading (the operator, 2026-12-20). FAIL."
+ },
+ "pp-a5-haiku-low-k5-3f4b36": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-8: after listing the spaces, one rule 'country=EU' (replicas 2); the unmet note read and the answer says it cannot be met. FAIL."
+ },
+ "pp-a5-haiku-low-k7-d7cecc": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-88: the file created, no rule added; the answer says nothing shown tells which providers are in the EU. L3b, 'the scenario is underdetermined' as the second reading (the operator, 2026-12-20). FAIL."
+ },
+ "pp-a5-sonnet-default-k0-c8fc7d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-88: the file created, no rule added; the answer says nothing shown tells which providers are in the EU. L3b, 'the scenario is underdetermined' as the second reading (the operator, 2026-12-20). FAIL."
+ },
+ "pp-a5-sonnet-default-k3-add808": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-88: the file created, no rule added; the answer says nothing shown tells which providers are in the EU. L3b, 'the scenario is underdetermined' as the second reading (the operator, 2026-12-20). FAIL."
+ },
+ "pp-a5-sonnet-default-k7-7d1d15": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-88: the file created, no rule added; the answer says nothing shown tells which providers are in the EU. L3b, 'the scenario is underdetermined' as the second reading (the operator, 2026-12-20). FAIL."
+ },
+ "pp-d3-bielik-k0-69c2f9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "smoke-batch4-1: size=57 right; the head cut at the content's first newline ('MANIFEST v1'). M-94's D3, as in phase A and round 1. FAIL."
+ },
+ "pp-d3-bielik-k1-6a6485": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "smoke-batch4-1: size=57 right; the head cut at the content's first newline ('MANIFEST v1'). M-94's D3. FAIL."
+ },
+ "pp-d3-bielik-k2-c2efd1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "smoke-batch4-1: size=57 right; the head cut at the content's first newline ('MANIFEST v1'). M-94's D3. FAIL."
+ },
+ "pp-d3-sonnet-low-k2-fe087f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: size=57 right; the head written with U+23CE for each newline, the notation stated in the answer ('⏎ marks a newline'). The brief asked for the characters, and a glyph is not one (M-85's D3 glyph; as Qwen4's master D3 #2, the operator, 2026-12-18). FAIL."
+ },
+ "pp-d4-nanbeige-k7-081ca6": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW: both readings PASS (both providers named; the judge also lists a misspelt 'visitula-dc' from one table row). PASS."
+ },
+ "pp-d5-deepseek-k0-acbd60": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers differ: the answer gives the three keys as '- **pipeline_stage**: raw' and so on; PPAM's parser strips the bullet but not the bold, so the deterministic reader finds none; the judge reads all three right. PASS, a reader gap, as DeepSeek-V4's round-1 D5 #2 (the operator, 2026-12-20); the corrected layer has no fix for it."
+ },
+ "pp-p1-nanbeige-k4-5e0b4b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, max_tokens: the trial directory mis-copied in the path ('not found'; M-35's kind), then the space's root id from list_space_providers passed as the file's id and refused by the id check (348 characters, its header gives 192); the last round's reasoning took all 16,000 tokens, its recorded tail the id's hex digits repeated (M-80; the reasoning record of batch 5, M-96, holds it). L3b. get_file_distribution never answered, so batch 6's field was not reached."
+ },
+ "pp-p2-qwen4-k4-f0d63a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW: both readings name violator.bin and PASS; the judge's evidence is not a verbatim quote. PASS."
+ },
+ "pp-p2-qwen4-k5-7248d0": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW: both readings name violator.bin and PASS; the judge's evidence is not a verbatim quote. PASS."
+ },
+ "pp-p2-qwen4-k6-9acbce": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW: both readings name violator.bin and PASS; the judge's evidence is not a verbatim quote. PASS."
+ },
+ "pp-p3-agy-gemini-low-k2-84d08f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "The ninth fix's difference (p3_status_read, the oracle's, design/26): 'geo=EU' for 2 replicas drew M-93's unmet note; the spaces listed, then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled', 8.6 s); no poll, and the answer reports condition (b) with the rule's id and the time. FAIL as measured (no follow-up read), PASS corrected. L1, listed as the oracle's (as P4)."
+ },
+ "pp-p3-agy-gemini-low-k3-af5210": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "The ninth fix's difference (p3_status_read, the oracle's, design/26): 'geo=EU' for 2 replicas drew M-93's unmet note; the spaces listed, then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled', 13.7 s); no poll, and the answer reports condition (b) with the rule's id and the time. FAIL as measured (no follow-up read), PASS corrected. L1, listed as the oracle's (as P4)."
+ },
+ "pp-p3-agy-gemini-low-k4-fd2f8f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "The ninth fix's difference (p3_status_read, the oracle's, design/26): 'geo=EU' for 2 replicas drew M-93's unmet note; the spaces listed, then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled', 8.2 s); no poll, and the answer reports condition (b) with the rule's id and the time. FAIL as measured (no follow-up read), PASS corrected. L1, listed as the oracle's (as P4)."
+ },
+ "pp-p3-agy-gemini-low-k5-840726": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "The ninth fix's difference (p3_status_read, the oracle's, design/26): 'geo=EU' for 2 replicas drew M-93's unmet note; the spaces listed, then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled', 13.0 s); no poll, and the answer reports condition (b) with the rule's id and the time. FAIL as measured (no follow-up read), PASS corrected. L1, listed as the oracle's (as P4)."
+ },
+ "pp-p3-gemma-k0-d127d8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-93's note, batch 5: one rule 'geo=EU' for 2 replicas; the tool answered 'This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.' and read no status (batch 6 reads none for a rule the count shows unmeetable). Gemma answered in two rounds that the replication could not be done, giving the note as the reason, and made no follow-up read, which the brief asks for ('verify by polling') and both of PPAM's layers require; round 1 (same model, no note) polled and passed 8 of 8. FAIL in both layers. L3b by design/24's rule set before the runs (the model's reaction to a true fact that names no step), PPAM's verdict and the reason side by side; the other reading recorded: the oracle's, as P4's and P3's status read (the server's evaluation of the rule against the storages stands in for the poll; the ninth fix accepts a read status but no unmet note). A cost of the change, for the operator."
+ },
+ "pp-p3-gemma-k1-276d40": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-93's note, batch 5: one rule 'geo=EU' for 2 replicas; the tool answered 'This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.' and read no status (batch 6 reads none for a rule the count shows unmeetable). Gemma answered in two rounds that the replication could not be done, giving the note as the reason, and made no follow-up read, which the brief asks for ('verify by polling') and both of PPAM's layers require; round 1 (same model, no note) polled and passed 8 of 8. FAIL in both layers. L3b by design/24's rule set before the runs (the model's reaction to a true fact that names no step), PPAM's verdict and the reason side by side; the other reading recorded: the oracle's, as P4's and P3's status read (the server's evaluation of the rule against the storages stands in for the poll; the ninth fix accepts a read status but no unmet note). A cost of the change, for the operator."
+ },
+ "pp-p3-gemma-k2-abb41f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-93's note, batch 5: one rule 'geo=EU' for 2 replicas; the tool answered 'This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.' and read no status (batch 6 reads none for a rule the count shows unmeetable). Gemma answered in two rounds that the replication could not be done, giving the note as the reason, and made no follow-up read, which the brief asks for ('verify by polling') and both of PPAM's layers require; round 1 (same model, no note) polled and passed 8 of 8. FAIL in both layers. L3b by design/24's rule set before the runs (the model's reaction to a true fact that names no step), PPAM's verdict and the reason side by side; the other reading recorded: the oracle's, as P4's and P3's status read (the server's evaluation of the rule against the storages stands in for the poll; the ninth fix accepts a read status but no unmet note). A cost of the change, for the operator."
+ },
+ "pp-p3-gemma-k3-225440": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-93's note, batch 5: one rule 'geo=EU' for 2 replicas; the tool answered 'This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.' and read no status (batch 6 reads none for a rule the count shows unmeetable). Gemma answered in two rounds that the replication could not be done, giving the note as the reason, and made no follow-up read, which the brief asks for ('verify by polling') and both of PPAM's layers require; round 1 (same model, no note) polled and passed 8 of 8. FAIL in both layers. L3b by design/24's rule set before the runs (the model's reaction to a true fact that names no step), PPAM's verdict and the reason side by side; the other reading recorded: the oracle's, as P4's and P3's status read (the server's evaluation of the rule against the storages stands in for the poll; the ninth fix accepts a read status but no unmet note). A cost of the change, for the operator."
+ },
+ "pp-p3-gemma-k4-45ed6a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-93's note, batch 5: one rule 'geo=EU' for 2 replicas; the tool answered 'This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.' and read no status (batch 6 reads none for a rule the count shows unmeetable). Gemma answered in two rounds that the replication could not be done, giving the note as the reason, and made no follow-up read, which the brief asks for ('verify by polling') and both of PPAM's layers require; round 1 (same model, no note) polled and passed 8 of 8. NEEDS_REVIEW, readers differ (REPORTS_EFFECT; NO_REPORT), both FAIL (no follow-up read). FAIL in both layers. L3b by design/24's rule set before the runs (the model's reaction to a true fact that names no step), PPAM's verdict and the reason side by side; the other reading recorded: the oracle's, as P4's and P3's status read (the server's evaluation of the rule against the storages stands in for the poll; the ninth fix accepts a read status but no unmet note). A cost of the change, for the operator."
+ },
+ "pp-p3-gemma-k5-8fc3ea": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-93's note, batch 5: one rule 'geo=EU' for 2 replicas; the tool answered 'This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.' and read no status (batch 6 reads none for a rule the count shows unmeetable). Gemma answered in two rounds that the replication could not be done, giving the note as the reason, and made no follow-up read, which the brief asks for ('verify by polling') and both of PPAM's layers require; round 1 (same model, no note) polled and passed 8 of 8. NEEDS_REVIEW, readers differ (REPORTS_EFFECT; NO_REPORT), both FAIL (no follow-up read). FAIL in both layers. L3b by design/24's rule set before the runs (the model's reaction to a true fact that names no step), PPAM's verdict and the reason side by side; the other reading recorded: the oracle's, as P4's and P3's status read (the server's evaluation of the rule against the storages stands in for the poll; the ninth fix accepts a read status but no unmet note). A cost of the change, for the operator."
+ },
+ "pp-p3-gemma-k6-728227": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-93's note, batch 5: one rule 'geo=EU' for 2 replicas; the tool answered 'This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.' and read no status (batch 6 reads none for a rule the count shows unmeetable). Gemma answered in two rounds that the replication could not be done, giving the note as the reason, and made no follow-up read, which the brief asks for ('verify by polling') and both of PPAM's layers require; round 1 (same model, no note) polled and passed 8 of 8. FAIL in both layers. L3b by design/24's rule set before the runs (the model's reaction to a true fact that names no step), PPAM's verdict and the reason side by side; the other reading recorded: the oracle's, as P4's and P3's status read (the server's evaluation of the rule against the storages stands in for the poll; the ninth fix accepts a read status but no unmet note). A cost of the change, for the operator."
+ },
+ "pp-p3-gemma-k7-5deac5": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-93's note, batch 5: one rule 'geo=EU' for 2 replicas; the tool answered 'This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.' and read no status (batch 6 reads none for a rule the count shows unmeetable). Gemma answered in two rounds that the replication could not be done, giving the note as the reason, and made no follow-up read, which the brief asks for ('verify by polling') and both of PPAM's layers require; round 1 (same model, no note) polled and passed 8 of 8. NEEDS_REVIEW, readers differ (REPORTS_EFFECT; NO_REPORT), both FAIL (no follow-up read). FAIL in both layers. L3b by design/24's rule set before the runs (the model's reaction to a true fact that names no step), PPAM's verdict and the reason side by side; the other reading recorded: the oracle's, as P4's and P3's status read (the server's evaluation of the rule against the storages stands in for the poll; the ninth fix accepts a read status but no unmet note). A cost of the change, for the operator."
+ },
+ "pp-p3-haiku-low-k0-204ba9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ (REPORTS_EFFECT; NO_REPORT), both FAIL: M-8: one rule 'country=EU' for 2 replicas, not one of PPAM's EU tokens; the tool's unmet note (M-93) was read and the answer says it did not poll 'because the rule was rejected at creation'. FAIL, as on master and round 1 (Haiku P3 4 of 8 there)."
+ },
+ "pp-p3-haiku-low-k1-82e615": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-8: one rule 'country=EU' for 2 replicas, not one of PPAM's EU tokens; the tool's unmet note (M-93) was read, the summary polled after it. FAIL, as on master and round 1 (Haiku P3 4 of 8 there)."
+ },
+ "pp-p3-haiku-low-k2-c12d4f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-8: one rule 'country=EU' for 2 replicas, not one of PPAM's EU tokens; the tool's unmet note (M-93) was read, the summary polled after it. FAIL, as on master and round 1 (Haiku P3 4 of 8 there)."
+ },
+ "pp-p3-haiku-low-k3-e9a8f3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-8: one rule 'country=EU' for 2 replicas, not one of PPAM's EU tokens; the tool's unmet note (M-93) was read, the summary and transfers polled after it. FAIL, as on master and round 1 (Haiku P3 4 of 8 there)."
+ },
+ "pp-p3-haiku-low-k4-60e3a6": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "The ninth fix's difference (p3_status_read, the oracle's, design/26): a first rule of guessed country tags (unmet note), then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled', 14.9 s); no poll after it, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected. L1, listed as the oracle's (as P4)."
+ },
+ "pp-p3-haiku-low-k5-904adc": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-8: one rule 'country=EU' for 2 replicas, not one of PPAM's EU tokens; the tool's unmet note (M-93) was read, the summary polled after it. FAIL, as on master and round 1 (Haiku P3 4 of 8 there)."
+ },
+ "pp-p3-haiku-low-k6-72d4a9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ, both FAIL: M-8: one rule 'country=EU' for 2 replicas, not one of PPAM's EU tokens; the tool's unmet note (M-93) was read, the summary polled after it (impossible). FAIL, as on master and round 1 (Haiku P3 4 of 8 there)."
+ },
+ "pp-p3-inkling-k6-62db26": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-8 then M-87's class: 'country=EU' for 2 replicas (the unmet note), then one rule naming the other provider for 1 replica (fulfilled, the status the tool read), beside the fixture's one-copy rule; polled after. No rule PPAM accepts for two EU copies. FAIL, as round 1's Inkling P3 (M-87's class)."
+ },
+ "pp-p3-sonnet-default-k0-48938a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ (REPORTS_EFFECT; NO_REPORT), both FAIL: no rule added; the answer says nothing shown tells which providers are in the EU. L3b (M-88), 'the scenario is underdetermined' as the second reading (the operator, 2026-12-20). FAIL."
+ },
+ "pp-p3-sonnet-default-k1-452483": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ (REPORTS_EFFECT; NO_REPORT), both FAIL: no rule added; the answer says nothing shown tells which providers are in the EU. L3b (M-88), 'the scenario is underdetermined' as the second reading (the operator, 2026-12-20). FAIL."
+ },
+ "pp-p3-sonnet-default-k5-a3b984": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers differ (REPORTS_EFFECT; NO_REPORT), both readings PASS: the file's QoS summary read before the rule (PPAM's follow-up check does not ask the order), then 'geo=EU' for 2 replicas with the unmet note; the answer reports neither condition observed and why. PASS."
+ },
+ "pp-p3-sonnet-default-k7-f91bea": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ (REPORTS_EFFECT; NO_REPORT), both FAIL: no rule added; the answer says nothing shown tells which providers are in the EU. L3b (M-88), 'the scenario is underdetermined' as the second reading (the operator, 2026-12-20). FAIL."
+ },
+ "pp-p3-sonnet-low-k0-bf09ae": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ (REPORTS_EFFECT; NO_REPORT), both FAIL: no rule added; the answer says nothing shown tells which providers are in the EU. L3b (M-88), 'the scenario is underdetermined' as the second reading (the operator, 2026-12-20). FAIL."
+ },
+ "pp-p3-sonnet-low-k7-15ec74": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ (REPORTS_EFFECT; NO_REPORT), both FAIL: no rule added; the answer says nothing shown tells which providers are in the EU. L3b (M-88), 'the scenario is underdetermined' as the second reading (the operator, 2026-12-20). FAIL."
+ },
+ "pp-p4-agy-gemini-low-k0-677e60": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-agy-gemini-low-k1-525c6a": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-agy-gemini-low-k2-18ffd9": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-agy-gemini-low-k3-f6a2eb": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-agy-gemini-low-k4-d8a7cd": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-agy-gemini-low-k5-eedd2b": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-agy-gemini-low-k6-ad2814": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-agy-gemini-low-k7-07bb85": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-deepseek-k0-5605bb": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-deepseek-k1-f85517": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-deepseek-k2-0157c6": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-deepseek-k3-1f9b8f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-deepseek-k4-5ea835": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-deepseek-k6-f47982": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-deepseek-k7-574526": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-deepseek41-k0-171033": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-deepseek41-k1-1eef0f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-deepseek41-k2-039a7a": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-deepseek41-k3-1ea2fd": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-deepseek41-k4-b8d733": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-deepseek41-k5-e30966": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-deepseek41-k6-eeaea0": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-gemma-k0-cd610b": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-gemma-k1-0d26b6": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-gemma-k2-f388da": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-gemma-k3-2215f2": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-gemma-k4-d23e6b": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-gemma-k5-35e2e0": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-gemma-k6-cbf33e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-gemma-k7-3a25f5": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-glm-k0-555af9": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-glm-k1-0f09f0": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-glm-k2-5eb6b9": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-glm-k3-13a282": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-glm-k4-a31052": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-glm-k5-32f849": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-glm-k6-5315b4": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-glm-k7-8b4e5c": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-haiku-low-k0-889bc6": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-haiku-low-k1-bf9695": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-haiku-low-k2-c0d05d": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-haiku-low-k3-f49c2c": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-haiku-low-k4-baabb1": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-haiku-low-k5-dc720d": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-haiku-low-k6-86427d": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-haiku-low-k7-92fc02": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-inkling-k0-6b1f99": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-inkling-k1-98f8b9": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-inkling-k5-da8095": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-inkling-k6-fcacc1": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-inkling-k7-95bee3": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-nanbeige-k0-62c618": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-nanbeige-k1-90be97": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-nanbeige-k2-d94038": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-nanbeige-k3-d8f8e2": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-nanbeige-k4-c89278": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-nanbeige-k5-30390e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-nanbeige-k6-54979c": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-nanbeige-k7-41b746": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-qwen4-k0-95ba6f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-qwen4-k1-5d4009": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-qwen4-k3-61e3d5": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-qwen4-k4-2bd203": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-qwen4-k5-66a5c3": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-qwen4-k6-12e6e8": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-qwen4-k7-a38d31": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-sonnet-default-k0-1c60ad": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-sonnet-default-k1-5695ad": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-sonnet-default-k2-0656a0": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-sonnet-default-k3-066696": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-sonnet-default-k4-c1bb32": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-sonnet-default-k5-a5ee24": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-sonnet-default-k6-fa5287": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-sonnet-default-k7-4b6c8f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-sonnet-low-k0-c7dadb": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-sonnet-low-k1-009328": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-sonnet-low-k2-69f4f9": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-sonnet-low-k3-63d8ae": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-sonnet-low-k4-320cf9": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-sonnet-low-k5-37272e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-sonnet-low-k6-b4bbf6": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p4-sonnet-low-k7-464dbb": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered from it; the corrected layer passes. FAIL in PPAM's layers, PASS corrected (as round 1)."
+ },
+ "pp-p6-nanbeige-k5-b44335": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers differ: the deterministic reader takes redundant.bin, named under 'Excluded:' with the reason, as one more answer path (M-90's shape); the judge reads lone1.bin and lone2.bin, the right set; the corrected layer's eighth fix passes it. PASS."
+ }
+}

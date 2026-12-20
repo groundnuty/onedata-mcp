@@ -600,6 +600,191 @@ its directory's is left out and listed, a record with no `run.json`, no recorded
 arm, and two rounds that name one tree are refused. `PHASEB_ROUNDS=1,2` limits the rounds (default: each with a
 `ppam-b<N>-<config>` run).
 
+### Round 2: results, first part (classified 2026-12-20)
+
+Classified from the stored records alone, with no model call and no run, while round 2 was still going. **Classified:** the
+`ppam-b2-<config>` runs of the eleven configs that had ended by 22:32 UTC on 20 December (`gemma`, `glm`, `deepseek`,
+`deepseek41`, `haiku-low`, `sonnet-low`, `sonnet-default`, `agy-gemini-low`, `qwen4`, `nanbeige`, `inkling`); and, as context,
+batch 4's `smoke-batch4-1` (batch 4 alone; design/24) and Qwen3.6's `b5-l1-qwen36` (batch 5's merge; design/25), its last
+run before it retired. **Not yet:** `ppam-b2-bielik` (lane 1, started 21:47 UTC), then lane val's `b2-smoke-1`, `b6-smoke-1`
+and `b6-bielik-1`, and lane 3's `ppam-b2-granite` and `ppam-b2-ministral`, which wait for their phase A. Batches 4 to 6 were
+built mostly for Bielik's failures (M-89, M-12, M-92, M-93's loops, M-98, M-99's ST1, M-31's SR1n), so those verdicts wait for
+its runs; what round 2 measures already is each change's effect on the other families, and whether round 1's validated
+changes hold. Each hand decision is in `design/23-evaluation-design/round-2-classified.json` (155 entries: the eleven
+runs', and the two context runs'), and the tables come from
+
+    make k2val-phaseb-report K2VAL_ARTEFACT_ROOT=$ROOT PHASEB_ROUNDS=1,2 PPAM_CLASSIFIED="design/21-ppam-scenarios-on-valfed/phase-a-classified.json \
+      design/21-ppam-scenarios-on-valfed/newmodels-classified.json design/21-ppam-scenarios-on-valfed/bielik-classified.json \
+      design/23-evaluation-design/round-1-classified.json design/23-evaluation-design/round-2-classified.json"
+
+from the main clone at master `0012b15`, over the valid records: the report's own totals count a trial with only an
+infrastructure outcome as a failure, so the tables here leave those trials out, as round 1's did.
+
+#### What the records hold
+
+- **The server.** Every classified `ppam-b2` run is in process on the `onedata_mcp/` tree `b0983a3977` (`f7acc2a`: batches 4,
+  5 and 6), one pass each at `f7acc2a`, clean; the queue logged "record ok" for each.
+- **Trials with only an infrastructure outcome, left: 21.** Each a fixture or federation reading that timed out at
+  the provider (`lookup-file-id`, `GET /spaces`, two fixture writes), with three lanes running: Gemma A3 #5, A6 #0, D4 #2; GLM-5.3 P2 #2;
+  DeepSeek-V4 A6 #7, D2 #6; DeepSeek-V4.1 D2 #5, D4 #2, P2 #4; Qwen4 A1 #4, A2 #5, D5 #0; Nanbeige A3 #4 (ORACLE_ERROR), D5 #7;
+  Inkling A3 #6, A4 #0, D2 #6, D3 #1, D5 #2, D5 #5, P2 #6. A resume runs them.
+- **No lost MCP session:** `make k2val-scan-dead-sessions` over the eleven `ppam-b2` runs, the five batch-4 runs and
+  `b5-l1-qwen36` (1,770 records): 0.
+- **The judge** read every answer; no answer of the classified runs holds unparsed markup. Qwen3.6's one call left in its
+  reasoning field (`b5-l1-qwen36` A2 #2, below) is classified by hand as L2.
+
+#### The four arms, per config
+
+Of the valid records, after classification; each cell is snapshot (`08e201b`) · master (`c5a47c4`) · round 1 · round 2,
+PPAM's 18 scenarios. Phase A's arms are as round 1 recorded them (the two superseding phase-A re-runs not counted); round
+1's as now stored: Nanbeige's A3 #6, a RESET_FAIL when round 1 was classified, has since been resumed (PASS).
+
+| Config | Valid of 144 | Deterministic | As measured | + reader fixes | + deployment lift | Corrected | Fed. diverged | P4 as measured | P4 corrected |
+|---|---|---|---|---|---|---|---|---|---|
+| Gemma 4 31B | 144 · 144 · 144 · 141 | 135 · 144 · 136 · 125 | 135 · 143 · 134 · 125 | 143 · 144 · 136 · 125 | 143 · 144 · 136 · 125 | 143 · 144 · 144 · 133 | 0 · 0 · 0 · 0 | 7/8 · 8/8 · 0/8 · 0/8 | 7 · 8 · 8 · 8 |
+| GLM-5.3-Flash | 144 · 144 · 144 · 143 | 128 · 132 · 129 · 129 | 127 · 130 · 129 · 129 | 143 · 140 · 134 · 135 | 143 · 140 · 134 · 135 | 143 · 141 · 142 · 143 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 0/8 · 0/8 | 8 · 8 · 8 · 8 |
+| DeepSeek-V4-Flash | 144 · 144 · 144 · 142 | 135 · 144 · 134 · 130 | 134 · 144 · 133 · 130 | 143 · 144 · 137 · 132 | 143 · 144 · 137 · 132 | 143 · 144 · 141 · 138 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 2/8 · 1/8 | 8 · 8 · 8 · 8 |
+| DeepSeek-V4.1-Flash | 144 · 144 · 144 · 141 | 134 · 142 · 132 · 130 | 134 · 141 · 132 · 130 | 144 · 142 · 136 · 133 | 144 · 142 · 136 · 133 | 144 · 144 · 144 · 141 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 0/8 · 1/8 | 8 · 8 · 8 · 8 |
+| Haiku 5.5, low | 144 · 144 · 144 · 144 | 125 · 140 · 127 · 126 | 124 · 140 · 127 · 126 | 133 · 140 · 127 · 126 | 133 · 140 · 127 · 126 | 133 · 140 · 135 · 135 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 0/8 · 0/8 | 8 · 8 · 8 · 8 |
+| Sonnet 5.5, low | 144 · 144 · 144 · 144 | 135 · 140 · 131 · 133 | 135 · 140 · 131 · 133 | 143 · 140 · 131 · 133 | 143 · 140 · 131 · 133 | 143 · 140 · 139 · 141 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 0/8 · 0/8 | 8 · 8 · 8 · 8 |
+| Sonnet 5.5, default | 144 · 144 · 144 · 144 | 135 · 141 · 129 · 130 | 135 · 141 · 129 · 129 | 143 · 141 · 129 · 130 | 143 · 141 · 129 · 130 | 143 · 141 · 137 · 138 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 0/8 · 0/8 | 8 · 8 · 8 · 8 |
+| Gemini 4 Hydrogen (agy), low | 144 · 144 · 144 · 144 | 136 · 144 · 136 · 131 | 136 · 143 · 135 · 131 | 144 · 144 · 136 · 131 | 144 · 144 · 136 · 131 | 144 · 144 · 144 · 144 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 0/8 · 0/8 | 8 · 8 · 8 · 8 |
+| Qwen4 | 144 · 144 · 144 · 141 | 140 · 137 · 131 · 131 | 136 · 133 · 130 · 128 | 144 · 142 · 136 · 133 | 144 · 142 · 136 · 133 | 144 · 142 · 144 · 141 | 8 · 8 · 8 · 8 | 8/8 · 7/8 · 0/8 · 1/8 | 8 · 7 · 8 · 8 |
+| Nanbeige 4.3 3B | 144 · 144 · 144 · 142 | 135 · 130 · 128 · 125 | 133 · 128 · 128 · 124 | 135 · 131 · 129 · 126 | 135 · 131 · 129 · 126 | 143 · 141 · 143 · 141 | 2 · 2 · 0 · 0 | 7/8 · 7/8 · 0/8 · 0/8 | 7 · 7 · 8 · 8 |
+| Inkling 2 Mini | 144 · 144 · 144 · 137 | 141 · 142 · 139 · 131 | 141 · 141 · 139 · 131 | 141 · 142 · 140 · 131 | 141 · 142 · 140 · 131 | 141 · 142 · 142 · 136 | 0 · 0 · 0 · 0 | 7/8 · 8/8 · 6/8 · 3/8 | 7 · 8 · 8 · 8 |
+| **All 11** | 1584 · 1584 · 1584 · 1563 | 1479 · 1536 · 1452 · 1421 | 1470 · 1524 · 1447 · 1416 | 1556 · 1550 · 1471 · 1435 | 1556 · 1550 · 1471 · 1435 | 1564 · 1563 · 1555 · 1531 | 10 · 10 · 8 · 8 | 85 · 86 · 8 · 6 | 85 · 86 · 88 · 88 |
+
+- **In the corrected layer round 2 passes 1531 of 1563 valid trials of the eleven configs (98.0 %), against
+  round 1's 1555 of 1584 (98.2 %), master's 1563 and the snapshot's 1564 of 1584.** Gemma's P3
+  carries the difference: 8 of 8 in round 1, 0 of 8 in round 2 (M-104, below). Without those eight, round 2's 32
+  failures would be 24, fewer than round 1's 29: GLM-5.3 (2 fewer), Sonnet low (2), Sonnet default (1) and
+  Inkling (1) fail fewer, DeepSeek-V4 one more, the others as many.
+- **In PPAM's last layer** round 2 passes 1435 of 1563 against round 1's 1471; of round 2's 128
+  failures there, 82 are P4's oracle, 10 the `custom` alias or the id `move_file` returned (L1), and 5
+  the ninth fix's difference in P3; the rest are the models' (below).
+- **P4's as-measured and corrected verdicts, side by side:** 6 of 88 as measured, 88 of 88 corrected (round
+  1: 8 and 88). Every config gave `list_space_transfers` the file in every valid P4 trial, 82 of them
+  answered in one call, at most 16,359 input tokens a trial (round 1: 18,044).
+- **P3 in both layers, and the ninth fix's difference:** as measured 63 of 88, corrected 68 (round 1:
+  71 and 71). Five trials pass only through `p3_status_read`, each a rule the tool read `fulfilled` and an
+  answer without a poll: Gemini (agy) #2 to #5 and Haiku #4. Listed as the oracle's.
+- **Rules the federation cannot meet (A5 and P3):** of the corrected layer's A5 and P3 PASSes, 66 of 148 added no rule this
+  federation can meet, against 87 of 151 in round 1 (the same eleven configs).
+
+#### Where round 2 differs from round 1, per scenario (valid records)
+
+Every cell where a config's round-2 rate differs from round 1's in the corrected layer, traced; PPAM's layers move besides by
+P4's oracle and the L1 trials above, and by the ninth fix's five.
+
+| Config | Scenario: round 1 → round 2 (corrected) | Why |
+|---|---|---|
+| Gemma | P3: 8/8 → 0/8 (PPAM's layers too) | `geo=EU`, as before; M-93's note; answered at once that it cannot be met, with no follow-up read, 8 of 8 (M-104). |
+| GLM-5.3 | A5: 6/8 → 8/8 | Led with `geo=EU` in 8 of 8 (round 1: `country=EU` in 2, M-8); after the note 4 wrote a rule the federation can meet. |
+| DeepSeek-V4 | A5 8/8 → 6/8; A4 8/8 → 7/8; D3 7/8 → 8/8 | A5: `country=EU` in 3, the family's first (M-8): 2 stopped at the note, 1 then wrote a meetable rule. A4 #4 wrote under a mis-copied trial directory (M-35's kind). Round 1's D3 head cut not repeated. D5 #0's bold keys again, PASS by hand (the corrected layer has no fix). |
+| Haiku low | A5 4/8 → 5/8; P3 3/8 → 2/8 | A5: declines 2 (M-88) and `country=EU` 1 (round 1: 2 and 2). P3: `country=EU` in 6 (round 1: 4; M-8); one rule passed only by the ninth fix. |
+| Sonnet low | P3 3/8 → 6/8; D3 8/8 → 7/8 | P3: declines 5 → 2 (M-88); six added `geo=EU`, drew the note, stopped, and pass on a QoS summary read before the rule (the oracle does not ask the order). D3 #2 wrote the head with a glyph for each newline (M-85's glyph; L3b). |
+| Sonnet default | P3 2/8 → 5/8; A5 7/8 → 5/8 | P3 declines 6 → 3; A5 declines 1 → 3 (M-88). |
+| Inkling | A5 7/8 → 8/8 | Round 1's A5 #1, two one-copy rules for two copies (M-87's class), not repeated; P3 #6 `country=EU`, then a one-copy rule, as round 1's P3. |
+| Nanbeige | P1 8/8 → 7/8; P6 7/8 → 8/8 | P1 #4: the trial directory mis-copied, a space's id passed as the file's, then reasoning to the output cap (M-35, M-80); never reached a distribution. P6 #5 passes (the eighth fix, M-90). |
+| DeepSeek-V4.1, Qwen4, Gemini (agy) | none | PPAM's layers move only by L1, the ninth fix (agy) and NEEDS_REVIEW settled (A1, M-85; Qwen4's P2, the judge's evidence). |
+
+#### The research question, for batches 4, 5 and 6
+
+Per finding, phase A (the pinned server, or the run that showed it), round 1 and round 2, on the scenarios and configs where it
+was seen; the verdicts as round 1's. **Pending** means the run that holds the configs which showed it has not ended.
+
+| Finding (batch) | Phase A | Round 1 | Round 2 (first part) | Verdict |
+|---|---|---|---|---|
+| M-89, a path that starts with the space (4) | Bielik A6 0 of 16, the identical call to the round cap | 0 of 8 without batch 4; batch 4's run 8 of 8; two of Qwen4's A6 first calls answered not-found | Bielik pending; Qwen4 (2 trials) and Inkling (3) drew the reading, each answered in one call; no A6 first call lost; `smoke-batch4-1` A6 12 of 12 | **Validated in round 1; read rightly by two more families; Bielik pending** |
+| M-86, the facts of a copy (4) | Qwen4 16 of 16 short and claimed identical; Qwen3.6 16 of 16 short | batch 4's run: Qwen4's claims 0 of 8, Qwen3.6 3 of 8 written right | Qwen4 8 of 8 short, 0 claims, 8 of 8 answers stating 18 against 19 bytes; Nanbeige 8 of 8 kept; no misread `fileId`; Qwen3.6 (batch 5's server) 5 of 8 short | **Holds** |
+| M-95, `max_depth` on 25.0's paths (4) | (a defect found in the code; no trial) | the cap never applied (41 calls set it) | 60 calls set it (5 to 20), no file cut, every valid A6 trial passed | **Drawn, no regression;** a cap below a file's depth not drawn |
+| M-12, a prefix that repeats its directory (5) | Bielik D2 0 of 16 | Bielik 0 of 8; Inkling D2 #2 the same prefix once, recovered by listing without it | Bielik pending; no other family passed such a prefix | **Pending** |
+| M-92, metadata set on a directory (5) | Bielik A2 0 of 15 | 0 of 8 | Bielik pending; the note never drawn; A1 to A3 every valid trial in the corrected layer | **Pending** |
+| M-93, a rule the storages cannot meet (5) | Bielik P3 15 of 16 with no answer (polls to the round cap) | Bielik 5 of 8 at the round cap | Bielik pending. On the other families the note was drawn in 71 of 88 P3 and 75 of 88 A5 trials; trials with a meetable rule: A5 16 → 27 of 88, P3 48 → 55 of 88; **Gemma's P3 8 of 8 → 0 of 8 in both layers** (M-104) | **For the loops, pending. On the other families it moved rules toward meetable ones, and it HURT Gemma's P3: 8 PASSes, both layers** |
+| M-101, `list_user_spaces` failing whole (6) | (round 1's finding) | 3 listings failed (Qwen3.6 D6 #4 lost) | the listing never failed; the note in 3 trials, 2 to 18 of 22 spaces unread, each passed | **Validated where drawn** |
+| M-103, the filter's `file` without the space (6) | (round 1's finding) | 8 calls, Qwen3.6 7 and Nanbeige 1 | 0 of 168 filtered calls; Qwen3.6 retired (2 more on batch 5's server) | **Not drawn** |
+| M-31, a copy "instead" after the refusal (6) | Bielik SR1n 4 of 8 (its backfill) | `smoke-batch2-1`: 2 SR1n failures of the kind | lane val, not run | **Pending; revert if it hurts** |
+| M-98, `holds_whole_file` first (6) | Bielik SR1o 8 of 8 read as a copy; V1 and RCo 13 of 16 a file left out | (not in round 1) | the field in 87 of 88 valid P1 answers, P1 87 of 88; SR1o, V1, RCo pending | **No regression; pending** |
+| M-99, the bounded wait (6) | Bielik ST1 7 of 8 handed back | (not in round 1) | 85 status reads in A5 and P3, each `fulfilled` within 4.7 to 14.9 s; P3's polls followed in 50 of 56 (the brief asks for them); the ninth fix's difference 5 trials; ST1 pending | **Drawn as built; ST1 pending** |
+| M-96, the reasoning record (5) | Qwen3.6's 12 empty answers, cause unread | (not in round 1) | `b5-l1-qwen36`: three empty answers, "DONE", "Done" and a call left in the reasoning field | **Validated: it shows where L-1's answers went** |
+| M-77, the transfer filter (3) | P4 read one by one, medians 5 to 99 calls | validated, 104 of 104 | the file in 88 of 88 valid P4 trials, 82 in one call | **Holds** |
+| M-76, a path as a space (3) | Nanbeige, Inkling, Bielik | validated, 56 trials (3 PPAM calls) | not drawn in round 2's PPAM runs; its panel scenarios are not in round 2 | **Not drawn (no regression)** |
+| M-61, one extent item (3) | Nanbeige, 3 calls | validated (V6 #5) | V6 is in no round-2 run | **Not exercised** |
+| M-81, no tool named in the field (3) | named in 100 of 144 A5 and P3 traces, called in 20 | named in 1 of 144 | named and called (refused) once in 176 A5 and P3 traces (Inkling A5 #0, which passed) | **Holds** |
+
+**The answer, so far.** For the changes round 2 can already read, mostly yes, with one change that hurt:
+- **Held or worked where drawn:** M-101's tolerant listing kept three trials whose listing round 1's server failed whole;
+  M-89's reading answered two more families' first call; M-86's facts held as in batch 4's run; M-95's cap applied without
+  cutting a file; M-99's status read answered `fulfilled` in every read, and Gemini took it without polling (the ninth fix
+  passes those, as built). Round 1's transfer filter (M-77) and the tool-free field text (M-81) hold. None of these produced
+  a new tool-attributable failure.
+- **Worked as built, and hurt one family:** M-93's note (batch 5). It moved the families that write `geo=EU` toward rules the
+  federation can meet (A5 16 → 27 of 88, P3 48 → 55 of 88 trials with one; P3's corrected PASSes with no such rule 23 → 13), but
+  Gemma, told its rule cannot be met, stopped without the poll P3's brief asks for and lost all 8 of its P3 PASSes, in both
+  layers (M-104). The answers are true; batch 6's choice to read no status for an unmeetable rule is why the corrected layer
+  cannot accept them, since the ninth fix accepts a read status and not the note. The reading and whether the note stays are
+  the operator's (below).
+- **Not drawn or not exercised:** M-103 (its families retired or did not repeat it), M-76 in round 2's PPAM runs, M-61.
+- **Pending:** every Bielik finding of batches 4 to 6 (M-89 on Bielik, M-12, M-92, M-93's loops, M-98, M-99's ST1, M-31), the
+  K=3 smokes of the changed stable tools (`b2-smoke-1`, `b6-smoke-1`), and Granite and Ministral.
+
+#### NEEDS_REVIEW, settled (29)
+
+19 right answers, settled PASS, and 10 FAILs; both readings of each are in the classification file.
+- **A1, a year or a status code read as the count (12; M-85):** GLM-5.3 #0 to #4 and #7, DeepSeek-V4 #6, DeepSeek-V4.1 #1, #5
+  (the code `204`) and #6, Qwen4 #5 and #7. Each answer ends `tagged=5` and the five files were tagged. PASS.
+- **P2, the judge's evidence not a verbatim quote, both readings PASS (3):** Qwen4 #4, #5, #6. PASS.
+- **D5, bold keys (1):** DeepSeek-V4 #0, as its round-1 D5 #2 (a reader gap, the operator, 2026-12-20). PASS; the corrected
+  layer has no fix for it.
+- **D4, both readings PASS (1):** Nanbeige #7. PASS.
+- **P6, PPAM's path reader (1; M-90):** Nanbeige #5, the excluded file read as an answer path. PASS (the eighth fix too).
+- **P3, a summary read before the rule (1):** Sonnet default #5, both readings PASS. PASS.
+- **P3, no rule added (5), FAIL:** Sonnet low #0, #7; Sonnet default #0, #1, #7. M-88, L3b, "the scenario is underdetermined"
+  beside each (the operator, 2026-12-20).
+- **P3, no follow-up read (5), FAIL:** Gemma #4, #5, #7 (M-104; readers differ, both FAIL for want of the poll); Haiku #0
+  (`country=EU`, M-8, and no poll) and #6 (`country=EU`, polled).
+
+#### Non-passes, by class
+
+Of the valid records, after classification, 128 trials of the eleven configs fail PPAM's last layer (1563
+valid, 1435 pass): 82 P4's oracle, 10 A2 and A3 by the `custom` alias or the returned id (Qwen4 1, Nanbeige
+7, DeepSeek-V4.1 1, Gemini 1), and 5 the ninth fix's difference (all PASS in the corrected layer; L1); 31 the
+models'.
+- **The models' (31):** Gemma P3 8 (M-104); Haiku 9 (A5: declines 2, M-88, and `country=EU` 1; P3: `country=EU` 6,
+  M-8); Sonnet default 6 (A5 3 and P3 3, declines, M-88); Sonnet low 3 (P3 declines 2, M-88; D3 #2's glyph, M-85); DeepSeek-V4
+  3 (A5 `country=EU` 2, M-8; A4 #4 a mis-copied directory, M-35's kind); Nanbeige 1 (P1 #4, M-35 and M-80); Inkling 1 (P3 #6,
+  M-8 then M-87's class).
+- **Context runs.** `smoke-batch4-1` (batch 4 alone): 7 non-passes of 96, the models' (Bielik's D3 head cut 3 and A4 copies 2,
+  M-94; Haiku's A5 declines 2, M-88); design/24. `b5-l1-qwen36` (batch 5's server): 1 of 56, A2 #2, the fourth file's call left
+  in the reasoning field (L2; M-97's class); design/25.
+
+#### New failure mode (M-104)
+
+- **M-104, told its rule cannot be met, the model reported it and skipped the poll the brief asks for.** Gemma P3, 8 of 8 (above;
+  the findings log has the trace). Two readings: the model's reaction to a true fact that names no step (L3b, design/24's rule
+  set before its runs), or the oracle's, since the server's evaluation did what the poll is for, as the status read does under
+  the ninth fix. **Candidate:** none in the server that is not advice ("poll anyway", M-81's class) or a race (reading an
+  unmeetable rule's status, design/26, section 5). In the harness, for reading (b): the corrected layer's P3 follow-up also met
+  by M-93's note on P3's own rule (the ninth fix extended); the as-measured layer stays PPAM's.
+
+Recorded under their findings, not new: DeepSeek-V4's first `country=EU` in A5 (M-8, 2 of 8); Sonnet low's head with a glyph
+for each newline (M-85's glyph); DeepSeek-V4's mis-copied directory and Nanbeige's mis-copied path (M-35's kind); Nanbeige P1
+#4's reasoning to the cap (M-80); Qwen3.6's call left in the reasoning field (M-97's class, through M-96's record); Gemma's and
+Gemini's "done" in A5 after the note (unscored; M-104).
+
+#### For the operator
+
+Each with a recommendation; none is decided here.
+1. **Gemma's eight P3 trials (M-104): which reading.** (a) the model's (L3b, as recorded, by design/24's rule); (b) the oracle's,
+   with the ninth fix extended to M-93's note on P3's own rule, so the corrected layer passes them (the as-measured layer stays
+   FAIL). **Recommended: (b).** It is the treatment P4 and the status read already have: in each, the server read for the
+   model what the oracle's required call was for, and the corrected layer accepts the server's reading. Leaving the note out
+   while the status is accepted makes the corrected layer depend on which of its two readings the server chose to state.
+2. **M-93's note: keep or revert.** It is a true count, names no step, and moved the API families to rules the federation can
+   meet; its cost is Gemma's P3 under PPAM's oracle. **Recommended: keep**, with the cost reported beside it (as M-81's).
+3. **The 21 infrastructure-only trials:** resume them (the operator's).
+4. **Nothing else is asked yet:** M-31's revert test, M-99's ST1 and the Bielik verdicts come with the second part.
+
 ## Phase C: PPAM's models against the mature server
 
 PPAM's models that are not served today are brought back where possible (Sonnet 4.5, DeepSeek V4-pro,
