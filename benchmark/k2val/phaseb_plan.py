@@ -242,8 +242,8 @@ def problems(plan: Plan) -> list[str]:
     """What is wrong with the plan itself. The invariants the queue relies on: every run id once;
     PPAM's runs one config each, a config in one PPAM run; no two runs of one config or run id can
     overlap (they share a lane, which runs one at a time, or they are in different stages); and a
-    targeted run repeats no trial of the round's own PPAM runs (a config's PPAM scenario at K=8
-    there is already the evidence)."""
+    targeted run holds no PPAM scenario that a config of it has in the round's own PPAM run, at K
+    or more (those trials are already the evidence: only a run's panel scenarios are new)."""
     out: list[str] = []
     runs = [(lane, r) for lane in plan.lanes for r in lane.runs]
     ids = [r.rid for _, r in runs]
@@ -275,19 +275,14 @@ def problems(plan: Plan) -> list[str]:
             if set(a.configs) & set(b.configs) and la.id != lb.id and la.stage == lb.stage:
                 out.append(f"{a.rid} (lane {la.id}) and {b.rid} (lane {lb.id}) can overlap")
     for _lane, r in runs:
-        if r.is_ppam:
+        if r.is_ppam or r.k > plan.ppam_k:
             continue
-        covered = [
-            c
-            for c in r.configs
-            if c in ppam_of
-            and all(s.startswith(PPAM_PREFIX) for s in r.scenarios)
-            and r.k <= plan.ppam_k
-        ]
-        if covered:
+        repeated = [s for s in r.scenarios if s.startswith(PPAM_PREFIX)]
+        covered = [c for c in r.configs if c in ppam_of]
+        if repeated and covered:
             out.append(
-                f"{r.rid} repeats {ppam_of[covered[0]]} for {', '.join(covered)}: "
-                f"only PPAM scenarios, at K={r.k} <= {plan.ppam_k}"
+                f"{r.rid} repeats {', '.join(repeated)} of {', '.join(ppam_of[c] for c in covered)}"
+                f" (K={r.k} <= {plan.ppam_k}): leave those scenarios out of the run"
             )
     return out
 

@@ -483,8 +483,8 @@ so round 1's commands are unchanged: its dry runs (all lanes, each lane, `PHASEB
 files (`test/unit/k2val/golden/phaseb_round1_dry_run`). `make k2val-phaseb-plan-check` (`phaseb_plan.py check`; run it after
 editing a plan) asserts of a plan what the queue relies on: a
 run id once, one PPAM run per config, the lanes of a stage share no config, two runs that share a config are in one lane or in
-different stages, and a targeted run of PPAM scenarios only, at K=8 or less, repeats nothing a config's own `ppam-b<N>` run
-holds.
+different stages, and a targeted run holds no PPAM scenario that a config of it has in the round's own `ppam-b<N>` run, at
+that K or more (those trials are already the evidence).
 
     export VALFED_HOME=<the validation federation's home> PHASEB_COMMIT=<the checkout's HEAD>
     make k2val-phaseb-queue PHASEB_ROUND=2 K2VAL_QUEUE_DRY_RUN=1               # the commands, in order; starts nothing
@@ -514,7 +514,7 @@ scanned first) and the HPC models (`qwen4`, `nanbeige`, `inkling`, `granite`, `m
 |---|---|---|---|
 | 1 (1) LLM Lab | `ppam-b2-gemma`, `-glm`, `-deepseek`, `-deepseek41`, `-bielik` | 720 | 8.9 h (1.4 h each; `bielik` 3.4 h) |
 | 2 (1) subscription | `ppam-b2-haiku-low`, `-sonnet-low`, `-sonnet-default`, `-agy-gemini-low` | 576 | 6.4 h (1.6 h each; `agy` 1.8 h) |
-| 3 (1) HPC models | `ppam-b2-qwen4`, `-nanbeige`, `-inkling`, `-granite`, `-ministral` | 720 | 10.1 h (1.5, 2.5, 1.6, 3.2 and 1.4 h) |
+| 3 (1) HPC models | `ppam-b2-qwen4`, `-nanbeige`, `-inkling`, `-granite`, `-ministral` | 720 | 10.1 h (1.5, 2.5, 1.6, 3.1 and 1.5 h) |
 | val (2) targeted | `b2-smoke-1`; batch 6's, pending | 72 | 0.3 h |
 
 Round 2 has 2,088 trials: 2,016 of PPAM's scenarios and 72 targeted. A bare start runs lanes 1 and 2 together (8.9 h); lane 3
@@ -525,11 +525,11 @@ operator's call, since the host is shared.
 **Durations.** The twelve configs that round 1 also ran take round 1's measured time: the sum of the "DONE in" lines of each
 `ppam-b1-<config>` log (queue logs, read only): the first pass, then the resumes of 20 December, which ran A3 and the retried
 trials. A first pass alone would undercount, since its A3 trials were refused before the model was called. Round 1 ran two or
-three lanes at once on one host, as round 2 will. **Granite and Ministral are guesses on another basis:** they were not in round
-1, and their phase-A runs on master were cut short when the HPC models went offline on 19 December (Ministral: 124 valid
-trials of 17 scenarios, mean 34.0 s; Granite: 73 valid trials of 10 scenarios, D1 to A4). Ministral's figure is 144 trials at
-the 17 scenarios' mean times, P6 taken at P5's, plus the 7 % a run adds; Granite's is Ministral's times 2.2, the ratio of
-their times on the ten scenarios both ran. The first run of each replaces them. `b2-smoke-1` takes about as long as its
+three lanes at once on one host, as round 2 will. **Granite and Ministral are on another basis,** read at 13:30 UTC on 20
+December: they were not in round 1, and their phase-A runs on master are what there is. Ministral's is complete (`ppam-master-ministral`: 5,120 s and a resume of 158 s, so
+5,278 s). Granite's was still running, at 15 of 18 scenarios (P4 to P6 not run, P3 with two valid trials), so its figure is a
+guess: Ministral's time times 2.1, the ratio of Granite's mean trial time to Ministral's over the 14 scenarios both have (P3
+left out), 11,200 s. The first round-2 run of each replaces them. `b2-smoke-1` takes about as long as its
 slowest config: Nanbeige's 3 times the sum of its mean trial times per scenario in earlier stored runs, 1,237 s.
 
 Per config, the trials it runs and the time of its own trials, one after another (the configs of a run overlap, so these do
@@ -545,8 +545,8 @@ not add up to the lanes' times):
 | `qwen4` | 144 | 0 | 144 | 1.5 h |
 | `nanbeige` | 144 | 18 | 162 | 2.8 h |
 | `inkling` | 144 | 18 | 162 | 1.9 h |
-| `granite` | 144 | 0 | 144 | 3.2 h (guess) |
-| `ministral` | 144 | 0 | 144 | 1.4 h (guess) |
+| `granite` | 144 | 0 | 144 | 3.1 h (guess) |
+| `ministral` | 144 | 0 | 144 | 1.5 h (phase A's run on master) |
 
 **No two runs of one config overlap.** The same four rules as round 1 ("Why no two runs of one config overlap"), here read
 from the listing: each config has one PPAM run, in one stage 1 lane; the three stage 1 lanes share no config; the only runs
@@ -563,17 +563,21 @@ What is left once round 2's own PPAM runs are counted:
 | `b4-ppam-a4-qwen4`, `b4-ppam-a4-glm` (A4, K=8) | ran | No: `ppam-b2-qwen4` and `ppam-b2-glm` hold A4 (and `ppam-b2-nanbeige` the optional fourth config's) |
 | `b4-ppam-a4-qwen36` | ran | No: `qwen36` retires on 21 December |
 | `smoke-batch4-1` | ran 20 December on batch 4 alone (tree `b6bc5b666ac7`; 96 trials, `haiku-low`, `nanbeige`, `inkling`, `bielik`) | Re-run with batches 5 and 6: its panel scenarios (CD, CDn, CDo, CDp) are in `b2-smoke-1`; its PP-D3, A4, A5, A6 are in the four configs' `ppam-b2` runs |
-| design/25: `b5-ppam-bielik` (D2, A2, A1, K=8) and `b5-ppam-p3-bielik` (P3, K=8) | not run | No: `ppam-b2-bielik` holds all four at K=8 |
+| design/25: `b5-ppam-bielik` (D2, A2, A1, K=8) and `b5-ppam-p3-bielik` (P3, K=8) | no run directory under the evidence root on 20 December | No: `ppam-b2-bielik` holds all four at K=8 |
 | `b5-l1-qwen36` | ran 20 December on batch 5's merge (`edba4ef`, tree `724185d350ae`) | No: it ran, and `qwen36` retires on 21 December |
-| `smoke-batch5-1` | not run | Folded into `b2-smoke-1`: its LCo, LCp and CDn are there; its PP-D2, A1, A2, A3, A4, A5, P2, P3, P6 are in the four configs' `ppam-b2` runs |
+| `smoke-batch5-1` | no run directory on 20 December | Folded into `b2-smoke-1`: its LCo, LCp and CDn are there; its PP-D2, A1, A2, A3, A4, A5, P2, P3, P6 are in the four configs' `ppam-b2` runs |
 
-`b2-smoke-1` is design/24's and design/25's smoke runs in one, K=3, on `haiku-low`, `nanbeige`, `inkling` and `bielik`
-(design/10, "Staying stable"): CD, CDn, CDo, CDp, LCo, LCp, 6 scenarios, 72 trials. The eleven PP-* scenarios of the two
-smoke lists are left out because all four configs have a `ppam-b2` run, which holds each of them at K=8 on the same server;
-more trials of the same scenarios would show nothing the PPAM runs will not. The smoke run keeps what only the panel's
-scenarios exercise: `create_file` and `download_file` (the CD family), and `list_files_recursively` (LCo, LCp). Adding PP-*
-scenarios back is a one-line change to the plan, and `make k2val-phaseb-plan-check` will say why it is redundant. Note that
-design/23's round-1 results, written before it had run, say `smoke-batch4-1` has not run; it ran on 20 December (its
+`b2-smoke-1` is design/24's and design/25's smoke runs in one, K=3, on `haiku-low`, `nanbeige`, `inkling` and `bielik`:
+CD, CDn, CDo, CDp, LCo, LCp, 6 scenarios, 72 trials. **The shrink is this plan's rule, not design/10's.** The two plans'
+smoke lists hold eleven PP-* scenarios besides (PP-D2, D3, A1 to A6, P2, P3, P6); all four configs have a `ppam-b2` run,
+which holds each of them at K=8 on the same server. The rule set when this plan was prepared (2026-12-20) is to drop what a
+`ppam-b2` run already covers, as for the batch-5 Bielik runs, and the PP-* scenarios of the smoke lists are the same kind of
+repeat. design/10 ("Staying stable") asks for the changed tool's scenarios on the smoke set at K=3 and does not say that K=8
+runs discharge it. The smoke run keeps what only the panel's scenarios exercise: `create_file` and `download_file` (the CD
+family) and `list_files_recursively` (LCo, LCp). **The alternative** is the full union: 17 scenarios, 204 trials, about 0.9
+hours (Nanbeige's 3,407 s, by the same method) instead of 0.3. Adding the eleven to `b2-smoke-1`'s scenario list in the plan
+does it; `make k2val-phaseb-plan-check` then lists each as a repeat, and the operator decides whether the check or the smoke
+wins. design/23's round-1 results, written before `smoke-batch4-1` had run, say it has not; it ran on 20 December (its
 `run.json` records tree `b6bc5b666ac7`, `75e31b3`), and it is not classified here.
 
 **The report.** `make k2val-phaseb-report` takes N arms per config: `snapshot`, `master` (`c5a47c4`, the pinned server), `b1`,

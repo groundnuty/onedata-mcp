@@ -43,7 +43,7 @@ def raw(**over) -> dict:
                 "stage": 2,
                 "title": "late",
                 "run": [
-                    {"id": "t-1", "configs": ["x", "z"], "scenarios": ["CD", "PP-D2"], "k": 3,
+                    {"id": "t-1", "configs": ["x", "z"], "scenarios": ["CD", "CDn"], "k": 3,
                      "seconds": 60},
                 ],
             },
@@ -151,7 +151,7 @@ def test_a_plan_is_read_as_the_file_says() -> None:
         "ppam-b3-y": (("y",), 8, 5500, True),  # no entry: the default
     }
     (t,) = p.lane("late").runs
-    assert t.line() == "t-1|x,z|CD,PP-D2|3|60" and t.trials() == 2 * 2 * 3
+    assert t.line() == "t-1|x,z|CD,CDn|3|60" and t.trials() == 2 * 2 * 3
     assert p.runs({})[0][0].id == "1" and p.lane("1").runs[0].line() == "ppam-b3-x|x|PPAM|8|1000"
     assert plan_mod.problems(p) == []
     with pytest.raises(KeyError):
@@ -248,10 +248,11 @@ def test_each_invariant_is_checked_of_a_plan() -> None:
     assert any("a PPAM run is ppam-b3-<config>" in x for x in problems(wrong))
 
 
-def test_a_targeted_run_may_not_repeat_what_a_ppam_run_of_the_round_already_holds() -> None:
-    """Design/23's rule for round 2: a run of PPAM's scenarios only, at K <= 8, on a config that
-    has a ppam-b<N> run is that run's trials again; a run with a panel scenario in it is not, and
-    neither is a config with no PPAM run, nor a K above the PPAM run's."""
+def test_a_targeted_run_holds_no_ppam_scenario_a_ppam_run_of_the_round_already_has() -> None:
+    """Design/23's rule for round 2 ("drop duplicates"): a PPAM scenario in a targeted run, at K
+    <= 8, on a config that has a ppam-b<N> run is that run's trials again, whether the run is all
+    PPAM scenarios or has panel ones beside them; a panel scenario is new, and so is a config with
+    no PPAM run in the round, or a K above the PPAM run's."""
 
     def problems(scenarios: list[str], k: int, configs: list[str]) -> list[str]:
         lanes = [
@@ -267,12 +268,11 @@ def test_a_targeted_run_may_not_repeat_what_a_ppam_run_of_the_round_already_hold
         return plan_mod.problems(plan_mod.parse(raw(lane=lanes)))
 
     repeats = problems(["PP-D2", "PP-A1"], 3, ["a", "b"])
-    assert (
-        len(repeats) == 1
-        and "repeats ppam-b3-a for a, b" in repeats[0]
-        and "K=3 <= 8" in repeats[0]
-    )
-    assert problems(["PP-D2", "CD"], 3, ["a"]) == []  # a panel scenario is new
+    assert len(repeats) == 1
+    assert "repeats PP-D2, PP-A1 of ppam-b3-a, ppam-b3-b (K=3 <= 8)" in repeats[0]
+    mixed = problems(["PP-D2", "CD"], 3, ["a"])  # a panel scenario beside it does not excuse it
+    assert len(mixed) == 1 and "repeats PP-D2 of ppam-b3-a" in mixed[0] and "CD" not in mixed[0]
+    assert problems(["CD", "CDn"], 3, ["a", "b"]) == []  # panel scenarios only: all new
     assert problems(["PP-D2"], 3, ["other"]) == []  # no PPAM run of that config in the round
     assert problems(["PP-D2"], 9, ["a"]) == []  # more trials than the PPAM run's K
-    assert "repeats ppam-b3-b for b" in problems(["PP-D2"], 8, ["other", "b"])[0]
+    assert "repeats PP-D2 of ppam-b3-b (K=8" in problems(["PP-D2"], 8, ["other", "b"])[0]
