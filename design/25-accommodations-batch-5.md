@@ -297,16 +297,18 @@ federation's storages cannot meet, so round 2 measures it on every config that w
   read before the rule (Sonnet low 6, Sonnet default 2; PPAM's follow-up check does not ask the order), and 9 failed (Gemma's
   8; Haiku #0, whose `country=EU` fails P3 anyway). In A5, where nothing is asked after the rule, Gemma and Gemini answered
   "done" after the note in 8 of 8 each (unscored).
-- **No new tool-attributable failure besides M-104.** No answer named a tool from the note; one relayed the description's
-  polling sentence (Nanbeige A5, design/26).
+- **No new tool-attributable failure.** M-104 is recorded L3b, with the oracle's reading for the operator; neither reading is
+  the tool's. One answer relayed the description's polling sentence (Nanbeige A5 #2, design/26).
 
 **The reasoning record (change 5): its question answered.** `b5-l1-qwen36` ran on batch 5's merge (`edba4ef`, tree
-`724185d350ae`, two passes at one commit): PP-A2, A3, A4, A6, P2, P3 and P6 at K=8, 56 trials, 55 PASS. Every one of its 220
-rounds recorded `reasoning_field` `reasoning` with the text. Three answers were empty (L-1's shape), and the record shows
+`724185d350ae`, two passes at one commit): PP-A2, A3, A4, A6, P2, P3 and P6 at K=8, 56 trials, 55 PASS. All 220 of its rounds with reasoning text recorded `reasoning_field` `reasoning` with it. Three answers were empty (L-1's shape), and the record shows
 where each went: A2 #4 and A4 #4 end their last round's reasoning with "DONE" and "Done" (PASS, as PPAM's A2 to A4 read no
 answer); A2 #2, the run's one FAIL, ends it with the fourth file's `set_file_metadata` call written out in the model's own
 tool-call markup, which the serving stack left in the reasoning field, so the call was never made and three of four files
-were tagged. Classified L2 (a call the deployment did not parse; M-97's class), the model reading recorded. On round 2's
+were tagged. Classified the model's, as round 1 classed the same shape (three of four files tagged and an
+empty answer: an omission), with the deployment reading recorded beside it (L2: a well-formed call the serving stack left
+in the reasoning field; M-97's class); for the operator (design/23), since it bears on round 1's omission and phase A's L-1
+trials. On round 2's
 server the record holds 1,851 rounds of five reasoning legs (GLM-5.3, DeepSeek-V4.1, Qwen4, Nanbeige, Inkling), all
 `reasoning`, 18 cut; Nanbeige P1 #4's last round took all 16,000 tokens, its recorded tail the hex digits of an id repeated
 (M-80). DeepSeek-V4 and Gemma return no reasoning text.

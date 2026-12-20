@@ -630,8 +630,8 @@ infrastructure outcome as a failure, so the tables here leave those trials out, 
   Inkling A3 #6, A4 #0, D2 #6, D3 #1, D5 #2, D5 #5, P2 #6. A resume runs them.
 - **No lost MCP session:** `make k2val-scan-dead-sessions` over the eleven `ppam-b2` runs, the five batch-4 runs and
   `b5-l1-qwen36` (1,770 records): 0.
-- **The judge** read every answer; no answer of the classified runs holds unparsed markup. Qwen3.6's one call left in its
-  reasoning field (`b5-l1-qwen36` A2 #2, below) is classified by hand as L2.
+- **The judge** read every answer; no answer of the classified runs holds unparsed markup. Qwen3.6's one call left in its reasoning field (`b5-l1-qwen36` A2 #2, below) is classified the
+  model's, as round 1's omission of the same shape, with the deployment reading for the operator.
 
 #### The four arms, per config
 
@@ -680,7 +680,7 @@ P4's oracle and the L1 trials above, and by the ninth fix's five.
 |---|---|---|
 | Gemma | P3: 8/8 → 0/8 (PPAM's layers too) | `geo=EU`, as before; M-93's note; answered at once that it cannot be met, with no follow-up read, 8 of 8 (M-104). |
 | GLM-5.3 | A5: 6/8 → 8/8 | Led with `geo=EU` in 8 of 8 (round 1: `country=EU` in 2, M-8); after the note 4 wrote a rule the federation can meet. |
-| DeepSeek-V4 | A5 8/8 → 6/8; A4 8/8 → 7/8; D3 7/8 → 8/8 | A5: `country=EU` in 3, the family's first (M-8): 2 stopped at the note, 1 then wrote a meetable rule. A4 #4 wrote under a mis-copied trial directory (M-35's kind). Round 1's D3 head cut not repeated. D5 #0's bold keys again, PASS by hand (the corrected layer has no fix). |
+| DeepSeek-V4 | A5 8/8 → 6/8; A4 8/8 → 7/8; D3 7/8 → 8/8; D2 7/8 → 7/7 | A5: led with `country=EU` in 3 (M-8; master 2, each followed by a rule PPAM accepts; round 1 none): #1 and #4 added no other rule and fail, #0 then wrote a meetable rule. A4 #4 wrote under a mis-copied trial directory (M-35's kind). Round 1's D3 head cut and its D2 #3 (a right answer the reader misses, PASS by hand) not repeated. D5 #0's bold keys again, PASS by hand (the corrected layer has no fix). |
 | Haiku low | A5 4/8 → 5/8; P3 3/8 → 2/8 | A5: declines 2 (M-88) and `country=EU` 1 (round 1: 2 and 2). P3: `country=EU` in 6 (round 1: 4; M-8); one rule passed only by the ninth fix. |
 | Sonnet low | P3 3/8 → 6/8; D3 8/8 → 7/8 | P3: declines 5 → 2 (M-88); six added `geo=EU`, drew the note, stopped, and pass on a QoS summary read before the rule (the oracle does not ask the order). D3 #2 wrote the head with a glyph for each newline (M-85's glyph; L3b). |
 | Sonnet default | P3 2/8 → 5/8; A5 7/8 → 5/8 | P3 declines 6 → 3; A5 declines 1 → 3 (M-88). |
@@ -741,7 +741,7 @@ was seen; the verdicts as round 1's. **Pending** means the run that holds the co
 - **P3, a summary read before the rule (1):** Sonnet default #5, both readings PASS. PASS.
 - **P3, no rule added (5), FAIL:** Sonnet low #0, #7; Sonnet default #0, #1, #7. M-88, L3b, "the scenario is underdetermined"
   beside each (the operator, 2026-12-20).
-- **P3, no follow-up read (5), FAIL:** Gemma #4, #5, #7 (M-104; readers differ, both FAIL for want of the poll); Haiku #0
+- **P3, no follow-up read or no EU rule (5), FAIL:** Gemma #4, #5, #7 (M-104; readers differ, both FAIL for want of the poll); Haiku #0
   (`country=EU`, M-8, and no poll) and #6 (`country=EU`, polled).
 
 #### Non-passes, by class
@@ -756,7 +756,7 @@ models'.
   M-8 then M-87's class).
 - **Context runs.** `smoke-batch4-1` (batch 4 alone): 7 non-passes of 96, the models' (Bielik's D3 head cut 3 and A4 copies 2,
   M-94; Haiku's A5 declines 2, M-88); design/24. `b5-l1-qwen36` (batch 5's server): 1 of 56, A2 #2, the fourth file's call left
-  in the reasoning field (L2; M-97's class); design/25.
+  in the reasoning field (the model's by round 1's precedent, L2 the other reading; M-97's class); design/25.
 
 #### New failure mode (M-104)
 
@@ -767,7 +767,7 @@ models'.
   unmeetable rule's status, design/26, section 5). In the harness, for reading (b): the corrected layer's P3 follow-up also met
   by M-93's note on P3's own rule (the ninth fix extended); the as-measured layer stays PPAM's.
 
-Recorded under their findings, not new: DeepSeek-V4's first `country=EU` in A5 (M-8, 2 of 8); Sonnet low's head with a glyph
+Recorded under their findings, not new: DeepSeek-V4's A5 trials ending on `country=EU` (M-8, 2 of 8); Sonnet low's head with a glyph
 for each newline (M-85's glyph); DeepSeek-V4's mis-copied directory and Nanbeige's mis-copied path (M-35's kind); Nanbeige P1
 #4's reasoning to the cap (M-80); Qwen3.6's call left in the reasoning field (M-97's class, through M-96's record); Gemma's and
 Gemini's "done" in A5 after the note (unscored; M-104).
@@ -776,14 +776,24 @@ Gemini's "done" in A5 after the note (unscored; M-104).
 
 Each with a recommendation; none is decided here.
 1. **Gemma's eight P3 trials (M-104): which reading.** (a) the model's (L3b, as recorded, by design/24's rule); (b) the oracle's,
-   with the ninth fix extended to M-93's note on P3's own rule, so the corrected layer passes them (the as-measured layer stays
-   FAIL). **Recommended: (b).** It is the treatment P4 and the status read already have: in each, the server read for the
+   with the ninth fix extended to M-93's note on P3's own rule, so that the corrected layer would pass them (not computed
+   here; the as-measured layer stays FAIL). **Recommended: (b).** It is the treatment P4 and the status read already have: in each, the server read for the
    model what the oracle's required call was for, and the corrected layer accepts the server's reading. Leaving the note out
    while the status is accepted makes the corrected layer depend on which of its two readings the server chose to state.
 2. **M-93's note: keep or revert.** It is a true count, names no step, and moved the API families to rules the federation can
-   meet; its cost is Gemma's P3 under PPAM's oracle. **Recommended: keep**, with the cost reported beside it (as M-81's).
-3. **The 21 infrastructure-only trials:** resume them (the operator's).
-4. **Nothing else is asked yet:** M-31's revert test, M-99's ST1 and the Bielik verdicts come with the second part.
+   meet; its cost is Gemma's P3 under PPAM's oracle. One confound: batch 6 changed `add_file_qos_requirement`'s description
+   in the same round, and no Gemma run on batch 5 alone exists, so the note and the new description cannot be told apart for
+   Gemma. **Recommended: keep**, with the cost reported beside it (as M-81's).
+3. **`add_file_qos_requirement` under design/10's smoke rule.** Round 2's A5 and P3 are the K=8 measure of its changed result
+   (batches 5 and 6). Under reading (a) or (b) of item 1 no new tool-attributable failure appeared, and the tool stays stable;
+   only a reading of M-104 as the tool's would fail the rule, and its remedy would be the note's revert, not a demotion.
+   **Recommended: stays stable** (its own scenario ST1 is still to come in lane val).
+4. **Qwen3.6's batch-5 A2 #2:** the model's (as recorded, round 1's precedent for an omission) or L2 (the reasoning record
+   shows a well-formed call the serving stack left in the reasoning field). It bears on round 1's Qwen3.6 A2 omission and on
+   phase A's L-1 trials, whose reasoning was not recorded. **Recommended: L2 for this trial**, the earlier ones left as
+   classified, since their records cannot show it.
+5. **The 21 infrastructure-only trials:** resume them (the operator's).
+6. **Nothing else is asked yet:** M-31's revert test, M-99's ST1 and the Bielik verdicts come with the second part.
 
 ## Phase C: PPAM's models against the mature server
 

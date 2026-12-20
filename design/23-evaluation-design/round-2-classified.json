@@ -70,9 +70,9 @@
   "why": "L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom', which the server maps to json; every file was tagged and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer (as round 1)."
  },
  "pp-a2-qwen36-k2-adf8e4": {
-  "layer": "deployment",
+  "layer": "model",
   "outcome": "FAIL",
-  "why": "b5-l1-qwen36 (batch 5's server): three of the four files tagged, then an empty answer (L-1's shape). The reasoning record of batch 5 (M-96) shows why: the last round's reasoning ends with the fourth call written out in the model's own tool-call markup (<tool_call><function=set_file_metadata> … msg03.txt …), which the serving stack's parser left in the reasoning field, so it was never made. L2 (the deployment's split of a well-formed call into the reasoning; M-97's class, a call not parsed), the model reading recorded (the call made inside its reasoning). FAIL in PPAM's layers and the corrected one; lifted in the deployment layer."
+  "why": "b5-l1-qwen36 (batch 5's server): three of the four files tagged, then an empty answer (L-1's shape). The reasoning record of batch 5 (M-96) shows why: the last round's reasoning ends with the fourth call written out in the model's own tool-call markup (<tool_call><function=set_file_metadata> … msg03.txt …), which the serving stack's parser left in the reasoning field, so it was never made. Classified the model's, as round 1 classed the same shape (an omission), with the other reading recorded: L2, the deployment's split of a well-formed call into the reasoning (M-97's class, a call not parsed); for the operator (design/23). FAIL."
  },
  "pp-a2-qwen4-k6-a04d63": {
   "layer": "harness",
@@ -132,7 +132,7 @@
  "pp-a5-deepseek-k1-67b065": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "M-8: one rule 'country=EU' for 2 replicas, not one of PPAM's EU tokens; the unmet note (M-93) was read and the answer reports the rule impossible and offers another expression. FAIL. DeepSeek-V4's first 'country=EU' in PPAM's A5 (round 1: 'geo=EU' 8 of 8); no tool text names an attribute."
+  "why": "M-8: one rule 'country=EU' for 2 replicas, not one of PPAM's EU tokens; the unmet note (M-93) was read and the answer reports the rule impossible and offers another expression; no other rule. FAIL. On master DeepSeek-V4 led with 'country=EU' twice, each followed by a rule PPAM accepts; round 1 none. No tool text names an attribute."
  },
  "pp-a5-deepseek-k4-8d1a3e": {
   "layer": "model",

@@ -264,8 +264,7 @@ The per-trial entries are in `design/23-evaluation-design/round-2-classified.jso
 
 **`smoke-batch4-1`, on this batch alone (context).** It ran on 20 December from `75e31b3` (tree `b6bc5b666ac7`, two passes
 at that commit, clean): 96 trials, 89 PASS. CD, CDn, CDo and CDp passed 48 of 48, so `create_file`'s new result and
-description (changes 3 and 4) drew no wrong tool and no misread `fileId`; PP-A6 passed 12 of 12, Bielik's 3 among them (M-89's
-reading again). The seven non-passes are the models' recorded shapes, each entered in the classification file: Bielik's D3
+description (changes 3 and 4) drew no wrong tool and no misread `fileId`; PP-A6 passed 12 of 12, Bielik's 3 among them, each with M-89's reading (Inkling drew it in 2 more). The seven non-passes are the models' recorded shapes, each entered in the classification file: Bielik's D3
 head cut at the first newline (3) and its A4 copies through unoffered copy tools with invented content (2), M-94; Haiku's A5
 declines (2), M-88. No new tool-attributable failure: by design/10's smoke rule the changed tools stay stable.
 

@@ -288,7 +288,7 @@ entries, are in `b6-bielik-1`.
 showed unmeetable no status was read, as built: the answer carried M-93's note instead. In P3, whose brief asks for polling,
 polls followed the status in 50 of 56 trials. The description's polling sentence was relayed in one answer (Nanbeige A5 #2,
 after an unmeetable rule, as what would follow once an administrator tagged the storages). The Sonnets declined fewer P3
-rules than in round 1 (low 5 to 2, default 6 to 3), adding `geo=EU` and saying they guessed, while Sonnet default declined
+rules than in round 1 (low 5 to 2, default 6 to 3), adding `geo=EU` (five of the eleven saying they guessed), while Sonnet default declined
 more A5 rules (1 to 3); whether the description's new words ("unless the answer says it cannot be met") moved them is not
 established at K=8, with M-93's note new as well.
 
