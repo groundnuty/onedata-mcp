@@ -21,7 +21,7 @@ These tools were validated by the earlier benchmark: 18 scenarios in [`benchmark
 |---|---|---|---|---|
 | `add_file_qos_requirement` | description: `expression` | ST1 | none | A5, P3 |
 | `get_file_distribution` | description | ST6 | V1 (natural: `get_file_attributes` also answers it); SR1, SR1i (oracle-mandated: a "whole" claim must be read off the block map, design/12) | P1 |
-| `get_file_qos_summary` | description | ST3, ST5 | V3, V3n, V3o (the source of the rule ids, but a guess can pass V3n and V3o) | P6, P5 |
+| `get_file_qos_summary` | description | ST3, ST5 | V3, V3n, V3o (the source of the rule ids, but a guess can pass V3n; V3o has required a read of the file's rules since 2026-12-20, M-100) | P6, P5 |
 | `get_file_qos_summary` | result: `replicas_num` | ST3, ST5, through their shape check | none | P6, P5 |
 | `get_qos_requirement` | error hints | ST2 (the tool), and every exposure to the hint, in any scenario | ST3, ST5 (offered, the one other way to read the counts) | P6, P5 |
 | `get_transfer` | description | ST4, ST4i | none | P4 |

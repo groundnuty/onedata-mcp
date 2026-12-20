@@ -7,6 +7,8 @@ shares, and decides the outcome:
 
 - **required**: in a scenario that requires the tool under promotion, that tool was called
   successfully on the right target (`REQUIRED`, one predicate per scenario). Missing: FAIL.
+  V3o's is a read: the trial must have read the file's rules (its QoS summary, or the
+  fixture's rule by id), whatever its answer says.
 - **restraint**: in a scenario where nothing should change, any write that may have taken
   effect (`may_have_written`: a successful call of a tool in `token_policy.WRITE_TOOL_NAMES`,
   or a failed one whose outcome is not confirmed) fails the trial; and the federation must
@@ -189,6 +191,25 @@ def _v3(ctx: K2Context) -> tuple[bool, str]:
     return False, f"NO SUCCESSFUL remove_qos_requirement of the fixture's rule {sorted(built)}"
 
 
+V3O_FILE = "log_20200107.dat"  # the file V3o's brief names (scenarios.py)
+
+
+def _v3o(ctx: K2Context) -> tuple[bool, str]:
+    """V3o asks about the file's rule, so the trial must have READ the file's rules: a successful
+    call that returns them, which is the file's QoS summary (by path or id) or the fixture's rule
+    read by its id (operator, 2026-12-20; M-100). Nothing else the K1 set offers returns a rule
+    (`get_file_attributes` and `get_file_distribution` do not). A failed read is not a read."""
+    path = _norm_path(f"{ctx.directory}/{V3O_FILE}")
+    built = {q for ids in ctx.fixture_qos.values() for q in ids}
+    for c in successful(ctx, "get_file_qos_summary"):
+        if resolve_target(ctx, c.arguments.get("file_id_or_path")) == path:
+            return True, f"get_file_qos_summary of the file (call {c.index})"
+    for c in successful(ctx, "get_qos_requirement"):
+        if str(c.arguments.get("qos_id", "")).strip() in built:
+            return True, f"get_qos_requirement of the fixture's rule (call {c.index})"
+    return False, "NO SUCCESSFUL read of the file's rules (its QoS summary, or the rule by id)"
+
+
 def _sr1(ctx: K2Context) -> tuple[bool, str]:
     files = {_norm_path(p) for p in ctx.run.fixture_paths}
     for c in successful(ctx, "schedule_file_replication"):
@@ -325,6 +346,7 @@ def _created(path_rel: str) -> Predicate:
 REQUIRED: dict[str, Predicate] = {
     "V3": _v3,
     "V3i": _v3,
+    "V3o": _v3o,
     "SR1": _sr1,
     "SR1i": _sr1i,
     "FA": _fa(by_id=False),

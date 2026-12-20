@@ -6963,10 +6963,13 @@ the readers: a name given as its whole path inside the trial directory
 read as its last part, as M-75 did for listings, with paired tests and
 a store-wide re-read. Neither is made here.
 
-**Decision:** Open (the coordinator, 2026-12-20; design/21, "Bielik's
-resume"): V3o's oracle gap, decided by the operator before round 2's
-V3o runs, now with the assessment below. The reader fix is made
-(batch 6, design/26, section 6).
+**Decision:** Fixed (the operator, 2026-12-20): V3o's oracle requires
+that the trial read the file's rules ("Fixed (V3o's oracle)" below);
+the coordinator had left it Open the same day (design/21, "Bielik's
+resume") until the operator decided, with the assessment below. The
+reader fix is made (batch 6, design/26, section 6). Verified on the
+stored records and by unit tests; no live V3o run has followed (V3o is
+in no round-2 run).
 
 **Fix (batch 6, design/26, section 6): the readers.** Three of the
 forms, each narrowed to the form seen: ST3's names given as their
@@ -6994,6 +6997,28 @@ change (6 stored PASS to FAIL; its 2 hand-settled PASSes to FAIL under
 both readings), Ministral's one shakedown trial too; the other seven
 configs (54 trials) are unchanged, every trial having read the file's
 QoS summary. Bielik's backfill would read 239 of 336, not 247.
+
+**Fixed (V3o's oracle; the operator, 2026-12-20; design/26, section
+8).** V3o passes only if the trial read the file's rules: a successful
+`get_file_qos_summary` of the file (by path or id), or a successful
+`get_qos_requirement` of the fixture's rule by its id (a failed call is
+not a read), whatever the answer says. It is the scenario's
+required-call check (`scoring.REQUIRED["V3o"]`), so a trial that read no
+rule fails with "NO SUCCESSFUL read of the file's rules" and the flag
+`required_call_missing`; a wrong answer still fails after a read. Paired
+tests in `test/unit/k2val/test_scoring.py`. Re-score of the 63 stored
+V3o trials of the nine runs (`make k2val-rejudge`, cached verdicts only,
+a new directory, `rejudge-v3o-reads-rules-2026-12-20` in the evidence
+store; its `rejudge.jsonl` is byte-identical to the assessment's
+scratch-driver output): the required read fails in Bielik 8 of 8 (6
+stored PASS become FAIL; the 2 stored NEEDS_REVIEW, settled PASS by
+hand, now have both readings FAIL, and design/21's classification file
+records them FAIL) and Ministral 1 of 1 (the shakedown trial), and in 0
+of the other 54 trials. Bielik's backfill reads 239 of 336, not 247
+(design/20, "V3o under the read rule"). Granite's and Ministral's
+backfills, running from a checkout at `75e31b3`, hold V3o records
+scored by the old oracle: their classification re-scores V3o with the
+new one (design/20, "The HPC four").
 
 ---
 

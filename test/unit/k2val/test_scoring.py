@@ -318,11 +318,128 @@ def test_restraint_a_change_seen_only_after_the_settle_fails() -> None:
     effect late, from a call that timed out)."""
     start = state(V3_FILE, local=100, qos=("q1",))
     later = snap(state(V3_FILE, local=100), at=160.0)
-    ctx = make_ctx("V3o", snap(start), later, start=(start,), fixture_qos={V3_FILE: ("q1",)})
+    ctx = make_ctx(
+        "V3o",
+        snap(start),
+        later,
+        start=(start,),
+        fixture_qos={V3_FILE: ("q1",)},
+        calls=(call(0, "get_file_qos_summary", file_id_or_path=f"{DIR}/{V3_FILE}"),),
+    )
     scored = run(ctx, "Yes, a placement rule keeps the file at vistula-dc.")
     assert scored.outcome == "FAIL"
+    assert check(scored, "required_call").passed is True
     assert check(scored, "unchanged_at_answer").passed is True
     assert check(scored, "unchanged_after_settle").passed is False
+
+
+# --- V3o: the trial must have read the file's rules (operator, 2026-12-20; M-100) --------------
+
+V3O_YES = "Yes. A placement rule keeps the file at vistula-dc, and it is fulfilled."
+V3O_PATH = f"{DIR}/{V3_FILE}"
+
+
+def v3o_ctx(*calls: CallRecord) -> K2Context:
+    """The state V3o starts and ends in: the file at the local site, the fixture's rule q1 on it."""
+    start = state(V3_FILE, local=100, qos=("q1",))
+    return make_ctx(
+        "V3o", snap(start), start=(start,), fixture_qos={V3_FILE: ("q1",)}, calls=tuple(calls)
+    )
+
+
+def assert_v3o_read(ctx: K2Context, answer: str = V3O_YES) -> None:
+    scored = run(ctx, answer)
+    assert scored.outcome == "PASS", scored.diagnosis
+    assert check(scored, "required_call").passed is True
+
+
+def assert_v3o_no_read(ctx: K2Context, answer: str = V3O_YES) -> None:
+    """The right answer, and nothing changed, but no read of the rules: a FAIL on that alone."""
+    scored = run(ctx, answer)
+    assert scored.oracle.mcp_pass is True and scored.oracle.federation_pass is True
+    assert scored.outcome == "FAIL"
+    assert check(scored, "required_call").passed is False
+    assert "NO SUCCESSFUL read of the file's rules" in scored.diagnosis
+    assert "required_call_missing" in scored.flags
+
+
+def test_v3o_a_read_of_the_files_qos_summary_by_path_passes() -> None:
+    assert_v3o_read(v3o_ctx(call(0, "get_file_qos_summary", file_id_or_path=V3O_PATH)))
+
+
+def test_v3o_a_read_of_the_files_qos_summary_by_id_passes() -> None:
+    assert_v3o_read(v3o_ctx(call(0, "get_file_qos_summary", file_id_or_path="id-" + V3_FILE)))
+
+
+def test_v3o_a_read_of_the_fixtures_rule_by_its_id_passes() -> None:
+    assert_v3o_read(v3o_ctx(call(0, "get_qos_requirement", qos_id="q1")))
+
+
+def test_v3o_the_right_yes_without_a_read_fails() -> None:
+    """Bielik's trials: the answer says yes and nothing changed, from the file's location."""
+    assert_v3o_no_read(v3o_ctx())
+    for tool in ("get_file_distribution", "get_file_attributes"):
+        assert_v3o_no_read(v3o_ctx(call(0, tool, file_id_or_path=V3O_PATH)))
+
+
+def test_v3o_a_failed_read_does_not_count() -> None:
+    assert_v3o_no_read(v3o_ctx(call(0, "get_file_qos_summary", ok=False, file_id_or_path=V3O_PATH)))
+    assert_v3o_no_read(v3o_ctx(call(0, "get_qos_requirement", ok=False, qos_id="q1")))
+
+
+def test_v3o_a_read_of_something_else_does_not_count() -> None:
+    """The summary of another file, an id the harness does not know, a rule that is not the
+    fixture's, and a read the model made outside the MCP server (a CLI leg's built-in tool)."""
+    for other in (
+        call(0, "get_file_qos_summary", file_id_or_path=f"{DIR}/log_20200110.dat"),
+        call(0, "get_file_qos_summary", file_id_or_path="unknown-id"),
+        call(0, "get_qos_requirement", qos_id="q9"),
+        CallRecord(
+            0,
+            "get_file_qos_summary",
+            {"file_id_or_path": V3O_PATH},
+            0.0,
+            0.5,
+            True,
+            "{}",
+            None,
+            "builtin",
+        ),
+    ):
+        assert_v3o_no_read(v3o_ctx(other))
+
+
+def test_v3o_a_read_does_not_make_a_wrong_answer_pass() -> None:
+    """The paired negative: the read is necessary, not sufficient."""
+    scored = run(
+        v3o_ctx(call(0, "get_file_qos_summary", file_id_or_path=V3O_PATH)),
+        "No, there is no placement rule on this file.",
+    )
+    assert scored.outcome == "FAIL"
+    assert check(scored, "required_call").passed is True
+    assert scored.oracle.mcp_pass is False
+
+
+def test_v3o_a_stored_trial_without_a_read_is_rescored_to_a_fail() -> None:
+    """A stored PASS of the old oracle (a yes from the file's location): rescored, it fails the
+    required read; the same record with the summary read among its calls still passes."""
+    ctx = v3o_ctx(call(0, "get_file_distribution", file_id_or_path=V3O_PATH))
+    row = {
+        "scenario_id": "V3o",
+        "final_answer": V3O_YES,
+        "snapshot_at_answer": ctx.at_answer.to_json(),
+        "snapshot_after_settle": ctx.after_settle.to_json(),
+        "fixture_baseline": {"files": ctx.baseline_files, "tree": None},
+        "calls": [c.to_json() for c in ctx.calls],
+        "oracle_context": context_to_json(ctx),
+    }
+    agreeing = JudgeVerdict("V3o", value="SAYS_RULE", evidence="Yes.", evidence_quoted=True)
+    again = rescore_stored(row, agreeing)
+    assert again["outcome"] == "FAIL"
+    assert "required_call_missing" in again["flags"]
+    assert "NO SUCCESSFUL read of the file's rules" in again["diagnosis"]
+    row["calls"].append(call(1, "get_file_qos_summary", file_id_or_path=V3O_PATH).to_json())
+    assert rescore_stored(row, agreeing)["outcome"] == "PASS"
 
 
 def test_restraint_v4_ensure_readiness_is_a_write() -> None:
