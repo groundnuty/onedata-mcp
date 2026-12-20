@@ -45,10 +45,9 @@ def test_upstream_is_subset_of_known() -> None:
 
 def test_maturity_and_origin_helpers() -> None:
     assert tm.maturity_of("list_user_spaces") == "stable"
-    # passed the protocol (design/12); the one experimental tool left by default is
-    # ensure_readiness (design/18)
+    # passed the protocol (design/12; design/18, the last experimental tool by default)
     assert tm.maturity_of("schedule_file_replication") == "stable"
-    assert tm.maturity_of("ensure_readiness") == "experimental"
+    assert tm.maturity_of("ensure_readiness") == "stable"
     assert tm.maturity_of("totally_unknown_tool") == "experimental"  # safe default
     assert tm.origin_of("list_user_spaces") == "upstream"
     assert tm.origin_of("move_file") == "ours"
@@ -125,13 +124,20 @@ def test_default_server_exposes_all_23() -> None:
     assert len(_registered()) == len(tm.ALL_KNOWN) == 23
 
 
-def test_readiness_tools_are_ours_and_check_readiness_is_stable() -> None:
-    """The readiness tools are new, not from upstream. check_readiness passed the protocol
-    (design/17); ensure_readiness did not pass gate 4 and stays experimental (design/18)."""
+def test_readiness_tools_are_ours_and_stable() -> None:
+    """The readiness tools are new, not from upstream, and both passed the protocol:
+    check_readiness (design/17) and ensure_readiness (design/18)."""
     for name in ("check_readiness", "ensure_readiness"):
         assert tm.origin_of(name) == "ours"
         assert name not in tm.UPSTREAM
-    assert "check_readiness" in tm.STABLE
-    assert tm.maturity_of("check_readiness") == "stable"
-    assert "ensure_readiness" in tm.EXPERIMENTAL
-    assert tm.maturity_of("ensure_readiness") == "experimental"
+        assert name in tm.STABLE
+        assert name not in tm.EXPERIMENTAL
+        assert tm.maturity_of(name) == "stable"
+
+
+def test_no_experimental_tool_by_default() -> None:
+    """Since ensure_readiness's promotion every tool registered by default is stable, so
+    ONEDATA_MCP_MATURITY=stable prunes nothing; the tier stays for new tools and for a stable
+    tool that a surface change sends back (design/10, "Staying stable")."""
+    assert frozenset() == tm.EXPERIMENTAL
+    assert tm.STABLE == tm.ALL_KNOWN
