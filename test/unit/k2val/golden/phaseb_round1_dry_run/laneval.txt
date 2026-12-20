@@ -1,0 +1,23 @@
+# phase B, round 1: the improved server is this checkout's own onedata_mcp/, in process (no server checkout)
+# PHASEB_COMMIT=<unset: a real run refuses>
+# lane val (stage 2): design/22's validation runs one after the other, the HPC batch and the smoke run last: 10 runs, 825 trials, about 15.2 h
+# run rd4-k8-sonnet-medium-glm: 96 trials, about 2.4 h; locks: glm run-rd4-k8-sonnet-medium-glm sonnet-medium
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=sonnet-medium,glm K2VAL_SCENARIOS=RE,REn,REo,REp,V6,V7 K2VAL_K=8 K2VAL_RID=rd4-k8-sonnet-medium-glm K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run transfers-k8-sonnet-medium-glm: 48 trials, about 0.5 h; locks: glm run-transfers-k8-sonnet-medium-glm sonnet-medium
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=sonnet-medium,glm K2VAL_SCENARIOS=ST4,ST4i,ST7 K2VAL_K=8 K2VAL_RID=transfers-k8-sonnet-medium-glm K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run rd4-k8-haiku-low-deepseek: 96 trials, about 2.4 h; locks: deepseek haiku-low run-rd4-k8-haiku-low-deepseek
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=haiku-low,deepseek K2VAL_SCENARIOS=RE,REn,REo,REp,V6,V7 K2VAL_K=8 K2VAL_RID=rd4-k8-haiku-low-deepseek K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run transfers-k8-haiku-low-deepseek: 48 trials, about 0.5 h; locks: deepseek haiku-low run-transfers-k8-haiku-low-deepseek
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=haiku-low,deepseek K2VAL_SCENARIOS=ST4,ST4i,ST7 K2VAL_K=8 K2VAL_RID=transfers-k8-haiku-low-deepseek K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run rd4-k8-gemma: 48 trials, about 2.7 h; locks: gemma run-rd4-k8-gemma
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=gemma K2VAL_SCENARIOS=RE,REn,REo,REp,V6,V7 K2VAL_K=8 K2VAL_RID=rd4-k8-gemma K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run transfers-k8-gemma: 24 trials, about 0.4 h; locks: gemma run-transfers-k8-gemma
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=gemma K2VAL_SCENARIOS=ST4,ST4i,ST7 K2VAL_K=8 K2VAL_RID=transfers-k8-gemma K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run transfers-k8-bielik: 24 trials, about 0.9 h; locks: bielik run-transfers-k8-bielik
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=bielik K2VAL_SCENARIOS=ST4,ST4i,ST7 K2VAL_K=8 K2VAL_RID=transfers-k8-bielik K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run rd4-k8-qwen4-nanbeige-inkling: 144 trials, about 2.9 h; locks: inkling nanbeige qwen4 run-rd4-k8-qwen4-nanbeige-inkling
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=qwen4,nanbeige,inkling K2VAL_SCENARIOS=RE,REn,REo,REp,V6,V7 K2VAL_K=8 K2VAL_RID=rd4-k8-qwen4-nanbeige-inkling K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run transfers-k8-qwen4-nanbeige-inkling: 72 trials, about 0.7 h; locks: inkling nanbeige qwen4 run-transfers-k8-qwen4-nanbeige-inkling
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=qwen4,nanbeige,inkling K2VAL_SCENARIOS=ST4,ST4i,ST7 K2VAL_K=8 K2VAL_RID=transfers-k8-qwen4-nanbeige-inkling K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run smoke-batch2-1: 225 trials, about 1.7 h; locks: bielik gemma haiku-low inkling nanbeige run-smoke-batch2-1
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=haiku-low,gemma,nanbeige,inkling,bielik K2VAL_SCENARIOS=FA,FAi,LC,LCi,LCp,LCo,SR1i,SR1n,RC,RCi,RCp,ST4,ST4i,V4,V5 K2VAL_K=3 K2VAL_RID=smoke-batch2-1 K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=

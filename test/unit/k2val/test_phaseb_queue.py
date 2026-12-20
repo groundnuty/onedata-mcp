@@ -1,6 +1,9 @@
-"""Phase B, round 1's run queue (`benchmark/k2val/phaseb_round1_queue.sh`, design/23). The dry-run
-tests read the commands it prints. The real-run tests put a stub `make` first on PATH and run the
-script from a throwaway git checkout, so no model, federation or real `make` is ever started."""
+"""Phase B's run queue (`benchmark/k2val/phaseb_queue.sh`, design/23), round 1 first: round 1's
+commands (`phaseb_round1_queue.sh`, the general script at round 1) print the dry runs they printed
+before the queue was generalized (`golden/phaseb_round1_dry_run`), and round 2's plan is read the
+same way. The dry-run tests read the commands it prints. The real-run tests put a stub `make` first
+on PATH and run the script from a throwaway git checkout, so no model, federation or real `make`
+is ever started."""
 
 from __future__ import annotations
 
@@ -9,6 +12,7 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -16,7 +20,9 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
-QUEUE = REPO / "benchmark/k2val/phaseb_round1_queue.sh"
+QUEUE = REPO / "benchmark/k2val/phaseb_round1_queue.sh"  # round 1's commands, unchanged
+GENERAL = REPO / "benchmark/k2val/phaseb_queue.sh"
+GOLDEN = Path(__file__).parent / "golden" / "phaseb_round1_dry_run"
 
 PPAM_LANES = {
     "1": ["qwen36", "gemma", "glm", "deepseek", "deepseek41", "bielik"],
@@ -39,12 +45,13 @@ VAL = [
     ("transfers-k8-qwen4-nanbeige-inkling", "qwen4,nanbeige,inkling", TRANSFERS, 8, 72),
     ("smoke-batch2-1", "haiku-low,gemma,nanbeige,inkling,bielik", SMOKE, 3, 225),
 ]
-BASE_ENV = {"PATH": "/usr/bin:/bin", "VALFED_HOME": "/v"}
+# the plan is read by whichever Python runs the tests: the queue's own default is `python3`
+BASE_ENV = {"PATH": "/usr/bin:/bin", "VALFED_HOME": "/v", "PHASEB_PYTHON": sys.executable}
 
 
-def queue(*args: str, env: dict[str, str] | None = None, cwd: Path = REPO):
+def queue(*args: str, env: dict[str, str] | None = None, cwd: Path = REPO, script: Path = QUEUE):
     return subprocess.run(
-        ["bash", str(QUEUE), *args],
+        ["bash", str(script), *args],
         capture_output=True,
         text=True,
         cwd=cwd,
@@ -86,6 +93,34 @@ def dry(**env: str) -> dict[str, dict]:
     out = queue("--dry-run", env=env)
     assert out.returncode == 0, out.stderr
     return parse(out.stdout)
+
+
+def dry_round(number: int, *args: str, **env: str) -> dict[str, dict]:
+    out = queue("--round", str(number), "--dry-run", *args, env=env, script=GENERAL)
+    assert out.returncode == 0, out.stderr
+    return parse(out.stdout)
+
+
+def assert_listing_cannot_overlap(lanes: dict[str, dict]) -> None:
+    """The property, read from a dry run's listing: two runs that share a config or a run id are
+    in one lane (a lane runs one at a time) or in different stages (stage 1, then the later one),
+    each holds a lock on each of its configs and its run id, and the lanes of one stage share no
+    config."""
+    runs = [(name, lane["stage"], r) for name, lane in lanes.items() for r in lane["runs"]]
+    assert len({r["rid"] for _, _, r in runs}) == len(runs)  # every run id once
+    for _, _, r in runs:
+        assert r["locks"] == sorted([*r["configs"], f"run-{r['rid']}"])
+    by_stage: dict[int, list[tuple[str, set[str]]]] = defaultdict(list)
+    for name, lane in lanes.items():
+        by_stage[lane["stage"]].append((name, {c for r in lane["runs"] for c in r["configs"]}))
+    for lanes_of_stage in by_stage.values():
+        for i, (a, configs_a) in enumerate(lanes_of_stage):
+            for b, configs_b in lanes_of_stage[i + 1 :]:
+                assert not configs_a & configs_b, (a, b)  # a stage's lanes can run side by side
+    for i, (lane_a, stage_a, a) in enumerate(runs):
+        for lane_b, stage_b, b in runs[i + 1 :]:
+            if set(a["configs"]) & set(b["configs"]):
+                assert lane_a == lane_b or stage_a != stage_b, (a["rid"], b["rid"])
 
 
 def test_the_dry_run_lists_stage_1s_three_lanes_then_the_validation_lane() -> None:
@@ -170,26 +205,9 @@ def test_trial_counts_and_durations_per_lane_and_per_config() -> None:
 
 
 def test_no_two_runs_of_one_config_or_run_id_can_overlap() -> None:
-    """The property, read from the listing: two runs that share a config or a run id are in one
-    lane (a lane runs one at a time) or in different stages (stage 1, then lane val), and each
-    holds a lock on each of its configs and its run id, so a lane started early only waits."""
+    """Read from the listing: a lane started early only waits, so the order never overlaps."""
     lanes = dry()
-    runs = [(name, lane["stage"], r) for name, lane in lanes.items() for r in lane["runs"]]
-    assert len({r["rid"] for _, _, r in runs}) == len(runs)  # every run id once
-    for _, _, r in runs:
-        assert r["locks"] == sorted([*r["configs"], f"run-{r['rid']}"])
-    stage1 = [
-        (name, set(c for r in lane["runs"] for c in r["configs"]))
-        for name, lane in lanes.items()
-        if lane["stage"] == 1
-    ]
-    for i, (a, configs_a) in enumerate(stage1):
-        for b, configs_b in stage1[i + 1 :]:
-            assert not configs_a & configs_b, (a, b)  # the three PPAM lanes can run side by side
-    for i, (lane_a, stage_a, a) in enumerate(runs):
-        for lane_b, stage_b, b in runs[i + 1 :]:
-            if set(a["configs"]) & set(b["configs"]):
-                assert lane_a == lane_b or stage_a != stage_b, (a["rid"], b["rid"])
+    assert_listing_cannot_overlap(lanes)
     # every PPAM config is in one PPAM lane, once
     ppam = [c for name in PPAM_LANES for r in lanes[name]["runs"] for c in r["configs"]]
     assert len(ppam) == len(set(ppam)) == 13
@@ -245,14 +263,25 @@ def test_the_command_line_and_the_settings_are_checked() -> None:
 
 def test_make_has_the_phase_b_targets() -> None:
     def make(*args: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["make", "-n", *args], capture_output=True, text=True, cwd=REPO)
+        # --no-print-directory: under `make test` (a parent make) the child adds directory lines
+        return subprocess.run(
+            ["make", "-n", "--no-print-directory", *args], capture_output=True, text=True, cwd=REPO
+        )
 
     q = make("k2val-phaseb-queue", "K2VAL_QUEUE_LANE=val", "K2VAL_QUEUE_DRY_RUN=1")
     assert (
         q.returncode == 0
-        and "phaseb_round1_queue.sh --lane val" in q.stdout
+        and "phaseb_queue.sh --round 1" in q.stdout  # round 1 unless a round is named
+        and "--lane val" in q.stdout
         and "--dry-run" in q.stdout
     )
+    two = make("k2val-phaseb-queue", "PHASEB_ROUND=2")
+    assert two.returncode == 0 and "phaseb_queue.sh --round 2" in two.stdout
+    assert "--lane" not in two.stdout and "--dry-run" not in two.stdout
+    check = make("k2val-phaseb-plan-check", "PHASEB_ROUNDS=1,2")
+    assert check.returncode == 0 and "phaseb_plan.py check 1 2" in check.stdout
+    every = make("k2val-phaseb-plan-check")
+    assert every.returncode == 0 and every.stdout.strip().endswith("phaseb_plan.py check")
     r = make(
         "k2val-phaseb-report", "K2VAL_ARTEFACT_ROOT=/r", "PHASEB_CONFIGS=glm,gemma",
         "PPAM_CLASSIFIED=a.json b.json", "PHASEB_REPORT_OUT=o.md",
@@ -260,6 +289,12 @@ def test_make_has_the_phase_b_targets() -> None:
     assert r.returncode == 0
     assert "phaseb report --root /r" in r.stdout and "--config glm,gemma" in r.stdout
     assert "--classified a.json --classified b.json" in r.stdout and "--out o.md" in r.stdout
+    assert "--round" not in r.stdout and "--tree" not in r.stdout  # each found, its plan's tree
+    rounds = make(
+        "k2val-phaseb-report", "K2VAL_ARTEFACT_ROOT=/r", "PHASEB_ROUNDS=1,2",
+        "PHASEB_TREES=2=abc 1=def",
+    )  # fmt: skip
+    assert "--round 1,2" in rounds.stdout and "--tree 2=abc --tree 1=def" in rounds.stdout
     c = make(
         "k2val-phaseb-check",
         "RID=x",
@@ -338,12 +373,14 @@ class Harness:
             "PHASEB_COMMIT": git(self.repo, "rev-parse", "HEAD"),
         }
 
+    script = QUEUE  # round 1's; a test of another round sets GENERAL and says `--round N`
+
     def run(self, *args: str, **env: str) -> subprocess.CompletedProcess:
-        return queue(*args, env={**self.env, **env}, cwd=self.repo)
+        return queue(*args, env={**self.env, **env}, cwd=self.repo, script=self.script)
 
     def popen(self, *args: str, **env: str) -> subprocess.Popen:
         return subprocess.Popen(
-            ["bash", str(QUEUE), *args],
+            ["bash", str(self.script), *args],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -558,5 +595,285 @@ def test_all_four_lanes_started_at_once_never_overlap_on_a_config(harness: Harne
     assert all(p.returncode == 0 for p in procs), outs
     iv = harness.intervals()
     assert len(iv) == 13 + 10  # every run of the four lanes ran, once
+    assert_no_overlap(iv)
+    assert "REFUSED" not in "".join(outs)
+
+
+# --- round 1 is reproduced exactly: the dry runs of the queue before it took a round ------------
+
+GOLDEN_RUNS = {
+    "all": ([], {}),
+    "lane1": (["--lane", "1"], {}),
+    "lane2": (["--lane", "2"], {}),
+    "lane3": (["--lane", "3"], {}),
+    "laneval": (["--lane", "val"], {}),
+    "skip1": ([], {"PHASEB_SKIP": "qwen36,nanbeige,inkling"}),
+    "skip2": ([], {"PHASEB_SKIP": "qwen4,nanbeige,inkling"}),
+    "nobielik": ([], {"PHASEB_TRANSFERS_BIELIK": "0"}),
+    "commit": ([], {"PHASEB_COMMIT": "abc123"}),
+    "misc": ([], {"PHASEB_SERVER_TREE": "1111", "PHASEB_SKIP": "agy-gemini-low"}),
+}
+
+
+@pytest.mark.parametrize("name", GOLDEN_RUNS)
+@pytest.mark.parametrize("via", ["round 1's script", "the general script at round 1"])
+def test_round_1_prints_the_dry_runs_it_printed_before_the_queue_took_a_round(
+    name: str, via: str
+) -> None:
+    """The golden files are the dry runs of `phaseb_round1_queue.sh` at the commit before the
+    plan files (design/23, "Round 1"), byte for byte: the lanes, the run ids, the commands, the
+    trial counts and hours, the locks."""
+    args, env = GOLDEN_RUNS[name]
+    if via == "round 1's script":
+        out = queue("--dry-run", *args, env=env)
+    else:
+        out = queue("--round", "1", "--dry-run", *args, env=env, script=GENERAL)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout == (GOLDEN / f"{name}.txt").read_text()
+    assert "onedata_mcp/ tree" not in out.stdout  # round 1's plan names its tree
+
+
+def test_the_round_is_the_option_then_the_environment_then_1() -> None:
+    def first_line(*args: str, **env: str) -> str:
+        out = queue(*args, "--dry-run", env=env, script=GENERAL)
+        assert out.returncode == 0, out.stderr
+        return out.stdout.splitlines()[0]
+
+    assert first_line().startswith("# phase B, round 1:")
+    assert first_line(PHASEB_ROUND="2").startswith("# phase B, round 2:")
+    assert first_line("--round", "2").startswith("# phase B, round 2:")
+    assert first_line("--round", "1", PHASEB_ROUND="2").startswith("# phase B, round 1:")
+    assert first_line("--round", "02").startswith("# phase B, round 2:")
+    # round 1's own script is round 1 whatever the environment says
+    shim = queue("--dry-run", env={"PHASEB_ROUND": "2"}).stdout
+    assert shim.startswith("# phase B, round 1:")
+
+
+@pytest.mark.parametrize(
+    "args", [["--round", "x"], ["--round", "-1"], ["--round"], ["--round", ""]]
+)
+def test_a_round_that_is_no_number_is_refused(args: list[str]) -> None:
+    assert queue(*args, "--dry-run", script=GENERAL).returncode == 2
+
+
+def test_a_round_with_no_plan_is_refused_and_the_rounds_with_one_are_named() -> None:
+    for n in ("0", "9"):
+        out = queue("--round", n, "--dry-run", script=GENERAL)
+        assert out.returncode == 2 and f"no plan for round {n}" in out.stderr
+        assert "rounds with a plan: 1, 2" in out.stderr
+    assert queue("--round", "9", env={"PHASEB_ROUND": "1"}, script=GENERAL).returncode == 2
+
+
+def test_a_lane_a_round_does_not_have_is_refused_naming_its_lanes() -> None:
+    out = queue("--round", "2", "--lane", "4", "--dry-run", script=GENERAL)
+    assert out.returncode == 2 and "--lane must be 1, 2, 3 or val" in out.stderr
+    assert queue("--round", "2", "--lane", "val", "--dry-run", script=GENERAL).returncode == 0
+
+
+# --- round 2: PPAM's 18 for the configs served after 21 December, and the targeted runs ----------
+
+ROUND2_PPAM = {
+    "1": ["gemma", "glm", "deepseek", "deepseek41", "bielik"],
+    "2": ["haiku-low", "sonnet-low", "sonnet-default", "agy-gemini-low"],
+    "3": ["qwen4", "nanbeige", "inkling", "granite", "ministral"],
+}
+SMOKE_2 = "CD,CDn,CDo,CDp,LCo,LCp"
+
+
+def test_round_2_lists_the_ppam_runs_of_every_config_served_after_21_december() -> None:
+    lanes = dry_round(2)
+    assert list(lanes) == ["1", "2", "3", "val"]
+    assert [lanes[k]["stage"] for k in lanes] == [1, 1, 1, 2]
+    for lane, configs in ROUND2_PPAM.items():
+        runs = lanes[lane]["runs"]
+        assert [r["rid"] for r in runs] == [f"ppam-b2-{c}" for c in configs]
+        assert [r["configs"] for r in runs] == [[c] for c in configs]
+        for r in runs:  # PPAM's 18 scenarios at K=8: 144 trials
+            assert r["args"]["K2VAL_SCENARIOS"] == "PPAM" and r["args"]["K2VAL_K"] == "8"
+            assert r["trials"] == 144
+    everything = {c for configs in ROUND2_PPAM.values() for c in configs}
+    assert len(everything) == 14 and not {"qwen36", "qwencoder"} & everything
+    assert not any("qwen36" in r["rid"] for lane in lanes.values() for r in lane["runs"])
+
+
+def test_round_2s_targeted_runs_are_the_smoke_run_and_batch_6s_are_pending() -> None:
+    out = queue("--round", "2", "--dry-run", script=GENERAL).stdout
+    val = parse(out)["val"]["runs"]
+    assert [r["rid"] for r in val] == ["b2-smoke-1"]
+    smoke = val[0]
+    assert smoke["configs"] == ["haiku-low", "nanbeige", "inkling", "bielik"]
+    assert smoke["args"]["K2VAL_SCENARIOS"] == SMOKE_2 and smoke["args"]["K2VAL_K"] == "3"
+    assert smoke["trials"] == 6 * 4 * 3
+    # every PPAM scenario of the two smoke runs is in the configs' own ppam-b2 runs, at K=8
+    assert not [s for s in smoke["args"]["K2VAL_SCENARIOS"].split(",") if s.startswith("PP-")]
+    # batch 6's runs are a marked placeholder: listed as pending in the dry run, no run in the queue
+    pending = [x for x in out.splitlines() if x.startswith("# PENDING")]
+    assert (
+        len(pending) == 1 and "batch 6's targeted runs" in pending[0] and "design/26" in pending[0]
+    )
+    assert "# PENDING" not in queue("--dry-run", script=QUEUE).stdout  # round 1 has none
+    only_val = queue("--round", "2", "--dry-run", "--lane", "val", script=GENERAL).stdout
+    assert (
+        "# PENDING" in only_val
+        and "# PENDING"
+        not in queue("--round", "2", "--dry-run", "--lane", "1", script=GENERAL).stdout
+    )
+
+
+def test_round_2_trial_counts_and_durations_per_lane_and_per_config() -> None:
+    lanes = dry_round(2)
+    assert {k: v["trials"] for k, v in lanes.items()} == {"1": 720, "2": 576, "3": 720, "val": 72}
+    assert {k: v["hours"] for k, v in lanes.items()} == {"1": 8.9, "2": 6.4, "3": 10.1, "val": 0.3}
+    for lane in lanes.values():  # the lane's hours are its runs' (to a tenth)
+        assert lane["hours"] == pytest.approx(sum(r["hours"] for r in lane["runs"]), abs=0.5)
+    per_config: dict[str, int] = defaultdict(int)
+    for lane in lanes.values():
+        for run in lane["runs"]:
+            for c in run["configs"]:
+                per_config[c] += run["trials"] // len(run["configs"])
+    assert dict(per_config) == {
+        "gemma": 144, "glm": 144, "deepseek": 144, "deepseek41": 144, "bielik": 144 + 18,
+        "haiku-low": 144 + 18, "sonnet-low": 144, "sonnet-default": 144, "agy-gemini-low": 144,
+        "qwen4": 144, "nanbeige": 144 + 18, "inkling": 144 + 18, "granite": 144, "ministral": 144,
+    }  # fmt: skip
+    assert sum(per_config.values()) == 720 + 576 + 720 + 72
+
+
+def test_round_2_has_no_two_runs_of_a_config_that_can_overlap() -> None:
+    lanes = dry_round(2)
+    assert_listing_cannot_overlap(lanes)
+    # the targeted run reaches into all three PPAM lanes' configs: it is the later stage
+    smoke = lanes["val"]["runs"][0]
+    owners = {
+        name
+        for name, lane in lanes.items()
+        if name != "val" and any(set(r["configs"]) & set(smoke["configs"]) for r in lane["runs"])
+    }
+    assert owners == {"1", "2", "3"} and lanes["val"]["stage"] > max(
+        lanes[n]["stage"] for n in owners
+    )
+
+
+def test_round_2_names_no_tree_yet_and_says_so_in_the_dry_run() -> None:
+    out = queue("--round", "2", "--dry-run", script=GENERAL).stdout
+    assert "# onedata_mcp/ tree: <unset: the plan names none yet" in out
+    named = queue(
+        "--round", "2", "--dry-run", env={"PHASEB_SERVER_TREE": "ab" * 20}, script=GENERAL
+    )
+    assert "onedata_mcp/ tree" not in named.stdout
+
+
+def test_round_2_skips_what_is_not_served_and_ignores_round_1s_toggle() -> None:
+    lanes = dry_round(2, PHASEB_SKIP="granite,ministral,nanbeige,inkling")
+    assert [r["rid"] for r in lanes["3"]["runs"]] == ["ppam-b2-qwen4"]
+    assert lanes["val"]["runs"][0]["configs"] == ["haiku-low", "bielik"]  # the run id stays
+    assert lanes["val"]["runs"][0]["rid"] == "b2-smoke-1"
+    assert dry_round(2, PHASEB_TRANSFERS_BIELIK="0") == dry_round(2)
+
+
+def test_the_trailer_names_the_lanes_started_together_and_by_hand() -> None:
+    for n in (1, 2):
+        out = queue("--round", str(n), "--dry-run", script=GENERAL).stdout.splitlines()[-1]
+        assert out == (
+            "# with no --lane a real start runs lanes 1 and 2 together; "
+            "lane 3 and lane val are started by hand"
+        )
+
+
+def test_the_default_python_reads_the_plan_too() -> None:
+    """With no PHASEB_PYTHON the script takes `python3` from PATH (3.11+ for `tomllib`)."""
+    py = shutil.which("python3", path="/usr/bin:/bin")
+    if py is None or subprocess.run([py, "-c", "import tomllib"], capture_output=True).returncode:
+        pytest.skip("no python3 with tomllib on /usr/bin:/bin")
+    env = {"PATH": "/usr/bin:/bin", "VALFED_HOME": "/v"}
+    out = subprocess.run(
+        ["bash", str(GENERAL), "--round", "2", "--dry-run"],
+        capture_output=True, text=True, env=env, cwd=REPO, check=False,
+    )  # fmt: skip
+    assert out.returncode == 0 and "lane val (stage 2)" in out.stdout
+    missing = queue("--dry-run", env={"PHASEB_PYTHON": "no-such-python"}, script=GENERAL)
+    assert missing.returncode == 2 and "set PHASEB_PYTHON" in missing.stderr
+
+
+# --- round 2, real runs with the stub make ------------------------------------------------------
+
+
+@pytest.fixture
+def harness2(harness: Harness) -> Harness:
+    harness.script = GENERAL
+    return harness
+
+
+def test_round_2_runs_a_lane_in_order_and_pins_its_own_commit(harness2: Harness) -> None:
+    out = harness2.run("--round", "2", "--lane", "3")
+    assert out.returncode == 0, out.stderr
+    calls = harness2.calls()
+    assert [c[2] for c in calls] == [f"ppam-b2-{c}" for c in ROUND2_PPAM["3"]]
+    queue_dir = harness2.root / "ppam-queue"
+    pin = (queue_dir / "phaseb-round-2.commit").read_text().strip()
+    assert (
+        pin == harness2.env["PHASEB_COMMIT"] and not (queue_dir / "phaseb-round-1.commit").exists()
+    )
+    assert "round 2 is pinned to" in out.stdout and "RECORD MISMATCH" not in out.stdout
+    assert all(f"K2VAL_HARNESS_BASE={pin}" in c for c in calls)
+    for c in calls:  # this checkout's own code, whatever the environment held
+        assert "K2VAL_SERVER_CHECKOUT=" in c and not [
+            a for a in c if re.match(r"K2VAL_SERVER_\w+=\S", a)
+        ]
+    # each round's pin is its own: round 1 then starts from the same commit with its own file
+    assert harness2.run("--round", "1", "--lane", "3").returncode == 0
+    assert (queue_dir / "phaseb-round-1.commit").read_text().strip() == pin
+
+
+def test_round_2_is_refused_while_its_plan_names_no_tree(harness2: Harness) -> None:
+    out = harness2.run("--round", "2", "--lane", "3", PHASEB_SERVER_TREE="")
+    assert out.stdout.count("REFUSED") == 5, out.stdout
+    assert "round 2's plan names no onedata_mcp/ tree yet" in out.stdout
+    assert harness2.calls() == []
+    assert not (harness2.root / "ppam-queue" / "phaseb-round-2.commit").exists()
+    # the same start with the tree named goes (PHASEB_SERVER_TREE, or the plan once it has one)
+    assert harness2.run("--round", "2", "--lane", "3").stdout.count("REFUSED") == 0
+
+
+def test_a_start_at_round_2_checks_its_own_trees_server(harness2: Harness) -> None:
+    out = harness2.run("--round", "2", "--lane", "3", PHASEB_SERVER_TREE="1" * 40)
+    assert out.stdout.count("REFUSED, onedata_mcp/ is tree") == 5 and harness2.calls() == []
+
+
+def test_round_2_lists_its_pending_runs_when_a_lane_starts(harness2: Harness) -> None:
+    out = harness2.run("--round", "2", "--lane", "val")
+    assert "lane val: PENDING, not in the queue: batch 6's targeted runs" in out.stdout
+    assert [c[2] for c in harness2.calls()] == ["b2-smoke-1"]
+    (call,) = harness2.calls()
+    assert "K2VAL_MODELS=haiku-low,nanbeige,inkling,bielik" in call
+    assert f"K2VAL_SCENARIOS={SMOKE_2}" in call and "K2VAL_K=3" in call
+
+
+def test_the_rounds_take_turns_on_a_config_they_share(harness2: Harness) -> None:
+    """The locks are one directory for every round: a round-1 run and a round-2 run of qwen4,
+    started together, run one after the other (a config's space is shared by all its runs)."""
+    only_qwen4 = "nanbeige,inkling,granite,ministral"
+    one = harness2.popen("--round", "1", "--lane", "3", STUB_SLEEP="0.6", PHASEB_SKIP=only_qwen4)
+    time.sleep(0.3)
+    two = harness2.popen("--round", "2", "--lane", "3", STUB_SLEEP="0.6", PHASEB_SKIP=only_qwen4)
+    out_two = two.communicate(timeout=60)[0]
+    one.communicate(timeout=60)
+    assert "ppam-b2-qwen4: waiting, another run holds qwen4" in out_two
+    iv = harness2.intervals()
+    assert set(iv) == {"ppam-b1-qwen4", "ppam-b2-qwen4"}
+    assert iv["ppam-b2-qwen4"][1] >= iv["ppam-b1-qwen4"][2]  # after it, never during it
+    assert_no_overlap(iv)
+
+
+def test_all_of_round_2s_lanes_started_at_once_never_overlap_on_a_config(harness2: Harness) -> None:
+    procs = [
+        harness2.popen("--round", "2"),  # lanes 1 and 2
+        harness2.popen("--round", "2", "--lane", "3"),
+        harness2.popen("--round", "2", "--lane", "val"),
+    ]
+    outs = [p.communicate(timeout=240)[0] for p in procs]
+    assert all(p.returncode == 0 for p in procs), outs
+    iv = harness2.intervals()
+    assert len(iv) == 14 + 1  # every run of the four lanes ran, once
     assert_no_overlap(iv)
     assert "REFUSED" not in "".join(outs)

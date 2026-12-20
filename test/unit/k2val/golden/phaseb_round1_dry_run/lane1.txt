@@ -1,0 +1,15 @@
+# phase B, round 1: the improved server is this checkout's own onedata_mcp/, in process (no server checkout)
+# PHASEB_COMMIT=<unset: a real run refuses>
+# lane 1 (stage 1): LLM Lab, qwen36 first (LLM Lab retires it on 2026-12-21): 6 runs, 864 trials, about 10.5 h
+# run ppam-b1-qwen36: 144 trials, about 1.5 h; locks: qwen36 run-ppam-b1-qwen36
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=qwen36 K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-qwen36 K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run ppam-b1-gemma: 144 trials, about 1.4 h; locks: gemma run-ppam-b1-gemma
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=gemma K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-gemma K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run ppam-b1-glm: 144 trials, about 1.6 h; locks: glm run-ppam-b1-glm
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=glm K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-glm K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run ppam-b1-deepseek: 144 trials, about 1.6 h; locks: deepseek run-ppam-b1-deepseek
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=deepseek K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-deepseek K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run ppam-b1-deepseek41: 144 trials, about 1.6 h; locks: deepseek41 run-ppam-b1-deepseek41
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=deepseek41 K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-deepseek41 K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run ppam-b1-bielik: 144 trials, about 2.9 h; locks: bielik run-ppam-b1-bielik
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=bielik K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-bielik K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
