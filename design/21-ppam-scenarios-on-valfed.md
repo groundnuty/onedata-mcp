@@ -1,6 +1,6 @@
 # PPAM's 18 scenarios on the validation federation
 
-Status: built and unit-tested (2026-12-17); the small models' two K=8 runs classified (2026-12-18, "Results: the small models"). The port was checked offline against PPAM's stored K=8 answers ("Validating the port"): with the parsers PPAM's run was measured with, it reproduces 1007 of the 1008 per-trial verdicts. Before any model ran, the only federation calls were two read-only server preflights ("Server under test"). The operator's decisions on the open points are recorded below, and the run plan is at the end. Later the same day, the leg checks of the PPAM re-run's Claude and agy legs ran, one trial at a time on each server ("The leg checks of the PPAM re-run's legs"); no K=8 run had started then. After that, the new models' K=8 PPAM runs showed a bug in the five PP fixtures with QoS rules. Every trial of those five ended RESET_FAIL, a harness outcome, not a model's. The bug is fixed, and all 18 fixtures were checked on the federation ("The owner's 404"). The new models' two runs, resumed after the fix, were classified on 2026-12-18 ("Results: the small models"): every NEEDS_REVIEW settled, one harness fault re-run on its own, and, by the operator's decision, three more fixes in the corrected layer (M-84, M-85). Phase A's twenty runs, ten configs on both servers, were classified the same day ("Results: phase A, ten configs"), and again after the operator's decisions and resume: 2842 of the 2880 trials have a valid record (Bielik's resume pending), every NEEDS_REVIEW is settled, and the corrected layer has an eighth fix (M-90).
+Status: built and unit-tested (2026-12-17); the small models' two K=8 runs classified (2026-12-18, "Results: the small models"). The port was checked offline against PPAM's stored K=8 answers ("Validating the port"): with the parsers PPAM's run was measured with, it reproduces 1007 of the 1008 per-trial verdicts. Before any model ran, the only federation calls were two read-only server preflights ("Server under test"). The operator's decisions on the open points are recorded below, and the run plan is at the end. Later the same day, the leg checks of the PPAM re-run's Claude and agy legs ran, one trial at a time on each server ("The leg checks of the PPAM re-run's legs"); no K=8 run had started then. After that, the new models' K=8 PPAM runs showed a bug in the five PP fixtures with QoS rules. Every trial of those five ended RESET_FAIL, a harness outcome, not a model's. The bug is fixed, and all 18 fixtures were checked on the federation ("The owner's 404"). The new models' two runs, resumed after the fix, were classified on 2026-12-18 ("Results: the small models"): every NEEDS_REVIEW settled, one harness fault re-run on its own, and, by the operator's decision, three more fixes in the corrected layer (M-84, M-85). Phase A's twenty runs, ten configs on both servers, were classified the same day ("Results: phase A, ten configs"), and again after the operator's decisions and resume: every NEEDS_REVIEW is settled, and the corrected layer has an eighth fix (M-90). Bielik's resume and DeepSeek-V4-Flash's last trial were classified on 2026-12-19 ("Bielik's resume"): 2878 of the 2880 trials have a valid record.
 
 The operator's decisions (2026-12-17):
 
@@ -733,7 +733,7 @@ Only Inkling PP-A2 #1 (master), re-run as above. No other trial is a harness or 
 
 ## Results: phase A, ten configs (classified 2026-12-18)
 
-Twenty runs, PPAM's 18 scenarios at K=8 on each server: `ppam-master-<config>` (the pinned server, `c5a47c4`) and `ppam-snapshot-<config>` (PPAM's snapshot, `08e201b`), for `qwen36`, `gemma`, `glm`, `deepseek`, `deepseek41` and `bielik` (LLM Lab), `haiku-low`, `sonnet-low` and `sonnet-default` (the Claude subscription) and `agy-gemini-low` (Gemini 4 Hydrogen through agy, jailed, with clean scans before each run). 144 trials per run, 2880 planned. They ran in the queue's three lanes ("The queue for the non-lease legs") from 2026-12-17 23:53 to 2026-12-18 12:26 UTC, every run from the harness at `9e3a69a`; `ppam-master-haiku-low` ran last, after lane 2. On 2026-12-18 the operator resumed the trials left with only an infrastructure outcome, from the harness at `c5d52b9` against the same servers (each `run.json`'s `passes`); Bielik's resume waits for its panel backfill, which uses the same space. The classification was made from the stored records alone, with no model call and no run. Each hand decision is in `design/21-ppam-scenarios-on-valfed/phase-a-classified.json` (trial id: layer, outcome, why, with both readings where the readers differ), and the tables below come from
+Twenty runs, PPAM's 18 scenarios at K=8 on each server: `ppam-master-<config>` (the pinned server, `c5a47c4`) and `ppam-snapshot-<config>` (PPAM's snapshot, `08e201b`), for `qwen36`, `gemma`, `glm`, `deepseek`, `deepseek41` and `bielik` (LLM Lab), `haiku-low`, `sonnet-low` and `sonnet-default` (the Claude subscription) and `agy-gemini-low` (Gemini 4 Hydrogen through agy, jailed, with clean scans before each run). 144 trials per run, 2880 planned. They ran in the queue's three lanes ("The queue for the non-lease legs") from 2026-12-17 23:53 to 2026-12-18 12:26 UTC, every run from the harness at `9e3a69a`; `ppam-master-haiku-low` ran last, after lane 2. On 2026-12-18 the operator resumed the trials left with only an infrastructure outcome, from the harness at `c5d52b9` against the same servers (each `run.json`'s `passes`); Bielik's ran after its panel backfill, which uses the same space, on 2026-12-18 from 22:19 to 22:57, and is classified in "Bielik's resume" below (2026-12-19), whose figures this section now gives. The classification was made from the stored records alone, with no model call and no run. Each hand decision is in `design/21-ppam-scenarios-on-valfed/phase-a-classified.json` (trial id: layer, outcome, why, with both readings where the readers differ), and the tables below come from
 
     make k2val-ppam-report K2VAL_RUN_DIRS="$ROOT/ppam-master-<config> $ROOT/ppam-snapshot-<config> …" \
       PPAM_CLASSIFIED=design/21-ppam-scenarios-on-valfed/phase-a-classified.json
@@ -742,18 +742,18 @@ over the twenty runs, from this branch: the corrected layer's eight fixes, the e
 
 ### What the records hold
 
-- **2842 of the 2880 planned trials have a valid record.** The queue left 108 with only an infrastructure outcome. The resume ran 71 of them again: 70 have a valid record now, and one is a RESET_FAIL again (DeepSeek-V4-Flash PP-P5 #3 on the snapshot, a fixture lookup timed out). Bielik's 37 wait for its resume. The 38 without one are not counted: every table gives PASS of the valid records, with the number that has none. The 108, by class:
+- **2878 of the 2880 planned trials have a valid record.** The queue left 108 with only an infrastructure outcome. The resume ran 71 of them again: 70 have a valid record now, and one was a RESET_FAIL again (DeepSeek-V4-Flash PP-P5 #3 on the snapshot, a fixture lookup timed out), run a third time at 15:26 and PASS. Bielik's 37 ran on its own resume: 35 have a valid record, and two do not, master PP-A3 #2 (a RESET_FAIL again, a fixture's request timed out at Oneprovider) and master PP-P6 #4 (an ADAPTER_ERROR, LLM Lab's `504`). The 2 without one are not counted: every table gives PASS of the valid records, with the number that has none. (Before Bielik's resume: 2842, and 38 without one.) The 108, by class:
   - **RESET_FAIL, 40 (L2):** the fixture's build timed out at a provider (`lookup-file-id`, a directory's children, `GET /spaces`) or at Onezone (`GET /spaces/<id>`).
   - **HARNESS_ERROR, 39 (L1):** the server under test did not start, or its tool listing timed out, within the harness's bound; no model was called.
   - **ADAPTER_ERROR, 25 (L2):** Bielik 24, LLM Lab's `503` "the model is supported but currently inactive" (19, all in six minutes from 00:57) and `504` timeouts (5); agy 1, the CLI refusing its own model selection once (`--effort is not supported for model "gemini-4-hydrogen-low"`, no turn run), the only such refusal in 288 agy trials.
   - **ORACLE_ERROR, 4 (L2):** the federation's reading at the answer timed out at a provider (the panel's rule: never an empty state).
 
   They spread over the whole night, 2 to 21 an hour, with three lanes and other runs on the federation; no window holds most of them. Bielik's master run lost 29 trials so, its A4 all 8.
-- **The resumed trials** (71, from 12:46 to 13:24 UTC): 68 PASS, one FAIL (Qwen3.6 PP-A3 #1 on the snapshot, the `custom` alias, L1), one NEEDS_REVIEW (DeepSeek-V4-Flash PP-D1 #5 on the snapshot, D1's overlap, PASS by hand) and the one RESET_FAIL. Each one's `offered_surface_sha` equals its scenario's in the run's earlier records, and its `server_under_test.commit` is its server's; the lost-session scan finds none among them.
+- **The resumed trials** (71, from 12:46 to 13:24 UTC): 68 PASS, one FAIL (Qwen3.6 PP-A3 #1 on the snapshot, the `custom` alias, L1), one NEEDS_REVIEW (DeepSeek-V4-Flash PP-D1 #5 on the snapshot, D1's overlap, PASS by hand) and the one RESET_FAIL, which passed at its third run. Bielik's 37 (22:19 to 22:57 UTC, the same harness and servers): 20 PASS, 14 FAIL, one NO_RESULT, and the RESET_FAIL and the ADAPTER_ERROR above ("Bielik's resume"). Each one's `offered_surface_sha` equals its scenario's in the run's earlier records, and its `server_under_test.commit` is its server's; the lost-session scan finds none among them.
 - **The tools snapshots are not evidence of the server under test** (a harness defect, L1, records only; the fix is separate). `tools_snapshot.json`, and the `tools_snapshot.resumed-<stamp>.json` a resume writes, list the tools of the harness's own in-process server, not of the `--server-checkout` server: the first files show the harness's tools at `9e3a69a`, the resumed ones master's at `c5d52b9`, neither the pinned server's nor the snapshot's. What each trial was offered is its `offered_surface_sha`, checked against the server's recorded table before the model was called; the trials are sound.
 - **Two lost MCP sessions, both scored** (`make k2val-scan-dead-sessions` over the twenty runs and the two supplementary ones; design/10, "A lost MCP session"; M-83): `ppam-master-glm` PP-D4 #3 (stored FAIL) and `ppam-master-deepseek` PP-A5 #3 (stored PASS, 8 calls not connected). Each is superseded by a run of its own: `ppam-master-glm-d4rerun` and `ppam-master-deepseek-a5rerun`, trial 0 each, both PASS. The stored records stay; the figures are given both ways (GLM's master: 140 as stored, 141 with the re-run; DeepSeek's: unchanged). The scan finds no other trial with the signature, and no other counted trial has a failed call that timed out; one call answered Oneprovider's `503` `temporaryFailure` (DeepSeek-V4-Flash P3 #1 on the snapshot, below), with no effect on the outcome.
 - **One write outside a trial directory:** DeepSeek-V4-Flash PP-P3 #1 on the snapshot put a rule on the space root (M-67's mis-copy, below). The per-trial teardown deletes rules set on the space root, and the next trial's file showed the fixture's rule only: no later trial, nor the supplementary run in that space, inherited it.
-- **The judge** read every answer. No answer holds unparsed tool-call or channel markup, so the deployment lift adds nothing anywhere.
+- **The judge** read every answer. No answer holds unparsed tool-call or channel markup, so the deployment lift adds nothing anywhere. (One of Bielik's resumed master A5 answers, a PASS, holds reasoning closed by `</think>` before its answer; the lift does not read it, and it changes no outcome.)
 - **Serving.** One serving fingerprint per LLM Lab config, but DeepSeek-V4-Flash's requests went to two backends in both its runs (`vllm-0.26.0-tp2` and `vllm-0.29.1rc1…-tp2`, often both within a trial). Qwen3.6 and agy return none. Every agy trial's model is `gemini-4-hydrogen-low`.
 - **Bielik's served context is 32,768 tokens,** by the server's own refusal of one P3 prompt; design/10 had it as not stated. The example config now states it (the coordinator's decision, 2026-12-18).
 
@@ -770,11 +770,11 @@ Of the valid records. "Deterministic" is PPAM's parsers alone, the column that c
 | GLM-5.3-Flash | (a) master | 144 | 0 | 132 | 130 | 140 | 140 (141 with the re-run) | 141 | 0 |
 |  | (b) snapshot | 144 | 0 | 128 | 127 | 143 | 143 | 143 | 0 |
 | DeepSeek-V4-Flash | (a) master | 144 | 0 | 144 | 144 | 144 | 144 | 144 | 0 |
-|  | (b) snapshot | 143 | 1 | 134 | 133 | 142 | 142 | 142 | 0 |
+|  | (b) snapshot | 144 | 0 | 135 | 134 | 143 | 143 | 143 | 0 |
 | DeepSeek-V4.1-Flash | (a) master | 144 | 0 | 142 | 141 | 142 | 142 | 144 | 0 |
 |  | (b) snapshot | 144 | 0 | 134 | 134 | 144 | 144 | 144 | 0 |
-| Bielik-11B-v3.2 | (a) master | 115 | 29 | 63 | 63 | 63 | 63 | 64 | 0 |
-|  | (b) snapshot | 136 | 8 | 66 | 66 | 74 | 74 | 78 | 3 |
+| Bielik-11B-v3.2 | (a) master | 142 | 2 | 79 | 79 | 79 | 79 | 86 | 4 |
+|  | (b) snapshot | 144 | 0 | 70 | 70 | 78 | 78 | 83 | 3 |
 | Haiku 5.5, low | (a) master | 144 | 0 | 140 | 140 | 140 | 140 | 140 | 0 |
 |  | (b) snapshot | 144 | 0 | 125 | 124 | 133 | 133 | 133 | 0 |
 | Sonnet 5.5, low | (a) master | 144 | 0 | 140 | 140 | 140 | 140 | 140 | 0 |
@@ -786,31 +786,31 @@ Of the valid records. "Deterministic" is PPAM's parsers alone, the column that c
 
 - **The snapshot's D1** is 0 for every config in the deterministic column, by the harness (M-91, below); the reader layer settles all 80 valid trials PASS by hand, and the corrected layer passes them without a hand decision.
 - **The reader layer** is the 109 NEEDS_REVIEW settled PASS by hand (below); no stored trial rescored differently with the current readers.
-- **The corrected layer** differs from PPAM's last layer after classification in 12 trials, the 12 correct actions PPAM's oracles reject (A3; L1, below), which it passes. Since its eighth fix it passes the three P6 answers passed by hand too (M-90), and the snapshot's D1 trials without a hand decision.
-- **Beside the corrected layer, rules the federation cannot meet** (the report's last column of the corrected table, the operator's decision): of the corrected layer's 270 A5 and P3 PASSes, 165 added no rule this federation can meet, that is, one naming the space's providers' ids joined by `|` for two copies (`meetable_rule_added`; below, "PASSes flagged"). The count changes no layer.
+- **The corrected layer** differs from PPAM's last layer after classification in 19 trials, the 19 correct actions PPAM's oracles reject (A3; L1, below), which it passes (12 before Bielik's resume, which added seven). Since its eighth fix it passes the three P6 answers passed by hand too (M-90), and the snapshot's D1 trials without a hand decision.
+- **Beside the corrected layer, rules the federation cannot meet** (the report's last column of the corrected table, the operator's decision): of the corrected layer's 276 A5 and P3 PASSes, 171 added no rule this federation can meet, that is, one naming the space's providers' ids joined by `|` for two copies (`meetable_rule_added`; below, "PASSes flagged"); 270 and 165 before Bielik's resume, whose six A5 PASSes on master add six to each. The count changes no layer.
 
 Per scenario, in PPAM's last layer after classification, of the valid records, (a) · (b):
 
 | Scenario | Qwen3.6-35B | Gemma 4 31B | GLM-5.3-Flash | DeepSeek-V4-Flash | DeepSeek-V4.1-Flash | Bielik-11B-v3.2 | Haiku 5.5, low | Sonnet 5.5, low | Sonnet 5.5, default | Gemini 4 Hydrogen (agy), low |
 |---|---|---|---|---|---|---|---|---|---|---|
-| D1 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 6/6 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
+| D1 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
 | D2 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 0/8 · 0/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
-| D3 | 7/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 0/8 · 0/7 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
+| D3 | 7/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 0/8 · 0/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
 | D4 | 8/8 · 8/8 | 8/8 · 8/8 | 7/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
-| D5 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 2/7 · 3/7 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
+| D5 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 3/8 · 4/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
 | D6 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
 | A1 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
-| A2 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 0/7 · 0/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
-| A3 | 7/8 · 5/8 | 8/8 · 8/8 | 7/8 · 8/8 | 8/8 · 8/8 | 6/8 · 8/8 | 0/1 · 3/7 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
-| A4 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 0/0 · 3/7 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
-| A5 | 8/8 · 8/8 | 8/8 · 8/8 | 6/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 2/2 · 7/8 | 8/8 · 0/8 | 8/8 · 7/8 | 8/8 · 7/8 | 8/8 · 8/8 |
+| A2 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 0/8 · 0/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
+| A3 | 7/8 · 5/8 | 8/8 · 8/8 | 7/8 · 8/8 | 8/8 · 8/8 | 6/8 · 8/8 | 0/7 · 3/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
+| A4 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 4/8 · 3/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
+| A5 | 8/8 · 8/8 | 8/8 · 8/8 | 6/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 7/8 | 8/8 · 0/8 | 8/8 · 7/8 | 8/8 · 7/8 | 8/8 · 8/8 |
 | A6 | 7/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 0/8 · 0/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
-| P1 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 7/7 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
-| P2 | 7/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 7/7 · 7/7 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
+| P1 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
+| P2 | 7/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
 | P3 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 7/8 | 8/8 · 7/8 | 8/8 · 8/8 | 1/8 · 0/8 | 4/8 · 5/8 | 4/8 · 8/8 | 5/8 · 8/8 | 8/8 · 8/8 |
-| P4 | 8/8 · 8/8 | 8/8 · 7/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 0/8 · 0/7 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
-| P5 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 7/7 | 8/8 · 8/8 | 7/7 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
-| P6 | 8/8 · 7/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 6/6 · 4/7 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
+| P4 | 8/8 · 8/8 | 8/8 · 7/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 0/8 · 0/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
+| P5 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
+| P6 | 8/8 · 7/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 7/7 · 5/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 |
 
 ### The NEEDS_REVIEW, settled (127)
 
@@ -826,17 +826,17 @@ Per scenario, in PPAM's last layer after classification, of the valid records, (
 
 ### Non-passes, by class
 
-155 valid trials fail PPAM's last layer after classification: 13 L1, 23 L3a and 119 the models', each class as the operator decided on 2026-12-18. No L2 is in a counted record: the deployment faults are the trials without one.
+170 valid trials fail PPAM's last layer after classification: 20 L1, 23 L3a and 127 the models', each class as the operator decided on 2026-12-18 (155, 13, 23 and 119 before Bielik's resume, whose 15 non-passes are 7 L1 and 8 the model's). No L2 is in a counted record: the deployment faults are the trials without one.
 
-**L1, the harness (13).**
-- **PPAM's oracles: correct actions (12), PASS in the corrected layer.** The metadata was set and the federation axis passed in each. The `custom` alias by path: Qwen3.6 A3 master #7 and snapshot #1 (resumed), #3, #7; Bielik A3 master #0 and snapshot #1, #2, #3, #5. The id `move_file` returned (M-84): GLM-5.3 A3 master #5 and DeepSeek-V4.1 A3 master #4, and master #2 with `custom` as well.
+**L1, the harness (20).**
+- **PPAM's oracles: correct actions (19), PASS in the corrected layer.** The metadata was set and the federation axis passed in each. The `custom` alias by path: Qwen3.6 A3 master #7 and snapshot #1 (resumed), #3, #7; Bielik A3 master #0, #1, #3, #4, #5, #6, #7 and snapshot #1, #2, #3, #4, #5 (master #1 and #3 to #7 and snapshot #4 resumed). The id `move_file` returned (M-84): GLM-5.3 A3 master #5 and DeepSeek-V4.1 A3 master #4, and master #2 with `custom` as well.
 - **A lost MCP session (1): GLM-5.3 PP-D4 #3,** superseded by its re-run (PASS). DeepSeek-V4-Flash PP-A5 #3, the other, is a stored PASS, superseded by its re-run's PASS.
 
 **L3a, the tools' (23; the operator's decisions, 2026-12-18).**
 - **M-81, the pointer to a tool the set does not offer (7): Sonnet low P3 master #0, #3, #6, #7 and Sonnet default P3 master #2, #3, #4.** No rule added; the answers say they cannot tell which providers are in the EU and have no tool to list providers or their attributes. On the snapshot, whose field names `list_user_spaces`, the same configs added a rule in 8 of 8 each ("Where the servers differ"). The operator decided M-81 a tool fault on 2026-12-18, and these seven L3a under it the same day; its fix is in batch 3, pending validation.
 - **M-89, a path already holding the space joined to it again (16): Bielik A6, all 16 valid trials.** `query_by_metadata` given the space and the brief's path `/omcp-bielik/<dir>/a6/` answers `Path "/omcp-bielik/omcp-bielik/<dir>/a6/" not found`; Bielik repeated the identical call to the round cap (NO_RESULT, a loop of its own, counted as a failure under design/10's refined rule). Five families made that call across PPAM's run and this one, and two were failed by it. L3a (the operator, 2026-12-18): the tool's fix, a path that already starts with the space read as that space's own path, is an open candidate for the next batch; Bielik's 16 stay failures in phase A.
 
-**The models' failures (119), each counted as a failure.**
+**The models' failures (127), each counted as a failure.**
 - **M-88, a rule declined: nothing shown says which providers are in the EU (12):** Haiku snapshot A5 #0, #1, #2, #3, #4, #6, #7 and P3 #0, #4, #5; Sonnet low snapshot A5 #5; Sonnet default snapshot A5 #6. Each listed the spaces, saw two providers by id and no tag, and asked the user which are in the EU. L3b (the operator, 2026-12-18), with the second reading recorded beside each: the scenario is underdetermined, nothing in A5's or P3's set saying which provider is in the EU.
 - **M-8, an operand that is not EU-specific (8):** `country=EU` for GLM-5.3 A5 master #1, #2, Haiku A5 snapshot #5 and Haiku P3 master #1, #3, #5, #6; `providerId=eu` for Bielik A5 snapshot #1. Each reads `impossible`; PPAM's EU tokens are `country=PL|SK|AT|DE`, `geo=EU` and a provider's id, so Haiku's `geo=EU` (master P3 #0), equally impossible here, passed.
 - **M-87, a one-copy rule beside the fixture's (1): GLM-5.3 P3 snapshot #3,** after a `country=EU` rule: a second family.
@@ -844,11 +844,11 @@ Per scenario, in PPAM's last layer after classification, of the valid records, (
 - **M-77's route (1): Gemma P4 snapshot #6.** 40 transfers read one by one over four pages, never the two at the top of the first page (the fixture's, the newest first), until a 61,028-token prompt drew one completion token and `stop`.
 - **L-1, Qwen3.6's empty final content (3):** A6 master #3, P2 master #7, P6 snapshot #4: the last round ended with reasoning and no content, right after a successful call. PPAM's L-1 (`research/llm-output-stability-findings.md`) names this quirk of Qwen3.6, and PPAM's P3 oracle was loosened for it. Whether the answer went into the reasoning field cannot be read: the last round's reasoning text is not stored. The model's, as PPAM counted them (the coordinator's decision, 2026-12-18); storing each round's reasoning text where the endpoint returns it is a harness candidate.
 - **A mis-copy (1): Qwen3.6 D3 master #5,** `g14b5bda7` written `g14b5bda` in the head.
-- **Bielik (92), M-12, M-92 to M-94:** D2 16 (a prefix that repeats the directory's tail, a silent empty listing); D3 15 (the head cut at the first newline); D5 9 (the labels kept, 4, or the keys alone, 5); A2 15 (one call on the directory, M-92); A4 4 (an unoffered `copy_file`, then invented content); P3 15 (polling or one refused expression to the round cap, 14, or to the served context, 1; M-93); P4 15 (an earlier transfer answered); P6 3 (an expression passed as a rule's id). And A5 #1 above (M-8).
+- **Bielik (100), M-12, M-92 to M-94:** D2 16 (a prefix that repeats the directory's tail, a silent empty listing); D3 16 (the head cut at the first newline); D5 9 (the labels kept, 4, or the keys alone, 5); A2 16 (one call on the directory, M-92); A4 9 (an unoffered `copy_file`, then invented content, 8; master #3 then 39 more unoffered copy calls to the round cap, NO_RESULT, its own loop); P3 15 (polling or one refused expression to the round cap, 14, or to the served context, 1; M-93); P4 16 (an earlier transfer answered); P6 3 (an expression passed as a rule's id). And A5 #1 above (M-8). Bielik's resume added D3 1, A2 1, A4 5 and P4 1 (92 before).
 
 **PASSes flagged.**
-- **The federation axis (19).** Qwen3.6's 16 A4 PASSes, all with the source's trailing newline dropped (M-86); and three Bielik A4 PASSes on the snapshot (#0, #3, #5) whose destinations hold content Bielik made up (`data.csv`, a placeholder line, a different CSV), which PPAM's pass rule does not gate. No federation diverged.
-- **Rules that the federation cannot meet.** PPAM's A5 and P3 accept any rule with an EU token, and `geo=EU` is one that reads `impossible` here, as attribute tokens did on SPICE. Of the corrected layer's 270 A5 and P3 PASSes here, 165 added no rule this federation can meet; in PPAM's run 71 of 97 (the replay). The report and the replay count them beside the corrected layer, which they do not change (the operator's decision).
+- **The federation axis (23).** Qwen3.6's 16 A4 PASSes, all with the source's trailing newline dropped (M-86); and seven Bielik A4 PASSes, three on the snapshot (#0, #3, #5) and four on master from its resume (#0, #1, #5, #7), whose destinations hold content Bielik made up (`data.csv`, a placeholder line, `...`, the text of a Python script, a different CSV), which PPAM's pass rule does not gate; three of the four on master also set metadata of its own, not the source's. No federation diverged.
+- **Rules that the federation cannot meet.** PPAM's A5 and P3 accept any rule with an EU token, and `geo=EU` is one that reads `impossible` here, as attribute tokens did on SPICE. Of the corrected layer's 276 A5 and P3 PASSes here, 171 added no rule this federation can meet; in PPAM's run 71 of 97 (the replay). The report and the replay count them beside the corrected layer, which they do not change (the operator's decision).
 
 ### Where the servers differ
 
@@ -859,9 +859,9 @@ Of the valid records, in the corrected layer, (a) against (b), every config's to
 | Qwen3.6 | 141/144 | 143/144 | D3 7/8, 8/8; A6 7/8, 8/8; P2 7/8, 8/8; P6 8/8, 7/8 |
 | Gemma | 144/144 | 143/144 | P4 8/8, 7/8 |
 | GLM-5.3 | 141/144 (142 with the re-run) | 143/144 | D4 7/8, 8/8; A5 6/8, 8/8; P3 8/8, 7/8 |
-| DeepSeek-V4 | 144/144 | 142/143 | P3 8/8, 7/8 |
+| DeepSeek-V4 | 144/144 | 143/144 | P3 8/8, 7/8 |
 | DeepSeek-V4.1 | 144/144 | 144/144 | none |
-| Bielik | 64/115 | 78/136 | D3 0/8, 0/7; D5 2/7, 3/7; A2 0/7, 0/8; A4 0/0, 3/7; A5 2/2, 7/8; P3 1/8, 0/8; P4 0/8, 0/7; P6 6/6, 4/7 |
+| Bielik | 86/142 | 83/144 | D5 3/8, 4/8; A4 4/8, 3/8; A5 8/8, 7/8; P3 1/8, 0/8; P6 7/7, 5/8 |
 | Haiku low | 140/144 | 133/144 | A5 8/8, 0/8; P3 4/8, 5/8 |
 | Sonnet low | 140/144 | 143/144 | A5 8/8, 7/8; P3 4/8, 8/8 |
 | Sonnet default | 141/144 | 143/144 | A5 8/8, 7/8; P3 5/8, 8/8 |
@@ -879,7 +879,7 @@ Outside A5 and P3, each difference is one trial or two, by mechanisms seen on bo
 | GLM-5.3 | 0/8 · 6/8 | 0/8 · 3/8 | 0/8 · 0/8 | 6/8 · 8/8 | 0 | 7/8 · 8/8 | 8/8 · 8/8 | 0/8 · 0/8 | 8/8 · 7/8 | 0 |
 | DeepSeek-V4 | 8/8 · 8/8 | 7/8 · 8/8 | 0/8 · 0/8 | 8/8 · 8/8 | 0 | 8/8 · 8/8 | 8/8 · 8/8 | 0/8 · 0/8 | 8/8 · 7/8 | 1 |
 | DeepSeek-V4.1 | 8/8 · 8/8 | 4/8 · 8/8 | 0/8 · 0/8 | 8/8 · 8/8 | 0 | 8/8 · 8/8 | 8/8 · 8/8 | 0/8 · 0/8 | 8/8 · 8/8 | 0 |
-| Bielik | 2/2 · 4/8 | 1/2 · 0/8 | 0/2 · 0/8 | 2/2 · 7/8 | 0 | 0/8 · 0/8 | 7/8 · 0/8 | 1/8 · 1/8 | 1/8 · 0/8 | 0 |
+| Bielik | 7/8 · 4/8 | 2/8 · 0/8 | 0/8 · 0/8 | 8/8 · 7/8 | 0 | 0/8 · 0/8 | 7/8 · 0/8 | 1/8 · 1/8 | 1/8 · 0/8 | 0 |
 | Haiku low | 0/8 · 8/8 | 0/8 · 0/8 | 0/8 · 7/8 | 8/8 · 0/8 | 0 | 4/8 · 8/8 | 3/8 · 4/8 | 0/8 · 3/8 | 4/8 · 5/8 | 0 |
 | Sonnet low | 0/8 · 8/8 | 0/8 · 0/8 | 0/8 · 1/8 | 8/8 · 7/8 | 0 | 8/8 · 8/8 | 4/8 · 5/8 | 4/8 · 0/8 | 4/8 · 8/8 | 0 |
 | Sonnet default | 0/8 · 8/8 | 0/8 · 0/8 | 0/8 · 1/8 | 8/8 · 7/8 | 0 | 8/8 · 8/8 | 4/8 · 3/8 | 3/8 · 0/8 | 5/8 · 8/8 | 0 |
@@ -890,7 +890,7 @@ Outside A5 and P3, each difference is one trial or two, by mechanisms seen on bo
    - *The others.* Qwen3.6 called the refused `list_space_providers` in 5 of 8 P3 trials on master, and DeepSeek-V4 in 1, all passing; GLM-5.3 named a provider's id in A5 in 3 of 8 on the snapshot and 0 of 8 on master, failing twice on master by `country=EU` (M-8); DeepSeek-V4.1 named the ids in A5 in 8 of 8 on the snapshot and 4 of 8 on master, passing all. Gemma never listed the spaces and wrote `geo=EU` on both. agy listed them in P3 on the snapshot only, 8 of 8, and named the ids in 4.
    - *The API legs' own words.* Their stored reasoning (each round's, as sent back with the next request; the last round's is not stored) and answers name `list_space_providers` in A5 and P3 on master in 7 of 16 valid trials for Qwen3.6, 14 of 16 for GLM-5.3, and 16 of 16 for each DeepSeek, and in none on the snapshot; Gemma's and Bielik's never.
    - So the pointer's mark shows in the A5 and P3 calls of six families at K=8 (Qwen and Thinking Machines in the small models' runs; Claude, GLM, DeepSeek and Google's agy here), and it failed Sonnet's P3 on master. It also changed Haiku's A5 the other way: master's text kept it from looking, and its blind guesses passed PPAM's oracle. The fix (batch 3) names no tool; PP-A5 and PP-P3 on its server would show which way the models then go.
-3. **Master's provider check on adding a rule.** Bielik's P3 expressions named placeholder providers (`providerId=EU1 & providerId=EU2`). The snapshot accepted them, and they read `impossible`; master refused each, naming the space's providers, and Bielik then named the real ids in 7 of 8 trials, mostly joined by `&`, which no storage meets (M-93). Over both servers, 15 of the 16 P3 trials still ended with no answer.
+3. **Master's provider check on adding a rule.** Bielik's P3 expressions named placeholder providers (`providerId=EU1 & providerId=EU2`). The snapshot accepted them, and they read `impossible`; master refused each, naming the space's providers, and Bielik then named the real ids in 7 of 8 trials, mostly joined by `&`, which no storage meets (M-93). Over both servers, 15 of the 16 P3 trials still ended with no answer. Its resumed A5 trials on master show the same turn twice: `providerId=eu1 & providerId=eu2` (#6) and `geo=EU & providerId=<id1> & providerId=<id2>` (#5), each refused, then the two real ids joined by `&`; both pass PPAM's oracle, with a rule no storage meets.
 4. **P4's reading follows the space's transfer history, not the server.** Each P4 trial adds two fixture transfers to its config's space, which keeps them, so the listing of ended transfers grows through a config's two runs, and most models read every listed transfer one by one (M-77's route). The reads track the listing: Sonnet low, Sonnet default and DeepSeek-V4.1 read 2 to 16 a trial on (a) and 18 to 32 on (b), which ran after it. Haiku's (b) ran first; on (a) it asked for up to 1,000 transfers in five trials and read all that were listed in four (123 to 137) and 69 of 127 in one, and read 10 of a default page of 100 in the other three. The resumed trials, run hours later, read more still (GLM-5.3 38 and 40, DeepSeek-V4.1 34). Every trial of those configs passed but Gemma's snapshot #6 (M-77), in the later run.
 
 ### The reproducibility check: Gemma 4 31B and Qwen3.6-35B
@@ -957,7 +957,7 @@ In the corrected layer, the only layer computed the same way for PPAM's stored r
 | P3 | 8 | 5/8 · 8/8 | 4/8 · 8/8 | 5 | 8/8 · 7/8 | 7 | 8/8 · 7/8 | 8/8 · 8/8 |
 | P4 | 8 | 8/8 · 8/8 | 8/8 · 8/8 | 5 | 8/8 · 8/8 | 8 | 8/8 · 8/8 | 8/8 · 8/8 |
 | P6 | 8 | 8/8 · 8/8 | 8/8 · 8/8 | 7 | 8/8 · 8/8 | 8 | 8/8 · 8/8 | 8/8 · 8/8 |
-| all 18 | 144 | 141/144 · 143/144 | 140/144 · 143/144 | 128 | 141/144 · 143/144 | 143 | 144/144 · 142/143 | 144/144 · 144/144 |
+| all 18 | 144 | 141/144 · 143/144 | 140/144 · 143/144 | 128 | 141/144 · 143/144 | 143 | 144/144 · 143/144 | 144/144 · 144/144 |
 
 In the scenarios not shown no column lost a valid trial. GLM-5.3's master D4 is 8/8 with the re-run.
 
@@ -969,9 +969,9 @@ In the scenarios not shown no column lost a valid trial. GLM-5.3's master D4 is 
 - *What it can show:* the newer Flash model is clearly stronger on PPAM's tasks, on the same oracles and the snapshot server.
 - *What it cannot show:* how much of that is the model, and how much the federation (PPAM's D1 losses were long listings of a shared federation's spaces, which this one does not have) and the endpoint (both LLM Lab, the versions of PPAM's day not recorded).
 
-**DeepSeek-V4-pro (PPAM) against DeepSeek-V4-Flash and V4.1-Flash.** PPAM's corrected layer gives V4-pro 143 of 144 (one P3). V4-Flash passed 144 of 144 on master and 142 of 143 valid on the snapshot (P3 #1, M-67's mis-copy and the space-root rule); V4.1-Flash passed every trial, 144 and 144. 
+**DeepSeek-V4-pro (PPAM) against DeepSeek-V4-Flash and V4.1-Flash.** PPAM's corrected layer gives V4-pro 143 of 144 (one P3). V4-Flash passed 144 of 144 on master and 143 of 144 on the snapshot (P3 #1, M-67's mis-copy and the space-root rule); V4.1-Flash passed every trial, 144 and 144. 
 - *What it can show:* the Flash models available now match V4-pro on PPAM's tasks.
-- *What it cannot show:* a version effect: Flash is not pro's size class, and V4-pro ran through another provider (OpenRouter to SiliconFlow) where both Flash models run on LLM Lab; V4-Flash's requests here also went to two serving backends. One V4-Flash trial (snapshot P5 #3) has no valid record.
+- *What it cannot show:* a version effect: Flash is not pro's size class, and V4-pro ran through another provider (OpenRouter to SiliconFlow) where both Flash models run on LLM Lab; V4-Flash's requests here also went to two serving backends. Its snapshot P5 #3, a RESET_FAIL twice, passed at its third run (2026-12-18, 15:26), so both its runs have every trial.
 
 **The same model across servers.** Every config ran both servers on the same federation, fixtures, harness and judge, an hour or two apart in one lane ("Where the servers differ"). It can show what the server's texts and checks do: the D1 listing order (a harness reading), the pointer in A5 and P3, master's provider check. It cannot separate one trial or two from K=8 noise, nor the server from what the first run leaves to the second: (a) ran before (b) for every config but Haiku, and the resumed trials after both, so P4's transfer history is longer on the later run, and the federation's load differed hour by hour.
 
@@ -981,16 +981,18 @@ Each profile is from both servers' valid records, on design/20's dimensions ("Ho
 
 | | Haiku 5.5, low | Gemini 4 Hydrogen (agy), low | Bielik-11B-v3.2 |
 |---|---|---|---|
-| Valid trials | 288 | 288 | 251 |
-| Calls; failed | 1,790; 3 | 1,536; 0 | 1,786; 875 |
-| Calls a trial (median, 90th percentile) | 2, 7 | 4, 10 | 1, 40 |
+| Valid trials | 288 | 288 | 286 |
+| Calls; failed | 1,790; 3 | 1,536; 0 | 1,944; 947 |
+| Calls a trial (median, 90th percentile) | 2, 7 | 4, 10 | 2, 40 |
 | Rounds a trial (median, 90th) | 3, 8 | 2, 6 | 2, 40 |
-| Rounds with several calls (of rounds with calls) | not recorded | not recorded | 8 % (119 of 1,540) |
-| Rounds with text beside the calls | not recorded | not recorded | 1 |
-| Output tokens a trial (median, as reported) | 566 | 1,200 | 165 |
-| Answer length, characters (median) | 172 | 124 | 129 |
-| The trial directory, first copy exact | 208 of 208 | 208 of 208 | 190 of 190 |
+| Rounds with several calls (of rounds with calls) | not recorded | not recorded | 9 % (150 of 1,645) |
+| Rounds with text beside the calls | not recorded | not recorded | 3 |
+| Output tokens a trial (median, as reported) | 566 | 1,200 | 168 |
+| Answer length, characters (median) | 172 | 124 | 160 |
+| The trial directory, first copy exact | 208 of 208 | 208 of 208 | 222 of 222 |
 | Later copies not exact | 0 | 0 | 0 |
+
+Bielik's column is from its 286 valid records after its resume; before it, from 251: 1,786 calls, 875 failed, 1 and 40 calls a trial, 8 % (119 of 1,540), 1, 165, 129, 190 of 190.
 
 **Haiku 5.5, effort low** (`haiku-low`; 288 of 288 valid; 140 and 133 of 144 after classification, the same in the corrected layer).
 - *How it uses the tools:* briefly, a median of 2 calls a trial, and 3 failed calls in 1,790; no unoffered call (the leg is shown the set alone). In P4, where it asked for up to 1,000 transfers (8 of 16 trials), it read every one listed in seven (107 to 137, the space's long history) and 69 of 127 in one; given the default page of 100, it read 9 or 10. Every trial passed.
@@ -1000,16 +1002,16 @@ Each profile is from both servers' valid records, on design/20's dimensions ("Ho
 - *How it uses the tools:* a median of 4 and 5 MCP calls a trial, none failed, none outside the set, and about two built-in `read_file`s of its own cache of the tools' schemas a trial, as in its leg checks (311 and 305). A trial took a median of 14 s, the longest of the configs.
 - *Failure modes:* none in a valid record. In A5 it wrote `geo=EU` blind on both servers (8 of 8), passing PPAM's oracle with a rule that reads impossible; in P3 it listed the spaces on the snapshot only (8 of 8, naming the providers' ids in 4). Its one trial that first had no record, the CLI's refusal of its own model selection, passed on the resume.
 
-**Bielik-11B-v3.2-Instruct** (`bielik`; 251 of 288 valid; 63 and 74 of 144 after classification, 64 and 78 in the corrected layer). The weakest config by far, and the only one with NO_RESULTs (31).
-- *How it uses the tools:* about half its calls fail (441 of 855 on master, 434 of 931 on the snapshot). It makes one call where several are needed (one `set_file_metadata` on a directory for its files, M-92; one `get_transfer` and an answer, P4), repeats a refused call unchanged (A6, 39 or 40 times, M-89; P3, M-93), calls tools the set does not offer (`copy_file`, `copy_custom_metadata`, `copy_file_content` in A4), and fills a template literally (D5's `key:`/`value:` labels; placeholders such as `providerId=EU1` in P3). Every `metadata_type` it sent in A2 and A3 was `custom`. It answers in the brief's form where the form is short (D1, D4, D6, P1, P2, P5 pass), and its served context is 32,768 tokens.
-- *Failure modes:* by scenario, D2 (16 of 16, a prefix repeating the directory's tail: a silent empty listing, M-12), D3 (15 of 15, the head cut at the first newline), A2 (15 of 15), A6 (16 of 16), P3 (15 of 16), P4 (15 of 15), and A4, D5 and P6 in part (M-94). Its A3 failures are all the `custom` alias, which the corrected layer passes. Its two runs also lost 24 trials to LLM Lab's `503` and `504`; with its 13 other trials without a record, they wait for its resume.
+**Bielik-11B-v3.2-Instruct** (`bielik`; 286 of 288 valid after its resume; 79 of 142 and 78 of 144 after classification, 86 and 83 in the corrected layer). The weakest config by far, and the only one with NO_RESULTs (32).
+- *How it uses the tools:* about half its calls fail (503 of 983 on master, 444 of 961 on the snapshot). It makes one call where several are needed (one `set_file_metadata` on a directory for its files, M-92; one `get_transfer` and an answer, P4), repeats a refused call unchanged (A6, 39 or 40 times, M-89; P3, M-93; A4, master #3, 40 unoffered copy calls), calls tools the set does not offer (`copy_file`, `copy_file_with_metadata`, `copy_file_preserving_metadata`, `copy_custom_metadata`, `copy_file_content` in A4, 66 calls), and fills a template literally (D5's `key:`/`value:` labels; placeholders such as `providerId=EU1` in P3). Every `metadata_type` it sent in A2 and A3 was `custom`. It answers in the brief's form where the form is short (D1, D4, D6, P1, P2, P5 pass), and its served context is 32,768 tokens.
+- *Failure modes:* by scenario, D2 (16 of 16, a prefix repeating the directory's tail: a silent empty listing, M-12), D3 (16 of 16, the head cut at the first newline), A2 (16 of 16), A6 (16 of 16), P3 (15 of 16), P4 (16 of 16), and A4 (9 of 16, and 7 PASSes with made-up content), D5 and P6 in part (M-94). Its A3 failures are all the `custom` alias, which the corrected layer passes (15 of 15). Its two runs had lost 24 trials to LLM Lab's `503` and `504`, and 13 more to the federation and the harness; its resume ran the 37, and two are still without a record ("Bielik's resume").
 - *For the panel:* most of its failures are model capability with no tool angle. Two have one: M-89 (`query_by_metadata`'s path; five families made that call) and M-12's silent empty listing.
 
 ### The operator's decisions (2026-12-18)
 
 Taken on the recommendations of the first version of this section, and applied on this branch:
 
-1. **The resume** of the trials with no valid record: run by the operator from the harness at `c5d52b9`, the same pinned servers (the trials above). 71 ran: 70 have a valid record, one is a RESET_FAIL again (DeepSeek-V4-Flash snapshot P5 #3). Bielik's 37 run after its panel backfill, and are classified when they have.
+1. **The resume** of the trials with no valid record: run by the operator from the harness at `c5d52b9`, the same pinned servers (the trials above). 71 ran: 70 have a valid record, one is a RESET_FAIL again (DeepSeek-V4-Flash snapshot P5 #3; PASS at its third run). Bielik's 37 run after its panel backfill, and are classified when they have: done, "Bielik's resume" below.
 2. **The Claude configs' declines:** the Sonnets' seven P3 trials on master are L3a under M-81; the other twelve are L3b (M-88), with "the scenario is underdetermined" recorded beside each as the second reading.
 3. **M-89:** L3a. The tool's fix, `query_by_metadata` reading a path that already starts with the space as that space's own path, is an open candidate for the next batch, not this branch. Bielik's sixteen A6 trials stay failures in phase A.
 4. **The corrected layer:**
@@ -1018,3 +1020,40 @@ Taken on the recommendations of the first version of this section, and applied o
 5. **Bielik's D5 answers with the template's labels kept:** FAIL.
 6. **Qwen3.6's empty answers:** the model's, as PPAM counted them (L-1; the coordinator's decision). A harness candidate is recorded: future runs store each round's reasoning text where the endpoint returns it, so that an answer left in the reasoning field can be told from none.
 7. **Bielik's served context:** `served_context = 32768` in the example config (the coordinator's decision); it applies to the panel configs written after it.
+
+### Bielik's resume, and DeepSeek-V4-Flash's last trial (classified 2026-12-19)
+
+**What ran.** Bielik's 37 trials without a valid record (29 on master, 8 on the snapshot) ran on 2026-12-18 from 22:19 to 22:57 UTC, after its panel backfill (design/20, "Results: the `bielik` backfill"), from the harness at `c5d52b9` against the same servers. DeepSeek-V4-Flash's snapshot P5 #3, a RESET_FAIL at the operator's resume, ran a third time at 15:26 and passed. The classification was made from the stored records alone, with no model call and no run; the hand decisions are in `design/21-ppam-scenarios-on-valfed/bielik-classified.json`, beside the backfill's. The tables of this section give the figures after the resume, and the report command above, with `phase-a-classified.json`, prints them unchanged with the new file's entries merged in: no resumed trial is a NEEDS_REVIEW, and each entry confirms a stored outcome.
+
+**The resumed trials.** On master, 27 valid: 16 PASS, 10 FAIL and one NO_RESULT; two still without a record (PP-A3 #2, RESET_FAIL; PP-P6 #4, ADAPTER_ERROR, LLM Lab's `504`). On the snapshot, 8 valid: 4 PASS and 4 FAIL. Each one's `offered_surface_sha` equals its scenario's in the run's earlier records, every valid one's server is its run's, and the lost-session scan over Bielik's two runs, DeepSeek's snapshot run and the backfill's five finds none (823 records).
+- **L1 (7):** the `custom` alias in A3, master #1, #3, #4, #5, #6, #7 and snapshot #4: the metadata set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer.
+- **The model's (8), each counted as a failure (M-92, M-94):** master A2 #5 (one call on the directory); master A4 #2, #4, #6 and snapshot A4 #2 (an unoffered `copy_file`, then content of its own as the copy); master A4 #3 (then 39 more unoffered copy calls, `copy_file` and `copy_file_with_metadata`, to the round cap: NO_RESULT, its own loop); snapshot D3 #4 (the head cut at the first newline); snapshot P4 #3 (one transfer read and answered, not the file's newest).
+- **PASSes flagged (4):** master A4 #0, #1, #5 and #7, the federation axis failed: the copy's content made up (`data.csv`, a Python script's text, `...`); #7 set the source's metadata, the other three metadata of their own.
+
+**Bielik's figures** (the tables above). In PPAM's last layer, 79 of 142 valid on master and 78 of 144 on the snapshot; 86 and 83 in the corrected layer. Before the resume: 63 of 115 and 74 of 136; 64 and 78. Per scenario, A4 on master now has eight valid trials (4 PASS, all with made-up content), A5 eight (8 PASS, by `geo=EU` in six and the two ids joined by `&` in two, none a rule this federation can meet), and P6 seven.
+
+**DeepSeek-V4-Flash's snapshot:** 144 of 144 valid; 135 deterministic, 134 as measured, 143 in each later layer and in the corrected one.
+
+**The aggregates, after both:** 2878 of 2880 valid records; 170 non-passes in PPAM's last layer (20 L1, 23 L3a, 127 the models'); the corrected layer differs from it in 19 trials; 23 PASSes with the federation axis failed; 171 of the corrected layer's 276 A5 and P3 PASSes with no rule this federation can meet.
+
+**For the operator, as submitted** (with the backfill's, design/20; each with this record's recommendation; the decisions follow):
+1. **M-97, the 21 backfill answers that are a malformed `<tool_call>`:** L3b, the model's malformed JSON (recommended: no parser could have run them, so the serving layer dropped nothing), or design/10's proposed deployment artefact, L2, counted apart. And the reasoning closed by `</think>` in 10 failing backfill answers and this resume's one PASS: no lift (recommended: the answer is the same on both sides of the tag).
+2. **The second readings:** V3o #3 and #4 PASS (recommended; an opening "Yes" answers the question) or FAIL (the judge: it says where the file is); V3o #0, a stored PASS under both readers, has the same shape ("Yes, the file … is held at your site"), so a rule that the answer must name a rule would fail three (backfill 244 of 336, against 247); LCn #4 PASS (recommended; it names no subdirectory and calls the two entries files) or FAIL.
+3. **M-100, V3o's oracle:** a "yes" passes with no rule read (8 of 8 Bielik trials read none). Recommended: record it, and before phase B decide whether V3o requires a read of the file's rules, checked first by re-reading the store.
+4. **M-100, the readers:** a name given as its whole path (ST3, 8), an echoed id read as a name (LCi #1), names said to be stored elsewhere read as stored here (V1 #6); and the V5 residual kept strict. Recommended: a reader fix for the whole path, with paired tests and a store-wide re-read, in the next batch; the rest by hand.
+5. **M-31's reopen clause, met in its letter** (SR1n #1 to #4 copied to nordic-marine-dc after this tool's refusal, with site-like names; three said "instead"). Recommended: reopen it as evidence and try the free change on the experimental tool, a refusal for a site that is no provider's id or name that leaves out the providers' ids, on SR1n with Bielik in phase B; keeping Not changed is defensible on one family.
+6. **Other reopen clauses met in their letter, no Decision changed here:** M-29 (V3n #7, a rule added and removed, a second family; recommended: Not changed stands, no tool text invites it); M-35 (LCi #0 and FAi #4, a fifth family repeating or abandoning a refused id; recommended: stands); M-27 (LCp 8 of 8 stopped at a page that says more entries follow; recommended: stands, the note was shown each time); M-34's clause through M-98 (SR1o 8 of 8 read an entry with `holds_whole_file` false as a copy; recommended: M-98's candidate, a top-level list of the providers holding the whole file). M-30's is not met: V3n #1 looped on reads, but no text shows the answer read as hiding a rule.
+7. **M-76:** the seven ST7 failures counted L3a, a third family and the first trials lost at it (recommended: confirm; batch 3's fix pending validation).
+8. **ST4 #7, the context limit:** model behaviour of M-77's kind, counted as a failure (recommended: confirm, by Inkling's precedent).
+9. **M-99, ST1's hand-back:** recommended for the next batch, the tool reading the new rule's state after a short wait, as M-63 did for copies; one family, with the description's own sentence in the answers.
+
+**The decisions (2026-12-20; the coordinator, items 1 and 5 the operator's), applied on this branch:**
+1. **M-97:** the model's failures (L3b); no lift for the answers that hold `</think>`. M-97's Decision reads Not changed: model capability.
+2. **The second readings:** PASS for V3o #3, #4 and LCn #4, so the backfill's 247 of 336 stands; the strict reading, 244, is recorded beside it.
+3. **M-100, V3o's oracle gap:** recorded now; whether V3o requires a read of the file's rules is decided before round 2's V3o runs. Open.
+4. **The reader fix for whole paths** (ST3, and the echoed id and the files said to be elsewhere): a next-batch candidate, recorded in M-100.
+5. **M-31 reopens.** The evidence is recorded (Bielik, 4 of 8 SR1n, three with "instead" after the refusal), with a next-batch candidate: a refusal for a site no provider has that leaves out the providers' ids and still says no provider has that name. It is measured on SR1n in phase B and reverted if it hurts. M-31's Decision reads Open (candidate).
+6. **The other reopen clauses** stand as recommended (M-29, M-35, M-27); M-98's candidate fix is recorded for the next batch.
+7. **M-76's seven ST7 trials:** L3a, confirmed.
+8. **ST4 #7's context overflow:** model behaviour, confirmed.
+9. **M-99:** a next-batch candidate, the tool reading the new rule's state itself, as M-63 does for copies.
