@@ -264,7 +264,7 @@ def qos_mcp() -> FastMCP:
 
 
 @pytest.mark.asyncio
-async def test_the_tool_states_it_and_its_description_does_not_change(
+async def test_the_tool_states_it_and_waits_for_no_status(
     httpx_mock: HTTPXMock, qos_mcp: FastMCP
 ) -> None:
     _created(httpx_mock)
@@ -280,8 +280,9 @@ async def test_the_tool_states_it_and_its_description_does_not_change(
         "note": qos.unmet_note(0, 2),
     }
     description = tools["add_file_qos_requirement"].description or ""
-    assert description.startswith("Add a new QoS requirement; returns the requirement ID")
-    assert "cannot be met" not in description and "note" not in description
+    # since M-99 (design/26) it says the status is read, unless the answer says it cannot be met
+    assert description.startswith("Add a new QoS requirement; returns its ID")
+    assert "note" not in description
 
 
 # --- PPAM's A5 and P3 read the result as before ----------------------------------------------

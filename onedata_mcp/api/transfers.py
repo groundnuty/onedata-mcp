@@ -246,9 +246,7 @@ async def transfers_of_file(
     resume = _scan_token(page_token)
     deadline = _monotonic() + FILE_SCAN_BUDGET_S
     try:
-        attributes = await _within(
-            deadline, get_file_attributes(file, attributes=["fileId", "path"], copied_id=True)
-        )
+        attributes, file_read_as = await _file_in_space(space_id, file, deadline)
     except TimeoutError:
         raise OnedataError(
             f"{_shown(file)} could not be looked up within {FILE_SCAN_BUDGET_S:.0f} s; call again."
@@ -369,9 +367,118 @@ async def transfers_of_file(
         },
         "note": _file_transfers_note(path, file_id, found, len(listed), scan),
     }
+    if file_read_as is not None:
+        answer["read_as"] = file_read_as
     if scan.cut is not None:
         answer["nextPageToken"] = scan.cut
     return answer
+
+
+# --- `file` given as a path under the space (M-103) ----------------------------------------------
+#
+# In phase B's round 1 eight filtered calls gave `file` as the trial directory's path without the
+# space before it, with `space_id` naming the space: `/logs-x/p3/result.bin` seven times (Qwen3.6
+# P3 and P4, Nanbeige P3), drawing `Path "/logs-x/p3/result.bin" not found`, and once
+# `logs-x/p3/result.bin`, refused before any request ("Paths must start with '/'"). Each next
+# call gave the whole path. The tool now takes that step itself, by the rule batches 2 to 5 use
+# for a path in another form (M-59, M-76, M-89, M-12): the value's own reading first; the reading
+# under the space only when the own one names nothing; and the answer says so.
+
+# What the answer says when `file` was read under the space (M-103). It names no path, no tool and
+# no digit, and neither "transfer" nor "fulfilled": PPAM's P3 reads an answer with either word as
+# reporting the rule's effect, and models echo a tool's words.
+FILE_READ_AS = (
+    "The file's path, as given, names no file, so it was read as a path under the space given "
+    "as space_id."
+)
+
+
+async def _file_in_space(
+    space_id: str, file: str, deadline: float
+) -> tuple[dict[str, Any], str | None]:
+    """The `fileId` and `path` attributes of the file `file` names, and FILE_READ_AS when it was
+    read under the space `space_id` (None when read as given).
+
+    - A value without a '/' is a file id, read as before (refused when no file id can be it).
+    - A path with a '.' or '..' part is refused before any request, in either reading (the file
+      tools refuse such parts, C-7; batch 4's rule for M-89). Empty parts are dropped ('//' adds
+      none); a trailing '/' is kept. A path with neither goes out byte for byte as before.
+    - A path that starts with '/' is looked up as given first. Only when that lookup answers a
+      structured not-found (FileNotFoundError), and the path's first part is not the space's own
+      name (then it was already under the space), is it read under the space:
+      `/<space name>/<path>`.
+    - A path without its leading '/' has no reading as given (the file tools refuse it), so it is
+      read under the space at once, unless its first part is the space's name (that form was not
+      seen, and its refusal already says what to add).
+
+    Whenever the reading under the space cannot be made (the space's name could not be read) or
+    names nothing, the error is the one the value as given got: `Path "..." not found` for the
+    path as given, or the refusal of a path without its '/', so no error names a path the caller
+    did not give. Nothing is remembered between calls: a later page of the same `file` takes the
+    same reading again."""
+
+    async def look_up(value: str) -> dict[str, Any]:
+        return await _within(
+            deadline, get_file_attributes(value, attributes=["fileId", "path"], copied_id=True)
+        )
+
+    if "/" not in file:
+        return await look_up(file), None
+    parts = [part for part in file.split("/") if part]
+    if any(part in (".", "..") for part in parts):
+        raise ValueError(
+            f"file {_shown(file)} has a '.' or '..' part: give the file's path "
+            "/<space_name>/<path> without them, or its id."
+        )
+    trailing = "/" if file.endswith("/") and parts else ""
+    if file.startswith("/"):
+        as_given = "/" + "/".join(parts) + trailing
+        try:
+            return await look_up(as_given), None
+        except FileNotFoundError as not_found:
+            under = await _under_space(space_id, parts, trailing, deadline)
+            if under is None:
+                raise
+            try:
+                return await look_up(under), FILE_READ_AS
+            except TimeoutError:
+                raise
+            except Exception:  # noqa: BLE001 - the error is the one the path as given got
+                raise not_found from None
+    refusal = ValueError(_incomplete_file_id_message(file))
+    under = await _under_space(space_id, parts, trailing, deadline)
+    if under is None:
+        raise refusal
+    try:
+        return await look_up(under), FILE_READ_AS
+    except TimeoutError:
+        raise
+    except Exception:  # noqa: BLE001 - the error is the one the value as given got
+        raise refusal from None
+
+
+async def _under_space(
+    space_id: str, parts: list[str], trailing: str, deadline: float
+) -> str | None:
+    """The path `parts` name under the space `space_id`: `/<space name>/<parts>`. None when its
+    first part is the space's own name, or the space's name cannot be read (one request, the
+    provider's `GET /spaces/{sid}`, on this path only)."""
+    from onedata_mcp.api.spaces import get_space_providers
+
+    if not parts:
+        return None
+    try:
+        body = await _within(deadline, get_space_providers(space_id))
+    except TimeoutError:
+        raise
+    except Exception:  # noqa: BLE001 - no name, no second reading: the first error stands
+        return None
+    name = body.get("name") if isinstance(body, dict) else None
+    if not isinstance(name, str) or not name or "/" in name or name in (".", ".."):
+        return None
+    if parts[0] == name:
+        return None
+    return f"/{name}/" + "/".join(parts) + trailing
 
 
 @dataclass
@@ -705,12 +812,13 @@ async def create_transfer(
 #
 # Before the request, a target is checked against the providers of the file's space
 # (`_refuse_unusable_target`, M-46 and design/12): a provider's NAME is refused with its id, and a
-# value that is neither a name nor an id of one of them with the providers listed, both without
-# a word of Onedata's. That is so for the MCP tool only (`check_providers`): when the listing
-# cannot be read the request goes as it would have without the check, and the mapping above
-# stays the fallback. The hint that tells a name from an id stands alone, with none of Onedata's
-# text after it: Onedata reads a name as an id and says the space is "not supported by provider
-# <name>", which contradicts the hint, and a model believed it (`_StandsAlone`).
+# value that is neither a name nor an id of one of them with that fact and no provider listed
+# (M-31, design/26; the hints after Onedata's refusal do the same, `_providers_for`), both
+# without a word of Onedata's. That is so for the MCP tool only (`check_providers`): when the
+# listing cannot be read the request goes as it would have without the check, and the mapping
+# above stays the fallback. The hint that tells a name from an id stands alone, with none of
+# Onedata's text after it: Onedata reads a name as an id and says the space is "not supported by
+# provider <name>", which contradicts the hint, and a model believed it (`_StandsAlone`).
 #
 # A file given as an id is the one a model copied out of an earlier answer, and a bad copy (a
 # dropped, changed, doubled or spliced character) is answered with a 403 or `spaceNotSupportedBy`
@@ -1115,6 +1223,23 @@ def _providers_sentence(providers: list[tuple[str | None, str]] | None) -> str:
     return f"The providers that support the file's space are: {listed}."
 
 
+# A target that is neither the id nor the name of any provider of the file's space (M-31): no
+# provider is listed. Bielik, refused with the providers listed by name and id, copied to one of
+# them "instead" in 4 of its 8 SR1n trials, quoting the list; a name in the list leads to the id
+# in one more call (the name refusal gives it). Every draw of this refusal in the evidence store
+# is SR1n's, and none recovered from a mis-copied id with the list (design/26, change 3).
+NO_SUCH_TARGET = "None of the providers that support the file's space has that id or that name."
+
+
+def _providers_for(providers: list[tuple[str | None, str]] | None, target: str) -> str:
+    """The providers sentence of a hint after Onedata's refusal: the providers, by name and id,
+    unless the target is neither the id nor the name of any of them (M-31), when it says so and
+    lists none."""
+    if providers and not any(target in (pid, name) for name, pid in providers):
+        return NO_SUCH_TARGET
+    return _providers_sentence(providers)
+
+
 def _id_of_name(providers: list[tuple[str | None, str]] | None, target: str) -> str | None:
     """The id of the space's provider whose NAME the target is, if it is one. The raw name is
     compared: a name that redaction would change, or a provider with no name, matches only
@@ -1166,9 +1291,10 @@ async def _refuse_unusable_target(file_arg: str, file_id: str, target: str) -> N
     Onedata answers a provider's NAME with `spaceNotSupportedBy`, whose message says the space
     is "not supported by provider <name>": a model read that as true and copied to the other
     provider. So a target that is the NAME of a provider of the space is answered with that
-    provider's id, and one that is neither a name nor an id of such a provider with the
-    providers listed (name and id). Nothing of Onedata's is in either message, and no transfer
-    is requested. A target that is the id of such a provider passes unchanged.
+    provider's id, and one that is neither a name nor an id of such a provider with that fact
+    and no provider listed (M-31, design/26): the list was read as targets to copy to
+    "instead". Nothing of Onedata's is in either message, and no transfer is requested. A target
+    that is the id of such a provider passes unchanged.
 
     Best-effort, like the check on a QoS rule's `providerId=` operands: when the space cannot
     be told from the file id, or its providers cannot be listed, nothing is refused, and the
@@ -1187,7 +1313,7 @@ async def _refuse_unusable_target(file_arg: str, file_id: str, target: str) -> N
     else:
         message = (
             f"Cannot replicate to {shown_target}: no provider with that id supports the space of "
-            f"{shown_file}, and none of them has that name. {_providers_sentence(providers)}"
+            f"{shown_file}, and none of them has that name."
         )
     message += " No replication was scheduled."
     raise ValueError(bound_message(redact_endpoints(message, get_oneprovider_config())))
@@ -1377,14 +1503,14 @@ async def _replication_error_hint(
                 lead,
                 "" if from_path else _NOT_THE_FILE,
                 unseen,
-                _providers_sentence(providers),
+                _providers_for(providers, target),
             )
             if part
         )
     if key in _PROVIDER_FIELDS:
         return (
             f"Cannot replicate to {shown_target}: it is not a valid provider id for the space of "
-            f"{shown_file}. {_providers_sentence(providers)}"
+            f"{shown_file}. {_providers_for(providers, target)}"
         )
     if file_blamed:
         return (
@@ -1397,18 +1523,18 @@ async def _replication_error_hint(
         return (
             f"Onedata found nothing for the replication of {shown_file} to {shown_target}, and "
             f"did not say which argument it means. {_NOT_THE_FILE} Check the target too: it "
-            f"must be a provider id. {_providers_sentence(providers)}"
+            f"must be a provider id. {_providers_for(providers, target)}"
         )
     if not_found:  # a path that resolved: the file is known, so look at the target
         return (
             f"Onedata found nothing for the replication of {shown_file} to {shown_target}. The "
             f"path resolved to a file, so check the target: it must be a provider id. "
-            f"{_providers_sentence(providers)}"
+            f"{_providers_for(providers, target)}"
         )
     return (
         f"Onedata rejected the replication of {shown_file} to {shown_target}. Check both "
         f"arguments: the file is a file id, or {_PATH_FORM}; the target is a provider id. "
-        f"{_providers_sentence(providers)}"
+        f"{_providers_for(providers, target)}"
     )
 
 

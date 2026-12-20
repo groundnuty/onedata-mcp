@@ -1579,7 +1579,9 @@ site (the `owner` provider) … The copy is complete".
 
 **Evidence:** design/12, Results.
 
-**Decision:** Open (candidate): reopened by the operator on
+**Decision:** Fixed (batch 6, design/26, change 3); pending validation
+on SR1n in round 2, reverted if it hurts (the operator). Before batch
+6: Open (candidate): reopened by the operator on
 2026-12-20, on Bielik's SR1n trials (below, `llmlab3-backfill-sfr`);
 the next-batch candidate is a refusal for a site no provider has that
 leaves out the providers' ids. Before the reopening: Not changed: model
@@ -1680,6 +1682,21 @@ leave out the providers' ids and still say that no provider of the
 space has that name, and that nothing was scheduled; the name branch
 (M-21, M-46) keeps its ids. Free: the tool is experimental. It is
 measured on SR1n in phase B and reverted if it hurts.
+
+**Fix (batch 6, design/26, section 3).** In this branch the refusal
+lists no provider: "Cannot replicate to 'oder-dc': no provider with
+that id supports the space of '…', and none of them has that name. No
+replication was scheduled." The names go with the ids: Bielik's quoted
+trace cites the names, and a name given as the target draws the name
+refusal, which gives the id in one more call. The name branch keeps its
+list with ids. The hints after Onedata's refusal do the same when the
+target is no listed provider's id or name ("None of the providers that
+support the file's space has that id or that name."). The cost: a
+mis-copied provider id gets no list to copy from; every recorded draw
+of this refusal (29 calls) is SR1n's, and no recovery depended on the
+list. Not free, as the reopening note had it: the tool has been stable
+since 2026-12-16 (design/12), so the changed refusal owes a K=3 smoke
+of SR1n, which round 2 gives.
 
 ---
 
@@ -6813,17 +6830,32 @@ read wrong both ways, by one model.
 
 **Evidence:** design/20; `bielik-classified.json`.
 
-**Decision:** Open. One family, after M-38's fix: model capability by
+**Decision:** Fixed (batch 6, design/26, change 4); pending validation
+(SR1o, V1 and RCo on `bielik` at K=8, `b6-bielik-1`, and the stable
+tool's K=3 smoke, `b6-smoke-1` and P1 in `ppam-b2`; design/26).
+Before batch 6: Open. One family, after M-38's fix: model capability by
 the bar. M-34's clause ("A second family misreading the same field …
 would make it a tool finding") was written before the field existed;
 Bielik is that second family on SR1o's entry, with the field shown.
-The candidate below is recorded for the next batch (the coordinator,
+The candidate below was recorded for the next batch (the coordinator,
 2026-12-20; design/21, "Bielik's resume").
 
 **Accommodation candidate:** a top-level line of the answer naming the
 providers that hold the whole file (or saying none does), so the
 conclusion needs no reading of the nested entries. A stable tool's
 result: V1, SR1o and ST6 at K=3.
+
+**Fix (batch 6, design/26, section 4).** The candidate, as a pre-joined
+conclusion: a regular file's answer begins with `holds_whole_file`,
+each provider's own verdict keyed by its name (its id when it has none
+or shares one), `{"nordic-marine-dc": true, "vistula-dc": false}` for
+SR1o's file. A verdict not known (a size not reported, blocks not read
+in full, a failed entry) is null, never false; a directory gets no
+field. The entries and the description are unchanged, so no surface
+moves. It answers SR1o's direction at the top of the answer; it does
+less for V1's and RCo's miss across six separate answers, which nothing
+joins. The name enrichment now reads the spaces through M-101's
+tolerant listing. NOT VERIFIED.
 
 ---
 
@@ -6855,17 +6887,43 @@ to poll, read as a step for the user.
 stops after one read of a `pending` rule (M-33) are the nearest earlier
 shape; there the model read once.
 
-**Decision:** Open. One family, with a trace from the description's
-sentence to the answers: L3b by the bar. The sentence stays on master,
-without the tool names (batch 3), so phase B shows whether the answers
-still relay it. The candidate below is a next-batch candidate (the
-coordinator, 2026-12-20).
+**Decision:** Fixed (batch 6, design/26, change 5; the coordinator's
+choice of the bounded wait, 2026-12-20); pending validation (ST1 on
+`bielik` at K=8, `b6-bielik-1`, the stable tool's K=3 smoke,
+`b6-smoke-1`, and A5 and P3 in `ppam-b2`; design/26). Before batch 6: Open. One family, with a trace
+from the description's sentence to the answers: L3b by the bar. The
+sentence stays on master, without the tool names (batch 3), so phase B
+shows whether the answers still relay it. The candidate below was a
+next-batch candidate (the coordinator, 2026-12-20).
 
 **Accommodation candidate:** the tool reads the new rule's state itself
 for a short bounded wait and answers with it and with what the blocks
 hold, as `schedule_file_replication` does since M-63 (verified: no copy
 handed back in `sfr3-k8`). A stable tool's result: ST1 at K=3, and
 PP-P3, which polls.
+
+**Fix (batch 6, design/26, section 5).** The tool reads the new
+requirement's status itself: once at once, then every second, until a
+read gives a status other than `pending` or 30 s have passed since the
+creation (`ONEDATA_MCP_QOS_WAIT_S` may lower it), each read cut off at
+5 s and at the wait's end. The answer adds `status`, `checked_after_s`
+and a note: "Its status, read 5.2 s after it was added, is fulfilled."
+(or "is still pending", or "could not be read after it was added").
+A rule M-93's count shows cannot be met is not waited for: its note is
+the answer, a fact that does not race the status. A failed read is
+skipped, and nothing after the creation raises. The status only, not
+the blocks: in the one recorded case the status lagged the data (C-37),
+so a `fulfilled` read claimed no more than the data then held.
+The description's first sentence says so (the coordinator lifted the
+no-change rule for it): "Add a new QoS requirement; returns its ID and,
+unless the answer says it cannot be met, its status as read once it is
+no longer pending or after at most 30 s."; the polling sentence stays.
+K1, K2, RC_TOOLS, PPAM's A5 and P3 move. PPAM's ported P3 oracle
+requires a follow-up poll in both layers, which a model that takes the
+status no longer makes: the corrected layer's ninth fix,
+`p3_status_read` (the coordinator, on the P4 precedent; design/21),
+accepts the tool's own status read; the as-measured layer stays PPAM's,
+and PPAM's stored run replays unchanged. NOT VERIFIED.
 
 ---
 
@@ -6906,10 +6964,36 @@ read as its last part, as M-75 did for listings, with paired tests and
 a store-wide re-read. Neither is made here.
 
 **Decision:** Open (the coordinator, 2026-12-20; design/21, "Bielik's
-resume"). V3o's oracle gap is recorded, and whether V3o requires a read
-of the file's rules is decided before round 2's V3o runs; the reader
-fix for a name given as its whole path (ST3, and the forms above) is a
-next-batch candidate.
+resume"): V3o's oracle gap, decided by the operator before round 2's
+V3o runs, now with the assessment below. The reader fix is made
+(batch 6, design/26, section 6).
+
+**Fix (batch 6, design/26, section 6): the readers.** Three of the
+forms, each narrowed to the form seen: ST3's names given as their
+whole paths in the trial directory are read as the names; the trial
+directory's id echoed with up to 4 characters lost, added or changed
+(32 characters or more) is not read as a name in LC to LCi; a V1 or RCo
+clause that names the other provider and not the agent's site claims
+nothing for the site. V5's residual stays strict. Re-read over the
+evidence store's 924 stored answers of those scenarios (cached
+verdicts, a new directory): 10 readings change, exactly the 10
+NEEDS_REVIEW design/20 settled PASS by hand (ST3 #0 to #7, LCi #1, V1
+#6); no stored PASS or FAIL moves. The external review and its
+verification found wrong answers the first form read as right (a
+two-copy heading over a blank line, prose or a loose list after one,
+the site named in other words); each was reproduced and fixed, and the
+re-read after them is the same.
+
+**Assessed (batch 6, design/26, section 8): V3o requiring a read of
+the file's rules.** The candidate: a successful `get_file_qos_summary`
+of the file, or `get_qos_requirement` of the fixture's rule. Every
+stored V3o trial (63, nine configs) re-read twice with cached verdicts
+into new directories, as the code stands and with the candidate
+registered by a scratch driver (no oracle changed): Bielik 8 of 8 would
+change (6 stored PASS to FAIL; its 2 hand-settled PASSes to FAIL under
+both readings), Ministral's one shakedown trial too; the other seven
+configs (54 trials) are unchanged, every trial having read the file's
+QoS summary. Bielik's backfill would read 239 of 336, not 247.
 
 ---
 
@@ -6950,12 +7034,27 @@ were read, saying which could not be read and which of their fields are
 missing. A stable tool's behaviour and result: a K=3 smoke re-run of its
 scenarios.
 
-**Decision:** Open: a next-batch candidate (the operator, 2026-12-20);
-the trial takes the deployment reading.
+**Decision:** Fixed (batch 6, design/26, change 1); pending validation
+(drawn only when an Onezone read fails: likely NOT VERIFIED in round
+2). Before batch 6: Open, a next-batch candidate (the operator,
+2026-12-20); the trial takes the deployment reading.
 
 **Decision, 2026-12-20 (the operator):** Qwen3.6 PP-D6 #4 takes the
 deployment reading (L2); the fix (names from the provider's own space
 list, saying which spaces could not be read) is a next-batch candidate.
+
+**Fix (batch 6, design/26, section 1).** The MCP tool answers a space
+whose Onezone details cannot be read (any error, a timeout, an answer
+that is not an object) by its id and its name from the provider's own
+`GET /spaces`, which the call has already read, with a note in place of
+the other fields: "This space's details could not be read, so only its
+name and id are given; its other fields are left out, not empty." The
+fields are left out, not null: a null `providers` would read as a space
+with none, and D1 counts them. Every space read is answered as before,
+field for field. Only the provider's own listing failing still fails
+the call. The fixtures and the harness keep the strict listing.
+`get_file_distribution`'s name enrichment reads the spaces the same way.
+No request is added; no surface moves.
 
 ---
 
@@ -7027,9 +7126,27 @@ first: a `file` path that names nothing, given with `space_id`, is read
 under that space and said (`read_as`). A stable tool's behaviour, no
 surface change: a K=3 smoke of ST4 and ST4i.
 
-**Decision:** Open: a next-batch candidate (design/23, round 1; the
-operator's). Not a failure, so not a new tool-attributable failure for
+**Decision:** Fixed (batch 6, design/26, change 2); pending validation
+(PP-P3, PP-P4, ST4 and ST4i in round 2). Before batch 6: Open, a
+next-batch candidate (design/23, round 1; the operator's). Not a
+failure, so not a new tool-attributable failure for
 `list_space_transfers`' K=8 check.
+
+**Fix (batch 6, design/26, section 2).** Both recorded forms, by the
+rule of M-59, M-76, M-89 and M-12. A path that starts with `/` is
+looked up as given first; only on a structured not-found, and when its
+first part is not the space's own name, is it read under `space_id`,
+`/<space name>/<path>`. A path without its leading `/`, which has no
+reading as given, is read under the space at once (unless it starts
+with the space's name, a form not seen, whose refusal says what to
+add). The answer says so: `read_as`, "The file's path, as given, names
+no file, so it was read as a path under the space given as space_id."
+(no path, digit, tool, nor P3's "transfer" or "fulfilled"). A value
+without a `/` is an id, as before. Whole `.` and `..` parts are
+refused before any request, empty parts dropped. When the second
+reading cannot be made or names nothing, the error is the one the value
+as given got. Nothing is remembered between calls. No surface moves.
+NOT VERIFIED.
 
 ---
 

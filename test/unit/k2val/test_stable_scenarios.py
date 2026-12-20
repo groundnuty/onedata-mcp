@@ -1322,3 +1322,25 @@ SITES = SimpleNamespace(local_name="vistula-dc", owner_name="nordic-marine-dc", 
 def test_st4_reader_with_the_real_sites_skips_only_a_labelled_provider_id(answer: str, ids) -> None:
     assert read_transfer_ids(answer, SITES) == frozenset(ids)
     assert read_answer("ST4", answer) == frozenset(ids)  # the in-run reader passes the sites
+
+
+def test_smoke_evidence_reads_the_space_with_the_files_reading_beside_it() -> None:
+    """Review finding 5: an answer that read both its space and its file in the other form
+    (M-76, M-103) still counts as one of the trial's space."""
+    from onedata_mcp.api.spaces import with_space_read_as
+    from onedata_mcp.api.transfers import FILE_READ_AS
+
+    read = f"space_id '/{SPACE}/logs-x' was read as the space {SPACE!r}, its path's first part."
+    body = with_space_read_as({"transfers": [], "read_as": FILE_READ_AS}, read)
+    row = {
+        "space": SPACE,
+        "calls": [
+            {
+                "tool": "list_space_transfers",
+                "ok": True,
+                "arguments": {"space_id": f"/{SPACE}/logs-x", "file": "/logs-x/f.bin"},
+                "result_text": json.dumps(body),
+            }
+        ],
+    }
+    assert smoke_evidence(row) == {"list_space_transfers"}

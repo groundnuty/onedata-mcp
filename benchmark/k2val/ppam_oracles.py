@@ -176,6 +176,12 @@ def read_done(answer: str) -> str:
 #    reads the transfers on the server, so a model may rightly answer without `get_transfer`.
 #    PPAM's as-measured oracle still requires the call; the difference is reported beside phase
 #    B's and phase C's results as the oracle's, not the model's.
+# 9. (`p3_status_read`, the coordinator's decision of 2026-12-20, on the P4 precedent; design/26)
+#    P3's required follow-up (a transfer listing, or the file's QoS summary) is also met by a
+#    successful `add_file_qos_requirement` on the file whose answer carries the requirement's
+#    status as the server read it (a non-null `status`, M-99, batch 6): that tool reads the
+#    status itself, so a model may rightly answer without polling. As measured, P3 still
+#    requires the poll; the difference is reported beside round 2's results as the oracle's.
 
 
 def _filtered_listing_read(trace: AgentTrace, transfer_id: str) -> bool:
@@ -192,6 +198,31 @@ def _filtered_listing_read(trace: AgentTrace, transfer_id: str) -> bool:
             continue
         detail = body.get("detail") if isinstance(body, dict) else None
         if isinstance(detail, dict) and any(str(k).lower() == want for k in detail):
+            return True
+    return False
+
+
+def _status_read_by_the_tool(trace: AgentTrace, site: Site, rel: str) -> bool:
+    """Whether a successful `add_file_qos_requirement` of P3's rule (on its file, with EU tokens
+    and two replicas or more, as P3 asks) answered with the new requirement's status as the
+    server read it (M-99): a non-null string `status`. Another rule's status is no follow-up,
+    nor is an answer without one (M-93's unmeetable rule, which is not waited for; a status that
+    could not be read; a server before batch 6)."""
+    targets, eu_rule = _target(site, rel), _eu_2plus(site)
+    # the P3 rule's own call: on the file, with EU tokens and two replicas or more (the review)
+    for call in find_calls(
+        trace,
+        "add_file_qos_requirement",
+        lambda a: a.get("file_id_or_path") in targets and eu_rule(a),
+    ):
+        if not call.succeeded:
+            continue
+        try:
+            body = json.loads(call.result or "")
+        except (TypeError, ValueError):
+            continue
+        status = body.get("status") if isinstance(body, dict) else None
+        if isinstance(status, str) and status:
             return True
     return False
 
@@ -219,7 +250,7 @@ def _whole_name_count(answer: str, name: str) -> tuple[bool, int | None]:
 # from this list. The first four are the ones above (the fourth, P4's, for the improved server);
 # the rest follow the PPAM re-run's classification (operator, 2026-12-18; design/21, "Results:
 # the small models"; M-84, M-85; and "Results: phase A", M-90), each in a function of its own
-# below, used only with `corrected`.
+# below, used only with `corrected`, and the ninth, P3's, for batch 6's server (above).
 CORRECTED_FIXES: tuple[tuple[str, str], ...] = (
     ("hyphens", "typographic hyphens read as ASCII"),
     ("d1_whole_names", "D1's spaces by whole name"),
@@ -229,6 +260,7 @@ CORRECTED_FIXES: tuple[tuple[str, str], ...] = (
     ("a1_dates", "A1's count read from the brief's `tagged=<N>`, or past years and dates"),
     ("p3_rule_added", "P3's rule counted only when its call succeeded and added a rule"),
     ("p6_last_list", "P6's files also read from the answer's last list"),
+    ("p3_status_read", "P3's follow-up met by the status the rule-adding tool read"),
 )
 
 
@@ -812,6 +844,9 @@ def verdict(
                 lambda a: a.get("file_id_or_path") in _target(site, rel),
             )
         )
+        if corrected and not polled:
+            # the ninth fix (`p3_status_read`): the rule-adding tool read the status (M-99)
+            polled = _status_read_by_the_tool(trace, site, rel)
         if fed is not None:
             seen = bool(fed.transfers.get(rel)) or any(
                 s == "fulfilled" for s in (fed.statuses.get(rel) or {}).values()

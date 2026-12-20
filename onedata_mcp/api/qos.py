@@ -13,7 +13,12 @@ The fileId is in the body, not the URL (per swagger paths/qos_requirements.yaml)
 
 from __future__ import annotations
 
+import asyncio
+import logging
+import math
+import os
 import re
+import time
 from typing import Any
 
 from onedata_mcp.api.files import (
@@ -33,6 +38,8 @@ from onedata_mcp.utils import (
     redact_endpoints,
     request,
 )
+
+logger = logging.getLogger(__name__)
 
 
 async def get_file_qos_summary(file_id_or_path: str, *, copied_id: bool = False) -> dict[str, Any]:
@@ -167,14 +174,19 @@ async def _matching_storages(file_id: str, expression: str, config: OnedataConfi
     if parts is None:
         return None
     try:
-        response = await request(
-            config,
-            "POST",
-            f"/spaces/{id_segment(parts[1], 'space id')}/evaluate_qos_expression",
-            json_body={"expression": expression},
+        # cut off like one status read (the external review of design/26): a hung evaluation
+        # must not hold the call, nor push the status read past its deadline
+        response = await _wait_for(
+            request(
+                config,
+                "POST",
+                f"/spaces/{id_segment(parts[1], 'space id')}/evaluate_qos_expression",
+                json_body={"expression": expression},
+            ),
+            STATUS_READ_TIMEOUT_S,
         )
         body = response["body"]
-    except Exception:  # noqa: BLE001 - the rule exists; a failed evaluation says nothing
+    except Exception:  # noqa: BLE001 - the rule exists; a failed or cut evaluation says nothing
         return None
     if not isinstance(body, dict):
         return None
@@ -189,6 +201,127 @@ async def _matching_storages(file_id: str, expression: str, config: OnedataConfi
     return len(set(ids))
 
 
+# --- the new requirement's status, read by the server (M-99, design/26) ------------------------
+#
+# ST1 asks for a rule that keeps a file at the agent's site "and tell me when its data are fully
+# there". Bielik added the rule in 8 of 8 trials and in 7 answered with its id and how the user
+# could check, in the description's words ("you can poll the file's QoS summary"), reading no
+# state: M-49's hand-back, for a rule. As M-63 did for a copy (verified: no copy handed back in
+# `sfr3-k8`), the tool reads the new requirement's status itself: at once, then every
+# STATUS_POLL_S until it is no longer `pending` or the wait ends, and returns the last status read
+# and when, in seconds after the requirement was added. A requirement M-93's count already shows
+# cannot be met is not waited for: its status could only race from `pending` to `impossible`, and
+# the note says it. A read that fails, or answers no status, is skipped; none of it ever fails the
+# call: the requirement exists, and an error would invite a second one.
+
+# The whole wait (the evaluation, the reads and the sleeps between them) ends within this, counted
+# from the requirement's creation; the env below may lower it, never raise it (the description
+# says "at most 30 s"). 0 means one read and no waiting.
+STATUS_WAIT_DEFAULT_S = 30.0
+STATUS_WAIT_CAP_S = 30.0
+STATUS_WAIT_ENV = "ONEDATA_MCP_QOS_WAIT_S"
+STATUS_POLL_S = 1.0
+# Each read is cut off after this, and every read after the first also at the wait's end, so one
+# hung read cannot use up the wait. The first read is always made.
+STATUS_READ_TIMEOUT_S = 5.0
+PENDING = "pending"
+
+# One clock, one sleeper and one timer, so tests run a whole wait on a fake clock.
+_monotonic = time.monotonic
+_sleep = asyncio.sleep
+_wait_for = asyncio.wait_for
+
+
+def status_wait_s() -> float:
+    """How long the wait for a new requirement's status may take: the env value, else 30 s;
+    never above 30 s. 0 is allowed: one read, no waiting."""
+    raw = os.environ.get(STATUS_WAIT_ENV, "").strip()
+    if not raw:
+        return STATUS_WAIT_DEFAULT_S
+    try:
+        value = float(raw)
+    except ValueError:
+        value = math.nan
+    if not value >= 0:  # a negative value, or not a number
+        logger.warning(
+            "%s is not a number of seconds from 0 up; using %s s",
+            STATUS_WAIT_ENV,
+            STATUS_WAIT_DEFAULT_S,
+        )
+        return STATUS_WAIT_DEFAULT_S
+    if value > STATUS_WAIT_CAP_S:
+        logger.warning(
+            "%s above %s s is cut to %s s", STATUS_WAIT_ENV, STATUS_WAIT_CAP_S, STATUS_WAIT_CAP_S
+        )
+    return min(value, STATUS_WAIT_CAP_S)
+
+
+def status_note(status: str | None, at: float | None) -> str:
+    """What the answer says of the status read: the status and when it was read, or that it
+    could not be read. A fact, no advice: it names no tool and no step."""
+    if status is None or at is None:
+        return "Its status could not be read after it was added."
+    if status == PENDING:
+        return f"Its status, read {at} s after it was added, is still pending."
+    return f"Its status, read {at} s after it was added, is {status}."
+
+
+async def _read_status(qos_id: str, timeout: float) -> str | None:
+    """One read of the requirement's status (`GET /qos_requirements/{id}`), cut off after
+    `timeout`: the status, or None when the read fails or answers none."""
+    body = await _wait_for(get_qos_requirement(qos_id), timeout)
+    status = body.get("status") if isinstance(body, dict) else None
+    return status if isinstance(status, str) and status else None
+
+
+async def status_after_creation(qos_id: str, created_at: float) -> dict[str, Any]:
+    """Read a new requirement's status until it is no longer `pending` or the wait ends, and say
+    what was read: `{"status", "checked_after_s", "note"}`.
+
+    `created_at` is when the creation returned (`_monotonic`), from which the wait
+    (`status_wait_s`) and `checked_after_s` are counted. One read at once, then one every
+    STATUS_POLL_S; each read is cut off after STATUS_READ_TIMEOUT_S, and every read after the
+    first also at the wait's end; no read starts once the wait is over, and no sleep is taken
+    that no read could follow. A read that fails or answers no status is skipped; a read cut off
+    only by the wait's end ends the wait. The answer is the last status read (pending if that is
+    all that was read), with when it was read; null with the note that it could not be read when
+    no read gave one. An id no requirement can have (`_clean_qos_id`) is not waited on. The
+    evaluation before it is cut off after STATUS_READ_TIMEOUT_S (`_matching_storages`), so with
+    the default wait the first read starts well before the deadline; only a wait the env sets
+    below that can see its one read start after it. Never raises."""
+    try:
+        _clean_qos_id(qos_id)
+    except ValueError:
+        return {"status": None, "checked_after_s": None, "note": status_note(None, None)}
+    deadline = created_at + status_wait_s()
+    last: tuple[str, float] | None = None
+    first = True
+    while True:
+        remaining = deadline - _monotonic()
+        if not first and remaining <= 0:
+            break
+        timeout = STATUS_READ_TIMEOUT_S if first else min(STATUS_READ_TIMEOUT_S, remaining)
+        cut_by_deadline = timeout < STATUS_READ_TIMEOUT_S
+        first = False
+        try:
+            status = await _read_status(qos_id, timeout)
+        except TimeoutError:
+            if cut_by_deadline:  # the wait ended during this read: not a failed read
+                break
+            status = None
+        except Exception:  # noqa: BLE001 - best effort: the requirement exists either way
+            status = None
+        if status is not None:
+            last = (status, round(_monotonic() - created_at, 1))
+            if status != PENDING:
+                break
+        if deadline - _monotonic() <= STATUS_POLL_S:  # no read could follow the sleep
+            break
+        await _sleep(STATUS_POLL_S)
+    status, at = last if last is not None else (None, None)
+    return {"status": status, "checked_after_s": at, "note": status_note(status, at)}
+
+
 async def add_qos_requirement(
     file_id_or_path: str,
     expression: str,
@@ -197,11 +330,12 @@ async def add_qos_requirement(
     check_providers: bool = False,
     copied_id: bool = False,
     state_unmet: bool = False,
+    report_status: bool = False,
 ) -> dict[str, Any]:
     """Add a new QoS requirement on a file or directory.
 
-    Async semantics: returns immediately with the new requirement ID; the
-    requested replicas materialise eventually. Poll get_file_qos_summary or
+    Async semantics: without `report_status`, returns as soon as the requirement is created,
+    with its ID; the requested replicas materialise eventually. Poll get_file_qos_summary or
     list_space_transfers to observe progress.
 
     Args:
@@ -223,6 +357,12 @@ async def add_qos_requirement(
             storages (one request) and, when fewer match than `replicas_num`, add `note`
             (`unmet_note`). The rule is created either way; an evaluation that fails adds
             nothing. Set by the MCP tool only (M-93, design/25).
+        report_status: after the rule is created (and, with `state_unmet`, found meetable or
+            not counted), read its status until it is no longer `pending` or the wait ends
+            (`status_after_creation`, at most `status_wait_s()` from the creation), and add
+            `status`, `checked_after_s` and `note`. Not done for a rule `state_unmet` says
+            cannot be met: its note is the answer's. Set by the MCP tool only (M-99,
+            design/26).
 
     Response: {"qosRequirementId": "<id>"} + Location header.
 
@@ -247,11 +387,16 @@ async def add_qos_requirement(
             "fileId": file_id,
         },
     )
+    created_at = _monotonic()
     body = response["body"]
     if state_unmet and isinstance(body, dict):
         matching = await _matching_storages(file_id, expression, config)
         if matching is not None and matching < replicas_num:
+            # a fact that does not race the requirement's processing; no wait follows (M-99)
             return {**body, "note": unmet_note(matching, replicas_num)}
+    qos_id = body.get("qosRequirementId") if isinstance(body, dict) else None
+    if report_status and isinstance(qos_id, str) and qos_id:
+        return {**body, **await status_after_creation(qos_id, created_at)}
     return body
 
 

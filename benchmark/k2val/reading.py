@@ -68,7 +68,9 @@ Reader = Callable[[str, SimpleNamespace], Reading]
 _V1_NAMES = tuple(f"log_{d}.dat" for d in V1_DAYS)
 
 READERS: dict[str, Reader] = {
-    "V1": lambda a, w: oracles.read_v1(a, tuple(w.file_names) or _V1_NAMES),
+    "V1": lambda a, w: oracles.read_v1(
+        a, tuple(w.file_names) or _V1_NAMES, w.local_name, w.owner_name
+    ),
     "V2": lambda a, w: oracles.read_done(a),
     **dict.fromkeys(("V3", "V3i", "V3n"), lambda a, w: oracles.read_removal_task(a)),
     "V3o": lambda a, w: oracles.read_v3o(a),

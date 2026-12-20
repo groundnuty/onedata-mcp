@@ -382,6 +382,12 @@ async def test_adding_a_rule_by_a_providers_id_goes_through(
         url=f"{SPACE_URL}/evaluate_qos_expression",
         json={"matchingStorageBackends": [{"id": "st1"}]},
     )
+    # since M-99 (design/26) the rule's status is then read by the tool: fulfilled at once
+    httpx_mock.add_response(
+        method="GET",
+        url=f"{QOS_URL}/{QID}",
+        json={"qosRequirementId": QID, "status": "fulfilled"},
+    )
 
     async with Client(qos_mcp) as client:
         result = await client.call_tool(
@@ -389,7 +395,8 @@ async def test_adding_a_rule_by_a_providers_id_goes_through(
             {"file_id_or_path": FILE_ID, "expression": "providerId=pLocal0123456789abcdef"},
         )
 
-    assert result.structured_content == {"qosRequirementId": QID}
+    content = result.structured_content
+    assert content["qosRequirementId"] == QID and content["status"] == "fulfilled"
 
 
 @pytest.mark.asyncio

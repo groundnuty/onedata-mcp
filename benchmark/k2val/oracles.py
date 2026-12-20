@@ -99,18 +99,50 @@ _FULLY_STORED = re.compile(
 )
 
 
-def _concluded_names(lines: list[str]) -> set[str]:
+# The agent's site named in other words: "your site", "locally", "here", "both providers" (the
+# external review of design/26: such a clause beside the other provider's name claims the site).
+_SITE_IN_OTHER_WORDS = re.compile(
+    r"\b(?:(?:your|my|our|this)\s+(?:own\s+)?(?:site|provider)|(?:the\s+)?local\s+(?:site|provider)"
+    r"|locally|both\s+(?:sites|providers)|here(?!\s+(?:is|are)\b|['’]s\b))\b",
+    re.I,
+)
+
+
+def _names(clause: str, name: str | None) -> bool:
+    """`name` in the clause as a whole word (a site's name, not a part of `ownerUserId`)."""
+    return bool(name) and bool(re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", clause, re.I))
+
+
+def _elsewhere_only(clause: str, local: str | None, elsewhere: str | None) -> bool:
+    """A clause that names the other provider and not the agent's site says where files are
+    stored elsewhere, not here (M-100: Bielik V1 #6, "The other files (...) are fully stored at
+    the nordic-marine-dc provider", read as naming them here). Only the form seen: the other
+    provider's name in the clause as a whole word, and the site neither by its name nor in other
+    words (`_SITE_IN_OTHER_WORDS`)."""
+    return (
+        _names(clause, elsewhere)
+        and not _names(clause, local)
+        and not _SITE_IN_OTHER_WORDS.search(clause)
+    )
+
+
+def _concluded_names(
+    lines: list[str], local: str | None = None, elsewhere: str | None = None
+) -> set[str]:
     """The names an answer gives as its conclusion (V1): a clause that says "fully stored",
     carries no negation, and names files, either in the clause itself ("Fully stored at X: a, b",
     "a and b are fully stored") or as the list that follows a line ending in a colon ("Two of the
     six files are fully stored at X:", then one name per line; a blank line may come first and
     the list ends at the first line without a name). Empty when there is no such clause, so
-    that answers which are only a list or a table are read line by line."""
+    that answers which are only a list or a table are read line by line. A clause that names
+    only the other provider (`_elsewhere_only`) concludes nothing about the site."""
     plain = [ln.strip() for ln in lines]
     found: set[str] = set()
     for i, line in enumerate(plain):
         for clause in _clauses(line):
             if not _FULLY_STORED.search(clause) or _NEG.search(clause):
+                continue
+            if _elsewhere_only(clause, local, elsewhere):
                 continue
             names = FILE_RE.findall(clause)
             found.update(f"log_{n}.dat" for n in names)
@@ -131,9 +163,17 @@ def _concluded_names(lines: list[str]) -> set[str]:
     return found
 
 
-def claimed_names(answer: str, offered: tuple[str, ...] = ()) -> set[str]:
+def claimed_names(
+    answer: str,
+    offered: tuple[str, ...] = (),
+    *,
+    local: str | None = None,
+    elsewhere: str | None = None,
+) -> set[str]:
     """The file names an answer states as holding (V1): names on lines or clauses that do not
-    disclaim them, outside a "not ..." section. Same three ideas as `extract_paths`.
+    disclaim them, outside a "not ..." section. Same three ideas as `extract_paths`. A clause
+    that names only the other provider, `elsewhere`, and not the agent's site, `local`, claims
+    nothing here (`_elsewhere_only`, M-100).
 
     The brief lists every file (`offered`, in the brief's order), and an answer may restate
     that list ("Of log_..., log_..., ..., the fully stored ones are ..."). The restated list is
@@ -146,7 +186,7 @@ def claimed_names(answer: str, offered: tuple[str, ...] = ()) -> set[str]:
         lines = [restated.sub(" ", ln) for ln in lines]
     # An answer that lists the status of every file and then concludes is read from the
     # conclusion: the per-file lines before it are not claims, whatever words they use.
-    if concluded := _concluded_names(lines):
+    if concluded := _concluded_names(lines, local, elsewhere):
         return concluded
     for line in lines:
         if not line:
@@ -163,6 +203,8 @@ def claimed_names(answer: str, offered: tuple[str, ...] = ()) -> set[str]:
         for clause in _clauses(line):
             names = FILE_RE.findall(clause)
             if not names or in_exclusion or _NEG.search(clause):
+                continue
+            if _elsewhere_only(clause, local, elsewhere):
                 continue
             claimed.update(f"log_{n}.dat" for n in names)
     return claimed
@@ -600,17 +642,25 @@ _V1_NONE = re.compile(
 )
 
 
-def read_v1(answer: str, offered: tuple[str, ...]) -> frozenset[str] | None:
-    """V1: the names the answer states as fully stored; the empty set when it says none is;
-    None when it names none and does not say so (no clear set)."""
-    names = frozenset(claimed_names(answer, offered))
+def read_v1(
+    answer: str,
+    offered: tuple[str, ...],
+    local: str | None = None,
+    elsewhere: str | None = None,
+) -> frozenset[str] | None:
+    """V1: the names the answer states as fully stored at the agent's site, `local`; the empty
+    set when it says none is; None when it names none and does not say so (no clear set). Files
+    said to be stored at the other provider, `elsewhere`, alone are not named here (M-100)."""
+    names = frozenset(claimed_names(answer, offered, local=local, elsewhere=elsewhere))
     if names:
         return names
     return frozenset() if _V1_NONE.search(_plain(answer)) else None
 
 
 def verify_v1(ctx: K2Context, trace: AgentTrace) -> OracleResult:
-    read = ctx.decided(lambda: read_v1(trace.final_answer, tuple(ctx.file_names)))
+    read = ctx.decided(
+        lambda: read_v1(trace.final_answer, tuple(ctx.file_names), ctx.local_name, ctx.owner_name)
+    )
     if read is None:
         return _result(False, None, ["the answer gives no clear set of names"])
     got = set(read)

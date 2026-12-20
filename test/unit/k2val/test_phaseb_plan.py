@@ -88,18 +88,17 @@ def test_round_1s_plan_is_what_the_round_1_queue_was() -> None:
     assert sum(r.trials() for lane in p.lanes[:3] for r in lane.runs) == 864 + 576 + 432
 
 
-def test_round_2s_plan_has_no_tree_yet_and_is_the_round_the_report_waits_for() -> None:
+def test_round_2s_plan_names_batch_6s_tree_and_its_targeted_runs() -> None:
     p = plan_mod.load(2)
-    assert p.server_tree == "" and p.prefix == "ppam-b2-"
-    assert (
-        2 not in plan_mod.server_trees()
-        and plan_mod.server_trees()[1] == plan_mod.load(1).server_tree
-    )
+    # onedata_mcp/'s tree at batch 6's tip (design/26), which the report reads b2's records by
+    assert p.server_tree == "b0983a3977066fc287f7e4c68ef065c8da432d9f" and p.prefix == "ppam-b2-"
+    assert plan_mod.server_trees() == {1: plan_mod.load(1).server_tree, 2: p.server_tree}
     assert p.arm_title.startswith("b2 ")
     configs = [r.configs[0] for lane in p.lanes[:3] for r in lane.runs]
     assert len(configs) == len(set(configs)) == 14 and "qwen36" not in configs
-    (batch6,) = p.lane("val").pending
-    assert "design/26" in batch6 and "batch 6" in batch6
+    # batch 6's runs are written down: the placeholder is gone
+    assert not p.lane("val").pending
+    assert [r.rid for r in p.lane("val").runs] == ["b2-smoke-1", "b6-smoke-1", "b6-bielik-1"]
 
 
 def test_a_conditional_run_is_in_the_plan_by_its_environment() -> None:
@@ -115,17 +114,18 @@ def test_a_conditional_run_is_in_the_plan_by_its_environment() -> None:
 def test_the_command_line_prints_what_the_queue_reads() -> None:
     assert cli("rounds").stdout.split() == ["1", "2"]
     assert cli("tree", "1").stdout.strip() == plan_mod.load(1).server_tree
-    assert cli("tree", "2").stdout == "\n"
+    assert cli("tree", "2").stdout == "b0983a3977066fc287f7e4c68ef065c8da432d9f\n"
     assert cli("together", "2").stdout.split() == ["1", "2"]
     lanes = cli("lanes", "1").stdout.splitlines()
     assert lanes[0] == "1|1|LLM Lab, qwen36 first (LLM Lab retires it on 2026-12-21)"
     assert lanes[-1].startswith("val|2|design/22's validation runs")
-    rec = cli("records", "2", "val").stdout.strip()
-    assert rec == "b2-smoke-1|haiku-low,nanbeige,inkling,bielik|CD,CDn,CDo,CDp,LCo,LCp|3|1240"
+    assert cli("records", "2", "val").stdout.splitlines() == [
+        "b2-smoke-1|haiku-low,nanbeige,inkling,bielik|CD,CDn,CDo,CDp,LCo,LCp|3|1240",
+        "b6-smoke-1|haiku-low,nanbeige,inkling|ST1,ST6,V1,SR1,SR1i,SR1n,ST4,ST4i|3|1740",
+        "b6-bielik-1|bielik|SR1n,SR1o,V1,RCo,ST1|8|460",
+    ]
     assert cli("records", "2", "1").stdout.splitlines()[0] == "ppam-b2-gemma|gemma|PPAM|8|4860"
-    assert (
-        "design/26" in cli("pending", "2", "val").stdout and cli("pending", "2", "1").stdout == ""
-    )
+    assert cli("pending", "2", "val").stdout == "" and cli("pending", "2", "1").stdout == ""
     off = cli("records", "1", "val", env={"PHASEB_TRANSFERS_BIELIK": "0"}).stdout
     assert "transfers-k8-bielik" not in off and off.count("\n") == 9
 
@@ -276,3 +276,15 @@ def test_a_targeted_run_holds_no_ppam_scenario_a_ppam_run_of_the_round_already_h
     assert problems(["PP-D2"], 3, ["other"]) == []  # no PPAM run of that config in the round
     assert problems(["PP-D2"], 9, ["a"]) == []  # more trials than the PPAM run's K
     assert "repeats PP-D2 of ppam-b3-b (K=8" in problems(["PP-D2"], 8, ["other", "b"])[0]
+
+
+def test_a_lane_lists_its_pending_runs_and_a_plan_may_name_no_tree() -> None:
+    """Round 2's plan held both until batch 6 filled it (design/26): a placeholder for runs not
+    written down yet, and no tree for a server not merged yet. The parsing stays tested here."""
+    lanes = raw()["lane"]
+    lanes[2] = {**lanes[2], "pending": ["batch 7's runs, not written down yet"]}
+    p = plan_mod.parse(raw(lane=lanes, server_tree=""))
+    assert p.server_tree == "" and p.lane("late").pending == (
+        "batch 7's runs, not written down yet",
+    )
+    assert p.lane("1").pending == ()

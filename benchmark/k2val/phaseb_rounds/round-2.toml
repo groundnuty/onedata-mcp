@@ -9,11 +9,11 @@
 #   stage 2  lane val: the targeted runs the batches' validation plans still owe
 round = 2
 arm_title = "b2 (the improved server, batches 4 to 6)"
-# onedata_mcp/'s tree object at batch 6's merge commit (`git rev-parse <merge commit>:onedata_mcp`).
-# NOT SET YET: batch 6 has not merged, so the server round 2 measures does not exist. Until this
-# names it (or PHASEB_SERVER_TREE does) the dry run works and a real start refuses; the report
-# reads b2 only once it is set, since the tree is what tells b2's records from b1's.
-server_tree = ""
+# onedata_mcp/'s tree object at batch 6's tip (`git rev-parse <commit>:onedata_mcp`), which its
+# merge keeps unless master changes onedata_mcp/ first: batches 4, 5 and 6 on master. The queue
+# refuses a start from a checkout whose onedata_mcp/ is another tree, and the report reads b2's
+# records by it (the tree is what tells b2's records from b1's).
+server_tree = "b0983a3977066fc287f7e4c68ef065c8da432d9f"
 # With no --lane, lanes 1 and 2 run at once. Lane 3 (the HPC models) and lane val are started by
 # hand: lane 3 when the framework serves its models, lane val after the PPAM runs of its configs.
 start_together = ["1", "2"]
@@ -70,9 +70,6 @@ ppam = ["qwen4", "nanbeige", "inkling", "granite", "ministral"]
 id = "val"
 stage = 2
 title = "targeted runs: the batches' smoke run, then batch 6's"
-pending = [
-  "batch 6's targeted runs (design/26, \"Validation plan\"; branch feat/accommodations-batch-6): no run is written down yet. Add each as a [[lane.run]] here (run id, configs, scenarios, K, rough seconds), after the smoke run below, and give it a run id no run under the evidence root has.",
-]
 
 # design/24's smoke-batch4-1 (ran on batch 4 alone, tree b6bc5b666ac7) and design/25's
 # smoke-batch5-1 (no run directory on 20 December) in one: the stable tools' scenarios at K=3 on the
@@ -91,3 +88,28 @@ configs = ["haiku-low", "nanbeige", "inkling", "bielik"]
 scenarios = ["CD", "CDn", "CDo", "CDp", "LCo", "LCp"]
 k = 3
 seconds = 1240
+
+# Batch 6's targeted runs (design/26, "Validation plan"). Neither holds a PPAM scenario: P1, P3,
+# P4 and A5, which batch 6 also changed, are in every config's ppam-b2 run at K=8.
+# b6-smoke-1: batch 6's changed stable tools on the smoke set at K=3 (design/10, "Staying stable"):
+#   ST1 add_file_qos_requirement (M-99); ST6, V1, SR1, SR1i get_file_distribution (M-98);
+#   SR1n schedule_file_replication's refusal (M-31); ST4, ST4i list_space_transfers' file (M-103).
+#   bielik is left out: the three smoke configs are served, and bielik has the K=8 run below.
+#   8 scenarios x 3 configs x 3 = 72 trials; about as long as the slowest: Nanbeige's 3 x the sum
+#   of its mean trial times in earlier stored runs, 1,736 s.
+[[lane.run]]
+id = "b6-smoke-1"
+configs = ["haiku-low", "nanbeige", "inkling"]
+scenarios = ["ST1", "ST6", "V1", "SR1", "SR1i", "SR1n", "ST4", "ST4i"]
+k = 3
+seconds = 1740
+
+# b6-bielik-1: Bielik where its failures were recorded, at K=8 as its backfill ran them: SR1n
+#   (M-31, 4 of 8 copied "instead"), SR1o, V1 and RCo (M-98, 8 of 8 and 13 of 16 misread), ST1
+#   (M-99, 7 of 8 handed back). 40 trials, 8 x the sum of its mean trial times there, 452 s.
+[[lane.run]]
+id = "b6-bielik-1"
+configs = ["bielik"]
+scenarios = ["SR1n", "SR1o", "V1", "RCo", "ST1"]
+k = 8
+seconds = 460

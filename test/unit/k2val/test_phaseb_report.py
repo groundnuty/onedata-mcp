@@ -726,18 +726,25 @@ def test_arm_of_record_by_server_checkout_commit_or_by_tree() -> None:
     assert phaseb.arm_of_record(rec("g", "PP-D2", 0, "PASS", None), (), arm) == "in-process:unknown"
 
 
-def test_the_round_trees_come_from_the_plans_and_an_override_wins() -> None:
+def test_the_round_trees_come_from_the_plans_and_an_override_wins(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     plans = phaseb.plan_trees()
-    assert plans[1] == "8406bc3cad5b603385c8e4a0af356bbb051d3bf7" and 2 not in plans
-    assert phaseb.report_rounds([1, 2]) == {1: plans[1], 2: ""}
+    assert plans[1] == "8406bc3cad5b603385c8e4a0af356bbb051d3bf7"
+    assert plans[2] == "b0983a3977066fc287f7e4c68ef065c8da432d9f"  # batch 6's (design/26)
+    assert phaseb.report_rounds([1, 2]) == {1: plans[1], 2: plans[2]}
     assert phaseb.report_rounds([2], {2: TREE2}) == {2: TREE2}
     assert phaseb.report_rounds([1], {1: TREE2}) == {1: TREE2}  # a round run on another server
     with pytest.raises(ValueError, match="rounds 1 and 2 name the same onedata_mcp/ tree"):
         phaseb.report_rounds([1, 2], {2: plans[1]})
+    # a plan that names no tree yet (round 2's until batch 6): "" unless an override names one
+    monkeypatch.setattr(phaseb, "plan_trees", lambda: {1: plans[1]})
+    assert phaseb.report_rounds([1, 2]) == {1: plans[1], 2: ""}
+    assert phaseb.report_rounds([2], {2: TREE2}) == {2: TREE2}
 
 
 def test_the_cli_finds_the_rounds_under_the_root_and_takes_trees_for_them(
-    tmp_path: Path, capsys
+    tmp_path: Path, capsys, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     two_rounds(tmp_path)
     assert phaseb.rounds_found(tmp_path) == [1, 2]
@@ -751,9 +758,12 @@ def test_the_cli_finds_the_rounds_under_the_root_and_takes_trees_for_them(
     assert "rounds 1 and 2" in out and "ppam-b2-glm" in out
     only2 = phaseb.main([*args, "--round", "2"])
     assert only2 == 0 and "round 2: the improved server" not in capsys.readouterr().err
-    # without the trees the report cannot place round 2 (its plan names none) and says so
+    # with round 2's plan naming no tree (as before batch 6 filled it) and none given, the
+    # report cannot place round 2 and says so
+    monkeypatch.setattr(phaseb, "plan_trees", lambda: {1: TREE})
     assert phaseb.main(["report", "--root", str(tmp_path), "--tree", f"1={TREE}"]) == 0
     assert "round 2's plan names no onedata_mcp/ tree" in capsys.readouterr().out
+    monkeypatch.undo()
     bad = phaseb.main(["report", "--root", str(tmp_path), "--tree", "two=abc"])
     assert bad == 2 and "--tree wants <round>=<tree>" in capsys.readouterr().err
     same = phaseb.main([*args, "--tree", f"2={TREE}"])

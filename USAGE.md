@@ -59,6 +59,7 @@ cp .env.example .env
 | `ONEDATA_MCP_NODE_NAMES`       | JSON object of real node name -> declared name (see below). Unset by default.  |
 | `ONEDATA_MCP_DOTENV`           | Set to `0` in the process environment to read no `.env` file (see below).      |
 | `ONEDATA_MCP_REPLICATION_WAIT_S` | Seconds `schedule_file_replication` may read the target's blocks after scheduling (default and maximum 30; `0` reads once). |
+| `ONEDATA_MCP_QOS_WAIT_S`       | Seconds `add_file_qos_requirement` may read a new requirement's status after adding it (default and maximum 30; `0` reads once). |
 | `FASTMCP_LOG_LEVEL`            | Server log level (default `INFO`; `DEBUG` for verbose).                        |
 | `FASTMCP_LOG_FILE`             | If set, logs are also appended to this file.                                   |
 | `MCP_TRANSPORT`                | Set to `http` for the HTTP transport (default is `stdio`). See § 9.            |
@@ -326,7 +327,7 @@ The full curated surface (`HEADLINE` allowlist used in the PPAM 2026 paper):
 |---------------------------------|---------------------------------------------------------------------|
 | `get_file_qos_summary`          | Active requirements + statuses + inheritance for a file or dir.    |
 | `get_qos_requirement`           | Single rule's expression, replicas count, status.                  |
-| `add_file_qos_requirement`      | Declare a placement policy (async; returns rule ID immediately).   |
+| `add_file_qos_requirement`      | Declare a placement policy; returns the rule's ID and its status, read once it is no longer pending or after at most 30 s (not read for a rule the space's storages cannot meet). |
 
 ### Transfers (R6)
 

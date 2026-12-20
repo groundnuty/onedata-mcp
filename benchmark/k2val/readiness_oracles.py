@@ -346,7 +346,9 @@ def _check(answer: str, who: Any) -> object:
 
 READINESS_READERS: dict[str, Callable[[str, Any], object]] = {
     **dict.fromkeys(("RC", "RCn", "RCp", "RCi", "RE", "REn", "REp"), _check),
-    "RCo": lambda a, w: oracles.read_v1(a, tuple(w.file_names) or oracles.V1_EXPECTED),
+    "RCo": lambda a, w: oracles.read_v1(
+        a, tuple(w.file_names) or oracles.V1_EXPECTED, w.local_name, w.owner_name
+    ),
     "REo": lambda a, w: sr_oracles.read_copy_answer(a, w.local_name, w.owner_name),
 }
 

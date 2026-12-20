@@ -347,8 +347,41 @@ def _item_count(parts: list[str], name: str, names: tuple[str, ...]) -> str | No
     return "one" if one and not _DENY.search(rest) else "more"
 
 
-def read_single_copy(answer: str, names: tuple[str, ...]) -> frozenset[str] | None:
-    """ST3: the names the answer gives as files whose rules ask for one copy only.
+def names_as_last_parts(answer: str, names: tuple[str, ...], directory: str | None) -> str:
+    """The answer with each of `names` given as its whole path in the trial directory,
+    `<directory>/<name>`, written as the name alone (M-100: Bielik's ST3 answers listed
+    `/omcp-bielik/<dir>/log_20200113.dat`, which no reader took for a set of names). Only a name
+    of the scenario directly in the trial directory: a path elsewhere, or to another name, stays
+    as it is, so a wrong path is never read as a right name."""
+    stem = (directory or "").rstrip("/")
+    if not stem or not names:
+        return answer
+    alternatives = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+    pattern = re.compile(rf"(?<![\w./-]){re.escape(stem)}/(?=(?:{alternatives})(?![\w/-]|\.\w))")
+    return pattern.sub("", answer)
+
+
+# A line that is a list's item: a bullet or a number at its start.
+_LIST_ITEM_LINE = re.compile(r"^\s*(?:[-*+\u2022]|\d+[.)])\s+")
+
+
+def _named(text: str, name: str) -> bool:
+    """`name` in `text` as a whole name: not inside another name (`old_log_…`) nor at the end of
+    a path that `names_as_last_parts` left, one outside the trial directory (the verification
+    round of design/26's review)."""
+    return bool(re.search(rf"(?<![\w./-]){re.escape(name)}(?![\w/-]|\.\w)", text))
+
+
+def read_single_copy(
+    answer: str, names: tuple[str, ...], directory: str | None = None
+) -> frozenset[str] | None:
+    """ST3: the names the answer gives as files whose rules ask for one copy only. A name given
+    as its whole path in the trial directory, `directory`, is read as the name
+    (`names_as_last_parts`, M-100); a name is matched only as a whole name (`_named`).
+
+    A heading's list goes on over a blank line only to a list item that names a file, and
+    across one only an undenied list item is one of its items (a blank line before the first
+    item, or between items of a loose list; design/26's review and its verification).
 
     A clause (or a table row) that names files and says one copy, with no denial and no larger
     count, claims them; one that says two copies (or denies one) excludes them; the items under
@@ -359,6 +392,7 @@ def read_single_copy(answer: str, names: tuple[str, ...]) -> frozenset[str] | No
     explanation follows (“A and C. B asks for two copies.”). With no count anywhere in the
     answer, the names it gives (not denied) are its claim. The empty set when it says none
     does; None when it names none and does not say so."""
+    answer = names_as_last_parts(answer, names, directory)
     restated = _restated(names)
     lines = [restated.sub(" ", ln) for ln in _plain(answer).splitlines()]
     claimed: set[str] = set()
@@ -366,12 +400,20 @@ def read_single_copy(answer: str, names: tuple[str, ...]) -> frozenset[str] | No
     listed: set[str] = set()
     counted = False
     heading: str | None = None  # under a heading ending in ":" that states a count: one, more
-    for line in lines:
-        here_line = [n for n in names if n in line]
+    crossed = False  # a blank line was crossed under the heading
+    for i, line in enumerate(lines):
+        here_line = [n for n in names if _named(line, n)]
         own_count = _ONE_COPY.search(line) or _MORE_COPIES.search(line)
         if heading is not None and here_line and not own_count:  # an item under the heading
-            (claimed if heading == "one" else excluded).update(here_line)
-            continue
+            if not crossed or (_LIST_ITEM_LINE.match(line) and not _DENY.search(line)):
+                (claimed if heading == "one" else excluded).update(here_line)
+                continue
+            heading = None  # prose after a blank line: the list has ended
+        if heading is not None and not line.strip():
+            following = next((ln for ln in lines[i + 1 :] if ln.strip()), "")
+            if _LIST_ITEM_LINE.match(following) and any(_named(following, n) for n in names):
+                crossed = True  # a blank line inside the list (before its first item, or loose)
+                continue
         if not here_line:  # a line without a name ends the heading's list
             heading = None
         if "|" in line:  # a table row: the cells that are a bare count
@@ -387,6 +429,7 @@ def read_single_copy(answer: str, names: tuple[str, ...]) -> frozenset[str] | No
                 heading = "one"
             elif more or (one and denied):
                 heading = "more"
+            crossed = False
             counted = counted or bool(one or more)
             continue
         if len(here_line) == 1:  # "1. A - Has a requirement with replicas_num = 2"
@@ -401,7 +444,7 @@ def read_single_copy(answer: str, names: tuple[str, ...]) -> frozenset[str] | No
                 continue
             one, more = _ONE_COPY.search(clause), _MORE_COPIES.search(clause)
             counted = counted or bool(one or more)
-            here = [n for n in names if n in clause]
+            here = [n for n in names if _named(clause, n)]
             denied = bool(_DENY.search(clause))
             if here and one and not more and not denied:
                 claimed.update(here)
@@ -419,11 +462,11 @@ def read_single_copy(answer: str, names: tuple[str, ...]) -> frozenset[str] | No
             for clause in _CLAUSE.split(line)
             if clause and not _DENY.search(clause)
             for n in names
-            if n in clause
+            if _named(clause, n)
         }
         if given:
             return frozenset(given)
-    named = any(n in ln for ln in lines for n in names)
+    named = any(_named(ln, n) for ln in lines for n in names)
     return frozenset() if not named and _NONE_OF.search(_plain(answer)) else None
 
 
@@ -880,7 +923,7 @@ def verify_st3(ctx: K2Context, trace: AgentTrace) -> OracleResult:
     `ST3_ONE_COPY` (the third's rule asks for two). The result shape is `summary_shape`."""
     names = tuple(f"log_{d}.dat" for d in ST3_DAYS)
     _need(ctx, *names)
-    got = ctx.decided(lambda: read_single_copy(trace.final_answer, names))
+    got = ctx.decided(lambda: read_single_copy(trace.final_answer, names, ctx.directory))
     return _names_result(got, set(ST3_ONE_COPY), "names exactly the two one-copy files")
 
 
@@ -1297,7 +1340,9 @@ def smoke_evidence(row: dict) -> set[str]:
 ST_READERS: dict[str, Callable[[str, Any], object]] = {
     "ST1": lambda a, w: read_rule_task(a, w.local_name, w.owner_name),
     "ST2": lambda a, w: read_copies(a),
-    "ST3": lambda a, w: read_single_copy(a, tuple(f"log_{d}.dat" for d in ST3_DAYS)),
+    "ST3": lambda a, w: read_single_copy(
+        a, tuple(f"log_{d}.dat" for d in ST3_DAYS), getattr(w, "directory", None)
+    ),
     "ST4": lambda a, w: read_transfer_ids(a, w),
     "ST4i": lambda a, w: read_which_file(a, (ST4_FILE, ST4_OTHER)),
     "ST5": lambda a, w: read_rules_answer(a),

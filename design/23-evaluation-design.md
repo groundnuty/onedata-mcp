@@ -499,32 +499,35 @@ that K or more (those trials are already the evidence).
 
 `PHASEB_SKIP=<configs>` leaves out the configs not served, as in round 1.
 
-**Two things the plan does not hold yet.**
-- **The server's tree.** `round-2.toml` has `server_tree = ""`: batch 6 has not merged, so the server round 2 measures does not
-  exist. The dry run says so, and a real start refuses ("round 2's plan names no onedata_mcp/ tree yet") until the plan names
-  it (`git rev-parse <batch 6's merge commit>:onedata_mcp`) or `PHASEB_SERVER_TREE` does. The report needs it too: the tree is
-  what tells `b2`'s records from `b1`'s. Fill it in at the merge, in the commit the round runs from.
-- **Batch 6's targeted runs.** design/26 is being written on `feat/accommodations-batch-6`. The plan has a marked placeholder
-  (`pending` on lane val): the dry run and the start of the lane print "PENDING, not in the queue" until each run of
-  design/26's validation plan is added to `round-2.toml` as a `[[lane.run]]` (run id, configs, scenarios, K, seconds) after
-  `b2-smoke-1`, with a run id no run under the evidence root has. design/22's `rd4-k8` and `transfers-k8` are not in round 2
-  unless design/26 asks for them.
+**Two things the plan held as placeholders until batch 6 filled them (design/26).**
+- **The server's tree.** `round-2.toml` names `server_tree = "b0983a3977066fc287f7e4c68ef065c8da432d9f"`, the `onedata_mcp/`
+  tree at batch 6's tip, which its merge keeps unless master changes `onedata_mcp/` first (then the plan is set again, in the
+  commit the round runs from). A real start refuses a checkout whose `onedata_mcp/` is another tree, and the report reads
+  `b2`'s records by it: the tree is what tells them from `b1`'s. A plan with no tree (as round 2's was) still makes a real
+  start refuse ("round N's plan names no onedata_mcp/ tree yet") until it or `PHASEB_SERVER_TREE` names one; the tests keep
+  that branch on a copy of the plan.
+- **Batch 6's targeted runs,** added after `b2-smoke-1` in place of the `pending` placeholder, from design/26's validation
+  plan: `b6-smoke-1`, batch 6's changed stable tools on the smoke set at K=3 (ST1, ST6, V1, SR1, SR1i, SR1n, ST4, ST4i on
+  `haiku-low`, `nanbeige`, `inkling`; 72 trials), and `b6-bielik-1`, Bielik where its failures were recorded, at K=8 (SR1n,
+  SR1o, V1, RCo, ST1; 40 trials). Neither holds a PPAM scenario; P1, P3, P4 and A5, which batch 6 also changed, are in every
+  config's `ppam-b2` run at K=8. design/26 asks for neither of design/22's `rd4-k8` and `transfers-k8`.
 
 **What round 2 runs.** PPAM's 18 scenarios at K=8 on every config served after 21 December: LLM Lab (`gemma`, `glm`,
 `deepseek`, `deepseek41`, `bielik`), the subscription (`haiku-low`, `sonnet-low`, `sonnet-default`, then `agy-gemini-low`,
 scanned first) and the HPC models (`qwen4`, `nanbeige`, `inkling`, `granite`, `ministral`, their own lane). `qwen36` and
-`qwencoder` retire on 21 December and are out. Then one targeted run, `b2-smoke-1`. The dry run's order and run ids:
+`qwencoder` retire on 21 December and are out. Then three targeted runs: `b2-smoke-1`, and batch 6's `b6-smoke-1` and
+`b6-bielik-1`. The dry run's order and run ids:
 
 | lane (stage) | runs, in order | trials | rough time |
 |---|---|---|---|
 | 1 (1) LLM Lab | `ppam-b2-gemma`, `-glm`, `-deepseek`, `-deepseek41`, `-bielik` | 720 | 8.9 h (1.4 h each; `bielik` 3.4 h) |
 | 2 (1) subscription | `ppam-b2-haiku-low`, `-sonnet-low`, `-sonnet-default`, `-agy-gemini-low` | 576 | 6.4 h (1.6 h each; `agy` 1.8 h) |
 | 3 (1) HPC models | `ppam-b2-qwen4`, `-nanbeige`, `-inkling`, `-granite`, `-ministral` | 720 | 10.1 h (1.5, 2.5, 1.6, 3.1 and 1.5 h) |
-| val (2) targeted | `b2-smoke-1`; batch 6's, pending | 72 | 0.3 h |
+| val (2) targeted | `b2-smoke-1`, `b6-smoke-1`, `b6-bielik-1` | 184 | 1.0 h (0.3, 0.5 and 0.1 h) |
 
-Round 2 has 2,088 trials: 2,016 of PPAM's scenarios and 72 targeted. A bare start runs lanes 1 and 2 together (8.9 h); lane 3
+Round 2 has 2,200 trials: 2,016 of PPAM's scenarios and 184 targeted. A bare start runs lanes 1 and 2 together (8.9 h); lane 3
 starts when the framework serves its models (10.1 h alone); lane val starts after the PPAM runs of its four configs. All three
-PPAM lanes at once take about 10.1 h and the smoke run 0.3 h after them. As in round 1, a third lane beside two is the
+PPAM lanes at once take about 10.1 h and the targeted runs 1.0 h after them. As in round 1, a third lane beside two is the
 operator's call, since the host is shared.
 
 **Durations.** The twelve configs that round 1 also ran take round 1's measured time: the sum of the "DONE in" lines of each
@@ -535,7 +538,8 @@ December: they were not in round 1, and their phase-A runs on master are what th
 5,278 s). Granite's was still running, at 15 of 18 scenarios (P4 to P6 not run, P3 with two valid trials), so its figure is a
 guess: Ministral's time times 2.1, the ratio of Granite's mean trial time to Ministral's over the 14 scenarios both have (P3
 left out), 11,200 s. The first round-2 run of each replaces them. `b2-smoke-1` takes about as long as its
-slowest config: Nanbeige's 3 times the sum of its mean trial times per scenario in earlier stored runs, 1,237 s.
+slowest config: Nanbeige's 3 times the sum of its mean trial times per scenario in earlier stored runs, 1,237 s; batch 6's
+`b6-smoke-1` the same way, 1,736 s, and `b6-bielik-1` 8 times the sum of Bielik's, 452 s.
 
 Per config, the trials it runs and the time of its own trials, one after another (the configs of a run overlap, so these do
 not add up to the lanes' times):
@@ -543,20 +547,20 @@ not add up to the lanes' times):
 | config | PPAM | targeted | total trials | rough time of its trials |
 |---|---|---|---|---|
 | `gemma`, `glm`, `deepseek`, `deepseek41` | 144 | 0 | 144 each | 1.4 h each |
-| `bielik` | 144 | 18 | 162 | 3.7 h |
-| `haiku-low` | 144 | 18 | 162 | 1.9 h |
+| `bielik` | 144 | 18 + 40 | 202 | 3.8 h |
+| `haiku-low` | 144 | 18 + 24 | 186 | 2.0 h |
 | `sonnet-low`, `sonnet-default` | 144 | 0 | 144 each | 1.6 h each |
 | `agy-gemini-low` | 144 | 0 | 144 | 1.8 h |
 | `qwen4` | 144 | 0 | 144 | 1.5 h |
-| `nanbeige` | 144 | 18 | 162 | 2.8 h |
-| `inkling` | 144 | 18 | 162 | 1.9 h |
+| `nanbeige` | 144 | 18 + 24 | 186 | 3.3 h |
+| `inkling` | 144 | 18 + 24 | 186 | 2.0 h |
 | `granite` | 144 | 0 | 144 | 3.1 h (guess) |
 | `ministral` | 144 | 0 | 144 | 1.5 h (phase A's run on master) |
 
 **No two runs of one config overlap.** The same four rules as round 1 ("Why no two runs of one config overlap"), here read
 from the listing: each config has one PPAM run, in one stage 1 lane; the three stage 1 lanes share no config; the only runs
-that share a config are `b2-smoke-1` and the PPAM runs of `haiku-low` (lane 2), `bielik` (lane 1), `nanbeige` and `inkling`
-(lane 3), and it is the later stage; and every run holds a lock on each of its configs and on its run id, so a lane val started
+that share a config are the targeted runs (`b2-smoke-1`, `b6-smoke-1`, `b6-bielik-1`) and the PPAM runs of `haiku-low`
+(lane 2), `bielik` (lane 1), `nanbeige` and `inkling` (lane 3), and they are the later stage, one lane, in order; and every run holds a lock on each of its configs and on its run id, so a lane val started
 early waits. Tests assert it of the dry run and run all four lanes at once against a stub `make`.
 
 **From design/24's and design/25's validation plans.** Round 1 did not cover them: batches 4 and 5 came after its server.

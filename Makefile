@@ -103,6 +103,7 @@ help:
 	@echo "                       pair at K=3 on K2VAL_SMOKE_SCENARIOS (K2VAL_CONFIG=...)"
 	@echo "    k2val-rejudge      read a run's stored answers again, offline: RID=<run id> (or"
 	@echo "                       K2VAL_RUN_DIRS=\"dir1 dir2\"); cached verdicts are reused; no trial runs"
+	@echo "                       (K2VAL_REJUDGE_OUT=<new dir>, K2VAL_REJUDGE_CACHED_ONLY=1)"
 	@echo "    k2val-ppam-replay  PPAM's stored K=8 answers read by the ported readers and verdicts,"
 	@echo "                       offline (PPAM_RUN=<PPAM run dir>; PPAM_HELPERS=<another _helpers.py>)"
 	@echo "    k2val-ppam-report  a run of PPAM's scenarios (K2VAL_SCENARIOS=PPAM) in PPAM's three"
@@ -469,11 +470,19 @@ K2VAL_HARNESS_BASE ?=
 RID ?=
 K2VAL_RUN_DIRS ?= $(if $(RID),$(or $(K2VAL_ARTEFACT_ROOT),artefacts/k2val)/$(RID))
 
+# K2VAL_REJUDGE_OUT: where the re-read and its verdict cache go (default: the first run dir's
+# `rejudge/`, inside the evidence store: give a new directory to leave the evidence untouched).
+# K2VAL_REJUDGE_CACHED_ONLY=1: no judge call; the stored and cached verdicts only.
+K2VAL_REJUDGE_OUT ?=
+K2VAL_REJUDGE_CACHED_ONLY ?=
+
 k2val-rejudge:
 	@test -n "$(K2VAL_RUN_DIRS)" || { echo "set RID=<run id> or K2VAL_RUN_DIRS=..."; exit 2; }
 	uv run python -m benchmark.k2val.run rejudge \
 	  $(foreach d,$(K2VAL_RUN_DIRS),--run-dir $(d)) \
-	  $(if $(wildcard $(K2VAL_CONFIG)),--config $(K2VAL_CONFIG))
+	  $(if $(wildcard $(K2VAL_CONFIG)),--config $(K2VAL_CONFIG)) \
+	  $(if $(K2VAL_REJUDGE_OUT),--out $(K2VAL_REJUDGE_OUT)) \
+	  $(if $(K2VAL_REJUDGE_CACHED_ONLY),--cached-only)
 
 k2val:
 	uv run python -m benchmark.k2val.run --config $(K2VAL_CONFIG) \

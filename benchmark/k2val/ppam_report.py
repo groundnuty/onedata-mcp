@@ -31,8 +31,9 @@ layer's fixes (`ppam_oracles.CORRECTED_FIXES`: typographic hyphens read as ASCII
 their whole names, the "custom" metadata alias accepted, P4's read of the transfer met by the
 listing given the file, and since 2026-12-18 A3's and A4's metadata set by the id the move or
 create returned, A1's count read from the brief's `tagged=<N>` or past years and dates, P3's
-rule counted only when its call succeeded and added a rule, and since phase A P6's files also
-read from the answer's last list), on the deterministic reading,
+rule counted only when its call succeeded and added a rule, since phase A P6's files also
+read from the answer's last list, and since batch 6 P3's follow-up met by the status the
+rule-adding tool read), on the deterministic reading,
 beside the deterministic column with PPAM's oracles unchanged. Each trial whose outcome a fix
 changes is listed. The three layers above stay PPAM's oracles unchanged (operator, 2026-12-17),
 so that the comparison with the paper stays faithful and both can be cited. Beside it, for A5 and
