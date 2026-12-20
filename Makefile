@@ -22,7 +22,7 @@
         k2val k2val-smoke k2val-rejudge k2val-scan k2val-jail-probe k2val-jail-smoke \
         k2val-surfaces k2val-probe k2val-server-preflight k2val-ppam-replay k2val-ppam-report \
         k2val-ppam-queue k2val-ppam-fixture-check \
-        k2val-phaseb-queue k2val-phaseb-check k2val-phaseb-report \
+        k2val-phaseb-queue k2val-phaseb-plan-check k2val-phaseb-check k2val-phaseb-report \
         test-k2val-jail-live \
         valfed-up valfed-reset valfed-down valfed-status valfed-check valfed-readiness-live \
         valfed-qos-live valfed-transfer-live test-transfer-live \
@@ -110,16 +110,20 @@ help:
 	@echo "    k2val-ppam-queue   the PPAM re-run's queue (design/21): three lanes, (a) then (b) per config;"
 	@echo "                       VALFED_HOME, PPAM_SERVER_A, PPAM_SERVER_B; K2VAL_QUEUE_LANE=1|2|3,"
 	@echo "                       K2VAL_QUEUE_DRY_RUN=1 prints the commands"
-	@echo "    k2val-phaseb-queue phase B round 1's runs on the improved server (design/23): lane 1 LLM Lab,"
-	@echo "                       lane 2 the subscription then agy, lane 3 the HPC models, lane val the"
-	@echo "                       validation runs of design/22; no lane: 1 and 2 together. Needs VALFED_HOME"
-	@echo "                       and PHASEB_COMMIT=<harness commit>; PHASEB_SKIP=<configs not served>;"
-	@echo "                       K2VAL_QUEUE_LANE=1|2|3|val, K2VAL_QUEUE_DRY_RUN=1 prints the commands"
+	@echo "    k2val-phaseb-queue phase B's runs of one round on the improved server (design/23), from the"
+	@echo "                       round's plan, benchmark/k2val/phaseb_rounds/round-<N>.toml: PHASEB_ROUND=<N>"
+	@echo "                       (default 1); lane 1 LLM Lab, lane 2 the subscription then agy, lane 3 the HPC"
+	@echo "                       models, lane val the round's other runs; no lane: the plan's lanes together."
+	@echo "                       Needs VALFED_HOME and PHASEB_COMMIT=<harness commit>; PHASEB_SKIP=<configs"
+	@echo "                       not served>; K2VAL_QUEUE_LANE=<lane>, K2VAL_QUEUE_DRY_RUN=1 prints the commands"
+	@echo "    k2val-phaseb-plan-check  no model, no federation: a round's plan file holds what the queue"
+	@echo "                       relies on (PHASEB_ROUNDS=2 or 1,2; default every plan): run it after editing one"
 	@echo "    k2val-phaseb-check a run's record: in process, clean, on PHASEB_TREE, the last pass at"
 	@echo "                       PHASEB_COMMIT: RID=<run id>, K2VAL_ARTEFACT_ROOT=<root>"
-	@echo "    k2val-phaseb-report each config's phase-A runs beside its ppam-b1 run, in PPAM's layers and"
-	@echo "                       the corrected layer, per scenario: K2VAL_ARTEFACT_ROOT=<root>,"
-	@echo "                       PHASEB_CONFIGS=glm,gemma (default: each with a ppam-b1 run),"
+	@echo "    k2val-phaseb-report each config's phase-A runs beside its run of each round (ppam-b<N>), in"
+	@echo "                       PPAM's layers and the corrected layer, per scenario: K2VAL_ARTEFACT_ROOT=<root>,"
+	@echo "                       PHASEB_CONFIGS=glm,gemma and PHASEB_ROUNDS=1,2 (default: each found),"
+	@echo "                       PHASEB_TREES=\"2=<tree>\" (a round's onedata_mcp/ tree, if not its plan's),"
 	@echo "                       PPAM_CLASSIFIED=\"<file.json> ...\", PHASEB_REPORT_OUT=<file.md>"
 	@echo "    k2val-ppam-fixture-check  no model: every PP fixture built, read, torn down and seen"
 	@echo "                       gone at both providers, PPAM_FIXTURE_REPEATS times (3) in"
@@ -541,15 +545,26 @@ k2val-ppam-queue:
 	benchmark/k2val/ppam_rerun_queue.sh $(if $(K2VAL_QUEUE_LANE),--lane $(K2VAL_QUEUE_LANE)) \
 	  $(if $(K2VAL_QUEUE_DRY_RUN),--dry-run)
 
-# Phase B, round 1 (design/23): the configs of phase A on the improved server, the harness's own
-# onedata_mcp/ in process. Lane 1: LLM Lab; lane 2: the subscription, then agy; lane 3: the HPC
-# models; lane val: design/22's rd4-k8, transfers-k8 and smoke-batch2-1. Each run takes a lock per
-# config, so no two runs of one config overlap. It runs for many hours: start it in tmux.
-# PHASEB_COMMIT (env or argument) is the harness commit the round runs at; PHASEB_SKIP the
+# Phase B (design/23): the configs of phase A on an improved server, the harness's own onedata_mcp/
+# in process, one round at a time. The round's runs, lanes and order are its plan's
+# (benchmark/k2val/phaseb_rounds/round-<N>.toml): round 1's are lane 1 LLM Lab, lane 2 the
+# subscription then agy, lane 3 the HPC models, lane val design/22's rd4-k8, transfers-k8 and
+# smoke-batch2-1. Each run takes a lock per config (one directory for every round), so no two runs
+# of one config overlap. It runs for many hours: start it in tmux. PHASEB_ROUND is the round
+# (default 1); PHASEB_COMMIT (env or argument) the harness commit it runs at; PHASEB_SKIP the
 # configs not served; VALFED_HOME the validation federation's home.
+PHASEB_ROUND ?= 1
 k2val-phaseb-queue:
-	benchmark/k2val/phaseb_round1_queue.sh $(if $(K2VAL_QUEUE_LANE),--lane $(K2VAL_QUEUE_LANE)) \
-	  $(if $(K2VAL_QUEUE_DRY_RUN),--dry-run)
+	benchmark/k2val/phaseb_queue.sh --round $(PHASEB_ROUND) \
+	  $(if $(K2VAL_QUEUE_LANE),--lane $(K2VAL_QUEUE_LANE)) $(if $(K2VAL_QUEUE_DRY_RUN),--dry-run)
+
+# A round's plan file (benchmark/k2val/phaseb_rounds/round-<N>.toml) against what the queue relies
+# on: every run id once, one PPAM run per config, no two runs of a config that can overlap, no
+# targeted run that repeats a config's PPAM scenarios. PHASEB_ROUNDS=2 (or 1,2) checks those rounds,
+# else every plan file.
+comma := ,
+k2val-phaseb-plan-check:
+	uv run python benchmark/k2val/phaseb_plan.py check $(subst $(comma), ,$(PHASEB_ROUNDS))
 
 # A run's record: every pass in process (no server checkout), clean, on PHASEB_TREE (the onedata_mcp/
 # tree object) when given, at PHASEB_BASE (the round's pinned commit; default the first pass's) or
@@ -564,13 +579,18 @@ k2val-phaseb-check:
 	  $(if $(PHASEB_BASE),--base $(PHASEB_BASE))
 
 # Phase A against phase B: each config's ppam-snapshot-<config> and ppam-master-<config> beside
-# its ppam-b1-<config>, per scenario, in PPAM's layers and the corrected layer, and PPAM's P4 as
-# measured against corrected. Reads the stored records only.
+# its ppam-b<N>-<config> of every round, per scenario, in PPAM's layers and the corrected layer,
+# and PPAM's P4 as measured against corrected. A round's records are told by the onedata_mcp/ tree
+# their run recorded, matched to the tree the round's plan names (PHASEB_TREES="2=<tree>" for a
+# round that ran on another), never by the directory's name. Reads the stored records only.
 PHASEB_CONFIGS ?=
+PHASEB_ROUNDS ?=
+PHASEB_TREES ?=
 PHASEB_REPORT_OUT ?=
 k2val-phaseb-report:
 	uv run python -m benchmark.k2val.phaseb report --root $(or $(K2VAL_ARTEFACT_ROOT),artefacts/k2val) \
-	  $(if $(PHASEB_CONFIGS),--config $(PHASEB_CONFIGS)) \
+	  $(if $(PHASEB_CONFIGS),--config $(PHASEB_CONFIGS)) $(if $(PHASEB_ROUNDS),--round $(PHASEB_ROUNDS)) \
+	  $(foreach t,$(PHASEB_TREES),--tree $(t)) \
 	  $(foreach f,$(PPAM_CLASSIFIED),--classified $(f)) \
 	  $(if $(PHASEB_REPORT_OUT),--out $(PHASEB_REPORT_OUT))
 

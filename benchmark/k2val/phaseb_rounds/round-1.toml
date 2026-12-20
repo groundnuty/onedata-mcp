@@ -1,0 +1,141 @@
+# Phase B, round 1's run plan (design/23, "Round 1"; design/22, "Validation plan"). Read by
+# phaseb_queue.sh and the report through phaseb_plan.py; the format is in that module's docstring.
+#
+# Round 1 measures the configs of phase A on the IMPROVED server: this checkout's own onedata_mcp/
+# (master at f4d6b58: accommodation batches 2 and 3, #82), run in process, with no server checkout.
+#   stage 1  PPAM's 18 scenarios at K=8, one run per config, run id ppam-b1-<config>
+#   stage 2  lane val: design/22's validation runs, the HPC batch and the smoke run last
+round = 1
+arm_title = "b1 (the improved server)"
+# onedata_mcp/'s tree object at f4d6b58 (`git rev-parse f4d6b58:onedata_mcp`): the server round 1 is
+# defined on. A commit the plan is itself in cannot name itself, so the server is pinned by its
+# tree, and the operator names the commit (PHASEB_COMMIT). PHASEB_SERVER_TREE overrides it.
+server_tree = "8406bc3cad5b603385c8e4a0af356bbb051d3bf7"
+# With no --lane, lanes 1 and 2 run at once (their config sets are disjoint). Lane 3 and lane val
+# are started by hand, when their models are served (lane 3) or phase A is complete (lane val).
+start_together = ["1", "2"]
+default_ppam_seconds = 5500
+
+# Rough seconds for one PPAM run (144 trials), phase A's: the logs of the ppam-master-<config> and
+# ppam-snapshot-<config> runs (their "DONE in" lines, three lanes at a time); for the HPC models,
+# which phase A ran together in one run, 144 times each one's mean trial time (ended_at - started_at)
+# over its valid records in ppam-{master,snapshot}-newmodels (the retried RESET_FAIL ones are left
+# out), plus the 7 % a run adds to its trials.
+[ppam_seconds]
+qwen36 = 5400
+gemma = 5100
+glm = 5600
+deepseek = 5600
+deepseek41 = 5600
+bielik = 10500
+haiku-low = 5500
+sonnet-low = 5400
+sonnet-default = 5500
+agy-gemini-low = 6150
+qwen4 = 5200
+nanbeige = 10500
+inkling = 6200
+
+[[lane]]
+id = "1"
+stage = 1
+# LLM Lab. qwen36 goes first: its model listing gives it a shutdown_date of 2026-12-21.
+title = "LLM Lab, qwen36 first (LLM Lab retires it on 2026-12-21)"
+ppam = ["qwen36", "gemma", "glm", "deepseek", "deepseek41", "bielik"]
+
+[[lane]]
+id = "2"
+stage = 1
+title = "the subscription, then agy-gemini-low (scanned first)"
+ppam = ["haiku-low", "sonnet-low", "sonnet-default", "agy-gemini-low"]
+
+[[lane]]
+id = "3"
+stage = 1
+title = "the HPC models, started when the framework serves them"
+ppam = ["qwen4", "nanbeige", "inkling"]
+
+# design/22, "Validation plan": the scenarios and K of each run, in the batches it gives. The
+# configs of one run go in parallel, a trial at a time each, so a run takes about as long as its
+# slowest config: the estimates are, per config, the sum over the scenarios of K times the mean
+# trial time (ended_at - started_at) in earlier stored runs (rd-k8 to rd3-k8, the backfills,
+# smoke-*: the same config, else the scenario's mean over the configs times the config's speed
+# against the others in phase A), the slowest of the run's configs. After 21 December qwen36 and
+# qwencoder are gone, so design/22's fifth batch (rd4-k8-qwencoder-qwen36) does not exist.
+[[lane]]
+id = "val"
+stage = 2
+title = "design/22's validation runs one after the other, the HPC batch and the smoke run last"
+
+[[lane.run]]
+id = "rd4-k8-sonnet-medium-glm"
+configs = ["sonnet-medium", "glm"]
+scenarios = ["RE", "REn", "REo", "REp", "V6", "V7"]
+k = 8
+seconds = 8800
+
+[[lane.run]]
+id = "transfers-k8-sonnet-medium-glm"
+configs = ["sonnet-medium", "glm"]
+scenarios = ["ST4", "ST4i", "ST7"]
+k = 8
+seconds = 1800
+
+[[lane.run]]
+id = "rd4-k8-haiku-low-deepseek"
+configs = ["haiku-low", "deepseek"]
+scenarios = ["RE", "REn", "REo", "REp", "V6", "V7"]
+k = 8
+seconds = 8800
+
+[[lane.run]]
+id = "transfers-k8-haiku-low-deepseek"
+configs = ["haiku-low", "deepseek"]
+scenarios = ["ST4", "ST4i", "ST7"]
+k = 8
+seconds = 1800
+
+[[lane.run]]
+id = "rd4-k8-gemma"
+configs = ["gemma"]
+scenarios = ["RE", "REn", "REo", "REp", "V6", "V7"]
+k = 8
+seconds = 9800
+
+[[lane.run]]
+id = "transfers-k8-gemma"
+configs = ["gemma"]
+scenarios = ["ST4", "ST4i", "ST7"]
+k = 8
+seconds = 1600
+
+# transfers-k8 also on bielik, a panel config since #76 (design/22: "bielik too if it is a panel
+# config by then"); PHASEB_TRANSFERS_BIELIK=0 leaves it out (the eight configs of design/22).
+[[lane.run]]
+id = "transfers-k8-bielik"
+configs = ["bielik"]
+scenarios = ["ST4", "ST4i", "ST7"]
+k = 8
+seconds = 3100
+when_env = {name = "PHASEB_TRANSFERS_BIELIK", equals = "1", default = "1"}
+
+[[lane.run]]
+id = "rd4-k8-qwen4-nanbeige-inkling"
+configs = ["qwen4", "nanbeige", "inkling"]
+scenarios = ["RE", "REn", "REo", "REp", "V6", "V7"]
+k = 8
+seconds = 10500
+
+[[lane.run]]
+id = "transfers-k8-qwen4-nanbeige-inkling"
+configs = ["qwen4", "nanbeige", "inkling"]
+scenarios = ["ST4", "ST4i", "ST7"]
+k = 8
+seconds = 2600
+
+[[lane.run]]
+id = "smoke-batch2-1"
+configs = ["haiku-low", "gemma", "nanbeige", "inkling", "bielik"]
+scenarios = ["FA", "FAi", "LC", "LCi", "LCp", "LCo", "SR1i", "SR1n", "RC", "RCi", "RCp", "ST4", "ST4i", "V4", "V5"]
+k = 3
+seconds = 6000

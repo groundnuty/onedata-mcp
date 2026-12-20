@@ -1,4 +1,4 @@
-"""Phase B, round 1's report and record check (`benchmark.k2val.phaseb`), over fake records. No
+"""Phase B's report and record check (`benchmark.k2val.phaseb`), over fake records. No
 network, no model."""
 
 from __future__ import annotations
@@ -27,6 +27,8 @@ def rec(
     corrected: bool | None = None,
     answer: str = "x",
     reading: dict | None = None,
+    started_at: float | None = None,
+    tag: str | None = None,
 ) -> dict:
     """One stored trial. `corrected` is what the corrected layer will say (the readers are patched
     below: fake records carry no oracle context to read again)."""
@@ -35,7 +37,7 @@ def rec(
         "llm_name": config,
         "scenario_id": sid,
         "trial_ix": ix,
-        "trial_id": f"{config}-{sid}-{ix}-{(commit or 'b1')[:6]}",
+        "trial_id": f"{config}-{sid}-{ix}-{tag or (commit or 'b1')[:6]}",
         "outcome": outcome,
         "final_answer": answer,
         "oracle_federation_pass": None,
@@ -44,6 +46,8 @@ def rec(
     }
     if reading:
         row["answer_reading"] = reading
+    if started_at is not None:
+        row["started_at"] = started_at
     return row
 
 
@@ -61,6 +65,15 @@ def put(root: Path, run_id: str, rows: list[dict], meta: dict | None = None) -> 
 
 
 TREE = "8" * 40
+ROUNDS = {1: TREE}  # round 1's server is the `onedata_mcp/` tree the fake records say
+
+
+def build(root: Path, configs: list[str], classified: dict, rounds: dict | None = None) -> str:
+    return phaseb.build(root, configs, classified, ROUNDS if rounds is None else rounds)
+
+
+def collect(root: Path, config: str, classified: dict, rounds: dict | None = None) -> dict:
+    return phaseb.collect(root, config, classified, ROUNDS if rounds is None else rounds)
 
 
 def passes(
@@ -146,7 +159,7 @@ def three_arms(root: Path) -> None:
 
 def test_the_three_arms_side_by_side_in_ppams_layers_and_the_corrected_one(tmp_path: Path) -> None:
     three_arms(tmp_path)
-    out = phaseb.build(tmp_path, ["glm"], {})
+    out = build(tmp_path, ["glm"], {})
     # the summary: PPAM's last layer (+ deployment lift) then the corrected + deployment lift,
     # for snapshot, master, b1 and the two differences
     row = cells(out, "| glm |")
@@ -179,7 +192,7 @@ def test_the_three_arms_side_by_side_in_ppams_layers_and_the_corrected_one(tmp_p
 
 def test_p4_as_measured_beside_corrected_for_each_arm(tmp_path: Path) -> None:
     three_arms(tmp_path)
-    out = phaseb.build(tmp_path, ["glm"], {})
+    out = build(tmp_path, ["glm"], {})
     p4 = out[out.index("### P4") :]
     # trials, as measured, deterministic (PPAM's oracle), corrected, corrected - deterministic
     assert cells(p4, "| snapshot (PPAM's server)")[1:] == ["4", "1/4", "1/4", "2/4", "+1"]
@@ -189,19 +202,19 @@ def test_p4_as_measured_beside_corrected_for_each_arm(tmp_path: Path) -> None:
 
 def test_a_record_that_names_another_server_is_left_out_and_listed(tmp_path: Path) -> None:
     three_arms(tmp_path)
-    out = phaseb.build(tmp_path, ["glm"], {})
+    out = build(tmp_path, ["glm"], {})
     assert "MISLABELLED: 1 record(s) of ppam-master-glm name another server (snapshot)" in out
     # it is in no arm: the master has its 8 trials, not 9
     assert cells(out, "| master (c5a47c4) | ppam-master-glm")[3] == "8"
     assert cells(out, "| PP-A1 ")[1] == "-"  # the stray was PP-A1's only record
-    arms = phaseb.collect(tmp_path, "glm", {})
+    arms = collect(tmp_path, "glm", {})
     assert arms["snapshot"].total() == 8 and arms["master"].total() == 8
 
 
 def test_a_missing_b1_arm_shows_as_not_run(tmp_path: Path) -> None:
     put(tmp_path, "ppam-snapshot-glm", [rec("glm", "PP-D2", 0, "PASS", SNAP)])
     put(tmp_path, "ppam-master-glm", [rec("glm", "PP-D2", 0, "FAIL", MAST)])
-    out = phaseb.build(tmp_path, ["glm"], {})
+    out = build(tmp_path, ["glm"], {})
     assert "| b1 (the improved server) | not run |" in out
     assert cells(out, "| b1 - master |")[6:] == ["-"] * 6
     assert cells(out, "| glm |")[3] == "-"
@@ -212,8 +225,8 @@ def test_the_hpc_configs_are_read_from_the_runs_phase_a_shared(tmp_path: Path) -
         rows = [rec(c, "PP-D2", i, "PASS", commit) for c in ("qwen4", "nanbeige") for i in range(2)]
         put(tmp_path, f"ppam-{name}-newmodels", rows)
     put(tmp_path, "ppam-b1-qwen4", [rec("qwen4", "PP-D2", 0, "PASS", None)], passes(ROUND))
-    out = phaseb.build(tmp_path, phaseb.b1_configs(tmp_path), {})
-    assert phaseb.b1_configs(tmp_path) == ["qwen4"]
+    out = build(tmp_path, phaseb.round_configs(tmp_path, [1]), {})
+    assert phaseb.round_configs(tmp_path, [1]) == ["qwen4"]
     # the config's own records only: two of the four in the shared directory
     assert cells(out, "| snapshot (PPAM's server) | ppam-snapshot-newmodels")[3] == "2"
     assert cells(out, "| b1 (the improved server) | ppam-b1-qwen4")[3] == "1"
@@ -222,7 +235,7 @@ def test_the_hpc_configs_are_read_from_the_runs_phase_a_shared(tmp_path: Path) -
 def test_a_run_made_of_mixed_passes_or_not_in_process_is_flagged(tmp_path: Path) -> None:
     rows = [rec("glm", "PP-D2", 0, "PASS", None)]
     put(tmp_path, "ppam-b1-glm", rows, passes(ROUND, OTHER))
-    out = phaseb.build(tmp_path, ["glm"], {})
+    out = build(tmp_path, ["glm"], {})
     assert f"MIXED PASSES: harness commits {ROUND[:10]}, {OTHER[:10]}" in out
     assert f"in-process {ROUND[:10]}+{OTHER[:10]}" in out
     put(
@@ -231,7 +244,7 @@ def test_a_run_made_of_mixed_passes_or_not_in_process_is_flagged(tmp_path: Path)
         [rec("gemma", "PP-D2", 0, "PASS", None)],
         passes(ROUND, checkout=True, dirty=True),
     )
-    out = phaseb.build(tmp_path, ["gemma"], {})
+    out = build(tmp_path, ["gemma"], {})
     assert "ran against a server checkout, not in process" in out
     assert "ran with a dirty harness" in out
 
@@ -243,18 +256,16 @@ def test_open_needs_review_and_the_judged_count_show_per_arm(tmp_path: Path) -> 
         rec("glm", "PP-D2", 2, "NO_RESULT", None),
     ]
     put(tmp_path, "ppam-b1-glm", rows, passes(ROUND))
-    out = phaseb.build(tmp_path, ["glm"], {})
+    out = build(tmp_path, ["glm"], {})
     b1 = cells(out, "| b1 (the improved server) | ppam-b1-glm")
     assert b1[3:6] == ["3", "2", "1"]  # trials, judged, NEEDS_REVIEW open
     assert "Open NEEDS_REVIEW (1)" in out and "glm-PP-D2-0-b1" in out
     # a hand classification closes it
-    closed = phaseb.build(
-        tmp_path, ["glm"], {"glm-PP-D2-0-b1": {"layer": "reader", "outcome": "PASS"}}
-    )
+    closed = build(tmp_path, ["glm"], {"glm-PP-D2-0-b1": {"layer": "reader", "outcome": "PASS"}})
     assert "Open NEEDS_REVIEW" not in closed
 
 
-def test_the_cli_reads_the_roots_b1_configs_and_merges_the_classification_files(
+def test_the_cli_reads_the_roots_round_configs_and_merges_the_classification_files(
     tmp_path: Path, capsys
 ) -> None:
     three_arms(tmp_path)
@@ -266,6 +277,8 @@ def test_the_cli_reads_the_roots_b1_configs_and_merges_the_classification_files(
             "report",
             "--root",
             str(tmp_path),
+            "--tree",
+            f"1={TREE}",
             "--classified",
             str(tmp_path / "a.json"),
             "--classified",
@@ -401,11 +414,11 @@ def test_the_report_notes_a_recorded_harness_only_change_and_flags_any_other(
     h = history
     rows = [rec("glm", "PP-D2", 0, "PASS", None)]
     put(tmp_path, "ppam-b1-glm", rows, h.meta(h.round, h.fix, marked=(1,)))
-    out = phaseb.build(tmp_path, ["glm"], {})
+    out = build(tmp_path, ["glm"], {}, {1: h.tree})
     assert "harness-only change between passes (the same onedata_mcp/ tree): " in out
     assert f"{h.round[:10]} -> {h.fix[:10]}" in out and "MIXED PASSES" not in out
     put(tmp_path, "ppam-b1-gemma", [rec("gemma", "PP-D2", 0, "PASS", None)], h.meta(h.round, h.fix))
-    assert "MIXED PASSES: harness commits" in phaseb.build(tmp_path, ["gemma"], {})
+    assert "MIXED PASSES: harness commits" in build(tmp_path, ["gemma"], {}, {1: h.tree})
 
 
 def test_the_harness_records_how_it_differs_from_the_rounds_commit(history: History) -> None:
@@ -501,7 +514,7 @@ def test_a_partial_b1_arm_marks_its_differences_and_a_missing_one_has_none(tmp_p
     put(tmp_path, "ppam-snapshot-glm", [rec("glm", "PP-D2", i, "FAIL", SNAP) for i in range(4)])
     put(tmp_path, "ppam-master-glm", [rec("glm", "PP-D2", i, "PASS", MAST) for i in range(4)])
     put(tmp_path, "ppam-b1-glm", [rec("glm", "PP-D2", 0, "PASS", None)], passes(ROUND))
-    out = phaseb.build(tmp_path, ["glm"], {})
+    out = build(tmp_path, ["glm"], {})
     assert cells(out, "| b1 - master |")[6:] == ["-3*"] * 4 + ["0*", "0*"]
     assert cells(out, "| b1 - snapshot |")[6:] == ["+1*"] * 4 + ["0*", "0*"]
     assert cells(out, "| PP-D2 ")[4:] == ["+1*", "-3*"]
@@ -512,7 +525,7 @@ def test_a_partial_b1_arm_marks_its_differences_and_a_missing_one_has_none(tmp_p
     put(
         full, "ppam-b1-glm", [rec("glm", "PP-D2", i, "PASS", None) for i in range(2)], passes(ROUND)
     )
-    assert "*" not in phaseb.build(full, ["glm"], {}).replace("`*`", "")
+    assert "*" not in build(full, ["glm"], {}).replace("`*`", "")
 
 
 def test_a_superseding_rerun_directory_is_flagged_as_not_read(tmp_path: Path) -> None:
@@ -521,8 +534,246 @@ def test_a_superseding_rerun_directory_is_flagged_as_not_read(tmp_path: Path) ->
     put(tmp_path, "ppam-master-glm", [rec("glm", "PP-D4", 3, "FAIL", MAST)])
     put(tmp_path, "ppam-master-glm-d4rerun", [rec("glm", "PP-D4", 0, "PASS", MAST)])
     put(tmp_path, "ppam-master-deepseek-a5rerun", [rec("deepseek", "PP-A5", 0, "PASS", MAST)])
-    out = phaseb.build(tmp_path, ["glm"], {})
+    out = build(tmp_path, ["glm"], {})
     assert "ppam-master-glm-d4rerun holds a re-run that supersedes a stored trial" in out
     assert "deepseek-a5rerun" not in out
-    arms = phaseb.collect(tmp_path, "glm", {})
+    arms = collect(tmp_path, "glm", {})
     assert arms["master"].total() == 1  # as stored
+
+
+# --- N rounds: snapshot, master, b1, b2, ... -----------------------------------------------------
+
+TREE2 = "7" * 40  # round 2's server
+ROUNDS2 = {1: TREE, 2: TREE2}
+ROUND2_COMMIT = "2" * 40
+
+
+def passes_at(*specs: tuple[str, str, float]) -> dict:
+    """run.json of a run with one pass per (harness commit, onedata_mcp/ tree, started_at)."""
+    ps = [
+        {
+            "started_at": at,
+            "harness": {"commit": c, "dirty": False},
+            "server_under_test": None,
+            "in_process_server": {
+                "kind": "in_process",
+                "commit": c,
+                "onedata_mcp_tree": tree,
+                "dirty": False,
+            },
+        }
+        for c, tree, at in specs
+    ]
+    return {**ps[-1], "passes": ps}
+
+
+def two_rounds(root: Path) -> None:
+    """glm on every server: PP-D2 (four trials) and PP-P4 (four), as three_arms has them, and round
+    2's on a tree of its own."""
+    three_arms(root)
+    b2 = [
+        *(
+            rec("glm", "PP-D2", i, o, None, corrected=o == "PASS", tag="b2")
+            for i, o in enumerate(["PASS", "PASS", "PASS", "PASS"])
+        ),
+        *(
+            rec("glm", "PP-P4", i, o, None, corrected=c, tag="b2")
+            for i, (o, c) in enumerate(
+                [("PASS", True), ("PASS", True), ("FAIL", True), ("PASS", True)]
+            )
+        ),
+    ]
+    put(root, "ppam-b2-glm", b2, passes_at((ROUND2_COMMIT, TREE2, 5.0)))
+
+
+def test_each_round_is_an_arm_with_its_own_columns_and_differences(tmp_path: Path) -> None:
+    two_rounds(tmp_path)
+    out = build(tmp_path, ["glm"], {}, ROUNDS2)
+    assert out.startswith("# Phase B, rounds 1 and 2: each round's server against phase A")
+    # the summary: PPAM's last layer for snapshot, master, b1, b2, then b1 and b2 against the
+    # snapshot and the master and b2 against b1; the corrected layer the same
+    head = next(x for x in out.splitlines() if x.startswith("| config |"))
+    names = [c.strip() for c in head.strip("|").split("|")]
+    assert names[:10] == [
+        "config", "snapshot", "master", "b1", "b2",
+        "b1 - snapshot", "b1 - master", "b2 - snapshot", "b2 - master", "b2 - b1",
+    ]  # fmt: skip
+    assert names[10].startswith("corrected: snapshot") and len(names) == 19
+    row = cells(out, "| glm |")
+    assert row[1:10] == ["3/8", "1/8", "5/8", "7/8", "+2", "+4", "+4", "+6", "+2"]
+    assert row[10:] == ["4/8", "3/8", "7/8", "8/8", "+3", "+4", "+4", "+5", "+1"]
+    # the layers' table: the arms, then each round's rows (b2 also against b1)
+    assert cells(out, "| b2 (the improved server, batches 4 to 6) | ppam-b2-glm")[3:5] == ["8", "8"]
+    assert cells(out, "| b2 - b1 |")[6:] == ["+2", "+2", "+2", "+2", "+1", "+1"]
+    assert cells(out, "| b2 - master |")[6:] == ["+6", "+6", "+6", "+6", "+5", "+5"]
+    assert cells(out, "| b2 - snapshot |")[6:] == ["+4"] * 6
+    # per scenario: a column per arm and per difference
+    d2 = cells(out, "| PP-D2 ")
+    assert d2[:4] == ["PP-D2 (D2)", "2 / 2 / 2 of 4", "1 / 1 / 1 of 4", "3 / 3 / 3 of 4"]
+    assert d2[4:] == ["4 / 4 / 4 of 4", "+1", "+2", "+2", "+3", "+1"]
+    # P4: one row per arm, round 2's included
+    p4 = out[out.index("### P4") :]
+    assert cells(p4, "| b2 (the improved server")[1:] == ["4", "3/4", "3/4", "4/4", "+1"]
+    assert "b1 (the improved server)" in p4 and "master (c5a47c4)" in p4
+
+
+def test_a_second_round_that_has_not_run_shows_as_not_run(tmp_path: Path) -> None:
+    three_arms(tmp_path)
+    out = build(tmp_path, ["glm"], {}, ROUNDS2)
+    assert "| b2 (the improved server, batches 4 to 6) | not run |" in out
+    assert cells(out, "| b2 - b1 |")[6:] == ["-"] * 6
+    assert cells(out, "| glm |")[4] == "-"
+
+
+def test_an_in_process_record_is_in_the_arm_of_the_server_it_ran_on_not_its_directory(
+    tmp_path: Path,
+) -> None:
+    """A run directory named for round 2 whose record says round 1's tree is round 1's evidence
+    wherever it lies, and the reverse: the directory name finds the records, never labels them."""
+    rows1 = [rec("glm", "PP-D2", i, "PASS", None, tag="x1") for i in range(2)]
+    rows2 = [rec("glm", "PP-D2", i, "FAIL", None, tag="x2") for i in range(3)]
+    put(tmp_path, "ppam-b1-glm", rows1, passes_at((ROUND, TREE2, 0.0)))  # named 1, ran on 2's
+    put(tmp_path, "ppam-b2-glm", rows2, passes_at((ROUND2_COMMIT, TREE, 0.0)))  # named 2, on 1's
+    arms = collect(tmp_path, "glm", {}, ROUNDS2)
+    assert not arms["b1"].present and not arms["b2"].present
+    assert any(
+        "MISLABELLED: 2 record(s) of ppam-b1-glm" in f and "(b2)" in f for f in arms["b1"].flags
+    )
+    assert any(
+        "MISLABELLED: 3 record(s) of ppam-b2-glm" in f and "(b1)" in f for f in arms["b2"].flags
+    )
+    # a directory of its own round's records, plus a stray from the other round's server
+    put(tmp_path / "x", "ppam-b2-glm", [*rows2, rec("glm", "PP-D2", 9, "PASS", None, tag="s")],
+        passes_at((ROUND2_COMMIT, TREE2, 0.0)))  # fmt: skip
+    arms = collect(tmp_path / "x", "glm", {}, ROUNDS2)
+    assert arms["b2"].total() == 4
+
+
+def test_a_resumed_run_is_split_by_the_pass_that_wrote_each_record(tmp_path: Path) -> None:
+    """One directory, a first pass on round 1's server and a resume on round 2's: each record is
+    the arm of its own pass (by the time its trial started), and the other pass's are listed."""
+    rows = [
+        rec("glm", "PP-D2", 0, "PASS", None, started_at=10.0, tag="p1a"),
+        rec("glm", "PP-D2", 1, "PASS", None, started_at=40.0, tag="p1b"),
+        rec("glm", "PP-D2", 2, "FAIL", None, started_at=120.0, tag="p2a"),
+        rec("glm", "PP-D2", 3, "FAIL", None, started_at=150.0, tag="p2b"),
+        rec("glm", "PP-D2", 4, "FAIL", None, started_at=151.0, tag="p2c"),
+    ]
+    meta = passes_at((ROUND, TREE, 1.0), (ROUND2_COMMIT, TREE2, 100.0))
+    put(tmp_path, "ppam-b2-glm", rows, meta)
+    arms = collect(tmp_path, "glm", {}, ROUNDS2)
+    assert arms["b2"].total() == 3 and arms["b1"].total() == 0
+    assert any("MISLABELLED: 2 record(s) of ppam-b2-glm" in f for f in arms["b2"].flags)
+    # a record from before the first pass was written (a clock that disagrees) falls back to the
+    # trees the passes agree on, and with two trees there is none
+    odd = rec("glm", "PP-D2", 5, "PASS", None, started_at=0.5, tag="odd")
+    put(tmp_path / "y", "ppam-b2-glm", [odd], meta)
+    assert collect(tmp_path / "y", "glm", {}, ROUNDS2)["b2"].total() == 0
+    assert "in-process:unknown" in collect(tmp_path / "y", "glm", {}, ROUNDS2)["b2"].flags[0]
+
+
+@pytest.mark.parametrize(
+    ("case", "kind"),
+    [
+        ("no run.json", "in-process:unknown"),
+        ("a pass records no server", "in-process:unknown"),
+        ("a tree no round names", "in-process:1212121212"),
+    ],
+)
+def test_an_in_process_record_the_run_cannot_place_is_in_no_rounds_arm(
+    tmp_path: Path, case: str, kind: str
+) -> None:
+    rows = [rec("glm", "PP-D2", 0, "PASS", None)]
+    if case == "no run.json":
+        meta = None
+    elif case == "a pass records no server":
+        meta = passes_at((ROUND, TREE, 0.0))
+        meta["passes"][0]["in_process_server"] = None
+    else:
+        meta = passes_at((ROUND, "12" * 20, 0.0))
+    put(tmp_path, "ppam-b1-glm", rows, meta)
+    arms = collect(tmp_path, "glm", {}, ROUNDS2)
+    assert not arms["b1"].present
+    assert any(kind in f for f in arms["b1"].flags), arms["b1"].flags
+
+
+def test_a_round_whose_plan_names_no_tree_cannot_tell_its_records_and_says_how(
+    tmp_path: Path,
+) -> None:
+    put(
+        tmp_path,
+        "ppam-b2-glm",
+        [rec("glm", "PP-D2", 0, "PASS", None, tag="b2")],
+        passes_at((ROUND2_COMMIT, TREE2, 0.0)),
+    )
+    arms = collect(tmp_path, "glm", {}, {1: TREE, 2: ""})
+    assert not arms["b2"].present
+    assert any("round 2's plan names no onedata_mcp/ tree" in f and "--tree 2=<tree>" in f
+               for f in arms["b2"].flags)  # fmt: skip
+    assert collect(tmp_path, "glm", {}, {1: TREE, 2: TREE2})["b2"].present  # given, it is placed
+    assert collect(tmp_path, "glm", {}, {1: TREE, 2: TREE2[:12]})["b2"].present  # abbreviated too
+
+
+def test_arm_of_record_by_server_checkout_commit_or_by_tree() -> None:
+    arm = {TREE: "b1", TREE2: "b2"}
+    ours = passes_at((ROUND, TREE2, 0.0))["passes"]
+    assert phaseb.arm_of_record(rec("g", "PP-D2", 0, "PASS", SNAP)) == "snapshot"
+    assert phaseb.arm_of_record(rec("g", "PP-D2", 0, "PASS", MAST)) == "master"
+    assert phaseb.arm_of_record(rec("g", "PP-D2", 0, "PASS", OTHER)) == f"other:{OTHER[:10]}"
+    assert phaseb.arm_of_record(rec("g", "PP-D2", 0, "PASS", None), ours, arm) == "b2"
+    # a checkout's record never reads the run's trees; an in-process one with no passes has none
+    assert phaseb.arm_of_record(rec("g", "PP-D2", 0, "PASS", SNAP), ours, arm) == "snapshot"
+    assert phaseb.arm_of_record(rec("g", "PP-D2", 0, "PASS", None), (), arm) == "in-process:unknown"
+
+
+def test_the_round_trees_come_from_the_plans_and_an_override_wins() -> None:
+    plans = phaseb.plan_trees()
+    assert plans[1] == "8406bc3cad5b603385c8e4a0af356bbb051d3bf7" and 2 not in plans
+    assert phaseb.report_rounds([1, 2]) == {1: plans[1], 2: ""}
+    assert phaseb.report_rounds([2], {2: TREE2}) == {2: TREE2}
+    assert phaseb.report_rounds([1], {1: TREE2}) == {1: TREE2}  # a round run on another server
+    with pytest.raises(ValueError, match="rounds 1 and 2 name the same onedata_mcp/ tree"):
+        phaseb.report_rounds([1, 2], {2: plans[1]})
+
+
+def test_the_cli_finds_the_rounds_under_the_root_and_takes_trees_for_them(
+    tmp_path: Path, capsys
+) -> None:
+    two_rounds(tmp_path)
+    assert phaseb.rounds_found(tmp_path) == [1, 2]
+    assert phaseb.round_configs(tmp_path, [1, 2]) == ["glm"]
+    assert (
+        phaseb.round_configs(tmp_path, [2]) == ["glm"] and phaseb.round_configs(tmp_path, [3]) == []
+    )
+    args = ["report", "--root", str(tmp_path), "--tree", f"1={TREE}", "--tree", f"2={TREE2}"]
+    assert phaseb.main(args) == 0
+    out = capsys.readouterr().out
+    assert "rounds 1 and 2" in out and "ppam-b2-glm" in out
+    only2 = phaseb.main([*args, "--round", "2"])
+    assert only2 == 0 and "round 2: the improved server" not in capsys.readouterr().err
+    # without the trees the report cannot place round 2 (its plan names none) and says so
+    assert phaseb.main(["report", "--root", str(tmp_path), "--tree", f"1={TREE}"]) == 0
+    assert "round 2's plan names no onedata_mcp/ tree" in capsys.readouterr().out
+    bad = phaseb.main(["report", "--root", str(tmp_path), "--tree", "two=abc"])
+    assert bad == 2 and "--tree wants <round>=<tree>" in capsys.readouterr().err
+    same = phaseb.main([*args, "--tree", f"2={TREE}"])
+    assert same == 2 and "name the same onedata_mcp/ tree" in capsys.readouterr().err
+
+
+def test_a_partial_second_round_marks_its_differences_against_the_first(tmp_path: Path) -> None:
+    put(
+        tmp_path,
+        "ppam-b1-glm",
+        [rec("glm", "PP-D2", i, "FAIL", None) for i in range(4)],
+        passes(ROUND),
+    )
+    put(
+        tmp_path,
+        "ppam-b2-glm",
+        [rec("glm", "PP-D2", 0, "PASS", None, tag="b2")],
+        passes_at((ROUND2_COMMIT, TREE2, 0.0)),
+    )
+    out = build(tmp_path, ["glm"], {}, ROUNDS2)
+    assert cells(out, "| b2 - b1 |")[6:] == ["+1*"] * 4 + ["0*", "0*"]
+    d2 = cells(out, "| PP-D2 ")
+    assert d2[1:3] == ["-", "-"] and d2[-5:-1] == ["-"] * 4 and d2[-1] == "+1*"

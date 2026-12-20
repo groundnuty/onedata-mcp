@@ -1,0 +1,92 @@
+# Phase B, round 2's run plan (design/23, "Round 2"). Read by phaseb_queue.sh and the report through
+# phaseb_plan.py; the format is in that module's docstring.
+#
+# Round 2 measures accommodation batches 4, 5 and 6 together (design/24, design/25, design/26) on
+# master's server once batch 6 has merged: this checkout's own onedata_mcp/, in process, with no
+# server checkout. Round 1 (the same plan format, round-1.toml) measured batches 2 and 3.
+#   stage 1  PPAM's 18 scenarios at K=8 for every config served after 21 December, one run per
+#            config, run id ppam-b2-<config>; qwen36 and qwencoder retire on 21 December and are out
+#   stage 2  lane val: the targeted runs the batches' validation plans still owe
+round = 2
+arm_title = "b2 (the improved server, batches 4 to 6)"
+# onedata_mcp/'s tree object at batch 6's merge commit (`git rev-parse <merge commit>:onedata_mcp`).
+# NOT SET YET: batch 6 has not merged, so the server round 2 measures does not exist. Until this
+# names it (or PHASEB_SERVER_TREE does) the dry run works and a real start refuses; the report
+# reads b2 only once it is set, since the tree is what tells b2's records from b1's.
+server_tree = ""
+# With no --lane, lanes 1 and 2 run at once. Lane 3 (the HPC models) and lane val are started by
+# hand: lane 3 when the framework serves its models, lane val after the PPAM runs of its configs.
+start_together = ["1", "2"]
+default_ppam_seconds = 5500
+
+# Rough seconds of one PPAM run (144 trials). The twelve configs round 1 also ran: the sum of the
+# "DONE in" lines of each run's log (ppam-queue/ppam-b1-<config>.log: the first pass and the
+# resumes of 20 December, which ran A3 and the retried trials). Round 1 ran with two or three lanes
+# at once on one host; so will round 2. NOT round-1 timings, a different basis:
+#   granite and ministral were not in round 1. Their phase-A runs on master (ppam-master-granite,
+#   ppam-master-ministral) were cut short by the HPC models going offline on 19 December: ministral
+#   has 124 valid trials of 17 scenarios (mean 34.0 s; P6 taken at P5's mean), granite 73 valid
+#   trials of 10 scenarios (D1 to A4). Ministral: 144 trials at the 17 scenarios' mean times, plus
+#   P6 at P5's, times 1.07 (the 7 % a run adds). Granite: ministral's, times 2.2, granite's
+#   time over ministral's on the ten scenarios both ran (578 s against 263 s per trial of each).
+#   Both are guesses; the first run of each replaces them.
+[ppam_seconds]
+gemma = 4860
+glm = 5036
+deepseek = 5030
+deepseek41 = 4988
+bielik = 12212
+haiku-low = 5677
+sonnet-low = 5611
+sonnet-default = 5589
+agy-gemini-low = 6335
+qwen4 = 5265
+nanbeige = 8866
+inkling = 5778
+granite = 11400
+ministral = 5200
+
+[[lane]]
+id = "1"
+stage = 1
+title = "LLM Lab"
+ppam = ["gemma", "glm", "deepseek", "deepseek41", "bielik"]
+
+[[lane]]
+id = "2"
+stage = 1
+title = "the subscription, then agy-gemini-low (scanned first)"
+ppam = ["haiku-low", "sonnet-low", "sonnet-default", "agy-gemini-low"]
+
+[[lane]]
+id = "3"
+stage = 1
+title = "the HPC models, started when the framework serves them"
+ppam = ["qwen4", "nanbeige", "inkling", "granite", "ministral"]
+
+# The targeted runs the validation plans of design/24 and design/25 still owe after round 1, less
+# what a round-2 PPAM run already holds (design/23, "Round 2" has each run and why it is here or
+# not). A run of PPAM scenarios only, at K <= 8, on a config that has a ppam-b2 run repeats that
+# run's trials: `phaseb_plan.py check` refuses it. What is left is the panel scenarios.
+[[lane]]
+id = "val"
+stage = 2
+title = "targeted runs: the batches' smoke run, then batch 6's"
+pending = [
+  "batch 6's targeted runs (design/26, \"Validation plan\"; branch feat/accommodations-batch-6): no run is written down yet. Add each as a [[lane.run]] here (run id, configs, scenarios, K, rough seconds), after the smoke run below, and give it a run id no run under the evidence root has.",
+]
+
+# design/24's smoke-batch4-1 (ran on batch 4 alone, tree b6bc5b666ac7) and design/25's
+# smoke-batch5-1 (not run) in one: the stable tools' scenarios at K=3 on the smoke set
+# (design/10, "Staying stable"). Their PP-* scenarios (D2, D3, A1 to A6, P2, P3, P6) are left out:
+# all four configs have a ppam-b2 run, which holds each at K=8 on the same server.
+#   CD, CDn, CDo, CDp   create_file / download_file (batch 4); CDo is create_file's own scenario
+#   LCo, LCp            list_files_recursively (batch 5; M-48, M-70); CDn is in both batches' lists
+# 6 scenarios x 4 configs x 3 = 72 trials; the configs run in parallel, so about as long as the
+# slowest: Nanbeige's 3 x the sum of its mean trial times in earlier stored runs, 1,237 s.
+[[lane.run]]
+id = "b2-smoke-1"
+configs = ["haiku-low", "nanbeige", "inkling", "bielik"]
+scenarios = ["CD", "CDn", "CDo", "CDp", "LCo", "LCp"]
+k = 3
+seconds = 1240

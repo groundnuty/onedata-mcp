@@ -1,0 +1,9 @@
+# phase B, round 1: the improved server is this checkout's own onedata_mcp/, in process (no server checkout)
+# PHASEB_COMMIT=<unset: a real run refuses>
+# lane 3 (stage 1): the HPC models, started when the framework serves them: 3 runs, 432 trials, about 6.1 h
+# run ppam-b1-qwen4: 144 trials, about 1.4 h; locks: qwen4 run-ppam-b1-qwen4
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=qwen4 K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-qwen4 K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run ppam-b1-nanbeige: 144 trials, about 2.9 h; locks: nanbeige run-ppam-b1-nanbeige
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=nanbeige K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-nanbeige K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run ppam-b1-inkling: 144 trials, about 1.7 h; locks: inkling run-ppam-b1-inkling
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=inkling K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-inkling K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
