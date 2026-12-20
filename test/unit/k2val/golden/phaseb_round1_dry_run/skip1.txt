@@ -1,0 +1,48 @@
+# phase B, round 1: the improved server is this checkout's own onedata_mcp/, in process (no server checkout)
+# PHASEB_COMMIT=<unset: a real run refuses>  PHASEB_SKIP=qwen36,nanbeige,inkling
+# lane 1 (stage 1): LLM Lab, qwen36 first (LLM Lab retires it on 2026-12-21): 5 runs, 720 trials, about 9.0 h
+# run ppam-b1-gemma: 144 trials, about 1.4 h; locks: gemma run-ppam-b1-gemma
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=gemma K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-gemma K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run ppam-b1-glm: 144 trials, about 1.6 h; locks: glm run-ppam-b1-glm
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=glm K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-glm K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run ppam-b1-deepseek: 144 trials, about 1.6 h; locks: deepseek run-ppam-b1-deepseek
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=deepseek K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-deepseek K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run ppam-b1-deepseek41: 144 trials, about 1.6 h; locks: deepseek41 run-ppam-b1-deepseek41
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=deepseek41 K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-deepseek41 K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run ppam-b1-bielik: 144 trials, about 2.9 h; locks: bielik run-ppam-b1-bielik
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=bielik K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-bielik K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# lane 2 (stage 1): the subscription, then agy-gemini-low (scanned first): 4 runs, 576 trials, about 6.3 h
+# run ppam-b1-haiku-low: 144 trials, about 1.5 h; locks: haiku-low run-ppam-b1-haiku-low
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=haiku-low K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-haiku-low K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run ppam-b1-sonnet-low: 144 trials, about 1.5 h; locks: run-ppam-b1-sonnet-low sonnet-low
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=sonnet-low K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-sonnet-low K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run ppam-b1-sonnet-default: 144 trials, about 1.5 h; locks: run-ppam-b1-sonnet-default sonnet-default
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=sonnet-default K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-sonnet-default K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run ppam-b1-agy-gemini-low: 144 trials, about 1.7 h; locks: agy-gemini-low run-ppam-b1-agy-gemini-low
+make k2val-scan K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=agy-gemini-low K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON=
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=agy-gemini-low K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-agy-gemini-low K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# lane 3 (stage 1): the HPC models, started when the framework serves them: 1 runs, 144 trials, about 1.4 h
+# run ppam-b1-qwen4: 144 trials, about 1.4 h; locks: qwen4 run-ppam-b1-qwen4
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=qwen4 K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-qwen4 K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# lane val (stage 2): design/22's validation runs one after the other, the HPC batch and the smoke run last: 10 runs, 591 trials, about 15.2 h
+# run rd4-k8-sonnet-medium-glm: 96 trials, about 2.4 h; locks: glm run-rd4-k8-sonnet-medium-glm sonnet-medium
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=sonnet-medium,glm K2VAL_SCENARIOS=RE,REn,REo,REp,V6,V7 K2VAL_K=8 K2VAL_RID=rd4-k8-sonnet-medium-glm K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run transfers-k8-sonnet-medium-glm: 48 trials, about 0.5 h; locks: glm run-transfers-k8-sonnet-medium-glm sonnet-medium
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=sonnet-medium,glm K2VAL_SCENARIOS=ST4,ST4i,ST7 K2VAL_K=8 K2VAL_RID=transfers-k8-sonnet-medium-glm K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run rd4-k8-haiku-low-deepseek: 96 trials, about 2.4 h; locks: deepseek haiku-low run-rd4-k8-haiku-low-deepseek
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=haiku-low,deepseek K2VAL_SCENARIOS=RE,REn,REo,REp,V6,V7 K2VAL_K=8 K2VAL_RID=rd4-k8-haiku-low-deepseek K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run transfers-k8-haiku-low-deepseek: 48 trials, about 0.5 h; locks: deepseek haiku-low run-transfers-k8-haiku-low-deepseek
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=haiku-low,deepseek K2VAL_SCENARIOS=ST4,ST4i,ST7 K2VAL_K=8 K2VAL_RID=transfers-k8-haiku-low-deepseek K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run rd4-k8-gemma: 48 trials, about 2.7 h; locks: gemma run-rd4-k8-gemma
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=gemma K2VAL_SCENARIOS=RE,REn,REo,REp,V6,V7 K2VAL_K=8 K2VAL_RID=rd4-k8-gemma K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run transfers-k8-gemma: 24 trials, about 0.4 h; locks: gemma run-transfers-k8-gemma
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=gemma K2VAL_SCENARIOS=ST4,ST4i,ST7 K2VAL_K=8 K2VAL_RID=transfers-k8-gemma K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run transfers-k8-bielik: 24 trials, about 0.9 h; locks: bielik run-transfers-k8-bielik
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=bielik K2VAL_SCENARIOS=ST4,ST4i,ST7 K2VAL_K=8 K2VAL_RID=transfers-k8-bielik K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run rd4-k8-qwen4-nanbeige-inkling: 48 trials, about 2.9 h; locks: qwen4 run-rd4-k8-qwen4-nanbeige-inkling
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=qwen4 K2VAL_SCENARIOS=RE,REn,REo,REp,V6,V7 K2VAL_K=8 K2VAL_RID=rd4-k8-qwen4-nanbeige-inkling K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run transfers-k8-qwen4-nanbeige-inkling: 24 trials, about 0.7 h; locks: qwen4 run-transfers-k8-qwen4-nanbeige-inkling
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=qwen4 K2VAL_SCENARIOS=ST4,ST4i,ST7 K2VAL_K=8 K2VAL_RID=transfers-k8-qwen4-nanbeige-inkling K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run smoke-batch2-1: 135 trials, about 1.7 h; locks: bielik gemma haiku-low run-smoke-batch2-1
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=haiku-low,gemma,bielik K2VAL_SCENARIOS=FA,FAi,LC,LCi,LCp,LCo,SR1i,SR1n,RC,RCi,RCp,ST4,ST4i,V4,V5 K2VAL_K=3 K2VAL_RID=smoke-batch2-1 K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# with no --lane a real start runs lanes 1 and 2 together; lane 3 and lane val are started by hand

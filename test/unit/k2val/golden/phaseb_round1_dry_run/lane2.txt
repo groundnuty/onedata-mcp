@@ -1,0 +1,12 @@
+# phase B, round 1: the improved server is this checkout's own onedata_mcp/, in process (no server checkout)
+# PHASEB_COMMIT=<unset: a real run refuses>
+# lane 2 (stage 1): the subscription, then agy-gemini-low (scanned first): 4 runs, 576 trials, about 6.3 h
+# run ppam-b1-haiku-low: 144 trials, about 1.5 h; locks: haiku-low run-ppam-b1-haiku-low
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=haiku-low K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-haiku-low K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run ppam-b1-sonnet-low: 144 trials, about 1.5 h; locks: run-ppam-b1-sonnet-low sonnet-low
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=sonnet-low K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-sonnet-low K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run ppam-b1-sonnet-default: 144 trials, about 1.5 h; locks: run-ppam-b1-sonnet-default sonnet-default
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=sonnet-default K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-sonnet-default K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=
+# run ppam-b1-agy-gemini-low: 144 trials, about 1.7 h; locks: agy-gemini-low run-ppam-b1-agy-gemini-low
+make k2val-scan K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=agy-gemini-low K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON=
+make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=agy-gemini-low K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-b1-agy-gemini-low K2VAL_ARTEFACT_ROOT=/v/evidence/k2val K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON= K2VAL_HARNESS_BASE=

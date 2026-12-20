@@ -1,15 +1,16 @@
-"""Phase B, round 1's helpers (design/23, "Phase B, round 1"): the check of a run's record, and the
-report that puts each config's phase-A runs beside its round-1 run.
+"""Phase B's helpers (design/23, "Phase B"): the check of a run's record, and the report that puts
+each config's phase-A runs beside its runs of every round.
 
     python -m benchmark.k2val.phaseb check --run-dir <run> [--commit <sha>] [--tree <sha>] \
         [--base <sha>]
     python -m benchmark.k2val.phaseb report --root <artefact root> [--config <name> ...] \
-        [--classified <file.json> ...] [--out <file.md>]
+        [--round <n> ...] [--tree <n>=<sha> ...] [--classified <file.json> ...] [--out <file.md>]
     make k2val-phaseb-check RID=<run id> [PHASEB_COMMIT=<sha>] [PHASEB_TREE=<sha>] \
         [PHASEB_BASE=<sha>]
-    make k2val-phaseb-report [PHASEB_CONFIGS=glm,gemma] [PPAM_CLASSIFIED="a.json b.json"]
+    make k2val-phaseb-report [PHASEB_CONFIGS=glm,gemma] [PHASEB_ROUNDS=1,2] \
+        [PHASEB_TREES="2=<sha>"] [PPAM_CLASSIFIED="a.json b.json"]
 
-**check.** Round 1 runs on the improved server: the harness's own `onedata_mcp/`, in process, so
+**check.** A round runs on an improved server: the harness's own `onedata_mcp/`, in process, so
 `server_under_test` is null and the server is the harness's. The record says which: `harness`
 (commit, dirty) and `in_process_server` (commit, the tree object of `onedata_mcp/`, dirty), per
 pass (`passes`, a resume may come from another commit). `check` reads them and fails when a pass
@@ -22,20 +23,28 @@ commit descends from the round's, and `onedata_mcp/` and the dependencies are un
 `run.SERVER_PATHS`). Anything else at another commit fails. The queue calls it before a resume
 (the tree and the base) and after every run (the commit too).
 
-**report.** One section per config, with three arms, each read by the same code (`ppam_report.
-layers`: the current readers and the stored judge verdicts, so one harness reads all three):
+**report.** One section per config, with one arm per server, each read by the same code
+(`ppam_report.layers`: the current readers and the stored judge verdicts, so one harness reads all
+of them):
 
 - `snapshot`: PPAM's server (`ppam-snapshot-<config>`, `server_under_test.commit` = `08e201b`);
-- `master`: the server at `c5a47c4` (`ppam-master-<config>`);
-- `b1`: round 1 (`ppam-b1-<config>`, in process, `server_under_test` null).
+- `master`: the server at `c5a47c4` (`ppam-master-<config>`), phase A's second point;
+- `b1`, `b2`, ...: round N's (`ppam-b<N>-<config>`, in process, `server_under_test` null).
 
-The arm of a record is its own: `server_under_test.commit` (null: the improved server). The run
-directories are looked for by name (`ppam-<arm>-<config>`, and for the three HPC configs phase A
-ran together `ppam-<arm>-newmodels`, read for the config's records only), but a record whose arm
-differs from its directory's name is left out of the tables and listed, never counted under the
-wrong server. Per config: PPAM's layers and the corrected layer as totals and per scenario, the
-difference of the improved server against each phase-A arm, and PPAM's P4 as measured, under
-PPAM's oracle (deterministic) and corrected. A missing arm (round 1 not run yet) shows as "-".
+The arm of a record is its own, never its directory's: a record that names a server checkout is
+the snapshot's, the master's or another's by `server_under_test.commit`; an in-process record
+(none) is the round whose server it ran on. Its trial row does not say which, so it is read from
+the run's `run.json`: the `onedata_mcp/` tree of the pass that wrote the record (the last pass that
+had started when the trial did), matched to the tree each round's plan names
+(`phaseb_rounds/round-<N>.toml`, `phaseb_plan`; `--tree N=<sha>` overrides it, as the queue's
+`PHASEB_SERVER_TREE` does). A record with no `run.json`, no recorded tree, or a tree no round names
+is in no round's arm. The run directories are looked for by name (`ppam-<arm>-<config>`, and for
+the three HPC configs phase A ran together `ppam-<arm>-newmodels`, read for the config's records
+only), but a record whose arm differs from its directory's name is left out of the tables and
+listed, never counted under the wrong server. Per config: PPAM's layers and the corrected layer as
+totals and per scenario, each round's difference against each phase-A arm and, from round 2, against
+the round before, and PPAM's P4 as measured, under PPAM's oracle (deterministic) and corrected. A
+missing arm (a round not run yet, a config phase A never ran) shows as "-".
 
 The classification files are `ppam_report`'s (trial id -> layer, outcome, why); give each phase's
 own file, they are merged.
@@ -45,12 +54,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from benchmark.k2val import phaseb_plan
 from benchmark.k2val.artefact import read_trials
 from benchmark.k2val.ppam_report import layers
 from benchmark.k2val.ppam_scenarios import PP_IDS, PP_SCENARIOS
@@ -58,19 +69,16 @@ from benchmark.k2val.run import HARNESS_ROOT, harness_change
 
 SNAPSHOT_COMMIT = "08e201b391560efec5062a612b7a7a4deabba4d6"  # PPAM's server, ppam2026/14-tools
 MASTER_COMMIT = "c5a47c489744da53e4f9bb3c9e3634c12d8bb10f"  # master at #72, phase A's second point
-ARMS = ("snapshot", "master", "b1")
-ARM_TITLES = {
-    "snapshot": "snapshot (PPAM's server)",
-    "master": "master (c5a47c4)",
-    "b1": "b1 (the improved server)",
-}
+# phase A's two arms; a round's arm is `b<N>`, told by the server its records ran on
+BASE_ARMS = ("snapshot", "master")
+BASE_TITLES = {"snapshot": "snapshot (PPAM's server)", "master": "master (c5a47c4)"}
 # run directories by name, most specific first; the HPC configs of phase A share the last
-ARM_DIRS = {
+BASE_DIRS = {
     "snapshot": ("ppam-snapshot-{c}", "ppam-snapshot-newmodels"),
     "master": ("ppam-master-{c}", "ppam-master-newmodels"),
-    "b1": ("ppam-b1-{c}",),
 }
 P4 = "PP-P4"
+_ROUND_DIR = re.compile(r"^ppam-b(\d+)-(.+)$")
 
 # ---------------------------------------------------------------------------------------------
 # check: a run's record says "in process, at the round's commit"
@@ -185,22 +193,87 @@ def check_record(
 
 
 # ---------------------------------------------------------------------------------------------
-# report: snapshot, master and b1, per config
+# report: the arms (snapshot, master, b1, b2, ...) per config
 # ---------------------------------------------------------------------------------------------
 
 
-def arm_of_record(row: dict[str, Any]) -> str:
-    """The arm a record belongs to, by the server it names: PPAM's snapshot, master at c5a47c4,
-    no server under test (the harness's own code: round 1), or another one."""
+def round_arm(number: int) -> str:
+    return f"b{number}"
+
+
+def arm_names(rounds: Iterable[int]) -> tuple[str, ...]:
+    """The arms of a report, in order: phase A's two, then one per round."""
+    return (*BASE_ARMS, *(round_arm(n) for n in sorted(rounds)))
+
+
+def _round_number(arm: str) -> int | None:
+    return int(arm[1:]) if re.fullmatch(r"b\d+", arm) else None
+
+
+def arm_title(arm: str) -> str:
+    if arm in BASE_TITLES:
+        return BASE_TITLES[arm]
+    n = _round_number(arm)
+    try:
+        return phaseb_plan.load(n or 0).arm_title
+    except phaseb_plan.PlanError:
+        return f"{arm} (round {n}'s server)"
+
+
+def arm_dirs(arm: str) -> tuple[str, ...]:
+    """The run directories an arm's records are looked for in, by name; `{c}` is the config."""
+    if arm in BASE_DIRS:
+        return BASE_DIRS[arm]
+    return (f"ppam-{arm}-{{c}}",)
+
+
+def plan_trees() -> dict[int, str]:
+    """Round -> the `onedata_mcp/` tree its plan names, for the rounds whose plan names one."""
+    return phaseb_plan.server_trees()
+
+
+def arm_of_record(
+    row: dict[str, Any], passes: Iterable[dict] = (), tree_arms: Mapping[str, str] | None = None
+) -> str:
+    """The arm a record belongs to, by the server it ran on. A record that names a server
+    checkout (`server_under_test.commit`) is PPAM's snapshot, master at c5a47c4, or another. One
+    that names none ran in process, the harness's own `onedata_mcp/`: its trial row does not say
+    which, so it is the tree of the pass of the run (`passes`, from `run.json`) that wrote it,
+    looked up in `tree_arms` (tree -> arm). A tree no arm names, or none recorded, is `in-process:
+    <tree>` or `in-process:unknown`, in no round's arm."""
     sut = row.get("server_under_test")
-    if not sut:
-        return "b1"
-    commit = sut.get("commit") or ""
-    if commit == SNAPSHOT_COMMIT:
-        return "snapshot"
-    if commit == MASTER_COMMIT:
-        return "master"
-    return f"other:{commit[:10]}"
+    if sut:
+        commit = sut.get("commit") or ""
+        if commit == SNAPSHOT_COMMIT:
+            return "snapshot"
+        if commit == MASTER_COMMIT:
+            return "master"
+        return f"other:{commit[:10]}"
+    tree = _pass_tree(row, list(passes))
+    if tree is None:
+        return "in-process:unknown"
+    for known, arm in (tree_arms or {}).items():
+        if _same_commit(known, tree):
+            return arm
+    return f"in-process:{tree[:10]}"
+
+
+def _pass_tree(row: dict[str, Any], passes: list[dict]) -> str | None:
+    """The `onedata_mcp/` tree of the pass that wrote a record: the last pass that had started
+    when the trial did (a resume writes its records after its own start). With no times to tell
+    by, the tree all the passes agree on; None when there is no pass, a pass records no tree, or
+    they differ and the record cannot be placed."""
+    trees = [
+        (p.get("started_at"), (p.get("in_process_server") or {}).get("onedata_mcp_tree") or None)
+        for p in passes
+    ]
+    at = row.get("started_at")
+    if isinstance(at, int | float):
+        begun = [(s, t) for s, t in trees if isinstance(s, int | float) and s <= at]
+        if begun:
+            return max(begun, key=lambda st: st[0])[1]
+    distinct = {t for _, t in trees}
+    return next(iter(distinct)) if len(distinct) == 1 and None not in distinct else None
 
 
 @dataclass
@@ -234,16 +307,19 @@ def _run_meta(run_dir: Path) -> dict:
     return meta if isinstance(meta, dict) else {}
 
 
-def _b1_label(run_dirs: list[Path], rows: list[dict]) -> tuple[str, list[str]]:
-    """The improved server's label, from the run's own record (the harness commit of each pass),
-    and what is wrong with it: mixed passes, not in process, changes in the tree."""
+def _passes_of(meta: dict) -> list[dict]:
+    return meta.get("passes") or ([meta] if meta else [])
+
+
+def _round_label(run_dirs: list[Path]) -> tuple[str, list[str]]:
+    """A round's server label, from the runs' own records (the harness commit of each pass), and
+    what is wrong with it: mixed passes, not in process, changes in the tree."""
     flags: list[str] = []
     commits: list[str] = []
     trees: list[str] = []
     harness_only: set[str] = set()  # commits recorded as a harness-only change from the first
     for d in run_dirs:
-        meta = _run_meta(d)
-        for p in meta.get("passes") or ([meta] if meta else []):
+        for p in _passes_of(_run_meta(d)):
             commit = (p.get("harness") or {}).get("commit")
             if commit and commit not in commits:
                 commits.append(commit)
@@ -274,12 +350,22 @@ def _b1_label(run_dirs: list[Path], rows: list[dict]) -> tuple[str, list[str]]:
     return label, flags
 
 
-def collect(root: Path, config: str, classified: dict[str, dict]) -> dict[str, Arm]:
-    """The three arms of one config, read from the run directories under `root`."""
-    arms = {name: Arm(name) for name in ARMS}
-    dirs_of: dict[str, list[Path]] = {name: [] for name in ARMS}
-    for name in ARMS:
-        for pattern in ARM_DIRS[name]:
+def collect(
+    root: Path,
+    config: str,
+    classified: dict[str, dict],
+    rounds: Mapping[int, str] | None = None,
+) -> dict[str, Arm]:
+    """The arms of one config (phase A's two and one per round of `rounds`, round -> the
+    `onedata_mcp/` tree its records ran on; default: the rounds the plans name a tree for), read
+    from the run directories under `root`."""
+    rounds = plan_trees() if rounds is None else dict(rounds)
+    names = arm_names(rounds)
+    tree_arms = {tree: round_arm(n) for n, tree in rounds.items() if tree}
+    arms = {name: Arm(name) for name in names}
+    dirs_of: dict[str, list[Path]] = {name: [] for name in names}
+    for name in names:
+        for pattern in arm_dirs(name):
             d = root / pattern.format(c=config)
             if not d.is_dir():
                 continue
@@ -291,13 +377,22 @@ def collect(root: Path, config: str, classified: dict[str, dict]) -> dict[str, A
             if not rows:
                 continue
             arm = arms[name]
-            right = [r for r in rows if arm_of_record(r) == name]
-            wrong = [r for r in rows if arm_of_record(r) != name]
+            passes = _passes_of(_run_meta(d))
+            assigned = [(r, arm_of_record(r, passes, tree_arms)) for r in rows]
+            right = [r for r, a in assigned if a == name]
+            wrong = [(r, a) for r, a in assigned if a != name]
             if wrong:
-                kinds = sorted({arm_of_record(r) for r in wrong})
+                kinds = sorted({a for _, a in wrong})
+                hint = ""
+                number = _round_number(name)
+                if number is not None and not rounds.get(number):
+                    hint = (
+                        f" (round {number}'s plan names no onedata_mcp/ tree: give it with "
+                        f"--tree {number}=<tree>)"
+                    )
                 arm.flags.append(
                     f"MISLABELLED: {len(wrong)} record(s) of {d.name} name another server "
-                    f"({', '.join(kinds)}); left out of the {name} arm"
+                    f"({', '.join(kinds)}); left out of the {name} arm{hint}"
                 )
             if arm.items and right:
                 arm.flags.append(f"{d.name} also holds {len(right)} {name} record(s): not counted")
@@ -307,7 +402,7 @@ def collect(root: Path, config: str, classified: dict[str, dict]) -> dict[str, A
             arm.run_ids.append(d.name)
             dirs_of[name].append(d)
             arm.items = [(r, layers(r, classified)) for r in right]
-    for name in ("snapshot", "master"):
+    for name in BASE_ARMS:
         arm = arms[name]
         for d in sorted(
             root.glob(f"ppam-{name}-*rerun")
@@ -325,11 +420,11 @@ def collect(root: Path, config: str, classified: dict[str, dict]) -> dict[str, A
             {(r.get("server_under_test") or {}).get("commit", "")[:10] for r, _ in arm.items}
         )
         arm.server = ", ".join(commits)
-    b1 = arms["b1"]
-    if b1.present:
-        label, flags = _b1_label(dirs_of["b1"], [r for r, _ in b1.items])
-        b1.server = label
-        b1.flags.extend(flags)
+    for name in names:
+        if name in BASE_ARMS or not arms[name].present:
+            continue
+        arms[name].server, flags = _round_label(dirs_of[name])
+        arms[name].flags.extend(flags)
     return arms
 
 
@@ -362,8 +457,41 @@ LAYER_COLUMNS = (
 )
 
 
+def _rounds_of(names: Iterable[str]) -> list[str]:
+    return [n for n in names if n not in BASE_ARMS]
+
+
+def row_diffs(names: Iterable[str]) -> list[tuple[str, str]]:
+    """(new, base) of the difference rows under a config's layer table: each round against the
+    round before (from round 2), the master and the snapshot."""
+    rounds = _rounds_of(names)
+    out: list[tuple[str, str]] = []
+    for i, b in enumerate(rounds):
+        if i:
+            out.append((b, rounds[i - 1]))
+        out += [(b, "master"), (b, "snapshot")]
+    return out
+
+
+def col_diffs(names: Iterable[str]) -> list[tuple[str, str]]:
+    """(new, base) of the difference columns of the summary and per-scenario tables: each round
+    against the snapshot, the master and (from round 2) the round before."""
+    rounds = _rounds_of(names)
+    out: list[tuple[str, str]] = []
+    for i, b in enumerate(rounds):
+        out += [(b, "snapshot"), (b, "master")]
+        if i:
+            out.append((b, rounds[i - 1]))
+    return out
+
+
+def _diff_header(diffs: list[tuple[str, str]]) -> list[str]:
+    return [f"{new} - {base}" for new, base in diffs]
+
+
 def _config_section(config: str, arms: dict[str, Arm]) -> list[str]:
-    snap, mast, b1 = arms["snapshot"], arms["master"], arms["b1"]
+    names = list(arms)
+    rows, cols = row_diffs(names), col_diffs(names)
     out = [f"## {config}", ""]
     out += [
         "| arm | records from | server | trials | judged | NEEDS_REVIEW open | "
@@ -371,69 +499,68 @@ def _config_section(config: str, arms: dict[str, Arm]) -> list[str]:
         + " |",
         "|---|---|---|---|---|---|" + "---|" * len(LAYER_COLUMNS),
     ]
-    for name in ARMS:
+    for name in names:
         arm = arms[name]
         if not arm.present:
             out.append(
-                f"| {ARM_TITLES[name]} | not run | - | - | - | - | "
+                f"| {arm_title(name)} | not run | - | - | - | - | "
                 + " | ".join("-" for _ in LAYER_COLUMNS)
                 + " |"
             )
             continue
         out.append(
-            f"| {ARM_TITLES[name]} | {', '.join(arm.run_ids)} | {arm.server} | {arm.total()} | "
+            f"| {arm_title(name)} | {', '.join(arm.run_ids)} | {arm.server} | {arm.total()} | "
             f"{arm.count('judged')} | {arm.count('needs_review')} | "
             + " | ".join(_cell(arm, key) for key, _ in LAYER_COLUMNS)
             + " |"
         )
-    for label, base in (("b1 - master", mast), ("b1 - snapshot", snap)):
+    for new, base in rows:
         out.append(
-            f"| {label} | | | | | | "
-            + " | ".join(_dcell(b1, base, key) for key, _ in LAYER_COLUMNS)
+            f"| {new} - {base} | | | | | | "
+            + " | ".join(_dcell(arms[new], arms[base], key) for key, _ in LAYER_COLUMNS)
             + " |"
         )
-    unread = {n: arms[n].count("corrected_unread") for n in ARMS if arms[n].present}
+    unread = {n: arms[n].count("corrected_unread") for n in names if arms[n].present}
     if any(unread.values()):
         out += [
             "",
             "Trials the corrected layer could not read again (no oracle context): "
             + ", ".join(f"{n} {v}" for n, v in unread.items() if v),
         ]
+    head = "| scenario | " + " | ".join([*names, *_diff_header(cols)]) + " |"
+    rule = "|---|" + "---|" * (len(names) + len(cols))
     out += ["", "### Per scenario, PPAM's layers", ""]
     out += [
         "Each cell: as measured / + reader fixes / + deployment lift, PASSes of the trials the arm "
-        "has; the last two columns are the improved server's change in the third "
-        "(+ deployment lift).",
+        "has; the columns on the right are each round's change in the third "
+        "(+ deployment lift) against the arm they name.",
         "",
-        "| scenario | snapshot | master | b1 | b1 - snapshot | b1 - master |",
-        "|---|---|---|---|---|---|",
+        head,
+        rule,
     ]
     for sid in PP_IDS:
         cells = []
-        for name in ARMS:
+        for name in names:
             arm = arms[name]
             if not arm.present or not arm.total(sid):
                 cells.append("-")
                 continue
             m, r, d = (arm.count(k, sid) for k in ("measured", "reader", "deployment"))
             cells.append(f"{m} / {r} / {d} of {arm.total(sid)}")
-        out.append(
-            f"| {sid} ({PP_SCENARIOS[sid].ppam}) | "
-            + " | ".join(cells)
-            + f" | {_dcell(b1, snap, 'deployment', sid)} | {_dcell(b1, mast, 'deployment', sid)} |"
-        )
+        diffs = [_dcell(arms[new], arms[base], "deployment", sid) for new, base in cols]
+        out.append(f"| {sid} ({PP_SCENARIOS[sid].ppam}) | " + " | ".join([*cells, *diffs]) + " |")
     out += ["", "### Per scenario, the corrected layer", ""]
     out += [
         "Each cell: corrected / corrected + deployment lift, PASSes of the trials the arm has "
-        "(PPAM's oracles with the corrected layer's fixes, design/21); the last two columns are "
-        "the change in the second.",
+        "(PPAM's oracles with the corrected layer's fixes, design/21); the columns on the right "
+        "are the change in the second.",
         "",
-        "| scenario | snapshot | master | b1 | b1 - snapshot | b1 - master |",
-        "|---|---|---|---|---|---|",
+        head,
+        rule,
     ]
     for sid in PP_IDS:
         cells = []
-        for name in ARMS:
+        for name in names:
             arm = arms[name]
             if not arm.present or not arm.total(sid):
                 cells.append("-")
@@ -442,12 +569,8 @@ def _config_section(config: str, arms: dict[str, Arm]) -> list[str]:
                 f"{arm.count('corrected', sid)} / {arm.count('corrected_deployment', sid)} "
                 f"of {arm.total(sid)}"
             )
-        out.append(
-            f"| {sid} ({PP_SCENARIOS[sid].ppam}) | "
-            + " | ".join(cells)
-            + f" | {_dcell(b1, snap, 'corrected_deployment', sid)}"
-            + f" | {_dcell(b1, mast, 'corrected_deployment', sid)} |"
-        )
+        diffs = [_dcell(arms[new], arms[base], "corrected_deployment", sid) for new, base in cols]
+        out.append(f"| {sid} ({PP_SCENARIOS[sid].ppam}) | " + " | ".join([*cells, *diffs]) + " |")
     out += [
         "",
         "### P4 (the transfer lookup): as measured against corrected",
@@ -460,13 +583,13 @@ def _config_section(config: str, arms: dict[str, Arm]) -> list[str]:
         "corrected - deterministic |",
         "|---|---|---|---|---|---|",
     ]
-    for name in ARMS:
+    for name in names:
         arm = arms[name]
         if not arm.total(P4):
-            out.append(f"| {ARM_TITLES[name]} | - | - | - | - | - |")
+            out.append(f"| {arm_title(name)} | - | - | - | - | - |")
             continue
         out.append(
-            f"| {ARM_TITLES[name]} | {arm.total(P4)} | {_cell(arm, 'measured', P4)} | "
+            f"| {arm_title(name)} | {arm.total(P4)} | {_cell(arm, 'measured', P4)} | "
             f"{_cell(arm, 'deterministic', P4)} | {_cell(arm, 'corrected', P4)} | "
             f"{_delta(arm.count('corrected', P4), arm.count('deterministic', P4))} |"
         )
@@ -476,10 +599,10 @@ def _config_section(config: str, arms: dict[str, Arm]) -> list[str]:
             "`*`: the two arms have different numbers of trials, so the difference is of counts, "
             "not of rates.",
         ]
-    flags = [f"- {ARM_TITLES[n]}: {f}" for n in ARMS for f in arms[n].flags]
+    flags = [f"- {arm_title(n)}: {f}" for n in names for f in arms[n].flags]
     open_review = [
         f"{r.get('trial_id')} ({r.get('scenario_id')}, {n})"
-        for n in ARMS
+        for n in names
         for r, layer in arms[n].items
         if layer["needs_review"]
     ]
@@ -496,41 +619,63 @@ def _config_section(config: str, arms: dict[str, Arm]) -> list[str]:
 
 
 def summary(configs: list[str], per_config: dict[str, dict[str, Arm]]) -> list[str]:
+    names = list(next(iter(per_config.values()))) if per_config else list(BASE_ARMS)
+    cols = col_diffs(names)
+    width = 1 + 2 * (len(names) + len(cols))
+    one = " | ".join([*names, *_diff_header(cols)])
     out = [
         "## All configs",
         "",
         "PASSes of trials, in PPAM's last layer (+ deployment lift) and in the corrected layer "
         "(corrected + deployment lift); `-` where an arm was not run.",
         "",
-        "| config | snapshot | master | b1 | b1 - snapshot | b1 - master | "
-        "corrected: snapshot | master | b1 | b1 - snapshot | b1 - master |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        f"| config | {one} | corrected: {one} |",
+        "|" + "---|" * width,
     ]
     for c in configs:
         arms = per_config[c]
         row = [c]
         for key in ("deployment", "corrected_deployment"):
-            snap, mast, b1 = (arms[n] for n in ARMS)
-            row += [_cell(snap, key), _cell(mast, key), _cell(b1, key)]
-            row += [_dcell(b1, snap, key), _dcell(b1, mast, key)]
+            row += [_cell(arms[n], key) for n in names]
+            row += [_dcell(arms[new], arms[base], key) for new, base in cols]
         out.append("| " + " | ".join(row) + " |")
     return out + [""]
 
 
-def build(root: Path, configs: list[str], classified: dict[str, dict]) -> str:
-    out = ["# Phase B, round 1: the improved server against phase A, per config", ""]
+def _rounds_title(rounds: list[int]) -> str:
+    if len(rounds) <= 1:
+        n = rounds[0] if rounds else 1
+        return f"Phase B, round {n}: the improved server against phase A, per config"
+    nums = ", ".join(map(str, rounds[:-1])) + f" and {rounds[-1]}"
+    return (
+        f"Phase B, rounds {nums}: each round's server against phase A and the round before, "
+        "per config"
+    )
+
+
+def build(
+    root: Path,
+    configs: list[str],
+    classified: dict[str, dict],
+    rounds: Mapping[int, str] | None = None,
+) -> str:
+    rounds = plan_trees() if rounds is None else dict(rounds)
+    numbers = sorted(rounds)
+    out = [f"# {_rounds_title(numbers or [1])}", ""]
     if not configs:
         return "\n".join(
-            [*out, "No config: no ppam-b1-<config> run under the root, and none named.", ""]
+            [*out, "No config: no ppam-b<N>-<config> run under the root, and none named.", ""]
         )
-    per_config = {c: collect(root, c, classified) for c in configs}
+    per_config = {c: collect(root, c, classified, rounds) for c in configs}
     out += [
-        "Three arms per config, each read by the one harness (the current readers, the stored "
+        "One arm per server, each read by the one harness (the current readers, the stored "
         "judge verdicts; `ppam_report`'s layers): `snapshot` is PPAM's server (`08e201b`), "
-        "`master` the server at `c5a47c4`, `b1` round 1's, the harness's own `onedata_mcp/` in "
-        "process. An "
-        "arm is a record's own server (`server_under_test.commit`; none is round 1), not its "
-        "directory's name.",
+        "`master` the server at `c5a47c4`, and `b<N>` round N's, the harness's own `onedata_mcp/` "
+        "in process. "
+        "An arm is a record's own server, not its directory's name: `server_under_test.commit` "
+        "for a checkout's (`08e201b`, `c5a47c4`), and for an in-process record the `onedata_mcp/` "
+        "tree the pass that wrote it recorded (`run.json`), matched to the round whose plan names "
+        "that tree.",
         "",
     ]
     out += summary(configs, per_config)
@@ -539,9 +684,40 @@ def build(root: Path, configs: list[str], classified: dict[str, dict]) -> str:
     return "\n".join(out) + "\n"
 
 
-def b1_configs(root: Path) -> list[str]:
-    """The configs that have a round-1 run under `root`."""
-    return sorted(d.name.removeprefix("ppam-b1-") for d in root.glob("ppam-b1-*") if d.is_dir())
+def rounds_found(root: Path) -> list[int]:
+    """The rounds that have a run directory (`ppam-b<N>-<config>`) under `root`."""
+    found = {
+        int(m[1]) for d in root.glob("ppam-b*-*") if d.is_dir() and (m := _ROUND_DIR.match(d.name))
+    }
+    return sorted(found)
+
+
+def round_configs(root: Path, rounds: Iterable[int]) -> list[str]:
+    """The configs that have a run of one of `rounds` under `root`."""
+    wanted = set(rounds)
+    found = set()
+    for d in root.glob("ppam-b*-*"):
+        m = _ROUND_DIR.match(d.name)
+        if d.is_dir() and m and int(m[1]) in wanted:
+            found.add(m[2])
+    return sorted(found)
+
+
+def report_rounds(
+    numbers: Iterable[int], overrides: Mapping[int, str] | None = None
+) -> dict[int, str]:
+    """Round -> the `onedata_mcp/` tree its records ran on: its plan's, or the override (the
+    queue's PHASEB_SERVER_TREE, when a round ran on another server on purpose); "" when neither
+    names one. Two rounds on one tree cannot be told apart: refused."""
+    trees = plan_trees()
+    out = {n: (overrides or {}).get(n) or trees.get(n, "") for n in sorted(set(numbers))}
+    seen: dict[str, int] = {}
+    for n, tree in out.items():
+        if tree and (other := next((m for t, m in seen.items() if _same_commit(t, tree)), None)):
+            raise ValueError(f"rounds {other} and {n} name the same onedata_mcp/ tree {tree[:12]}")
+        if tree:
+            seen[tree] = n
+    return out
 
 
 def _merge_classified(files: Iterable[str]) -> dict[str, dict]:
@@ -549,6 +725,22 @@ def _merge_classified(files: Iterable[str]) -> dict[str, dict]:
     for f in files:
         merged.update(json.loads(Path(f).read_text(encoding="utf-8")))
     return merged
+
+
+def _numbers(values: Iterable[str]) -> list[int]:
+    return sorted({int(x) for v in values for x in v.split(",") if x})
+
+
+def _tree_overrides(values: Iterable[str]) -> dict[int, str]:
+    out: dict[int, str] = {}
+    for v in values:
+        for item in v.replace(" ", ",").split(","):
+            if item:
+                number, sep, tree = item.partition("=")
+                if not sep or not number.isdigit() or not tree:
+                    raise ValueError(f"--tree wants <round>=<tree>, not {item!r}")
+                out[int(number)] = tree
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -564,10 +756,22 @@ def main(argv: list[str] | None = None) -> int:
         help="the round's commit: a pass at another one must be a harness-only change from it "
         "(default: the first pass's commit)",
     )
-    r = sub.add_parser("report", help="snapshot, master and b1 beside each other, per config")
+    r = sub.add_parser("report", help="snapshot, master and each round's arm, per config")
     r.add_argument("--root", required=True, help="the artefact root holding the run directories")
     r.add_argument(
-        "--config", action="append", default=[], help="a config (default: each with a b1 run)"
+        "--config", action="append", default=[], help="a config (default: each with a round run)"
+    )
+    r.add_argument(
+        "--round",
+        action="append",
+        default=[],
+        help="a round (default: each with a ppam-b<N>-<config> run under the root)",
+    )
+    r.add_argument(
+        "--tree",
+        action="append",
+        default=[],
+        help="<round>=<tree>: the onedata_mcp/ tree a round ran on, when it is not its plan's",
     )
     r.add_argument("--classified", action="append", default=[], help="hand classifications (JSON)")
     r.add_argument("--out", default="", help="write the report here (default: stdout)")
@@ -577,8 +781,14 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join(lines))
         return 0 if ok else 1
     root = Path(a.root)
-    configs = [x for c_ in a.config for x in c_.split(",") if x] or b1_configs(root)
-    text = build(root, configs, _merge_classified(a.classified))
+    try:
+        numbers = _numbers(a.round) or rounds_found(root)
+        rounds = report_rounds(numbers, _tree_overrides(a.tree))
+    except ValueError as e:
+        print(f"phaseb report: {e}", file=sys.stderr)
+        return 2
+    configs = [x for c_ in a.config for x in c_.split(",") if x] or round_configs(root, rounds)
+    text = build(root, configs, _merge_classified(a.classified), rounds)
     if a.out:
         Path(a.out).write_text(text, encoding="utf-8")
         print(f"-> {a.out}")
