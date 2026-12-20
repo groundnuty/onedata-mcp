@@ -17,6 +17,11 @@ and the token. The socket, the token check, the masking and parent death are the
 (`server_shim/serve_checkout.py`, loaded by path), so the harness's own server and a checkout's
 are served the same way.
 
+The served server is the checkout path's for the same tree (`load_served_server`): a set with a
+tool main registers only under the preview flag (PPAM's A3 offers `get_file_id`) is served with
+`ONEDATA_MCP_EXPERIMENTAL=1` and main's base instructions, as the shim's `--preview` serves it;
+any other set with the flag off.
+
 `McpHttpServer` is the harness side: it writes a fresh token, spawns the process (without any
 token in its environment or on its command line), waits for the info file, checks that the port
 answers and that a request without the token is refused, and reads the records back.
@@ -28,6 +33,7 @@ import argparse
 import asyncio
 import contextlib
 import functools
+import hashlib
 import importlib.util
 import json
 import os
@@ -156,12 +162,16 @@ def serve(argv: list[str]) -> int:
     os.environ["MCP_PORT"] = str(port)  # what the DNS-rebinding guard allows
     Path(a.record).touch()
 
-    from onedata_mcp.main import main as server_main
-    from onedata_mcp.main import mcp
+    wanted = {t for t in a.tools.split(",") if t}
+    try:
+        main_module, preview, reset = load_served_server(wanted)
+    except helpers.ShimError as e:
+        print(f"mcp_http: {e}", file=sys.stderr)
+        return e.code
+    mcp = main_module.mcp
 
     # The surface the model will see must be the scenario's set exactly: a server that would
     # expose another tool (or miss one) refuses to start, and the trial is a harness error.
-    wanted = {t for t in a.tools.split(",") if t}
     listing = asyncio.run(mcp.list_tools())
     if problem := served_surface_problem(listing, wanted):
         print(f"mcp_http: {problem}", file=sys.stderr)
@@ -170,10 +180,40 @@ def serve(argv: list[str]) -> int:
 
     mcp.add_middleware(make_recording_middleware(Path(a.record)))
     helpers.install_serving(sock, token, Path(a.refused_log))
-    info = {"port": port, "pid": os.getpid(), "surface_sha": surface_sha(listing)}
+    instructions = mcp.instructions
+    info = {
+        "port": port,
+        "pid": os.getpid(),
+        "surface_sha": surface_sha(listing),
+        "preview": preview,
+        "preview_reset": reset,
+        "instructions_sha": (
+            hashlib.sha256(instructions.encode("utf-8")).hexdigest() if instructions else None
+        ),
+    }
     helpers.write_json_atomic(Path(a.info), info)
-    server_main()
+    main_module.main()
     return 0
+
+
+def load_served_server(wanted: set[str]):
+    """(this checkout's `onedata_mcp.main`, its `mcp` built on import; whether the preview flag
+    was set; whether the instructions were reset), as the shim builds a checkout's server
+    (`serve_checkout.import_server`): the flag on exactly when the set has a tool main registers
+    only under it (`server_under_test.needs_preview`), then the instructions back to main's base
+    text, so the flag adds the tool and nothing else. Call it once per process, with the
+    `ONEDATA_*` settings and `ONEDATA_MCP_TOOLS` already in the environment."""
+    from benchmark.k2val.server_under_test import REPO_ROOT, needs_preview
+
+    helpers = shim()
+    preview = needs_preview(wanted)
+    if preview:
+        os.environ[helpers.PREVIEW_FLAG] = "1"
+    else:
+        os.environ.pop(helpers.PREVIEW_FLAG, None)
+    import onedata_mcp.main as main_module
+
+    return main_module, preview, helpers.reset_instructions(main_module, REPO_ROOT, preview)
 
 
 def served_surface_problem(listing: list, wanted: set[str]) -> str | None:

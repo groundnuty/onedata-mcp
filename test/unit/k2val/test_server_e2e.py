@@ -295,6 +295,32 @@ async def test_the_harnesss_own_server_requires_the_token_too(secret_files, tmp_
     assert TOKEN_LOCAL not in written and server.auth_token not in written
 
 
+@pytest.mark.asyncio
+async def test_the_harnesss_own_server_serves_a3_as_a_checkouts_server_does(
+    secret_files, tmp_path
+) -> None:
+    """The Claude and CLI legs' server (`mcp_http`) serves PPAM's A3 set, `get_file_id` with
+    it, under the preview flag and with main's base instructions, as the shim does for the same
+    tree. Phase B round 1's A3 trials of those legs would have met a server that refused it."""
+    import onedata_mcp.main as master
+
+    raw = raw_config(secret_files)
+    for site in ("onezone", "local", "owner"):
+        raw["federation"][site]["host"] = NOWHERE
+    config = tmp_path / "k2val.toml"
+    config.write_text(_toml(raw))
+    server = McpHttpServer(config, A3_SET, _scratch(tmp_path))
+    async with server:
+        info = server.info()
+        assert info["surface_sha"] == RECORDED_SURFACES[A3_SET][1]
+        assert info["preview"] is True and info["preview_reset"] is True
+        base = hashlib.sha256(master._BASE_INSTRUCTIONS.encode()).hexdigest()
+        assert info["instructions_sha"] == base
+        async with sut.RemoteApp(server.url, auth=server.auth_token) as app:
+            assert sorted(t.name for t in await app.list_tools()) == sorted(A3_SET)
+    assert _ended(server)
+
+
 # --- what `k2val scan` serves (scan.serve_listing): the run's own server, for real ----------
 
 
@@ -330,11 +356,15 @@ async def test_the_scan_lists_the_harnesss_own_server_and_records_a_refused_set(
     config.write_text(_toml(raw))
     cfg = SimpleNamespace(path=config, server=None)
 
+    import onedata_mcp.main as master
+
+    unknown = frozenset({"list_user_spaces", "no_such_tool"})  # no server has it
     listing = await collect_listing(
-        [frozenset({"list_user_spaces"}), A3_SET],  # A3's preview tool: not served here
+        [frozenset({"list_user_spaces"}), A3_SET, unknown],
         lambda tools: serve_listing(cfg, tools),
     )
 
-    assert [d["name"] for d in listing.definitions] == ["list_user_spaces"]
-    assert listing.instructions and listing.instructions[0].strip()
-    assert (listing.served, listing.not_served) == (1, [sorted(A3_SET)])
+    # A3's preview tool is served, as a checkout's server serves it, with the base instructions
+    assert sorted({d["name"] for d in listing.definitions}) == sorted(A3_SET)
+    assert listing.instructions == [master._BASE_INSTRUCTIONS]
+    assert (listing.served, listing.not_served) == (2, [sorted(unknown)])

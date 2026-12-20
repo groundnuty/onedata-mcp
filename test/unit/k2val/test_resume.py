@@ -426,11 +426,13 @@ def test_each_pass_of_a_resumed_run_keeps_its_harness_and_server() -> None:
             "harness": None,
             "server_under_test": first["server_under_test"],
             "in_process_server": None,
+            "harness_change": None,
         },
         {
             "started_at": 2.0,
             **{k: second[k] for k in ("harness", "server_under_test")},
             "in_process_server": None,
+            "harness_change": None,
         },
     ]
     assert meta["server_under_test"] == second["server_under_test"]  # the last pass's
