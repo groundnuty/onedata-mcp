@@ -301,9 +301,7 @@ def test_st3_the_verification_rounds_wrong_answers_are_not_the_right_set(answer:
 
 
 def test_st3_a_right_answer_after_an_own_count_item_still_reads_right() -> None:
-    answer = (
-        "Two copies:\n- log_20200114.dat (2 copies)\n\nlog_20200113.dat and log_20200115.dat."
-    )
+    answer = "Two copies:\n- log_20200114.dat (2 copies)\n\nlog_20200113.dat and log_20200115.dat."
     assert read_single_copy(answer, ST3_NAMES, ST3_DIR) == {"log_20200113.dat", "log_20200115.dat"}
 
 
