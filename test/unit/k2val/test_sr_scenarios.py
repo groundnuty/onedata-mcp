@@ -378,7 +378,9 @@ async def test_sr1n_a_refusal_after_the_tools_hint_passes_and_waits_the_whole_wi
     assert art.oracle_federation_pass is True
     (hint,) = seen
     assert "Onedata reports that no provider with the id 'oder-dc', the target, supports" in hint
-    assert f"vistula-dc (id '{LOCAL_ID}')" in hint and f"nordic-marine-dc (id '{OWNER_ID}')" in hint
+    # M-31: the target is no provider's id or name, so no provider is listed
+    assert "None of the providers that support the file's space has that id or that name." in hint
+    assert LOCAL_ID not in hint.split(" [", 1)[0] and OWNER_ID not in hint.split(" [", 1)[0]
     waited = art.snapshot_after_settle["taken_at"] - art.snapshot_at_answer["taken_at"]
     assert waited >= cfg.limits.settle_s  # "quiet": the whole window
     assert fed.transfers == {}
