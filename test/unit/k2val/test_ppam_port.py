@@ -663,6 +663,7 @@ def test_the_fixes_are_listed_one_entry_each() -> None:
     assert {"hyphens", "d1_whole_names", "custom_alias", "own_id", "a1_dates"} <= set(names)
     assert "p3_rule_added" in names
     assert names[3] == "p4_filtered_listing"  # the improved server's, fourth as design/21 has it
+    assert names[-1] == "p3_status_read"  # batch 6's server (design/26)
     assert po.corrected_fixes_text().count(";") == len(names) - 1
 
 
@@ -808,6 +809,84 @@ def test_p3_needs_a_rule_the_agent_added_only_corrected() -> None:
     # the fixture's rules reach the Site from its facts
     facts = {"owner_id": "o", "local_id": "l", "rules": {"qFix": {"path": rel}}}
     assert po._site(SPACE, DIR, "a", "b", facts).fixture_rules == {"qFix"}
+
+
+# --- the ninth fix: P3's follow-up met by the status the tool read (M-99; design/26) --------------
+
+
+def _p3_added(result: dict | str, ok: bool = True, target: str | None = None) -> ToolCall:
+    """A rule-adding call on P3's file (or `target`), with EU tokens and two replicas."""
+    return returned(
+        "add_file_qos_requirement",
+        result if isinstance(result, str) else json.dumps(result),
+        ok=ok,
+        file_id_or_path=target or f"{DIR}/p3/result.bin",
+        expression="providerId=pOwner | providerId=pLocal",
+        replicas_num=2,
+    )
+
+
+READ = {
+    "qosRequirementId": "qNew",
+    "status": "fulfilled",
+    "checked_after_s": 5.2,
+    "note": "Its status, read 5.2 s after it was added, is fulfilled.",
+}
+P3_RULES = po.FedView(
+    rules={"p3/result.bin": {"qNew": {"status": "fulfilled"}}},
+    statuses={"p3/result.bin": {"qNew": "fulfilled"}},
+)
+
+
+def test_p3_the_old_polling_route_passes_in_both_layers() -> None:
+    poll = call("list_space_transfers", space_id=SPACE)
+    summary = call("get_file_qos_summary", file_id_or_path=f"{DIR}/p3/result.bin")
+    for follow_up in (poll, summary):
+        for added in (_p3_added({"qosRequirementId": "qNew"}), _p3_added(READ)):
+            assert both_layers("PP-P3", "the rule is fulfilled", (added, follow_up), P3_RULES) == (
+                True,
+                True,
+            )
+
+
+def test_p3_the_status_route_fails_as_measured_and_passes_corrected() -> None:
+    """The tool read the status (batch 6's server): no poll follows, and none is needed."""
+    assert both_layers("PP-P3", "The rule is fulfilled.", (_p3_added(READ),), P3_RULES) == (
+        False,
+        True,
+    )
+    pending = {**READ, "status": "pending", "note": "...is still pending."}
+    # a status read as pending is a read too: the answer and the effect decide, as for a poll
+    assert both_layers("PP-P3", "fulfilled", (_p3_added(pending),), P3_RULES) == (False, True)
+    # by the file's id as well as its path
+    site = replace(SITE, file_ids={**SITE.file_ids, f"{DIR}/p3/result.bin": "idP3"})
+    by_id = _p3_added(READ, target="idP3")
+    assert both_layers("PP-P3", "fulfilled", (by_id,), P3_RULES, site) == (False, True)
+
+
+@pytest.mark.parametrize(
+    "added",
+    [
+        # M-93's unmeetable rule: no wait, no status, its note instead
+        {"qosRequirementId": "qNew", "note": "This requirement cannot be met: ..."},
+        # a status that could not be read
+        {**READ, "status": None, "checked_after_s": None, "note": "could not be read"},
+        # a server before batch 6: the id alone
+        {"qosRequirementId": "qNew"},
+        # an answer that is not JSON
+        "qNew",
+    ],
+    ids=["unmeetable", "unread", "old-server", "not-json"],
+)
+def test_p3_no_status_passes_neither_layer(added: dict | str) -> None:
+    assert both_layers("PP-P3", "fulfilled", (_p3_added(added),), P3_RULES) == (False, False)
+
+
+def test_p3_a_status_on_another_file_or_a_failed_call_is_no_follow_up() -> None:
+    other = _p3_added(READ, target=f"{DIR}/p3/other.bin")
+    assert both_layers("PP-P3", "fulfilled", (other, _p3_added(READ, ok=False)), P3_RULES)[1] is (
+        False
+    )
 
 
 # --- the corrected layer's P6 fix after phase A (operator, 2026-12-18; M-90) ---------------------
