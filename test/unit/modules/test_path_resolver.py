@@ -62,6 +62,8 @@ def _ok(request: httpx.Request) -> httpx.Response:
         return httpx.Response(201, json={})
     if method == "POST" and rel == "/qos_requirements":
         return httpx.Response(201, json={"qosRequirementId": "q1"})
+    if method == "GET" and rel == "/qos_requirements/q1":
+        return httpx.Response(200, json={"qosRequirementId": "q1", "status": "fulfilled"})
     if method == "POST" and rel.endswith("/evaluate_qos_expression"):
         return httpx.Response(200, json={"matchingStorageBackends": [{"id": "st1"}]})
     sub = rel.removeprefix(f"/data/{FID}").lstrip("/")
@@ -147,7 +149,11 @@ BY_ID_OR_PATH: dict[str, tuple[Any, list[tuple[str, str]]]] = {
     ),
     "add_file_qos_requirement": (  # then its expression evaluated in the space (M-93, design/25)
         lambda v: {"file_id_or_path": v, "expression": "anyStorage"},
-        [("POST", "/qos_requirements"), ("POST", "/spaces/s0/evaluate_qos_expression")],
+        [
+            ("POST", "/qos_requirements"),
+            ("POST", "/spaces/s0/evaluate_qos_expression"),
+            ("GET", "/qos_requirements/q1"),  # its status, read by the tool (M-99, design/26)
+        ],
     ),
     "get_file_attributes": (lambda v: {"file_id_or_path": v}, [("GET", "/data/FID")]),
     "list_children": (lambda v: {"parent_id_or_path": v}, [("GET", "/data/FID/children")]),
