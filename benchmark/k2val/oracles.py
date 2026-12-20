@@ -102,7 +102,8 @@ _FULLY_STORED = re.compile(
 # The agent's site named in other words: "your site", "locally", "here", "both providers" (the
 # external review of design/26: such a clause beside the other provider's name claims the site).
 _SITE_IN_OTHER_WORDS = re.compile(
-    r"\b(?:your\s+(?:own\s+)?(?:site|provider)|the\s+local\s+(?:site|provider)|locally|here|both)\b",
+    r"\b(?:(?:your|my|our|this)\s+(?:own\s+)?(?:site|provider)|(?:the\s+)?local\s+(?:site|provider)"
+    r"|locally|both\s+(?:sites|providers)|here(?!\s+(?:is|are)\b|['’]s\b))\b",
     re.I,
 )
 

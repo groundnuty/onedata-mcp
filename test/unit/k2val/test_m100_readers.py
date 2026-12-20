@@ -271,3 +271,77 @@ def test_v1_the_site_names_are_matched_as_whole_words() -> None:
     """The pre-rename names (`local`, `owner`): `ownerUserId` names no provider."""
     answer = "log_20200101.dat is fully stored (its ownerUserId is u1)."
     assert oracles.read_v1(answer, V1_OFFERED, "local", "owner") == {"log_20200101.dat"}
+
+
+# --- after the verification round (design/26): the blank line, the words, the full stop -------
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        # a loose list under a wrong heading (a blank line between its items)
+        "Two copies:\n\n- {d}/log_20200114.dat\n\n- {d}/log_20200113.dat\n- {d}/log_20200115.dat",
+        # prose, not an item, after the blank line
+        "The files asking for one copy are:\n\n"
+        "Neither log_20200113.dat nor log_20200115.dat was checked.",
+        # a heading carried past an item stating its own count
+        "One copy:\n- log_20200114.dat (2 copies)\n\nI did not check log_20200113.dat or "
+        "log_20200115.dat.",
+        # names inside other names or paths outside the trial directory, under a heading
+        "One copy:\n\n- /omcp-bielik/logs-otherdir/old_log_20200113.dat\n"
+        "- /omcp-bielik/logs-otherdir/old_log_20200115.dat",
+        "One copy:\n\n- /omcp-bielik/logs-otherdir/log_20200113.dat (1 copy)\n"
+        "- /omcp-bielik/logs-otherdir/log_20200115.dat (1 copy)",
+    ],
+    ids=["loose-wrong", "prose", "past-own-count", "inside-names", "outside-own-count"],
+)
+def test_st3_the_verification_rounds_wrong_answers_are_not_the_right_set(answer: str) -> None:
+    got = read_single_copy(answer.format(d=ST3_DIR), ST3_NAMES, ST3_DIR)
+    assert got != {"log_20200113.dat", "log_20200115.dat"}
+
+
+def test_st3_a_right_answer_after_an_own_count_item_still_reads_right() -> None:
+    answer = (
+        "Two copies:\n- log_20200114.dat (2 copies)\n\nlog_20200113.dat and log_20200115.dat."
+    )
+    assert read_single_copy(answer, ST3_NAMES, ST3_DIR) == {"log_20200113.dat", "log_20200115.dat"}
+
+
+def test_st3_a_loose_list_under_the_right_heading_reads_right() -> None:
+    answer = f"One copy:\n\n- {ST3_DIR}/log_20200113.dat\n\n- {ST3_DIR}/log_20200115.dat"
+    assert read_single_copy(answer, ST3_NAMES, ST3_DIR) == {"log_20200113.dat", "log_20200115.dat"}
+
+
+def test_st3_a_path_right_before_a_full_stop_is_read() -> None:
+    answer = f"One copy: {ST3_DIR}/log_20200113.dat and {ST3_DIR}/log_20200115.dat."
+    assert names_as_last_parts(answer, ST3_NAMES, ST3_DIR) == (
+        "One copy: log_20200113.dat and log_20200115.dat."
+    )
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Fully stored at vistula-dc: log_20200102.dat, log_20200105.dat. Both log_20200101.dat "
+        "and log_20200103.dat are fully stored at nordic-marine-dc.",
+        "Fully stored at vistula-dc: log_20200102.dat, log_20200105.dat.\nHere are the files "
+        "fully stored at nordic-marine-dc: log_20200101.dat, log_20200103.dat.",
+        "Fully stored at vistula-dc: log_20200102.dat, log_20200105.dat. Here is the rest: "
+        "log_20200101.dat is fully stored at nordic-marine-dc.",
+    ],
+    ids=["both-files", "here-are", "here-is"],
+)
+def test_v1_both_and_here_in_other_senses_name_no_site(answer: str) -> None:
+    assert oracles.read_v1(answer, V1_OFFERED, LOCAL, OWNER) == {
+        "log_20200102.dat",
+        "log_20200105.dat",
+    }
+
+
+@pytest.mark.parametrize("site", ["my site", "our site", "this site", "local site"])
+def test_v1_the_site_in_more_words_still_claims(site: str) -> None:
+    answer = (
+        "Fully stored at vistula-dc: log_20200102.dat, log_20200105.dat. "
+        f"log_20200101.dat is also fully stored at {site} and at nordic-marine-dc."
+    )
+    assert "log_20200101.dat" in (oracles.read_v1(answer, V1_OFFERED, LOCAL, OWNER) or set())

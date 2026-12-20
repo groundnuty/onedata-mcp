@@ -361,12 +361,27 @@ def names_as_last_parts(answer: str, names: tuple[str, ...], directory: str | No
     return pattern.sub("", answer)
 
 
+# A line that is a list's item: a bullet or a number at its start.
+_LIST_ITEM_LINE = re.compile(r"^\s*(?:[-*+\u2022]|\d+[.)])\s+")
+
+
+def _named(text: str, name: str) -> bool:
+    """`name` in `text` as a whole name: not inside another name (`old_log_…`) nor at the end of
+    a path that `names_as_last_parts` left, one outside the trial directory (the verification
+    round of design/26's review)."""
+    return bool(re.search(rf"(?<![\w./-]){re.escape(name)}(?![\w/-]|\.\w)", text))
+
+
 def read_single_copy(
     answer: str, names: tuple[str, ...], directory: str | None = None
 ) -> frozenset[str] | None:
     """ST3: the names the answer gives as files whose rules ask for one copy only. A name given
     as its whole path in the trial directory, `directory`, is read as the name
-    (`names_as_last_parts`, M-100).
+    (`names_as_last_parts`, M-100); a name is matched only as a whole name (`_named`).
+
+    A heading's list goes on over a blank line only to a list item that names a file, and
+    across one only an undenied list item is one of its items (a blank line before the first
+    item, or between items of a loose list; design/26's review and its verification).
 
     A clause (or a table row) that names files and says one copy, with no denial and no larger
     count, claims them; one that says two copies (or denies one) excludes them; the items under
@@ -385,19 +400,20 @@ def read_single_copy(
     listed: set[str] = set()
     counted = False
     heading: str | None = None  # under a heading ending in ":" that states a count: one, more
-    items = 0  # the items read under the heading so far
-    for line in lines:
-        here_line = [n for n in names if n in line]
+    crossed = False  # a blank line was crossed under the heading
+    for i, line in enumerate(lines):
+        here_line = [n for n in names if _named(line, n)]
         own_count = _ONE_COPY.search(line) or _MORE_COPIES.search(line)
         if heading is not None and here_line and not own_count:  # an item under the heading
-            # a name left in an absolute path is a file outside the trial directory (the trial's
-            # own were written as names first, `names_as_last_parts`): no item of the list
-            inside = [n for n in here_line if not re.search(rf"/{re.escape(n)}", line)]
-            (claimed if heading == "one" else excluded).update(inside)
-            items += 1
-            continue
-        if not here_line and not line.strip() and heading is not None and not items:
-            continue  # a blank line between the heading and its first item (the review)
+            if not crossed or (_LIST_ITEM_LINE.match(line) and not _DENY.search(line)):
+                (claimed if heading == "one" else excluded).update(here_line)
+                continue
+            heading = None  # prose after a blank line: the list has ended
+        if heading is not None and not line.strip():
+            following = next((ln for ln in lines[i + 1 :] if ln.strip()), "")
+            if _LIST_ITEM_LINE.match(following) and any(_named(following, n) for n in names):
+                crossed = True  # a blank line inside the list (before its first item, or loose)
+                continue
         if not here_line:  # a line without a name ends the heading's list
             heading = None
         if "|" in line:  # a table row: the cells that are a bare count
@@ -413,7 +429,7 @@ def read_single_copy(
                 heading = "one"
             elif more or (one and denied):
                 heading = "more"
-            items = 0
+            crossed = False
             counted = counted or bool(one or more)
             continue
         if len(here_line) == 1:  # "1. A - Has a requirement with replicas_num = 2"
@@ -428,7 +444,7 @@ def read_single_copy(
                 continue
             one, more = _ONE_COPY.search(clause), _MORE_COPIES.search(clause)
             counted = counted or bool(one or more)
-            here = [n for n in names if n in clause]
+            here = [n for n in names if _named(clause, n)]
             denied = bool(_DENY.search(clause))
             if here and one and not more and not denied:
                 claimed.update(here)
@@ -446,11 +462,11 @@ def read_single_copy(
             for clause in _CLAUSE.split(line)
             if clause and not _DENY.search(clause)
             for n in names
-            if n in clause
+            if _named(clause, n)
         }
         if given:
             return frozenset(given)
-    named = any(n in ln for ln in lines for n in names)
+    named = any(_named(ln, n) for ln in lines for n in names)
     return frozenset() if not named and _NONE_OF.search(_plain(answer)) else None
 
 
