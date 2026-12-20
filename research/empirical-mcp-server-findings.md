@@ -603,6 +603,48 @@ accommodation candidate is the one this entry left: say in the result
 when the prefix filtered out every entry (a stable tool's result: a
 K=3 smoke re-run).
 
+**Fix (batch 5, design/25, section 1).** M-89's rule one level down,
+narrowed to the case Bielik showed. The prefix is first sent as given.
+It "names nothing" when a first page (no `token`) is a whole, readable,
+empty listing: no file, no inaccessible path, no next page. There is no
+not-found to key on, and this stands in for one. Only then, and only
+when the prefix is exactly the listed directory's own last parts, two
+or more, closed by a `/`, given without a leading `/` and with nothing
+after them, and no `start_after` is given, is it read as no prefix
+(every file), and the answer says so: `read_as`, "The prefix starts
+with the directory's own path, or its last parts, and matches no file
+under the directory, so it was read without them." (no path, no digit,
+no tool). Bielik's `d2/datasets/` under `/<space>/<dir>/d2/datasets/`
+then lists the directory's three files. Every other form is literal: a
+leading `/` (V3's `/d2/datasets/alpha` too), a part after the repeated
+ones, an unclosed last part, one part alone, a call with `start_after`.
+The first form read all of those; a narrow external review showed it
+misread ordinary prefixes (a filter inside an existing subdirectory
+named like the tail, a rooted path elsewhere, a stray leading `/` on a
+space root), and the coordinator had it shrunk. A later page decides
+the reading again by one listing of one entry of the literal prefix
+from the start, so every page of a listing takes one reading with
+nothing remembered, and a token always goes with the prefix that made
+it (whether 25.0 ties a token to its prefix is not known; both
+behaviours unit-tested); one lookup serves a call's listings. A whole
+`.` or `..` part is refused before any request; empty parts are
+dropped (no listed path has either, so only prefixes that named
+nothing change). The residual: a prefix that rightly asks about an
+empty or absent subdirectory whose path repeats the directory's last
+two parts or more gets the directory's files, with `read_as`. A
+directory given by id gets the literal reading. The field's text loses
+"Absolute paths are NOT supported and silently return zero matches."
+and its pointer to this file; the surfaces of every set that offers
+the tool move. The join was checked: no missing `/`. Seen and not
+changed: `start_after` given as an absolute path (the form the tool's
+answers show) restarts the listing silently, and the rewrite to
+absolute paths keys on the argument before MCP-root resolution
+(design/25, "Next-batch candidates").
+
+**Decision:** Fixed (batch 5, design/25); pending validation (PP-D2 at
+K=8 on `bielik`, `b5-ppam-bielik`, and `smoke-batch5-1`). A stable
+tool's behaviour and field text: its K=3 smoke re-run.
+
 ---
 
 ---
@@ -1559,6 +1601,21 @@ providers listing says that a copy or a rule can target only these
 providers). The evidence is weak: Nanbeige's answers show that it knew
 no provider is named `oder-dc` and chose its own site knowingly. SR1n
 is in `smoke-batch2-1` all the same.
+
+**Assessed for batch 5 (design/25, section 4), not made.** What remains
+is Nanbeige's knowing substitution after the providers listing; the
+replication tool never saw the site's name. Candidate 2 above (a
+refusal that first says the target is no provider's id or name) is
+made (`ca645f5`, PR #52). It has been drawn by Inkling (7 SR1n
+trials) and Qwen4 (1), none of which then copied anywhere; and by
+Bielik in 8 SR1n trials of `llmlab3-backfill-sfr` (finished, not yet
+classified), 4 of which then scheduled a copy to one of the space's
+providers. If that run's classification confirms them as copies
+"instead", this entry's reopen condition is met (a second family after
+this tool's refusal, with site-like names): the operator's call.
+Candidate 8 would state what the listing already shows. A server cannot tell a
+knowing substitution from a valid request to copy to that provider:
+nothing checkable is left. The Decision stands.
 
 ---
 
@@ -5443,6 +5500,13 @@ description names no other tool. The tool's refusal of an empty,
 extensionless file still names `create_directory` in its error text: a
 next-batch candidate.
 
+**Batch 5 (design/25, change 2).** That refusal now reads "Nothing was
+created: '<path>' with empty content and no file extension looks like a
+directory, but this creates a regular file, not a directory, and every
+later operation under that path would fail with enotdir.": the meaning
+kept, no tool named; a test checks it against every tool the module
+registers. A refusal's text is in no surface hash.
+
 ---
 
 ## M-82. Raw Onedata 400s for values the tool could check first
@@ -6028,12 +6092,28 @@ went, and a "done" that is false.
 
 **Evidence:** design/21, "Non-passes, by class".
 
-**Decision:** Not changed: model capability. One family; the tool did
-what it was asked. It would reopen on a second family.
+**Decision:** Fixed (batch 5, design/25, change 4); pending validation
+(PP-A2 and PP-A1 at K=8 on `bielik`, `b5-ppam-bielik`, and
+`smoke-batch5-1`). Before it: not changed, model capability, one
+family; the tool did what it was asked. Under the Aim the candidate
+below was made, since it states a fact the server checks.
 
 **Accommodation candidate:** a write to a directory's metadata says in
 its result that the directory's own metadata was set and its entries are
 unchanged. A stable tool's result: a K=3 smoke re-run.
+
+**Fix (batch 5).** After a successful write the tool reads the type of
+what it wrote to, by the id it wrote to (one request, no second
+lookup), and on a directory adds `note`, "This is a directory: the
+metadata was set on the directory itself, not on the files in it.",
+beside Onedata's `status_code` and `body`. A regular file's answer is
+unchanged; a type that cannot be read leaves the answer as it was and
+raises nothing (the write happened). The note names no tool and holds
+no digit (A1's count reader). The description does not list the
+answer's fields and is unchanged: no surface moves. Bielik did the same
+in A1 (16 of 16, one call on the directory), which passed on its count
+alone; the run reports A1 beside A2. In the evidence store no other
+config set a directory's metadata.
 
 ---
 
@@ -6065,10 +6145,57 @@ check turned placeholders into the space's real ids.
 
 **Evidence:** design/21, "Non-passes, by class" and "Bielik".
 
-**Decision:** Not changed: model capability. The summaries answered
-accurately each time; no tool change stops a polling loop.
+**Decision:** Fixed (batch 5, design/25, change 6; the operator's
+decision, 2026-12-19, "state the fact"); pending validation (PP-P3 at
+K=8 on `bielik`, `b5-ppam-p3-bielik`, and `smoke-batch5-1`). Before it:
+not changed, model capability; the summaries answered accurately each
+time, and no tool change stops a polling loop.
 
-**Accommodation candidate:** none in the tools.
+**Accommodation candidate:** none for the loop itself. Upstream, two,
+assessed for batch 5 and left to the operator (below): refuse a
+conjunction of two different providers before the rule is created
+(free: checked from the expression), or check the expression's
+matching storages against `replicas_num` before it is created (one
+request per rule). A stable tool's behaviour: a K=3 smoke re-run; both
+move other families' A5 and P3 verdicts.
+
+**Assessed for batch 5 (design/25, section 4), not made.** Read again
+from the records: 13 trials read the summary 29 to 37 times, each answer
+`impossible` (one `fulfilled`, before the rule). On master the polled
+rules were the two real ids joined by `&` (#2, #5, and among #0's), one
+id with `replicas_num` 2 (#0, #3, #4; one provider's one storage cannot
+hold two replicas) or an id joined by `&` with `geo=EU` (#6); on the
+snapshot `geo=EU`, placeholder ids joined by `&`, or both. The loop itself needs state across calls to
+stop, the class withdrawn in design/22; the status already says
+`impossible`. Upstream, two facts the server could check before the rule
+is created: a conjunction of two different `providerId` operands
+matches no storage (from the expression alone; it reaches master's #2
+and #5 and the snapshot's placeholders, not the single ids with two
+replicas or `geo=EU`), and the expression's matching storages
+(`POST /spaces/{sid}/evaluate_qos_expression`) against `replicas_num`
+(one request per rule; it covers every recorded loop and `geo=EU`).
+Both move other families' A5 and P3 verdicts (provider-id conjunctions
+carry 6 of Nanbeige's PASSes in the small-model runs, 1 of
+DeepSeek-V4-Flash's in phase A and 2 of Bielik's; `geo=EU` most of the
+165 PASSes with no meetable rule), whose counting is the operator's
+decision: the operator's call, the second candidate recommended if
+either is built.
+
+**Fix (batch 5, the operator's decision: state the fact).** The rule is
+still created, so PPAM's A5 and P3 acceptance is unchanged. After
+creating it, the server evaluates its expression against the space's
+storages with Onedata 25.0's own `POST /spaces/{sid}/evaluate_qos_expression`
+(one request; a pure evaluation, so it does not race the requirement's
+own status, which can read `pending` first), and when fewer storages
+match than `replicas_num` the answer adds `note`: "This requirement
+cannot be met: its expression matches 0 storages of the space, and it
+asks for 2 copies." (singular forms for one). It names no tool, and
+neither "transfer" nor "fulfilled" (P3's answer reader). An evaluation
+that fails adds nothing and raises nothing, nor does an answer with a
+storage lacking a non-empty string id (the narrow review); the readiness
+tools and the fixtures do not evaluate. No description change, no surface move. It
+reaches every polled rule recorded here; it does not stop a model that
+polls anyway, nor the two trials that resent a refused expression.
 
 ---
 
@@ -6106,6 +6233,16 @@ the parser misses, is recorded.
 
 **Accommodation candidate:** none in the tools.
 
+**Assessed for batch 5 (design/25, section 4), none made.** D3, D5 and
+A4's invented content are the model's, the tools' answers whole and
+accurate. P4 is M-77's route, whose structural change (the transfer
+listing's `file` filter, batch 3) is pending validation. P6's
+expression as a rule's id failed only on the snapshot, which passed
+Onedata's raw 404 through; master refuses an id with `=` before any
+request, saying it is a QoS expression and where the ids are, and
+Bielik's master P6 trials passed 6 of 6. A5's `providerId=eu` was on
+the snapshot; master's provider check refuses it. Nothing to build.
+
 ---
 
 ## M-95. `query_by_metadata`: `max_depth` never applied to 25.0's relative paths
@@ -6140,6 +6277,43 @@ at the limit kept, deeper ones dropped.
 lie within the default cap, and no scenario sets `max_depth`, so the
 cap itself will likely stay NOT VERIFIED. A stable tool's behaviour, no
 surface change.
+
+---
+
+## M-96. The last round's reasoning text was in no record
+
+**Surface:** the harness's OpenAI-compatible adapter
+(`benchmark/llm_adapters/openai_compat.py`); no tool.
+
+**Behaviour:** the adapter sends each round's reasoning back on the next
+request (`reasoning_content`), so a round's reasoning reached the trial
+record only inside the next request's `messages_pre_request`. The last
+round's never did: a trial that ended with reasoning and no content
+could not show whether the answer was in the reasoning field.
+
+**Why this matters:** Qwen3.6 ended 12 of its 288 valid phase-A trials
+with reasoning and no content (A2 4, A4 3, P3 2, A6, P2 and P6 one
+each), failing three; PPAM's L-1 names the quirk. Whether those answers
+were in the reasoning could not be read, nor what Nanbeige's reasoning
+held when it used the whole output budget (M-80).
+
+**How it was found:** phase A's classification (design/21, "Non-passes,
+by class"; the coordinator's decision 6, a harness candidate).
+
+**Evidence:** design/21; design/25, section 5.
+
+**Fix:** each round's log entry keeps `reasoning_text` (whole up to 8,192
+characters, else the first 2,048 and the last 6,144 joined by a line
+that says how many were cut), `reasoning_chars_cut` and
+`reasoning_field` (`reasoning` or `reasoning_content`, the field it
+came in). Records only: nothing new is sent to the model, and the
+reasoning goes back whole as before (a test compares every request
+body). The phase-A records cannot tell which field an endpoint used:
+the adapter normalised both.
+
+**Decision:** Fixed (batch 5, design/25, change 5); for its first use,
+a Qwen3.6 run before LLM Lab retires it on 21 December
+(`b5-l1-qwen36`).
 
 ---
 

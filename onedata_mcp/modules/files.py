@@ -25,8 +25,9 @@ from onedata_mcp.api.files import (
     grep_file_content,
     list_children,
     list_files_recursively,
+    listing_parent_id,
     move_file,
-    set_file_metadata,
+    set_file_metadata_and_kind,
     set_file_xattrs,
 )
 from onedata_mcp.api.files import (
@@ -166,6 +167,128 @@ MORE_FILES_NOTE = (
 )
 
 
+# --- list_files_recursively's `prefix` when it repeats the directory's path (M-12, design/25) ---
+#
+# Onedata 25.0 keeps the files whose path, relative to the listed directory, begins with `prefix`
+# (a string prefix, its last part the start of a name). Bielik-11B listed `/<space>/<dir>/d2/
+# datasets/` with `prefix` `d2/datasets/`, the directory's own tail, in all 16 of its PPAM D2
+# trials, and got an empty listing with no error: M-89's join, one level down. The literal
+# reading still comes first. It "names nothing" when a first page (no token) is a whole,
+# readable, empty listing (`_names_nothing`): there is no not-found to key on. Only then, and only
+# in the case Bielik showed (`_repeats_the_directory`: the prefix is exactly the directory's own
+# last parts, two or more, closed by a '/', with no leading '/' and nothing after them, and no
+# start_after is given), is the prefix read as no prefix, and the answer says so (`read_as`). A
+# later page decides the same way by one listing of one entry of the literal prefix from the
+# start, so every page of one listing takes one reading and nothing is remembered between calls;
+# the token goes with the prefix that made it. The directory is looked up once for all of a
+# call's listings (`listing_parent_id`). The first form read any repeated run, kept the rest,
+# read rooted paths and start_after; a narrow external review showed it misread ordinary
+# prefixes (a filter inside a subdirectory named like the tail, a rooted path elsewhere, a
+# name's start with a stray '/'), so it was narrowed to this (design/25).
+PREFIX_READ_AS = (
+    "The prefix starts with the directory's own path, or its last parts, and matches no file "
+    "under the directory, so it was read without them."
+)
+PREFIX_DOT_PARTS = (
+    "prefix {shown} has a '.' or '..' part, which no listed path has: give the start of the "
+    "paths under the directory without them."
+)
+
+
+def _checked_prefix(prefix: str) -> tuple[list[str], bool]:
+    """The prefix's non-empty parts, and whether its last part is closed by a '/'. Empty parts
+    are dropped (no listed path begins with '/' or holds '//', so this changes only prefixes
+    that named nothing); a whole '.' or '..' part is refused before any request, since no
+    listed path has one. A last part not closed by a '/' is the start of a name and kept:
+    '.' lists the files whose names begin with a dot."""
+    parts = [part for part in prefix.split("/") if part]
+    closed = prefix.endswith("/")
+    whole = parts if closed else parts[:-1]
+    if any(part in (".", "..") for part in whole):
+        raise ValueError(PREFIX_DOT_PARTS.format(shown=repr(prefix)))
+    return parts, closed
+
+
+def _prefix_of(parts: list[str], closed: bool) -> str | None:
+    """The prefix to send: its parts joined by '/', a closing '/' kept; None for no part."""
+    if not parts:
+        return None
+    return "/".join(parts) + ("/" if closed else "")
+
+
+def _repeats_the_directory(directory: str, parts: list[str], closed: bool, rooted: bool) -> bool:
+    """Whether the prefix is exactly the directory's own last parts, two or more, closed by a
+    '/', given without a leading '/' and with nothing after them: Bielik's `d2/datasets/`
+    listing `/s/x/d2/datasets` (M-12), or more of the path up to all of it. Nothing else is read
+    another way: a leading '/' makes an absolute path, which names a place, not this one's tail;
+    a part after the repeated ones may be a filter inside a subdirectory named like the tail; an
+    unclosed last part may be the start of names; one part alone is too often a common name (the
+    narrow review of design/25)."""
+    if rooted or not closed or len(parts) < 2:
+        return False
+    dir_parts = [part for part in directory.split("/") if part]
+    return len(parts) <= len(dir_parts) and parts == dir_parts[-len(parts) :]
+
+
+def _names_nothing(page: Any) -> bool:
+    """A whole, readable, empty listing: no file, no directory it could not read (whose files
+    might begin with the prefix), and no page after it (isLast true, or no next-page token:
+    25.0 answered a null token and no isLast in the phase-A records)."""
+    if not isinstance(page, dict) or page.get("files") != []:
+        return False
+    if page.get("inaccessiblePaths"):
+        return False
+    if page.get("isLast") is True:
+        return True
+    if page.get("isLast") is False:  # more follow, whatever the token says (the review)
+        return False
+    return "nextPageToken" in page and page.get("nextPageToken") in (None, "")
+
+
+async def _listed_by_prefix(
+    parent: str,
+    prefix: str | None,
+    *,
+    attributes: list[str] | None,
+    limit: int,
+    token: str | None,
+    start_after: str | None,
+) -> tuple[dict[str, Any], str | None]:
+    """One page of the recursive listing, and `read_as` when the prefix was read as no prefix
+    (M-12; the rules above). `parent` is the resolved directory, a path or an id; the other
+    reading needs its path, so a directory given by id gets the literal one, as does a call with
+    `start_after`, whose value would be compared with paths read the other way."""
+
+    parent_id: str | None = None  # one lookup for every listing of this call (the review)
+
+    async def listed(sent: str | None, **override: Any) -> dict[str, Any]:
+        args: dict[str, Any] = {"limit": limit, "token": token, "start_after": start_after}
+        args.update(override)
+        return await list_files_recursively(
+            parent, attributes=attributes, prefix=sent, copied_id=True, parent_id=parent_id, **args
+        )
+
+    if prefix is None:
+        return await listed(None), None
+    parts, closed = _checked_prefix(prefix)
+    literal = _prefix_of(parts, closed)
+    repeats = (
+        start_after is None
+        and parent.startswith("/")
+        and _repeats_the_directory(parent, parts, closed, prefix.startswith("/"))
+    )
+    if not repeats:
+        return await listed(literal), None
+    parent_id = await listing_parent_id(parent, attributes=attributes, copied_id=True)
+    if token is None:
+        page = await listed(literal)
+        if not _names_nothing(page):
+            return page, None
+    elif not _names_nothing(await listed(literal, token=None, limit=1)):
+        return await listed(literal), None
+    return await listed(None), PREFIX_READ_AS
+
+
 def _with_files_only_note(result: Any) -> Any:
     """list_files_recursively's answer with `note` (FILES_ONLY_NOTE), on every page, an empty
     one included: an empty listing of a directory that holds only empty subdirectories must not
@@ -260,6 +383,26 @@ def _may_be_a_file_id(value: str) -> bool:
         or _starts_as_file_id(value)
         or any(_component_may_be_an_id(part) for part in value.split("/"))
     )
+
+
+# set_file_metadata on a directory (M-92, design/25): Bielik-11B set the directory's own metadata
+# once where PPAM's A2 asked to tag every file under it (15 of 15 valid trials; A1's 16 the same),
+# got Onedata's 204 and answered "done". The answer now says, after reading the target's type,
+# that the directory itself was tagged: a fact the server checked, naming no tool and no step.
+DIRECTORY_METADATA_NOTE = (
+    "This is a directory: the metadata was set on the directory itself, not on the files in it."
+)
+
+
+# create_file's refusal of empty content under a name with no extension (M-11), which names no
+# tool since batch 5 (design/25), as its description does since batch 4: A4 and A5 offer
+# create_file without create_directory (M-81's class). It said "Use create_directory(...)
+# instead"; the meaning is kept: nothing was created, why, and what a regular file there does.
+DIRECTORY_INTENT = (
+    "Nothing was created: {shown} with empty content and no file extension looks like a "
+    "directory, but this creates a regular file, not a directory, and every later operation "
+    "under that path would fail with enotdir."
+)
 
 
 def _content_facts(raw: bytes) -> dict[str, Any]:
@@ -478,9 +621,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 "Onedata's recursive listing returns RELATIVE paths "
                 "(e.g. 'alpha.txt' under '/space/d2/datasets/'), so the "
                 "prefix MUST be relative too — pass 'alpha' to match "
-                "'alpha.txt'. Absolute paths are NOT supported and "
-                "silently return zero matches. "
-                "See research/empirical-mcp-server-findings.md M-12."
+                "'alpha.txt'."
             ),
         ),
         ctx: Optional[Context] = None,
@@ -502,16 +643,17 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         paths are passed through unchanged — the caller chose the id
         form and presumably knows what to compose with.
         """
+        if prefix is not None:
+            _checked_prefix(prefix)  # a '.' or '..' part: refused before anything else (M-12)
         original_arg = parent_id_or_path
         parent_id_or_path = await _resolve_with_mcp_root(parent_id_or_path, ctx)
-        result = await list_files_recursively(
+        result, read_as = await _listed_by_prefix(
             parent_id_or_path,
+            prefix,
             attributes=attributes,
             limit=limit,
             token=token,
             start_after=start_after,
-            prefix=prefix,
-            copied_id=True,
         )
         # Enrich each returned file with absolute path when the caller
         # gave us a path to begin with. We use the caller's original
@@ -525,7 +667,10 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                         rel = entry.get("path")
                         if isinstance(rel, str) and not rel.startswith("/"):
                             entry["path"] = f"{prefix_path}/{rel.lstrip('/')}"
-        return _with_files_only_note(result)
+        result = _with_files_only_note(result)
+        if read_as is not None and isinstance(result, dict):
+            result["read_as"] = read_as  # said only when the prefix was read the other way
+        return result
 
     @mcp.tool(name="download_file", annotations=ToolAnnotations(readOnlyHint=True))
     async def mcp_download_file(
@@ -609,14 +754,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         """
         path = await _resolve_with_mcp_root(path, ctx)
         if _looks_like_directory_intent(path, content):
-            raise ValueError(
-                f"create_file(path={path!r}, content='') with no file "
-                f"extension on the basename looks like a mkdir intent. "
-                f"Use create_directory({path!r}) instead — calling "
-                f"create_file with empty content creates a regular file, "
-                f"not a directory, and every subsequent op under that "
-                f"path will fail with enotdir."
-            )
+            raise ValueError(DIRECTORY_INTENT.format(shown=repr(path)))
         file_id = await create_file(path, content, create_parents=create_parents)
         # the bytes the API sent (UTF-8), counted as download_file counts what it reads (M-86)
         return {"fileId": file_id, **_content_facts(content.encode("utf-8"))}
@@ -717,7 +855,15 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 f"→ 'json'). Got: {metadata_type!r}"
             )
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
-        return await set_file_metadata(file_id_or_path, normalized, metadata, copied_id=True)
+        written, kind = await set_file_metadata_and_kind(
+            file_id_or_path, normalized, metadata, copied_id=True
+        )
+        # M-92: on a directory, the answer says whose metadata was set (its type read after the
+        # write, by the id written to; a type that cannot be read says nothing). A regular
+        # file's answer is unchanged.
+        if isinstance(written, dict) and kind == "DIR":
+            return {**written, "note": DIRECTORY_METADATA_NOTE}
+        return written
 
     @mcp.tool(name="get_file_distribution", annotations=ToolAnnotations(readOnlyHint=True))
     async def mcp_get_file_distribution(

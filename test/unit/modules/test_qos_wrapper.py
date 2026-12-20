@@ -375,6 +375,13 @@ async def test_adding_a_rule_by_a_providers_id_goes_through(
     httpx_mock.add_response(
         method="POST", url=QOS_URL, json={"qosRequirementId": QID}, status_code=201
     )
+    # since M-93 (design/25) the rule's expression is evaluated after it is made: one storage
+    # matches, one copy asked, so nothing is added
+    httpx_mock.add_response(
+        method="POST",
+        url=f"{SPACE_URL}/evaluate_qos_expression",
+        json={"matchingStorageBackends": [{"id": "st1"}]},
+    )
 
     async with Client(qos_mcp) as client:
         result = await client.call_tool(
