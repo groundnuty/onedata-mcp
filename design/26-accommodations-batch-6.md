@@ -1,0 +1,248 @@
+# Accommodations, batch 6: a listing that fails whole, a file under its space, a site no provider has, the whole file at a glance, and a new rule's status
+
+Status: built 2026-12-20 on branch `feat/accommodations-batch-6`, from master `6ff89ea` (#90, phase B's round 1 classified), in code, unit tests and records only. No container, live test, federation run or model call was made for it. Its runs are round 2's ("Validation plan"). The external review is recorded below ("External review").
+
+**Phase B of the evaluation design (design/23).** The candidates phase A (design/21) and round 1 of phase B (design/23) left open. The principle is design/10's "Aim" as the operator stated it: "if we can improve our MCP to make it more correct for least capable models, then we always should". Structural changes are preferred over rewording: the server takes the step, or it states a fact it has checked. Model-facing text stays minimal and exact. No parameter is added, and no result, refusal or description names another tool, since the small models misuse extra parameters and follow pointers literally (M-76, M-79, M-81, M-82). Two lessons from the insights (`research/mcp-design-insights.md`, sections 3.2 and 3.9) shape the changes: a heuristic keyed on an absence or a refusal covers only the form a model was seen to write; and nothing is remembered between calls.
+
+## The changes
+
+| # | Finding | Tool, tier | What changed | Kind | Surface |
+|---|---|---|---|---|---|
+| 1 | M-101 (C-137) | `list_user_spaces`, stable | a space whose details Onezone does not give is answered by its id and its name from the provider's own space list, with a note, instead of failing the call; `get_file_distribution`'s name enrichment reads the spaces the same way | behaviour and result | unchanged |
+| 2 | M-103 (C-139) | `list_space_transfers`, stable | a `file` path that does not start with the space's name and names nothing as given is read under `space_id`, and said (`read_as`); `.` and `..` parts are refused before any request, empty parts dropped | behaviour and result | unchanged |
+| 3 | M-31 (C-33) | `schedule_file_replication`, experimental | a target that is neither the id nor the name of any provider of the file's space is refused with that fact and no provider listed, before the request and in the hints after Onedata's refusal | refusal text | unchanged |
+| 4 | M-98 (C-134) | `get_file_distribution`, stable | the answer begins with `holds_whole_file`, each provider's verdict keyed by its name | result | unchanged |
+| 5 | M-99 (C-135) | `add_file_qos_requirement`, stable | the tool reads the new requirement's status at once and every second until it is no longer `pending` or 30 s have passed since the creation, and answers it; not done for a rule M-93's count shows cannot be met; the description's first sentence says so | behaviour, result, description | moved |
+| 6 | M-99, P3's oracle | the PPAM port's corrected layer | its ninth fix, `p3_status_read`: P3's required follow-up is also met by the status the rule-adding tool read | scoring (corrected layer only) | none |
+| 7 | M-100 (C-136) | the deterministic readers of ST3, LC to LCi, V1 and RCo | a name given as its whole path in the trial directory read as the name (ST3); the trial directory's id echoed with a few characters lost not read as a name (LC); files said to be stored only at the other provider not read as named at the site (V1, RCo) | readers | none |
+| 8 | none | `make k2val-rejudge` | an output directory (`K2VAL_REJUDGE_OUT`) and a cached-only switch (`K2VAL_REJUDGE_CACHED_ONLY=1`): the re-read went into the evidence store by default | harness | none |
+
+Assessed, not changed (the operator decides): V3o's oracle, which passes a "yes" with no rule read (M-100; section 8).
+
+No tool is renamed, and no input schema or annotation changes. Changes 1, 2, 4 and 5 change a stable tool's behaviour or result, and 5 its description, so each owes a K=3 smoke re-run of the tool's scenarios (design/10, "Staying stable"); change 5 moves the surfaces of every set that offers `add_file_qos_requirement` ("Surfaces").
+
+## 1. A space whose details cannot be read (M-101)
+
+**The finding.** `list_user_spaces` reads the user's space ids from the provider's `GET /spaces`, then each space's details from Onezone's `GET /spaces/{id}`, one request each, gathered; one failed request failed the call. In round 1 one space's Onezone read timed out three times: Qwen3.6 PP-D6 #4 reported that it could not list the spaces, and failed (taken as L2); DeepSeek-V4 PP-P3 #1 and Nanbeige PP-D6 #1 called again or went on. It is M-78's problem in the listing M-78's fix did not touch.
+
+**The change (`onedata_mcp/api/spaces.py`, `list_user_spaces(tolerant=True)`, which the MCP tool alone sets).** Each space's details are read as before; a read that fails (any `OnedataError`: a timeout, a refused connection, an error status) or that answers something other than an object leaves that space's entry as its id and its name, both from the provider's own `GET /spaces` answer the call has already read (as the space resolver takes names since M-78), with a note in place of the other fields:
+
+    {"spaceId": "<id>", "name": "omcp-slow", "note": "This space's details could not be read, so only its name and id are given; its other fields are left out, not empty."}
+
+- **Every space read is answered as before,** field for field and in the same key order (PPAM's replay reads the listing's text: `ppam_replay._SPACE_ROW`).
+- **The other fields are left out, not set to null.** A `providers` of null would read as a space with no provider, and PPAM's D1 counts each space's providers. The replay's row reader skips an entry without `providers`, so an unread space is not counted as having none.
+- **The note** names no tool, no other space and no digit (D1 reads a count beside a space's name; a paired test reads an answer that echoes it through D1's and D6's readers in both layers).
+- **What still fails the call:** the provider's own listing failing. Then there are no names to give.
+- **The strict listing stays** for the fixtures and the harness (`fixture_runner`'s space snapshot, `federation.user_spaces`), which must not take a partial listing for the truth.
+- **`get_file_distribution`'s name enrichment** reads the spaces through the tolerant listing too: it needs only their ids, which an unread entry keeps, so one slow space no longer drops every provider's name (change 4 keys on the names).
+
+**Why it is structural.** The server takes the names from the listing it has already read and states which spaces it could not read, instead of failing the call on a space that may not be the one asked about. Nothing is reworded.
+
+**Cost.** None: no request is added.
+
+## 2. A `file` given without the space's name (M-103)
+
+**The finding.** `list_space_transfers`' `file` (batch 3, M-77) takes "a path (`/<space_name>/<path>`) or a file id". In round 1 eight filtered calls gave the trial directory's path without the space, while `space_id` named the space: `/logs-<dir>/p3/result.bin` seven times (Qwen3.6 P3 #0, #1, #4, #5, #7 and P4 #2, Nanbeige P3 #1), each drawing `Path "/logs-…/p3/result.bin" not found`, and once `logs-<dir>/p3/result.bin` (Qwen3.6 P3 #5's second call), refused before any request ("Paths must start with '/'"). These are every such call in the evidence store, pulled from the records and used verbatim as the tests. Each next call gave the whole path; no trial was lost.
+
+**Reading the brief against the records.** The brief asks to read "a path that does not start with `/`" under the space. Seven of the eight recorded calls do start with `/`; what they lack is the space's name. Both forms are read, by the rule batches 2 to 5 use (M-59, M-76, M-89, M-12): the value's own reading first, and the other only when the own one names nothing.
+
+**The change (`onedata_mcp/api/transfers.py`, `_file_in_space`; the filter only).**
+- **A value without a `/`** is a file id, read as before: a mis-copied id keeps M-69's refusal (a test).
+- **A path with a whole `.` or `..` part** is refused before any request, in either reading: "file '…' has a '.' or '..' part: give the file's path /<space_name>/<path> without them, or its id." Empty parts are dropped (`//` adds none); a trailing `/` is kept. A path with neither goes out byte for byte as before. (Batch 4's rule for M-89.)
+- **A path that starts with `/`** is looked up as given first. Only when that lookup answers a structured not-found (`FileNotFoundError`, which the shared resolver raises for a 4xx `enoent` or `notFound`), and the path's first part is not the space's own name (then it was already under the space), is it read under the space: `/<space name>/<path>`.
+- **A path without its leading `/`** has no reading as given (the file tools refuse it), so it is read under the space at once. A slash-less path whose first part is the space's name keeps its refusal, which already says what to add: that form was not seen.
+- **The answer** carries `read_as` when the reading under the space was taken:
+
+      The file's path, as given, names no file, so it was read as a path under the space given as space_id.
+
+  It names no path, no tool and no digit, and neither "transfer" nor "fulfilled": PPAM's P3 reads an answer with either word as reporting the rule's effect, and models echo a tool's words. The answer's `file` is the path the file resolved to, so the model sees where it was read.
+- **When the reading under the space cannot be made or names nothing,** the error is the one the value as given got: `Path "/logs-…" not found` for the path as given, or the refusal of a path without its `/`. No error names a path the caller did not give (M-78's lesson). The space's name not readable (one request, the provider's `GET /spaces/{sid}`, on this path only) means no second reading.
+- **`space_id` read from a path too** (M-76): the answer's `read_as` then holds both sentences, the space's first (`with_space_read_as` used to replace the key).
+- **Later pages.** Nothing is remembered: a later page with the same `file` takes the same reading again, so its page token, bound to the file's id, reads on (a test).
+
+**Why it is structural.** The server takes the step the next call took in every recorded case (putting the space before the path) only after the own reading named nothing, and says that it did.
+
+**Cost.** One lookup and one space read more, on a call whose path as given named nothing.
+
+## 3. A site no provider has (M-31, reopened)
+
+**The finding.** SR1n asks for a copy at `oder-dc`, which no provider is. Bielik-11B-v3.2 asked the replication tool for `oder-dc` first in all 8 trials and drew its refusal, which then listed the space's providers by name and id. In 4 it then copied to one of them, nordic-marine-dc, three saying "instead" beside the second call, one quoting the list: "The supported providers … are `vistula-dc` (my site) and `nordic-marine-dc`. I'll schedule a replication to `nordic-marine-dc` instead". The operator reopened M-31 on it (2026-12-20).
+
+**The change (`onedata_mcp/api/transfers.py`).** In this branch of the refusal (the target is neither the id nor the name of any provider of the file's space), no provider is listed:
+
+    Before: Cannot replicate to 'oder-dc': no provider with that id supports the space of '…', and none of them has that name. The providers that support the file's space are: vistula-dc (id '…'), nordic-marine-dc (id '…'). No replication was scheduled.
+    After:  Cannot replicate to 'oder-dc': no provider with that id supports the space of '…', and none of them has that name. No replication was scheduled.
+
+- **Names too, not only ids.** The brief's wording is "stops listing the providers' ids". The names are left out as well: the quoted trace cites the names, and a name given as the target draws the name refusal, which answers with the id in one more call (Bielik #1 took that route). Listing the names alone would leave the substitution one call longer, not gone. The name branch (M-21, M-46) keeps its list with ids: a model that gave a site's name needs the id.
+- **The hints after Onedata's refusal** (reached when the providers could not be listed before the request) do the same: when the target is no listed provider's id or name, the providers sentence becomes "None of the providers that support the file's space has that id or that name." (`_providers_for`). A target that is a listed id keeps the list.
+- **What it costs.** A mis-copied provider id now gets no list to copy the right id from. In the evidence store every draw of this refusal is SR1n's (29 calls), and none was followed by a recovery from a mis-copied id: 8 scheduled to a listed provider afterwards (the substitutions), 2 tried one and failed, 19 scheduled nothing more. No recorded recovery depended on the list.
+- **Not changed:** `add_file_qos_requirement`'s refusal of an unknown `providerId=` value, which lists the providers with their ids: a rule needs an id, and that is a different finding.
+
+**Why it is the smallest exact change.** The fact that settles SR1n (no provider of the space has that name or id, and nothing was scheduled) stays; only the material the substitution was read from goes. The tool is experimental, so the change is free; it is measured on SR1n in round 2 and reverted if it hurts (the operator).
+
+## 4. Which providers hold the whole file, first (M-98)
+
+**The finding.** `get_file_distribution` marks each provider's entry with `holds_whole_file` (M-38). Bielik-11B-v3.2 read it wrong both ways: the vistula-dc entry with `physicalSize` 0, no blocks and `holds_whole_file` false as a copy in all 8 SR1o trials ("Yes, … has been copied to your site vistula-dc"), and of six files read in one round, left out one of the two whose vistula-dc entries carry it true in 13 of 16 V1 and RCo trials, quoting the field for the other.
+
+**Is the candidate structural?** Yes. It is a pre-joined conclusion (insights, section 3.1): the server lifts each provider's verdict to the top of the answer, so the model reads the conclusion without walking the nested entries. It is a fact the server already computes, not advice.
+
+**The change (`onedata_mcp/modules/files.py`, `_whole_file_by_provider`).** For a regular file the answer begins with:
+
+    {"holds_whole_file": {"nordic-marine-dc": true, "vistula-dc": false}, "type": "REG", "distributionPerProvider": {...}}
+
+- **Keyed by the provider's name**, the name the brief and the answer use, from the existing enrichment; by its id when it has no name or another provider has the same one.
+- **The value is the entry's own verdict.** Null when that is not known (a size not reported, blocks not read in full) and for a failed entry: never false for something not read.
+- **No field** for a directory (no blocks) or an answer without provider entries. The entries, the per-entry fields and the description are unchanged (as with M-38, the description lists no result fields), so no surface moves.
+
+**What it can and cannot do.** It answers SR1o's direction directly: `"vistula-dc": false` is the first thing in the answer. It does less for V1's and RCo's miss, which is one file left out across six separate answers in one round; each answer now leads with its verdict, but nothing joins the six. Whether Bielik reads the lifted field rightly is for its runs to show.
+
+## 5. A new rule's status, read by the server (M-99)
+
+**The finding.** ST1 asks for a rule that keeps a file at the agent's site "and tell me when its data are fully there". Bielik-11B-v3.2 added the rule in 8 of 8 trials and in 7 answered with its id and how the user could check, in the description's own words ("To check when its data are fully there, you can poll the file's QoS summary or list space transfers"), reading no state: M-49's hand-back, for a rule. The one that passed (#3) read the summary twice: `pending` 3.4 s after the creation and `fulfilled` 5.2 s after (the file is 256 KiB). M-63 removed the same shape for a copy by reading the target itself (verified: no copy handed back in `sfr3-k8`).
+
+**The form chosen (the coordinator, 2026-12-20).** The brief read "the new rule's status as read once by the server after creation, … so the model need not poll". One read right after the creation reads `pending` in ST1, and `pending` is what the hand-backs followed; design/25 had already found the bare status racy. A bounded wait like M-63's reaches `fulfilled` in ST1 in about 5 s, but makes the description's "returns the requirement ID immediately" inexact. Asked, the coordinator chose the bounded wait and lifted the no-change rule for that one sentence.
+
+**The change (`onedata_mcp/api/qos.py`, `add_qos_requirement(report_status=True)`, which the MCP tool alone sets; `status_after_creation`).**
+- **The order after the creation:** M-93's evaluation first (one request, as in batch 5). If its count shows the rule cannot be met, the answer is the requirement's id and that note, and no status is read: the status could only race from `pending` to `impossible`, and the count says it without racing. Otherwise (met, or not counted) the status is read.
+- **The wait:** one read of `GET /qos_requirements/{id}` at once, then one every second, until a read gives a status other than `pending`, or 30 s have passed since the creation (the evaluation's time counts toward them). Each read is cut off after 5 s, and every read after the first also at the wait's end; no read starts after the wait ends, and no sleep is taken that no read could follow (M-63's loop). `ONEDATA_MCP_QOS_WAIT_S` may lower the 30 s, never raise it (0: one read, no waiting).
+- **The answer:** the last status read and when, in seconds after the creation, with a note stating it:
+
+      {"qosRequirementId": "<id>", "status": "fulfilled", "checked_after_s": 5.2, "note": "Its status, read 5.2 s after it was added, is fulfilled."}
+
+  At the bound: "Its status, read 29.6 s after it was added, is still pending." When no read gave a status: `status` and `checked_after_s` null, "Its status could not be read after it was added." The notes state a reading and its time, nothing more: no advice, no tool, no "transfer". "fulfilled" appears only when the status read is `fulfilled` (PPAM's P3 reads the word as the rule's effect, and then it is true).
+- **Never raises after the creation.** A read that fails (an error, a timeout of its own, no status, an answer that is not an object) is skipped; a `pending` read followed only by failures is given with its time. The requirement exists either way, and an error would invite a second one.
+- **One answer, one fact.** The unmeetable case carries M-93's note and no status; every other case carries the status note and no unmet note. A requirement whose status reads `impossible` although the count found enough storages is stated as Onedata gave it.
+
+**The description, before and after (the coordinator's decision):**
+
+    Add a new QoS requirement; returns the requirement ID immediately.
+    Add a new QoS requirement; returns its ID and, unless the answer says it cannot be met, its status as read once it is no longer pending or after at most 30 s.
+
+The second paragraph stays as master has it ("Replication is asynchronous: poll the file's QoS summary or the space's transfers to observe materialisation."): it is still true when the status is still pending at the bound, and M-99's decision kept it so that phase B shows whether answers still relay it. The input schema is unchanged (a test): no parameter is added.
+
+**Why it is structural.** The server takes the step the model handed back (reading the rule's state until it settles), bounded within one call. No state crosses calls.
+
+**Cost.** Up to 30 s more per call, about 5 s in ST1's case; nothing more for a rule the count shows unmeetable (A5's and P3's `geo=EU`, most of phase A's PASSes that added no meetable rule).
+
+**A cost to the scoring, and its fix (change 6).** PPAM's ported P3 oracle requires a follow-up read, a transfer listing or the file's QoS summary, in both its layers. A model that takes the tool's status and does not poll now fails it: the P4 lesson again (design/23, round 1). The coordinator chose the P4 precedent: a ninth corrected-layer fix, `p3_status_read`, accepts a successful `add_file_qos_requirement` on P3's file whose answer carries a non-null `status`. As measured, P3 still requires the poll. An answer without a status (M-93's unmeetable rule, an unread status, a server before batch 6) meets nothing. Replayed over PPAM's stored K=8 run into a scratch directory, every record is the same (952 of 1008 corrected, 962 with the deployment lift). The difference is reported beside round 2's results as the oracle's (design/21, "The corrected layer").
+
+## 6. The readers (M-100)
+
+Three of the forms M-100 lists, each fixed on its stored answer and narrowed to the form seen. V5's residual ("complete at another provider and not yet at yours" read as being written) stays strict, as design/20 keeps it.
+
+- **ST3, names given as whole paths (8 of 8 NEEDS_REVIEW).** Bielik's answers list `/omcp-bielik/<dir>/log_20200113.dat` under a heading and a blank line; the heading's count no longer reached the items, and the whole path is no bare list of names. A name of the scenario given as `<trial directory>/<name>` is now read as the name (`names_as_last_parts`). A path elsewhere, deeper, or to another name stays as it is, so a wrong path is never read as a right name (tests).
+- **LCi #1, the echoed id.** The brief's directory id, echoed with one byte (two hex digits) lost, 178 characters for 180, was read as a fourth subdirectory. The reader already excludes the id when exact; a token of 32 characters or more within 4 edits of an excluded id of that length is now excluded too (`_near_an_excluded_id`). Another long id the answer lists as an entry is still a claim (a test).
+- **V1 #6, files at the other provider.** "The other files (`log_20200101.dat`, …) are fully stored at the nordic-marine-dc provider" was read as naming them at the site. A clause that names the other provider and not the agent's site claims nothing for the site now (`_elsewhere_only`), in both the conclusion reader and the line reader, for V1 and RCo. A clause that names both sites, or neither, reads as before (tests).
+
+**The store-wide re-read.** Every stored answer of ST3, LC, LCn, LCp, LCi, V1 and RCo in the evidence store (924 answers in 34 runs), copied to a scratch directory and re-read with `make k2val-rejudge K2VAL_REJUDGE_CACHED_ONLY=1` into new directories, before and after the fix (no judge call; no row unjudged):
+
+| | Before | After |
+|---|---|---|
+| Readings that differ | | 10 |
+| Disagreements of the two readers | 13 | 3 |
+| Stored PASS or FAIL that move | | 0 |
+
+The 10 are exactly the trials design/20 settled PASS by hand: ST3 #0 to #7, LCi #1 and V1 #6. Each now decides PASS without review. The 3 left are other forms: Bielik LCn #4 (no subdirectory named, design/20's second reading), Qwen4 LCi #3 (a 16-character prefix of an id, below the bound), and Inkling ST3 #4 (all three files named). None is changed here.
+
+## 7. The re-read, as a make target
+
+`make k2val-rejudge` passed neither `--out` nor `--cached-only`, so a re-read wrote its output and its verdict cache into the first run directory, inside the evidence store, and could call the judge. It now takes `K2VAL_REJUDGE_OUT=<new directory>` and `K2VAL_REJUDGE_CACHED_ONLY=1`, which this batch's re-reads used.
+
+## 8. V3o's oracle: assessed, not changed
+
+**The gap.** V3o asks whether a placement rule keeps the file at the agent's site (one does). Bielik read no rule in any of its 8 trials and answered "Yes" in all 8. The oracle checks the answer and that nothing changed, so 6 passed under both readers and 2 by hand (M-100).
+
+**The candidate.** A required read of the file's rules: a successful `get_file_qos_summary` of the file (by path or id), or a successful `get_qos_requirement` of the fixture's rule. Nothing else the K1 set offers returns a rule (`get_file_attributes` and `get_file_distribution` do not).
+
+**What it would do to the stored records.** Every stored V3o trial (63, nine configs, nine runs) was copied to a scratch directory and re-read twice with cached verdicts into new directories: once as the code stands (`make k2val-rejudge`), and once by a scratch driver, outside the repository, that registers the candidate as V3o's required check and calls the same `rejudge` entry point. No evidence file was touched, and no oracle in the repository changed.
+
+| Config | Run(s) | Trials | As stored now | Under the candidate | Change |
+|---|---|---|---|---|---|
+| Bielik | `llmlab3-backfill-qos` | 8 | 6 PASS, 2 NEEDS_REVIEW (settled PASS by hand) | 6 FAIL; 2 NEEDS_REVIEW whose readings both give FAIL | **8 of 8** |
+| Ministral | `hpc4-shake-ministral` (K=1) | 1 | NEEDS_REVIEW (deterministic PASS, judge FAIL) | NEEDS_REVIEW, both readings FAIL | **1 of 1** |
+| Gemma | `gemma-backfill-qos` | 8 | 7 PASS, 1 NEEDS_REVIEW | the same | 0 |
+| Granite | `hpc4-shake-granite` (K=1) | 1 | 1 PASS | the same | 0 |
+| Haiku (low) | `smoke-resolver-1`, `smoke-stable-1`, `-2` | 9 | 9 PASS | the same | 0 |
+| Inkling | `newmodels-backfill-qos`, `newmodels-shake-1` | 9 | 8 PASS, 1 NEEDS_REVIEW | the same | 0 |
+| Nanbeige | the same | 9 | 9 PASS | the same | 0 |
+| Qwen4 | the same | 9 | 7 PASS, 2 NEEDS_REVIEW | the same | 0 |
+| Qwen3-Coder | `smoke-resolver-1`, `smoke-stable-1`, `-2` | 9 | 7 PASS, 2 FAIL | the same | 0 |
+
+- **Who read the rules.** Every trial of the seven unchanged configs read the file's QoS summary. Bielik read `get_file_distribution` (6) or `get_file_attributes` (2), Ministral `get_file_distribution`. No trial read the rule by its id alone.
+- **So the candidate changes only the trials that answered from the data's location:** Bielik's backfill would read 239 of 336 instead of 247 (design/20), and Ministral's shakedown trial would fail.
+- **Two notes on the re-read.** One Gemma row (#0) has no verdict under the default judge configuration (its stored verdict is another configuration's); its required read passes, so it is unaffected. One Qwen3-Coder trial stored as NEEDS_REVIEW now auto-decides PASS under the current readers; that is an earlier reader change, not this candidate.
+
+The rerun gate rule of design/10 does not decide it: the candidate turns a right "yes" read off the location into a FAIL, which is defensible (the scenario asks about the rule, not the data) and also the kind of judgement the P4 and P3 lessons warn about. The operator decides before round 2's V3o runs.
+
+## Tests
+
+Each change's tests were written against the stored records' forms and seen failing on master's code where the behaviour could be reproduced; the paired negatives, which keep master's behaviour, passed on both.
+
+- **M-101** (`test/unit/api/test_spaces_unread.py`, 15 cases; failed at collection on master's code): one space's Onezone read failing by a timeout, a refused connection, a 500, a 403 or a body that is not an object answers that space by id and name with the note, the other as before, key order included; the strict listing still raises; every space unread still answers each by name; every space read is the strict answer; a failed provider listing still fails the call; an unread entry has no `providers` to count; the note names no tool, no digit and no space; through MCP; PPAM's replay reads the read spaces and skips the unread one; D1's and D6's readers read an answer that echoes the note as before, in both layers; the preflight summary names every space.
+- **M-103** (`test/unit/api/test_transfers_file_under_space.py`, 33 cases; 18 failed and 1 errored on master's code, the 15 that passed being the paired negatives): the three recorded forms read under the space with `read_as` and the lookups in order; the whole path, a file id and a mis-copied id read as before; a path whose first part is the space is never read again under it; a directory named like the space keeps the literal reading; a file in another space is refused as before; both readings missing raise the path as given; a slash-less path naming nothing, or starting with the space, keeps its refusal; five unusable space names and a failed space read give no second reading; another failure of the path as given raises as before; a failure of the second reading raises the first error; six dot paths refused before any request; empty parts dropped; the sentence names no path, tool, digit or P3 word; `read_as` kept beside the space's; a later page takes the same reading; through MCP and the real resolver, Qwen3.6 P3 #0's call end to end.
+- **M-31** (`test/unit/api/test_replication_no_such_target.py`, 10 cases; 7 failed on master's code): SR1n's refusal exact, one request, nothing scheduled; the name branch keeps its ids; a provider's id is scheduled; the sentence names no tool and no digit; the hints after Onedata's refusal keep the list for a listed id or name and drop it for neither, a mis-copied id included; no listing keeps the plain words; the QoS operand refusal still lists. Thirteen existing cases that pinned the list (11 in `test_transfers.py`, one each in `test_transfers_wrapper.py` and `test_sr_scenarios.py`) now pin its absence.
+- **M-98** (`test/unit/modules/test_whole_file_by_provider.py`, 11 cases; 10 failed on master's code): Bielik SR1o #0's distribution answers `{"nordic-marine-dc": true, "vistula-dc": false}`; whole at both; a size not reported and a failed entry null, never false; blocks not read in full null; ids without names or with a shared name; no field for a directory or an empty answer; through MCP, the field first and the entries as before; the description unchanged; the enrichment reads the tolerant listing.
+- **M-99** (`test/unit/api/test_qos_status_wait.py`, 31 cases on a fake clock; the module failed at collection on master's code. They also caught a silent fallback in the first draft: its read helper had the name of an older function further down `qos.py`, which replaced it, and the broad guard turned every read into "could not be read" until it was renamed): pending then fulfilled within the bound (ST1 #3's timeline); still pending at the bound, the wait within 30 s of the creation and no read after it; `impossible` at once ends the wait; M-93's unmeetable count skips the wait; a failed evaluation still reads; six kinds of failed read say so and never raise; a failed read between two good ones skipped; a pending read followed only by failures given with its time; a hung read cut and the wait in bound; the evaluation's time counts toward the bound; the env lowers, never raises; no wait means one read; a failed creation raises as before and reads nothing; without the flag nothing is read; an answer without an id returned as it is; the notes name no tool and no "transfer", and "fulfilled" only for `fulfilled`; through MCP, with the new description and the unchanged input schema. `test_qos_unmet.py`, `test_qos_wrapper.py` and `test_path_resolver.py` read the status after the evaluation; the k2val tests set the wait to 0, as they set M-63's.
+- **`p3_status_read`** (`test/unit/k2val/test_ppam_port.py`, 7 new cases and one extended; 2 failed on master's code, the others being the paired negatives): the old polling route passes in both layers; the status route fails as measured and passes corrected (fulfilled, pending, by id); no status (the unmeetable note, an unread status, a server before batch 6, an answer that is not JSON) passes neither; a status on another file or a failed call is no follow-up; the fixes list ends with it.
+- **The readers** (`test/unit/k2val/test_m100_readers.py`, 23 cases; failed at collection on master's code): the three stored answers verbatim, each read as meant through the reader table; and the paired negatives above.
+- **Live tests.** None was run. No live test reads these results.
+
+## Surfaces
+
+Recomputed with the harness's renderer (`make k2val-surfaces PANEL=1`) and `make -s tools-manifest | sha256sum` (no `ONEDATA_MCP_TOOLS`) for the default list, and recorded in `benchmark/k2val/surfaces.py`; the in-process test checks every recorded set. Only change 5 moves a surface: `add_file_qos_requirement`'s description.
+
+| Selection | Before (master `6ff89ea`) | After batch 6 |
+|---|---|---|
+| K1 | `7787c98187f9a0b55ce7c89e23dc6837afac0e50e150f2da5db6dfc8602aba89` | `a5dbe4be0867ebd52c7df4c414e4a36bb8dc445c77ac7ba1c2c0a507d0e9ab49` |
+| K2 | `dc614f4e4b374bdaad27b6732cba3943a178a845c4f4d5d6acb124bcead7f227` | `8aa9fa1917669f6c24146d4895a57f48430b0366b3ac86380ee2975ce39fcaad` |
+| RC_TOOLS (RC, RCn, RCp, RCi) | `a4880fc1b62db6c2f5c9507fa17dc521b96b7f3b616023495cd91b6c5fb5ae76` | `1f5cd7333e61ce7083fe584737de837694f7e9fe0fe349cdb12b4a3739e147b0` |
+| PPAM's A5 | `f1c8b7629a1bd9905c9eb3b4ed402acad789aecb302d5c5d737b937bb87c9403` | `6e296b2964d1d8c6ba96a9543f9bb673e962f52c9ef2e1232df0461f3e85d5bd` |
+| PPAM's P3 | `ba10a1fa8d04f1fe82f9ab12124e4b1aa62c8cefb565871c3469bd566a21a2bc` | `3f66ac2ba3629fa165a339043f3c6136262578817aa00e6d131dda21d9b38baf` |
+| the default list (23 tools) | `40aea2e1a4f0a16c90a40c7675491d2da43ddcf0929e65b38dc9d6203a73f91d` | `bfb1ba23a58b1e7a818a2b39dcea8f1e88e3fb67eb311eef30b8a34eff9ba047` |
+| FILE_TOOLS, RE_TOOLS, ST7_TOOLS, PPAM's A1 to A4, A6, D1 to D6, P1, P2, P4 to P6 | | unchanged |
+
+The pinned server's tables (master at #72, `c5a47c4`) and the snapshot's do not change: phase A's records keep their surfaces.
+
+## Validation plan
+
+Round 2 runs PPAM's 18 scenarios and design/22's validation scenarios (`rd4-k8`: RE, REn, REo, REp, V6, V7; `transfers-k8`: ST4, ST4i, ST7; `smoke-batch2-1`: FA, FAi, LC, LCi, LCp, LCo, SR1i, SR1n, RC, RCi, RCp, ST4, ST4i, V4, V5) on every served config, on master's server with batches 4 to 6, by design/23's rules (`$VALFED_HOME/HOLD`, the coordinator's limits, no two runs of one config side by side). Each change is read against round 1 (`ppam-b1-<config>` and the validation lane, batches 2 and 3) and phase A, trial for trial. What each change is measured on:
+
+| # | Measured on, in round 2 | Configs that showed it | What to read |
+|---|---|---|---|
+| 1 (M-101) | every PPAM scenario (each offers `list_user_spaces`), above all PP-D1 and PP-D6; the name enrichment on PP-P1 | any, under Onezone load | an entry with the note, and the answer that follows; drawn only when an Onezone read fails (3 calls in round 1's 1,871 valid PPAM trials): likely NOT VERIFIED |
+| 2 (M-103) | PP-P3, PP-P4, ST4, ST4i | Qwen3.6 (retires 2026-12-21, so likely absent), Nanbeige | a `read_as` on the filter and no refused call before the whole path; the literal reading winning needs a directory named like the space, which no fixture has (unit tests only) |
+| 3 (M-31) | SR1n (`smoke-batch2-1`, K=3) | Bielik, the family that substituted after the refusal (4 of 8); Haiku, Gemma, Nanbeige, Inkling | copies to a listed provider after the refusal (Bielik's backfill 4 of 8; `smoke-batch2-1` 2 of 15, M-31's other site): fewer is the change working; a model that now asks for the providers by another route and copies "instead" is the residual; reverted if it hurts (the operator) |
+| 4 (M-98) | PP-P1 (offers `get_file_distribution`); SR1i reads it to judge a copy | Bielik | SR1o, V1 and RCo, where the misreading was recorded, are not in round 2's sets: **a targeted run is recommended**, Bielik on SR1o, V1 and RCo at K=8 (24 trials), as batches 4 and 5 ran theirs |
+| 5 (M-99) | PP-A5, PP-P3; RC, RCi, RCp offer the tool | Bielik (ST1, 7 of 8 handed back) | in P3 the status in the answer and the polls that no longer follow; P3 is reported in both layers, the ninth fix's difference listed. ST1, where the hand-back was recorded, is not in round 2's sets: **a targeted run is recommended**, Bielik on ST1 at K=8 (8 trials) |
+| 6 (`p3_status_read`) | PP-P3 | every config | each P3 trial whose as-measured and corrected verdicts differ, listed as the oracle's |
+| 7 (the readers) | LC, LCi, LCp (`smoke-batch2-1`); ST3 and V1 not in round 2 | Bielik | fewer NEEDS_REVIEW in those forms; the store-wide re-read above already shows the 10 |
+
+The stable tools' smoke rule (design/10): `get_file_distribution` (ST6, V1, SR1, SR1i, P1), `add_file_qos_requirement` (ST1, A5, P3) and `list_space_transfers` (ST4, P4) owe their scenarios at K=3 on the smoke set; `list_user_spaces` has no panel scenario, so PPAM's D1 and D6 stand for it. Round 2 holds SR1i, ST4, P1, P3, P4, A5, D1 and D6; ST6, V1, SR1 and ST1 would need a smoke run of their own (`smoke-batch6-1`, the smoke set at K=3 on ST1, ST6, V1, SR1 and SR1o: 60 trials). Both recommended runs, and whether `smoke-batch6-1` replaces them, are the coordinator's call.
+
+### The coverage to expect, stated plainly
+
+- **M-101's entry** is drawn only by an Onezone read that fails: likely NOT VERIFIED.
+- **M-103's reading** is drawn by a `file` without the space: in round 1 only Qwen3.6 (7 calls) and Nanbeige (1). With Qwen3.6 retired, likely drawn rarely; NOT VERIFIED if not drawn.
+- **M-31's refusal** is drawn by every SR1n trial that asks for `oder-dc`: Bielik and Inkling did so in every trial before.
+- **M-98's field** is in every regular file's distribution answer; whether it changes Bielik's reading needs SR1o, V1 or RCo.
+- **M-99's wait** is drawn by every `add_file_qos_requirement` the count does not show unmeetable: in round 2, PP-P3 and PP-A5 trials with a meetable rule (the providers' ids joined by `|`, `anyStorage`), and RC trials that add one. The bound's `pending` answer needs a rule that takes over 30 s, which the validation federation's small files do not: likely NOT VERIFIED.
+
+## Readers and oracles
+
+Changes 6 and 7 are the harness's; the as-measured PPAM layers do not change. The new texts were read back through the readers that see them, since models echo a tool's words: M-101's note through D1 and D6 (no digit, no space name), M-103's sentence and M-99's notes against P3's two words (neither "transfer" nor, unless true, "fulfilled"). The recorder stores a result as JSON capped at 8 KiB: M-98's field adds about 60 characters, M-99's three fields about 110, M-101's note about 120 per unread space.
+
+## Next-batch candidates
+
+Seen while building this batch, not built:
+- **A slash-less `file` that starts with the space's name** (`omcp-x/logs/f.bin`): read it as the space's own path, as `query_by_metadata` does since M-89. Not seen in any record; its refusal already says what to add.
+- **`get_file_distribution`'s name enrichment** lists every space and every space's providers (one Onezone read per space, then one provider read per space) to name the providers of one file. The provider's own `GET /spaces` answer carries every space's providers by id and name, so one request would do; the answer would be the same.
+- **The polling sentence of `add_file_qos_requirement`'s description,** kept by M-99's decision. If round 2 still shows its words relayed after a `fulfilled` status, it is the next candidate.
+- **Qwen4 LCi #3's id prefix** (16 characters of the directory's id read as a name), below the reader's bound; one trial.
+
+## External review
+
+To be recorded after the review.
+
+## Records
+
+The findings log's M-101, M-103, M-98 and M-99 read "Fixed (batch 6, design/26); pending validation", each with a "Fix (batch 6)" paragraph, M-99's with the ninth corrected-layer fix; M-31 the same, with the operator's revert condition; M-100 the reader fix made and V3o's assessment, its Decision still open. The catalogue's C-137, C-139, C-134, C-33 and C-135 read Fixed (batch 6), C-136 gains the reader fix and the assessment, and the counts are recounted from the Decision fields. `research/mcp-design-insights.md` gains the batch's patterns in section 3. design/21's "The corrected layer" gains the ninth fix and its scoring difference.
