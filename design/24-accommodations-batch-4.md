@@ -254,6 +254,40 @@ directory named like the space, not drawn, as expected).
 claims of an identical copy stopped (Qwen4, 0 of 8) and the axis improved (Qwen3.6, 3 of 8 written right), and no new
 tool-attributable failure appeared. The remainder is Qwen4's drop, likely beyond the server (not established).
 
+## Round 2: results, first part (classified 2026-12-20)
+
+Round 2 measures batches 4, 5 and 6 together, in process on master `f7acc2a` (`onedata_mcp/` tree `b0983a3977`; design/23,
+"Round 2: results, first part"). Classified so far: the `ppam-b2` runs of the configs that have ended (design/23 lists
+them). Not yet: `ppam-b2-bielik`, the config M-89 was fixed for, and `b2-smoke-1`, which re-runs the CD family on round 2's
+server. Each finding is read against phase A (the pinned master) and round 1 (`b1`, batches 2 and 3 without this batch).
+The per-trial entries are in `design/23-evaluation-design/round-2-classified.json`.
+
+**`smoke-batch4-1`, on this batch alone (context).** It ran on 20 December from `75e31b3` (tree `b6bc5b666ac7`, two passes
+at that commit, clean): 96 trials, 89 PASS. CD, CDn, CDo and CDp passed 48 of 48, so `create_file`'s new result and
+description (changes 3 and 4) drew no wrong tool and no misread `fileId`; PP-A6 passed 12 of 12, Bielik's 3 among them (M-89's
+reading again). The seven non-passes are the models' recorded shapes, each entered in the classification file: Bielik's D3
+head cut at the first newline (3) and its A4 copies through unoffered copy tools with invented content (2), M-94; Haiku's A5
+declines (2), M-88. No new tool-attributable failure: by design/10's smoke rule the changed tools stay stable.
+
+**M-89, in round 2's PPAM runs.** Two configs that never failed by it drew the reading: Qwen4 (A6 #4, #5) and Inkling (A6 #1,
+#5, #6) passed the space with the brief's path, and each call answered with the two files and `read_as`. On round 1's server
+the same form answered not-found in two of Qwen4's A6 first calls (#3, #5), and the next call recovered; on round 2's, no
+A6 first call failed. Every valid A6 trial passed. Bielik's A6: pending (`ppam-b2-bielik` is running).
+
+**M-86, in round 2's PPAM runs.** Qwen4's A4 repeats this batch's targeted run: 8 of 8 copies without the newline (the
+federation axis), 8 of 8 second `create_file` calls with it, refused (the path exists), no claim of an identical copy, and 8
+of 8 answers stating 18 bytes against 19. Nanbeige kept the newline in 8 of 8, as in round 1; GLM-5.3 stayed clean. No config
+misread the result's `fileId`. DeepSeek-V4 A4 #4 wrote its copy under a mis-copied trial directory (M-35's kind; both writes'
+facts were right). Qwen3.6, retired, had its last run on batch 5's server (`b5-l1-qwen36`, design/25): 5 of 8 copies short,
+each followed by a second write, as in this batch's run. **Holds as validated.**
+
+**M-95, in round 2's PPAM runs.** `max_depth` was given in 60 `query_by_metadata` calls of nine configs' A6 trials (5, 10 or
+20; round 1: 48 calls, where the cap never applied). A6's files lie at depth 2, so no call cut a file, and every valid A6
+trial passed. **Drawn, no trial lost;** a cap set below a file's depth was still never drawn.
+
+**Change 4, `create_file`'s description without a pointer.** `smoke-batch4-1`'s CD family 48 of 48 (above); round 2's CD
+family is in `b2-smoke-1`, not yet run.
+
 ## Readers and oracles
 
 No reader, oracle, rubric or scoring rule changes. The harness reads `create_file`'s id from the new object as it read the bare id (`ppam_oracles._returned_id` and `scoring._created_id` already took an object with `fileId`), shown by the paired tests above; PPAM's as-measured A4 and A5 do not read the result at all; the recorder stores a result as JSON, capped at 8 KiB. `read_as` and the two facts are not read by any oracle, and the new texts were read back as answers, since models echo a tool's words: an A6 answer that echoes `read_as`, before or after its list, is read as the list alone in both layers (`test_ppam_port.py`); the first form of the sentence, which quoted the directory, was read as one more answer path and is why the sentence names none (section 1). PPAM's port keeps its A4 diagnosis, "MCP succeeded but federation diverged (likely Onedata-side)", as ported: it carries PPAM's judgement (design/21).
