@@ -248,7 +248,7 @@ from a runner at master `75e31b3` (the corrected layer's fixes), over the valid 
   `onedata_mcp/` tree `8406bc3cad5b` (`f4d6b58`'s: batches 2 and 3, without batch 4); the queue logged "record ok" after
   each. Batch 4's runs are at `75e31b3`, tree `b6bc5b666ac7`. The tools snapshots are the server under test this time (in
   process).
-- **PP-A3 was never run on the improved server (a harness defect, L1; M-98).** Its tool set holds `get_file_id`, which
+- **PP-A3 was never run on the improved server (a harness defect, L1; M-102).** Its tool set holds `get_file_id`, which
   master registers only under the preview flag. The checkout server sets the flag for such a set (`needs_preview`), but
   the in-process path, which round 1 uses, does not, so all 96 A3 trials of the twelve configs were refused before the
   model was called: 95 HARNESS_ERROR, "offered tools: the app does not offer ['get_file_id']", and one RESET_FAIL first
@@ -263,7 +263,7 @@ from a runner at master `75e31b3` (the corrected layer's fixes), over the valid 
   again: 122 trials in all, A3's 96 included. A resume runs them again (operator's decision 1, below).
 - **No lost MCP session:** `make k2val-scan-dead-sessions` over the nineteen finished runs (1,949 records): 0. Seven
   calls failed on a federation timeout; six were followed by the call again or another route and passed; the seventh is
-  Qwen3.6 D6 #4 (below, M-97).
+  Qwen3.6 D6 #4 (below, M-101).
 - **The judge** read every answer; no answer holds unparsed tool-call or channel markup, so the deployment lift adds
   only the one trial classified so by hand (Qwen3.6 D6 #4).
 
@@ -320,7 +320,7 @@ P2, P5 and P6 are master's on round 1's server except `list_files_recursively`'s
 | Sonnet low | P3: 4/8 → 3/8 | Declined, no rule (M-88), 5; master 4. The same stated reason as master's: no tool shows a provider's location. |
 | Sonnet default | P3: 5/8 → 2/8; A5: 8/8 → 7/8 | Declined, no rule (M-88), P3 6 (master 3), A5 1. |
 | Inkling | P3: 8/8 → 7/8 | Two one-copy rules, one per provider (M-87's class, a second family). |
-| Qwen3.6 | A2 8/8 → 6/7, A4 8/8 → 7/8, D6 8/8 → 6/7 | An omission (three of four files tagged, "done"); L-1's empty answer before the metadata; D6 #4, the space listing failed on a Onezone timeout (L2; M-97). Lower too, from master's L-1 and a mis-copy: D3, A6, P2 on master; none here. |
+| Qwen3.6 | A2 8/8 → 6/7, A4 8/8 → 7/8, D6 8/8 → 6/7 | An omission (three of four files tagged, "done"); L-1's empty answer before the metadata; D6 #4, the space listing failed on a Onezone timeout (L2; M-101). Lower too, from master's L-1 and a mis-copy: D3, A6, P2 on master; none here. |
 | DeepSeek-V4 | D2 8/8 → 7/8, D3 8/8 → 7/8, D5 8/8 → 6/7 | D2 #3 and D5 #2 are right answers the deterministic reader misses (settled PASS by hand; the corrected layer has no fix for them); D3 #4 cut the head at the first newline, Bielik's phase-A shape. |
 | Bielik | P4 0/8 → 2/8, P3 1/8 → 3/8, A4 4/8 → 5/7, D5 3/8 → 5/8 | P4: the filter gave it the two transfers, newest first; it answered the newest in 2 and the older in 6 (phase A: an earlier transfer, after reading one by one). The others are within its phase-A spread. |
 | GLM-5.3 | D4 7/8 → 7/7 | Master's D4 #3 was a lost session, re-run PASS. |
@@ -337,7 +337,7 @@ on this server yet. Not drawn and pending both stay "pending validation".
 |---|---|---|---|
 | M-77, the transfer filter (3) | PP-P4 read transfers one by one: on master a config's median 5 to 99 calls a trial and up to 529,548 input tokens a trial (summed over its rounds); read-on overflows in three trials (Gemma snapshot #6, Qwen4 master #3, Inkling snapshot #0); ST4 18 to 22.5 calls a trial (Qwen4, Inkling) | The file given in 96 of 96 valid P4 trials and in 16 of 16 ST4 (Qwen4, Inkling); P4 a median of 1 call (agy 4, Inkling 3), at most 18,044 input tokens a trial; no overflow; corrected 90 of 96, the 6 Bielik's choice of the older transfer; a filtered call took 7.4 s median, 17.2 s at most (the bound 60 s), read 34 to 414 transfers (the bound 1,000) | **Validated:** the failure went; as-measured P4 0 for ten configs, by the oracle (above). The K=8 check is partial (`transfers-k8`, design/22, "Results") |
 | M-76, a path as a space (3) | Nanbeige 66 of 379 trials (design/20); Inkling | Drawn in 14 trials: `read_as` 13 (Bielik P3 8; Inkling REp, ST4i 2, V5, P1), the refusal 1 (Inkling REo); every one followed by a right call, no failure attributable | **Validated** for Inkling, a family that showed it, and Bielik; Nanbeige pending |
-| M-78, a space's name read from the provider's list (3) | Qwen4 ST7 #0, an error naming another space's id after a Onezone timeout | Every name lookup on the new resolver; no lookup failed; Qwen4 ST7 8 of 8. The same timeout class hit `list_user_spaces` twice, which the change did not touch (M-97) | **Pending:** no regression, but its trigger (a Onezone timeout during a name lookup) was not drawn; the class persists in `list_user_spaces` (M-97) |
+| M-78, a space's name read from the provider's list (3) | Qwen4 ST7 #0, an error naming another space's id after a Onezone timeout | Every name lookup on the new resolver; no lookup failed; Qwen4 ST7 8 of 8. The same timeout class hit `list_user_spaces` twice, which the change did not touch (M-101) | **Pending:** no regression, but its trigger (a Onezone timeout during a name lookup) was not drawn; the class persists in `list_user_spaces` (M-101) |
 | M-79, the pointer as a condition (3) | Nanbeige made unrequested writes in 2 of 19 not-ready V4/V5 trials | The pointer in 25 not-ready answers; Inkling made no write in its 6 V4 and V5 trials | **Pending** (Nanbeige) |
 | M-81, a description naming no tool (3; A5 and P3's `expression` field) | Master's field named `list_space_providers`: the API legs' reasoning or answers named it in 85 of 128 A5 and P3 trials, and called it (refused) in 20; the Claude configs stopped listing the spaces (A5 0 of 24) | Named in 1 of 127, called in none. The models list the spaces again (Claude A5 16 of 24, Qwen4 P3 6 of 8, agy P3 7 of 8, snapshot-like), and name the providers' ids again (Qwen4 P3 8 of 8, master 0; DeepSeek-V4.1 A5 8 of 8, master 4). But the Claude configs' PASSes fell: Haiku A5 8 → 4, the Sonnets' P3 9 → 5 of 16 (snapshot 16), with the same reason master's declines gave: no tool shows a provider's location (M-88) | **The pointer's effect went; the PASS rate did not come back, and fell for the Claude configs.** Not validated as a recovery of PPAM's results. Round 1 shows the Sonnets' P3 declines without any pointer, so phase A's L3a reading of them under M-81 is in doubt (operator's decision 2) |
 | M-82, values checked first (3) | Unknown attribute names (V3n, SR1n, ST7), a trash root (V3n) | Attribute names refused before the request twice (GLM P6, Inkling P6), each followed by a right call and a PASS; the trash and archives hint not drawn | **Pending:** read rightly where drawn (GLM, Inkling); Nanbeige, which showed the attribute names, pending; the trash hint not drawn (Inkling's V3n is in no round-1 run) |
@@ -398,15 +398,15 @@ Qwen3.6 D6 #4 (L2) is lifted in the deployment layer. Beside them, two panel tri
   Haiku P3 1: a one-copy rule, M-87); GLM-5.3 A5 2 (`country=EU`, M-8); Inkling A5 1 and P3 1 (two one-copy rules, M-87's
   class); Qwen3.6 A2 1 (an omission) and A4 1 (L-1); DeepSeek-V4 D3 1 (the head cut).
 
-#### New failure modes (from M-97; M-96 is batch 5's, on its unmerged branch)
+#### New failure modes (M-101, M-102; M-96 is batch 5's, M-97 to M-100 the Bielik phase-A classification's)
 
-- **M-97, `list_user_spaces` fails whole when one space's Onezone read times out** (M-78's class in the other listing).
+- **M-101, `list_user_spaces` fails whole when one space's Onezone read times out** (M-78's class in the other listing).
   The tool reads every space's details from Onezone, one request each, gathered; one timeout fails the listing. Twice in
   round 1, the same space's `GET /spaces/<id>` (Qwen3.6 D6 #4, which reported the timeout and failed; DeepSeek-V4 P3 #1,
   which went on without it and passed). **Candidate:** take each space's name from the provider's own `GET /spaces`,
   which the tool already reads and which carries the names (as M-78's resolver does), and return the spaces whose details
   were read, saying which could not be read and for which fields.
-- **M-98, round 1's in-process server never offered `get_file_id`** (the harness, L1; above). **Candidate:** the
+- **M-102, round 1's in-process server never offered `get_file_id`** (the harness, L1; above). **Candidate:** the
   in-process path registers the flag-gated tool for a scenario whose set needs it, as the checkout server does, with a
   test that runs PP-A3's set in process; then a resume runs A3.
 
@@ -418,7 +418,7 @@ whole path at once: not a failure; recorded under M-77.
 
 #### The operator's decisions (round 1, first part)
 
-1. **A3 and the infrastructure-only trials.** Recommended: fix the in-process path (M-98: register the flag-gated tool
+1. **A3 and the infrastructure-only trials.** Recommended: fix the in-process path (M-102: register the flag-gated tool
    and keep the server's base instructions, as the checkout shim does, or A3 is not comparable) and resume each
    `ppam-b1-<config>`, which runs its trials with only an infrastructure outcome again, 121 in all, A3's 96 included, on
    the same tree (a resume at another harness commit is allowed on one tree); the 122nd, Inkling REn #2, is resumed with
@@ -446,9 +446,9 @@ whole path at once: not a failure; recorded under M-77.
    added a rule in P3 in 16 of 16 (naming the providers' ids in 8), though Haiku declined there too (A5 7 of 8, P3 3 of
    8), and at K=8 that sentence cannot be separated from the other texts that differ. Recommended: (a), with (c) as a
    measured candidate for a later batch if the operator wants the Claude configs' P3 back.
-4. **M-97.** Three readings of Qwen3.6 D6 #4: (a) L2, the deployment's timeout, lifted in the deployment layer (as
+4. **M-101.** Three readings of Qwen3.6 D6 #4: (a) L2, the deployment's timeout, lifted in the deployment layer (as
    classified); (b) L3a, the tool turning one space's timeout into a failed listing; (c) the model's, which gave up after
-   one timed-out call without calling again. Recommended: (a) for the trial, and M-97's candidate into the next batch
+   one timed-out call without calling again. Recommended: (a) for the trial, and M-101's candidate into the next batch
    (the server can prevent it, design/10's "Aim").
 5. **Bielik's six P4 failures on the filtered listing.** The filter answered the file's two transfers, newest first, and
    said so; Bielik answered the older (classified the model's, M-94's class, as its phase-A P4 failures were the same

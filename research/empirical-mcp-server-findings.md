@@ -5330,7 +5330,7 @@ from Onezone only for the other fields.
 while resolving, say so and to call again, naming no other space. A
 defect fix (gate 2); `list_space_providers`'s behaviour: ST7 at K=3.
 
-**Decision:** Fixed (batch 3, design/22); pending validation: no regression in round 1 (2026-12-19), but the trigger (a Onezone timeout during a name lookup) was not drawn; the class persists in `list_user_spaces` (M-97). One family (Qwen), triggered by a deployment
+**Decision:** Fixed (batch 3, design/22); pending validation: no regression in round 1 (2026-12-19), but the trigger (a Onezone timeout during a name lookup) was not drawn; the class persists in `list_user_spaces` (M-101). One family (Qwen), triggered by a deployment
 timeout (L2); owed as a defect either way.
 
 **Fix (batch 3, design/22):** the shared resolver reads a name from
@@ -5343,7 +5343,7 @@ with their ids. Commit `ce447d4`.
 every name lookup used the provider's listing; none failed, and Qwen4
 ST7 passed 8 of 8 (`transfers-k8`). The class persists in
 `list_user_spaces`, which still reads each space's details from Onezone:
-one space's timeout failed it once in round 1 (M-97).
+one space's timeout failed it once in round 1 (M-101).
 
 ---
 
@@ -6307,7 +6307,7 @@ surface change.
 
 ---
 
-## M-97. `list_user_spaces` fails whole when one space's Onezone read times out
+## M-101. `list_user_spaces` fails whole when one space's Onezone read times out
 
 **Surface:** `list_user_spaces` (stable). It reads the user's space ids
 from the provider's `GET /spaces`, then each space's details from
@@ -6347,7 +6347,7 @@ the operator's decision 4).
 
 ---
 
-## M-98. Round 1's in-process server never offered `get_file_id`, so PP-A3 never ran
+## M-102. Round 1's in-process server never offered `get_file_id`, so PP-A3 never ran
 
 **Surface:** the harness's in-process path (`benchmark/k2val/runner.py`,
 `_served_app`); no tool.

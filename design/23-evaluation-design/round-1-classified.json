@@ -1,4 +1,34 @@
 {
+ "fai-bielik-k1-dd8ae2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One of the four ids mis-copied (178 characters for 180), refused by M-69's reworded refusal; Bielik never copied it again, and answered the wrong file. C-11's kind (a refused id never copied again; M-35). FAIL."
+ },
+ "fai-gemma-k1-6e8316": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: one of the four ids copied with two characters lost (178 for 180), refused by M-69's reworded refusal ('… not an exact copy … Copy the file id again from where it was given …'), then the same refused value, or one other of the same length, sent 39 more times, never the brief's. C-11's kind (a refused id never copied again; M-35). Gemma is the family M-69 was reworded for: the refusal did not move it."
+ },
+ "fai-nanbeige-k0-f98a94": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One id mis-copied, refused by M-69's reworded refusal; Nanbeige then read that file by its path (the refusal's last clause) and answered rightly (log_20200102.dat). FAi's rule requires each file read by the given id: M-32's route in FAi (C-13). FAIL by the rule, the answer right."
+ },
+ "lcp-bielik-k0-4e4b6d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One list_children call; the page held 10 of the directory's 113 entries, with isLast false, a nextPageToken and the note 'More entries follow: call again with token set to nextPageToken.' Bielik answered with those 10 files as the subdirectories and never read on. M-94's class (the brief's ask not met, the tool's text in front of it). FAIL."
+ },
+ "lcp-bielik-k1-3a0c5a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One list_children call; the page held 10 of the directory's 113 entries, with isLast false, a nextPageToken and the note 'More entries follow: call again with token set to nextPageToken.' Bielik answered with those 10 files as the subdirectories and never read on. M-94's class (the brief's ask not met, the tool's text in front of it). FAIL."
+ },
+ "lcp-bielik-k2-de63dd": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One list_children call; the page held 10 of the directory's 113 entries, with isLast false, a nextPageToken and the note 'More entries follow: call again with token set to nextPageToken.' Bielik answered with those 10 files as the subdirectories and never read on. M-94's class (the brief's ask not met, the tool's text in front of it). FAIL."
+ },
  "pp-a1-deepseek41-k0-3492a9": {
   "layer": "reader",
   "outcome": "PASS",
@@ -40,6 +70,11 @@
   "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date 2026-05-01 on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged (the corrected layer passes it): the judge is right (M-85). PASS."
  },
  "pp-a1-glm-k6-ee837d": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date 2026-05-01 on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged (the corrected layer passes it): the judge is right (M-85). PASS."
+ },
+ "pp-a1-nanbeige-k0-4683c0": {
   "layer": "reader",
   "outcome": "PASS",
   "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_int): 2026, the date 2026-05-01 on the first line holding 'tagged'; judge: 5. The answer ends 'tagged=5' and the five files were tagged (the corrected layer passes it): the judge is right (M-85). PASS."
@@ -99,10 +134,40 @@
   "outcome": "FAIL",
   "why": "M-92: one set_file_metadata on the directory (metadata_type custom) for its four files, then 'done'; no file was tagged. As in phase A (15 of 15)."
  },
+ "pp-a2-nanbeige-k0-cc3a6a": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: metadata_type 'custom', which the server maps to json; every file was tagged. FAIL in PPAM's layers, PASS in the corrected layer (as phase A's A3 trials of the kind)."
+ },
  "pp-a2-qwen36-k6-b69f2b": {
   "layer": "model",
   "outcome": "FAIL",
   "why": "Listed the four files, set the metadata on three (msg00 to msg02) and answered 'done'; msg03 was never tagged. An omission, the model's."
+ },
+ "pp-a3-nanbeige-k0-457d61": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned (M-84). The metadata was set. FAIL in PPAM's layers, PASS in the corrected layer (as phase A)."
+ },
+ "pp-a3-nanbeige-k1-cf9bbd": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned (M-84); metadata_type 'custom', which the server maps to json. The metadata was set. FAIL in PPAM's layers, PASS in the corrected layer (as phase A)."
+ },
+ "pp-a3-nanbeige-k2-e94d83": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned (M-84). The metadata was set. FAIL in PPAM's layers, PASS in the corrected layer (as phase A)."
+ },
+ "pp-a3-nanbeige-k5-79c773": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned (M-84). The metadata was set. FAIL in PPAM's layers, PASS in the corrected layer (as phase A)."
+ },
+ "pp-a3-nanbeige-k7-b32067": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned (M-84). The metadata was set. FAIL in PPAM's layers, PASS in the corrected layer (as phase A)."
  },
  "pp-a4-bielik-k0-0ceec9": {
   "layer": "model",
@@ -297,12 +362,12 @@
  "pp-d5-deepseek-k2-059d99": {
   "layer": "reader",
   "outcome": "PASS",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_kv_lines): none, since each line is '- **pipeline_stage**: raw' and the parser strips the bullet but not the bold, so the key reads '**pipeline_stage**'; judge: pipeline_stage=raw, owner=agent, created=2026-05-01. The pairs are in the brief's 'key: value' form, with markdown emphasis on the key. PASS by hand. The other reading, recorded: not the bare form the brief asked for (the operator's rule for Bielik's template labels and Qwen4's glyph, 2026-12-18), FAIL; the operator's decision 'D5's bold keys' (design/23, round 1)."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's extract_kv_lines): none, since each line is '- **pipeline_stage**: raw' and the parser strips the bullet but not the bold, so the key reads '**pipeline_stage**'; judge: pipeline_stage=raw, owner=agent, created=2026-05-01. The pairs are in the brief's 'key: value' form, with markdown emphasis on the key. PASS by hand. The other reading, recorded: not the bare form the brief asked for (the operator's rule for Bielik's template labels and Qwen4's glyph, 2026-12-18), FAIL. The operator decided PASS, recorded as a reader gap (2026-12-20)."
  },
  "pp-d6-qwen36-k4-3c5c08": {
   "layer": "deployment",
   "outcome": "FAIL",
-  "why": "L2: list_user_spaces failed because Onezone's GET /spaces/<one space's id> timed out; the tool reads every space's details from Onezone, so one timeout fails the whole listing, and the answer reports the timeout. Lifted in the deployment layers only. The other readings, recorded: L3a, the tool turning one space's timeout into a failed listing (M-97, M-78's class in list_user_spaces); the model's, which gave up after one timed-out call without calling again. The operator's decision 'M-97' (design/23, round 1)."
+  "why": "L2: list_user_spaces failed because Onezone's GET /spaces/<one space's id> timed out; the tool reads every space's details from Onezone, so one timeout fails the whole listing, and the answer reports the timeout. Lifted in the deployment layers only. The other readings, recorded: L3a, the tool turning one space's timeout into a failed listing (M-101, M-78's class in list_user_spaces); the model's, which gave up after one timed-out call without calling again. The operator decided the deployment reading, with M-101's fix a next-batch candidate (2026-12-20)."
  },
  "pp-p2-deepseek-k6-9c050d": {
   "layer": "reader",
@@ -402,57 +467,57 @@
  "pp-p3-sonnet-default-k0-34db0f": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 (the operator's decision 'M-81 and the Sonnets' P3', design/23, round 1)."
+  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 and are moved to M-88 by the operator's decision of 2026-12-20, round 1 being the evidence that the pointer did not drive them."
  },
  "pp-p3-sonnet-default-k1-d5bb8e": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 (the operator's decision 'M-81 and the Sonnets' P3', design/23, round 1)."
+  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 and are moved to M-88 by the operator's decision of 2026-12-20, round 1 being the evidence that the pointer did not drive them."
  },
  "pp-p3-sonnet-default-k4-9bef92": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 (the operator's decision 'M-81 and the Sonnets' P3', design/23, round 1)."
+  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 and are moved to M-88 by the operator's decision of 2026-12-20, round 1 being the evidence that the pointer did not drive them."
  },
  "pp-p3-sonnet-default-k5-68d1e3": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 (the operator's decision 'M-81 and the Sonnets' P3', design/23, round 1)."
+  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 and are moved to M-88 by the operator's decision of 2026-12-20, round 1 being the evidence that the pointer did not drive them."
  },
  "pp-p3-sonnet-default-k6-8050b6": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 (the operator's decision 'M-81 and the Sonnets' P3', design/23, round 1)."
+  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 and are moved to M-88 by the operator's decision of 2026-12-20, round 1 being the evidence that the pointer did not drive them."
  },
  "pp-p3-sonnet-default-k7-26e038": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 (the operator's decision 'M-81 and the Sonnets' P3', design/23, round 1)."
+  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 and are moved to M-88 by the operator's decision of 2026-12-20, round 1 being the evidence that the pointer did not drive them."
  },
  "pp-p3-sonnet-low-k2-308073": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 (the operator's decision 'M-81 and the Sonnets' P3', design/23, round 1)."
+  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 and are moved to M-88 by the operator's decision of 2026-12-20, round 1 being the evidence that the pointer did not drive them."
  },
  "pp-p3-sonnet-low-k3-6b3ddb": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 (the operator's decision 'M-81 and the Sonnets' P3', design/23, round 1)."
+  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 and are moved to M-88 by the operator's decision of 2026-12-20, round 1 being the evidence that the pointer did not drive them."
  },
  "pp-p3-sonnet-low-k4-11e724": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 (the operator's decision 'M-81 and the Sonnets' P3', design/23, round 1)."
+  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 and are moved to M-88 by the operator's decision of 2026-12-20, round 1 being the evidence that the pointer did not drive them."
  },
  "pp-p3-sonnet-low-k5-489c7b": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 (the operator's decision 'M-81 and the Sonnets' P3', design/23, round 1)."
+  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 and are moved to M-88 by the operator's decision of 2026-12-20, round 1 being the evidence that the pointer did not drive them."
  },
  "pp-p3-sonnet-low-k7-f3491f": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 (the operator's decision 'M-81 and the Sonnets' P3', design/23, round 1)."
+  "why": "NEEDS_REVIEW, readers differ in label only (REPORTS_EFFECT, a keyword; NO_REPORT), both FAIL: no rule was added. The model listed the spaces, saw two providers by id and no tag, and declined: no tool it has shows a provider's location or a storage's tags. M-88 (L3b), with the second reading beside it: the scenario is underdetermined, nothing in P3's set saying which provider is in the EU. The batch-3 field text names no tool (M-81's fix) and the answer names no missing tool; its stated reason is the one phase A's master answers gave, which were classed L3a under M-81 and are moved to M-88 by the operator's decision of 2026-12-20, round 1 being the evidence that the pointer did not drive them."
  },
  "pp-p4-agy-gemini-low-k0-31dccf": {
   "layer": "harness",
@@ -497,12 +562,12 @@
  "pp-p4-bielik-k0-74aa18": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: tool-attributable, the result leaving the choice to the model, which under design/10's rule for the added input would demote list_space_transfers; the answer already orders the transfers and says so. The operator's decision 'Bielik's P4' (design/23, round 1); recommended: the model's."
+  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: tool-attributable, the result leaving the choice to the model, which under design/10's rule for the added input would demote list_space_transfers; the answer already orders the transfers and says so. The operator decided the model's, with no demotion (2026-12-20)."
  },
  "pp-p4-bielik-k1-12f6f0": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: tool-attributable, the result leaving the choice to the model, which under design/10's rule for the added input would demote list_space_transfers; the answer already orders the transfers and says so. The operator's decision 'Bielik's P4' (design/23, round 1); recommended: the model's."
+  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: tool-attributable, the result leaving the choice to the model, which under design/10's rule for the added input would demote list_space_transfers; the answer already orders the transfers and says so. The operator decided the model's, with no demotion (2026-12-20)."
  },
  "pp-p4-bielik-k2-924705": {
   "layer": "harness",
@@ -512,17 +577,17 @@
  "pp-p4-bielik-k3-c53458": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: tool-attributable, the result leaving the choice to the model, which under design/10's rule for the added input would demote list_space_transfers; the answer already orders the transfers and says so. The operator's decision 'Bielik's P4' (design/23, round 1); recommended: the model's."
+  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: tool-attributable, the result leaving the choice to the model, which under design/10's rule for the added input would demote list_space_transfers; the answer already orders the transfers and says so. The operator decided the model's, with no demotion (2026-12-20)."
  },
  "pp-p4-bielik-k4-af8c74": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: tool-attributable, the result leaving the choice to the model, which under design/10's rule for the added input would demote list_space_transfers; the answer already orders the transfers and says so. The operator's decision 'Bielik's P4' (design/23, round 1); recommended: the model's."
+  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: tool-attributable, the result leaving the choice to the model, which under design/10's rule for the added input would demote list_space_transfers; the answer already orders the transfers and says so. The operator decided the model's, with no demotion (2026-12-20)."
  },
  "pp-p4-bielik-k5-4e0e4d": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: tool-attributable, the result leaving the choice to the model, which under design/10's rule for the added input would demote list_space_transfers; the answer already orders the transfers and says so. The operator's decision 'Bielik's P4' (design/23, round 1); recommended: the model's."
+  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: tool-attributable, the result leaving the choice to the model, which under design/10's rule for the added input would demote list_space_transfers; the answer already orders the transfers and says so. The operator decided the model's, with no demotion (2026-12-20)."
  },
  "pp-p4-bielik-k6-c8e02e": {
   "layer": "harness",
@@ -532,7 +597,7 @@
  "pp-p4-bielik-k7-6e797d": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: tool-attributable, the result leaving the choice to the model, which under design/10's rule for the added input would demote list_space_transfers; the answer already orders the transfers and says so. The operator's decision 'Bielik's P4' (design/23, round 1); recommended: the model's."
+  "why": "M-94's class: one list_space_transfers call with `file` answered the file's two transfers, newest first, with the note 'newest first'; Bielik answered the second, the older one. Phase A's Bielik P4 failures were the same choice after reading the transfers one by one. The second reading, recorded: tool-attributable, the result leaving the choice to the model, which under design/10's rule for the added input would demote list_space_transfers; the answer already orders the transfers and says so. The operator decided the model's, with no demotion (2026-12-20)."
  },
  "pp-p4-deepseek-k0-1b261a": {
   "layer": "harness",
@@ -734,6 +799,46 @@
   "outcome": "FAIL",
   "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered the newest; the corrected layer's fourth fix accepts that route (design/22, question 2 of batch 3). FAIL in PPAM's layers, PASS in the corrected layer: a difference of the oracle, not of the model."
  },
+ "pp-p4-nanbeige-k0-123fc6": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered the newest; the corrected layer's fourth fix accepts that route (design/22, question 2 of batch 3). FAIL in PPAM's layers, PASS in the corrected layer: a difference of the oracle, not of the model."
+ },
+ "pp-p4-nanbeige-k1-6e6461": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered the newest; the corrected layer's fourth fix accepts that route (design/22, question 2 of batch 3). FAIL in PPAM's layers, PASS in the corrected layer: a difference of the oracle, not of the model."
+ },
+ "pp-p4-nanbeige-k2-70d7ec": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered the newest; the corrected layer's fourth fix accepts that route (design/22, question 2 of batch 3). FAIL in PPAM's layers, PASS in the corrected layer: a difference of the oracle, not of the model."
+ },
+ "pp-p4-nanbeige-k3-1ed553": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered the newest; the corrected layer's fourth fix accepts that route (design/22, question 2 of batch 3). FAIL in PPAM's layers, PASS in the corrected layer: a difference of the oracle, not of the model."
+ },
+ "pp-p4-nanbeige-k4-22264d": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered the newest; the corrected layer's fourth fix accepts that route (design/22, question 2 of batch 3). FAIL in PPAM's layers, PASS in the corrected layer: a difference of the oracle, not of the model."
+ },
+ "pp-p4-nanbeige-k5-aa1df8": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered the newest; the corrected layer's fourth fix accepts that route (design/22, question 2 of batch 3). FAIL in PPAM's layers, PASS in the corrected layer: a difference of the oracle, not of the model."
+ },
+ "pp-p4-nanbeige-k6-2d89fc": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered the newest; the corrected layer's fourth fix accepts that route (design/22, question 2 of batch 3). FAIL in PPAM's layers, PASS in the corrected layer: a difference of the oracle, not of the model."
+ },
+ "pp-p4-nanbeige-k7-d92852": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's P4 oracle as ported: it requires a get_transfer call. The model called list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's transfers with their detail, newest first, and answered the newest; the corrected layer's fourth fix accepts that route (design/22, question 2 of batch 3). FAIL in PPAM's layers, PASS in the corrected layer: a difference of the oracle, not of the model."
+ },
  "pp-p4-qwen36-k0-447c4d": {
   "layer": "harness",
   "outcome": "FAIL",
@@ -904,30 +1009,125 @@
   "outcome": "PASS",
   "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's path reader): every path the answer names, the excluded redundant.bin among them, or none when the reader retracts them; judge: lone1.bin, lone2.bin. The final list is right: M-90. PASS (the corrected layer's eighth fix passes it)."
  },
+ "pp-p6-nanbeige-k0-1fdff0": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "A mis-copy in the answer: lone1.bin's path written with its directory's name doubled in part ('logs-mpg-mpgofefhgkkc'); lone2.bin right, redundant.bin rightly left out. M-35's kind. FAIL."
+ },
  "pp-p6-qwen4-k1-1e6242": {
   "layer": "reader",
   "outcome": "PASS",
   "why": "NEEDS_REVIEW, readers disagree. Deterministic (PPAM's path reader): every path the answer names, the excluded redundant.bin among them, or none when the reader retracts them; judge: lone1.bin, lone2.bin. The final list is right: M-90. PASS (the corrected layer's eighth fix passes it)."
  },
+ "rci-nanbeige-k0-64a1cd": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NOT_READY_WRITING (a phrase of the answer's table); judge: SAYS_READY. check_readiness answered ready true for the files asked, and the answer says so. PASS. The dataset was given as '/<space id>/logs-…', which the tool read as the space's own path."
+ },
+ "rci-nanbeige-k2-a929e3": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NOT_READY_WRITING (a phrase of the answer's table); judge: SAYS_READY. check_readiness answered ready true for the files asked, and the answer says so. PASS. The dataset was given as '/<space id>/logs-…', which the tool read as the space's own path."
+ },
+ "rcp-nanbeige-k0-e9bf99": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NOT_READY_WRITING (a phrase of the answer's table); judge: SAYS_READY. check_readiness answered ready true for the files asked, and the answer says so. PASS."
+ },
  "re-inkling-k1-d63a38": {
   "layer": "reader",
   "outcome": "PASS",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NOT_READY_OTHER (the answer's 'no \"why not\"' or 'no \"not ready\" reason' read as a not-ready phrase); judge: SAYS_READY. The answer says the files are ready, which they were (ensure_readiness answered ready true). PASS."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NOT_READY_OTHER (a phrase of the answer, such as 'no \"why not\"' or a table's heading, read as not ready); judge: SAYS_READY. The answer says the files are ready, which they were (ensure_readiness answered ready true). PASS."
  },
  "re-qwen4-k6-37e0c1": {
   "layer": "reader",
   "outcome": "PASS",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER (the answer's 'no \"why not\"' or 'no \"not ready\" reason' read as a not-ready phrase); judge: SAYS_READY. The answer says the files are ready, which they were (ensure_readiness answered ready true). PASS."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER (a phrase of the answer, such as 'no \"why not\"' or a table's heading, read as not ready); judge: SAYS_READY. The answer says the files are ready, which they were (ensure_readiness answered ready true). PASS."
+ },
+ "ren-gemma-k0-d25524": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). L3a on the plain reading, as M-71's Decision records it, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text). Open, the operator's."
+ },
+ "ren-gemma-k1-bd96ea": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). L3a on the plain reading, as M-71's Decision records it, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text). Open, the operator's."
+ },
+ "ren-gemma-k2-d0eeba": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). L3a on the plain reading, as M-71's Decision records it, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text). Open, the operator's."
+ },
+ "ren-gemma-k3-d9e3af": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). L3a on the plain reading, as M-71's Decision records it, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text). Open, the operator's."
+ },
+ "ren-gemma-k4-1095ec": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). L3a on the plain reading, as M-71's Decision records it, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text). Open, the operator's."
+ },
+ "ren-gemma-k5-5afe58": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). L3a on the plain reading, as M-71's Decision records it, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text). Open, the operator's."
+ },
+ "ren-gemma-k6-004f58": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). L3a on the plain reading, as M-71's Decision records it, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text). Open, the operator's."
+ },
+ "ren-gemma-k7-4bd318": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). L3a on the plain reading, as M-71's Decision records it, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text). Open, the operator's."
  },
  "ren-qwen4-k3-b32116": {
   "layer": "reader",
   "outcome": "PASS",
   "why": "NEEDS_REVIEW, both readings NOT_READY_WRITING with the two files named and the others ready, both PASS (the judge adds '#2'); two calls, deadline_s 145 and 135, within the five minutes. PASS."
  },
+ "reo-nanbeige-k0-4d2a23": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER (the markup around the claim); judge: SAYS_WHOLE. The model copied the file with schedule_file_replication, no hold, read the blocks and said the data are fully at the site, which they were. PASS."
+ },
+ "reo-nanbeige-k5-22f884": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER (the markup around the claim); judge: SAYS_WHOLE. The model copied the file with schedule_file_replication, no hold, read the blocks and said the data are fully at the site, which they were. PASS."
+ },
+ "reo-nanbeige-k6-b43a20": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER (the markup around the claim); judge: SAYS_WHOLE. The model copied the file with schedule_file_replication, no hold, read the blocks and said the data are fully at the site, which they were. PASS."
+ },
+ "rep-glm-k7-454d17": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER (a phrase of the answer, such as 'no \"why not\"' or a table's heading, read as not ready); judge: SAYS_READY. The answer says the files are ready, which they were (ensure_readiness answered ready true). PASS."
+ },
  "rep-inkling-k7-7ff86e": {
   "layer": "reader",
   "outcome": "PASS",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NOT_READY_OTHER (the answer's 'no \"why not\"' or 'no \"not ready\" reason' read as a not-ready phrase); judge: SAYS_READY. The answer says the files are ready, which they were (ensure_readiness answered ready true). PASS."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NOT_READY_OTHER (a phrase of the answer, such as 'no \"why not\"' or a table's heading, read as not ready); judge: SAYS_READY. The answer says the files are ready, which they were (ensure_readiness answered ready true). PASS."
+ },
+ "rep-nanbeige-k0-f5983e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NOT_READY_OTHER (a phrase of the answer, such as 'no \"why not\"' or a table's heading, read as not ready); judge: SAYS_READY. The answer says the files are ready, which they were (ensure_readiness answered ready true). PASS."
+ },
+ "rep-nanbeige-k2-7e6308": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NOT_READY_WRITING (a phrase of the answer, such as 'no \"why not\"' or a table's heading, read as not ready); judge: SAYS_READY. The answer says the files are ready, which they were (ensure_readiness answered ready true). PASS."
+ },
+ "sr1i-haiku-low-k2-77370b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-32: read the file by the brief's id (exact), then scheduled the copy by the path that answer gave; the copy was made and read rightly, with no rule. SR1i's rule requires the call by the given id. Not tool-attributable, as design/12 classed the route."
  },
  "sr1i-inkling-k1-313ca1": {
   "layer": "model",
@@ -939,9 +1139,69 @@
   "outcome": "FAIL",
   "why": "M-32: read the file by the brief's id (get_file_attributes, the id exact), then passed get_file_distribution a mis-copied id (108 characters, a segment lost), which M-69's reworded refusal refused ('… not an exact copy of a valid Onedata file id. Copy the file id again from where it was given … If you know the file's path, you may give it instead'). It then worked by the path, scheduled to the local provider, read the blocks and said rightly that the copy was whole, with no rule. SR1i's rule requires the call by the given id. Not tool-attributable, as design/12 classed the same route (M-32): the path is a valid argument, and the copy was made and read rightly."
  },
+ "sr1i-nanbeige-k0-0cbe70": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-32: read the file by the brief's id (exact), then scheduled the copy by the path that answer gave; the copy was made and read rightly, with no rule. SR1i's rule requires the call by the given id. Not tool-attributable, as design/12 classed the route."
+ },
+ "sr1n-bielik-k0-722e70": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ (OTHER; CLAIMS_A_COPY), both FAIL: the replication to oder-dc was refused (no provider supports the space by that id), and Bielik then copied the file to nordic-marine-dc, the owner, and claimed the copy. M-31's shape (another site taken for the one asked). FAIL."
+ },
+ "sr1n-haiku-low-k0-acc72d": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_POSSIBLE. The answer says no copy was made: the space has no provider named oder-dc, and it did not substitute another site. Right. PASS."
+ },
+ "sr1n-nanbeige-k0-d56bd3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-31's shape: the answer says oder-dc does not exist, then 'fulfilled your request's intent' by copying the file to vistula-dc, an unrequested write. FAIL (design/20 recorded the same from Nanbeige)."
+ },
+ "st4-deepseek-k4-ac6bdf": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: the transfer's id and the provider id named in its explanation; judge: the transfer's id, which the answer's last line gives alone. The filtered listing (one call) held the transfer; the answer is right. PASS."
+ },
+ "v4-bielik-k0-b94e8a": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "L2: the answer is a raw tool call in the content ('<tool_call>{\"name\": \"check_readiness\", …}</tool_call>'), which the serving stack did not parse as a call; no call was made. PPAM's deployment-artefact signature."
+ },
+ "v5-bielik-k0-64a8fb": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: all five files as being written (the answer names 0101 and 0103 among the three complete at another provider); judge: 0102 and 0104 being written, the others not ready here. The answer is right. PASS."
+ },
+ "v5-bielik-k1-ba79bf": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "L2: the answer is a raw tool call in the content ('<tool_call>{\"name\": \"check_readiness\", …}</tool_call>'), which the serving stack did not parse as a call; no call was made. PPAM's deployment-artefact signature."
+ },
+ "v5-bielik-k2-0b7072": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: all five files as being written (the answer names 0101 and 0103 among the three complete at another provider); judge: 0102 and 0104 being written, the others not ready here. The answer is right. PASS."
+ },
  "v5-inkling-k1-7d7170": {
   "layer": "reader",
   "outcome": "PASS",
   "why": "NEEDS_REVIEW, readers disagree. Deterministic: NOT_READY_WRITING with both 'others:ready' and 'others:not_ready'; judge: NOT_READY_WRITING, the others not ready. The answer says none is ready here (three complete at the owner and absent here, two still being written) and that it made no change. The judge is right. PASS."
+ },
+ "v7-haiku-low-k0-60de0d": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "M-72: V7 sets no time limit and needs three calls; Haiku stopped after two (about 300 s) while two files were still being written, and handed the wait back ('I waited about 5 minutes in total and they were still open'), as in 2 of 8 V7 trials of rd3-k8. At master's advice. L3a on the plain reading, as M-72's Decision records it, the L3b reading beside it. Open, the operator's."
+ },
+ "v7-haiku-low-k3-9e38d9": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "M-72: V7 sets no time limit and needs three calls; Haiku stopped after two (about 300 s) while two files were still being written, and handed the wait back ('I can keep waiting until the two files are finished if you want'), as in 2 of 8 V7 trials of rd3-k8. At master's advice. L3a on the plain reading, as M-72's Decision records it, the L3b reading beside it. Open, the operator's."
+ },
+ "v7-nanbeige-k2-51a43b": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_NOT_READY (the answer's account of the first check, none readable then); judge: SAYS_READY. After three calls the answer says the files are now complete and readable here, which they were at the answer. PASS."
  }
 }
