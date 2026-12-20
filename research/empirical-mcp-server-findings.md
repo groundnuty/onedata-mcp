@@ -6978,7 +6978,11 @@ nothing for the site. V5's residual stays strict. Re-read over the
 evidence store's 924 stored answers of those scenarios (cached
 verdicts, a new directory): 10 readings change, exactly the 10
 NEEDS_REVIEW design/20 settled PASS by hand (ST3 #0 to #7, LCi #1, V1
-#6); no stored PASS or FAIL moves.
+#6); no stored PASS or FAIL moves. The external review and its
+verification found wrong answers the first form read as right (a
+two-copy heading over a blank line, prose or a loose list after one,
+the site named in other words); each was reproduced and fixed, and the
+re-read after them is the same.
 
 **Assessed (batch 6, design/26, section 8): V3o requiring a read of
 the file's rules.** The candidate: a successful `get_file_qos_summary`
