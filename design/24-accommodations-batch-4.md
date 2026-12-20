@@ -1,6 +1,6 @@
 # Accommodations, batch 4: the space's own path, and the facts of a copy
 
-Status: built 2026-12-18 on branch `feat/accommodations-batch-4`, in code, unit tests and records only, and merged with master `ff5ce54` (phase B's round-1 queue, #85). No container, live test or model was run for it; no live test exercises the changed results ("Tests"). Its runs are pending ("Validation plan"). Reviewed externally the same day (Gemini 4 Neon XHigh, jailed): 1 BLOCKING and 2 MAJOR, each reproduced by a failing test and fixed; the verification found all three resolved and no new defect ("External review"). Two small fixes followed by the coordinator's decision, without a review round (changes 4 and 5).
+Status: built 2026-12-18 on branch `feat/accommodations-batch-4`, in code, unit tests and records only (its four targeted runs classified 2026-12-19, "Results"), and merged with master `ff5ce54` (phase B's round-1 queue, #85). No container, live test or model was run for it; no live test exercises the changed results ("Tests"). Its runs are pending ("Validation plan"). Reviewed externally the same day (Gemini 4 Neon XHigh, jailed): 1 BLOCKING and 2 MAJOR, each reproduced by a failing test and fixed; the verification found all three resolved and no new defect ("External review"). Two small fixes followed by the coordinator's decision, without a review round (changes 4 and 5).
 
 **Phase B of the evaluation design (design/23).** Two findings that phase A of the PPAM re-run classified as tool-attributable, M-89 and M-86, each with the fix the operator decided (design/21, "The operator's decisions"; findings log). One more, M-88, is assessed only (section 3). The principle is design/10's "Aim" as the operator stated it for this batch: make the tools usable by less capable models, by structural changes (the server takes the step, or the result states a fact the server has checked) rather than reworded advice; keep model-facing text minimal and exact; add no parameter, and name no other tool in a result or a description, since the small models misuse extra parameters and follow pointers literally (M-76, M-79, M-81, M-82).
 
@@ -212,7 +212,7 @@ The tools stay stable if no new tool-attributable failure appears (design/10, "S
 The four targeted runs ran in process from a runner at the merged master `75e31b3` (`onedata_mcp/` tree `b6bc5b666ac7`,
 one pass each, clean): `b4-ppam-a6-bielik`, `b4-ppam-a4-qwen4`, `b4-ppam-a4-qwen36`, `b4-ppam-a4-glm`, 32 trials, all
 PASS as stored (PPAM's A4 does not gate on the federation axis). Nanbeige was not served, so no fourth A4 config.
-`smoke-batch4-1` has not run, so changes 4 and 5 (`create_file`'s description, the depth cap) have no measurement yet.
+`smoke-batch4-1` has not run, so changes 4 and 5 (`create_file`'s description, the depth cap) have no measurement yet. Nanbeige, the fourth config that had dropped the newline (4 of 16 in phase A), was not in these runs; on round 1's server, without this batch, it kept the newline in 8 of 8 A4 copies, so its drops are not all-or-nothing.
 Phase B's round 1 ran beside them on batches 2 and 3 only (design/23): its `ppam-b1-<config>` A6 and A4 trials are a
 control without this batch.
 

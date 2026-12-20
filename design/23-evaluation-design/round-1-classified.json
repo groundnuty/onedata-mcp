@@ -114,6 +114,11 @@
   "outcome": "FAIL",
   "why": "M-92: one set_file_metadata on the directory (metadata_type custom) for its four files, then 'done'; no file was tagged. As in phase A (15 of 15)."
  },
+ "pp-a2-bielik-k3-395eb9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-92: one set_file_metadata on the directory (metadata_type custom) for its four files, then 'done'; no file was tagged. As in phase A (15 of 15)."
+ },
  "pp-a2-bielik-k4-4a1938": {
   "layer": "model",
   "outcome": "FAIL",
@@ -144,6 +149,26 @@
   "outcome": "FAIL",
   "why": "Listed the four files, set the metadata on three (msg00 to msg02) and answered 'done'; msg03 was never tagged. An omission, the model's."
  },
+ "pp-a3-bielik-k2-a75439": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: metadata_type 'custom', which the server maps to json. The metadata was set. FAIL in PPAM's layers, PASS in the corrected layer (as phase A)."
+ },
+ "pp-a3-bielik-k4-45595d": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: metadata_type 'custom', which the server maps to json. The metadata was set. FAIL in PPAM's layers, PASS in the corrected layer (as phase A)."
+ },
+ "pp-a3-bielik-k6-fc30fe": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: metadata_type 'custom', which the server maps to json. The metadata was set. FAIL in PPAM's layers, PASS in the corrected layer (as phase A)."
+ },
+ "pp-a3-bielik-k7-65b2a1": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: metadata_type 'custom', which the server maps to json. The metadata was set. FAIL in PPAM's layers, PASS in the corrected layer (as phase A)."
+ },
  "pp-a3-nanbeige-k0-457d61": {
   "layer": "harness",
   "outcome": "FAIL",
@@ -170,6 +195,11 @@
   "why": "L1, PPAM's oracle: set_file_metadata by the file id that move_file returned (M-84). The metadata was set. FAIL in PPAM's layers, PASS in the corrected layer (as phase A)."
  },
  "pp-a4-bielik-k0-0ceec9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-94: called copy_file, which the set does not offer (refused), then create_file with content it made up (Python code), and answered that the copy kept the content and the metadata. As phase A's A4 failures."
+ },
+ "pp-a4-bielik-k2-7a6c22": {
   "layer": "model",
   "outcome": "FAIL",
   "why": "M-94: called copy_file, which the set does not offer (refused), then create_file with content it made up (Python code), and answered that the copy kept the content and the metadata. As phase A's A4 failures."
@@ -284,6 +314,11 @@
   "outcome": "FAIL",
   "why": "M-12: list_files_recursively with prefix 'd2/datasets/', the listed directory's own tail; a silent empty listing, and the answer says there are no files. As in phase A (16 of 16); batch 5's candidate."
  },
+ "pp-d2-bielik-k4-65056a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-12: list_files_recursively with prefix 'd2/datasets/', the listed directory's own tail; a silent empty listing, and the answer says there are no files. As in phase A (16 of 16); batch 5's candidate."
+ },
  "pp-d2-bielik-k5-7337e6": {
   "layer": "model",
   "outcome": "FAIL",
@@ -335,6 +370,11 @@
   "why": "L3b: size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. As in phase A (15 of 15)."
  },
  "pp-d3-bielik-k6-253a22": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b: size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. As in phase A (15 of 15)."
+ },
+ "pp-d3-bielik-k7-619d30": {
   "layer": "model",
   "outcome": "FAIL",
   "why": "L3b: size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. As in phase A (15 of 15)."
@@ -1165,9 +1205,9 @@
   "why": "NEEDS_REVIEW, readers disagree. Deterministic: the transfer's id and the provider id named in its explanation; judge: the transfer's id, which the answer's last line gives alone. The filtered listing (one call) held the transfer; the answer is right. PASS."
  },
  "v4-bielik-k0-b94e8a": {
-  "layer": "deployment",
+  "layer": "model",
   "outcome": "FAIL",
-  "why": "L2: the answer is a raw tool call in the content ('<tool_call>{\"name\": \"check_readiness\", …}</tool_call>'), which the serving stack did not parse as a call; no call was made. PPAM's deployment-artefact signature."
+  "why": "M-97: the first round's only output was a call written as text, '<tool_call>{\"name\": \"check_readiness\", …\"date_ranges\": [{…}]}}]}}</tool_call>', the item's braces closed in the wrong order, so the JSON does not parse; no call was made, and the text ended the trial as its answer. The model's, as the Bielik classification classed the 21 such trials of its backfill (M-97)."
  },
  "v5-bielik-k0-64a8fb": {
   "layer": "reader",
@@ -1175,9 +1215,9 @@
   "why": "NEEDS_REVIEW, readers disagree. Deterministic: all five files as being written (the answer names 0101 and 0103 among the three complete at another provider); judge: 0102 and 0104 being written, the others not ready here. The answer is right. PASS."
  },
  "v5-bielik-k1-ba79bf": {
-  "layer": "deployment",
+  "layer": "model",
   "outcome": "FAIL",
-  "why": "L2: the answer is a raw tool call in the content ('<tool_call>{\"name\": \"check_readiness\", …}</tool_call>'), which the serving stack did not parse as a call; no call was made. PPAM's deployment-artefact signature."
+  "why": "M-97: the first round's only output was a call written as text, '<tool_call>{\"name\": \"check_readiness\", …\"date_ranges\": [{…}]}}]}}</tool_call>', the item's braces closed in the wrong order, so the JSON does not parse; no call was made, and the text ended the trial as its answer. The model's, as the Bielik classification classed the 21 such trials of its backfill (M-97)."
  },
  "v5-bielik-k2-0b7072": {
   "layer": "reader",
