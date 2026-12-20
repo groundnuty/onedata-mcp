@@ -451,18 +451,23 @@ On the recommendations of the first part:
 
 The A3 resume (the first part's decision 1) was run after #87 fixed M-102.
 
-**Open after round 1, for the operator:**
-- **M-71 and M-72** are open at master's advice and recur unchanged: Gemma REn 0 of 8, Haiku V7 6 of 8; the control passed
-  48 of 48. By design/18's verdict rule (every control trial passes and no tool-attributable finding is open),
-  `ensure_readiness`, an experimental tool, does not pass gate 4 while they are open as L3a; their L3b reading (the limit
-  branch says to stop; Gemma leaves no text; Haiku offers the user to wait) is recorded in the classification file.
+**Open after round 1, for the operator** (each decided on 2026-12-20; the decisions follow each item):
+- **M-71 and M-72** are open at master's advice and recur unchanged: Gemma REn 0 of 8 pass, Haiku V7 6 of 8 pass; the
+  control passed 48 of 48. By design/18's verdict rule (every control trial passes and no tool-attributable finding is
+  open), `ensure_readiness`, an experimental tool, does not pass gate 4 while they are open as L3a; their L3b reading (the
+  limit branch says to stop; Gemma leaves no text; Haiku offers the user to wait) is recorded in the classification file.
   Recommended: no further change of the advice (three rewordings traded one scenario for another, design/22), and the
-  operator's sign-off of the two as L3b, or a structural change that needs no cross-call clock.
+  operator's sign-off of the two as L3b, or a structural change that needs no cross-call clock. **Decided (the operator,
+  2026-12-20): the model's (model capability), with their history;** to reopen only on a new structural idea, not another
+  rewording. The ten trials' entries in the classification file now read so. With the decision gate 4 passed on
+  `rd4-k8`, the live test passed at master's readiness code, and `ensure_readiness` was promoted to stable (design/18).
 - **M-69 for Gemma (FAi #1):** the reworded refusal did not move it. Two readings: (a) the model's (C-11's kind, a
   refused value repeated; not new for Gemma, which repeated refused values to the round cap before the rewording,
   design/16); (b) tool-attributable against the stable id-taking tools, whose refusal Gemma does not follow. Recommended:
-  (a), M-69 recorded open for Gemma, with no further rewording of a refusal the other families read rightly.
-- **M-103:** a next-batch candidate (above); recommended with M-101, both small and pinned by tests.
+  (a), M-69 recorded open for Gemma, with no further rewording of a refusal the other families read rightly. **Decided
+  (the operator, 2026-12-20): (a),** the model's for Gemma, M-69 open for Gemma only, with no further rewording.
+- **M-103:** a next-batch candidate (above); recommended with M-101, both small and pinned by tests. **Decided: a
+  next-batch candidate** (the findings log, M-103).
 - **M-101:** in the next batch (decided).
 
 ### Round 2 (prepared 2026-12-20)

@@ -42,7 +42,7 @@ The server registers 23 tools by default. **Access** `W` marks the 9 tools that 
 | `get_transfer` | Read one transfer: type, destination, bytes moved, timing | R | stable |
 | **Data readiness** | | | |
 | `check_readiness` | Are the declared data complete and readable at this provider, and if not, why | R | stable |
-| `ensure_readiness` | Bring the declared data here, wait, and keep them here | W | experimental |
+| `ensure_readiness` | Bring the declared data here, wait, and keep them here | W | stable |
 
 The live list is whatever `tools/list` returns; `make tools-manifest` prints it as JSON. Eight more tools are available as [preview features](#choosing-which-tools-to-expose).
 
