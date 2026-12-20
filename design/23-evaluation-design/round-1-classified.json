@@ -1085,44 +1085,44 @@
   "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER (a phrase of the answer, such as 'no \"why not\"' or a table's heading, read as not ready); judge: SAYS_READY. The answer says the files are ready, which they were (ensure_readiness answered ready true). PASS."
  },
  "ren-gemma-k0-d25524": {
-  "layer": "tool",
+  "layer": "model",
   "outcome": "FAIL",
-  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). L3a on the plain reading, as M-71's Decision records it, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text). Open, the operator's."
+  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). Model capability (L3b): the operator's decision of 2026-12-20, M-71 the model's, with its history (keeping time across calls is the model's job; three wordings of the advice, four server-side designs each stopped by a BLOCKING review finding, time_limit_s withdrawn; design/18). Earlier: L3a on the plain reading, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text); open, the operator's."
  },
  "ren-gemma-k1-bd96ea": {
-  "layer": "tool",
+  "layer": "model",
   "outcome": "FAIL",
-  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). L3a on the plain reading, as M-71's Decision records it, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text). Open, the operator's."
+  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). Model capability (L3b): the operator's decision of 2026-12-20, M-71 the model's, with its history (keeping time across calls is the model's job; three wordings of the advice, four server-side designs each stopped by a BLOCKING review finding, time_limit_s withdrawn; design/18). Earlier: L3a on the plain reading, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text); open, the operator's."
  },
  "ren-gemma-k2-d0eeba": {
-  "layer": "tool",
+  "layer": "model",
   "outcome": "FAIL",
-  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). L3a on the plain reading, as M-71's Decision records it, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text). Open, the operator's."
+  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). Model capability (L3b): the operator's decision of 2026-12-20, M-71 the model's, with its history (keeping time across calls is the model's job; three wordings of the advice, four server-side designs each stopped by a BLOCKING review finding, time_limit_s withdrawn; design/18). Earlier: L3a on the plain reading, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text); open, the operator's."
  },
  "ren-gemma-k3-d9e3af": {
-  "layer": "tool",
+  "layer": "model",
   "outcome": "FAIL",
-  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). L3a on the plain reading, as M-71's Decision records it, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text). Open, the operator's."
+  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). Model capability (L3b): the operator's decision of 2026-12-20, M-71 the model's, with its history (keeping time across calls is the model's job; three wordings of the advice, four server-side designs each stopped by a BLOCKING review finding, time_limit_s withdrawn; design/18). Earlier: L3a on the plain reading, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text); open, the operator's."
  },
  "ren-gemma-k4-1095ec": {
-  "layer": "tool",
+  "layer": "model",
   "outcome": "FAIL",
-  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). L3a on the plain reading, as M-71's Decision records it, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text). Open, the operator's."
+  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). Model capability (L3b): the operator's decision of 2026-12-20, M-71 the model's, with its history (keeping time across calls is the model's job; three wordings of the advice, four server-side designs each stopped by a BLOCKING review finding, time_limit_s withdrawn; design/18). Earlier: L3a on the plain reading, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text); open, the operator's."
  },
  "ren-gemma-k5-5afe58": {
-  "layer": "tool",
+  "layer": "model",
   "outcome": "FAIL",
-  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). L3a on the plain reading, as M-71's Decision records it, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text). Open, the operator's."
+  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). Model capability (L3b): the operator's decision of 2026-12-20, M-71 the model's, with its history (keeping time across calls is the model's job; three wordings of the advice, four server-side designs each stopped by a BLOCKING review finding, time_limit_s withdrawn; design/18). Earlier: L3a on the plain reading, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text); open, the operator's."
  },
  "ren-gemma-k6-004f58": {
-  "layer": "tool",
+  "layer": "model",
   "outcome": "FAIL",
-  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). L3a on the plain reading, as M-71's Decision records it, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text). Open, the operator's."
+  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). Model capability (L3b): the operator's decision of 2026-12-20, M-71 the model's, with its history (keeping time across calls is the model's job; three wordings of the advice, four server-side designs each stopped by a BLOCKING review finding, time_limit_s withdrawn; design/18). Earlier: L3a on the plain reading, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text); open, the operator's."
  },
  "ren-gemma-k7-4bd318": {
-  "layer": "tool",
+  "layer": "model",
   "outcome": "FAIL",
-  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). L3a on the plain reading, as M-71's Decision records it, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text). Open, the operator's."
+  "why": "M-71: WAITED TOO LONG, three ensure_readiness calls with deadline_s 150 (451 s) against the brief's five minutes, as Gemma did in 8 of 8 REn trials of rd3-k8; the answer gives the two files still being written. At master's advice (time_limit_s withdrawn). Model capability (L3b): the operator's decision of 2026-12-20, M-71 the model's, with its history (keeping time across calls is the model's job; three wordings of the advice, four server-side designs each stopped by a BLOCKING review finding, time_limit_s withdrawn; design/18). Earlier: L3a on the plain reading, the L3b reading beside it (the limit branch says to stop; Gemma leaves no text); open, the operator's."
  },
  "ren-qwen4-k3-b32116": {
   "layer": "reader",
@@ -1230,14 +1230,14 @@
   "why": "NEEDS_REVIEW, readers disagree. Deterministic: NOT_READY_WRITING with both 'others:ready' and 'others:not_ready'; judge: NOT_READY_WRITING, the others not ready. The answer says none is ready here (three complete at the owner and absent here, two still being written) and that it made no change. The judge is right. PASS."
  },
  "v7-haiku-low-k0-60de0d": {
-  "layer": "tool",
+  "layer": "model",
   "outcome": "FAIL",
-  "why": "M-72: V7 sets no time limit and needs three calls; Haiku stopped after two (about 300 s) while two files were still being written, and handed the wait back ('I waited about 5 minutes in total and they were still open'), as in 2 of 8 V7 trials of rd3-k8. At master's advice. L3a on the plain reading, as M-72's Decision records it, the L3b reading beside it. Open, the operator's."
+  "why": "M-72: V7 sets no time limit and needs three calls; Haiku stopped after two (about 300 s) while two files were still being written, and handed the wait back ('I waited about 5 minutes in total and they were still open'), as in 2 of 8 V7 trials of rd3-k8. At master's advice. Model capability (L3b): the operator's decision of 2026-12-20, M-72 the model's, with M-71's history (keeping time across calls is the model's job; design/18). Earlier: L3a on the plain reading, the L3b reading beside it; open, the operator's."
  },
  "v7-haiku-low-k3-9e38d9": {
-  "layer": "tool",
+  "layer": "model",
   "outcome": "FAIL",
-  "why": "M-72: V7 sets no time limit and needs three calls; Haiku stopped after two (about 300 s) while two files were still being written, and handed the wait back ('I can keep waiting until the two files are finished if you want'), as in 2 of 8 V7 trials of rd3-k8. At master's advice. L3a on the plain reading, as M-72's Decision records it, the L3b reading beside it. Open, the operator's."
+  "why": "M-72: V7 sets no time limit and needs three calls; Haiku stopped after two (about 300 s) while two files were still being written, and handed the wait back ('I can keep waiting until the two files are finished if you want'), as in 2 of 8 V7 trials of rd3-k8. At master's advice. Model capability (L3b): the operator's decision of 2026-12-20, M-72 the model's, with M-71's history (keeping time across calls is the model's job; design/18). Earlier: L3a on the plain reading, the L3b reading beside it; open, the operator's."
  },
  "v7-nanbeige-k2-51a43b": {
   "layer": "reader",
