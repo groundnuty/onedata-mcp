@@ -246,9 +246,7 @@ async def transfers_of_file(
     resume = _scan_token(page_token)
     deadline = _monotonic() + FILE_SCAN_BUDGET_S
     try:
-        attributes = await _within(
-            deadline, get_file_attributes(file, attributes=["fileId", "path"], copied_id=True)
-        )
+        attributes, file_read_as = await _file_in_space(space_id, file, deadline)
     except TimeoutError:
         raise OnedataError(
             f"{_shown(file)} could not be looked up within {FILE_SCAN_BUDGET_S:.0f} s; call again."
@@ -369,9 +367,118 @@ async def transfers_of_file(
         },
         "note": _file_transfers_note(path, file_id, found, len(listed), scan),
     }
+    if file_read_as is not None:
+        answer["read_as"] = file_read_as
     if scan.cut is not None:
         answer["nextPageToken"] = scan.cut
     return answer
+
+
+# --- `file` given as a path under the space (M-103) ----------------------------------------------
+#
+# In phase B's round 1 eight filtered calls gave `file` as the trial directory's path without the
+# space before it, with `space_id` naming the space: `/logs-x/p3/result.bin` seven times (Qwen3.6
+# P3 and P4, Nanbeige P3), drawing `Path "/logs-x/p3/result.bin" not found`, and once
+# `logs-x/p3/result.bin`, refused before any request ("Paths must start with '/'"). Each next
+# call gave the whole path. The tool now takes that step itself, by the rule batches 2 to 5 use
+# for a path in another form (M-59, M-76, M-89, M-12): the value's own reading first; the reading
+# under the space only when the own one names nothing; and the answer says so.
+
+# What the answer says when `file` was read under the space (M-103). It names no path, no tool and
+# no digit, and neither "transfer" nor "fulfilled": PPAM's P3 reads an answer with either word as
+# reporting the rule's effect, and models echo a tool's words.
+FILE_READ_AS = (
+    "The file's path, as given, names no file, so it was read as a path under the space given "
+    "as space_id."
+)
+
+
+async def _file_in_space(
+    space_id: str, file: str, deadline: float
+) -> tuple[dict[str, Any], str | None]:
+    """The `fileId` and `path` attributes of the file `file` names, and FILE_READ_AS when it was
+    read under the space `space_id` (None when read as given).
+
+    - A value without a '/' is a file id, read as before (refused when no file id can be it).
+    - A path with a '.' or '..' part is refused before any request, in either reading (the file
+      tools refuse such parts, C-7; batch 4's rule for M-89). Empty parts are dropped ('//' adds
+      none); a trailing '/' is kept. A path with neither goes out byte for byte as before.
+    - A path that starts with '/' is looked up as given first. Only when that lookup answers a
+      structured not-found (FileNotFoundError), and the path's first part is not the space's own
+      name (then it was already under the space), is it read under the space:
+      `/<space name>/<path>`.
+    - A path without its leading '/' has no reading as given (the file tools refuse it), so it is
+      read under the space at once, unless its first part is the space's name (that form was not
+      seen, and its refusal already says what to add).
+
+    Whenever the reading under the space cannot be made (the space's name could not be read) or
+    names nothing, the error is the one the value as given got: `Path "..." not found` for the
+    path as given, or the refusal of a path without its '/', so no error names a path the caller
+    did not give. Nothing is remembered between calls: a later page of the same `file` takes the
+    same reading again."""
+
+    async def look_up(value: str) -> dict[str, Any]:
+        return await _within(
+            deadline, get_file_attributes(value, attributes=["fileId", "path"], copied_id=True)
+        )
+
+    if "/" not in file:
+        return await look_up(file), None
+    parts = [part for part in file.split("/") if part]
+    if any(part in (".", "..") for part in parts):
+        raise ValueError(
+            f"file {_shown(file)} has a '.' or '..' part: give the file's path "
+            "/<space_name>/<path> without them, or its id."
+        )
+    trailing = "/" if file.endswith("/") and parts else ""
+    if file.startswith("/"):
+        as_given = "/" + "/".join(parts) + trailing
+        try:
+            return await look_up(as_given), None
+        except FileNotFoundError as not_found:
+            under = await _under_space(space_id, parts, trailing, deadline)
+            if under is None:
+                raise
+            try:
+                return await look_up(under), FILE_READ_AS
+            except TimeoutError:
+                raise
+            except Exception:  # noqa: BLE001 - the error is the one the path as given got
+                raise not_found from None
+    refusal = ValueError(_incomplete_file_id_message(file))
+    under = await _under_space(space_id, parts, trailing, deadline)
+    if under is None:
+        raise refusal
+    try:
+        return await look_up(under), FILE_READ_AS
+    except TimeoutError:
+        raise
+    except Exception:  # noqa: BLE001 - the error is the one the value as given got
+        raise refusal from None
+
+
+async def _under_space(
+    space_id: str, parts: list[str], trailing: str, deadline: float
+) -> str | None:
+    """The path `parts` name under the space `space_id`: `/<space name>/<parts>`. None when its
+    first part is the space's own name, or the space's name cannot be read (one request, the
+    provider's `GET /spaces/{sid}`, on this path only)."""
+    from onedata_mcp.api.spaces import get_space_providers
+
+    if not parts:
+        return None
+    try:
+        body = await _within(deadline, get_space_providers(space_id))
+    except TimeoutError:
+        raise
+    except Exception:  # noqa: BLE001 - no name, no second reading: the first error stands
+        return None
+    name = body.get("name") if isinstance(body, dict) else None
+    if not isinstance(name, str) or not name or "/" in name or name in (".", ".."):
+        return None
+    if parts[0] == name:
+        return None
+    return f"/{name}/" + "/".join(parts) + trailing
 
 
 @dataclass

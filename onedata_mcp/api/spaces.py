@@ -132,9 +132,13 @@ async def resolve_space_argument(value: str) -> tuple[str, str | None]:
 
 
 def with_space_read_as(result: Any, read_as: str | None) -> Any:
-    """A tool's answer with `read_as` when its `space_id` was read as a path's first part."""
+    """A tool's answer with `read_as` when its `space_id` was read as a path's first part. An
+    answer that already says how another of its values was read (list_space_transfers' `file`,
+    M-103) keeps that too, after it."""
     if read_as and isinstance(result, dict):
-        return {**result, "read_as": read_as}
+        other = result.get("read_as")
+        joined = f"{read_as} {other}" if isinstance(other, str) and other else read_as
+        return {**result, "read_as": joined}
     return result
 
 
