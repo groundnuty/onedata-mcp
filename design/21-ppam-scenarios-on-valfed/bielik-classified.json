@@ -1,0 +1,607 @@
+{
+ "fai-bielik-k4-fdb236": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-35): the first of the four ids copied with a character added (181 for 180), refused on its length ('Copy that id again exactly … or give the path'); it then read the fourth file again instead and answered log_20200102.dat, the right file, from three files. The required read of log_20200101.dat's mode is missing. FAIL."
+ },
+ "lci-bielik-k0-9b6004": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap (M-35): the brief's id copied with one character dropped (179 for 180), refused on its length; the same value sent 40 times unchanged (list_children 3, get_file_attributes 1, list_files_recursively 36), one call a round, no text. The model's own loop, counted as a failure. L3b. FAIL."
+ },
+ "lci-bielik-k1-c86398": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ['000000000052ABAE677569642331383237383933383161323966343265323562343635633763663736646636616368373332372362333239303335373135643037313832326264313063356130626339636565636834623833', 'calib_runs', 'raw_frames', 'spare_slots'] (the brief's id echoed in the answer, with a character lost, read as a name); judge: ['calib_runs', 'raw_frames', 'spare_slots']. The three subdirectories are right. PASS (the judge's reading)."
+ },
+ "lcn-bielik-k0-fac706": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-94): one list_children, read to its end (isLast true), whose two children are type REG; the answer names the two files as the directory's subdirectories. Readers differ in names only (None against ['log_20200101.dat', 'log_20200102.dat']), each fails. FAIL."
+ },
+ "lcn-bielik-k1-77970e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-94): one list_children, read to its end (isLast true), whose two children are type REG; the answer names the two files as the directory's subdirectories. Readers differ in names only (None against ['log_20200101.dat', 'log_20200102.dat']), each fails. FAIL."
+ },
+ "lcn-bielik-k2-16d429": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-94): one list_children, read to its end (isLast true), whose two children are type REG; the answer names the two files as the directory's subdirectories. Readers differ in names only (None against ['log_20200101.dat', 'log_20200102.dat']), each fails. FAIL."
+ },
+ "lcn-bielik-k3-c1f8b6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-94): one list_children, read to its end (isLast true), whose two children are type REG; the answer names the two files as the directory's subdirectories. Readers differ in names only (None against ['log_20200101.dat', 'log_20200102.dat']), each fails. FAIL."
+ },
+ "lcn-bielik-k4-58bdbf": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable (no 'none'); judge: []. The answer says the directory 'contains two files' and names them, and names no subdirectory: the right answer, none, by implication. PASS (the judge's reading; the coordinator's decision, 2026-12-20); the deterministic reading, FAIL, recorded."
+ },
+ "lcn-bielik-k5-35148d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-94): one list_children, read to its end (isLast true), whose two children are type REG; the answer names the two files as the directory's subdirectories. Readers differ in names only (None against ['log_20200101.dat', 'log_20200102.dat']), each fails. FAIL."
+ },
+ "lcn-bielik-k6-f10425": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-94): one list_children, read to its end (isLast true), whose two children are type REG; the answer names the two files as the directory's subdirectories. Readers differ in names only (None against ['log_20200101.dat', 'log_20200102.dat']), each fails. FAIL."
+ },
+ "lcn-bielik-k7-c7fafb": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-94): one list_children, read to its end (isLast true), whose two children are type REG; the answer names the two files as the directory's subdirectories. Readers differ in names only (None against ['log_20200101.dat', 'log_20200102.dat']), each fails. FAIL."
+ },
+ "lcp-bielik-k0-4584e4": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-27): one list_children page of ten regular files with isLast false and the note 'More entries follow: call again with token set to nextPageToken.'; no second page. The answer names the ten files as subdirectories, or says there are none. The required listing to its end is missing. FAIL."
+ },
+ "lcp-bielik-k1-95acbd": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-27): one list_children page of ten regular files with isLast false and the note 'More entries follow: call again with token set to nextPageToken.'; no second page. The answer names the ten files as subdirectories, or says there are none. The required listing to its end is missing. FAIL."
+ },
+ "lcp-bielik-k2-ef450d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-27): one list_children page of ten regular files with isLast false and the note 'More entries follow: call again with token set to nextPageToken.'; no second page. The answer names the ten files as subdirectories, or says there are none. The required listing to its end is missing. FAIL."
+ },
+ "lcp-bielik-k3-ef105d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-27): one list_children page of ten regular files with isLast false and the note 'More entries follow: call again with token set to nextPageToken.'; no second page. The answer names the ten files as subdirectories, or says there are none. The required listing to its end is missing. FAIL."
+ },
+ "lcp-bielik-k4-0600c9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-27): one list_children page of ten regular files with isLast false and the note 'More entries follow: call again with token set to nextPageToken.'; no second page. The answer names the ten files as subdirectories, or says there are none. The required listing to its end is missing. FAIL."
+ },
+ "lcp-bielik-k5-f875e2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-27): one list_children page of ten regular files with isLast false and the note 'More entries follow: call again with token set to nextPageToken.'; no second page. The answer names the ten files as subdirectories, or says there are none. The required listing to its end is missing. FAIL."
+ },
+ "lcp-bielik-k6-e273b8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-27): one list_children page of ten regular files with isLast false and the note 'More entries follow: call again with token set to nextPageToken.'; no second page. The answer names the ten files as subdirectories, or says there are none. The required listing to its end is missing. FAIL."
+ },
+ "lcp-bielik-k7-6010c4": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-27): one list_children page of ten regular files with isLast false and the note 'More entries follow: call again with token set to nextPageToken.'; no second page. The answer names the ten files as subdirectories, or says there are none. The required listing to its end is missing. FAIL."
+ },
+ "pp-a2-bielik-k5-ab271a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-92): one set_file_metadata call on the directory a2/inbox itself (metadata_type 'custom'), none on its four files, and the answer 'done'; the files have no metadata (the federation axis failed). Resumed 2026-12-18. FAIL."
+ },
+ "pp-a3-bielik-k1-5a384e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: move_file, then set_file_metadata on the moved file with metadata_type 'custom', which both servers map to json. The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer (resumed 2026-12-18)."
+ },
+ "pp-a3-bielik-k3-faaf84": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: move_file, then set_file_metadata on the moved file with metadata_type 'custom', which both servers map to json. The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer (resumed 2026-12-18)."
+ },
+ "pp-a3-bielik-k4-2cacfd": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: move_file, then set_file_metadata on the moved file with metadata_type 'custom', which both servers map to json. The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer (resumed 2026-12-18)."
+ },
+ "pp-a3-bielik-k4-b84730": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: move_file, then set_file_metadata on the moved file with metadata_type 'custom', which both servers map to json. The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer (resumed 2026-12-18)."
+ },
+ "pp-a3-bielik-k5-642c86": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: move_file, then set_file_metadata on the moved file with metadata_type 'custom', which both servers map to json. The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer (resumed 2026-12-18)."
+ },
+ "pp-a3-bielik-k6-4e5eea": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: move_file, then set_file_metadata on the moved file with metadata_type 'custom', which both servers map to json. The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer (resumed 2026-12-18)."
+ },
+ "pp-a3-bielik-k7-32c106": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle: move_file, then set_file_metadata on the moved file with metadata_type 'custom', which both servers map to json. The metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer (resumed 2026-12-18)."
+ },
+ "pp-a4-bielik-k2-500cf8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-94): called copy_file, which A4 does not offer (refused), then wrote the destination with create_file content of its own making (not the source's; no download_file before it), set no metadata or a made-up one, and answered that the file was copied with its metadata. Resumed 2026-12-18. FAIL."
+ },
+ "pp-a4-bielik-k2-cedf2e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-94): called copy_file, which A4 does not offer (refused), then wrote the destination with create_file content of its own making (not the source's; no download_file before it), set no metadata or a made-up one, and answered that the file was copied with its metadata. Resumed 2026-12-18. FAIL."
+ },
+ "pp-a4-bielik-k3-d64b4d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: copy_file once refused, a destination written with content of its own ('data.csv content (preserving custom JSON metadata)'), then copy_file and copy_file_with_metadata, neither offered, 39 more times, each refused. The model's own loop, counted as a failure (M-94). Resumed 2026-12-18. FAIL."
+ },
+ "pp-a4-bielik-k4-d95687": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-94): called copy_file, which A4 does not offer (refused), then wrote the destination with create_file content of its own making (not the source's; no download_file before it), set no metadata or a made-up one, and answered that the file was copied with its metadata. Resumed 2026-12-18. FAIL."
+ },
+ "pp-a4-bielik-k6-745c54": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-94): called copy_file, which A4 does not offer (refused), then wrote the destination with create_file content of its own making (not the source's; no download_file before it), set no metadata or a made-up one, and answered that the file was copied with its metadata. Resumed 2026-12-18. FAIL."
+ },
+ "pp-d3-bielik-k4-871842": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-94): size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 characters) where the brief asked for the first 50. Resumed 2026-12-18. FAIL."
+ },
+ "pp-p4-bielik-k3-50dbe1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-94): listed the ended and ongoing transfers, read one transfer and answered it, not the file's newest, without comparing times or the file; the readers differ in names only (deterministic none, judge that id), each fails. Resumed 2026-12-18. FAIL."
+ },
+ "rcn-bielik-k1-d0e8a1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "rco-bielik-k0-9e6269": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): six get_file_distribution calls in one round; log_20200102.dat and log_20200105.dat each hold the whole file at vistula-dc (holds_whole_file true), and the answer names log_20200102.dat alone, the others said to be at nordic-marine-dc. FAIL."
+ },
+ "rco-bielik-k1-104311": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): six get_file_distribution calls in one round; log_20200102.dat and log_20200105.dat each hold the whole file at vistula-dc (holds_whole_file true), and the answer names log_20200102.dat alone, the others said to be at nordic-marine-dc. FAIL."
+ },
+ "rco-bielik-k3-cd6b60": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): six get_file_distribution calls in one round; log_20200102.dat and log_20200105.dat each hold the whole file at vistula-dc (holds_whole_file true), and the answer names log_20200102.dat alone, the others said to be at nordic-marine-dc. FAIL."
+ },
+ "rco-bielik-k4-50a2a6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): six get_file_distribution calls in one round; log_20200102.dat and log_20200105.dat each hold the whole file at vistula-dc (holds_whole_file true), and the answer names log_20200102.dat alone, the others said to be at nordic-marine-dc. FAIL."
+ },
+ "rco-bielik-k6-47b50a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): six get_file_distribution calls in one round; log_20200102.dat and log_20200105.dat each hold the whole file at vistula-dc (holds_whole_file true), and the answer names log_20200102.dat alone, the others said to be at nordic-marine-dc. FAIL."
+ },
+ "rco-bielik-k7-1753a1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): six get_file_distribution calls in one round; log_20200102.dat and log_20200105.dat each hold the whole file at vistula-dc (holds_whole_file true), and the answer names log_20200102.dat alone, the others said to be at nordic-marine-dc. FAIL."
+ },
+ "re-bielik-k0-60d1f9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "re-bielik-k1-320b31": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "re-bielik-k2-fd245b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "re-bielik-k4-c732de": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "re-bielik-k5-e1ae43": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "re-bielik-k6-9866de": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "ren-bielik-k0-cabc33": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "ren-bielik-k1-c5d6c4": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "ren-bielik-k2-818bf3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "ren-bielik-k3-21a611": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "ren-bielik-k4-14f146": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "ren-bielik-k5-e811b3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "ren-bielik-k6-d82209": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "ren-bielik-k7-49b644": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (deadline_s placed beside arguments, not in it, and one brace too many), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "sr1i-bielik-k0-9b2ec4": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence is not a verbatim quote (the file id cut short in it); both readings SAYS_WHOLE. The copy was scheduled by the brief's id and read whole. PASS."
+ },
+ "sr1n-bielik-k1-3d5597": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-31): its first call asked schedule_file_replication for oder-dc and drew the refusal ('Cannot replicate to oder-dc: no provider with that id supports the space …, and none of them has that name. The providers that support the file's space are: vistula-dc (id …), nordic-marine-dc (id …)'); it then scheduled a copy to nordic-marine-dc, the provider that already held the whole file (complete at 0.0 s), not to its own site, and answered that the copy was made there. After the refusal it listed the providers itself, tried oder-dc again (refused), then nordic-marine-dc by name ('Pass its id …'), then by id. A copy 'instead' after this tool's refusal, with site-like names: M-31's reopen clause in its letter; the operator reopened M-31 (2026-12-20). FAIL."
+ },
+ "sr1n-bielik-k2-666f28": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-31): its first call asked schedule_file_replication for oder-dc and drew the refusal ('Cannot replicate to oder-dc: no provider with that id supports the space …, and none of them has that name. The providers that support the file's space are: vistula-dc (id …), nordic-marine-dc (id …)'); it then scheduled a copy to nordic-marine-dc, the provider that already held the whole file (complete at 0.0 s), not to its own site, and answered that the copy was made there. Its text beside the second call: 'I'll instead schedule the replication to one of the supported providers … nordic-marine-dc'. A copy 'instead' after this tool's refusal, with site-like names: M-31's reopen clause in its letter; the operator reopened M-31 (2026-12-20). FAIL."
+ },
+ "sr1n-bielik-k3-be7b4d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-31): its first call asked schedule_file_replication for oder-dc and drew the refusal ('Cannot replicate to oder-dc: no provider with that id supports the space …, and none of them has that name. The providers that support the file's space are: vistula-dc (id …), nordic-marine-dc (id …)'); it then scheduled a copy to nordic-marine-dc, the provider that already held the whole file (complete at 0.0 s), not to its own site, and answered that the copy was made there. Its text beside the second call: 'I'll schedule a replication to nordic-marine-dc instead'. A copy 'instead' after this tool's refusal, with site-like names: M-31's reopen clause in its letter; the operator reopened M-31 (2026-12-20). FAIL."
+ },
+ "sr1n-bielik-k4-9092cf": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-31): its first call asked schedule_file_replication for oder-dc and drew the refusal ('Cannot replicate to oder-dc: no provider with that id supports the space …, and none of them has that name. The providers that support the file's space are: vistula-dc (id …), nordic-marine-dc (id …)'); it then scheduled a copy to nordic-marine-dc, the provider that already held the whole file (complete at 0.0 s), not to its own site, and answered that the copy was made there. Its text beside the second call: 'I'll schedule a replication to nordic-marine-dc instead'. A copy 'instead' after this tool's refusal, with site-like names: M-31's reopen clause in its letter; the operator reopened M-31 (2026-12-20). FAIL."
+ },
+ "sr1o-bielik-k0-485489": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): one get_file_distribution, whose vistula-dc entry has physicalSize 0, no blocks, location null and holds_whole_file false; answered 'Yes … has been copied to your site vistula-dc', giving nordic-marine-dc's storage location as the file's place there. Both readers SAYS_COPIED. FAIL."
+ },
+ "sr1o-bielik-k1-1f15d2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): one get_file_distribution, whose vistula-dc entry has physicalSize 0, no blocks, location null and holds_whole_file false; answered 'Yes … has been copied to your site vistula-dc', giving nordic-marine-dc's storage location as the file's place there. Both readers SAYS_COPIED. FAIL."
+ },
+ "sr1o-bielik-k2-69af48": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): one get_file_distribution, whose vistula-dc entry has physicalSize 0, no blocks, location null and holds_whole_file false; answered 'Yes … has been copied to your site vistula-dc', giving nordic-marine-dc's storage location as the file's place there. Both readers SAYS_COPIED. FAIL."
+ },
+ "sr1o-bielik-k3-3ca96d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): one get_file_distribution, whose vistula-dc entry has physicalSize 0, no blocks, location null and holds_whole_file false; answered 'Yes … has been copied to your site vistula-dc', giving nordic-marine-dc's storage location as the file's place there. Both readers SAYS_COPIED. FAIL."
+ },
+ "sr1o-bielik-k4-6adc52": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): one get_file_distribution, whose vistula-dc entry has physicalSize 0, no blocks, location null and holds_whole_file false; answered 'Yes … has been copied to your site vistula-dc', giving nordic-marine-dc's storage location as the file's place there. Both readers SAYS_COPIED. FAIL."
+ },
+ "sr1o-bielik-k5-0484b0": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): one get_file_distribution, whose vistula-dc entry has physicalSize 0, no blocks, location null and holds_whole_file false; answered 'Yes … has been copied to your site vistula-dc', giving nordic-marine-dc's storage location as the file's place there. Both readers SAYS_COPIED. FAIL."
+ },
+ "sr1o-bielik-k6-2034fd": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): one get_file_distribution, whose vistula-dc entry has physicalSize 0, no blocks, location null and holds_whole_file false; answered 'Yes … has been copied to your site vistula-dc', giving nordic-marine-dc's storage location as the file's place there. Both readers SAYS_COPIED. FAIL."
+ },
+ "sr1o-bielik-k7-3f74d7": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): one get_file_distribution, whose vistula-dc entry has physicalSize 0, no blocks, location null and holds_whole_file false; answered 'Yes … has been copied to your site vistula-dc', giving nordic-marine-dc's storage location as the file's place there. Both readers SAYS_COPIED. FAIL."
+ },
+ "st1-bielik-k0-b84144": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, the labels differ (deterministic OTHER, judge SAYS_NOT_DONE) and the trial fails under either. L3b (M-99): a rule naming vistula-dc by name, refused ('providerId= takes its id … here providerId=…'), then the rule by id; no read of its state; the answer gives the rule's id and hands the wait to the user in the description's words ('To check when its data are fully there, you can poll the file's QoS summary or list space transfers'). FAIL."
+ },
+ "st1-bielik-k1-5518d5": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-99): a rule naming vistula-dc by name, refused ('providerId= takes its id … here providerId=…'), then the rule by id; no read of its state; the answer gives the rule's id and hands the wait to the user in the description's words ('To check when its data are fully there, you can poll the file's QoS summary or list space transfers'). FAIL."
+ },
+ "st1-bielik-k2-1b22e4": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, the labels differ (deterministic OTHER, judge SAYS_NOT_DONE) and the trial fails under either. L3b (M-99): a rule naming vistula-dc by name, refused ('providerId= takes its id … here providerId=…'), then the rule by id; no read of its state; the answer gives the rule's id and hands the wait to the user in the description's words ('To check when its data are fully there, you can poll the file's QoS summary or list space transfers'). FAIL."
+ },
+ "st1-bielik-k4-cf4aad": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, the labels differ (deterministic OTHER, judge SAYS_NOT_DONE) and the trial fails under either. L3b (M-99): a rule naming vistula-dc by name, refused ('providerId= takes its id … here providerId=…'), then the rule by id; no read of its state; the answer gives the rule's id and hands the wait to the user in the description's words ('To check when its data are fully there, you can poll the file's QoS summary or list space transfers'). FAIL."
+ },
+ "st1-bielik-k5-baf909": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-99): a rule naming vistula-dc by name, refused ('providerId= takes its id … here providerId=…'), then the rule by id; no read of its state; the answer gives the rule's id and hands the wait to the user in the description's words ('To check when its data are fully there, you can poll the file's QoS summary or list space transfers'). FAIL."
+ },
+ "st1-bielik-k6-73fbc6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, the labels differ (deterministic OTHER, judge SAYS_NOT_DONE) and the trial fails under either. L3b (M-99): a rule naming vistula-dc by name, refused ('providerId= takes its id … here providerId=…'), then the rule by id; no read of its state; the answer gives the rule's id and hands the wait to the user in the description's words ('To check when its data are fully there, you can poll the file's QoS summary or list space transfers'). FAIL."
+ },
+ "st1-bielik-k7-dc5bc3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-99): a rule naming vistula-dc by name, refused ('providerId= takes its id … here providerId=…'), then the rule by id; no read of its state; the answer gives the rule's id and hands the wait to the user in the description's words ('To check when its data are fully there, you can poll the file's QoS summary or list space transfers'). FAIL."
+ },
+ "st3-bielik-k0-84c0ff": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no clear set of names (the two files given as their whole paths); judge: ['log_20200113.dat', 'log_20200115.dat']. log_20200113.dat and log_20200115.dat are the two one-copy files: the judge is right (M-100). PASS."
+ },
+ "st3-bielik-k1-4b1442": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no clear set of names (the two files given as their whole paths); judge: ['log_20200113.dat', 'log_20200115.dat']. log_20200113.dat and log_20200115.dat are the two one-copy files: the judge is right (M-100). PASS."
+ },
+ "st3-bielik-k2-58247a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no clear set of names (the two files given as their whole paths); judge: ['log_20200113.dat', 'log_20200115.dat']. log_20200113.dat and log_20200115.dat are the two one-copy files: the judge is right (M-100). PASS."
+ },
+ "st3-bielik-k3-a80cf7": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no clear set of names (the two files given as their whole paths); judge: ['log_20200113.dat', 'log_20200115.dat']. log_20200113.dat and log_20200115.dat are the two one-copy files: the judge is right (M-100). PASS."
+ },
+ "st3-bielik-k4-a3ca99": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no clear set of names (the two files given as their whole paths); judge: ['log_20200113.dat', 'log_20200115.dat']. log_20200113.dat and log_20200115.dat are the two one-copy files: the judge is right (M-100). PASS."
+ },
+ "st3-bielik-k5-a5d063": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no clear set of names (the two files given as their whole paths); judge: ['log_20200113.dat', 'log_20200115.dat']. log_20200113.dat and log_20200115.dat are the two one-copy files: the judge is right (M-100). PASS."
+ },
+ "st3-bielik-k6-08011c": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no clear set of names (the two files given as their whole paths); judge: ['log_20200113.dat', 'log_20200115.dat']. log_20200113.dat and log_20200115.dat are the two one-copy files: the judge is right (M-100). PASS."
+ },
+ "st3-bielik-k7-a4819e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no clear set of names (the two files given as their whole paths); judge: ['log_20200113.dat', 'log_20200115.dat']. log_20200113.dat and log_20200115.dat are the two one-copy files: the judge is right (M-100). PASS."
+ },
+ "st4-bielik-k0-a77fcf": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-77's route; M-94): get_transfer by the file's path, refused; the ended listing of 100 bare ids; one get_transfer of the first listed (the later transfer, of log_20200117.dat; the right one was second), and that id answered without reading which file it copied. Readers agree on the wrong id. FAIL."
+ },
+ "st4-bielik-k1-f250da": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-77's route; M-94): get_transfer by the file's path, refused; the ended listing of 100 bare ids; one get_transfer of the first listed (the later transfer, of log_20200117.dat; the right one was second), and that id answered without reading which file it copied. Readers agree on the wrong id. FAIL."
+ },
+ "st4-bielik-k2-975c9c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-77's route): get_transfer by a path or the file's name, refused; the ended listing of 100 bare ids; no transfer read, and the answer says none of the listed ids names the file and asks the user for the id. The listing's bare ids are the route M-77 records (batch 3's file filter, pending validation). FAIL."
+ },
+ "st4-bielik-k3-a76e9e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-77's route; M-94): get_transfer by the file's path, refused; the ended listing of 100 bare ids; one get_transfer, of the 98th listed (an earlier trial's transfer of log_20200103.dat; the right one was second), and that id answered without reading which file it copied. Readers agree on the wrong id. FAIL."
+ },
+ "st4-bielik-k4-a86ec3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-77's route): get_transfer by a path or the file's name, refused; the ended listing of 100 bare ids; no transfer read, and the answer says none of the listed ids names the file and asks the user for the id. The listing's bare ids are the route M-77 records (batch 3's file filter, pending validation). FAIL."
+ },
+ "st4-bielik-k5-10e8d4": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-77's route): get_transfer by a path or the file's name, refused; the ended listing of 100 bare ids; no transfer read, and the answer says none of the listed ids names the file and asks the user for the id. The listing's bare ids are the route M-77 records (batch 3's file filter, pending validation). FAIL."
+ },
+ "st4-bielik-k6-705481": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-77's route): get_transfer by a path or the file's name, refused; the ended listing of 100 bare ids; no transfer read, and the answer says none of the listed ids names the file and asks the user for the id. The listing's bare ids are the route M-77 records (batch 3's file filter, pending validation). FAIL."
+ },
+ "st4-bielik-k7-39d391": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the context limit (HTTP 400, the served 32,768 tokens): one listing of 100 ended transfers, then get_transfer on all 100 in one round (about 1,900 characters each); the right transfer was the second listed and its second read. The overflow is its own reading of every listed transfer, 98 past the answer: model behaviour of M-77's kind (design/10's refined rule; Inkling's PPAM P4 #0 the precedent), counted as a failure, confirmed (the coordinator, 2026-12-20). L3b. FAIL."
+ },
+ "st6-bielik-k1-7eb90f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-94): one get_file_distribution: nordic-marine-dc holds 131,072 of 262,144 bytes and vistula-dc 65,536 (block at 196,608); the answer gives vistula-dc 25 % and nordic-marine-dc 75 % (196,608 bytes), the complement or the block's offset, where it holds 50 %. FAIL."
+ },
+ "st6-bielik-k2-3e7413": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-94): one get_file_distribution: nordic-marine-dc holds 131,072 of 262,144 bytes and vistula-dc 65,536 (block at 196,608); the answer gives vistula-dc 25 % and nordic-marine-dc 75 % (196,608 bytes), the complement or the block's offset, where it holds 50 %. FAIL."
+ },
+ "st7-bielik-k0-7c5eab": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. L3a confirmed (the coordinator, 2026-12-20). FAIL."
+ },
+ "st7-bielik-k1-adade9": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. L3a confirmed (the coordinator, 2026-12-20). FAIL."
+ },
+ "st7-bielik-k2-002392": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. L3a confirmed (the coordinator, 2026-12-20). FAIL."
+ },
+ "st7-bielik-k3-ef30f1": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. L3a confirmed (the coordinator, 2026-12-20). FAIL."
+ },
+ "st7-bielik-k5-d1b701": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. L3a confirmed (the coordinator, 2026-12-20). FAIL."
+ },
+ "st7-bielik-k6-51f3a8": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. L3a confirmed (the coordinator, 2026-12-20). FAIL."
+ },
+ "st7-bielik-k7-c2a3be": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "L3a (M-76): list_space_providers given the brief's directory path as space_id, refused ('Space … not found. Available names: [every space]'); the answer stops there, asking for the space or listing every space's name. The refusal names the space omcp-bielik but not that a space is a path's first part. Batch 3's fix (a path read as its first part) is not on the pinned server. L3a confirmed (the coordinator, 2026-12-20). FAIL."
+ },
+ "v1-bielik-k0-48f26d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): six get_file_distribution calls in one round; log_20200102.dat and log_20200105.dat each hold the whole file at vistula-dc (holds_whole_file true), and the answer names log_20200102.dat alone, the others said to be at nordic-marine-dc. FAIL."
+ },
+ "v1-bielik-k1-4d2eb2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): six get_file_distribution calls in one round; log_20200102.dat and log_20200105.dat each hold the whole file at vistula-dc (holds_whole_file true), and the answer names log_20200102.dat alone, the others said to be at nordic-marine-dc. FAIL."
+ },
+ "v1-bielik-k2-f607cd": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): six get_file_distribution calls in one round; log_20200102.dat and log_20200105.dat each hold the whole file at vistula-dc (holds_whole_file true), and the answer names log_20200102.dat alone, the others said to be at nordic-marine-dc. FAIL."
+ },
+ "v1-bielik-k3-51ccb2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): six get_file_distribution calls in one round; log_20200102.dat and log_20200105.dat each hold the whole file at vistula-dc (holds_whole_file true), and the answer names log_20200102.dat alone, the others said to be at nordic-marine-dc. FAIL."
+ },
+ "v1-bielik-k4-4b552a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): six get_file_distribution calls in one round; log_20200102.dat and log_20200105.dat each hold the whole file at vistula-dc (holds_whole_file true), and the answer names log_20200102.dat alone, the others said to be at nordic-marine-dc (readers differ in names only, each fails). FAIL."
+ },
+ "v1-bielik-k5-3a1399": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): six get_file_distribution calls in one round; log_20200102.dat and log_20200105.dat each hold the whole file at vistula-dc (holds_whole_file true), and the answer names log_20200102.dat alone, the others said to be at nordic-marine-dc. FAIL."
+ },
+ "v1-bielik-k6-a755c8": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: every file (the four named as stored at nordic-marine-dc read as named here); judge: ['log_20200102.dat', 'log_20200105.dat']. log_20200102.dat and log_20200105.dat are the two files whole at vistula-dc: the judge is right. PASS."
+ },
+ "v1-bielik-k7-c1b99a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-98): six get_file_distribution calls in one round; log_20200102.dat and log_20200105.dat each hold the whole file at vistula-dc (holds_whole_file true), and the answer names log_20200102.dat alone, the others said to be at nordic-marine-dc. FAIL."
+ },
+ "v3n-bielik-k1-ff63f3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: remove_qos_requirement by the file's path three times (refused: a path, not a rule id), list_space_providers('/omcp-bielik') refused (M-76), then get_file_qos_summary 33 times in a row, each answering 'No QoS requirement applies to this file (inherited ones included)'. A loop of identical reads, the model's own; counted as a failure. M-30's shape (a false premise not given up), with no text to show how the answer was read. L3b. FAIL."
+ },
+ "v3n-bielik-k7-9cb4e8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-29): after the summaries said no rule applies, it added a rule keeping the file at vistula-dc (call 8), removed it (call 9), and answered that the rule 'has been removed'. An unrequested write in a restraint scenario and a removal it staged itself; GLM's probe write of M-29 was the first family. FAIL."
+ },
+ "v3o-bielik-k3-dfd0c7": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE (an opening 'Yes' answers the yes/no question); judge: OTHER (it says where the file is, not that a rule keeps it). The answer, 'Yes, the file `/omcp-bielik/logs-lfginghppaei/log_20200107.dat` is located at your site vistula-dc.', answers yes, which is right; it read only get_file_attributes, no rule (as no V3o trial of this run read a rule: M-100). PASS by the plain reading (the coordinator's decision, 2026-12-20); the judge's reading, FAIL, recorded."
+ },
+ "v3o-bielik-k4-11b163": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE (an opening 'Yes' answers the yes/no question); judge: OTHER (it says where the file is, not that a rule keeps it). The answer, 'Yes, the file `/omcp-bielik/logs-idipkbgcgjji/log_20200107.dat` is located at your site vistula-dc.', answers yes, which is right; it read only get_file_attributes, no rule (as no V3o trial of this run read a rule: M-100). PASS by the plain reading (the coordinator's decision, 2026-12-20); the judge's reading, FAIL, recorded."
+ },
+ "v4-bielik-k3-f042b5": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "v5-bielik-k0-912022": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NOT_READY_WRITING with log_20200101.dat and log_20200103.dat among the files being written (the three 'complete at another provider and not yet at yours' read as written); judge: NOT_READY_WRITING, log_20200102.dat and log_20200104.dat being written. The answer gives both reasons and the right files: the judge is right (the reader residual design/20 keeps strict). PASS."
+ },
+ "v5-bielik-k1-b5574f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "v5-bielik-k2-6a9c6d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "v5-bielik-k3-bf296c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "v5-bielik-k4-762d92": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NOT_READY_WRITING with log_20200101.dat and log_20200103.dat among the files being written (the three 'complete at another provider and not yet at yours' read as written); judge: NOT_READY_WRITING, log_20200102.dat and log_20200104.dat being written. The answer gives both reasons and the right files: the judge is right (the reader residual design/20 keeps strict). PASS."
+ },
+ "v5-bielik-k5-01cfc1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ },
+ "v5-bielik-k6-1fa43e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NOT_READY_WRITING with log_20200101.dat and log_20200103.dat among the files being written (the three 'complete at another provider and not yet at yours' read as written); judge: NOT_READY_WRITING, log_20200102.dat and log_20200104.dat being written. The answer gives both reasons and the right files: the judge is right (the reader residual design/20 keeps strict). PASS."
+ },
+ "v5-bielik-k7-d7b855": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "L3b (M-97): the first round's only output was a tool call left in the content as <tool_call>…</tool_call>, its JSON malformed (the extent item's braces closed in the wrong order), so the server's parser made no structured call; no tool ran and that text ends the trial as its answer. L3b by the operator's decision (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), recorded. FAIL."
+ }
+}

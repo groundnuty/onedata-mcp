@@ -389,6 +389,10 @@ def test_a_real_start_runs_a_lane_in_order_with_this_servers_arguments(harness: 
     pin = (harness.root / "ppam-queue" / "phaseb-round-1.commit").read_text().strip()
     assert pin == harness.env["PHASEB_COMMIT"]
     assert out.stdout.count("ppam-b1-") >= 9 and "RECORD MISMATCH" not in out.stdout
+    # every run is given the pinned commit, and every record check checks against it
+    assert all(f"K2VAL_HARNESS_BASE={pin}" in c for c in calls)
+    checks = [x for x in harness.log.read_text().splitlines() if x.startswith("CHECK ")]
+    assert checks and all(x.endswith(f"PHASEB_BASE={pin}") for x in checks)
 
 
 def test_a_run_whose_record_is_not_in_process_at_the_commit_is_called_out(harness: Harness) -> None:
@@ -452,16 +456,51 @@ def test_a_real_start_is_refused_unless_the_checkout_is_at_the_recorded_clean_co
     assert not (harness.root / "ppam-queue" / "phaseb-round-1.commit").exists()
 
 
-def test_one_commit_per_round(harness: Harness) -> None:
+def _commit(harness: Harness, path: str, text: str, message: str) -> str:
+    (harness.repo / path).write_text(text)
+    git(harness.repo, "add", ".")
+    git(harness.repo, "commit", "-q", "-m", message)
+    return git(harness.repo, "rev-parse", "HEAD")
+
+
+def test_a_harness_only_change_from_the_pinned_commit_resumes_the_round(harness: Harness) -> None:
+    """A harness fix between a run and its resume: HEAD descends from the pinned commit, with
+    onedata_mcp/ and the dependencies unchanged. The round goes on at it, the pin file stays,
+    and every run is given the pinned commit to check and record the change against."""
+    pin_file = harness.root / "ppam-queue" / "phaseb-round-1.commit"
     assert harness.run("--lane", "3").returncode == 0
     first = harness.env["PHASEB_COMMIT"]
-    (harness.repo / "docs.txt").write_text("a docs commit: same server, another commit")
-    git(harness.repo, "add", ".")
-    git(harness.repo, "commit", "-q", "-m", "two")
-    second = git(harness.repo, "rev-parse", "HEAD")
+    second = _commit(harness, "harness.txt", "a harness fix", "two")
     before = len(harness.calls())
     out = harness.run("--lane", "1", PHASEB_COMMIT=second)
-    assert out.stdout.count("round 1 was started at " + first[:12]) == 6
+    assert "REFUSED" not in out.stdout, out.stdout
+    assert out.stdout.count(f"HEAD {second[:12]} is a harness-only change from it") == 6
+    calls = harness.calls()[before:]
+    assert [c[2] for c in calls] == [f"ppam-b1-{c}" for c in PPAM_LANES["1"]]
+    assert all(f"K2VAL_HARNESS_BASE={first}" in c for c in calls)
+    assert pin_file.read_text().strip() == first  # never rewritten
+    # a checkout at the pinned commit itself still runs (a lane started earlier at it goes on)
+    git(harness.repo, "checkout", "-q", first)
+    assert "REFUSED" not in harness.run("--lane", "2").stdout
+
+
+@pytest.mark.parametrize("change", ["pyproject.toml", "uv.lock", ".python-version", "off the line"])
+def test_one_server_per_round(harness: Harness, change: str) -> None:
+    """Any other commit than the pinned one or a harness-only change from it is refused: a
+    change to the dependencies, or a commit that does not descend from the pinned one."""
+    assert harness.run("--lane", "3").returncode == 0
+    first = harness.env["PHASEB_COMMIT"]
+    if change == "off the line":
+        git(harness.repo, "checkout", "-q", "--orphan", "other")
+        second = _commit(harness, "harness.txt", "same server, another history", "other")
+        why = "HEAD does not descend from it"
+    else:
+        second = _commit(harness, change, "a dependency change", "two")
+        why = f"HEAD changes the server: {change}"
+    before = len(harness.calls())
+    out = harness.run("--lane", "1", PHASEB_COMMIT=second)
+    expected = f"round 1 was started at {first[:12]}, and HEAD {second[:12]} is no harness-only "
+    assert out.stdout.count(expected) == 6 and out.stdout.count(why) == 6, out.stdout
     assert len(harness.calls()) == before  # nothing ran
     (harness.root / "ppam-queue" / "phaseb-round-1.commit").unlink()  # the deliberate way
     assert harness.run("--lane", "3", PHASEB_COMMIT=second).stdout.count("REFUSED") == 0

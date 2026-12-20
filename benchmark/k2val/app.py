@@ -4,6 +4,14 @@
 import-time side effects (log setup, the read-only-token check at Onezone, telemetry). A
 drift test keeps the module list equal to main's.
 
+It serves what the checkout path serves for the same tree (`server_shim/serve_checkout.py`;
+design/10, "A flag-gated tool in process"): the tools main registers only under the preview flag
+are registered too (PPAM's A3 set offers `get_file_id`), as the shim's `--preview` registers
+them, and the instructions are main's base text, which the shim resets a preview server's to.
+The runner offers each scenario its own set (`RecordingApp`), so a registered tool outside the
+set is never seen, and the flag adds tools without changing any other tool's surface (a test
+compares every recorded set's in-process listing with the shim's).
+
 The tools read the Onedata settings from the process environment at call time, so
 `configure_environment` sets them from `k2val.toml` and the token files. It also sets
 `ONEDATA_MCP_DOTENV=0`: the repository's `.env` (the PPAM harness loads it) points at the live
@@ -12,13 +20,19 @@ federation and must never be read here.
 
 from __future__ import annotations
 
+import ast
+import importlib.util
 import os
+from pathlib import Path
 
 from fastmcp import FastMCP
 
 from benchmark.k2val.config import K2valConfig, check_hosts, read_federation_secrets
 
 MODULE_NAMES = ("files", "harvesters", "metadata", "qos", "readiness", "spaces", "transfers")
+# the modules main gives the preview flag to (`register_module(mcp, experimental=...)`; a drift
+# test reads main): registered here as main registers them with the flag on
+PREVIEW_MODULES = ("files", "harvesters", "spaces")
 
 _ENV_FROM_HOSTS = {
     "ONEDATA_ONEPROVIDER_HOST": "ONEDATA_ONEPROVIDER_HOST (effective)",
@@ -39,6 +53,24 @@ def configure_environment(cfg: K2valConfig) -> None:
     for name in ("ONEDATA_MCP_NODE_NAMES", "ONEDATA_MCP_TOOLS", "ONEDATA_MCP_MATURITY"):
         env.pop(name, None)  # the allow-list is applied per scenario, not at launch
     check_hosts({label: env.get(var, "") for var, label in _ENV_FROM_HOSTS.items()})
+
+
+def base_instructions() -> str:
+    """Main's base instructions (`_BASE_INSTRUCTIONS` in `onedata_mcp/main.py`), the text the
+    shim resets a preview server's instructions to, read from main's source: importing main
+    would run its side effects."""
+    spec = importlib.util.find_spec("onedata_mcp")
+    if spec is None or not spec.submodule_search_locations:
+        raise RuntimeError("onedata_mcp cannot be found")
+    main = Path(next(iter(spec.submodule_search_locations))) / "main.py"
+    for node in ast.parse(main.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(t, ast.Name) and t.id == "_BASE_INSTRUCTIONS" for t in node.targets
+        ):
+            value = ast.literal_eval(node.value)
+            if isinstance(value, str):
+                return value
+    raise RuntimeError(f"{main} has no literal _BASE_INSTRUCTIONS")
 
 
 def build_app() -> FastMCP:
@@ -62,7 +94,10 @@ def build_app() -> FastMCP:
         "transfers": transfers,
     }
     assert tuple(modules) == MODULE_NAMES
-    app = FastMCP(name="Onedata MCP Server (k2val)")
-    for module in modules.values():
-        module.register_module(app)
+    app = FastMCP(name="Onedata MCP Server (k2val)", instructions=base_instructions())
+    for name, module in modules.items():
+        if name in PREVIEW_MODULES:
+            module.register_module(app, experimental=True)
+        else:
+            module.register_module(app)
     return app

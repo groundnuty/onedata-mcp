@@ -88,6 +88,14 @@ def _run_parser() -> argparse.ArgumentParser:
         help="serve --server-checkout although it has changes against its commit (recorded "
         "as dirty; refused otherwise unless it is the harness's own checkout)",
     )
+    p.add_argument(
+        "--harness-base",
+        default="",
+        help="the commit the run's in-process server is pinned to (phase B's round, "
+        "phaseb_round1_queue.sh): a harness at another commit runs only if that commit is a "
+        "harness-only change from it (it descends from it, and onedata_mcp/ and the "
+        "dependencies are unchanged), recorded in run.json as the pass's `harness_change`",
+    )
     return p
 
 
@@ -314,7 +322,84 @@ def in_process_server_record(harness: dict | None, root: Path = HARNESS_ROOT) ->
     }
 
 
-PASS_KEYS = ("started_at", "harness", "server_under_test", "in_process_server")
+# What the in-process server is made of besides the harness: its code and what its dependencies
+# resolve to. A harness at another commit than its round's runs the same server only when none
+# of these differs (`harness_change`).
+SERVER_PATHS = ("onedata_mcp", "pyproject.toml", "uv.lock", ".python-version")
+
+
+def harness_change(base: str, commit: str, root: Path = HARNESS_ROOT) -> dict | None:
+    """How the harness at `commit` differs from `base` for the in-process server, or None when
+    git cannot tell (an unknown commit): `harness_only` when `commit` is `base` or descends from
+    it and no server path (SERVER_PATHS) differs between them. A harness fix between a run and
+    its resume is such a change; a change to the server or its dependencies, or a commit off
+    another line, is not."""
+
+    def git(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["git", "-C", str(root), *args],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=30,
+        )
+
+    if not base or not commit:
+        return None
+    try:
+        resolved = [git("rev-parse", "--verify", "-q", f"{c}^{{commit}}") for c in (base, commit)]
+        if any(r.returncode != 0 for r in resolved):
+            return None
+        base_full, commit_full = (r.stdout.strip() for r in resolved)
+        ancestry = git("merge-base", "--is-ancestor", base_full, commit_full)
+        diff = git("diff", "--name-only", base_full, commit_full, "--", *SERVER_PATHS)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if ancestry.returncode not in (0, 1) or diff.returncode != 0:
+        return None
+    changed = sorted(line for line in diff.stdout.splitlines() if line)
+    descends = ancestry.returncode == 0
+    return {
+        "from": base_full,
+        "to": commit_full,
+        "descends": descends,
+        "server_paths_changed": changed,
+        "harness_only": descends and not changed,
+    }
+
+
+def harness_base_problem(
+    base: str, harness: dict | None, root: Path = HARNESS_ROOT
+) -> tuple[dict | None, str | None]:
+    """(the pass's `harness_change` from the round's commit `base`, why the run may not start or
+    None). The harness must be clean and at `base` or at a harness-only change from it."""
+    if harness is None:
+        return None, "--harness-base: git cannot tell the harness's commit"
+    if harness.get("dirty"):
+        return None, "--harness-base: the harness checkout has changes against its commit"
+    change = harness_change(base, harness["commit"], root)
+    if change is None:
+        return None, f"--harness-base: {base!r} or the harness commit is no commit of this checkout"
+    if not change["descends"]:
+        return change, (
+            f"--harness-base: the harness at {harness['commit'][:12]} does not descend from the "
+            f"round's commit {change['from'][:12]}"
+        )
+    if change["server_paths_changed"]:
+        return change, (
+            f"--harness-base: the harness at {harness['commit'][:12]} changes the server against "
+            f"the round's commit {change['from'][:12]}: {', '.join(change['server_paths_changed'])}"
+        )
+    return change, None
+
+
+PASS_KEYS = (
+    "started_at",
+    "harness",
+    "server_under_test",
+    "in_process_server",
+    "harness_change",
+)
 
 
 def _merge_meta(prev: dict, new: dict) -> dict:
@@ -419,6 +504,19 @@ def run_main(argv: list[str]) -> int:
     if (refusal := refuse_run_id(args, run_dir)) is not None:
         say(f"[k2val] {refusal}", file=sys.stderr)
         return 2
+    harness = harness_record()
+    change: dict | None = None
+    if args.harness_base:
+        if args.server_checkout or cfg.server is not None:
+            say(
+                "[k2val] --harness-base pins the in-process server: no server checkout",
+                file=sys.stderr,
+            )
+            return 2
+        change, problem = harness_base_problem(args.harness_base, harness)
+        if problem is not None:
+            say(f"[k2val] {problem}", file=sys.stderr)
+            return 2
     for conf in selected:
         if conf.is_cli:
             ok, why = cli_agents.leg_enabled(cfg, conf, root)
@@ -479,7 +577,6 @@ def run_main(argv: list[str]) -> int:
         judge=None if args.no_judge else make_judge(judge_conf(cfg)),
         server=server,
     )
-    harness = harness_record()
     meta = {
         "judge": None if args.no_judge else vars(judge_conf(cfg)),
         "k": args.k,
@@ -493,6 +590,8 @@ def run_main(argv: list[str]) -> int:
         "server_under_test": server.to_json() if server is not None else None,
         # null `server_under_test` means the harness's own `onedata_mcp/`: which one, here
         "in_process_server": in_process_server_record(harness) if server is None else None,
+        # with --harness-base: this harness against the round's commit (`harness_change`)
+        "harness_change": change,
     }
     say(
         f"[k2val] run_id={run_id}  artefacts -> {run_dir}  configs={[m.name for m in models]}  "

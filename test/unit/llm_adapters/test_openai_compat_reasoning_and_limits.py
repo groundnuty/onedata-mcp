@@ -42,10 +42,11 @@ def reply(
     prompt_tokens: int = 100,
     completion_tokens: int = 20,
     reasoning_tokens: int | None = None,
+    reasoning_field: str = "reasoning",
 ) -> httpx.Response:
     message: dict[str, Any] = {"role": "assistant", "content": content}
     if reasoning is not None:
-        message["reasoning"] = reasoning
+        message[reasoning_field] = reasoning
     if calls:
         message["tool_calls"] = [
             {
@@ -165,6 +166,154 @@ async def test_each_round_records_its_reasoning_length_and_token_counts() -> Non
     assert first["reasoning_tokens"] == 45
     assert second["reasoning_text_length"] == 0 and "reasoning_tokens" not in second
     assert (out.usage_in_tokens, out.usage_out_tokens) == (1900, 65)
+
+
+# --- each round's reasoning text, in the record only (design/25) ---------------------------
+#
+# Phase A could not tell an answer left in the reasoning field from no answer (Qwen3.6's empty
+# final content, PPAM's L-1; design/21): a round's reasoning reached the record only inside the
+# next request's messages, so the last round's never did. Each round now keeps its reasoning text
+# in its log, bounded (the head and the tail, and how many characters were cut), and the field it
+# came in. Nothing is sent back that was not before.
+
+
+@pytest.mark.asyncio
+async def test_each_round_keeps_its_reasoning_text_the_last_one_included() -> None:
+    """L-1's shape: a call, then a last round with reasoning and no content."""
+    adapter, server = build(
+        [
+            reply(reasoning="I should call echo.", calls=[("echo", {"x": 1})], finish="tool_calls"),
+            reply(content=None, reasoning="The answer is 5 files."),
+        ]
+    )
+
+    out = await run(adapter)
+
+    first, last = out.raw_trace["rounds"]
+    assert first["reasoning_text"] == "I should call echo."
+    assert last["reasoning_text"] == "The answer is 5 files."
+    assert (first["reasoning_chars_cut"], last["reasoning_chars_cut"]) == (0, 0)
+    assert first["reasoning_field"] == last["reasoning_field"] == "reasoning"
+    assert out.final_answer == ""
+    assert len(server.bodies) == 2
+
+
+@pytest.mark.asyncio
+async def test_the_reasoning_content_field_is_kept_and_named() -> None:
+    """vLLM before 0.35 and some providers send `reasoning_content`; the record says which."""
+    adapter, server = build(
+        [
+            reply(
+                reasoning="via the older field",
+                reasoning_field="reasoning_content",
+                calls=[("echo", {"x": 1})],
+                finish="tool_calls",
+            ),
+            reply(content="done"),
+        ]
+    )
+
+    out = await run(adapter)
+
+    first, last = out.raw_trace["rounds"]
+    assert first["reasoning_text"] == "via the older field"
+    assert first["reasoning_field"] == "reasoning_content"
+    assert server.bodies[1]["messages"][2]["reasoning_content"] == "via the older field"
+    # a round with no reasoning has no reasoning keys beside its length
+    assert "reasoning_text" not in last and "reasoning_field" not in last
+    assert last["reasoning_text_length"] == 0
+
+
+@pytest.mark.asyncio
+async def test_a_long_reasoning_keeps_its_head_and_tail_and_counts_the_cut() -> None:
+    from benchmark.llm_adapters.openai_compat import (
+        REASONING_HEAD_CHARS as HEAD,
+    )
+    from benchmark.llm_adapters.openai_compat import (
+        REASONING_TAIL_CHARS as TAIL,
+    )
+
+    text = "H" * HEAD + "m" * 5000 + "T" * (TAIL - 13) + "final answer."
+    adapter, server = build(
+        [
+            reply(reasoning=text, calls=[("echo", {"x": 1})], finish="tool_calls"),
+            reply(content="ok"),
+        ]
+    )
+
+    out = await run(adapter)
+
+    first = out.raw_trace["rounds"][0]
+    assert first["reasoning_text_length"] == len(text)
+    assert first["reasoning_chars_cut"] == 5000
+    stored = first["reasoning_text"]
+    assert stored == "H" * HEAD + "\n[... 5000 characters cut ...]\n" + text[-TAIL:]
+    assert stored.endswith("final answer.")
+    # the model is sent its own reasoning whole, as before: the bound is the record's only
+    assert server.bodies[1]["messages"][2]["reasoning_content"] == text
+
+
+@pytest.mark.asyncio
+async def test_reasoning_at_the_bound_is_kept_whole() -> None:
+    from benchmark.llm_adapters.openai_compat import REASONING_HEAD_CHARS, REASONING_TAIL_CHARS
+
+    text = "x" * (REASONING_HEAD_CHARS + REASONING_TAIL_CHARS)
+    adapter, _ = build([reply(content="ok", reasoning=text)])
+
+    out = await run(adapter)
+
+    assert out.raw_trace["rounds"][0]["reasoning_text"] == text
+    assert out.raw_trace["rounds"][0]["reasoning_chars_cut"] == 0
+
+
+@pytest.mark.asyncio
+async def test_the_record_s_reasoning_is_never_sent_back() -> None:
+    """Every request is what it was before this record existed: the stored keys appear in none,
+    and the earlier rounds' messages carry the reasoning exactly as the adapter sent it."""
+    long = "r" * 20000
+    adapter, server = build(
+        [
+            reply(reasoning=long, calls=[("echo", {"x": 1})], finish="tool_calls"),
+            reply(reasoning="second", calls=[("echo", {"x": 2})], finish="tool_calls"),
+            reply(content="done", reasoning="third"),
+        ]
+    )
+
+    out = await run(adapter)
+
+    assert len(server.bodies) == 3
+    for body in server.bodies:
+        sent = json.dumps(body)
+        assert "reasoning_text" not in sent and "reasoning_chars_cut" not in sent
+        assert "characters cut" not in sent and "reasoning_field" not in sent
+    assistants = [m for m in server.bodies[2]["messages"] if m["role"] == "assistant"]
+    assert [m["reasoning_content"] for m in assistants] == [long, "second"]
+    assert set(assistants[0]) == {"role", "content", "reasoning_content", "tool_calls"}
+    # the log's copies of the requests carry no stored text either
+    for entry in out.raw_trace["rounds"]:
+        assert "characters cut" not in json.dumps(entry["messages_pre_request"])
+
+
+@pytest.mark.asyncio
+async def test_a_round_cut_at_max_tokens_keeps_its_reasoning() -> None:
+    """M-80's shape: the reasoning took the whole budget; its text is now in the record."""
+    adapter, _ = build(
+        [reply(reasoning="loop " * 10, finish="length", completion_tokens=8192)],
+        max_tokens=8192,
+    )
+
+    out = await run(adapter)
+
+    assert out.raw_trace["rounds"][0]["reasoning_text"] == "loop " * 10
+
+
+@pytest.mark.asyncio
+async def test_a_reasoning_that_is_not_text_is_not_stored_as_text() -> None:
+    adapter, _ = build([reply(content="ok", reasoning=["a", "b"])])  # type: ignore[arg-type]
+
+    out = await run(adapter)
+
+    assert "reasoning_text" not in out.raw_trace["rounds"][0]
 
 
 # --- a length finish ----------------------------------------------------------------------

@@ -251,6 +251,27 @@ Both shapes reproduce exactly when new connects to a loopback server are made to
 
 **Scope.** The fix covers trials on a server under test. The in-process path (no server under test) has no session to lose. The transport, the client's report and the scan are the API legs'. The Claude and CLI legs reach the server with their own MCP clients: a server process that exits during one of their trials makes it HARNESS_ERROR as above, but a session their client loses while the server runs shows only in the server's own record, and this fix does not detect it. Neither does it detect a pre-fix trial whose only symptom is an empty error with no later call; the scan names every trial with a failed call whose error is empty, for a reading by hand (over the store, the GLM trial alone).
 
+## A flag-gated tool in process (a harness fault, L1; 2026-12-19)
+
+**The defect.** PPAM's A3 set offers `get_file_id`, which this code registers only under the preview flag (`ONEDATA_MCP_EXPERIMENTAL`; `tool_maturity.FLAG_GATED`). The checkout path serves such a set with the flag on and the instructions reset to main's base text (`serve_checkout.py --preview`, chosen by `server_under_test.needs_preview`), and A3's recorded surface (`13fcf309`…) was hashed that way. The in-process server did neither. `app.build_app` registered the modules without the flag, so the runner's check of the offered tools refused every A3 trial before the model was called, as HARNESS_ERROR "offered tools: the app does not offer ['get_file_id']". The Claude and CLI legs' server (`mcp_http`) would have refused A3 at its start for the same reason: it served main with the flag off, since its process is given no `ONEDATA_*` variable. Its trials never got that far.
+
+**What it hit.** Of the panel's sets and PPAM's (every recorded surface, every scenario's offered set), only A3 holds a flag-gated tool. The defect hit PP-A3 in every in-process run, which means phase B round 1's `ppam-b1-<config>` runs. Read on 2026-12-19, the 13 runs (nanbeige's still writing) hold 103 such records: 8 each, and 7 for deepseek41, whose eighth A3 trial failed its fixture first (RESET_FAIL). No scored record is affected, since the refusal comes before the model call. The validation runs (`rd4-k8`, `transfers-k8`, `smoke-batch2-1`) offer no flag-gated tool. Phase A served each of its servers through the checkout path (`--server-checkout`, with the flag for A3) and was not affected.
+
+**The fix.** `onedata_mcp/` is unchanged.
+
+- **The API legs.** `build_app` registers the flag-gated tools: the modules main gives the flag to (files, harvesters, spaces) are registered with `experimental=True`. It takes main's base instructions, read from main's source rather than imported. Each scenario is offered its own set (`RecordingApp`), so a tool outside the set is never seen. The flag adds tools and changes no other tool's surface.
+- **The Claude and CLI legs.** `mcp_http` sets the flag exactly when the set needs it, and otherwise drops any flag left in its environment. It then resets the instructions to the base text, as the shim does (`load_served_server`). Its info file records `preview`, `preview_reset` and `instructions_sha`, as the shim's does.
+- **The tests.** For every recorded set, a test checks that the in-process listing equals the shim's offline listing of the same checkout and that both hash to the recorded surface. Another serves A3 through `mcp_http` end to end.
+
+**The resume.** A3's records are HARNESS_ERROR, so `--resume` runs them again. Round 1 is pinned to `ff5ce54`, whose `onedata_mcp/` is tree `8406bc3c`. The round's runs resume from `c75dde2`, this change cherry-picked onto `ff5ce54` (branch `fix/k2val-in-process-preview-tools-r1`), a harness commit on that tree. It must stay reachable: every resumed pass records it, and the record check asks git about it. On master the change sits on batch 4's `onedata_mcp/` (tree `b6bc5b66`), so a checkout of master cannot resume round 1.
+
+- **The queue.** It accepts a `HEAD` other than the pinned commit only when it is a harness-only change: it descends from the pinned commit, and `onedata_mcp/`, `pyproject.toml`, `uv.lock` and `.python-version` are unchanged (`run.SERVER_PATHS`). The pin file is not rewritten.
+- **The run.** Each run is given the pinned commit (`run --harness-base`). It refuses to start unless its harness is clean and at that commit or at such a change, and it records the comparison in its pass of `run.json` (`harness_change`).
+- **The check.** `phaseb check --base` accepts a pass at another commit only when the pass records the change and git confirms it.
+- **The report.** It notes a recorded harness-only change between passes instead of flagging them as mixed.
+
+A resume also runs every other trial without a valid record again, as it always has.
+
 ## The tool snapshot of a server under test (a harness record fault; 2026-12-18)
 
 **The defect.** `tools_snapshot.json`, the run's one record of the tool definitions, was listed from the harness's own in-process server, also when the run served a checkout (`--server-checkout`, design/21). Once master's tools differ from a pinned checkout's, the snapshot of every such run describes the wrong server, and a resume warns that the definitions "differ" from the first snapshot though nothing the models saw changed. No trial record is affected: each carries `offered_surface_sha`, the hash of the listing its model was served, checked before the model is called against the surface recorded for that server.

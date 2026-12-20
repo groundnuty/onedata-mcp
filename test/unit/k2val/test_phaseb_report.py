@@ -4,11 +4,12 @@ network, no model."""
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
 
-from benchmark.k2val import phaseb, ppam_report
+from benchmark.k2val import phaseb, ppam_report, run
 
 SNAP = phaseb.SNAPSHOT_COMMIT
 MAST = phaseb.MASTER_COMMIT
@@ -295,16 +296,166 @@ def test_the_check_accepts_an_in_process_run_on_the_tree_and_the_last_pass_at_th
     assert phaseb.check_record(d, None, TREE)[0]  # before a resume: no commit asked
 
 
-def test_a_resume_after_a_harness_fix_is_fine_while_the_server_tree_is_the_same(
-    tmp_path: Path,
+# --- a harness fix between a run and its resume: a harness-only change, recorded and confirmed ---
+
+
+def git(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t",
+         "-c", "commit.gpgsign=false", *args],
+        check=True, capture_output=True, text=True,
+    ).stdout.strip()  # fmt: skip
+
+
+class History:
+    """A throwaway harness history: `root`, then the round's commit (`round`), then a harness
+    fix on it (`fix`), a dependency change on that (`dep`), and a harness change off `root` that
+    does not descend from the round's commit (`side`). onedata_mcp/ is one tree throughout."""
+
+    def __init__(self, tmp: Path) -> None:
+        self.repo = tmp / "harness"
+        (self.repo / "onedata_mcp").mkdir(parents=True)
+        (self.repo / "onedata_mcp" / "a.py").write_text("x = 1\n")
+        (self.repo / "pyproject.toml").write_text("[project]\nname = 'x'\n")
+        git(self.repo, "init", "-q")
+        self.root = self._commit("root", "harness.txt", "0")
+        self.round = self._commit("round", "harness.txt", "1")
+        self.fix = self._commit("fix", "harness.txt", "2")
+        self.dep = self._commit("dep", "pyproject.toml", "[project]\nname = 'y'\n")
+        git(self.repo, "checkout", "-q", self.root)
+        self.side = self._commit("side", "harness.txt", "3")
+        self.tree = git(self.repo, "rev-parse", f"{self.round}:onedata_mcp")
+
+    def _commit(self, message: str, path: str, text: str) -> str:
+        (self.repo / path).write_text(text)
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", message)
+        return git(self.repo, "rev-parse", "HEAD")
+
+    def meta(self, *commits: str, marked: tuple[int, ...] = (), base: str | None = None) -> dict:
+        """The passes at these commits, the passes at `marked` (indexes) carrying the change the
+        harness records from `base` (default the round's commit), as `run --harness-base` does."""
+        meta = passes(*commits, trees=tuple(self.tree for _ in commits))
+        for ix in marked:
+            meta["passes"][ix]["harness_change"] = run.harness_change(
+                base or self.round, commits[ix], self.repo
+            )
+        return meta
+
+
+@pytest.fixture
+def history(tmp_path: Path) -> History:
+    return History(tmp_path)
+
+
+def test_a_resume_after_a_harness_fix_is_fine_as_a_recorded_harness_only_change(
+    tmp_path: Path, history: History
 ) -> None:
-    """Phase A resumed nearly every run after a harness fix: the earlier pass is at another
-    commit, on the same onedata_mcp/ tree; only the pass just run must be at the commit."""
-    d = put(tmp_path, "ppam-b1-glm", [], passes(OTHER, ROUND))
-    ok, lines = phaseb.check_record(d, ROUND, TREE)
-    assert ok and "harness commits differ" in lines[0]
-    assert phaseb.check_record(d, None, TREE)[0]  # the pre-resume check
-    assert not phaseb.check_record(d, OTHER, TREE)[0]  # the last pass is not at OTHER
+    """The round's runs resume from a harness fix: the earlier pass is at the round's commit, the
+    pass just run at a commit that descends from it with onedata_mcp/ and the dependencies
+    unchanged, and it says so; only the pass just run must be at the commit."""
+    h = history
+    d = put(tmp_path, "ppam-b1-glm", [], h.meta(h.round, h.fix, marked=(1,)))
+    ok, lines = phaseb.check_record(d, h.fix, h.tree, h.round, repo=h.repo)
+    assert ok, lines
+    assert f"harness-only change(s) from the round's {h.round[:12]}: {h.fix[:12]}" in lines[0]
+    assert phaseb.check_record(d, None, h.tree, h.round, repo=h.repo)[0]  # the pre-resume check
+    assert phaseb.check_record(d, h.fix, h.tree, repo=h.repo)[0]  # base: the first pass's
+    assert not phaseb.check_record(d, h.round, h.tree, h.round, repo=h.repo)[0]  # last not at it
+    # a later pass back at the round's commit is the round's server too
+    back = put(tmp_path, "ppam-b1-gemma", [], h.meta(h.round, h.fix, h.round, marked=(1,)))
+    assert phaseb.check_record(back, h.round, h.tree, h.round, repo=h.repo)[0]
+
+
+@pytest.mark.parametrize(
+    ("case", "why"),
+    [
+        ("not recorded", "records no harness-only change from it"),
+        ("recorded from another base", "records no harness-only change from it"),
+        ("a dependency changed", "changes the server against"),
+        ("off the round's line", "does not descend from"),
+    ],
+)
+def test_a_pass_at_another_commit_that_is_no_recorded_harness_only_change_fails(
+    tmp_path: Path, history: History, case: str, why: str
+) -> None:
+    h = history
+    if case == "not recorded":
+        meta = h.meta(h.round, h.fix)
+    elif case == "recorded from another base":
+        meta = h.meta(h.round, h.fix, marked=(1,), base=h.root)
+    else:  # a forged claim: the pass says harness-only, git says otherwise
+        at = h.dep if case == "a dependency changed" else h.side
+        meta = h.meta(h.round, at)
+        meta["passes"][1]["harness_change"] = {"from": h.round, "to": at, "harness_only": True}
+    d = put(tmp_path, "ppam-b1-glm", [], meta)
+    ok, lines = phaseb.check_record(d, None, h.tree, h.round, repo=h.repo)
+    assert not ok and any(why in line for line in lines), lines
+    if case == "a dependency changed":
+        assert any("pyproject.toml" in line for line in lines), lines
+
+
+def test_the_report_notes_a_recorded_harness_only_change_and_flags_any_other(
+    tmp_path: Path, history: History
+) -> None:
+    h = history
+    rows = [rec("glm", "PP-D2", 0, "PASS", None)]
+    put(tmp_path, "ppam-b1-glm", rows, h.meta(h.round, h.fix, marked=(1,)))
+    out = phaseb.build(tmp_path, ["glm"], {})
+    assert "harness-only change between passes (the same onedata_mcp/ tree): " in out
+    assert f"{h.round[:10]} -> {h.fix[:10]}" in out and "MIXED PASSES" not in out
+    put(tmp_path, "ppam-b1-gemma", [rec("gemma", "PP-D2", 0, "PASS", None)], h.meta(h.round, h.fix))
+    assert "MIXED PASSES: harness commits" in phaseb.build(tmp_path, ["gemma"], {})
+
+
+def test_the_harness_records_how_it_differs_from_the_rounds_commit(history: History) -> None:
+    h = history
+    same = run.harness_change(h.round, h.round, h.repo)
+    assert same is not None and same["harness_only"] and same["from"] == same["to"] == h.round
+    fix = run.harness_change(h.round[:12], h.fix, h.repo)
+    assert fix == {
+        "from": h.round,
+        "to": h.fix,
+        "descends": True,
+        "server_paths_changed": [],
+        "harness_only": True,
+    }
+    dep = run.harness_change(h.round, h.dep, h.repo)
+    assert dep is not None and dep["server_paths_changed"] == ["pyproject.toml"]
+    assert not dep["harness_only"]
+    side = run.harness_change(h.round, h.side, h.repo)
+    assert side is not None and not side["descends"] and not side["harness_only"]
+    assert run.harness_change("0" * 40, h.fix, h.repo) is None  # no such commit
+
+
+@pytest.mark.parametrize(
+    ("at", "dirty", "why"),
+    [
+        ("round", False, None),
+        ("fix", False, None),
+        ("fix", True, "the harness checkout has changes"),
+        ("dep", False, "changes the server against the round's commit"),
+        ("side", False, "does not descend from the round's commit"),
+    ],
+)
+def test_a_run_given_the_rounds_commit_starts_only_as_a_harness_only_change(
+    history: History, at: str, dirty: bool, why: str | None
+) -> None:
+    h = history
+    harness = {"commit": getattr(h, at), "dirty": dirty}
+    change, problem = run.harness_base_problem(h.round, harness, h.repo)
+    if why is None:
+        assert problem is None and change is not None and change["harness_only"]
+    else:
+        assert problem is not None and why in problem
+
+
+def test_a_resumed_runs_passes_keep_each_harness_change() -> None:
+    first = {"started_at": 1.0, "harness": {"commit": "a"}, "in_process_server": {}}
+    change = {"from": "a", "to": "b", "harness_only": True}
+    new = {"started_at": 2.0, "harness": {"commit": "b"}, "harness_change": change}
+    merged = run._merge_meta(first, new)
+    assert [p.get("harness_change") for p in merged["passes"]] == [None, change]
 
 
 @pytest.mark.parametrize(

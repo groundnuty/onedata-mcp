@@ -201,12 +201,15 @@ the round is defined on (`8406bc3cad5b`…, the tree at `f4d6b58`; a docs-only o
 tree). A later change to `onedata_mcp/` on master (batch 4) makes the queue refuse: round 1 then runs from a checkout that
 has the queue and the tree of `f4d6b58`, or `PHASEB_SERVER_TREE=<the new tree>` is set on purpose, and the round measures
 that server, which its record and its report must say. The first run writes the commit to `phaseb-round-1.commit` beside
-the logs, and every later run and lane must match it: one commit per round, unless the file is deleted on purpose (a harness
-fix between a run and its resume: phase A resumed nearly every run after one). The server is what must not change, so the
-record check asks the tree of every pass and the commit only of the pass just run: before a resume (`make
-k2val-phaseb-check`) every pass in process, clean, on the round's tree; after every run the last pass at the commit too. A
-run that fails it is logged `RECORD MISMATCH` and is not a round-1 run; passes at different commits on one tree are noted in
-the report, passes on different trees are not accepted. The queue empties
+the logs, and every later run and lane must be at it or at a harness-only change from it: a commit that descends from it
+with `onedata_mcp/` and the dependencies unchanged, such as a harness fix between a run and its resume (design/10, "A
+flag-gated tool in process"). Anything else is refused unless the file is deleted on purpose. Each run is given the pinned
+commit (`--harness-base`) and records in its pass how its harness differs from it (`harness_change`). The server is what
+must not change, so the record check asks the tree of every pass and the commit only of the pass just run. Before a resume
+(`make k2val-phaseb-check`), every pass must be in process, clean, on the round's tree, and at the pinned commit or at a
+recorded harness-only change from it that git confirms. After every run, the last pass must also be at the commit. A run
+that fails it is logged `RECORD MISMATCH` and is not a round-1 run. The report notes a recorded harness-only change between
+passes and flags any other mix of commits. Passes on different trees are not accepted. The queue empties
 `K2VAL_SERVER_CHECKOUT` and `K2VAL_SERVER_PYTHON` on every `make` line (the Makefile reads them from the environment) and
 refuses a panel config with a `[server]` table.
 

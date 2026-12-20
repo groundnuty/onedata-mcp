@@ -206,17 +206,21 @@ async def test_create_file_defaults_create_parents_true(
 @pytest.mark.asyncio
 async def test_create_file_rejects_empty_content_no_extension(
     monkeypatch: pytest.MonkeyPatch,
+    httpx_mock: HTTPXMock,
     files_mcp: FastMCP,
 ) -> None:
     """The V3/GLM A4 trap: create_file('archive', '') would silently make
     a regular file at 'archive', then archive/<x> ops fail with enotdir.
 
-    The wrapper must refuse this shape with a ValueError pointing at
-    create_directory.
+    The wrapper refuses this shape before any request. Since batch 5 (design/25) the refusal
+    names no tool, as the description does since batch 4: A4 and A5 offer create_file without
+    create_directory (M-81's class). Its meaning stays: nothing was created, why, and what a
+    regular file there would do.
     """
     _set_env(monkeypatch)
 
     async with Client(files_mcp) as client:
+        tools = {t.name for t in await client.list_tools()}
         result = await client.call_tool(
             "create_file",
             {"path": "/space/archive", "content": ""},
@@ -228,8 +232,14 @@ async def test_create_file_rejects_empty_content_no_extension(
     assert result.is_error is True
     text_blocks = [c.text for c in result.content if hasattr(c, "text")]
     joined = "\n".join(text_blocks)
-    assert "create_directory" in joined
+    assert files_module.DIRECTORY_INTENT.format(shown="'/space/archive'") in joined
+    for tool in tools:  # FastMCP's frame names the tool called ("Error calling tool ..."), not ours
+        assert tool not in files_module.DIRECTORY_INTENT, tool
+        assert tool == "create_file" or tool not in joined, tool
+    assert "Nothing was created" in joined
+    assert "regular file, not a directory" in joined
     assert "enotdir" in joined
+    assert not [r for r in httpx_mock.get_requests() if r.method == "PUT"]
 
 
 @pytest.mark.asyncio
@@ -348,9 +358,12 @@ async def test_create_directory_then_create_file_under_it(
 async def test_list_files_recursively_prefix_param_doc_relative_only(
     files_mcp: FastMCP,
 ) -> None:
-    """The prefix param docstring must explicitly state RELATIVE-only —
+    """The prefix param docstring must explicitly state RELATIVE —
     M-12 surfaced V3 silently getting `{files: []}` from passing an
-    absolute prefix like '/space/d2/datasets/alpha'."""
+    absolute prefix like '/space/d2/datasets/alpha'. Since batch 5 (design/25) a prefix that
+    starts with the directory's own path is read without it, and said (`read_as`), so the
+    field no longer says that absolute prefixes silently match nothing; nor does it cite an
+    internal document (test_list_prefix.py)."""
     async with Client(files_mcp) as client:
         tools = await client.list_tools()
 
@@ -360,10 +373,10 @@ async def test_list_files_recursively_prefix_param_doc_relative_only(
     prefix_field = properties.get("prefix", {})
     description = prefix_field.get("description", "")
 
-    # The contract: must mention "relative" and "Absolute paths are NOT
-    # supported" so an LLM reading the schema knows not to pass /space/...
+    # The contract: must mention "relative" and the example of a relative prefix
     assert "relative" in description.lower()
-    assert "absolute" in description.lower()
+    assert "pass 'alpha' to match 'alpha.txt'" in description
+    assert "NOT supported" not in description
 
 
 @pytest.mark.asyncio

@@ -77,6 +77,38 @@ def context_overflow_message(exc: BaseException) -> str | None:
     return message[:CONTEXT_MESSAGE_CAP]
 
 
+# Each round's reasoning text, kept in its log entry (`rounds`), never in a message: the request
+# sends the reasoning back whole, as before. A round's reasoning reached the record only inside
+# the next request's `messages_pre_request`, so the last round's never did, and an answer left in
+# the reasoning field could not be told from none (Qwen3.6's empty final content, PPAM's L-1;
+# design/21, design/25). Bounded per round, in characters: the head and the tail (where such an
+# answer would be), joined by a line that says how many characters were cut between them.
+REASONING_HEAD_CHARS = 2048
+REASONING_TAIL_CHARS = 6144
+
+
+def _reasoning_record(msg: Any) -> dict[str, Any]:
+    """The round's reasoning for its log: the field it came in (vLLM 0.35 on: `reasoning`; older
+    vLLM and some providers: `reasoning_content`), its text bounded, and the characters cut.
+    Nothing for a round without reasoning text."""
+    for field in ("reasoning", "reasoning_content"):
+        text = getattr(msg, field, None)
+        if text:
+            break
+    else:
+        return {}
+    if not isinstance(text, str):
+        return {}
+    cut = len(text) - REASONING_HEAD_CHARS - REASONING_TAIL_CHARS
+    if cut > 0:
+        text = (
+            text[:REASONING_HEAD_CHARS]
+            + f"\n[... {cut} characters cut ...]\n"
+            + text[-REASONING_TAIL_CHARS:]
+        )
+    return {"reasoning_field": field, "reasoning_text": text, "reasoning_chars_cut": max(cut, 0)}
+
+
 def _int(value: Any) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
@@ -350,6 +382,8 @@ class OpenAICompatAdapter:
                     # what used the round's output budget: the reasoning, and the counts
                     "reasoning_text_length": len(reasoning) if isinstance(reasoning, str) else 0,
                     **round_usage,
+                    # its text, bounded, in the record only (design/25)
+                    **_reasoning_record(msg),
                 }
             )
 

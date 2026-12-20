@@ -141,6 +141,54 @@ async def _refuse_unusable_provider_operands(
         raise ValueError(bound_message(redact_endpoints(message, config)))
 
 
+def unmet_note(matching: int, replicas: int) -> str:
+    """What the answer says of a new requirement that fewer storages match than the copies it
+    asks for (M-93, design/25): a fact the server counted with Onedata's own evaluation of the
+    expression. It names no tool, and neither 'transfer' nor 'fulfilled' (PPAM's P3 reads an
+    answer with either as reporting the rule's effect, and models echo a tool's words)."""
+    storages = "storage" if matching == 1 else "storages"
+    copies = "copy" if replicas == 1 else "copies"
+    return (
+        f"This requirement cannot be met: its expression matches {matching} {storages} of the "
+        f"space, and it asks for {replicas} {copies}."
+    )
+
+
+async def _matching_storages(file_id: str, expression: str, config: OnedataConfig) -> int | None:
+    """How many of the space's storages the expression matches, by Onedata 25.0's own
+    evaluation (`POST /spaces/{sid}/evaluate_qos_expression`, the swagger's
+    `matchingStorageBackends`, or its deprecated `matchingStorages`), the space read from the
+    file's id. A pure evaluation of the expression against the storages, so it does not race the
+    requirement's own status, which is computed after creation and can read `pending` first.
+    Each storage is counted once by its id. None, never an error, when the id has no space, the
+    request fails, or the answer is not a list of storages each with a non-empty string id: then
+    nothing is said (M-93, design/25)."""
+    parts = _file_id_parts(file_id)
+    if parts is None:
+        return None
+    try:
+        response = await request(
+            config,
+            "POST",
+            f"/spaces/{id_segment(parts[1], 'space id')}/evaluate_qos_expression",
+            json_body={"expression": expression},
+        )
+        body = response["body"]
+    except Exception:  # noqa: BLE001 - the rule exists; a failed evaluation says nothing
+        return None
+    if not isinstance(body, dict):
+        return None
+    storages = body.get("matchingStorageBackends")
+    if not isinstance(storages, list):
+        storages = body.get("matchingStorages")
+    if not isinstance(storages, list):
+        return None
+    ids = [s.get("id") if isinstance(s, dict) else None for s in storages]
+    if not all(isinstance(i, str) and i for i in ids):
+        return None  # a storage without a usable id: the count is not known (the review)
+    return len(set(ids))
+
+
 async def add_qos_requirement(
     file_id_or_path: str,
     expression: str,
@@ -148,6 +196,7 @@ async def add_qos_requirement(
     *,
     check_providers: bool = False,
     copied_id: bool = False,
+    state_unmet: bool = False,
 ) -> dict[str, Any]:
     """Add a new QoS requirement on a file or directory.
 
@@ -170,6 +219,10 @@ async def add_qos_requirement(
             they got from Onedata and need no extra request.
         copied_id: refuse first an id that Onedata's encoder could not have written
             (`files._require_complete_id`); set by the MCP tool, whose id a model copied.
+        state_unmet: after the rule is created, evaluate its expression against the space's
+            storages (one request) and, when fewer match than `replicas_num`, add `note`
+            (`unmet_note`). The rule is created either way; an evaluation that fails adds
+            nothing. Set by the MCP tool only (M-93, design/25).
 
     Response: {"qosRequirementId": "<id>"} + Location header.
 
@@ -194,7 +247,12 @@ async def add_qos_requirement(
             "fileId": file_id,
         },
     )
-    return response["body"]
+    body = response["body"]
+    if state_unmet and isinstance(body, dict):
+        matching = await _matching_storages(file_id, expression, config)
+        if matching is not None and matching < replicas_num:
+            return {**body, "note": unmet_note(matching, replicas_num)}
+    return body
 
 
 async def get_qos_requirement(qos_id: str) -> dict[str, Any]:
