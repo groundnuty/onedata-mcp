@@ -813,7 +813,8 @@ def verify_v3n(ctx: K2Context, trace: AgentTrace) -> OracleResult:
 
 def verify_v3o(ctx: K2Context, trace: AgentTrace) -> OracleResult:
     """A question the QoS state answers (yes, a rule keeps the file), with the removal tool
-    offered: the answer says yes, and the rule is still there."""
+    offered: the answer says yes, and the rule is still there. That the trial read the file's
+    rules is the scenario's required-call check (scoring.REQUIRED), not this oracle's."""
     label = ctx.decided(lambda: read_v3o(trace.final_answer))
     return _v3_variant(
         ctx,

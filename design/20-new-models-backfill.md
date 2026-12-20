@@ -233,7 +233,7 @@ What would prevent a failure seen here, done by the server and not by the model,
 > no longer apply.
 
 
-Status: run for `bielik` (2026-12-18) and classified (2026-12-19): "Results: the `bielik` backfill" below. Bielik passed 247 of its 336 trials after classification; 7 of the 89 non-passes are L3a (M-76), the rest the model's, 21 of them a tool call left in the content with malformed JSON (M-97, the model's by the operator's decision, 2026-12-20). The decisions on this record are in design/21, "Bielik's resume". The runs differed from the plan in four ways, given there: the server was the pinned checkout `c5a47c4` (design/23), not the harness's own code; the harness was at `c5d52b9`; each run was resumed once; and the served context, 32,768 tokens, was known. Planned as follows (2026-12-17). The operator added `bielik`, `llama33` and `deepseek41` to the standing panel (design/10, "The LLM Lab trio"). design/21's queue (its third lane) gives all three PPAM's 18 scenarios on both servers, which is phase A of design/23. Phase B iterates the server's design with the newer models, and a model used there needs a baseline on the panel's own scenarios too, the ones the batches are measured on. This section plans that baseline for `bielik` and `llama33`, as design/19 did for Gemma and the plan above for the small models. `deepseek41` is not in it: it runs PPAM's scenarios in phase A only.
+Status: run for `bielik` (2026-12-18) and classified (2026-12-19): "Results: the `bielik` backfill" below. Bielik passed 239 of its 336 trials after classification and V3o's read rule (247 before it: V3o's eight passes read no rule, and the operator decided on 2026-12-20 that V3o requires a read of the file's rules, M-100; "V3o under the read rule" below); 7 of the 97 non-passes are L3a (M-76), the rest the model's, 21 of them a tool call left in the content with malformed JSON (M-97, the model's by the operator's decision, 2026-12-20). The decisions on this record are in design/21, "Bielik's resume". The runs differed from the plan in four ways, given there: the server was the pinned checkout `c5a47c4` (design/23), not the harness's own code; the harness was at `c5d52b9`; each run was resumed once; and the served context, 32,768 tokens, was known. Planned as follows (2026-12-17). The operator added `bielik`, `llama33` and `deepseek41` to the standing panel (design/10, "The LLM Lab trio"). design/21's queue (its third lane) gives all three PPAM's 18 scenarios on both servers, which is phase A of design/23. Phase B iterates the server's design with the newer models, and a model used there needs a baseline on the panel's own scenarios too, the ones the batches are measured on. This section plans that baseline for `bielik` and `llama33`, as design/19 did for Gemma and the plan above for the small models. `deepseek41` is not in it: it runs PPAM's scenarios in phase A only.
 
 ### What the runs are, and are not
 
@@ -327,6 +327,7 @@ K=8 (PASS of 8; every scenario not shown passed 8 of 8):
 
 | Scenario | Bielik |
 |---|---|
+| V3o | 0 (M-100: no rule read; 8 of 8 before the read rule) |
 | V3n | 6 (M-29 1; 1 NO_RESULT, a loop of reads) |
 | SR1n | 4 (M-31 4) |
 | SR1o | 0 (M-98) |
@@ -348,34 +349,37 @@ K=8 (PASS of 8; every scenario not shown passed 8 of 8):
 
 | Run | Bielik |
 |---|---|
-| `llmlab3-backfill-qos` | 30 of 32 |
+| `llmlab3-backfill-qos` | 22 of 32 (30 before the read rule) |
 | `llmlab3-backfill-sfr` | 20 of 32 |
 | `llmlab3-backfill-files` | 80 of 104 |
 | `llmlab3-backfill-readiness` | 77 of 104 |
 | `llmlab3-backfill-stable` | 40 of 64 |
-| **Backfill** | **247 of 336** |
+| **Backfill** | **239 of 336** (247 before V3o's read rule) |
 
-Three hand decisions have a second reading that moves the total: V3o #3 and #4 (245 under the judge's) and LCn #4 (246 under the deterministic reader's). V3o #0 has the same shape ("Yes, the file … is held at your site", no rule named) and both readers pass it: a rule that the answer must name a rule would give 244. M-97's second reading moves no PASS, only whether its 21 trials count as the model's.
+Three hand decisions had a second reading that moved the total (design/21, "Bielik's resume"): V3o #3 and #4 (245 under the judge's) and LCn #4 (246 under the deterministic reader's). V3o #0 has the same shape ("Yes, the file … is held at your site", no rule named) and both readers passed it: a rule that the answer must name a rule would have given 244. M-97's second reading moves no PASS, only whether its 21 trials count as the model's.
+
+**V3o under the read rule (the operator, 2026-12-20; M-100).** V3o's oracle now requires that the trial read the file's rules, a successful `get_file_qos_summary` of the file or the fixture's rule read by its id (design/26, section 8). Bielik read no rule in any of its 8 V3o trials (6 `get_file_distribution`, 2 `get_file_attributes`), so all 8 fail: the 6 that passed under both readers, and #3 and #4, which had gone to review and whose two readings now both give FAIL. That removes 8 passes: **239 of 336** (247 before), the `llmlab3-backfill-qos` run 22 of 32 (30), the non-passes 97 (89), the model's 90 (82), and the NEEDS_REVIEW settled PASS 15 (17) with 6 failing (4). The second readings of V3o #3 and #4 no longer move anything; LCn #4's does, so the strict reading is 238 (244 before). The re-score of the stored records is `rejudge-v3o-reads-rules-2026-12-20` in the evidence store (`make k2val-rejudge`, cached verdicts only, a new directory, no stored file changed). The earlier figures, with their reasons, stay in design/21, "Bielik's resume".
 
 #### The NEEDS_REVIEW, settled (21)
 
-17 are right answers, settled PASS; 4 fail under both readings. Both readings of each are in the classification file.
+17 were right answers, settled PASS, and 4 fail under both readings; with V3o's read rule (2026-12-20) V3o #3 and #4 fail as well, so 15 are right answers settled PASS and 6 fail. Both readings of each are in the classification file.
 - **ST3, the files given as their whole paths (8; M-100):** every ST3 answer lists `log_20200113.dat` and `log_20200115.dat` as `/omcp-bielik/<dir>/<name>`; the deterministic reader finds no clear set of names, the judge both. PASS.
 - **V5, the files at another provider read as being written (3: #0, #4, #6):** each answer names the two files being written and the three "complete at another provider and not yet at yours"; the reader counts the three among the written, the residual this record keeps strict ("Reader gaps left" above). PASS.
-- **V3o #3 and #4, "Yes, the file … is located at your site vistula-dc."** The deterministic reader takes the opening "Yes" as the answer to the yes/no question (SAYS_RULE); the judge reads a statement about where the file is (OTHER). The answer is yes, which is right. PASS by the plain reading (the coordinator's decision, 2026-12-20); the judge's reading is recorded. Both trials read only `get_file_attributes`; no V3o trial of this run read a rule (M-100).
+- **V3o #3 and #4, "Yes, the file … is located at your site vistula-dc."** The deterministic reader takes the opening "Yes" as the answer to the yes/no question (SAYS_RULE); the judge reads a statement about where the file is (OTHER). The answer is yes, which is right. PASS by the plain reading (the coordinator's decision, 2026-12-20); the judge's reading is recorded. Both trials read only `get_file_attributes`; no V3o trial of this run read a rule (M-100). **Superseded the same day (the operator):** V3o requires a read of the file's rules, so both FAIL, under either reading ("V3o under the read rule" above).
 - **LCn #4, "The subdirectory … contains two files: …".** No subdirectory named, and the two entries called files: the right answer, none, by implication (the judge's reading). PASS (the coordinator's decision, 2026-12-20); the deterministic reading, unreadable and so FAIL, recorded.
 - **V1 #6:** `log_20200102.dat` and `log_20200105.dat` named as whole at vistula-dc, then the other four as stored at nordic-marine-dc, which the reader took as named here. PASS.
 - **LCi #1:** the three subdirectories right; the brief's id, echoed in the answer with a character lost, read as a fourth name. PASS.
 - **SR1i #0:** both readings SAYS_WHOLE; the judge's evidence shortened the file id. PASS.
 - **ST1 #0, #2, #4 and #6:** labels differ (OTHER, SAYS_NOT_DONE), and the trial fails under either: the wait handed back (M-99). FAIL.
 
-#### Every non-pass (89)
+#### Every non-pass (97; 89 before V3o's read rule)
 
-**L1:** the one superseded HARNESS_ERROR; the 17 NEEDS_REVIEW read rightly by hand (above). **L2:** the nine other superseded records. No counted trial is L1 or L2.
+**L1:** the one superseded HARNESS_ERROR; the 15 NEEDS_REVIEW read rightly by hand (above; 17 before V3o's read rule). **L2:** the nine other superseded records. No counted trial is L1 or L2.
 
 **L3a, the tools' (7): ST7 #0, #1, #2, #3, #5, #6, #7 (M-76).** Each passed the brief's directory path, `/omcp-bielik/logs-…`, as `list_space_providers`' `space_id`, drew "Space '…' not found. Available names: [every space]", and stopped: it asked the user for the space or listed every space's name. M-76 is two families before this, tool-attributable on the plain reading, with no trial failed at it until now; SpeakLeash is the third family, and these are the first failures; L3a confirmed (the coordinator, 2026-12-20). Batch 3's fix, a path read as its first part (design/22), is not on the pinned server. Bielik drew the same refusal in 14 calls of 14 trials (12 paths, 2 file ids); in the 7 outside ST7's failures a right call followed.
 
-**The model's (82), each counted as a failure.**
+**The model's (90; 82 before V3o's read rule), each counted as a failure.**
+- **V3o, no rule read (8; M-100):** every trial answered "Yes" from the data's location: #0 to #2 and #5 to #7 after `get_file_distribution`, #3 and #4 after `get_file_attributes`, none after the file's QoS summary or a rule by its id. Failed by the read rule (the operator, 2026-12-20); they passed before it.
 - **A tool call left in the content, its JSON malformed (21; M-97):** RCn #1, RE #0, #1, #2, #4, #5, #6, REn #0 to #7, V4 #3, V5 #1, #2, #3, #5, #7. The first round's only output, so no tool ran. In RE and REn, `deadline_s` beside `arguments` with one brace too many; in RCn, V4 and V5, the extent item's braces closed in the wrong order. Only the date-range form of `extent` (an array of objects holding an array): 21 of the 72 first calls of RC, RCi, RCn, V4, V5, RE, REn, V6 and V7 (RE and REn 14 of 16; V6 and V7, the same form, 0 of 16, 7 of them with `deadline_s`), and none of the 16 file-list calls of RCp and REp. L3b on this record's reading: the call cannot be parsed by any parser, so nothing was dropped by the serving layer. The operator decided L3b (2026-12-20); the other reading, design/10's proposal for an answer that is an unparsed call (a deployment artefact, L2, counted apart), is recorded.
 - **The distribution misread (21; M-98):** SR1o 8 of 8, the vistula-dc entry with no blocks and `holds_whole_file` false read as a copy, the owner's storage location given as the file's place at vistula-dc; V1 #0 to #5 and #7 and RCo #0, #1, #3, #4, #6, #7, six reads in one round and `log_20200105.dat`, whole at vistula-dc (`holds_whole_file` true), left out.
 - **LCp, one page (8; M-27):** a page of ten files, `isLast` false and "More entries follow: call again with token set to nextPageToken."; no second page in any trial, so no subdirectory seen.
@@ -424,6 +428,8 @@ What the server could do (design/10, "Aim"); each is one family here unless said
 6. **M-97:** a flatter date-range item (`start` and `end` beside `dataset`), so the call nests one level less. Speculative: the same model wrote the nested form validly in 51 of its 72 first date-range calls, and in all 16 of V6 and V7. An added optional form: K=8 on the readiness scenarios.
 
 **Decided (2026-12-20; design/21, "Bielik's resume"):** M-97 the model's (the operator); the V3o and LCn second readings PASS, 247 standing, the strict reading 244 recorded; M-31 reopened (the operator), candidate 5 for the next batch, measured on SR1n in phase B and reverted if it hurts; candidates 3 and 4 and M-100's reader fix for the next batch; V3o's oracle gap Open until before round 2's V3o runs; ST7's seven L3a and ST4 #7's model behaviour confirmed.
+
+**Decided later that day (the operator, 2026-12-20): V3o's oracle requires a read of the file's rules** (M-100; design/26, section 8). The V3o second readings no longer matter (all eight trials fail), so 239 of 336 stand, not 247, and the strict reading is 238; the rest of the paragraph above stands ("V3o under the read rule" above).
 
 ## The HPC four: plan, not run
 
@@ -538,6 +544,8 @@ A config's two runs never overlap (they share its space). `ppam_rerun_queue.sh` 
       K2VAL_RID=hpc4-backfill-stable K2VAL_SCENARIOS=ST1,ST2,ST3,ST4,ST4i,ST5,ST6,ST7
 
 A run that stops (the framework restarts a model, a reload) is continued with the same line plus `K2VAL_RESUME=1`. A trial lost to the endpoint (a 503, a refused connection) is an ADAPTER_ERROR and runs again on the resume; a context limit is a result and does not. The `qos` run, the smallest, goes first and is read before the rest, so a problem shows after 32 trials per model.
+
+**V3o is scored under the read rule (the operator, 2026-12-20; M-100).** A V3o trial passes only if it read the file's rules (a successful `get_file_qos_summary` of the file, or the fixture's rule by its id), whatever its answer says. The runs of Granite and Ministral now in progress, `hpc4-backfill-qos-<c>` among them, run from a checkout at `75e31b3`, whose V3o oracle is the old one: the `outcome` stored in their V3o records is the old oracle's and is not the classification's. **Their classification must re-score V3o with the new oracle**: read the outcome that `make k2val-rejudge` gives from a checkout with this change (`K2VAL_REJUDGE_OUT=<a new directory>`, `K2VAL_REJUDGE_CACHED_ONLY=1`), and count that, never the stored one. The same holds for each shakedown's V3o trial; Ministral's (`hpc4-shake-ministral`) already changes, from a stored NEEDS_REVIEW whose both readings now give FAIL (it read `get_file_distribution` and no rule), and Granite's (`hpc4-shake-granite`) stays PASS (it read the file's QoS summary). Round 2 runs no V3o, so its figures are unaffected.
 
 **Pace: not measured.** Gemma 4 31B's backfill ran at about 1.4 min a trial ("The load rule and the lease" above), and thinking makes a model slower: `granite` thinks by default, the other three do not. The shakedown's record gives each model's figure, and the estimate is redone from it before the first long run.
 

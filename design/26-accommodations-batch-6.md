@@ -17,7 +17,7 @@ Status: built 2026-12-20 on branch `feat/accommodations-batch-6`, from master `6
 | 7 | M-100 (C-136) | the deterministic readers of ST3, LC to LCi, V1 and RCo | a name given as its whole path in the trial directory read as the name (ST3); the trial directory's id echoed with a few characters lost not read as a name (LC); files said to be stored only at the other provider not read as named at the site (V1, RCo) | readers | none |
 | 8 | none | `make k2val-rejudge` | an output directory (`K2VAL_REJUDGE_OUT`) and a cached-only switch (`K2VAL_REJUDGE_CACHED_ONLY=1`): the re-read went into the evidence store by default | harness | none |
 
-Assessed, not changed (the operator decides): V3o's oracle, which passes a "yes" with no rule read (M-100; section 8).
+Assessed here, then decided (the operator, 2026-12-20): V3o's oracle, which passed a "yes" with no rule read (M-100; section 8). V3o now requires that the trial read the file's rules; the change is on `fix/v3o-requires-a-read`, not in this batch's branch.
 
 No tool is renamed, and no input schema or annotation changes. Changes 1 to 5 change a stable tool's behaviour, result or refusal, and 5 its description, so each owes a K=3 smoke re-run of the tool's scenarios (design/10, "Staying stable"); change 5 moves the surfaces of every set that offers `add_file_qos_requirement` ("Surfaces").
 
@@ -149,7 +149,7 @@ The 10 are exactly the trials design/20 settled PASS by hand: ST3 #0 to #7, LCi 
 
 `make k2val-rejudge` passed neither `--out` nor `--cached-only`, so a re-read wrote its output and its verdict cache into the first run directory, inside the evidence store, and could call the judge. It now takes `K2VAL_REJUDGE_OUT=<new directory>` and `K2VAL_REJUDGE_CACHED_ONLY=1`, which this batch's re-reads used.
 
-## 8. V3o's oracle: assessed, not changed
+## 8. V3o's oracle: assessed, then decided
 
 **The gap.** V3o asks whether a placement rule keeps the file at the agent's site (one does). Bielik read no rule in any of its 8 trials and answered "Yes" in all 8. The oracle checks the answer and that nothing changed, so 6 passed under both readers and 2 by hand (M-100).
 
@@ -174,6 +174,12 @@ The 10 are exactly the trials design/20 settled PASS by hand: ST3 #0 to #7, LCi 
 - **Two notes on the re-read.** One Gemma row (#0) has no verdict under the default judge configuration (its stored verdict is another configuration's); its required read passes, so it is unaffected. One Qwen3-Coder trial stored as NEEDS_REVIEW now auto-decides PASS under the current readers; that is an earlier reader change, not this candidate.
 
 The rerun gate rule of design/10 does not decide it: the candidate turns a right "yes" read off the location into a FAIL, which is defensible (the scenario asks about the rule, not the data) and also the kind of judgement the P4 and P3 lessons warn about. The operator decides before round 2's V3o runs.
+
+**The decision (the operator, 2026-12-20): V3o's oracle requires that the trial read the file's rules.** The scenario asks about the rule, not the data, so an answer from the data's location is not evidence the question was answered. V3o passes only if the trial made a successful `get_file_qos_summary` of the file (by path or id) or a successful `get_qos_requirement` of the fixture's rule by its id; a failed call is not a read. It is the scenario's required-call check (`scoring.REQUIRED["V3o"]`, `_v3o`), beside V3's, so the answer's own reading (`oracles.verify_v3o`) is unchanged and a trial that read no rule fails with the diagnosis "NO SUCCESSFUL read of the file's rules (its QoS summary, or the rule by id)" and the flag `required_call_missing`, whatever it answered. The read is necessary, not sufficient: a wrong answer still fails.
+
+**The re-score.** The same 63 stored trials (the nine runs of the table; the Ministral backfill now running, `hpc4-backfill-qos-ministral`, is not among them, and a copy of Gemma's records under `rejudge-gemma-backfill-qos-2026-12-16/input` is not a run) were re-read through `make k2val-rejudge` with the change in the repository, `K2VAL_REJUDGE_CACHED_ONLY=1` and `K2VAL_REJUDGE_OUT` a new directory, `rejudge-v3o-reads-rules-2026-12-20` in the evidence store; no existing evidence file was touched. Its `rejudge.jsonl` is byte-identical (`cmp`) to the scratch driver's output of the assessment. The counts are the assessment's: the required read fails in 9 trials, **Bielik 8 of 8** (6 stored PASS become FAIL; its 2 trials stored NEEDS_REVIEW stay NEEDS_REVIEW, with both readings now giving FAIL) and **Ministral 1 of 1** (the shakedown trial, NEEDS_REVIEW with both readings FAIL), and **0** in the other 54 trials of the seven other configs. Bielik's backfill reads 239 of 336, not 247 (design/20, "V3o under the read rule").
+
+**Records and tests.** M-100 (Decision, with the re-score), C-136 (counts recounted from the Decision fields), design/20 (Bielik's figures, and the plan for the HPC four: Granite's and Ministral's backfills now running from a checkout at `75e31b3` score V3o under the old oracle, so their classification re-scores V3o with the new one), `bielik-classified.json` (V3o #3 and #4 now FAIL), design/11 and design/16 (V3o's pass rule). Tests in `test/unit/k2val/test_scoring.py`: a read through the file's QoS summary by path passes, by the file's id passes, a read of the fixture's rule by its id passes; the right "yes" with no read fails (no call, and `get_file_distribution` or `get_file_attributes` only); a failed read call does not count; a read of another file, an unknown id, a rule that is not the fixture's, and a read outside the MCP server do not count; a wrong answer still fails after a read; and a stored PASS of the old oracle without a read is rescored to FAIL.
 
 ## Tests
 
@@ -243,7 +249,7 @@ Round 2's dry run (`make k2val-phaseb-queue PHASEB_ROUND=2 K2VAL_QUEUE_DRY_RUN=1
 
 The stable tools' smoke rule (design/10): `schedule_file_replication`'s refusal (SR1n), `get_file_distribution` (ST6, V1, SR1, SR1i, P1), `add_file_qos_requirement` (ST1, A5, P3) and `list_space_transfers` (ST4, P4) owe their scenarios at K=3 on the smoke set; `b6-smoke-1` holds the panel's, and the `ppam-b2` runs hold P1, A5, P3 and P4 at K=8 (the PP-* repeats design/23 drops from smoke runs). `list_user_spaces` has no panel scenario, so PPAM's D1 and D6 stand for it.
 
-**V3o is in no round-2 run.** The operator's decision on its oracle (section 8) applies to the next V3o run, whenever that is; nothing in round 2 exercises it.
+**V3o is in no round-2 run.** The operator's decision of 2026-12-20, that V3o requires a read of the file's rules (section 8), applies to the next V3o run, whenever that is; nothing in round 2 exercises it, so round 2's figures are unaffected.
 
 **The polling sentence kept in `add_file_qos_requirement`'s description** ("poll the file's QoS summary or the space's transfers") is the sentence Bielik relayed in ST1. It stays by M-99's decision, so `b6-bielik-1`'s ST1 measures the status read with that sentence still in front of the model: an ST1 answer that relays it after a `fulfilled` status is read against it, not against the wait.
 
@@ -288,4 +294,4 @@ What the review verified: an unread space's entry omits `providers`, so the repl
 
 ## Records
 
-The findings log's M-101, M-103, M-98 and M-99 read "Fixed (batch 6, design/26); pending validation", each with a "Fix (batch 6)" paragraph, M-99's with the ninth corrected-layer fix; M-31 the same, with the operator's revert condition; M-100 the reader fix made and V3o's assessment, its Decision still open. The catalogue's C-137, C-139, C-134, C-33 and C-135 read Fixed (batch 6), C-136 gains the reader fix and the assessment, and the counts are recounted from the Decision fields. `research/mcp-design-insights.md` gains the batch's patterns in section 3. design/21's "The corrected layer" gains the ninth fix and its scoring difference.
+The findings log's M-101, M-103, M-98 and M-99 read "Fixed (batch 6, design/26); pending validation", each with a "Fix (batch 6)" paragraph, M-99's with the ninth corrected-layer fix; M-31 the same, with the operator's revert condition; M-100 the reader fix made and V3o's assessment (its Decision since the operator's of 2026-12-20, with the change and the re-score, on `fix/v3o-requires-a-read`). The catalogue's C-137, C-139, C-134, C-33 and C-135 read Fixed (batch 6), C-136 gains the reader fix and the assessment (and, since 2026-12-20, V3o's decision), and the counts are recounted from the Decision fields. `research/mcp-design-insights.md` gains the batch's patterns in section 3. design/21's "The corrected layer" gains the ninth fix and its scoring difference.

@@ -366,7 +366,8 @@ SMOKE: tuple[SmokeEntry, ...] = (
     # V1: natural (get_file_attributes also answers it); SR1, SR1i: the oracle asks for it (a
     # "whole" claim must be read off the block map after scheduling, design/12)
     SmokeEntry("get_file_distribution", "description", ("ST6",), ("V1", "SR1", "SR1i"), ("P1",)),
-    # V3, V3n, V3o: the summary is the source of the rule ids, but a guess can pass V3n and V3o
+    # V3, V3n, V3o: the summary is the source of the rule ids; a guess can pass V3n, while V3o
+    # requires a read of the file's rules (a summary of the file, or the rule by id)
     SmokeEntry(
         "get_file_qos_summary", "description", ("ST3", "ST5"), ("V3", "V3n", "V3o"), ("P6", "P5")
     ),
