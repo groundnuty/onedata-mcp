@@ -217,3 +217,12 @@ async def test_one_unread_space_no_longer_drops_the_names(monkeypatch: pytest.Mo
         "nordic-marine-dc": True,
         "vistula-dc": False,
     }
+
+
+def test_a_name_that_is_another_providers_id_is_not_a_key() -> None:
+    """Review finding 6: one provider named like the other's id would collide on one key."""
+    names = {OWNER: LOCAL, LOCAL: "vistula-dc"}
+    assert files_module._whole_file_by_provider(_marked(SR1O, names=names)) == {
+        OWNER: True,
+        "vistula-dc": False,
+    }

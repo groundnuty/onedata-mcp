@@ -99,13 +99,30 @@ _FULLY_STORED = re.compile(
 )
 
 
+# The agent's site named in other words: "your site", "locally", "here", "both providers" (the
+# external review of design/26: such a clause beside the other provider's name claims the site).
+_SITE_IN_OTHER_WORDS = re.compile(
+    r"\b(?:your\s+(?:own\s+)?(?:site|provider)|the\s+local\s+(?:site|provider)|locally|here|both)\b",
+    re.I,
+)
+
+
+def _names(clause: str, name: str | None) -> bool:
+    """`name` in the clause as a whole word (a site's name, not a part of `ownerUserId`)."""
+    return bool(name) and bool(re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", clause, re.I))
+
+
 def _elsewhere_only(clause: str, local: str | None, elsewhere: str | None) -> bool:
     """A clause that names the other provider and not the agent's site says where files are
     stored elsewhere, not here (M-100: Bielik V1 #6, "The other files (...) are fully stored at
     the nordic-marine-dc provider", read as naming them here). Only the form seen: the other
-    provider's name in the clause, the site's not."""
-    text = clause.lower()
-    return bool(elsewhere) and elsewhere.lower() in text and not (local and local.lower() in text)
+    provider's name in the clause as a whole word, and the site neither by its name nor in other
+    words (`_SITE_IN_OTHER_WORDS`)."""
+    return (
+        _names(clause, elsewhere)
+        and not _names(clause, local)
+        and not _SITE_IN_OTHER_WORDS.search(clause)
+    )
 
 
 def _concluded_names(

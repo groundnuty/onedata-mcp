@@ -174,14 +174,19 @@ async def _matching_storages(file_id: str, expression: str, config: OnedataConfi
     if parts is None:
         return None
     try:
-        response = await request(
-            config,
-            "POST",
-            f"/spaces/{id_segment(parts[1], 'space id')}/evaluate_qos_expression",
-            json_body={"expression": expression},
+        # cut off like one status read (the external review of design/26): a hung evaluation
+        # must not hold the call, nor push the status read past its deadline
+        response = await _wait_for(
+            request(
+                config,
+                "POST",
+                f"/spaces/{id_segment(parts[1], 'space id')}/evaluate_qos_expression",
+                json_body={"expression": expression},
+            ),
+            STATUS_READ_TIMEOUT_S,
         )
         body = response["body"]
-    except Exception:  # noqa: BLE001 - the rule exists; a failed evaluation says nothing
+    except Exception:  # noqa: BLE001 - the rule exists; a failed or cut evaluation says nothing
         return None
     if not isinstance(body, dict):
         return None
@@ -280,7 +285,14 @@ async def status_after_creation(qos_id: str, created_at: float) -> dict[str, Any
     that no read could follow. A read that fails or answers no status is skipped; a read cut off
     only by the wait's end ends the wait. The answer is the last status read (pending if that is
     all that was read), with when it was read; null with the note that it could not be read when
-    no read gave one. Never raises."""
+    no read gave one. An id no requirement can have (`_clean_qos_id`) is not waited on. The
+    evaluation before it is cut off after STATUS_READ_TIMEOUT_S (`_matching_storages`), so with
+    the default wait the first read starts well before the deadline; only a wait the env sets
+    below that can see its one read start after it. Never raises."""
+    try:
+        _clean_qos_id(qos_id)
+    except ValueError:
+        return {"status": None, "checked_after_s": None, "note": status_note(None, None)}
     deadline = created_at + status_wait_s()
     last: tuple[str, float] | None = None
     first = True

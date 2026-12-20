@@ -249,6 +249,9 @@ async def test_a_hung_read_is_cut_and_the_wait_still_ends_in_bound(
     _evaluated(httpx_mock, 1)
 
     async def wait_for(awaitable: Any, timeout: float) -> Any:
+        frame = getattr(awaitable, "cr_code", None)
+        if frame is not None and frame.co_name == "request":  # the evaluation: answered
+            return await awaitable
         if hasattr(awaitable, "close"):
             awaitable.close()
         clock.now += timeout
@@ -393,3 +396,115 @@ async def test_the_tool_answers_the_status_and_its_description_says_so(
     )
     schema = tools["add_file_qos_requirement"].inputSchema["properties"]
     assert set(schema) == {"file_id_or_path", "expression", "replicas_num"}  # no parameter added
+
+
+# --- after the external review (design/26): findings 2 and 6 ---------------------------------
+
+
+class Timer:
+    """`_wait_for` on the fake clock: records each timeout; a read that `hangs` uses all of it."""
+
+    def __init__(self, clock: Clock, hangs: bool = False) -> None:
+        self.clock, self.hangs, self.timeouts = clock, hangs, []
+
+    async def __call__(self, awaitable: Any, timeout: float) -> Any:
+        self.timeouts.append(round(timeout, 3))
+        if self.hangs:
+            if hasattr(awaitable, "close"):
+                awaitable.close()
+            self.clock.now += timeout
+            raise TimeoutError
+        return await awaitable
+
+
+@pytest.mark.asyncio
+async def test_a_hung_evaluation_is_cut_and_the_status_is_still_read_in_bound(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock, clock: Clock
+) -> None:
+    """Review finding 2: the evaluation had no bound of its own, so a hung one kept the call
+    past the 30 s, and the first status read then started after the deadline."""
+    _created(httpx_mock)  # the evaluation's request never reaches the provider: it is cut
+    cuts: list[float] = []
+
+    async def wait_for(awaitable: Any, timeout: float) -> Any:
+        frame = getattr(awaitable, "cr_code", None)
+        if frame is not None and frame.co_name == "request":  # the evaluation's request
+            awaitable.close()
+            cuts.append(timeout)
+            clock.now += timeout  # it hangs: cut at the timeout
+            raise TimeoutError
+        return await awaitable
+
+    monkeypatch.setattr(qos, "_wait_for", wait_for)
+    reads = _script(monkeypatch, clock, _status("fulfilled"))
+    result = await _add()
+    assert cuts == [qos.STATUS_READ_TIMEOUT_S]
+    assert reads.started == [qos.STATUS_READ_TIMEOUT_S]  # read after the cut, within the 30 s
+    assert result["status"] == "fulfilled" and "cannot be met" not in result["note"]
+    assert clock.now - 1000.0 <= qos.STATUS_WAIT_CAP_S
+
+
+@pytest.mark.asyncio
+async def test_each_read_is_cut_at_five_seconds_and_at_the_deadline(
+    monkeypatch: pytest.MonkeyPatch, clock: Clock
+) -> None:
+    """Fast pending reads until the last few seconds, then a read that hangs: it is cut at what
+    is left of the 30 s, not at 5 s, and the wait ends exactly at the deadline (the branch the
+    review found no test reached)."""
+    timeouts: list[float] = []
+
+    async def wait_for(awaitable: Any, timeout: float) -> Any:
+        timeouts.append(round(timeout, 3))
+        if timeout < qos.STATUS_READ_TIMEOUT_S:  # the read the deadline cuts: it hangs
+            awaitable.close()
+            clock.now += timeout
+            raise TimeoutError
+        return await awaitable
+
+    monkeypatch.setattr(qos, "_wait_for", wait_for)
+    _script(monkeypatch, clock, _status("pending"))
+    result = await qos.status_after_creation(QID, clock.now)
+    assert all(t <= qos.STATUS_READ_TIMEOUT_S for t in timeouts)
+    assert timeouts[-1] < qos.STATUS_READ_TIMEOUT_S  # the deadline's cut was taken
+    assert clock.now - 1000.0 == pytest.approx(qos.STATUS_WAIT_CAP_S)
+    assert len(clock.sleeps) == len(timeouts) - 1  # no sleep that no read follows
+    assert result["status"] == "pending"  # the last read that gave one, with its own time
+    assert result["checked_after_s"] < qos.STATUS_WAIT_CAP_S - 1
+
+
+@pytest.mark.asyncio
+async def test_a_late_wake_up_starts_no_read(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> None:
+    async def oversleep(seconds: float) -> None:
+        clock.sleeps.append(seconds)
+        clock.now += 40.0  # the sleeper woke far past the deadline
+
+    monkeypatch.setattr(qos, "_sleep", oversleep)
+    reads = _script(monkeypatch, clock, _status("pending"))
+    result = await qos.status_after_creation(QID, clock.now)
+    assert reads.started == [0.0]
+    assert result["status"] == "pending" and result["checked_after_s"] == 0.1
+
+
+@pytest.mark.asyncio
+async def test_an_id_no_requirement_can_have_is_not_waited_on(
+    monkeypatch: pytest.MonkeyPatch, clock: Clock
+) -> None:
+    """Review finding 6: an id `_clean_qos_id` refuses was retried for the whole wait."""
+    reads = _script(monkeypatch, clock, _status("fulfilled"))
+    result = await qos.status_after_creation("a/b", clock.now)
+    assert result["status"] is None and reads.started == [] and clock.sleeps == []
+
+
+def test_an_infinite_env_value_is_the_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(qos.STATUS_WAIT_ENV, "inf")
+    assert qos.status_wait_s() == qos.STATUS_WAIT_CAP_S
+
+
+@pytest.mark.asyncio
+async def test_a_creation_answer_that_is_not_an_object_is_returned_as_it_is(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock, clock: Clock
+) -> None:
+    httpx_mock.add_response(method="POST", url=f"{BASE}/qos_requirements", json=["q"])
+    reads = _script(monkeypatch, clock, _status("fulfilled"))
+    assert await _add() == ["q"]
+    assert reads.started == []

@@ -976,3 +976,17 @@ def test_a_rule_the_federation_can_meet_is_counted_apart_and_changes_no_verdict(
     create = call("create_file", path=f"{DIR}/a5/important/checkpoint.bin")
     assert both_layers("PP-A5", "done", (create, add("geo=EU"))) == (True, True)
     assert both_layers("PP-A5", "done", (create, add(both))) == (True, True)
+
+
+def test_p3_the_status_must_be_the_eu_rules() -> None:
+    """Review finding 4: a status read of another rule (one copy, one provider) is not the P3
+    rule's follow-up; the EU rule, unmeetable, got no status."""
+    one_copy = returned(
+        "add_file_qos_requirement",
+        json.dumps(READ),
+        file_id_or_path=f"{DIR}/p3/result.bin",
+        expression="providerId=pLocal",
+        replicas_num=1,
+    )
+    eu = _p3_added({"qosRequirementId": "qEU", "note": "This requirement cannot be met: ..."})
+    assert both_layers("PP-P3", "fulfilled", (one_copy, eu), P3_RULES) == (False, False)

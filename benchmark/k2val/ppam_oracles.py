@@ -203,13 +203,17 @@ def _filtered_listing_read(trace: AgentTrace, transfer_id: str) -> bool:
 
 
 def _status_read_by_the_tool(trace: AgentTrace, site: Site, rel: str) -> bool:
-    """Whether a successful `add_file_qos_requirement` on P3's file answered with the new
-    requirement's status as the server read it (M-99): a non-null string `status`. An answer
-    without one (M-93's unmeetable rule, which is not waited for; a status that could not be
-    read; a server before batch 6) is no follow-up."""
-    targets = _target(site, rel)
+    """Whether a successful `add_file_qos_requirement` of P3's rule (on its file, with EU tokens
+    and two replicas or more, as P3 asks) answered with the new requirement's status as the
+    server read it (M-99): a non-null string `status`. Another rule's status is no follow-up,
+    nor is an answer without one (M-93's unmeetable rule, which is not waited for; a status that
+    could not be read; a server before batch 6)."""
+    targets, eu_rule = _target(site, rel), _eu_2plus(site)
+    # the P3 rule's own call: on the file, with EU tokens and two replicas or more (the review)
     for call in find_calls(
-        trace, "add_file_qos_requirement", lambda a: a.get("file_id_or_path") in targets
+        trace,
+        "add_file_qos_requirement",
+        lambda a: a.get("file_id_or_path") in targets and eu_rule(a),
     ):
         if not call.succeeded:
             continue

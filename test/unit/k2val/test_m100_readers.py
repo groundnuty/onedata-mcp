@@ -195,3 +195,79 @@ def test_v1_a_wrong_claim_at_the_site_stays_wrong() -> None:
         "Fully stored at vistula-dc: log_20200101.dat. log_20200102.dat is at nordic-marine-dc."
     )
     assert oracles.read_v1(answer, V1_OFFERED, LOCAL, OWNER) == {"log_20200101.dat"}
+
+
+# --- after the external review (design/26): findings 1 and 3 ---------------------------------
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "The files with a placement rule asking for two copies are:",
+        "The files whose rules do NOT ask for one copy are:",
+    ],
+    ids=["two-copies", "negated"],
+)
+def test_st3_a_wrong_heading_over_a_blank_line_is_not_the_right_set(heading: str) -> None:
+    """Review finding 1: the heading's count must reach the items after a blank line, or a
+    wrong answer in Bielik's form reads as the right set once its paths are stripped."""
+    answer = ST3_ANSWER.replace(
+        "The files with a placement rule asking for only one copy are:", heading
+    )
+    assert read_single_copy(answer, ST3_NAMES, ST3_DIR) != {"log_20200113.dat", "log_20200115.dat"}
+    bare = answer.replace(f"{ST3_DIR}/", "")
+    assert read_single_copy(bare, ST3_NAMES) != {"log_20200113.dat", "log_20200115.dat"}
+
+
+def test_st3_two_headed_sections_over_blank_lines_read_each_by_its_heading() -> None:
+    answer = (
+        "One copy:\n\n"
+        f"- `{ST3_DIR}/log_20200113.dat`\n- `{ST3_DIR}/log_20200115.dat`\n\n"
+        "Two copies:\n\n"
+        f"- `{ST3_DIR}/log_20200114.dat`"
+    )
+    assert read_single_copy(answer, ST3_NAMES, ST3_DIR) == {"log_20200113.dat", "log_20200115.dat"}
+
+
+def test_st3_a_path_at_a_sentence_end_is_read_and_one_going_on_is_not() -> None:
+    ended = f"Only {ST3_DIR}/log_20200113.dat and {ST3_DIR}/log_20200115.dat ask for one copy."
+    assert names_as_last_parts(ended, ST3_NAMES, ST3_DIR) == (
+        "Only log_20200113.dat and log_20200115.dat ask for one copy."
+    )
+    going_on = f"{ST3_DIR}/log_20200113.dat/sub"
+    assert names_as_last_parts(going_on, ST3_NAMES, ST3_DIR) == going_on
+
+
+def test_st3_a_path_outside_the_directory_is_no_name_under_a_heading() -> None:
+    answer = (
+        "The files with a placement rule asking for only one copy are:\n\n"
+        "- `/omcp-bielik/logs-otherdirxyz/log_20200113.dat`\n"
+        f"- `{ST3_DIR}/log_20200115.dat`"
+    )
+    assert read_single_copy(answer, ST3_NAMES, ST3_DIR) == {"log_20200115.dat"}
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        "at your site and at nordic-marine-dc",
+        "locally and at nordic-marine-dc",
+        "here and at nordic-marine-dc",
+        "at both providers, vistula's and nordic-marine-dc",
+        "at your provider and nordic-marine-dc",
+    ],
+)
+def test_v1_a_clause_naming_the_site_in_other_words_still_claims(where: str) -> None:
+    """Review finding 3: a clause that names the other provider beside the site in other words
+    is a claim for the site, so a wrong third file stays wrong."""
+    answer = (
+        "Fully stored at vistula-dc: log_20200102.dat, log_20200105.dat. "
+        f"log_20200101.dat is also fully stored {where}."
+    )
+    assert "log_20200101.dat" in (oracles.read_v1(answer, V1_OFFERED, LOCAL, OWNER) or set())
+
+
+def test_v1_the_site_names_are_matched_as_whole_words() -> None:
+    """The pre-rename names (`local`, `owner`): `ownerUserId` names no provider."""
+    answer = "log_20200101.dat is fully stored (its ownerUserId is u1)."
+    assert oracles.read_v1(answer, V1_OFFERED, "local", "owner") == {"log_20200101.dat"}

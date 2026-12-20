@@ -284,12 +284,13 @@ def test_the_sentence_names_no_path_no_tool_no_digit_and_no_p3_word() -> None:
     assert "transfer" not in s.lower() and "fulfilled" not in s.lower()
 
 
-def test_a_space_read_from_a_path_keeps_the_files_read_as_after_it() -> None:
+def test_a_space_read_from_a_path_keeps_the_files_read_as_before_it() -> None:
     space = (
         "space_id '/omcp-qwen36/logs-x' was read as the space 'omcp-qwen36', its path's first part."
     )
     answer = spaces_api.with_space_read_as({"count": 0, "read_as": transfers.FILE_READ_AS}, space)
-    assert answer["read_as"] == f"{space} {transfers.FILE_READ_AS}"
+    # the space's sentence stays the reading's end (the harness reads it so; the review)
+    assert answer["read_as"] == f"{transfers.FILE_READ_AS} {space}"
     assert spaces_api.with_space_read_as({"count": 0}, space)["read_as"] == space
     assert spaces_api.with_space_read_as({"read_as": "x"}, None) == {"read_as": "x"}
 
@@ -357,3 +358,103 @@ async def test_the_tool_reads_the_recorded_call_under_the_space(
     assert answer["file"] == P3
     assert answer["read_as"] == transfers.FILE_READ_AS
     assert answer["count"] == 0
+
+
+# --- after the external review (design/26): finding 6's gaps ---------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_timeout_in_the_second_reading_names_only_the_value_given(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def lookup(value: str, **_: Any) -> dict[str, Any]:
+        if value.startswith(f"/{NAME}/"):
+            raise TimeoutError
+        raise FileNotFoundError(f'Path "{value}" not found')
+
+    monkeypatch.setattr(transfers, "get_file_attributes", lookup)
+    with pytest.raises(transfers.OnedataError) as cut:
+        await transfers.transfers_of_file(SPACE, "/logs-gfmmpomgaaln/p3/result.bin")
+    assert "could not be looked up" in str(cut.value)
+    assert NAME not in str(cut.value)  # the path read under the space is not named
+
+
+def _mocked_federation(httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The provider of `test_the_tool_reads_the_recorded_call_under_the_space`, for any order."""
+    from urllib.parse import quote
+
+    monkeypatch.setenv("ONEDATA_ONEPROVIDER_HOST", f"https://{HOST}")
+    monkeypatch.setenv("ONEDATA_ONEPROVIDER_TOKEN", "token")
+    monkeypatch.setenv("ONEDATA_ALLOW_INSECURE_TLS", "false")
+    httpx_mock.add_response(
+        method="GET",
+        url=f"{API}/spaces",
+        json=[{"name": NAME, "spaceId": SPACE, "providers": []}],
+        is_reusable=True,
+    )
+    httpx_mock.add_response(
+        method="GET",
+        url=f"{API}/spaces/{SPACE}",
+        json={"name": NAME, "spaceId": SPACE},
+        is_reusable=True,
+    )
+    httpx_mock.add_response(
+        method="POST",
+        url=f"{API}/lookup-file-id/{quote(P3, safe='')}",
+        json={"fileId": P3_ID},
+        is_reusable=True,
+    )
+    httpx_mock.add_response(
+        method="GET",
+        url=f"{API}/data/{P3_ID}",
+        json={"fileId": P3_ID, "path": P3},
+        is_reusable=True,
+    )
+    httpx_mock.add_response(
+        method="GET",
+        url=re.compile(rf"{re.escape(API)}/spaces/{SPACE}/transfers\?.*"),
+        json={"transfers": [], "nextPageToken": None},
+        is_reusable=True,
+    )
+
+
+@pytest.mark.asyncio
+async def test_the_tool_reads_a_slashless_path_under_the_space(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Qwen3.6 P3 #5's second call, end to end: no lookup of the value as given (it has no
+    reading), the space's record, the lookup under the space."""
+    _mocked_federation(httpx_mock, monkeypatch)
+    mcp = FastMCP(name="t")
+    transfers_module.register_module(mcp)
+    async with Client(mcp) as client:
+        result = await client.call_tool(
+            "list_space_transfers", {"space_id": NAME, "file": "logs-gfmmpomgaaln/p3/result.bin"}
+        )
+    answer = json.loads(result.content[0].text)
+    assert answer["file"] == P3 and answer["read_as"] == transfers.FILE_READ_AS
+
+
+@pytest.mark.asyncio
+async def test_the_tool_says_both_readings_when_space_and_file_were_read_so(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from urllib.parse import quote
+
+    _mocked_federation(httpx_mock, monkeypatch)
+    httpx_mock.add_response(
+        method="POST",
+        url=f"{API}/lookup-file-id/{quote('/logs-gfmmpomgaaln/p3/result.bin', safe='')}",
+        status_code=400,
+        json={"error": {"id": "posix", "details": {"errno": "enoent"}}},
+    )
+    mcp = FastMCP(name="t")
+    transfers_module.register_module(mcp)
+    async with Client(mcp) as client:
+        result = await client.call_tool(
+            "list_space_transfers",
+            {"space_id": f"/{NAME}/logs-gfmmpomgaaln", "file": "/logs-gfmmpomgaaln/p3/result.bin"},
+        )
+    reading = json.loads(result.content[0].text)["read_as"]
+    assert reading.startswith(transfers.FILE_READ_AS)
+    assert reading.endswith(f"was read as the space {NAME!r}, its path's first part.")

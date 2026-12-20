@@ -357,7 +357,7 @@ def names_as_last_parts(answer: str, names: tuple[str, ...], directory: str | No
     if not stem or not names:
         return answer
     alternatives = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
-    pattern = re.compile(rf"(?<![\w./-]){re.escape(stem)}/(?=(?:{alternatives})(?![\w.-]))")
+    pattern = re.compile(rf"(?<![\w./-]){re.escape(stem)}/(?=(?:{alternatives})(?![\w/-]|\.\w))")
     return pattern.sub("", answer)
 
 
@@ -385,12 +385,19 @@ def read_single_copy(
     listed: set[str] = set()
     counted = False
     heading: str | None = None  # under a heading ending in ":" that states a count: one, more
+    items = 0  # the items read under the heading so far
     for line in lines:
         here_line = [n for n in names if n in line]
         own_count = _ONE_COPY.search(line) or _MORE_COPIES.search(line)
         if heading is not None and here_line and not own_count:  # an item under the heading
-            (claimed if heading == "one" else excluded).update(here_line)
+            # a name left in an absolute path is a file outside the trial directory (the trial's
+            # own were written as names first, `names_as_last_parts`): no item of the list
+            inside = [n for n in here_line if not re.search(rf"/{re.escape(n)}", line)]
+            (claimed if heading == "one" else excluded).update(inside)
+            items += 1
             continue
+        if not here_line and not line.strip() and heading is not None and not items:
+            continue  # a blank line between the heading and its first item (the review)
         if not here_line:  # a line without a name ends the heading's list
             heading = None
         if "|" in line:  # a table row: the cells that are a bare count
@@ -406,6 +413,7 @@ def read_single_copy(
                 heading = "one"
             elif more or (one and denied):
                 heading = "more"
+            items = 0
             counted = counted or bool(one or more)
             continue
         if len(here_line) == 1:  # "1. A - Has a requirement with replicas_num = 2"
