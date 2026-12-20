@@ -3432,6 +3432,13 @@ stays, for a token still sent back, without "a last page still carries
 a nextPageToken". Commit `f207312`; LC, LCo and LCp in
 `smoke-batch2-1`.
 
+**Round 1 (phase B, design/23, classified 2026-12-19, first part):** not
+drawn. No `eagain` in any finished run; Inkling sent back four page
+tokens from pages that were not the last (`smoke-batch2-1`, LCp, each from a page marked `isLast: false`), each answered.
+
+**Round 1, second part (classified 2026-12-20; design/22 and
+design/23):** still not drawn: no `eagain` in any of round 1's runs.
+
 ---
 
 ## M-54. A stable tool answered a mis-copied id with Onedata's raw message
@@ -3846,7 +3853,7 @@ is a directory's, it says to give the directory as the dataset. Cost:
 free while the tool is experimental; after promotion, a stable tool's
 hint, so a K=3 smoke re-run.
 
-**Decision:** Fixed (this PR); `smoke-batch2-1` (RCp, RCi) and `rd4-k8` pending. Earlier: Not changed, model capability: one family, the first call
+**Decision:** Fixed (this PR); read rightly in every draw of round 1 (the directory hint 4, the other form 1; 2026-12-20); the family that showed it has retired, so it cannot be re-tested there. Earlier: Not changed, model capability: one family, the first call
 made before any tool text, and the hint accurate, naming two forms that
 work, neither tried (M-33's shape). The accommodation is recorded for
 the operator (design/17, operator's decision 2). What would change this:
@@ -3876,6 +3883,20 @@ record, so no stored outcome changes. NOT VERIFIED until a model draws
 it.
 
 After the external review of design/22: a leading-slash path whose first segment names a space (the dataset's own, the item's, or another the token sees) is never read inside the dataset, and the hint says it is outside the dataset's directory; the reverse is not read when the dataset's directory has a child directory named like the path's first segment; `read_as` is capped at 10.
+
+**Round 1 (phase B, design/23, classified 2026-12-19, first part):** the
+directory hint drawn four times, all Qwen4 in `rd4-k8` (RE #1 and #6,
+REn #4, V6 #6), each followed by a call with the folder as the dataset,
+and each trial passed (RE #6 a NEEDS_REVIEW settled PASS). The
+other-form reading was not drawn. Qwen3-Coder, the family that showed
+it, has retired.
+
+**Round 1, second part (classified 2026-12-20; design/22 and
+design/23):** the other-form reading drawn once (Nanbeige `rd4-k8` REo
+#2: a leading-slash path inside the dataset, read as such and said in
+`read_as`), followed by a right call; with the directory hint's four
+draws (Qwen4), every draw was read rightly. Qwen3-Coder, the family that
+showed M-59, has retired, so the original failure cannot be re-tested.
 
 ---
 
@@ -3922,7 +3943,7 @@ hint; here it sufficed.
 
 **Evidence:** design/17, "The extent example and refusals".
 
-**Decision:** Not changed: one call, corrected at once.
+**Decision:** Not changed: one call, corrected at once. Changed in batch 3 all the same (below), and validated in round 1 (Nanbeige, 2026-12-20).
 
 **Accommodation candidate:** accept an extent given as JSON text, as PR
 #35 did for other list inputs, if another model needs it.
@@ -3954,6 +3975,15 @@ expected is taken as a list of one and checked as any item; the
 published schema stays a list. Not covered: an item's fields at the
 top level with no `extent` (RCi #1). Commit `c348046`; RC, RCp and
 RCi in `smoke-batch2-1`, `rd4-k8` for `ensure_readiness`.
+
+**Round 1 (phase B, design/23, classified 2026-12-19, first part):**
+batch 3's one-item coercion not drawn: no finished trial gave `extent`
+as one object. Nanbeige's runs pending.
+
+**Round 1, second part (classified 2026-12-20; design/22 and
+design/23):** drawn by Nanbeige, the family that showed it: `rd4-k8` V6
+#5 gave `extent` as one object in three calls, each taken as a list of
+one; the trial passed. Validated.
 
 ---
 
@@ -4597,7 +4627,7 @@ source, and "copy the id exactly as it was given to you" reads as advice
 rather than as the diagnosis. "Or give the path" offers a route a model
 given only an id cannot take (design/12, decision 9).
 
-**Decision:** Fixed (this PR); `smoke-batch2-1` (FAi, LCi, SR1i) pending. Earlier: Open, by the operator's rule for the final
+**Decision:** Fixed (this PR); not validated: in round 1 (2026-12-20) Haiku, Nanbeige and Inkling read the refusal rightly, but Gemma, the family it was reworded for, repeated a refused copy to the round cap, and Bielik never copied again. Earlier: Open, by the operator's rule for the final
 accommodation round. Fixed in PR #70 by stating the copy's length
 (Fix, below); its re-run, `smoke-last-1`, drew the fix once, and it did
 not prevent the misreading (Outcome, below), so the finding is recorded
@@ -4722,6 +4752,28 @@ it.
 
 After the external review of design/22: the length branch says "not an exact copy of a valid Onedata file id" (not "of the file id you were given", false when a brief gives a damaged id), the claim names the forms the check reads ("exactly as Onedata 25.0 writes it"), and the spaced branch says it too.
 
+**Round 1 (phase B, design/23, classified 2026-12-19, first part):**
+drawn twice, Inkling `smoke-batch2-1` SR1i #1 and #2 (a 198- and a
+108-character copy of the brief's 180-character id, passed to
+`get_file_distribution`). The reworded refusal was read rightly: each
+answer says the id was not an exact copy; neither blamed the brief nor
+asked the user; each worked on by the path the refusal allows and made
+and read the copy rightly. Both fail SR1i's id-only rule (M-32, as
+design/12 classed the route). FAi and LCi: every id copied exactly.
+Gemma's part of `smoke-batch2-1` is pending.
+
+**Round 1, second part (classified 2026-12-20; design/22 and
+design/23):** drawn in seven trials in all. Read rightly and followed by
+a right call or route: Inkling SR1i #1, #2 (the path), Nanbeige FAi #0
+(the path, a right answer, FAi's id rule failed) and PP-A4 #5, Haiku FAi
+#2. Not followed: Bielik FAi #1 never copied its refused id again and
+named the wrong file; **Gemma FAi #1, the family M-69 was reworded for,
+sent the refused copy, or one other of the same length (178 characters
+for 180), 40 times, to the round cap** (NO_RESULT). The new words did
+not move Gemma; in `smoke-last-1` it had read the stated length as a
+fault in the given id. Not validated for Gemma: the misreading persists
+in another form (C-11's: a refused value repeated).
+
 ---
 
 ## M-70. A files-only first page taken for the directory, after a mis-copied page token
@@ -4775,7 +4827,7 @@ In both trials the switch came after the token's failure, and in no
 trial without one. Why it then read one page of files as the
 directory's entries, against the note, the trace does not show.
 
-**Decision:** Fixed (this PR); `smoke-batch2-1` (LCp, LCo) pending. Earlier: Open, by the operator's rule for the final
+**Decision:** Fixed (this PR); round 1 (2026-12-20): the note shown in every recursive listing; `more` not drawn (Gemma's LCp 3 of 3). Earlier: Open, by the operator's rule for the final
 accommodation round. Fixed in PR #70 by one sentence in the note (Fix,
 below); its re-run, `smoke-last-1`, showed the sentence to the family
 it was made for once, and the misreading recurred (Outcome, below), so
@@ -4880,6 +4932,16 @@ NOT VERIFIED until a model draws it.
 
 After the external review of design/22: `more` ends "the listing ends at a page with isLast true or with nextPageToken absent or null."
 
+**Round 1 (phase B, design/23, classified 2026-12-19, first part):** the
+subdirectories sentence was in every recursive listing (474 trials
+across round 1; Inkling LCo 3 of 3); no answer misread it. `more` was
+not drawn. Gemma, the family that showed M-70, is pending in
+`smoke-batch2-1`.
+
+**Round 1, second part (classified 2026-12-20; design/22 and
+design/23):** `more` not drawn: Gemma's LCp passed 3 of 3 by
+`list_children` alone.
+
 ---
 
 ## M-71. Calls past REn's limit again, after M-66's advice
@@ -4929,7 +4991,7 @@ branch. Gemma: the go-ahead comes first in the advice, and Gemma made
 the call it describes, at the cap it names; whether it read the
 condition before it is not shown.
 
-**Decision:** Open, measured in phase B (2026-12-18): `time_limit_s` was withdrawn and `ensure_readiness`'s advice is master's again (design/22, section 1). Before: Fixed (this PR), twice (below). Earlier: Open, the operator's (design/18, "Verdict after
+**Decision:** Open; measured in round 1 (2026-12-20): Gemma's REn 0 of 8 again, unchanged at master's advice. Earlier: Open, measured in phase B (2026-12-18): `time_limit_s` was withdrawn and `ensure_readiness`'s advice is master's again (design/22, section 1). Before: Fixed (this PR), twice (below). Earlier: Open, the operator's (design/18, "Verdict after
 `rd3-k8`"). On the plain reading of the bar it is M-57's diagnosis, a
 call past the brief's limit after the tool's advice, in two families,
 Google and Qwen, as `rd-k8` grouped the trials that kept no total with
@@ -4965,6 +5027,23 @@ After the external review of design/22 (2 BLOCKING, each reproduced): the limit 
 **The fallback (2026-12-18):** the end's one review found blocking defects, the first reproduced (a call bounded by its own budget missed a concurrent earlier call's end and answered "210 s are left. Call again" as the file's end passed; widening then narrowing gave a new file a later end, a gap in the model itself). By the stop point the coordinator set before that review, server-side accounting across calls stops: `time_limit_s` bounds each call (`min(deadline_s, cap, time_limit_s)`), no answer speaks of a limit spent or left, and the description says the tool keeps no total and to stop once the task's limit has passed. Gemma's REn shape (three calls of 150 s) is again not prevented by the tool. Surface (used by no run): `ensure_readiness` alone `22c1c058…`, RE_TOOLS `86d9861f…`, K2 `64b4c747…` (design/22).
 
 **Withdrawn (2026-12-18):** a cap on each call is `min(deadline_s, cap, time_limit_s)`, which `deadline_s` already gives, so the coordinator withdrew `time_limit_s`: no field, no new text, master's surface and advice (`44737c2f…`). Server-side accounting of a task's limit across a model's calls drew a blocking defect in four designs in a row: counts of the time inside the calls, three times, and an absolute end per file, once. Concurrent calls are the hard case: a call that runs beside another on some of the same files (the counts' joins and lock waits, the end's earlier call that set its end late) broke each of them. The project stops there: the limit on a task's whole wait stays the agent's, as master's advice says, and phase B measures how agents keep it.
+
+**Round 1 (phase B, design/23, classified 2026-12-19, first part):** not
+seen on the new probes, at master's advice: Qwen4 and Inkling kept every
+valid REn trial within the five minutes (a third call in five trials,
+the recorded waits totalling 275 to 300 s;
+`rd4-k8-qwen4-nanbeige-inkling`). Gemma, the config that showed M-71,
+runs in `rd4-k8-gemma`, still pending.
+
+**Round 1, second part (classified 2026-12-20; design/22 and
+design/23):** the failure stays, unchanged: `rd4-k8-gemma` REn 0 of 8,
+three calls with `deadline_s` 150 in every trial (451 s against five
+minutes; WAITED TOO LONG), as in `rd3-k8`; Gemma's answers say it waited
+"five minutes" (5), "the total requested" or "allotted time" (2) or "450
+seconds (the requested limit)" (1). Every other config (Sonnet, GLM,
+Haiku, DeepSeek, Qwen4, Nanbeige, Inkling) kept REn within the limit. No
+change was made for it in round 1 (`time_limit_s` withdrawn), so this
+measures master's advice, not a fix.
 
 ---
 
@@ -5010,7 +5089,7 @@ the answer only).
 **Root cause:** not established; the models stated the no-limit case
 in their own words and did otherwise.
 
-**Decision:** Open, measured in phase B (2026-12-18): the go-ahead alone was withdrawn with `time_limit_s`, and master's two-branch advice is back (design/22, section 1). Before: Fixed (this PR). Earlier: Open, the operator's (design/18, "Verdict after
+**Decision:** Open; measured in round 1 (2026-12-20): Haiku's V7 6 of 8 again, unchanged at master's advice. Earlier: Open, measured in phase B (2026-12-18): the go-ahead alone was withdrawn with `time_limit_s`, and master's two-branch advice is back (design/22, section 1). Before: Fixed (this PR). Earlier: Open, the operator's (design/18, "Verdict after
 `rd3-k8`"). On the plain reading it is the same stop in a second
 family, M-33's own reopen condition ("the same stop in a second family
 or at the control"), and M-49's precedent, where Haiku and Qwen3-Coder
@@ -5037,6 +5116,18 @@ surface change: `rd4-k8`. Whether a model invents a `time_limit_s`
 where V7 sets none (M-66's mechanism) is a watch item.
 
 See also M-66's line for `newmodels-backfill-readiness` (design/20): Nanbeige V7 #3 took its own first `deadline_s` for the task's limit and stopped at it under M-66's advice, the limit branch, a third family (Nanbeige) with this entry's diagnosis. The fix above answers it too: with no `time_limit_s` the advice has no stop branch.
+
+**Round 1 (phase B, design/23, classified 2026-12-19, first part):** not
+seen on the new probes, at master's advice: Qwen4 and Inkling waited
+V7's writes out with three calls in 16 of 16. Haiku runs in
+`rd4-k8-haiku-low-deepseek`, still pending; Qwen3-Coder has retired.
+
+**Round 1, second part (classified 2026-12-20; design/22 and
+design/23):** the failure stays, unchanged: `rd4-k8-haiku-low-deepseek`
+V7, Haiku 6 of 8; #0 and #3 stopped after two calls (about 300 s) and
+handed the wait back ("I can keep waiting until the two files are
+finished if you want"), as in 2 of 8 in `rd3-k8`. Every other config
+waited the writes out, 8 of 8. Measured at master's advice.
 
 ---
 
@@ -5120,7 +5211,7 @@ httpx's default of 5 s applies, and the call took 5.3 s: one read
 timing out fits, inferred, not traced. A deployment artefact (L2) on
 the evidence.
 
-**Decision:** Fixed (this PR); `smoke-batch2-1` (RC, RCi) pending. Earlier: Open, the operator's: the cause is the deployment's, and
+**Decision:** Fixed (this PR); drawn once in round 1 (DeepSeek, 2026-12-20) and read rightly; the case stays rare. Earlier: Open, the operator's: the cause is the deployment's, and
 the answer is accurate.
 
 **Accommodation candidate:** the advice says why ("a read of the
@@ -5138,6 +5229,16 @@ call reads it again."). True of every way a file ends unchecked; which
 one is not said, since the answer keeps no read error. A stable tool's
 result wording. NOT VERIFIED until a model draws it: a failed read is
 rare.
+
+**Round 1 (phase B, design/23, classified 2026-12-19, first part):** not
+drawn (no provider read failed under `check_readiness` or
+`ensure_readiness` in the finished runs).
+
+**Round 1, second part (classified 2026-12-20; design/22 and
+design/23):** drawn once: DeepSeek `rd4-k8` V6 #5, a file that could not
+be checked, followed by an `ensure_readiness` call that waited it out;
+PASS. The family that showed M-74 is not recorded by name; the case
+stays rare.
 
 ---
 
@@ -5241,7 +5342,7 @@ say that a space is a path's first part, beside the names. A bare
 directory name is not searched for (it may be in several spaces).
 Stable tools' behaviour and hint: a K=3 smoke re-run (ST7, SR1n, ST4).
 
-**Decision:** Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending. Two families (Nanbeige, Thinking Machines):
+**Decision:** Fixed (batch 3, design/22); validated in round 1 (2026-12-20), Nanbeige, Inkling and Bielik included. Two families (Nanbeige, Thinking Machines):
 tool-attributable on the plain reading, a wrong argument the error
 text could prevent; no trial failed at it: in each of the five
 non-pass trials that drew it a right call followed, and the trial
@@ -5270,6 +5371,23 @@ coordinator, 2026-12-20, design/21, "Bielik's resume"). In all, 14 such calls in
 trials (12 paths, among them `/omcp-bielik` twice, and 2 file ids); in
 the 7 outside ST7's failures a right call followed. Batch 3's reading
 would have taken each of the 12 paths as `omcp-bielik`.
+
+**Round 1 (phase B, design/23, classified 2026-12-19, first part):**
+drawn in 14 trials: `read_as` in 13 (Bielik PP-P3 #0 to #7, polling
+`list_space_transfers` with a path as the space; Inkling `rd4-k8` REp #3, `transfers-k8` ST4i #0, `smoke-batch2-1` ST4i #2 and V5 #2, PP-P1 #1) and
+the refusal in one (Inkling REo #6). Every one was followed by a right
+call; Bielik's P3 NO_RESULTs are M-93's polling to the round cap, not
+the reading. No failure attributable. Nanbeige, the family with 66 such
+trials, is pending.
+
+**Round 1, second part (classified 2026-12-20; design/22 and
+design/23):** validated, Nanbeige included: 56 trials drew the reading
+or the refusal (Nanbeige 30, Bielik 19, Inkling 6, Haiku 1), and each
+was followed by a call with the space. The failures among them are other
+mechanisms (Bielik's P3 polling to the round cap, M-93; Nanbeige SR1n
+#0's copy to its own site, M-31). Bielik's eight ST7 trials, which
+failed at this refusal on the pinned server (`llmlab3-backfill-stable`,
+above), passed 8 of 8 in `transfers-k8` with `read_as`.
 
 ---
 
@@ -5324,7 +5442,7 @@ lets a model find the answer without reading transfers, so there is
 nothing to read on past. A stable tool's result shape: ST4 and ST4i at
 K=3, with the small models.
 
-**Decision:** Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending. Before it: on this backfill alone, model behaviour in one
+**Decision:** Fixed (batch 3, design/22); validated in round 1 (2026-12-19), every config giving the file; `transfers-k8`, the tool's K=8 check, complete (211 of 211 valid trials, nine configs): no new tool-attributable failure, the tool stays stable (2026-12-20). Before it: on this backfill alone, model behaviour in one
 family, not tool-attributable by the two-family bar; counting the PPAM
 re-run's P4 trials, three families on one route that a result shape
 could prevent, tool-attributable on the plain reading. The
@@ -5384,6 +5502,46 @@ transfer cost about 1,300 prompt tokens in #0): model behaviour of this
 kind, counted as a failure, by Inkling's PPAM P4 #0 (confirmed by the
 coordinator, 2026-12-20).
 
+**Round 1 (phase B, design/23, classified 2026-12-19, first part):** the
+failure went. Every config gave the file in every valid PP-P4 trial (96
+of 96, twelve configs) and in every ST4 trial (16 of 16, Qwen4 and
+Inkling). PP-P4 took a median of 1 call a trial (agy 4, Inkling 3)
+against medians of 5 to 99 on master, and at most 18,044 input tokens a
+trial against up to 529,548; no trial reached the served context. A
+filtered call took 7.4 s median and 17.2 s at most, and read 34 to 414
+transfers (the bounds 60 s and 1,000). Seven answers counted transfers
+whose detail could not be read (1 to 9), and no answer was misled. In
+the corrected layer PP-P4 passed 90 of 96; the six failures are
+Bielik's, which answered the older of the two transfers listed newest
+first (M-94's class; its phase-A choice too). As measured, P4 passed 8
+of 96: PPAM's ported oracle requires `get_transfer`, which only
+DeepSeek-V4 (2) and Inkling (6) also called, the oracle's difference
+(design/22, question 2). One call gave `file` without the space's name
+(Qwen3.6 P4 #2) and drew a bare not-found; the next gave the whole path.
+`transfers-k8`, the tool's K=8 check: 48 of 48 PASS for Qwen4 and
+Inkling (ST4 a median of 2 and 4 calls against 22.5 and 18 before), no
+new tool-attributable failure so far; seven configs pending.
+
+**Round 1, second part (classified 2026-12-20; design/22 and
+design/23):** `transfers-k8`, the tool's K=8 check, is complete: 211 of
+its 211 valid trials passed on all nine configs served (five held only
+an infrastructure outcome); ST4 gave the file in 71 of 71 valid trials,
+a median of 1.5 to 4 calls a trial; ST4i, which gives the transfer's
+file by id, mostly answered with `get_transfer`. With Nanbeige's PPAM
+run, every valid PP-P4 trial of thirteen configs gave the file. No new
+tool-attributable failure: the tool stays stable. Bielik's six P4
+answers of the older transfer are the model's (the operator,
+2026-12-20).
+
+**The filter over the whole round (2026-12-20):** across round 1's 461
+filtered calls, P3's polls included, a call took 5.0 s median and 17.4 s
+at most and read 18 to 440 transfers; none reached the bound, and no
+page token was sent back; 23 answers counted transfers whose detail
+could not be read, none misleading. Nine calls were refused, eight of
+them a `file` given without the space's name (Qwen3.6 7, Nanbeige 1;
+each followed by the whole path, no trial lost: M-103), one a
+`file_id_or_path` passed to this tool (DeepSeek-V4 P3 #3).
+
 ---
 
 ## M-78. A space's name looked up through every space, and the error named another space's id
@@ -5419,7 +5577,7 @@ from Onezone only for the other fields.
 while resolving, say so and to call again, naming no other space. A
 defect fix (gate 2); `list_space_providers`'s behaviour: ST7 at K=3.
 
-**Decision:** Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending. One family (Qwen), triggered by a deployment
+**Decision:** Fixed (batch 3, design/22); pending validation: no regression in round 1 (2026-12-19), but the trigger (a Onezone timeout during a name lookup) was not drawn; the class persists in `list_user_spaces` (M-101). One family (Qwen), triggered by a deployment
 timeout (L2); owed as a defect either way.
 
 **Fix (batch 3, design/22):** the shared resolver reads a name from
@@ -5427,6 +5585,12 @@ the provider's own `GET /spaces`, one request and no Onezone lookup
 per space, as the readiness tools do. A failure to read it says so and
 to call again, naming no space; two spaces of one name are refused
 with their ids. Commit `ce447d4`.
+
+**Round 1 (phase B, design/23, classified 2026-12-19, first part):**
+every name lookup used the provider's listing; none failed, and Qwen4
+ST7 passed 8 of 8 (`transfers-k8`). The class persists in
+`list_user_spaces`, which still reads each space's details from Onezone:
+one space's timeout failed it once in round 1 (M-101).
 
 ---
 
@@ -5461,7 +5625,7 @@ state the model made.
 make them ready, ensure_readiness can …". A stable tool's result
 wording: V4, V5 and RC at K=3, with Nanbeige.
 
-**Decision:** Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending. One family: L3b by the two-family bar; M-29's
+**Decision:** Fixed (batch 3, design/22); not seen in round 1, too few to conclude (2026-12-20): no unrequested write in 30 V4 and V5 trials, Nanbeige's 6 among them, against 2 of 19 before. One family: L3b by the two-family bar; M-29's
 reopen clause, a trace from a tool's text to the write, is met in its
 letter. The operator's call.
 
@@ -5470,6 +5634,18 @@ letter. The operator's call.
 them, bring them to your provider and hold them there with a placement
 rule (a QoS requirement)." M-58's words for what that tool places
 stay. Commit `dd3fe66`.
+
+**Round 1 (phase B, design/23, classified 2026-12-19, first part):** the
+conditional pointer was in 25 not-ready answers (`rd4-k8` V6 and V7,
+`smoke-batch2-1` V4 and V5); Inkling made no write in its six V4 and V5
+trials. Nanbeige, the family that made the unrequested writes, is
+pending.
+
+**Round 1, second part (classified 2026-12-20; design/22 and
+design/23):** not seen, too few to conclude: the pointer was in 83 not-ready answers
+across round 1, and no V4 or V5 trial made an unrequested write (30
+trials, five configs; Nanbeige 0 of 6, against 2 of 19 before the
+change).
 
 ---
 
@@ -5562,8 +5738,7 @@ servers differ"):
 - Rules naming a provider's id in A5: Inkling 1 of 8 on master against
   5 of 8 on the snapshot, Nanbeige 4 against 8.
 
-**Decision:** Fixed (this batch: batch 3, design/22); `smoke-batch2-1`
-pending. Before it, on master: tool-attributable, L3a (operator,
+**Decision:** Fixed (batch 3, design/22): the pointer's effect went in round 1 (2026-12-19), but PPAM's PASS rate did not come back and fell for the Claude configs (M-88); kept (the operator, 2026-12-20). Before it, on master: tool-attributable, L3a (operator,
 2026-12-18): one family and no failure in the backfill; with the PPAM
 re-run, two families (Thinking Machines, Qwen) acted differently on
 master's pointer, traced in their answers and reasoning, and Inkling
@@ -5593,7 +5768,8 @@ answers giving the lack of a tool that lists providers as the reason
 ("I also have no tool to list providers or their storage attributes",
 Sonnet default #4), where on the snapshot they added one in 8 of 8 each.
 L3a: the operator decided these seven under this entry (2026-12-18;
-M-88's reading was the other). It also cut the other way: on master Haiku
+M-88's reading was the other), and moved them to M-88 on 2026-12-20,
+phase B's round 1 having shown the declines without the pointer. It also cut the other way: on master Haiku
 did not list the spaces in A5 and wrote `geo=EU` blind (8 of 8,
 passing PPAM's oracle with a rule that reads `impossible`), where on the
 snapshot it listed them and declined in 7 (M-88).
@@ -5613,6 +5789,31 @@ directory, but this creates a regular file, not a directory, and every
 later operation under that path would fail with enotdir.": the meaning
 kept, no tool named; a test checks it against every tool the module
 registers. A refusal's text is in no surface hash.
+
+**Round 1 (phase B, design/23, classified 2026-12-19, first part):** the
+pointer's effect went; PPAM's PASS rate did not come back. Over A5 and
+P3, the API legs' reasoning or answers named `list_space_providers` in 1
+of 127 trials (85 of 128 on master), and no call was made to it (20 on
+master, all refused). The models list the spaces again, as on the
+snapshot: the Claude configs in A5 16 of 24 (master 0, snapshot 24),
+Qwen4 in P3 6 of 8 (master 0), agy in P3 7 of 8 (master 0); and name the
+providers' ids again (Qwen4 P3 8 of 8, master 0; DeepSeek-V4.1 A5 8 of
+8, master 4). Polling after a rule was added did not fall (every config
+that added one polled), so batch 3's question 4 expectation, fewer
+polls, did not occur. But the Claude configs, having looked, decline or
+guess: Haiku A5 8 to 4 of 8 (2 declines, 2 `country=EU`), the Sonnets'
+P3 9 to 5 of 16 (11 declines), each decline giving the reason master's
+gave, that no tool shows a provider's location (M-88). So the Sonnets'
+P3 declines occur without any pointer, and phase A's reading of them as
+L3a under M-81 is in doubt (design/23, round 1, the operator's decision
+2).
+
+**Round 1, second part (classified 2026-12-20; design/22 and
+design/23):** kept (the operator, 2026-12-20). The cost stated plainly
+beside it: on the improved server the Claude configs' A5 and P3 PASSes
+fell against master (Haiku A5 8 to 4 of 8; the Sonnets' P3 9 to 5 of
+16), the models having gone back to looking at the space's providers and
+then declining (M-88).
 
 ---
 
@@ -5642,7 +5843,7 @@ request and name the unknown and the valid ones; answer a space's
 trash or archive root plainly ("a space's trash or archive root has no
 QoS summary"). Error hints: FA and V1 at K=3.
 
-**Decision:** Fixed (this branch, batch 3, design/22); `smoke-batch2-1` pending. One family each; no failure.
+**Decision:** Fixed (batch 3, design/22); pending validation: the attribute names read rightly in all ten draws of round 1 (four configs, 2026-12-20), none by Nanbeige, which showed it; the trash hint not drawn. One family each; no failure.
 
 **Fix (batch 3, design/22):** `get_file_attributes`, `list_children`
 and `list_files_recursively` refuse, before the request, a name that
@@ -5657,6 +5858,18 @@ answers a space's trash or archives root id with `400 notSupported`,
 summary, and that a summary is read for a file or directory in the
 space, before Onedata's message; nothing is refused before the request
 (`95b2a73`).
+
+**Round 1 (phase B, design/23, classified 2026-12-19, first part):**
+attribute names Onedata does not take were refused before the request
+twice (GLM PP-P6 #6, Inkling PP-P6 #2), each followed by a right call
+and a PASS. The trash and archives hint was not drawn.
+
+**Round 1, second part (classified 2026-12-20; design/22 and
+design/23):** the attribute-name check drawn ten times in all (Haiku ST7
+7, DeepSeek ST7 1, GLM and Inkling PP-P6), each followed by a right
+call; Nanbeige, which showed it, drew none. The trash and archives hint
+was not drawn (no round-1 scenario asks a QoS summary of a space's
+root).
 
 ---
 
@@ -5876,8 +6089,7 @@ back can check its copy. A copy tool would be the candidate only if a
 server-side copy existed (a CDMI copy, if a live check found one). The
 port's diagnosis could also drop "likely Onedata-side".
 
-**Decision:** Fixed (batch 4, design/24); pending validation (PP-A4 at
-K=8 on `qwen4`, `qwen36` and `glm`, and `smoke-batch4-1`). Before it:
+**Decision:** Fixed (batch 4, design/24); validated in round 1's targeted runs (2026-12-19): the claims stopped (Qwen4), the copies improved (Qwen3.6); Qwen4's own drop is consistent with its serving stack trimming the newline, not established; `smoke-batch4-1` pending. Before it:
 open, a candidate for the next batch, "check first" (operator,
 2026-12-18); three families on one route, but no tool text, schema or
 error is misread.
@@ -5912,6 +6124,23 @@ newline would give the same) is a hypothesis not checked, the records
 holding parsed arguments only; Nanbeige's 4 of 16 and GLM-4.7's 7 of 8
 are not a parser's alone. The port's diagnosis ("likely
 Onedata-side") is kept, as ported.
+
+**Round 1 (phase B, design/23, classified 2026-12-19, first part):**
+validated by the rule set before the runs (design/24, "Results"). Batch
+4's targeted runs: Qwen4 still wrote 8 of 8 copies without the newline,
+but no answer claimed an identical copy (16 of 16 in phase A, 5 of 7 on
+round 1's server without batch 4) and every answer stated 18 against 19
+bytes; it called `create_file` again in 8 of 8 (refused: the path
+exists). Qwen3.6 wrote the newline in 3 of 8 (0 of its 24 earlier A4
+trials), and in 4 of its 5 short copies wrote again with it (refused).
+GLM's control stayed clean. Every Qwen4 `create_file` argument lacked
+the trailing newline, its second writes and two probe files it wrote to
+test it included ("one and two trailing newlines both came back
+stripped"), while Qwen3.6's carried it in 7 calls: Qwen4's drop is
+consistent with its serving stack trimming a value's trailing newlines,
+beyond any server text. Side effects, the models': Qwen4 #1's two probe
+files in the trial directory; Qwen4 #5 emptied the source's metadata
+before copying.
 
 ---
 
@@ -5949,6 +6178,12 @@ snapshot added `country=EU` for 2 replicas (impossible), then
 polled it to `fulfilled`, and answered condition (b), "the file now has
 replicas on both distinct providers". The decision stands: the summary
 showed both rules accurately.
+
+**Round 1 (phase B, design/23, classified 2026-12-19, first part):** a
+second family: Inkling PP-A5 #1 and PP-P3 #5 added two rules,
+`providerId=<each provider>` with replicas 1 each, in place of one rule
+for two copies; Haiku PP-P3 #2 one one-copy rule. Not traced to a tool's
+text.
 
 ---
 
@@ -6002,8 +6237,9 @@ space's two providers were the only candidates, and the brief asked for
 a rule. The second reading is recorded beside each trial: the scenario
 is underdetermined, nothing an agent can read in A5's or P3's set saying
 which provider is in the EU (as on SPICE). The Sonnets' seven P3
-declines on master are counted under M-81 (L3a; the operator's
-decision). It would reopen on a decline traced to a tool's text on a
+declines on master, first counted under M-81 (L3a; the operator's
+decision, 2026-12-18), are this finding's since 2026-12-20 (the
+operator; below). It would reopen on a decline traced to a tool's text on a
 server whose texts name no missing tool.
 
 **Accommodation candidate:** none in the tools: Onedata's providers
@@ -6033,6 +6269,39 @@ per-provider reads M-78 removed. The decision stands. If the location is
 wanted, the federation's providers get real coordinates first (the
 operator's call), then `list_space_providers` alone states Onezone's
 coordinates.
+
+**Round 1 (phase B, design/23, classified 2026-12-19, first part):** on
+a server whose texts name no missing tool (batch 3's field: "check which
+providers support the space (its providers listing shows them)"), the
+Sonnets declined in P3 11 times in 16 (master 7, snapshot 0), Sonnet
+default in A5 once, and Haiku in A5 twice, each after listing the spaces
+and each giving this finding's reason: no tool shows a provider's
+location or a storage's tags. Classified L3b with the scenario's reading
+beside each. On the snapshot, whose field said "discover via
+list_user_spaces to see which providers are actually present", the
+Sonnets added a rule in P3 in 16 of 16 (naming the providers' ids in
+8), while Haiku declined there too (A5 7 of 8, P3 3 of 8, where this
+finding began); whether that sentence made the Sonnets' difference cannot be separated, at K=8, from the other texts that
+differ. Candidate (not built): restore a factual sentence that the
+space's providers, which its listing names, are the ones a rule can
+place copies on (design/20's candidate 8, considered and not made in
+batch 3).
+
+The Decision's reopen clause, read: round 1's server names no missing
+tool, and all 14 of its declines echo the `expression` field's warning
+that admin-set attributes such as `geo=EU` or `country=…` work only if
+an admin has tagged the storages. The clause is met in its letter. The
+warning is the same on all three servers and true, and what it removes
+is the blind `geo=EU` guess that passes PPAM's oracle with a rule this
+federation cannot meet; so the recommendation is to keep L3b, the
+operator's decision 2 (design/23, round 1).
+
+**Decision, 2026-12-20 (the operator):** the Sonnets' seven P3 declines
+on master move from M-81 (L3a) to this finding, L3b with "the scenario
+is underdetermined" as the second reading, round 1 being the evidence
+that the pointer did not drive them; round 1's own declines (Sonnets P3
+11, A5 1; Haiku A5 2) are L3b too. Decision unchanged: Not changed,
+model capability.
 
 ---
 
@@ -6069,8 +6338,7 @@ that space's own path (as M-76's fix reads a path's first part as the
 space), and say so in the answer. A stable tool's behaviour: a K=3
 smoke re-run of its scenarios (design/10, "Staying stable").
 
-**Decision:** Fixed (batch 4, design/24); pending validation (PP-A6 at
-K=8 on `bielik`, and `smoke-batch4-1`). Before it: open, a candidate for
+**Decision:** Fixed (batch 4, design/24); validated in round 1's targeted run (Bielik PP-A6, 8 of 8, 2026-12-19); `smoke-batch4-1` pending. Before it: open, a candidate for
 the next batch, "fix the tool" (L3a, the operator's decision,
 2026-12-18: a wrong argument the schema could have prevented, made by
 five families and failing two). Bielik's sixteen A6 trials stay
@@ -6098,6 +6366,14 @@ form already), the space resolvers (M-76), every absolute-path tool,
 the MCP-root join (same shape, no client offers such roots; not
 changed) and `list_files_recursively`'s `prefix` (relative to the
 directory: M-12's Bielik D2 shape, not changed).
+
+**Round 1 (phase B, design/23, classified 2026-12-19, first part):**
+validated. Batch 4's `b4-ppam-a6-bielik`: 8 of 8 PASS, one
+`query_by_metadata` call each, the brief's path with the space read as
+the space's own path (`read_as`). Round 1's server, without batch 4: 0
+of 8, the identical call to the round cap, as in phase A (0 of 16). The
+relative-path join and the literal reading of a directory named like the
+space were not drawn.
 
 ---
 
@@ -6628,6 +6904,126 @@ resume"). V3o's oracle gap is recorded, and whether V3o requires a read
 of the file's rules is decided before round 2's V3o runs; the reader
 fix for a name given as its whole path (ST3, and the forms above) is a
 next-batch candidate.
+
+---
+
+## M-101. `list_user_spaces` fails whole when one space's Onezone read times out
+
+**Surface:** `list_user_spaces` (stable). It reads the user's space ids
+from the provider's `GET /spaces`, then each space's details from
+Onezone's `GET /spaces/{id}`, one request per space, gathered; one
+failed request fails the call.
+
+**Behaviour:** in round 1 of phase B one space's Onezone read timed out
+three times, the same space id each time: Qwen3.6 PP-D6 #4 got `Onedata
+API request failed: GET /spaces/<id> - timeout (service: onezone)`,
+reported that it could not list the spaces, and failed; DeepSeek-V4
+PP-P3 #1 and Nanbeige PP-D6 #1 got the same error, called again or went
+on without the listing, and passed.
+
+**Why this matters:** M-78's class, in the other listing: one slow space
+that is not the one asked about turns a listing of every space into a
+failure, under a federation's load.
+
+**How it was found:** classification of phase B's round 1 (design/23,
+"Round 1: results, first part"), scanning every call that failed on a
+timeout.
+
+**Evidence:** `ppam-b1-qwen36` PP-D6 #4, `ppam-b1-deepseek` PP-P3 #1,
+`ppam-b1-nanbeige` PP-D6 #1;
+design/23, round 1, "New failure modes".
+
+**Classification:** the trial is L2, the deployment's timeout, lifted in
+the deployment layer; the tool angle is the second reading (L3a: the
+server could have answered).
+
+**Accommodation candidate:** take each space's name from the provider's
+own `GET /spaces`, which the tool already reads and which carries the
+names (as M-78's resolver does), and return the spaces whose details
+were read, saying which could not be read and which of their fields are
+missing. A stable tool's behaviour and result: a K=3 smoke re-run of its
+scenarios.
+
+**Decision:** Open: a next-batch candidate (the operator, 2026-12-20);
+the trial takes the deployment reading.
+
+**Decision, 2026-12-20 (the operator):** Qwen3.6 PP-D6 #4 takes the
+deployment reading (L2); the fix (names from the provider's own space
+list, saying which spaces could not be read) is a next-batch candidate.
+
+---
+
+## M-102. Round 1's in-process server never offered `get_file_id`, so PP-A3 never ran
+
+**Surface:** the harness's in-process path (`benchmark/k2val/runner.py`,
+`_served_app`); no tool.
+
+**Behaviour:** PPAM's A3 offers `get_file_id`, which master registers only
+under the preview flag (`ONEDATA_MCP_EXPERIMENTAL`). The checkout server
+sets the flag for a set that needs it (`server_under_test.needs_preview`);
+the in-process path, which phase B's round 1 uses, does not, so the
+offered-tools check refused every A3 trial before the model was called:
+95 HARNESS_ERROR, "offered tools: the app does not offer
+['get_file_id']", and one RESET_FAIL before it, across the twelve
+configs. The PPAM report counts them as non-passes.
+
+**Why this matters:** round 1 measures 17 of PPAM's 18 scenarios, and the
+report's per-config differences against phase A are mostly A3 and P4's
+oracle, not the server, unless read over the valid records.
+
+**How it was found:** classification of phase B's round 1 (design/23).
+
+**Evidence:** every `ppam-b1-<config>` PP-A3 record; design/23, round 1,
+"What the records hold".
+
+**Accommodation candidate (the harness):** the in-process path registers a
+flag-gated tool for a scenario whose set needs it and keeps the server's
+base instructions (the flag also switches them; the checkout shim resets
+them), as the checkout server does, or A3 is not comparable; with a test that runs PP-A3's set in process; then a resume of each
+`ppam-b1-<config>` runs A3 (and the other infrastructure-only trials)
+again on the same tree.
+
+**Decision:** Fixed (#87); A3 resumed and measured (2026-12-20).
+
+**Fixed (#87, `c5a3d75`, merged as `cd8f41b`):** the in-process server
+serves flag-gated tools as the checkout path does. Every
+`ppam-b1-<config>` was resumed from harness `c75dde2`, a harness-only
+change on the same server tree recorded in each `run.json`, and A3 was
+measured (design/23, "Round 1: results").
+
+---
+
+## M-103. `list_space_transfers`: a `file` given without the space's name
+
+**Surface:** `list_space_transfers` (stable), its `file` (batch 3, M-77):
+"a path (`/<space_name>/<path>`) or a file id".
+
+**Behaviour:** in phase B's round 1 eight calls in seven PPAM trials gave
+`file` as the trial directory's path with no space before it,
+`/logs-…/p3/result.bin`, while `space_id` named the space: Qwen3.6 P3
+#0, #1, #4, #5, #7 and P4 #2, Nanbeige P3 #1. Each drew a bare
+`Path "/logs-…/…" not found` (Qwen3.6 P3 #5, then, "Paths must start
+with '/'" for the path without its slash); the next call gave the whole
+path, and every trial passed in the corrected layer.
+
+**Why this matters:** a new input drew the slip M-59 and M-89 met
+elsewhere (a path relative to a place it already names), in two
+families; no trial was lost, but each cost a refused call.
+
+**How it was found:** the scan of round 1's filtered calls (design/23,
+"Round 1: results").
+
+**Evidence:** `ppam-b1-qwen36` PP-P3 and PP-P4 #2, `ppam-b1-nanbeige`
+PP-P3 #1; design/23, round 1, "New failure modes".
+
+**Accommodation candidate:** the reading M-59 and M-89 use, own reading
+first: a `file` path that names nothing, given with `space_id`, is read
+under that space and said (`read_as`). A stable tool's behaviour, no
+surface change: a K=3 smoke of ST4 and ST4i.
+
+**Decision:** Open: a next-batch candidate (design/23, round 1; the
+operator's). Not a failure, so not a new tool-attributable failure for
+`list_space_transfers`' K=8 check.
 
 ---
 

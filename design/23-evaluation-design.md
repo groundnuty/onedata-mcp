@@ -228,6 +228,240 @@ the round's own (`PPAM_CLASSIFIED`); open NEEDS_REVIEW trials are listed per arm
 Round 1 is not a validation of the batches by itself. A model's failure on the improved server is classified as in phase
 A (design/10, "How failures are counted") before it is read as a change of the server.
 
+### Round 1: results (classified 2026-12-19 and 2026-12-20)
+
+Classified from the stored records alone, with no model call and no run, in two parts: on 19 December the runs then
+finished, and on 20 December the rest, after every run had ended and A3 had been resumed. **Classified:**
+`ppam-b1-<config>` for all thirteen configs; design/22's `rd4-k8` (four batches), `transfers-k8` (five batches, Bielik
+included) and `smoke-batch2-1` (five configs); and batch 4's four targeted runs (design/24, "Results"). `smoke-batch4-1`
+has not run. Each hand decision is in `design/23-evaluation-design/round-1-classified.json` (249 entries; the panel
+scenarios' too, which the PPAM report does not read), and the tables come from
+
+    make k2val-phaseb-report K2VAL_ARTEFACT_ROOT=$ROOT PPAM_CLASSIFIED="design/21-ppam-scenarios-on-valfed/phase-a-classified.json \
+      design/21-ppam-scenarios-on-valfed/newmodels-classified.json design/21-ppam-scenarios-on-valfed/bielik-classified.json \
+      design/23-evaluation-design/round-1-classified.json"
+
+from a runner at master `75e31b3` (the corrected layer's fixes), over the valid records. That runner's report predates
+#87 and flags the resumed runs as "MIXED PASSES"; their second pass is the harness-only change #87 records (below).
+
+#### What the records hold
+
+- **The server.** Every round-1 run is in process on the `onedata_mcp/` tree `8406bc3cad5b` (`f4d6b58`'s: batches 2 and 3,
+  without batch 4). The first pass of every run is at `ff5ce54`. Each `ppam-b1-<config>` has a second pass, the resume of
+  20 December from harness `c75dde2`, a harness-only change from `ff5ce54` (#87: the same tree and dependencies,
+  recorded in each `run.json`; the queue logged "record ok" for each); Qwen3.6 a third, its last RESET_FAIL. The val
+  runs are at `ff5ce54` only (the HPC batch resumed once there for Nanbeige). Batch 4's runs are at `75e31b3`, tree
+  `b6bc5b666ac7`.
+- **PP-A3, measured after the resume.** In the first pass the in-process server never offered `get_file_id`, which
+  master registers only under the preview flag, so all 96 A3 trials were refused before the model was called (M-102).
+  #87 made the in-process server serve flag-gated tools as the checkout path does, and the resume ran A3 for every config:
+  95 of the 96 now have a valid record (Nanbeige #6 a RESET_FAIL).
+- **Trials with only an infrastructure outcome, left: 11.** PPAM: Nanbeige A3 #6 (RESET_FAIL). `rd4-k8` 3, `transfers-k8`
+  5, `smoke-batch2-1` 2, listed in design/22 ("The second part"): fixture timeouts at a provider (RESET_FAIL) and two
+  federation readings that timed out (ORACLE_ERROR). The resume ran every other one, Bielik's six `504`s included.
+- **No lost MCP session:** `make k2val-scan-dead-sessions` over the 27 round-1 and batch-4 runs (2,862 records): 0.
+- **The judge** read every answer. Two of Bielik's smoke answers are a call written as text with malformed JSON (M-97);
+  no PPAM answer holds unparsed markup, so the deployment lift adds only the one trial classified so by hand (Qwen3.6 D6
+  #4).
+
+#### The three arms, per config
+
+Of the valid records, after classification; each cell is snapshot (`08e201b`) · master (`c5a47c4`) · round 1, PPAM's 18
+scenarios. Two phase-A trials have superseding re-runs, not counted here: GLM-5.3's master D4 #3 (+1 in each of master's
+layers) and Inkling's master A2 (+1 from the reader layer on). Bielik's phase-A arms are its classification's (#89; its
+master run also holds one record with no server checkout, which the report leaves out).
+
+| Config | Valid of 144 | Deterministic | As measured | + reader fixes | + deployment lift | Corrected | Fed. diverged | P4 as measured | P4 corrected |
+|---|---|---|---|---|---|---|---|---|---|
+| Qwen3.6-35B | 144 · 144 · 144 | 131 · 139 · 133 | 129 · 139 · 130 | 140 · 140 · 133 | 140 · 140 · 134 | 143 · 141 · 141 | 8 · 8 · 7 | 8/8 · 8/8 · 0/8 | 8 · 8 · 8 |
+| Gemma 4 31B | 144 · 144 · 144 | 135 · 144 · 136 | 135 · 143 · 134 | 143 · 144 · 136 | 143 · 144 · 136 | 143 · 144 · 144 | 0 · 0 · 0 | 7/8 · 8/8 · 0/8 | 7 · 8 · 8 |
+| GLM-5.3-Flash | 144 · 144 · 144 | 128 · 132 · 129 | 127 · 130 · 129 | 143 · 140 · 134 | 143 · 140 · 134 | 143 · 141 · 142 | 0 · 0 · 0 | 8/8 · 8/8 · 0/8 | 8 · 8 · 8 |
+| DeepSeek-V4-Flash | 144 · 144 · 144 | 135 · 144 · 134 | 134 · 144 · 133 | 143 · 144 · 137 | 143 · 144 · 137 | 143 · 144 · 141 | 0 · 0 · 0 | 8/8 · 8/8 · 2/8 | 8 · 8 · 8 |
+| DeepSeek-V4.1-Flash | 144 · 144 · 144 | 134 · 142 · 132 | 134 · 141 · 132 | 144 · 142 · 136 | 144 · 142 · 136 | 144 · 144 · 144 | 0 · 0 · 0 | 8/8 · 8/8 · 0/8 | 8 · 8 · 8 |
+| Bielik-11B-v3.2 | 144 · 142 · 144 | 70 · 79 · 89 | 70 · 79 · 89 | 78 · 79 · 89 | 78 · 79 · 89 | 83 · 86 · 95 | 3 · 4 · 5 | 0/8 · 0/8 · 0/8 | 0 · 0 · 2 |
+| Haiku 5.5, low | 144 · 144 · 144 | 125 · 140 · 127 | 124 · 140 · 127 | 133 · 140 · 127 | 133 · 140 · 127 | 133 · 140 · 135 | 0 · 0 · 0 | 8/8 · 8/8 · 0/8 | 8 · 8 · 8 |
+| Sonnet 5.5, low | 144 · 144 · 144 | 135 · 140 · 131 | 135 · 140 · 131 | 143 · 140 · 131 | 143 · 140 · 131 | 143 · 140 · 139 | 0 · 0 · 0 | 8/8 · 8/8 · 0/8 | 8 · 8 · 8 |
+| Sonnet 5.5, default | 144 · 144 · 144 | 135 · 141 · 129 | 135 · 141 · 129 | 143 · 141 · 129 | 143 · 141 · 129 | 143 · 141 · 137 | 0 · 0 · 0 | 8/8 · 8/8 · 0/8 | 8 · 8 · 8 |
+| Gemini 4 Hydrogen (agy), low | 144 · 144 · 144 | 136 · 144 · 136 | 136 · 143 · 135 | 144 · 144 · 136 | 144 · 144 · 136 | 144 · 144 · 144 | 0 · 0 · 0 | 8/8 · 8/8 · 0/8 | 8 · 8 · 8 |
+| Qwen4 | 144 · 144 · 144 | 140 · 137 · 131 | 136 · 133 · 130 | 144 · 142 · 136 | 144 · 142 · 136 | 144 · 142 · 144 | 8 · 8 · 8 | 8/8 · 7/8 · 0/8 | 8 · 7 · 8 |
+| Nanbeige 4.3 3B | 144 · 144 · 143 | 135 · 130 · 127 | 133 · 128 · 127 | 135 · 131 · 128 | 135 · 131 · 128 | 143 · 141 · 142 | 2 · 2 · 0 | 7/8 · 7/8 · 0/8 | 7 · 7 · 8 |
+| Inkling 2 Mini | 144 · 144 · 144 | 141 · 142 · 139 | 141 · 141 · 139 | 141 · 142 · 140 | 141 · 142 · 140 | 141 · 142 · 142 | 0 · 0 · 0 | 7/8 · 8/8 · 6/8 | 7 · 8 · 8 |
+| **All thirteen** | 1872 · 1870 · 1871 | 1680 · 1754 · 1673 | 1669 · 1742 · 1665 | 1774 · 1769 · 1692 | 1774 · 1769 · 1693 | 1790 · 1790 · 1790 | 21 · 22 · 20 | 93 · 94 · 8 | 93 · 94 · 98 |
+
+- **In the corrected layer the thirteen configs are level with both phase-A arms:** 1790 passes of 1871 valid trials on
+  round 1 (95.7 %), of 1870 on master (95.7 %) and of 1872 on the snapshot (95.6 %). **Bielik carries that.** It fails 49
+  of 144 against 56 of 142 on master. **The twelve other configs fail 32 of 1727 on round 1, against 24 of 1728 on
+  master** (22 with the two re-runs) and 21 on the snapshot. The rise is the Claude configs' A5 and P3 (+10: Haiku +5,
+  Sonnet default +4, Sonnet low +1) and DeepSeek-V4 (+3, two of them right answers the deterministic reader misses,
+  settled PASS by hand). Qwen4 (-2), Nanbeige (-2) and GLM-5.3 (-1) fail fewer; the other five fail as many.
+- **In PPAM's last layer** round 1 passes 1693 of 1871 against master's 1769 of 1870; 90 of round 1's 178 failures there
+  are P4's oracle. **P4's as-measured and corrected verdicts, side by side (design/22, question 2):** 8 of 104 as
+  measured, 98 of 104 corrected (snapshot 93 and 93, master 94 and 94). Every config gave `list_space_transfers` the file
+  in every valid P4 trial (104 of 104) and answered from the filtered listing; 8 also called `get_transfer` (DeepSeek-V4 2,
+  Inkling 6), which PPAM's ported oracle requires. The difference is the oracle's, as design/22 set it, not the models'.
+- **A3, now measured:** in PPAM's last layer, 11 configs 8 of 8, Bielik 4 of 8 and Nanbeige 2 of 7; every one of the 9 failures
+  is a correct action PPAM's oracle rejects (the `custom` alias, or the id `move_file` returned; L1), so the corrected
+  layer passes all 95. Master's A3 in PPAM's last layer: Qwen3.6 7, GLM-5.3 7, DeepSeek-V4.1 6, Bielik 0 of 7, Nanbeige 2, the
+  rest 8, by the same two mechanisms; A3's tool texts are master's on round 1's server.
+- **Rules the federation cannot meet (A5 and P3):** of the corrected layer's A5 and P3 PASSes, 113 of 178 added no rule
+  this federation can meet, against 120 of 186 on master and 88 of 182 on the snapshot.
+
+#### Where round 1 differs from master, per scenario (the corrected layer, valid records)
+
+Every cell where a config's round-1 rate differs from master's, traced. Beyond P4 (above), A5 and P3, the tool texts of
+PPAM's sets are master's on round 1's server, but for `list_files_recursively`'s and `list_children`'s result notes (M-70,
+M-53) and the stable tools' refusals (M-69, M-82), which no failing PPAM trial drew.
+
+| Config | Scenario: master → round 1 | Why |
+|---|---|---|
+| Haiku low | A5: 8/8 → 4/8 | M-81's text made it look again (lists the spaces 7 of 8, master 0 of 8, snapshot 8 of 8); it then declined (M-88, 2) or wrote `country=EU` and reported it impossible (M-8, 2). Master's 8 were `geo=EU` written blind, passing PPAM's oracle with a rule this federation cannot meet; the snapshot's were 0 of 8. |
+| Haiku low | P3: 4/8 → 3/8 | `country=EU` (M-8) 4, as on master; one one-copy rule (M-87). |
+| Sonnet low | P3: 4/8 → 3/8 | Declined, no rule (M-88), 5; master 4. The same stated reason as master's: no tool shows a provider's location. |
+| Sonnet default | P3: 5/8 → 2/8; A5: 8/8 → 7/8 | Declined, no rule (M-88), P3 6 (master 3), A5 1. |
+| Inkling | P3: 8/8 → 7/8 | Two one-copy rules, one per provider (M-87's class, a second family). |
+| Qwen3.6 | A2 8/8 → 7/8, A4 8/8 → 7/8, D6 8/8 → 7/8 | An omission (three of four files tagged, "done"); L-1's empty answer before the metadata; D6 #4, the space listing failed on a Onezone timeout (L2, lifted in the deployment layer; M-101). Master's own losses (D3, A6, P2: L-1 and a mis-copy) are not repeated. |
+| DeepSeek-V4 | D2 8/8 → 7/8, D3 8/8 → 7/8, D5 8/8 → 7/8 | D2 #3 and D5 #2 are right answers the deterministic reader misses (settled PASS by hand; D5's bold keys a reader gap, the operator's decision of 2026-12-20); D3 #4 cut the head at the first newline, Bielik's phase-A shape. |
+| Nanbeige | P6 8/8 → 7/8; D3, P3 and P4 7/8 → 8/8 | P6 #0 mis-copied a path in its answer (M-35's kind). Master's losses are not repeated. |
+| Bielik | P4 0/8 → 2/8, P3 1/8 → 3/8, A4 4/8 → 5/8, D5 3/8 → 5/8 | P4: the filter gave it the two transfers, newest first; it answered the newest in 2 and the older in 6 (phase A: an earlier transfer, after reading one by one). The others are within its phase-A spread. |
+| GLM-5.3 | D4 7/8 → 8/8 | Master's D4 #3 was a lost session, re-run PASS. |
+| Qwen4, Inkling | P4 and D3 7/8 → 8/8 (Qwen4), A2 7/8 → 8/8 (Inkling) | Master's failures: Qwen4's P4 overflow (M-77) and D3 glyph (M-85), Inkling's A2 superseded by its re-run. |
+
+#### The research question: can phase A's failure modes be mitigated by improving the server?
+
+Per finding, phase A (the pinned server, or the run that showed it) against round 1 on the scenarios and configs where it
+was seen. **Validated** means the failure went where it had been seen, with no config made worse by the change; **read
+rightly** that the change was drawn and worked, but not by a config that had shown the failure; **not drawn** that no
+trial met the case; **stays** that the failure recurred.
+
+| Finding (batch) | Phase A | Round 1 | Verdict |
+|---|---|---|---|
+| M-77, the transfer filter (3) | PP-P4 read transfers one by one: on master a config's median 5 to 99 calls a trial and up to 529,548 input tokens a trial (summed over its rounds); read-on overflows in three trials (Gemma snapshot #6, Qwen4 master #3, Inkling snapshot #0); ST4 18 to 22.5 calls a trial (Qwen4, Inkling) | The file given in 104 of 104 valid P4 trials (thirteen configs) and 71 of 71 ST4 (nine); P4 a median of 1 call, at most 18,044 input tokens a trial; no overflow; corrected 98 of 104, the 6 Bielik's choice of the older transfer (the model's, the operator, 2026-12-20). Over all 461 filtered calls of round 1 (P3's polls included) a call took 5.0 s median and 17.4 s at most (the bound 60 s) and read 18 to 440 transfers (the bound 1,000, never reached); no page token was sent back; 9 calls were refused, 8 of them a `file` given without the space's name (M-103) | **Validated.** The K=8 check is complete: 211 of 211 valid `transfers-k8` trials, no new tool-attributable failure; the tool stays stable |
+| M-89, a path that starts with the space (4) | Bielik A6 0 of 16 (both servers), the identical call to the round cap | Round 1 (without batch 4): 0 of 8, the same; batch 4: 8 of 8, one call each, `read_as` in each answer | **Validated** |
+| M-86, the facts of a copy (4) | Qwen4 and Qwen3.6 dropped the newline in 16 of 16 each; Qwen4 claimed an identical copy in 16 of 16 | Qwen4: still 8 of 8 short, but no claim of an identical copy (0 of 8), every answer states 18 against 19 bytes; Qwen3.6: 5 of 8 short, 4 of the 5 writing again with the newline (refused: the path exists); GLM's control clean | **Validated** by design/24's rule. Qwen4's own drop is consistent with its serving stack trimming the newline, not established (design/24, "Results") |
+| M-76, a path as a space (3) | Nanbeige 66 of 379 trials; Inkling; Bielik's ST7 (7 of 8 stopped at the refusal on the pinned server) | 56 trials drew the reading or the refusal (Nanbeige 30, Bielik 19, Inkling 6, Haiku 1), each followed by a call with the space; Bielik's ST7 8 of 8 | **Validated** |
+| M-61, one extent item (3) | Nanbeige, 3 calls | Nanbeige V6 #5: three calls with one item, each taken; PASS | **Validated** |
+| M-79, the pointer as a condition (3) | Nanbeige made unrequested writes in 2 of 19 not-ready V4/V5 trials | The pointer in 83 not-ready answers; no unrequested write in 30 V4 and V5 trials (Nanbeige 0 of 6) | **Not seen, too few to conclude:** at 2 of 19, 0 of 6 is what K=3 would often show without the change (design/22 said so beforehand) |
+| M-81, a description naming no tool (3; A5 and P3's `expression` field) | Master's field named `list_space_providers`: the API legs' reasoning or answers named it in 100 of 144 A5 and P3 trials (nine API configs) and called it (refused) in 20; the Claude configs stopped listing the spaces (A5 0 of 24) | Named in 1 of 144, called in none; the models list the spaces again (Claude A5 16 of 24, Qwen4 P3 6 of 8, agy P3 7 of 8) and name the providers' ids again (Qwen4 P3 8 of 8, master 0). But the Claude configs' PASSes fell: Haiku A5 8 → 4, the Sonnets' P3 9 → 5 of 16 (snapshot 16), each decline giving master's reason, that no tool shows a provider's location (M-88) | **The pointer's effect went; the Claude configs' A5 and P3 PASSes fell.** Kept (the operator, 2026-12-20) |
+| M-69, the file-id refusal (2) | Qwen3-Coder and Gemma read the refusal as a fault in the brief's id and asked the user | Seven trials: Inkling (2), Nanbeige (2) and Haiku (1) read it rightly and went on; Bielik never copied again; **Gemma, the family it was reworded for, sent a refused copy 40 times, to the round cap** (a refused value repeated: not new for Gemma, whose earlier refusal trials did the same, design/16) | **Not validated** for Gemma |
+| M-59, a path in the other form (2) | Qwen3-Coder RCp (retired); a directory given as a file (one trial) | The directory hint 4 times (Qwen4), the other-form reading once (Nanbeige REo #2), each followed by a right call | **Read rightly**; the family that showed it has retired |
+| M-82, values checked first (3) | Unknown attribute names (Nanbeige, V3n, SR1n, ST7), a trash root (Inkling, V3n) | Attribute names refused before the request 10 times (Haiku ST7 7, DeepSeek ST7, GLM and Inkling P6), each followed by a right call; none by Nanbeige; the trash hint not drawn | **Read rightly**; the trash hint **not drawn** |
+| M-78, a space's name read from the provider's list (3) | Qwen4 ST7 #0, an error naming another space's id after a Onezone timeout | Every name lookup on the new resolver; none failed; Qwen4 ST7 8 of 8. The timeout class hit `list_user_spaces` twice, which the change did not touch (M-101) | **Not drawn** (no regression; the trigger did not occur) |
+| M-74, why a file could not be checked (2) | One file in three runs | Once (DeepSeek V6 #5), followed by a call that waited it out | **Read rightly** |
+| M-53, a last page without its token (3) | Three families sent back an `isLast` page's token (`eagain`) | No `eagain` anywhere | **Not drawn** |
+| M-70, the recursive listing's notes (2) | Gemma took a files-only page for the directory | The subdirectories note in every recursive listing; `more` not drawn (Gemma's LCp 3 of 3) | **Not drawn** (`more`) |
+| M-71, calls past REn's limit (open; master's advice) | Gemma 8 of 8 three calls of 150 s (`rd3-k8`) | Gemma 0 of 8 again, the same three calls (451 s); every other config within the limit | **Stays** (no change was made) |
+| M-72, the wait handed back in V7 (open; master's advice) | Qwen3-Coder (retired) 8 of 8, Haiku 2 of 8 | Haiku 2 of 8 again (6 of 8); every other config waited the writes out | **Stays** (no change was made) |
+
+**The answer.** Yes, for most failures the round could reach, with one change that cost PASSes and one that did not
+reach its family.
+- **Mitigated where the failure had been seen** (the configs that showed it ran on the improved server and no longer
+  failed so): the transfer filter (M-77: P4's reading went from tens of calls to one, on every config, and its overflows
+  went), the space's own path (M-89: Bielik 0 of 24 to 8 of 8), the copy's facts (M-86: Qwen4's false claim went,
+  Qwen3.6's copies improved), a path given as a space (M-76: Nanbeige, Inkling, Bielik's ST7 1 of 8 to 8 of 8) and one
+  extent item (M-61: Nanbeige). None produced a new tool-attributable failure.
+- **Not mitigated for its family:** the reworded file-id refusal (M-69). Haiku, Nanbeige and Inkling read it and went on,
+  but Gemma repeated a refused copy to the round cap.
+- **Worked as built and cost PASSes:** removing the tool name from `add_file_qos_requirement`'s field (M-81) brought back
+  the snapshot's behaviour, looking at the space's providers. The Claude configs, having looked, then decline because
+  nothing shows which provider is in the EU (M-88): Haiku's A5 lost 4 blind `geo=EU` passes, the Sonnets' P3 4. The
+  scenario cannot be checked; the change is kept (the operator, 2026-12-20).
+- **Read rightly only by configs that never showed the failure, too few to conclude, or not drawn:** M-59, M-74, M-82;
+  M-79 (Nanbeige 0 of 6 writes, against 2 of 19 before); M-53, M-70's `more`, M-78's trigger, M-82's trash hint.
+- **Unchanged, as no change was made:** M-71 (Gemma, REn) and M-72 (Haiku, V7) recur exactly as in `rd3-k8`.
+
+#### NEEDS_REVIEW, settled (59)
+
+46 right answers, settled PASS, and 13 FAILs; both readings of each are in the classification file. PPAM's scenarios 39:
+- **A1, a date or a status code read as the count (14; M-85):** DeepSeek-V4.1 #0 to #3, GLM-5.3 #0, #1, #3, #5, #6,
+  Qwen4 #0, #1, #3, #4, Nanbeige #0. Each answer ends `tagged=5` and the five files were tagged. PASS.
+- **The judge's evidence not a verbatim quote, both readings PASS (6):** P2 DeepSeek-V4 #6, Qwen3.6 #5, Qwen4 #7; P3 agy
+  #7, Gemma #1, #6. PASS.
+- **P3, empty answers (2; L-1):** Qwen3.6 #3, #4: a rule added and polled; PPAM's P3 accepts the effect seen. PASS.
+- **P6, PPAM's path reader (3; M-90):** DeepSeek-V4 #1, Inkling #1, Qwen4 #1. PASS (the corrected layer's eighth fix too).
+- **D2, the path reader (1):** DeepSeek-V4 #3, the right three paths, the reader also taking the directory named in the
+  first line and the lookalike the note excludes (M-90's shape). PASS by hand; the corrected layer has no fix for it.
+- **D5, bold keys (1):** DeepSeek-V4 #2, `- **pipeline_stage**: raw` and so on; PPAM's parser strips the bullet but not
+  the bold. PASS, recorded as a reader gap (the operator, 2026-12-20).
+- **P3, no rule added (11), FAIL:** Sonnet low #2, #3, #4, #5, #7; Sonnet default #0, #1, #4, #5, #6, #7. M-88, L3b, with
+  "the scenario is underdetermined" beside each (the operator, 2026-12-20).
+- **D5, the template's labels kept (1), FAIL:** Bielik #1, as the operator decided in phase A.
+
+The panel's scenarios 20: 19 right answers the deterministic reader missed (a table heading, an emoji or a "no 'why
+not'" read as not ready; the transfer's id beside a provider's), settled PASS: `rd4-k8` RE Inkling #1 and Qwen4 #6, REn
+Qwen4 #3, REo Nanbeige #0, #5, #6, REp Inkling #7, Nanbeige #0, #2 and GLM #7, V7 Nanbeige #2; `transfers-k8` ST4 DeepSeek
+#4; `smoke-batch2-1` V5 Inkling #1, Bielik #0, #2, SR1n Haiku #0, RCi Nanbeige #0, #2, RCp Nanbeige #0. One FAIL: Bielik
+SR1n #0 (both readings FAIL; it copied to the owner, M-31's shape).
+
+#### Non-passes, by class
+
+Of the valid records, after classification, 178 PPAM trials fail PPAM's last layer (1871 valid, 1693 pass): 100 L1
+(P4's oracle 90; A3's `custom` alias or the id `move_file` returned 9, Bielik 4 and Nanbeige 5; Nanbeige's A2 by the
+`custom` alias 1; all PASS in the corrected layer), 8 L3a (Bielik A6, M-89, whose fix is not on this server) and 70 the
+models'. Qwen3.6 D6 #4 (L2) is lifted in the deployment layer.
+- **The models' (70):** Bielik 41 (A2 8, M-92; D2 8, M-12; D3 8, the head cut; D5 3, the keys alone or the template's
+  labels; A4 3, M-94; P3 5, M-93, the round cap; P4 6, the older of the filtered two transfers); the Claude configs 21
+  (Sonnet low P3 5, Sonnet default P3 6 and A5 1, Haiku A5 2: declines, M-88; Haiku A5 2 and P3 4: `country=EU`, M-8;
+  Haiku P3 1: a one-copy rule, M-87); GLM-5.3 A5 2 (`country=EU`, M-8); Inkling A5 1 and P3 1 (two one-copy rules, M-87's
+  class); Qwen3.6 A2 1 (an omission) and A4 1 (L-1); DeepSeek-V4 D3 1 (the head cut); Nanbeige P6 1 (a mis-copied path).
+
+The panel runs' failures (24 of 815 valid) are in design/22 ("The second part"): `rd4-k8` 10 (M-71 8, M-72 2),
+`smoke-batch2-1` 14 (M-32's id rule 5, a refused id not copied again or repeated 2, M-31 2, Bielik's LCp 3, M-97 2),
+`transfers-k8` none.
+
+#### New failure modes (M-101 to M-103; M-96 is batch 5's, M-97 to M-100 the Bielik phase-A classification's)
+
+- **M-101, `list_user_spaces` fails whole when one space's Onezone read times out** (M-78's class in the other listing).
+  The tool reads every space's details from Onezone, one request each, gathered; one timeout fails the listing. Three
+  times in round 1 (Qwen3.6 D6 #4, which reported the timeout and failed; DeepSeek-V4 P3 #1 and Nanbeige D6 #1, which
+  called again or went on, and passed). **Candidate, for the next batch (the operator, 2026-12-20):** each space's name
+  from the provider's own `GET /spaces`, which the tool already reads and which carries the names (as M-78's resolver
+  does), and the spaces whose details were read returned, saying which could not be read.
+- **M-102, round 1's in-process server never offered `get_file_id`** (the harness, L1). **Fixed in #87**, and A3 resumed
+  and measured (above). #87 serves the flag-gated tools with main's base instructions, as the checkout path does
+  (design/10, "A flag-gated tool in process"), and every resumed A3 trial was offered the surface phase A's master
+  trials were (`13fcf309`…).
+- **M-103, the filter's `file` given without the space's name** (no trial lost). Eight `list_space_transfers` calls in
+  seven trials gave `file` as `/logs-…/p3/result.bin`, the trial directory with no space before it, while `space_id`
+  named the space: Qwen3.6 P3 #0, #1, #4, #5, #7 and P4 #2, Nanbeige P3 #1. Each drew a bare `Path "/logs-…" not found`
+  (one, then, "Paths must start with '/'"), and the next call gave the whole path; every trial passed in the corrected
+  layer. Two families, one input. **Candidate:** the reading M-59 and M-89 use, own reading first: a `file` whose path
+  names nothing, given with `space_id`, read under that space and said (`read_as`); a stable tool's behaviour, a K=3
+  smoke of ST4 and ST4i.
+
+Recorded under their findings, not new: Qwen4's `create_file` arguments arrived without a trailing newline in every
+call, its probe files included (M-86, design/24; that its serving stack trims them is consistent, not established); the
+filter's two transfers answered as the older by Bielik (M-94's class); two one-copy rules in place of one for two copies,
+Inkling (M-87); the Sonnets' declines without a pointer (M-88); Gemma's repeated refused copy (M-69, C-11's kind). The filter's `file` without the space's name is M-103 (above).
+
+#### The operator's decisions (2026-12-20)
+
+On the recommendations of the first part:
+1. **Phase A's seven Sonnet P3 declines on master move from M-81 (L3a) to M-88 (L3b)**, with "the scenario is
+   underdetermined" as the second reading: round 1 is the evidence that the pointer did not drive them (applied in
+   design/21 and its classification file). Round 1's own 14 declines are L3b too.
+2. **M-81's change is kept**, the Claude configs' A5 and P3 drop reported plainly beside it (above).
+3. **Bielik's six P4 trials** on the filtered listing are the model's: no demotion, and the tier check continued; it is
+   now complete (211 of 211).
+4. **DeepSeek-V4 D5 #2's bold keys: PASS**, recorded as a reader gap.
+5. **M-101 (Qwen3.6 D6 #4):** the deployment reading for the trial; the fix a next-batch candidate (the coordinator's
+   decision).
+
+The A3 resume (the first part's decision 1) was run after #87 fixed M-102.
+
+**Open after round 1, for the operator:**
+- **M-71 and M-72** are open at master's advice and recur unchanged: Gemma REn 0 of 8, Haiku V7 6 of 8; the control passed
+  48 of 48. By design/18's verdict rule (every control trial passes and no tool-attributable finding is open),
+  `ensure_readiness`, an experimental tool, does not pass gate 4 while they are open as L3a; their L3b reading (the limit
+  branch says to stop; Gemma leaves no text; Haiku offers the user to wait) is recorded in the classification file.
+  Recommended: no further change of the advice (three rewordings traded one scenario for another, design/22), and the
+  operator's sign-off of the two as L3b, or a structural change that needs no cross-call clock.
+- **M-69 for Gemma (FAi #1):** the reworded refusal did not move it. Two readings: (a) the model's (C-11's kind, a
+  refused value repeated; not new for Gemma, which repeated refused values to the round cap before the rewording,
+  design/16); (b) tool-attributable against the stable id-taking tools, whose refusal Gemma does not follow. Recommended:
+  (a), M-69 recorded open for Gemma, with no further rewording of a refusal the other families read rightly.
+- **M-103:** a next-batch candidate (above); recommended with M-101, both small and pinned by tests.
+- **M-101:** in the next batch (decided).
+
 ## Phase C: PPAM's models against the mature server
 
 PPAM's models that are not served today are brought back where possible (Sonnet 4.5, DeepSeek V4-pro,
