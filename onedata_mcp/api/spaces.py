@@ -216,7 +216,26 @@ def _space_ids_of_provider_listing(body: Any) -> list[str]:
     return space_ids
 
 
-async def list_user_spaces() -> list[dict[str, Any]]:
+# On an entry of list_user_spaces whose details Onezone did not give (M-101). Its other fields
+# are left out, not set to null: a `providers` of null would read as a space with no provider.
+# It names no tool, no other space and no digit (PPAM's D1 reads counts beside space names).
+UNREAD_SPACE_NOTE = (
+    "This space's details could not be read, so only its name and id are given; its other "
+    "fields are left out, not empty."
+)
+
+
+async def _space_details_or_none(space_id: str) -> dict[str, Any] | None:
+    """A space's details from Onezone, or None when the read fails (an error, a timeout, an
+    answer that is not an object)."""
+    try:
+        details = await get_space_details(space_id)
+    except OnedataError:
+        return None
+    return details if isinstance(details, dict) else None
+
+
+async def list_user_spaces(*, tolerant: bool = False) -> list[dict[str, Any]]:
     """Return the user's own spaces, each with its details from Onezone.
 
     The ids come from Oneprovider's `GET /spaces`, which answers any user
@@ -226,24 +245,44 @@ async def list_user_spaces() -> list[dict[str, Any]]:
     and every space name failed to resolve. Each space's details still
     come from Onezone's `GET /spaces/{id}`, which a member may read, so
     the returned fields are the same as before.
+
+    `tolerant` (the MCP tool's, M-101): a space whose details cannot be read no longer fails
+    the call. Its entry gives the id and the name from the provider's own list, which the call
+    has already read (as the space resolver does since M-78), with `note` (UNREAD_SPACE_NOTE)
+    in place of the other fields. Every space read is answered as before, field for field. One
+    space's Onezone read that timed out had failed the whole listing in phase B's round 1. The
+    fixtures and the harness call it strict: any failed read raises.
     """
     config = get_oneprovider_config()
     response = await request(config, "GET", "/spaces")
     space_ids = _space_ids_of_provider_listing(response["body"])
 
-    details = await asyncio.gather(*(get_space_details(space_id) for space_id in space_ids))
+    if not tolerant:
+        details = await asyncio.gather(*(get_space_details(space_id) for space_id in space_ids))
+        return [_space_entry(space) for space in details]
+    names = {
+        entry["spaceId"]: entry.get("name") for entry in response["body"] if isinstance(entry, dict)
+    }
+    read = await asyncio.gather(*(_space_details_or_none(space_id) for space_id in space_ids))
     return [
-        {
-            "tags": space.get("tags"),
-            "description": space.get("description"),
-            "spaceId": space.get("spaceId"),
-            "providers": space.get("providers"),
-            "organizationName": space.get("organizationName"),
-            "name": space.get("name"),
-            "creationTime": space.get("creationTime"),
-        }
-        for space in details
+        _space_entry(space)
+        if space is not None
+        else {"spaceId": space_id, "name": names.get(space_id), "note": UNREAD_SPACE_NOTE}
+        for space_id, space in zip(space_ids, read, strict=True)
     ]
+
+
+def _space_entry(space: dict[str, Any]) -> dict[str, Any]:
+    """The fields list_user_spaces gives of a space whose details Onezone gave."""
+    return {
+        "tags": space.get("tags"),
+        "description": space.get("description"),
+        "spaceId": space.get("spaceId"),
+        "providers": space.get("providers"),
+        "organizationName": space.get("organizationName"),
+        "name": space.get("name"),
+        "creationTime": space.get("creationTime"),
+    }
 
 
 async def get_space_details(space_id: str) -> dict[str, Any]:

@@ -59,7 +59,8 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         A space is a top-level shared data workspace that groups files,
         users, and storage providers in Onedata.
         """
-        return await list_user_spaces()
+        # One space whose details cannot be read no longer fails the listing (M-101).
+        return await list_user_spaces(tolerant=True)
 
     if experimental:
 
