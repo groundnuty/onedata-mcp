@@ -3,7 +3,10 @@
     make valfed-up                bring it up (or check one that is up), cap it, mint the tokens
     make valfed-reset             empty every space; ids, users and tokens stay
     make valfed-down              remove it, its data and its tokens
-    make valfed-status            containers, CPU and memory caps, peak memory, host load
+    make valfed-status            containers, CPU and memory caps, peak memory, host load, and
+                                  each provider's QoS traverse slot counter
+    make valfed-restart           restart the providers gracefully, one at a time, and reset a
+                                  QoS traverse slot counter left at its limit with nothing ongoing
     make valfed-check             no-model check of the panel's federation layer, in omcp-smoke
     make k2val-ppam-fixture-check every PP fixture built, read and torn down, N times (no model)
     make valfed-readiness-live    the gated live readiness test, in omcp-live
@@ -65,6 +68,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
 import os
 import re
@@ -756,6 +760,8 @@ def status(home: Home) -> None:
         end = subprocess.run(cmd, capture_output=True, text=True).stdout.strip()
         print(f"CA {home.ca_pem}: {end}")
     print(f"host 5-minute load: {load5():.2f} (limit {LOAD_LIMIT})")
+    if containers():
+        report_pools()  # design/27: a pinned counter keeps every new QoS requirement pending
 
 
 # The gated live tests: name -> (test file, the variable that enables it, the one naming its
@@ -876,8 +882,8 @@ async def _fixture_check(cfg: Any) -> None:
         "ST5": SCENARIOS["ST5"].fixture,  # two rules on one file
         "ST6": SCENARIOS["ST6"].fixture,  # a file written in two parts, one at each provider
         # two transfers, whose details must name the file and the site, and which the local
-        # provider must list among its first ended ones, newest first (unverified on 25.0:
-        # this is its first check)
+        # provider must list among its first ended ones, newest first (two that ended in the
+        # same second in either order: 25.0 lists those by id, design/27)
         "ST4": SCENARIOS["ST4"].fixture,
         # PPAM's ported scenarios (design/21), each unverified on 25.0 here until this check:
         # the user's spaces read at the zone (D1), JSON metadata set and read back (A6), two
@@ -934,6 +940,13 @@ def check(home: Home) -> None:
     cfg = load_config(PANEL_CONFIG)
     require_panel_names(cfg.federation)
     print("panel config: " + ", ".join(f"{r} = {getattr(cfg.federation, r).name}" for r in ROLES))
+    # design/27: with a counter pinned, every fixture that waits for a QoS rule times out
+    pinned = [state.provider for state in report_pools() if state.pinned]
+    if pinned:
+        raise ValfedError(
+            f"the QoS traverse slot counter of {pinned} is at its limit with nothing ongoing: "
+            "new QoS requirements stay pending; run make valfed-restart between runs"
+        )
     os.environ["SSL_CERT_FILE"] = str(home.bundle)
     asyncio.run(_fixture_check(cfg))
 
@@ -1064,11 +1077,292 @@ def ppam_fixture_check(home: Home) -> None:
     print(f"PP fixture check: passed, {len(record['trials'])} of {len(record['trials'])}")
 
 
+# --- the QoS traverse pool's slot counter, and a graceful restart (design/27) ------------------
+#
+# On 2026-12-21 every new QoS requirement stayed `pending` with no transfer: on both providers the
+# `qos_traverse` scheduler record held `ongoing_tasks` at its limit of 10 while the pool had
+# nothing ongoing (Onedata finding 28). `reset_node_ongoing_tasks` cleared it. The probe reads
+# the record and the pool's ongoing tasks through each provider's nodetool, as the operator ran
+# them that day; `valfed-status` and `valfed-check` report it, and `valfed-restart` restarts the
+# providers one at a time and resets a counter left at its limit with nothing ongoing.
+
+POOL = "qos_traverse"
+_NODETOOL = ". /usr/lib/op_worker/lib/env.sh; cd $RUNNER_BASE_DIR; $NODETOOL rpcterms "
+# The two commands verified on 2026-12-21 (the probe, and the reset with the node's name), and
+# the listing of the pool's ongoing tasks (verified on an empty list the same day).
+SCHEDULER_PROBE = (
+    _NODETOOL
+    + 'datastore_model get "#{model => traverse_tasks_scheduler}. <<\\"qos_traverse\\">>."'
+)
+ONGOING_PROBE = _NODETOOL + 'traverse_task_list list "<<\\"qos_traverse\\">>. ongoing."'
+EXEC_TIMEOUT_S = 90.0  # nodetool's own RPC timeout is 60 s
+RESTART_STOP_S = 120  # the core's stop_grace_period: op_worker gets that long to stop
+RESTART_HEALTHY_S = 900.0  # the core's healthcheck start_period
+SETTLE_S = 10.0  # a counter found pinned is read again after this before it is reset
+# the scheduler record (cluster-worker's #traverse_tasks_scheduler{pool, ongoing_tasks,
+# ongoing_tasks_per_node, ongoing_tasks_limit, ongoing_tasks_per_node_limit, groups, nodes}),
+# as nodetool prints it with ~p (line breaks allowed between the fields)
+_SCHEDULER = re.compile(
+    r"\{traverse_tasks_scheduler,\s*<<\"qos_traverse\">>,\s*(-?\d+),\s*#\{([^}]*)\},\s*"
+    r"(\d+),\s*(\d+),",
+    re.S,
+)
+_NODE_COUNT = re.compile(r"('[^']+'|[a-z][A-Za-z0-9_@.]*)\s*=>\s*(-?\d+)")
+_ONGOING = re.compile(r"\A\s*\{ok,\s*\[(.*?)\]\s*,", re.S)
+_NODE_NAME = re.compile(r"\Aop_worker@[A-Za-z0-9.-]+\Z")
+
+
+@dataclass(frozen=True)
+class PoolState:
+    """One provider's `qos_traverse` slot counter and its ongoing tasks, as probed."""
+
+    provider: str
+    node: str
+    ongoing_tasks: int | None = None  # the record's count of tasks holding a slot
+    limit: int | None = None
+    node_tasks: int | None = None  # this provider's node's count
+    node_limit: int | None = None
+    listed_ongoing: int | None = None  # tasks the pool lists as ongoing; None when unread
+    problem: str = ""  # why it could not be read
+
+    @property
+    def at_limit(self) -> bool:
+        """No new task can start: the scheduler's own test (`OT < TL andalso NodeOT < NodeTL`)
+        fails."""
+        if self.ongoing_tasks is None or self.limit is None:
+            return False
+        node_full = self.node_tasks is not None and self.node_limit is not None
+        return self.ongoing_tasks >= self.limit or (
+            node_full and self.node_tasks >= self.node_limit
+        )
+
+    @property
+    def pinned(self) -> bool:
+        """At its limit with nothing ongoing: the state of 2026-12-21 (finding 28)."""
+        return not self.problem and self.at_limit and self.listed_ongoing == 0
+
+    def line(self) -> str:
+        head = f"qos_traverse {self.provider}:"
+        if self.problem:
+            return f"{head} not read ({self.problem})"
+        count = f"{self.ongoing_tasks} of {self.limit} slots taken"
+        if self.node_tasks is not None:
+            count += f", {self.node_tasks} of {self.node_limit} on its node"
+        if not self.at_limit:
+            return f"{head} ok ({count})"
+        if self.listed_ongoing is None:
+            return f"{head} AT ITS LIMIT ({count}); its ongoing tasks could not be read"
+        if self.listed_ongoing:
+            return f"{head} at its limit ({count}), {self.listed_ongoing} tasks ongoing: busy"
+        return (
+            f"{head} PINNED ({count}, nothing ongoing): new QoS requirements stay pending; "
+            "make valfed-restart resets it"
+        )
+
+
+def exec_in(cid: str, script: str) -> str:
+    """A bash script in a container (`docker exec <cid> bash -c <script>`, an argv list, no
+    host shell), its standard output; a ValfedError when it fails or takes longer than
+    EXEC_TIMEOUT_S."""
+    try:
+        done = subprocess.run(
+            ["docker", "exec", cid, "bash", "-c", script],
+            capture_output=True,
+            text=True,
+            timeout=EXEC_TIMEOUT_S,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise ValfedError(f"docker exec took longer than {EXEC_TIMEOUT_S:.0f} s") from error
+    if done.returncode:
+        tail = (done.stdout + done.stderr).strip().splitlines()[-1:] or ["no output"]
+        raise ValfedError(f"docker exec exited {done.returncode}: {tail[0][:200]}")
+    return done.stdout
+
+
+def node_name(provider: str) -> str:
+    """The op_worker node of a provider of this layout, as the operator named it on 2026-12-21:
+    `op_worker@node1.<provider>.<domain>`."""
+    return f"op_worker@node1.{provider}.{layout()['domain']}"
+
+
+def parse_scheduler(text: str) -> tuple[int, dict[str, int], int, int]:
+    """(ongoing_tasks, the per-node counts by node name, ongoing_tasks_limit,
+    ongoing_tasks_per_node_limit) from the probe's output; a ValfedError for anything else,
+    never a reading of "not pinned"."""
+    found = _SCHEDULER.search(text)
+    if found is None:
+        raise ValfedError("the scheduler record is not in the probe's output")
+    per_node = {name.strip("'"): int(count) for name, count in _NODE_COUNT.findall(found[2])}
+    return int(found[1]), per_node, int(found[3]), int(found[4])
+
+
+def parse_ongoing(text: str) -> int:
+    """How many tasks the pool lists as ongoing (`{ok,[],#{}}` is none; each listed task id is a
+    binary); a ValfedError for anything else."""
+    found = _ONGOING.search(text)
+    if found is None:
+        raise ValfedError("the ongoing listing is not {ok,[...],...}")
+    inner = found[1].strip()
+    if not inner:
+        return 0
+    listed = inner.count("<<")
+    if not listed:
+        raise ValfedError("the ongoing listing holds no task id")
+    return listed
+
+
+def probe_pool(cid: str, provider: str) -> PoolState:
+    """One provider's counter and ongoing tasks. Never raises: what cannot be read is said."""
+    node = node_name(provider)
+    try:
+        ongoing, per_node, limit, node_limit = parse_scheduler(exec_in(cid, SCHEDULER_PROBE))
+    except (ValfedError, OSError) as error:
+        return PoolState(provider, node, problem=f"scheduler: {error}")
+    state = PoolState(
+        provider,
+        node,
+        ongoing_tasks=ongoing,
+        limit=limit,
+        node_tasks=per_node.get(node),
+        node_limit=node_limit,
+    )
+    if per_node and node not in per_node:
+        return PoolState(
+            provider, node, problem=f"the record counts the nodes {sorted(per_node)}, not {node}"
+        )
+    try:
+        listed = parse_ongoing(exec_in(cid, ONGOING_PROBE))
+    except (ValfedError, OSError):
+        return state  # listed_ongoing stays None: a counter at its limit is reported, not reset
+    return PoolState(**{**state.__dict__, "listed_ongoing": listed})
+
+
+def provider_containers() -> dict[str, str]:
+    """Each provider's container id, by its layout key (from the project's labels)."""
+    keys = set(roles().values())
+    return {service: cid for cid, service in containers() if service in keys}
+
+
+def pool_states() -> list[PoolState]:
+    """Every provider's probe, in the layout's order; one not running is said so."""
+    running = provider_containers()
+    out = []
+    for key in layout()["providers"]:
+        cid = running.get(key)
+        if cid is None:
+            out.append(PoolState(key, node_name(key), problem="no container"))
+        else:
+            out.append(probe_pool(cid, key))
+    return out
+
+
+def reset_script(node: str) -> str:
+    """The reset verified on 2026-12-21, for one node (its name checked first: it goes into the
+    script)."""
+    if not _NODE_NAME.match(node):
+        raise ValfedError(f"not a node name this driver resets: {node!r}")
+    return (
+        _NODETOOL + 'traverse_tasks_scheduler reset_node_ongoing_tasks "<<\\"qos_traverse\\">>. '
+        f"'{node}'.\""
+    )
+
+
+def reset_if_pinned(cid: str, state: PoolState) -> PoolState:
+    """Reset the provider's node's counter when it is pinned (at its limit, nothing ongoing),
+    read twice SETTLE_S apart; the state read after, or the state as found."""
+    if not state.pinned:
+        return state
+    time.sleep(SETTLE_S)
+    again = probe_pool(cid, state.provider)
+    if not again.pinned:
+        print(f"{again.line()} (read again after {SETTLE_S:.0f} s: not reset)")
+        return again
+    print(f"qos_traverse {state.provider}: resetting {state.node}'s slot counter")
+    exec_in(cid, reset_script(state.node))
+    return probe_pool(cid, state.provider)
+
+
+def _held(home: Home) -> bool:
+    return (home.root / "HOLD").exists()
+
+
+def wait_restarted(cid: str, started_before: str, timeout_s: float = RESTART_HEALTHY_S) -> bool:
+    """Whether the container, started again (its StartedAt is no longer `started_before`),
+    reports healthy within the bound. False at once when it stopped after starting again. It
+    never stops or takes down anything (unlike `wait_healthy`, which takes the stack down when
+    the host's load passes the limit)."""
+    end = time.monotonic() + timeout_s
+    while time.monotonic() < end:
+        state = inspect(cid)["State"]
+        if state.get("StartedAt") != started_before:
+            if state.get("Status") != "running":
+                return False
+            if state.get("Health", {}).get("Status") == "healthy":
+                return True
+        time.sleep(WATCH_S)
+    return False
+
+
+def restart(home: Home) -> None:
+    """Restart the providers gracefully, one at a time (op_worker gets RESTART_STOP_S to stop),
+    each waited for until it reports healthy before the next; then probe each one's
+    `qos_traverse` counter and reset it if it is at its limit with nothing ongoing (finding 28).
+    Refused while `$VALFED_HOME/HOLD` exists (guard.sh stops the stack then); never creates it.
+    The Onezone is not restarted. A provider that does not come back is reported, and the next
+    is not restarted."""
+    if _held(home):
+        raise ValfedError(f"{home.root / 'HOLD'} exists: the federation is held; nothing restarted")
+    require_layout_services(containers())
+    guard(fresh=False)
+    running = provider_containers()
+    keys = list(layout()["providers"])
+    missing = [k for k in keys if k not in running]
+    if missing:
+        raise ValfedError(f"no container for the providers {missing}; nothing restarted")
+    for key in keys:
+        if _held(home):
+            raise ValfedError(f"{home.root / 'HOLD'} appeared: {key} and after not restarted")
+        cid = running[key]
+        before = inspect(cid)["State"].get("StartedAt", "")
+        print(f"restarting {key} (op_worker gets {RESTART_STOP_S} s to stop)", flush=True)
+        try:
+            docker("restart", "-t", str(RESTART_STOP_S), cid)
+        except subprocess.CalledProcessError as error:
+            with contextlib.suppress(subprocess.CalledProcessError):
+                docker("start", cid)  # never leave a provider stopped
+            raise ValfedError(f"docker restart of {key} failed; started it again") from error
+        apply_caps(quiet=True)
+        if not wait_restarted(cid, before):
+            raise ValfedError(
+                f"{key} did not report healthy within {RESTART_HEALTHY_S:.0f} s of its restart; "
+                "the providers after it were not restarted"
+            )
+        apply_caps()
+        print(f"{key}: healthy", flush=True)
+    for key in keys:
+        state = reset_if_pinned(running[key], probe_pool(running[key], key))
+        print(state.line())
+    print(f"host 5-minute load: {load5():.2f} (limit {LOAD_LIMIT})")
+
+
+def report_pools() -> list[PoolState]:
+    """Print each provider's probe; never raises."""
+    try:
+        states = pool_states()
+    except Exception as error:  # noqa: BLE001 - a report: the probe must not fail the command
+        print(f"qos_traverse: not read ({error})")
+        return []
+    for state in states:
+        print(state.line())
+    return states
+
+
 COMMANDS = {
     "up": up,
     "reset": reset,
     "down": down,
     "status": status,
+    "restart": restart,
     "check": check,
     "ppam-fixture-check": ppam_fixture_check,
     "readiness-live": readiness_live,

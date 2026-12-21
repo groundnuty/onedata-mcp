@@ -176,6 +176,38 @@ plan, not run"), are added by the same steps, with these differences:
 - the warning above holds for the four spaces: never `valfed-up` or `valfed-reset` from a
   checkout whose layout lacks them.
 
+## Restarting the providers between long runs
+
+**The providers' memory grows with uptime.** Before 2026-12-21 one provider's op_worker was
+killed by its container's memory limit (OOM). Restart them gracefully between long runs, never
+during one:
+
+    make valfed-restart
+
+It restarts the two providers one at a time (`docker restart -t 120`: op_worker gets the core's
+120 s stop grace), and waits for each to report healthy before the next. The Onezone is not
+restarted. A provider that does not come back within 900 s (the healthcheck's start period)
+stops the command, and the next one is not restarted. The CPU caps are applied again after
+each start. The command is refused while `$VALFED_HOME/HOLD` exists, since `guard.sh` stops
+the whole stack then. It never creates HOLD.
+
+**The QoS traverse slot counter.** After the restarts it reads each provider's `qos_traverse`
+scheduler record and the pool's ongoing tasks through the provider's nodetool. On 2026-12-21
+the record held all 10 of its slots on both providers while nothing was ongoing, so every new
+QoS requirement stayed `pending` and no transfer was made ([Onedata finding
+28](../../research/empirical-onedata-25.0-findings.md)). A counter at its limit with nothing
+ongoing, read twice 10 s apart, is reset on the provider's node with
+`traverse_tasks_scheduler:reset_node_ongoing_tasks`, the command that cleared it that day. A
+counter that is busy, or whose ongoing tasks cannot be read, is reported and left alone.
+
+`make valfed-status` prints each provider's counter (`ok`, `busy`, `PINNED`, or `not read`).
+`make valfed-check` stops before building any fixture when a counter is pinned, since every
+fixture that waits for a QoS rule would time out.
+
+What has been checked live: the probe and the reset commands (2026-12-21), and the listing of
+ongoing tasks when it is empty (`{ok,[],#{}}`). The parser of a non-empty listing, and the
+restart itself, are tested on fakes only (`test/unit/test_valfed_restart.py`).
+
 ## Rebuilding the federation
 
 A provider's key cannot change in a federation that is up. The key is the provider's service,
