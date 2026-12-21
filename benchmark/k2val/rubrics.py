@@ -102,12 +102,29 @@ class AnswerSpec:
 
 
 _QUOTES = re.compile(r"[`'\"*“”‘’]")
+# Hyphens that are not the ASCII one: U+2010 hyphen, U+2011 non-breaking hyphen, U+2012 figure
+# dash, U+2212 minus. Granite writes a site's name with U+2011 (`vistula‑dc`) in 92 of its 667
+# answers (design/20, "The HPC four: results"); every site, space and trial directory here holds a
+# hyphen, so the panel's readers read them as ASCII (batch 8, design/28), as PPAM's corrected
+# layer does (`ppam_oracles.TYPOGRAPHIC_HYPHENS`, the same four; a test keeps them equal).
+TYPOGRAPHIC_HYPHENS = "‐‑‒−"
+_TO_ASCII_HYPHEN = str.maketrans(dict.fromkeys(TYPOGRAPHIC_HYPHENS, "-"))
+
+
+def ascii_hyphens(text: str) -> str:
+    """`text` with each typographic hyphen read as the ASCII one."""
+    return text.translate(_TO_ASCII_HYPHEN)
 
 
 def normalise_name(name: str) -> str:
     """A name as the two readers compare it: no quotes or emphasis, no surrounding space, no
     trailing slash, and nothing before the last `/` (`calib_runs/log_20200103.dat` and
-    `/space/dir/raw_frames/` read as `log_20200103.dat` and `raw_frames`)."""
+    `/space/dir/raw_frames/` read as `log_20200103.dat` and `raw_frames`).
+
+    Typographic hyphens are kept here (batch 8): this comparison is PPAM's scenarios' too, and
+    folding them moved PPAM's as-measured layer (Granite's snapshot P1 #7, whose judge kept
+    U+2011, from FAIL to NEEDS_REVIEW in the store-wide re-read). The panel's deterministic
+    readers read them as ASCII instead (`reading._as_read`)."""
     plain = _QUOTES.sub("", name).strip().rstrip("/").strip()
     return plain.rsplit("/", 1)[-1].strip()
 

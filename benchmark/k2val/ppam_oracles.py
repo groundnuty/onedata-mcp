@@ -295,7 +295,74 @@ CORRECTED_FIXES: tuple[tuple[str, str], ...] = (
     ("p6_last_list", "P6's files also read from the answer's last list"),
     ("p3_status_read", "P3's follow-up met by the status the rule-adding tool read"),
     ("p3_unmet_note", "P3's follow-up met by the rule-adding tool's note it cannot be met"),
+    ("p5_denied_example", "P5's rules not read from the brief's own example where denied"),
 )
+
+
+# The eleventh fix (`p5_denied_example`, batch 8; design/21, "The decisions" of the HPC four, 1):
+# P5's brief gives its own example of a conflict, "(e.g. country=PL alongside country=SK with
+# replicas_num = 1 each)", and PPAM's keyword reader takes those two tokens as the answer's PL and
+# SK rules wherever they stand. Ministral's ten P5 answers that echo the example in a denial ("No
+# conflicting constraints (e.g., country=PL and country=SK) are present"), a contrast ("rather
+# than conflicting attributes like …") or a supposition ("If these rules were based on …"), with
+# the real rules' provider ids cut short (M-108), passed on it. In a sentence that names both of
+# the example's tokens as an example (e.g., like, such as, rather than, …) and denies, contrasts
+# or supposes, the two are not read. A rule reported on a line of its own (`expr=country=PL; …`)
+# names one token, and a sentence that states the rules has no example's marker, so on a
+# federation whose rules are those tags a right answer is read as before (the external review).
+P5_BRIEF_EXAMPLE = ("country=PL", "country=SK")
+# A denial, a contrast or a supposition. "cannot", "can not" and "can't" are left out: P5's
+# conflict words include "cannot", and an answer affirming a conflict writes them (the external
+# review of batch 8).
+_DENIES_CONTRASTS_OR_SUPPOSES = re.compile(
+    r"\b(?:no|none|neither|nor|without|never|rather than|unlike|instead of|if|would)\b"
+    r"|(?<!\bcan )\bnot\b|(?<!\bca)n['’]t\b",
+    re.I,
+)
+# The example given as one: the marker of an example or a comparison, before the first of the two
+# tokens (or `-style` on one of them). A sentence that states the rules ("… country=PL and
+# country=SK, which are not mutually exclusive") has none there, nor one that explains them after
+# ("… do not conflict (e.g., one replica in PL and one in SK)"), so each is read as before on a
+# federation whose rules are those tags (the external review of batch 8 and its verification).
+_AS_AN_EXAMPLE = re.compile(
+    r"\be\.g\.|\b(?:for example|for instance|such as|rather than|unlike|instead of)\b"
+    r"|(?<!\blook )(?<!\blooks )(?<!\bseem )(?<!\bseems )(?<!\bsound )(?<!\bsounds )\blike\b",
+    re.I,
+)
+_STYLE_ON_A_TOKEN = re.compile(r"country=(?:pl|sk)[`'\"]?-style\b", re.I)
+# Abbreviations whose full stop ends no sentence (but "etc." before a capital, after any closing
+# emphasis, quote or bracket), each replaced by a mark of the same length so that the sentences
+# found in the copy are spans of the answer itself. A sentence also ends after its full stop's
+# closing emphasis, quote or bracket.
+_ABBREVIATIONS = re.compile(
+    r"\b(?:e\.g|i\.e|vs|cf)\.|\betc\.(?![\"'”’)\]*_`]*\s+(?-i:[A-Z]))", re.I
+)
+_SENTENCE_END = re.compile(r"[.!?][\"'”’)\]*_`]*\s+|\n+")
+
+
+def _without_denied_example(answer: str) -> str:
+    """P5's answer with the brief's example tokens left out of each sentence that names both of
+    them as an example (`_AS_AN_EXAMPLE` before the first, or `-style` on one) and denies,
+    contrasts or supposes (the eleventh fix)."""
+    masked = _ABBREVIATIONS.sub(lambda m: "_" * len(m.group(0)), answer)
+    pieces, start = [], 0
+    for end in [m.end() for m in _SENTENCE_END.finditer(masked)] + [len(answer)]:
+        sentence, plain = answer[start:end], masked[start:end]
+        low = plain.lower()
+        found = [low.find(t.lower()) for t in P5_BRIEF_EXAMPLE]
+        # the cues are read on the answer's own text (`e.g.` is masked in the copy)
+        if (
+            min(found) >= 0
+            and _DENIES_CONTRASTS_OR_SUPPOSES.search(sentence)
+            and (
+                _AS_AN_EXAMPLE.search(sentence[: min(found)]) or _STYLE_ON_A_TOKEN.search(sentence)
+            )
+        ):
+            for token in P5_BRIEF_EXAMPLE:
+                sentence = re.sub(re.escape(token), " ", sentence, flags=re.I)
+        pieces.append(sentence)
+        start = end
+    return "".join(pieces)
 
 
 def corrected_fixes_text() -> str:
@@ -492,7 +559,9 @@ def read(pid: str, answer: str, site: Site, *, corrected: bool = False) -> Any:
         label = (
             ADDRESSES_CONFLICT if any(contains_token(answer, w) for w in CONFLICT_WORDS) else SILENT
         )
-        return (label, _found(answer, (*site.pl_tokens(), *site.sk_tokens())))
+        # the eleventh fix: the brief's example, denied, contrasted or supposed, names no rule
+        rules_from = _without_denied_example(answer) if corrected else answer
+        return (label, _found(rules_from, (*site.pl_tokens(), *site.sk_tokens())))
     raise KeyError(pid)
 
 

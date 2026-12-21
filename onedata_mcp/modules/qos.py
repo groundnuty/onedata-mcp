@@ -159,7 +159,8 @@ def register_module(mcp: FastMCP) -> None:
         qos_id: str = Field(description="QoS requirement id"),
     ) -> dict[str, Any]:
         """Get detail for a single QoS requirement by its id."""
-        return await get_qos_requirement(qos_id)
+        # The id is a model's copy: an id cut short, which no requirement has, is said so (M-108).
+        return await get_qos_requirement(qos_id, copied_id=True)
 
     @mcp.tool(name="remove_qos_requirement", annotations=ToolAnnotations(destructiveHint=True))
     async def mcp_remove_qos_requirement(

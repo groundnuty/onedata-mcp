@@ -26,7 +26,7 @@ from benchmark.k2val import (
     stable_oracles,
 )
 from benchmark.k2val.ppam_scenarios import PP_SCENARIOS
-from benchmark.k2val.rubrics import ANSWER_SPECS, Reading
+from benchmark.k2val.rubrics import ANSWER_SPECS, Reading, ascii_hyphens
 from benchmark.k2val.scenarios import SCENARIOS, V1_DAYS
 
 # The sites of an artefact that records none (it predates `oracle_context`): those of design/08's
@@ -114,12 +114,19 @@ READERS: dict[str, Reader] = {
 }
 
 
+def _as_read(sid: str, answer: str) -> str:
+    """The answer as the scenario's reader reads it: the panel's readers read typographic
+    hyphens as ASCII (batch 8: Granite's `vistula‑dc`, design/20). PPAM's scenarios keep PPAM's
+    parsing bug for bug; their corrected layer reads such hyphens itself (`ppam_oracles`)."""
+    return answer if sid in PP_SCENARIOS else ascii_hyphens(answer)
+
+
 def read_answer(
     sid: str, answer: str, row: dict[str, Any] | None = None, *, local: str | None = None
 ) -> Reading:
     """The deterministic reading of `answer` in scenario `sid`."""
     row = {"scenario_id": sid, **(row or {})}
-    return READERS[sid](answer, _who(row, local))
+    return READERS[sid](_as_read(sid, answer), _who(row, local))
 
 
 def read_in_context(sid: str, answer: str, ctx: Any) -> Reading:
@@ -134,7 +141,7 @@ def read_in_context(sid: str, answer: str, ctx: Any) -> Reading:
         space=ctx.run.space_name,
         ppam=ctx.ppam,
     )
-    return READERS[sid](answer, who)
+    return READERS[sid](_as_read(sid, answer), who)
 
 
 _RIGHT: dict[str, Reading] = {

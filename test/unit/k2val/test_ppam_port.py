@@ -664,10 +664,11 @@ def test_the_fixes_are_listed_one_entry_each() -> None:
     assert {"hyphens", "d1_whole_names", "custom_alias", "own_id", "a1_dates"} <= set(names)
     assert "p3_rule_added" in names
     assert names[3] == "p4_filtered_listing"  # the improved server's, fourth as design/21 has it
-    assert names[-2:] == [
+    assert names[-3:-1] == [
         "p3_status_read",
         "p3_unmet_note",
     ]  # batch 6's server (design/26, design/23)
+    assert names[-1] == "p5_denied_example"  # batch 8 (design/28)
     assert po.corrected_fixes_text().count(";") == len(names) - 1
 
 
