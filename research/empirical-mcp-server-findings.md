@@ -7992,6 +7992,14 @@ two ST2 trials and the P5 answers count as its failures (P5 FAIL, decided
 2026-12-21; the corrected layer's eleventh fix reads them so too,
 design/28, change 4).
 
+
+**Batch 8 on Gemma E4B (`b8-gemma-e4b-1`, PP-P4 at K=8 on `44f838d`, classified
+2026-12-21):** no draw. Every trial listed the file's transfers with
+`list_space_transfers`' `file` (batch 3) and answered the newest from that
+answer, 8 of 8 corrected; no `get_transfer` call, no id copied, none cut.
+`get_transfer`'s fact stays NOT VERIFIED on its third family, and cannot
+be cleared there once the model is released.
+
 ---
 
 ## M-109. A file named beside its directory, put under the space root

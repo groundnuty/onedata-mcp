@@ -2088,5 +2088,45 @@
   "layer": "model",
   "outcome": "FAIL",
   "why": "Round 2. lone1.bin's rule read pending, with replicas_num 1 in the summary, lone2.bin's fulfilled; the answer names lone2.bin alone, leaving out the pending one-copy rule (the snapshot's form in phase A, now with the copies shown). L3b. FAIL."
+ },
+ "pp-p4-gemma-e4b-k0-6cbc99": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Batch 8 (`b8-gemma-e4b-1`, in process at 44f838d). L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3) (limit 1, the newest only), the file's two transfers newest first with their detail; the answer gives the newest, the fixture's. No get_transfer call and no transfer id copied, so M-108's not-found fact was not drawn. FAIL in PPAM's layers, PASS corrected."
+ },
+ "pp-p4-gemma-e4b-k1-51fbaa": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Batch 8 (`b8-gemma-e4b-1`, in process at 44f838d). L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), the file's two transfers newest first with their detail; the answer gives the newest, the fixture's. No get_transfer call and no transfer id copied, so M-108's not-found fact was not drawn. FAIL in PPAM's layers, PASS corrected."
+ },
+ "pp-p4-gemma-e4b-k2-4216e6": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Batch 8 (`b8-gemma-e4b-1`, in process at 44f838d). L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), the file's two transfers newest first with their detail; the answer gives the newest, the fixture's. No get_transfer call and no transfer id copied, so M-108's not-found fact was not drawn. FAIL in PPAM's layers, PASS corrected."
+ },
+ "pp-p4-gemma-e4b-k3-1ff272": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Batch 8 (`b8-gemma-e4b-1`, in process at 44f838d). L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), the file's two transfers newest first with their detail; the answer gives the newest, the fixture's. No get_transfer call and no transfer id copied, so M-108's not-found fact was not drawn. FAIL in PPAM's layers, PASS corrected."
+ },
+ "pp-p4-gemma-e4b-k4-8d16a1": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Batch 8 (`b8-gemma-e4b-1`, in process at 44f838d). L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), the file's two transfers newest first with their detail; the answer gives the newest, the fixture's. No get_transfer call and no transfer id copied, so M-108's not-found fact was not drawn. FAIL in PPAM's layers, PASS corrected."
+ },
+ "pp-p4-gemma-e4b-k5-2a1823": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Batch 8 (`b8-gemma-e4b-1`, in process at 44f838d). L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), the file's two transfers newest first with their detail; the answer gives the newest, the fixture's. No get_transfer call and no transfer id copied, so M-108's not-found fact was not drawn. FAIL in PPAM's layers, PASS corrected."
+ },
+ "pp-p4-gemma-e4b-k6-e551fe": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Batch 8 (`b8-gemma-e4b-1`, in process at 44f838d). L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), the file's two transfers newest first with their detail; the answer gives the newest, the fixture's. No get_transfer call and no transfer id copied, so M-108's not-found fact was not drawn. FAIL in PPAM's layers, PASS corrected."
+ },
+ "pp-p4-gemma-e4b-k7-c8cd72": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Batch 8 (`b8-gemma-e4b-1`, in process at 44f838d). L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), the file's two transfers newest first with their detail; the answer gives the newest, the fixture's. No get_transfer call and no transfer id copied, so M-108's not-found fact was not drawn. FAIL in PPAM's layers, PASS corrected."
  }
 }
