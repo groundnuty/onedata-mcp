@@ -6399,6 +6399,16 @@ federation axis diverged: the copy written first with the file's name as
 its content (M-94), which PPAM's A4 does not gate on; not the newline
 drop this finding is about.
 
+**Round 2, the HPC two (2026-12-21; design/23, fourth part):** the copies
+themselves moved. Granite-4.2-8B wrote A4's copy without the trailing
+newline in 14 of 16 phase-A trials (master 7, the snapshot 7, where
+`download_file` stated the size only); on round 2's server, where the read
+states `ends_with_newline: true`, in 1 of 8, one write each, the other
+seven 19 bytes with the newline. Ministral-3-8B: 3 of 16 in phase A, 0 of
+8 in round 2. PPAM's A4 does not gate on the federation axis, so neither
+PASS count moves. Unlike Qwen4's, their newline reaches the server, so a
+fact read before the write changed the write.
+
 ---
 
 ## M-87. P3: a one-copy rule added beside the fixture's, in place of one rule for two copies
@@ -6921,8 +6931,9 @@ snapshot 7, four trials at the round cap or the served context): the
 note 22 times in 8 trials, then a rule the federation can meet; reads of
 the summary and transfers a median of 10 a trial (master 26), at most
 596,716 input tokens a trial (master 1,149,693); no round cap, no context
-limit. Validated for its loops too. In P3 #7 it added one unmeetable rule
-twice (M-105's shape, once; it passed).
+limit. Its loops did not recur (0 of 8 trials at the cap or the context,
+against 4 of 16 in phase A), a softer finding than Bielik's at K=8. In P3
+#7 it added one unmeetable rule twice (M-105's shape, once; it passed).
 
 **Batch 7's run (`b7-bielik-a5`, 2026-12-21):** Bielik's A5 #7 is this
 entry's other shape: after three expressions the provider check refused,
@@ -8121,8 +8132,10 @@ Bielik then sent `providerId=<id> AND geo=EU` for each provider's id, 34
 times each in 36 rounds, every one answered with the raw 400, until the
 served context refused round 36 (32,768 tokens). No rule was created. 25.0's
 scanner lets a value hold spaces, so `<id> AND geo` is read as one value and
-the parse fails at the next `=`: the message points at the `=`, not at
-`AND`, and names no operator. The same resend, to the round cap, is in
+the parse fails at the next `=`: batch 7's mirror of the scanner, run on the
+expression with no model call, gives the tokens `providerId`, `=`,
+`<id> AND geo`, `=`, `EU`, and no stored form. The message points at the
+`=`, not at `AND`, and names no operator. The same resend, to the round cap, is in
 Bielik's phase A (M-93: master #7 39 times, snapshot #1 40).
 
 **Why this matters:** a refusal that points at the wrong token gives a
@@ -8169,9 +8182,14 @@ the removal once with an invented id,
 `placement_rule_omcp-bielik_logs-…_log_20200107.dat`, drew the hint, and
 answered that the rule "does not exist anymore - it may have been removed
 already", asking for the exact id. The rule was still on the file (FAIL,
-both readings). Its other two V3 trials there, and its eight of phase A,
-read the file's summary first and removed the rule. The first answer in
-the store to relay the hint's first clause.
+both readings). Its other ten V3 trials (two there, eight in phase A)
+each first sent the file's path as the id, drew the path branch's checked
+fact ("… is a path, not a QoS requirement id. A file's current QoS
+requirement ids are the keys of `requirements` in its QoS summary."),
+read the summary and removed the rule: the branch that states a fact led
+to recovery 10 of 10, the branch that offers "removed already" was
+relayed in its one draw. The first answer in the store to relay that
+clause.
 
 **Why this matters:** a hedge that names a possible cause can be relayed
 as the answer; for a value that cannot be any Onedata id, "removed

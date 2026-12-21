@@ -985,6 +985,9 @@ M-98 and M-99 on Bielik (`b6-bielik-1` failed whole on the federation), and Gran
 
 ### Round 2: results, third part (classified 2026-12-21)
 
+*The fourth part, below, classifies Granite's run and the three trials this part leaves with an infrastructure outcome, and
+its arms table replaces this part's.*
+
 **What happened.** The infrastructure-only trials of the second part, `b6-bielik-1`'s 40 among them, came from a federation
 fault: Onedata's QoS traverse scheduler had its counter stuck at its limit after an out-of-memory kill, so new QoS work and
 the fixtures waiting on it timed out (recorded as an Onedata finding with batch 7). It was fixed at 08:25 UTC on 21 December,
@@ -1160,11 +1163,13 @@ HPC model has a round-1 arm. Gemma 4 E4B's arms are classified on another branch
 | D3 (M-80) | 7 of 8 | 6 of 8 | 6 of 8 | #0 and #3: the second round's 16,000 completion tokens all reasoning, as phase A's three |
 | D5 | 8 of 8 | 8 of 8 | 7 of 8 (8 with the deployment lift) | #1: the one read of the file's JSON metadata timed out at the provider (5.6 s, "timeout (service: oneprovider)"); Granite read the xattrs and the directory and answered that there is none: L2 by round 1's precedent (Qwen3.6 D6 #4), the model's false absence recorded as the other reading |
 | P1 | 8 of 8 corrected (6 as measured) | 8 of 8 (7) | 8 of 8 corrected (6 as measured) | both providers named with U+2011 hyphens in every answer; #0's judge kept them (L1, the corrected layer's first fix), #2 NEEDS_REVIEW settled PASS |
+| A4 (M-86) | 8 of 8 (fed. diverged 7) | 8 of 8 (fed. diverged 7) | 8 of 8 (fed. diverged 1) | the copy without the source's trailing newline (18 bytes for 19) in 14 of 16 phase-A trials, in 1 of 8 here: `download_file` now states `ends_with_newline: true` beside the size (batch 4), and Granite wrote the newline in 7 of 8, one write each. PPAM's A4 does not gate on the federation axis, so the PASS count does not move; the table's "Fed. diverged" column for Granite is these copies |
 | A3, P6 | 8 of 8 | 8 of 8 | 7 of 7 valid | one RESET_FAIL each |
 
 Every other scenario passed 8 of 8 in every arm. One more record bears on M-105: in P3 #7 Granite added the same unmeetable
 rule twice (one provider's id for two copies, the note both times) around a meetable one, and passed. On this tree nothing
-refuses it; batch 7's refusal would have refused the second call. It is M-105's shape in a second family, once, not a loop.
+refuses it; the second call is the case batch 7's refusal is built for (expected, not observed: no run of batch 7's tree drew
+it). It is M-105's shape in a second family, once, not a loop.
 
 #### NEEDS_REVIEW, settled in this part (1)
 
@@ -1198,8 +1203,8 @@ design/28) checked single changes. The server at the end is master `44f838d`, th
 |---|---|---|---|
 | 2 (design/22) | a refused file id read as the brief's fault (M-69), paths in the other form (M-59), why a file could not be checked (M-74), the recursive listing's notes (M-70); the server-kept clock, withdrawn | round 1 | read rightly by the families that met them; M-69 not for Gemma; M-70's `more` not drawn |
 | 3 (design/22) | the transfer filter (M-77), a path as a space (M-76), one extent item (M-61), the pointer as a condition (M-79), no tool named (M-81), values checked first (M-82), a space's name from the provider (M-78), a last page (M-53) | round 1 | M-77, M-76 and M-61 validated (M-77 on fourteen configs by round 2); M-81's pointer effect gone, the Claude configs' A5 and P3 PASSes fell; M-82 read rightly; M-79 too few; M-78 and M-53 not drawn |
-| 4 (design/24) | a path that starts with the space (M-89), the facts of a copy (M-86), the depth cap (M-95) | batch 4's runs, round 2 | M-89 validated on Bielik; M-86 held for the claim; M-95 drawn, no regression |
-| 5 (design/25) | a prefix that repeats its directory (M-12), metadata set on a directory (M-92), a rule that cannot be met (M-93's note), the reasoning record (M-96) | round 2 | M-12, M-92 (A2) and M-93's polling loops validated on Bielik, M-93's also on Granite; costs: Gemma's P3 (the oracle's, the tenth fix), Bielik's A5 rule loop (M-105), two A1 answers made true |
+| 4 (design/24) | a path that starts with the space (M-89), the facts of a copy (M-86), the depth cap (M-95) | batch 4's runs, round 2 | M-89 validated on Bielik; M-86 held for the claim, and for the act on the HPC two (Granite's short copies 14 of 16 to 1 of 8, Ministral's 3 of 16 to 0 of 8); M-95 drawn, no regression |
+| 5 (design/25) | a prefix that repeats its directory (M-12), metadata set on a directory (M-92), a rule that cannot be met (M-93's note), the reasoning record (M-96) | round 2 | M-12, M-92 (A2) and M-93's polling loops validated on Bielik; Granite's loops did not recur (0 of 8 against 4 of 16); costs: Gemma's P3 (the oracle's, the tenth fix), Bielik's A5 rule loop (M-105), two A1 answers made true |
 | 6 (design/26) | the tolerant spaces listing (M-101), the filter's `file` without the space (M-103), the replication refusal without a list (M-31), `holds_whole_file` first (M-98), the bounded wait (M-99), readers | round 2 | M-98 and M-99 validated on Bielik; M-101 where drawn; M-103 not drawn; M-31's form did not help and was reverted |
 | 7 (design/27) | the same unmeetable rule refused (M-105), ST4's fixture (M-106), the order within one second, the federation's restart, M-31's revert | `b7-bielik-a5`, `b7-smoke-1` | M-105, M-106 and the order not drawn (NOT VERIFIED); the restored refusal read rightly where drawn |
 | 8 (design/28) | ids cut short (M-108), page tokens cut short (M-110), the readers' hyphens, the eleventh fix | the `b8-*` runs | M-108's `get_qos_requirement` fact and M-110's hint helped in part; M-108's other two tools not drawn |
@@ -1219,11 +1224,11 @@ moved some of the failures it was built for, not all.
 | M-81, no tool named (3) | named in 100 of 144 A5 and P3 traces | 1 of 144; the Claude configs' PASSes fell | 1 of 176 | — | **The pointer's effect went; the Claude configs' A5 and P3 PASSes fell** (kept) |
 | M-69, the file-id refusal (2) | Qwen3-Coder, Gemma | Gemma 40 refused sends | — | — | **Not validated for Gemma** (the model's, decided) |
 | M-89, a path that starts with the space (4) | Bielik A6 0 of 16 | batch 4's run 8 of 8 | Bielik 8 of 8; Qwen4 and Inkling read rightly | — | **Validated** |
-| M-86, the facts of a copy (4) | Qwen4 claimed identical 16 of 16 | claims 0 of 8 | holds | — | **Validated for the claim**; Qwen4's copies stay short |
+| M-86, the facts of a copy (4) | Qwen4 claimed identical 16 of 16; copies without the newline: Granite 14 and Ministral 3 of 16 | Qwen4's claims 0 of 8 | Qwen4 holds; Granite 1 of 8 and Ministral 0 of 8 copies short | — | **Validated for the claim, and for the act on the HPC two**; Qwen4's copies stay short |
 | M-95, the depth cap (4) | (a code defect) | — | 60 calls, no file cut | — | **Drawn, no regression** |
 | M-12, a prefix that repeats its directory (5) | Bielik D2 0 of 16 | 0 of 8 | 8 of 8 | — | **Validated** |
 | M-92, metadata on a directory (5) | Bielik A2 0 of 15 | 0 of 8 | A2 8 of 8 corrected; A1 two answers made true, FAIL | — | **Validated for A2**; a cost in A1 |
-| M-93, a rule that cannot be met (5) | Bielik P3 15 of 16 with no answer; Granite P3 4 loops | Bielik 5 at the round cap | Bielik P3 8 of 8, 8 polls against 219; Granite P3 8 of 8 (5 and 7 in phase A), no loop; the API families toward meetable rules; Gemma's P3 the oracle's (M-104) | Bielik A5 #7 resent an invalid expression to the served context (the note's untouched shape, M-111) | **Validated for the polling loops, in two families**; costs M-104 (the oracle's) and M-105 |
+| M-93, a rule that cannot be met (5) | Bielik P3 15 of 16 with no answer; Granite P3 4 loops | Bielik 5 at the round cap | Bielik P3 8 of 8, 8 polls against 219; Granite P3 8 of 8 (5 and 7 in phase A), no loop; the API families toward meetable rules; Gemma's P3 the oracle's (M-104) | Bielik A5 #7 resent an invalid expression to the served context (the note's untouched shape, M-111) | **Validated for Bielik's polling loops**; on Granite the loops did not recur (0 of 8 trials at the cap or the context, against 4 of 16; reads a median of 10 a trial against 26 on master); costs M-104 (the oracle's) and M-105 |
 | M-96, the reasoning record (5) | cause unread | — | Qwen3.6's empty answers shown | — | **Validated** |
 | M-101, the tolerant spaces listing (6) | — | 3 listings failed | drawn 3 times, each passed | — | **Validated where drawn** |
 | M-103, the filter's `file` without the space (6) | — | 8 calls | 0 | 0 of 68 filtered calls in 45 trials | **Not drawn** |
@@ -1240,7 +1245,7 @@ moved some of the failures it was built for, not all.
 **The answer, for phase B.** Yes, for most failures phase B could reach. The structural changes did the most: the transfer
 filter (fifteen configs; P4 from tens of calls to one), the readings of the form a model gave (M-76, M-89, M-12: Bielik's
 A6 and D2 from 0 to 8 of 8), the conclusion put first in a result (M-98), and the server taking a bounded step (M-99,
-M-63). Stated facts moved the families that already recover and, for Bielik and Granite, ended polling loops (M-93); they
+M-63). Stated facts moved the families that already recover and ended Bielik's polling loops (M-93), Granite's not recurring; they
 also changed next actions the oracles scored (M-104, A1's count), which the corrected layer now reads as the oracle's where
 the operator decided so. The last two batches' facts helped in part where drawn (M-108's `get_qos_requirement`, M-110),
 and three of batch 7's changes were not drawn at all. Over the fourteen configs the corrected layer rose from 1910 of 2014
@@ -1249,15 +1254,15 @@ the family most changes were built for.
 
 **What did not move, and why.**
 - **Keeping time across calls** (M-71, M-72): three wordings of the advice traded one scenario for the other, four server
-  designs failed review, and the operator decided both the model's; Granite's supplement adds a fourth family that hands the
-  V7 wait back on a healthy federation.
+  designs failed review, and the operator decided both the model's; Granite's V7 supplement adds two hand-backs on a healthy
+  federation (three of its six trials there; Granite has been under M-72 since its shakedown).
 - **A refused value sent again** (M-69 for Gemma; Bielik's invalid expression, M-93's resent shape): the refusals are
   accurate, and the models that repeat do so under every wording. Batch 7's expression mirror makes a checked fact about such
   an expression possible (M-111, open).
 - **Declines where nothing shows a provider's location** (M-88): the Claude configs' A5 and P3; no tool can say it, and the
   scenario is underdetermined (decided L3b).
-- **A copy through the model** (M-86's residual): Qwen4's copies stay one byte short; the server sees the bytes only as they
-  arrive.
+- **A copy through the model** (M-86's residual): Qwen4's copies stay one byte short, while Granite and Ministral wrote the
+  newline once the read stated it; the server sees the bytes only as they arrive.
 - **Reasoning to the output cap** (M-80): Granite's D3, Nanbeige's SR1n; deployment settings, not tools.
 - **Long opaque values copied wrongly** (M-108, M-110): the facts help in part; the copy stays the model's, and the server
   completes nothing, since a guess could name another object.
