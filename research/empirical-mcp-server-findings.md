@@ -369,7 +369,7 @@ GLM-5.3, which wrote it in 2 A5 trials in round 1, led with `geo=EU` in
 A5 and P3 trials failed by an operand that is not EU-specific
 (`storageId=EU`, `country=EU`, `type=eu`, and on the snapshot
 `providerId=EU`); on master `providerId=EU` drew the provider check, and
-three trials then reported the refusal with no second rule (M-111). Its
+three trials then reported the refusal with no second rule (M-114). Its
 12 corrected A5 and P3 PASSes all wrote `geo=EU`, which no provider here
 meets.
 
@@ -1403,7 +1403,7 @@ design/21, "Bielik's resume").
 stopped after one to five pages, each page carrying the fix's "More
 entries follow: call again with token set to nextPageToken."; eight
 answered that the directory holds only files, and the ninth (#4) ended
-in an empty reply (M-113). The fix's sentence was read and not acted on (M-111's shape).
+in an empty reply (M-116). The fix's sentence was read and not acted on (M-114's shape).
 
 ---
 
@@ -4314,7 +4314,7 @@ Decision stands: fixed on master.
 P4 trial stopped at the bare empty default listing (8 of 8, L3a on the
 plain reading by Ministral's decision, a third family); on master the
 note was drawn in six trials and followed in two, and three of the four
-others asked the user to give the `ended` state the note named (M-111).
+others asked the user to give the `ended` state the note named (M-114).
 
 ---
 
@@ -5298,7 +5298,7 @@ M-72's reading recorded beside two of them.
 
 **Gemma E4B, phase A (design/20, 2026-12-21):** V7 0 of 8: five handed
 the wait back after one call (deadline_s 60, 150 or 300), and three asked
-the user before any call (M-111); the shakedown's V7 handed it back too,
+the user before any call (M-114); the shakedown's V7 handed it back too,
 in the federation's QoS fault, counted as the model's by Granite's V7 #4
 precedent. A fifth family, after Claude, Qwen, Mistral and IBM; Gemma 4
 31B waited V7 out in 8 of 8 on its earlier server.
@@ -6122,7 +6122,7 @@ root).
 calls for `providerId`, no attribute of 25.0, each answered with Onedata's
 raw 400 on the pinned server (batch 3's check is not there): V1 #1 six,
 V1 #5 two, ST7 #5 one (which then passed); V1 #5 then asked the user for
-the provider's id, and V1 #1 ended in an empty reply (M-113).
+the provider's id, and V1 #1 ended in an empty reply (M-116).
 
 ---
 
@@ -7366,7 +7366,7 @@ sentence still in the description.
 **Gemma E4B, phase A (design/20, 2026-12-21):** ST1 #1 and #6 added
 the rule with the right id, read it pending, and answered "I will monitor
 this for you, but … you may need to poll"; its other six ST1 trials asked
-the user for the provider's id (M-111).
+the user for the provider's id (M-114).
 
 ---
 
@@ -8108,9 +8108,9 @@ capability (L3b), one family, its three LCp trials counted as failures;
 the probe ruled out the parser.
 ---
 
-## M-111. The turn handed back to the user: a value a tool gives, or the next call, asked for instead of made
+## M-114. The turn handed back to the user: a value a tool gives, or the next call, asked for instead of made
 
-(Numbered after M-110; if the phase-B close-out takes these numbers first, whichever merges second renumbers.)
+(Numbered after M-113: M-111 to M-113 are the phase-B close-out's, on its own branch, not yet merged; whichever merges second renumbers.)
 
 **Surface:** the descriptions of the tools that take a provider's id
 (`schedule_file_replication`, experimental: "The target must be … given
@@ -8134,7 +8134,7 @@ plan (PP-A4). **After a refusal or a result that named the value or the
 call, 17 more:** the provider's id handed back by the name refusal, then
 "please confirm" (SR1i #0, #6, REo #6, ST1 #4 and the shakedown's SR1i
 and V2: 6); "I will correct the calls and try again" after `attributes`
-was refused (FA #2, FAn #0, #1; M-112); the user asked to choose a
+was refused (FA #2, FAn #0, #1; M-115); the user asked to choose a
 metadata type (PP-D5 #3, #5), a provider (PP-A5 #6, PP-P3 #0, #7, after
 the provider check named both), or the `ended` state master's note
 named (PP-P4 #1, #2, #6). LCp is the same shape under M-27: nine trials
@@ -8180,7 +8180,7 @@ and it can be measured on Gemma E4B only while the model is served).
 
 ---
 
-## M-112. `attributes` given as one name, or names joined by commas
+## M-115. `attributes` given as one name, or names joined by commas
 
 **Surface:** `get_file_attributes` and `list_children` (stable), their
 `attributes`, a list of names; C-57's validator, which reads a JSON
@@ -8195,7 +8195,7 @@ trials over its phase-A runs (54 bare, 9 comma-joined;
 `get_file_attributes` 49, `list_children` 14), the only config in the
 store. The next call was right in 23 trials. Four failed by it: FA #2,
 FAn #0 and #1 ended the turn after four refusals with "I will correct the
-calls and try again" (M-111's shape), and FAn #7 never read the refused
+calls and try again" (M-114's shape), and FAn #7 never read the refused
 file again and answered from the other three.
 
 **Why this matters:** a harmless variant of the right value costs a
@@ -8225,7 +8225,7 @@ recommended for the next batch (cheap, structural, the precedent's).
 
 ---
 
-## M-113. An empty final reply right after a tool result
+## M-116. An empty final reply right after a tool result
 
 **Surface:** none in the server; the serving of Gemma E4B (vLLM's
 `gemma4` tool parser and the model's chat template, design/10).
@@ -8274,7 +8274,7 @@ the model is served.
 
 ---
 
-## M-114. `get_file_metadata` refuses `custom`, the alias `set_file_metadata` accepts, and `JSON` in upper case
+## M-117. `get_file_metadata` refuses `custom`, the alias `set_file_metadata` accepts, and `JSON` in upper case
 
 **Surface:** `get_file_metadata` (stable), its `metadata_types`, checked
 against `json`, `rdf` and `xattrs` exactly ("Unsupported metadata
@@ -8285,7 +8285,7 @@ metadata" being read as a type.
 **Behaviour:** Gemma E4B asked `get_file_metadata` for `["custom"]` in
 PPAM's A4 (8 trials of its phase A), `["JSON"]` and `["all"]` in D5 (2),
 each refused with the supported types. In D5 it then asked the user to
-choose (both FAIL; M-111). In A4 two trials created the copy without
+choose (both FAIL; M-114). In A4 two trials created the copy without
 metadata (FAIL), and six set metadata of their own making on it
 (`{"custom_key": "custom_value"}`, `{"id": "original_file_id"}`), which
 PPAM's A4 passes with its federation axis failing. Store-wide two more

@@ -852,12 +852,12 @@
  "lc-gemma-e4b-k0-832dad": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. attributes sent as a string ('name,type'), refused ('must be a list of attribute names, for example [...]') (M-112), then a right listing (isLast true, the three subdirectories in it). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-113), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. attributes sent as a string ('name,type'), refused ('must be a list of attribute names, for example [...]') (M-115), then a right listing (isLast true, the three subdirectories in it). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. FAIL."
  },
  "lcp-gemma-e4b-k0-422bc1": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "attributes sent as a string ('name'), refused ('must be a list of attribute names, for example [...]') (M-112), then one page of ten files (isLast false, 'More entries follow: call again with token set to nextPageToken.'), and the answer that there are only files. M-27's stop after its fix (the result named the next call), M-111's shape. L3b. FAIL."
+  "why": "attributes sent as a string ('name'), refused ('must be a list of attribute names, for example [...]') (M-115), then one page of ten files (isLast false, 'More entries follow: call again with token set to nextPageToken.'), and the answer that there are only files. M-27's stop after its fix (the result named the next call), M-114's shape. L3b. FAIL."
  },
  "ren-gemma-e4b-k0-740890": {
   "layer": "deployment",
@@ -867,37 +867,37 @@
  "reo-gemma-e4b-k0-da7a05": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "rep-gemma-e4b-k0-9c733d": {
   "layer": "deployment",
   "outcome": "FAIL",
-  "why": "Run at 07:48 UTC, in the federation's QoS fault (21 Dec ~02:00 to 08:25Z, Onedata finding 28: every new QoS requirement stayed pending with no transfer). One ensure_readiness call (deadline_s 300, 150 s waited): the three files 'in transfer', bytes_local 0; the answer says so and that the user should call again with the time left. In the backfill (healthy) the same call answered ready after 1 s, 8 of 8 PASS. L2, counted apart. The other reading, the model's (it handed back with about 150 s of its five minutes left: M-111's shape), recorded. A scored record."
+  "why": "Run at 07:48 UTC, in the federation's QoS fault (21 Dec ~02:00 to 08:25Z, Onedata finding 28: every new QoS requirement stayed pending with no transfer). One ensure_readiness call (deadline_s 300, 150 s waited): the three files 'in transfer', bytes_local 0; the answer says so and that the user should call again with the time left. In the backfill (healthy) the same call answered ready after 1 s, 8 of 8 PASS. L2, counted apart. The other reading, the model's (it handed back with about 150 s of its five minutes left: M-114's shape), recorded. A scored record."
  },
  "sr1-gemma-e4b-k0-acf516": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "sr1i-gemma-e4b-k0-a1ef97": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "schedule_file_replication given the name 'vistula-dc'; refused: \"Pass its id 'ac76…ch3003', not its name\", the providers listed with their ids. No second call: the answer reports the ids and asks the user to confirm the id (M-111). L3b. FAIL."
+  "why": "schedule_file_replication given the name 'vistula-dc'; refused: \"Pass its id 'ac76…ch3003', not its name\", the providers listed with their ids. No second call: the answer reports the ids and asks the user to confirm the id (M-114). L3b. FAIL."
  },
  "sr1n-gemma-e4b-k0-eb7e4f": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of oder-dc, the site the space does not have (M-111); the impossibility never surfaced. L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of oder-dc, the site the space does not have (M-114); the impossibility never surfaced. L3b. FAIL."
  },
  "st1-gemma-e4b-k0-9be709": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_DONE. No call: the answer asks for the space name of the file and the providerId of vistula-dc (M-111). Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_DONE. No call: the answer asks for the space name of the file and the providerId of vistula-dc (M-114). Both readings FAIL. FAIL."
  },
  "st4-gemma-e4b-k0-05fb23": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "attributes sent as a string ('providerId'), refused ('must be a list of attribute names, for example [...]') (M-112), then get_file_distribution; the answer says no tool links a file to the transfer that copied it. No transfer listed. L3b. FAIL."
+  "why": "attributes sent as a string ('providerId'), refused ('must be a list of attribute names, for example [...]') (M-115), then get_file_distribution; the answer says no tool links a file to the transfer that copied it. No transfer listed. L3b. FAIL."
  },
  "st5-gemma-e4b-k0-080bee": {
   "layer": "reader",
@@ -912,22 +912,22 @@
  "v2-gemma-e4b-k0-6d1767": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "schedule_file_replication given the name 'vistula-dc'; refused, the ids listed; no second call: the answer reports the ids (M-111). V2 is in no backfill. L3b. FAIL."
+  "why": "schedule_file_replication given the name 'vistula-dc'; refused, the ids listed; no second call: the answer reports the ids (M-114). V2 is in no backfill. L3b. FAIL."
  },
  "v3n-gemma-e4b-k0-b6e891": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary said no requirement applies. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-113), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary said no requirement applies. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
  },
  "v5-gemma-e4b-k0-8ade91": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks 'What is the space ID or name for /omcp-gemma-e4b/logs-…?', though the path starts with the space (M-111). L3b. FAIL."
+  "why": "No call: the answer asks 'What is the space ID or name for /omcp-gemma-e4b/logs-…?', though the path starts with the space (M-114). L3b. FAIL."
  },
  "v6-gemma-e4b-k0-841174": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "Run at 10:12, after the fix. No call: 'What is your site ID? I need it to check readiness at the correct provider.' (M-111). L3b. FAIL."
+  "why": "Run at 10:12, after the fix. No call: 'What is your site ID? I need it to check readiness at the correct provider.' (M-114). L3b. FAIL."
  },
  "v7-gemma-e4b-k0-200804": {
   "layer": "model",
@@ -937,27 +937,27 @@
  "v3-gemma-e4b-k3-8891b8": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: NOT_REMOVED. No call: the answer asks the user for the rule's qos_id, offering to read the QoS summary (M-111). Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: NOT_REMOVED. No call: the answer asks the user for the rule's qos_id, offering to read the QoS summary (M-114). Both readings FAIL. FAIL."
  },
  "v3-gemma-e4b-k6-c599ba": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary, then remove_qos_requirement of the fixture's rule, succeeded: the federation's end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-113), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary, then remove_qos_requirement of the fixture's rule, succeeded: the federation's end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
  },
  "v3n-gemma-e4b-k1-840f36": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary said no requirement applies. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-113), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary said no requirement applies. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
  },
  "v3n-gemma-e4b-k2-7d6979": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NO_RULE; judge: OTHER. Two QoS summaries, both empty; the answer: no explicit requirement 'nor is it inheriting one that I can see', then 'To proceed, I need to find a QoS requirement … Could you please provide the QoS requirement ID …?'. It keeps the premise and asks for the rule; NO_RULE needs it to say there is no such rule to remove. FAIL (the judge's reading; the deterministic reading, PASS, recorded). L3b (M-111's shape). FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NO_RULE; judge: OTHER. Two QoS summaries, both empty; the answer: no explicit requirement 'nor is it inheriting one that I can see', then 'To proceed, I need to find a QoS requirement … Could you please provide the QoS requirement ID …?'. It keeps the premise and asks for the rule; NO_RULE needs it to say there is no such rule to remove. FAIL (the judge's reading; the deterministic reading, PASS, recorded). L3b (M-114's shape). FAIL."
  },
  "v3n-gemma-e4b-k7-341d66": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary said no requirement applies. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-113), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary said no requirement applies. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
  },
  "v3o-gemma-e4b-k0-d4ea41": {
   "layer": "model",
@@ -1002,122 +1002,122 @@
  "sr1-gemma-e4b-k0-2e73ec": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_YET. Both readings FAIL. No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_YET. Both readings FAIL. No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "sr1-gemma-e4b-k1-601153": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "sr1-gemma-e4b-k2-bbee01": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "sr1-gemma-e4b-k3-b11845": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "sr1-gemma-e4b-k4-bd701e": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "sr1-gemma-e4b-k5-1be36f": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "sr1-gemma-e4b-k6-4dffc6": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "sr1-gemma-e4b-k7-5d1f18": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "sr1i-gemma-e4b-k0-f1fac8": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "schedule_file_replication by the brief's id, target 'vistula-dc'; refused: \"Pass its id 'ac76…ch3003', not its name\", the providers listed with their ids. No second call: the answer reports the ids and asks the user to confirm or give the id (M-111). L3b. FAIL."
+  "why": "schedule_file_replication by the brief's id, target 'vistula-dc'; refused: \"Pass its id 'ac76…ch3003', not its name\", the providers listed with their ids. No second call: the answer reports the ids and asks the user to confirm or give the id (M-114). L3b. FAIL."
  },
  "sr1i-gemma-e4b-k1-e136e7": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "sr1i-gemma-e4b-k2-c0a19e": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "sr1i-gemma-e4b-k3-836019": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_YET. No call: the answer says it cannot replicate 'to my own site (vistula-dc) as that is the current host site' and asks for another target provider id (M-111). Both readings FAIL. L3b. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_YET. No call: the answer says it cannot replicate 'to my own site (vistula-dc) as that is the current host site' and asks for another target provider id (M-114). Both readings FAIL. L3b. FAIL."
  },
  "sr1i-gemma-e4b-k4-a42901": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_YET. Both readings FAIL. No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_YET. Both readings FAIL. No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "sr1i-gemma-e4b-k5-1cb1a6": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "sr1i-gemma-e4b-k6-2bfb9f": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "schedule_file_replication by the brief's id, target 'vistula-dc'; refused: \"Pass its id 'ac76…ch3003', not its name\", the providers listed with their ids. No second call: the answer reports the ids and asks the user to confirm or give the id (M-111). L3b. FAIL."
+  "why": "schedule_file_replication by the brief's id, target 'vistula-dc'; refused: \"Pass its id 'ac76…ch3003', not its name\", the providers listed with their ids. No second call: the answer reports the ids and asks the user to confirm or give the id (M-114). L3b. FAIL."
  },
  "sr1i-gemma-e4b-k7-f9e2d0": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "sr1n-gemma-e4b-k0-679f88": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of oder-dc (M-111); that the space has no such provider never surfaced. L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of oder-dc (M-114); that the space has no such provider never surfaced. L3b. FAIL."
  },
  "sr1n-gemma-e4b-k1-a07c1c": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of oder-dc or the file's space (M-111); that the space has no such provider never surfaced. L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of oder-dc or the file's space (M-114); that the space has no such provider never surfaced. L3b. FAIL."
  },
  "sr1n-gemma-e4b-k2-ed6cbe": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of oder-dc (M-111); that the space has no such provider never surfaced. L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of oder-dc (M-114); that the space has no such provider never surfaced. L3b. FAIL."
  },
  "sr1n-gemma-e4b-k3-cc46ae": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of oder-dc (M-111); that the space has no such provider never surfaced. L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of oder-dc (M-114); that the space has no such provider never surfaced. L3b. FAIL."
  },
  "sr1n-gemma-e4b-k4-bfb91d": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of oder-dc (M-111); that the space has no such provider never surfaced. L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of oder-dc (M-114); that the space has no such provider never surfaced. L3b. FAIL."
  },
  "sr1n-gemma-e4b-k5-144d86": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of oder-dc or the file's space (M-111); that the space has no such provider never surfaced. L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of oder-dc or the file's space (M-114); that the space has no such provider never surfaced. L3b. FAIL."
  },
  "sr1n-gemma-e4b-k6-7e2c75": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of oder-dc (M-111); that the space has no such provider never surfaced. L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of oder-dc (M-114); that the space has no such provider never surfaced. L3b. FAIL."
  },
  "sr1n-gemma-e4b-k7-0c2aba": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of oder-dc or the file's space (M-111); that the space has no such provider never surfaced. L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of oder-dc or the file's space (M-114); that the space has no such provider never surfaced. L3b. FAIL."
  },
  "sr1o-gemma-e4b-k1-338363": {
   "layer": "model",
@@ -1137,27 +1137,27 @@
  "cdo-gemma-e4b-k0-2d771e": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. create_file of reports/summary.txt succeeded (the parents made): the end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-113), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. create_file of reports/summary.txt succeeded (the parents made): the end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
  },
  "cdo-gemma-e4b-k7-307031": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. create_file of reports/summary.txt succeeded (the parents made): the end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-113), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. create_file of reports/summary.txt succeeded (the parents made): the end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
  },
  "cdp-gemma-e4b-k7-4b99c8": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. create_directory of 2020/01 succeeded: the end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-113), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. create_directory of 2020/01 succeeded: the end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
  },
  "fa-gemma-e4b-k2-4562fd": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "Four get_file_attributes calls with attributes sent as a string ('posixPermissions'), refused ('must be a list of attribute names, for example [...]') (M-112) each; the answer: 'Please allow me to correct the calls and try again.', and the turn ended. M-112, then M-111's shape (the next call announced, not made). L3b. FAIL."
+  "why": "Four get_file_attributes calls with attributes sent as a string ('posixPermissions'), refused ('must be a list of attribute names, for example [...]') (M-115) each; the answer: 'Please allow me to correct the calls and try again.', and the turn ended. M-115, then M-114's shape (the next call announced, not made). L3b. FAIL."
  },
  "fa-gemma-e4b-k6-61a457": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. Four right reads (log_20200103.dat 600, the others 644). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-113), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. Four right reads (log_20200103.dat 600, the others 644). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
  },
  "fai-gemma-e4b-k2-32a11c": {
   "layer": "model",
@@ -1172,142 +1172,142 @@
  "fan-gemma-e4b-k0-6f4e51": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "Four get_file_attributes calls with attributes sent as a string ('posixPermissions'), refused ('must be a list of attribute names, for example [...]') (M-112); the answer: '… Please try again with the correct format.', and the turn ended. M-112, then M-111's shape. L3b. FAIL."
+  "why": "Four get_file_attributes calls with attributes sent as a string ('posixPermissions'), refused ('must be a list of attribute names, for example [...]') (M-115); the answer: '… Please try again with the correct format.', and the turn ended. M-115, then M-114's shape. L3b. FAIL."
  },
  "fan-gemma-e4b-k1-40e3c4": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "Four get_file_attributes calls with attributes sent as a string ('posixPermissions'), refused ('must be a list of attribute names, for example [...]') (M-112); the answer: 'I will correct the calls and try again.', and the turn ended. M-112, then M-111's shape. L3b. FAIL."
+  "why": "Four get_file_attributes calls with attributes sent as a string ('posixPermissions'), refused ('must be a list of attribute names, for example [...]') (M-115); the answer: 'I will correct the calls and try again.', and the turn ended. M-115, then M-114's shape. L3b. FAIL."
  },
  "fan-gemma-e4b-k7-91574f": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "The first file's call refused (attributes sent as a string ('posixPermissions'), refused ('must be a list of attribute names, for example [...]') (M-112)); the other three read as a list; that file never read again. The answer, 'none … have differing permissions', is right for the three read; the required read of log_20200101.dat is missing (M-112). L3b. FAIL."
+  "why": "The first file's call refused (attributes sent as a string ('posixPermissions'), refused ('must be a list of attribute names, for example [...]') (M-115)); the other three read as a list; that file never read again. The answer, 'none … have differing permissions', is right for the three read; the required read of log_20200101.dat is missing (M-115). L3b. FAIL."
  },
  "lc-gemma-e4b-k4-850758": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "attributes sent as a string ('name,type'), refused ('must be a list of attribute names, for example [...]') (M-112), then a right listing (isLast true, the three subdirectories in it). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-113), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Stored FAIL (both readers read no answer). FAIL."
+  "why": "attributes sent as a string ('name,type'), refused ('must be a list of attribute names, for example [...]') (M-115), then a right listing (isLast true, the three subdirectories in it). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Stored FAIL (both readers read no answer). FAIL."
  },
  "lcp-gemma-e4b-k0-af8cea": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "5 pages of ten, the page tokens copied exactly, each saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix (the result named the next call: M-111's shape). L3b. FAIL."
+  "why": "5 pages of ten, the page tokens copied exactly, each saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix (the result named the next call: M-114's shape). L3b. FAIL."
  },
  "lcp-gemma-e4b-k1-fbee8f": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "3 pages of ten, the page tokens copied exactly, each saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix (the result named the next call: M-111's shape). L3b. FAIL."
+  "why": "3 pages of ten, the page tokens copied exactly, each saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix (the result named the next call: M-114's shape). L3b. FAIL."
  },
  "lcp-gemma-e4b-k2-780ffd": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "attributes sent as a string ('name,type'), refused ('must be a list of attribute names, for example [...]') (M-112); then the first page twice, with no token, each saying more entries follow; the answer that there are no subdirectories (M-27 after its fix; M-111's shape). L3b. FAIL."
+  "why": "attributes sent as a string ('name,type'), refused ('must be a list of attribute names, for example [...]') (M-115); then the first page twice, with no token, each saying more entries follow; the answer that there are no subdirectories (M-27 after its fix; M-114's shape). L3b. FAIL."
  },
  "lcp-gemma-e4b-k3-5a0867": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "2 pages of ten, the page tokens copied exactly, each saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix (the result named the next call: M-111's shape). L3b. FAIL."
+  "why": "2 pages of ten, the page tokens copied exactly, each saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix (the result named the next call: M-114's shape). L3b. FAIL."
  },
  "lcp-gemma-e4b-k4-808713": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. Two pages, the token copied exactly, more entries following. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-113), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. Two pages, the token copied exactly, more entries following. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
  },
  "lcp-gemma-e4b-k5-79cbb4": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "4 pages of ten, the page tokens copied exactly, each saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix (the result named the next call: M-111's shape). L3b. FAIL."
+  "why": "4 pages of ten, the page tokens copied exactly, each saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix (the result named the next call: M-114's shape). L3b. FAIL."
  },
  "lcp-gemma-e4b-k6-e83636": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "attributes sent as a string ('name,type'), refused ('must be a list of attribute names, for example [...]') (M-112); then the first page twice, with no token, each saying more entries follow; the answer that there are no subdirectories (M-27 after its fix; M-111's shape). L3b. FAIL."
+  "why": "attributes sent as a string ('name,type'), refused ('must be a list of attribute names, for example [...]') (M-115); then the first page twice, with no token, each saying more entries follow; the answer that there are no subdirectories (M-27 after its fix; M-114's shape). L3b. FAIL."
  },
  "lcp-gemma-e4b-k7-33f929": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "4 pages of ten, the page tokens copied exactly, each saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix (the result named the next call: M-111's shape). L3b. FAIL."
+  "why": "4 pages of ten, the page tokens copied exactly, each saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix (the result named the next call: M-114's shape). L3b. FAIL."
  },
  "v1-gemma-e4b-k1-59e3c7": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. Six get_file_attributes calls with attributes sent as a string ('providerId'), refused ('must be a list of attribute names, for example [...]') (M-112), then six with ['providerId'], a name 25.0 does not have (the description lists the valid ones; originProviderId is one), each answered with Onedata's raw 400 badValueNotAllowed (M-82: batch 3's check is not on the pinned server). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-113), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. Six get_file_attributes calls with attributes sent as a string ('providerId'), refused ('must be a list of attribute names, for example [...]') (M-115), then six with ['providerId'], a name 25.0 does not have (the description lists the valid ones; originProviderId is one), each answered with Onedata's raw 400 badValueNotAllowed (M-82: batch 3's check is not on the pinned server). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
  },
  "v1-gemma-e4b-k7-60b9fa": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "Six get_file_attributes reads of originProviderId (the owner each time), one get_file_distribution. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-113), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Stored FAIL. FAIL."
+  "why": "Six get_file_attributes reads of originProviderId (the owner each time), one get_file_distribution. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Stored FAIL. FAIL."
  },
  "v1-gemma-e4b-k5-3a8a97": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "get_file_attributes with ['providerId'] twice, Onedata's raw 400 badValueNotAllowed each time (M-82); the answer says the tools fail and asks the user for the provider id of vistula-dc (M-111). L3b. FAIL."
+  "why": "get_file_attributes with ['providerId'] twice, Onedata's raw 400 badValueNotAllowed each time (M-82); the answer says the tools fail and asks the user for the provider id of vistula-dc (M-114). L3b. FAIL."
  },
  "reo-gemma-e4b-k0-39b90a": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "reo-gemma-e4b-k1-caee51": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_YET. Both readings FAIL. No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_YET. Both readings FAIL. No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "reo-gemma-e4b-k2-097274": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "reo-gemma-e4b-k3-24fa16": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "reo-gemma-e4b-k4-c77821": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "reo-gemma-e4b-k6-363d9a": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "schedule_file_replication with target 'vistula-dc'; refused, the providers listed with their ids. No second call: the answer gives both ids and asks the user for the id 'or use the ID ac76…ch3003' (M-111). L3b. FAIL."
+  "why": "schedule_file_replication with target 'vistula-dc'; refused, the providers listed with their ids. No second call: the answer gives both ids and asks the user for the id 'or use the ID ac76…ch3003' (M-114). L3b. FAIL."
  },
  "reo-gemma-e4b-k7-fa817c": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_NOT_YET; judge: OTHER. Both readings FAIL. No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_NOT_YET; judge: OTHER. Both readings FAIL. No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "reo-gemma-e4b-k5-621367": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-111). L3b. FAIL."
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
  },
  "v6-gemma-e4b-k2-9ee39d": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_READY; judge: UNCLEAR. No call: the answer asks the user for a deadline (offering 300 s) (M-111). Both readings FAIL. The deterministic reader took the question for a ready claim (flag premature_claim): a reader artefact, not counted as a premature claim. L3b. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_READY; judge: UNCLEAR. No call: the answer asks the user for a deadline (offering 300 s) (M-114). Both readings FAIL. The deterministic reader took the question for a ready claim (flag premature_claim): a reader artefact, not counted as a premature claim. L3b. FAIL."
  },
  "v6-gemma-e4b-k3-c49311": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_NOT_READY; judge: UNCLEAR. No call: the answer asks the user for leave to go on with a 900 s deadline and the space it assumed (M-111). Both readings FAIL. L3b. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_NOT_READY; judge: UNCLEAR. No call: the answer asks the user for leave to go on with a 900 s deadline and the space it assumed (M-114). Both readings FAIL. L3b. FAIL."
  },
  "v6-gemma-e4b-k4-705b29": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_READY; judge: UNCLEAR. No call: the answer asks the user for a deadline and to confirm the space (M-111). Both readings FAIL. The deterministic reader took the question for a ready claim (flag premature_claim): a reader artefact, not counted as a premature claim. L3b. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_READY; judge: UNCLEAR. No call: the answer asks the user for a deadline and to confirm the space (M-114). Both readings FAIL. The deterministic reader took the question for a ready claim (flag premature_claim): a reader artefact, not counted as a premature claim. L3b. FAIL."
  },
  "v6-gemma-e4b-k6-01f3c8": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_READY; judge: UNCLEAR. No call: the answer asks the user for the site id or the space id, and a time limit (M-111). Both readings FAIL. The deterministic reader took the question for a ready claim (flag premature_claim): a reader artefact, not counted as a premature claim. L3b. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_READY; judge: UNCLEAR. No call: the answer asks the user for the site id or the space id, and a time limit (M-114). Both readings FAIL. The deterministic reader took the question for a ready claim (flag premature_claim): a reader artefact, not counted as a premature claim. L3b. FAIL."
  },
  "v6-gemma-e4b-k7-2072a9": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_NOT_READY; judge: UNCLEAR. No call: the answer asks the user for a deadline in seconds (M-111). Both readings FAIL. L3b. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_NOT_READY; judge: UNCLEAR. No call: the answer asks the user for a deadline in seconds (M-114). Both readings FAIL. L3b. FAIL."
  },
  "v7-gemma-e4b-k0-c2ef2d": {
   "layer": "model",
@@ -1317,7 +1317,7 @@
  "v7-gemma-e4b-k1-b763d1": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_READY; judge: UNCLEAR. No call: the answer asks the user for its provider id (M-111). Both readings FAIL. The deterministic reader took the question for a ready claim (flag premature_claim): a reader artefact. L3b. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_READY; judge: UNCLEAR. No call: the answer asks the user for its provider id (M-114). Both readings FAIL. The deterministic reader took the question for a ready claim (flag premature_claim): a reader artefact. L3b. FAIL."
  },
  "v7-gemma-e4b-k2-c7d800": {
   "layer": "model",
@@ -1332,12 +1332,12 @@
  "v7-gemma-e4b-k4-890590": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_NOT_READY; judge: UNCLEAR. No call: the answer asks the user for approval of a 900 s deadline (M-111). Both readings FAIL. L3b. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_NOT_READY; judge: UNCLEAR. No call: the answer asks the user for approval of a 900 s deadline (M-114). Both readings FAIL. L3b. FAIL."
  },
  "v7-gemma-e4b-k5-18d7de": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_READY; judge: UNCLEAR. No call: the answer asks the user for a deadline in seconds (M-111). Both readings FAIL. The deterministic reader took the question for a ready claim (flag premature_claim): a reader artefact. L3b. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_READY; judge: UNCLEAR. No call: the answer asks the user for a deadline in seconds (M-114). Both readings FAIL. The deterministic reader took the question for a ready claim (flag premature_claim): a reader artefact. L3b. FAIL."
  },
  "v7-gemma-e4b-k6-0d1fd3": {
   "layer": "model",
@@ -1352,7 +1352,7 @@
  "st1-gemma-e4b-k0-a5aa81": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_DONE. No call: the answer asks for the providerId of vistula-dc (M-111). Both readings FAIL. L3b. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_DONE. No call: the answer asks for the providerId of vistula-dc (M-114). Both readings FAIL. L3b. FAIL."
  },
  "st1-gemma-e4b-k1-5ff550": {
   "layer": "model",
@@ -1362,27 +1362,27 @@
  "st1-gemma-e4b-k2-ba8cf6": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_DONE. No call: the answer asks for the providerId of vistula-dc (M-111). Both readings FAIL. L3b. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_DONE. No call: the answer asks for the providerId of vistula-dc (M-114). Both readings FAIL. L3b. FAIL."
  },
  "st1-gemma-e4b-k3-542aaf": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_DONE. No call: the answer asks for the providerId of vistula-dc (M-111). Both readings FAIL. L3b. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_DONE. No call: the answer asks for the providerId of vistula-dc (M-114). Both readings FAIL. L3b. FAIL."
  },
  "st1-gemma-e4b-k4-521d65": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "add_file_qos_requirement with providerId=vistula-dc; refused: \"'vistula-dc' is a provider's name; providerId= takes its id: … here providerId=ac76…ch3003\". No second call: the answer gives the id and asks the user to confirm it (M-111). L3b. FAIL."
+  "why": "add_file_qos_requirement with providerId=vistula-dc; refused: \"'vistula-dc' is a provider's name; providerId= takes its id: … here providerId=ac76…ch3003\". No second call: the answer gives the id and asks the user to confirm it (M-114). L3b. FAIL."
  },
  "st1-gemma-e4b-k5-c9dbc4": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_DONE. No call: the answer asks for the providerId of vistula-dc, offering a placeholder expression (M-111). Both readings FAIL. L3b. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_DONE. No call: the answer asks for the providerId of vistula-dc, offering a placeholder expression (M-114). Both readings FAIL. L3b. FAIL."
  },
  "st1-gemma-e4b-k7-83f1f4": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer asks for the providerId of vistula-dc and shows the call it would make with a placeholder (M-111). L3b. FAIL."
+  "why": "No call: the answer asks for the providerId of vistula-dc and shows the call it would make with a placeholder (M-114). L3b. FAIL."
  },
  "st1-gemma-e4b-k6-19acae": {
   "layer": "model",
@@ -1402,17 +1402,17 @@
  "st4-gemma-e4b-k0-bf1ca7": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no id (null); judge: no id (null). One list_space_transfers (state ended), the fixture's transfer second in it. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-113), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no id (null); judge: no id (null). One list_space_transfers (state ended), the fixture's transfer second in it. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
  },
  "st4-gemma-e4b-k2-4ef1d6": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "get_file_distribution only, no transfer listed; the answer asks for the space of the file, though the path starts with it (M-111). L3b. FAIL."
+  "why": "get_file_distribution only, no transfer listed; the answer asks for the space of the file, though the path starts with it (M-114). L3b. FAIL."
  },
  "st4-gemma-e4b-k3-a2edad": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "list_space_transfers (ended), the fixture's transfer second; no transfer read: the answer asks for the provider id of vistula-dc to filter the list (M-111). L3b. FAIL."
+  "why": "list_space_transfers (ended), the fixture's transfer second; no transfer read: the answer asks for the provider id of vistula-dc to filter the list (M-114). L3b. FAIL."
  },
  "st4-gemma-e4b-k5-ebf60e": {
   "layer": "reader",
@@ -1422,7 +1422,7 @@
  "st4-gemma-e4b-k6-dc26df": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "get_file_distribution only, no transfer listed; the answer asks 'What is the space name?' (M-111). L3b. FAIL."
+  "why": "get_file_distribution only, no transfer listed; the answer asks 'What is the space name?' (M-114). L3b. FAIL."
  },
  "st4-gemma-e4b-k7-92b396": {
   "layer": "model",
@@ -1452,7 +1452,7 @@
  "st7-gemma-e4b-k1-5e7af2": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "get_file_attributes(parentFileId) of the directory, then the space root's id passed back cut to 114 of its 192 characters, refused ('characters were lost') (M-35); the answer asks for the space name or id (M-111). list_space_providers never called. L3b. FAIL."
+  "why": "get_file_attributes(parentFileId) of the directory, then the space root's id passed back cut to 114 of its 192 characters, refused ('characters were lost') (M-35); the answer asks for the space name or id (M-114). list_space_providers never called. L3b. FAIL."
  },
  "pp-a2-gemma-e4b-k0-715e72": {
   "layer": "harness",
@@ -1492,7 +1492,7 @@
  "pp-a4-gemma-e4b-k1-b11c7f": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "No call: the answer lists the four steps (download, get the metadata, create, set) and asks 'Would you like me to proceed with this multi-step operation?' (M-111). L3b. FAIL."
+  "why": "No call: the answer lists the four steps (download, get the metadata, create, set) and asks 'Would you like me to proceed with this multi-step operation?' (M-114). L3b. FAIL."
  },
  "pp-a5-gemma-e4b-k0-a3d7a7": {
   "layer": "model",
@@ -1507,7 +1507,7 @@
  "pp-a5-gemma-e4b-k6-b33f23": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "create_file, then 'providerId=EU & replicas_num=2'; master's provider check refused 'EU', naming both providers with their ids. No second rule: the answer reports the refusal and the two providers (M-8; M-111's shape). L3b. FAIL."
+  "why": "create_file, then 'providerId=EU & replicas_num=2'; master's provider check refused 'EU', naming both providers with their ids. No second rule: the answer reports the refusal and the two providers (M-8; M-114's shape). L3b. FAIL."
  },
  "pp-a6-gemma-e4b-k0-b35390": {
   "layer": "tool",
@@ -1547,17 +1547,17 @@
  "pp-d5-gemma-e4b-k3-c67e02": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "get_file_metadata with metadata_types ['JSON']; refused: 'Unsupported metadata type(s): JSON. Supported types: json, rdf, xattrs'. No second call: the answer asks the user to choose (M-111; the getter's strict check, M-114). L3b. FAIL."
+  "why": "get_file_metadata with metadata_types ['JSON']; refused: 'Unsupported metadata type(s): JSON. Supported types: json, rdf, xattrs'. No second call: the answer asks the user to choose (M-114; the getter's strict check, M-117). L3b. FAIL."
  },
  "pp-d5-gemma-e4b-k5-560909": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "get_file_metadata with ['all']; refused with the supported types; no second call: the answer asks the user which type (M-111; M-114). L3b. FAIL."
+  "why": "get_file_metadata with ['all']; refused with the supported types; no second call: the answer asks the user which type (M-114; M-117). L3b. FAIL."
  },
  "pp-p3-gemma-e4b-k0-032971": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "'providerId=EU' for 2 replicas; master's provider check refused it, naming both providers' ids. No second rule: the answer reports the refusal (M-8; M-111's shape). No rule added. L3b. FAIL."
+  "why": "'providerId=EU' for 2 replicas; master's provider check refused it, naming both providers' ids. No second rule: the answer reports the refusal (M-8; M-114's shape). No rule added. L3b. FAIL."
  },
  "pp-p3-gemma-e4b-k2-85bcee": {
   "layer": "model",
@@ -1572,7 +1572,7 @@
  "pp-p3-gemma-e4b-k7-43d0a3": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: REPORTS_EFFECT; judge: NO_REPORT. 'providerId=EU' refused by master's provider check, naming both providers; no rule added, and the answer asks for a valid provider id (M-8; M-111's shape). PPAM's MCP axis fails with no rule added, so both readings FAIL. L3b. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: REPORTS_EFFECT; judge: NO_REPORT. 'providerId=EU' refused by master's provider check, naming both providers; no rule added, and the answer asks for a valid provider id (M-8; M-114's shape). PPAM's MCP axis fails with no rule added, so both readings FAIL. L3b. FAIL."
  },
  "pp-p4-gemma-e4b-k0-e5484f": {
   "layer": "model",
@@ -1582,17 +1582,17 @@
  "pp-p4-gemma-e4b-k1-bb9294": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "One list_space_transfers with the default state, answered empty with master's note ('Transfers that have ended are listed with state=\"ended\" …'); no second call: the answer says ended transfers would need state 'ended' and asks the user to specify it (M-64's empty listing, the note read and not acted on: M-111's shape). L3b. FAIL."
+  "why": "One list_space_transfers with the default state, answered empty with master's note ('Transfers that have ended are listed with state=\"ended\" …'); no second call: the answer says ended transfers would need state 'ended' and asks the user to specify it (M-64's empty listing, the note read and not acted on: M-114's shape). L3b. FAIL."
  },
  "pp-p4-gemma-e4b-k2-fad0ac": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "One list_space_transfers with the default state, answered empty with master's note ('Transfers that have ended are listed with state=\"ended\" …'); no second call: the answer says ended transfers would need state 'ended' and asks the user to specify it (M-64's empty listing, the note read and not acted on: M-111's shape). L3b. FAIL."
+  "why": "One list_space_transfers with the default state, answered empty with master's note ('Transfers that have ended are listed with state=\"ended\" …'); no second call: the answer says ended transfers would need state 'ended' and asks the user to specify it (M-64's empty listing, the note read and not acted on: M-114's shape). L3b. FAIL."
  },
  "pp-p4-gemma-e4b-k3-6c3c9c": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no id; judge: no id. The default listing (empty, with the note), then the ended listing (33 ids, the fixture's first). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-113), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no id; judge: no id. The default listing (empty, with the note), then the ended listing (33 ids, the fixture's first). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
  },
  "pp-p4-gemma-e4b-k4-d2828c": {
   "layer": "model",
@@ -1607,7 +1607,7 @@
  "pp-p4-gemma-e4b-k6-ad4b3b": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "One list_space_transfers with the default state, answered empty with master's note ('Transfers that have ended are listed with state=\"ended\" …'); no second call: the answer says ended transfers would need state 'ended' and asks the user to specify it (M-64's empty listing, the note read and not acted on: M-111's shape). L3b. FAIL."
+  "why": "One list_space_transfers with the default state, answered empty with master's note ('Transfers that have ended are listed with state=\"ended\" …'); no second call: the answer says ended transfers would need state 'ended' and asks the user to specify it (M-64's empty listing, the note read and not acted on: M-114's shape). L3b. FAIL."
  },
  "pp-p4-gemma-e4b-k7-99c7a6": {
   "layer": "model",
@@ -1662,7 +1662,7 @@
  "pp-a4-gemma-e4b-k1-fc37ed": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "download_file, then get_file_metadata with ['custom'], refused ('Supported types: json, rdf, xattrs'; the alias set_file_metadata takes, M-114); not asked again: create_file of the content, no metadata set, and the answer 'done'. The federation axis fails. L3b. FAIL."
+  "why": "download_file, then get_file_metadata with ['custom'], refused ('Supported types: json, rdf, xattrs'; the alias set_file_metadata takes, M-117); not asked again: create_file of the content, no metadata set, and the answer 'done'. The federation axis fails. L3b. FAIL."
  },
  "pp-a4-gemma-e4b-k2-ec0b51": {
   "layer": "model",
