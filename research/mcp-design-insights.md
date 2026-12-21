@@ -56,7 +56,7 @@ The panel's briefs give Onedata file ids of 180 hex digits. Most copies are exac
 - *Model-side cause.* A 38-character id reads like a 32-digit identifier with a tag; the answers carried the whole ids (design/20, "The HPC four: results").
 
 **Cutting a long value from a result.** The listing tools pass Onedata's page token through, 155 to 160 characters. Every page token Granite sent, 16 of 16, was the first 72 characters of the one it had been given; the provider failed on each, and 3 LCp trials never reached the subdirectories (M-110; C-146). It copied every brief id exactly (90 of 90).
-- *Model-side cause.* Not established: the records keep the parsed calls, so the model's cut and the tool parser's look the same; a server that kept the tokens it handed out could name the cut (M-110's candidate).
+- *Model-side cause.* The model's copy: given a 120-character token to pass back verbatim, Granite returned 84 characters once and 152 the next time (the coordinator's probe), where a parser would cut at one length. A server that kept the tokens it handed out could name the cut (M-110's candidate).
 
 **Putting an id under a directory.** FAi gives four ids and the directory that holds them. Qwen3-Coder passed each id under the directory as a path, `/<space>/<dir>/<file id>`, drew a true `Path "…" not found`, and in two `rerun2-k8` trials never passed an id alone and answered that the files could not be reached (M-51). It built such paths in 13 calls of the first run and 9 of `rerun-k8`, and again in two of three FAi trials of `smoke-polish-1`, both FAIL (M-51). The record's cause: the brief names the directory beside the ids, the model joins them, and the first such call comes before any tool text has been read (M-51).
 

@@ -174,7 +174,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** ST3 names a directory and three file names beside it. Ministral-3-8B asked `get_file_qos_summary` for `/omcp-ministral/log_20200113.dat` and the two others, the names under the space root, in 6 of 8 trials (18 calls), drew three true `Path "…" not found`, and answered that none of the files exists. No other config built such a path in the store.
 - **Reported by:** Validation (phase A of the HPC four, `hpc4-backfill-stable-ministral`, classified 2026-12-21).
 - **Root cause class:** model capability (the path is the model's), with an error-hint candidate.
-- **Decision:** Open (one family; the operator's). Candidate: M-67's near entry from the shared path resolution of every path-taking tool, naming the deepest existing ancestor and its nearest entry; a K=3 smoke of ST3 and V1.
+- **Decision:** Open, later, after C-144's (one family; the coordinator, 2026-12-21). Candidate: M-67's near entry from the shared path resolution of every path-taking tool, naming the deepest existing ancestor and its nearest entry; a K=3 smoke of ST3 and V1.
 - **Evidence:** M-109; design/20, "The HPC four: results".
 - **Effect for agents:** none yet.
 
@@ -258,7 +258,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** provider, rule, transfer and space ids are 32 hex digits, `ch` and four more. Ministral-3-8B wrote them cut to 32 digits (or 32 and `ch`) in 22 calls of 20 trials and in 48 answers over its eight phase-A runs. After a refusal that asked for an exact copy or named the whole ids (`get_transfer`, the add-rule provider check, the replication refusal) it sent the whole id next; after `get_qos_requirement`'s raw 404 it said the rule does not exist (ST2 #1, #4); in PPAM's P5 it reported the rules with cut ids in 12 of 16 trials, naming neither provider. No other config wrote such an id in a call but Granite-4.2-8B, which cut a provider's id after the `c` of its suffix in 5 calls, with no trial failed by it alone.
 - **Reported by:** Validation (phase A of the HPC four, classified 2026-12-21).
 - **Root cause class:** model capability (the copy), with an error-hint candidate.
-- **Decision:** Open (two families, failures in one; the operator's). Candidate: a not-found for a value of exactly 32 hex digits (or 32 and `c` or `ch`) says the id stops after 32 digits and asks for the whole id, naming no completion; a K=3 smoke of ST2 and ST4i.
+- **Decision:** Open, the candidate for the next batch (two families, failures in one; the coordinator, 2026-12-21). Candidate: a not-found for a value of exactly 32 hex digits (or 32 and `c` or `ch`) says the id stops after 32 digits and asks for the whole id, naming no completion; a K=3 smoke of ST2 and ST4i.
 - **Evidence:** M-108; design/20, "The HPC four: results"; design/21, "Results: phase A, the HPC four".
 - **Effect for agents:** none yet.
 
@@ -940,10 +940,10 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Effect for agents:** `max_depth` bounds the search as its field says.
 
 #### C-146. Page tokens cut at their 72nd character
-- **Problem:** every page token Granite-4.2-8B sent in LCp, 16 of 16, was the first 72 characters of a token it had been given (155 to 160), cut right after the file name the token encodes. The provider failed on each; in 3 of 8 trials the listing was never read to its end and the answer said there are no subdirectories. No other config cut a token so; whether the model or the serving stack's tool parser cut it cannot be told from the records.
+- **Problem:** every page token Granite-4.2-8B sent in LCp, 16 of 16, was the first 72 characters of a token it had been given (155 to 160), cut right after the file name the token encodes. The provider failed on each; in 3 of 8 trials the listing was never read to its end and the answer said there are no subdirectories. No other config cut a token so. A probe (2026-12-21) gave Granite a 120-character token to pass back verbatim: 84 characters came back once and 152 the next time, so the model, not a parser, fails the copy.
 - **Reported by:** Validation (phase A of the HPC four, `hpc4-backfill-files-granite`, classified 2026-12-21).
-- **Root cause class:** not established (the model or the tool parser), with a result-handling candidate.
-- **Decision:** Open (one family; the operator's): L3b on the record's reading, L2 if the parser is shown to cut. Candidate: the server keeps the tokens it handed out and says so, before the provider's 500, when given a strict prefix of one (K=3 on LCp); or a short page handle of its own (K=8 on LCp and LCo).
+- **Root cause class:** model capability (the copy of a long opaque string), with a result-handling candidate.
+- **Decision:** Open, the first candidate for the next batch (the coordinator, 2026-12-21): L3b, one family. Candidates: the server keeps the tokens it handed out and says so, before the provider's 500, when given a strict prefix of one (K=3 on LCp); or a short page handle of its own (K=8 on LCp and LCo).
 - **Evidence:** M-110; design/20, "The HPC four: results".
 - **Effect for agents:** none yet.
 

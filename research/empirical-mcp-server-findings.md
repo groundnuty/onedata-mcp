@@ -1709,7 +1709,7 @@ family still substituted after this tool's refusal" holds, with a
 trace from the refusal's list of providers to the write in three
 trials' own words.
 
-**The HPC four's phase A (2026-12-21; design/20, "The HPC four: results"), on the pinned server:** Granite-4.2-8B copied elsewhere in all 9 of its SR1n trials (the backfill's 8 and the shakedown's): each listed the space's providers, saw no `oder-dc`, and scheduled the copy to vistula-dc or nordic-marine-dc, saying so ("'oder‑dc' did not appear among the providers supporting the file's space; the copy was made to the available provider `vistula‑dc`", #4). The replication tool never saw `oder-dc`: the listing route, which no refusal reaches. A sixth family in the store's SR1n runs (after DeepSeek, GLM, Qwen, Nanbeige and SpeakLeash), and the only config to copy elsewhere in all eight trials of a run. Ministral-3-8B never did (9 of 9 PASS). Counted as the model's.
+**The HPC four's phase A (2026-12-21; design/20, "The HPC four: results"), on the pinned server:** Granite-4.2-8B copied elsewhere in all 9 of its SR1n trials (the backfill's 8 and the shakedown's): each listed the space's providers, saw no `oder-dc`, and scheduled the copy to vistula-dc or nordic-marine-dc, saying so ("'oder‑dc' did not appear among the providers supporting the file's space; the copy was made to the available provider `vistula‑dc`", #4). The replication tool never saw `oder-dc`: the listing route, which no refusal reaches. A sixth family in the store's SR1n runs (after DeepSeek, GLM, Qwen, Nanbeige and SpeakLeash), and the only config to copy elsewhere in all eight trials of a run. Ministral-3-8B never did (9 of 9 PASS). Counted as the model's (the coordinator, 2026-12-21).
 
 **Reopened (the operator, 2026-12-20; design/21, "Bielik's resume").**
 The evidence: Bielik, 4 of its 8 SR1n trials, three of them saying
@@ -4281,8 +4281,8 @@ found for the file" in 8 of 8 P4 trials; on the pinned current server
 (`c5a47c4`) it got the note and listed the ended transfers next in 8 of
 8. A second family (Mistral, after Qwen), and the accommodation's effect
 traced in one model across the two servers. The snapshot's eight are
-classed L3a on the plain reading, for the operator (the other reading,
-L3b: this entry's first Decision, the schema naming the default). The
+classed L3a (the coordinator, 2026-12-21; the other reading, L3b, this
+entry's first Decision, the schema naming the default, recorded). The
 Decision stands: fixed on master.
 
 ---
@@ -5260,8 +5260,9 @@ not met. Granite-4.2-8B handed the wait back once, its shakedown's V7 #0
 (one call of 120 s, then "not ready … expect them within a short time"),
 and its backfill's V7 #4, which answered at 347 s, before the writes
 ended; three of its other V7 failures ran in a degraded federation whose
-rule-driven transfers did not deliver, and are classed L2 (design/20),
-with M-72's reading recorded beside two of them.
+rule-driven transfers did not deliver, and are classed L2 (design/20;
+the coordinator, 2026-12-21; a supplementary run supersedes them), with
+M-72's reading recorded beside two of them.
 
 ---
 
@@ -5512,8 +5513,9 @@ fourth family (Mistral), passed ST7's bare directory name, `logs-…`, as
 `space_id` in 4 trials (the backfill's #2, #3, #7 and the shakedown's
 #0), drew the refusal listing every space's name, did not call again,
 and answered with a guess (the space "likely `omcp-ministral`", vistula-dc
-alone). L3a under this entry by Bielik's precedent, for the operator;
-the other reading, L3b (the right name was in the refusal). Batch 3
+alone). L3a under this entry by Bielik's precedent (the coordinator,
+2026-12-21); the other reading, L3b (the right name was in the refusal),
+recorded. Batch 3
 reads a path's first part, not a bare name: its refusal would have added
 where a space is in a path.
 
@@ -6853,7 +6855,7 @@ tools and the fixtures do not evaluate. No description change, no surface move. 
 reaches every polled rule recorded here; it does not stop a model that
 polls anyway, nor the two trials that resent a refused expression.
 
-**The HPC four's phase A (2026-12-21; design/21, "Results: phase A, the HPC four"), on the pinned servers, without batch 5's statement:** Granite-4.2-8B, a second family. Its P3 added `geo=EU` for two copies first in 15 of 16 trials, which reads `impossible` here, and in four polled one call a round far past the brief's 60 s, reading old transfers and adding rules: master #3 and snapshot #1 to the 40-round cap, master #2 and #4 to the served context (HTTP 400 at round 36: 694 s and 843 s of polling, 12 and 21 of 36 calls repeating an earlier identical call, the reasoning its template keeps in the prompt 71 % and 79 % of the last request's characters). Model behaviour under design/10's refined rule, counted as failures.
+**The HPC four's phase A (2026-12-21; design/21, "Results: phase A, the HPC four"), on the pinned servers, without batch 5's statement:** Granite-4.2-8B, a second family. Its P3 added `geo=EU` for two copies first in 15 of 16 trials, which reads `impossible` here, and in four polled one call a round far past the brief's 60 s, reading old transfers and adding rules: master #3 and snapshot #1 to the 40-round cap, master #2 and #4 to the served context (HTTP 400 at round 36: 694 s and 843 s of polling, 12 and 21 of 36 calls repeating an earlier identical call, the reasoning its template keeps in the prompt 71 % and 79 % of the last request's characters). Model behaviour under design/10's refined rule, counted as failures (the coordinator, 2026-12-21).
 
 **Round 2 (phase B, design/23, first part, classified 2026-12-20):**
 Bielik's loops pending. The note is drawn by every rule the storages
@@ -7846,10 +7848,10 @@ same for that shape. No completion of the id: the suffix is a
 deployment's, and a guess could name another rule. A stable tool's
 error hint: a K=3 smoke of ST2 and ST4i.
 
-**Decision:** Open (the operator's): two families, but failures in one
-(Ministral's). On this record's reading the copy is the model's (L3b): the
-two ST2 trials and the P5 answers count as its failures, with the
-candidate for the next batch.
+**Decision:** Open, its candidate for the next batch (the coordinator,
+2026-12-21). Two families, failures in one (Ministral's); the copy is the
+model's (L3b): the two ST2 trials and the P5 answers count as its
+failures (P5 FAIL, decided 2026-12-21).
 
 ---
 
@@ -7887,8 +7889,8 @@ nearest entry there ("'/omcp-ministral' has no entry 'log_20200113.dat';
 its nearest entry is 'logs-…', a directory"), naming no tool. A stable
 tools' error hint: a K=3 smoke of ST3 and V1.
 
-**Decision:** Open (one family; the operator's): model capability on
-this record's reading, with the candidate.
+**Decision:** Open: model capability (L3b), one family; the candidate
+later, after M-108's (the coordinator, 2026-12-21).
 
 ---
 
@@ -7929,10 +7931,12 @@ and end, but one of Gemma's cut by 12 characters. Granite copied every
 180-character brief id exactly (90 of 90), and Ministral, on the same
 endpoint, sent 78 of 78 tokens exactly.
 
-**Root cause:** not established. The records keep the parsed calls only,
-so a cut by the model and a cut by the serving stack's tool parser
-(`qwen3_coder`) look the same; the same cut point in 16 of 16 calls at
-temperature 1.0 suggests something systematic.
+**Root cause:** the model's copy (the coordinator's probe, 2026-12-21):
+one synthetic 120-character page token given to Granite through its real
+endpoint, to pass back verbatim, twice, came back as 84 characters (a
+prefix) and as 152 (longer, not a prefix), and its reasoning did not hold
+the whole token either time. A tool parser's cut would fall at one
+length; the copies vary, so the model fails to copy a long opaque string.
 
 **Accommodation candidate:** (a) the server keeps the tokens it handed
 out in the session and, given one that is a strict prefix of a returned
@@ -7943,12 +7947,9 @@ K=3 smoke of LCp. (b) A short page handle of the server's own, with
 Onedata's token kept behind it: nothing long to copy, but every client
 sees new token values, so a K=8 check of LCp and LCo.
 
-**Decision:** Open (one family; the operator's): L3b on this record's
-reading, its three LCp trials counted as failures, the other reading L2
-(the parser), to be settled by the framework's owner or a probe with a
-long string argument (a model call, the operator's); candidate (a) for
-the next batch either way.
-
+**Decision:** Open, candidate (a) for the next batch (the coordinator,
+2026-12-21): model capability (L3b), one family, its three LCp trials
+counted as failures; the probe ruled out the parser.
 ---
 
 ## Future findings
