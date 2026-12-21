@@ -261,6 +261,65 @@ The stable tools' smoke rule (design/10): `schedule_file_replication`'s refusal 
 - **M-98's field** is in every regular file's distribution answer; whether it changes Bielik's reading needs SR1o, V1 or RCo.
 - **M-99's wait** is drawn by every `add_file_qos_requirement` the count does not show unmeetable: in round 2, PP-P3 and PP-A5 trials with a meetable rule (the providers' ids joined by `|`, `anyStorage`), and every ST1 trial of the two targeted runs. The bound's `pending` answer needs a rule that takes over 30 s, which the validation federation's small files do not: likely NOT VERIFIED.
 
+## Round 2: results, first part (classified 2026-12-20)
+
+Classified so far: the `ppam-b2` runs that have ended, on master `f7acc2a` (tree `b0983a3977`, in process; design/23,
+"Round 2: results, first part"). Not yet: `ppam-b2-bielik` and lane val's `b6-smoke-1` and `b6-bielik-1`, which hold SR1n,
+SR1o, V1, RCo, ST1, ST4, ST4i, ST6, SR1 and SR1i: M-31, M-98's and M-99's own scenarios and the readers of change 7 are not
+measured yet. Per-trial entries: `design/23-evaluation-design/round-2-classified.json`.
+
+**M-101 (change 1): validated where drawn.** In round 1 one space's Onezone read failed `list_user_spaces` three times
+(Qwen3.6 D6 #4 failed by it). In round 2 the listing never failed; the note was drawn in three trials, for 8, 18 and 2 of the
+22 spaces (Inkling A6 #4 and D6 #1, Qwen4 D6 #6, under the load of three lanes), and each trial passed: D6's answers list
+every space's name, which the unread entries keep, and A6 went on to its query.
+
+**M-103 (change 2): not drawn.** Every one of the classified configs' 168 filtered `list_space_transfers` calls gave `file`
+with the space's name. The families that showed the form were Qwen3.6, retired (on batch 5's server it gave the form twice
+more, design/25), and Nanbeige, once in round 1 and not again. The reading stays NOT VERIFIED.
+
+**M-31 (change 3): pending** (SR1n in `b6-bielik-1` and `b6-smoke-1`). The revert rule stands: reverted if it hurts.
+
+**M-98 (change 4): no regression on PP-P1; Bielik pending.** `holds_whole_file` led the distribution answer in 87 of 88
+valid P1 trials (the 88th, Nanbeige #4, never reached one) and P1 passed 87 of 88. SR1o, V1 and RCo, where Bielik misread the
+entries, are in `b6-bielik-1`.
+
+**M-99 (change 5): drawn in A5 and P3; ST1 pending.** The status was read in 56 P3 and 28 A5 trials (85 reads), each
+`fulfilled`, 4.7 to 14.9 s after the creation (median 10.8 s); no read reached the bound and none failed. For a rule the count
+showed unmeetable no status was read, as built: the answer carried M-93's note instead. In P3, whose brief asks for polling,
+polls followed the status in 50 of 56 trials. The description's polling sentence was relayed in one answer (Nanbeige A5 #2,
+after an unmeetable rule, as what would follow once an administrator tagged the storages). The Sonnets declined fewer P3
+rules than in round 1 (low 5 to 2, default 6 to 3), adding `geo=EU` (five of the eleven saying they guessed), while Sonnet default declined
+more A5 rules (1 to 3); whether the description's new words ("unless the answer says it cannot be met") moved them is not
+established at K=8, with M-93's note new as well.
+
+**`p3_status_read` (change 6): five trials.** P3's as-measured and corrected verdicts differ in five trials: Gemini (agy)
+#2 to #5 and Haiku #4 each added a first rule that drew M-93's note (`geo=EU`, or guessed country tags), then both
+providers' ids joined by `|`, took `fulfilled` from the tool's answer, and answered without polling: FAIL as measured, PASS
+corrected, listed as the oracle's. The fix works as built: the status is what these answers were read from. The fix accepts a read status, not M-93's note, so
+the answer of a rule the count shows unmeetable meets no follow-up in either layer; with "one answer, one fact" (section 5)
+this is why Gemma's eight P3 trials fail in the corrected layer too (M-104; design/23).
+
+**The readers (change 7).** No round-2 PPAM scenario uses them; V1 is in `b6-smoke-1` and `b6-bielik-1`.
+
+### Round 2: the second part (classified 2026-12-21)
+
+**`b6-bielik-1` measured nothing:** all 40 trials are infrastructure-only (39 fixtures timed out waiting for the local
+provider to resolve the trial directory, one at a lookup; the run's records start from 02:21 UTC, and `b6-smoke-1`'s first infrastructure record at 02:04 UTC). So **M-31's revert
+test, and M-98 and M-99 on Bielik, the family they were built for, are not measured;** the run is to be resumed. From
+`b6-smoke-1` (design/23, "Round 2: results, second part"):
+- **M-31 (change 3), on the smoke set: did not hurt where drawn.** The refusal without a list was drawn in 4 SR1n trials
+  (Inkling 3, Nanbeige 1); each answer said the copy cannot be made, and none copied. Nanbeige #0 copied to its own site
+  "instead" from the providers listing, the replication tool never asked for `oder-dc`, as in round 1.
+- **M-98 (change 4), on the smoke set:** V1 9 of 9, ST6 9 of 9, SR1 8 of 9 (one reasoning cut, M-80), SR1i 7 of 9 (two copies by
+  the path, M-32): no misreading of the field.
+- **M-99 (change 5), on the smoke set:** ST1 9 of 9, the status read `fulfilled` by the tool in every trial (3.2 to 7.6 s), no
+  answer handing the wait back or relaying the polling sentence.
+- **M-103 (change 2):** ST4 and ST4i gave `file` with the space every time (not drawn); seven of their trials are
+  infrastructure-only, Nanbeige's six among them, so the smoke of this tool's change is incomplete until the resume.
+- **The tenth corrected-layer fix** (the operator's decision on M-104, design/23): P3's follow-up is also met by M-93's note
+  on P3's own rule. "One answer, one fact" (section 5) stays as built; the corrected layer now reads either answer. It moves
+  Gemma's eight P3 trials and no other stored P3 trial.
+
 ## Readers and oracles
 
 Changes 6 and 7 are the harness's; the as-measured PPAM layers do not change. The new texts were read back through the readers that see them, since models echo a tool's words: M-101's note through D1 and D6 (no digit, no space name), M-103's sentence and M-99's notes against P3's two words (neither "transfer" nor, unless true, "fulfilled"). The recorder stores a result as JSON capped at 8 KiB: M-98's field adds about 60 characters, M-99's three fields about 110, M-101's note about 120 per unread space.

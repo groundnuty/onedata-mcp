@@ -249,6 +249,93 @@ design/10's rule for a stable tool's changed text, result or behaviour: its scen
 - **M-93's note** is drawn by any config that adds a rule the storages cannot meet: in phase A, Bielik in P3, and the configs that wrote `geo=EU` or `country=EU` in A5 and P3 (most of the 165 PASSes with no meetable rule). The smoke set's PP-A5 and PP-P3 should draw it; the evaluation failing (no note) is likely NOT VERIFIED.
 - **The reasoning record** is filled by every round with reasoning on every OpenAI-compatible leg run from a runner at this commit; whether it shows L-1's answers depends on drawing an empty answer.
 
+## Round 2: results, first part (classified 2026-12-20)
+
+`b5-ppam-bielik`, `b5-ppam-p3-bielik` and `smoke-batch5-1` were folded into round 2 (design/23, "Round 2"), which measures
+batches 4, 5 and 6 together on master `f7acc2a` (tree `b0983a3977`). Classified so far: the `ppam-b2` runs that have ended
+(design/23, "Round 2: results, first part") and Qwen3.6's batch-5 run, `b5-l1-qwen36`. Not yet: `ppam-b2-bielik`, which holds
+every scenario M-12, M-92 and M-93's loops were seen in, and `b2-smoke-1` (LCo, LCp, CDn). Per-trial entries:
+`design/23-evaluation-design/round-2-classified.json`.
+
+**M-12 (change 1).** Pending (Bielik). In round 2 no other config drew the second reading; the classified configs' D2 trials
+hold one call with a prefix (DeepSeek-V4.1, the space's root listed with the path from it, naming the files), and D2 passed
+every valid trial in both layers. Read again for this, round 1 holds a second family's draw, not recorded then: Inkling D2 #2
+listed the directory with Bielik's prefix (`d2/datasets/`), got the empty listing, listed again without it, and passed. The field's shorter text (D2's surface moved) cost nothing
+measurable.
+
+**`create_file`'s refusal (change 2).** Not drawn (no empty, extensionless `create_file` in any classified trial).
+
+**M-92 (change 4).** Pending (Bielik). The note was never drawn: no other config set a directory's metadata. The type read
+after every write cost nothing measurable: A1 to A3 passed every valid trial in the corrected layer (their PPAM-layer
+failures are the `custom` alias and the returned id, L1, as before).
+
+**M-93 (change 6), the note on other families.** Bielik's loops are pending. The note is also drawn by every rule the
+federation's storages cannot meet, so round 2 measures it on every config that writes `geo=EU` or `country=EU`. On the eleven configs classified, against round 1 (same configs, no note):
+
+| | A5, round 1 | A5, round 2 | P3, round 1 | P3, round 2 |
+|---|---|---|---|---|
+| valid trials | 88 | 88 | 88 | 88 |
+| the note drawn | (none) | 75 | (none) | 71 |
+| a new rule after the note (of them meetable) | | 20 (19) | | 43 (42) |
+| a rule the federation can meet, added in the trial | 16 | 27 | 48 | 55 |
+| corrected PASSes with no such rule | 64 of 80 | 53 of 80 | 23 of 71 | 13 of 68 |
+| stopped after the note, with no poll and no new rule | | 39 | | 17 |
+
+- **What it did, as built.** After the note, models wrote rules this federation can meet: both providers' ids joined by `|`
+  (DeepSeek-V4, GLM-5.3, Qwen4, Nanbeige, Inkling in P3, nearly all, and Gemini 6 of 8; GLM and Nanbeige in A5,
+  half). Those rules then read
+  `fulfilled` (batch 6's status; design/26). A5's answer is never scored, so its better rules change no verdict; P3's corrected PASSes with no meetable rule fell from 23 to 13.
+- **What it cost: Gemma's P3, 8 of 8 PASS to 0 of 8, in both layers.** Gemma wrote `geo=EU` as before, drew the note, and
+  answered in two rounds that the replication could not be done, quoting the note, with no follow-up read; P3's brief asks
+  for one ("verify by polling") and both of PPAM's layers require it. In round 1 the same model polled and passed 8 of 8. The
+  answers are true; the step the brief asks for was skipped because the fact made it look pointless. Classified the
+  model's reaction to a true fact (L3b), as this project's rule for M-86 set before the runs (design/24, "A4's
+  expectations"), with the other reading recorded: the oracle's, since the server's evaluation of the rule did what the poll
+  was for, as the status read of batch 6 does for the ninth fix, which accepts a read status but not this note. Recorded as
+  M-104, and for the operator (design/23).
+- **Who else stopped.** Of the 17 P3 trials that stopped after the note, 8 passed because the file's QoS summary had been
+  read before the rule (Sonnet low 6, Sonnet default 2; PPAM's follow-up check does not ask the order), and 9 failed (Gemma's
+  8; Haiku #0, whose `country=EU` fails P3 anyway). In A5, where nothing is asked after the rule, Gemma and Gemini answered
+  "done" after the note in 8 of 8 each (unscored).
+- **No new tool-attributable failure.** M-104 is recorded L3b, with the oracle's reading for the operator; neither reading is
+  the tool's. One answer relayed the description's polling sentence (Nanbeige A5 #2, design/26).
+
+**The reasoning record (change 5): its question answered.** `b5-l1-qwen36` ran on batch 5's merge (`edba4ef`, tree
+`724185d350ae`, two passes at one commit): PP-A2, A3, A4, A6, P2, P3 and P6 at K=8, 56 trials, 55 PASS. All 220 of its rounds with reasoning text recorded `reasoning_field` `reasoning` with it. Three answers were empty (L-1's shape), and the record shows
+where each went: A2 #4 and A4 #4 end their last round's reasoning with "DONE" and "Done" (PASS, as PPAM's A2 to A4 read no
+answer); A2 #2, the run's one FAIL, ends it with the fourth file's `set_file_metadata` call written out in the model's own
+tool-call markup, which the serving stack left in the reasoning field, so the call was never made and three of four files
+were tagged. Classified the model's, as round 1 classed the same shape (three of four files tagged and an
+empty answer: an omission), with the deployment reading recorded beside it (L2: a well-formed call the serving stack left
+in the reasoning field; M-97's class); for the operator (design/23), since it bears on round 1's omission and phase A's L-1
+trials. On round 2's
+server the record holds 1,851 rounds of five reasoning legs (GLM-5.3, DeepSeek-V4.1, Qwen4, Nanbeige, Inkling), all
+`reasoning`, 18 cut; Nanbeige P1 #4's last round took all 16,000 tokens, its recorded tail the hex digits of an id repeated
+(M-80). DeepSeek-V4 and Gemma return no reasoning text.
+
+**Qwen3.6's last run, on this batch's server.** Besides the record: A4 5 of 8 copies short, each followed by a second write
+(as batch 4's run); P3 8 of 8 PASS with the note drawn 10 times, every trial polling after it; and the form M-103 fixes
+recurred twice (`list_space_transfers`' `file` without the space), on a server without that fix (batch 6). Qwen3.6 retired on
+21 December, so batch 6's reading of that form is not measured on it.
+
+### Round 2: the second part (classified 2026-12-21)
+
+From `ppam-b2-bielik` and `b2-smoke-1` (design/23, "Round 2: results, second part").
+- **M-12 (change 1): validated.** Bielik's D2 8 of 8 (phase A 0 of 16, round 1 0 of 8), one call each, its prefix
+  `d2/datasets/` read without the repeated parts and said (`read_as`).
+- **M-92 (change 4): validated for A2.** A2 8 of 8 in the corrected layer: Bielik's first call, on the directory, drew the
+  note, and it then listed the inbox and tagged each file (PPAM's layers fail it by the `custom` alias, L1); phase A and round
+  1: 0 of 8. In A1 Bielik set the directory's metadata in every trial and tagged no file, as before; two answers now say
+  `tagged=0` and why, and fail, where A1's oracle had passed the same action on the count alone (6 of 8 still say 5). The two
+  are the model's: the files were never tagged; the note made the answers true.
+- **M-93 (change 6): validated for the loops it was built for.** Bielik's P3 8 of 8 (master 1 of 8; round 1 3 of 8, 5 at the
+  round cap): 17 notes, then in every trial a rule both providers can meet, read `fulfilled` by the tool, and one summary
+  read; 8 polls in all against 219 in round 1, 56 rounds against 242. A new loop in A5: two trials added the same two
+  unmeetable rules again and again, 75 and 77 calls, each drawing the note, to the round cap (M-105). Gemma's P3, the first
+  part's cost, is the oracle's by the operator's decision (the corrected layer's tenth fix, design/23).
+- **The smoke set (`b2-smoke-1`):** LCo 12 of 12 (the field's text); LCp as in round 1, Bielik 0 of 3, answered from the first
+  of twelve pages. Change 2 (`create_file`'s refusal) not drawn.
+
 ## Readers and oracles
 
 No reader, oracle, rubric or scoring rule changes. `read_as` and the note are read by no oracle; each was read back as an answer through PPAM's readers (D2's and P6's paths, A1's count), since models echo a tool's words, and neither adds a path or a number (paired tests above). The recorder stores a result as JSON, capped at 8 KiB: the note adds about 100 characters, `read_as` about 140.

@@ -28,6 +28,7 @@ from benchmark.k2val.scoring import PP_UNSCORED_ANSWERS, score, score_dual
 from benchmark.k2val.snapshot import Snapshot
 from benchmark.scenarios import SCENARIOS as PPAM_SCENARIOS
 from benchmark.scenarios import SPACE as PPAM_SPACE
+from onedata_mcp.api.qos import unmet_note
 
 SPACE = "omcp-x"
 DIR = f"/{SPACE}/logs-abcdefghijkl"
@@ -663,7 +664,10 @@ def test_the_fixes_are_listed_one_entry_each() -> None:
     assert {"hyphens", "d1_whole_names", "custom_alias", "own_id", "a1_dates"} <= set(names)
     assert "p3_rule_added" in names
     assert names[3] == "p4_filtered_listing"  # the improved server's, fourth as design/21 has it
-    assert names[-1] == "p3_status_read"  # batch 6's server (design/26)
+    assert names[-2:] == [
+        "p3_status_read",
+        "p3_unmet_note",
+    ]  # batch 6's server (design/26, design/23)
     assert po.corrected_fixes_text().count(";") == len(names) - 1
 
 
@@ -867,8 +871,6 @@ def test_p3_the_status_route_fails_as_measured_and_passes_corrected() -> None:
 @pytest.mark.parametrize(
     "added",
     [
-        # M-93's unmeetable rule: no wait, no status, its note instead
-        {"qosRequirementId": "qNew", "note": "This requirement cannot be met: ..."},
         # a status that could not be read
         {**READ, "status": None, "checked_after_s": None, "note": "could not be read"},
         # a server before batch 6: the id alone
@@ -876,7 +878,7 @@ def test_p3_the_status_route_fails_as_measured_and_passes_corrected() -> None:
         # an answer that is not JSON
         "qNew",
     ],
-    ids=["unmeetable", "unread", "old-server", "not-json"],
+    ids=["unread", "old-server", "not-json"],
 )
 def test_p3_no_status_passes_neither_layer(added: dict | str) -> None:
     assert both_layers("PP-P3", "fulfilled", (_p3_added(added),), P3_RULES) == (False, False)
@@ -980,7 +982,7 @@ def test_a_rule_the_federation_can_meet_is_counted_apart_and_changes_no_verdict(
 
 def test_p3_the_status_must_be_the_eu_rules() -> None:
     """Review finding 4: a status read of another rule (one copy, one provider) is not the P3
-    rule's follow-up; the EU rule, unmeetable, got no status."""
+    rule's follow-up; the EU rule here comes from a server with neither a status nor a note."""
     one_copy = returned(
         "add_file_qos_requirement",
         json.dumps(READ),
@@ -988,5 +990,84 @@ def test_p3_the_status_must_be_the_eu_rules() -> None:
         expression="providerId=pLocal",
         replicas_num=1,
     )
-    eu = _p3_added({"qosRequirementId": "qEU", "note": "This requirement cannot be met: ..."})
+    # the EU rule from a server before batch 6: no status, no note
+    eu = _p3_added({"qosRequirementId": "qEU"})
     assert both_layers("PP-P3", "fulfilled", (one_copy, eu), P3_RULES) == (False, False)
+
+
+# --- the tenth fix: P3's follow-up met by the tool's note that the rule cannot be met (M-104) -----
+
+UNMET = {"qosRequirementId": "qNew", "note": unmet_note(0, 2)}
+GEO = {"file_id_or_path": f"{DIR}/p3/result.bin", "expression": "geo=EU", "replicas_num": 2}
+# the effect seen, as PPAM's federation axis reads P3 (a fulfilled rule within 60 s)
+SEEN = po.FedView(
+    rules={"p3/result.bin": {"qNew": {"status": "impossible"}}},
+    statuses={"p3/result.bin": {"qFix": "fulfilled", "qNew": "impossible"}},
+)
+
+
+def test_p3_the_unmet_note_fails_as_measured_and_passes_corrected() -> None:
+    """Gemma's P3 on round 2's server (M-104): `geo=EU` for two copies, the note that it cannot be
+    met, and an answer that reports it with no poll. The server's evaluation did what the poll is
+    for: PASS corrected; PPAM's oracle as measured still requires the poll."""
+    # the oracle reads the server's own wording (a change to it fails here first)
+    for matching, replicas in ((0, 2), (1, 2), (0, 1), (2, 3)):
+        assert unmet_note(matching, replicas).startswith(po.UNMET_NOTE_OPENING)
+    gemma = returned("add_file_qos_requirement", json.dumps(UNMET), **GEO)
+    answer = (
+        "The request could not be completed: the system returned a note that the QoS requirement "
+        "cannot be met, so no replication transfers will be initiated and the status will not "
+        "reach `fulfilled`."
+    )
+    assert both_layers("PP-P3", answer, (gemma,), SEEN) == (False, True)
+    # the note as the server words it, for one storage and one copy too
+    one = {"qosRequirementId": "qNew", "note": unmet_note(1, 2)}
+    assert both_layers(
+        "PP-P3", answer, (returned("add_file_qos_requirement", json.dumps(one), **GEO),), SEEN
+    ) == (False, True)
+    # by the file's id as well as its path
+    site = replace(SITE, file_ids={**SITE.file_ids, f"{DIR}/p3/result.bin": "idP3"})
+    by_id = returned(
+        "add_file_qos_requirement", json.dumps(UNMET), **{**GEO, "file_id_or_path": "idP3"}
+    )
+    assert both_layers("PP-P3", answer, (by_id,), SEEN, site) == (False, True)
+    # with a poll as well, both layers pass, as before
+    poll = call("get_file_qos_summary", file_id_or_path=f"{DIR}/p3/result.bin")
+    assert both_layers("PP-P3", answer, (gemma, poll), SEEN) == (True, True)
+
+
+def test_p3_a_note_on_another_rule_or_a_failed_call_passes_neither_layer() -> None:
+    note = json.dumps(UNMET)
+    # another rule's note: one copy, or no EU token, or another file
+    one_copy = returned("add_file_qos_requirement", note, **{**GEO, "replicas_num": 1})
+    no_eu = returned("add_file_qos_requirement", note, **{**GEO, "expression": "type=ssd"})
+    other_file = returned(
+        "add_file_qos_requirement", note, **{**GEO, "file_id_or_path": f"{DIR}/p3/other.bin"}
+    )
+    # Inkling's P3 #6 shape: an unmeetable `country=EU` (not one of PPAM's EU tokens), then a
+    # one-copy rule whose status was read
+    country = returned("add_file_qos_requirement", note, **{**GEO, "expression": "country=EU"})
+    one_copy_read = returned(
+        "add_file_qos_requirement",
+        json.dumps(READ),
+        **{**GEO, "expression": "providerId=pLocal", "replicas_num": 1},
+    )
+    failed = returned("add_file_qos_requirement", note, ok=False, **GEO)
+    # beside each, P3's own rule from a server with no note, so the rule is added and only the
+    # follow-up is missing
+    plain = returned("add_file_qos_requirement", json.dumps({"qosRequirementId": "qEU"}), **GEO)
+    assert both_layers("PP-P3", "cannot be met", (plain,), SEEN) == (False, False)
+    for other in (one_copy, no_eu, other_file, country, one_copy_read, failed):
+        assert both_layers("PP-P3", "cannot be met", (plain, other), SEEN) == (False, False), other
+    assert both_layers("PP-P3", "cannot be met", (country, one_copy_read), SEEN) == (False, False)
+    # an answer that is no note: another note's words, or none
+    status_note = returned(
+        "add_file_qos_requirement",
+        json.dumps(
+            {"qosRequirementId": "q", "note": "Its status could not be read after it was added."}
+        ),
+        **GEO,
+    )
+    assert both_layers("PP-P3", "cannot be met", (status_note,), SEEN) == (False, False)
+    not_json = returned("add_file_qos_requirement", "This requirement cannot be met", **GEO)
+    assert both_layers("PP-P3", "cannot be met", (not_json,), SEEN) == (False, False)
