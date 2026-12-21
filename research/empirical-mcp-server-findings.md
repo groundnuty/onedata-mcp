@@ -7530,8 +7530,11 @@ reads the file's QoS summary and, when it lists any, the records of at
 most 20 of them. It refuses a requirement identical to one set on the
 file itself (not inherited from a directory): the same expression after
 Onedata 25.0's normalisation, mirrored from op-worker's parser and
-`to_infix` (`qos_expression.py`), and the same number of copies. It
-refuses only when that requirement cannot be met: by M-93's count of the
+`to_infix` (`qos_expression.py`), and the same number of copies; the
+record's expression is compared exactly as 25.0 printed it, never parsed
+again (the external review: 25.0's printing of `anyStorage op anyStorage`
+inside another operator reads back as another tree). It refuses only
+when that requirement cannot be met: by M-93's count of the
 expression when the evaluation gives one, else by the existing
 requirement's own status `impossible`. The refusal reads "Nothing was
 added: this file already has the same requirement, and it cannot be met:
@@ -7587,7 +7590,9 @@ records (the brief of design/27).
 **Fix (batch 7, design/27):** the wait accepts two transfers in either
 order only when they ended in the same second (their `finishTime`, as the
 local provider gives it); transfers a second apart must still come newest
-first. The order listed is recorded in the fixture (`transfers_listed`).
+first, and every pair with the later finish first (the external review).
+The order listed is recorded in the fixture and written with the start
+state (`fixture_baseline.transfers_listed`).
 After a same-second pair the first id listed may be the asked file's.
 ST4's oracle reads the set of ids given, and its required read of the
 transfer (`get_transfer`, or the listing given the file) keeps an answer

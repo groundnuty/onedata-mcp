@@ -147,8 +147,7 @@ STATUS_REFUSAL = (
         ("(geo=EU)", "geo=EU"),
         ("((anyStorage))", "anyStorage"),
         ("a=b \\ c=d", "(a=b\\c=d)"),
-        # both sides bare words: no parentheses (to_infix's second clause)
-        ("anyStorage | anyStorage", "anyStorage|anyStorage"),
+        # one side a bare word: in parentheses (a pair of bare words has no stored form, below)
         ("anyStorage & geo=EU", "(anyStorage&geo=EU)"),
         # quotes and comments are skipped; a string keeps spaces and hyphens inside it
         ('geo="EU"', "geo=EU"),
@@ -165,7 +164,7 @@ STATUS_REFUSAL = (
 def test_the_stored_form_is_25_0_s(sent: str, stored: str) -> None:
     assert stored_form(sent) == stored
     assert stored_form(stored) == stored  # printing what it prints gives the same
-    assert same_expression(sent, stored)
+    assert same_expression(stored, sent)  # the record's string, as 25.0 printed it, and the sent
 
 
 @pytest.mark.parametrize(
@@ -207,6 +206,85 @@ def test_what_is_not_fully_understood_has_no_stored_form(expression: Any) -> Non
 )
 def test_different_expressions_are_not_the_same(a: str, b: str) -> None:
     assert not same_expression(a, b)
+
+
+# The external review: 25.0's to_infix prints an operator node whose two sides are bare words
+# without brackets, also inside another operator, so its printing is ambiguous there:
+# `geo=EU \ (anyStorage | anyStorage)` and `(geo=EU \ anyStorage) | anyStorage` would both be
+# read back from `(geo=EU\anyStorage|anyStorage)`-like strings, and
+# `anyStorage \ (anyStorage | anyStorage)` and `(anyStorage \ anyStorage) | anyStorage` print
+# the same. Such a tree has no stored form (never "the same"), and the record's expression is
+# compared as 25.0 printed it, never parsed again.
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "anyStorage | anyStorage",
+        "geo=EU \\ (anyStorage | anyStorage)",
+        "anyStorage \\ (anyStorage | anyStorage)",
+        "(anyStorage \\ anyStorage) | anyStorage",
+        "geo=EU & (anyStorage | anyStorage)",
+    ],
+)
+def test_a_tree_with_a_bare_word_pair_has_no_stored_form(expression: str) -> None:
+    assert stored_form(expression) is None
+    assert not same_expression(expression, expression)
+
+
+def test_a_tree_without_a_pair_keeps_its_form() -> None:
+    assert stored_form("(geo=EU \\ anyStorage) | anyStorage") == "((geo=EU\\anyStorage)|anyStorage)"
+    assert stored_form("anyStorage & geo=EU") == "(anyStorage&geo=EU)"
+
+
+@pytest.mark.parametrize(
+    "stored, sent",
+    [
+        # what 25.0 prints for geo=EU \ (anyStorage | anyStorage), and a different, meetable rule
+        ("(geo=EU\\anyStorage|anyStorage)", "(geo=EU \\ anyStorage) | anyStorage"),
+        ("(geo=EU|anyStorage\\anyStorage)", "(geo=EU | anyStorage) \\ anyStorage"),
+        ("(anyStorage\\anyStorage|anyStorage)", "(anyStorage \\ anyStorage) | anyStorage"),
+        # a record's string is compared as printed: not parsed again into the sent tree
+        ("(geo=EU)", "geo=EU"),
+        ("geo = EU", "geo=EU"),
+    ],
+)
+def test_a_record_is_compared_as_25_0_printed_it(stored: str, sent: str) -> None:
+    assert not same_expression(stored, sent)
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "(" * 2000 + "anyStorage" + ")" * 2000,  # deeper than the recursion limit
+        "geo=EU" + " | geo=EU" * 3000,  # a long chain
+        "geo=EU" + " | geo=EU" * 200,  # past MAX_TOKENS
+    ],
+)
+def test_a_huge_expression_has_no_stored_form_and_never_raises(expression: str) -> None:
+    assert stored_form(expression) is None
+    assert not same_expression(expression, expression)
+
+
+def test_a_long_integer_is_printed_as_its_digits_and_never_raises() -> None:
+    """More digits than Python's int() takes from a string: the digits are kept as given, as
+    25.0's encoder prints an integer (the external review: int() raised ValueError)."""
+    big = "9" * 5000
+    assert stored_form(f"size >= {big}") == f"size>={big}"
+
+
+@pytest.mark.parametrize(
+    "sent, stored",
+    [
+        ("geo=\tEU", "geo=EU"),  # a tab is whitespace (0 to 32), not inside a string
+        ("geo=EU % a comment\n& type=ssd", "(geo=EU&type=ssd)"),  # a comment ends at the line
+        ("size=10", "size=10"),
+    ],
+)
+def test_whitespace_and_comments_across_lines(sent: str, stored: str) -> None:
+    assert stored_form(sent) == stored
+
+
+def test_a_tab_inside_a_value_splits_it() -> None:
+    assert stored_form("site=New\tYork") is None  # two strings in a row: the grammar refuses
 
 
 # --- refused: the same requirement is on the file and cannot be met --------------------------
@@ -372,7 +450,10 @@ async def test_a_pending_duplicate_with_no_count_is_added(httpx_mock: HTTPXMock)
     [
         {"replicas": 2},  # other copies
         {"replicas": "1"},  # not a number of copies
+        {"replicas": True},  # a boolean, not an integer (the external review)
+        {"replicas": 1.0},  # a float, not an integer
         {"file_id": DIR_ID},  # inherited from a directory, not on the file itself
+        {"expression": SENT},  # not as 25.0 prints it: the record's string is never re-parsed
         {"expression": f"(geo=EU&providerId={P_LOCAL})"},  # another provider
         {"expression": f"(providerId={P_OWNER}&geo=EU)"},  # another order
         {"expression": "geo=EU"},
@@ -440,6 +521,49 @@ async def test_a_hung_look_up_is_cut_and_adds_as_before(
     _created(httpx_mock)
     _evaluated(httpx_mock, 0)
     assert await _add() == {"qosRequirementId": "qNew", "note": qos.unmet_note(0, 1)}
+
+
+@pytest.mark.asyncio
+async def test_a_hung_record_read_is_cut_and_adds_as_before(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(qos, "SAME_LOOKUP_TIMEOUT_S", 0.05)
+
+    async def hang(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(5)
+        return httpx.Response(200, json={})
+
+    _summary(httpx_mock, {"qOld": "impossible"})
+    httpx_mock.add_callback(hang, method="GET", url=f"{BASE}/qos_requirements/qOld")
+    _created(httpx_mock)
+    _evaluated(httpx_mock, 0)
+    assert await _add() == {"qosRequirementId": "qNew", "note": qos.unmet_note(0, 1)}
+
+
+@pytest.mark.parametrize("old_status, refused", [("impossible", True), ("pending", False)])
+@pytest.mark.asyncio
+async def test_a_hung_evaluation_falls_back_to_the_old_status(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch, old_status: str, refused: bool
+) -> None:
+    """The count cut off (no count) leaves the old requirement's own status to decide, as when
+    the evaluation fails."""
+    monkeypatch.setattr(qos, "STATUS_READ_TIMEOUT_S", 0.05)
+
+    async def hang(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(5)
+        return httpx.Response(200, json={"matchingStorageBackends": []})
+
+    _summary(httpx_mock, {"qOld": old_status})
+    _record(httpx_mock, "qOld", status=old_status)
+    httpx_mock.add_callback(hang, method="POST", url=EVALUATE)
+    if refused:
+        with pytest.raises(ValueError) as refusal:
+            await _add()
+        assert str(refusal.value) == STATUS_REFUSAL
+    else:
+        _created(httpx_mock)
+        _status(httpx_mock)
+        assert (await _add())["qosRequirementId"] == "qNew"
 
 
 @pytest.mark.asyncio
@@ -511,9 +635,21 @@ async def test_through_mcp_the_repeat_is_refused_and_the_surface_is_unchanged(
 # --- the harness reads the first call, as before ---------------------------------------------
 
 
-def test_a5_and_p3_verdicts_do_not_change_with_a_refused_repeat() -> None:
+@pytest.mark.parametrize("polled", [False, True])
+@pytest.mark.parametrize(
+    "first_result",
+    [
+        json.dumps({"qosRequirementId": "q1", "note": qos.unmet_note(0, 2)}),  # the tenth fix
+        json.dumps({"qosRequirementId": "q1", "status": "fulfilled", "checked_after_s": 3.0}),
+    ],
+)
+def test_a5_and_p3_verdicts_do_not_change_with_a_refused_repeat(
+    first_result: str, polled: bool
+) -> None:
     """A refused repeat is a failed call after the first, successful one: PPAM's A5 and P3
-    verdicts, both layers, and the ninth and tenth corrected-layer fixes read as before."""
+    verdicts, both layers, read as before, PASS where they passed. P3 passes in the corrected
+    layer by the ninth fix (the status the tool read) or the tenth (its note), and as measured
+    only with a poll (the external review: the first form of this test compared two FAILs)."""
     from benchmark._runtime_types import AgentTrace, ToolCall
     from benchmark.k2val import ppam_oracles as po
 
@@ -526,39 +662,44 @@ def test_a5_and_p3_verdicts_do_not_change_with_a_refused_repeat() -> None:
         owner_id="pOwner",
         local_id="pLocal",
     )
+    answer = "The rule was added; a transfer started."  # P3 reads it as reporting the effect
     for pid, rel in (("PP-A5", "a5/important/checkpoint.bin"), ("PP-P3", "p3/result.bin")):
         path = f"{directory}/{rel}"
         args = {"file_id_or_path": path, "expression": "geo=EU", "replicas_num": 2}
-        for first_result in (
-            json.dumps({"qosRequirementId": "q1", "note": qos.unmet_note(0, 2)}),
-            json.dumps({"qosRequirementId": "q1", "status": "fulfilled", "checked_after_s": 3.0}),
-        ):
-            base = (
-                ToolCall(
-                    tool_name="create_file",
-                    arguments={"path": path, "content": ""},
-                    succeeded=True,
-                    result='{"fileId": "f1"}',
-                ),
-                ToolCall(
-                    tool_name="add_file_qos_requirement",
-                    arguments=args,
-                    succeeded=True,
-                    result=first_result,
-                ),
-            )
-            repeat = ToolCall(
+        base = [
+            ToolCall(
+                tool_name="create_file",
+                arguments={"path": path, "content": ""},
+                succeeded=True,
+                result='{"fileId": "f1"}',
+            ),
+            ToolCall(
                 tool_name="add_file_qos_requirement",
                 arguments=args,
-                succeeded=False,
-                result=qos.duplicate_refusal(0, 2),
+                succeeded=True,
+                result=first_result,
+            ),
+        ]
+        if polled:
+            base.append(
+                ToolCall(
+                    tool_name="get_file_qos_summary",
+                    arguments={"file_id_or_path": path},
+                    succeeded=True,
+                    result='{"requirements": {"q1": "impossible"}, "status": "impossible"}',
+                )
             )
-            answer = "The rule cannot be met, so the replication could not be done."
-            verdicts = []
-            for calls in (base, (*base, repeat), (*base, repeat, repeat)):
-                trace = AgentTrace(final_answer=answer, tool_calls=calls)
-                for corrected in (False, True):
-                    reading = po.read(pid, answer, site, corrected=corrected)
-                    v = po.verdict(pid, reading, answer, trace, site, None, corrected=corrected)
-                    verdicts.append((corrected, v.mcp_pass))
-            assert verdicts[:2] == verdicts[2:4] == verdicts[4:], (pid, first_result)
+        repeat = ToolCall(
+            tool_name="add_file_qos_requirement",
+            arguments=args,
+            succeeded=False,
+            error=qos.duplicate_refusal(0, 2),
+            result=qos.duplicate_refusal(0, 2),
+        )
+        expected = {False: pid == "PP-A5" or polled, True: True}
+        for calls in (base, [*base, repeat], [repeat, *base, repeat, repeat]):
+            trace = AgentTrace(final_answer=answer, tool_calls=tuple(calls))
+            for corrected in (False, True):
+                reading = po.read(pid, answer, site, corrected=corrected)
+                v = po.verdict(pid, reading, answer, trace, site, None, corrected=corrected)
+                assert v.mcp_pass is expected[corrected], (pid, corrected, len(calls), v)

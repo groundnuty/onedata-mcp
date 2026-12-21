@@ -18,11 +18,16 @@ one already on a file, this module mirrors that parse and print, from op-worker'
   precedence and group from the left: `a & b | c` is `((a&b)|c)`.
 - **Printed:** a comparison as `key<op>value` without spaces; `anyStorage` as itself; an operator
   node in parentheses, `(<left><op><right>)`, unless both its sides are bare words (only
-  `anyStorage<op>anyStorage` is), which 25.0 prints without them.
+  `anyStorage<op>anyStorage` is), which 25.0 prints without them. That one form is ambiguous
+  inside another operator (`geo=EU \\ (anyStorage | anyStorage)` prints as
+  `(geo=EU\\anyStorage|anyStorage)`, read back as another tree), so a tree holding it gets no
+  stored form here, and a requirement's printed expression is compared as printed, never
+  parsed again.
 
 Only the forms this module fully understands are given a stored form: a number written with a
-fraction or an exponent (printed by 25.0's JSON encoder, whose float format is not mirrored here)
-or anything the grammar refuses gives None, which callers read as "not the same". Seen live: the
+fraction or an exponent (printed by 25.0's JSON encoder, whose float format is not mirrored here),
+an operator between two bare words, more than MAX_TOKENS tokens, or anything the grammar refuses
+gives None, which callers read as "not the same". Seen live: the
 two-operand form of finding 27, and `geo=EU & anyStorage | geo=PL` stored as
 `((geo=EU&anyStorage)|geo=PL)` (the live QoS test, 2026-12-21); the rest follows the source and
 is pinned by unit tests.
@@ -37,7 +42,7 @@ _OPERATORS = frozenset("|&\\")
 
 # The scanner's rules, in its order (a tie in length goes to the earlier one). Each pattern finds
 # the longest match of its leex rule at a position. leex's `\s` is the space character.
-_CHAR = "a-zA-Z0-9_. -῿"
+_CHAR = "a-zA-Z0-9_.\u00a0-\u1fff"
 _RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("operator", re.compile(r"[|&\\]")),
     ("eq", re.compile(r"=")),
@@ -51,7 +56,11 @@ _RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 Token = tuple[str, str]
-type Tree = str | tuple[str, Tree, Tree] | tuple[str, str, int]
+# A comparison's value is kept as its text: an integer token (digits, no leading 0) is printed by
+# 25.0's JSON encoder as those same digits, so a number and a string print alike.
+type Tree = str | tuple[str, Tree, Tree] | tuple[str, str, str]
+# Longer expressions get no stored form (the parser and the printer recurse): a rule is short.
+MAX_TOKENS = 256
 
 
 class _NotUnderstood(Exception):
@@ -72,6 +81,8 @@ def _tokens(expression: str) -> list[Token]:
         end, kind = best
         if kind != "skip":
             out.append((kind, expression[at:end]))
+            if len(out) > MAX_TOKENS:
+                raise _NotUnderstood("too long")
         at = end
     return out
 
@@ -120,28 +131,31 @@ class _Parser:
         raise _NotUnderstood("not a comparison")
 
 
-def _integer(text: str) -> int:
-    """A number token as 25.0 decodes it, when it is an integer; a fraction or an exponent is a
-    float, which 25.0's encoder prints in a form not mirrored here."""
+def _integer(text: str) -> str:
+    """A number token when it is an integer, as 25.0 prints it (its digits: the token has no
+    leading 0); a fraction or an exponent is a float, which 25.0's encoder prints in a form not
+    mirrored here."""
     if not text.isdigit():
         raise _NotUnderstood("a number with a fraction or an exponent")
-    return int(text)
+    return text
 
 
 def _infix(tree: Tree) -> str:
     if isinstance(tree, str):
         return tree  # anyStorage
     op, left, right = tree
+    if op in _OPERATORS and left == ANY_STORAGE and right == ANY_STORAGE:
+        # 25.0 prints this node without brackets, also inside another operator, so its printing
+        # is ambiguous there (one printed string for two trees; the external review)
+        raise _NotUnderstood("an operator between two bare words")
     if isinstance(left, str) and isinstance(right, str):
-        return f"{left}{op}{right}"  # a comparison of strings, or anyStorage<op>anyStorage
-    if isinstance(right, int):
-        return f"{left}{op}{right}"
+        return f"{left}{op}{right}"  # a comparison
     return f"({_infix(left)}{op}{_infix(right)})"
 
 
 def stored_form(expression: object) -> str | None:
     """The expression as 25.0 stores and gives it back, or None when it is not one this module
-    fully understands (then no two expressions are taken for the same)."""
+    fully understands (then it is never taken for the same as anything). Never raises."""
     if not isinstance(expression, str):
         return None
     try:
@@ -149,13 +163,15 @@ def stored_form(expression: object) -> str | None:
         tree = parser.expression()
         if parser.at != len(parser.tokens):
             raise _NotUnderstood("tokens after the expression")
-    except _NotUnderstood:
+        return _infix(tree)
+    except (_NotUnderstood, RecursionError):
         return None
-    return _infix(tree)
 
 
-def same_expression(a: object, b: object) -> bool:
-    """Whether two expressions are the same after 25.0's normalisation. Only full understanding
-    of both counts: anything else is "not the same"."""
-    first = stored_form(a)
-    return first is not None and first == stored_form(b)
+def same_expression(stored: object, sent: object) -> bool:
+    """Whether a requirement's expression as 25.0 gave it back (`stored`, compared exactly as
+    printed, never parsed again: 25.0's printing is not always parsed back to the same tree) is
+    the expression `sent` after 25.0's normalisation. Anything this module does not fully
+    understand is "not the same"."""
+    want = stored_form(sent)
+    return want is not None and isinstance(stored, str) and stored == want

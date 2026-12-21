@@ -50,6 +50,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import math
 import random
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -356,28 +357,48 @@ class BuiltFixture:
     def baseline(self) -> dict:
         """The start state the agent got, as the LOCAL provider reported it before the first
         turn: each log file (`files`, `_wait_files_baseline`) and the trial directory's tree
-        (`tree`, the file-tool scenarios, else None). The artefact's `fixture_baseline`."""
-        return {"files": dict(self.files_baseline), "tree": self.baseline_tree}
+        (`tree`, the file-tool scenarios, else None), and ST4's transfers in the order the
+        local provider listed them (`transfers_listed`, only when the fixture waited for it;
+        design/27). The artefact's `fixture_baseline`."""
+        out: dict = {"files": dict(self.files_baseline), "tree": self.baseline_tree}
+        if self.transfers_listed:
+            out["transfers_listed"] = list(self.transfers_listed)
+        return out
+
+
+def _finish_second(value: Any) -> bool:
+    """A transfer's `finishTime` that says it ended: a positive, finite number (25.0 gives 0
+    until a transfer ends)."""
+    return (
+        isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and value > 0
+    )
 
 
 def _newest_first_but_same_second(
     seen: list[str], newest_first: list[str], ended: dict[str, Any]
 ) -> bool:
-    """Whether `seen` lists the ids of `newest_first` in that order, except that two which
-    ended in the same second (`ended`, each one's `finishTime` in whole seconds) may come in
-    either order: 25.0 lists ended transfers newest first, and those that ended in the same
-    second by transfer id (design/27). A finishTime that is not a number answers False."""
+    """Whether `seen` is a listing 25.0 gives of the ids of `newest_first` (the reverse of their
+    making) when it is not exactly that order: newest first by finish time, the ones that ended
+    in the same second in either order (25.0 lists those by transfer id; design/27). Every
+    finish time (`ended`, whole seconds) must say the transfer ended, every pair must be listed
+    with the later finish first, and a pair out of the made order's reverse must have ended in
+    the same second. Anything else answers False."""
+    if seen == newest_first:
+        return True  # the reverse of the making: no time needed
     if sorted(seen) != sorted(newest_first):
+        return False
+    if not all(_finish_second(ended.get(t)) for t in seen):
         return False
     rank = {t: i for i, t in enumerate(newest_first)}
     for i, earlier in enumerate(seen):
         for later in seen[i + 1 :]:
-            if rank[earlier] < rank[later]:
-                continue  # in the made order's reverse, as wanted
-            a, b = ended.get(earlier), ended.get(later)
-            numbers = all(isinstance(x, int | float) and not isinstance(x, bool) for x in (a, b))
-            if not numbers or a != b:
-                return False
+            if ended[earlier] < ended[later]:
+                return False  # a later finish listed after an earlier one: not 25.0's order
+            if rank[earlier] > rank[later] and ended[earlier] != ended[later]:
+                return False  # out of the made order's reverse, a second apart
     return True
 
 

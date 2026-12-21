@@ -1317,7 +1317,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Reported by:** the operator, from round 2's infrastructure-only records (design/27).
 - **Root cause class:** harness.
 - **Decision:** Fixed (batch 7, design/27); pending validation (ST4 and ST4i at K=3 on the smoke set).
-- **Change:** the wait accepts either order only between transfers with the same `finishTime`, a second apart stays strict, and the order listed is recorded; ST4's required read keeps an answer by position from passing (a paired test). PP-P4 keeps its strict check (its answer is the most recent transfer). `list_space_transfers`' file filter orders transfers scheduled in one second by finish, then id, as 25.0 lists one second.
+- **Change:** the wait accepts either order only between transfers with the same `finishTime`, a second apart stays strict and every pair must have the later finish first, and the order listed is recorded with the start state (`fixture_baseline`); ST4's required read keeps an answer by position from passing (a paired test). PP-P4 keeps its strict check (its answer is the most recent transfer). `list_space_transfers`' file filter orders transfers scheduled in one second by finish, then id, as 25.0 lists one second.
 - **Evidence:** M-106; design/23, "Round 2: results, second part"; design/27.
 - **Effect for agents:** none on the answers; fewer ST4 trials lost to the build.
 

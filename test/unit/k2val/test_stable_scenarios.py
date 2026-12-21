@@ -365,6 +365,10 @@ async def test_st4_builds_when_a_same_second_pair_is_listed_by_id(
     built = await builder(api, clock).build(SCENARIOS["ST4"].fixture, "logs-st4")
     first, second = built.transfers.values()
     assert built.transfers_listed == (first, second)  # recorded as listed: the asked one first
+    # and written to the trial's record with the start state (the external review)
+    assert built.baseline()["transfers_listed"] == [first, second]
+    plain = await builder(api, clock).build(SCENARIOS["V2"].fixture, "logs-v2")
+    assert "transfers_listed" not in plain.baseline()
 
 
 @pytest.mark.asyncio
@@ -402,6 +406,13 @@ async def test_st4_newest_first_builds_and_is_recorded_whatever_the_seconds(
         (["b", "a"], {"a": 5, "b": 5}, False),  # c missing
         (["c", "a", "b"], {"a": 5, "b": None, "c": 6}, False),  # no finishTime
         (["c", "a", "b"], {"a": True, "b": True, "c": 6}, False),  # not a number
+        # the external review: the listing must also agree with the finish times...
+        (["b", "c", "a"], {"a": 6, "b": 5, "c": 5}, False),  # a ended later, listed last
+        (["b", "c", "a"], {"a": None, "b": 5, "c": 5}, False),  # a's time unread
+        # ...and a finish time is a positive, finite number (25.0 gives 0 until it ends)
+        (["c", "a", "b"], {"a": 0, "b": 0, "c": 6}, False),
+        (["c", "a", "b"], {"a": float("nan"), "b": float("nan"), "c": 6}, False),
+        (["c", "a", "b"], {"a": float("inf"), "b": float("inf"), "c": 6}, False),
         (["c", "a", "b"], {"a": 5.0, "b": 5, "c": 6}, True),
     ],
 )

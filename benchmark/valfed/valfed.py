@@ -68,7 +68,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import contextlib
 import json
 import os
 import re
@@ -1101,14 +1100,21 @@ RESTART_HEALTHY_S = 900.0  # the core's healthcheck start_period
 SETTLE_S = 10.0  # a counter found pinned is read again after this before it is reset
 # the scheduler record (cluster-worker's #traverse_tasks_scheduler{pool, ongoing_tasks,
 # ongoing_tasks_per_node, ongoing_tasks_limit, ongoing_tasks_per_node_limit, groups, nodes}),
-# as nodetool prints it with ~p (line breaks allowed between the fields)
+# as nodetool prints it with ~p (line breaks allowed between the fields): the whole output must
+# be `{ok,{document,<<"qos_traverse">>,{traverse_tasks_scheduler,...},...}}`, so a cut or an error
+# that holds a record is not read (the external review)
 _SCHEDULER = re.compile(
+    r"\A\s*\{ok,\s*\{document,\s*<<\"qos_traverse\">>,\s*"
     r"\{traverse_tasks_scheduler,\s*<<\"qos_traverse\">>,\s*(-?\d+),\s*#\{([^}]*)\},\s*"
-    r"(\d+),\s*(\d+),",
+    r"(\d+),\s*(\d+),.*\}\s*\}\s*\Z",
     re.S,
 )
+_ENTRY = r"(?:'[^']+'|[a-z][A-Za-z0-9_@.]*)\s*=>\s*-?\d+"
+_NODE_MAP = re.compile(rf"\s*(?:{_ENTRY}(?:\s*,\s*{_ENTRY})*)?\s*")
 _NODE_COUNT = re.compile(r"('[^']+'|[a-z][A-Za-z0-9_@.]*)\s*=>\s*(-?\d+)")
-_ONGOING = re.compile(r"\A\s*\{ok,\s*\[(.*?)\]\s*,", re.S)
+# the ongoing listing, whole: `{ok,[<<"id">>,...],#{...}}`
+_ONGOING = re.compile(r"\A\s*\{ok,\s*\[(.*?)\]\s*,\s*#\{(.*)\}\s*\}\s*\Z", re.S)
+_TASK_IDS = re.compile(r'\s*<<"[^"]*">>(?:\s*,\s*<<"[^"]*">>)*\s*')
 _NODE_NAME = re.compile(r"\Aop_worker@[A-Za-z0-9.-]+\Z")
 
 
@@ -1189,26 +1195,31 @@ def parse_scheduler(text: str) -> tuple[int, dict[str, int], int, int]:
     """(ongoing_tasks, the per-node counts by node name, ongoing_tasks_limit,
     ongoing_tasks_per_node_limit) from the probe's output; a ValfedError for anything else,
     never a reading of "not pinned"."""
-    found = _SCHEDULER.search(text)
+    found = _SCHEDULER.match(text)
     if found is None:
-        raise ValfedError("the scheduler record is not in the probe's output")
+        raise ValfedError("the probe's output is not the whole scheduler record")
+    if not _NODE_MAP.fullmatch(found[2]):
+        raise ValfedError("the record's per-node counts could not be read")
     per_node = {name.strip("'"): int(count) for name, count in _NODE_COUNT.findall(found[2])}
     return int(found[1]), per_node, int(found[3]), int(found[4])
 
 
 def parse_ongoing(text: str) -> int:
-    """How many tasks the pool lists as ongoing (`{ok,[],#{}}` is none; each listed task id is a
-    binary); a ValfedError for anything else."""
-    found = _ONGOING.search(text)
+    """How many tasks the pool lists as ongoing: none only for the whole `{ok,[],#{}}` (the
+    operator's sample of 2026-12-21; an empty page with anything in its map may have more), else
+    the task ids, each a binary, of a whole `{ok,[...],#{...}}`; a ValfedError for anything
+    else, so a cut or odd output is never "nothing ongoing" (the external review)."""
+    found = _ONGOING.match(text)
     if found is None:
-        raise ValfedError("the ongoing listing is not {ok,[...],...}")
-    inner = found[1].strip()
+        raise ValfedError("the ongoing listing is not a whole {ok,[...],#{...}}")
+    inner, rest = found[1].strip(), found[2].strip()
     if not inner:
+        if rest:
+            raise ValfedError("an empty page of ongoing tasks that may have more")
         return 0
-    listed = inner.count("<<")
-    if not listed:
-        raise ValfedError("the ongoing listing holds no task id")
-    return listed
+    if not _TASK_IDS.fullmatch(inner):
+        raise ValfedError("the ongoing listing holds something other than task ids")
+    return inner.count("<<")
 
 
 def probe_pool(cid: str, provider: str) -> PoolState:
@@ -1226,7 +1237,7 @@ def probe_pool(cid: str, provider: str) -> PoolState:
         node_tasks=per_node.get(node),
         node_limit=node_limit,
     )
-    if per_node and node not in per_node:
+    if set(per_node) - {node}:  # this provider has one node: another one is not understood
         return PoolState(
             provider, node, problem=f"the record counts the nodes {sorted(per_node)}, not {node}"
         )
@@ -1278,7 +1289,10 @@ def reset_if_pinned(cid: str, state: PoolState) -> PoolState:
         print(f"{again.line()} (read again after {SETTLE_S:.0f} s: not reset)")
         return again
     print(f"qos_traverse {state.provider}: resetting {state.node}'s slot counter")
-    exec_in(cid, reset_script(state.node))
+    answer = exec_in(cid, reset_script(state.node)).strip()
+    if answer != "ok":  # nodetool exits 0 on {error, ...} too
+        first = answer.splitlines()[0][:200] if answer else "nothing"
+        raise ValfedError(f"the reset of {state.node} did not answer ok: {first}")
     return probe_pool(cid, state.provider)
 
 
@@ -1328,8 +1342,13 @@ def restart(home: Home) -> None:
         try:
             docker("restart", "-t", str(RESTART_STOP_S), cid)
         except subprocess.CalledProcessError as error:
-            with contextlib.suppress(subprocess.CalledProcessError):
+            try:
                 docker("start", cid)  # never leave a provider stopped
+            except subprocess.CalledProcessError:
+                raise ValfedError(
+                    f"docker restart of {key} failed, and docker start failed too: {key} may be "
+                    "stopped; the providers after it were not restarted"
+                ) from error
             raise ValfedError(f"docker restart of {key} failed; started it again") from error
         apply_caps(quiet=True)
         if not wait_restarted(cid, before):
@@ -1339,10 +1358,17 @@ def restart(home: Home) -> None:
             )
         apply_caps()
         print(f"{key}: healthy", flush=True)
+    still = []
     for key in keys:
         state = reset_if_pinned(running[key], probe_pool(running[key], key))
         print(state.line())
+        if state.pinned:
+            still.append(key)
     print(f"host 5-minute load: {load5():.2f} (limit {LOAD_LIMIT})")
+    if still:
+        raise ValfedError(
+            f"the QoS traverse slot counter of {still} is still pinned after its reset"
+        )
 
 
 def report_pools() -> list[PoolState]:

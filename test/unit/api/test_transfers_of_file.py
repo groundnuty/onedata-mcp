@@ -607,3 +607,17 @@ async def test_the_schedule_time_still_decides_newest_first(fed: Fed) -> None:
     answer = await transfers.transfers_of_file(SPACE, PATH)
     assert answer["transfers"] == ["t-z", "t-a"]
     assert "newest first" in answer["note"]
+
+
+@pytest.mark.parametrize("unfinished", [0, None, False, -1, "soon"])
+def test_the_order_key_puts_one_not_finished_first_whatever_the_input_order(unfinished) -> None:
+    """The external review: the scan reads ongoing transfers before ended ones, so the test
+    above passes by the scan's order alone; the key itself, in both input orders and with each
+    way a finish time can say "not ended"."""
+    done = ("t-a", {"scheduleTime": 100, "finishTime": 101})
+    running = ("t-z", {"scheduleTime": 100, "finishTime": unfinished})
+    for items in ([done, running], [running, done]):
+        assert [t for t, _ in sorted(items, key=transfers._newest_first)] == ["t-z", "t-a"]
+    no_time = ("t-0", {"finishTime": 1})
+    for items in ([no_time, done], [done, no_time]):  # no schedule or start time: last
+        assert [t for t, _ in sorted(items, key=transfers._newest_first)] == ["t-a", "t-0"]

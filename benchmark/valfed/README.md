@@ -198,7 +198,9 @@ QoS requirement stayed `pending` and no transfer was made ([Onedata finding
 28](../../research/empirical-onedata-25.0-findings.md)). A counter at its limit with nothing
 ongoing, read twice 10 s apart, is reset on the provider's node with
 `traverse_tasks_scheduler:reset_node_ongoing_tasks`, the command that cleared it that day. A
-counter that is busy, or whose ongoing tasks cannot be read, is reported and left alone.
+counter that is busy, or whose ongoing tasks cannot be read, is reported and left alone. Only a
+whole output is read: a cut or odd one is "not read", never "nothing ongoing". A reset that
+does not answer `ok`, or a counter still pinned after its reset, fails the command.
 
 `make valfed-status` prints each provider's counter (`ok`, `busy`, `PINNED`, or `not read`).
 `make valfed-check` stops before building any fixture when a counter is pinned, since every

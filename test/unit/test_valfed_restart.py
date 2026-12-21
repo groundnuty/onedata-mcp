@@ -160,7 +160,7 @@ def _fake_exec(monkeypatch: pytest.MonkeyPatch, answers: dict[str, list[Any]]) -
         (record(10), BUSY_LIST, False, "2 tasks ongoing: busy"),
         (record(10), valfed.ValfedError("timeout"), False, "ongoing tasks could not be read"),
         (valfed.ValfedError("nodedown"), IDLE_LIST, False, "not read (scheduler: nodedown)"),
-        ("garbage", IDLE_LIST, False, "not read (scheduler: the scheduler record"),
+        ("garbage", IDLE_LIST, False, "not read (scheduler: the probe's output is not the whole"),
         (record(10, node=OWNER_NODE), IDLE_LIST, False, "not read (the record counts the nodes"),
     ],
 )
@@ -429,3 +429,103 @@ def test_the_restart_is_a_make_target() -> None:
     makefile = (valfed.REPO / "Makefile").read_text()
     assert "valfed-restart:\n\t$(VALFED) restart" in makefile
     assert "restart" in valfed.COMMANDS
+
+
+# --- the external review's cases -------------------------------------------------------------
+
+WHOLE = record(10)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        WHOLE[: WHOLE.index("10,10,") + len("10,10,")],  # cut after the limits
+        WHOLE[:-4],  # cut before the closing braces
+        "{badrpc,{'EXIT',{function_clause," + WHOLE[4:-3] + "}}}",  # a record inside an error
+        WHOLE.replace("'" + LOCAL_NODE + "' => 10", "'" + LOCAL_NODE + "' => 10, garbage"),
+        WHOLE.replace("{ok,{document,", "{ok,{other,"),
+    ],
+)
+def test_a_partial_or_wrapped_record_is_not_read(text: str) -> None:
+    with pytest.raises(valfed.ValfedError):
+        valfed.parse_scheduler(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{ok,[],",  # cut
+        "{ok,[]",
+        '{ok,[],#{token => <<"next">>}}',  # an empty page that says more may follow
+        '{ok,[<<"9f3c1a">>,',  # cut inside the list
+        '{ok,[<<"9f3c1a">>],#{}',  # cut before the last brace
+        "{ok,[],#{}}\n{ok,[],#{}}",  # two terms
+    ],
+)
+def test_a_partial_ongoing_listing_is_not_read(text: str) -> None:
+    with pytest.raises(valfed.ValfedError):
+        valfed.parse_ongoing(text)
+
+
+def test_a_record_counting_another_node_too_is_not_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    both = record(10).replace(
+        "#{'" + LOCAL_NODE + "' => 10}", "#{'" + LOCAL_NODE + "' => 0,'" + OWNER_NODE + "' => 10}"
+    )
+    _fake_exec(monkeypatch, {valfed.SCHEDULER_PROBE: [both], valfed.ONGOING_PROBE: [IDLE_LIST]})
+    state = valfed.probe_pool("c1", LOCAL)
+    assert not state.pinned and "the record counts the nodes" in state.line()
+
+
+def test_a_reset_that_does_not_answer_ok_fails_loud(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(valfed.time, "sleep", lambda s: None)
+    _fake_exec(
+        monkeypatch,
+        {
+            valfed.SCHEDULER_PROBE: [record(10)],
+            valfed.ONGOING_PROBE: [IDLE_LIST],
+            "reset": ["{error,not_found}\n"],
+        },
+    )
+    with pytest.raises(valfed.ValfedError, match="did not answer ok"):
+        valfed.reset_if_pinned("c1", valfed.probe_pool("c1", LOCAL))
+
+
+def test_a_failed_start_after_a_failed_restart_says_the_provider_may_be_stopped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, docker: Docker
+) -> None:
+    docker.fail_restart.add("c1")
+    real = docker.docker
+
+    def start_fails(*args: str) -> str:
+        if args[0] == "start":
+            docker.calls.append(args)
+            raise valfed.subprocess.CalledProcessError(1, ["docker", *args])
+        return real(*args)
+
+    monkeypatch.setattr(valfed, "docker", start_fails)
+    with pytest.raises(valfed.ValfedError, match="may be stopped"):
+        valfed.restart(valfed.Home(tmp_path))
+    assert ("start", "c1") in docker.calls
+
+
+def test_the_restart_fails_when_a_counter_is_still_pinned_after_its_reset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, docker: Docker
+) -> None:
+    _fake_exec(
+        monkeypatch,
+        {
+            valfed.SCHEDULER_PROBE: [record(10)],  # pinned on every read, the reset's after too
+            valfed.ONGOING_PROBE: [IDLE_LIST],
+            "reset": ["ok\n"],
+        },
+    )
+    with pytest.raises(valfed.ValfedError, match="still pinned"):
+        valfed.restart(valfed.Home(tmp_path))
+
+
+def test_wait_restarted_is_false_when_it_stopped_after_starting(docker: Docker) -> None:
+    docker.started["c1"] = "t9"
+    real = docker.inspect
+    docker.inspect = lambda cid: {"State": {**real(cid)["State"], "Status": "exited"}}
+    valfed.inspect = docker.inspect  # the fixture patched valfed.inspect with the old bound one
+    assert valfed.wait_restarted("c1", "t0", timeout_s=30) is False

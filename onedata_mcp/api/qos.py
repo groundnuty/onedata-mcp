@@ -28,7 +28,7 @@ from onedata_mcp.api.files import (
     _status,
     _with_hint,
 )
-from onedata_mcp.api.qos_expression import same_expression, stored_form
+from onedata_mcp.api.qos_expression import stored_form
 from onedata_mcp.api.transfers import _providers_of_space, _providers_sentence
 from onedata_mcp.config import OnedataConfig, get_oneprovider_config
 from onedata_mcp.utils import (
@@ -373,11 +373,15 @@ async def _same_requirements(
     that are the same as the one asked for: the same expression after 25.0's normalisation and
     the same `replicasNum`. Empty when there is none, or it could not be told. Reads the file's QoS
     summary (`GET /data/{id}/qos/summary`) and, when it lists any, the records of at most
-    SAME_RULES_READ of them, the whole cut off after SAME_LOOKUP_TIMEOUT_S. Never raises."""
-    if stored_form(expression) is None:
-        return []  # not an expression this check understands: added (or refused) as before
+    SAME_RULES_READ of them, the whole cut off after SAME_LOOKUP_TIMEOUT_S. A record's expression
+    is compared exactly as 25.0 printed it with the sent one in that form (`stored_form`), never
+    parsed again (the external review: 25.0's printing is not always read back to the same
+    tree). Never raises."""
 
     async def look() -> list[str | None]:
+        want = stored_form(expression)
+        if want is None:
+            return []  # not an expression this check understands: added (or refused) as before
         segment = _file_id_segment(file_id)
         response = await request(config, "GET", f"/data/{segment}/qos/summary")
         body = response.get("body") if isinstance(response, dict) else None
@@ -409,7 +413,7 @@ async def _same_requirements(
                 _same_file(found.get("fileId"), file_id)
                 and type(replicas) is int
                 and replicas == replicas_num
-                and same_expression(found.get("expression"), expression)
+                and found.get("expression") == want
             ):
                 status = found.get("status")
                 same.append(status if isinstance(status, str) else None)
