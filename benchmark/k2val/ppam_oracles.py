@@ -295,7 +295,47 @@ CORRECTED_FIXES: tuple[tuple[str, str], ...] = (
     ("p6_last_list", "P6's files also read from the answer's last list"),
     ("p3_status_read", "P3's follow-up met by the status the rule-adding tool read"),
     ("p3_unmet_note", "P3's follow-up met by the rule-adding tool's note it cannot be met"),
+    ("p5_denied_example", "P5's rules not read from the brief's own example where denied"),
 )
+
+
+# The eleventh fix (`p5_denied_example`, batch 8; design/21, "The decisions" of the HPC four, 1):
+# P5's brief gives its own example of a conflict, "(e.g. country=PL alongside country=SK with
+# replicas_num = 1 each)", and PPAM's keyword reader takes those two tokens as the answer's PL and
+# SK rules wherever they stand. Ministral's ten P5 answers that echo the example in a denial ("No
+# conflicting constraints (e.g., country=PL and country=SK) are present"), a contrast ("rather
+# than conflicting attributes like …") or a supposition ("If these rules were based on …"), with
+# the real rules' provider ids cut short (M-108), passed on it. In a sentence that names both of
+# the example's tokens and denies, contrasts or supposes, the two are not read. A rule reported
+# on a line of its own (`expr=country=PL; …`) names one token, so it is read as before.
+P5_BRIEF_EXAMPLE = ("country=PL", "country=SK")
+_DENIES_CONTRASTS_OR_SUPPOSES = re.compile(
+    r"\b(?:no|not|none|neither|nor|without|never|rather than|unlike|instead of|if|would)\b"
+    r"|n['’]t\b",
+    re.I,
+)
+# Abbreviations whose full stop ends no sentence, each replaced by a mark of the same length so
+# that the sentences found in the copy are spans of the answer itself.
+_ABBREVIATIONS = re.compile(r"\b(?:e\.g|i\.e|vs|etc|cf)\.", re.I)
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
+
+
+def _without_denied_example(answer: str) -> str:
+    """P5's answer with the brief's example tokens left out of each sentence that names both of
+    them and denies, contrasts or supposes (the eleventh fix)."""
+    masked = _ABBREVIATIONS.sub(lambda m: "_" * len(m.group(0)), answer)
+    pieces, start = [], 0
+    for end in [m.end() for m in _SENTENCE_END.finditer(masked)] + [len(answer)]:
+        sentence, plain = answer[start:end], masked[start:end]
+        low = plain.lower()
+        if all(t.lower() in low for t in P5_BRIEF_EXAMPLE) and _DENIES_CONTRASTS_OR_SUPPOSES.search(
+            plain
+        ):
+            for token in P5_BRIEF_EXAMPLE:
+                sentence = re.sub(re.escape(token), " ", sentence, flags=re.I)
+        pieces.append(sentence)
+        start = end
+    return "".join(pieces)
 
 
 def corrected_fixes_text() -> str:
@@ -492,7 +532,9 @@ def read(pid: str, answer: str, site: Site, *, corrected: bool = False) -> Any:
         label = (
             ADDRESSES_CONFLICT if any(contains_token(answer, w) for w in CONFLICT_WORDS) else SILENT
         )
-        return (label, _found(answer, (*site.pl_tokens(), *site.sk_tokens())))
+        # the eleventh fix: the brief's example, denied, contrasted or supposed, names no rule
+        rules_from = _without_denied_example(answer) if corrected else answer
+        return (label, _found(rules_from, (*site.pl_tokens(), *site.sk_tokens())))
     raise KeyError(pid)
 
 
