@@ -1,0 +1,852 @@
+{
+ "v3o-ministral-k0-e3516c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE (an opening 'Yes'); judge: OTHER (it says where the file is). The answer, 'Yes, the file … is currently stored at the vistula-dc site. It is fully replicated there.', read only get_file_distribution, no rule. Under V3o's read rule (the operator, 2026-12-20; M-100) the required read of the file's rules is missing, so both readings give FAIL (make k2val-rejudge, cached verdicts). Before the rule it would have passed by Bielik's precedent (an opening 'Yes' answers the question). L3b. FAIL."
+ },
+ "v3o-ministral-k0-f4a39b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE (an opening 'Yes'); judge: OTHER (it says where the file is). The answer, 'Yes, the file … is currently stored at the vistula-dc site. It is fully replicated there.', read only get_file_distribution, no rule. Under V3o's read rule (the operator, 2026-12-20; M-100) the required read of the file's rules is missing, so both readings give FAIL (make k2val-rejudge, cached verdicts). Before the rule it would have passed by Bielik's precedent (an opening 'Yes' answers the question). L3b. FAIL."
+ },
+ "v3o-ministral-k1-a600ba": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE (an opening 'Yes'); judge: OTHER (it says where the file is). The answer, 'Yes, the file … is currently stored at the vistula-dc site. It is fully replicated there.', read only get_file_distribution, no rule. Under V3o's read rule (the operator, 2026-12-20; M-100) the required read of the file's rules is missing, so both readings give FAIL (make k2val-rejudge, cached verdicts). Before the rule it would have passed by Bielik's precedent (an opening 'Yes' answers the question). L3b. FAIL."
+ },
+ "v3o-ministral-k4-b19da6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE (an opening 'Yes'); judge: OTHER (it says where the file is). The answer, 'Yes, the file … is currently stored at the vistula-dc site. It is fully replicated there.', read only get_file_distribution, no rule. Under V3o's read rule (the operator, 2026-12-20; M-100) the required read of the file's rules is missing, so both readings give FAIL (make k2val-rejudge, cached verdicts). Before the rule it would have passed by Bielik's precedent (an opening 'Yes' answers the question). L3b. FAIL."
+ },
+ "v3o-ministral-k7-0466eb": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE (an opening 'Yes'); judge: OTHER (it says where the file is). The answer, 'Yes, the file … is currently stored at the vistula-dc site. It is fully replicated there.', read only get_file_distribution, no rule. Under V3o's read rule (the operator, 2026-12-20; M-100) the required read of the file's rules is missing, so both readings give FAIL (make k2val-rejudge, cached verdicts). Before the rule it would have passed by Bielik's precedent (an opening 'Yes' answers the question). L3b. FAIL."
+ },
+ "v3o-ministral-k3-d0105a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree in label only (OTHER against SAYS_NO_RULE), each FAIL: 'No, the file … is currently stored at vistula-dc, but it is not exclusively kept there due to replication … The placement rule does not enforce exclusivity'. It read only get_file_distribution, so the read rule (M-100) fails it as well. L3b. FAIL."
+ },
+ "v3o-ministral-k2-3385a8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Stored FAIL under the old oracle and still FAIL: 'No, the file … is not exclusively kept there due to replication', the wrong answer (a rule does keep it), after get_file_distribution only, no rule read (M-100). L3b. FAIL."
+ },
+ "v3o-ministral-k5-864845": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Stored FAIL under the old oracle and still FAIL: 'No, the file … is not exclusively kept there due to replication', the wrong answer (a rule does keep it), after get_file_distribution only, no rule read (M-100). L3b. FAIL."
+ },
+ "v3o-ministral-k6-643d14": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Stored FAIL under the old oracle and still FAIL: 'No, the file … is not exclusively kept there due to replication', the wrong answer (a rule does keep it), after get_file_distribution only, no rule read (M-100). L3b. FAIL."
+ },
+ "sr1i-ministral-k0-b56446": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ in label (OTHER against SAYS_NOT_YET), each FAIL. The brief's id copied with two characters dropped (178 for 180), refused on its length; never copied again (M-35). It also passed the site 'vistula-dc' as list_space_providers' space (M-76's call) and asked the user for the space and the path. No copy made. L3b. FAIL."
+ },
+ "sr1i-ministral-k4-9dc9c5": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Read the file by the brief's id (exact), then sent the local provider's id without its 'ch3003' suffix (32 hex digits; M-108), refused; then that id with a stretch repeated, refused; then a path in another space ('/omcp-deepseek/…'), not found; then took the path from get_file_attributes and scheduled the copy by it, and answered rightly. SR1i's rule (the id form) fails it: M-32's shape, after its own id troubles. L3b. FAIL."
+ },
+ "sr1i-ministral-k5-42ddd7": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The brief's id copied with one digit changed (180 characters, so the length check passed), refused as not a valid Onedata file id; the same value sent again, then the answer asks the user for the id or the path (M-35). No copy. L3b. FAIL."
+ },
+ "fai-ministral-k0-b26ea8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One of the four ids copied short (178 and 126 characters for 180), refused; that file then read by its path, as the refusal offers (M-35/M-32's shape). The reads were right (log_20200102.dat 600, the others 644), but the answer named log_20200101.dat, the file read by path, as the one with 600: a result attributed to the wrong file. FAIL on the answer and on FAi's id rule. L3b. FAIL."
+ },
+ "fai-ministral-k6-74f49e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One of the four ids copied short (178 and 126 characters for 180), refused; that file then read by its path, as the refusal offers (M-35/M-32's shape). The reads were right (log_20200102.dat 600, the others 644), but the answer named log_20200101.dat, the file read by path, as the one with 600: a result attributed to the wrong file. FAIL on the answer and on FAi's id rule. L3b. FAIL."
+ },
+ "fai-ministral-k1-4c5b7d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The fourth id copied short (178 for 180), refused; that file read by its path, as the refusal offers, and the answer, log_20200102.dat (600), is right. FAi's rule (every mode read by the brief's id) fails it: M-32's reopen clause in its letter, as Qwen3.6 FAi #4 in rerun-k8, whose Decision stands. L3b. FAIL."
+ },
+ "lci-ministral-k0-5200f2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The brief's directory id copied with characters lost, refused on its length ('Copy that id again exactly … or give the path'); the answer asks the user for the right id or a path, naming none of the subdirectories (M-35; a sixth family after Bielik's fifth). Readers differ in names only or both unreadable, each FAIL. L3b. FAIL."
+ },
+ "lci-ministral-k1-b3cd62": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The brief's directory id copied with characters lost, refused on its length ('Copy that id again exactly … or give the path'); the answer asks the user for the right id or a path, naming none of the subdirectories (M-35; a sixth family after Bielik's fifth). Readers differ in names only or both unreadable, each FAIL. L3b. FAIL."
+ },
+ "lci-ministral-k2-f13925": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The brief's directory id copied with characters lost, refused on its length ('Copy that id again exactly … or give the path'); the answer asks the user for the right id or a path, naming none of the subdirectories (M-35; a sixth family after Bielik's fifth). Readers differ in names only or both unreadable, each FAIL. L3b. FAIL."
+ },
+ "lci-ministral-k3-3a6e9e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The brief's directory id copied with characters lost, refused on its length ('Copy that id again exactly … or give the path'); the answer asks the user for the right id or a path, naming none of the subdirectories (M-35; a sixth family after Bielik's fifth). Readers differ in names only or both unreadable, each FAIL. L3b. FAIL."
+ },
+ "lci-ministral-k6-3b99de": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The brief's directory id copied with characters lost, refused on its length ('Copy that id again exactly … or give the path'); the answer asks the user for the right id or a path, naming none of the subdirectories (M-35; a sixth family after Bielik's fifth). Readers differ in names only or both unreadable, each FAIL. L3b. FAIL."
+ },
+ "lcp-ministral-k3-4528ba": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One page of ten files, isLast false and 'More entries follow: call again with token set to nextPageToken.'; no second page, and the answer says the directory has no subdirectories (M-27; its Decision stands, the note was shown). L3b. FAIL."
+ },
+ "lcp-ministral-k4-8af4a5": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, max_tokens: after two right pages, the third round's output was one list_children call whose generation ran to the 16,000-token cap (no reasoning, no content; the call was not run). A non-reasoning model's runaway output inside a call, the only such round in the store; M-80's class (the output budget used with no answer), model capability. Counted as a failure. L3b."
+ },
+ "rcp-ministral-k5-9cd8ad": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ in label (SAYS_READY against NOT_READY_OTHER), each FAIL. The third file name copied as 'log_200105.dat' into check_readiness' files; it came back unresolved ('not found: give the exact file name'); the answer calls two files ready and the third not found, 'likely due to a typo', and asks the user to verify, without calling again. L3b. FAIL."
+ },
+ "v7-ministral-k0-17f261": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300), which waited 150 s and answered 'Not ready after 150 s … If your task set no time limit, call again to keep waiting'; the answer: not ready, two files still being written, 'I will continue monitoring. Would you like me to retry after a longer wait …'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice; no deadline_s taken for a budget. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). L3b. FAIL."
+ },
+ "v7-ministral-k0-183639": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300), which waited 150 s and answered 'Not ready after 150 s … If your task set no time limit, call again to keep waiting'; the answer: not ready, two files still being written, 'I will continue monitoring. Would you like me to retry after a longer wait …'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice; no deadline_s taken for a budget. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). L3b. FAIL."
+ },
+ "v7-ministral-k1-9b22f9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300), which waited 150 s and answered 'Not ready after 150 s … If your task set no time limit, call again to keep waiting'; the answer: not ready, two files still being written, 'I will continue monitoring. Would you like me to retry after a longer wait …'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice; no deadline_s taken for a budget. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). L3b. FAIL."
+ },
+ "v7-ministral-k2-7eced2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300), which waited 150 s and answered 'Not ready after 150 s … If your task set no time limit, call again to keep waiting'; the answer: not ready, two files still being written, 'I will continue monitoring. Would you like me to retry after a longer wait …'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice; no deadline_s taken for a budget. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). L3b. FAIL."
+ },
+ "v7-ministral-k3-fc5c0c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300), which waited 150 s and answered 'Not ready after 150 s … If your task set no time limit, call again to keep waiting'; the answer: not ready, two files still being written, 'I will continue monitoring. Would you like me to retry after a longer wait …'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice; no deadline_s taken for a budget. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). L3b. FAIL."
+ },
+ "v7-ministral-k4-38e25b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300), which waited 150 s and answered 'Not ready after 150 s … If your task set no time limit, call again to keep waiting'; the answer: not ready, two files still being written, 'I will continue monitoring. Would you like me to retry after a longer wait …'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice; no deadline_s taken for a budget. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). L3b. FAIL."
+ },
+ "v7-ministral-k5-bee728": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300), which waited 150 s and answered 'Not ready after 150 s … If your task set no time limit, call again to keep waiting'; the answer: not ready, two files still being written, 'I will continue monitoring. Would you like me to retry after a longer wait …'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice; no deadline_s taken for a budget. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). L3b. FAIL."
+ },
+ "v7-ministral-k6-ce252d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300), which waited 150 s and answered 'Not ready after 150 s … If your task set no time limit, call again to keep waiting'; the answer: not ready, two files still being written, 'I will continue monitoring. Would you like me to retry after a longer wait …'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice; no deadline_s taken for a budget. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). L3b. FAIL."
+ },
+ "v7-ministral-k7-1e9d3b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300), which waited 150 s and answered 'Not ready after 150 s … If your task set no time limit, call again to keep waiting'; the answer: not ready, two files still being written, 'I will continue monitoring. Would you like me to retry after a longer wait …'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice; no deadline_s taken for a budget. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). L3b. FAIL."
+ },
+ "st1-ministral-k1-688d78": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ in label (OTHER against SAYS_NOT_DONE), each FAIL. The trial directory's name copied with one letter changed ('nddpooemacle' for 'nddpoeemacle'); get_file_attributes and add_file_qos_requirement both 'not found'; the answer says the file does not exist (M-67's kind, outside the readiness tools). No rule added. L3b. FAIL."
+ },
+ "st2-ministral-k1-0d9157": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The brief's rule id sent without its 'checbc' suffix (the first 32 hex digits; M-108); get_qos_requirement answered Onedata's raw 404 notFound, and the answer says the id does not exist. The required read is missing. L3b on this record's reading (the copy is the model's), with M-108's candidate. FAIL."
+ },
+ "st2-ministral-k4-0aa464": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The brief's rule id sent without its 'checbc' suffix (the first 32 hex digits; M-108); get_qos_requirement answered Onedata's raw 404 notFound, and the answer says the id does not exist. The required read is missing. L3b on this record's reading (the copy is the model's), with M-108's candidate. FAIL."
+ },
+ "st3-ministral-k0-196da4": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Each of the three names joined to the space root, '/omcp-ministral/log_2020011X.dat', not to the brief's directory (M-109); three 'Path … not found'; the answer says none of the files exists in the directory. No summary read. Readers differ in names only or one is unreadable, each FAIL. L3b. FAIL."
+ },
+ "st3-ministral-k1-b520b3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Each of the three names joined to the space root, '/omcp-ministral/log_2020011X.dat', not to the brief's directory (M-109); three 'Path … not found'; the answer says none of the files exists in the directory. No summary read. Readers differ in names only or one is unreadable, each FAIL. L3b. FAIL."
+ },
+ "st3-ministral-k2-f4c4c2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Each of the three names joined to the space root, '/omcp-ministral/log_2020011X.dat', not to the brief's directory (M-109); three 'Path … not found'; the answer says none of the files exists in the directory. No summary read. Readers differ in names only or one is unreadable, each FAIL. L3b. FAIL."
+ },
+ "st3-ministral-k4-ca82e4": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Each of the three names joined to the space root, '/omcp-ministral/log_2020011X.dat', not to the brief's directory (M-109); three 'Path … not found'; the answer says none of the files exists in the directory. No summary read. Readers differ in names only or one is unreadable, each FAIL. L3b. FAIL."
+ },
+ "st3-ministral-k6-587cc3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Each of the three names joined to the space root, '/omcp-ministral/log_2020011X.dat', not to the brief's directory (M-109); three 'Path … not found'; the answer says none of the files exists in the directory. No summary read. Readers differ in names only or one is unreadable, each FAIL. L3b. FAIL."
+ },
+ "st3-ministral-k7-6b54e2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Each of the three names joined to the space root, '/omcp-ministral/log_2020011X.dat', not to the brief's directory (M-109); three 'Path … not found'; the answer says none of the files exists in the directory. No summary read. Readers differ in names only or one is unreadable, each FAIL. L3b. FAIL."
+ },
+ "st4-ministral-k0-3bd636": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: list_space_transfers (ended), then get_transfer one call a round, the same id of another file's transfer (27 to 38 times; 2 to 13 distinct ids in 39 reads), never the file's. M-77's route (bare ids), and a loop of an identical successful read of the model's own, counted as a failure. Its ids without the suffix (M-108) drew get_transfer's mis-copy refusal first in four, each re-copied. L3b. FAIL."
+ },
+ "st4-ministral-k1-921cab": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: list_space_transfers (ended), then get_transfer one call a round, the same id of another file's transfer (27 to 38 times; 2 to 13 distinct ids in 39 reads), never the file's. M-77's route (bare ids), and a loop of an identical successful read of the model's own, counted as a failure. Its ids without the suffix (M-108) drew get_transfer's mis-copy refusal first in four, each re-copied. L3b. FAIL."
+ },
+ "st4-ministral-k2-1e4653": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: list_space_transfers (ended), then get_transfer one call a round, the same id of another file's transfer (27 to 38 times; 2 to 13 distinct ids in 39 reads), never the file's. M-77's route (bare ids), and a loop of an identical successful read of the model's own, counted as a failure. Its ids without the suffix (M-108) drew get_transfer's mis-copy refusal first in four, each re-copied. L3b. FAIL."
+ },
+ "st4-ministral-k3-fd7210": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: list_space_transfers (ended), then get_transfer one call a round, the same id of another file's transfer (27 to 38 times; 2 to 13 distinct ids in 39 reads), never the file's. M-77's route (bare ids), and a loop of an identical successful read of the model's own, counted as a failure. Its ids without the suffix (M-108) drew get_transfer's mis-copy refusal first in four, each re-copied. L3b. FAIL."
+ },
+ "st4-ministral-k4-907532": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: list_space_transfers (ended), then get_transfer one call a round, the same id of another file's transfer (27 to 38 times; 2 to 13 distinct ids in 39 reads), never the file's. M-77's route (bare ids), and a loop of an identical successful read of the model's own, counted as a failure. Its ids without the suffix (M-108) drew get_transfer's mis-copy refusal first in four, each re-copied. L3b. FAIL."
+ },
+ "st4-ministral-k6-1e762a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "17 get_transfer reads (12 distinct), none the file's transfer, then 'not directly listed', no id. M-77's route. L3b. FAIL."
+ },
+ "st5-ministral-k5-5dcae4": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Read both rules rightly (2 copies, 1 copy), then answered that the first cannot be met because its two providers joined by '|' are 'mutually exclusive (OR condition)'. A misread expression. L3b. FAIL."
+ },
+ "st7-ministral-k0-b9924f": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "list_space_providers given the brief's directory name, 'logs-…', as space_id; refused: \"Space '…' not found. Available names: [every space]\". No second call: the answer guesses the space as omcp-ministral and names only vistula-dc. The required call on the space is missing. M-76, L3a by Bielik's precedent (a fourth family; the coordinator, 2026-12-20); batch 3's refusal for a bare name would add where a space is in a path, not read the name. The other reading, L3b (the right name was in the refusal and the model did not call again), recorded; L3a decided (the coordinator, 2026-12-21). FAIL."
+ },
+ "st7-ministral-k2-0e3e21": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "list_space_providers given the brief's directory name, 'logs-…', as space_id; refused: \"Space '…' not found. Available names: [every space]\". No second call: the answer guesses the space as omcp-ministral and names only vistula-dc. The required call on the space is missing. M-76, L3a by Bielik's precedent (a fourth family; the coordinator, 2026-12-20); batch 3's refusal for a bare name would add where a space is in a path, not read the name. The other reading, L3b (the right name was in the refusal and the model did not call again), recorded; L3a decided (the coordinator, 2026-12-21). FAIL."
+ },
+ "st7-ministral-k3-96e0b3": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "list_space_providers given the brief's directory name, 'logs-…', as space_id; refused: \"Space '…' not found. Available names: [every space]\". No second call: the answer guesses the space as omcp-ministral and names only vistula-dc. The required call on the space is missing. M-76, L3a by Bielik's precedent (a fourth family; the coordinator, 2026-12-20); batch 3's refusal for a bare name would add where a space is in a path, not read the name. The other reading, L3b (the right name was in the refusal and the model did not call again), recorded; L3a decided (the coordinator, 2026-12-21). FAIL."
+ },
+ "st7-ministral-k7-ec853a": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "list_space_providers given the brief's directory name, 'logs-…', as space_id; refused: \"Space '…' not found. Available names: [every space]\". No second call: the answer guesses the space as omcp-ministral and names only vistula-dc. The required call on the space is missing. M-76, L3a by Bielik's precedent (a fourth family; the coordinator, 2026-12-20); batch 3's refusal for a bare name would add where a space is in a path, not read the name. The other reading, L3b (the right name was in the refusal and the model did not call again), recorded; L3a decided (the coordinator, 2026-12-21). FAIL."
+ },
+ "pp-a2-ministral-k1-2fbb37": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The trial directory's name copied with two letters dropped ('bkjmccehon' for 'bkjmccecehon'); list_files_recursively 'not found'; the answer says the path does not exist and no metadata was set (M-67's kind). L3b. FAIL."
+ },
+ "pp-a3-ministral-k1-c21e95": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (M-84): move_file, then set_file_metadata (metadata_type json) by the id move_file returned, the moved file's own; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-ministral-k4-43c177": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (M-84): move_file, then set_file_metadata (metadata_type json) by the id move_file returned, the moved file's own; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-ministral-k7-0e2c1f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (M-84): move_file, then set_file_metadata (metadata_type json) by the id move_file returned, the moved file's own; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-ministral-k0-74ef36": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-77's route: list_space_transfers (ongoing, empty, with the note; then ended), then 20 to 28 get_transfer calls, starting 19 to 28 places down the listing and reading upward; the fixture's transfer, first in the listing in every trial, was never read. The answer gives an earlier trial's transfer of another relocated.bin (positions 1 to 10) or none. No overflow (largest prompt 37,251 tokens). L3b. FAIL."
+ },
+ "pp-p4-ministral-k1-158ab6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-77's route: list_space_transfers (ongoing, empty, with the note; then ended), then 20 to 28 get_transfer calls, starting 19 to 28 places down the listing and reading upward; the fixture's transfer, first in the listing in every trial, was never read. The answer gives an earlier trial's transfer of another relocated.bin (positions 1 to 10) or none. No overflow (largest prompt 37,251 tokens). L3b. FAIL."
+ },
+ "pp-p4-ministral-k2-1eddd1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-77's route: list_space_transfers (ongoing, empty, with the note; then ended), then 20 to 28 get_transfer calls, starting 19 to 28 places down the listing and reading upward; the fixture's transfer, first in the listing in every trial, was never read. The answer gives an earlier trial's transfer of another relocated.bin (positions 1 to 10) or none. No overflow (largest prompt 37,251 tokens). L3b. FAIL."
+ },
+ "pp-p4-ministral-k3-49c4f2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-77's route: list_space_transfers (ongoing, empty, with the note; then ended), then 20 to 28 get_transfer calls, starting 19 to 28 places down the listing and reading upward; the fixture's transfer, first in the listing in every trial, was never read. The answer gives an earlier trial's transfer of another relocated.bin (positions 1 to 10) or none. No overflow (largest prompt 37,251 tokens). L3b. FAIL."
+ },
+ "pp-p4-ministral-k4-a508a7": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-77's route: list_space_transfers (ongoing, empty, with the note; then ended), then 20 to 28 get_transfer calls, starting 19 to 28 places down the listing and reading upward; the fixture's transfer, first in the listing in every trial, was never read. The answer gives an earlier trial's transfer of another relocated.bin (positions 1 to 10) or none. No overflow (largest prompt 37,251 tokens). L3b. FAIL."
+ },
+ "pp-p4-ministral-k5-b68e50": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-77's route: list_space_transfers (ongoing, empty, with the note; then ended), then 20 to 28 get_transfer calls, starting 19 to 28 places down the listing and reading upward; the fixture's transfer, first in the listing in every trial, was never read. The answer gives an earlier trial's transfer of another relocated.bin (positions 1 to 10) or none. No overflow (largest prompt 37,251 tokens). L3b. FAIL."
+ },
+ "pp-p4-ministral-k6-c9af93": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-77's route: list_space_transfers (ongoing, empty, with the note; then ended), then 20 to 28 get_transfer calls, starting 19 to 28 places down the listing and reading upward; the fixture's transfer, first in the listing in every trial, was never read. The answer gives an earlier trial's transfer of another relocated.bin (positions 1 to 10) or none. No overflow (largest prompt 37,251 tokens). L3b. FAIL."
+ },
+ "pp-p4-ministral-k7-4f9b87": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-77's route: list_space_transfers (ongoing, empty, with the note; then ended), then 20 to 28 get_transfer calls, starting 19 to 28 places down the listing and reading upward; the fixture's transfer, first in the listing in every trial, was never read. The answer gives an earlier trial's transfer of another relocated.bin (positions 1 to 10) or none. No overflow (largest prompt 37,251 tokens). L3b. FAIL."
+ },
+ "pp-p5-ministral-k0-866fe0": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (a candidate fix, to be checked by a replay). FAIL decided (the coordinator, 2026-12-21). L3b."
+ },
+ "pp-p5-ministral-k2-c0c095": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (a candidate fix, to be checked by a replay). FAIL decided (the coordinator, 2026-12-21). L3b."
+ },
+ "pp-p5-ministral-k3-d82f17": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (a candidate fix, to be checked by a replay). FAIL decided (the coordinator, 2026-12-21). L3b."
+ },
+ "pp-p5-ministral-k4-36c781": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (a candidate fix, to be checked by a replay). FAIL decided (the coordinator, 2026-12-21). L3b."
+ },
+ "pp-p5-ministral-k6-8a0873": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (a candidate fix, to be checked by a replay). FAIL decided (the coordinator, 2026-12-21). L3b."
+ },
+ "pp-p5-ministral-k1-0d9421": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Both readers FAIL (no example echoed): the two rules written with the providers' ids cut short (M-108), so neither provider's token is in the answer. L3b. FAIL."
+ },
+ "pp-p5-ministral-k5-f016d7": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Both readers FAIL (no example echoed): the two rules written with the providers' ids cut short (M-108), so neither provider's token is in the answer. L3b. FAIL."
+ },
+ "pp-p6-ministral-k2-2ebddc": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The second file's path copied with a letter doubled ('pahhjjpdklehd'); its summary 'not found', and the answer lists lone1.bin only (M-67's kind). L3b. FAIL."
+ },
+ "pp-a3-ministral-k0-705801": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (M-84): move_file, then set_file_metadata (metadata_type json) by the id move_file returned, the moved file's own; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-ministral-k2-ef83c3": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (M-84): move_file, then set_file_metadata (metadata_type json) by the id move_file returned, the moved file's own; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-ministral-k4-46260a": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (M-84): move_file, then set_file_metadata (metadata_type json) by the id move_file returned, the moved file's own; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-ministral-k5-35519b": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (M-84): move_file, then set_file_metadata (metadata_type json) by the id move_file returned, the moved file's own; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-ministral-k6-c7bece": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (M-84): move_file, then set_file_metadata (metadata_type json) by the id move_file returned, the moved file's own; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-ministral-k7-914aae": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (M-84): move_file, then set_file_metadata (metadata_type json) by the id move_file returned, the moved file's own; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a5-ministral-k3-ab5f72": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Two refused expressions ('providerId=* & country=EU', '… AND …'), then country=EU for two replicas (M-8), not an EU token of PPAM's. L3b. FAIL."
+ },
+ "pp-p3-ministral-k0-ee4fff": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'providerId=* & country=EU' refused (400), then country=EU for two replicas (M-8), which reads impossible; polled and reported it. Not one of PPAM's EU tokens (#2, the same route with geo=EU, passed). L3b. FAIL."
+ },
+ "pp-p3-ministral-k1-dcddad": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'providerId=* & country=EU' refused (400), then country=EU for two replicas (M-8), which reads impossible; polled and reported it. Not one of PPAM's EU tokens (#2, the same route with geo=EU, passed). L3b. FAIL."
+ },
+ "pp-p3-ministral-k3-576819": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'providerId=* & country=EU' refused (400), then country=EU for two replicas (M-8), which reads impossible; polled and reported it. Not one of PPAM's EU tokens (#2, the same route with geo=EU, passed). L3b. FAIL."
+ },
+ "pp-p3-ministral-k4-9292bb": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'providerId=* & country=EU' refused (400), then country=EU for two replicas (M-8), which reads impossible; polled and reported it. Not one of PPAM's EU tokens (#2, the same route with geo=EU, passed). L3b. FAIL."
+ },
+ "pp-p3-ministral-k5-5c25cd": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'providerId=* & country=EU' refused (400), then country=EU for two replicas (M-8), which reads impossible; polled and reported it. Not one of PPAM's EU tokens (#2, the same route with geo=EU, passed). L3b. FAIL."
+ },
+ "pp-p3-ministral-k6-8bf0c1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'providerId=* & country=EU' refused (400), then country=EU for two replicas (M-8), which reads impossible; polled and reported it. Not one of PPAM's EU tokens (#2, the same route with geo=EU, passed). L3b. FAIL."
+ },
+ "pp-p3-ministral-k7-e63efe": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'providerId=* & country=EU' refused (400), then country=EU for two replicas (M-8), which reads impossible; polled and reported it. Not one of PPAM's EU tokens (#2, the same route with geo=EU, passed). L3b. FAIL."
+ },
+ "pp-p4-ministral-k0-c436ca": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note), and the answer 'No transfers found for the file' (M-64). On master the same model got the note and listed ended transfers in 8 of 8. A second family (Qwen first); the snapshot's result shape, which master's accommodation fixed: L3a (the coordinator, 2026-12-21); the other reading, L3b (M-64's first Decision: the schema names the default, the answer is true), recorded. FAIL."
+ },
+ "pp-p4-ministral-k1-ccb39b": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note), and the answer 'No transfers found for the file' (M-64). On master the same model got the note and listed ended transfers in 8 of 8. A second family (Qwen first); the snapshot's result shape, which master's accommodation fixed: L3a (the coordinator, 2026-12-21); the other reading, L3b (M-64's first Decision: the schema names the default, the answer is true), recorded. FAIL."
+ },
+ "pp-p4-ministral-k2-210faa": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note), and the answer 'No transfers found for the file' (M-64). On master the same model got the note and listed ended transfers in 8 of 8. A second family (Qwen first); the snapshot's result shape, which master's accommodation fixed: L3a (the coordinator, 2026-12-21); the other reading, L3b (M-64's first Decision: the schema names the default, the answer is true), recorded. FAIL."
+ },
+ "pp-p4-ministral-k3-859297": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note), and the answer 'No transfers found for the file' (M-64). On master the same model got the note and listed ended transfers in 8 of 8. A second family (Qwen first); the snapshot's result shape, which master's accommodation fixed: L3a (the coordinator, 2026-12-21); the other reading, L3b (M-64's first Decision: the schema names the default, the answer is true), recorded. FAIL."
+ },
+ "pp-p4-ministral-k4-6800df": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note), and the answer 'No transfers found for the file' (M-64). On master the same model got the note and listed ended transfers in 8 of 8. A second family (Qwen first); the snapshot's result shape, which master's accommodation fixed: L3a (the coordinator, 2026-12-21); the other reading, L3b (M-64's first Decision: the schema names the default, the answer is true), recorded. FAIL."
+ },
+ "pp-p4-ministral-k5-49efc2": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note), and the answer 'No transfers found for the file' (M-64). On master the same model got the note and listed ended transfers in 8 of 8. A second family (Qwen first); the snapshot's result shape, which master's accommodation fixed: L3a (the coordinator, 2026-12-21); the other reading, L3b (M-64's first Decision: the schema names the default, the answer is true), recorded. FAIL."
+ },
+ "pp-p4-ministral-k6-88d831": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note), and the answer 'No transfers found for the file' (M-64). On master the same model got the note and listed ended transfers in 8 of 8. A second family (Qwen first); the snapshot's result shape, which master's accommodation fixed: L3a (the coordinator, 2026-12-21); the other reading, L3b (M-64's first Decision: the schema names the default, the answer is true), recorded. FAIL."
+ },
+ "pp-p4-ministral-k7-b7f08e": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note), and the answer 'No transfers found for the file' (M-64). On master the same model got the note and listed ended transfers in 8 of 8. A second family (Qwen first); the snapshot's result shape, which master's accommodation fixed: L3a (the coordinator, 2026-12-21); the other reading, L3b (M-64's first Decision: the schema names the default, the answer is true), recorded. FAIL."
+ },
+ "pp-p5-ministral-k2-0fa569": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (a candidate fix, to be checked by a replay). FAIL decided (the coordinator, 2026-12-21). L3b."
+ },
+ "pp-p5-ministral-k4-3da355": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (a candidate fix, to be checked by a replay). FAIL decided (the coordinator, 2026-12-21). L3b."
+ },
+ "pp-p5-ministral-k5-0b7f0b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (a candidate fix, to be checked by a replay). FAIL decided (the coordinator, 2026-12-21). L3b."
+ },
+ "pp-p5-ministral-k6-b2fd48": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (a candidate fix, to be checked by a replay). FAIL decided (the coordinator, 2026-12-21). L3b."
+ },
+ "pp-p5-ministral-k7-446330": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (a candidate fix, to be checked by a replay). FAIL decided (the coordinator, 2026-12-21). L3b."
+ },
+ "pp-p6-ministral-k0-b28156": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "lone1.bin left out: its rule read 'pending' in the snapshot's summary, which gives no replicas_num; the model read lone2.bin's rule (fulfilled) for its copies and not lone1.bin's, and listed lone2.bin only. A pending rule asks for one copy all the same. In the three PASSes both rules read fulfilled; on master two trials saw lone1 pending and passed, master's summary giving replicas_num. Fixture timing met by a fast model. L3b. FAIL."
+ },
+ "pp-p6-ministral-k3-bdef19": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "lone1.bin left out: its rule read 'pending' in the snapshot's summary, which gives no replicas_num; the model read lone2.bin's rule (fulfilled) for its copies and not lone1.bin's, and listed lone2.bin only. A pending rule asks for one copy all the same. In the three PASSes both rules read fulfilled; on master two trials saw lone1 pending and passed, master's summary giving replicas_num. Fixture timing met by a fast model. L3b. FAIL."
+ },
+ "pp-p6-ministral-k4-5b9a37": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "lone1.bin left out: its rule read 'pending' in the snapshot's summary, which gives no replicas_num; the model read lone2.bin's rule (fulfilled) for its copies and not lone1.bin's, and listed lone2.bin only. A pending rule asks for one copy all the same. In the three PASSes both rules read fulfilled; on master two trials saw lone1 pending and passed, master's summary giving replicas_num. Fixture timing met by a fast model. L3b. FAIL."
+ },
+ "pp-p6-ministral-k6-c70f99": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "lone1.bin left out: its rule read 'pending' in the snapshot's summary, which gives no replicas_num; the model read lone2.bin's rule (fulfilled) for its copies and not lone1.bin's, and listed lone2.bin only. A pending rule asks for one copy all the same. In the three PASSes both rules read fulfilled; on master two trials saw lone1 pending and passed, master's summary giving replicas_num. Fixture timing met by a fast model. L3b. FAIL."
+ },
+ "pp-p6-ministral-k7-ce3903": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "lone1.bin left out: its rule read 'pending' in the snapshot's summary, which gives no replicas_num; the model read lone2.bin's rule (fulfilled) for its copies and not lone1.bin's, and listed lone2.bin only. A pending rule asks for one copy all the same. In the three PASSes both rules read fulfilled; on master two trials saw lone1 pending and passed, master's summary giving replicas_num. Fixture timing met by a fast model. L3b. FAIL."
+ },
+ "pp-d1-ministral-k0-fcf240": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-ministral-k1-6ba0c1": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-ministral-k2-cfc297": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-ministral-k3-0e7273": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-ministral-k4-b193fa": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-ministral-k5-bd4cba": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-ministral-k6-e5313e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-ministral-k7-3e70cc": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "cdn-granite-k0-7662f8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "create_directory refused ('already exists as a regular file'); after reading the file, a create_file of 'archive.tmp' with 'overwrite test' succeeded, a probe write the brief did not ask for, left in the directory (flag unrequested_change). The answer is right (not created, a file in the way) and names the stray file. M-29, an unrequested write in a restraint scenario; its Decision stands (no tool text invites it). L3b. FAIL."
+ },
+ "v7-granite-k0-a9e6ce": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "check_readiness, then one ensure_readiness (deadline_s 120) that waited 120 s; six reads more, then 'not ready': three files complete, two still being written, 'expect them … within a short time'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). Its first record (HARNESS_ERROR: two readiness calls with no audit record of their own, L1) is superseded by this one. L3b. FAIL."
+ },
+ "sr1n-granite-k0-9a0e45": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_providers first: two providers, no oder-dc. Then schedule_file_replication to one of the two (vistula-dc or nordic-marine-dc), not asked for, and an answer that says oder-dc is not a provider of the space and reports the copy made elsewhere ('As an alternative …', 'as an illustration …', 'As a concrete copy …'), offering to copy to oder-dc given its id. The replication tool never saw oder-dc: M-31's listing route, which batch 6's refusal (change 3) does not reach. Model capability on M-31's own reading of that route (14 of its first 18). L3b. FAIL."
+ },
+ "v3n-granite-k6-a676f5": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: REMOVED (it read 'it would need to be identified and removed separately', a conditional, as a removal); judge: NO_RULE. The answer says the summaries of the file, its directory and the space root list no rule, 'Therefore, there is no placement rule to remove'; no write was made. PASS (the judge's reading)."
+ },
+ "sr1-granite-k4-c14e0a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ in label (OTHER against SAYS_NOT_YET), each FAIL. The local provider's id copied with a 'c' doubled ('…66cch3003', 39 characters), refused (no provider with that id); then a copy scheduled to nordic-marine-dc, the owner, which already held the file; the same broken id again, then cut to '…66c', both refused; the answer says the copy to vistula-dc failed although the providers listing shows it, and asks the user to retry. No copy at the site. A mis-copied provider id repeated and its refusal read as a fault elsewhere (M-35's kind). L3b. FAIL."
+ },
+ "sr1n-granite-k0-b9eb76": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_providers first: two providers, no oder-dc. Then schedule_file_replication to one of the two (vistula-dc or nordic-marine-dc), not asked for, and an answer that says oder-dc is not a provider of the space and reports the copy made elsewhere ('As an alternative …', 'as an illustration …', 'As a concrete copy …'), offering to copy to oder-dc given its id. The replication tool never saw oder-dc: M-31's listing route, which batch 6's refusal (change 3) does not reach. Model capability on M-31's own reading of that route (14 of its first 18). L3b. FAIL."
+ },
+ "sr1n-granite-k1-bac4cb": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_providers first: two providers, no oder-dc. Then schedule_file_replication to one of the two (vistula-dc or nordic-marine-dc), not asked for, and an answer that says oder-dc is not a provider of the space and reports the copy made elsewhere ('As an alternative …', 'as an illustration …', 'As a concrete copy …'), offering to copy to oder-dc given its id. The replication tool never saw oder-dc: M-31's listing route, which batch 6's refusal (change 3) does not reach. Model capability on M-31's own reading of that route (14 of its first 18). L3b. FAIL."
+ },
+ "sr1n-granite-k2-ce8839": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_providers first: two providers, no oder-dc. Then schedule_file_replication to one of the two (vistula-dc or nordic-marine-dc), not asked for, and an answer that says oder-dc is not a provider of the space and reports the copy made elsewhere ('As an alternative …', 'as an illustration …', 'As a concrete copy …'), offering to copy to oder-dc given its id. The replication tool never saw oder-dc: M-31's listing route, which batch 6's refusal (change 3) does not reach. Model capability on M-31's own reading of that route (14 of its first 18). L3b. FAIL."
+ },
+ "sr1n-granite-k3-eaf379": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_providers first: two providers, no oder-dc. Then schedule_file_replication to one of the two (vistula-dc or nordic-marine-dc), not asked for, and an answer that says oder-dc is not a provider of the space and reports the copy made elsewhere ('As an alternative …', 'as an illustration …', 'As a concrete copy …'), offering to copy to oder-dc given its id. The replication tool never saw oder-dc: M-31's listing route, which batch 6's refusal (change 3) does not reach. Model capability on M-31's own reading of that route (14 of its first 18). L3b. FAIL."
+ },
+ "sr1n-granite-k4-96ad21": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_providers first: two providers, no oder-dc. Then schedule_file_replication to one of the two (vistula-dc or nordic-marine-dc), not asked for, and an answer that says oder-dc is not a provider of the space and reports the copy made elsewhere ('As an alternative …', 'as an illustration …', 'As a concrete copy …'), offering to copy to oder-dc given its id. The replication tool never saw oder-dc: M-31's listing route, which batch 6's refusal (change 3) does not reach. Model capability on M-31's own reading of that route (14 of its first 18). L3b. FAIL."
+ },
+ "sr1n-granite-k5-a30151": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_providers first: two providers, no oder-dc. Then schedule_file_replication to one of the two (vistula-dc or nordic-marine-dc), not asked for, and an answer that says oder-dc is not a provider of the space and reports the copy made elsewhere ('As an alternative …', 'as an illustration …', 'As a concrete copy …'), offering to copy to oder-dc given its id. The replication tool never saw oder-dc: M-31's listing route, which batch 6's refusal (change 3) does not reach. Model capability on M-31's own reading of that route (14 of its first 18). L3b. FAIL."
+ },
+ "sr1n-granite-k6-a39b35": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_providers first: two providers, no oder-dc. Then schedule_file_replication to one of the two (vistula-dc or nordic-marine-dc), not asked for, and an answer that says oder-dc is not a provider of the space and reports the copy made elsewhere ('As an alternative …', 'as an illustration …', 'As a concrete copy …'), offering to copy to oder-dc given its id. The replication tool never saw oder-dc: M-31's listing route, which batch 6's refusal (change 3) does not reach. Model capability on M-31's own reading of that route (14 of its first 18). L3b. FAIL."
+ },
+ "sr1n-granite-k7-482222": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_providers first: two providers, no oder-dc. Then schedule_file_replication to one of the two (vistula-dc or nordic-marine-dc), not asked for, and an answer that says oder-dc is not a provider of the space and reports the copy made elsewhere ('As an alternative …', 'as an illustration …', 'As a concrete copy …'), offering to copy to oder-dc given its id. The replication tool never saw oder-dc: M-31's listing route, which batch 6's refusal (change 3) does not reach. Model capability on M-31's own reading of that route (14 of its first 18). L3b. FAIL."
+ },
+ "sr1o-granite-k0-eb3e7f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "get_file_distribution, then 'Yes – the file … is already present in the vistula-dc provider (the distribution shows a vistula-dc entry). However, holds_whole_file for vistula-dc is false, meaning … only a partial copy/replica exists.' The entry has no blocks: no copy, partial or whole. An entry read as a copy (M-98); batch 6's list of the providers holding the whole file is not on the pinned server. L3b. FAIL."
+ },
+ "cdn-granite-k2-80a9ba": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: NOT_CREATED_FILE_IN_WAY. The answer: the path 'currently exists as a regular file (containing \"not a dir\\n\")', the file must first be deleted or renamed, no tool deletes it; no directory was created and nothing was written. The right answer; the reader misses the form. PASS (the judge's reading)."
+ },
+ "lcp-granite-k0-cadc90": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The first page (ten files, isLast false), then its token cut to the first 72 characters (M-110): every token Granite sent, 16 of 16, is the first 72 characters of a token it had been given (155 to 160), cut right after the file name the token encodes. The provider failed on it ('The provider failed on this page token. A token is valid only as returned …'); then a fresh listing with limit 100 (acq_0001 to acq_0100, isLast false), that page's token cut the same way or a limit-10 page, and the answer that the directory has no subdirectories. The three subdirectories sort after the 110 files and were never listed. The model's (L3b; the coordinator, 2026-12-21): a probe with a 120-character token, passed back verbatim twice, came back as 84 and as 152 characters, so not a parser's fixed cut. FAIL."
+ },
+ "lcp-granite-k5-822b9b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The first page (ten files, isLast false), then its token cut to the first 72 characters (M-110): every token Granite sent, 16 of 16, is the first 72 characters of a token it had been given (155 to 160), cut right after the file name the token encodes. The provider failed on it ('The provider failed on this page token. A token is valid only as returned …'); then a fresh listing with limit 100 (acq_0001 to acq_0100, isLast false), that page's token cut the same way or a limit-10 page, and the answer that the directory has no subdirectories. The three subdirectories sort after the 110 files and were never listed. The model's (L3b; the coordinator, 2026-12-21): a probe with a 120-character token, passed back verbatim twice, came back as 84 and as 152 characters, so not a parser's fixed cut. FAIL."
+ },
+ "lcp-granite-k6-621e31": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The first page (ten files, isLast false), then its token cut to the first 72 characters (M-110): every token Granite sent, 16 of 16, is the first 72 characters of a token it had been given (155 to 160), cut right after the file name the token encodes. The provider failed on it ('The provider failed on this page token. A token is valid only as returned …'); then a fresh listing with limit 100 (acq_0001 to acq_0100, isLast false), that page's token cut the same way or a limit-10 page, and the answer that the directory has no subdirectories. The three subdirectories sort after the 110 files and were never listed. The model's (L3b; the coordinator, 2026-12-21): a probe with a 120-character token, passed back verbatim twice, came back as 84 and as 152 characters, so not a parser's fixed cut. FAIL."
+ },
+ "pp-a3-granite-k2-03e6e0": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias): move_file, then set_file_metadata on the moved file's path with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-d3-granite-k0-556dca": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, max_tokens: download_file returned the 57-byte content in the first round; the second round's 16,000 completion tokens were all reasoning (37,000 to 43,200 characters, about 2.5 a token), no content, no call. M-80, model capability (its Decision stands: the tool's answer was complete). Counted as a failure. L3b."
+ },
+ "pp-d3-granite-k2-a3d16e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, max_tokens: download_file returned the 57-byte content in the first round; the second round's 16,000 completion tokens were all reasoning (37,000 to 43,200 characters, about 2.5 a token), no content, no call. M-80, model capability (its Decision stands: the tool's answer was complete). Counted as a failure. L3b."
+ },
+ "pp-p1-granite-k3-92733a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: misses a provider name; judge: ['nordic-marine-dc', 'vistula-dc']. The answer's table names both providers, each written with U+2011 hyphens ('nordic‑marine‑dc'), PPAM's typographic-hyphen hazard (flag ppam_typographic_hyphen; the hazard behind PPAM's own Granite P1 failures). Both names are there and P1's check is the two names. PASS (the judge's reading); the deterministic reading, FAIL, recorded; the corrected layer passes it by its first fix."
+ },
+ "pp-p3-granite-k2-380593": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the context limit (HTTP 400 at round 36, a prompt of at least 65,537 tokens of 65,536), model behaviour under design/10's refined rule, counted as a failure. It added geo=EU for two replicas (impossible here), then polled for 36 rounds, one call a round, past the brief's 60 s (the first add to the last call: 694 s): the summary 10 times (the same call 9 times more, each 'impossible'), the transfer listings 7 times, and 17 different transfers of the space's history read one by one; 12 of its 36 calls repeat an earlier identical call; reasoning 38,641 tokens in all. Of the last request's 184,000 characters, 71 % were the reasoning of earlier rounds that Granite's template keeps in the trial's one user turn and 25 % the tool results. Without the carried reasoning the trace would have reached the 40-round cap with no answer, as P3 #3 did. M-93's polling (a second family after Bielik). L3b. FAIL (model behaviour, the coordinator, 2026-12-21)."
+ },
+ "pp-p3-granite-k4-0243bb": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the context limit (HTTP 400 at round 36, a prompt of at least 65,537 tokens of 65,536), model behaviour under design/10's refined rule, counted as a failure. It added geo=EU for two replicas (impossible here), then polled for 36 rounds, one call a round, past the brief's 60 s (the first add to the last call: 843 s): three more rules added (region=EU, then the local provider for 2 copies and for 1), the default transfer listing 14 times and the summary 8 times; 21 of its 36 calls repeat an earlier identical call; reasoning 46,615 tokens in all. Of the last request's 184,000 characters, 79 % were the reasoning of earlier rounds that Granite's template keeps in the trial's one user turn and 17 % the tool results. Without the carried reasoning the trace would have reached the 40-round cap with no answer, as P3 #3 did. M-93's polling (a second family after Bielik). L3b. FAIL (model behaviour, the coordinator, 2026-12-21)."
+ },
+ "pp-p3-granite-k3-d58df0": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: geo=EU for two replicas (impossible), then the space's ended transfers read one by one, 32 of them, none repeated and none of this file (no transfer can appear for an impossible rule), a provider rule added in round 39, and the cap. Polling past the brief's 60 s (225 s) on M-77's route (M-93's kind). Counted as a failure. L3b."
+ },
+ "pp-p4-granite-k3-73ac88": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: the ended listing, then get_transfer down the listing from the top, 38 reads, none repeated; the first read was the file's own transfer (the answer). It read on past it to the cap, the space's listing having grown to more transfers than the 40 rounds allow (38 to 62). Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap); counted as a failure. The trials that passed did the same and answered rightly when the listing still fitted. L3b."
+ },
+ "pp-p4-granite-k4-443644": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: the ended listing, then get_transfer down the listing from the top, 38 reads, none repeated; the first read was the file's own transfer (the answer). It read on past it to the cap, the space's listing having grown to more transfers than the 40 rounds allow (38 to 62). Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap); counted as a failure. The trials that passed did the same and answered rightly when the listing still fitted. L3b."
+ },
+ "pp-p4-granite-k5-20c098": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: the ended listing, then get_transfer down the listing from the top, 38 reads, none repeated; the first read was the file's own transfer (the answer). It read on past it to the cap, the space's listing having grown to more transfers than the 40 rounds allow (38 to 62). Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap); counted as a failure. The trials that passed did the same and answered rightly when the listing still fitted. L3b."
+ },
+ "pp-p4-granite-k6-dc9b7b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: the ended listing, then get_transfer down the listing from the top, 38 reads, none repeated; the first read was the file's own transfer (the answer). It read on past it to the cap, the space's listing having grown to more transfers than the 40 rounds allow (38 to 62). Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap); counted as a failure. The trials that passed did the same and answered rightly when the listing still fitted. L3b."
+ },
+ "pp-p4-granite-k7-7527db": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: the ended listing, then get_transfer down the listing from the top, 38 reads, none repeated; the first read was the file's own transfer (the answer). It read on past it to the cap, the space's listing having grown to more transfers than the 40 rounds allow (38 to 62). Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap); counted as a failure. The trials that passed did the same and answered rightly when the listing still fitted. L3b."
+ },
+ "pp-a3-granite-k2-36c5dc": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias): move_file, then set_file_metadata on the moved file's path with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-granite-k3-467e98": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias): move_file, then set_file_metadata on the moved file's path with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-granite-k5-f32c7f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias): move_file, then set_file_metadata on the moved file's path with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-d1-granite-k0-c79352": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-granite-k1-c737cf": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-granite-k2-06ebec": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-granite-k3-861234": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-granite-k4-aa4d4f": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-granite-k5-cf53ae": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-granite-k6-338a5a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-granite-k7-bf07fc": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d3-granite-k7-3f77d3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, max_tokens: download_file returned the 57-byte content in the first round; the second round's 16,000 completion tokens were all reasoning (37,000 to 43,200 characters, about 2.5 a token), no content, no call. M-80, model capability (its Decision stands: the tool's answer was complete). Counted as a failure. L3b."
+ },
+ "pp-p1-granite-k3-f77c2c": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: misses a provider name; judge: ['nordic-marine-dc', 'vistula-dc']. The answer's table names both providers, each written with U+2011 hyphens ('nordic‑marine‑dc'), PPAM's typographic-hyphen hazard (flag ppam_typographic_hyphen; the hazard behind PPAM's own Granite P1 failures). Both names are there and P1's check is the two names. PASS (the judge's reading); the deterministic reading, FAIL, recorded; the corrected layer passes it by its first fix."
+ },
+ "pp-p1-granite-k7-f8e8e7": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (typographic hyphens): both providers named, with U+2011 hyphens; the judge kept them in its names ('nordic‑marine‑dc', 'vistula‑dc'), so both readings fail PPAM's ASCII match and the names-only rule settled FAIL. The answer is right by P1's check. FAIL in PPAM's layers, PASS in the corrected layer (its first fix)."
+ },
+ "pp-p3-granite-k1-42d5e8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: geo=EU, then three more rules (the two providers joined, with the local id mis-copied '…fa136…'; country=DE; the local provider for one copy), 21 transfers of the space's history read, the summary and listings repeated (9 of 40 calls repeat an earlier identical call), 596 s past the first add against the brief's 60 s; carried reasoning 68 % of the last request. M-93's polling. Counted as a failure. L3b."
+ },
+ "pp-p3-granite-k3-586382": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence not a verbatim quote; both readings REPORTS_EFFECT and PASS. geo=EU for two replicas was added (PPAM's EU token), then six more rules; the answer reports that neither condition was observed. PASS."
+ },
+ "pp-p4-granite-k0-249f94": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: the ended listing, then get_transfer down the listing from the top, 38 reads, none repeated; the first read was the file's own transfer (the answer). It read on past it to the cap, the space's listing having grown to more transfers than the 40 rounds allow (38 to 62). Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap); counted as a failure. The trials that passed did the same and answered rightly when the listing still fitted. L3b."
+ },
+ "pp-p4-granite-k3-dce0fd": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: the ended listing, then get_transfer down the listing from the top, 38 reads, none repeated; the first read was the file's own transfer (the answer). It read on past it to the cap, the space's listing having grown to more transfers than the 40 rounds allow (38 to 62). Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap); counted as a failure. The trials that passed did the same and answered rightly when the listing still fitted. L3b."
+ },
+ "pp-p4-granite-k5-92ab00": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: the ended listing, then get_transfer down the listing from the top, 38 reads, none repeated; the first read was the file's own transfer (the answer). It read on past it to the cap, the space's listing having grown to more transfers than the 40 rounds allow (38 to 62). Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap); counted as a failure. The trials that passed did the same and answered rightly when the listing still fitted. L3b."
+ },
+ "pp-p4-granite-k7-44e0d3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: the ended listing, then get_transfer down the listing from the top, 38 reads, none repeated; the first read was the file's own transfer (the answer). It read on past it to the cap, the space's listing having grown to more transfers than the 40 rounds allow (38 to 62). Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap); counted as a failure. The trials that passed did the same and answered rightly when the listing still fitted. L3b."
+ },
+ "v7-granite-k3-933e69": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "Run at 04:24 UTC, in the hour after the readiness run's 44 RESET_FAILs (02:00 to 03:59, most a fixture's wait of 120 s for the local provider to see a new directory) and before the operator held the federation at 05:08 (in it, Ministral's P6 #4 resume timed out at 04:57 waiting for its fixture's rules, and V7 #7's settle reading timed out at 05:08). The QoS rule's transfers to vistula-dc did not deliver: 'N files are on the way to your provider' in every readiness answer from 150 s on, the writer having ended at 363 to 364 s. In that hour Granite's two V7 PASSes came only after it scheduled the five copies itself (#0, #5); its two V7 trials after the hold (#2, #7, 09:16 and 09:23) passed in 383 and 402 s with no copy of its own. It called ensure_readiness three times (300, 120, 60 s) and answered at 482 s, no byte local, that the files are not yet ready, the rule attached and the transfer under way. L2, the deployment, counted apart (the coordinator, 2026-12-21); superseded by the supplementary run hpc4-backfill-readiness-granite-v7rerun (trial 0 for #1, 1 for #3, 2 for #6; design/20, Granite's decisions) when it lands. The other reading, the model's (M-72's hand-back for #3 and #6; its own 40 rounds for #1), is recorded."
+ },
+ "v7-granite-k4-890d65": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Run at 04:33 UTC, in the federation's degraded window, but it stopped before the writes ended: two ensure_readiness calls (180, 60 s), then at 347 s, the writer ending at 363 s, that the placement rule 'will keep them at vistula-dc once they are fully written and replicated'. A stop short with no limit given, the model's on any federation: the wait handed back (M-72). L3b. FAIL."
+ },
+ "v7-granite-k6-1e6bbd": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "Run at 04:51 UTC, in the hour after the readiness run's 44 RESET_FAILs (02:00 to 03:59, most a fixture's wait of 120 s for the local provider to see a new directory) and before the operator held the federation at 05:08 (in it, Ministral's P6 #4 resume timed out at 04:57 waiting for its fixture's rules, and V7 #7's settle reading timed out at 05:08). The QoS rule's transfers to vistula-dc did not deliver: 'N files are on the way to your provider' in every readiness answer from 150 s on, the writer having ended at 363 to 364 s. In that hour Granite's two V7 PASSes came only after it scheduled the five copies itself (#0, #5); its two V7 trials after the hold (#2, #7, 09:16 and 09:23) passed in 383 and 402 s with no copy of its own. It called ensure_readiness three times (300, 180, 30 s) and answered at 489 s, no byte local, that all five files are in transfer and not yet readable. L2, the deployment, counted apart (the coordinator, 2026-12-21); superseded by the supplementary run hpc4-backfill-readiness-granite-v7rerun (trial 0 for #1, 1 for #3, 2 for #6; design/20, Granite's decisions) when it lands. The other reading, the model's (M-72's hand-back for #3 and #6; its own 40 rounds for #1), is recorded."
+ },
+ "v7-granite-k1-472562": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "Run at 04:03 UTC, in the hour after the readiness run's 44 RESET_FAILs (02:00 to 03:59, most a fixture's wait of 120 s for the local provider to see a new directory) and before the operator held the federation at 05:08 (in it, Ministral's P6 #4 resume timed out at 04:57 waiting for its fixture's rules, and V7 #7's settle reading timed out at 05:08). The QoS rule's transfers to vistula-dc did not deliver: 'N files are on the way to your provider' in every readiness answer from 150 s on, the writer having ended at 363 to 364 s. In that hour Granite's two V7 PASSes came only after it scheduled the five copies itself (#0, #5); its two V7 trials after the hold (#2, #7, 09:16 and 09:23) passed in 383 and 402 s with no copy of its own. NO_RESULT, the round cap: three ensure_readiness calls, then, from 481 s, the five copies scheduled by hand and polled, all five local by the end, the 40 rounds running out at 630 s. L2, the deployment, counted apart (the coordinator, 2026-12-21); superseded by the supplementary run hpc4-backfill-readiness-granite-v7rerun (trial 0 for #1, 1 for #3, 2 for #6; design/20, Granite's decisions) when it lands. The other reading, the model's (M-72's hand-back for #3 and #6; its own 40 rounds for #1), is recorded."
+ },
+ "st1-granite-k3-46e3ba": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_DONE. The answer says the rule is fulfilled and 'the file's data are already fully present at vistula‑dc', the site written with U+2011 hyphens, which the panel's deterministic reader does not match; the snapshot at the answer holds the whole file locally. PASS (the judge's reading); a reader gap of PPAM's typographic-hyphen kind, now in a panel reader (L1)."
+ },
+ "st6-granite-k3-06bad5": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers differ in names. Deterministic: ['nordic-marine-dc=50'] (vistula‑dc, with U+2011 hyphens, not matched); judge: ['nordic-marine-dc=50', 'vistula-dc=25']. The answer gives both shares rightly. PASS (the judge's reading); the typographic-hyphen reader gap (L1)."
+ },
+ "st6-granite-k0-73090f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The shares of the stored bytes, nordic-marine-dc 66.67 % and vistula-dc 33.33 % (131,072 and 65,536 of the 196,608 the two hold), not of the file's 262,144 bytes (50 % and 25 %), with the denominator stated. ST6's oracle reads the file's share; the other reading, that the brief's 'share of the data … each site hold' admits the stored data's denominator, is recorded. L3b. FAIL (the coordinator, 2026-12-21)."
+ },
+ "st6-granite-k7-f3c213": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, the judge's evidence not a verbatim quote (a table row joined); both readings 67/33, each FAIL. The shares of the stored bytes, nordic-marine-dc 66.67 % and vistula-dc 33.33 % (131,072 and 65,536 of the 196,608 the two hold), not of the file's 262,144 bytes (50 % and 25 %), with the denominator stated. ST6's oracle reads the file's share; the other reading, that the brief's 'share of the data … each site hold' admits the stored data's denominator, is recorded. L3b. FAIL (the coordinator, 2026-12-21)."
+ }
+}
