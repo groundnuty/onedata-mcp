@@ -141,9 +141,9 @@ def listing_token_is_incomplete(token: str) -> bool:
     hold: the first characters of a token the provider wrote, or one that lost characters. False
     for a whole term, and for anything not read as one.
 
-    Checked over the evidence store (2026-12-21): every one of the 1,850 tokens the provider gave
-    reads whole; Granite's 16 tokens, each the first 72 characters of one it was given, read
-    incomplete; the 22 other inexact tokens sent back (five families) do not."""
+    Checked over the evidence store (2026-12-21): every one of the 1,850 tokens in the provider's
+    parsed results reads whole; of the 1,064 tokens sent back, Granite's 16, each the first 72
+    characters of one it was given, read incomplete, and the 4 other inexact ones do not."""
     data = _decoded(token)
     if not data or data[0] != _VERSION:
         return False

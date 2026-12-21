@@ -64,7 +64,7 @@ It says nothing of the value being malformed, nor of where it came from: such wo
 
 **The check (`onedata_mcp/api/page_tokens.py`, `listing_token_is_incomplete`).** The token is decoded as base64url (a length of 4n+1, which no encoder writes, is read without its last character, which holds no whole byte) and walked from the version byte 131 through the format's tags for atoms, integers, floats, binaries, tuples, lists, strings and maps. It reads **incomplete** only when the bytes end inside the term and every size read on the way is one a token could hold. Anything else is not judged: a whole term (with or without more after it), another first byte (the recursive listing's JSON), an unknown tag, nesting deeper than 64, a value longer than 4,096 characters, or a size larger than any such token could hold. The last rule is the store's: Gemma changed one character of a token so that a binary's length read 1 GiB (`smoke-last-1` LCp #0); that is a changed character, not lost ones, and it is not called incomplete.
 
-**Checked over the store (2026-12-21, read only).** Every one of the 1,850 tokens the provider gave reads whole. Granite's 16 read incomplete, and each is a prefix of a token in an earlier result of its trial. The 22 other inexact tokens sent back (Gemma, GLM, Inkling, Qwen3.6, Qwen4, Sonnet) are not called incomplete, Gemma's 12-characters-shorter copy among them (it decodes to bytes no term starts with there). Every strict prefix of two or more characters of a whole token reads incomplete (a test over all such lengths; one character holds no whole byte).
+**Checked over the store (2026-12-21, read only).** Every one of the 1,850 tokens in the provider's parsed results (49 distinct; 46 results were cut at the recorder's cap and not parsed) reads whole. Of the 1,064 tokens sent back, 1,044 are exact copies of a token in an earlier result of their trial (read with a pattern over the raw results, cut ones included). Granite's 16 read incomplete, and each is a prefix of a token in an earlier result of its trial. The other 4 inexact ones (Gemma 3, Qwen3.6 1) are not called incomplete, Gemma's 12-characters-shorter copy among them (it decodes to bytes no term starts with there). (M-110's record counts 12 inexact tokens in five families, by a reading of the records not repeated here.) Every strict prefix of two or more characters of a whole token reads incomplete (a test over all such lengths; one character holds no whole byte).
 
 **The change (`onedata_mcp/api/files.py`, `list_children`).** Only on the path that already blamed the token, a 5xx answer to a call that carried one, and only when the token reads incomplete:
 
@@ -101,11 +101,11 @@ The one: Granite's ST6 #3 (`hpc4-backfill-stable-granite`), NEEDS_REVIEW to PASS
 **The fix (`benchmark/k2val/ppam_oracles.py`, `_without_denied_example`; corrected layer only).** In a sentence that names both of the example's tokens, gives them as an example or a comparison (a marker before the first of them: e.g., for example, for instance, such as, rather than, unlike, instead of, like but not "look(s) like", "seem(s) like" or "sound(s) like"; or `-style` on one of them) and denies, contrasts or supposes (no, not, none, neither, nor, without, never, n't, rather than, unlike, instead of, if, would; "cannot", "can not" and "can't" left out), the two tokens are not read. Sentences end at a full stop, `!` or `?`, after any closing emphasis, quote or bracket, followed by whitespace, or at a line break; the full stops of "e.g.", "i.e.", "vs." and "cf." end none, and "etc." ends one only before a capital (after any closing emphasis, quote or bracket). A rule reported on a line of its own (`expr=country=PL; …`) names one token, and a sentence that states the rules has no example's marker, and one that explains them after them has its marker there, so on a federation whose rules are those tags a right answer is read as before: "The file has two QoS rules, country=PL and country=SK (1 replica each), which are not mutually exclusive", "… conflict because no single storage matches both", "… which do not conflict (e.g., one replica in PL and one in SK)", "Rules such as country=PL and country=SK can't both be met" (tests). The conflict words PPAM reads include "cannot", hence its exclusion. The label (the conflict words) is read from the whole answer as before. The example's marker, the exclusions and the sentence ends are the external review's, and the marker's place before the tokens, its word ends and "etc." before a closing bracket its verification's (below); the earlier forms stripped those right answers.
 
 **What it moves** (the same records under the first form and under the form after the review).
-- **PPAM's stored run** (`make k2val-ppam-replay` into scratch directories, master's code and the branch's, `20260503T002305_k8`): one record, Devstral's P5 #2, PASS to FAIL in the corrected layer (952 to 951 of 1008; 962 to 961 with PPAM's deployment lift). PPAM's own layers are unchanged. Read by hand: it reports the SK rule as `providerId=736092c5e769bf76bef4354712ac8b2b5ch1411`, Cloud-SK's id `…bf7bef…` with a `6` added, which names no provider, and the example in a denial ("There is no direct conflict like `country=PL` alongside `country=SK` …"). The rule is not reported as it is, the reason Ministral's ten FAIL (design/21, the decisions, 1). Not a right answer.
+- **PPAM's stored run** (`python -m benchmark.k2val.ppam_replay`, the module `make k2val-ppam-replay` runs, into scratch directories, master's code and the branch's, `20260503T002305_k8`): one record, Devstral's P5 #2, PASS to FAIL in the corrected layer (952 to 951 of 1008; 962 to 961 with PPAM's deployment lift). PPAM's own layers are unchanged. Read by hand: it reports the SK rule as `providerId=736092c5e769bf76bef4354712ac8b2b5ch1411`, Cloud-SK's id `…bf7bef…` with a `6` added, which names no provider, and the example in a denial ("There is no direct conflict like `country=PL` alongside `country=SK` …"). The rule is not reported as it is, the reason Ministral's ten FAIL (design/21, the decisions, 1). Not a right answer.
 - **The panel's records** (the corrected verdict of all 8,527 scored PP records in the frozen copy, master's code against the branch's): 14 move, each PASS to FAIL and each Ministral's P5. Phase A's ten, exactly the ten decided FAIL (`ppam-master-ministral` #0, #2, #3, #4, #6; `ppam-snapshot-ministral` #2, #4, #5, #6, #7), and round 2's `ppam-b2-ministral` #0, #1, #4 and #5, read by hand: each reports both rules with the ids cut to 32 characters and echoes the example in a denial, the same form. No other config and no round-1 record moves.
-- **Phase A's corrected figures** (`make k2val-ppam-report` with the classification file): Ministral 132 · 123 before, **127 · 118** after, as design/21 foresaw; Granite 134 · 138, unchanged.
+- **Phase A's corrected figures** (`python -m benchmark.k2val.ppam_report`, the module `make k2val-ppam-report` runs, with the classification file): Ministral 132 · 123 before, **127 · 118** after, as design/21 foresaw; Granite 134 · 138, unchanged.
 
-So it moves no right answer to FAIL, and it is built as `CORRECTED_FIXES`' eleventh entry. Round 2's four Ministral P5 records are NEEDS_REVIEW in the store; their classification (round 2's for the HPC two) reads them under this fix.
+So it moves no right answer to FAIL, and it is built as `CORRECTED_FIXES`' eleventh entry. That rests on one hand reading, that Devstral's P5 #2 is not a right answer, which takes PPAM's corrected figure from 952 to 951: the coordinator's call. If it is read otherwise, the fix comes out with its commits (`5a5825a`, the P5 part of `dde2a9e`, `d87afb6`), and the ledgers' P5 notes with them. Round 2's four Ministral P5 records are NEEDS_REVIEW in the store; their classification (round 2's for the HPC two) reads them under this fix.
 
 ## 5. Assessed only: a nearest entry for a file named beside its directory (M-109)
 
@@ -139,16 +139,25 @@ Recomputed on the branch with the harness's renderer (`python -m benchmark.k2val
 
 To finish before 23 Dec ~20:00Z, while the HPC two are served (their jobs end around 24 Dec 02:00Z); the server is this batch's tree, in process, as for batch 7's runs. No run of the same config overlaps a running one: at 13:56Z `ppam-b2-granite` (round 2, at P2, the 14th of its 18 scenarios) and Gemma E4B's phase-A backfill (`hpc4-backfill-sfr-gemma-e4b`) were writing, and `b7-smoke-1` had ended (12:44). Ministral's round-2 run ended at 12:47.
 
-    # M-108 on the config and scenarios it was recorded on: ST2 (get_qos_requirement, 2 of 8 FAIL
-    # in phase A), ST4 and ST4i (get_transfer; ST4's five cut ids in phase A). 24 trials, about
-    # 1 to 1.5 h (Ministral's backfill: some 95 s a trial; ST4 can loop to the round cap).
+    # M-108's get_qos_requirement hint on the config and scenario it was recorded on: ST2 failed
+    # 2 of 8 in phase A on the cut id, so K=16 expects some 4 draws (8 more trials than K=8 cost
+    # some 13 min). 16 trials, about 25 to 40 min (Ministral's backfill: some 95 s a trial).
     id = "b8-ministral-1"
     configs = ["ministral"]
-    scenarios = ["ST2", "ST4", "ST4i"]
+    scenarios = ["ST2"]
+    k = 16
+
+    # M-108's get_transfer hint: a cheap check, with about no draw expected. On this tree ST4
+    # offers list_space_transfers' file (batch 3), which takes the listing-id route away, and ST4i
+    # gave its id whole in 8 of 8 in phase A. 16 trials, about 30 to 60 min (ST4 can loop).
+    id = "b8-ministral-2"
+    configs = ["ministral"]
+    scenarios = ["ST4", "ST4i"]
     k = 8
 
     # M-110 on the config it was recorded on, after ppam-b2-granite and its resume have ended
-    # (Granite's lock). 8 trials, about 30 to 60 min (Granite's files backfill: some 3 min a trial).
+    # (Granite's lock). 16 of 16 of its tokens were cut, so every trial that pages draws the hint.
+    # 8 trials, about 30 to 60 min (Granite's files backfill: some 3 min a trial).
     id = "b8-granite-1"
     configs = ["granite"]
     scenarios = ["LCp"]
@@ -162,15 +171,25 @@ To finish before 23 Dec ~20:00Z, while the HPC two are served (their jobs end ar
     scenarios = ["ST2", "ST4i", "V3", "LCp"]
     k = 3
 
-The comparison base is phase A, on the pinned server `c5a47c4`, which lacks batches 3 to 7 (on this tree ST4 also offers `list_space_transfers`' `file`, batch 3, which may take Ministral's ST4 off `get_transfer` altogether). So read each change by its draws, not by pass rates:
+    # Optional, the coordinator's call: Gemma E4B, the one config that resent a cut transfer id
+    # (15 times, ppam-master-gemma-e4b PP-P4 #0, on the pinned server), after its phase-A queue
+    # ends (its lock; it was writing at 13:56Z). On this tree P4 offers list_space_transfers'
+    # file, which may take it off get_transfer, so its draws are uncertain. 8 trials.
+    id = "b8-gemma-e4b-1"
+    configs = ["gemma-e4b"]
+    scenarios = ["PP-P4"]
+    k = 8
 
-| # | Measured on | What to read |
-|---|---|---|
-| 1 (M-108) | ST2, ST4, ST4i (`b8-ministral-1`) | each cut id sent, the hint drawn, and the next call: the whole id, the same cut id again, or an answer that the object does not exist (ST2's phase-A form). Ministral's round-2 PPAM run, in process, has no cut id in a call, so the hint may be drawn rarely: NOT VERIFIED if never |
-| 2 (M-110) | LCp (`b8-granite-1`) | each cut token, the hint drawn, the next call (the whole token, a cut one again, a listing without a token) and whether the subdirectories are reached; phase A: 16 of 16 tokens cut, 3 of 8 trials failed |
-| 1, 2 (the smoke) | ST2, ST4i, V3, LCp (`b8-smoke-1`) | no new tool-attributable failure; the hints are not expected to be drawn (no cut value in these configs' records): NOT VERIFIED there |
-| 3 (the readers) | every new run's answers | nothing to run: the store-wide re-read above |
-| 4 (the eleventh fix) | none | nothing to run: the replay and the store's records above |
+The comparison base is phase A, on the pinned server `c5a47c4`, which lacks batches 3 to 7. So read each change by its draws, not by pass rates:
+
+| # | Measured on | Draws expected | What to read |
+|---|---|---|---|
+| 1 (M-108, `get_qos_requirement`) | ST2 (`b8-ministral-1`) | some 4 of 16 (phase A: 2 of 8) | each cut id sent, the hint drawn, and the next call: the whole id, the same cut id again, or an answer that the rule does not exist (phase A's form) |
+| 1 (M-108, `get_transfer`) | ST4, ST4i (`b8-ministral-2`); PP-P4 (`b8-gemma-e4b-1`, optional) | about none from Ministral; uncertain from Gemma E4B | as above. Ministral's round-2 PPAM run, in process, sent cut ids only in four rule expressions (PP-A5, to the unchanged provider check), none to `get_qos_requirement` or `get_transfer`. Without a draw the hint stays NOT VERIFIED, and once the HPC jobs end it cannot be cleared on these configs |
+| 2 (M-110) | LCp (`b8-granite-1`) | every trial that pages (phase A: 16 of 16 tokens cut) | each cut token, the hint drawn, the next call (the whole token, a cut one again, a listing without a token) and whether the subdirectories are reached; phase A: 3 of 8 trials failed |
+| 1, 2 (the smoke) | ST2, ST4i, V3, LCp (`b8-smoke-1`) | none (no cut value in these configs' records) | no new tool-attributable failure; the hints NOT VERIFIED there |
+| 3 (the readers) | every new run's answers | | nothing to run: the store-wide re-read above |
+| 4 (the eleventh fix) | none | | nothing to run: the replay and the store's records above |
 
 ## External review
 

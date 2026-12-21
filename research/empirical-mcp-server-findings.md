@@ -7871,7 +7871,8 @@ cases, and the space arguments (no cut space id in the store) are
 unchanged. No description or schema changes.
 
 **Decision:** Fixed (batch 8, design/28); pending validation
-(`b8-ministral-1`: ST2, ST4, ST4i at K=8; the smoke `b8-smoke-1`). Before:
+(`b8-ministral-1`: ST2 at K=16; `b8-ministral-2`: ST4 and ST4i at K=8,
+with about no draw expected; the smoke `b8-smoke-1`). Before:
 Open, its candidate for the next batch (the coordinator, 2026-12-21). Two
 families, failures in one (Ministral's); the copy is the model's (L3b): the
 two ST2 trials and the P5 answers count as its failures (P5 FAIL, decided
@@ -7987,8 +7988,9 @@ base64url of `term_to_binary` of its `#pagination_token{}` record
 first characters of a whole token decode to a term that ends early.
 `page_tokens.listing_token_is_incomplete` walks the term and reads it
 incomplete only when its bytes end inside it with every size plausible.
-Over the store: all 1,850 tokens the provider gave read whole, Granite's
-16 read incomplete, and the 22 other inexact tokens do not. Only when the
+Over the store: all 1,850 tokens in the provider's parsed results read
+whole; of the 1,064 tokens sent back, Granite's 16 read incomplete, and
+the 4 other inexact ones (Gemma 3, Qwen3.6 1) do not. Only when the
 provider fails on such a token (the 5xx path that already blamed the
 token), `list_children` says: "The provider failed on this page token, and
 the token is incomplete: it is 72 characters, and decoded, its data stop
