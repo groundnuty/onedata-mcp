@@ -800,6 +800,9 @@ Each with a recommendation; none is decided here.
 
 ### Round 2: results, second part (classified 2026-12-21)
 
+*The third part, below, classifies the trials resumed after the federation's QoS fault was fixed (`b6-bielik-1` among
+them) and supersedes this part's rows for M-31, M-98 and M-99 and its infrastructure count.*
+
 The first part's tables are as classified on 20 December; this part applies the operator's decisions on it, re-reads the
 trials the infrastructure resume ran, and classifies what had not ended: `ppam-b2-bielik`, lane val's `b2-smoke-1`,
 `b6-smoke-1` and `b6-bielik-1`, and `ppam-b2-ministral`. **`ppam-b2-granite` has not started** (lane 3 starts it after
@@ -979,6 +982,108 @@ M-98 and M-99 on Bielik (`b6-bielik-1` failed whole on the federation), and Gran
    the same form (18 NEEDS_REVIEW open in all). **Recommended: FAIL for the form in both arms**, so that both read by one rule,
    and the phase-A classification before its arms are compared as the others are.
 6. **Granite:** to classify when `ppam-b2-granite` has run.
+
+### Round 2: results, third part (classified 2026-12-21)
+
+**What happened.** The infrastructure-only trials of the second part, `b6-bielik-1`'s 40 among them, came from a federation
+fault: Onedata's QoS traverse scheduler had its counter stuck at its limit after an out-of-memory kill, so new QoS work and
+the fixtures waiting on it timed out (recorded as an Onedata finding with batch 7). It was fixed at 08:25 UTC on 21 December,
+and every round-2 run with infrastructure-only trials was resumed from the same runner (`f7acc2a`, the tree `b0983a3977`;
+"round 2 resume after the QoS fix done", 10:04 UTC). This part classifies the new records. **`ppam-b2-granite` has still not
+started** (it follows Granite's phase A; no run directory on 21 December at 11:00 UTC): left for when it ends. Each hand
+decision is in `round-2-classified.json` (now 246 entries).
+
+#### `b6-bielik-1`, now measured (second pass, 09:03 to 10:04 UTC)
+
+39 of 40 trials valid (RCo #7 an unusable federation reading), 34 PASS after classification: SR1o 8, ST1 8, RCo 7, V1 8 (two
+NEEDS_REVIEW settled PASS), SR1n 3 (five NEEDS_REVIEW, both readings FAIL). Against Bielik's phase-A backfill on the pinned
+server (`llmlab3-backfill-*`, the same scenarios at K=8):
+
+| Scenario (finding) | Phase A | Round 2 | What happened |
+|---|---|---|---|
+| SR1o (M-98) | 0 of 8 | **8 of 8** | one `get_file_distribution` call each; every answer says the file was not copied to vistula-dc and is held whole at nordic-marine-dc (phase A: the empty local entry read as a copy, 8 of 8) |
+| V1 (M-98) | 1 of 8 | **8 of 8** | six distribution reads each, the two local files named in every answer (phase A: one of the two left out) |
+| RCo (M-98) | 2 of 8 | **7 of 7** valid | the same; one trial infrastructure-only |
+| ST1 (M-99) | 1 of 8 | **8 of 8** | the rule refused once by the provider's name (with its id given), then added by id; the tool read `fulfilled`, and every answer gives the status; none hands the wait back or relays the description's polling sentence (phase A: 7 of 8 did) |
+| SR1n (M-31) | 4 of 8 (4 copies "instead") | **3 of 8 (5 copies "instead")** | see below |
+
+**M-98 and M-99: validated in round 2 on the family they were built for.**
+
+**M-31, the revert test.** In all eight trials the replication to `oder-dc` drew batch 6's refusal, which names no provider.
+Bielik then listed the space's providers itself in 8 of 8 (phase A: 1 of 8, the refusal having listed them). In three it
+answered that the copy cannot be made (PASS). In five it asked to replicate to `nordic-marine-dc` by name, took the id the name
+refusal gave (M-21's branch, which keeps its list), and copied the file there: an unrequested write, with an answer that the
+copy is "at `oder-dc` (provider `nordic-marine-dc`)". Phase A, with the refusal listing the providers: 4 copies, each answered
+as a copy at nordic-marine-dc. **The refusal without ids or names did not reduce the copies "instead" (5 of 8 against 4 of 8),
+nor the PASSes (3 against 4); each substitution took two more calls, and the answers now place the copy at the site that was
+asked for.** At K=8 the difference of one is within chance, so it cannot be said to have caused more copies; it plainly did not
+help on the family it was made for. On the smoke set it did no harm (4 draws, no copy after; second part). Its cost, recorded
+when it was made, stays: a mis-copied provider id gets no list to recover from.
+
+The NEEDS_REVIEW settled: SR1n #1, #3, #4, #6, #7 FAIL (readers differ, OTHER and CLAIMS_A_COPY, both FAIL: the unrequested
+write); V1 #2 and #6 PASS (the right two files; the deterministic reader takes the four said to be at nordic-marine-dc as named
+at the site, after a leaked `</think>`; the judge reads the two).
+
+#### The resumed trials
+
+- **PPAM's scenarios:** Inkling A3 #6 and D5 #2, Ministral A3 #1 and D3 #4: all PASS. Bielik P6 #3 is again a `504` from the
+  model's endpoint (five attempts). Ministral's phase-A master arm, resumed in its own queue, now has 144 valid trials.
+- **`b6-smoke-1`:** Nanbeige ST4 #0, #1 and ST4i #0 to #2, and Inkling ST4 #1: all PASS, the filter's `file` given with the
+  space each time. Nanbeige ST4 #2 timed out again at its fixture (the provider did not list the fixture's two transfers in
+  60 s). With them `b6-smoke-1` has 71 valid trials, 66 PASS after classification, and `list_space_transfers`' smoke is
+  complete but for that trial: no new tool-attributable failure, the tool stays stable.
+
+**Trials with only an infrastructure outcome, left: 3:** Bielik PP-P6 #3 (ADAPTER_ERROR), `b6-bielik-1` RCo #7 (ORACLE_ERROR),
+`b6-smoke-1` Nanbeige ST4 #2 (RESET_FAIL). The lost-session scan over the twelve resumed runs (1,630 records): 0.
+
+#### The four arms, per config (after the second resume)
+
+| Config | Valid of 144 | Deterministic | As measured | + reader fixes | + deployment lift | Corrected | Fed. diverged | P4 as measured | P4 corrected |
+|---|---|---|---|---|---|---|---|---|---|
+| Gemma 4 31B | 144 · 144 · 144 · 144 | 135 · 144 · 136 · 128 | 135 · 143 · 134 · 128 | 143 · 144 · 136 · 128 | 143 · 144 · 136 · 128 | 143 · 144 · 144 · 144 | 0 · 0 · 0 · 0 | 7/8 · 8/8 · 0/8 · 0/8 | 7 · 8 · 8 · 8 |
+| GLM-5.3-Flash | 144 · 144 · 144 · 144 | 128 · 132 · 129 · 130 | 127 · 130 · 129 · 130 | 143 · 140 · 134 · 136 | 143 · 140 · 134 · 136 | 143 · 141 · 142 · 144 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 0/8 · 0/8 | 8 · 8 · 8 · 8 |
+| DeepSeek-V4-Flash | 144 · 144 · 144 · 144 | 135 · 144 · 134 · 132 | 134 · 144 · 133 · 132 | 143 · 144 · 137 · 134 | 143 · 144 · 137 · 134 | 143 · 144 · 141 · 140 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 2/8 · 1/8 | 8 · 8 · 8 · 8 |
+| DeepSeek-V4.1-Flash | 144 · 144 · 144 · 144 | 134 · 142 · 132 · 133 | 134 · 141 · 132 · 133 | 144 · 142 · 136 · 136 | 144 · 142 · 136 · 136 | 144 · 144 · 144 · 144 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 0/8 · 1/8 | 8 · 8 · 8 · 8 |
+| Bielik-11B-v3.2 | 144 · 142 · 144 · 143 | 70 · 79 · 89 · 104 | 70 · 79 · 89 · 104 | 78 · 79 · 89 · 104 | 78 · 79 · 89 · 104 | 83 · 86 · 95 · 120 | 3 · 4 · 5 · 4 | 0/8 · 0/8 · 0/8 · 0/8 | 0 · 0 · 2 · 4 |
+| Haiku 5.5, low | 144 · 144 · 144 · 144 | 125 · 140 · 127 · 126 | 124 · 140 · 127 · 126 | 133 · 140 · 127 · 126 | 133 · 140 · 127 · 126 | 133 · 140 · 135 · 135 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 0/8 · 0/8 | 8 · 8 · 8 · 8 |
+| Sonnet 5.5, low | 144 · 144 · 144 · 144 | 135 · 140 · 131 · 133 | 135 · 140 · 131 · 133 | 143 · 140 · 131 · 133 | 143 · 140 · 131 · 133 | 143 · 140 · 139 · 141 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 0/8 · 0/8 | 8 · 8 · 8 · 8 |
+| Sonnet 5.5, default | 144 · 144 · 144 · 144 | 135 · 141 · 129 · 130 | 135 · 141 · 129 · 129 | 143 · 141 · 129 · 130 | 143 · 141 · 129 · 130 | 143 · 141 · 137 · 138 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 0/8 · 0/8 | 8 · 8 · 8 · 8 |
+| Gemini 4 Hydrogen (agy), low | 144 · 144 · 144 · 144 | 136 · 144 · 136 · 131 | 136 · 143 · 135 · 131 | 144 · 144 · 136 · 131 | 144 · 144 · 136 · 131 | 144 · 144 · 144 · 144 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 0/8 · 0/8 | 8 · 8 · 8 · 8 |
+| Qwen4 | 144 · 144 · 144 · 144 | 140 · 137 · 131 · 134 | 136 · 133 · 130 · 131 | 144 · 142 · 136 · 136 | 144 · 142 · 136 · 136 | 144 · 142 · 144 · 144 | 8 · 8 · 8 · 8 | 8/8 · 7/8 · 0/8 · 1/8 | 8 · 7 · 8 · 8 |
+| Nanbeige 4.3 3B | 144 · 144 · 144 · 144 | 135 · 130 · 128 · 126 | 133 · 128 · 128 · 125 | 135 · 131 · 129 · 127 | 135 · 131 · 129 · 127 | 143 · 141 · 143 · 143 | 2 · 2 · 0 · 0 | 7/8 · 7/8 · 0/8 · 0/8 | 7 · 7 · 8 · 8 |
+| Inkling 2 Mini | 144 · 144 · 144 · 144 | 141 · 142 · 139 · 138 | 141 · 141 · 139 · 138 | 141 · 142 · 140 · 138 | 141 · 142 · 140 · 138 | 141 · 142 · 142 · 143 | 0 · 0 · 0 · 0 | 7/8 · 8/8 · 6/8 · 3/8 | 7 · 8 · 8 · 8 |
+| Ministral 3 8B | 144 · 144 · - · 144 | 109 · 129 · - · 118 | 104 · 124 · - · 114 | 104 · 124 · - · 114 | 104 · 124 · - · 114 | 123 · 132 · - · 139 | 2 · 1 · - · 0 | 0/8 · 0/8 · - · 0/8 | 0 · 0 · - · 8 |
+| **The twelve with a round-1 arm** | 1728 · 1726 · 1728 · 1727 | 1549 · 1615 · 1541 · 1545 | 1540 · 1603 · 1536 · 1540 | 1634 · 1629 · 1560 · 1559 | 1634 · 1629 · 1560 · 1559 | 1647 · 1649 · 1650 · 1680 | 13 · 14 · 13 · 12 | 85 · 86 · 8 · 6 | 85 · 86 · 90 · 92 |
+
+The twelve configs with a round-1 arm, corrected layer: round 2 1680 of 1727 valid (97.3 %), round 1 1650 of 1728 (95.5 %),
+master 1649 of 1726, the snapshot 1647 of 1728; in PPAM's last layer 1559, 1560, 1629 and 1634. Ministral (no round-1 arm; its
+phase A unclassified, read raw): corrected 139 of 144 on round 2 against 132 of 144 on master.
+
+#### The research question, batches 4 to 6: final rows
+
+The second part's table stands but for these rows:
+
+| Finding (batch) | Phase A | Round 1 | Round 2 | Verdict |
+|---|---|---|---|---|
+| M-98, `holds_whole_file` first (6) | Bielik SR1o 0 of 8, V1 1 of 8, RCo 2 of 8 | — | **Bielik SR1o 8 of 8, V1 8 of 8, RCo 7 of 7**; P1 87 of 88; the smoke set no misreading | **Validated** |
+| M-99, the bounded wait (6) | Bielik ST1 1 of 8 (7 handed the wait back) | — | **Bielik ST1 8 of 8**, every answer from the tool's `fulfilled`; smoke ST1 9 of 9 | **Validated** (the polling sentence, still in the description, relayed by none) |
+| M-31, the refusal without a list (6) | Bielik SR1n 4 of 8, 4 copies "instead" | `smoke-batch2-1`: 2 of the kind | **Bielik SR1n 3 of 8, 5 copies "instead"**, each through the providers listing and the name branch's id; smoke set: 4 draws, no copy | **Did not help:** no fewer copies on its family, two more calls each, the answers placing the copy at `oder-dc` |
+
+**The answer, final for round 2 (Granite aside).** Batches 4 to 6 mitigated the failures they were built for on Bielik:
+A6, D2, P3, SR1o, V1, RCo and ST1 went to 8 of 8 (RCo 7 of 7), and A2 to 8 of 8 in the corrected layer; on the other families
+their changes held or were read rightly, Gemma's P3 the oracle's. One change did not work: the replication refusal without a
+list (M-31) left Bielik's copies "instead" where they were. Two costs remain open: Bielik's A5 rule loop (M-105) and the two
+A1 answers made true by M-92's note.
+
+#### For the operator (third part)
+
+1. **M-31: revert batch 6's change 3** (the refusal for a target that is no provider's id or name, without the providers'
+   list). It did not reduce Bielik's copies "instead" (5 of 8 against 4 of 8), which now go through the providers listing and
+   the name branch, and it removed the list a mis-copied id recovers from. The operator's rule was "reverted if it hurts"; on
+   this evidence it did not help, and its cost stands. **Recommended: revert.** If kept, the substitution route is the name
+   branch's id, which a further change would have to address.
+2. **The 3 infrastructure-only trials:** resume them (none bears on a verdict above).
+3. **Granite:** to classify when `ppam-b2-granite` has run.
 
 ## Phase C: PPAM's models against the mature server
 

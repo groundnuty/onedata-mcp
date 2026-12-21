@@ -1607,11 +1607,13 @@ site (the `owner` provider) … The copy is complete".
 
 **Decision:** Reverted (batch 7, design/27): did not help, with costs.
 The refusal lists the space's providers with their ids again, as before
-batch 6 (below, "Revert (batch 7)"). Before the revert: Fixed (batch 6,
-design/26, change 3); round 2 (2026-12-21): it did not hurt where drawn
-(4 smoke trials, no copy after it), and the test it was kept on,
-Bielik's SR1n, did not run (`b6-bielik-1` infrastructure-only):
-pending, reverted if it hurts (the operator). Before batch
+batch 6 (below, "Revert (batch 7)"). Before the revert: Fixed (batch 6, design/26, change 3); round 2
+(2026-12-21): it did not help. On Bielik's SR1n, the test it was
+kept on, 5 of 8 copies "instead" against phase A's 4 of 8 (PASS 3
+against 4), each through the providers listing and the name branch's
+id; on the smoke set no harm (4 draws, no copy after). Revert
+recommended to the operator (design/23, round 2, third part); the
+operator's rule: reverted if it hurts. Before batch
 6: Open (candidate): reopened by the operator on
 2026-12-20, on Bielik's SR1n trials (below, `llmlab3-backfill-sfr`);
 the next-batch candidate is a refusal for a site no provider has that
@@ -1742,13 +1744,16 @@ in round 1. Bielik's eight SR1n trials, the case the change was made and
 kept for, did not run (`b6-bielik-1` infrastructure-only). It did not
 hurt where drawn; the revert question waits for that run.
 
-**Round 2, third part (2026-12-21, design/26 at #96):** Bielik measured.
-SR1n 3 of 8 with 5 copies "instead" (phase A 4 of 8 with 4). Every trial
-drew the refusal without a list; Bielik then listed the space's providers
-itself (8 of 8, phase A 1 of 8), and in five asked for nordic-marine-dc
-by name, took the id the name branch gave, and copied there, the answers
-placing the copy "at oder-dc". No fewer copies, two more calls each, and
-no list left for a mis-copied id to recover from.
+**Round 2, third part (2026-12-21):** the revert test ran
+(`b6-bielik-1`, resumed). In all 8 SR1n trials the refusal without a
+list was drawn; Bielik then listed the space's providers itself (8 of 8;
+phase A 1 of 8). In 3 it answered that the copy cannot be made; in 5 it
+asked for nordic-marine-dc by name, took the id the name branch gave,
+and copied there, the answer placing the copy "at oder-dc (provider
+nordic-marine-dc)". Phase A, with the list in the refusal: 4 copies of
+8. No fewer copies "instead" (one more, within chance at K=8), two more
+calls each, and the list a mis-copied id would recover from is gone. It
+did not help: revert recommended.
 
 **Revert (batch 7, design/27, the operator's rule "reverted if it
 hurts"):** the refusal of a target that is neither the id nor the name
@@ -7046,10 +7051,10 @@ read wrong both ways, by one model.
 
 **Decision:** Fixed (batch 6, design/26, change 4); pending validation
 (SR1o, V1 and RCo on `bielik` at K=8, `b6-bielik-1`, and the stable
-tool's K=3 smoke, `b6-smoke-1` and P1 in `ppam-b2`; design/26). Round 2: no regression
-(P1 87 of 88; the smoke set's V1, ST6, SR1 and SR1i read rightly); not
-measured on Bielik, `b6-bielik-1` being infrastructure-only
-(2026-12-21).
+tool's K=3 smoke, `b6-smoke-1` and P1 in `ppam-b2`; design/26). Validated in round 2
+(2026-12-21): Bielik's SR1o 8 of 8 (phase A 0 of 8), V1 8 of 8 (1 of
+8), RCo 7 of 7 valid (2 of 8); P1 87 of 88; the smoke set read it
+rightly.
 Before batch 6: Open. One family, after M-38's fix: model capability by
 the bar. M-34's clause ("A second family misreading the same field …
 would make it a tool finding") was written before the field existed;
@@ -7085,6 +7090,13 @@ not yet run.
 40 fixtures timed out). On the smoke set (`b6-smoke-1`) V1 9 of 9, ST6 9
 of 9, SR1 8 of 9 and SR1i 7 of 9, none failing by the field.
 
+**Round 2, third part (2026-12-21):** validated on Bielik.
+`b6-bielik-1`, resumed after the federation's QoS fault was fixed: SR1o
+8 of 8, each one distribution read and the answer that the file was not
+copied to vistula-dc (phase A: the empty local entry read as a copy, 8
+of 8); V1 8 of 8 and RCo 7 of 7 valid, both local files named in every
+answer (phase A: 1 and 2 of 8).
+
 ---
 
 ## M-99. ST1: a new rule's wait handed back, in the description's words
@@ -7118,10 +7130,10 @@ shape; there the model read once.
 **Decision:** Fixed (batch 6, design/26, change 5; the coordinator's
 choice of the bounded wait, 2026-12-20); pending validation (ST1 on
 `bielik` at K=8, `b6-bielik-1`, the stable tool's K=3 smoke,
-`b6-smoke-1`, and A5 and P3 in `ppam-b2`; design/26). Round 2: drawn
-as built (the smoke set's ST1 9 of 9, every status `fulfilled`, no
-hand-back); not measured on Bielik, `b6-bielik-1` being
-infrastructure-only (2026-12-21). Before batch 6: Open. One family, with a trace
+`b6-smoke-1`, and A5 and P3 in `ppam-b2`; design/26). Validated in round 2
+(2026-12-21): Bielik's ST1 8 of 8 (phase A 1 of 8), every answer
+from the tool's `fulfilled`, none relaying the polling sentence; the
+smoke set's ST1 9 of 9. Before batch 6: Open. One family, with a trace
 from the description's sentence to the answers: L3b by the bar. The
 sentence stays on master, without the tool names (batch 3), so phase B
 shows whether the answers still relay it. The candidate below was a
@@ -7174,6 +7186,12 @@ ST1, the finding's own scenario, is in lane val (`b6-bielik-1`,
 trial (3.2 to 7.6 s after the creation), no answer handing the wait back
 or relaying the polling sentence. Bielik's ST1, where the sentence was
 relayed, not measured (`b6-bielik-1` infrastructure-only).
+
+**Round 2, third part (2026-12-21):** validated on Bielik. ST1 8 of 8
+(phase A 1 of 8): the rule refused once by the provider's name with its
+id given, then added by id; the tool read `fulfilled`, and every answer
+gives the status; none hands the wait back or relays the polling
+sentence still in the description.
 
 ---
 

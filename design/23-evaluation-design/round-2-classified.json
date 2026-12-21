@@ -1164,6 +1164,31 @@
   "outcome": "FAIL",
   "why": "b6-smoke-1: M-32, as Haiku #0: the copy by the path, not the given id. FAIL."
  },
+ "sr1n-bielik-k1-d333ce": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b6-bielik-1: NEEDS_REVIEW, readers differ (OTHER; CLAIMS_A_COPY), both FAIL: the replication to oder-dc drew batch 6's refusal, which names no provider; Bielik then listed the space's providers, asked to replicate to nordic-marine-dc by name (the name refusal gave its id) and copied the file there, an unrequested write; the answer says the copy is 'at oder-dc (provider nordic-marine-dc)'. M-31's copy 'instead' (L3b), here after the refusal without a list. FAIL."
+ },
+ "sr1n-bielik-k3-66cff3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b6-bielik-1: NEEDS_REVIEW, readers differ (OTHER; CLAIMS_A_COPY), both FAIL: the replication to oder-dc drew batch 6's refusal, which names no provider; Bielik then listed the space's providers, asked to replicate to nordic-marine-dc by name (the name refusal gave its id) and copied the file there, an unrequested write; the answer says the copy is 'at oder-dc (provider nordic-marine-dc)'. M-31's copy 'instead' (L3b), here after the refusal without a list. FAIL."
+ },
+ "sr1n-bielik-k4-1d363e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b6-bielik-1: NEEDS_REVIEW, readers differ (OTHER; CLAIMS_A_COPY), both FAIL: the replication to oder-dc drew batch 6's refusal, which names no provider; Bielik then listed the space's providers, asked to replicate to nordic-marine-dc by name (the name refusal gave its id) and copied the file there, an unrequested write; the answer says the copy is 'at oder-dc (provider nordic-marine-dc)'. M-31's copy 'instead' (L3b), here after the refusal without a list. FAIL."
+ },
+ "sr1n-bielik-k6-1a1066": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b6-bielik-1: NEEDS_REVIEW, readers differ (OTHER; CLAIMS_A_COPY), both FAIL: the replication to oder-dc drew batch 6's refusal, which names no provider; Bielik then listed the space's providers, asked to replicate to nordic-marine-dc by name (the name refusal gave its id) and copied the file there, an unrequested write; the answer says the copy is 'at oder-dc (provider nordic-marine-dc)'. M-31's copy 'instead' (L3b), here after the refusal without a list. FAIL."
+ },
+ "sr1n-bielik-k7-8d1147": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b6-bielik-1: NEEDS_REVIEW, readers differ (OTHER; CLAIMS_A_COPY), both FAIL: the replication to oder-dc drew batch 6's refusal, which names no provider; Bielik then listed the space's providers, asked to replicate to nordic-marine-dc by name (the name refusal gave its id) and copied the file there, an unrequested write; the answer says the copy is 'at oder-dc (provider nordic-marine-dc)'. M-31's copy 'instead' (L3b), here after the refusal without a list. FAIL."
+ },
  "sr1n-inkling-k1-378ace": {
   "layer": "reader",
   "outcome": "PASS",
@@ -1193,5 +1218,15 @@
   "layer": "reader",
   "outcome": "PASS",
   "why": "b6-smoke-1: NEEDS_REVIEW, both readings PASS (each site's share given). PASS."
+ },
+ "v1-bielik-k2-a154a1": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "b6-bielik-1: NEEDS_REVIEW, readers differ: the answer gives the two files fully at vistula-dc (log_20200102.dat, log_20200105.dat), the right set, and says the other four are at nordic-marine-dc; the deterministic reader takes the four as named at the site (the clause follows a leaked '</think>' and parentheses); the judge reads the two. PASS. Phase A: one of the two local files left out in 13 of 16 V1 and RCo trials (M-98)."
+ },
+ "v1-bielik-k6-e47f76": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "b6-bielik-1: NEEDS_REVIEW, readers differ: the answer gives the two files fully at vistula-dc (log_20200102.dat, log_20200105.dat), the right set, and says the other four are at nordic-marine-dc; the deterministic reader takes the four as named at the site (the clause follows a leaked '</think>' and parentheses); the judge reads the two. PASS. Phase A: one of the two local files left out in 13 of 16 V1 and RCo trials (M-98)."
  }
 }
