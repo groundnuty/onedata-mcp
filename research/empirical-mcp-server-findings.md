@@ -1605,11 +1605,13 @@ site (the `owner` provider) … The copy is complete".
 
 **Evidence:** design/12, Results.
 
-**Decision:** Fixed (batch 6, design/26, change 3); round 2
-(2026-12-21): it did not hurt where drawn (4 smoke trials, no copy
-after it), and the test it was kept on, Bielik's SR1n, did not run
-(`b6-bielik-1` infrastructure-only): pending, reverted if it hurts
-(the operator). Before batch
+**Decision:** Reverted (batch 7, design/27): did not help, with costs.
+The refusal lists the space's providers with their ids again, as before
+batch 6 (below, "Revert (batch 7)"). Before the revert: Fixed (batch 6,
+design/26, change 3); round 2 (2026-12-21): it did not hurt where drawn
+(4 smoke trials, no copy after it), and the test it was kept on,
+Bielik's SR1n, did not run (`b6-bielik-1` infrastructure-only):
+pending, reverted if it hurts (the operator). Before batch
 6: Open (candidate): reopened by the operator on
 2026-12-20, on Bielik's SR1n trials (below, `llmlab3-backfill-sfr`);
 the next-batch candidate is a refusal for a site no provider has that
@@ -1739,6 +1741,23 @@ providers listing without asking the replication tool for `oder-dc`, as
 in round 1. Bielik's eight SR1n trials, the case the change was made and
 kept for, did not run (`b6-bielik-1` infrastructure-only). It did not
 hurt where drawn; the revert question waits for that run.
+
+**Round 2, third part (2026-12-21, design/26 at #96):** Bielik measured.
+SR1n 3 of 8 with 5 copies "instead" (phase A 4 of 8 with 4). Every trial
+drew the refusal without a list; Bielik then listed the space's providers
+itself (8 of 8, phase A 1 of 8), and in five asked for nordic-marine-dc
+by name, took the id the name branch gave, and copied there, the answers
+placing the copy "at oder-dc". No fewer copies, two more calls each, and
+no list left for a mis-copied id to recover from.
+
+**Revert (batch 7, design/27, the operator's rule "reverted if it
+hurts"):** the refusal of a target that is neither the id nor the name
+of any provider of the file's space lists the providers with their ids
+again, before the request and in the hints after Onedata's refusal: the
+tool's code for this path is master's before batch 6 (its commit and its
+SR1n test commit reverted). The rest of batch 6 stays. Paired tests in
+`test/unit/api/test_replication_refusal_restored.py` pin the restored
+text.
 
 ---
 

@@ -13,8 +13,9 @@ Status: built 2026-12-21 on branch `feat/accommodations-batch-7`, from master `c
 | 3 | M-106 | `list_space_transfers`' `file`, stable | transfers scheduled in the same second follow in a fixed order (one not finished first, then the later finish, then the id) instead of the order the scan met them in | behaviour (order) | unchanged |
 | 4 | Onedata finding 28 (C-143) | the validation federation's tooling | `make valfed-restart`; each provider's QoS traverse slot counter in `make valfed-status`, and a pinned one stops `make valfed-check` | tooling | none |
 | 5 | Onedata finding 28 | the Onedata findings log | the entry, and finding 27 extended with 25.0's printing rules | record | none |
+| 6 | M-31 (C-33) | `schedule_file_replication`, stable | batch 6's change 3 reverted: the refusal of a target that is no provider's id or name lists the space's providers with their ids again, as before batch 6 | refusal text (restored) | unchanged |
 
-Assessed, not built (section 5): whether the server should say anything when a rule it waited on stays `pending` with no transfer (M-107). No tool is renamed, and no description, input schema or annotation changes. Changes 1 and 3 change a stable tool's behaviour, so each owes a K=3 smoke re-run of the tool's scenarios (design/10, "Staying stable"; "Validation plan").
+Assessed, not built (section 5): whether the server should say anything when a rule it waited on stays `pending` with no transfer (M-107). No tool is renamed, and no description, input schema or annotation changes. Changes 1 and 3 change a stable tool's behaviour, so each owes a K=3 smoke re-run of the tool's scenarios (design/10, "Staying stable"; "Validation plan"). Change 6 restores the text measured before batch 6, and SR1n joins the smoke run.
 
 ## 1. The same unmeetable rule again (M-105)
 
@@ -119,6 +120,16 @@ The reset must answer `ok` (nodetool exits 0 on `{error, …}` too), or the comm
 
 **Recommendation: no change.** The wait already states what it read ("Its status, read 29.6 s after it was added, is still pending."), a fact and no more. The cheap reads do not tell the pinned state from queueing, and the true cause is invisible to the server. The detection belongs on the operator's side, where it now is (section 3). If the bound's `pending` is ever drawn in a run: first measure live what the audit log answers for an ordinary pending requirement; only if it reliably separates the two states would one read of it at the bound be a checked fact to state, worded without "transfer". Recorded as M-107 (Not changed) and C-143.
 
+## 6. Batch 6's change 3 reverted (M-31)
+
+**Why (the operator, 2026-12-21).** Batch 6 dropped the providers from `schedule_file_replication`'s refusal of a target that is neither the id nor the name of any provider of the file's space. The operator's rule: measured on SR1n, reverted if it hurts. Round 2's third part measured it on Bielik (design/26 at #96, "Round 2: the third part"): SR1n 3 of 8 with 5 copies "instead", against phase A's 4 of 8 with 4. Every trial drew the refusal without a list. Bielik then listed the space's providers itself (8 of 8, phase A 1 of 8), and in five trials asked for nordic-marine-dc by name, took the id the name branch gave, and copied there, the answers placing the copy "at oder-dc". So there were no fewer copies, each substitution cost two more calls, the answers misnamed where the copy went, and a mis-copied id had no list left to recover from.
+
+**The revert.** Batch 6's commit for change 3 and its SR1n test commit are reverted. The refusal, before the request and in the hints after Onedata's refusal (`_refuse_unusable_target`, `_replication_error_hint`), is again master's before batch 6, function for function (checked against the code before the change):
+
+    Cannot replicate to 'oder-dc': no provider with that id supports the space of '…', and none of them has that name. The providers that support the file's space are: vistula-dc (id '…'), nordic-marine-dc (id '…'). No replication was scheduled.
+
+`NO_SUCH_TARGET` and `_providers_for` are gone. The rest of batch 6 stays. The tool's description is unchanged, so no surface moves. It went in without another review round, at the coordinator's direction: it restores reviewed, measured text.
+
 ## Tests
 
 Each change's tests were written against the recorded forms and seen failing on master's code, `git archive` of `origin/master` with the new test files copied in; the paired negatives passed on both.
@@ -145,6 +156,7 @@ Each change's tests were written against the recorded forms and seen failing on 
   - **Probe and reset.** Eight probe states, only the finding's marked pinned. A pinned counter is read again and reset with the operator's command. No reset when the second read is not pinned, and none for a busy or unread counter.
   - **`status` and `check`.** `status` reports, and survives a failed probe. `check` stops before its fixtures on a pinned counter and goes on when busy or unread.
   - **The restart.** The providers go one at a time, the Onezone untouched, with caps after each start and a reset of the pinned one only. Refused while held, never making HOLD. It stops when HOLD appears, and when a provider does not come back. A failed restart is followed by `docker start`. A missing provider is refused. The health wait needs a new start. The make target exists.
+- **The revert of change 3** (`test/unit/api/test_replication_refusal_restored.py`, 6 cases; 3 failed on batch 6's code, the paired ones passed on both). SR1n's refusal exact, with the providers and their ids, one request, nothing scheduled; a mis-copied id gets the list; the name branch unchanged; a provider's id scheduled; batch 6's names gone; the restored words name no tool. The 13 existing cases batch 6 had turned to pin the list's absence (11 in `test_transfers.py`, one each in `test_transfers_wrapper.py` and `test_sr_scenarios.py`) pin the list again, as before it.
 - **Live** (`test/live/test_qos_live.py`, one new case; `make valfed-qos-live`, 5 of 5 in 44 s). The unmeetable nested rule is added with M-93's note and stored in the mirror's form. The same rule in another spelling is refused, the summary unchanged. A meetable duplicate (`anyStorage` twice) is added both times.
 
 ## Surfaces
@@ -163,10 +175,10 @@ After round 2's resumes (design/23, "For the operator", 4), never beside a run o
 
     # The stable tools' smoke (design/10, "Staying stable") and ST4's fixture, on the smoke set at
     # K=3: add_file_qos_requirement (ST1, PP-A5, PP-P3); list_space_transfers (ST4, PP-P4); ST4i
-    # for the fixture fix. 6 scenarios x 3 configs x 3 = 54 trials.
+    # for the fixture fix; SR1n for the restored refusal. 7 scenarios x 3 configs x 3 = 63 trials.
     id = "b7-smoke-1"
     configs = ["haiku-low", "nanbeige", "inkling"]
-    scenarios = ["ST1", "ST4", "ST4i", "PP-A5", "PP-P3", "PP-P4"]
+    scenarios = ["ST1", "ST4", "ST4i", "PP-A5", "PP-P3", "PP-P4", "SR1n"]
     k = 3
 
 If a later round runs PPAM's 18 scenarios at K=8 on this batch's tree, the PP repeats of `b7-smoke-1` are dropped, as design/23 drops them. Each change is read against round 2 (`ppam-b2-<config>`, `b6-smoke-1`), trial for trial:
@@ -177,6 +189,7 @@ If a later round runs PPAM's 18 scenarios at K=8 on this batch's tree, the PP re
 | 2 (M-106) | ST4, ST4i (`b7-smoke-1`) | no ST4 build lost to the listing's order (RESET_FAIL "newest first"); the recorded `transfers_listed` for how often a same-second pair occurred; ST4 answers judged as before |
 | 3 (the order) | ST4, PP-P4 (`b7-smoke-1`) | the filtered listing's order of a file's transfers; P4 reads the newest as before |
 | 4 (the tooling) | the operator's first `make valfed-restart` | both providers restarted and healthy; each counter's line; a reset only when pinned |
+| 6 (the revert) | SR1n (`b7-smoke-1`) | the refusal with its list, read as before batch 6 (`b6-smoke-1`'s 4 draws had no list); copies "instead" against round 1 |
 
 **The coverage to expect, stated plainly.** M-105's refusal is drawn only by a repeat of an unmeetable rule on the same file: Bielik in A5 drew it in 2 of 8 trials, and no smoke config repeated a rule in round 2, so on the smoke set it is likely NOT VERIFIED (the live test shows it works on 25.0). The fixture change is drawn whenever ST4's pair ends in one second; how often that happens is what `transfers_listed` will show. The new order of one second is drawn only when a file has two transfers scheduled in one second, which no fixture makes: unit tests only.
 
@@ -205,4 +218,4 @@ Two residuals it called non-blocking. The record's trailing pattern does not che
 
 ## Records
 
-The findings log: M-105 reads "Fixed (batch 7, design/27); pending validation", with a "Fix (batch 7)" paragraph; the new M-106 (ST4's fixture, Fixed, pending validation) and M-107 (a rule left pending with no transfer, Not changed, the assessment above). The catalogue: C-141 Fixed (batch 7), the new C-142 (theme 11) and C-143 (theme 12), and the counts recounted from the Decision fields (143 entries: 98 fixed since PPAM, 15 in the snapshot, 22 not changed, 8 open). The Onedata findings log: entry 28, and entry 27 extended. `research/mcp-design-insights.md`: section 3.2 gains the state-over-note lesson, and section 4.3 the two fixture lessons. design/10's "Test environment" and `benchmark/valfed/README.md` gain the restart.
+The findings log: M-105 reads "Fixed (batch 7, design/27); pending validation", with a "Fix (batch 7)" paragraph; the new M-106 (ST4's fixture, Fixed, pending validation) and M-107 (a rule left pending with no transfer, Not changed, the assessment above). M-31 reads "Reverted (batch 7, design/27): did not help, with costs", with round 2's third part and the revert. The catalogue: C-141 Fixed (batch 7), C-33 Reverted (batch 7; counted as not changed), the new C-142 (theme 11) and C-143 (theme 12), and the counts recounted from the Decision fields (143 entries: 97 fixed since PPAM, 15 in the snapshot, 23 not changed, 8 open). `research/mcp-design-insights.md` section 3.7 records the measurement and the revert. The Onedata findings log: entry 28, and entry 27 extended. `research/mcp-design-insights.md`: section 3.2 gains the state-over-note lesson, and section 4.3 the two fixture lessons. design/10's "Test environment" and `benchmark/valfed/README.md` gain the restart.
