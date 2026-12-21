@@ -23,7 +23,9 @@ one already on a file, this module mirrors that parse and print, from op-worker'
 Only the forms this module fully understands are given a stored form: a number written with a
 fraction or an exponent (printed by 25.0's JSON encoder, whose float format is not mirrored here)
 or anything the grammar refuses gives None, which callers read as "not the same". Seen live: the
-two-operand form of finding 27 only; the rest follows the source and is pinned by unit tests.
+two-operand form of finding 27, and `geo=EU & anyStorage | geo=PL` stored as
+`((geo=EU&anyStorage)|geo=PL)` (the live QoS test, 2026-12-21); the rest follows the source and
+is pinned by unit tests.
 """
 
 from __future__ import annotations

@@ -320,3 +320,54 @@ async def test_get_qos_requirement_for_an_id_that_never_existed_fails_with_a_doc
     print(f"get_qos_requirement unknown id answered: {text}")
     assert f"GET /qos_requirements/{qos_id}" in text
     assert _status_of(text) in UNKNOWN_ID_STATUSES, text
+
+
+# M-105 (design/27): the same requirement again, when the one on the file cannot be met. The
+# rule below matches no storage of the federation (no storage has a `geo` attribute), so it
+# starts no traverse; it is nested so that 25.0's stored form of a longer expression is read too.
+UNMEETABLE = "geo=EU & anyStorage | geo=PL"
+UNMEETABLE_AGAIN = 'geo = EU&anyStorage|geo = "PL"'  # the same after 25.0's normalisation
+
+
+@pytest.mark.asyncio
+async def test_the_same_unmeetable_requirement_again_is_refused_and_a_meetable_one_is_added(
+    qos_mcp: FastMCP, probe_file: Probe
+) -> None:
+    from onedata_mcp.api.qos_expression import stored_form
+
+    probe = probe_file
+    args = {"file_id_or_path": probe.path, "expression": UNMEETABLE, "replicas_num": 1}
+    result, text = await _call(qos_mcp, "add_file_qos_requirement", args)
+    assert result.is_error is False, text
+    first = _payload(result, text)
+    probe.created.append(first["qosRequirementId"])
+    print(f"the unmeetable rule answered: {first}")
+    assert "cannot be met" in first.get("note", ""), first
+    await _wait_listed(
+        qos_mcp, probe.path, first["qosRequirementId"], listed=True, timeout=APPEAR_TIMEOUT_S
+    )
+
+    # 25.0's stored form of a nested expression is the mirror's (finding 27, design/27)
+    result, text = await _call(
+        qos_mcp, "get_qos_requirement", {"qos_id": first["qosRequirementId"]}
+    )
+    assert result.is_error is False, text
+    stored = _payload(result, text).get("expression")
+    print(f"sent {UNMEETABLE!r}, stored {stored!r}, mirrored {stored_form(UNMEETABLE)!r}")
+    assert stored == stored_form(UNMEETABLE) == "((geo=EU&anyStorage)|geo=PL)"
+
+    before = await _requirement_ids(qos_mcp, probe.path)
+    again = {**args, "expression": UNMEETABLE_AGAIN}
+    result, text = await _call(qos_mcp, "add_file_qos_requirement", again)
+    print(f"the same rule again answered: {text}")
+    assert result.is_error is True, text
+    assert "Nothing was added: this file already has the same requirement" in text, text
+    assert await _requirement_ids(qos_mcp, probe.path) == before  # nothing was created
+
+    # a meetable duplicate is added as before
+    meetable = {**args, "expression": "anyStorage"}
+    for _ in range(2):
+        result, text = await _call(qos_mcp, "add_file_qos_requirement", meetable)
+        assert result.is_error is False, text
+        probe.created.append(_payload(result, text)["qosRequirementId"])
+    assert len(set(probe.created)) == 3

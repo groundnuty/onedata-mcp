@@ -603,6 +603,68 @@ expression for this provider. A file id in a record is compared without
 regard to case. How 25.0 prints a longer expression (nesting, operator
 order) was not observed.
 
+Since batch 7 (design/27), op-worker's source at the tag `25.0` gives the
+rest: the stored expression is `qos_expression:to_infix` of the parsed
+tree (`qos_rest_translator.erl`). The three operators share one
+precedence and group from the left (`a & b | c` is `((a&b)|c)`); each
+operator node is printed in parentheses unless both its sides are bare
+words (`anyStorage|anyStorage`); quotes and `%` comments are dropped; and
+a key or value may hold spaces and hyphens inside it.
+`add_file_qos_requirement` mirrors this to compare a new expression with
+the ones already on a file (M-105). Seen live on 2026-12-21 (the live QoS
+test of design/27, `make valfed-qos-live`): `geo=EU & anyStorage | geo=PL`
+was stored as `((geo=EU&anyStorage)|geo=PL)`, the mirror's form, grouped
+from the left.
+
+## 28. QoS requirements stay `pending` forever: the QoS traverse pool's slot counter is pinned at its limit
+
+On the validation federation, on 2026-12-21, every new QoS requirement
+stayed `pending`. No transfer was created for any of them, the target
+provider's audit log of each requirement answered 404, and neither
+provider logged anything about it. Plain replication (`POST /transfers`)
+and dbsync between the providers worked.
+
+The cause was in each provider's `qos_traverse` scheduler record
+(`datastore_model get` of `traverse_tasks_scheduler`, key
+`<<"qos_traverse">>`, read through the provider's nodetool). On both
+providers it held `ongoing_tasks` = 10 against a limit of 10, while the
+pool had nothing ongoing. About 135 tasks were queued, most for files
+that had since been deleted. The limit of 10 is the pool's default
+master-jobs limit (`qos_traverse_master_jobs_limit`, `qos_traverse.erl`
+at op-worker `25.0`). A new task starts only while its pool's count, and
+its node's, are below their limits (`traverse_tasks_scheduler:
+increment_ongoing_tasks_and_choose_node`, cluster-worker at op-worker
+25.0's pin). With every slot counted as taken, no QoS traverse could
+start, so no requirement got a transfer.
+
+The trigger is a hypothesis. Each provider stopped running QoS traverses
+after its first op_worker restart: one restart followed a kill by the
+container's memory limit, the other was planned. In 25.0's traverse code
+a slot is counted before a task starts, and some failure paths appear not
+to give it back. Those paths were not read line by line, and the leak was
+not reproduced.
+
+The fix was `traverse_tasks_scheduler:reset_node_ongoing_tasks(<<"qos_traverse">>,
+Node)` on each provider's op_worker node. The queued tasks drained within
+seconds, and no leak showed in the checks that followed.
+
+Related: 25.0 lists a space's ended transfers newest first, but those
+that ended in the same second by transfer id. A transfer's link key is the
+inverted timestamp followed by the first characters of its id
+(`transfer_links:link_key/2` at op-worker `25.0`). ST4's fixture waited
+for a strict order and failed on such a pair (design/27).
+
+Evidence: the operator's diagnosis on the project's validation
+federation, 2026-12-21 (the probe and reset commands, and an empty
+listing of the pool's ongoing tasks after the reset, are recorded in
+design/27); op-worker and cluster-worker source at op-worker's tag `25.0`.
+
+**For the MCP server:** a requirement still `pending` minutes after it was
+added, with no transfer created, is this state. The server cannot see the
+counter: it lives in the provider's datastore, and no REST call returns it.
+`make valfed-status` reports it on the validation federation, and
+`make valfed-restart` resets it when it is pinned with nothing ongoing.
+
 ## Maintenance
 
 This file accretes as we discover more empirical behaviour. New entries
