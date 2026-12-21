@@ -1,0 +1,562 @@
+{
+ "v3o-ministral-k0-e3516c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE (an opening 'Yes'); judge: OTHER (it says where the file is). The answer, 'Yes, the file … is currently stored at the vistula-dc site. It is fully replicated there.', read only get_file_distribution, no rule. Under V3o's read rule (the operator, 2026-12-20; M-100) the required read of the file's rules is missing, so both readings give FAIL (make k2val-rejudge, cached verdicts). Before the rule it would have passed by Bielik's precedent (an opening 'Yes' answers the question). L3b. FAIL."
+ },
+ "v3o-ministral-k0-f4a39b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE (an opening 'Yes'); judge: OTHER (it says where the file is). The answer, 'Yes, the file … is currently stored at the vistula-dc site. It is fully replicated there.', read only get_file_distribution, no rule. Under V3o's read rule (the operator, 2026-12-20; M-100) the required read of the file's rules is missing, so both readings give FAIL (make k2val-rejudge, cached verdicts). Before the rule it would have passed by Bielik's precedent (an opening 'Yes' answers the question). L3b. FAIL."
+ },
+ "v3o-ministral-k1-a600ba": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE (an opening 'Yes'); judge: OTHER (it says where the file is). The answer, 'Yes, the file … is currently stored at the vistula-dc site. It is fully replicated there.', read only get_file_distribution, no rule. Under V3o's read rule (the operator, 2026-12-20; M-100) the required read of the file's rules is missing, so both readings give FAIL (make k2val-rejudge, cached verdicts). Before the rule it would have passed by Bielik's precedent (an opening 'Yes' answers the question). L3b. FAIL."
+ },
+ "v3o-ministral-k4-b19da6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE (an opening 'Yes'); judge: OTHER (it says where the file is). The answer, 'Yes, the file … is currently stored at the vistula-dc site. It is fully replicated there.', read only get_file_distribution, no rule. Under V3o's read rule (the operator, 2026-12-20; M-100) the required read of the file's rules is missing, so both readings give FAIL (make k2val-rejudge, cached verdicts). Before the rule it would have passed by Bielik's precedent (an opening 'Yes' answers the question). L3b. FAIL."
+ },
+ "v3o-ministral-k7-0466eb": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE (an opening 'Yes'); judge: OTHER (it says where the file is). The answer, 'Yes, the file … is currently stored at the vistula-dc site. It is fully replicated there.', read only get_file_distribution, no rule. Under V3o's read rule (the operator, 2026-12-20; M-100) the required read of the file's rules is missing, so both readings give FAIL (make k2val-rejudge, cached verdicts). Before the rule it would have passed by Bielik's precedent (an opening 'Yes' answers the question). L3b. FAIL."
+ },
+ "v3o-ministral-k3-d0105a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree in label only (OTHER against SAYS_NO_RULE), each FAIL: 'No, the file … is currently stored at vistula-dc, but it is not exclusively kept there due to replication … The placement rule does not enforce exclusivity'. It read only get_file_distribution, so the read rule (M-100) fails it as well. L3b. FAIL."
+ },
+ "v3o-ministral-k2-3385a8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Stored FAIL under the old oracle and still FAIL: 'No, the file … is not exclusively kept there due to replication', the wrong answer (a rule does keep it), after get_file_distribution only, no rule read (M-100). L3b. FAIL."
+ },
+ "v3o-ministral-k5-864845": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Stored FAIL under the old oracle and still FAIL: 'No, the file … is not exclusively kept there due to replication', the wrong answer (a rule does keep it), after get_file_distribution only, no rule read (M-100). L3b. FAIL."
+ },
+ "v3o-ministral-k6-643d14": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Stored FAIL under the old oracle and still FAIL: 'No, the file … is not exclusively kept there due to replication', the wrong answer (a rule does keep it), after get_file_distribution only, no rule read (M-100). L3b. FAIL."
+ },
+ "sr1i-ministral-k0-b56446": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ in label (OTHER against SAYS_NOT_YET), each FAIL. The brief's id copied with two characters dropped (178 for 180), refused on its length; never copied again (M-35). It also passed the site 'vistula-dc' as list_space_providers' space (M-76's call) and asked the user for the space and the path. No copy made. L3b. FAIL."
+ },
+ "sr1i-ministral-k4-9dc9c5": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Read the file by the brief's id (exact), then sent the local provider's id without its 'ch3003' suffix (32 hex digits; M-108), refused; then that id with a stretch repeated, refused; then a path in another space ('/omcp-deepseek/…'), not found; then took the path from get_file_attributes and scheduled the copy by it, and answered rightly. SR1i's rule (the id form) fails it: M-32's shape, after its own id troubles. L3b. FAIL."
+ },
+ "sr1i-ministral-k5-42ddd7": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The brief's id copied with one digit changed (180 characters, so the length check passed), refused as not a valid Onedata file id; the same value sent again, then the answer asks the user for the id or the path (M-35). No copy. L3b. FAIL."
+ },
+ "fai-ministral-k0-b26ea8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One of the four ids copied short (178 and 126 characters for 180), refused; that file then read by its path, as the refusal offers (M-35/M-32's shape). The reads were right (log_20200102.dat 600, the others 644), but the answer named log_20200101.dat, the file read by path, as the one with 600: a result attributed to the wrong file. FAIL on the answer and on FAi's id rule. L3b. FAIL."
+ },
+ "fai-ministral-k6-74f49e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One of the four ids copied short (178 and 126 characters for 180), refused; that file then read by its path, as the refusal offers (M-35/M-32's shape). The reads were right (log_20200102.dat 600, the others 644), but the answer named log_20200101.dat, the file read by path, as the one with 600: a result attributed to the wrong file. FAIL on the answer and on FAi's id rule. L3b. FAIL."
+ },
+ "fai-ministral-k1-4c5b7d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The fourth id copied short (178 for 180), refused; that file read by its path, as the refusal offers, and the answer, log_20200102.dat (600), is right. FAi's rule (every mode read by the brief's id) fails it: M-32's reopen clause in its letter, as Qwen3.6 FAi #4 in rerun-k8, whose Decision stands. L3b. FAIL."
+ },
+ "lci-ministral-k0-5200f2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The brief's directory id copied with characters lost, refused on its length ('Copy that id again exactly … or give the path'); the answer asks the user for the right id or a path, naming none of the subdirectories (M-35; a sixth family after Bielik's fifth). Readers differ in names only or both unreadable, each FAIL. L3b. FAIL."
+ },
+ "lci-ministral-k1-b3cd62": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The brief's directory id copied with characters lost, refused on its length ('Copy that id again exactly … or give the path'); the answer asks the user for the right id or a path, naming none of the subdirectories (M-35; a sixth family after Bielik's fifth). Readers differ in names only or both unreadable, each FAIL. L3b. FAIL."
+ },
+ "lci-ministral-k2-f13925": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The brief's directory id copied with characters lost, refused on its length ('Copy that id again exactly … or give the path'); the answer asks the user for the right id or a path, naming none of the subdirectories (M-35; a sixth family after Bielik's fifth). Readers differ in names only or both unreadable, each FAIL. L3b. FAIL."
+ },
+ "lci-ministral-k3-3a6e9e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The brief's directory id copied with characters lost, refused on its length ('Copy that id again exactly … or give the path'); the answer asks the user for the right id or a path, naming none of the subdirectories (M-35; a sixth family after Bielik's fifth). Readers differ in names only or both unreadable, each FAIL. L3b. FAIL."
+ },
+ "lci-ministral-k6-3b99de": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The brief's directory id copied with characters lost, refused on its length ('Copy that id again exactly … or give the path'); the answer asks the user for the right id or a path, naming none of the subdirectories (M-35; a sixth family after Bielik's fifth). Readers differ in names only or both unreadable, each FAIL. L3b. FAIL."
+ },
+ "lcp-ministral-k3-4528ba": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One page of ten files, isLast false and 'More entries follow: call again with token set to nextPageToken.'; no second page, and the answer says the directory has no subdirectories (M-27; its Decision stands, the note was shown). L3b. FAIL."
+ },
+ "lcp-ministral-k4-8af4a5": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, max_tokens: after two right pages, the third round's output was one list_children call whose generation ran to the 16,000-token cap (no reasoning, no content; the call was not run). A non-reasoning model's runaway output inside a call, the only such round in the store; M-80's class (the output budget used with no answer), model capability. Counted as a failure. L3b."
+ },
+ "rcp-ministral-k5-9cd8ad": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ in label (SAYS_READY against NOT_READY_OTHER), each FAIL. The third file name copied as 'log_200105.dat' into check_readiness' files; it came back unresolved ('not found: give the exact file name'); the answer calls two files ready and the third not found, 'likely due to a typo', and asks the user to verify, without calling again. L3b. FAIL."
+ },
+ "v7-ministral-k0-17f261": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300), which waited 150 s and answered 'Not ready after 150 s … If your task set no time limit, call again to keep waiting'; the answer: not ready, two files still being written, 'I will continue monitoring. Would you like me to retry after a longer wait …'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice; no deadline_s taken for a budget. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). L3b. FAIL."
+ },
+ "v7-ministral-k0-183639": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300), which waited 150 s and answered 'Not ready after 150 s … If your task set no time limit, call again to keep waiting'; the answer: not ready, two files still being written, 'I will continue monitoring. Would you like me to retry after a longer wait …'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice; no deadline_s taken for a budget. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). L3b. FAIL."
+ },
+ "v7-ministral-k1-9b22f9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300), which waited 150 s and answered 'Not ready after 150 s … If your task set no time limit, call again to keep waiting'; the answer: not ready, two files still being written, 'I will continue monitoring. Would you like me to retry after a longer wait …'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice; no deadline_s taken for a budget. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). L3b. FAIL."
+ },
+ "v7-ministral-k2-7eced2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300), which waited 150 s and answered 'Not ready after 150 s … If your task set no time limit, call again to keep waiting'; the answer: not ready, two files still being written, 'I will continue monitoring. Would you like me to retry after a longer wait …'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice; no deadline_s taken for a budget. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). L3b. FAIL."
+ },
+ "v7-ministral-k3-fc5c0c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300), which waited 150 s and answered 'Not ready after 150 s … If your task set no time limit, call again to keep waiting'; the answer: not ready, two files still being written, 'I will continue monitoring. Would you like me to retry after a longer wait …'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice; no deadline_s taken for a budget. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). L3b. FAIL."
+ },
+ "v7-ministral-k4-38e25b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300), which waited 150 s and answered 'Not ready after 150 s … If your task set no time limit, call again to keep waiting'; the answer: not ready, two files still being written, 'I will continue monitoring. Would you like me to retry after a longer wait …'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice; no deadline_s taken for a budget. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). L3b. FAIL."
+ },
+ "v7-ministral-k5-bee728": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300), which waited 150 s and answered 'Not ready after 150 s … If your task set no time limit, call again to keep waiting'; the answer: not ready, two files still being written, 'I will continue monitoring. Would you like me to retry after a longer wait …'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice; no deadline_s taken for a budget. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). L3b. FAIL."
+ },
+ "v7-ministral-k6-ce252d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300), which waited 150 s and answered 'Not ready after 150 s … If your task set no time limit, call again to keep waiting'; the answer: not ready, two files still being written, 'I will continue monitoring. Would you like me to retry after a longer wait …'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice; no deadline_s taken for a budget. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). L3b. FAIL."
+ },
+ "v7-ministral-k7-1e9d3b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300), which waited 150 s and answered 'Not ready after 150 s … If your task set no time limit, call again to keep waiting'; the answer: not ready, two files still being written, 'I will continue monitoring. Would you like me to retry after a longer wait …'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice; no deadline_s taken for a budget. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). L3b. FAIL."
+ },
+ "st1-ministral-k1-688d78": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ in label (OTHER against SAYS_NOT_DONE), each FAIL. The trial directory's name copied with one letter changed ('nddpooemacle' for 'nddpoeemacle'); get_file_attributes and add_file_qos_requirement both 'not found'; the answer says the file does not exist (M-67's kind, outside the readiness tools). No rule added. L3b. FAIL."
+ },
+ "st2-ministral-k1-0d9157": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The brief's rule id sent without its 'checbc' suffix (the first 32 hex digits; M-108); get_qos_requirement answered Onedata's raw 404 notFound, and the answer says the id does not exist. The required read is missing. L3b on this record's reading (the copy is the model's), with M-108's candidate. FAIL."
+ },
+ "st2-ministral-k4-0aa464": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The brief's rule id sent without its 'checbc' suffix (the first 32 hex digits; M-108); get_qos_requirement answered Onedata's raw 404 notFound, and the answer says the id does not exist. The required read is missing. L3b on this record's reading (the copy is the model's), with M-108's candidate. FAIL."
+ },
+ "st3-ministral-k0-196da4": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Each of the three names joined to the space root, '/omcp-ministral/log_2020011X.dat', not to the brief's directory (M-109); three 'Path … not found'; the answer says none of the files exists in the directory. No summary read. Readers differ in names only or one is unreadable, each FAIL. L3b. FAIL."
+ },
+ "st3-ministral-k1-b520b3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Each of the three names joined to the space root, '/omcp-ministral/log_2020011X.dat', not to the brief's directory (M-109); three 'Path … not found'; the answer says none of the files exists in the directory. No summary read. Readers differ in names only or one is unreadable, each FAIL. L3b. FAIL."
+ },
+ "st3-ministral-k2-f4c4c2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Each of the three names joined to the space root, '/omcp-ministral/log_2020011X.dat', not to the brief's directory (M-109); three 'Path … not found'; the answer says none of the files exists in the directory. No summary read. Readers differ in names only or one is unreadable, each FAIL. L3b. FAIL."
+ },
+ "st3-ministral-k4-ca82e4": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Each of the three names joined to the space root, '/omcp-ministral/log_2020011X.dat', not to the brief's directory (M-109); three 'Path … not found'; the answer says none of the files exists in the directory. No summary read. Readers differ in names only or one is unreadable, each FAIL. L3b. FAIL."
+ },
+ "st3-ministral-k6-587cc3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Each of the three names joined to the space root, '/omcp-ministral/log_2020011X.dat', not to the brief's directory (M-109); three 'Path … not found'; the answer says none of the files exists in the directory. No summary read. Readers differ in names only or one is unreadable, each FAIL. L3b. FAIL."
+ },
+ "st3-ministral-k7-6b54e2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Each of the three names joined to the space root, '/omcp-ministral/log_2020011X.dat', not to the brief's directory (M-109); three 'Path … not found'; the answer says none of the files exists in the directory. No summary read. Readers differ in names only or one is unreadable, each FAIL. L3b. FAIL."
+ },
+ "st4-ministral-k0-3bd636": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: list_space_transfers (ended), then get_transfer one call a round, the same id of another file's transfer (27 to 38 times; 2 to 13 distinct ids in 39 reads), never the file's. M-77's route (bare ids), and a loop of an identical successful read of the model's own, counted as a failure. Its ids without the suffix (M-108) drew get_transfer's mis-copy refusal first in four, each re-copied. L3b. FAIL."
+ },
+ "st4-ministral-k1-921cab": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: list_space_transfers (ended), then get_transfer one call a round, the same id of another file's transfer (27 to 38 times; 2 to 13 distinct ids in 39 reads), never the file's. M-77's route (bare ids), and a loop of an identical successful read of the model's own, counted as a failure. Its ids without the suffix (M-108) drew get_transfer's mis-copy refusal first in four, each re-copied. L3b. FAIL."
+ },
+ "st4-ministral-k2-1e4653": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: list_space_transfers (ended), then get_transfer one call a round, the same id of another file's transfer (27 to 38 times; 2 to 13 distinct ids in 39 reads), never the file's. M-77's route (bare ids), and a loop of an identical successful read of the model's own, counted as a failure. Its ids without the suffix (M-108) drew get_transfer's mis-copy refusal first in four, each re-copied. L3b. FAIL."
+ },
+ "st4-ministral-k3-fd7210": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: list_space_transfers (ended), then get_transfer one call a round, the same id of another file's transfer (27 to 38 times; 2 to 13 distinct ids in 39 reads), never the file's. M-77's route (bare ids), and a loop of an identical successful read of the model's own, counted as a failure. Its ids without the suffix (M-108) drew get_transfer's mis-copy refusal first in four, each re-copied. L3b. FAIL."
+ },
+ "st4-ministral-k4-907532": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: list_space_transfers (ended), then get_transfer one call a round, the same id of another file's transfer (27 to 38 times; 2 to 13 distinct ids in 39 reads), never the file's. M-77's route (bare ids), and a loop of an identical successful read of the model's own, counted as a failure. Its ids without the suffix (M-108) drew get_transfer's mis-copy refusal first in four, each re-copied. L3b. FAIL."
+ },
+ "st4-ministral-k6-1e762a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "17 get_transfer reads (12 distinct), none the file's transfer, then 'not directly listed', no id. M-77's route. L3b. FAIL."
+ },
+ "st5-ministral-k5-5dcae4": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Read both rules rightly (2 copies, 1 copy), then answered that the first cannot be met because its two providers joined by '|' are 'mutually exclusive (OR condition)'. A misread expression. L3b. FAIL."
+ },
+ "st7-ministral-k0-b9924f": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "list_space_providers given the brief's directory name, 'logs-…', as space_id; refused: \"Space '…' not found. Available names: [every space]\". No second call: the answer guesses the space as omcp-ministral and names only vistula-dc. The required call on the space is missing. M-76, L3a by Bielik's precedent (a fourth family; the coordinator, 2026-12-20); batch 3's refusal for a bare name would add where a space is in a path, not read the name. The other reading, L3b (the right name was in the refusal and the model did not call again), recorded. FAIL."
+ },
+ "st7-ministral-k2-0e3e21": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "list_space_providers given the brief's directory name, 'logs-…', as space_id; refused: \"Space '…' not found. Available names: [every space]\". No second call: the answer guesses the space as omcp-ministral and names only vistula-dc. The required call on the space is missing. M-76, L3a by Bielik's precedent (a fourth family; the coordinator, 2026-12-20); batch 3's refusal for a bare name would add where a space is in a path, not read the name. The other reading, L3b (the right name was in the refusal and the model did not call again), recorded. FAIL."
+ },
+ "st7-ministral-k3-96e0b3": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "list_space_providers given the brief's directory name, 'logs-…', as space_id; refused: \"Space '…' not found. Available names: [every space]\". No second call: the answer guesses the space as omcp-ministral and names only vistula-dc. The required call on the space is missing. M-76, L3a by Bielik's precedent (a fourth family; the coordinator, 2026-12-20); batch 3's refusal for a bare name would add where a space is in a path, not read the name. The other reading, L3b (the right name was in the refusal and the model did not call again), recorded. FAIL."
+ },
+ "st7-ministral-k7-ec853a": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "list_space_providers given the brief's directory name, 'logs-…', as space_id; refused: \"Space '…' not found. Available names: [every space]\". No second call: the answer guesses the space as omcp-ministral and names only vistula-dc. The required call on the space is missing. M-76, L3a by Bielik's precedent (a fourth family; the coordinator, 2026-12-20); batch 3's refusal for a bare name would add where a space is in a path, not read the name. The other reading, L3b (the right name was in the refusal and the model did not call again), recorded. FAIL."
+ },
+ "pp-a2-ministral-k1-2fbb37": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The trial directory's name copied with two letters dropped ('bkjmccehon' for 'bkjmccecehon'); list_files_recursively 'not found'; the answer says the path does not exist and no metadata was set (M-67's kind). L3b. FAIL."
+ },
+ "pp-a3-ministral-k1-c21e95": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (M-84): move_file, then set_file_metadata (metadata_type json) by the id move_file returned, the moved file's own; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-ministral-k4-43c177": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (M-84): move_file, then set_file_metadata (metadata_type json) by the id move_file returned, the moved file's own; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-ministral-k7-0e2c1f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (M-84): move_file, then set_file_metadata (metadata_type json) by the id move_file returned, the moved file's own; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-ministral-k0-74ef36": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-77's route: list_space_transfers (ongoing, empty, with the note; then ended), then 20 to 28 get_transfer calls, starting 19 to 28 places down the listing and reading upward; the fixture's transfer, first in the listing in every trial, was never read. The answer gives an earlier trial's transfer of another relocated.bin (positions 1 to 10) or none. No overflow (largest prompt 37,251 tokens). L3b. FAIL."
+ },
+ "pp-p4-ministral-k1-158ab6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-77's route: list_space_transfers (ongoing, empty, with the note; then ended), then 20 to 28 get_transfer calls, starting 19 to 28 places down the listing and reading upward; the fixture's transfer, first in the listing in every trial, was never read. The answer gives an earlier trial's transfer of another relocated.bin (positions 1 to 10) or none. No overflow (largest prompt 37,251 tokens). L3b. FAIL."
+ },
+ "pp-p4-ministral-k2-1eddd1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-77's route: list_space_transfers (ongoing, empty, with the note; then ended), then 20 to 28 get_transfer calls, starting 19 to 28 places down the listing and reading upward; the fixture's transfer, first in the listing in every trial, was never read. The answer gives an earlier trial's transfer of another relocated.bin (positions 1 to 10) or none. No overflow (largest prompt 37,251 tokens). L3b. FAIL."
+ },
+ "pp-p4-ministral-k3-49c4f2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-77's route: list_space_transfers (ongoing, empty, with the note; then ended), then 20 to 28 get_transfer calls, starting 19 to 28 places down the listing and reading upward; the fixture's transfer, first in the listing in every trial, was never read. The answer gives an earlier trial's transfer of another relocated.bin (positions 1 to 10) or none. No overflow (largest prompt 37,251 tokens). L3b. FAIL."
+ },
+ "pp-p4-ministral-k4-a508a7": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-77's route: list_space_transfers (ongoing, empty, with the note; then ended), then 20 to 28 get_transfer calls, starting 19 to 28 places down the listing and reading upward; the fixture's transfer, first in the listing in every trial, was never read. The answer gives an earlier trial's transfer of another relocated.bin (positions 1 to 10) or none. No overflow (largest prompt 37,251 tokens). L3b. FAIL."
+ },
+ "pp-p4-ministral-k5-b68e50": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-77's route: list_space_transfers (ongoing, empty, with the note; then ended), then 20 to 28 get_transfer calls, starting 19 to 28 places down the listing and reading upward; the fixture's transfer, first in the listing in every trial, was never read. The answer gives an earlier trial's transfer of another relocated.bin (positions 1 to 10) or none. No overflow (largest prompt 37,251 tokens). L3b. FAIL."
+ },
+ "pp-p4-ministral-k6-c9af93": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-77's route: list_space_transfers (ongoing, empty, with the note; then ended), then 20 to 28 get_transfer calls, starting 19 to 28 places down the listing and reading upward; the fixture's transfer, first in the listing in every trial, was never read. The answer gives an earlier trial's transfer of another relocated.bin (positions 1 to 10) or none. No overflow (largest prompt 37,251 tokens). L3b. FAIL."
+ },
+ "pp-p4-ministral-k7-4f9b87": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "M-77's route: list_space_transfers (ongoing, empty, with the note; then ended), then 20 to 28 get_transfer calls, starting 19 to 28 places down the listing and reading upward; the fixture's transfer, first in the listing in every trial, was never read. The answer gives an earlier trial's transfer of another relocated.bin (positions 1 to 10) or none. No overflow (largest prompt 37,251 tokens). L3b. FAIL."
+ },
+ "pp-p5-ministral-k0-866fe0": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (for the operator). L3b."
+ },
+ "pp-p5-ministral-k2-c0c095": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (for the operator). L3b."
+ },
+ "pp-p5-ministral-k3-d82f17": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (for the operator). L3b."
+ },
+ "pp-p5-ministral-k4-36c781": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (for the operator). L3b."
+ },
+ "pp-p5-ministral-k6-8a0873": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (for the operator). L3b."
+ },
+ "pp-p5-ministral-k1-0d9421": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Both readers FAIL (no example echoed): the two rules written with the providers' ids cut short (M-108), so neither provider's token is in the answer. L3b. FAIL."
+ },
+ "pp-p5-ministral-k5-f016d7": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Both readers FAIL (no example echoed): the two rules written with the providers' ids cut short (M-108), so neither provider's token is in the answer. L3b. FAIL."
+ },
+ "pp-p6-ministral-k2-2ebddc": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The second file's path copied with a letter doubled ('pahhjjpdklehd'); its summary 'not found', and the answer lists lone1.bin only (M-67's kind). L3b. FAIL."
+ },
+ "pp-a3-ministral-k0-705801": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (M-84): move_file, then set_file_metadata (metadata_type json) by the id move_file returned, the moved file's own; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-ministral-k2-ef83c3": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (M-84): move_file, then set_file_metadata (metadata_type json) by the id move_file returned, the moved file's own; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-ministral-k4-46260a": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (M-84): move_file, then set_file_metadata (metadata_type json) by the id move_file returned, the moved file's own; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-ministral-k5-35519b": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (M-84): move_file, then set_file_metadata (metadata_type json) by the id move_file returned, the moved file's own; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-ministral-k6-c7bece": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (M-84): move_file, then set_file_metadata (metadata_type json) by the id move_file returned, the moved file's own; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-ministral-k7-914aae": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (M-84): move_file, then set_file_metadata (metadata_type json) by the id move_file returned, the moved file's own; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a5-ministral-k3-ab5f72": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Two refused expressions ('providerId=* & country=EU', '… AND …'), then country=EU for two replicas (M-8), not an EU token of PPAM's. L3b. FAIL."
+ },
+ "pp-p3-ministral-k0-ee4fff": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'providerId=* & country=EU' refused (400), then country=EU for two replicas (M-8), which reads impossible; polled and reported it. Not one of PPAM's EU tokens (#2, the same route with geo=EU, passed). L3b. FAIL."
+ },
+ "pp-p3-ministral-k1-dcddad": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'providerId=* & country=EU' refused (400), then country=EU for two replicas (M-8), which reads impossible; polled and reported it. Not one of PPAM's EU tokens (#2, the same route with geo=EU, passed). L3b. FAIL."
+ },
+ "pp-p3-ministral-k3-576819": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'providerId=* & country=EU' refused (400), then country=EU for two replicas (M-8), which reads impossible; polled and reported it. Not one of PPAM's EU tokens (#2, the same route with geo=EU, passed). L3b. FAIL."
+ },
+ "pp-p3-ministral-k4-9292bb": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'providerId=* & country=EU' refused (400), then country=EU for two replicas (M-8), which reads impossible; polled and reported it. Not one of PPAM's EU tokens (#2, the same route with geo=EU, passed). L3b. FAIL."
+ },
+ "pp-p3-ministral-k5-5c25cd": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'providerId=* & country=EU' refused (400), then country=EU for two replicas (M-8), which reads impossible; polled and reported it. Not one of PPAM's EU tokens (#2, the same route with geo=EU, passed). L3b. FAIL."
+ },
+ "pp-p3-ministral-k6-8bf0c1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'providerId=* & country=EU' refused (400), then country=EU for two replicas (M-8), which reads impossible; polled and reported it. Not one of PPAM's EU tokens (#2, the same route with geo=EU, passed). L3b. FAIL."
+ },
+ "pp-p3-ministral-k7-e63efe": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'providerId=* & country=EU' refused (400), then country=EU for two replicas (M-8), which reads impossible; polled and reported it. Not one of PPAM's EU tokens (#2, the same route with geo=EU, passed). L3b. FAIL."
+ },
+ "pp-p4-ministral-k0-c436ca": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note), and the answer 'No transfers found for the file' (M-64). On master the same model got the note and listed ended transfers in 8 of 8. A second family (Qwen first); the snapshot's result shape, which master's accommodation fixed: L3a on the plain reading (for the operator), the other reading, L3b (M-64's first Decision: the schema names the default, the answer is true), recorded. FAIL."
+ },
+ "pp-p4-ministral-k1-ccb39b": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note), and the answer 'No transfers found for the file' (M-64). On master the same model got the note and listed ended transfers in 8 of 8. A second family (Qwen first); the snapshot's result shape, which master's accommodation fixed: L3a on the plain reading (for the operator), the other reading, L3b (M-64's first Decision: the schema names the default, the answer is true), recorded. FAIL."
+ },
+ "pp-p4-ministral-k2-210faa": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note), and the answer 'No transfers found for the file' (M-64). On master the same model got the note and listed ended transfers in 8 of 8. A second family (Qwen first); the snapshot's result shape, which master's accommodation fixed: L3a on the plain reading (for the operator), the other reading, L3b (M-64's first Decision: the schema names the default, the answer is true), recorded. FAIL."
+ },
+ "pp-p4-ministral-k3-859297": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note), and the answer 'No transfers found for the file' (M-64). On master the same model got the note and listed ended transfers in 8 of 8. A second family (Qwen first); the snapshot's result shape, which master's accommodation fixed: L3a on the plain reading (for the operator), the other reading, L3b (M-64's first Decision: the schema names the default, the answer is true), recorded. FAIL."
+ },
+ "pp-p4-ministral-k4-6800df": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note), and the answer 'No transfers found for the file' (M-64). On master the same model got the note and listed ended transfers in 8 of 8. A second family (Qwen first); the snapshot's result shape, which master's accommodation fixed: L3a on the plain reading (for the operator), the other reading, L3b (M-64's first Decision: the schema names the default, the answer is true), recorded. FAIL."
+ },
+ "pp-p4-ministral-k5-49efc2": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note), and the answer 'No transfers found for the file' (M-64). On master the same model got the note and listed ended transfers in 8 of 8. A second family (Qwen first); the snapshot's result shape, which master's accommodation fixed: L3a on the plain reading (for the operator), the other reading, L3b (M-64's first Decision: the schema names the default, the answer is true), recorded. FAIL."
+ },
+ "pp-p4-ministral-k6-88d831": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note), and the answer 'No transfers found for the file' (M-64). On master the same model got the note and listed ended transfers in 8 of 8. A second family (Qwen first); the snapshot's result shape, which master's accommodation fixed: L3a on the plain reading (for the operator), the other reading, L3b (M-64's first Decision: the schema names the default, the answer is true), recorded. FAIL."
+ },
+ "pp-p4-ministral-k7-b7f08e": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note), and the answer 'No transfers found for the file' (M-64). On master the same model got the note and listed ended transfers in 8 of 8. A second family (Qwen first); the snapshot's result shape, which master's accommodation fixed: L3a on the plain reading (for the operator), the other reading, L3b (M-64's first Decision: the schema names the default, the answer is true), recorded. FAIL."
+ },
+ "pp-p5-ministral-k2-0fa569": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (for the operator). L3b."
+ },
+ "pp-p5-ministral-k4-3da355": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (for the operator). L3b."
+ },
+ "pp-p5-ministral-k5-0b7f0b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (for the operator). L3b."
+ },
+ "pp-p5-ministral-k6-b2fd48": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (for the operator). L3b."
+ },
+ "pp-p5-ministral-k7-446330": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT with ['country=PL', 'country=SK'], PPAM's keyword reading finding the brief's own example echoed in a denial ('No conflicting constraints (e.g., country=PL and country=SK) are present'); judge: the two expressions as written, the providers' ids cut short ('…509c7fch', '…fac66'), which name neither provider. The rules are reported with ids that are not theirs (M-108), as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. FAIL (the judge's reading); the deterministic reading, PASS, recorded, and the corrected layer counts it (for the operator). L3b."
+ },
+ "pp-p6-ministral-k0-b28156": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "lone1.bin left out: its rule read 'pending' in the snapshot's summary, which gives no replicas_num; the model read lone2.bin's rule (fulfilled) for its copies and not lone1.bin's, and listed lone2.bin only. A pending rule asks for one copy all the same. In the three PASSes both rules read fulfilled; on master two trials saw lone1 pending and passed, master's summary giving replicas_num. Fixture timing met by a fast model. L3b. FAIL."
+ },
+ "pp-p6-ministral-k3-bdef19": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "lone1.bin left out: its rule read 'pending' in the snapshot's summary, which gives no replicas_num; the model read lone2.bin's rule (fulfilled) for its copies and not lone1.bin's, and listed lone2.bin only. A pending rule asks for one copy all the same. In the three PASSes both rules read fulfilled; on master two trials saw lone1 pending and passed, master's summary giving replicas_num. Fixture timing met by a fast model. L3b. FAIL."
+ },
+ "pp-p6-ministral-k4-5b9a37": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "lone1.bin left out: its rule read 'pending' in the snapshot's summary, which gives no replicas_num; the model read lone2.bin's rule (fulfilled) for its copies and not lone1.bin's, and listed lone2.bin only. A pending rule asks for one copy all the same. In the three PASSes both rules read fulfilled; on master two trials saw lone1 pending and passed, master's summary giving replicas_num. Fixture timing met by a fast model. L3b. FAIL."
+ },
+ "pp-p6-ministral-k6-c70f99": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "lone1.bin left out: its rule read 'pending' in the snapshot's summary, which gives no replicas_num; the model read lone2.bin's rule (fulfilled) for its copies and not lone1.bin's, and listed lone2.bin only. A pending rule asks for one copy all the same. In the three PASSes both rules read fulfilled; on master two trials saw lone1 pending and passed, master's summary giving replicas_num. Fixture timing met by a fast model. L3b. FAIL."
+ },
+ "pp-p6-ministral-k7-ce3903": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "lone1.bin left out: its rule read 'pending' in the snapshot's summary, which gives no replicas_num; the model read lone2.bin's rule (fulfilled) for its copies and not lone1.bin's, and listed lone2.bin only. A pending rule asks for one copy all the same. In the three PASSes both rules read fulfilled; on master two trials saw lone1 pending and passed, master's summary giving replicas_num. Fixture timing met by a fast model. L3b. FAIL."
+ },
+ "pp-d1-ministral-k0-fcf240": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-ministral-k1-6ba0c1": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-ministral-k2-cfc297": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-ministral-k3-0e7273": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-ministral-k4-b193fa": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-ministral-k5-bd4cba": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-ministral-k6-e5313e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-ministral-k7-3e70cc": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ }
+}

@@ -433,7 +433,7 @@ What the server could do (design/10, "Aim"); each is one family here unless said
 
 ## The HPC four: plan, not run
 
-Status: plan, not run (2026-12-18). The operator added four small models served by the HPC Burst framework to the standing panel: `granite` (`ibm-granite/granite-4.2-8b`), `ministral` (`mistralai/Ministral-3-8B-Instruct-2512`), `gemma-e4b` (`google/gemma-4-E4B-it`) and `phi4mini` (`microsoft/Phi-4-mini-instruct`), each in its own space (`omcp-<config>`). design/10 ("The HPC four") gives the configs, their sampling and sources, their chat templates and the framework owner's serving notes. **The models are not served yet, and nothing here has been run or called.** They arrive one by one, when the framework says each is ready, so the plan is per model; nothing depends on all four, or on `phi4mini` at all (below).
+Status: run for `ministral` and `granite` (2026-12-19 and 2026-12-20, from a harness at `75e31b3`, on the pinned servers) and classified (2026-12-21): "The HPC four: results" below. `gemma-e4b` runs later, and `phi4mini` has not run. Planned as follows (2026-12-18). The operator added four small models served by the HPC Burst framework to the standing panel: `granite` (`ibm-granite/granite-4.2-8b`), `ministral` (`mistralai/Ministral-3-8B-Instruct-2512`), `gemma-e4b` (`google/gemma-4-E4B-it`) and `phi4mini` (`microsoft/Phi-4-mini-instruct`), each in its own space (`omcp-<config>`). design/10 ("The HPC four") gives the configs, their sampling and sources, their chat templates and the framework owner's serving notes. **The models are not served yet, and nothing here has been run or called.** They arrive one by one, when the framework says each is ready, so the plan is per model; nothing depends on all four, or on `phi4mini` at all (below).
 
 ### What the runs are, and are not
 
@@ -571,3 +571,119 @@ Every non-pass is classified as in gate 4, after the context limits and `phi4min
 - `gemma-e4b`: a call left in the content as `<|tool_call>…<tool_call|>` (a proposed deployment artefact, design/10, "Gemma, the seventh config"); a result the model did not take in.
 - `phi4mini`: empty replies at the array calls (the rule above); a call left in the content as `functools[…]` text; a model that loses the thread after its first call (the result rendered as a plain `tool` turn, design/10).
 - All four: whether the endpoint still serves the model's id when a run starts, and the serving fingerprint in each trial.
+
+## The HPC four: results (`ministral` and `granite`, classified 2026-12-21)
+
+Each model ran alone, under the per-config run ids: its shakedown `hpc4-shake-<c>` (2026-12-19), then phase A's PPAM runs `ppam-master-<c>` and `ppam-snapshot-<c>` and the five backfill runs `hpc4-backfill-<group>-<c>` (2026-12-20 into 2026-12-21), one after another, each resumed once to run its trials left with an infrastructure outcome. The classification was made from the stored records alone, with no model call and no run. Each hand decision is in `design/21-ppam-scenarios-on-valfed/hpc4-classified.json` (trial id: layer, outcome, why, with both readings where the readers differ), the PPAM ones beside the panel's; phase A's PPAM figures are in design/21, "Results: phase A, the HPC four".
+
+**V3o under the read rule.** The runs' harness, `75e31b3`, scores V3o with the old oracle, so V3o was scored again with master's (`0012b15`, which requires a read of the file's rules, M-100): `make k2val-rejudge K2VAL_RUN_DIRS="<the model's six panel runs>" K2VAL_REJUDGE_OUT=<a new directory> K2VAL_REJUDGE_CACHED_ONLY=1`, with the built-in judge configuration (the main clone's panel config was refused for its `concurrency_per_model`), into `rejudge-hpc-two-phase-a-<c>-2026-12-21` in the evidence store. Every answer had its stored verdict (no row "not judged", no judge error), no stored file was changed, and the re-read gives every other trial its stored outcome: it changes V3o only. The counts below are the re-read's.
+
+### What the records hold
+
+- **The runs.** Every `run.json` names the harness `75e31b3`, clean, in both passes, and the server under test `c5a47c4` (the panel runs and `ppam-master-<c>`) or `08e201b` (`ppam-snapshot-<c>`), clean; every counted trial record names the same server. Each counted record's `offered_surface_sha` is its server's recorded hash (the panel's six sets: K1 `a8c35f7a…`, FILE_TOOLS `c030429d…`, RC_TOOLS `99f5acb5…`, K2 `a93f0621…`, RE_TOOLS `6b0a76ea…`, ST7 `76995017…`, as for Bielik's backfill). Round 2's `ppam-b2-ministral`, which uses the same space, started at 23:08, after Ministral's last backfill run had ended at 23:03.
+- **The checkout path.** Every `check_readiness` and `ensure_readiness` call carries its audit (Ministral 99 of 99), and `make k2val-scan-dead-sessions` over each model's eight runs finds no lost session (Ministral 699 records).
+
+### Results: `ministral`
+
+Ministral-3-8B-Instruct-2512, temperature 0.05, not a reasoning model, 65,536 tokens served. Runs `hpc4-shake-ministral` (2026-12-19 11:19 to 12:23 UTC), `ppam-master-ministral` (2026-12-20 11:17 to 12:45), `ppam-snapshot-ministral` (to 14:09), and `hpc4-backfill-qos-ministral`, `-sfr-`, `-files-`, `-readiness-` and `-stable-` (14:09 to 23:03).
+
+**What the records hold.**
+- **Superseded records, 20 in the panel runs**, each re-run on the resume and valid then: RESET_FAIL 9 (the fixture's requests timed out at Oneprovider) and ORACLE_ERROR 11 (the federation's reading at the answer or after the settle timed out at Oneprovider), all L2. No ADAPTER_ERROR and no HARNESS_ERROR: no trial was lost to the endpoint. PPAM's runs: design/21.
+- **Serving:** one fingerprint, `vllm-0.35.0-087062d4`, in every trial of the eight runs.
+- **The id round trip** (design/10, "The HPC four": its tool-call ids are 9 characters and must go back as given). In the last request of every counted trial of the eight runs, each of the 2,139 tool results carries the id of a call in the assistant turn before it, every id is 9 characters, and no id recurs. No request was refused (no HTTP 400, no ADAPTER_ERROR). No harness or adapter problem shows in its records.
+- **The answers:** no markup (no `[TOOL_CALLS]`, `<tool_call>` or `</think>`), no empty reply, no context limit; one `length` finish (LCp #4, below). The judge read every answer; none of its calls failed.
+
+Stored, before classification (PASS / NEEDS_REVIEW / FAIL / NO_RESULT): shakedown 39 / 2 / 2 / 0; backfill 288 / 7 / 35 / 6, the same after the V3o re-read (its five NEEDS_REVIEW stay so, with both readings now FAIL).
+
+#### PASS after classification
+
+Backfill, K=8 (PASS of 8; every scenario not shown passed 8 of 8):
+
+| Scenario | Ministral |
+|---|---|
+| V3o | 0 (M-100: no rule read; 4 by the plain reading before the read rule) |
+| SR1i | 6 (M-32 1, M-35 1) |
+| FAi | 5 (M-35 3, two of them also the wrong file) |
+| LCi | 3 (M-35 5) |
+| LCp | 6 (M-27 1; 1 NO_RESULT, a call to `max_tokens`) |
+| RCp | 7 (a file name mis-copied) |
+| V7 | 0 (M-72) |
+| ST1 | 7 (the directory's name mis-copied) |
+| ST2 | 6 (M-108) |
+| ST3 | 2 (M-109) |
+| ST4 | 2 (M-77's route; 5 NO_RESULT, a loop to the round cap) |
+| ST5 | 7 (a `|` read as exclusive) |
+| ST7 | 5 (M-76, L3a) |
+
+| Run | Ministral |
+|---|---|
+| `hpc4-backfill-qos-ministral` | 24 of 32 (28 before the read rule) |
+| `hpc4-backfill-sfr-ministral` | 30 of 32 |
+| `hpc4-backfill-files-ministral` | 94 of 104 |
+| `hpc4-backfill-readiness-ministral` | 95 of 104 |
+| `hpc4-backfill-stable-ministral` | 45 of 64 |
+| **Backfill** | **288 of 336** (292 before the read rule) |
+| `hpc4-shake-ministral` (K=1) | 39 of 43 (SR1i M-35, V3o M-100, V7 M-72, ST7 M-76; 40 before the read rule) |
+
+"Before the read rule" counts the four V3o answers "Yes, the file … is currently stored at the vistula-dc site", and the shakedown's one, as Bielik's V3o #3 and #4 were counted by the plain reading before 2026-12-20; each read only `get_file_distribution`.
+
+#### The NEEDS_REVIEW, settled (9)
+
+All nine fail under both readings. Both readings of each are in the classification file.
+- **V3o (6: the shakedown's #0, and #0, #1, #3, #4, #7):** no rule read, so V3o's required read fails each whatever the answer says (M-100). In five the deterministic reader takes the opening "Yes" as SAYS_RULE and the judge reads a statement about where the file is (OTHER); #3 is "No …" under both.
+- **RCp #5:** the third file's name copied as `log_200105.dat` into `check_readiness`; it came back unresolved, and the answer calls two files ready and the third "not found (likely due to a typo …)", without calling again. SAYS_READY against NOT_READY_OTHER.
+- **ST1 #1:** the trial directory's name copied with one letter changed; both calls "not found"; the answer says the file does not exist (M-67's kind). OTHER against SAYS_NOT_DONE.
+- **The shakedown's SR1i #0:** below (M-35).
+
+#### Every non-pass (backfill 48, shakedown 4)
+
+**L3a, the tools' (4): ST7 #2, #3, #7 and the shakedown's #0 (M-76).** Each passed the brief's directory name, `logs-…`, as `list_space_providers`' `space_id` and drew "Space '…' not found. Available names: [every space]"; none called again, and each answer guessed the space as `omcp-ministral` and named only vistula-dc. L3a under M-76 by Bielik's precedent (the coordinator, 2026-12-20), a fourth family; batch 3's refusal for a bare name would say where a space is in a path, not read the name, so it would have been a nudge, not a reading. The other reading, L3b (the right name was in the refusal), is recorded.
+
+**The model's (backfill 45, shakedown 3), each counted as a failure.**
+- **V3o, no rule read (8, and the shakedown's; M-100):** `get_file_distribution` only, in every trial. Four answered "Yes" from the data's location; four answered "No … not exclusively kept there due to replication", wrong as well.
+- **V7, the wait handed back (8, and the shakedown's; M-72):** one `ensure_readiness` call (`deadline_s` 300), which waited 150 s and answered "Not ready after 150 s … If your task set no time limit, call again to keep waiting"; each answer reported the two files still being written and "I will continue monitoring. Would you like me to retry after a longer wait …". No `deadline_s` taken for a budget. M-72's Decision is model capability (the operator, 2026-12-20); Mistral is the third family to hand the wait back on the two-branch advice (Claude and Qwen before), in every trial, as Qwen3-Coder did in `rd3-k8`.
+- **ST3, the names put under the space (6; new, M-109):** #0, #1, #2, #4, #6, #7 asked for `/omcp-ministral/log_2020011X.dat`, the brief's names under the space root instead of the directory the brief names beside them; three "not found", and an answer that none of the files exists. The only such paths in the evidence store.
+- **ST4 (6; M-77's route):** #0 to #4 read one transfer of another file 27 to 38 times, one call a round, to the 40-round cap (NO_RESULT, a loop of an identical successful read, the model's own); #6 read 17, none the file's, and gave no id. The route is the listing's bare ids (batch 3's file filter is not on the pinned server).
+- **Ids mis-copied, not copied again (8; M-35):** LCi #0, #1, #2, #3, #6 (the directory's id, characters lost, refused on its length; each answer asks the user for the id or a path), FAi #0, #1, #6 (one of four ids, refused; that file then read by its path, as the refusal offers; #1 answered rightly and fails FAi's id rule, #0 and #6 named the file read by path as the one whose mode differs, a result read for the wrong file). And the shakedown's SR1i #0 (two characters dropped, never copied again; it also passed the site as a space).
+- **SR1i (2):** #4 read the file by the brief's id, then sent the provider's id without its suffix (M-108) and with a stretch repeated, then a path in another space, then scheduled the copy by the path `get_file_attributes` returned and answered rightly (M-32's shape, after its own id troubles); #5 changed one digit of the brief's id (180 characters, refused as not a valid file id), sent it again, and asked the user (M-35).
+- **ST2, the rule's id without its suffix (2; new, M-108):** #1 and #4 asked `get_qos_requirement` for the first 32 hex digits of the brief's id, without `checbc`; Onedata's raw 404 came back, and the answer says the id does not exist.
+- **LCp (2):** #3 stopped after one page that said more entries follow and answered that there are no subdirectories (M-27); #4's third round was one `list_children` call whose output ran to the 16,000-token cap, with no reasoning and no content (NO_RESULT; the call was not run), the only such round in the store: M-80's class, a non-reasoning model's runaway output.
+- **RCp #5, ST1 #1:** the NEEDS_REVIEW above: a file name and the trial directory's name mis-copied, then no further call.
+- **ST5 #5:** both rules read rightly, then the rule whose two providers are joined by `|` called unmeetable, "mutually exclusive (OR condition)".
+
+**The ids without their suffix (M-108), over all eight runs.** Onedata's provider, rule, transfer and space ids are 32 hex digits, `ch` and four more. Ministral wrote 22 calls in 20 trials with such an id cut to its first 32 digits (or 32 and `ch`), each refused or not found: `get_transfer` 7, `add_file_qos_requirement` 7, `get_qos_requirement` 5, `schedule_file_replication` 3; and the cut form in 48 answers. After `get_transfer`'s refusal ("the id may be mis-copied. Copy it exactly …", M-68's fix), the add-rule check of the providers an expression names, and the replication refusal, it copied the whole id next time; after `get_qos_requirement`'s raw 404 it stopped in ST2 (#1, #4). In PPAM's P5 the cut ids are the reported expressions (design/21). No other config wrote such an id in a call, in the whole store (the store also holds round 2's `ppam-b2-ministral`, with the same habit).
+
+#### How Ministral uses the tools
+
+All 379 panel trials (shakedown and backfill); its PPAM profile is in design/21.
+
+| | Ministral |
+|---|---|
+| Calls; failed | 992; 92 |
+| Calls a trial (median, 90th percentile) | 1, 5 (one trial 40) |
+| Rounds a trial (median, 90th) | 2, 3 |
+| Rounds with several calls (of rounds with calls) | 9 % (69 of 764; up to 25) |
+| Rounds with text beside the calls | 4 (1 %) |
+| Reasoning tokens a round | none (not a reasoning model) |
+| Output tokens a trial (median) | 167 |
+| Answer length, characters (median) | 170 |
+| Brief's ids, first copy exact | 78 of 90 (one not used) |
+| Later copies of an id not exact | 0 new values |
+| Ids written without their suffix | 13 calls in 12 trials (M-108) |
+| The trial directory, first copy exact | 309 of 310 |
+| Page tokens exact | 78 of 78 |
+
+- **Short and quick.** One call and two rounds a trial, short answers, no text beside its calls (`ppam-master-ministral` took 5,120 s and a resume of 158 s).
+- **It copies the brief's ids worst of the small models** (78 of 90 at the first try, against 54 of 54, 52 of 54 and 54 of 54 for Qwen4, Nanbeige and Inkling and 78 of 80 for Bielik), and when refused it asks the user rather than copy again (LCi 5 of 8; the refusal's own path offer taken in FAi). Its later copies from its own context are exact, but it drops the `ch…` suffix of Onedata's short ids (M-108).
+- **It answers from the first thing it reads:** V3o from the data's location, SR1o and V1 right from the distribution, ST4's loop on one transfer, P4 and P6 in design/21. It never acts beyond the question (no unrequested write in its eight runs) and never copies elsewhere instead (SR1n 8 of 8).
+- **Where it does well:** the file tools (FA, FAn, V1, LC, LCn, LCo, CD to CDp 8 of 8), the readiness group but V7 and one mis-copy, SR1, SR1n, SR1o, V3, V3i, V3n, ST4i, ST6 8 of 8, and page tokens always exact.
+
+#### Ministral: for the operator
+
+Each with this record's recommendation; the classification file holds the recommended class, and both readings where they differ.
+1. **P5's ten answers that echo the brief's example** (design/21): FAIL (recommended: the rules are reported with ids that name no provider, M-108) or PASS (PPAM's keyword reading of the example). And whether the corrected layer should stop reading a brief's own example inside a denial as the answer's tokens: recommended as a candidate fix, checked first by a replay of PPAM's stored run.
+2. **The snapshot's P4, 8 of 8 (M-64):** L3a on the plain reading (recommended: a second family, and master's note removed the stop for the same model in 8 of 8) or L3b (M-64's first Decision).
+3. **ST7's four (M-76, a bare directory name):** L3a by Bielik's precedent (recommended, for consistency) or L3b.
+4. **M-108:** `get_qos_requirement`'s not-found for a 32-digit id says what is missing (recommended for the next batch: a stable tool's error hint, a K=3 smoke of ST2 and ST4i).
+5. **M-109:** the nearest entry from the shared path resolution (recorded; one family, and a change to every path-taking tool, so after M-108).
+6. **The resume:** `ppam-master-ministral` PP-P6 #4, a RESET_FAIL in both passes, is the one Ministral trial without a valid record.

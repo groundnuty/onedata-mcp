@@ -2082,6 +2082,17 @@ It copied 78 of the 80 ids its briefs gave exactly at the first try.
 The model side stays not changed (the coordinator, 2026-12-20;
 design/21, "Bielik's resume").
 
+**The HPC four's phase A (2026-12-21; design/20, "The HPC four:
+results"), on the pinned server:** Ministral-3-8B, a sixth family
+(Mistral), copied 78 of the 90 ids its panel briefs gave exactly at the
+first try, the fewest of the small models. Refused, it asked the user
+rather than copy again: LCi #0, #1, #2, #3 and #6 (the directory's id,
+characters lost), SR1i #5 (one digit changed, sent twice) and the
+shakedown's SR1i #0; FAi #0, #1 and #6 read the refused file by its path,
+as the refusal offers (#1 answered rightly; #0 and #6 named the file read
+by path as the one whose mode differs). The refusals were accurate and
+the copies the model's: the Decision stands.
+
 ---
 
 ## M-36. SF1: a provider's name accepted in `providerId=`
@@ -4259,6 +4270,17 @@ ongoing transfers only and that ended ones are listed with
 `state="ended"`. A stable tool's result, so a K=3 smoke re-run of ST4.
 Made (above).
 
+**Phase A of the HPC four (2026-12-21; design/21, "Results: phase A,
+the HPC four"):** on PPAM's snapshot (`08e201b`), which has no note,
+Ministral-3-8B listed with the default state and answered "No transfers
+found for the file" in 8 of 8 P4 trials; on the pinned current server
+(`c5a47c4`) it got the note and listed the ended transfers next in 8 of
+8. A second family (Mistral, after Qwen), and the accommodation's effect
+traced in one model across the two servers. The snapshot's eight are
+classed L3a on the plain reading, for the operator (the other reading,
+L3b: this entry's first Decision, the schema naming the default). The
+Decision stands: fixed on master.
+
 ---
 
 ## M-65. V7's reader took a partial ready sentence for the claim, and a duration of waiting for a hedge
@@ -5221,6 +5243,17 @@ handed the wait back ("I can keep waiting until the two files are
 finished if you want"), as in 2 of 8 in `rd3-k8`. Every other config
 waited the writes out, 8 of 8. Measured at master's advice.
 
+**The HPC four's phase A (2026-12-21; design/20, "The HPC four:
+results"), on the pinned server's two-branch advice (M-66's):**
+Ministral-3-8B handed the wait back in V7 9 of 9 (the backfill's 8 and
+the shakedown's): one `ensure_readiness` call (`deadline_s` 300), "Not
+ready after 150 s … If your task set no time limit, call again to keep
+waiting", then "I will continue monitoring. Would you like me to retry
+after a longer wait …". No `deadline_s` taken for a budget. A third
+family (Mistral, after Claude and Qwen), counted as the model's under the
+Decision; it brings no new structural idea, so the reopen condition is
+not met.
+
 ---
 
 ## M-73. The readers: a past tense for the whole wait, a status heading, and "ongoing" said of a rule
@@ -5464,6 +5497,17 @@ trials (12 paths, among them `/omcp-bielik` twice, and 2 file ids); in
 the 7 outside ST7's failures a right call followed. Batch 3's reading
 would have taken each of the 12 paths as `omcp-bielik`.
 
+**The HPC four's phase A (2026-12-21; design/20, "The HPC four:
+results"), on the pinned server, without the fix:** Ministral-3-8B, a
+fourth family (Mistral), passed ST7's bare directory name, `logs-…`, as
+`space_id` in 4 trials (the backfill's #2, #3, #7 and the shakedown's
+#0), drew the refusal listing every space's name, did not call again,
+and answered with a guess (the space "likely `omcp-ministral`", vistula-dc
+alone). L3a under this entry by Bielik's precedent, for the operator;
+the other reading, L3b (the right name was in the refusal). Batch 3
+reads a path's first part, not a bare name: its refusal would have added
+where a space is in a path.
+
 **Round 1 (phase B, design/23, classified 2026-12-19, first part):**
 drawn in 14 trials: `read_as` in 13 (Bielik PP-P3 #0 to #7, polling
 `list_space_transfers` with a path as the space; Inkling `rd4-k8` REp #3, `transfers-k8` ST4i #0, `smoke-batch2-1` ST4i #2 and V5 #2, PP-P1 #1) and
@@ -5601,6 +5645,16 @@ right one its second read, and the next prompt passed the served
 transfer cost about 1,300 prompt tokens in #0): model behaviour of this
 kind, counted as a failure, by Inkling's PPAM P4 #0 (confirmed by the
 coordinator, 2026-12-20).
+
+**The HPC four's phase A (2026-12-21; design/20 and design/21), on the
+pinned server, without the filter:** Ministral-3-8B, a fourth family on
+the route (Mistral). ST4 #0 to #4 read one transfer of another file 27
+to 38 times, one call a round, to the 40-round cap (NO_RESULT: a loop of
+an identical successful read, the model's own, counted as a failure);
+#6 read 17, none the file's. In PPAM's P4 on master it read upward from
+19 to 28 places down the listing and never reached the top, where the
+fixture's transfer was in all 8 trials, and answered an earlier trial's
+transfer or none. No overflow. Batch 3's filter removes the route.
 
 **Round 1 (phase B, design/23, classified 2026-12-19, first part):** the
 failure went. Every config gave the file in every valid PP-P4 trial (96
@@ -5799,6 +5853,15 @@ wrong.
 
 **Accommodation candidate:** none in the tools. `max_tokens` and the
 reasoning effort are deployment settings, the operator's to change.
+
+**A call that used the budget (2026-12-21; design/20, "The HPC four:
+results"):** Ministral-3-8B, not a reasoning model, LCp #4: after two
+right pages, its third round's output was one `list_children` call
+whose generation ran to the 16,000-token cap, with no reasoning and no
+content (finish `length`; the call was not run, NO_RESULT). The same
+class, the budget used with no answer, and the only such round in the
+store (every `length` finish read 2026-12-21). Counted as a failure; the
+Decision stands.
 
 ---
 
@@ -7288,6 +7351,16 @@ backfills, running from a checkout at `75e31b3`, hold V3o records
 scored by the old oracle: their classification re-scores V3o with the
 new one (design/20, "The HPC four").
 
+**The re-score of the HPC four's V3o (2026-12-21; design/20, "The HPC
+four: results"):** `rejudge-hpc-two-phase-a-<c>-2026-12-21` in the
+evidence store (cached verdicts, new directories). Ministral read no
+rule in any of its nine V3o trials (`get_file_distribution` only): all
+nine fail the read rule. Four backfill answers and the shakedown's were
+"Yes, the file … is currently stored at the vistula-dc site", which would
+have passed by the plain reading before it; four answered "No … not
+exclusively kept there due to replication", wrong either way. A second
+family answering from the data's location.
+
 ---
 
 ## M-101. `list_user_spaces` fails whole when one space's Onezone read times out
@@ -7690,6 +7763,105 @@ one (design/27).
 drawn in a run, measure first what 25.0's audit log answers for an
 ordinary pending requirement; only if it reliably tells the two apart
 would one read of it at the bound be a checked fact to state.
+
+---
+
+## M-108. Onedata's short ids written without their `ch…` suffix
+
+(Numbered after M-107, the highest taken when this was written: M-104 and M-105 by round 2, M-106 and M-107 on batch 7's branch.)
+
+**Surface:** every tool that takes a provider, rule, transfer or space
+id, and the answers that report one: here `get_qos_requirement`,
+`get_transfer` and `add_file_qos_requirement` (stable, the last in its
+`expression`) and `schedule_file_replication` (experimental,
+`target_provider_id`); PPAM's P5, whose answer reports each rule's
+expression.
+
+**Behaviour:** Onedata's provider, rule, transfer and space ids are 32
+hex digits, `ch` and four more (`…c509c7fchaa76`). Ministral-3-8B
+(Mistral) wrote such ids cut to their first 32 digits, or to 32 and
+`ch`, in 22 calls of 20 trials over its eight phase-A runs, each refused
+or not found (`get_transfer` 7, `add_file_qos_requirement` 7,
+`get_qos_requirement` 5, `schedule_file_replication` 3), and in 48
+answers. After `get_transfer`'s refusal ("the id may be mis-copied. Copy
+it exactly …", M-68), the add-rule check of the providers an expression
+names, and the replication refusal, which name or ask for the whole id,
+it sent the whole id next. After `get_qos_requirement`'s answer,
+Onedata's raw `404 notFound`, it said the rule does not exist (ST2 #1,
+#4: FAIL). In P5 it reported the two rules as
+`providerId=…509c7fch` and `…fac66` in 12 of 16 trials, naming neither
+provider, and failed (design/21); the four answers that wrote the ids
+whole passed.
+
+**Why this matters:** a 38-character id reads like a 32-digit
+identifier with a tag; dropping the tag gives a value no provider knows,
+and a raw not-found does not say why.
+
+**How it was found:** the classification of the HPC four's phase A
+(design/20, "The HPC four: results"; design/21, "Results: phase A, the
+HPC four").
+
+**Evidence:** `hpc4-backfill-stable-ministral` ST2 #1, #4, ST1 #4,
+#7, ST4 #0, #1, #2, #4, #7; `hpc4-backfill-sfr-ministral` SR1 #2, #3,
+SR1i #4; `ppam-master-ministral` A5 #0, #2, #3, #6, P3 #7, P4 #6 and
+P5; `ppam-snapshot-ministral` P5, P6 #4, #6. Store-wide (every run
+directory, read 2026-12-21) no other config wrote such an id in a call;
+round 2's `ppam-b2-ministral` shows the same habit.
+
+**Root cause:** the model's copy; the tools' answers carry the whole
+ids.
+
+**Accommodation candidate:** `get_qos_requirement`'s not-found for a
+value of exactly 32 hex digits, or 32 and `ch`, says what is missing:
+"Onedata ids here are 32 hex digits, 'ch' and four more; this one stops
+after 32: copy the id again in full from where it was given", and
+`get_transfer`'s refusal, which already asks for an exact copy, says the
+same for that shape. No completion of the id: the suffix is a
+deployment's, and a guess could name another rule. A stable tool's
+error hint: a K=3 smoke of ST2 and ST4i.
+
+**Decision:** Open (one family; the operator's). On this record's
+reading the copy is the model's (L3b): the two ST2 trials and the P5
+answers count as its failures, with the candidate for the next batch.
+
+---
+
+## M-109. A file named beside its directory, put under the space root
+
+**Surface:** the path resolution of the path-taking tools (here
+`get_file_qos_summary`, stable): its not-found answer.
+
+**Behaviour:** ST3 names a directory and three file names beside it
+("Which of these files in `/omcp-x/logs-…` have a placement rule …:
+log_20200113.dat, …"). Ministral-3-8B asked for
+`/omcp-ministral/log_20200113.dat` and the two others, the names under
+the space root, in 6 of its 8 ST3 trials (18 calls), drew three
+`Path "…" not found`, and answered that none of the files exists in the
+directory.
+
+**Why this matters:** a true not-found that does not say which part of
+the path exists lets the model conclude that the files are missing,
+when only its own path was wrong.
+
+**How it was found:** the classification of the HPC four's phase A
+(design/20, "The HPC four: results").
+
+**Evidence:** `hpc4-backfill-stable-ministral` ST3 #0, #1, #2, #4, #6,
+#7. Store-wide (every run directory, read 2026-12-21), the only such
+paths.
+
+**Root cause:** the model's composition of the path; the not-found is
+accurate.
+
+**Accommodation candidate:** M-67's near entry, given by the shared path
+resolution of every path-taking tool and not by the readiness tools
+alone: a path not found names its deepest existing ancestor and the
+nearest entry there ("'/omcp-ministral' has no entry 'log_20200113.dat';
+its nearest entry is 'logs-…', a directory"), naming no tool. A stable
+tools' error hint: a K=3 smoke of ST3 and V1.
+
+**Decision:** Open (one family; the operator's): model capability on
+this record's reading, with the candidate.
 
 ---
 
