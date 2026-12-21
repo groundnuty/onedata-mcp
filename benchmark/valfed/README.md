@@ -202,12 +202,14 @@ counter that is busy, or whose ongoing tasks cannot be read, is reported and lef
 whole output is read: a cut or odd one is "not read", never "nothing ongoing". A reset that
 does not answer `ok`, or a counter still pinned after its reset, fails the command.
 
-`make valfed-status` prints each provider's counter (`ok`, `busy`, `PINNED`, or `not read`).
+`make valfed-status` prints each provider's counter (`ok`, `busy`, `PINNED`, or `not read`), and
+so do `valfed-up` and `valfed-reset`, which end with it (two execs of at most 90 s per provider).
 `make valfed-check` stops before building any fixture when a counter is pinned, since every
 fixture that waits for a QoS rule would time out.
 
-What has been checked live: the probe and the reset commands (2026-12-21), and the listing of
-ongoing tasks when it is empty (`{ok,[],#{}}`). The parser of a non-empty listing, and the
+What has been checked live: the probe and the reset commands (2026-12-21); the probe's raw
+output, pinned as a test sample (idle, and its pinned variant); and the listing of ongoing tasks
+when it is empty (`{ok,[],#{}}`). The parser of a non-empty listing, and the
 restart itself, are tested on fakes only (`test/unit/test_valfed_restart.py`).
 
 ## Rebuilding the federation

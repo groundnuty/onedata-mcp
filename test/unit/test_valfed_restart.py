@@ -529,3 +529,47 @@ def test_wait_restarted_is_false_when_it_stopped_after_starting(docker: Docker) 
     docker.inspect = lambda cid: {"State": {**real(cid)["State"], "Status": "exited"}}
     valfed.inspect = docker.inspect  # the fixture patched valfed.inspect with the old bound one
     assert valfed.wait_restarted("c1", "t0", timeout_s=30) is False
+
+
+# --- the probe's real output (the coordinator, vistula-dc, healthy, ~10:30Z on 2026-12-21) ----
+#
+# rc 0, 280 bytes, 6 lines each ending in "\n", indented with spaces, nothing before or after.
+# In the pinned state the record read 10 in the two count positions (`...,<<"qos_traverse">>,10,`
+# and `=> 10}`); the owner's output has the same shape with its own node.
+LIVE_IDLE = (
+    '{ok,{document,<<"qos_traverse">>,\n'
+    '        {traverse_tasks_scheduler,<<"qos_traverse">>,0,\n'
+    "            #{'op_worker@node1.vistula-dc.omcp-val.test' => 0},\n"
+    "            10,10,[],\n"
+    "            ['op_worker@node1.vistula-dc.omcp-val.test']},\n"
+    "        <<>>,[],[],null,null,false,false,2}}\n"
+)
+LIVE_PINNED = LIVE_IDLE.replace('<<"qos_traverse">>,0,', '<<"qos_traverse">>,10,').replace(
+    "=> 0}", "=> 10}"
+)
+
+
+def test_the_live_record_is_read_as_the_operator_printed_it() -> None:
+    assert len(LIVE_IDLE.encode()) == 280 and LIVE_IDLE.count("\n") == 6
+    assert valfed.parse_scheduler(LIVE_IDLE) == (0, {LOCAL_NODE: 0}, 10, 10)
+    assert valfed.parse_scheduler(LIVE_PINNED) == (10, {LOCAL_NODE: 10}, 10, 10)
+    owner = LIVE_IDLE.replace(LOCAL, OWNER)
+    assert valfed.parse_scheduler(owner) == (0, {OWNER_NODE: 0}, 10, 10)
+
+
+@pytest.mark.parametrize(
+    "scheduler, provider, pinned, words",
+    [
+        (LIVE_IDLE, LOCAL, False, "ok (0 of 10 slots taken, 0 of 10 on its node)"),
+        (LIVE_PINNED, LOCAL, True, "PINNED (10 of 10 slots taken, 10 of 10 on its node"),
+        (LIVE_PINNED.replace(LOCAL, OWNER), OWNER, True, "PINNED"),
+    ],
+)
+def test_the_live_shapes_probe_as_ok_and_pinned(
+    monkeypatch: pytest.MonkeyPatch, scheduler: str, provider: str, pinned: bool, words: str
+) -> None:
+    _fake_exec(
+        monkeypatch, {valfed.SCHEDULER_PROBE: [scheduler], valfed.ONGOING_PROBE: [IDLE_LIST]}
+    )
+    state = valfed.probe_pool("c1", provider)
+    assert state.pinned is pinned and words in state.line(), state.line()

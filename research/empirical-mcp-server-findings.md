@@ -7591,6 +7591,8 @@ records (the brief of design/27).
 order only when they ended in the same second (their `finishTime`, as the
 local provider gives it); transfers a second apart must still come newest
 first, and every pair with the later finish first (the external review).
+25.0 adds the ended link with the transfer's `finish_time`, which the REST
+detail gives as `finishTime` (op-worker `25.0` source).
 The order listed is recorded in the fixture and written with the start
 state (`fixture_baseline.transfers_listed`).
 After a same-second pair the first id listed may be the asked file's.

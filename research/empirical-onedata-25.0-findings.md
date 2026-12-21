@@ -614,7 +614,11 @@ a key or value may hold spaces and hyphens inside it.
 the ones already on a file (M-105). Seen live on 2026-12-21 (the live QoS
 test of design/27, `make valfed-qos-live`): `geo=EU & anyStorage | geo=PL`
 was stored as `((geo=EU&anyStorage)|geo=PL)`, the mirror's form, grouped
-from the left.
+from the left. One form prints ambiguously: an operator between two bare
+words (`anyStorage|anyStorage`) is printed without brackets even inside
+another operator, so `geo=EU \ (anyStorage | anyStorage)` comes back as
+`(geo=EU\anyStorage|anyStorage)`, which parses as another tree. A client
+should compare a stored expression as printed, never parse it again.
 
 ## 28. QoS requirements stay `pending` forever: the QoS traverse pool's slot counter is pinned at its limit
 
