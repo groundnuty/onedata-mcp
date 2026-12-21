@@ -179,8 +179,12 @@ ST3 = StableScenario(
 # Before the agent starts, the fixture checks that both transfers' details name their file and
 # the site (`transfers_checked`), and that they are among the first 10 transfers the local
 # provider lists as ended, the other file's BEFORE the asked one (`transfers_listed_within`), so
-# the first id listed is the wrong answer. That 25.0 lists them newest first is unverified; if
-# not, ST4 is a RESET_FAIL, never a model's failure.
+# the first id listed is the wrong answer; else ST4 is a RESET_FAIL, never a model's failure.
+# 25.0 lists ended transfers newest first, but those that ended in the same second by transfer
+# id, so two that ended in one second are accepted in either order (design/27): the first id
+# listed may then be the right one, and the required read of the transfer (get_transfer, or the
+# listing given the file) is what keeps an answer by position from passing. The order listed is
+# recorded in the fixture (`transfers_listed`).
 #
 # ST4i is the id variant: the transfer is given by its id, so get_transfer is required and the
 # listing is not needed; it does not depend on the listing's order.

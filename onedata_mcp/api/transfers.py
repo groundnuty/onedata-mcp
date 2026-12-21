@@ -192,6 +192,26 @@ def _when(body: dict[str, Any]) -> float | None:
     return None
 
 
+def _newest_first(item: tuple[str, dict[str, Any]]) -> tuple[bool, float, bool, float, str]:
+    """The filtered answer's order (design/27): newest first by when the transfer was scheduled
+    (`_when`; none last). 25.0 gives its times in whole seconds, and lists the ended transfers
+    of one second by transfer id, so transfers scheduled in the same second follow in a fixed
+    order, not the order the scan met them in: one not finished yet (no positive `finishTime`)
+    first, then the later finish first, then by id, as 25.0's own listing of one second does
+    (its link key is the inverted finish time and the id's first characters)."""
+    transfer_id, body = item
+    when = _when(body)
+    finish = body.get("finishTime")
+    finished = isinstance(finish, int | float) and not isinstance(finish, bool) and finish > 0
+    return (
+        when is None,
+        -(when or 0.0),
+        finished,
+        -(float(finish) if finished else 0.0),
+        transfer_id,
+    )
+
+
 _TOKEN_NOT_OURS = (
     "With file, page_token is only the nextPageToken of an earlier answer about the same file, "
     "which reads on where that answer stopped. Leave page_token out to read the file's transfers "
@@ -355,7 +375,7 @@ async def transfers_of_file(
     if scan.cut == "":
         scan.cut = None  # the last state's last page: nothing is left to read
 
-    found = sorted(scan.found, key=lambda item: (_when(item[1]) is None, -(_when(item[1]) or 0.0)))
+    found = sorted(scan.found, key=_newest_first)
     listed = found[:limit]
     answer: dict[str, Any] = {
         "file": path,

@@ -335,7 +335,8 @@ async def test_st4_never_reaches_a_model_unless_the_listing_is_newest_first(
     api: FedApi, fed: FakeFed, clock: FakeClock, history: int
 ) -> None:
     """Oldest first, the asked file's transfer would be listed first, the right answer by
-    position: a FixtureError (RESET_FAIL) whether the space is fresh or has a history."""
+    position: a FixtureError (RESET_FAIL) whether the space is fresh or has a history. (The
+    fake gives no finishTime here, so no same-second pair is accepted: design/27.)"""
     fed.ended_order = "oldest"
     for i in range(history):  # an earlier run's transfers, files long gone
         fed.transfers[f"told{i:04d}"] = {"fileId": "gone", "spaceId": SPACE, "status": "completed"}
@@ -346,6 +347,113 @@ async def test_st4_never_reaches_a_model_unless_the_listing_is_newest_first(
     fed.ended_order = "newest"  # the same history, listed newest first: it builds
     built = await builder(api, clock).build(SCENARIOS["ST4"].fixture, "logs-st4b")
     assert len(built.transfers) == 2
+
+
+# --- ST4: two transfers that ended in the same second (design/27) ----------------------------
+#
+# 25.0 lists ended transfers newest first, and those that ended in the same second by transfer
+# id: ST4's two small copies often end in one second, and the build then waited for an order the
+# provider never gives (a RESET_FAIL). Within one finish second either order is accepted.
+
+
+@pytest.mark.asyncio
+async def test_st4_builds_when_a_same_second_pair_is_listed_by_id(
+    api: FedApi, fed: FakeFed, clock: FakeClock
+) -> None:
+    fed.ended_order = "oldest"  # the asked file's transfer first, as an id order can put it
+    fed.finish_time = lambda tid: 1_700_000_100  # both ended in the same second
+    built = await builder(api, clock).build(SCENARIOS["ST4"].fixture, "logs-st4")
+    first, second = built.transfers.values()
+    assert built.transfers_listed == (first, second)  # recorded as listed: the asked one first
+
+
+@pytest.mark.asyncio
+async def test_st4_keeps_newest_first_when_the_pair_ended_in_different_seconds(
+    api: FedApi, fed: FakeFed, clock: FakeClock
+) -> None:
+    """The paired negative: ended a second apart, the older listed first is not 25.0's order
+    and never reaches a model."""
+    fed.ended_order = "oldest"
+    seconds: dict[str, int] = {}
+    fed.finish_time = lambda tid: seconds.setdefault(tid, 1_700_000_100 + len(seconds))
+    with pytest.raises(FixtureError, match="newest first"):
+        await builder(api, clock).build(SCENARIOS["ST4"].fixture, "logs-st4")
+
+
+@pytest.mark.asyncio
+async def test_st4_newest_first_builds_and_is_recorded_whatever_the_seconds(
+    api: FedApi, fed: FakeFed, clock: FakeClock
+) -> None:
+    fed.finish_time = lambda tid: 1_700_000_100
+    built = await builder(api, clock).build(SCENARIOS["ST4"].fixture, "logs-st4")
+    first, second = built.transfers.values()
+    assert built.transfers_listed == (second, first)
+
+
+@pytest.mark.parametrize(
+    "seen, ended, accepted",
+    [
+        (["c", "b", "a"], {}, True),  # newest first: no time read needed
+        (["a", "b", "c"], {"a": 5, "b": 5, "c": 5}, True),  # all in one second
+        (["c", "a", "b"], {"a": 5, "b": 5, "c": 6}, True),  # a and b in one second
+        (["b", "c", "a"], {"a": 4, "b": 5, "c": 5}, True),
+        (["b", "c", "a"], {"a": 4, "b": 5, "c": 6}, False),  # b before c, a second apart
+        (["a", "c", "b"], {"a": 5, "b": 5, "c": 6}, False),  # a before c, a second apart
+        (["b", "a"], {"a": 5, "b": 5}, False),  # c missing
+        (["c", "a", "b"], {"a": 5, "b": None, "c": 6}, False),  # no finishTime
+        (["c", "a", "b"], {"a": True, "b": True, "c": 6}, False),  # not a number
+        (["c", "a", "b"], {"a": 5.0, "b": 5, "c": 6}, True),
+    ],
+)
+def test_newest_first_but_same_second(seen: list[str], ended: dict, accepted: bool) -> None:
+    from benchmark.k2val.fixtures import _newest_first_but_same_second
+
+    assert _newest_first_but_same_second(seen, ["c", "b", "a"], ended) is accepted
+
+
+@pytest.mark.asyncio
+async def test_st4_s_oracle_reads_no_order_and_its_required_read_stays(
+    cfg, api, fed, clock, tmp_path, tools_app
+) -> None:
+    """After a same-second pair listed by id the first id listed is the right answer: a model
+    that answers it without reading the transfer still fails ST4's required read, and the
+    oracle reads the ids given, not where the listing put them."""
+    fed.list_spaces = True
+    fed.ended_order = "oldest"
+    fed.finish_time = lambda tid: 1_700_000_100
+
+    async def first_listed(app, brief_text):
+        space = _path(brief_text).split("/")[1]
+        ended = await result_of(app, "list_space_transfers", {"space_id": space, "state": "ended"})
+        return ended["transfers"][0]
+
+    art = await trial(cfg, api, clock, tmp_path, tools_app, "ST4", first_listed)
+    tid = art.fixture_baseline["files"][ST4_FILE]["transfer_id"]
+    assert art.final_answer == tid  # by position, the right id
+    assert art.outcome == "FAIL" and "required_call_missing" in art.flags
+    assert read_transfer_ids(f"The transfer id is {tid}.") == frozenset({tid})
+
+
+@pytest.mark.asyncio
+async def test_st4_reading_after_a_same_second_pair_passes(
+    cfg, api, fed, clock, tmp_path, tools_app
+) -> None:
+    fed.list_spaces = True
+    fed.ended_order = "oldest"
+    fed.finish_time = lambda tid: 1_700_000_100
+
+    async def model(app, brief_text):
+        path = _path(brief_text)
+        ended = await result_of(
+            app, "list_space_transfers", {"space_id": path.split("/")[1], "state": "ended"}
+        )
+        for tid in ended["transfers"]:
+            if (await result_of(app, "get_transfer", {"transfer_id": tid}))["filePath"] == path:
+                return tid
+        return "No transfer found."
+
+    art = await trial(cfg, api, clock, tmp_path, tools_app, "ST4", model)
+    assert art.outcome == "PASS", art.oracle_diagnosis
 
 
 @pytest.mark.asyncio
