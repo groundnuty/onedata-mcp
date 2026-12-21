@@ -205,7 +205,10 @@ def test_what_is_not_fully_understood_has_no_stored_form(expression: Any) -> Non
     ],
 )
 def test_different_expressions_are_not_the_same(a: str, b: str) -> None:
-    assert not same_expression(a, b)
+    # each as 25.0 would print it against the other as sent (the verification's note: a raw
+    # string is never a printed form, so comparing it would pass trivially)
+    assert not same_expression(stored_form(a), b)
+    assert not same_expression(stored_form(b), a)
 
 
 # The external review: 25.0's to_infix prints an operator node whose two sides are bare words
