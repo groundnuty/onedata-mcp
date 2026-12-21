@@ -323,3 +323,65 @@ async def test_no_description_or_input_schema_changed(mcp: FastMCP) -> None:
     assert list(tools["get_qos_requirement"].inputSchema["properties"]) == ["qos_id"]
     assert list(tools["get_transfer"].inputSchema["properties"]) == ["transfer_id"]
     assert list(tools["remove_qos_requirement"].inputSchema["properties"]) == ["qos_id"]
+
+
+# --- after the external review: the branches left untested ------------------------------------
+
+
+def test_a_33_character_value_not_ending_in_c_draws_no_fact() -> None:
+    assert cut_key_fact(RULE_CUT + "a") is None
+    assert cut_key_fact(RULE_CUT + "c") is not None
+
+
+@pytest.mark.asyncio
+async def test_a_whole_transfer_id_not_found_reads_as_before(
+    mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_response(
+        method="GET", url=f"{BASE}/transfers/{TRANSFER}", status_code=404, json=NOT_FOUND
+    )
+
+    text = await _error(mcp, "get_transfer", {"transfer_id": TRANSFER})
+
+    assert text.startswith(
+        f"This provider reports no transfer with id '{TRANSFER}'; the id may be mis-copied. "
+        f"{TRANSFER_COPY_AGAIN} ["
+    )
+    assert "38-character" not in text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "body", "opening"),
+    [
+        (403, {"error": {"id": "forbidden", "description": "No."}}, "Not allowed to remove"),
+        (404, {"unexpected": True}, "Onedata answered 404 without saying"),
+    ],
+)
+async def test_a_removal_of_a_cut_id_without_a_structured_not_found_states_no_fact(
+    mcp: FastMCP, httpx_mock: HTTPXMock, status: int, body: dict, opening: str
+) -> None:
+    httpx_mock.add_response(
+        method="DELETE", url=f"{QOS_URL}/{RULE_CUT}", status_code=status, json=body
+    )
+
+    text = await _error(mcp, "remove_qos_requirement", {"qos_id": f" {RULE_CUT} "})
+
+    assert text.startswith(opening)
+    assert "38-character" not in text
+
+
+@pytest.mark.asyncio
+async def test_the_removal_hint_names_no_tool_and_holds_no_ppam_keyword(
+    mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_response(
+        method="DELETE", url=f"{QOS_URL}/{RULE_CUT}", status_code=404, json=NOT_FOUND
+    )
+
+    text = await _error(mcp, "remove_qos_requirement", {"qos_id": f"  {RULE_CUT}"})
+
+    hint = text.split(" [", 1)[0]
+    assert FACT_32 in hint  # the stripped value's length
+    assert not [w for w in PPAM_WORDS if w in hint.lower()]
+    assert [name for name in ALL_KNOWN | FLAG_GATED if name in hint] == []

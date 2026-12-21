@@ -9,10 +9,12 @@ scenarios keep PPAM's parsing bug for bug (their corrected layer reads such hyph
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from benchmark.k2val import ppam_oracles
-from benchmark.k2val.reading import read_answer
+from benchmark.k2val.reading import read_answer, read_in_context
 from benchmark.k2val.rubrics import (
     TYPOGRAPHIC_HYPHENS,
     ascii_hyphens,
@@ -147,3 +149,32 @@ def test_the_shared_name_comparison_keeps_typographic_hyphens() -> None:
 
 def test_the_panels_hyphens_are_ppams_corrected_layers() -> None:
     assert TYPOGRAPHIC_HYPHENS == ppam_oracles.TYPOGRAPHIC_HYPHENS
+
+
+def _ctx(sid: str, directory: str, file_names: list[str]) -> SimpleNamespace:
+    """What `read_in_context` reads of a live trial's `K2Context`."""
+    return SimpleNamespace(
+        local_name="vistula-dc",
+        owner_name="nordic-marine-dc",
+        file_names=file_names,
+        directory=directory,
+        dir_id="",
+        run=SimpleNamespace(space_name="omcp-granite"),
+        ppam=None,
+    )
+
+
+def test_a_live_trial_reads_the_hyphens_too() -> None:
+    """The live path (`read_in_context`, which `score_dual` and `rescore_stored` use) folds the
+    hyphens as the offline path does; PPAM's scenarios keep PPAM's reading there too."""
+    ctx = _ctx("ST6", "/omcp-granite/logs-dkcgbjdefeio", ["log_20200118.dat"])
+    assert read_in_context("ST6", ST6_3, ctx) == frozenset({"nordic-marine-dc=50", "vistula-dc=25"})
+    answer = f"The file's data are at vistula{NB}dc and nordic{NB}marine{NB}dc."
+    pp = _ctx("PP-P1", "/omcp-granite/d", [])
+    pp.ppam = {
+        "owner_id": "o",
+        "local_id": "l",
+        "owner_name": "nordic-marine-dc",
+        "local_name": "vistula-dc",
+    }
+    assert read_in_context("PP-P1", answer, pp) == frozenset()

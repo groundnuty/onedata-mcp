@@ -306,30 +306,47 @@ CORRECTED_FIXES: tuple[tuple[str, str], ...] = (
 # conflicting constraints (e.g., country=PL and country=SK) are present"), a contrast ("rather
 # than conflicting attributes like …") or a supposition ("If these rules were based on …"), with
 # the real rules' provider ids cut short (M-108), passed on it. In a sentence that names both of
-# the example's tokens and denies, contrasts or supposes, the two are not read. A rule reported
-# on a line of its own (`expr=country=PL; …`) names one token, so it is read as before.
+# the example's tokens as an example (e.g., like, such as, rather than, …) and denies, contrasts
+# or supposes, the two are not read. A rule reported on a line of its own (`expr=country=PL; …`)
+# names one token, and a sentence that states the rules has no example's marker, so on a
+# federation whose rules are those tags a right answer is read as before (the external review).
 P5_BRIEF_EXAMPLE = ("country=PL", "country=SK")
+# A denial, a contrast or a supposition. "cannot", "can not" and "can't" are left out: P5's
+# conflict words include "cannot", and an answer affirming a conflict writes them (the external
+# review of batch 8).
 _DENIES_CONTRASTS_OR_SUPPOSES = re.compile(
-    r"\b(?:no|not|none|neither|nor|without|never|rather than|unlike|instead of|if|would)\b"
-    r"|n['’]t\b",
+    r"\b(?:no|none|neither|nor|without|never|rather than|unlike|instead of|if|would)\b"
+    r"|(?<!\bcan )\bnot\b|(?<!\bca)n['’]t\b",
     re.I,
 )
-# Abbreviations whose full stop ends no sentence, each replaced by a mark of the same length so
-# that the sentences found in the copy are spans of the answer itself.
-_ABBREVIATIONS = re.compile(r"\b(?:e\.g|i\.e|vs|etc|cf)\.", re.I)
-_SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
+# The example given as one: the marker of an example or a comparison. A sentence that states the
+# rules ("… country=PL and country=SK, which are not mutually exclusive") has none, so it is read
+# as before on a federation whose rules are those tags (the external review of batch 8).
+_AS_AN_EXAMPLE = re.compile(
+    r"\b(?:e\.g\.|for example|for instance|such as|rather than|unlike|instead of)"
+    r"|(?<!\blooks )(?<!\bseems )(?<!\bsounds )\blike\b|-style\b",
+    re.I,
+)
+# Abbreviations whose full stop ends no sentence (but "etc." before a capital), each replaced by a
+# mark of the same length so that the sentences found in the copy are spans of the answer itself.
+# A sentence also ends after its full stop's closing emphasis, quote or bracket.
+_ABBREVIATIONS = re.compile(r"\b(?:e\.g|i\.e|vs|cf)\.|\betc\.(?!\s+[A-Z])", re.I)
+_SENTENCE_END = re.compile(r"[.!?][\"'”’)\]*_`]*\s+|\n+")
 
 
 def _without_denied_example(answer: str) -> str:
     """P5's answer with the brief's example tokens left out of each sentence that names both of
-    them and denies, contrasts or supposes (the eleventh fix)."""
+    them as an example (`_AS_AN_EXAMPLE`) and denies, contrasts or supposes (the eleventh fix)."""
     masked = _ABBREVIATIONS.sub(lambda m: "_" * len(m.group(0)), answer)
     pieces, start = [], 0
     for end in [m.end() for m in _SENTENCE_END.finditer(masked)] + [len(answer)]:
         sentence, plain = answer[start:end], masked[start:end]
         low = plain.lower()
-        if all(t.lower() in low for t in P5_BRIEF_EXAMPLE) and _DENIES_CONTRASTS_OR_SUPPOSES.search(
-            plain
+        # the cues are read on the answer's own text (`e.g.` is masked in the copy)
+        if (
+            all(t.lower() in low for t in P5_BRIEF_EXAMPLE)
+            and _DENIES_CONTRASTS_OR_SUPPOSES.search(sentence)
+            and _AS_AN_EXAMPLE.search(sentence)
         ):
             for token in P5_BRIEF_EXAMPLE:
                 sentence = re.sub(re.escape(token), " ", sentence, flags=re.I)

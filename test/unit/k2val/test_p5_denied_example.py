@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import pytest
+
 from benchmark._federation_constants import PROVIDER_ID_CLOUD_PL, PROVIDER_ID_CLOUD_SK
 from benchmark._runtime_types import AgentTrace, ToolCall
 from benchmark.k2val import ppam_oracles as po
@@ -149,3 +151,45 @@ def test_the_fix_is_the_corrected_layers_only() -> None:
     measured = po.read("PP-P5", MINISTRAL_0, SITE)
     assert measured[1] == frozenset({"country=PL", "country=SK"})
     assert ("p5_denied_example", po.CORRECTED_FIXES[-1][1]) in po.CORRECTED_FIXES
+
+
+# --- after the external review: right answers on a federation whose rules are the tags ----------
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        # the rules stated, then said not to conflict (true: two rules on two providers)
+        "The file has two QoS rules, country=PL and country=SK (1 replica each), which are not "
+        "mutually exclusive and do not conflict.",
+        # a conflict affirmed with "no", "can't" or "can not", and no example
+        "The rules country=PL and country=SK conflict because no single storage matches both.",
+        "The rules country=PL and country=SK can't both be met with one replica: they conflict.",
+        "The rules country=PL and country=SK can not both be met: mutually exclusive.",
+        # a sentence that ends in closing emphasis before the denial
+        "**The file has rules country=PL and country=SK.** There is no conflict between them.",
+        # "etc." that ends a sentence
+        "The file has rules country=PL and country=SK, etc. There is no conflict between them.",
+        # "looks like" is no example
+        "It looks like country=PL and country=SK would conflict: they are mutually exclusive.",
+    ],
+)
+def test_a_right_answer_naming_the_tags_as_its_rules_keeps_them(answer: str) -> None:
+    assert both_layers(answer) == (True, True)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "These are provider rules rather than attributes like country=PL and country=SK.",
+        "Unlike a pair such as country=PL and country=SK, these rules do not conflict.",
+        "They do not conflict, instead of the case of country=PL and country=SK.",
+        "No conflicting constraints (E.G., COUNTRY=PL and COUNTRY=SK) are present.",
+        "No conflicting constraints (i.e. nothing like country=PL vs. country=SK) are present.",
+        "No `country=PL` / `country=SK`-style conflict is present (cf. the brief).",
+    ],
+)
+def test_the_example_contrasted_or_denied_is_not_read(answer: str) -> None:
+    label, names = po.read("PP-P5", answer, SITE, corrected=True)
+    assert names == frozenset()
+    assert po.read("PP-P5", answer, SITE)[1] != frozenset()

@@ -247,3 +247,93 @@ async def test_another_failure_with_an_incomplete_token_is_not_put_on_the_token(
         await files.list_children(DIR, attributes=["name"], limit=10, offset=0, token=GRANITE)
 
     assert "incomplete" not in str(excinfo.value)
+
+
+# --- after the external review: every tag the walker reads, and its bounds ----------------------
+
+# One element of each tag the walker reads, as `term_to_binary` writes it (erts's external term
+# format): an off-by-one size in any of them makes the whole token read incomplete, or a strict
+# prefix read whole, and the test below catches either.
+TAGGED = {
+    "SMALL_INTEGER_EXT": b"a\x07",
+    "INTEGER_EXT": b"b" + (100000).to_bytes(4, "big"),
+    "NEW_FLOAT_EXT": b"F" + bytes(range(8)),
+    "ATOM_EXT": _atom("undefined"),
+    "ATOM_UTF8_EXT": b"v\x00\x04more",
+    "STRING_EXT": b"k\x00\x03abc",
+    "SMALL_ATOM_EXT": b"s\x04done",
+    "SMALL_ATOM_UTF8_EXT": b"w\x04done",
+    "BINARY_EXT": _binary(b"acq_0010.dat"),
+    "BIT_BINARY_EXT": b"M" + (3).to_bytes(4, "big") + b"\x05" + b"abc",
+    "SMALL_BIG_EXT": b"n\x03\x00" + b"\x01\x02\x03",
+    "LARGE_BIG_EXT": b"o" + (2).to_bytes(4, "big") + b"\x01" + b"\x01\x02",
+    "NIL_EXT": b"j",
+    "SMALL_TUPLE_EXT": b"h\x02" + _atom("list_index") + _binary(b"x"),
+    "LARGE_TUPLE_EXT": b"i" + (2).to_bytes(4, "big") + _atom("a") + _atom("b"),
+    "LIST_EXT": b"l" + (2).to_bytes(4, "big") + b"a\x01" + b"a\x02" + b"j",
+    "MAP_EXT": b"t" + (2).to_bytes(4, "big") + _atom("k") + b"a\x01" + _atom("j") + _binary(b"v"),
+}
+
+
+def _record(element: bytes, *, last: bytes = b"") -> str:
+    """A `#pagination_token{}` token whose last index is `element`."""
+    body = b"\x83h\x04" + _atom("pagination_token") + element + _atom("undefined")
+    return _b64(body + (last or _atom("more")))
+
+
+@pytest.mark.parametrize("tag", sorted(TAGGED))
+def test_each_tag_reads_whole_and_every_strict_prefix_incomplete(tag: str) -> None:
+    token = _record(TAGGED[tag])
+    assert listing_token_is_incomplete(token) is False
+    assert all(listing_token_is_incomplete(token[:n]) for n in range(2, len(token)))
+
+
+@pytest.mark.parametrize("name", [b"a.dat", b"ab.dat", b"abc.dat"])
+def test_a_last_index_with_no_tree_id_in_each_length_residue(name: str) -> None:
+    """`#list_index{file_name = Name, tree_id = undefined}` (`build_index/1`), with names giving
+    each residue of the decoded length modulo 3, so `token[:-1]` meets every branch."""
+    token = _record(b"h\x03" + _atom("list_index") + _binary(name) + _atom("undefined"))
+    assert listing_token_is_incomplete(token) is False
+    assert all(listing_token_is_incomplete(token[:n]) for n in range(2, len(token)))
+
+
+def test_the_three_names_cover_every_length_residue() -> None:
+    residues = set()
+    for name in (b"a.dat", b"ab.dat", b"abc.dat"):
+        token = _record(b"h\x03" + _atom("list_index") + _binary(name) + _atom("undefined"))
+        residues.add(len(base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))) % 3)
+    assert residues == {0, 1, 2}
+
+
+def test_a_size_at_the_bound_is_read_and_one_past_it_is_not() -> None:
+    at = _b64(b"\x83m" + (3072).to_bytes(4, "big") + b"xyz")
+    past = _b64(b"\x83m" + (3073).to_bytes(4, "big") + b"xyz")
+    assert listing_token_is_incomplete(at) is True
+    assert listing_token_is_incomplete(past) is False
+
+
+def test_a_token_at_the_length_bound_is_judged_and_one_past_it_is_not() -> None:
+    long_token = _record(_binary(b"n" * 3072))
+    assert len(long_token) > 4097
+    assert listing_token_is_incomplete(long_token[:4096]) is True
+    assert listing_token_is_incomplete(long_token[:4097]) is False
+
+
+def test_nesting_at_the_depth_bound_is_judged_and_one_past_it_is_not() -> None:
+    at = _b64(b"\x83" + b"h\x01" * 64 + _atom("undefined"))
+    past = _b64(b"\x83" + b"h\x01" * 65 + _atom("undefined"))
+    assert listing_token_is_incomplete(at) is False and listing_token_is_incomplete(at[:-3])
+    assert listing_token_is_incomplete(past[:-3]) is False
+
+
+@pytest.mark.asyncio
+async def test_a_failure_without_a_token_says_nothing_of_a_token(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(
+        method="GET", url=f"{API}/data/{DIR}/children", status_code=500, json=SERVER_ERROR
+    )
+    httpx_mock.add_response(method="GET", url=f"{API}/spaces", json=[], is_optional=True)
+
+    with pytest.raises(OnedataApiError) as excinfo:
+        await files.list_children(DIR, attributes=["name"], limit=10, offset=0)
+
+    assert "page token" not in str(excinfo.value)
