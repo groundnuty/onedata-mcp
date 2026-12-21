@@ -191,7 +191,13 @@ Gemini 4 Neon XHigh, jailed. The packet was built as batch 6's (`build-b7.sh`), 
 
 What the review checked clean: change 1's count reuse, its exclusions (inherited, another file, other copies), the refusal's text and the unchanged surface; ST4's and ST4i's order-free oracles and PP-P4 kept strict; change 3's order and its agreement with 25.0's link key on P4; the restart's HOLD handling, that it takes nothing down, its health wait needing a new start, the node-name check, the scripts byte for byte, `status` surviving a probe error and `check` stopping when pinned; and finding 28 and this record against the sources, with the hypothesis marked. Not verified by it: the readiness callers (the flag defaults off), the runner's artefact handling, the Makefile target, other readers and the record's header file itself.
 
-The verification round is recorded below.
+**The verification (2026-12-21, the same reviewer, `build-b7v.sh`; the gate-only pass first, PASS).** The first review and the diff of the fixes were sent beside the whole batch. All six findings were RESOLVED: the BLOCKING one, and MAJOR 2 to 6. No new BLOCKING or MAJOR defect, and the verdict: ready for the validation runs.
+- **The parsers.** Only `{ok,[],#{}}` reads as nothing ongoing; partial, wrapped and multi-node records are refused; and valid multi-line `~p` output still parses.
+- **The expression check.** Without the bare-word pair, 25.0's printing is injective (the reviewer's argument from `to_infix`), and the record's string is compared as printed. Nothing in the check can escape its guard.
+- **The restart and the fixture.** The failed start, the reset's answer and a counter still pinned are failures. The order rule refuses the listings named; `transfers_listed` is in the baseline (the runner writes `fixture.baseline()` as `fixture_baseline`, `runner.py:418`).
+- **The tests.** They target the defects, and the P3 test asserts real PASSes.
+
+Two residuals it called non-blocking. The record's trailing pattern does not check balanced braces: nodetool prints one term, and no cut of the recorded shape ends in `}}`. A non-empty listing that lost its final brace still reads as busy, never as nothing ongoing. One minor note was taken: three cases of `test_different_expressions_are_not_the_same` compared raw strings, which can never be printed forms, and now compare each one's printed form with the other. The round stops there, as the brief set.
 
 ## Records
 
