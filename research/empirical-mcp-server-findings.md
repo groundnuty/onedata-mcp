@@ -5461,6 +5461,10 @@ above), passed 8 of 8 in `transfers-k8` with `read_as`.
 drawn in round 2's PPAM runs (round 1: 3 calls, in PP-P1); the panel
 scenarios that drew it are not in round 2.
 
+**Round 2, second part (2026-12-21):** drawn 4 times in `b6-smoke-1`
+(Nanbeige ST1 and V1, Inkling ST6 twice), each call answered with the
+space read from the path's first part; every trial passed. Holds.
+
 ---
 
 ## M-77. ST4: transfers read one by one, on past the answer, until the served context ran out
@@ -6250,6 +6254,11 @@ against 19. Nanbeige kept the newline in 8 of 8, GLM-5.3 stayed clean,
 and no config misread `fileId`; `smoke-batch4-1`'s CD family passed 48
 of 48. Qwen3.6's last run, on batch 5's server (`b5-l1-qwen36`): 5 of 8
 copies short, each followed by a second write.
+
+**Round 2, second part (2026-12-21):** Bielik's four A4 PASSes have the
+federation axis diverged: the copy written first with the file's name as
+its content (M-94), which PPAM's A4 does not gate on; not the newline
+drop this finding is about.
 
 ---
 

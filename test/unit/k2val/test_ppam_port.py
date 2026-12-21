@@ -982,7 +982,7 @@ def test_a_rule_the_federation_can_meet_is_counted_apart_and_changes_no_verdict(
 
 def test_p3_the_status_must_be_the_eu_rules() -> None:
     """Review finding 4: a status read of another rule (one copy, one provider) is not the P3
-    rule's follow-up; the EU rule, unmeetable, got no status."""
+    rule's follow-up; the EU rule here comes from a server with neither a status nor a note."""
     one_copy = returned(
         "add_file_qos_requirement",
         json.dumps(READ),

@@ -304,7 +304,7 @@ this is why Gemma's eight P3 trials fail in the corrected layer too (M-104; desi
 ### Round 2: the second part (classified 2026-12-21)
 
 **`b6-bielik-1` measured nothing:** all 40 trials are infrastructure-only (39 fixtures timed out waiting for the local
-provider to resolve the trial directory, one at a lookup), the federation failing from about 02:00 UTC. So **M-31's revert
+provider to resolve the trial directory, one at a lookup; the run's records start from 02:21 UTC, and `b6-smoke-1`'s first infrastructure record at 02:04 UTC). So **M-31's revert
 test, and M-98 and M-99 on Bielik, the family they were built for, are not measured;** the run is to be resumed. From
 `b6-smoke-1` (design/23, "Round 2: results, second part"):
 - **M-31 (change 3), on the smoke set: did not hurt where drawn.** The refusal without a list was drawn in 4 SR1n trials
@@ -315,7 +315,7 @@ test, and M-98 and M-99 on Bielik, the family they were built for, are not measu
 - **M-99 (change 5), on the smoke set:** ST1 9 of 9, the status read `fulfilled` by the tool in every trial (3.2 to 7.6 s), no
   answer handing the wait back or relaying the polling sentence.
 - **M-103 (change 2):** ST4 and ST4i gave `file` with the space every time (not drawn); seven of their trials are
-  infrastructure-only.
+  infrastructure-only, Nanbeige's six among them, so the smoke of this tool's change is incomplete until the resume.
 - **The tenth corrected-layer fix** (the operator's decision on M-104, design/23): P3's follow-up is also met by M-93's note
   on P3's own rule. "One answer, one fact" (section 5) stays as built; the corrected layer now reads either answer. It moves
   Gemma's eight P3 trials and no other stored P3 trial.

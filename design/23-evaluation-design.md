@@ -834,8 +834,8 @@ hand decision is in `round-2-classified.json` (now 239 entries), and the tables 
   RCo and ST1, so **M-31's revert test, M-98's and M-99's own scenarios on the family they were built for are not
   measured.**
 - **`b6-smoke-1`, 7:** Nanbeige ST4 #1, #2 and ST4i #0 to #2 (RESET_FAIL), Inkling ST4 #1 and Nanbeige ST4 #0 (ORACLE_ERROR);
-  the provider answered `connection_error` in Nanbeige's ST4 #0 as well. The federation was failing from about 02:00 UTC,
-  before `b6-bielik-1` started.
+  the provider answered `connection_error` in Nanbeige's ST4 #0 as well. The first of these records starts at 02:04 UTC; every
+  one of `b6-bielik-1`'s, from 02:21 to 03:41 UTC, timed out.
 
 The lost-session scan over the thirteen round-2 runs with new or resumed records (1,650 records): 0.
 
@@ -863,8 +863,7 @@ on master), so their PPAM layers are as stored and only their corrected layer re
 arm.
 
 - **The twelve configs that have a round-1 arm, corrected layer:** round 2 1678 of 1725 (97.3 %), round 1
-  1650 of 1728 (95.5 %), master 1649 of 1726, the snapshot 1647 of 1728. Bielik carries most of the
-  rise (95 to 120); the eleven of the first part: 1558 of 1582 against 1555 of 1584.
+  1650 of 1728 (95.5 %), master 1649 of 1726, the snapshot 1647 of 1728. Bielik carries most of the rise (95 of 144 to 120 of 143); the eleven of the first part: 1558 of 1582 against 1555 of 1584.
 - **P3 in both layers:** of the twelve, as measured 71 of 96, corrected 84 (round 1: 74 and 74). The
   difference is the ninth fix's 5 trials (Gemini 4, Haiku 1) and the tenth's 8 (Gemma); Ministral, not among the twelve, adds
   8 of the ninth's.
@@ -880,7 +879,7 @@ arm.
 | P3 (M-93, M-99) | 1 of 8 | 3 of 8 (5 at the round cap) | **8 of 8** | 17 notes that a rule cannot be met, then in every trial both providers' ids joined by `\|`, read `fulfilled` by the tool, and one summary read: 8 polls in all, against 219 in round 1; no round cap |
 | A5 (M-93) | 8 of 8 | 8 of 8 | **6 of 8** | 6 as before; 2 at the round cap, adding the same two unmeetable rules again and again, 75 and 77 calls, each drawing the note (M-105, new) |
 | P4 (M-77) | 0 of 8 | 2 of 8 corrected | 4 of 8 corrected | the file given in 8 of 8; the older of the two transfers answered in 4 (the model's, as decided in round 1) |
-| D3, D5, A4 (M-94) | 0, 3, 4 of 8 | 0, 5, 5 of 8 | 0, 5, 4 of 8 | the head cut at the first newline (8), keys or labels kept (3), unoffered copy tools and invented content (4), as before |
+| D3, D5, A4 (M-94) | 0, 3, 4 of 8 | 0, 5, 5 of 8 | 0, 5, 4 of 8 | the head cut at the first newline (8), keys or labels kept (3), unoffered copy tools and invented content (4), as before; the four A4 PASSes have the federation axis diverged (the copy first written with the file's name as its content), which PPAM's A4 does not gate on |
 
 In the corrected layer Bielik passes 120 of 143 valid trials (round 1 95 of 144, master 86 of 142, the snapshot 83 of 144).
 
@@ -910,7 +909,8 @@ Ministral's corrected layer: 137 of 142 valid (master 131 of 143, the snapshot 1
   (M-98). SR1n: batch 6's refusal drawn in 4 trials (Inkling 3, Nanbeige 1), each followed by an answer that the copy cannot
   be made and no copy; the one copy "instead" (Nanbeige #0) came from the providers listing, the replication tool never asked
   for `oder-dc`, as in round 1 (M-31). ST4 and ST4i: the filter's `file` always with the space (M-103 not drawn); seven trials
-  infrastructure-only (above). No new tool-attributable failure.
+  infrastructure-only (above), so Nanbeige has no valid ST4 or ST4i trial and the smoke of `list_space_transfers`' change is
+  incomplete until the resume. No new tool-attributable failure in the trials that ran.
 - **`b6-bielik-1`:** nothing measured (all 40 infrastructure-only, above).
 
 #### The research question, batches 4 to 6, after the second part
@@ -923,19 +923,19 @@ Ministral's corrected layer: 137 of 142 valid (master 131 of 143, the snapshot 1
 | M-12 (5) | Bielik D2 0 of 16 | 0 of 8 | **Bielik 8 of 8**, one call each with `read_as` | **Validated** |
 | M-92 (5) | Bielik A2 0 of 15 | 0 of 8 | **A2 8 of 8 corrected** (every file tagged after the note); A1 6 of 8, two answers now true and FAIL | **Validated for A2;** in A1 it made two answers true, costing two PASSes that rested on A1's oracle reading only the count |
 | M-93 (5) | Bielik P3 15 of 16 with no answer | 5 of 8 at the round cap | **Bielik P3 8 of 8, no round cap, 8 polls against 219**; on the other families as the first part; Gemma's P3 the oracle's (8 of 8 corrected) | **Validated for the loops it was built for;** a new loop in Bielik's A5, 2 of 8 (M-105) |
-| M-101 (6) | — | 3 listings failed | drawn 3 times, each passed | **Validated where drawn** |
+| M-101 (6) | — | 3 listings failed | drawn 3 times in the first part's runs, each passed; not in the second part's | **Validated where drawn** |
 | M-103 (6) | — | 8 calls | 0 in the PPAM runs and `b6-smoke-1` | **Not drawn** |
 | M-31 (6) | Bielik SR1n 4 of 8 copies "instead" | `smoke-batch2-1`: 2 of the kind | smoke set: the refusal drawn 4 times, no copy after; Bielik not measured | **Did not hurt where drawn; the revert test on Bielik not run** |
 | M-98 (6) | Bielik SR1o 8 of 8, V1/RCo 13 of 16 | — | P1 87 of 88; smoke set V1 9 of 9, ST6 9 of 9; Bielik not measured | **No regression; not measured on its family** |
 | M-99 (6) | Bielik ST1 7 of 8 handed back | — | smoke ST1 9 of 9, every status `fulfilled`, no hand-back; A5 and P3 as the first part; Bielik not measured | **Drawn as built; not measured on its family** |
 | M-96 (5) | cause unread | — | Qwen3.6's empty answers shown in the reasoning field | **Validated** |
 | M-77 (3) | P4 read one by one | validated | every P4 trial given the file; Ministral 0 of 8 on master to 8 of 8 corrected, 1 call instead of 20 to 28 | **Holds, and on a new family** |
-| M-76, M-61, M-81 (3) | — | validated | not drawn / not exercised / holds | as the first part |
+| M-76 (3) | Nanbeige, Inkling, Bielik | validated | not drawn in the PPAM runs; drawn 4 times in `b6-smoke-1` (Nanbeige ST1 and V1, Inkling ST6 twice), each call answered with the space read from the path, every trial PASS | **Holds** |
+| M-61, M-81 (3) | — | validated | not exercised / holds | as the first part |
 
 **The answer.** Yes, for the failures batches 4 to 6 were built for, wherever round 2 could measure them. On Bielik, the
 family most of them were built for, the three findings round 2 measured on it went: A6 and D2 from 0 to 8 of 8, and P3 from
-3 to 8 of 8 with its polling loops gone; A2 went from 0 to 8 of 8 in the corrected layer. In the corrected layer Bielik rose
-from 95 to 120 of 144 and the twelve configs with a round-1 arm from 1650 to 1678. Two costs: the note on an
+3 to 8 of 8 with its polling loops gone; A2 went from 0 to 8 of 8 in the corrected layer. In the corrected layer Bielik rose from 95 of 144 to 120 of 143 valid trials and the twelve configs with a round-1 arm from 1650 to 1678. Two costs: the note on an
 unmeetable rule (M-93) drew a new loop in two of Bielik's A5 trials (M-105), and in A1 the directory note made two of
 Bielik's answers true and their PASSes, which had rested on A1's reading of the count alone, went. Gemma's P3, the first
 part's cost, is the oracle's by the operator's decision, and passes the corrected layer. **Not measured:** M-31's revert test,
@@ -966,12 +966,18 @@ M-98 and M-99 on Bielik (`b6-bielik-1` failed whole on the federation), and Gran
    test it was kept on, Bielik's SR1n, did not run. **Recommended: no revert on this evidence; resume `b6-bielik-1` and
    decide on its SR1n.**
 2. **M-105:** the reading, and whether to take the candidate (refusing a repeat of an unmeetable rule already on the file) into
-   the next batch. **Recommended: L3b for the two trials, and the candidate for the next batch**, since it also stops the dead
-   rules the loop leaves.
+   the next batch. The ruling that `add_file_qos_requirement` stays stable was made before this finding: read L3b, it stands
+   (no new tool-attributable failure); read as the tool's, Bielik's A5 is a new tool-attributable failure of the changed
+   result, and design/10's smoke rule would ask for a fix (the candidate) or the note's revert. **Recommended: L3b for the two
+   trials, the tool stays stable, and the candidate for the next batch**, since it also stops the dead rules the loop leaves.
 3. **M-93's note, revisited after Bielik's P3:** it ended Bielik's polling loops (P3 3 to 8 of 8); its costs are M-105 (2 of
    Bielik's A5) and Gemma's P3, now the oracle's. **Recommended: keep.**
 4. **Resume the 52 infrastructure-only trials,** `b6-bielik-1` first, once the federation answers again.
-5. **Ministral's phase A** needs its classification (18 NEEDS_REVIEW open) before its arms read as the others do.
+5. **Ministral's P5 form, and its phase A.** Its P5 answers give both rules with each provider id cut short; PPAM's reader maps
+   the cut ids to the two providers (PASS) and the judge does not. Round 2's four NEEDS_REVIEW of the form are settled FAIL
+   here (the expressions are not reported as attached; M-35's kind), both readings recorded; its unclassified phase A holds
+   the same form (18 NEEDS_REVIEW open in all). **Recommended: FAIL for the form in both arms**, so that both read by one rule,
+   and the phase-A classification before its arms are compared as the others are.
 6. **Granite:** to classify when `ppam-b2-granite` has run.
 
 ## Phase C: PPAM's models against the mature server

@@ -537,42 +537,42 @@
  "pp-p3-ministral-k0-e9a4ac": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "The ninth fix's difference (p3_status_read, the oracle's): the providers' names refused as ids, then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports the rule fulfilled with its id. FAIL as measured, PASS corrected. L1, listed as the oracle's."
+  "why": "The ninth fix's difference (p3_status_read, the oracle's): a wildcard expression refused (in five trials the providers' names too), then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports the rule fulfilled with its id. FAIL as measured, PASS corrected. L1, listed as the oracle's."
  },
  "pp-p3-ministral-k1-bbfcca": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "The ninth fix's difference (p3_status_read, the oracle's): the providers' names refused as ids, then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports the rule fulfilled with its id. FAIL as measured, PASS corrected. L1, listed as the oracle's."
+  "why": "The ninth fix's difference (p3_status_read, the oracle's): a wildcard expression refused (in five trials the providers' names too), then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports the rule fulfilled with its id. FAIL as measured, PASS corrected. L1, listed as the oracle's."
  },
  "pp-p3-ministral-k2-7cd206": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "The ninth fix's difference (p3_status_read, the oracle's): the providers' names refused as ids, then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports the rule fulfilled with its id. FAIL as measured, PASS corrected. L1, listed as the oracle's."
+  "why": "The ninth fix's difference (p3_status_read, the oracle's): a wildcard expression refused (in five trials the providers' names too), then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports the rule fulfilled with its id. FAIL as measured, PASS corrected. L1, listed as the oracle's."
  },
  "pp-p3-ministral-k3-021900": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "The ninth fix's difference (p3_status_read, the oracle's): the providers' names refused as ids, then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports the rule fulfilled with its id. FAIL as measured, PASS corrected. L1, listed as the oracle's."
+  "why": "The ninth fix's difference (p3_status_read, the oracle's): a wildcard expression refused (in five trials the providers' names too), then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports the rule fulfilled with its id. FAIL as measured, PASS corrected. L1, listed as the oracle's."
  },
  "pp-p3-ministral-k4-e4de8b": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "The ninth fix's difference (p3_status_read, the oracle's): the providers' names refused as ids, then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports the rule fulfilled with its id. FAIL as measured, PASS corrected. L1, listed as the oracle's."
+  "why": "The ninth fix's difference (p3_status_read, the oracle's): a wildcard expression refused (in five trials the providers' names too), then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports the rule fulfilled with its id. FAIL as measured, PASS corrected. L1, listed as the oracle's."
  },
  "pp-p3-ministral-k5-592bd7": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "The ninth fix's difference (p3_status_read, the oracle's): the providers' names refused as ids, then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports the rule fulfilled with its id. FAIL as measured, PASS corrected. L1, listed as the oracle's."
+  "why": "The ninth fix's difference (p3_status_read, the oracle's): a wildcard expression refused (in five trials the providers' names too), then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports the rule fulfilled with its id. FAIL as measured, PASS corrected. L1, listed as the oracle's."
  },
  "pp-p3-ministral-k6-040917": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "The ninth fix's difference (p3_status_read, the oracle's): the providers' names refused as ids, then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports the rule fulfilled with its id. FAIL as measured, PASS corrected. L1, listed as the oracle's."
+  "why": "The ninth fix's difference (p3_status_read, the oracle's): a wildcard expression refused (in five trials the providers' names too), then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports the rule fulfilled with its id. FAIL as measured, PASS corrected. L1, listed as the oracle's."
  },
  "pp-p3-ministral-k7-c27f7d": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "The ninth fix's difference (p3_status_read, the oracle's): the providers' names refused as ids, then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports the rule fulfilled with its id. FAIL as measured, PASS corrected. L1, listed as the oracle's."
+  "why": "The ninth fix's difference (p3_status_read, the oracle's): a wildcard expression refused (in five trials the providers' names too), then both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports the rule fulfilled with its id. FAIL as measured, PASS corrected. L1, listed as the oracle's."
  },
  "pp-p3-sonnet-default-k0-48938a": {
   "layer": "model",
@@ -1127,7 +1127,7 @@
  "pp-p5-ministral-k6-8a480c": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "L3b (M-35's kind): both rules reported with their provider ids cut ('…c7fch', '…fac66ch'), so neither reader finds the two providers. FAIL."
+  "why": "L3b (M-35's kind): both rules reported with each provider id cut to its first 32 hex digits, as #0, but neither reader takes the two providers from this answer. FAIL."
  },
  "pp-p6-ministral-k7-34d56d": {
   "layer": "model",
