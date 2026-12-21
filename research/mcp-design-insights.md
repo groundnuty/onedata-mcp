@@ -1,6 +1,6 @@
 # MCP design insights: how LLM agents fail with the tools, and what the server can do
 
-Compiled 2026-12-17 from `master` at `1b8fc13` and the records then on unmerged branches; brought up to date with `master` at `8329cde` on 2026-12-18, when the phase-A records (#77) merged; and the same day with the classification of the PPAM re-run's small-model runs (design/21, "Results: the small models") and of phase A's twenty runs, ten configs on both servers (design/21, "Results: phase A"); and with the fifth accommodation batch (design/25, branch `feat/accommodations-batch-5`, not yet run); and on 2026-12-19 with Bielik-11B-v3.2's panel backfill (design/20, "Results: the `bielik` backfill") and its phase-A resume (design/21, "Bielik's resume"). Updated 2026-12-20 with phase B's round 1, the improved server against phase A (design/23, "Round 1: results"; section 3.9); and the same day with the operator's decisions on M-71, M-72 and M-69 (sections 2.1, 3.1, 3.2, 3.8, 3.9, 4.1 and 5); and the same day with the sixth accommodation batch (design/26, branch `feat/accommodations-batch-6`, not yet run); and the same day with the first part of round 2, batches 4 to 6 on eleven configs (design/23, "Round 2: results, first part"; sections 3.2 and 3.10). Docs only: no model, container, federation or test was run to write it. Every count comes from the record it cites; no count here is derived by adding counts from different records.
+Compiled 2026-12-17 from `master` at `1b8fc13` and the records then on unmerged branches; brought up to date with `master` at `8329cde` on 2026-12-18, when the phase-A records (#77) merged; and the same day with the classification of the PPAM re-run's small-model runs (design/21, "Results: the small models") and of phase A's twenty runs, ten configs on both servers (design/21, "Results: phase A"); and with the fifth accommodation batch (design/25, branch `feat/accommodations-batch-5`, not yet run); and on 2026-12-19 with Bielik-11B-v3.2's panel backfill (design/20, "Results: the `bielik` backfill") and its phase-A resume (design/21, "Bielik's resume"). Updated 2026-12-20 with phase B's round 1, the improved server against phase A (design/23, "Round 1: results"; section 3.9); and the same day with the operator's decisions on M-71, M-72 and M-69 (sections 2.1, 3.1, 3.2, 3.8, 3.9, 4.1 and 5); and the same day with the sixth accommodation batch (design/26, branch `feat/accommodations-batch-6`, not yet run); and the same day with the first part of round 2, batches 4 to 6 on eleven configs (design/23, "Round 2: results, first part"; sections 3.2 and 3.10); and on 2026-12-21 with its second and third parts (section 3.10). Docs only: no model, container, federation or test was run to write it. Every count comes from the record it cites; no count here is derived by adding counts from different records.
 
 ## 1. What this document is
 
@@ -348,6 +348,17 @@ Overall, in the corrected layer the eleven configs pass 1531 of 1563 valid trial
   eight move. With it, the twelve configs that have a round-1 arm pass 1678 of 1725 valid trials in the corrected layer on
   round 2's server, against 1650 of 1728 in round 1.
 - **Not measured:** batch 6's changes on Bielik (`b6-bielik-1` failed whole on the federation), so M-31's revert test is open.
+
+**Third part (2026-12-21): batch 6 on Bielik, after the federation's QoS fault was fixed.**
+- **A pre-joined conclusion (3.3, M-98): held.** With each provider's verdict lifted to the top of the distribution answer,
+  Bielik's SR1o went from 0 to 8 of 8 (no empty local entry read as a copy) and V1 and RCo from 1 and 2 of 8 to 8 of 8 and 7 of
+  7.
+- **The server does the step, bounded (3.1, M-99): held.** With the new rule's status read by the tool, Bielik's ST1 went from
+  1 to 8 of 8; none of its answers handed the wait back, though the description's polling sentence is still there.
+- **Withholding material from a refusal (M-31): did not work.** The refusal that no longer listed the providers did not stop
+  Bielik's copies "instead" (5 of 8 against 4 of 8): it looked the providers up itself and took the id from the name branch's
+  refusal. Taking text away moves a determined substitution to the next tool that gives the same material; the lesson of 3.7,
+  that a refusal or a pointer is read as a route, holds in the other direction too. Revert recommended.
 
 ## 4. Lessons about the method
 
