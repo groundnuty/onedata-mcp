@@ -287,6 +287,14 @@ trial passed. **Drawn, no trial lost;** a cap set below a file's depth was still
 **Change 4, `create_file`'s description without a pointer.** `smoke-batch4-1`'s CD family 48 of 48 (above); round 2's CD
 family is in `b2-smoke-1`, not yet run.
 
+### Round 2: the second part (classified 2026-12-21)
+
+- **M-89 on Bielik: validated in round 2 on its family.** `ppam-b2-bielik` A6 8 of 8, one call each, the brief's path with the
+  space answered with the two files and `read_as` (phase A and round 1: 0 of 8 each).
+- **Changes 3 and 4 on round 2's smoke set:** `b2-smoke-1`'s CD family 48 of 48 (Haiku, Nanbeige, Inkling, Bielik). The tools
+  stay stable.
+- M-86 and M-95: as the first part (design/23, "Round 2: results, second part").
+
 ## Readers and oracles
 
 No reader, oracle, rubric or scoring rule changes. The harness reads `create_file`'s id from the new object as it read the bare id (`ppam_oracles._returned_id` and `scoring._created_id` already took an object with `fileId`), shown by the paired tests above; PPAM's as-measured A4 and A5 do not read the result at all; the recorder stores a result as JSON, capped at 8 KiB. `read_as` and the two facts are not read by any oracle, and the new texts were read back as answers, since models echo a tool's words: an A6 answer that echoes `read_as`, before or after its list, is read as the list alone in both layers (`test_ppam_port.py`); the first form of the sentence, which quoted the directory, was read as one more answer path and is why the sentence names none (section 1). PPAM's port keeps its A4 diagnosis, "MCP succeeded but federation diverged (likely Onedata-side)", as ported: it carries PPAM's judgement (design/21).

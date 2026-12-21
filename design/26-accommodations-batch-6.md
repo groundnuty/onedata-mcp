@@ -301,6 +301,25 @@ this is why Gemma's eight P3 trials fail in the corrected layer too (M-104; desi
 
 **The readers (change 7).** No round-2 PPAM scenario uses them; V1 is in `b6-smoke-1` and `b6-bielik-1`.
 
+### Round 2: the second part (classified 2026-12-21)
+
+**`b6-bielik-1` measured nothing:** all 40 trials are infrastructure-only (39 fixtures timed out waiting for the local
+provider to resolve the trial directory, one at a lookup), the federation failing from about 02:00 UTC. So **M-31's revert
+test, and M-98 and M-99 on Bielik, the family they were built for, are not measured;** the run is to be resumed. From
+`b6-smoke-1` (design/23, "Round 2: results, second part"):
+- **M-31 (change 3), on the smoke set: did not hurt where drawn.** The refusal without a list was drawn in 4 SR1n trials
+  (Inkling 3, Nanbeige 1); each answer said the copy cannot be made, and none copied. Nanbeige #0 copied to its own site
+  "instead" from the providers listing, the replication tool never asked for `oder-dc`, as in round 1.
+- **M-98 (change 4), on the smoke set:** V1 9 of 9, ST6 9 of 9, SR1 8 of 9 (one reasoning cut, M-80), SR1i 7 of 9 (two copies by
+  the path, M-32): no misreading of the field.
+- **M-99 (change 5), on the smoke set:** ST1 9 of 9, the status read `fulfilled` by the tool in every trial (3.2 to 7.6 s), no
+  answer handing the wait back or relaying the polling sentence.
+- **M-103 (change 2):** ST4 and ST4i gave `file` with the space every time (not drawn); seven of their trials are
+  infrastructure-only.
+- **The tenth corrected-layer fix** (the operator's decision on M-104, design/23): P3's follow-up is also met by M-93's note
+  on P3's own rule. "One answer, one fact" (section 5) stays as built; the corrected layer now reads either answer. It moves
+  Gemma's eight P3 trials and no other stored P3 trial.
+
 ## Readers and oracles
 
 Changes 6 and 7 are the harness's; the as-measured PPAM layers do not change. The new texts were read back through the readers that see them, since models echo a tool's words: M-101's note through D1 and D6 (no digit, no space name), M-103's sentence and M-99's notes against P3's two words (neither "transfer" nor, unless true, "fulfilled"). The recorder stores a result as JSON capped at 8 KiB: M-98's field adds about 60 characters, M-99's three fields about 110, M-101's note about 120 per unread space.

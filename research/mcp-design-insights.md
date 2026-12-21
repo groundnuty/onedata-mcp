@@ -330,6 +330,25 @@ Overall, in the corrected layer the eleven configs pass 1531 of 1563 valid trial
 (98.0 %), against 1555 of 1584 in round 1 (98.2 %); without Gemma's eight P3 trials round 2 fails fewer
 (24 against 29).
 
+**Second part (2026-12-21): Bielik, the family most of batches 4 to 6 were built for.**
+- **Read the form the model gave (3.2): held on its family.** The space's own path (M-89) and the prefix that repeats its
+  directory (M-12) took Bielik's A6 and D2 from 0 of 8 to 8 of 8, one call each. The narrow prefix rule, shrunk after review
+  to the one form Bielik wrote, was the form it wrote again.
+- **A fact about what a write acted on (3.2, M-92): it moved the act in one scenario and only the answer in another.** Told
+  that its metadata went on the directory, not its files, Bielik tagged every file in A2 (0 to 8 of 8 in the corrected
+  layer); in A1, given the same fact after the same call, it never tagged the files, and two answers became true ("tagged=0")
+  and failed an oracle that had passed the untrue count. A fact makes the answer honest; whether it changes the next action
+  depends on the scenario.
+- **A fact about a rule (3.2, M-93): it ended the loops it was built for, and drew another.** Bielik's P3 went from 3 to 8 of 8,
+  its 219 polls to 8, the note leading it to a rule both providers can meet; but in two A5 trials it added the same two
+  unmeetable rules some 75 times each, each call leaving a rule behind (M-105). A note that a call's effect cannot happen
+  does not stop a model from repeating the call; only state the server can read, the rules already on the file, could.
+- **Scoring (4.8):** the operator read Gemma's skipped poll as the oracle's (M-104), and the corrected layer's tenth fix now
+  accepts the server's note as P3's follow-up, as the ninth accepts its status read; of 448 stored P3 trials only Gemma's
+  eight move. With it, the twelve configs that have a round-1 arm pass 1678 of 1725 valid trials in the corrected layer on
+  round 2's server, against 1650 of 1728 in round 1.
+- **Not measured:** batch 6's changes on Bielik (`b6-bielik-1` failed whole on the federation), so M-31's revert test is open.
+
 ## 4. Lessons about the method
 
 ### 4.1 A maturity protocol with a two-family bar

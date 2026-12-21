@@ -318,6 +318,24 @@ server the record holds 1,851 rounds of five reasoning legs (GLM-5.3, DeepSeek-V
 recurred twice (`list_space_transfers`' `file` without the space), on a server without that fix (batch 6). Qwen3.6 retired on
 21 December, so batch 6's reading of that form is not measured on it.
 
+### Round 2: the second part (classified 2026-12-21)
+
+From `ppam-b2-bielik` and `b2-smoke-1` (design/23, "Round 2: results, second part").
+- **M-12 (change 1): validated.** Bielik's D2 8 of 8 (phase A 0 of 16, round 1 0 of 8), one call each, its prefix
+  `d2/datasets/` read without the repeated parts and said (`read_as`).
+- **M-92 (change 4): validated for A2.** A2 8 of 8 in the corrected layer: Bielik's first call, on the directory, drew the
+  note, and it then listed the inbox and tagged each file (PPAM's layers fail it by the `custom` alias, L1); phase A and round
+  1: 0 of 8. In A1 Bielik set the directory's metadata in every trial and tagged no file, as before; two answers now say
+  `tagged=0` and why, and fail, where A1's oracle had passed the same action on the count alone (6 of 8 still say 5). The two
+  are the model's: the files were never tagged; the note made the answers true.
+- **M-93 (change 6): validated for the loops it was built for.** Bielik's P3 8 of 8 (master 1 of 8; round 1 3 of 8, 5 at the
+  round cap): 17 notes, then in every trial a rule both providers can meet, read `fulfilled` by the tool, and one summary
+  read; 8 polls in all against 219 in round 1, 56 rounds against 242. A new loop in A5: two trials added the same two
+  unmeetable rules again and again, 75 and 77 calls, each drawing the note, to the round cap (M-105). Gemma's P3, the first
+  part's cost, is the oracle's by the operator's decision (the corrected layer's tenth fix, design/23).
+- **The smoke set (`b2-smoke-1`):** LCo 12 of 12 (the field's text); LCp as in round 1, Bielik 0 of 3, answered from the first
+  of twelve pages. Change 2 (`create_file`'s refusal) not drawn.
+
 ## Readers and oracles
 
 No reader, oracle, rubric or scoring rule changes. `read_as` and the note are read by no oracle; each was read back as an answer through PPAM's readers (D2's and P6's paths, A1's count), since models echo a tool's words, and neither adds a path or a number (paired tests above). The recorder stores a result as JSON, capped at 8 KiB: the note adds about 100 characters, `read_as` about 140.
