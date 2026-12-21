@@ -7848,10 +7848,35 @@ same for that shape. No completion of the id: the suffix is a
 deployment's, and a guess could name another rule. A stable tool's
 error hint: a K=3 smoke of ST2 and ST4i.
 
-**Decision:** Open, its candidate for the next batch (the coordinator,
-2026-12-21). Two families, failures in one (Ministral's); the copy is the
-model's (L3b): the two ST2 trials and the P5 answers count as its
-failures (P5 FAIL, decided 2026-12-21).
+**Seen again (store-wide, 2026-12-21):** Gemma E4B, a third family, sent
+one transfer id cut to 32 characters 15 times in `ppam-master-gemma-e4b`
+PP-P4 #0, after `get_transfer`'s "the id may be mis-copied".
+
+**Fix (batch 8, design/28, change 1):** the format, from Onedata's source:
+a datastore key since 19.02.1 is 32 hex characters, "ch" and a 4-character
+routing label; a transfer gets `datastore_key:new()`; a QoS requirement is
+made adjacent to its space's id and keeps its label; a key with no label
+is 32 characters and can be real (a requirement of a space whose id has
+none). So no id is refused for its shape. After Onedata's structured
+`404 notFound` for a value of 32 hex characters followed by nothing, `c`,
+`ch` or `ch` and one to three hex characters, `get_qos_requirement` says
+"No QoS requirement has the id '…'. This value is 32 characters and does
+not end with 'ch' and four hex characters, as Onedata's 38-character ids
+do. Copy the id exactly as it was given to you or as an earlier answer
+showed it."; `get_transfer`'s not-found hint and its shape refusal (34 to
+37 characters) and `remove_qos_requirement`'s not-found hint (which keeps
+"removed already") carry the same fact. The add-rule provider check and
+the replication refusal, after which the whole id came next in 17 of 20
+cases, and the space arguments (no cut space id in the store) are
+unchanged. No description or schema changes.
+
+**Decision:** Fixed (batch 8, design/28); pending validation
+(`b8-ministral-1`: ST2, ST4, ST4i at K=8; the smoke `b8-smoke-1`). Before:
+Open, its candidate for the next batch (the coordinator, 2026-12-21). Two
+families, failures in one (Ministral's); the copy is the model's (L3b): the
+two ST2 trials and the P5 answers count as its failures (P5 FAIL, decided
+2026-12-21; the corrected layer's eleventh fix reads them so too,
+design/28, change 4).
 
 ---
 
@@ -7890,7 +7915,13 @@ its nearest entry is 'logs-…', a directory"), naming no tool. A stable
 tools' error hint: a K=3 smoke of ST3 and V1.
 
 **Decision:** Open: model capability (L3b), one family; the candidate
-later, after M-108's (the coordinator, 2026-12-21).
+later, after M-108's (the coordinator, 2026-12-21). Assessed in batch 8
+(design/28, section 5), not built: the coordinator's condition was that
+the shared path resolution already compute a nearest entry, and it does
+not (`get_file_id` is one lookup; its not-found is mapped from Onedata's
+answer alone, with no ancestor walked and no parent listed). M-67's
+`nearest_name` would not fit either: Ministral's names are whole, put one
+level too high, not slips of a letter or two.
 
 ---
 
@@ -7947,9 +7978,31 @@ K=3 smoke of LCp. (b) A short page handle of the server's own, with
 Onedata's token kept behind it: nothing long to copy, but every client
 sees new token values, so a K=8 check of LCp and LCo.
 
-**Decision:** Open, candidate (a) for the next batch (the coordinator,
-2026-12-21): model capability (L3b), one family, its three LCp trials
-counted as failures; the probe ruled out the parser.
+**Fix (batch 8, design/28, change 2):** candidate (a) was not built: the
+tokens kept between calls are cross-call state, which the project stopped
+after four failed designs. The token's own format shows the cut instead,
+with nothing remembered: op-worker 25.0 writes a listing token as
+base64url of `term_to_binary` of its `#pagination_token{}` record
+(`file_listing:encode_pagination_token/1`), a self-delimiting term, so the
+first characters of a whole token decode to a term that ends early.
+`page_tokens.listing_token_is_incomplete` walks the term and reads it
+incomplete only when its bytes end inside it with every size plausible.
+Over the store: all 1,850 tokens the provider gave read whole, Granite's
+16 read incomplete, and the 22 other inexact tokens do not. Only when the
+provider fails on such a token (the 5xx path that already blamed the
+token), `list_children` says: "The provider failed on this page token, and
+the token is incomplete: it is 72 characters, and decoded, its data stop
+part way through. Send back the previous page's nextPageToken exactly as
+it was given, every character; to start over, list again without a
+token." Nothing is refused before the request. `list_files_recursively`'s
+token is base64url of JSON; recorded, not built (no cut token sent to it
+in the store).
+
+**Decision:** Fixed (batch 8, design/28); pending validation
+(`b8-granite-1`: LCp at K=8; the smoke `b8-smoke-1`). Before: Open,
+candidate (a) for the next batch (the coordinator, 2026-12-21): model
+capability (L3b), one family, its three LCp trials counted as failures;
+the probe ruled out the parser.
 ---
 
 ## Future findings

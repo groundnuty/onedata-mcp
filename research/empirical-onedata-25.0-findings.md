@@ -669,6 +669,51 @@ counter: it lives in the provider's datastore, and no REST call returns it.
 `make valfed-status` reports it on the validation federation, and
 `make valfed-restart` resets it when it is pinned with nothing ongoing.
 
+## 29. Ids end with "ch" and a 4-character label; a listing's page token is a self-delimiting term
+
+Two formats a client can check a copied value against, read from the
+source at op-worker's tag `25.0` and cluster-worker at its pin
+`95586a23368b`, and matched by every value in the evidence store.
+
+**Ids.** The ids of transfers, QoS requirements, spaces and providers are
+datastore keys (`datastore_key`). Since 19.02.1 a key is 16 random bytes
+in hex (32 characters), then `ch` and a 2-byte routing label in hex
+(`new/0`): 38 characters. A transfer is created with no key and
+`datastore_model:save` gives it `datastore_key:new()`. A QoS requirement
+is made adjacent to its space's id (`qos_entry:create` calls
+`new_adjacent_to(SpaceId)`), so it ends with its space's label: the
+validation federation's space `…checbc` holds requirements `…checbc`. A
+key with no label is 32 characters, and still occurs: keys made before
+19.02.1, and keys adjacent to such a key, so a requirement of a space
+whose id has no label has a 32-character id. Every space, provider and
+transfer id Onedata gave in the store's records (47 distinct space and
+provider ids, 1,031 distinct `transferId` values) ends with `ch` and four
+hex characters.
+
+**Page tokens.** `GET /data/{id}/children`'s `nextPageToken` is
+`mochiweb_base64url:encode(term_to_binary(PaginationToken))`
+(`file_listing:encode_pagination_token/1`): base64url without padding, of
+the record `{pagination_token, {list_index, Name, TreeId} | undefined,
+DatastoreToken | undefined, more | done}` in Erlang's external term format.
+A stored token decodes to exactly that, the last listed name in it
+(`acq_0010.dat`). The format is self-delimiting, so the first characters of
+a token decode to a term that ends early; the decoder throws on it
+(`decode_pagination_token/1`), and the REST answer is entry 22's `500`.
+`GET /data/{id}/files`'s token is another form: base64url of a JSON object
+`{"nodeId", "startAfter"}` (`recursive_listing:pack_pagination_token/2`).
+
+Evidence: the sources above (copies kept with batch 8's review packet);
+the store's ids and tokens, read 2026-12-21 (design/28); findings log
+M-108 and M-110.
+
+**For the MCP server:** a value of 32 hex characters, or 33 to 37 that
+keep part of the ending, is what is left of a 38-character id cut short,
+but a 32-character id can be real, so only a not-found can be explained
+by the cut. A page token whose decoded term ends early is not one the
+provider gave whole; that can be told from the token alone, with nothing
+remembered between calls. Batch 8 states both facts after the provider's
+not-found or failure (design/28).
+
 ## Maintenance
 
 This file accretes as we discover more empirical behaviour. New entries
