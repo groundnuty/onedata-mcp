@@ -1378,7 +1378,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Effect for agents:** none on the answers; fewer ST4 trials lost to the build.
 
 #### C-149. An empty final reply right after a tool result
-- **Problem:** 15 of Gemma E4B's 667 phase-A trials end with a round of one completion token, no text and no call, after a result (14 successful); five had the federation's end state right and failed for the empty answer. Gemma 4 31B has one empty answer in 1,095 records.
+- **Problem:** 15 of Gemma E4B's 667 phase-A trials end with a round of one completion token, no text and no call, after a result (14 successful); five had the federation's end state right and failed for the empty answer. Gemma 4 31B has one empty answer in 1,095 records, the same one-token stop (PP-P4, on LLM Lab's endpoint of the same vLLM version).
 - **Reported by:** Validation (phase A of the HPC four, Gemma E4B, classified 2026-12-21).
 - **Root cause class:** not known: the model's or the serving's (the chat template or the tool parser).
 - **Decision:** Open: counted as the model's (L3b), as Qwen3.6's empty answers were (PPAM's L-1; C-132), the serving reading (L2) recorded beside each; design/10's empty-reply rule (Phi's) extended only if a probe or the framework's owner shows a serving cause.

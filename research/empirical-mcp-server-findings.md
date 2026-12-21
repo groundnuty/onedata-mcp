@@ -1399,10 +1399,11 @@ design/21, "Bielik's resume").
 
 
 **Gemma E4B, phase A (design/20, 2026-12-21):** LCp failed 9 of 9
-(backfill 8, the shakedown 1): every token copied exactly, but after one
-to five pages, each carrying the fix's "More entries follow: call again
-with token set to nextPageToken.", the answer that the directory holds
-only files. The fix's sentence was read and not acted on (M-111's shape).
+(backfill 8, the shakedown 1): every token copied exactly, but each
+stopped after one to five pages, each page carrying the fix's "More
+entries follow: call again with token set to nextPageToken."; eight
+answered that the directory holds only files, and the ninth (#4) ended
+in an empty reply (M-113). The fix's sentence was read and not acted on (M-111's shape).
 
 ---
 
@@ -5299,8 +5300,8 @@ M-72's reading recorded beside two of them.
 the wait back after one call (deadline_s 60, 150 or 300), and three asked
 the user before any call (M-111); the shakedown's V7 handed it back too,
 in the federation's QoS fault, counted as the model's by Granite's V7 #4
-precedent. A fourth family; Gemma 4 31B waited V7 out in 8 of 8 on its
-earlier server.
+precedent. A fifth family, after Claude, Qwen, Mistral and IBM; Gemma 4
+31B waited V7 out in 8 of 8 on its earlier server.
 
 ---
 
@@ -5584,8 +5585,9 @@ space read from the path's first part; every trial passed. Holds.
 
 
 **Gemma E4B, phase A (design/21, 2026-12-21):** seven
-`list_space_transfers` calls with the space as `/omcp-gemma-e4b` (PP-P3,
-PP-A5), each refused with the space names; none decided a trial.
+`list_space_transfers` calls with the space as `/omcp-gemma-e4b`, all in
+PP-P3 (master #2, #3, #4, #6; snapshot #1, #2, #4), each refused with the
+space names; none decided a trial.
 
 ---
 
@@ -6116,11 +6118,11 @@ was not drawn (no round-1 scenario asks a QoS summary of a space's
 root).
 
 
-**Gemma E4B, phase A (design/20, 2026-12-21):** V1 #1 and #5 asked
-`get_file_attributes` for `providerId`, no attribute of 25.0, nine calls,
-each answered with Onedata's raw 400 on the pinned server (batch 3's check
-is not there); #5 then asked the user for the provider's id, #1 ended in an
-empty reply (M-113).
+**Gemma E4B, phase A (design/20, 2026-12-21):** nine `get_file_attributes`
+calls for `providerId`, no attribute of 25.0, each answered with Onedata's
+raw 400 on the pinned server (batch 3's check is not there): V1 #1 six,
+V1 #5 two, ST7 #5 one (which then passed); V1 #5 then asked the user for
+the provider's id, and V1 #1 ended in an empty reply (M-113).
 
 ---
 
@@ -8136,7 +8138,8 @@ was refused (FA #2, FAn #0, #1; M-112); the user asked to choose a
 metadata type (PP-D5 #3, #5), a provider (PP-A5 #6, PP-P3 #0, #7, after
 the provider check named both), or the `ended` state master's note
 named (PP-P4 #1, #2, #6). LCp is the same shape under M-27: nine trials
-stopped after one to five pages that each said more entries follow.
+stopped after one to five pages that each said more entries follow, eight
+answering that there are only files.
 Every one failed. Gemma 4 31B, the larger model of the family, on the
 same tool texts at earlier commits, listed the providers and scheduled
 REo's copy in 8 of 8 and passed SR1, SR1i and SR1n 24 of 24 (design/19).
@@ -8236,7 +8239,10 @@ Shakedown V3n #0 and LC #0; backfill V3 #6, V3n #1, #7, FA #6, CDo #0,
 the federation's end state was right (V3 #6 removed the rule, CDo #0 and
 #7 and CDp #7 created what was asked, FA #6 had read the four modes
 rightly), and the empty answer failed them. Gemma 4 31B has one empty
-answer in its 1,095 records; no other HPC model has a flagged one.
+answer in its 1,095 records, and it is the same stop: `ppam-snapshot-gemma`
+P4 #6, one completion token and `stop` at a 61,028-token prompt (design/21),
+on another endpoint (LLM Lab) of the same vLLM version, 0.35.0. No other
+HPC model has a flagged one.
 
 **Why this matters:** an answer lost after the work was done; whether it
 is the model's or the serving's decides whether it counts against the
@@ -8250,7 +8256,9 @@ model.
 
 **Root cause:** not known. A model that emits its end-of-turn token at
 once, and a template that renders a tool result so that the turn reads
-as finished, give the same record. design/10 gives the empty-reply rule
+as finished, give the same record. That the larger model of the family did
+it once, on another deployment of the same vLLM version, points away from
+this deployment alone, not from vLLM's `gemma4` handling. design/10 gives the empty-reply rule
 (L2) to `phi4mini` alone, from its framework owner's known parser limit.
 
 **Accommodation candidate:** none in the tools: each follows an ordinary
