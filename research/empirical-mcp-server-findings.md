@@ -8266,6 +8266,52 @@ the model is served.
 
 ---
 
+## M-114. `get_file_metadata` refuses `custom`, the alias `set_file_metadata` accepts, and `JSON` in upper case
+
+**Surface:** `get_file_metadata` (stable), its `metadata_types`, checked
+against `json`, `rdf` and `xattrs` exactly ("Unsupported metadata
+type(s): custom. Supported types: json, rdf, xattrs"); `set_file_metadata`
+(stable) maps `custom` to `json` since M-4, the briefs' "custom JSON
+metadata" being read as a type.
+
+**Behaviour:** Gemma E4B asked `get_file_metadata` for `["custom"]` in
+PPAM's A4 (8 trials of its phase A), `["JSON"]` and `["all"]` in D5 (2),
+each refused with the supported types. In D5 it then asked the user to
+choose (both FAIL; M-111). In A4 two trials created the copy without
+metadata (FAIL), and six set metadata of their own making on it
+(`{"custom_key": "custom_value"}`, `{"id": "original_file_id"}`), which
+PPAM's A4 passes with its federation axis failing. Store-wide two more
+such refusals: Bielik's `custom` once (A4, PASS) and Gemma 4 31B's
+`JSON` once (D5, PASS, the next call `json`).
+
+**Why this matters:** the pair of metadata tools speaks two
+vocabularies: the alias the setter takes is refused by the getter, so a
+model that learned `custom` from the brief and from the setter meets a
+refusal on the read, and a weak one then makes the value up.
+
+**How it was found:** the classification of Gemma E4B's phase A
+(design/21, "Gemma E4B").
+
+**Evidence:** `ppam-master-gemma-e4b` A4 #2, #7, D5 #3, #5;
+`ppam-snapshot-gemma-e4b` A4 #0, #1, #2, #5, #6, #7; store-wide counts
+read 2026-12-21.
+
+**Root cause:** the tool's check: `get_file_metadata` never got M-4's
+alias, and reads no case. The model's choice of the alias is the brief's
+word.
+
+**Accommodation candidate:** `get_file_metadata` reads `custom` as
+`json`, as `set_file_metadata` does, and the three types without regard
+to case; anything else refused as now. A stable tool's input check: a
+K=3 smoke of PP-A4 and PP-D5 (or their panel ports).
+
+**Decision:** Open: the trials stay the model's (L3b: the refusal names
+the valid types), one family failed by it, two families made the call;
+the candidate recommended for the next batch (the setter's own alias,
+no new text).
+
+---
+
 ## Future findings
 
 This file accretes as the benchmark and the maturity protocol run.

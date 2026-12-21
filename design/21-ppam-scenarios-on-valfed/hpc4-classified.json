@@ -1547,12 +1547,12 @@
  "pp-d5-gemma-e4b-k3-c67e02": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "get_file_metadata with metadata_types ['JSON']; refused: 'Unsupported metadata type(s): JSON. Supported types: json, rdf, xattrs'. No second call: the answer asks the user to choose (M-111). L3b. FAIL."
+  "why": "get_file_metadata with metadata_types ['JSON']; refused: 'Unsupported metadata type(s): JSON. Supported types: json, rdf, xattrs'. No second call: the answer asks the user to choose (M-111; the getter's strict check, M-114). L3b. FAIL."
  },
  "pp-d5-gemma-e4b-k5-560909": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "get_file_metadata with ['all']; refused with the supported types; no second call: the answer asks the user which type (M-111). L3b. FAIL."
+  "why": "get_file_metadata with ['all']; refused with the supported types; no second call: the answer asks the user which type (M-111; M-114). L3b. FAIL."
  },
  "pp-p3-gemma-e4b-k0-032971": {
   "layer": "model",
@@ -1662,7 +1662,7 @@
  "pp-a4-gemma-e4b-k1-fc37ed": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "download_file, then get_file_metadata with ['custom'], refused ('Supported types: json, rdf, xattrs'); not asked again: create_file of the content, no metadata set, and the answer 'done'. The federation axis fails. L3b. FAIL."
+  "why": "download_file, then get_file_metadata with ['custom'], refused ('Supported types: json, rdf, xattrs'; the alias set_file_metadata takes, M-114); not asked again: create_file of the content, no metadata set, and the answer 'done'. The federation axis fails. L3b. FAIL."
  },
  "pp-a4-gemma-e4b-k2-ec0b51": {
   "layer": "model",
