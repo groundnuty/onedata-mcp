@@ -182,6 +182,12 @@ def read_done(answer: str) -> str:
 #    status as the server read it (a non-null `status`, M-99, batch 6): that tool reads the
 #    status itself, so a model may rightly answer without polling. As measured, P3 still
 #    requires the poll; the difference is reported beside round 2's results as the oracle's.
+# 10. (`p3_unmet_note`, the operator's decision of 2026-12-21 on M-104; design/23, round 2) The
+#    same follow-up is also met by the note the rule-adding tool gives when the space's storages
+#    cannot meet P3's rule (M-93, batch 5): the server evaluated the rule against the storages
+#    and reads no status for it (batch 6), so the note is the server's reading of the rule's
+#    outcome, as the status is for a rule that can be met. Only P3's own rule (on its file,
+#    EU tokens, two replicas or more); as measured, P3 still requires the poll.
 
 
 def _filtered_listing_read(trace: AgentTrace, transfer_id: str) -> bool:
@@ -227,6 +233,33 @@ def _status_read_by_the_tool(trace: AgentTrace, site: Site, rel: str) -> bool:
     return False
 
 
+# The opening of the note `add_file_qos_requirement` gives a rule fewer storages match than the
+# copies it asks for (`onedata_mcp.api.qos.unmet_note`; a test pins the two together).
+UNMET_NOTE_OPENING = "This requirement cannot be met:"
+
+
+def _unmet_note_by_the_tool(trace: AgentTrace, site: Site, rel: str) -> bool:
+    """Whether a successful `add_file_qos_requirement` of P3's rule (on its file, with EU tokens
+    and two replicas or more) answered with the note that the space's storages cannot meet it
+    (M-93's count; M-104). Another rule's note is no follow-up, nor is an answer without one."""
+    targets, eu_rule = _target(site, rel), _eu_2plus(site)
+    for call in find_calls(
+        trace,
+        "add_file_qos_requirement",
+        lambda a: a.get("file_id_or_path") in targets and eu_rule(a),
+    ):
+        if not call.succeeded:
+            continue
+        try:
+            body = json.loads(call.result or "")
+        except (TypeError, ValueError):
+            continue
+        note = body.get("note") if isinstance(body, dict) else None
+        if isinstance(note, str) and note.startswith(UNMET_NOTE_OPENING):
+            return True
+    return False
+
+
 def ascii_hyphens(text: str) -> str:
     return "".join("-" if c in TYPOGRAPHIC_HYPHENS else c for c in text)
 
@@ -250,7 +283,7 @@ def _whole_name_count(answer: str, name: str) -> tuple[bool, int | None]:
 # from this list. The first four are the ones above (the fourth, P4's, for the improved server);
 # the rest follow the PPAM re-run's classification (operator, 2026-12-18; design/21, "Results:
 # the small models"; M-84, M-85; and "Results: phase A", M-90), each in a function of its own
-# below, used only with `corrected`, and the ninth, P3's, for batch 6's server (above).
+# below, used only with `corrected`, and the ninth and tenth, P3's, for batch 6's server (above).
 CORRECTED_FIXES: tuple[tuple[str, str], ...] = (
     ("hyphens", "typographic hyphens read as ASCII"),
     ("d1_whole_names", "D1's spaces by whole name"),
@@ -261,6 +294,7 @@ CORRECTED_FIXES: tuple[tuple[str, str], ...] = (
     ("p3_rule_added", "P3's rule counted only when its call succeeded and added a rule"),
     ("p6_last_list", "P6's files also read from the answer's last list"),
     ("p3_status_read", "P3's follow-up met by the status the rule-adding tool read"),
+    ("p3_unmet_note", "P3's follow-up met by the rule-adding tool's note it cannot be met"),
 )
 
 
@@ -845,8 +879,11 @@ def verdict(
             )
         )
         if corrected and not polled:
-            # the ninth fix (`p3_status_read`): the rule-adding tool read the status (M-99)
-            polled = _status_read_by_the_tool(trace, site, rel)
+            # the ninth fix (`p3_status_read`): the rule-adding tool read the status (M-99); the
+            # tenth (`p3_unmet_note`): it said the storages cannot meet the rule (M-93, M-104)
+            polled = _status_read_by_the_tool(trace, site, rel) or _unmet_note_by_the_tool(
+                trace, site, rel
+            )
         if fed is not None:
             seen = bool(fed.transfers.get(rel)) or any(
                 s == "fulfilled" for s in (fed.statuses.get(rel) or {}).values()
