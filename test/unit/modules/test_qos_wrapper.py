@@ -372,6 +372,12 @@ async def test_adding_a_rule_by_a_providers_id_goes_through(
     qos_mcp: FastMCP, httpx_mock: HTTPXMock
 ) -> None:
     httpx_mock.add_response(method="GET", url=SPACE_URL, json={"providers": PROVIDERS})
+    # since M-105 (design/27) the file's requirements are read first: none
+    httpx_mock.add_response(
+        method="GET",
+        url=f"https://{HOST}/api/v3/oneprovider/data/{FILE_ID}/qos/summary",
+        json={"requirements": {}, "status": "fulfilled"},
+    )
     httpx_mock.add_response(
         method="POST", url=QOS_URL, json={"qosRequirementId": QID}, status_code=201
     )

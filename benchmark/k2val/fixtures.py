@@ -50,6 +50,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import math
 import random
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -169,9 +170,9 @@ class FixtureSpec:
     beyond_first_page: tuple[str, ...] = ()
     # The fixture's transfers (of its `s0_local` files) must all be among the first this many
     # transfers the LOCAL provider lists as ended in the space, before the agent starts (ST4,
-    # design/16): an answer must not depend on reading the space's whole transfer history. That
-    # 25.0 lists ended transfers newest first is unverified; if it does not, the build fails
-    # (RESET_FAIL), never a model.
+    # design/16): an answer must not depend on reading the space's whole transfer history. 25.0
+    # lists ended transfers newest first, and those that ended in the same second by transfer id
+    # (design/27); a listing in another order fails the build (RESET_FAIL), never a model.
     transfers_listed_within: int | None = None
     # Each fixture transfer's details are read before the agent starts and must name the file
     # (`fileId` or `filePath`) and the local provider (ST4, ST4i).
@@ -322,6 +323,9 @@ class BuiltFixture:
     rule_details: dict[str, dict] = field(default_factory=dict)
     # `FixtureSpec.transfers_checked`: each fixture transfer's details, as read: file name -> them
     transfer_details: dict[str, dict] = field(default_factory=dict)
+    # `FixtureSpec.transfers_listed_within`: the fixture's transfers in the order the local
+    # provider listed them, as the build accepted it (ST4; design/27)
+    transfers_listed: tuple[str, ...] = ()
     # PPAM's ported scenarios (design/21, `ppam_fixtures`): the spec, the rules made (deleted at
     # teardown), and the facts read before the agent started (the oracle's `K2Context.ppam`)
     ppam_spec: Any = None
@@ -353,8 +357,49 @@ class BuiltFixture:
     def baseline(self) -> dict:
         """The start state the agent got, as the LOCAL provider reported it before the first
         turn: each log file (`files`, `_wait_files_baseline`) and the trial directory's tree
-        (`tree`, the file-tool scenarios, else None). The artefact's `fixture_baseline`."""
-        return {"files": dict(self.files_baseline), "tree": self.baseline_tree}
+        (`tree`, the file-tool scenarios, else None), and ST4's transfers in the order the
+        local provider listed them (`transfers_listed`, only when the fixture waited for it;
+        design/27). The artefact's `fixture_baseline`."""
+        out: dict = {"files": dict(self.files_baseline), "tree": self.baseline_tree}
+        if self.transfers_listed:
+            out["transfers_listed"] = list(self.transfers_listed)
+        return out
+
+
+def _finish_second(value: Any) -> bool:
+    """A transfer's `finishTime` that says it ended: a positive, finite number (25.0 gives 0
+    until a transfer ends)."""
+    return (
+        isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and value > 0
+    )
+
+
+def _newest_first_but_same_second(
+    seen: list[str], newest_first: list[str], ended: dict[str, Any]
+) -> bool:
+    """Whether `seen` is a listing 25.0 gives of the ids of `newest_first` (the reverse of their
+    making) when it is not exactly that order: newest first by finish time, the ones that ended
+    in the same second in either order (25.0 lists those by transfer id; design/27). Every
+    finish time (`ended`, whole seconds) must say the transfer ended, every pair must be listed
+    with the later finish first, and a pair out of the made order's reverse must have ended in
+    the same second. Anything else answers False."""
+    if seen == newest_first:
+        return True  # the reverse of the making: no time needed
+    if sorted(seen) != sorted(newest_first):
+        return False
+    if not all(_finish_second(ended.get(t)) for t in seen):
+        return False
+    rank = {t: i for i, t in enumerate(newest_first)}
+    for i, earlier in enumerate(seen):
+        for later in seen[i + 1 :]:
+            if ended[earlier] < ended[later]:
+                return False  # a later finish listed after an earlier one: not 25.0's order
+            if rank[earlier] > rank[later] and ended[earlier] != ended[later]:
+                return False  # out of the made order's reverse, a second apart
+    return True
 
 
 def _baseline_holds(kind: str, reading: dict, want_qos: tuple[str, ...], size: int) -> bool:
@@ -706,25 +751,39 @@ class FixtureBuilder:
 
     async def _wait_transfers_listed(self, fixture: BuiltFixture, within: int) -> None:
         """ST4 (design/16): the fixture's transfers are all among the first `within` transfers
-        the LOCAL provider lists as ended in the space, NEWEST FIRST: in the reverse order of
-        their making, so the asked file's (made first) comes after the other's (waited for: a
-        transfer whose blocks have arrived may not read ended yet). Else a FixtureError: the
-        listing does not put them so (its order on 25.0 is unverified), and the scenario must
-        not reach a model, where the first id listed would be the right answer."""
+        the LOCAL provider lists as ended in the space, newest first: in the reverse order of
+        their making, so that the asked file's (made first) comes after the other's (waited for:
+        a transfer whose blocks have arrived may not read ended yet), EXCEPT between two that
+        ended in the same second (`finishTime`, as the local provider gives it), which 25.0
+        lists by transfer id (design/27): those may come in either order. Else a FixtureError,
+        and the scenario does not reach a model. The order listed is recorded
+        (`transfers_listed`): after a same-second pair the first id listed may be the asked
+        file's, and ST4's required read of the transfer, not the order, is what the oracle
+        keeps."""
         if not fixture.transfers:
             raise FixtureError("transfers_listed_within is set, but the fixture made no transfer")
         made = list(fixture.transfers.values())
         space_id = await self.fed.transfer_space_id("local", made[0])
+        newest_first = made[::-1]
 
         async def listed() -> bool:
             page = await self.fed.ended_transfers("local", space_id, within)
-            return [t for t in page if t in made] == made[::-1]
+            seen = [t for t in page if t in made]
+            if sorted(seen) != sorted(made):
+                return False  # not all listed among the first `within` yet
+            if seen != newest_first:
+                ended = {t: (await self.fed.transfer("local", t)).get("finishTime") for t in made}
+                if not _newest_first_but_same_second(seen, newest_first, ended):
+                    return False
+            fixture.transfers_listed = tuple(seen)
+            return True
 
         await self.fed.wait_until(
             listed,
             timeout_s=CONFIRM_TIMEOUT_S,
             what=f"the local provider lists the fixture's {len(made)} transfers among the first "
-            f"{within} ended transfers of the space, newest first (unverified on 25.0)",
+            f"{within} ended transfers of the space, newest first (two that ended in the same "
+            "second in either order)",
         )
 
     # --- the file-tool scenarios' entries (design/13-15) -----------------

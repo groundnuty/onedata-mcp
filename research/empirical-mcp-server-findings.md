@@ -1605,7 +1605,9 @@ site (the `owner` provider) … The copy is complete".
 
 **Evidence:** design/12, Results.
 
-**Decision:** Fixed (batch 6, design/26, change 3); round 2
+**Decision:** Reverted (batch 7, design/27): did not help, with costs.
+The refusal lists the space's providers with their ids again, as before
+batch 6 (below, "Revert (batch 7)"). Before the revert: Fixed (batch 6, design/26, change 3); round 2
 (2026-12-21): it did not help. On Bielik's SR1n, the test it was
 kept on, 5 of 8 copies "instead" against phase A's 4 of 8 (PASS 3
 against 4), each through the providers listing and the name branch's
@@ -1752,6 +1754,15 @@ nordic-marine-dc)". Phase A, with the list in the refusal: 4 copies of
 8. No fewer copies "instead" (one more, within chance at K=8), two more
 calls each, and the list a mis-copied id would recover from is gone. It
 did not help: revert recommended.
+
+**Revert (batch 7, design/27, the operator's rule "reverted if it
+hurts"):** the refusal of a target that is neither the id nor the name
+of any provider of the file's space lists the providers with their ids
+again, before the request and in the hints after Onedata's refusal: the
+tool's code for this path is master's before batch 6 (its commit and its
+SR1n test commit reverted). The rest of batch 6 stays. Paired tests in
+`test/unit/api/test_replication_refusal_restored.py` pin the restored
+text.
 
 ---
 
@@ -7547,18 +7558,138 @@ of 8); `round-2-classified.json`.
 **Two readings:** the model's (L3b; a true fact that names no step,
 C-11's kind of repeat); or the tool's (the note invites the retry).
 
-**Decision:** Open, for the operator (recorded L3b).
+**Decision:** Fixed (batch 7, design/27); pending validation. The two
+trials stay recorded L3b; the candidate below was built at the operator's
+request.
 
-**Accommodation candidate:** refuse a requirement whose expression and
-copies are those of a requirement already on the file that cannot be met
-(one read of the file's requirements before creating: the state is
-Onedata's, so nothing is remembered between calls), saying that the same
-rule is already attached and cannot be met. It stops the identical
-repeats and the dead rules they leave; Bielik's loops alternated two
-exact expressions. The alternative, creating no rule the count shows
-unmeetable (M-93's refusal), was not chosen in batch 5 because it moves
-other families' A5 and P3 verdicts. A stable tool's behaviour: its
-scenarios on the smoke set at K=3.
+**Fix (batch 7):** before adding a requirement, `add_file_qos_requirement`
+reads the file's QoS summary and, when it lists any, the records of at
+most 20 of them. It refuses a requirement identical to one set on the
+file itself (not inherited from a directory): the same expression after
+Onedata 25.0's normalisation, mirrored from op-worker's parser and
+`to_infix` (`qos_expression.py`), and the same number of copies; the
+record's expression is compared exactly as 25.0 printed it, never parsed
+again (the external review: 25.0's printing of `anyStorage op anyStorage`
+inside another operator reads back as another tree). It refuses only
+when that requirement cannot be met: by M-93's count of the
+expression when the evaluation gives one, else by the existing
+requirement's own status `impossible`. The refusal reads "Nothing was
+added: this file already has the same requirement, and it cannot be met:
+its expression matches 0 storages of the space, and it asks for 1 copy."
+(or "...: its status is impossible."); it names no tool and no
+requirement id. A meetable duplicate is added as before, and so is one
+whose state cannot be told (an unreadable summary, record or count, or a
+look-up cut after 5 s). Nothing is remembered between calls. Cost: one
+summary read on every call; the records only when the file has
+requirements, and the count only when an identical one is found (it is
+then not made again after the creation). No surface moves. Paired tests
+in `test/unit/api/test_qos_same_unmet.py`; the live QoS test (2026-12-21)
+found the refusal on 25.0, a meetable duplicate added, and a nested
+expression stored in the mirror's form. Measured by Bielik's A5 at K=8
+(design/27).
+
+**Accommodation candidate (built in batch 7):** refuse a requirement
+whose expression and copies are those of a requirement already on the
+file that cannot be met (one read of the file's requirements before
+creating: the state is Onedata's, so nothing is remembered between
+calls), saying that the same rule is already attached and cannot be met.
+It stops the identical repeats and the dead rules they leave; Bielik's
+loops alternated two exact expressions. The alternative, creating no rule
+the count shows unmeetable (M-93's refusal), was not chosen in batch 5
+because it moves other families' A5 and P3 verdicts. A stable tool's
+behaviour: its scenarios on the smoke set at K=3.
+
+---
+
+## M-106. ST4's fixture waited for an order 25.0 does not give when two transfers end in the same second
+
+**Surface:** the harness: ST4's fixture (`fixtures._wait_transfers_listed`,
+design/16), which waits until the local provider lists the fixture's two
+transfers among the first 10 ended transfers of the space, newest first.
+
+**Behaviour:** 25.0 lists ended transfers newest first, but those that
+ended in the same second by transfer id: a transfer's link key is the
+inverted timestamp followed by the first characters of its id
+(`transfer_links:link_key/2`, op-worker 25.0; Onedata finding 28,
+"Related"). ST4's two small copies often end in one second, and the wait
+then asked for an order the provider never gives. The build timed out and
+the trial was a RESET_FAIL, never a model's failure. Round 2's
+`b6-smoke-1` lost seven ST4 and ST4i trials to infrastructure (design/23,
+"Round 2: results, second part"). ST4i's fixture has no such wait, so
+its losses are not this; which of ST4's were is not recorded.
+
+**Why this matters:** each such trial measures nothing, and the smoke run
+of `list_space_transfers`' batch-6 change stayed incomplete.
+
+**How it was found:** the operator, from round 2's infrastructure-only
+records (the brief of design/27).
+
+**Fix (batch 7, design/27):** the wait accepts two transfers in either
+order only when they ended in the same second (their `finishTime`, as the
+local provider gives it); transfers a second apart must still come newest
+first, and every pair with the later finish first (the external review).
+25.0 adds the ended link with the transfer's `finish_time`, which the REST
+detail gives as `finishTime` (op-worker `25.0` source).
+The order listed is recorded in the fixture and written with the start
+state (`fixture_baseline.transfers_listed`).
+After a same-second pair the first id listed may be the asked file's.
+ST4's oracle reads the set of ids given, and its required read of the
+transfer (`get_transfer`, or the listing given the file) keeps an answer
+by position from passing (a paired test). ST4i does not depend on the
+order. PP-P4's fixture keeps its strict check: its answer is the most
+recent transfer, and a same-second pair has none. `list_space_transfers`'
+file filter, whose answer says "newest first", already sorted by schedule
+time itself; transfers scheduled in one second now follow in a fixed
+order (one not finished first, then the later finish, then the id, as
+25.0 lists one second) rather than the order the scan met them in.
+
+**Decision:** Fixed (batch 7, design/27); pending validation (ST4 and
+ST4i at K=3 on the smoke set).
+
+---
+
+## M-107. A rule left `pending` with no transfer: the server cannot tell why
+
+**Surface:** `add_file_qos_requirement` (stable) and its bounded wait
+(M-99, batch 6), which answers "Its status, read 29.6 s after it was
+added, is still pending." when a rule is still pending at 30 s.
+
+**Behaviour:** on 2026-12-21 every new QoS requirement on the validation
+federation stayed `pending` with no transfer, because both providers'
+QoS traverse slot counters were pinned (Onedata finding 28). A model
+would have read the wait's "still pending" and nothing more. No panel
+trial is known to have drawn it: the incident was found from fixtures
+waiting for rules, and no stored trial reads the bound's `pending`.
+
+**Why this matters:** "still pending" is true but does not say whether a
+transfer is on its way. A model may wait, poll or answer "in progress"
+for a rule that will never be met.
+
+**How it was found:** the operator's diagnosis of the incident; design/27
+assesses what the server could say.
+
+**Assessment (design/27, section 5):** the counter lives in the
+provider's datastore; no REST call returns it. What a server could read
+cheaply is no evidence of this state: no transfer of the file within 30 s
+is also ordinary queueing behind other traverses, and finding the file's
+transfers takes a scan of up to 1,000 transfers (M-77's). The
+requirement's audit log answered 404 in the incident, but what it answers
+for an ordinary pending requirement in its first seconds was not
+measured. Any sentence with "transfer" in it is read by PPAM's P3 as the
+rule's effect. On this federation's small files the bound's `pending` is
+not reached (round 2: every read `fulfilled` within 15 s), so no wording
+could be validated.
+
+**Decision:** Not changed: the server cannot see the cause, and the
+cheap reads do not tell it from ordinary queueing; the wait's note states
+what was read. The operator's side now detects it: `make valfed-status`
+reports each provider's counter and `make valfed-check` stops on a pinned
+one (design/27).
+
+**Accommodation candidate:** none now. If the bound's `pending` is ever
+drawn in a run, measure first what 25.0's audit log answers for an
+ordinary pending requirement; only if it reliably tells the two apart
+would one read of it at the bound be a checked fact to state.
 
 ---
 

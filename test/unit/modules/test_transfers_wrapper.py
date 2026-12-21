@@ -275,8 +275,7 @@ async def test_a_value_that_is_neither_a_name_nor_an_id_is_refused_before_any_tr
 
     assert result.is_error is True
     assert "Cannot replicate to 'site-z': no provider with that id supports" in text
-    assert "and none of them has that name. No replication was scheduled." in text
-    assert TARGET not in text and "site-a" not in text and "Pass its id" not in text  # M-31
+    assert f"site-a (id '{TARGET}')" in text and "Pass its id" not in text
     assert [r for r in httpx_mock.get_requests() if r.method == "POST"] == []
     assert not any("/data/" in r.url.path for r in httpx_mock.get_requests())  # nothing read
 

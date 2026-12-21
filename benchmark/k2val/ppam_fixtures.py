@@ -282,6 +282,9 @@ async def _transfers(
                 f"{detail.get('transferStatus')!r}, not 'completed'"
             )
     page = await fed.ended_transfers("local", space_id, TRANSFERS_LISTED_WITHIN)
+    # Kept strict, unlike ST4's (design/27): P4's answer IS the most recent transfer, and two
+    # that ended in the same second, which 25.0 lists by id, have no most recent one there; such
+    # a build is a RESET_FAIL, never a trial scored on an ambiguous answer.
     if [t for t in page if t in made] != made[::-1]:
         raise FixtureError(
             "the local provider does not list the fixture's transfers newest first among the "

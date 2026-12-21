@@ -13,6 +13,7 @@ import asyncio
 import json
 import re
 from dataclasses import dataclass, field
+from typing import Any
 from urllib.parse import unquote
 
 import httpx
@@ -83,6 +84,9 @@ class FakeFed:
         # can be listed (Oneprovider `GET /spaces` and Onezone `GET /spaces/{id}`), so that a
         # tool given a space NAME resolves it. Off by default: the earlier tests expect none.
         self.ended_order = "newest"
+        # A completed transfer's `finishTime` (whole seconds), by its id; None: the detail has
+        # no finishTime, as the earlier tests expect (design/27's same-second ST4 tests set it).
+        self.finish_time: Any = None
         self.list_spaces = False
         # A space's id where it is not its name (RCi): name -> id, in `GET /spaces`.
         self.space_ids: dict[str, str] = {}
@@ -585,21 +589,21 @@ class FakeFed:
             return error(404)
         ended = t["status"] == "completed"
         size = self.nodes[t["fileId"]].size if t["fileId"] in self.nodes else 0
-        return httpx.Response(
-            200,
-            json={
-                "type": t.get("type", "replication"),
-                "spaceId": t.get("spaceId"),
-                "dataSourceType": t.get("dataSourceType", "file"),
-                "fileId": t["fileId"],
-                "filePath": t.get("filePath"),
-                "transferStatus": "completed" if ended else "scheduled",
-                "replicationStatus": t["status"],
-                "replicatingProviderId": t.get("replicatingProviderId"),
-                "bytesReplicated": size if ended else 0,
-                "scheduleTime": t.get("scheduleTime"),
-            },
-        )
+        body = {
+            "type": t.get("type", "replication"),
+            "spaceId": t.get("spaceId"),
+            "dataSourceType": t.get("dataSourceType", "file"),
+            "fileId": t["fileId"],
+            "filePath": t.get("filePath"),
+            "transferStatus": "completed" if ended else "scheduled",
+            "replicationStatus": t["status"],
+            "replicatingProviderId": t.get("replicatingProviderId"),
+            "bytesReplicated": size if ended else 0,
+            "scheduleTime": t.get("scheduleTime"),
+        }
+        if ended and self.finish_time is not None:
+            body["finishTime"] = self.finish_time(tid)
+        return httpx.Response(200, json=body)
 
     def _space_transfers(self, space: str, q: dict) -> httpx.Response:
         """`GET /spaces/{id}/transfers?state=..&limit=..&page_token=..` (swagger

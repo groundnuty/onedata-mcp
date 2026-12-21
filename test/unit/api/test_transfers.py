@@ -499,15 +499,15 @@ NOT_FOUND_BODIES = [
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("body", NOT_FOUND_BODIES, ids=["notFound", "enoent", "bare"])
-async def test_a_404_for_a_file_given_as_an_id_points_at_both_arguments(
+async def test_a_404_for_a_file_given_as_an_id_points_at_both_arguments_and_lists_the_providers(
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock, body: dict
 ) -> None:
     """The file is a valid id (the SR1i case: the brief gives it) and the target is not. Onedata
-    names no field, so the file is not blamed; both arguments are pointed at, and the target is
-    said to be no provider's id or name, with no provider listed (M-31). M-50: the file is
-    pointed at by the conditional copy sentence, not "check that it is a file id": it passed
-    the check on a whole id, and a file name, which "a file name alone is neither" used to warn
-    about, is refused before any request."""
+    names no field, so the file is not blamed; both arguments are pointed at, with the
+    providers that can be the target. M-50: the file is pointed at by the conditional copy
+    sentence, not "check that it is a file id": it passed the check on a whole id, and a file
+    name, which "a file name alone is neither" used to warn about, is refused before any
+    request."""
     _set_env(monkeypatch)
     _post_error(httpx_mock, 404, body)
     httpx_mock.add_response(method="GET", url=f"{BASE}/spaces/{SPACE_ID}", json=PROVIDERS)
@@ -520,7 +520,8 @@ async def test_a_404_for_a_file_given_as_an_id_points_at_both_arguments(
     assert "If it is not the id of the file you mean, copy that file's id exactly" in hint
     assert "Check the target too: it must be a provider id." in hint
     assert "a file name alone is neither" not in hint
-    assert transfers.NO_SUCH_TARGET in hint and "(id '" not in hint  # M-31: none listed
+    assert "vistula-dc (id 'pLocal0123456789abcdef')" in hint
+    assert "nordic-marine-dc (id 'pOwner0123456789abcdef')" in hint
     assert "No file is known" not in hint
     assert "(status=404)" in text  # Onedata's own message follows
 
@@ -743,7 +744,7 @@ async def test_a_lookup_not_found_is_still_path_not_found(
 
 
 @pytest.mark.asyncio
-async def test_a_target_that_does_not_support_the_space_is_said_to_be_no_providers(
+async def test_a_target_that_does_not_support_the_space_lists_the_providers_that_do(
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
 ) -> None:
     """By id: the id of a provider outside the space, or of no provider at all. The file is a
@@ -767,9 +768,10 @@ async def test_a_target_that_does_not_support_the_space_is_said_to_be_no_provide
 
     assert text.startswith(
         f"Cannot replicate {transfers._shown(PATH)} to 'pOder': Onedata reports that no provider "
-        f"with the id 'pOder', the target, supports space '{SPACE_ID}'. " + transfers.NO_SUCH_TARGET
+        f"with the id 'pOder', the target, supports space '{SPACE_ID}'. The providers that support"
     )
-    assert "(id '" not in text.split(" [", 1)[0]  # M-31: no provider listed
+    assert "vistula-dc (id 'pLocal0123456789abcdef')" in text
+    assert "nordic-marine-dc (id 'pOwner0123456789abcdef')" in text
     assert "is a provider's name" not in text
     assert "If it is not the id" not in text  # a path has no copy to blame
     assert "Space is not supported by provider pOder." in text  # Onedata's message follows
@@ -996,9 +998,8 @@ def _unsupported(provider_id: str) -> dict:
 async def test_a_target_that_does_not_support_the_ids_space_is_named_first(
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
 ) -> None:
-    """The details name the target: the hint says so first, points at the target, and says
-    that no provider of the space has that id or name, listing none (M-31); the id comes
-    second, as a condition."""
+    """The details name the target: the hint says so first, points at the target, and lists
+    the providers that would do; the id comes second, as a condition."""
     _set_env(monkeypatch)
     _post_error(httpx_mock, 400, _unsupported("pOder"))
     httpx_mock.add_response(method="GET", url=f"{BASE}/spaces/{SPACE_ID}", json=PROVIDERS)
@@ -1013,7 +1014,7 @@ async def test_a_target_that_does_not_support_the_ids_space_is_named_first(
         "id of the file you mean, copy that file's id exactly from the earlier answer, or give "
         "its path"
     )
-    assert transfers.NO_SUCH_TARGET in hint and "(id '" not in hint  # M-31: none listed
+    assert "vistula-dc (id 'pLocal0123456789abcdef')" in hint
     assert "mis-copied" not in hint and "missing or changed" not in hint
     assert "not one this token sees" not in hint
     assert "(status=400)" in text  # Onedata's own message follows
@@ -1191,8 +1192,7 @@ async def test_a_not_found_after_the_path_resolved_points_at_the_target_not_the_
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
 ) -> None:
     """The path resolved to a file, so a 404 of the POST is not about the file. The providers
-    come from the path's space name, since this file id carries no space id; the target is none
-    of theirs, so none is listed (M-31)."""
+    come from the path's space name, since this file id carries no space id."""
     _set_env(monkeypatch)
     _resolves(httpx_mock)
     _post_error(httpx_mock, 404, {"error": {"id": "notFound", "description": "not found"}})
@@ -1203,7 +1203,7 @@ async def test_a_not_found_after_the_path_resolved_points_at_the_target_not_the_
     hint = text.split(" [", 1)[0]
     assert "No file is known" not in hint and "A file name alone" not in hint
     assert "The path resolved to a file, so check the target" in hint
-    assert transfers.NO_SUCH_TARGET in hint and "(id '" not in hint  # M-31: none listed
+    assert "vistula-dc (id 'pLocal0123456789abcdef')" in hint
 
 
 @pytest.mark.asyncio
@@ -1330,7 +1330,9 @@ async def test_a_target_that_reads_like_the_placeholder_for_a_nameless_provider_
 
     assert not text.startswith("Pass its id")
     hint = text.split(" [", 1)[0]
-    assert transfers.NO_SUCH_TARGET in hint and "(id '" not in hint  # M-31: none listed
+    assert "(no name) (id 'pNameless0123456789ab')" in hint
+    assert "(no name) (id 'pEmpty0123456789abcde')" in hint
+    assert "site-a (id 'pOther0123456789abcdef')" in hint
 
 
 @pytest.mark.asyncio
@@ -1452,7 +1454,7 @@ async def test_a_providers_name_is_refused_with_its_id_before_any_request_and_no
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("target", ["pOder0123456789abcdefg", "vistula", "VISTULA-DC"])
-async def test_a_value_that_is_neither_a_name_nor_an_id_is_refused_with_no_provider_listed(
+async def test_a_value_that_is_neither_a_name_nor_an_id_is_refused_with_the_providers_listed(
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock, target: str
 ) -> None:
     _set_env(monkeypatch)
@@ -1464,10 +1466,7 @@ async def test_a_value_that_is_neither_a_name_nor_an_id_is_refused_with_no_provi
         f"Cannot replicate to '{target}': no provider with that id supports the space of "
     )
     assert "and none of them has that name" in text
-    # M-31: no provider is listed, by name or by id
-    assert LOCAL_ID not in text and OWNER_ID not in text
-    assert "vistula-dc" not in text and "nordic-marine-dc" not in text
-    assert "providers that support the file's space are" not in text
+    assert f"vistula-dc (id '{LOCAL_ID}')" in text and f"nordic-marine-dc (id '{OWNER_ID}')" in text
     assert "Pass its id" not in text and "is the name of a provider" not in text
     assert text.endswith("No replication was scheduled.")
     _has_none_of_onedatas_text(text)
@@ -1590,7 +1589,7 @@ async def test_the_name_refusal_is_redacted_and_matched_on_the_raw_name(
     )
     text = await _refused(FILE_ID, "(no name)")
     assert text.startswith("Cannot replicate to '(no name)': no provider with that id supports")
-    assert "pNameless0123456789ab" not in text  # M-31: no provider listed
+    assert "(no name) (id 'pNameless0123456789ab')" in text
 
 
 @pytest.mark.asyncio

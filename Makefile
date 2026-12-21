@@ -24,7 +24,8 @@
         k2val-ppam-queue k2val-ppam-fixture-check \
         k2val-phaseb-queue k2val-phaseb-plan-check k2val-phaseb-check k2val-phaseb-report \
         test-k2val-jail-live \
-        valfed-up valfed-reset valfed-down valfed-status valfed-check valfed-readiness-live \
+        valfed-up valfed-reset valfed-down valfed-status valfed-restart valfed-check \
+        valfed-readiness-live \
         valfed-qos-live valfed-transfer-live test-transfer-live \
         test-files-live valfed-files-live \
         conformance inspect-smoke \
@@ -142,8 +143,13 @@ help:
 	@echo "                       benchmark/k2val/k2val.valfed.toml (VALFED_CORE_REPO, VALFED_KEY_DIR)"
 	@echo "    valfed-reset       empty every space; ids, users and tokens stay"
 	@echo "    valfed-down        remove it, its data and its tokens"
-	@echo "    valfed-status      containers, CPU and memory caps, peak memory, host load"
+	@echo "    valfed-status      containers, CPU and memory caps, peak memory, host load, and"
+	@echo "                       each provider's QoS traverse slot counter (design/27)"
+	@echo "    valfed-restart     restart the providers gracefully, one at a time, wait for each,"
+	@echo "                       and reset a QoS traverse slot counter left at its limit with"
+	@echo "                       nothing ongoing; between long runs (refused while HOLD exists)"
 	@echo "    valfed-check       no-model check: panel fixtures built and torn down in omcp-smoke"
+	@echo "                       (stops first if a QoS traverse slot counter is pinned)"
 	@echo "    valfed-readiness-live  the gated live readiness test, in omcp-live"
 	@echo "    valfed-qos-live    the gated live test of remove_qos_requirement, in omcp-live"
 	@echo "    valfed-transfer-live  the gated live test of schedule_file_replication, in omcp-live"
@@ -673,6 +679,11 @@ valfed-down:
 
 valfed-status:
 	$(VALFED) status
+
+# Graceful restart of the two providers, one at a time, and the QoS traverse slot counter's
+# reset when it is pinned (design/27; Onedata finding 28). Between runs: memory grows with uptime.
+valfed-restart:
+	$(VALFED) restart
 
 valfed-check:
 	$(VALFED) check

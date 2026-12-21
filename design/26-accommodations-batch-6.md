@@ -332,7 +332,7 @@ trials valid. Against Bielik's phase-A backfill on the pinned server:
   without a list; Bielik then listed the space's providers itself (8 of 8, phase A 1 of 8), and in five asked for
   nordic-marine-dc by name, took the id the name branch gave, and copied there, the answers placing the copy "at oder-dc". No
   fewer copies, two more calls each, and the list a mis-copied id would recover from is gone. **Recommended: revert change 3**
-  (the operator's rule was "reverted if it hurts"; it bought nothing on its family, and its cost stands).
+  (the operator's rule was "reverted if it hurts"; it bought nothing on its family, and its cost stands). **Reverted in batch 7** (design/27, section 6).
 - **`list_space_transfers` (change 2):** the resumed ST4 and ST4i trials passed, `file` with the space each time; the smoke is
   complete but for one trial (Nanbeige ST4 #2, a fixture timeout). The tool stays stable.
 
