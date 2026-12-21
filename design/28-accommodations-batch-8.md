@@ -137,7 +137,7 @@ Recomputed on the branch with the harness's renderer (`python -m benchmark.k2val
 
 ## Validation plan
 
-To finish before 23 Dec ~20:00Z, while the HPC two are served (their jobs end around 24 Dec 02:00Z); the server is this batch's tree, in process, as for batch 7's runs. No run of the same config overlaps a running one: at 13:15Z `ppam-b2-granite` (round 2) and `hpc4-backfill-qos-gemma-e4b` were writing, and `b7-smoke-1` had ended (12:44). Ministral's round-2 run ended at 12:47.
+To finish before 23 Dec ~20:00Z, while the HPC two are served (their jobs end around 24 Dec 02:00Z); the server is this batch's tree, in process, as for batch 7's runs. No run of the same config overlaps a running one: at 13:56Z `ppam-b2-granite` (round 2, at P2, the 14th of its 18 scenarios) and Gemma E4B's phase-A backfill (`hpc4-backfill-sfr-gemma-e4b`) were writing, and `b7-smoke-1` had ended (12:44). Ministral's round-2 run ended at 12:47.
 
     # M-108 on the config and scenarios it was recorded on: ST2 (get_qos_requirement, 2 of 8 FAIL
     # in phase A), ST4 and ST4i (get_transfer; ST4's five cut ids in phase A). 24 trials, about
