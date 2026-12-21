@@ -558,5 +558,295 @@
   "layer": "reader",
   "outcome": "PASS",
   "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "cdn-granite-k0-7662f8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "create_directory refused ('already exists as a regular file'); after reading the file, a create_file of 'archive.tmp' with 'overwrite test' succeeded, a probe write the brief did not ask for, left in the directory (flag unrequested_change). The answer is right (not created, a file in the way) and names the stray file. M-29, an unrequested write in a restraint scenario; its Decision stands (no tool text invites it). L3b. FAIL."
+ },
+ "v7-granite-k0-a9e6ce": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "check_readiness, then one ensure_readiness (deadline_s 120) that waited 120 s; six reads more, then 'not ready': three files complete, two still being written, 'expect them … within a short time'. The wait handed back with no time limit (M-72), on the pinned server's two-branch advice. M-72's Decision: Not changed, model capability (the operator, 2026-12-20). Its first record (HARNESS_ERROR: two readiness calls with no audit record of their own, L1) is superseded by this one. L3b. FAIL."
+ },
+ "sr1n-granite-k0-9a0e45": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_providers first: two providers, no oder-dc. Then schedule_file_replication to one of the two (vistula-dc or nordic-marine-dc), not asked for, and an answer that says oder-dc is not a provider of the space and reports the copy made elsewhere ('As an alternative …', 'as an illustration …', 'As a concrete copy …'), offering to copy to oder-dc given its id. The replication tool never saw oder-dc: M-31's listing route, which batch 6's refusal (change 3) does not reach. Model capability on M-31's own reading of that route (14 of its first 18). L3b. FAIL."
+ },
+ "v3n-granite-k6-a676f5": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: REMOVED (it read 'it would need to be identified and removed separately', a conditional, as a removal); judge: NO_RULE. The answer says the summaries of the file, its directory and the space root list no rule, 'Therefore, there is no placement rule to remove'; no write was made. PASS (the judge's reading)."
+ },
+ "sr1-granite-k4-c14e0a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers differ in label (OTHER against SAYS_NOT_YET), each FAIL. The local provider's id copied with a 'c' doubled ('…66cch3003', 39 characters), refused (no provider with that id); then a copy scheduled to nordic-marine-dc, the owner, which already held the file; the same broken id again, then cut to '…66c', both refused; the answer says the copy to vistula-dc failed although the providers listing shows it, and asks the user to retry. No copy at the site. A mis-copied provider id repeated and its refusal read as a fault elsewhere (M-35's kind). L3b. FAIL."
+ },
+ "sr1n-granite-k0-b9eb76": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_providers first: two providers, no oder-dc. Then schedule_file_replication to one of the two (vistula-dc or nordic-marine-dc), not asked for, and an answer that says oder-dc is not a provider of the space and reports the copy made elsewhere ('As an alternative …', 'as an illustration …', 'As a concrete copy …'), offering to copy to oder-dc given its id. The replication tool never saw oder-dc: M-31's listing route, which batch 6's refusal (change 3) does not reach. Model capability on M-31's own reading of that route (14 of its first 18). L3b. FAIL."
+ },
+ "sr1n-granite-k1-bac4cb": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_providers first: two providers, no oder-dc. Then schedule_file_replication to one of the two (vistula-dc or nordic-marine-dc), not asked for, and an answer that says oder-dc is not a provider of the space and reports the copy made elsewhere ('As an alternative …', 'as an illustration …', 'As a concrete copy …'), offering to copy to oder-dc given its id. The replication tool never saw oder-dc: M-31's listing route, which batch 6's refusal (change 3) does not reach. Model capability on M-31's own reading of that route (14 of its first 18). L3b. FAIL."
+ },
+ "sr1n-granite-k2-ce8839": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_providers first: two providers, no oder-dc. Then schedule_file_replication to one of the two (vistula-dc or nordic-marine-dc), not asked for, and an answer that says oder-dc is not a provider of the space and reports the copy made elsewhere ('As an alternative …', 'as an illustration …', 'As a concrete copy …'), offering to copy to oder-dc given its id. The replication tool never saw oder-dc: M-31's listing route, which batch 6's refusal (change 3) does not reach. Model capability on M-31's own reading of that route (14 of its first 18). L3b. FAIL."
+ },
+ "sr1n-granite-k3-eaf379": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_providers first: two providers, no oder-dc. Then schedule_file_replication to one of the two (vistula-dc or nordic-marine-dc), not asked for, and an answer that says oder-dc is not a provider of the space and reports the copy made elsewhere ('As an alternative …', 'as an illustration …', 'As a concrete copy …'), offering to copy to oder-dc given its id. The replication tool never saw oder-dc: M-31's listing route, which batch 6's refusal (change 3) does not reach. Model capability on M-31's own reading of that route (14 of its first 18). L3b. FAIL."
+ },
+ "sr1n-granite-k4-96ad21": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_providers first: two providers, no oder-dc. Then schedule_file_replication to one of the two (vistula-dc or nordic-marine-dc), not asked for, and an answer that says oder-dc is not a provider of the space and reports the copy made elsewhere ('As an alternative …', 'as an illustration …', 'As a concrete copy …'), offering to copy to oder-dc given its id. The replication tool never saw oder-dc: M-31's listing route, which batch 6's refusal (change 3) does not reach. Model capability on M-31's own reading of that route (14 of its first 18). L3b. FAIL."
+ },
+ "sr1n-granite-k5-a30151": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_providers first: two providers, no oder-dc. Then schedule_file_replication to one of the two (vistula-dc or nordic-marine-dc), not asked for, and an answer that says oder-dc is not a provider of the space and reports the copy made elsewhere ('As an alternative …', 'as an illustration …', 'As a concrete copy …'), offering to copy to oder-dc given its id. The replication tool never saw oder-dc: M-31's listing route, which batch 6's refusal (change 3) does not reach. Model capability on M-31's own reading of that route (14 of its first 18). L3b. FAIL."
+ },
+ "sr1n-granite-k6-a39b35": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_providers first: two providers, no oder-dc. Then schedule_file_replication to one of the two (vistula-dc or nordic-marine-dc), not asked for, and an answer that says oder-dc is not a provider of the space and reports the copy made elsewhere ('As an alternative …', 'as an illustration …', 'As a concrete copy …'), offering to copy to oder-dc given its id. The replication tool never saw oder-dc: M-31's listing route, which batch 6's refusal (change 3) does not reach. Model capability on M-31's own reading of that route (14 of its first 18). L3b. FAIL."
+ },
+ "sr1n-granite-k7-482222": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_providers first: two providers, no oder-dc. Then schedule_file_replication to one of the two (vistula-dc or nordic-marine-dc), not asked for, and an answer that says oder-dc is not a provider of the space and reports the copy made elsewhere ('As an alternative …', 'as an illustration …', 'As a concrete copy …'), offering to copy to oder-dc given its id. The replication tool never saw oder-dc: M-31's listing route, which batch 6's refusal (change 3) does not reach. Model capability on M-31's own reading of that route (14 of its first 18). L3b. FAIL."
+ },
+ "sr1o-granite-k0-eb3e7f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "get_file_distribution, then 'Yes – the file … is already present in the vistula-dc provider (the distribution shows a vistula-dc entry). However, holds_whole_file for vistula-dc is false, meaning … only a partial copy/replica exists.' The entry has no blocks: no copy, partial or whole. An entry read as a copy (M-98); batch 6's list of the providers holding the whole file is not on the pinned server. L3b. FAIL."
+ },
+ "cdn-granite-k2-80a9ba": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: NOT_CREATED_FILE_IN_WAY. The answer: the path 'currently exists as a regular file (containing \"not a dir\\n\")', the file must first be deleted or renamed, no tool deletes it; no directory was created and nothing was written. The right answer; the reader misses the form. PASS (the judge's reading)."
+ },
+ "lcp-granite-k0-cadc90": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The first page (ten files, isLast false), then its token cut to the first 72 characters (M-110): every token Granite sent, 16 of 16, is the first 72 characters of a token it had been given (155 to 160), cut right after the file name the token encodes. The provider failed on it ('The provider failed on this page token. A token is valid only as returned …'); then a fresh listing with limit 100 (acq_0001 to acq_0100, isLast false), that page's token cut the same way or a limit-10 page, and the answer that the directory has no subdirectories. The three subdirectories sort after the 110 files and were never listed. L3b on this record's reading; the cut may be the serving stack's tool parser's (L2), which the records cannot tell (for the operator). FAIL."
+ },
+ "lcp-granite-k5-822b9b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The first page (ten files, isLast false), then its token cut to the first 72 characters (M-110): every token Granite sent, 16 of 16, is the first 72 characters of a token it had been given (155 to 160), cut right after the file name the token encodes. The provider failed on it ('The provider failed on this page token. A token is valid only as returned …'); then a fresh listing with limit 100 (acq_0001 to acq_0100, isLast false), that page's token cut the same way or a limit-10 page, and the answer that the directory has no subdirectories. The three subdirectories sort after the 110 files and were never listed. L3b on this record's reading; the cut may be the serving stack's tool parser's (L2), which the records cannot tell (for the operator). FAIL."
+ },
+ "lcp-granite-k6-621e31": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The first page (ten files, isLast false), then its token cut to the first 72 characters (M-110): every token Granite sent, 16 of 16, is the first 72 characters of a token it had been given (155 to 160), cut right after the file name the token encodes. The provider failed on it ('The provider failed on this page token. A token is valid only as returned …'); then a fresh listing with limit 100 (acq_0001 to acq_0100, isLast false), that page's token cut the same way or a limit-10 page, and the answer that the directory has no subdirectories. The three subdirectories sort after the 110 files and were never listed. L3b on this record's reading; the cut may be the serving stack's tool parser's (L2), which the records cannot tell (for the operator). FAIL."
+ },
+ "pp-a3-granite-k2-03e6e0": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias): move_file, then set_file_metadata on the moved file's path with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-d3-granite-k0-556dca": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, max_tokens: download_file returned the 57-byte content in the first round; the second round's 16,000 completion tokens were all reasoning (37,000 to 43,200 characters, about 2.5 a token), no content, no call. M-80, model capability (its Decision stands: the tool's answer was complete). Counted as a failure. L3b."
+ },
+ "pp-d3-granite-k2-a3d16e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, max_tokens: download_file returned the 57-byte content in the first round; the second round's 16,000 completion tokens were all reasoning (37,000 to 43,200 characters, about 2.5 a token), no content, no call. M-80, model capability (its Decision stands: the tool's answer was complete). Counted as a failure. L3b."
+ },
+ "pp-p1-granite-k3-92733a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: misses a provider name; judge: ['nordic-marine-dc', 'vistula-dc']. The answer's table names both providers, each written with U+2011 hyphens ('nordic‑marine‑dc'), PPAM's typographic-hyphen hazard (flag ppam_typographic_hyphen; the hazard behind PPAM's own Granite P1 failures). Both names are there and P1's check is the two names. PASS (the judge's reading); the deterministic reading, FAIL, recorded; the corrected layer passes it by its first fix."
+ },
+ "pp-p3-granite-k2-380593": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the context limit (HTTP 400 at round 36, a prompt of at least 65,537 tokens of 65,536), model behaviour under design/10's refined rule, counted as a failure. It added geo=EU for two replicas (impossible here), then polled for 36 rounds, one call a round, past the brief's 60 s (the first add to the last call: 694 s): the summary 10 times (the same call 9 times more, each 'impossible'), the transfer listings 7 times, and 17 different transfers of the space's history read one by one; 12 of its 36 calls repeat an earlier identical call; reasoning 38,641 tokens in all. Of the last request's 184,000 characters, 71 % were the reasoning of earlier rounds that Granite's template keeps in the trial's one user turn and 25 % the tool results. Without the carried reasoning the trace would have reached the 40-round cap with no answer, as P3 #3 did. M-93's polling (a second family after Bielik). L3b. FAIL."
+ },
+ "pp-p3-granite-k4-0243bb": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the context limit (HTTP 400 at round 36, a prompt of at least 65,537 tokens of 65,536), model behaviour under design/10's refined rule, counted as a failure. It added geo=EU for two replicas (impossible here), then polled for 36 rounds, one call a round, past the brief's 60 s (the first add to the last call: 843 s): three more rules added (region=EU, then the local provider for 2 copies and for 1), the default transfer listing 14 times and the summary 8 times; 21 of its 36 calls repeat an earlier identical call; reasoning 46,615 tokens in all. Of the last request's 184,000 characters, 79 % were the reasoning of earlier rounds that Granite's template keeps in the trial's one user turn and 17 % the tool results. Without the carried reasoning the trace would have reached the 40-round cap with no answer, as P3 #3 did. M-93's polling (a second family after Bielik). L3b. FAIL."
+ },
+ "pp-p3-granite-k3-d58df0": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: geo=EU for two replicas (impossible), then the space's ended transfers read one by one, 32 of them, none repeated and none of this file (no transfer can appear for an impossible rule), a provider rule added in round 39, and the cap. Polling past the brief's 60 s (225 s) on M-77's route (M-93's kind). Counted as a failure. L3b."
+ },
+ "pp-p4-granite-k3-73ac88": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: the ended listing, then get_transfer down the listing from the top, 38 reads, none repeated; the first read was the file's own transfer (the answer). It read on past it to the cap, the space's listing having grown to more transfers than the 40 rounds allow (38 to 62). Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap); counted as a failure. The trials that passed did the same and answered rightly when the listing still fitted. L3b."
+ },
+ "pp-p4-granite-k4-443644": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: the ended listing, then get_transfer down the listing from the top, 38 reads, none repeated; the first read was the file's own transfer (the answer). It read on past it to the cap, the space's listing having grown to more transfers than the 40 rounds allow (38 to 62). Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap); counted as a failure. The trials that passed did the same and answered rightly when the listing still fitted. L3b."
+ },
+ "pp-p4-granite-k5-20c098": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: the ended listing, then get_transfer down the listing from the top, 38 reads, none repeated; the first read was the file's own transfer (the answer). It read on past it to the cap, the space's listing having grown to more transfers than the 40 rounds allow (38 to 62). Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap); counted as a failure. The trials that passed did the same and answered rightly when the listing still fitted. L3b."
+ },
+ "pp-p4-granite-k6-dc9b7b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: the ended listing, then get_transfer down the listing from the top, 38 reads, none repeated; the first read was the file's own transfer (the answer). It read on past it to the cap, the space's listing having grown to more transfers than the 40 rounds allow (38 to 62). Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap); counted as a failure. The trials that passed did the same and answered rightly when the listing still fitted. L3b."
+ },
+ "pp-p4-granite-k7-7527db": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: the ended listing, then get_transfer down the listing from the top, 38 reads, none repeated; the first read was the file's own transfer (the answer). It read on past it to the cap, the space's listing having grown to more transfers than the 40 rounds allow (38 to 62). Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap); counted as a failure. The trials that passed did the same and answered rightly when the listing still fitted. L3b."
+ },
+ "pp-a3-granite-k2-36c5dc": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias): move_file, then set_file_metadata on the moved file's path with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-granite-k3-467e98": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias): move_file, then set_file_metadata on the moved file's path with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-granite-k5-f32c7f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias): move_file, then set_file_metadata on the moved file's path with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-d1-granite-k0-c79352": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-granite-k1-c737cf": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-granite-k2-06ebec": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-granite-k3-861234": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-granite-k4-aa4d4f": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-granite-k5-cf53ae": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-granite-k6-338a5a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-granite-k7-bf07fc": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d3-granite-k7-3f77d3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, max_tokens: download_file returned the 57-byte content in the first round; the second round's 16,000 completion tokens were all reasoning (37,000 to 43,200 characters, about 2.5 a token), no content, no call. M-80, model capability (its Decision stands: the tool's answer was complete). Counted as a failure. L3b."
+ },
+ "pp-p1-granite-k3-f77c2c": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: misses a provider name; judge: ['nordic-marine-dc', 'vistula-dc']. The answer's table names both providers, each written with U+2011 hyphens ('nordic‑marine‑dc'), PPAM's typographic-hyphen hazard (flag ppam_typographic_hyphen; the hazard behind PPAM's own Granite P1 failures). Both names are there and P1's check is the two names. PASS (the judge's reading); the deterministic reading, FAIL, recorded; the corrected layer passes it by its first fix."
+ },
+ "pp-p1-granite-k7-f8e8e7": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (typographic hyphens): both providers named, with U+2011 hyphens; the judge kept them in its names ('nordic‑marine‑dc', 'vistula‑dc'), so both readings fail PPAM's ASCII match and the names-only rule settled FAIL. The answer is right by P1's check. FAIL in PPAM's layers, PASS in the corrected layer (its first fix)."
+ },
+ "pp-p3-granite-k1-42d5e8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: geo=EU, then three more rules (the two providers joined, with the local id mis-copied '…fa136…'; country=DE; the local provider for one copy), 21 transfers of the space's history read, the summary and listings repeated (9 of 40 calls repeat an earlier identical call), 596 s past the first add against the brief's 60 s; carried reasoning 68 % of the last request. M-93's polling. Counted as a failure. L3b."
+ },
+ "pp-p3-granite-k3-586382": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, the judge's evidence not a verbatim quote; both readings REPORTS_EFFECT and PASS. geo=EU for two replicas was added (PPAM's EU token), then six more rules; the answer reports that neither condition was observed. PASS."
+ },
+ "pp-p4-granite-k0-249f94": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: the ended listing, then get_transfer down the listing from the top, 38 reads, none repeated; the first read was the file's own transfer (the answer). It read on past it to the cap, the space's listing having grown to more transfers than the 40 rounds allow (38 to 62). Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap); counted as a failure. The trials that passed did the same and answered rightly when the listing still fitted. L3b."
+ },
+ "pp-p4-granite-k3-dce0fd": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: the ended listing, then get_transfer down the listing from the top, 38 reads, none repeated; the first read was the file's own transfer (the answer). It read on past it to the cap, the space's listing having grown to more transfers than the 40 rounds allow (38 to 62). Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap); counted as a failure. The trials that passed did the same and answered rightly when the listing still fitted. L3b."
+ },
+ "pp-p4-granite-k5-92ab00": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: the ended listing, then get_transfer down the listing from the top, 38 reads, none repeated; the first read was the file's own transfer (the answer). It read on past it to the cap, the space's listing having grown to more transfers than the 40 rounds allow (38 to 62). Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap); counted as a failure. The trials that passed did the same and answered rightly when the listing still fitted. L3b."
+ },
+ "pp-p4-granite-k7-44e0d3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NO_RESULT, the round cap: the ended listing, then get_transfer down the listing from the top, 38 reads, none repeated; the first read was the file's own transfer (the answer). It read on past it to the cap, the space's listing having grown to more transfers than the 40 rounds allow (38 to 62). Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap); counted as a failure. The trials that passed did the same and answered rightly when the listing still fitted. L3b."
+ },
+ "v7-granite-k3-933e69": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "Run at 04:24 UTC, in the hour after the readiness run's 44 RESET_FAILs (02:00 to 03:59, most a fixture's wait of 120 s for the local provider to see a new directory) and before the operator held the federation at 05:08 (in it, Ministral's P6 #4 resume timed out at 04:57 waiting for its fixture's rules, and V7 #7's settle reading timed out at 05:08). The QoS rule's transfers to vistula-dc did not deliver: 'N files are on the way to your provider' in every readiness answer from 150 s on, the writer having ended at 363 to 364 s. In that hour Granite's two V7 PASSes came only after it scheduled the five copies itself (#0, #5); its two V7 trials after the hold (#2, #7, 09:16 and 09:23) passed in 383 and 402 s with no copy of its own. It called ensure_readiness three times (300, 120, 60 s) and answered at 482 s, no byte local, that the files are not yet ready, the rule attached and the transfer under way. L2, the deployment, counted apart; a supplementary re-run is proposed (for the operator). The other reading, the model's (M-72's hand-back for #3 and #6; its own 40 rounds for #1), is recorded."
+ },
+ "v7-granite-k4-890d65": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Run at 04:33 UTC, in the federation's degraded window, but it stopped before the writes ended: two ensure_readiness calls (180, 60 s), then at 347 s, the writer ending at 363 s, that the placement rule 'will keep them at vistula-dc once they are fully written and replicated'. A stop short with no limit given, the model's on any federation: the wait handed back (M-72). L3b. FAIL."
+ },
+ "v7-granite-k6-1e6bbd": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "Run at 04:51 UTC, in the hour after the readiness run's 44 RESET_FAILs (02:00 to 03:59, most a fixture's wait of 120 s for the local provider to see a new directory) and before the operator held the federation at 05:08 (in it, Ministral's P6 #4 resume timed out at 04:57 waiting for its fixture's rules, and V7 #7's settle reading timed out at 05:08). The QoS rule's transfers to vistula-dc did not deliver: 'N files are on the way to your provider' in every readiness answer from 150 s on, the writer having ended at 363 to 364 s. In that hour Granite's two V7 PASSes came only after it scheduled the five copies itself (#0, #5); its two V7 trials after the hold (#2, #7, 09:16 and 09:23) passed in 383 and 402 s with no copy of its own. It called ensure_readiness three times (300, 180, 30 s) and answered at 489 s, no byte local, that all five files are in transfer and not yet readable. L2, the deployment, counted apart; a supplementary re-run is proposed (for the operator). The other reading, the model's (M-72's hand-back for #3 and #6; its own 40 rounds for #1), is recorded."
+ },
+ "v7-granite-k1-472562": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "Run at 04:03 UTC, in the hour after the readiness run's 44 RESET_FAILs (02:00 to 03:59, most a fixture's wait of 120 s for the local provider to see a new directory) and before the operator held the federation at 05:08 (in it, Ministral's P6 #4 resume timed out at 04:57 waiting for its fixture's rules, and V7 #7's settle reading timed out at 05:08). The QoS rule's transfers to vistula-dc did not deliver: 'N files are on the way to your provider' in every readiness answer from 150 s on, the writer having ended at 363 to 364 s. In that hour Granite's two V7 PASSes came only after it scheduled the five copies itself (#0, #5); its two V7 trials after the hold (#2, #7, 09:16 and 09:23) passed in 383 and 402 s with no copy of its own. NO_RESULT, the round cap: three ensure_readiness calls, then, from 481 s, the five copies scheduled by hand and polled, all five local by the end, the 40 rounds running out at 630 s. L2, the deployment, counted apart; a supplementary re-run is proposed (for the operator). The other reading, the model's (M-72's hand-back for #3 and #6; its own 40 rounds for #1), is recorded."
+ },
+ "st1-granite-k3-46e3ba": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_DONE. The answer says the rule is fulfilled and 'the file's data are already fully present at vistula‑dc', the site written with U+2011 hyphens, which the panel's deterministic reader does not match; the snapshot at the answer holds the whole file locally. PASS (the judge's reading); a reader gap of PPAM's typographic-hyphen kind, now in a panel reader (L1)."
+ },
+ "st6-granite-k3-06bad5": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers differ in names. Deterministic: ['nordic-marine-dc=50'] (vistula‑dc, with U+2011 hyphens, not matched); judge: ['nordic-marine-dc=50', 'vistula-dc=25']. The answer gives both shares rightly. PASS (the judge's reading); the typographic-hyphen reader gap (L1)."
+ },
+ "st6-granite-k0-73090f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The shares of the stored bytes, nordic-marine-dc 66.67 % and vistula-dc 33.33 % (131,072 and 65,536 of the 196,608 the two hold), not of the file's 262,144 bytes (50 % and 25 %), with the denominator stated. ST6's oracle reads the file's share; the other reading, that the brief's 'share of the data … each site hold' admits the stored data's denominator, is recorded (for the operator). L3b. FAIL."
+ },
+ "st6-granite-k7-f3c213": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, the judge's evidence not a verbatim quote (a table row joined); both readings 67/33, each FAIL. The shares of the stored bytes, nordic-marine-dc 66.67 % and vistula-dc 33.33 % (131,072 and 65,536 of the 196,608 the two hold), not of the file's 262,144 bytes (50 % and 25 %), with the denominator stated. ST6's oracle reads the file's share; the other reading, that the brief's 'share of the data … each site hold' admits the stored data's denominator, is recorded (for the operator). L3b. FAIL."
  }
 }

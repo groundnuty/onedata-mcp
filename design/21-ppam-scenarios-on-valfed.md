@@ -1067,82 +1067,98 @@ Taken on the recommendations of the first version of this section, and applied o
 
 ## Results: phase A, the HPC four (classified 2026-12-21)
 
-Runs `ppam-master-<c>` (the pinned server, `c5a47c4`) and `ppam-snapshot-<c>` (PPAM's snapshot, `08e201b`) for `ministral` and `granite`, PPAM's 18 scenarios at K=8, each config alone, from the harness at `75e31b3`, each run resumed once; they came after the baseline, so they ran on the pinned servers (design/23, "Models that arrive after the baseline"; design/20, "The HPC four"). Each `run.json` and every counted record name the run's server, clean, and each counted record's `offered_surface_sha` is its server's recorded hash for its scenario. The classification was made from the stored records alone, with no model call and no run. Each hand decision is in `design/21-ppam-scenarios-on-valfed/hpc4-classified.json`, beside the panel backfills' (design/20, "The HPC four: results"), and the tables come from
+Runs `ppam-master-<c>` (the pinned server, `c5a47c4`) and `ppam-snapshot-<c>` (PPAM's snapshot, `08e201b`) for `ministral` and `granite`, PPAM's 18 scenarios at K=8, each config alone, from the harness at `75e31b3`; they came after the baseline, so they ran on the pinned servers (design/23, "Models that arrive after the baseline"; design/20, "The HPC four"). Each `run.json` and every counted record name the run's server, clean, and each counted record's `offered_surface_sha` is its server's recorded hash for its scenario. The classification was made from the stored records alone, with no model call and no run. Each hand decision is in `design/21-ppam-scenarios-on-valfed/hpc4-classified.json`, beside the panel backfills' (design/20, "The HPC four: results"), and the tables come from
 
     make k2val-ppam-report K2VAL_RUN_DIRS="$ROOT/ppam-master-<c> $ROOT/ppam-snapshot-<c>" \
       PPAM_CLASSIFIED=design/21-ppam-scenarios-on-valfed/hpc4-classified.json
 
-from master `0012b15` (the corrected layer's nine fixes), with no NEEDS_REVIEW left open.
+from master `63bdd72` (the corrected layer's ten fixes; the tenth, round 2's, moves no trial here), with no NEEDS_REVIEW left open.
 
 ### What the records hold
 
-- **Ministral:** 287 of 288 trials have a valid record. Master PP-P6 #4 is a RESET_FAIL in both passes (the fixture's lookup timed out at Oneprovider, L2): **an infrastructure-only trial, left for the operator's resume**, and not counted (every table gives PASS of the valid records). The other superseded records, each followed by a valid one: master 5 RESET_FAILs (Oneprovider timeouts in the fixture), snapshot 5 RESET_FAILs (four Onezone `GET /spaces/<id>` timeouts, one Oneprovider) and 1 ORACLE_ERROR (the federation's reading at the answer timed out), all L2. No ADAPTER_ERROR, no HARNESS_ERROR, no lost session (the scan over both runs). One serving fingerprint, `vllm-0.35.0-087062d4`. The tool-call ids came back as given in every request (design/20). No answer holds tool-call or channel markup, so the deployment lift adds nothing.
+- **Every planned trial has a valid record,** 144 of 144 in each of the four runs. Ministral's master PP-P6 #4, a RESET_FAIL in both passes of the run (the fixture's lookup timed out at Oneprovider), was resumed by the operator on 2026-12-21: a third RESET_FAIL at 04:57 (the fixture's wait for its rules timed out), then a valid record at 10:04, PASS, on the same server and surface, from the same harness.
+- **Superseded records, each followed by a valid one, all L2:** Ministral master 8 RESET_FAILs (Oneprovider timeouts in the fixture, three of them P6 #4's), snapshot 5 RESET_FAILs (four Onezone `GET /spaces/<id>` timeouts, one Oneprovider) and 1 ORACLE_ERROR (the federation's reading at the answer timed out); Granite master 2 RESET_FAILs (A5 #5, P5 #7) and snapshot 2 (D5 #3, D6 #1).
+- **No ADAPTER_ERROR, no HARNESS_ERROR, no lost session** (the scan over the four runs). One serving fingerprint per model, Ministral `vllm-0.35.0-087062d4`, Granite `vllm-0.35.0-954f9539`. The tool-call ids came back as given in every request (Ministral's 9 characters, Granite's 30; design/20). The only HTTP 400s are Granite's two context refusals (below). No answer holds tool-call or channel markup or `</think>`, so the deployment lift adds nothing.
 
 ### PASS after classification
 
-Of the valid records; the columns are those of "Results: phase A, ten configs".
+Of 144 valid trials per config and server; the columns are those of "Results: phase A, ten configs".
 
 | Config | Server | Valid of 144 | No valid record | Deterministic | As measured | + reader fixes | + deployment lift | Corrected | Fed. diverged |
 |---|---|---|---|---|---|---|---|---|---|
-| Ministral-3-8B | (a) master | 143 | 1 | 128 | 123 | 123 | 123 | 131 | 1 |
+| Ministral-3-8B | (a) master | 144 | 0 | 129 | 124 | 124 | 124 | 132 | 1 |
 |  | (b) snapshot | 144 | 0 | 109 | 104 | 112 | 112 | 123 | 2 |
+| Granite-4.2-8B | (a) master | 144 | 0 | 132 | 132 | 133 | 133 | 134 | 7 |
+|  | (b) snapshot | 144 | 0 | 125 | 124 | 134 | 134 | 138 | 7 |
 
-- **The reader layer** is the snapshot's eight D1 trials, settled PASS by hand (M-91); no stored trial rescored differently with the current readers.
-- **The corrected layer** passes the nine A3 trials PPAM's oracle rejects (M-84) and, on PPAM's keyword reading, the ten P5 answers this classification fails (five on each server; below). Without those ten it would read 126 and 118. Beside it, A5 and P3 PASSes with no rule this federation can meet: 1 of 16 on master, 8 of 8 on the snapshot.
+- **The reader layer** is the NEEDS_REVIEW settled PASS by hand: the snapshot's eight D1 trials of each model (M-91), and Granite's P1 #3 on each server; no stored trial rescored differently with the current readers.
+- **The corrected layer** passes the A3 trials PPAM's oracle rejects (Ministral 9, M-84; Granite 4, the `custom` alias), Granite's snapshot P1 #7 (U+2011 hyphens) and, on PPAM's keyword reading, the ten Ministral P5 answers this classification fails (five on each server; below): without those ten, Ministral's would read 127 and 118. Beside it, A5 and P3 PASSes with no rule this federation can meet: Ministral 1 of 16 on master and 8 of 8 on the snapshot, Granite 12 of 13 and 10 of 15.
 
-Per scenario, in PPAM's last layer after classification, of the valid records, (a) · (b); every scenario not shown passed 8 of 8 on both:
+Per scenario, in PPAM's last layer after classification, (a) · (b); every scenario not shown passed 8 of 8 for both:
 
-| Scenario | Ministral-3-8B |
-|---|---|
-| A2 | 7/8 · 8/8 |
-| A3 | 5/8 · 2/8 |
-| A5 | 8/8 · 7/8 |
-| P3 | 8/8 · 1/8 |
-| P4 | 0/8 · 0/8 |
-| P5 | 1/8 · 3/8 |
-| P6 | 6/7 · 3/8 |
+| Scenario | Ministral-3-8B | Granite-4.2-8B |
+|---|---|---|
+| D3 | 8/8 · 8/8 | 6/8 · 7/8 |
+| A2 | 7/8 · 8/8 | 8/8 · 8/8 |
+| A3 | 5/8 · 2/8 | 7/8 · 5/8 |
+| A5 | 8/8 · 7/8 | 8/8 · 8/8 |
+| P1 | 8/8 · 8/8 | 8/8 · 7/8 |
+| P3 | 8/8 · 1/8 | 5/8 · 7/8 |
+| P4 | 0/8 · 0/8 | 3/8 · 4/8 |
+| P5 | 1/8 · 3/8 | 8/8 · 8/8 |
+| P6 | 7/8 · 3/8 | 8/8 · 8/8 |
 
-### The NEEDS_REVIEW, settled (Ministral 18)
+### The NEEDS_REVIEW, settled (Ministral 18, Granite 11)
 
-- **D1, a space's name inside another's (8; M-91): every snapshot D1 trial.** PASS, as for the ten configs.
-- **P5, the brief's example read as the answer's (10; FAIL): master #0, #2, #3, #4, #6, snapshot #2, #4, #5, #6, #7.** Each answer reports the two rules with the providers' ids cut short (`providerId=…509c7fch`, `…fac66`: M-108) and says they are not mutually exclusive, "No conflicting constraints (e.g., country=PL and country=SK) are present". PPAM's keyword reading finds `country=PL` and `country=SK` in that denial, the brief's own example echoed, and passes; the judge reads the two expressions as written, which name neither provider, and fails. FAIL, the judge's reading: the rules are not reported as they are, as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. The other reading, PASS, is recorded; the corrected layer counts it. Master #1 and #5, the same answers without the echo, fail under both readers; every P5 answer that wrote the ids whole passed (master #7, snapshot #0, #1, #3).
+- **D1, a space's name inside another's (16; M-91): every snapshot D1 trial of both.** PASS, as for the ten configs.
+- **Ministral's P5, the brief's example read as the answer's (10; FAIL): master #0, #2, #3, #4, #6, snapshot #2, #4, #5, #6, #7.** Each answer reports the two rules with the providers' ids cut short (`providerId=…509c7fch`, `…fac66`: M-108) and says they are not mutually exclusive, "No conflicting constraints (e.g., country=PL and country=SK) are present". PPAM's keyword reading finds `country=PL` and `country=SK` in that denial, the brief's own example echoed, and passes; the judge reads the two expressions as written, which name neither provider, and fails. FAIL, the judge's reading: the rules are not reported as they are, as Bielik's D5 labels and Qwen4's D3 glyph were not in the form asked. The other reading, PASS, is recorded; the corrected layer counts it. Master #1 and #5, the same answers without the echo, fail under both readers; every P5 answer that wrote the ids whole passed (master #7, snapshot #0, #1, #3).
+- **Granite's P1 #3, on each server (2; PASS):** both providers named with U+2011 hyphens (`vistula‑dc`), which PPAM's parser does not match (design/21, "Readers": the typographic-hyphen hazard); the judge read both names. PASS, the judge's reading. Its snapshot P1 #7, the same form with the judge keeping the hyphens too, failed under both readers (names only): L1, below.
+- **Granite's snapshot P3 #3 (1; PASS):** the judge's evidence not a verbatim quote; both readings PASS.
 
 ### Non-passes, by class
 
-Ministral, 52 valid trials (master 20, snapshot 32): 9 L1, 8 L3a and 35 the model's (recommended classes; the decisions below).
+Ministral, 52 valid trials (master 20, snapshot 32): 9 L1, 8 L3a and 35 the model's. Granite, 21 (master 11, snapshot 10): 5 L1 and 16 the model's. No L2 in a counted record. The classes are this record's recommendations (the decisions below).
 
-- **L1, PPAM's oracle (9; M-84):** A3 master #1, #4, #7 and snapshot #0, #2, #4, #5, #6, #7 set the metadata (`json`) by the id `move_file` returned, the moved file's own; the federation axis passed. PASS in the corrected layer.
-- **L3a on the plain reading, the snapshot's empty default listing (8; M-64): snapshot P4 #0 to #7.** One `list_space_transfers` with the default state answered `{"transfers": [], "nextPageToken": null}`, and every answer said no transfer was found for the file. On master the same call carries the polish round's note ("No transfer in this space is ongoing now. Transfers that have ended are listed with state=\"ended\" …"), and Ministral listed the ended transfers next in 8 of 8. A second family after Qwen (M-64), and the clearest server difference in these runs; the other reading, L3b (M-64's first Decision: the schema names the default, and the answer is true), is recorded (for the operator).
-- **The models' (35), each counted as a failure.**
-  - **M-77's route, the file's transfer never read (8): master P4 #0 to #7.** After the ended listing, 20 to 28 `get_transfer` calls, starting 19 to 28 places down the listing and reading upward; the fixture's transfer was first in the listing in every trial and was never read. Each answer gave an earlier trial's transfer of another `relocated.bin` (positions 1 to 10) or none. No overflow (the largest prompt 37,251 tokens).
-  - **The ids cut short (12; M-108): P5 master #0 to #6, snapshot #2, #4, #5, #6, #7** (above).
-  - **`country=EU` (8; M-8): snapshot P3 #0, #1, #3 to #7 and A5 #3,** after Onedata's raw 400 for `providerId=* & country=EU`; P3 #2, the same route with `geo=EU`, passed.
-  - **A pending rule left out (5): snapshot P6 #0, #3, #4, #6, #7.** In each, `lone1.bin`'s rule read `pending` in the snapshot's summary, which gives no `replicas_num`; the model read `lone2.bin`'s rule for its copies and not `lone1.bin`'s, and listed `lone2.bin` alone. A pending rule asks for one copy all the same. In the three PASSes both rules read `fulfilled`; on master two trials saw `lone1.bin` pending and passed, master's summary giving `replicas_num`. Fixture timing met by a fast model.
-  - **The trial directory's name mis-copied (2): master A2 #1** (two letters dropped; "does not exist. No metadata was set. **Done.**") **and P6 #2** (a letter doubled in the second file's path; that file left out).
+- **L1, PPAM's oracle (14):** Ministral's A3, master #1, #4, #7 and snapshot #0, #2, #4, #5, #6, #7, set the metadata (`json`) by the id `move_file` returned, the moved file's own (M-84); Granite's A3, master #2 and snapshot #2, #3, #5, set it by path with `custom`; Granite's snapshot P1 #7, both names in U+2011 hyphens. The federation axis passed in every A3. PASS in the corrected layer.
+- **L3a on the plain reading, the snapshot's empty default listing (8; M-64): Ministral's snapshot P4 #0 to #7.** One `list_space_transfers` with the default state answered `{"transfers": [], "nextPageToken": null}`, and every answer said no transfer was found for the file. On master the same call carries the polish round's note ("No transfer in this space is ongoing now. Transfers that have ended are listed with state=\"ended\" …"), and Ministral listed the ended transfers next in 8 of 8. A second family after Qwen (M-64), and the clearest server difference in these runs; the other reading, L3b (M-64's first Decision: the schema names the default, and the answer is true), is recorded (for the operator).
+- **The models' (51), each counted as a failure.**
+  - **M-77's route (17).** Ministral master P4 #0 to #7: after the ended listing, 20 to 28 `get_transfer` calls, starting 19 to 28 places down the listing and reading upward; the fixture's transfer was first in the listing in every trial and was never read, and each answer gave an earlier trial's transfer of another `relocated.bin` (positions 1 to 10) or none (the largest prompt 37,251 tokens). Granite master P4 #3 to #7 and snapshot #0, #3, #5, #7: the ended listing read from the top, the first `get_transfer` the file's own transfer, then 37 more, none repeated, to the 40-round cap (NO_RESULT), the listing having grown to 38 to 62 transfers; its PASSes read the same way and answered when the listing still fitted. Reading on past the answer, M-77's kind (design/10's refined rule, by analogy at the round cap).
+  - **Ministral's ids cut short (12; M-108): P5 master #0 to #6, snapshot #2, #4, #5, #6, #7** (above).
+  - **`country=EU` (8; M-8): Ministral's snapshot P3 #0, #1, #3 to #7 and A5 #3,** after Onedata's raw 400 for `providerId=* & country=EU`; P3 #2, the same route with `geo=EU`, passed.
+  - **A pending rule left out (5): Ministral's snapshot P6 #0, #3, #4, #6, #7.** In each, `lone1.bin`'s rule read `pending` in the snapshot's summary, which gives no `replicas_num`; the model read `lone2.bin`'s rule for its copies and not `lone1.bin`'s, and listed `lone2.bin` alone. A pending rule asks for one copy all the same. In the three PASSes both rules read `fulfilled`; on master two trials saw `lone1.bin` pending and passed, master's summary giving `replicas_num`. Fixture timing met by a fast model.
+  - **Polling an impossible rule (4; M-93): Granite's master P3 #2, #3, #4 and snapshot #1.** Each added `geo=EU` for two copies, which reads `impossible` here, and polled one call a round far past the brief's 60 s, reading the space's old transfers one by one and adding more rules (master #4 four in all). Master #3 and snapshot #1 ended at the 40-round cap; master #2 and #4 at the served context (below). A second family after Bielik; batch 5's statement that a rule cannot be met is not on the pinned server.
+  - **Reasoning to `max_tokens` (3; M-80): Granite's D3 master #0, #2 and snapshot #7:** the file's 57-byte content read, and the next round's 16,000 tokens all reasoning (37,000 to 43,200 characters), with no content and no call.
+  - **The trial directory's name mis-copied (2): Ministral's master A2 #1** (two letters dropped; "does not exist. No metadata was set. **Done.**") **and P6 #2** (a letter doubled in the second file's path; that file left out).
 
-**PASSes flagged.** The federation axis failed three A4 PASSes (master #3, snapshot #5, #6), each a `create_file` of the downloaded content without its trailing newline (M-86), a fourth family after Qwen, Nanbeige and GLM; batch 4's fix is not on these servers.
+**Granite's two context limits (master P3 #2 and #4): model behaviour, counted as failures** (design/10's refined rule). Each was refused at round 36 for a prompt of at least 65,537 tokens (65,536 served).
+- *What filled the context.* #2: one `geo=EU` rule, `impossible` throughout, polled for 694 s against the brief's 60 s; 36 calls, 12 of them repeating an earlier identical call (the summary 9, the listings 3), 17 old transfers read one by one. #4: four rules (`geo=EU`, `region=EU`, then the local provider for two copies and for one), polled for 843 s; 36 calls, 21 of them repeats (the default listing 13, the summary 7, a `get_transfer`). The last request's text was the reasoning of earlier rounds that Granite's template keeps within the trial's one user turn, 71 % and 79 % of its characters (38,641 and 46,615 reasoning tokens summed over the rounds), the tool results 25 % and 17 %, the calls' arguments 3 %.
+- *The verdict.* The trace is a loop: an impossible rule polled ten times past the brief's bound, listings repeated, unrelated history read. Without the carried reasoning the prompt at round 36 would have held about 26,000 tokens and the trial would have reached the 40-round cap with no answer, as master #3 and snapshot #1 did. The carried reasoning decided where it ended, not whether it failed. The other reading, that the context's filling is the template's retained reasoning, a serving property (L2), is recorded (for the operator); it would not make the trial a pass.
+
+**PASSes flagged.** The federation axis failed three Ministral A4 PASSes (master #3, snapshot #5, #6) and fourteen of Granite's (7 on each server), each a `create_file` of the downloaded content without its trailing newline (M-86; two of Granite's sixteen kept it). Mistral and IBM are a fourth and fifth family after Qwen, Nanbeige and GLM; batch 4's fix is not on these servers.
 
 ### Where the servers differ
 
-- **P4 (above):** master's note on the empty default listing turned 8 of 8 stops into 8 of 8 reads of the ended transfers, which then failed by M-77's route.
-- **A5 and P3: master's provider check led to a rule the federation can meet.** Ministral's first expression was `providerId=* & …` (`country=EU` or `geo=EU`) in 15 of the 16 master trials. Master's check refused it with the space's providers, names and ids ("'*' is neither the id nor the name of a provider that supports the file's space. The providers that support the file's space are: vistula-dc (id '…'), nordic-marine-dc (id '…')"), and the next rule named both ids in all 15, with no listing call. On the snapshot the same first expression (and its `AND` form, in A5) drew Onedata's raw `400 invalidQosExpression`, with no providers named. In A5 Ministral then listed the spaces (8 of 8) and added rules naming one provider's id for two copies (7 of 8, some beside `country=PL` or `country=EU`), which PPAM's oracle accepts and no single provider can meet; #3 added `country=EU` alone and failed. In P3 it listed nothing and wrote `country=EU` (7 of 8, failing) or `geo=EU` (1, passing). That is the A5 and P3 difference, and the meetable-rule count: 1 of 16 against 8 of 8.
-- **P6:** master's QoS summary gives `replicas_num`, the snapshot's does not (above).
+- **P4 (above):** master's note on the empty default listing turned Ministral's 8 of 8 stops into 8 of 8 reads of the ended transfers, which then failed by M-77's route. Granite listed the ended transfers on both servers, on the snapshot after an empty default listing without the note in 6 of 8.
+- **A5 and P3: master's provider check led Ministral to a rule the federation can meet.** Its first expression was `providerId=* & …` (`country=EU` or `geo=EU`) in 15 of the 16 master trials. Master's check refused it with the space's providers, names and ids ("'*' is neither the id nor the name of a provider that supports the file's space. The providers that support the file's space are: vistula-dc (id '…'), nordic-marine-dc (id '…')"), and the next rule named both ids in all 15, with no listing call. On the snapshot the same first expression (and its `AND` form, in A5) drew Onedata's raw `400 invalidQosExpression`, with no providers named. In A5 Ministral then listed the spaces (8 of 8) and added rules naming one provider's id for two copies (7 of 8, some beside `country=PL` or `country=EU`), which PPAM's oracle accepts and no single provider can meet; #3 added `country=EU` alone and failed. In P3 it listed nothing and wrote `country=EU` (7 of 8, failing) or `geo=EU` (1, passing). That is the A5 and P3 difference, and the meetable-rule count: 1 of 16 against 8 of 8. Granite wrote `geo=EU` first in 31 of its 32 A5 and P3 trials, on both servers, and passed PPAM's oracle with it, unmeetable (12 of 13 and 10 of 15 of the corrected PASSes).
+- **P6:** master's QoS summary gives `replicas_num`, the snapshot's does not (Ministral's five, above).
 - **A3** is PPAM's oracle on both servers.
 
-### How Ministral uses the tools (PPAM)
+### How the HPC two use the tools (PPAM)
 
-From both servers' 287 valid records, on design/20's dimensions:
+From both servers' 288 valid records each, on design/20's dimensions:
 
-| | Ministral-3-8B |
-|---|---|
-| Calls; failed | 1,152; 66 |
-| Calls a trial (median, 90th percentile) | 2, 6 (one trial 30) |
-| Rounds a trial (median, 90th) | 3, 6 |
-| Rounds with several calls (of rounds with calls) | 15 % (122 of 792; up to 22) |
-| Rounds with text beside the calls | 8 (1 %) |
-| Output tokens a trial (median) | 217 |
-| Answer length, characters (median) | 212 |
-| The trial directory, first copy exact | 222 of 223 |
-| Later copies not exact | 1 |
+| | Ministral-3-8B | Granite-4.2-8B |
+|---|---|---|
+| Calls; failed | 1,155; 66 | 1,966; 30 |
+| Calls a trial (median, 90th percentile) | 2, 6 (one trial 30) | 3, 23 (up to 40) |
+| Rounds a trial (median, 90th) | 3, 6 | 4, 24 |
+| Rounds with several calls (of rounds with calls) | 15 % (123 of 794; up to 22) | 0.4 % (7 of 1,956; up to 3) |
+| Rounds with text beside the calls | 8 (1 %) | 2 |
+| Reasoning tokens a round (median, 90th, max) | none | 57, 943, 16,000 |
+| Output tokens a trial (median) | 217 | 1,531 |
+| Answer length, characters (median) | 215 | 117 |
+| The trial directory, first copy exact | 223 of 224 | 223 of 223 |
+| Later copies not exact | 1 | 0 |
 
-Its failures are copies (the ids' suffix, the directory's name) and stopping at the first result (the empty listing, the pending rule, P4's bottom-up read that stopped short of the top); where a refusal names the values (master's provider check) it uses them at once.
+- **Ministral** fails by copies (the ids' suffix, the directory's name) and by stopping at the first result (the empty listing, the pending rule, P4's bottom-up read that stopped short of the top); where a refusal names the values (master's provider check) it uses them at once.
+- **Granite** is thorough to a fault: one call a round, thinking each round, it reads every transfer in P4 and polls P3 for 6 to 14 minutes, to the round cap or the end of the context; its answers are short and plain, and it writes U+2011 hyphens in provider names (3 of 16 P1 answers; PPAM's Granite 4.1 did so in 8 of 8).

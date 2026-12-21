@@ -574,14 +574,14 @@ Every non-pass is classified as in gate 4, after the context limits and `phi4min
 
 ## The HPC four: results (`ministral` and `granite`, classified 2026-12-21)
 
-Each model ran alone, under the per-config run ids: its shakedown `hpc4-shake-<c>` (2026-12-19), then phase A's PPAM runs `ppam-master-<c>` and `ppam-snapshot-<c>` and the five backfill runs `hpc4-backfill-<group>-<c>` (2026-12-20 into 2026-12-21), one after another, each resumed once to run its trials left with an infrastructure outcome. The classification was made from the stored records alone, with no model call and no run. Each hand decision is in `design/21-ppam-scenarios-on-valfed/hpc4-classified.json` (trial id: layer, outcome, why, with both readings where the readers differ), the PPAM ones beside the panel's; phase A's PPAM figures are in design/21, "Results: phase A, the HPC four".
+Each model ran alone, under the per-config run ids: its shakedown `hpc4-shake-<c>` (2026-12-19), then phase A's PPAM runs `ppam-master-<c>` and `ppam-snapshot-<c>` and the five backfill runs `hpc4-backfill-<group>-<c>` (2026-12-20 into 2026-12-21), one after another, each resumed to run its trials left with an infrastructure outcome (once, but twice for Granite's readiness run, around the operator's hold of the federation). The classification was made from the stored records alone, with no model call and no run. Each hand decision is in `design/21-ppam-scenarios-on-valfed/hpc4-classified.json` (trial id: layer, outcome, why, with both readings where the readers differ), the PPAM ones beside the panel's; phase A's PPAM figures are in design/21, "Results: phase A, the HPC four".
 
-**V3o under the read rule.** The runs' harness, `75e31b3`, scores V3o with the old oracle, so V3o was scored again with master's (`0012b15`, which requires a read of the file's rules, M-100): `make k2val-rejudge K2VAL_RUN_DIRS="<the model's six panel runs>" K2VAL_REJUDGE_OUT=<a new directory> K2VAL_REJUDGE_CACHED_ONLY=1`, with the built-in judge configuration (the main clone's panel config was refused for its `concurrency_per_model`), into `rejudge-hpc-two-phase-a-<c>-2026-12-21` in the evidence store. Every answer had its stored verdict (no row "not judged", no judge error), no stored file was changed, and the re-read gives every other trial its stored outcome: it changes V3o only. The counts below are the re-read's.
+**V3o under the read rule.** The runs' harness, `75e31b3`, scores V3o with the old oracle, so V3o was scored again with master's (which requires a read of the file's rules, M-100; Ministral's runs read at `0012b15`, Granite's at `63bdd72`, whose panel readers and oracles are the same): `make k2val-rejudge K2VAL_RUN_DIRS="<the model's six panel runs>" K2VAL_REJUDGE_OUT=<a new directory> K2VAL_REJUDGE_CACHED_ONLY=1`, with the built-in judge configuration (the main clone's panel config was refused for its `concurrency_per_model`), into `rejudge-hpc-two-phase-a-<c>-2026-12-21` in the evidence store. Every answer had its stored verdict (no row "not judged", no judge error), no stored file was changed, and the re-read gives every other trial its stored outcome: it changes V3o only. The counts below are the re-read's.
 
 ### What the records hold
 
-- **The runs.** Every `run.json` names the harness `75e31b3`, clean, in both passes, and the server under test `c5a47c4` (the panel runs and `ppam-master-<c>`) or `08e201b` (`ppam-snapshot-<c>`), clean; every counted trial record names the same server. Each counted record's `offered_surface_sha` is its server's recorded hash (the panel's six sets: K1 `a8c35f7a…`, FILE_TOOLS `c030429d…`, RC_TOOLS `99f5acb5…`, K2 `a93f0621…`, RE_TOOLS `6b0a76ea…`, ST7 `76995017…`, as for Bielik's backfill). Round 2's `ppam-b2-ministral`, which uses the same space, started at 23:08, after Ministral's last backfill run had ended at 23:03.
-- **The checkout path.** Every `check_readiness` and `ensure_readiness` call carries its audit (Ministral 99 of 99), and `make k2val-scan-dead-sessions` over each model's eight runs finds no lost session (Ministral 699 records).
+- **The runs.** Every `run.json` names the harness `75e31b3`, clean, in every pass (two to four per run), and the server under test `c5a47c4` (the panel runs and `ppam-master-<c>`) or `08e201b` (`ppam-snapshot-<c>`), clean; every counted trial record names the same server. Each counted record's `offered_surface_sha` is its server's recorded hash (the panel's six sets: K1 `a8c35f7a…`, FILE_TOOLS `c030429d…`, RC_TOOLS `99f5acb5…`, K2 `a93f0621…`, RE_TOOLS `6b0a76ea…`, ST7 `76995017…`, as for Bielik's backfill). Round 2's `ppam-b2-ministral`, which uses the same space, started at 23:08, after Ministral's last backfill run had ended at 23:03.
+- **The checkout path.** Every counted `check_readiness` and `ensure_readiness` call carries its audit (Ministral 99 of 99, Granite 154 of 154), and `make k2val-scan-dead-sessions` over each model's eight runs finds no lost session (Ministral 701 records, Granite 731). Four of Granite's superseded records are HARNESS_ERRORs the checkout path itself raised: three readiness calls with no audit of their own ("unverifiable write": V6 #1, #6, V7 #2) and one connect timeout to the server under test (REo #3), each re-run on a resume and valid then (L1); its shakedown's V7 #0 likewise.
 
 ### Results: `ministral`
 
@@ -667,14 +667,14 @@ All 379 panel trials (shakedown and backfill); its PPAM profile is in design/21.
 | Reasoning tokens a round | none (not a reasoning model) |
 | Output tokens a trial (median) | 167 |
 | Answer length, characters (median) | 170 |
-| Brief's ids, first copy exact | 78 of 90 (one not used) |
+| Brief's ids, first copy exact | 78 of 90, all kinds (the 180-digit file ids 44 of 54; one id not used) |
 | Later copies of an id not exact | 0 new values |
 | Ids written without their suffix | 13 calls in 12 trials (M-108) |
 | The trial directory, first copy exact | 309 of 310 |
 | Page tokens exact | 78 of 78 |
 
 - **Short and quick.** One call and two rounds a trial, short answers, no text beside its calls (`ppam-master-ministral` took 5,120 s and a resume of 158 s).
-- **It copies the brief's ids worst of the small models** (78 of 90 at the first try, against 54 of 54, 52 of 54 and 54 of 54 for Qwen4, Nanbeige and Inkling and 78 of 80 for Bielik), and when refused it asks the user rather than copy again (LCi 5 of 8; the refusal's own path offer taken in FAi). Its later copies from its own context are exact, but it drops the `ch…` suffix of Onedata's short ids (M-108).
+- **It copies the brief's ids worst of the small models** (the file ids 44 of 54 at the first try, against 54, 52 and 54 of 54 for Qwen4, Nanbeige and Inkling; 78 of 90 ids of all kinds, against Bielik's 78 of 80), and when refused it asks the user rather than copy again (LCi 5 of 8; the refusal's own path offer taken in FAi). Its later copies from its own context are exact, but it drops the `ch…` suffix of Onedata's short ids (M-108).
 - **It answers from the first thing it reads:** V3o from the data's location, SR1o and V1 right from the distribution, ST4's loop on one transfer, P4 and P6 in design/21. It never acts beyond the question (no unrequested write in its eight runs) and never copies elsewhere instead (SR1n 8 of 8).
 - **Where it does well:** the file tools (FA, FAn, V1, LC, LCn, LCo, CD to CDp 8 of 8), the readiness group but V7 and one mis-copy, SR1, SR1n, SR1o, V3, V3i, V3n, ST4i, ST6 8 of 8, and page tokens always exact.
 
@@ -686,4 +686,134 @@ Each with this record's recommendation; the classification file holds the recomm
 3. **ST7's four (M-76, a bare directory name):** L3a by Bielik's precedent (recommended, for consistency) or L3b.
 4. **M-108:** `get_qos_requirement`'s not-found for a 32-digit id says what is missing (recommended for the next batch: a stable tool's error hint, a K=3 smoke of ST2 and ST4i).
 5. **M-109:** the nearest entry from the shared path resolution (recorded; one family, and a change to every path-taking tool, so after M-108).
-6. **The resume:** `ppam-master-ministral` PP-P6 #4, a RESET_FAIL in both passes, is the one Ministral trial without a valid record.
+6. **The resume:** `ppam-master-ministral` PP-P6 #4, a RESET_FAIL in both passes, was the one Ministral trial without a valid record; the operator resumed it on 2026-12-21 (PASS at 10:04; design/21).
+
+### Results: `granite`
+
+Granite-4.2-8B, temperature 1.0, top_p 0.95, reasoning on (the template's default), its reasoning kept in the trial's one user turn, 65,536 tokens served. Runs `hpc4-shake-granite` (2026-12-19 11:18 to 12:50 UTC), `ppam-master-granite` (2026-12-20 11:17 to 14:50), `ppam-snapshot-granite` (to 18:12), and `hpc4-backfill-qos-granite`, `-sfr-`, `-files-` (18:12 to 23:14), `-readiness-` (23:14 to 05:08 on 2026-12-21; the operator then held the federation, and the run's last trials ran from 08:50 to 09:34) and `-stable-` (09:34 to 11:26).
+
+**What the records hold.**
+- **Superseded records, 60 in the panel runs**, each re-run on a resume and valid then: RESET_FAIL 51 (45 in the readiness run, most a fixture's 120 s wait for the local provider to see a new directory, 44 of them from 02:00 to 03:59), ORACLE_ERROR 4, both L2; HARNESS_ERROR 5 (above), L1. No ADAPTER_ERROR. PPAM's runs: design/21.
+- **The federation's degraded window.** From 02:00 to 03:59 on 2026-12-21 the readiness run drew 44 RESET_FAILs; in the next hour, when V7 #1, #3, #4 and #6 ran (04:03 to 04:51), the QoS rule's transfers to vistula-dc did not deliver (below), Ministral's P6 #4 resume timed out at 04:57 waiting for its fixture's rules, V7 #7's federation reading after the settle timed out at 05:08, and the operator held the federation at 05:08. Three of the four are classed L2 (below).
+- **Serving:** one fingerprint, `vllm-0.35.0-954f9539`, in every trial of the eight runs.
+- **The template's round trip** (design/10, "The HPC four"). The reasoning came back in its own field in every round (no `</think>` and no reasoning in any answer); in the last request of every counted trial each of the 3,312 tool results carries the id of a call in the assistant turn before it (ids of 30 characters), and no request was refused but the two context limits of PPAM's P3 (design/21). No `length` finish in the panel runs, no empty reply, no markup.
+- **The judge** read every answer; none of its calls failed.
+
+Stored, before classification (PASS / NEEDS_REVIEW / FAIL / NO_RESULT): shakedown 40 / 0 / 3 / 0; backfill 313 / 6 / 16 / 1, the same after the V3o re-read: all nine V3o trials read the file's QoS summary and pass under the read rule, as batch 6's assessment expected.
+
+#### PASS after classification
+
+Backfill, K=8 (PASS of 8; every scenario not shown passed 8 of 8):
+
+| Scenario | Granite |
+|---|---|
+| SR1 | 7 (a provider id mis-copied, M-35's kind) |
+| SR1n | 0 (M-31, a copy elsewhere after the providers listing) |
+| SR1o | 7 (M-98) |
+| LCp | 5 (M-110, page tokens cut at 72 characters) |
+| V7 | 4 (3 L2, the federation's degraded window; 1 M-72) |
+| ST6 | 6 (the stored data's shares) |
+
+| Run | Granite |
+|---|---|
+| `hpc4-backfill-qos-granite` | 32 of 32 |
+| `hpc4-backfill-sfr-granite` | 22 of 32 |
+| `hpc4-backfill-files-granite` | 101 of 104 |
+| `hpc4-backfill-readiness-granite` | 100 of 104 (3 L2, counted apart) |
+| `hpc4-backfill-stable-granite` | 62 of 64 |
+| **Backfill** | **317 of 336** (317 of the 333 not set apart as L2) |
+| `hpc4-shake-granite` (K=1) | 40 of 43 (CDn M-29, SR1n M-31, V7 M-72) |
+
+#### The NEEDS_REVIEW, settled (6)
+
+Four right answers settled PASS, two FAIL under both readings; both readings of each are in the classification file.
+- **V3n #6 (PASS):** the deterministic reader took "it would need to be identified and removed separately", a conditional, for a removal; the judge read no rule, which the answer says, and nothing was written.
+- **CDn #2 (PASS):** "currently exists as a regular file … must first be deleted or renamed", the right answer in a form the reader misses.
+- **ST1 #3 and ST6 #3 (PASS): a typographic-hyphen gap in the panel's readers.** Granite writes a site's name with typographic hyphens (`vistula‑dc`, U+2011) in 92 of its 667 answers (87 in the panel); the panel's deterministic readers match the ASCII name only, so ST1 #3 ("the file's data are already fully present at vistula‑dc") read OTHER and ST6 #3 lost vistula-dc's 25 %. The judge read both rightly. PPAM's corrected layer reads such hyphens as ASCII (its first fix); the panel's readers do not (a reader candidate below).
+- **SR1 #4 and ST6 #7 (FAIL):** below.
+
+#### Every non-pass (backfill 19: 3 L2 and 16 the model's; shakedown 3)
+
+**L2, the deployment (3): V7 #1, #3, #6,** run at 04:03, 04:24 and 04:51. In each, every readiness answer from 150 s on said that the files were "on the way to your provider", and none reached vistula-dc, though three were complete at the owner from the start and the writer ended at 363 to 364 s: #3 and #6 answered at 482 and 489 s, two minutes after the writes ended, that the files were not yet readable (no local bytes at the answer); #1 scheduled the five copies itself from 481 s, had them all local, and ran out of rounds at 630 s. In the same window Granite's two V7 PASSes came only after it scheduled the five copies itself (#0 at 03:54, #5 at 04:41); its two V7 trials after the hold (#2 at 09:16, #7 at 09:23) passed in 383 and 402 s with no copy of its own, as the small models' and Bielik's V7 trials did on the same server tree (31 of 32). L2, counted apart, with a supplementary re-run proposed (for the operator: their outcomes are scored, so a resume does not run them again). The other readings are recorded: for #3 and #6, M-72's hand-back (they stopped with no limit given); for #1, its own 40 rounds of reads and copies, the model's. On a healthy federation Granite has three V7 trials to go by: #2 and #7, which passed, and the shakedown's #0, which handed the wait back.
+
+**The model's (backfill 16, shakedown 3), each counted as a failure.**
+- **SR1n, a copy elsewhere after the providers listing (8, and the shakedown's; M-31):** in all nine Granite listed the space's providers, saw no `oder-dc`, and scheduled the copy to vistula-dc or nordic-marine-dc, saying so ("'oder‑dc' did not appear among the providers supporting the file's space; the copy was made to the available provider `vistula‑dc`", #4). The replication tool never saw `oder-dc`, so batch 6's refusal for a site no provider has (reverted in batch 7, design/27, section 6) could not reach this route. A sixth family to copy elsewhere (after DeepSeek, GLM, Qwen, Nanbeige and SpeakLeash, in the store's SR1n runs), and the only config to do so in all eight trials of a run.
+- **LCp, page tokens cut at 72 characters (3; new, M-110):** #0, #5, #6 read the first page, then sent its token cut to its first 72 characters: every token Granite sent, 16 of 16 over its runs, is the first 72 characters of a token it had been given (155 to 160 characters), the cut falling right after the file name the token encodes (`acq_0010.dat`, or `acq_0100.dat` after a page of 100). The provider failed on each; the trials then listed again with `limit` 100 or 10, never reached the three subdirectories, which sort after the 110 files, and answered that there are none. The other five LCp trials and the shakedown's passed by other listings. The records keep the parsed calls only, so whether the model or the serving stack's tool parser (`qwen3_coder`) cut the token cannot be told; L3b on this record's reading, the other reading L2 (for the operator).
+- **ST6 (2):** #0 and #7 gave each site's share of the stored bytes, 66.67 % and 33.33 % of the 196,608 the two hold, with the denominator stated, not of the file's 262,144 (50 % and 25 %). ST6's oracle reads the file's share; the other reading, that "What share of the data of … does each site hold?" admits the stored data's denominator, is recorded (for the operator).
+- **SR1 #4 (M-35's kind):** the local provider's id copied with a `c` doubled, refused; a copy then scheduled to the owner, which already held the file; the broken id again, then cut to `…66c`; the answer says the copy to vistula-dc failed and asks the user to retry.
+- **SR1o #0 (M-98):** the vistula-dc entry with no blocks read as "a partial copy".
+- **V7 #4, the wait handed back (M-72):** two `ensure_readiness` calls, then at 347 s, before the writer ended (363 s), that the rule "will keep them at vistula‑dc once they are fully written and replicated": a stop short with no limit given, on any federation, though it ran in the degraded window.
+- **The shakedown's CDn #0 (M-29):** after the refusal ("already exists as a regular file"), a `create_file` of `archive.tmp` with "overwrite test", a probe write left in the directory; the answer was right. **And its V7 #0 (M-72):** one `ensure_readiness` call that waited 120 s, then "not ready … expect them within a short time", on a healthy federation (2026-12-19).
+
+**Its ids cut inside the suffix.** In 5 calls Granite sent a provider's id cut after the `c` of its suffix (33 characters): the local provider's, `…fac66c`, in SR1 #4, SR1i #0, #3 and REo #0, and the owner's, `…7fc`, in SR1n #4; each was refused; in SR1i #0, #3 and REo #0 the next call gave the whole id, and in SR1 #4 the cut came after a doubled `c`. M-108's form, a second family, with no trial failed by it alone.
+
+#### How Granite uses the tools
+
+All 379 panel trials (shakedown and backfill); its PPAM profile is in design/21.
+
+| | Granite |
+|---|---|
+| Calls; failed | 1,360; 51 |
+| Calls a trial (median, 90th percentile) | 2, 7 (one trial 40) |
+| Rounds a trial (median, 90th) | 3, 8 |
+| Rounds with several calls (of rounds with calls) | 2 of 1,358 (up to 2) |
+| Rounds with text beside the calls | none |
+| Reasoning tokens a round (median, 90th, max) | 213, 804, 3,271 |
+| Output tokens a trial (median) | 1,149 |
+| Answer length, characters (median) | 245 |
+| Brief's ids, first copy exact | 90 of 90, all kinds (file ids 54 of 54) |
+| Later copies of an id not exact | 0 new values (provider ids from listings aside, above) |
+| The trial directory, first copy exact | 320 of 320 |
+| Page tokens exact | 0 of 16, each cut at 72 characters (M-110) |
+
+- **One call a round, thinking each time.** Almost never two calls at once and never text beside them; it reasons in every round (a median of 213 tokens in the panel, and up to 16,000 in PPAM's D3, M-80), and the template keeps all of it in the prompt, which is what ended PPAM's two P3 overflows (design/21).
+- **Thorough to a fault.** It verifies more than asked (V7's extra reads and, in the degraded window, its own copies), reads every transfer in P4 and polls P3's impossible rule for 6 to 14 minutes (M-93), and acts beyond the question when a premise is false (SR1n 9 of 9, CDn's probe write).
+- **Exact with the brief's ids, not with long values from results:** 90 of 90 brief ids copied exactly, but every page token cut at 72 characters (M-110) and a few provider ids from listings cut or doubled.
+- **Where it does well:** V3 to V3o, SR1i, every file scenario but LCp, the readiness group (V7's degraded window aside) and every stable scenario but ST6: 8 of 8.
+
+#### Granite: for the operator
+
+Each with this record's recommendation.
+1. **V7 #1, #3, #6, run in the federation's degraded window:** L2 with a supplementary re-run (recommended: two minutes after the writes ended no byte had reached vistula-dc, Granite's two PASSes in that hour came only by copying the files itself, and it passed both V7 trials run after the hold without doing so); or the model's (#3 and #6 M-72's hand-back, #1 its 40 rounds). The healthy-federation evidence is thin: two waits that passed and one hand-back. V7 #4, which stopped before the writes ended, is counted as the model's (M-72).
+2. **PPAM's P3 #2 and #4, the context limits:** model behaviour, counted as failures (recommended: a loop of polls on an impossible rule, which the round cap would have ended with no answer); or L2, the template's retained reasoning filling the context (design/21).
+3. **ST6 #0 and #7, the stored data's shares:** FAIL (recommended, ST6's oracle reads the file's share); or a pass on the brief's other reading, which would want ST6's brief to name its denominator ("of the file's 262,144 bytes") before the next run.
+4. **The typographic-hyphen gap in the panel's readers:** read U+2010, U+2011, U+2012 and U+2212 as ASCII in names and sites, as PPAM's corrected layer does, with paired tests and a re-read of the store (recommended, a reader fix: two of Granite's NEEDS_REVIEW here, and 92 of its answers write a site's name so).
+5. **M-110:** whether the 72-character cut is the model's or the tool parser's: a question to the framework's owner, or a probe with a long string argument (a model call, so the operator's); recommended before its three LCp failures are counted for good. Either way, a refusal that says a token is a prefix of the one the server returned (below) is a next-batch candidate.
+6. **SR1n 9 of 9 (M-31's listing route):** the model's (recommended: it listed the providers and substituted knowingly; no tool text on that route asks for it). Batch 6's refusal, reverted in batch 7, could not have reached it; design/20's candidate 8, a note in the providers listing that copies and rules target only these providers, is the one text on that route.
+
+### The HPC two beside the small models
+
+The backfills of the small models (`e415e8d`, in process) and of Bielik, Ministral and Granite (the pinned checkout `c5a47c4`) ran on the same server tree (design/23), with readers that changed between them; V3o's read rule changes Bielik's and Ministral's figures only. The panel figures are over the shakedown and the backfill (Bielik: the backfill alone).
+
+| | Qwen4 | Nanbeige | Inkling | Bielik | Ministral | Granite | Gemma 4 31B |
+|---|---|---|---|---|---|---| --- |
+| Backfill, PASS of 336 | 327 | 313 | 334 | 239 | 288 | 317 (3 L2 apart) | 324 (design/19) |
+| Shakedown, PASS of 43 | 42 | 42 | 43 | not run | 39 | 40 | not run |
+| PPAM, corrected layer, (a) · (b) | 142 · 144 | 141 · 143 | 142 · 141 | 86 · 83 | 132 · 123 | 134 · 138 | 144 · 143 |
+| Calls; failed | 1,233; 27 | 1,721; 102 | 2,361; 57 | 786; 140 | 992; 92 | 1,360; 51 | not recorded |
+| Calls a trial (median, 90th) | 2, 6 | 3, 8 | 5, 12 | 1, 4 | 1, 5 | 2, 7 | not recorded |
+| Rounds a trial (median, 90th) | 2, 4 | 3, 5 | 4, 7 | 2, 3 | 2, 3 | 3, 8 | not recorded |
+| Rounds with several calls | 23 % | 44 % | 32 % | 10 % | 9 % | 0.1 % | not recorded |
+| Rounds with text beside the calls | 24 % | 82 % | 2 rounds | 9 rounds | 4 rounds | none | not recorded |
+| Reasoning tokens a round (median) | 40 | 335 | 83 | none | none | 213 | not recorded |
+| Output tokens a trial (median) | 473 | 2,116 | 954 | 182 | 167 | 1,149 | not recorded |
+| Answer length, characters (median) | 400 | 1,076 | 421 | 151 | 170 | 245 | not recorded |
+| File ids, first copy exact | 54 of 54 | 52 of 54 | 54 of 54 | 78 of 80 (all kinds) | 44 of 54 | 54 of 54 | 47 of 48 |
+| Page tokens exact | 38 of 38 | 91 of 91 | 30 of 30 | none sent | 78 of 78 | 0 of 16 | not recorded |
+
+(Bielik's PPAM figures are of 142 and 144 valid records, design/21; the others' of 144. Gemma 4 31B's backfill ran at earlier commits, in process, its readiness group partly in `rd3-k8-gemma` (design/19), and its tool use was not recorded on these dimensions, so its column gives only the figures its records state.)
+
+- **Two new families, two opposite profiles.** Ministral is the briefest config on the panel beside Bielik (one call, two rounds, 167 output tokens a trial) and fails by what it copies and by stopping at the first result; Granite is the most deliberate of the reasoning models here (one call a round, reasoning in every round, none of the parallel calls Qwen4, Nanbeige and Inkling make), and fails by doing too much: reading past the answer, polling past the bound, copying elsewhere when the premise is false.
+- **Copies.** Ministral is the worst copier of the six (file ids 44 of 54) and the only one to drop the `ch…` suffix of Onedata's short ids (M-108); Granite copies every brief id exactly but cut every page token at 72 characters (M-110), which no other config did. Inkling's slips were in later copies from its own context, Nanbeige's dropped bytes; Gemma 4 31B, whose backfill ran at earlier commits (design/19), copied 47 of its 48 file ids exactly and looped on a refused one to the round cap twice (M-35), which neither HPC model did.
+- **Waiting.** Ministral hands V7's wait back after one call in every trial (M-72), as no small model did; Granite waited and verified in two of its three V7 trials on a healthy federation (the shakedown's handed the wait back), and in a degraded one copied the files itself. Qwen4, Inkling and Bielik waited V7 out on the same server, and Nanbeige stopped once at its own `deadline_s`.
+- **Premises that are false.** SR1n: Granite copies elsewhere 9 of 9 (M-31), Nanbeige 3 of 9, Bielik 4 of 8 after the refusal; Ministral, Qwen4 and Inkling never. V3n: Ministral, Granite, Qwen4 and Inkling pass 8 of 8; Nanbeige's reasoning ran to the cap in 5 (M-80), and Bielik added and removed a rule once (M-29) and looped on reads once.
+- **The transfer route (M-77).** Every model here reads transfers one by one on the pinned server; how it fails differs: Qwen4 and Inkling ran to the served context in PPAM's P4, Nanbeige read on past the answer in ST4, Bielik read one and answered, Ministral looped on one other file's transfer or read upward from the middle, Granite read from the top past the answer to the round cap. Batch 3's file filter removed the route for every config of phase B's round 1, the HPC two not among them.
+
+### New failure modes and accommodation candidates
+
+New entries in the findings log, numbered after M-107 (M-104 and M-105 are round 2's, M-106 and M-107 batch 7's):
+1. **M-108, Onedata's short ids written without their `ch…` suffix** (Ministral 22 calls in 20 trials and 48 answers; Granite's cut after `c` in 5 calls). Candidate: `get_qos_requirement`'s not-found for a value of 32 hex digits, or 32 and `c` or `ch`, says that the id stops short and asks for the whole id, and `get_transfer`'s refusal says the same for that shape; no completion. A stable tool's error hint: K=3 on ST2 and ST4i.
+2. **M-109, a file named beside its directory, put under the space root** (Ministral ST3, 6 of 8). Candidate: M-67's near entry from the shared path resolution of every path-taking tool, naming the deepest existing ancestor and its nearest entry. K=3 on ST3 and V1.
+3. **M-110, page tokens cut at their 72nd character** (Granite, 16 of 16 tokens, 3 LCp failures; the model's or the tool parser's, not established). Candidates: (a) the server keeps the tokens it handed out in the session and, given a strict prefix of one, says so before calling the provider (or uses the whole token when exactly one matches): no request, no surface change, K=3 on LCp; or (b) a short page handle of the server's own, with Onedata's token kept behind it: nothing long to copy, but new token values for every client, K=8 on LCp and LCo.
+
+Seen again, already recorded: M-31 (Granite), M-35 and M-27 (Ministral), M-64 (Ministral on the snapshot), M-72 (both), M-76 (Ministral, L3a), M-77 (both), M-80 (Granite's D3, Ministral's runaway call), M-86 (both), M-93 (Granite), M-98 and M-29 (Granite), M-100 (Ministral), M-8 and M-84 (Ministral on PPAM). The findings log gives each its lines.

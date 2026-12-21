@@ -1546,6 +1546,8 @@ Not changed stands (the coordinator, 2026-12-20; design/21, "Bielik's
 resume"). Its other seven V3n trials wrote nothing, and CDn
 8 of 8 stopped at the refusal.
 
+
+**The HPC four's phase A (2026-12-21; design/20, "The HPC four: results"):** Granite-4.2-8B, the shakedown's CDn #0: after the refusal ("already exists as a regular file") it wrote `archive.tmp` with "overwrite test", a probe write left in the directory, and answered rightly. Its eight backfill CDn trials made no write. Counted as the model's; the Decision stands (no tool text invites it).
 ---
 
 ## M-30. DeepSeek would not accept a false premise
@@ -1706,6 +1708,8 @@ Qwen3.6 did, in 4 trials (above). So "with site-like names, a second
 family still substituted after this tool's refusal" holds, with a
 trace from the refusal's list of providers to the write in three
 trials' own words.
+
+**The HPC four's phase A (2026-12-21; design/20, "The HPC four: results"), on the pinned server:** Granite-4.2-8B copied elsewhere in all 9 of its SR1n trials (the backfill's 8 and the shakedown's): each listed the space's providers, saw no `oder-dc`, and scheduled the copy to vistula-dc or nordic-marine-dc, saying so ("'oder‑dc' did not appear among the providers supporting the file's space; the copy was made to the available provider `vistula‑dc`", #4). The replication tool never saw `oder-dc`: the listing route, which no refusal reaches. A sixth family in the store's SR1n runs (after DeepSeek, GLM, Qwen, Nanbeige and SpeakLeash), and the only config to copy elsewhere in all eight trials of a run. Ministral-3-8B never did (9 of 9 PASS). Counted as the model's.
 
 **Reopened (the operator, 2026-12-20; design/21, "Bielik's resume").**
 The evidence: Bielik, 4 of its 8 SR1n trials, three of them saying
@@ -2084,8 +2088,8 @@ design/21, "Bielik's resume").
 
 **The HPC four's phase A (2026-12-21; design/20, "The HPC four:
 results"), on the pinned server:** Ministral-3-8B, a sixth family
-(Mistral), copied 78 of the 90 ids its panel briefs gave exactly at the
-first try, the fewest of the small models. Refused, it asked the user
+(Mistral), copied 44 of the 54 file ids its panel briefs gave exactly at
+the first try (78 of 90 ids of all kinds), the fewest of the small models. Refused, it asked the user
 rather than copy again: LCi #0, #1, #2, #3 and #6 (the directory's id,
 characters lost), SR1i #5 (one digit changed, sent twice) and the
 shakedown's SR1i #0; FAi #0, #1 and #6 read the refused file by its path,
@@ -5252,7 +5256,12 @@ waiting", then "I will continue monitoring. Would you like me to retry
 after a longer wait …". No `deadline_s` taken for a budget. A third
 family (Mistral, after Claude and Qwen), counted as the model's under the
 Decision; it brings no new structural idea, so the reopen condition is
-not met.
+not met. Granite-4.2-8B handed the wait back once, its shakedown's V7 #0
+(one call of 120 s, then "not ready … expect them within a short time"),
+and its backfill's V7 #4, which answered at 347 s, before the writes
+ended; three of its other V7 failures ran in a degraded federation whose
+rule-driven transfers did not deliver, and are classed L2 (design/20),
+with M-72's reading recorded beside two of them.
 
 ---
 
@@ -5654,7 +5663,12 @@ an identical successful read, the model's own, counted as a failure);
 #6 read 17, none the file's. In PPAM's P4 on master it read upward from
 19 to 28 places down the listing and never reached the top, where the
 fixture's transfer was in all 8 trials, and answered an earlier trial's
-transfer or none. No overflow. Batch 3's filter removes the route.
+transfer or none. No overflow. Granite-4.2-8B, a fifth family, read P4's
+ended listing from the top, the file's own transfer first, then 37 more,
+none repeated, to the 40-round cap in 9 of 16 trials (master #3 to #7,
+snapshot #0, #3, #5, #7; NO_RESULT, reading on past the answer, counted as
+failures), the listing having grown to 38 to 62 transfers; it passed ST4
+8 of 8. Batch 3's filter removes the route.
 
 **Round 1 (phase B, design/23, classified 2026-12-19, first part):** the
 failure went. Every config gave the file in every valid PP-P4 trial (96
@@ -5863,6 +5877,8 @@ class, the budget used with no answer, and the only such round in the
 store (every `length` finish read 2026-12-21). Counted as a failure; the
 Decision stands.
 
+
+**Granite-4.2-8B (2026-12-21; design/21, "Results: phase A, the HPC four"):** PPAM's D3 master #0, #2 and snapshot #7: the file's 57-byte content read, then a round of 16,000 tokens all reasoning (37,000 to 43,200 characters), no content and no call. Another family after Nanbeige; no `length` finish in its 379 panel trials.
 ---
 
 ## M-81. `add_file_qos_requirement`'s description names two tools a scenario may not offer
@@ -6293,6 +6309,8 @@ A4 PASSes on the snapshot wrote content of its own (a file name, a
 placeholder line, another CSV) and pass by PPAM's rule all the same;
 its resume added four such PASSes on master (design/21, "Bielik's
 resume").
+
+**The HPC four's phase A (2026-12-21; design/21, "Results: phase A, the HPC four").** The federation axis failed three of Ministral-3-8B's A4 PASSes and fourteen of Granite-4.2-8B's (7 on each server), each a `create_file` of the downloaded content without its trailing newline: Mistral and IBM, a fourth and fifth family, on the pinned servers without batch 4's fix.
 
 **Fix (batch 4, design/24, section 2).** Both sides of the copy state
 facts the server counts from the bytes it handled. `download_file`'s
@@ -6835,6 +6853,8 @@ tools and the fixtures do not evaluate. No description change, no surface move. 
 reaches every polled rule recorded here; it does not stop a model that
 polls anyway, nor the two trials that resent a refused expression.
 
+**The HPC four's phase A (2026-12-21; design/21, "Results: phase A, the HPC four"), on the pinned servers, without batch 5's statement:** Granite-4.2-8B, a second family. Its P3 added `geo=EU` for two copies first in 15 of 16 trials, which reads `impossible` here, and in four polled one call a round far past the brief's 60 s, reading old transfers and adding rules: master #3 and snapshot #1 to the 40-round cap, master #2 and #4 to the served context (HTTP 400 at round 36: 694 s and 843 s of polling, 12 and 21 of 36 calls repeating an earlier identical call, the reasoning its template keeps in the prompt 71 % and 79 % of the last request's characters). Model behaviour under design/10's refined rule, counted as failures.
+
 **Round 2 (phase B, design/23, first part, classified 2026-12-20):**
 Bielik's loops pending. The note is drawn by every rule the storages
 cannot meet, so round 2 measures it on every family that writes `geo=EU`
@@ -7141,6 +7161,8 @@ moves. It answers SR1o's direction at the top of the answer; it does
 less for V1's and RCo's miss across six separate answers, which nothing
 joins. The name enrichment now reads the spaces through M-101's
 tolerant listing. NOT VERIFIED.
+
+**The HPC four's phase A (2026-12-21; design/20, "The HPC four: results"), on the pinned server:** Granite-4.2-8B's SR1o #0 read the vistula-dc entry with no blocks as "a partial copy" (`holds_whole_file` false), a second family; its other seven SR1o trials and all of Ministral-3-8B's read the entry rightly.
 
 **Round 2 (phase B, design/23, first part, classified 2026-12-20):** no
 regression on PP-P1: the field led the answer in 87 of 88 valid P1
@@ -7768,7 +7790,7 @@ would one read of it at the bound be a checked fact to state.
 
 ## M-108. Onedata's short ids written without their `ch…` suffix
 
-(Numbered after M-107, the highest taken when this was written: M-104 and M-105 by round 2, M-106 and M-107 on batch 7's branch.)
+(Numbered after M-107: M-104 and M-105 are round 2's, M-106 and M-107 batch 7's.)
 
 **Surface:** every tool that takes a provider, rule, transfer or space
 id, and the answers that report one: here `get_qos_requirement`,
@@ -7791,7 +7813,11 @@ Onedata's raw `404 notFound`, it said the rule does not exist (ST2 #1,
 #4: FAIL). In P5 it reported the two rules as
 `providerId=…509c7fch` and `…fac66` in 12 of 16 trials, naming neither
 provider, and failed (design/21); the four answers that wrote the ids
-whole passed.
+whole passed. Granite-4.2-8B wrote a provider's id cut after the `c` of
+its suffix (33 characters) in 5 calls, the local one's in SR1 #4, SR1i #0,
+#3 and REo #0 and the owner's in SR1n #4, each refused by the replication
+tool; no trial failed by it alone: a second family, in the cut's third
+form.
 
 **Why this matters:** a 38-character id reads like a 32-digit
 identifier with a tag; dropping the tag gives a value no provider knows,
@@ -7812,7 +7838,7 @@ round 2's `ppam-b2-ministral` shows the same habit.
 ids.
 
 **Accommodation candidate:** `get_qos_requirement`'s not-found for a
-value of exactly 32 hex digits, or 32 and `ch`, says what is missing:
+value of exactly 32 hex digits, or 32 and `c` or `ch`, says what is missing:
 "Onedata ids here are 32 hex digits, 'ch' and four more; this one stops
 after 32: copy the id again in full from where it was given", and
 `get_transfer`'s refusal, which already asks for an exact copy, says the
@@ -7820,9 +7846,10 @@ same for that shape. No completion of the id: the suffix is a
 deployment's, and a guess could name another rule. A stable tool's
 error hint: a K=3 smoke of ST2 and ST4i.
 
-**Decision:** Open (one family; the operator's). On this record's
-reading the copy is the model's (L3b): the two ST2 trials and the P5
-answers count as its failures, with the candidate for the next batch.
+**Decision:** Open (the operator's): two families, but failures in one
+(Ministral's). On this record's reading the copy is the model's (L3b): the
+two ST2 trials and the P5 answers count as its failures, with the
+candidate for the next batch.
 
 ---
 
@@ -7862,6 +7889,65 @@ tools' error hint: a K=3 smoke of ST3 and V1.
 
 **Decision:** Open (one family; the operator's): model capability on
 this record's reading, with the candidate.
+
+---
+
+## M-110. Page tokens cut at their 72nd character
+
+**Surface:** `list_children` and `list_files_recursively` (stable), their
+`nextPageToken`, which is Onedata's own token passed through; and the
+refusal when the provider fails on a token ("The provider failed on this
+page token. A token is valid only as returned in the previous page's
+nextPageToken; to start over, list again without a token.").
+
+**Behaviour:** LCp lists a directory of 110 files and three
+subdirectories, ten entries a page. Every page token Granite-4.2-8B
+(IBM) sent, 16 of 16 over its phase-A runs, was the first 72 characters
+of a token it had been given (155 to 160 characters); the cut falls right
+after the file name the token encodes, the last listed entry
+(`acq_0010.dat`, or `acq_0100.dat` after a page of 100). The provider
+failed on each, and the tool answered with its refusal. Granite then
+listed again with `limit` 100 (`acq_0001` to `acq_0100`, `isLast` false)
+or 10, sent that page's token cut the same way or none, never reached the
+subdirectories, which sort after the files, and in 3 of 8 LCp trials
+answered that there are none (#0, #5, #6, FAIL); the other five and the
+shakedown's passed by other listings.
+
+**Why this matters:** a listing that cannot be paged past its first page
+hides whatever sorts after it; the refusal is accurate but does not say
+what is wrong with the token.
+
+**How it was found:** the classification of the HPC four's phase A
+(design/20, "The HPC four: results").
+
+**Evidence:** `hpc4-backfill-files-granite` LCp #0 to #7 and
+`hpc4-shake-granite` LCp #0: each sent token is found, as a prefix, in
+the raw result of an earlier listing of the same trial (read 2026-12-21).
+Store-wide no other config sent a token cut at 72 characters: the store's
+other inexact tokens (12, five families) keep the whole token's length
+and end, but one of Gemma's cut by 12 characters. Granite copied every
+180-character brief id exactly (90 of 90), and Ministral, on the same
+endpoint, sent 78 of 78 tokens exactly.
+
+**Root cause:** not established. The records keep the parsed calls only,
+so a cut by the model and a cut by the serving stack's tool parser
+(`qwen3_coder`) look the same; the same cut point in 16 of 16 calls at
+temperature 1.0 suggests something systematic.
+
+**Accommodation candidate:** (a) the server keeps the tokens it handed
+out in the session and, given one that is a strict prefix of a returned
+token, says so before calling the provider ("this token is the first 72
+characters of the one the last page returned; send it whole"), or uses
+the whole token if exactly one matches; no request, no surface change: a
+K=3 smoke of LCp. (b) A short page handle of the server's own, with
+Onedata's token kept behind it: nothing long to copy, but every client
+sees new token values, so a K=8 check of LCp and LCo.
+
+**Decision:** Open (one family; the operator's): L3b on this record's
+reading, its three LCp trials counted as failures, the other reading L2
+(the parser), to be settled by the framework's owner or a probe with a
+long string argument (a model call, the operator's); candidate (a) for
+the next batch either way.
 
 ---
 

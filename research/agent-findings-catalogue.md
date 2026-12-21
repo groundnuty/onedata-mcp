@@ -70,12 +70,12 @@ Counted here, from the Decision fields:
 | 5. Replication and copy completion (C-29 to C-34, C-122) | 7 | 5 | 0 | 2 | 0 |
 | 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141) | 11 | 6 | 1 | 4 | 0 |
 | 7. Readiness (C-40 to C-47, C-95 to C-99, C-101, C-102, C-107, C-108, C-110, C-115, C-133) | 20 | 14 | 0 | 5 | 1 |
-| 8. Listing and paging (C-48 to C-53, C-106, C-131) | 8 | 7 | 0 | 1 | 0 |
+| 8. Listing and paging (C-48 to C-53, C-106, C-131, C-146) | 9 | 7 | 0 | 1 | 1 |
 | 9. Tool descriptions and surface (C-54 to C-64, C-117) | 12 | 7 | 1 | 2 | 2 |
 | 10. Observability, security and operation (C-65 to C-70) | 6 | 5 | 1 | 0 | 0 |
 | 11. Harness and scoring (C-71 to C-81, C-100, C-103, C-109, C-111, C-116, C-119 to C-121, C-126, C-127, C-132, C-136, C-138, C-142) | 25 | 21 | 1 | 2 | 1 |
 | 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94, C-143) | 14 | 4 | 6 | 4 | 0 |
-| **All** | **145** | **97** | **15** | **23** | **10** |
+| **All** | **146** | **97** | **15** | **23** | **11** |
 
 An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)", and "Reverted" (C-33, batch 7) counts as not changed, the server's text being as it was before the change. C-32 is counted in none of the columns: it splits into M-33 (not changed) and M-49, fixed by M-63 and verified in `sfr3-k8`. Seven Fixed entries carry a remainder or an accepted residual: C-2, C-8, C-10, C-14 and C-46 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
 
@@ -255,10 +255,10 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Effect for agents:** NOT VERIFIED until `smoke-batch2-1`. Earlier: a copy that lost or gained characters is told so, with its length against its header's; in its one draw the model still took it for a fault in the given id and asked the user for another.
 
 #### C-144. Onedata's short ids written without their `ch…` suffix
-- **Problem:** provider, rule, transfer and space ids are 32 hex digits, `ch` and four more. Ministral-3-8B wrote them cut to 32 digits (or 32 and `ch`) in 22 calls of 20 trials and in 48 answers over its eight phase-A runs. After a refusal that asked for an exact copy or named the whole ids (`get_transfer`, the add-rule provider check, the replication refusal) it sent the whole id next; after `get_qos_requirement`'s raw 404 it said the rule does not exist (ST2 #1, #4); in PPAM's P5 it reported the rules with cut ids in 12 of 16 trials, naming neither provider. No other config wrote such an id in a call.
+- **Problem:** provider, rule, transfer and space ids are 32 hex digits, `ch` and four more. Ministral-3-8B wrote them cut to 32 digits (or 32 and `ch`) in 22 calls of 20 trials and in 48 answers over its eight phase-A runs. After a refusal that asked for an exact copy or named the whole ids (`get_transfer`, the add-rule provider check, the replication refusal) it sent the whole id next; after `get_qos_requirement`'s raw 404 it said the rule does not exist (ST2 #1, #4); in PPAM's P5 it reported the rules with cut ids in 12 of 16 trials, naming neither provider. No other config wrote such an id in a call but Granite-4.2-8B, which cut a provider's id after the `c` of its suffix in 5 calls, with no trial failed by it alone.
 - **Reported by:** Validation (phase A of the HPC four, classified 2026-12-21).
 - **Root cause class:** model capability (the copy), with an error-hint candidate.
-- **Decision:** Open (one family; the operator's). Candidate: a not-found for a value of exactly 32 hex digits (or 32 and `ch`) says the id stops after 32 digits and asks for the whole id, naming no completion; a K=3 smoke of ST2 and ST4i.
+- **Decision:** Open (two families, failures in one; the operator's). Candidate: a not-found for a value of exactly 32 hex digits (or 32 and `c` or `ch`) says the id stops after 32 digits and asks for the whole id, naming no completion; a K=3 smoke of ST2 and ST4i.
 - **Evidence:** M-108; design/20, "The HPC four: results"; design/21, "Results: phase A, the HPC four".
 - **Effect for agents:** none yet.
 
@@ -938,6 +938,14 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** made: a relative path is its own depth, an absolute one counted below the root; paired tests for both forms (files at the limit kept, deeper ones dropped). No surface change.
 - **Evidence:** M-95; design/24, section 2a.
 - **Effect for agents:** `max_depth` bounds the search as its field says.
+
+#### C-146. Page tokens cut at their 72nd character
+- **Problem:** every page token Granite-4.2-8B sent in LCp, 16 of 16, was the first 72 characters of a token it had been given (155 to 160), cut right after the file name the token encodes. The provider failed on each; in 3 of 8 trials the listing was never read to its end and the answer said there are no subdirectories. No other config cut a token so; whether the model or the serving stack's tool parser cut it cannot be told from the records.
+- **Reported by:** Validation (phase A of the HPC four, `hpc4-backfill-files-granite`, classified 2026-12-21).
+- **Root cause class:** not established (the model or the tool parser), with a result-handling candidate.
+- **Decision:** Open (one family; the operator's): L3b on the record's reading, L2 if the parser is shown to cut. Candidate: the server keeps the tokens it handed out and says so, before the provider's 500, when given a strict prefix of one (K=3 on LCp); or a short page handle of its own (K=8 on LCp and LCo).
+- **Evidence:** M-110; design/20, "The HPC four: results".
+- **Effect for agents:** none yet.
 
 ### 9. Tool descriptions and surface
 
