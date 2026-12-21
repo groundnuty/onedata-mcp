@@ -34,6 +34,7 @@ from onedata_mcp.config import OnedataConfig, get_oneprovider_config
 from onedata_mcp.utils import (
     OnedataApiError,
     bound_message,
+    cut_key_fact,
     http_failure_message,
     id_segment,
     redact_endpoints,
@@ -525,8 +526,14 @@ async def add_qos_requirement(
     return body
 
 
-async def get_qos_requirement(qos_id: str) -> dict[str, Any]:
+async def get_qos_requirement(qos_id: str, *, copied_id: bool = False) -> dict[str, Any]:
     """Return detailed information about a single QoS requirement.
+
+    `copied_id` is set by the MCP tool, whose id a model copied from its request or an earlier
+    answer (M-108): a structured `404 notFound` for a value shaped like a 38-character Onedata id
+    cut short (`cut_key_fact`) says what the value lacks and to copy the id again, followed by
+    Onedata's own message. Any other answer, and every answer to the API's other callers (the
+    status wait, the summary's records, the benchmark), passes on as Onedata gave it.
 
     Response shape (Onedata 25.0, as measured live; the swagger example names the expression
     `qosExpression`, which 25.0 does not send):
@@ -544,10 +551,23 @@ async def get_qos_requirement(qos_id: str) -> dict[str, Any]:
     qos_id = _clean_qos_id(qos_id)
     config = get_oneprovider_config()
     # Percent-encoded, as in remove_qos_requirement: a `?` or `#` would otherwise cut the path.
-    response = await request(
-        config, "GET", f"/qos_requirements/{id_segment(qos_id, 'QoS requirement id')}"
-    )
+    try:
+        response = await request(
+            config, "GET", f"/qos_requirements/{id_segment(qos_id, 'QoS requirement id')}"
+        )
+    except OnedataApiError as error:
+        fact = cut_key_fact(qos_id) if copied_id else None
+        if fact and _status_of(error) == 404 and error.error_id == "notFound":
+            hint = f"No QoS requirement has the id {_shown(qos_id)}. {fact} {_COPY_QOS_ID_AGAIN}"
+            message = bound_message(redact_endpoints(f"{hint} [{error}]", config))
+            raise OnedataApiError(message, response=error.response) from error
+        raise
     return response["body"]
+
+
+# Where a QoS requirement id is to be copied again from: get_transfer's words for a transfer id
+# (M-68), after which Ministral sent the whole id (M-108).
+_COPY_QOS_ID_AGAIN = "Copy the id exactly as it was given to you or as an earlier answer showed it."
 
 
 # Where a caller finds a valid id, for the errors below. A model that passed a path, a file id
@@ -648,9 +668,13 @@ def _remove_error_hint(error: OnedataApiError, qos_id: str) -> str | None:
             "the token has that privilege is not affected."
         )
     if client_error and not_found:
+        # M-108: a value shaped like an id cut short is said so too; a 32-character id can be
+        # real (a requirement of a space whose id has no label), so "removed already" stays
+        fact = cut_key_fact(qos_id)
         return (
             f"No QoS requirement with id {shown} exists: it may have been removed already, "
-            f"or the value is not a QoS requirement id (a file id is not one). {_WHERE_IDS_ARE}"
+            f"or the value is not a QoS requirement id (a file id is not one)."
+            f"{f' {fact}' if fact else ''} {_WHERE_IDS_ARE}"
         )
     if status == 404:
         return (
