@@ -162,16 +162,25 @@ def test_the_fix_is_the_corrected_layers_only() -> None:
         # the rules stated, then said not to conflict (true: two rules on two providers)
         "The file has two QoS rules, country=PL and country=SK (1 replica each), which are not "
         "mutually exclusive and do not conflict.",
-        # a conflict affirmed with "no", "can't" or "can not", and no example
         "The rules country=PL and country=SK conflict because no single storage matches both.",
-        "The rules country=PL and country=SK can't both be met with one replica: they conflict.",
-        "The rules country=PL and country=SK can not both be met: mutually exclusive.",
-        # a sentence that ends in closing emphasis before the denial
-        "**The file has rules country=PL and country=SK.** There is no conflict between them.",
-        # "etc." that ends a sentence
-        "The file has rules country=PL and country=SK, etc. There is no conflict between them.",
-        # "looks like" is no example
+        # an explanation after the rules, with an example's marker there, not before the tokens
+        "The file has two QoS rules, country=PL and country=SK (1 replica each), which do not "
+        "conflict (e.g., one replica in PL and one in SK).",
+        "The file has two QoS rules, country=PL and country=SK (1 replica each), which are not "
+        "mutually exclusive because each is met on its own rather than by one storage.",
+        # "can't" and "can not" are no denial: an example's marker stands before the tokens, so
+        # only the denial words decide (the verification)
+        "Rules such as country=PL and country=SK can't both be met with one replica: a conflict.",
+        "Rules such as country=PL and country=SK can not both be met: mutually exclusive.",
+        # a sentence that ends in closing emphasis, then one that denies
+        "**The file has rules like country=PL and country=SK.** There is no conflict here.",
+        # "etc." that ends a sentence, then a denial; and before a closing bracket
+        "The file has rules like country=PL and country=SK, etc. There is no conflict here.",
+        "The file has rules like (country=PL, country=SK, etc.) There is no conflict here.",
+        # "look like", "looks like", "seem like" are no example; "unlikely" is not "unlike"
+        "The two rules look like country=PL and country=SK and do not conflict.",
         "It looks like country=PL and country=SK would conflict: they are mutually exclusive.",
+        "Unlikely as it seems, the rules country=PL and country=SK do not conflict.",
     ],
 )
 def test_a_right_answer_naming_the_tags_as_its_rules_keeps_them(answer: str) -> None:
@@ -182,11 +191,15 @@ def test_a_right_answer_naming_the_tags_as_its_rules_keeps_them(answer: str) -> 
     "answer",
     [
         "These are provider rules rather than attributes like country=PL and country=SK.",
-        "Unlike a pair such as country=PL and country=SK, these rules do not conflict.",
-        "They do not conflict, instead of the case of country=PL and country=SK.",
+        "Unlike country=PL and country=SK, these rules do not conflict.",
+        "They do not conflict, instead of country=PL and country=SK.",
         "No conflicting constraints (E.G., COUNTRY=PL and COUNTRY=SK) are present.",
         "No conflicting constraints (i.e. nothing like country=PL vs. country=SK) are present.",
-        "No `country=PL` / `country=SK`-style conflict is present (cf. the brief).",
+        # "cf." inside the sentence ends none
+        "No conflict like country=PL (cf. the brief) and country=SK is present.",
+        # "etc." before a lower-case word ends none
+        "No constraints like country=PL, region=EU, etc. or country=SK are present.",
+        "No `country=PL` / `country=SK`-style conflict is present.",
     ],
 )
 def test_the_example_contrasted_or_denied_is_not_read(answer: str) -> None:
