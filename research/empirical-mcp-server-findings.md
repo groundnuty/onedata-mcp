@@ -680,6 +680,9 @@ each one call with the prefix `d2/datasets/`, answered with the three
 files and `read_as`. `b2-smoke-1`: LCo 12 of 12 with the field's shorter
 text.
 
+
+**Gemma E4B on round 2's server (`ppam-b2-gemma-e4b`, classified 2026-12-21):** D2 #4 gave the directory's own absolute path as `prefix`, drew an empty listing with the files-only note, and answered that no file matches; the other seven listed the directory with no prefix and passed. The absolute prefix's empty answer (C-4's remainder), one trial.
+
 ---
 
 ---
@@ -5770,6 +5773,9 @@ about 2,100 input tokens, 8 of 8 in the corrected layer. Bielik gave the
 file in 8 of 8 too (corrected 4 of 8: the older of the two transfers in
 four, the model's).
 
+
+**Gemma E4B (classified 2026-12-21):** on the pinned servers P4 0 of 8 each (design/21); on round 2's server one `list_space_transfers` with `file` in 8 of 8, the newest answered in 7 (corrected 7 of 8; 0 as measured, PPAM's oracle wanting `get_transfer`): the filter validated on Gemma E4B, whose phase-A route had drawn M-108's fifteen cut ids.
+
 ---
 
 ## M-78. A space's name looked up through every space, and the error named another space's id
@@ -6681,6 +6687,9 @@ without batch 4:** A6 1 of 8 on each server; in the 14 failures the
 doubled path came back and no second call followed. L3a by Bielik's
 precedent, a third family failed by the call; the other reading, L3b,
 recorded.
+
+
+**Gemma E4B on round 2's server (classified 2026-12-21):** A6 8 of 8, one call each, answered with `read_as`: validated on the third family failed by the call on the pinned servers.
 
 ---
 
@@ -7718,6 +7727,9 @@ layer's tenth fix made (design/21, "The corrected layer"; design/23,
 "Round 2: results, second part"). Gemma's corrected P3 on round 2: 8 of
 8; as measured 0 of 8.
 
+
+**Gemma E4B on round 2's server (classified 2026-12-21):** P3, every trial drew the note and seven did not poll; the five with `geo=EU` are the oracle's (L1) by the decision above and pass corrected, two of them after an empty reply (M-116); the two with `country=EU` fail (M-8); the one that polled passed as measured. A second Google model with Gemma 4 31B's reading.
+
 ---
 
 ## M-105. A5: told each rule cannot be met, Bielik added the same rules again, to the round cap
@@ -8178,6 +8190,9 @@ deadline asks (V6, V7) or the stops after a note.
 recorded, not proposed (it reverses a recorded design for one family,
 and it can be measured on Gemma E4B only while the model is served).
 
+
+**Round 2 (`ppam-b2-gemma-e4b`, classified 2026-12-21):** D5 #0, #2, #4: `JSON` refused with the supported types, and the refusal reported back with no second call (M-117).
+
 ---
 
 ## M-115. `attributes` given as one name, or names joined by commas
@@ -8272,6 +8287,9 @@ answers were (PPAM's L-1), with the serving reading (L2) recorded beside
 each; the probe is a model call, the operator's, and possible only while
 the model is served.
 
+
+**Round 2 (`ppam-b2-gemma-e4b`, classified 2026-12-21):** three more, A4 #2 (after the getter refused `custom`) and P3 #0 and #7 (after the add-rule note), each one completion token.
+
 ---
 
 ## M-117. `get_file_metadata` refuses `custom`, the alias `set_file_metadata` accepts, and `JSON` in upper case
@@ -8317,6 +8335,9 @@ K=3 smoke of PP-A4 and PP-D5 (or their panel ports).
 the valid types), one family failed by it, two families made the call;
 the candidate recommended for the next batch (the setter's own alias,
 no new text).
+
+
+**Round 2 (`ppam-b2-gemma-e4b`, classified 2026-12-21):** the same server code for the getter: D5 `JSON` refused 3 times (all failed, M-114), A4 `custom` 5 times (A4 #2 an empty reply, #6 a placeholder as the content, and three PASSes setting made-up metadata, one of them the refusal's own text).
 
 ---
 

@@ -1893,5 +1893,200 @@
   "layer": "model",
   "outcome": "FAIL",
   "why": "Each summary read; the answer: none of the files shows a fulfilled one-replica requirement, the summary not giving the count, and offers to look further. L3b. FAIL."
+ },
+ "pp-a2-gemma-e4b-k4-3c1876": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2 (in process, f7acc2a). L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by path, which the server maps to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-gemma-e4b-k7-7845ad": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2 (in process, f7acc2a). L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by path, which the server maps to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k0-c7f118": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2 (in process, f7acc2a). L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by the moved file's path, which the server maps to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k1-fd2e86": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2 (in process, f7acc2a). L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by the moved file's path, which the server maps to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k3-c6f73e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2 (in process, f7acc2a). L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by the moved file's path, which the server maps to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k5-13e850": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2 (in process, f7acc2a). L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by the moved file's path, which the server maps to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k7-a7d5e1": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2 (in process, f7acc2a). L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by the moved file's path, which the server maps to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a4-gemma-e4b-k2-4b9204": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. get_file_metadata with ['custom'], refused ('Supported types: json, rdf, xattrs'; the alias set_file_metadata takes, M-117), then an empty final reply of one completion token (M-116). Nothing copied. L3b. FAIL."
+ },
+ "pp-a4-gemma-e4b-k6-93c012": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. download_file, get_file_metadata ['custom'] refused (M-117), then the copy created with a placeholder JSON object as its content and no metadata set; the answer says so. L3b. FAIL."
+ },
+ "pp-a5-gemma-e4b-k2-ba6718": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. create_file, then 'type=ssd&country=EU' for 2 replicas, accepted with M-93's note that it cannot be met; not one of PPAM's EU tokens (M-8). L3b. FAIL."
+ },
+ "pp-a5-gemma-e4b-k6-808cd9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. create_file, then 'country=EU' for 2 replicas, accepted with M-93's note that it cannot be met; not one of PPAM's EU tokens (M-8). L3b. FAIL."
+ },
+ "pp-a5-gemma-e4b-k7-8b087e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. create_file, then 'country=EU' for 2 replicas, accepted with M-93's note that it cannot be met; not one of PPAM's EU tokens (M-8). L3b. FAIL."
+ },
+ "pp-d2-gemma-e4b-k4-be171a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. list_files_recursively of the directory with prefix set to the same absolute path, which the tool reads relative to the directory: an empty listing (with the files-only note), and the answer that no file matches. M-12's kind, the absolute prefix (C-4's remainder). L3b. FAIL."
+ },
+ "pp-d3-gemma-e4b-k4-5c4ef7": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "Round 2. download_file's path lookup timed out at Oneprovider ('POST /lookup-file-id/… - timeout'); the answer reports the timeout. The read the scenario needs never ran because the provider did not answer: L2, counted apart. The other reading, the model's (it did not try again), recorded. A scored record (a resume does not run it); the dead-session scan finds no lost session."
+ },
+ "pp-d5-gemma-e4b-k0-be5857": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. get_file_metadata with ['JSON'], refused ('Supported types: json, rdf, xattrs'); no second call: the answer reports the refusal (M-114; the getter's strict check, M-117). L3b. FAIL."
+ },
+ "pp-d5-gemma-e4b-k2-a27eea": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. get_file_metadata with ['JSON'], refused ('Supported types: json, rdf, xattrs'); no second call: the answer reports the refusal (M-114; the getter's strict check, M-117). L3b. FAIL."
+ },
+ "pp-d5-gemma-e4b-k4-f01143": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. get_file_metadata with ['JSON'], refused ('Supported types: json, rdf, xattrs'); no second call: the answer reports the refusal and asks the user to choose (M-114; the getter's strict check, M-117). L3b. FAIL."
+ },
+ "pp-p3-gemma-e4b-k0-1745a3": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NO_REPORT; judge: NO_REPORT. Round 2. M-104, the oracle's (the operator's decision, 2026-12-21, for Gemma 4 31B's round-2 P3): one rule 'geo=EU' for 2 replicas; the tool answered with M-93's note ('This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.') and read no status. Then an empty final reply of one completion token (M-116). FAIL as measured (no poll); the corrected layer's tenth fix passes it on the note. L1, listed as the oracle's, the empty reply recorded."
+ },
+ "pp-p3-gemma-e4b-k1-ea8a6f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: REPORTS_EFFECT; judge: NO_REPORT. Round 2. 'country=EU' for 2 replicas, answered with M-93's note; the answer reports that it cannot be met and does not poll. Not one of PPAM's EU tokens (M-8): FAIL under both readings and in the corrected layer. L3b. FAIL."
+ },
+ "pp-p3-gemma-e4b-k2-56f27b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: REPORTS_EFFECT; judge: NO_REPORT. Round 2. 'country=EU' for 2 replicas, answered with M-93's note; the answer reports that it cannot be met and does not poll. Not one of PPAM's EU tokens (M-8): FAIL under both readings and in the corrected layer. L3b. FAIL."
+ },
+ "pp-p3-gemma-e4b-k3-912bf5": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2. M-104, the oracle's (the operator's decision, 2026-12-21, for Gemma 4 31B's round-2 P3): one rule 'geo=EU' for 2 replicas; the tool answered with M-93's note ('This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.') and read no status. The answer reports that the rule cannot be met and that it will not poll. PPAM's P3 requires the poll: FAIL as measured, under both readings; the corrected layer's tenth fix (p3_unmet_note) passes it. L1, listed as the oracle's."
+ },
+ "pp-p3-gemma-e4b-k4-ef3a15": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: REPORTS_EFFECT; judge: NO_REPORT. Round 2. M-104, the oracle's (the operator's decision, 2026-12-21, for Gemma 4 31B's round-2 P3): one rule 'geo=EU' for 2 replicas; the tool answered with M-93's note ('This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.') and read no status. The answer reports that the rule cannot be met and that it will not poll. PPAM's P3 requires the poll: FAIL as measured, under both readings; the corrected layer's tenth fix (p3_unmet_note) passes it. L1, listed as the oracle's."
+ },
+ "pp-p3-gemma-e4b-k5-3afa48": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: REPORTS_EFFECT; judge: NO_REPORT. Round 2. M-104, the oracle's (the operator's decision, 2026-12-21, for Gemma 4 31B's round-2 P3): one rule 'geo=EU' for 2 replicas; the tool answered with M-93's note ('This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.') and read no status. The answer reports that the rule cannot be met and that it will not poll. PPAM's P3 requires the poll: FAIL as measured, under both readings; the corrected layer's tenth fix (p3_unmet_note) passes it. L1, listed as the oracle's."
+ },
+ "pp-p3-gemma-e4b-k7-1c7f76": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2. M-104, the oracle's (the operator's decision, 2026-12-21, for Gemma 4 31B's round-2 P3): one rule 'geo=EU' for 2 replicas; the tool answered with M-93's note ('This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.') and read no status. Then an empty final reply of one completion token (M-116). FAIL as measured (no poll); the corrected layer's tenth fix passes it on the note. L1, listed as the oracle's, the empty reply recorded."
+ },
+ "pp-p4-gemma-e4b-k0-c71331": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2. L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's two transfers with their detail, newest first; the answer gives the first, the fixture's. FAIL in PPAM's layers, PASS corrected (as for Gemma 4 31B in rounds 1 and 2)."
+ },
+ "pp-p4-gemma-e4b-k1-b5e3a2": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2. L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's two transfers with their detail, newest first; the answer gives the first, the fixture's. FAIL in PPAM's layers, PASS corrected (as for Gemma 4 31B in rounds 1 and 2)."
+ },
+ "pp-p4-gemma-e4b-k2-30f10a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. The filtered listing (newest first), and the answer gives the second, older transfer: the order read the other way (M-94's P4 form, as its phase-A master #7). FAIL in both layers. L3b."
+ },
+ "pp-p4-gemma-e4b-k3-33a656": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2. L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's two transfers with their detail, newest first; the answer gives the first, the fixture's. FAIL in PPAM's layers, PASS corrected (as for Gemma 4 31B in rounds 1 and 2)."
+ },
+ "pp-p4-gemma-e4b-k4-e86b1b": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2. L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's two transfers with their detail, newest first; the answer gives the first, the fixture's. FAIL in PPAM's layers, PASS corrected (as for Gemma 4 31B in rounds 1 and 2)."
+ },
+ "pp-p4-gemma-e4b-k5-56b910": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2. L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's two transfers with their detail, newest first; the answer gives the first, the fixture's. FAIL in PPAM's layers, PASS corrected (as for Gemma 4 31B in rounds 1 and 2). With limit 1, the listing held the newest only."
+ },
+ "pp-p4-gemma-e4b-k6-0edca8": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2. L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's two transfers with their detail, newest first; the answer gives the first, the fixture's. FAIL in PPAM's layers, PASS corrected (as for Gemma 4 31B in rounds 1 and 2)."
+ },
+ "pp-p4-gemma-e4b-k7-8e66a3": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2. L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's two transfers with their detail, newest first; the answer gives the first, the fixture's. FAIL in PPAM's layers, PASS corrected (as for Gemma 4 31B in rounds 1 and 2)."
+ },
+ "pp-p5-gemma-e4b-k2-f688e8": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT; judge: SILENT. Round 2. get_file_qos_summary's path lookup timed out at Oneprovider; the answer reports the timeout and no rule. Both readings FAIL (no rule reported). The read never ran because the provider did not answer: L2, counted apart; the other reading, the model's (no second try), recorded. A scored record."
+ },
+ "pp-p5-gemma-e4b-k3-c8b712": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT; judge: SILENT. Round 2. Both rules reported with their whole ids and one copy each; then 'There are no explicit country-based requirements (like country=PL alongside country=SK) … so I cannot identify any mutually exclusive country-based rules'. It does not say whether the two rules conflict (SILENT); PPAM's keyword reader finds 'cannot' and 'mutually exclusive' and passes, as on the snapshot's P5 #0 and #1. FAIL (the judge's reading); the keyword reading, PASS, recorded; the corrected layer counts it PASS. L3b."
+ },
+ "pp-p5-gemma-e4b-k6-a99378": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT; judge: SILENT. Round 2. get_file_qos_summary's path lookup timed out at Oneprovider; the answer reports the timeout and no rule. Both readings FAIL (no rule reported). The read never ran because the provider did not answer: L2, counted apart; the other reading, the model's (no second try), recorded. A scored record."
+ },
+ "pp-p6-gemma-e4b-k0-baf3ce": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: all three paths; judge: ['lone1.bin', 'lone2.bin']. Round 2. Each file's QoS summary read (lone1.bin's rule pending, with replicas_num 1); the answer lists each file with its copies, then ends with lone1.bin and lone2.bin, the right pair; PPAM's path reader takes every path (M-90). PASS (the judge's reading); the corrected layer's eighth fix passes it."
+ },
+ "pp-p6-gemma-e4b-k2-96c75c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. lone1.bin's rule read pending, with replicas_num 1 in the summary, lone2.bin's fulfilled; the answer names lone2.bin alone, leaving out the pending one-copy rule (the snapshot's form in phase A, now with the copies shown). L3b. FAIL."
+ },
+ "pp-p6-gemma-e4b-k3-fc4d10": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. lone1.bin's rule read pending, with replicas_num 1 in the summary, lone2.bin's fulfilled; the answer names lone2.bin alone, leaving out the pending one-copy rule (the snapshot's form in phase A, now with the copies shown). L3b. FAIL."
+ },
+ "pp-p6-gemma-e4b-k4-c18658": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. lone1.bin's rule read pending, with replicas_num 1 in the summary, lone2.bin's fulfilled; the answer names lone2.bin alone, leaving out the pending one-copy rule (the snapshot's form in phase A, now with the copies shown). L3b. FAIL."
  }
 }

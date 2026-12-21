@@ -912,6 +912,27 @@ All 379 panel trials (shakedown and backfill); its PPAM profile is in design/21.
 - **Its argument forms.** It sends `attributes` as a string in about one trial in four of the file group (M-115, no other config), and recovers from the refusal in most; it writes text beside its calls in one round in ten.
 - **Where it does well:** V3i, V4, V5 and the readiness group's checks (RC, RCn, RCo, RCp, RCi, RE, REn and REp 8 of 8), CD, CDn, LCi, LCn, LCo, ST2, ST3, ST4i, ST5 and ST6 (the reader gaps settled), and PPAM's D1 to D4, D6, A1, P1 and P2 on both servers.
 
+#### Round 2's server (`ppam-b2-gemma-e4b`), against phase A
+
+PPAM's 18 scenarios at K=8 on round 2's server (batches 2 to 6, in process at `f7acc2a`, `onedata_mcp/` tree `b0983a39`), 2026-12-21 21:24 to 22:33 UTC, after its phase A and before batch 8's run, in two passes (`make k2val-phaseb-check`: "record ok", both passes on the tree, clean). Every trial has a valid record; one superseded RESET_FAIL (D3 #6, a fixture lookup timed out at Oneprovider, L2); no lost session; the serving fingerprint unchanged. There is no round-1 arm. Read with `make k2val-ppam-report` and `make k2val-phaseb-report` (`PHASEB_CONFIGS=gemma-e4b`) from master `44f838d`, the hand decisions in `hpc4-classified.json` (39 more), no NEEDS_REVIEW left open.
+
+| Arm | As measured | + reader fixes | + deployment lift | Corrected (+ deployment lift) | Fed. diverged |
+|---|---|---|---|---|---|
+| Snapshot `08e201b` | 88 | 99 | 99 | 110 (110) | 4 |
+| Pinned `c5a47c4` | 112 | 112 | 112 | 119 (119) | 2 |
+| Round 2 `f7acc2a` | 105 | 106 | 109 | 126 (129) | 4 |
+
+In the corrected layer round 2 gains 7 over the pinned server, and loses some elsewhere:
+- **A6: 1 of 8 to 8 of 8 (M-89, batch 4).** Each trial one `query_by_metadata` call with the brief's path, answered with `read_as`: the fix validated on a third family, the one that failed by the call on the pinned servers.
+- **P4: 0 of 8 to 7 of 8 corrected (M-77's file filter, batch 3).** One `list_space_transfers` with `file` in every trial, the two transfers newest first with their detail, the newest answered in 7; #2 answered the older one (the listing read the other way, as phase A's master #7). No `get_transfer` call, so 0 of 8 as measured (L1, PPAM's oracle, as for Gemma 4 31B), and no cut id: the route that drew M-108 is gone.
+- **P3: 4 to 6 of 8 corrected.** Every trial drew batch 5's note ("This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies."), and seven did not poll (M-104): the five of them with `geo=EU` pass by the tenth fix (L1, the oracle's, by the operator's decision for Gemma 4 31B), two of them after an empty reply; the two with `country=EU` fail (M-8). The one that polled (#6) passes as measured: 4 to 1 there.
+- **D5, D2, A4: one trial less each,** the model's: `JSON` refused three times and handed back (M-114, M-117); an absolute prefix read under the directory (M-12's kind, C-4's remainder); `custom` refused by the getter, then an empty reply or made-up content (M-117).
+- **P6: 8 to 5 of 8.** `lone1.bin`'s rule read pending in every trial (fixture timing on that run); round 2's summary gives `replicas_num` 1, as the pinned server's did, and three answers still left the pending rule out. The model's.
+- **L2, a tool call timed out at Oneprovider (3):** D3 #4 (`download_file`'s lookup) and P5 #2, #6 (`get_file_qos_summary`'s), each answered with the timeout; counted apart, the other reading (no second try) recorded. Scored records, so a resume does not run them.
+- **Unchanged in kind:** the `custom` alias in A2 and A3 (L1, 7), `country=EU` and `type=ssd&country=EU` in A5 (M-8, 3), and P5 #3's "I cannot identify any mutually exclusive country-based rules" (FAIL by the judge, as the snapshot's #0 and #1). The A4 PASSes flagged by the federation axis are four: three after the getter refused `custom` (one set the refusal's own text as the metadata), one with the content's newlines written as `\n` text.
+
+So round 2's server mitigates the two failures that were the tools' on the pinned servers (A6, and P4's route), and none of the model's own: the turn handed back, the rejected argument forms and the empty replies (three in this run) recur as in phase A.
+
 #### Gemma E4B: for the operator
 
 Each with this record's recommendation; the classification file holds the recommended class, and both readings where they differ.
