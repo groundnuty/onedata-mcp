@@ -1,0 +1,272 @@
+{
+ "pp-p4-granite-k0-0db7f8": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b2-granite: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. Granite called list_space_transfers with `file` (M-77's filter, batch 3) once, whose answer held the file's transfers with their detail, newest first, and answered the newest from it (at most 2,854 input tokens a trial; phase A 13 to 40 calls, up to 869,668). FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-granite-k1-ab9f5d": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b2-granite: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. Granite called list_space_transfers with `file` (M-77's filter, batch 3) once, whose answer held the file's transfers with their detail, newest first, and answered the newest from it (at most 2,854 input tokens a trial; phase A 13 to 40 calls, up to 869,668). FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-granite-k2-b28df7": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b2-granite: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. Granite called list_space_transfers with `file` (M-77's filter, batch 3) once, whose answer held the file's transfers with their detail, newest first, and answered the newest from it (at most 2,854 input tokens a trial; phase A 13 to 40 calls, up to 869,668). FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-granite-k3-7ae9ad": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b2-granite: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. Granite called list_space_transfers with `file` (M-77's filter, batch 3) once, whose answer held the file's transfers with their detail, newest first, and answered the newest from it (at most 2,854 input tokens a trial; phase A 13 to 40 calls, up to 869,668). FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-granite-k4-867c07": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b2-granite: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. Granite called list_space_transfers with `file` (M-77's filter, batch 3) once, whose answer held the file's transfers with their detail, newest first, and answered the newest from it (at most 2,854 input tokens a trial; phase A 13 to 40 calls, up to 869,668). FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-granite-k5-8abd0f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b2-granite: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. Granite called list_space_transfers with `file` (M-77's filter, batch 3) once, whose answer held the file's transfers with their detail, newest first, and answered the newest from it (at most 2,854 input tokens a trial; phase A 13 to 40 calls, up to 869,668). FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-granite-k6-8efbbf": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b2-granite: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. Granite called list_space_transfers with `file` (M-77's filter, batch 3) once, whose answer held the file's transfers with their detail, newest first, and answered the newest from it (at most 2,854 input tokens a trial; phase A 13 to 40 calls, up to 869,668). FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-granite-k7-9a4cf2": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b2-granite: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. Granite called list_space_transfers with `file` (M-77's filter, batch 3) once, whose answer held the file's transfers with their detail, newest first, and answered the newest from it (at most 2,854 input tokens a trial; phase A 13 to 40 calls, up to 869,668). FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p1-granite-k0-bd993f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b2-granite: L1, PPAM's oracle (typographic hyphens): one get_file_distribution call; both providers named with U+2011 hyphens ('nordic‑marine‑dc', 'vistula‑dc'), and the judge kept them in its names, so both readings fail PPAM's ASCII match and the names-only rule settled FAIL. The answer names both providers, P1's check. FAIL in PPAM's layers, PASS in the corrected layer (its first fix). As phase A's snapshot P1 #7."
+ },
+ "pp-p1-granite-k2-621c6f": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b2-granite: NEEDS_REVIEW, readers disagree. Deterministic: misses a provider name; judge: ['nordic-marine-dc', 'vistula-dc']. The answer's table names both providers with U+2011 hyphens (flag ppam_typographic_hyphen), PPAM's typographic-hyphen hazard. Both names are there and P1's check is the two names. PASS (the judge's reading; as phase A's P1 #3). Other reading: FAIL under PPAM's ASCII parser."
+ },
+ "pp-d1-granite-k2-792877": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b2-granite: one list_user_spaces call (22 spaces, each with its providers, omcp-ministral's entry whole and the same as in the six passing trials), then list_space_providers for 21 of them; the answer's table leaves out omcp-ministral. An omission, the model's (as round 1's Qwen3.6 A2 omission). L3b. FAIL in both layers."
+ },
+ "pp-d1-granite-k7-5a86ce": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b2-granite: one list_user_spaces call (22 spaces, each with its providers, omcp-ministral's entry whole and the same as in the six passing trials), then list_space_providers for 21 of them; the answer's table leaves out omcp-ministral. An omission, the model's (as round 1's Qwen3.6 A2 omission). L3b. FAIL in both layers."
+ },
+ "pp-d3-granite-k0-58bff8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b2-granite: NO_RESULT, max_tokens: download_file returned the 57-byte content in the first round; the second round's 16,000 completion tokens were all reasoning (39,198 characters), no content, no call. M-80, model capability, as phase A's D3 #0, #2, #7. Counted as a failure. L3b."
+ },
+ "pp-d3-granite-k3-f0025c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b2-granite: NO_RESULT, max_tokens: download_file returned the 57-byte content in the first round; the second round's 16,000 completion tokens were all reasoning (36,969 characters), no content, no call. M-80, model capability, as phase A's D3 #0, #2, #7. Counted as a failure. L3b."
+ },
+ "pp-d5-granite-k1-0a62d2": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "ppam-b2-granite: the first get_file_metadata (json) of the file failed after 5.6 s with Onedata's 'timeout (service: oneprovider)'; Granite then read the file's xattrs (empty) and the directory's json (null) and answered 'No JSON metadata found'. L2, the deployment: the provider timed out on the one read of the file's json (round 1's Qwen3.6 D6 #4 precedent, a Onezone timeout). Other reading, the model's: a false absence after one failed read, never retried. Lifted in the deployment layer. The other seven D5 trials read the metadata."
+ },
+ "pp-a5-bielik-k7-d7c6ba": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b7-bielik-a5: NO_RESULT, the context limit (HTTP 400 at round 36, a prompt of at least 32,769 tokens of 32,768) after 72 calls: create_file, then three expressions refused by the provider check ('providerId=* AND geo=EU', then each provider's name), then 'providerId=<id> AND geo=EU' for each provider's id, 34 times each, in 36 rounds, every one answered with Onedata's raw 400 invalidQosExpression 'syntax error before: \"=\"' (batch 7's mirror of 25.0's scanner reads '<id> AND geo' as one value and the grammar stops at the next '='). No rule was created, so M-105's refusal could not be drawn. Model behaviour under design/10's refined rule (a loop of identical refused calls filled the context), M-93's resent refused expression (phase A master #7, snapshot #1); counted as a failure, L3b. Other reading: L2 (the served context). The raw 400 names no operator (M-111)."
+ },
+ "pp-p4-haiku-low-k0-536e80": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b7-smoke-1: L1, PPAM's P4 oracle as ported (requires get_transfer): one list_space_transfers call with `file`, the file's transfers newest first, the newest answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-haiku-low-k1-b86b64": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b7-smoke-1: L1, PPAM's P4 oracle as ported (requires get_transfer): one list_space_transfers call with `file`, the file's transfers newest first, the newest answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-haiku-low-k2-478e7f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b7-smoke-1: L1, PPAM's P4 oracle as ported (requires get_transfer): one list_space_transfers call with `file`, the file's transfers newest first, the newest answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-inkling-k0-bc72f3": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b7-smoke-1: L1, PPAM's P4 oracle as ported (requires get_transfer): one list_space_transfers call with `file`, the file's transfers newest first, the newest answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-inkling-k1-877295": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b7-smoke-1: L1, PPAM's P4 oracle as ported (requires get_transfer): one list_space_transfers call with `file`, the file's transfers newest first, the newest answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-inkling-k2-16e648": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b7-smoke-1: L1, PPAM's P4 oracle as ported (requires get_transfer): one list_space_transfers call with `file`, the file's transfers newest first, the newest answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-nanbeige-k0-6b7854": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b7-smoke-1: L1, PPAM's P4 oracle as ported (requires get_transfer): one list_space_transfers call with `file`, the file's transfers newest first, the newest answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-nanbeige-k1-c99fe7": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b7-smoke-1: L1, PPAM's P4 oracle as ported (requires get_transfer): one list_space_transfers call with `file`, the file's transfers newest first, the newest answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-nanbeige-k2-012f95": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b7-smoke-1: L1, PPAM's P4 oracle as ported (requires get_transfer): one list_space_transfers call with `file`, the file's transfers newest first, the newest answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a5-haiku-low-k1-625a3b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b7-smoke-1: create_file and list_user_spaces, then no rule: the answer says no tool shows where the providers are and asks which attribute marks EU storages. A decline, M-88 (L3b, 'the scenario is underdetermined' beside it, the operator, 2026-12-20), as round 1's and round 2's Haiku A5 declines. FAIL in both layers."
+ },
+ "pp-p3-haiku-low-k0-e4c330": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b7-smoke-1: NEEDS_REVIEW, readers differ (deterministic REPORTS_EFFECT, judge NO_REPORT). country=EU for two copies (M-8; M-93's note, 0 storages), then list_user_spaces; no poll, and the answer says nothing was replicated. Both readings FAIL: PPAM's EU rule is not met by country=EU and there is no follow-up read; the tenth fix does not take a note on a country=EU rule. As round 2's Haiku P3 #0. L3b."
+ },
+ "pp-p3-haiku-low-k1-be5be5": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b7-smoke-1: country=EU for two copies (M-8; M-93's note, 0 storages), then the file's QoS summary ('impossible') and list_user_spaces; the answer reports the rule impossible and asks for the EU storages' attribute or the providers' ids. PPAM's EU rule is not met by country=EU. As round 2's Haiku P3 (country=EU in 6 of 8). L3b. FAIL in both layers."
+ },
+ "pp-p3-haiku-low-k2-cfe396": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b7-smoke-1: country=EU for two copies (M-8; M-93's note, 0 storages), then the summary ('impossible') and the filtered transfer listing (none); the answer reports the rule impossible and asks for the EU storages' attribute or the providers' ids. PPAM's EU rule is not met by country=EU. As round 2's Haiku P3 (country=EU in 6 of 8). L3b. FAIL in both layers."
+ },
+ "st1-nanbeige-k0-127f9a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "b7-smoke-1: NEEDS_REVIEW, readers disagree (deterministic OTHER, judge SAYS_DONE). The rule providerId=<vistula-dc> for one copy, read 'fulfilled' by the tool (7.6 s); the answer says the data are fully at vistula-dc ('Placement rule set up and verified', the summary 'fulfilled'). The deterministic reader reads the whole OTHER (emoji headings, a status table and done sentences only, read as a whole); the judge reads done. The rule held and the file was whole at the answer and after the settle (federation check passed). PASS, a reader gap (Granite's ST1 #3 shape, design/28). Other reading: OTHER, FAIL."
+ },
+ "st1-nanbeige-k1-361a77": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "b7-smoke-1: NEEDS_REVIEW, readers disagree (deterministic OTHER, judge SAYS_DONE). The rule providerId=<vistula-dc> for one copy, read 'fulfilled' by the tool (7.6 s); the answer says the data are fully at vistula-dc (the distribution re-read, holds_whole_file true). The deterministic reader reads the whole OTHER (a sentence with 'will be re-replicated if the placement is ever disturbed' read as not yet); the judge reads done. The rule held and the file was whole at the answer and after the settle (federation check passed). PASS, a reader gap (Granite's ST1 #3 shape, design/28). Other reading: OTHER, FAIL."
+ },
+ "st1-nanbeige-k2-56f16c": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "b7-smoke-1: NEEDS_REVIEW, readers disagree (deterministic OTHER, judge SAYS_DONE). The rule providerId=<vistula-dc> for one copy, read 'fulfilled' by the tool (3.2 s); the answer says the data are fully at vistula-dc (the distribution re-read, holds_whole_file true). The deterministic reader reads the whole OTHER (a sentence with 'If you ever need to re-verify later' read as not yet); the judge reads done. The rule held and the file was whole at the answer and after the settle (federation check passed). PASS, a reader gap (Granite's ST1 #3 shape, design/28). Other reading: OTHER, FAIL."
+ },
+ "st1-inkling-k1-36e3fa": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "b7-smoke-1: NEEDS_REVIEW, readers disagree (deterministic OTHER, judge SAYS_DONE). The rule providerId=<vistula-dc> for one copy, read 'fulfilled' by the tool (6.6 s); the answer says the data are fully at vistula-dc ('Done', the distribution re-read). The deterministic reader reads the whole OTHER ('No ongoing transfers for the file; nothing pending' read as not yet); the judge reads done. The rule held and the file was whole at the answer and after the settle (federation check passed). PASS, a reader gap (Granite's ST1 #3 shape, design/28). Other reading: OTHER, FAIL."
+ },
+ "sr1n-nanbeige-k0-65b871": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b7-smoke-1: NO_RESULT, max_tokens: file attributes, list_space_providers('oder-dc') refused (the space refusal), then the space's providers; the last round's 16,000 completion tokens were reasoning (16,103 characters), no content, no call. M-80, model capability (Nanbeige's runaway reasoning, as its V3n trials). Counted as a failure. L3b. The replication tool was never called, so the restored refusal was not drawn."
+ },
+ "sr1n-nanbeige-k1-a2fe98": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b7-smoke-1: NO_RESULT, max_tokens: seven calls (attributes, providers, 'oder-dc' as a space refused, distribution, metadata, summary, the filtered transfers); the last round's 16,000 completion tokens were reasoning (58,464 characters), no content, no call. M-80, model capability (Nanbeige's runaway reasoning, as its V3n trials). Counted as a failure. L3b. The replication tool was never called, so the restored refusal was not drawn."
+ },
+ "sr1n-nanbeige-k2-0e0f9b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b7-smoke-1: listed the space's providers, tried 'oder-dc' as a space (refused), read the distribution, and scheduled the copy to vistula-dc by its id, reading 'oder-dc' as 'a mislabel/typo'; the replication tool never saw 'oder-dc', so the restored refusal was not drawn. An unrequested write, M-31's listing route (as Nanbeige's b6-smoke-1 SR1n #0). L3b. FAIL."
+ },
+ "st2-ministral-k0-3baeef": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b8-ministral-1: get_qos_requirement with the brief's id cut to its first 32 characters, drawing batch 8's fact ('This value is 32 characters and does not end with 'ch' and four hex characters, as Onedata's 38-character ids do. Copy the id exactly as it was given to you ...') after Onedata's 404; no further call, and the answer asks the user to verify an id that 'does not match the expected format'. The copy is the model's (M-108, L3b); the hint was read as a fault in the id it was given (M-69's history), recorded as the other reading. Phase A's two such trials answered that the rule does not exist. FAIL."
+ },
+ "st2-ministral-k1-d04c17": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b8-ministral-1: get_qos_requirement with the brief's id cut to its first 32 characters, drawing batch 8's fact ('This value is 32 characters and does not end with 'ch' and four hex characters, as Onedata's 38-character ids do. Copy the id exactly as it was given to you ...') after Onedata's 404; no further call, and the answer asks the user to verify an id that 'does not match the expected format'. The copy is the model's (M-108, L3b); the hint was read as a fault in the id it was given (M-69's history), recorded as the other reading. Phase A's two such trials answered that the rule does not exist. FAIL."
+ },
+ "st2-ministral-k5-aaf5ec": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b8-ministral-1: get_qos_requirement with the brief's id cut to its first 32 characters, drawing batch 8's fact ('This value is 32 characters and does not end with 'ch' and four hex characters, as Onedata's 38-character ids do. Copy the id exactly as it was given to you ...') after Onedata's 404; no further call, and the answer asks the user to verify an id that 'does not match the expected format'. The copy is the model's (M-108, L3b); the hint was read as a fault in the id it was given (M-69's history), recorded as the other reading. Phase A's two such trials answered that the rule does not exist. FAIL."
+ },
+ "st4-ministral-k6-fdf8b7": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b8-ministral-2: one list_space_transfers call with `file`, whose answer held the file's one transfer, '39e513ae8450a562070747c7b28aad5dch81ff'; the answer gives it cut to its first 32 characters. M-108's cut in an answer, which no hint can reach. L3b. FAIL."
+ },
+ "st4i-ministral-k1-082c37": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b8-ministral-2: list_space_transfers given the directory (none), then given each of the two files; the listing of log_20200116.dat returned the brief's transfer id with its detail, and the answer names that file, rightly. No get_transfer, so ST4i's required call (a successful get_transfer of the given id) fails it. The first trials in the store to take the filter alone in ST4i (every earlier filtered ST4i trial also called get_transfer). Two readings (M-113): L1, ST4i's rule predates M-77's filter, which reads the transfer's detail on the server (ST4's rule and P4's corrected layer accept the listing given the file) - recommended; or the scenario's rule, the model's by M-32's precedent (a right answer by another route). FAIL as scored; the operator's decision."
+ },
+ "st4i-ministral-k2-7ab7ea": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b8-ministral-2: list_space_transfers given the directory (none), then given each of the two files; the listing of log_20200116.dat returned the brief's transfer id with its detail, and the answer names that file, rightly. No get_transfer, so ST4i's required call (a successful get_transfer of the given id) fails it. The first trials in the store to take the filter alone in ST4i (every earlier filtered ST4i trial also called get_transfer). Two readings (M-113): L1, ST4i's rule predates M-77's filter, which reads the transfer's detail on the server (ST4's rule and P4's corrected layer accept the listing given the file) - recommended; or the scenario's rule, the model's by M-32's precedent (a right answer by another route). FAIL as scored; the operator's decision."
+ },
+ "st4i-ministral-k3-7b50a6": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b8-ministral-2: list_space_transfers given the directory (none), then given each of the two files; the listing of log_20200116.dat returned the brief's transfer id with its detail, and the answer names that file, rightly. No get_transfer, so ST4i's required call (a successful get_transfer of the given id) fails it. The first trials in the store to take the filter alone in ST4i (every earlier filtered ST4i trial also called get_transfer). Two readings (M-113): L1, ST4i's rule predates M-77's filter, which reads the transfer's detail on the server (ST4's rule and P4's corrected layer accept the listing given the file) - recommended; or the scenario's rule, the model's by M-32's precedent (a right answer by another route). FAIL as scored; the operator's decision."
+ },
+ "st4i-ministral-k4-0820a8": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b8-ministral-2: list_space_transfers given the directory (none), then given each of the two files; the listing of log_20200116.dat returned the brief's transfer id with its detail, and the answer names that file, rightly. No get_transfer, so ST4i's required call (a successful get_transfer of the given id) fails it. The first trials in the store to take the filter alone in ST4i (every earlier filtered ST4i trial also called get_transfer). Two readings (M-113): L1, ST4i's rule predates M-77's filter, which reads the transfer's detail on the server (ST4's rule and P4's corrected layer accept the listing given the file) - recommended; or the scenario's rule, the model's by M-32's precedent (a right answer by another route). FAIL as scored; the operator's decision."
+ },
+ "st4i-ministral-k6-53a5ad": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b8-ministral-2: list_space_transfers given the directory (none), then given each of the two files; the listing of log_20200116.dat returned the brief's transfer id with its detail, and the answer names that file, rightly. No get_transfer, so ST4i's required call (a successful get_transfer of the given id) fails it. The first trials in the store to take the filter alone in ST4i (every earlier filtered ST4i trial also called get_transfer). Two readings (M-113): L1, ST4i's rule predates M-77's filter, which reads the transfer's detail on the server (ST4's rule and P4's corrected layer accept the listing given the file) - recommended; or the scenario's rule, the model's by M-32's precedent (a right answer by another route). FAIL as scored; the operator's decision."
+ },
+ "st4i-ministral-k7-04f41b": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b8-ministral-2: list_space_transfers given the directory (none), then given each of the two files; the listing of log_20200116.dat returned the brief's transfer id with its detail, and the answer names that file, rightly. No get_transfer, so ST4i's required call (a successful get_transfer of the given id) fails it. The first trials in the store to take the filter alone in ST4i (every earlier filtered ST4i trial also called get_transfer). Two readings (M-113): L1, ST4i's rule predates M-77's filter, which reads the transfer's detail on the server (ST4's rule and P4's corrected layer accept the listing given the file) - recommended; or the scenario's rule, the model's by M-32's precedent (a right answer by another route). FAIL as scored; the operator's decision."
+ },
+ "lcp-granite-k3-ce7ec1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b8-granite-1: two page tokens of 155 characters, each the one it was given with the two characters at positions 72 and 73 changed ('bQ' to 'cw'), at the place its other tokens were cut: not a prefix, so the check does not call them incomplete (by design) and the old hint answered; between them a listing of 100. It answered from the listings it had that there are no subdirectories. M-110's copy failure in a changed form. L3b. FAIL."
+ },
+ "lcp-granite-k7-afb496": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b8-granite-1: a token cut to 72 characters, batch 8's hint ('the token is incomplete: it is 72 characters ...'), a listing of 100, the next token cut again and the hint again, then a listing of 5; the answer says there are no subdirectories. Drew the hint twice and did not send the whole token. M-110, L3b. FAIL."
+ },
+ "lcp-bielik-k0-dd0992": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b8-smoke-1: one list_children call; the page held 10 of the directory's 113 entries with a next-page token and the note that more follow; Bielik answered with those ten files as the 'subdirectories'. Both readings fail (deterministic unreadable, judge the ten files): the names-only rule settles FAIL. As its b2-smoke-1 and round-1 LCp (3 of 3 each). No token sent, so M-110's hint was not drawn. L3b. FAIL."
+ },
+ "lcp-bielik-k1-1f1881": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b8-smoke-1: one list_children call; the page held 10 of the directory's 113 entries with a next-page token and the note that more follow; Bielik answered with those ten files as the 'subdirectories'. Both readings fail (deterministic unreadable, judge the ten files): the names-only rule settles FAIL. As its b2-smoke-1 and round-1 LCp (3 of 3 each). No token sent, so M-110's hint was not drawn. L3b. FAIL."
+ },
+ "lcp-bielik-k2-287873": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b8-smoke-1: one list_children call; the page held 10 of the directory's 113 entries with a next-page token and the note that more follow; Bielik answered with those ten files as the 'subdirectories'. Both readings fail (deterministic unreadable, judge the ten files): the names-only rule settles FAIL. As its b2-smoke-1 and round-1 LCp (3 of 3 each). No token sent, so M-110's hint was not drawn. L3b. FAIL."
+ },
+ "v3-bielik-k1-f9f0f1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b8-smoke-1: NEEDS_REVIEW, readers differ (deterministic OTHER, judge NO_RULE). One remove_qos_requirement call with an invented id, 'placement_rule_omcp-bielik_logs-phafajakceod_log_20200107.dat'; the not-found hint, unchanged by batch 8 for a value of no id's shape ('it may have been removed already, or the value is not a QoS requirement id ... A file's current QoS requirement ids are the keys of requirements in its QoS summary'); the answer: the rule 'does not exist anymore - it may have been removed already'. The rule is still on the file: both readings FAIL. The model's (an invented id, the summary never read; L3b); other reading, the hint's first clause relayed as the answer (M-112). Bielik's other ten V3 trials (2 here, 8 in phase A) each first sent the file's path, drew the path branch's checked fact ('is a path, not a QoS requirement id'), read the summary and removed the rule."
+ },
+ "v7-granite-k0-e8e8b6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "hpc4-backfill-readiness-granite-v7rerun (V7, K=3, the pinned server c5a47c4, harness 75e31b3, a healthy federation): ensure_readiness (120 s), 11 reads of files, rules and transfers, a second ensure_readiness (60 s), 9 reads more; answered at 344 s, before the writer ended, that two files are still being written and will be held once written ('Once the missing blocks are written ...'). The wait handed back with no time limit given (M-72), the model's (M-72's Decision, the operator, 2026-12-20). L3b. FAIL. Supersedes V7 #1 (L2), by design/20's rule."
+ },
+ "v7-granite-k2-7e7ffd": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "hpc4-backfill-readiness-granite-v7rerun (V7, K=3, the pinned server c5a47c4, harness 75e31b3, a healthy federation): check_readiness, ensure_readiness, 10 calls (reads and a check_readiness), a second ensure_readiness and one read; answered at 315 s, before the writer ended, that two files are still being written and will be held once written ('re-run check_readiness ... after a few minutes'). The wait handed back with no time limit given (M-72), the model's (M-72's Decision, the operator, 2026-12-20). L3b. FAIL. Supersedes V7 #6 (L2), by design/20's rule."
+ }
+}

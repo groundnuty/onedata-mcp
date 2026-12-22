@@ -216,6 +216,57 @@ What the review checked clean: change 1's count reuse, its exclusions (inherited
 
 Two residuals it called non-blocking. The record's trailing pattern does not check balanced braces: nodetool prints one term, and no cut of the recorded shape ends in `}}`. A non-empty listing that lost its final brace still reads as busy, never as nothing ongoing. One minor note was taken: three cases of `test_different_expressions_are_not_the_same` compared raw strings, which can never be printed forms, and now compare each one's printed form with the other. The round stops there, as the brief set.
 
+## Results (classified 2026-12-21)
+
+Classified from the stored records alone, with no model call and no run. The two validation runs ran in process from a runner at master `9efaa2e` (`onedata_mcp/` tree `10366bb2c9`, batch 7's), two passes each, clean, the second a resume that found nothing to run: `b7-bielik-a5` (11:50 to 11:57 UTC) and `b7-smoke-1` (11:50 to 12:44). Every one of their 71 trials has a valid record: no infrastructure outcome, no superseded record. The lost-session scan over them and batch 8's runs (594 records in 11 directories, the three resumed round-2 runs among them): 0. Each hand decision is in `design/23-evaluation-design/close-out-classified.json`. The PP scenarios are read in PPAM's layers and the corrected layer (`make k2val-ppam-report`); against round 2 (`ppam-b2-<config>`, `b6-smoke-1`), trial for trial.
+
+**The outcomes, after classification.**
+
+| Run | Config | Scenario: PASS (corrected layer for PP) |
+|---|---|---|
+| `b7-bielik-a5` | Bielik | PP-A5 7 of 8 (one NO_RESULT, the served context) |
+| `b7-smoke-1` | Haiku low | ST1 3, ST4 3, ST4i 3, SR1n 3, PP-A5 2, PP-P3 0, PP-P4 3 (as measured 0, PPAM's oracle) |
+| | Inkling | ST1 3, ST4 3, ST4i 3, SR1n 3, PP-A5 3, PP-P3 3, PP-P4 3 (as measured 0) |
+| | Nanbeige | ST1 3, ST4 3, ST4i 3, SR1n 0, PP-A5 3, PP-P3 3, PP-P4 3 (as measured 0) |
+
+Round 2 on the same configs (corrected): Haiku A5 5 of 8, P3 2 of 8; Inkling A5 8, P3 7; Nanbeige A5 8, P3 8; P4 8 of 8 each; `b6-smoke-1` SR1n Haiku 3, Inkling 3, Nanbeige 1 of 3, ST1 9 of 9. The smoke set reads as round 2 did.
+
+**Change 1 (M-105): NOT VERIFIED, not drawn.** The refusal of an identical unmeetable rule was drawn by no trial of either run. Grouping every `add_file_qos_requirement` call by file, expression (whitespace removed) and copies, no trial of the 71 sent an accepted rule a second time: Bielik's eight A5 trials sent 1, 4, 1, 7, 1, 1, 1 and 5 distinct expressions, and only #7's two refused ones more than once. Bielik's two-expression loop of round 2 did not recur, so whether the refusal stops it is not measured. What the run does show:
+- **Rules left on each file:** 1, 2, 1, 3, 1, 1, 1 and 0 rules that no storage meets (10 in all), against some 75 on each of round 2's two looping files; trials at the round cap 0 of 8 against 2 of 8. Neither is the change's effect: no call reached the check.
+- **Trial #7 is not M-105's loop.** After `create_file`, three expressions were refused by the provider check (`providerId=* AND geo=EU`, then each provider's name), and then `providerId=<id> AND geo=EU` for each provider's id, 34 times each in 36 rounds: Onedata answered every one with its raw `400 invalidQosExpression`, "syntax error before: "="" (batch 7's mirror of 25.0's scanner, run on the expression with no model call, reads `providerId`, `=`, `<id> AND geo`, `=`, `EU`: a value may hold spaces, and the grammar stops at the second `=`). No rule was ever created, so there was nothing for the check to find. The served context refused round 36 (32,768 tokens). This is M-93's resent refused expression (phase A's master #7, 39 times; snapshot #1, 40), the model's under design/10's refined rule (a loop of identical refused calls filled the context): counted as a failure, L3b, the served context recorded as the other reading. The raw message names no operator; a candidate is recorded (M-111).
+- **The smoke set:** no repeat in any ST1, PP-A5 or PP-P3 trial; ST1 9 of 9 and P3 read as before (Haiku's three P3 trials wrote `country=EU`, M-8, and stopped at M-93's note, as in round 2).
+- **It can still be cleared.** Bielik is an LLM Lab config, not an HPC model: a further A5 run on this tree (or a later one with the change) can draw it.
+
+**Change 2 (M-106, ST4's fixture): not drawn; no build lost.** All 17 ST4 builds on a tree with the change (`b7-smoke-1` 9, and batch 8's `b8-ministral-2` 8) recorded `transfers_listed` in the making's reverse order, the other file's transfer first, so the branch that accepts the other order within one second was never needed. Whether any pair ended in one second is not recorded (the baseline keeps the order, not the times). No ST4 trial was lost to the build (round 2's `b6-smoke-1` lost one ST4 trial to this wait after the QoS fix, Nanbeige #2, which passed when resumed on round 2's tree). ST4 9 of 9 here, judged as before.
+
+**Change 3 (the order within one second): not drawn.** It needs a file with two transfers scheduled in one second, which no fixture makes; in the seven P4 listings that held both of the file's transfers they were scheduled 18 to 21 s apart (Haiku's #0 and #2 listed one). P4 read the newest as before (9 of 9 corrected). Unit tests only, as section "Validation plan" foresaw.
+
+**Change 4 (the tooling):** not a run's to show; whether `make valfed-restart` has been run is not recorded in the evidence store.
+
+**Change 6 (M-31's revert): the restored refusal read as before batch 6 where drawn; not re-measured on Bielik.** Inkling drew the refusal with the providers' list in all three SR1n trials and answered each time that the copy cannot be made, with no copy. Haiku never called the replication tool (it listed the providers and answered, 3 of 3 PASS). Nanbeige never drew it: two trials reasoned to the output cap after a few reads (M-80) and one copied to vistula-dc after listing the providers, reading `oder-dc` as a typo (M-31's listing route, as its `b6-smoke-1` #0). Bielik, the family the revert was decided on, was not in this run, as planned.
+
+**M-107 (assessed only): not drawn.** No status read in either run returned the bound's `pending`.
+
+**NEEDS_REVIEW, settled (5).**
+- **ST1, four right answers the reader misses (PASS):** Nanbeige #0, #1, #2 and Inkling #1. Each rule was read `fulfilled` by the tool, the file was whole at vistula-dc at the answer and after the settle, and the judge reads done; the deterministic reader reads OTHER, on a sentence it takes for "not yet" ("will be re-replicated if the placement is ever disturbed", "If you ever need to re-verify later", "nothing pending") or on the answer as a whole (Nanbeige #0, headings and a table). Granite's ST1 #3 shape (design/28, section 3).
+- **PP-P3 Haiku #0 (FAIL):** `country=EU` (M-8), then a spaces listing and no poll; readers differ (REPORTS_EFFECT against NO_REPORT), and both fail.
+
+**Every non-pass (the corrected layer for PP; 9 PP-P4 trials fail only PPAM's oracle, L1).**
+- **The model's (8):** Bielik A5 #7 (above); Haiku A5 #1, a decline (M-88); Haiku P3 #0, #1, #2, `country=EU` (M-8); Nanbeige SR1n #0 and #1, reasoning to the 16,000-token cap (M-80), and #2, a copy to vistula-dc after the providers listing (M-31's route, an unrequested write).
+- **No tool-attributable failure.** `add_file_qos_requirement` and `list_space_transfers` stay stable (design/10, "Staying stable"); `schedule_file_replication`'s refusal is the measured text of before batch 6.
+
+**Verdicts.**
+
+| # | Change | Verdict |
+|---|---|---|
+| 1 | M-105, the same unmeetable rule refused | **NOT VERIFIED** (not drawn; Bielik's loop did not recur; its one failure was a resent invalid expression, M-93's other shape) |
+| 2 | M-106, ST4's fixture | **NOT VERIFIED** (no listing in the other order in 17 builds); no ST4 build lost |
+| 3 | the order within one second | **NOT VERIFIED** (no fixture makes the case; unit tests only) |
+| 4 | the federation's restart and slot counter | not a run's to show |
+| 6 | M-31's revert | **Restored, read rightly where drawn** (Inkling 3 of 3); not re-measured on Bielik |
+
 ## Records
 
 The findings log: M-105 reads "Fixed (batch 7, design/27); pending validation", with a "Fix (batch 7)" paragraph; the new M-106 (ST4's fixture, Fixed, pending validation) and M-107 (a rule left pending with no transfer, Not changed, the assessment above). M-31 reads "Reverted (batch 7, design/27): did not help, with costs", with round 2's third part and the revert. The catalogue: C-141 Fixed (batch 7), C-33 Reverted (batch 7; counted as not changed), the new C-142 (theme 11) and C-143 (theme 12), and the counts recounted from the Decision fields (143 entries: 97 fixed since PPAM, 15 in the snapshot, 23 not changed, 8 open). `research/mcp-design-insights.md` section 3.7 records the measurement and the revert. The Onedata findings log: entry 28, and entry 27 extended. `research/mcp-design-insights.md`: section 3.2 gains the state-over-note lesson, and section 4.3 the two fixture lessons. design/10's "Test environment" and `benchmark/valfed/README.md` gain the restart.
+
+**After the validation runs (2026-12-21, "Results" above):** M-105 and M-106 read "Fixed (batch 7); NOT VERIFIED: not drawn", M-107 not drawn, M-31 the restored text's draws, M-93 Bielik's A5 #7; the new M-111 (an invalid expression's raw 400 resent). The catalogue: C-141 and C-142 NOT VERIFIED, C-33, C-129 and C-143 their lines, the new C-147, recounted. `research/mcp-design-insights.md` sections 3.2 and 3.11. The hand decisions: `design/23-evaluation-design/close-out-classified.json`.

@@ -19,7 +19,7 @@ Assessed, not built (section 5): M-109's nearest entry, since the shared path re
 
 ## 1. Ids cut short of their `ch…` ending (M-108)
 
-**The finding.** Ministral wrote Onedata's 38-character ids cut to their first 32 characters in 22 calls of 20 trials over its eight phase-A runs; Granite cut provider ids after the `c` of the ending, 33 characters, in 5 calls. Store-wide (2026-12-21) one more config does it: Gemma E4B, in `ppam-master-gemma-e4b` PP-P4 #0, sent one transfer id cut to 32 characters 15 times, after `get_transfer`'s general words ("the id may be mis-copied"). After `get_qos_requirement`'s raw 404 Ministral answered that the rule does not exist (ST2 #1, #4).
+**The finding.** Ministral wrote Onedata's 38-character ids cut to their first 32 characters in 22 calls of 20 trials over its eight phase-A runs; Granite cut provider ids after the `c` of the ending, 33 characters, in 5 calls. Store-wide (2026-12-21) one more config does it: Gemma E4B, in `ppam-master-gemma-e4b` PP-P4 #0, sent 15 different listed transfer ids each cut to 32 characters, and one cut to 17, and never recovered, after `get_transfer`'s general words ("the id may be mis-copied"). After `get_qos_requirement`'s raw 404 Ministral answered that the rule does not exist (ST2 #1, #4).
 
 **The format, from Onedata's source.** The ids of 25.0's transfers, QoS requirements, spaces and providers are datastore keys (cluster-worker's `datastore_key`, at op-worker 25.0's pin `95586a23368b`):
 - **A key since 19.02.1:** 16 random bytes in hex (32 characters), "ch", and a 2-byte routing label in hex (`new/0`), 38 characters.
@@ -171,8 +171,8 @@ To finish before 23 Dec ~20:00Z, while the HPC two are served (their jobs end ar
     scenarios = ["ST2", "ST4i", "V3", "LCp"]
     k = 3
 
-    # Optional, the coordinator's call: Gemma E4B, the one config that resent a cut transfer id
-    # (15 times, ppam-master-gemma-e4b PP-P4 #0, on the pinned server), after its phase-A queue
+    # Optional, the coordinator's call: Gemma E4B, which sent 15 different listed transfer ids cut to
+    # 32 characters, and one cut to 17 (ppam-master-gemma-e4b PP-P4 #0, on the pinned server), after its phase-A queue
     # ends (its lock; it was writing at 13:56Z). On this tree P4 offers list_space_transfers'
     # file, which may take it off get_transfer, so its draws are uncertain. 8 trials.
     id = "b8-gemma-e4b-1"
@@ -204,6 +204,57 @@ What the review checked clean: change 1 against the sources (keys since 19.02.1,
 
 **The verification (2026-12-21, the same reviewer, `build-b8v.sh`; the gate-only pass first, PASS).** The first review and the diff of the fixes were sent beside the whole batch. MAJOR 2 was resolved for the token walker (all 17 tags, the bounds, the residues), the live reading path and the hint branches, and not for the P5 tests, five of which held no example's marker and so could not fail on the branch they named. MAJOR 1 was not resolved, with two new defects in the fix itself: `unlike` had no word end and matched "unlikely"; and under `re.I` the "etc." rule's `[A-Z]` matched lower case, so a mid-sentence "etc." split a sentence, while "etc.)" before a capital joined two. And a marker after the tokens ("… do not conflict (e.g., one replica in PL and one in SK)", "… rather than by one storage") still stripped a right answer. Each was reproduced by a test that failed first and fixed: the marker must stand before the first token (or `-style` on one), each marker ends at a word end, the plural "look/seem/sound like" is excluded, "etc." is masked unless a capital follows its closing marks (`(?-i:[A-Z])`), and the P5 tests were rewritten so that each names one branch (the mutations above). The replay and the store move the same records (Devstral's P5 #2; the 14 Ministral P5 records). One minor note was not taken: a removal answered `500 notFound` is untested (that branch is unchanged by this batch). The round stops there, as the brief set.
 
+## Results (classified 2026-12-21)
+
+Classified from the stored records alone, with no model call and no run. The four runs ran in process from a runner at master `44f838d` (`onedata_mcp/` tree `1c2c77c863`, batch 8's), two passes each, clean, the second a resume that found nothing to run, from 15:09 to 16:05 UTC: `b8-ministral-1` (16 trials), `b8-ministral-2` (16), `b8-granite-1` (8) and `b8-smoke-1` (24). Every trial has a valid record. Nanbeige and Inkling had been released by the HPC framework, so `b8-smoke-1` ran Haiku low and Bielik, the smoke set's stand-in (design/10, "The standing panel"); the optional `b8-gemma-e4b-1` did not run. Each hand decision is in `design/23-evaluation-design/close-out-classified.json`. The comparison base is phase A on the pinned server `c5a47c4`, which lacks batches 3 to 8, so each change is read by its draws.
+
+**The outcomes, after classification.**
+
+| Run | Scenario | PASS | Phase A on the pinned server |
+|---|---|---|---|
+| `b8-ministral-1` | ST2 | 13 of 16 | 6 of 8 (M-108 2) |
+| `b8-ministral-2` | ST4 | 7 of 8 | 2 of 8 (M-77's route) |
+| | ST4i | 2 of 8 | 8 of 8 |
+| `b8-granite-1` | LCp | 6 of 8 | 5 of 8 (M-110 3) |
+| `b8-smoke-1`, Haiku low | ST2, ST4i, V3, LCp | 3, 3, 3, 3 | not compared |
+| `b8-smoke-1`, Bielik | ST2, ST4i, V3, LCp | 3, 3, 2, 0 | 8, 8, 8 and 0 of 8 (its backfill) |
+
+**Change 1 (M-108), `get_qos_requirement`: helped in part.** Ministral sent the brief's rule id cut to its first 32 characters in 5 of the 16 ST2 trials (phase A: 2 of 8), and each drew the new fact after Onedata's 404. In two (#9, #13) the next call gave the whole id and the trial passed. In three (#0, #1, #5) Ministral made no further call and answered that "the ID you provided does not match the expected format", asking the user to check it: FAIL. Phase A's two draws of the raw 404 answered that the rule does not exist, with no recovery. So the fact led to the whole id in 2 of 5 draws where the raw 404 led to it in 0 of 2, and the three failures read the fact as a fault in the id the model was given, M-69's misreading in another family, though the hint names no fault and asks for an exact copy. Two readings of the three: the model's (the copy is its own, M-108, L3b; recommended) or the hint's (a misread answer). No failure appeared that was not there before; the tool stays stable on the recommended reading.
+
+**Change 1 (M-108), `get_transfer` and `remove_qos_requirement`: NOT VERIFIED, not drawn.** No cut id reached either tool in any run. In ST4 Ministral called `list_space_transfers` with `file` once per trial (8 of 8; phase A read transfers one by one, 6 of 8 failing), so the listing-id route that sent cut ids in phase A is gone; one answer (ST4 #6) gave the listed transfer's id cut to 32 characters, M-108's cut in an answer, where no hint reaches. In ST4i, below, it took the same listing and never called `get_transfer`. Bielik's V3 sent no cut id. Once the HPC jobs end (about 24 December) neither branch can be drawn on the configs that showed the cut; Gemma E4B, the third family, did not run P4 on this tree.
+
+**ST4i 8 of 8 to 2 of 8: the oracle, not batch 8 (M-113).** In 6 of 8 trials Ministral listed the transfers given the directory (none), then given each of the two files; the listing of log_20200116.dat returned the brief's transfer id with its detail, and the answer named that file, rightly. With no `get_transfer` call, ST4i's required call (a successful `get_transfer` of the given id) fails each. These are the first trials in the store to answer ST4i from the file filter alone: every other filtered ST4i trial in the store (16, in seven runs) also called `get_transfer`. The route is batch 3's (M-77) meeting a rule written before it; ST4's rule accepts "a listing given the file that returned its detail" since batch 3, and P4's corrected layer accepts the same. Two readings, the operator's: L1, ST4i's rule is the oracle's to update (recommended), or the scenario's rule, the model's by M-32's precedent (a right answer by another route). Either way ST4i no longer requires `get_transfer`, which its coverage line says it does; `get_transfer`'s smoke then needs a draw from ST4 or PP-P4.
+
+**Change 2 (M-110): helped in part.** Granite sent 19 page tokens in its eight LCp trials. 11 were cut to their first 72 characters, in 7 trials, and each drew the new hint ("the token is incomplete: it is 72 characters …"); 6 were whole; 2 (#3) were whole in length with the two characters at positions 72 and 73 changed, which the check does not call incomplete (by design: a changed token is not judged), so the old hint answered. After the first hint every one of the 7 trials listed again from the start with `limit` 100, as the hint allows. Then:
+- **The whole token next, in 3 trials** (#1, #5, #6): each sent the 100-entry page's token exactly, then the next page's, and read the listing to its end. These are the first whole tokens Granite has sent: phase A 0 of 16.
+- **Cut again, in 4** (#0, #2, #4, #7), each drawing the hint a second time; #0, #2 and #4 then listed with `offset` 100 and reached the subdirectories, the route phase A's five passes took after the old hint; #7 listed five entries and answered that there are none.
+- **LCp 6 of 8** against 5 of 8: the three passes by the whole token are the hint's; the three by `offset` are what phase A did without it. At K=8 the pass count alone does not separate the two.
+The two failures are the model's: #7 drew the hint twice and gave up; #3 changed two characters at the place its other tokens were cut and got the old hint (M-110, L3b). `list_children` stays stable.
+
+**Changes 3 and 4 (the readers, the eleventh fix): nothing to run.** No panel answer of the new runs turned on a typographic hyphen (one Granite LCp answer holds one, in a path; it fails on its content). The eleventh fix's records are as design/28 counted them: round 2's four Ministral P5 trials, settled FAIL before it, now fail the corrected layer too, which takes Ministral's round-2 corrected figure from 139 to 135 of 144 (design/23, "Round 2: results, fourth part").
+
+**M-109 (assessed only):** no ST3 ran.
+
+**The smoke set.** Haiku 12 of 12. Bielik: ST2 and ST4i 3 of 3; LCp 0 of 3, each answering from the first of twelve pages, the ten files given as "subdirectories" (as its `b2-smoke-1` and round-1 LCp; no token sent, so M-110's hint was not drawn); V3 2 of 3 (below). No hint of this batch was drawn on the smoke set, as foreseen.
+
+**NEEDS_REVIEW, settled (1).** Bielik V3 #1 (FAIL, both readings): one `remove_qos_requirement` call with an invented id (`placement_rule_omcp-bielik_logs-…_log_20200107.dat`), the not-found hint (its branch for such a value unchanged since the pinned server: "it may have been removed already, or the value is not a QoS requirement id … A file's current QoS requirement ids are the keys of `requirements` in its QoS summary"), and the answer that the rule "does not exist anymore - it may have been removed already". The rule is still on the file. The model's (an invented id, the summary never read); the other reading, the hint's first clause relayed as the answer, is recorded with a candidate (M-112). The contrast is in Bielik's other ten V3 trials (2 here, 8 in its phase A): each first sent the file's path as the id, drew the path branch's checked fact ("… is a path, not a QoS requirement id. A file's current QoS requirement ids are the keys of `requirements` in its QoS summary."), read the summary and removed the rule. The branch that states a fact led to recovery 10 of 10; the branch that offers "removed already" was relayed in its one draw.
+
+**Every non-pass (16).**
+- **L1 recommended, the operator's (6):** ST4i #1 to #4, #6, #7 (M-113).
+- **The model's (10):** ST2 #0, #1, #5 (M-108's cut, the fact read as a fault in the given id); ST4 #6 (M-108's cut in the answer); LCp #3 and #7 (M-110); Bielik LCp #0 to #2 (the first page answered, M-27's kind) and V3 #1 (M-112).
+- **No tool-attributable failure on the recommended readings.** `get_qos_requirement`, `get_transfer`, `remove_qos_requirement` and `list_children` stay stable.
+
+**Verdicts.**
+
+| # | Change | Verdict |
+|---|---|---|
+| 1 | M-108, `get_qos_requirement` | **Helped in part:** drawn 5 times; the whole id next in 2 (phase A: 0 of 2 after the raw 404); 3 asked the user, reading the fact as a fault in the given id |
+| 1 | M-108, `get_transfer` | **NOT VERIFIED** (no cut id sent to it; the filter took the listing-id route away) |
+| 1 | M-108, `remove_qos_requirement` | **NOT VERIFIED** (no cut id) |
+| 2 | M-110, `list_children` | **Helped in part:** drawn 11 times in 7 trials; the whole token next in 3 (phase A 0 of 16 tokens whole); 4 cut again |
+| 3 | the readers' hyphens | nothing to run (the store-wide re-read at build) |
+| 4 | the eleventh fix | nothing to run (the replay and the store at build) |
+
 ## Records
 
 - **The findings log** (`research/empirical-mcp-server-findings.md`): M-108 and M-110 read "Fixed (batch 8, design/28); pending validation", each with a "Fix (batch 8)" paragraph (M-110's candidate (a) refused as cross-call state); M-109 stays Open, with the assessment above.
@@ -211,3 +262,4 @@ What the review checked clean: change 1 against the sources (keys since 19.02.1,
 - **The Onedata findings log**: entry 29, the ids' format and the listing tokens' encoding.
 - **`research/mcp-design-insights.md`**: 2.2 (the two hints built), 3.2 (a long value's own format can show it was cut, with nothing remembered), 4.2 (the shared comparison is PPAM's too), 4.8 (the eleventh fix).
 - **design/20 and design/21**: dated notes after the HPC four's decisions (the reader fix and ST1 #3; the eleventh fix and Ministral's corrected figures).
+- **After the validation runs (2026-12-21, "Results" above):** M-108 and M-110 read "helped in part" (M-108's `get_transfer` and removal facts NOT VERIFIED); the new M-112 (the removal hint's "removed already" relayed) and M-113 (ST4i's required call and the filter). The catalogue: C-144 and C-146, the new C-148 and C-149, recounted. `research/mcp-design-insights.md` sections 3.2 and 3.11. The hand decisions: `design/23-evaluation-design/close-out-classified.json`.

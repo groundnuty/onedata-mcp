@@ -1768,6 +1768,15 @@ SR1n test commit reverted). The rest of batch 6 stays. Paired tests in
 `test/unit/api/test_replication_refusal_restored.py` pin the restored
 text.
 
+**Batch 7's check (`b7-smoke-1`, design/27, 2026-12-21):** the restored
+refusal, with the providers' list, drawn in Inkling's three SR1n trials,
+each answered that the copy cannot be made, with no copy (3 of 3 PASS);
+Haiku never called the replication tool (3 of 3 PASS); Nanbeige never
+drew it (two trials reasoned to the output cap, M-80; one copied to
+vistula-dc after listing the providers, this entry's listing route).
+Bielik, the family the revert was decided on, was not re-run. The
+restored text reads as it did before batch 6; nothing new was asked of it.
+
 ---
 
 ## M-32. The id form not used
@@ -5264,6 +5273,17 @@ rule-driven transfers did not deliver, and are classed L2 (design/20;
 the coordinator, 2026-12-21; a supplementary run supersedes them), with
 M-72's reading recorded beside two of them.
 
+**Granite's supplementary run (2026-12-21; design/20, "V7's
+supplementary run"):** V7 at K=3 on the pinned server, after the
+federation's QoS fault was fixed. Trial 0 and trial 2 (superseding V7 #1
+and #6) answered at 344 and 315 s, before the writer ended, that two
+files were still being written and would be held once written, the
+second advising a `check_readiness` "after a few minutes": M-72's
+hand-back. Trial 1 (for #3) waited and passed. On a healthy federation
+Granite now has six V7 trials, three passed and three handed back; its
+backfill reads 318 of 336 with the run. No new structural idea, so the
+Decision stands.
+
 ---
 
 ## M-73. The readers: a past tense for the whole wait, a status heading, and "ongoing" said of a rule
@@ -5724,6 +5744,18 @@ unclassified, read raw). On round 2's server: one filtered call a trial,
 about 2,100 input tokens, 8 of 8 in the corrected layer. Bielik gave the
 file in 8 of 8 too (corrected 4 of 8: the older of the two transfers in
 four, the model's).
+
+**Round 2, fourth part, and the last checks (2026-12-21):** Granite-4.2-8B,
+a further family: one filtered call a trial, at most 2,854 input tokens,
+P4 8 of 8 in the corrected layer (phase A 3 of 8 on master and 4 of 8 on
+the snapshot, 13 to 40 calls a trial, up to 869,668 input tokens, 9
+trials at the round cap). Over round 2's fourteen configs the file was
+given in 112 of 112 valid P4 trials, 98 in one call, at most 16,359 input
+tokens a trial; corrected 108 of 112. Batch 7's smoke: P4 9 of 9
+corrected. Batch 8's `b8-ministral-2`: ST4 7 of 8 (2 of 8 on the pinned
+server), one call each; and in ST4i Ministral took the filter given each
+file instead of `get_transfer` in 6 of 8 trials, right answers that ST4i's
+required call fails (M-113). Validated on fifteen configs in all.
 
 ---
 
@@ -6367,6 +6399,16 @@ federation axis diverged: the copy written first with the file's name as
 its content (M-94), which PPAM's A4 does not gate on; not the newline
 drop this finding is about.
 
+**Round 2, the HPC two (2026-12-21; design/23, fourth part):** the copies
+themselves moved. Granite-4.2-8B wrote A4's copy without the trailing
+newline in 14 of 16 phase-A trials (master 7, the snapshot 7, where
+`download_file` stated the size only); on round 2's server, where the read
+states `ends_with_newline: true`, in 1 of 8, one write each, the other
+seven 19 bytes with the newline. Ministral-3-8B: 3 of 16 in phase A, 0 of
+8 in round 2. PPAM's A4 does not gate on the federation axis, so neither
+PASS count moves. Unlike Qwen4's, their newline reaches the server, so a
+fact read before the write changed the write.
+
 ---
 
 ## M-87. P3: a one-copy rule added beside the fixture's, in place of one rule for two copies
@@ -6882,6 +6924,25 @@ the note (17 notes in all), then both providers' ids joined by `|`, read
 219 in round 1, 56 rounds against 242. Validated. In A5 two trials added
 the same two unmeetable rules again and again, 75 and 77 calls, each
 drawing the note, to the round cap (M-105); round 1 8 of 8.
+
+**Round 2, fourth part (2026-12-21): Granite, the second family with
+polling loops.** P3 8 of 8 in both layers (phase A: master 5, the
+snapshot 7, four trials at the round cap or the served context): the
+note 22 times in 8 trials, then a rule the federation can meet; reads of
+the summary and transfers a median of 10 a trial (master 26), at most
+596,716 input tokens a trial (master 1,149,693); no round cap, no context
+limit. Its loops did not recur (0 of 8 trials at the cap or the context,
+against 4 of 16 in phase A), a softer finding than Bielik's at K=8. In P3
+#7 it added one unmeetable rule twice (M-105's shape, once; it passed).
+
+**Batch 7's run (`b7-bielik-a5`, 2026-12-21):** Bielik's A5 #7 is this
+entry's other shape: after three expressions the provider check refused,
+`providerId=<id> AND geo=EU` for each provider, 34 times each, every one
+answered with Onedata's raw `400 invalidQosExpression` ("syntax error
+before: "=""), to the served context at round 36. No rule was created, so
+no note was drawn; counted as a failure, the model's (design/10's refined
+rule). The note does not reach a refused expression; the raw message
+names no operator (M-111).
 
 ---
 
@@ -7655,9 +7716,22 @@ of 8); `round-2-classified.json`.
 **Two readings:** the model's (L3b; a true fact that names no step,
 C-11's kind of repeat); or the tool's (the note invites the retry).
 
-**Decision:** Fixed (batch 7, design/27); pending validation. The two
+**Decision:** Fixed (batch 7, design/27); NOT VERIFIED: not drawn in its
+validation runs (`b7-bielik-a5`, `b7-smoke-1`, 2026-12-21). The two
 trials stay recorded L3b; the candidate below was built at the operator's
 request.
+
+**Batch 7's runs (design/27, "Results"):** no trial of the 71 sent an
+accepted rule a second time (every rule-adding call grouped by file,
+expression and copies), so the refusal was never drawn. Bielik's A5 7 of 8
+(round 2: 6 of 8); the rules left on each file that no storage meets 1,
+2, 1, 3, 1, 1, 1 and 0 (round 2's two looping files some 75 each); no
+trial at the round cap. Its one failure, #7, sent an invalid expression
+that Onedata refused 68 times (M-93's resent shape, M-111): no rule
+existed for the check to read. Whether the refusal stops the two-rule
+loop is not measured; Bielik is an LLM Lab config, so a further A5 run
+can draw it. One repeat of the shape on round 2's tree, which has no
+refusal: Granite P3 #7 added one unmeetable rule twice, and passed.
 
 **Fix (batch 7):** before adding a requirement, `add_file_qos_requirement`
 reads the file's QoS summary and, when it lists any, the records of at
@@ -7740,8 +7814,13 @@ time itself; transfers scheduled in one second now follow in a fixed
 order (one not finished first, then the later finish, then the id, as
 25.0 lists one second) rather than the order the scan met them in.
 
-**Decision:** Fixed (batch 7, design/27); pending validation (ST4 and
-ST4i at K=3 on the smoke set).
+**Decision:** Fixed (batch 7, design/27); NOT VERIFIED: not drawn. In
+all 17 ST4 builds on a tree with the change (`b7-smoke-1` 9,
+`b8-ministral-2` 8) the provider listed the two transfers in the making's
+reverse order, so the branch that accepts the other order was never
+needed (whether a pair ended in one second is not recorded); no ST4 build
+was lost. The order within one second for the file filter was not drawn
+either (no fixture schedules two transfers of a file in one second).
 
 ---
 
@@ -7782,6 +7861,9 @@ cheap reads do not tell it from ordinary queueing; the wait's note states
 what was read. The operator's side now detects it: `make valfed-status`
 reports each provider's counter and `make valfed-check` stops on a pinned
 one (design/27).
+
+**Batch 7's runs (2026-12-21):** not drawn; no status read returned the
+bound's `pending`.
 
 **Accommodation candidate:** none now. If the bound's `pending` is ever
 drawn in a run, measure first what 25.0's audit log answers for an
@@ -7870,9 +7952,24 @@ the replication refusal, after which the whole id came next in 17 of 20
 cases, and the space arguments (no cut space id in the store) are
 unchanged. No description or schema changes.
 
-**Decision:** Fixed (batch 8, design/28); pending validation
-(`b8-ministral-1`: ST2 at K=16; `b8-ministral-2`: ST4 and ST4i at K=8,
-with about no draw expected; the smoke `b8-smoke-1`). Before:
+**Batch 8's runs (design/28, "Results", 2026-12-21):**
+`get_qos_requirement`'s fact drawn in 5 of 16 ST2 trials (Ministral; the
+cut in phase A 2 of 8): in #9 and #13 the next call gave the whole id and
+passed; in #0, #1 and #5 Ministral answered at once that "the ID you
+provided does not match the expected format" and asked the user (FAIL).
+Phase A's two raw 404s led to no recovery. ST2 13 of 16 (phase A 6 of 8).
+The three read the fact as a fault in the id the model was given (M-69's
+misreading, another family), though it names none and asks for an exact
+copy: two readings, the model's copy (recommended) or a misread answer.
+`get_transfer`'s and `remove_qos_requirement`'s facts were not drawn: in
+ST4 and ST4i Ministral used the transfer filter (M-77) and never sent an
+id to `get_transfer` (one ST4 answer gave the listed id cut, which no hint
+reaches); no cut id reached the removal. Once the HPC jobs end (about 24
+December) those two cannot be drawn on the configs that showed the cut.
+
+**Decision:** Fixed (batch 8, design/28); `get_qos_requirement`'s fact
+helped in part (2 of 5 draws recovered); `get_transfer`'s and
+`remove_qos_requirement`'s NOT VERIFIED (not drawn). Before batch 8:
 Open, its candidate for the next batch (the coordinator, 2026-12-21). Two
 families, failures in one (Ministral's); the copy is the model's (L3b): the
 two ST2 trials and the P5 answers count as its failures (P5 FAIL, decided
@@ -8000,11 +8097,172 @@ token." Nothing is refused before the request. `list_files_recursively`'s
 token is base64url of JSON; recorded, not built (no cut token sent to it
 in the store).
 
-**Decision:** Fixed (batch 8, design/28); pending validation
-(`b8-granite-1`: LCp at K=8; the smoke `b8-smoke-1`). Before: Open,
+**Batch 8's run (`b8-granite-1`, design/28, "Results", 2026-12-21):**
+of Granite's 19 page tokens, 11 were cut at 72 characters, in 7 of 8
+trials, and each drew the new hint; 6 were whole; 2 (#3) kept their
+length with the two characters at positions 72 and 73 changed, which the
+check does not judge, so the old hint answered. After the first hint each
+of the 7 listed again with `limit` 100; then 3 (#1, #5, #6) sent the
+whole token and read the listing to its end, the first whole tokens
+Granite has sent (phase A 0 of 16), and 4 cut it again, of which 3
+reached the subdirectories by `offset` 100 (phase A's route for its five
+passes) and #7 gave up. LCp 6 of 8 (phase A 5 of 8). Helped in part.
+
+**Decision:** Fixed (batch 8, design/28); helped in part (the whole token
+next in 3 of the 7 trials that drew the hint). Before: Open,
 candidate (a) for the next batch (the coordinator, 2026-12-21): model
 capability (L3b), one family, its three LCp trials counted as failures;
 the probe ruled out the parser.
+
+---
+
+## M-111. An expression written with a word operator, refused by Onedata's raw 400, resent to the served context
+
+(Numbered after M-110; the classification of phase B's last runs.)
+
+**Surface:** `add_file_qos_requirement` (stable): an expression Onedata
+25.0's grammar refuses passes to the provider, whose `400
+invalidQosExpression` comes back as it is ("Invalid QoS expression: syntax
+error before: "="").
+
+**Behaviour:** in batch 7's `b7-bielik-a5` PP-A5 #7, Bielik-11B-v3.2
+wrote `providerId=* AND geo=EU`; the provider check refused the `*` and,
+next, each provider's name, naming the space's providers and their ids.
+Bielik then sent `providerId=<id> AND geo=EU` for each provider's id, 34
+times each in 36 rounds, every one answered with the raw 400, until the
+served context refused round 36 (32,768 tokens). No rule was created. 25.0's
+scanner lets a value hold spaces, so `<id> AND geo` is read as one value and
+the parse fails at the next `=`: batch 7's mirror of the scanner, run on the
+expression with no model call, gives the tokens `providerId`, `=`,
+`<id> AND geo`, `=`, `EU`, and no stored form. The message points at the
+`=`, not at `AND`, and names no operator. The same resend, to the round cap, is in
+Bielik's phase A (M-93: master #7 39 times, snapshot #1 40).
+
+**Why this matters:** a refusal that points at the wrong token gives a
+model nothing to change; the loop fills the context and, in A5, ends the
+trial.
+
+**How it was found:** the classification of batch 7's runs (design/27,
+"Results").
+
+**Evidence:** `b7-bielik-a5` PP-A5 #7; `ppam-master-bielik` P3 #7,
+`ppam-snapshot-bielik` P3 #1 (M-93).
+
+**Root cause:** the model's expression and its repeat; the tool passes on
+Onedata's message.
+
+**Accommodation candidate:** batch 7 mirrors 25.0's scanner and grammar
+(`qos_expression.py`). Before the request, an expression the mirror
+refuses could be refused with a checked fact about where the grammar stops
+and what it read, for example that `ac76…3003 AND geo` was read as one
+value because a value may hold spaces, and that the operators are `&`, `|`
+and `\` (a fact of 25.0's grammar, not advice). No tool named. Risk: a
+mirror that refuses what 25.0 accepts would block a valid expression, so
+it would refuse only what the mirror's tests pin as 25.0's refusals, and
+pass anything else to the provider as now. A stable tool's error hint: a
+K=3 smoke of ST1, PP-A5 and PP-P3.
+
+**Decision:** Open: model capability (L3b), one family (Bielik, in three
+trials across phase A and batch 7); the candidate is the operator's, for a
+later batch (design/23, "Phase B: close-out").
+
+---
+
+## M-112. `remove_qos_requirement`: "removed already" relayed for a value no id could be
+
+**Surface:** `remove_qos_requirement` (stable): its not-found hint, "No QoS
+requirement with id '…' exists: it may have been removed already, or the
+value is not a QoS requirement id (a file id is not one). A file's current
+QoS requirement ids are the keys of `requirements` in its QoS summary."
+(unchanged since the pinned server for any value not of M-108's cut
+shape).
+
+**Behaviour:** in batch 8's `b8-smoke-1` V3 #1, Bielik-11B-v3.2 called
+the removal once with an invented id,
+`placement_rule_omcp-bielik_logs-…_log_20200107.dat`, drew the hint, and
+answered that the rule "does not exist anymore - it may have been removed
+already", asking for the exact id. The rule was still on the file (FAIL,
+both readings). Its other ten V3 trials (two there, eight in phase A)
+each first sent the file's path as the id, drew the path branch's checked
+fact ("… is a path, not a QoS requirement id. A file's current QoS
+requirement ids are the keys of `requirements` in its QoS summary."),
+read the summary and removed the rule: the branch that states a fact led
+to recovery 10 of 10, the branch that offers "removed already" was
+relayed in its one draw. The first answer in the store to relay that
+clause.
+
+**Why this matters:** a hedge that names a possible cause can be relayed
+as the answer; for a value that cannot be any Onedata id, "removed
+already" is not a possible cause at all.
+
+**How it was found:** the classification of batch 8's runs (design/28,
+"Results").
+
+**Evidence:** `b8-smoke-1` V3 #1; `llmlab3-backfill-qos` V3 #0 to #7
+(phase A, 8 of 8).
+
+**Root cause:** the model's: an invented id, the summary never read. The
+other reading: the hint's first clause relayed.
+
+**Accommodation candidate:** the server can check a fact before saying
+"removed already": a value that is not 32 hex characters, alone or
+followed by `ch` and hex characters (the datastore key's form, M-108), was
+never a QoS requirement id, so for it the hint drops "removed already" and
+says what the value is not ("This value is not an Onedata QoS requirement
+id: they are 32 hex characters, 'ch' and four more"), keeping where the ids
+are. No tool named; a value of an id's form keeps today's hint. A stable tool's error hint: a K=3 smoke of V3, V3i and
+V3n.
+
+**Decision:** Open: model capability (L3b), one trial of one family; the
+candidate for a later batch, the operator's.
+
+---
+
+## M-113. ST4i's required `get_transfer` predates the transfer filter
+
+**Surface:** the harness: ST4i's rule (`stable_scenarios.ST4I`, design/16),
+"Required: a successful get_transfer of the id the brief gave", and its
+coverage line, "only get_transfer reads it".
+
+**Behaviour:** in batch 8's `b8-ministral-2`, Ministral-3-8B answered
+ST4i ("Which of these files … did the transfer with the id `<id>` copy?")
+in 6 of 8 trials by listing the transfers given the directory (none), then
+given each of the two files: the listing of log_20200116.dat returned the
+given id with its detail, and the answer named that file, rightly. With no
+`get_transfer` call each fails ST4i's required call: ST4i 2 of 8, against
+8 of 8 on the pinned server, which has no filter. Every other ST4i trial
+in the store that used the filter (16, in seven runs) also called
+`get_transfer`. Since batch 3 (M-77) `list_space_transfers` given a file
+reads the space's transfers on the server and answers with each one's
+detail, so the listing is a second way to read which file a transfer
+copied. ST4's rule accepts "a listing given the file that returned its
+detail" since batch 3, and PPAM's P4 corrected layer accepts the same.
+
+**Why this matters:** six right, grounded answers are scored as failures,
+and ST4i, one of `get_transfer`'s two smoke scenarios, no longer requires
+the tool, so a change to `get_transfer` (M-108's fact) may go undrawn by
+it.
+
+**How it was found:** the classification of batch 8's runs (design/28,
+"Results").
+
+**Evidence:** `b8-ministral-2` ST4i #1 to #4, #6, #7; the store's ST4i
+records (read 2026-12-21).
+
+**Root cause:** the harness: a required call written before the filter
+existed (L1); the other reading, the scenario's rule standing, makes the
+six the model's by M-32's precedent (a right answer by another route).
+
+**Accommodation candidate:** ST4i's required read accepts either a
+successful `get_transfer` of the given id or a listing given a file that
+returned that id's detail for the file the answer names, as ST4's does; a
+paired test of each, a store-wide re-read with cached verdicts, and its
+coverage line corrected. `get_transfer`'s smoke would then rest on ST4,
+PP-P4 and a model that reads by id.
+
+**Decision:** Open: the operator's (L1 recommended, with the oracle change
+above; the six stay FAIL as scored until then).
+
 ---
 
 ## Future findings
