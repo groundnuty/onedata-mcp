@@ -380,15 +380,15 @@ temperature = 0.0
 # GLM-4.7-Flash (Z.ai). PPAM served it from an external endpoint (Cyfronet Forge), and its panel
 # entry (panel.py) set no max_tokens, so it ran at `LLMConfig`'s default of 32768; its 144 trials
 # all ended `stop`, the longest using 10589 output tokens in all its rounds. 32768 is not sent
-# here: the framework has not said the context it serves, a request needs prompt plus max_tokens
-# inside it, and PPAM's cap never bound, so the panel's 16000 stands (the operator's to change:
-# this one value, once the context is known to be larger). Sampling: temperature 1.0 is PPAM's
+# here: PPAM's cap never bound, so the panel's 16000 stands (the operator's to change: this one
+# value). Sampling: temperature 1.0 is PPAM's
 # and the card's own default ("Default Settings (Most Tasks)": temperature 1.0, top-p 0.95,
 # huggingface.co/zai-org/GLM-4.7-Flash; its generation_config.json gives temperature 1.0). Top-p
 # is left to the server, as at PPAM. The card's other settings (0.7 and 1.0 for Terminal Bench and
 # SWE Bench Verified, 0 for tau2-Bench) are for those benchmarks. Thinking: on, the model's
 # default; nothing is sent to change it. The framework serves it on one GPU with its glm47 tool
-# parser. served_context is unset until the framework states it.
+# parser. served_context 65536 (agreed with the serving side, 2026-12-22); with thinking on,
+# vLLM's glm47 tool parser constrains the tool call's envelope only.
 [models.glm47]
 backend = "openai_compat"
 api_id = "zai-org/GLM-4.7-Flash"
@@ -396,6 +396,7 @@ space = "k2val-glm47"
 base_url = "http://127.0.0.1:29920/v1"
 key_file = "<loopback key dir>/study.key"
 max_tokens = 16000
+served_context = 65536
 [models.glm47.sampling]
 temperature = 1.0
 

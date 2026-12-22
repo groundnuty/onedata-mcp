@@ -510,9 +510,9 @@ def test_the_generated_config_runs_ppams_own_models_on_the_loopback_endpoint(
     assert granite.api_id == "ibm-granite/granite-4.1-30b"
     assert devstral.api_id == "mistralai/Devstral-2-123B-Instruct-2512"
     assert (glm.max_tokens, granite.max_tokens, devstral.max_tokens) == (16000, 4096, 8192)
-    # served_context: stated where the operator gave it, unset where the framework has not
+    # served_context: as agreed with the serving side
     assert (glm.served_context, granite.served_context, devstral.served_context) == (
-        None,
+        65536,
         32768,
         32768,
     )

@@ -157,19 +157,18 @@ def test_phase_cs_plan_is_a_named_plan_of_one_ppam_run_per_model_in_the_framewor
     p = plan_mod.load("c")
     assert (p.number, p.phase, p.prefix) == ("c", "C", "ppam-c-")
     assert p.arm_title.startswith("c (phase C")
-    assert [lane.id for lane in p.lanes] == ["glm47", "granite41", "devstral2", "gemma"]
-    assert [lane.stage for lane in p.lanes] == [1, 1, 1, 1]
+    assert [lane.id for lane in p.lanes] == ["glm47", "granite41", "gemma"]
+    assert [lane.stage for lane in p.lanes] == [1, 1, 1]
     for lane in p.lanes:  # PPAM's 18 at K=8 on one config, run id ppam-c-<config>
         (run,) = lane.runs
         assert run.rid == f"ppam-c-{lane.id}" and run.configs == (lane.id,) and run.is_ppam
         assert (run.k, run.trials()) == (8, 144)
-        # arm (b) is no queue run, and each lane says where it is written down
-        assert lane.pending and f"ppam-c-snapshot-{lane.id}" in lane.pending[0]
-    assert sum(r.trials() for _, r in p.runs({})) == 576
+        assert not lane.pending  # arm (b) is dropped (design/23)
+    assert sum(r.trials() for _, r in p.runs({})) == 432
     # the framework serves one HPC model at a time: only gemma (LLM Lab) starts with no --lane
     assert p.start_together == ("gemma",)
     assert {r.configs[0]: r.seconds for _, r in p.runs({})} == {
-        "glm47": 4500, "granite41": 5700, "devstral2": 5200, "gemma": 4860,
+        "glm47": 4500, "granite41": 5700, "gemma": 4860,
     }  # fmt: skip
     assert plan_mod.problems(p) == []
 
@@ -251,10 +250,10 @@ def test_the_command_line_reads_a_named_plan_as_it_reads_a_round() -> None:
     assert cli("tree", "c").stdout.strip() == plan_mod.load("c").server_tree
     assert cli("together", "c").stdout.split() == ["gemma"]
     assert [x.split("|")[0] for x in cli("lanes", "c").stdout.splitlines()] == [
-        "glm47", "granite41", "devstral2", "gemma",
+        "glm47", "granite41", "gemma",
     ]  # fmt: skip
     assert cli("records", "c", "glm47").stdout.splitlines() == ["ppam-c-glm47|glm47|PPAM|8|4500"]
-    assert "ppam-c-snapshot-devstral2" in cli("pending", "c", "devstral2").stdout
+    assert cli("pending", "c", "gemma").stdout == ""
     assert cli("check", "c").returncode == 0
 
 
