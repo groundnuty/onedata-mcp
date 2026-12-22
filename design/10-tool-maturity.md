@@ -257,7 +257,7 @@ Both shapes reproduce exactly when new connects to a loopback server are made to
 
 ## A degraded federation (a deployment fault, L2; 2026-12-22)
 
-**The defect.** The validation federation runs in Docker on a shared host. A guard stops its containers when the host's five-minute load passes 20, and a watcher starts them again below 15. After a provider restarts, Onedata's `qos_traverse` slot counter is pinned at its limit until it is reset, and every new QoS requirement stays `pending` (Onedata finding 28). The harness's health gate asked only whether the services answered. A trial during an outage failed as infrastructure, and a trial in the minutes after a restart gave a valid-looking record of a broken QoS pool, to be reclassified by hand from the operator's logs (design/29, "Results").
+**The defect.** The validation federation runs in Docker on a shared host. A guard stops its containers when the host's five-minute load passes 20, and a watcher starts them again below 15. After a provider restarts, Onedata's `qos_traverse` slot counter is pinned at its limit until it is reset, and every new QoS requirement stays `pending` (Onedata finding 28). The harness's health gate asked only whether the services answered. A trial during an outage failed as infrastructure, and a trial in the minutes after a restart gave a valid-looking record of a broken QoS pool, to be reclassified by hand from the project's logs (design/29, "Results").
 
 **The gate** (`benchmark/k2val/gate.py`) is asked before each trial's fixture is built, and again after it, before the agent starts. The plain gate is as before: every service answers, polled every 60 s for at most `[run] federation_wait_s` (design/08, "Resuming a run"). Two options ask more. Both are off by default.
 
