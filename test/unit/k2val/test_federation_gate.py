@@ -367,8 +367,11 @@ async def test_a_trial_queued_behind_anothers_wait_records_it_and_a_slow_probe_i
     docker.unpin_at = clock.now + 100
     first, second = gate.report(), gate.report()
     await asyncio.gather(gate.wait(first), gate.wait(second))
-    assert "PINNED" in first.waits[0]["reason"]
-    (queued,) = second.waits
+    # either trial may take the lock first: one records the cause, the other the wait behind it
+    ((queued,), held) = sorted(
+        (first.waits, second.waits), key=lambda w: w[0]["reason"] != "behind another trial's wait"
+    )
+    assert "PINNED" in held[0]["reason"]
     assert queued["reason"] == "behind another trial's wait" and queued["seconds"] >= 100
 
 
