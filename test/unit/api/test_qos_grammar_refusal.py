@@ -26,7 +26,7 @@ import pytest
 from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
 
-from onedata_mcp.api import qos, qos_expression
+from onedata_mcp.api import qos
 from onedata_mcp.api.qos_expression import (
     MAX_DEPTH,
     MAX_EXPRESSION,
@@ -624,14 +624,6 @@ def test_the_scanners_stop_is_said_verbatim() -> None:
         "character 12 of the expression: a key or a value is made of letters, digits, underscores "
         "and dots, with spaces or hyphens only inside it."
     )
-
-
-def test_the_stored_forms_operators_stay_a_set() -> None:
-    """`_infix` (M-105's comparison) reads `_OPERATORS` as the operator set; the external review
-    found batch 10's first form had rebound the name to the fact's sentence, which `in` still
-    matched by its substrings."""
-    assert frozenset("|&\\") == qos_expression._OPERATORS
-    assert qos_expression.stored_form("geo=EU \\ (anyStorage | anyStorage)") is None
 
 
 def test_a_lower_case_word_in_a_value_is_not_called_an_operator() -> None:

@@ -28,7 +28,7 @@ from onedata_mcp.api.files import (
     _status,
     _with_hint,
 )
-from onedata_mcp.api.qos_expression import grammar_refusal, stored_form
+from onedata_mcp.api.qos_expression import grammar_refusal
 from onedata_mcp.api.transfers import _providers_of_space, _providers_sentence
 from onedata_mcp.config import OnedataConfig, get_oneprovider_config
 from onedata_mcp.utils import (
@@ -150,32 +150,16 @@ async def _refuse_unusable_provider_operands(
         raise ValueError(bound_message(redact_endpoints(message, config)))
 
 
-def _unmet_fact(matching: int, replicas: int) -> str:
-    storages = "storage" if matching == 1 else "storages"
-    copies = "copy" if replicas == 1 else "copies"
-    return (
-        f"its expression matches {matching} {storages} of the space, and it asks for {replicas} "
-        f"{copies}."
-    )
-
-
 def unmet_note(matching: int, replicas: int) -> str:
     """What the answer says of a new requirement that fewer storages match than the copies it
     asks for (M-93, design/25): a fact the server counted with Onedata's own evaluation of the
     expression. It names no tool, and neither 'transfer' nor 'fulfilled' (PPAM's P3 reads an
     answer with either as reporting the rule's effect, and models echo a tool's words)."""
-    return f"This requirement cannot be met: {_unmet_fact(matching, replicas)}"
-
-
-def duplicate_refusal(matching: int | None, replicas: int) -> str:
-    """The refusal of a requirement the file already has and that cannot be met (M-105,
-    design/27): by M-93's count when it gives one, else by the existing requirement's own
-    status. A fact; it names no tool, no requirement id, and neither 'transfer' nor
-    'fulfilled'."""
-    why = "its status is impossible." if matching is None else _unmet_fact(matching, replicas)
+    storages = "storage" if matching == 1 else "storages"
+    copies = "copy" if replicas == 1 else "copies"
     return (
-        "Nothing was added: this file already has the same requirement, and it cannot be met: "
-        + why
+        f"This requirement cannot be met: its expression matches {matching} {storages} of the "
+        f"space, and it asks for {replicas} {copies}."
     )
 
 
@@ -340,92 +324,6 @@ async def status_after_creation(qos_id: str, created_at: float) -> dict[str, Any
     return {"status": status, "checked_after_s": at, "note": status_note(status, at)}
 
 
-# --- the same requirement again, when it cannot be met (M-105, design/27) ------------------------
-#
-# In phase B's round 2 two of Bielik's eight A5 trials, told by M-93's note that their rule cannot
-# be met, added the same rule again 75 and 77 times, to the round cap, leaving some 75 rules no
-# storage can meet on each file. Before adding a requirement, the tool now reads the file's
-# requirements (its QoS summary, then each listed requirement's record) and refuses one identical
-# to a requirement already on the file (the same expression after 25.0's normalisation,
-# `qos_expression.same_expression`, and the same number of copies) when that one cannot be met:
-# by M-93's count of the expression when the evaluation gives one, else by the existing
-# requirement's own status `impossible`. A meetable duplicate is added as before. Nothing is
-# remembered between calls: the state read is Onedata's. Only full evidence refuses: an unreadable
-# summary, record or count, or a read the bound cuts, adds the requirement as before.
-
-# The file's requirements read, at most: the summary's `impossible` ones first, then by id.
-SAME_RULES_READ = 20
-# The whole look-up (the summary and the records, read at once) is cut off after this.
-SAME_LOOKUP_TIMEOUT_S = STATUS_READ_TIMEOUT_S
-SAME_READ_CONCURRENCY = 8
-IMPOSSIBLE = "impossible"
-_NOT_COUNTED = object()  # the expression was not evaluated before the creation
-
-
-def _same_file(named: Any, file_id: str) -> bool:
-    """A record's `fileId` names this file: a file id is hex, so case does not matter."""
-    return isinstance(named, str) and named.lower() == file_id.lower()
-
-
-async def _same_requirements(
-    file_id: str, expression: str, replicas_num: int, config: OnedataConfig
-) -> list[str | None]:
-    """The statuses of the requirements set on the file itself (not inherited from a directory)
-    that are the same as the one asked for: the same expression after 25.0's normalisation and
-    the same `replicasNum`. Empty when there is none, or it could not be told. Reads the file's QoS
-    summary (`GET /data/{id}/qos/summary`) and, when it lists any, the records of at most
-    SAME_RULES_READ of them, the whole cut off after SAME_LOOKUP_TIMEOUT_S. A record's expression
-    is compared exactly as 25.0 printed it with the sent one in that form (`stored_form`), never
-    parsed again (the external review: 25.0's printing is not always read back to the same
-    tree). Never raises."""
-
-    async def look() -> list[str | None]:
-        want = stored_form(expression)
-        if want is None:
-            return []  # not an expression this check understands: added (or refused) as before
-        segment = _file_id_segment(file_id)
-        response = await request(config, "GET", f"/data/{segment}/qos/summary")
-        body = response.get("body") if isinstance(response, dict) else None
-        listed = body.get("requirements") if isinstance(body, dict) else None
-        if not isinstance(listed, dict):
-            return []
-        ids = sorted(
-            (r for r in listed if isinstance(r, str) and r),
-            key=lambda r: (listed[r] != IMPOSSIBLE, r),
-        )[:SAME_RULES_READ]
-        semaphore = asyncio.Semaphore(SAME_READ_CONCURRENCY)
-
-        async def record(rule_id: str) -> Any:
-            async with semaphore:
-                try:
-                    segment = id_segment(rule_id, "QoS requirement id")
-                    answer = await request(config, "GET", f"/qos_requirements/{segment}")
-                except Exception:  # noqa: BLE001 - this one is unread: no evidence either way
-                    return None
-            return answer.get("body") if isinstance(answer, dict) else None
-
-        records = await asyncio.gather(*(record(r) for r in ids))
-        same: list[str | None] = []
-        for found in records:
-            if not isinstance(found, dict):
-                continue
-            replicas = found.get("replicasNum")
-            if (
-                _same_file(found.get("fileId"), file_id)
-                and type(replicas) is int
-                and replicas == replicas_num
-                and found.get("expression") == want
-            ):
-                status = found.get("status")
-                same.append(status if isinstance(status, str) else None)
-        return same
-
-    try:
-        return await _wait_for(look(), SAME_LOOKUP_TIMEOUT_S)
-    except Exception:  # noqa: BLE001 - no full evidence: the requirement is added as before
-        return []
-
-
 async def add_qos_requirement(
     file_id_or_path: str,
     expression: str,
@@ -436,7 +334,6 @@ async def add_qos_requirement(
     copied_id: bool = False,
     state_unmet: bool = False,
     report_status: bool = False,
-    refuse_unmet_duplicate: bool = False,
 ) -> dict[str, Any]:
     """Add a new QoS requirement on a file or directory.
 
@@ -457,7 +354,7 @@ async def add_qos_requirement(
             25.0's grammar refuses, naming the operators and saying where its reading stops and
             what it takes there (`qos_expression.grammar_refusal`); anything else passes on as
             before. Checked after `check_providers`, whose answer with the space's providers comes
-            first, and before `refuse_unmet_duplicate`. Set by the MCP tool only (M-111,
+            first. Set by the MCP tool only (M-111,
             design/29; its wording M-118, design/30).
         check_providers: refuse a `providerId=<value>` operand whose value is not the id of a
             provider supporting the file's space (`_refuse_unusable_provider_operands`). Off by
@@ -475,12 +372,6 @@ async def add_qos_requirement(
             `status`, `checked_after_s` and `note`. Not done for a rule `state_unmet` says
             cannot be met: its note is the answer's. Set by the MCP tool only (M-99,
             design/26).
-        refuse_unmet_duplicate: before creating, refuse (ValueError, `duplicate_refusal`) a
-            requirement identical to one already set on the file itself (`_same_requirements`)
-            when that one cannot be met: by the count of `_matching_storages` when it gives one,
-            else by the existing one's status `impossible`. A meetable duplicate, or one that
-            cannot be told, is created as before; the count, when made, is not made again
-            after the creation. Set by the MCP tool only (M-105, design/27).
 
     Response: {"qosRequirementId": "<id>"} + Location header.
 
@@ -498,19 +389,8 @@ async def add_qos_requirement(
     if check_expression and (refused := grammar_refusal(expression)) is not None:
         # M-111: 25.0 would answer `400 invalidQosExpression` naming only a token. After the
         # provider check, so a `providerId=` value that is no provider's id of the space (`*`, a
-        # name) keeps the providers' list, as before batch 9; before the duplicate check, so no
-        # request evaluates the expression and no rule is created
+        # name) keeps the providers' list, as before batch 9
         raise ValueError(refused)
-    counted: int | None | object = _NOT_COUNTED
-    if refuse_unmet_duplicate:
-        same = await _same_requirements(file_id, expression, replicas_num, config)
-        if same:
-            # the count decides when the evaluation gives one; the old one's status only when not
-            counted = await _matching_storages(file_id, expression, config)
-            if isinstance(counted, int) and counted < replicas_num:
-                raise ValueError(duplicate_refusal(counted, replicas_num))
-            if counted is None and IMPOSSIBLE in same:
-                raise ValueError(duplicate_refusal(None, replicas_num))
     response = await request(
         config,
         "POST",
@@ -524,13 +404,8 @@ async def add_qos_requirement(
     created_at = _monotonic()
     body = response["body"]
     if state_unmet and isinstance(body, dict):
-        # counted before the creation when the file had the same requirement: not counted again
-        matching = (
-            await _matching_storages(file_id, expression, config)
-            if counted is _NOT_COUNTED
-            else counted
-        )
-        if isinstance(matching, int) and matching < replicas_num:
+        matching = await _matching_storages(file_id, expression, config)
+        if matching is not None and matching < replicas_num:
             # a fact that does not race the requirement's processing; no wait follows (M-99)
             return {**body, "note": unmet_note(matching, replicas_num)}
     qos_id = body.get("qosRequirementId") if isinstance(body, dict) else None

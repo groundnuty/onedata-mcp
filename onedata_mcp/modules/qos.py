@@ -151,8 +151,6 @@ def register_module(mcp: FastMCP) -> None:
             copied_id=True,
             state_unmet=True,  # M-93: a rule the space's storages cannot meet is said so
             report_status=True,  # M-99: the server reads the new rule's status, not the model
-            # M-105: the same rule again is refused when the one on the file cannot be met
-            refuse_unmet_duplicate=True,
         )
 
     @mcp.tool(name="get_qos_requirement", annotations=ToolAnnotations(readOnlyHint=True))
