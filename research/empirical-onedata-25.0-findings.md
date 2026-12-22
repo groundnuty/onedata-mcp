@@ -658,7 +658,7 @@ inverted timestamp followed by the first characters of its id
 (`transfer_links:link_key/2` at op-worker `25.0`). ST4's fixture waited
 for a strict order and failed on such a pair (design/27).
 
-Evidence: the operator's diagnosis on the project's validation
+Evidence: the coordinator's diagnosis on the project's validation
 federation, 2026-12-21 (the probe and reset commands, and an empty
 listing of the pool's ongoing tasks after the reset, are recorded in
 design/27); op-worker and cluster-worker source at op-worker's tag `25.0`.
