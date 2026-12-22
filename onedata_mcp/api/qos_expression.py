@@ -203,20 +203,27 @@ def same_expression(stored: object, sent: object) -> bool:
 # key=value, anyStorage, or '('" that is a whole expression. So the fact names the operators
 # first, gives where the grammar stops by its place only, quotes no character and echoes no part
 # of the expression, and gives no example a model could send: of the grammar's characters it
-# holds only the three operators, the ones to write. What the grammar takes is said in words, and
-# where the words leave an alternative out (`anyStorage` after an operator) the wording says "such
-# as", so that each fact stays true.
+# holds only the three operators, the ones to write, each a word of its own with its meaning
+# (`filter_storages` in op-worker's `qos_expression.erl`: the intersection, the union and the
+# subtraction of the storages each side matches) beside it, so that none is glued to punctuation
+# (`\.` is an operator and a key to 25.0) and `\`, where `|` was meant, reads as what it does
+# (the external review). What the grammar takes is said in words, and where the words leave an
+# alternative out (`anyStorage` after an operator) the wording says "such as", so that each fact
+# stays true. No wording keeps a model from inserting its words into an expression (a key may
+# hold spaces): the property is that no token of the fact is an expression or glued to one.
 
 MAX_EXPRESSION = 4096
 MAX_DEPTH = 64
-_OPERATORS = "Onedata's QoS operators are the characters &, | and \\."
+_OPERATORS_FACT = (
+    "Onedata's QoS operators are & for intersection, | for union and \\ for exclusion."
+)
 # What the grammar takes at each place it can stop.
 _TAKES_START = "an operand, such as a comparison"  # a comparison, anyStorage or '('
-_TAKES_AFTER_KEY = "the sign between a key and its value"  # '=' or one of <, <=, >=, >
+_TAKES_AFTER_KEY = "an equals sign or a comparison sign"  # '=' or one of <, <=, >=, >
 _TAKES_VALUE = "a value"
 _TAKES_NUMBER = "a number"
 _TAKES_AFTER = "an operator or the end of the expression"
-_TAKES_AFTER_INNER = "an operator or a closing bracket"
+_TAKES_AFTER_INNER = "an operator or a closing parenthesis"
 # A word operator inside a key or a value: 25.0 reads `<id> AND geo` as one value, since a value
 # may hold spaces (the space character only: U+00A0 is a key's or value's character). The forms
 # seen in the store, in upper case only: AND (Bielik) and OR (Granite, Ministral, Nanbeige).
@@ -329,24 +336,34 @@ def grammar_refusal(expression: object) -> str | None:
         return _fact(where, tokens)
 
 
-def _word_operator(where: _Stop, tokens: list[tuple[str, str, int]]) -> tuple[str, bool] | None:
+# What a word operator was read into, said for each token it can be found in (batch 9's roles;
+# batch 10's external review): the token stopped at is one token, neither a key nor a value.
+_READ_INTO = {
+    "token": "one token, since a key or a value may hold spaces",
+    "value": "a value, since a value may hold spaces",
+    "key": "a key, since a key may hold spaces",
+}
+
+
+def _word_operator(where: _Stop, tokens: list[tuple[str, str, int]]) -> tuple[str, str] | None:
     """`AND` or `OR` read into the token the grammar stopped at, or into the value read just
     before the '=' or comparison sign it stopped at, or into the key it ended on; no other token
-    (batch 9's external review: `state=OR &` blames no OR). With whether the token is the word
-    alone."""
-    worded: str | None = None
+    (batch 9's external review: `state=OR &` blames no OR). With what it was read into: "token",
+    "value" or "key", or "alone" when the token is the word itself."""
+    worded: tuple[str, str] | None = None
     at = next((i for i, token in enumerate(tokens) if token[2] == where.at), None)
     if at is not None and tokens[at][0] == "string":
-        worded = tokens[at][1]  # the token stopped at
+        worded = (tokens[at][1], "token")  # the token stopped at
     elif at is not None and at > 0 and tokens[at][0] in ("eq", "comparator"):
         if tokens[at - 1][0] == "string" and at > 1 and tokens[at - 2][0] in ("eq", "comparator"):
-            worded = tokens[at - 1][1]  # the value before the sign stopped at
+            worded = (tokens[at - 1][1], "value")  # the value before the sign stopped at
     elif at is None and where.takes == _TAKES_AFTER_KEY and tokens and tokens[-1][0] == "string":
-        worded = tokens[-1][1]  # the key ended on
-    word = _WORD_OPERATOR.search(worded) if worded else None
+        worded = (tokens[-1][1], "key")  # the key ended on
+    word = _WORD_OPERATOR.search(worded[0]) if worded else None
     if worded is None or word is None:
         return None
-    return word.group(1), worded.strip() == word.group(1)
+    text, role = worded
+    return word.group(1), "alone" if text.strip() == word.group(1) else role
 
 
 def _fact(where: _Stop, tokens: list[tuple[str, str, int]]) -> str:
@@ -357,19 +374,17 @@ def _fact(where: _Stop, tokens: list[tuple[str, str, int]]) -> str:
         place = f"character {where.at + 1} of the expression"
     if not where.takes:  # the scanner's stop: no token starts with the character there
         return (
-            f"No QoS requirement was added. {_OPERATORS} The QoS grammar has no token that starts "
-            f"with {place}: a key or a value is made of letters, digits, underscores and dots, "
-            "with spaces or hyphens only inside it."
+            f"No QoS requirement was added. {_OPERATORS_FACT} The QoS grammar has no token that "
+            f"starts with {place}: a key or a value is made of letters, digits, underscores and "
+            "dots, with spaces or hyphens only inside it."
         )
     stop = f"stops at {place}, where it takes {where.takes}."
     word = _word_operator(where, tokens)
     if word is None:
-        return f"No QoS requirement was added. {_OPERATORS} The QoS grammar {stop}"
-    name, alone = word
-    read = ""
-    if not alone:
-        read = f"read {name} as part of a key or a value, since both may hold spaces, and "
+        return f"No QoS requirement was added. {_OPERATORS_FACT} The QoS grammar {stop}"
+    name, role = word
+    read = "" if role == "alone" else f"read {name} as part of {_READ_INTO[role]}, and "
     return (
-        f"No QoS requirement was added. {name} is not an operator: {_OPERATORS} "
+        f"No QoS requirement was added. {name} is not an operator: {_OPERATORS_FACT} "
         f"The QoS grammar {read}{stop}"
     )
