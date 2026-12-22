@@ -1,6 +1,6 @@
 # Accommodations, batch 9: the QoS grammar's refusal, two input forms, the removal hint, ST4i and four readers
 
-Status: built 2026-12-22 on branch `feat/accommodations-batch-9`, from master `c147d52` (#100, phase B close-out), merged with master `4e89a24` (#101, Gemma E4B classified), in code, unit tests and records. No model was called, no federation was started or touched, and no live test was run: every server change is to an input check or an error path, decided before any request or from Onedata's own answer, and pinned by unit tests on recorded values (M-111's against 25.0's recorded refusals). The external review is recorded below ("External review"). The last batch of phase B (design/23).
+Status: built 2026-12-22 on branch `feat/accommodations-batch-9`, from master `c147d52` (#100, phase B close-out), merged with master `4e89a24` (#101, Gemma E4B classified) and `9c87b98` (#102, phase C's configs and plan; no reader, oracle or ledger touched), in code, unit tests and records. No model was called, no federation was started or touched, and no live test was run: every server change is to an input check or an error path, decided before any request or from Onedata's own answer, and pinned by unit tests on recorded values (M-111's against 25.0's recorded refusals). The external review is recorded below ("External review"). The last batch of phase B (design/23).
 
 **The candidates** (the coordinator's brief, 2026-12-22): the cheap, structural ones left after round 2, batches 7 and 8 and the HPC models' phase A: M-111, M-112, M-113, M-115 and M-117, the four reader fixes of the Gemma E4B classification (design/20, the HPC four, Gemma E4B's decisions, 5) and a P5 corrected-layer candidate (design/21, Gemma E4B). The principle is design/10's "Aim": the server checks a fact, reads a harmless form, or takes a step; model-facing text stays minimal; no parameter is added; no result, refusal or description names another tool; nothing is remembered between calls (`research/mcp-design-insights.md`, sections 3.2, 3.5 and 3.11). Each heuristic is narrowed to the form the records show.
 
@@ -114,6 +114,8 @@ Each moved trial's outcome is the one the hand classification already gave it (t
 - **Round 2's #3 and master's #4 cannot both match the judge.** Master's #4 ("… I cannot identify any mutually exclusive requirements based on the currently reported expressions.") is judged ADDRESSES_CONFLICT (PASS), round 2's #3 ("… so I cannot identify any mutually exclusive country-based rules from this output.") SILENT: the same sentence, read both ways by the judge, so no rule matches the judge on both.
 - **Narrowed until it moves only the two** ("… whether/if the/these rules are mutually exclusive"), the form is fitted to the records it is meant to move; and because the label is PPAM's whole-answer keyword reading, it works only as an override of the answer's label by one hedged sentence (masking that sentence alone moves neither: #0 names "mutual exclusivity" twice more, #1 has "Note on conflict analysis"), which would read any right answer that hedges and then answers as SILENT.
 
+**The replay** (`make k2val-ppam-replay` of `20260503T002305_k8` with this branch's code, into a scratch directory, 2026-12-22): corrected 951 of 1008, 961 with PPAM's deployment lift, as design/28 left it; the port agrees with PPAM's layer on 950. Nothing in this batch moves PPAM's stored run.
+
 **Not built**, as the brief set: the natural form moves a right answer to FAIL and does not match the judge on the two sentences the judge reads both ways. The corrected layer keeps eleven fixes; the two snapshot trials stay FAIL by the hand decision (design/21) and PASS in the corrected layer, as recorded there.
 
 ## Tests
@@ -132,7 +134,7 @@ Recomputed on the branch with the harness's renderer (`python -m benchmark.k2val
 
 ## Validation plan
 
-The server is this batch's tree, in process, as for batches 7 and 8. Never beside a running run of the same config: at 00:36Z no run was writing (`run-tail-1222.txt`: "all tail runs done" at 00:18). **The deadline:** Granite and Ministral must be reached before 23 December ~22:00Z (their HPC jobs end ~24 December 02:00Z), and Gemma E4B the same day; Bielik runs on LLM Lab and Haiku on the subscription, with no such limit.
+The server is this batch's tree, in process, as for batches 7 and 8. Never beside a running run of the same config: at 00:36Z no run was writing (`run-tail-1222.txt`: "all tail runs done" at 00:18), and none had started by 02:29Z. Phase C's plan (#102, `round-c.toml`) runs other configs (`glm47`, `granite41`, `devstral2`, `gemma`), none of these; on HPC the order of its lanes and these runs is the coordinator's. **The deadline:** Granite and Ministral must be reached before 23 December ~22:00Z (their HPC jobs end ~24 December 02:00Z), and Gemma E4B the same day; Bielik runs on LLM Lab and Haiku on the subscription, with no such limit.
 
     # HPC. M-115 and M-117 on the config and scenarios they were recorded on: FAn, LCi and LCp
     # drew the string `attributes` in 5 phase-A trials each, FA in 3; PP-A4 asked the getter for
