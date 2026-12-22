@@ -267,7 +267,7 @@ async def test_attribute_errors_as_the_model_reads_them(files_mcp: FastMCP, prob
     )
     print(f"unknown attribute name answered: {text}")
     # TODO(first live run): pin 25.0's status and error id, printed above.
-    assert result.is_error is True and "owner" in text
+    assert result.is_error is True and "ownerUserId" in text  # Onedata's list of allowed names
 
     result, text = await _call(
         files_mcp,

@@ -6,7 +6,7 @@ Gemma E4B sent `attributes` as a bare name (`"posixPermissions"`, `"providerId"`
 over its phase-A runs, the store's only ones of the kind (`hpc4-backfill-files-gemma-e4b` FA #2,
 FAn #0 and #1 among them, which ended the turn after the refusals). The validator now reads such
 a string as the list of its names, silently, as C-57's JSON text and M-61's one-item extent are;
-each name is then checked against 25.0's as any list's names are. Any other string keeps the
+each name then goes to Onedata as any list's names do (design/31). Any other string keeps the
 refusal, and the published schemas do not change.
 """
 
@@ -69,6 +69,7 @@ def sent_attributes(httpx_mock: HTTPXMock) -> list[list[str]]:
         ("name, type", ["name", "type"]),
         (" size ", ["size"]),
         ("xattr.my-key", ["xattr.my-key"]),
+        ("xattr.dc:title, size", ["xattr.dc:title", "size"]),
         # C-57's JSON text, as before
         ('["size", "mtime"]', ["size", "mtime"]),
     ],
@@ -86,6 +87,8 @@ def test_a_name_or_names_joined_by_commas_read_as_their_list(value: str, read: l
         ",name",
         "name,",
         "size mtime",  # a space inside a part: not a name
+        "size;mtime",  # a part with a character no name has
+        "name,my-size",
         "[size, mtime]",  # brackets: neither JSON nor names
         '"size"',  # JSON, not a list
         "null",
@@ -156,18 +159,30 @@ async def test_list_files_recursively_reads_them_too(mcp: FastMCP, httpx_mock: H
 
 
 @pytest.mark.asyncio
-async def test_a_name_onedata_does_not_take_is_refused_by_the_names_check(
+async def test_a_name_onedata_does_not_take_is_answered_with_its_list(
     mcp: FastMCP, httpx_mock: HTTPXMock
 ) -> None:
-    """Gemma E4B's `"providerId"`: read as a list of one, then refused before any request as any
-    list's unknown name is, with the names 25.0 takes."""
+    """Gemma E4B's `"providerId"`: read as a list of one, sent, and Onedata's refusal passed on
+    with the names it allows."""
+    httpx_mock.add_response(
+        method="GET",
+        url=f"{API}/data/{WHOLE}",
+        status_code=400,
+        json={
+            "error": {
+                "id": "badValueNotAllowed",
+                "details": {"key": "attributes", "allowed": ["name", "originProviderId"]},
+            }
+        },
+    )
+
     is_error, text = await call(
         mcp, "get_file_attributes", {"file_id_or_path": WHOLE, "attributes": "providerId"}
     )
 
-    assert is_error is True
-    assert "Not attribute names Onedata takes: 'providerId'" in text and REFUSAL not in text
-    assert sent_attributes(httpx_mock) == []
+    assert is_error is True and REFUSAL not in text
+    assert "The names it allows are: name, originProviderId." in text
+    assert sent_attributes(httpx_mock) == [["providerId", "name"]]
 
 
 @pytest.mark.asyncio
@@ -239,25 +254,18 @@ async def test_a_deprecated_bare_name_is_refused_with_its_new_name(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("value", "outcome"),
-    [("providerId", "Not attribute names Onedata takes"), ('["path", "size"]', None)],
-)
-async def test_list_files_recursively_checks_the_names_it_reads(
-    mcp: FastMCP, httpx_mock: HTTPXMock, value: str, outcome: str | None
+async def test_list_files_recursively_reads_a_json_list(
+    mcp: FastMCP, httpx_mock: HTTPXMock
 ) -> None:
-    if outcome is None:
-        httpx_mock.add_response(
-            method="GET", url=f"{API}/data/{WHOLE}/files", json={"files": [], "nextPageToken": None}
-        )
-
-    is_error, text = await call(
-        mcp, "list_files_recursively", {"parent_id_or_path": WHOLE, "attributes": value}
+    httpx_mock.add_response(
+        method="GET", url=f"{API}/data/{WHOLE}/files", json={"files": [], "nextPageToken": None}
     )
 
-    if outcome is None:
-        assert is_error is False, text
-        assert sent_attributes(httpx_mock) == [["path", "size"]]
-    else:
-        assert is_error is True and outcome in text
-        assert sent_attributes(httpx_mock) == []
+    is_error, text = await call(
+        mcp,
+        "list_files_recursively",
+        {"parent_id_or_path": WHOLE, "attributes": '["path", "size"]'},
+    )
+
+    assert is_error is False, text
+    assert sent_attributes(httpx_mock) == [["path", "size"]]

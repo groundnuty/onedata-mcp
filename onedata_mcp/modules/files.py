@@ -142,11 +142,10 @@ DEFAULT_ATTRIBUTES_DOC = (
 MAX_ATTRIBUTES_TEXT = MAX_ATTRIBUTES * 132
 
 
-# M-115 (design/29): one name given as a bare string (`"posixPermissions"`), or names joined by
-# commas (`"name,type"`): Gemma E4B's 64 refused calls, the store's only ones of the kind. Each
-# part is a name's shape (no space, quote, bracket or brace inside); a string of another form
-# keeps the refusal. The names are then checked against 25.0's as any list's are.
-_NAME_LIST = re.compile(r"[^\s,\"'\[\]{}]+(?:\s*,\s*[^\s,\"'\[\]{}]+)*")
+# M-115: one name or names joined by commas, each part shaped like an attribute name: letters,
+# digits, '_' and '.', or an `xattr.<key>`. Any other string keeps the refusal below.
+_NAME = r"(?:xattr\.[^\s,\"'\[\]{}]+|[A-Za-z0-9_.]+)"
+_NAME_LIST = re.compile(rf"{_NAME}(?:\s*,\s*{_NAME})*")
 
 
 def _attribute_list(value: Any) -> Any:
