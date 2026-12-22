@@ -863,8 +863,8 @@ async def test_a_server_error_on_a_page_token_says_how_to_start_over(httpx_mock:
         await files.list_children(DIR, limit=10, offset=0, token="garbage")
 
     text = str(caught.value)
-    assert "valid only as returned in the previous page's nextPageToken" in text
-    assert "without a token" in text and "internalServerError" in text
+    assert "exactly as the previous page's nextPageToken gave it, or left out" in text
+    assert "internalServerError" in text
 
 
 # M-53: 25.0 gives a last page (`isLast: true`) a `nextPageToken` too, and answers that token,

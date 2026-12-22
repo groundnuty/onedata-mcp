@@ -8,7 +8,6 @@ from urllib.parse import quote
 
 import httpx
 
-from onedata_mcp.api.page_tokens import listing_token_is_incomplete
 from onedata_mcp.api.spaces import _space_ids_of_provider_listing, list_user_spaces
 from onedata_mcp.config import get_oneprovider_config
 from onedata_mcp.utils import (
@@ -891,20 +890,8 @@ async def list_children(
             raise _with_hint(_LAST_PAGE_TOKEN, e) from e
         status = (e.response or {}).get("status_code") if isinstance(e.response, dict) else None
         if token is not None and isinstance(status, int) and status >= 500:
-            # Onedata 25.0 answers a made-up or stale page token with 500 internalServerError
-            # (seen live 2026-11-21); the uncertainty stays, but the token is the likely cause.
-            # A token whose own data end part way through is said to be incomplete (M-110):
-            # Granite sent back the first 72 characters of every token, 16 of 16.
-            hint = (
-                _INCOMPLETE_TOKEN.format(length=len(token))
-                if listing_token_is_incomplete(token)
-                else (
-                    "The provider failed on this page token. A token is valid only as returned "
-                    "in the previous page's nextPageToken; to start over, list again without a "
-                    "token."
-                )
-            )
-            raise _with_hint(hint, e) from e
+            # Onedata 25.0 answers a made-up, cut or stale page token with a 500.
+            raise _with_hint(_FAILED_ON_TOKEN, e) from e
         replacement = await _file_error(e, parent_id_or_path, "list", copied_id=True)
         if replacement is e:
             raise
@@ -918,14 +905,9 @@ async def list_children(
 
 
 _MORE = "More entries follow: call again with token set to nextPageToken."
-# The provider failed on a token that the server read as incomplete (`page_tokens`, M-110): the
-# fact checked (its length, and that its data stop part way through), then the copy again. It
-# says "incomplete", not "cut": a changed character can end the data early too.
-_INCOMPLETE_TOKEN = (
-    "The provider failed on this page token, and the token is incomplete: it is {length} "
-    "characters, and decoded, its data stop part way through. Send back the previous page's "
-    "nextPageToken exactly as it was given, every character; to start over, list again without "
-    "a token."
+_FAILED_ON_TOKEN = (
+    "The provider failed on this page token: it must be sent back exactly as the previous page's "
+    "nextPageToken gave it, or left out to start again."
 )
 # A last page is passed on without its token (`last_page_without_token`), but a token from an
 # earlier answer, or a mis-copied one, can still be sent back: 25.0 answers a last page's token
