@@ -361,6 +361,85 @@ max_tokens = 16000
 [models.phi4mini.sampling]
 temperature = 0.0
 
+# ---- PPAM's own models, for phase C (design/23, "Phase C"; added 2026-12-22) ------------------
+#
+# Three of the models PPAM's K=8 run measured, which the HPC Burst framework may serve (its
+# owner decides, from about 23 December, about a day each), at the same base URL and key file as
+# the HPC four (the loopback forward and its key file). They are NOT served yet: nothing here has
+# been called. The sampling is PPAM's, so that only the server and the federation differ. PPAM's
+# request carried temperature 1.0 and max_tokens and nothing else (benchmark/panel.py at 08e201b:
+# `LLMConfig`'s temperature default of 1.0, and the adapter's one `create` call, which passes
+# temperature, max_tokens and the leg's `extra`, none for these). So each config sends
+# temperature 1.0 and no top_p, top_k or chat-template switch: where the model's own
+# generation_config.json holds a default for one, the server applies it, as at PPAM. Where a card
+# says another temperature, PPAM's 1.0 stays, as that model's comment says. Cards and
+# generation_config.json files read on Hugging Face, 2026-12-22. served_context is stated where
+# the operator gave it and unset where the framework has not said it: unset, a `length` finish
+# below max_tokens stays a plain one, classified by hand.
+
+# GLM-4.7-Flash (Z.ai). PPAM served it from an external endpoint (Cyfronet Forge), and its panel
+# entry (panel.py) set no max_tokens, so it ran at `LLMConfig`'s default of 32768; its 144 trials
+# all ended `stop`, the longest using 10589 output tokens in all its rounds. 32768 is not sent
+# here: the framework has not said the context it serves, a request needs prompt plus max_tokens
+# inside it, and PPAM's cap never bound, so the panel's 16000 stands (the operator's to change:
+# this one value, once the context is known to be larger). Sampling: temperature 1.0 is PPAM's
+# and the card's own default ("Default Settings (Most Tasks)": temperature 1.0, top-p 0.95,
+# huggingface.co/zai-org/GLM-4.7-Flash; its generation_config.json gives temperature 1.0). Top-p
+# is left to the server, as at PPAM. The card's other settings (0.7 and 1.0 for Terminal Bench and
+# SWE Bench Verified, 0 for tau2-Bench) are for those benchmarks. Thinking: on, the model's
+# default; nothing is sent to change it. The framework serves it on one GPU with its glm47 tool
+# parser. served_context is unset until the framework states it.
+[models.glm47]
+backend = "openai_compat"
+api_id = "zai-org/GLM-4.7-Flash"
+space = "k2val-glm47"
+base_url = "http://127.0.0.1:29920/v1"
+key_file = "<loopback key dir>/study.key"
+max_tokens = 16000
+[models.glm47.sampling]
+temperature = 1.0
+
+# Granite-4.1-30B (IBM; BF16 instruct). PPAM served it from a local vLLM (`granite-4.1-30b-bf16`,
+# the granite4 tool-call parser, 32768 context) at max_tokens 4096, the default of its
+# LOCAL_VLLM_<N>_MAX_TOKENS setting (panel.py; PPAM's own .env, read for those lines only on
+# 2026-12-22, sets none for it). 4096 is sent here, as for `gemma`. Sampling: temperature 1.0 is
+# PPAM's; the card gives no sampling setting and its generation_config.json holds none
+# (huggingface.co/ibm-granite/granite-4.1-30b). The framework serves it on one GPU with its
+# granite4 parser, and the context is 32768.
+[models.granite41]
+backend = "openai_compat"
+api_id = "ibm-granite/granite-4.1-30b"
+space = "k2val-granite41"
+base_url = "http://127.0.0.1:29920/v1"
+key_file = "<loopback key dir>/study.key"
+max_tokens = 4096
+served_context = 32768
+[models.granite41.sampling]
+temperature = 1.0
+
+# Devstral-2-123B-Instruct-2512 (Mistral AI; the official FP8). PPAM served it from a local
+# vLLM (`devstral-2-123b`, 32768 context, native function calling). Its max_tokens was raised
+# from the default 4096 to 8192 for a K=1 probe on 2026-05-02 (research/
+# llm-output-stability-findings.md, L-2's sister observations), and PPAM's own .env sets
+# LOCAL_VLLM_3_MAX_TOKENS=8192 for it (read for those lines only on 2026-12-22; the file was last
+# changed in July 2026, after the K=8 run, so this is the operator's setting, not a record made
+# on 3 May). 8192 is sent here; the K=8 run's own cap is not recorded, and none of its 144
+# trials used more than 1045 output tokens in all, so 4096 would not have bound either.
+# Sampling: temperature 1.0 is PPAM's. The card's examples use 0.15 and its generation_config.json
+# gives 0.15 (huggingface.co/mistralai/Devstral-2-123B-Instruct-2512): PPAM's 1.0 stays, so this
+# differs from the card's advice as PPAM's run did. The framework serves it on four GPUs, slowly,
+# with a context of 32768.
+[models.devstral2]
+backend = "openai_compat"
+api_id = "mistralai/Devstral-2-123B-Instruct-2512"
+space = "k2val-devstral2"
+base_url = "http://127.0.0.1:29920/v1"
+key_file = "<loopback key dir>/study.key"
+max_tokens = 8192
+served_context = 32768
+[models.devstral2.sampling]
+temperature = 1.0
+
 # The Haiku effort sweep: the same model at three efforts.
 [models.haiku-low]
 backend = "claude_sdk"

@@ -4,6 +4,7 @@ no model, federation or queue is started."""
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import tomllib
@@ -53,11 +54,12 @@ def raw(**over) -> dict:
 
 
 def test_the_plan_files_are_valid_and_their_invariants_hold() -> None:
-    assert plan_mod.available_rounds() == [1, 2]
-    for n in plan_mod.available_rounds():
+    assert plan_mod.available_rounds() == [1, 2]  # the numbered plans: phase B's rounds
+    assert plan_mod.available_plans() == [1, 2, "c"]  # and phase C's named one
+    for n in plan_mod.available_plans():
         plan = plan_mod.load(n)
         assert plan.number == n and plan_mod.problems(plan) == [], plan.source
-    assert cli("check").returncode == 0 and cli("check", "1", "2").returncode == 0
+    assert cli("check").returncode == 0 and cli("check", "1", "2", "c").returncode == 0
 
 
 def test_every_plan_file_parses_as_toml_and_names_its_round() -> None:
@@ -132,10 +134,126 @@ def test_the_command_line_prints_what_the_queue_reads() -> None:
 
 @pytest.mark.parametrize(
     "args",
-    [["tree", "7"], ["lanes", "x"], ["records", "2", "nope"], ["pending", "2"], ["bogus"], []],
+    [
+        ["tree", "7"],
+        ["lanes", "x"],
+        ["records", "2", "nope"],
+        ["pending", "2"],
+        ["bogus"],
+        [],
+        ["tree", "../c"],  # no path out of the plans' directory
+        ["tree", "C"],
+        ["phase"],
+    ],
 )
 def test_the_command_line_refuses_what_it_cannot_read(args: list[str]) -> None:
     assert cli(*args).returncode == 2
+
+
+# --- phase C's named plan ------------------------------------------------------------------------
+
+
+def test_phase_cs_plan_is_a_named_plan_of_one_ppam_run_per_model_in_the_frameworks_order() -> None:
+    p = plan_mod.load("c")
+    assert (p.number, p.phase, p.prefix) == ("c", "C", "ppam-c-")
+    assert p.arm_title.startswith("c (phase C")
+    assert [lane.id for lane in p.lanes] == ["glm47", "granite41", "devstral2", "gemma"]
+    assert [lane.stage for lane in p.lanes] == [1, 1, 1, 1]
+    for lane in p.lanes:  # PPAM's 18 at K=8 on one config, run id ppam-c-<config>
+        (run,) = lane.runs
+        assert run.rid == f"ppam-c-{lane.id}" and run.configs == (lane.id,) and run.is_ppam
+        assert (run.k, run.trials()) == (8, 144)
+        # arm (b) is no queue run, and each lane says where it is written down
+        assert lane.pending and f"ppam-c-snapshot-{lane.id}" in lane.pending[0]
+    assert sum(r.trials() for _, r in p.runs({})) == 576
+    # the framework serves one HPC model at a time: only gemma (LLM Lab) starts with no --lane
+    assert p.start_together == ("gemma",)
+    assert {r.configs[0]: r.seconds for _, r in p.runs({})} == {
+        "glm47": 4500, "granite41": 5700, "devstral2": 5200, "gemma": 4860,
+    }  # fmt: skip
+    assert plan_mod.problems(p) == []
+
+
+def test_phase_cs_server_tree_is_a_placeholder_until_the_mature_server_is_merged() -> None:
+    """Batch 9's merge defines the mature server by its `onedata_mcp/` tree; until the plan names
+    it (empty now) the queue refuses a real start and the report leaves the mature arm empty.
+    Naming it is one edit (design/23, "Phase C"), and the plan then holds a tree object, never
+    anything else. The numbered rounds' trees stay what the phase B report reads: a named plan
+    is not one of them, whether it names a tree or not."""
+    tree = plan_mod.load("c").server_tree
+    assert tree == "" or re.fullmatch(r"[0-9a-f]{40}", tree)
+    assert plan_mod.server_trees() == {
+        1: plan_mod.load(1).server_tree,
+        2: plan_mod.load(2).server_tree,
+    }
+    assert plan_mod.available_rounds() == [1, 2]
+
+
+def test_a_named_plan_takes_its_prefix_and_phase_from_its_name_and_its_file() -> None:
+    p = plan_mod.parse(raw(round="d-two", phase="D"))
+    assert (p.number, p.prefix, p.phase) == ("d-two", "ppam-d-two-", "D")
+    assert p.lane("1").runs[0].rid == "ppam-d-two-x" and plan_mod.problems(p) == []
+    assert p.arm_title == "d-two"
+    assert plan_mod.parse(raw()).phase == "B"  # a round's phase is B unless its file says
+    assert plan_mod.parse(raw(arm_title="mine")).arm_title == "mine"
+
+
+@pytest.mark.parametrize(
+    ("name", "why"),
+    [
+        ("C", "round must be a positive integer, or a name"),
+        ("2x", "round must be a positive integer, or a name"),
+        ("c_d", "round must be a positive integer, or a name"),
+        ("c d", "round must be a positive integer, or a name"),
+        ("-c", "round must be a positive integer, or a name"),
+        ("", "round must be a positive integer, or a name"),
+        ("b2", "another arm's name"),  # `ppam-b2-` is round 2's prefix
+        ("b10", "another arm's name"),
+        ("snapshot", "another arm's name"),  # phase A's
+        ("master", "another arm's name"),
+    ],
+)
+def test_a_plans_name_may_be_no_other_arms_prefix(name: str, why: str) -> None:
+    with pytest.raises(PlanError, match=why):
+        plan_mod.parse(raw(round=name))
+
+
+@pytest.mark.parametrize("phase", ["", "toolong", 3, "a b"])
+def test_a_plans_phase_is_a_short_word(phase: object) -> None:
+    with pytest.raises(PlanError, match="phase must be a short word"):
+        plan_mod.parse(raw(phase=phase))
+
+
+def test_a_key_is_a_number_or_a_name_and_a_path_is_never_a_key(tmp_path: Path) -> None:
+    assert plan_mod.plan_key("2") == 2 and plan_mod.plan_key("02") == 2
+    assert plan_mod.plan_key("c") == "c" and plan_mod.plan_key("c-1") == "c-1"
+    for bad in ("../c", "c/x", "C", "c;ls", ""):
+        with pytest.raises(PlanError, match="neither a round's number nor a plan's name"):
+            plan_mod.load(bad, tmp_path)
+    (tmp_path / "round-c.toml").write_text('round = "c"\nlane = []\n')
+    (tmp_path / "round-C.toml").write_text('round = "c"\nlane = []\n')  # no name: never listed
+    (tmp_path / "round-4.toml").write_text("round = 4\nlane = []\n")
+    assert plan_mod.available_plans(tmp_path) == [4, "c"]
+    assert plan_mod.load("c", tmp_path).prefix == "ppam-c-"
+    with pytest.raises(PlanError, match=r"no plan for round d.*rounds with a plan: 4, c"):
+        plan_mod.load("d", tmp_path)
+    (tmp_path / "round-e.toml").write_text('round = "f"\nlane = []\n')
+    with pytest.raises(PlanError, match="says round f"):
+        plan_mod.load("e", tmp_path)
+
+
+def test_the_command_line_reads_a_named_plan_as_it_reads_a_round() -> None:
+    assert cli("plans").stdout.split() == ["1", "2", "c"]
+    assert cli("rounds").stdout.split() == ["1", "2"]  # the numbered ones: the phase B report's
+    assert cli("phase", "c").stdout.strip() == "C" and cli("phase", "2").stdout.strip() == "B"
+    assert cli("tree", "c").stdout.strip() == plan_mod.load("c").server_tree
+    assert cli("together", "c").stdout.split() == ["gemma"]
+    assert [x.split("|")[0] for x in cli("lanes", "c").stdout.splitlines()] == [
+        "glm47", "granite41", "devstral2", "gemma",
+    ]  # fmt: skip
+    assert cli("records", "c", "glm47").stdout.splitlines() == ["ppam-c-glm47|glm47|PPAM|8|4500"]
+    assert "ppam-c-snapshot-devstral2" in cli("pending", "c", "devstral2").stdout
+    assert cli("check", "c").returncode == 0
 
 
 # --- the parser -----------------------------------------------------------------------------------

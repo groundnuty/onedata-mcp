@@ -23,6 +23,7 @@
         k2val-surfaces k2val-probe k2val-server-preflight k2val-ppam-replay k2val-ppam-report \
         k2val-ppam-queue k2val-ppam-fixture-check \
         k2val-phaseb-queue k2val-phaseb-plan-check k2val-phaseb-check k2val-phaseb-report \
+        k2val-phasec-queue k2val-phasec-report \
         test-k2val-jail-live \
         valfed-up valfed-reset valfed-down valfed-status valfed-restart valfed-check \
         valfed-readiness-live \
@@ -127,6 +128,13 @@ help:
 	@echo "                       PHASEB_CONFIGS=glm,gemma and PHASEB_ROUNDS=1,2 (default: each found),"
 	@echo "                       PHASEB_TREES=\"2=<tree>\" (a round's onedata_mcp/ tree, if not its plan's),"
 	@echo "                       PPAM_CLASSIFIED=\"<file.json> ...\", PHASEB_REPORT_OUT=<file.md>"
+	@echo "    k2val-phasec-queue phase C's arm (a) (design/23): PPAM's own models on the mature server, in process,"
+	@echo "                       plan round-c.toml (lane per model: glm47, granite41, devstral2, gemma); the"
+	@echo "                       same needs and options as k2val-phaseb-queue. Arm (b) is design/23's commands"
+	@echo "    k2val-phasec-report PPAM's own stored run (PPAM_REPLAY_OUT=<make k2val-ppam-replay's output>) beside"
+	@echo "                       both arms (ppam-c-<config>, ppam-c-snapshot-<config>), per config and scenario,"
+	@echo "                       in PPAM's layers and the corrected layer: K2VAL_ARTEFACT_ROOT=<root>,"
+	@echo "                       PHASEC_CONFIGS=glm47,gemma, PHASEC_TREE=<tree>, PHASEC_REPORT_OUT=<file.md>"
 	@echo "    k2val-ppam-fixture-check  no model: every PP fixture built, read, torn down and seen"
 	@echo "                       gone at both providers, PPAM_FIXTURE_REPEATS times (3) in"
 	@echo "                       PPAM_FIXTURE_SPACE (omcp-smoke); PPAM_FIXTURE_SCENARIOS=PP-P1,..; VALFED_HOME"
@@ -608,6 +616,25 @@ k2val-phaseb-report:
 	  $(foreach t,$(PHASEB_TREES),--tree $(t)) \
 	  $(foreach f,$(PPAM_CLASSIFIED),--classified $(f)) \
 	  $(if $(PHASEB_REPORT_OUT),--out $(PHASEB_REPORT_OUT))
+
+# Phase C (design/23, "Phase C"): PPAM's own models re-run on the mature server. The queue is the
+# phase B queue on the named plan benchmark/k2val/phaseb_rounds/round-c.toml (arm (a), run ids
+# ppam-c-<config>); arm (b), ppam-c-snapshot-<config> on PPAM's snapshot, is design/23's plain
+# commands. The report puts PPAM's own stored run (the output of `make k2val-ppam-replay`, in
+# PPAM_REPLAY_OUT) beside both arms, per config and per scenario, in PPAM's layers and the
+# corrected layer. PHASEC_TREE is the mature server's onedata_mcp/ tree (default: the plan's).
+k2val-phasec-queue:
+	benchmark/k2val/phaseb_queue.sh --round c \
+	  $(if $(K2VAL_QUEUE_LANE),--lane $(K2VAL_QUEUE_LANE)) $(if $(K2VAL_QUEUE_DRY_RUN),--dry-run)
+
+PHASEC_CONFIGS ?=
+PHASEC_TREE ?=
+PHASEC_REPORT_OUT ?=
+k2val-phasec-report:
+	uv run python -m benchmark.k2val.phasec report --root $(or $(K2VAL_ARTEFACT_ROOT),artefacts/k2val) \
+	  --replay $(PPAM_REPLAY_OUT) $(if $(PHASEC_CONFIGS),--config $(PHASEC_CONFIGS)) \
+	  $(if $(PHASEC_TREE),--tree $(PHASEC_TREE)) $(foreach f,$(PPAM_CLASSIFIED),--classified $(f)) \
+	  $(if $(PHASEC_REPORT_OUT),--out $(PHASEC_REPORT_OUT))
 
 # Calls the federation (no model): every PP fixture built, its snapshot read, torn down, and each
 # entry of its directory seen absent at both providers, PPAM_FIXTURE_REPEATS times, in

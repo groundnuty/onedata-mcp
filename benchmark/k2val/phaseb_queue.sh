@@ -8,7 +8,12 @@
 # ppam-b<N>-<config>; its other runs (design/22's validation runs, the targeted runs of an
 # accommodation batch) have the ids its plan gives them. Round 1's plan reproduces round 1's queue.
 #
-#   benchmark/k2val/phaseb_queue.sh [--round N] [--lane <id>] [--dry-run]
+# A plan may be named instead of numbered: phase C's is `c` (round-c.toml, `phase = "C"`): PPAM's
+# own models on the mature server, in process like a round, run ids ppam-c-<config>
+# (`make k2val-phasec-queue`). Its (b) arm, on PPAM's snapshot through a server checkout, is not
+# a run this queue can make: it blanks the server checkout and checks every record for none.
+#
+#   benchmark/k2val/phaseb_queue.sh [--round N|<name>] [--lane <id>] [--dry-run]
 #   (or `make k2val-phaseb-queue [PHASEB_ROUND=N] [K2VAL_QUEUE_LANE=<id>] [K2VAL_QUEUE_DRY_RUN=1]`)
 #
 # The round is --round, else $PHASEB_ROUND, else 1: round 1's commands are unchanged. The lanes of
@@ -95,16 +100,23 @@ while [ $# -gt 0 ]; do
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
-case $ROUND in ''|*[!0-9]*) echo "the round must be a number, not '$ROUND'" >&2; exit 2 ;; esac
-ROUND=$((10#$ROUND))
+# A round is a number, or a named plan's name (lower case, a letter first: `c`).
+if [[ $ROUND =~ ^[0-9]+$ ]]; then
+  ROUND=$((10#$ROUND))
+elif ! [[ $ROUND =~ ^[a-z][a-z0-9]*(-[a-z0-9]+)*$ ]]; then
+  echo "the round must be a number or a plan's name, not '$ROUND'" >&2
+  exit 2
+fi
 
 command -v "$PY" >/dev/null || { echo "$PY is needed to read the round's plan (3.11+): set PHASEB_PYTHON" >&2; exit 2; }
 plan() { "$PY" "$HERE/phaseb_plan.py" "$@"; }
 
-# The round's plan: its lanes (id|stage|title), the lanes a bare start runs together, its server.
+# The round's plan: its lanes (id|stage|title), the lanes a bare start runs together, its server,
+# and what the dry run calls it (phase B unless its plan says another).
 LANE_ROWS=$(plan lanes "$ROUND") || exit 2
 TOGETHER=$(plan together "$ROUND") || exit 2
 PLAN_TREE=$(plan tree "$ROUND") || exit 2
+PHASE=$(plan phase "$ROUND") || exit 2
 
 mapfile -t LANE_LIST < <(while IFS='|' read -r id _; do printf '%s\n' "$id"; done <<<"$LANE_ROWS")
 read -ra TOGETHER_LIST <<<"$TOGETHER"
@@ -383,7 +395,7 @@ preflight() {
 }
 
 if [ "$DRY" = 1 ]; then
-  echo "# phase B, round $ROUND: the improved server is this checkout's own onedata_mcp/, in process (no server checkout)"
+  echo "# phase $PHASE, round $ROUND: the improved server is this checkout's own onedata_mcp/, in process (no server checkout)"
   echo "# PHASEB_COMMIT=${PHASEB_COMMIT:-<unset: a real run refuses>}${PHASEB_SKIP:+  PHASEB_SKIP=$PHASEB_SKIP}"
   if [ -z "$SERVER_TREE" ]; then
     echo "# onedata_mcp/ tree: <unset: the plan names none yet; a real run refuses until server_tree or PHASEB_SERVER_TREE does>"
