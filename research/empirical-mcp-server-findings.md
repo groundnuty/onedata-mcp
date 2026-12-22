@@ -8301,9 +8301,11 @@ after one refusal Granite and Nanbeige wrote `|` next, Ministral `OR`
 again with the providers' names.
 
 **Fix (batch 9, design/29):** `add_file_qos_requirement` reads the
-expression with batch 7's mirror of 25.0's scanner and grammar before any
-request (not even the path's lookup or the provider check's listing) and
-refuses only what the grammar refuses, saying where the grammar stops and
+expression with batch 7's mirror of 25.0's scanner and grammar before the
+rule is created, after the provider check (so a `providerId=` value that is
+no provider's id of the space, `*` or a name, is answered with the space's
+providers and their ids, as before batch 9: the coordinator's order, after
+M-31), and refuses only what the grammar refuses, saying where the grammar stops and
 what it takes there: "No QoS requirement was added. Onedata's QoS grammar
 stops at '=', character 65 of the expression, where it takes one of the
 operators &, | and \, or the end of the expression. '<id> AND providerId'

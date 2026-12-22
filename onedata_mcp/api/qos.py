@@ -453,10 +453,11 @@ async def add_qos_requirement(
             Operators: '&' (AND), '|' (OR), '\\' (exclusion).
             Reference: https://onedata.org/#/home/documentation/doc/using_onedata/qos.html
         replicas_num: target replica count. Must be >= 1.
-        check_expression: refuse (ValueError), before any request, an expression Onedata 25.0's
-            grammar refuses, saying where its reading stops and what it takes there
-            (`qos_expression.grammar_refusal`); anything else passes on as before. Set by the MCP
-            tool only (M-111, design/29).
+        check_expression: refuse (ValueError), before the rule is created, an expression Onedata
+            25.0's grammar refuses, saying where its reading stops and what it takes there
+            (`qos_expression.grammar_refusal`); anything else passes on as before. Checked after
+            `check_providers`, whose answer with the space's providers comes first, and before
+            `refuse_unmet_duplicate`. Set by the MCP tool only (M-111, design/29).
         check_providers: refuse a `providerId=<value>` operand whose value is not the id of a
             provider supporting the file's space (`_refuse_unusable_provider_operands`). Off by
             default: the MCP tool turns it on, the readiness tools and the fixtures pass ids
@@ -488,15 +489,17 @@ async def add_qos_requirement(
     """
     if replicas_num < 1:
         raise ValueError("replicas_num must be >= 1")
-    if check_expression and (refused := grammar_refusal(expression)) is not None:
-        # M-111: 25.0 would answer `400 invalidQosExpression` naming only a token; nothing is
-        # sent, not even the path's lookup or the provider check's listing
-        raise ValueError(refused)
 
     config = get_oneprovider_config()
     file_id = await _file_id_for(file_id_or_path, "add a QoS requirement to", copied_id=copied_id)
     if check_providers:
         await _refuse_unusable_provider_operands(file_id, expression, config)
+    if check_expression and (refused := grammar_refusal(expression)) is not None:
+        # M-111: 25.0 would answer `400 invalidQosExpression` naming only a token. After the
+        # provider check, so a `providerId=` value that is no provider's id of the space (`*`, a
+        # name) keeps the providers' list, as before batch 9; before the duplicate check, so no
+        # request evaluates the expression and no rule is created
+        raise ValueError(refused)
     counted: int | None | object = _NOT_COUNTED
     if refuse_unmet_duplicate:
         same = await _same_requirements(file_id, expression, replicas_num, config)

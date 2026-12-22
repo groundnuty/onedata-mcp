@@ -1,5 +1,7 @@
-"""M-111 (batch 9, design/29): an expression Onedata 25.0's grammar refuses is refused before any
-request, with where the grammar stops and what it takes there.
+"""M-111 (batch 9, design/29): an expression Onedata 25.0's grammar refuses is refused before the
+rule is created, with where the grammar stops and what it takes there. The provider check runs
+first: a `providerId=` value that is no provider's id of the space (`*`, a name) is answered with
+the space's providers and their ids, as before batch 9 (the coordinator's order, after M-31).
 
 25.0 answers such an expression with `400 invalidQosExpression` and "syntax error before: "="",
 which points at a token and names no operator; Bielik resent `providerId=<id> AND geo=EU` 34 times
@@ -30,6 +32,7 @@ from onedata_mcp.api.qos_expression import (
     grammar_refusal,
 )
 from onedata_mcp.modules import qos as qos_module
+from test.unit.object_ids import object_id
 
 HOST = "provider.example"
 QOS_URL = f"https://{HOST}/api/v3/oneprovider/qos_requirements"
@@ -524,41 +527,122 @@ def _env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ONEDATA_ALLOW_INSECURE_TLS", "false")
 
 
-@pytest.mark.asyncio
-@pytest.mark.usefixtures("_env")
-async def test_the_tool_refuses_before_any_request(httpx_mock: HTTPXMock) -> None:
-    """Not even the path's lookup or the provider check's listing is made."""
+BASE = f"https://{HOST}/api/v3/oneprovider"
+SPACE_ID = "9JO5__9nL1b01YEvwnft1r20gwgwlkIp19ND_n8hgxs"
+# a file id as Onedata's encoder writes it, whose space the provider check can tell
+FILE_ID = object_id(f"guid#t_w-ghd1c7eDoMvTmo-gW_3aszvpHkGzy6Xw4#{SPACE_ID}".encode())
+SPACE_PATH = f"/api/v3/oneprovider/spaces/{SPACE_ID}"
+
+
+def _space_lists(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(
+        method="GET",
+        url=f"{BASE}/spaces/{SPACE_ID}",
+        json={
+            "spaceId": SPACE_ID,
+            "name": "space-x",
+            "providers": [
+                {"providerId": LOCAL, "providerName": "vistula-dc"},
+                {"providerId": OWNER, "providerName": "nordic-marine-dc"},
+            ],
+        },
+    )
+
+
+async def _tool_text(expression: str) -> str:
     server = FastMCP(name="onedata-mcp-test")
     qos_module.register_module(server)
     async with Client(server) as client:
         result = await client.call_tool(
             "add_file_qos_requirement",
-            {
-                "file_id_or_path": "/omcp-bielik/logs-x/a5/important/checkpoint.bin",
-                "expression": f"providerId={LOCAL} AND providerId={OWNER}",
-                "replicas_num": 2,
-            },
+            {"file_id_or_path": FILE_ID, "expression": expression, "replicas_num": 2},
             raise_on_error=False,
         )
-    text = "\n".join(c.text for c in result.content if hasattr(c, "text"))
     assert result.is_error is True
+    return "\n".join(c.text for c in result.content if hasattr(c, "text"))
+
+
+def _paths(httpx_mock: HTTPXMock) -> list[str]:
+    return [r.url.path for r in httpx_mock.get_requests()]
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("_env")
+async def test_the_tool_refuses_ids_with_a_word_operator_before_the_rule_is_created(
+    httpx_mock: HTTPXMock,
+) -> None:
+    """Bielik's `providerId=<id> AND providerId=<id>`: the ids are the space's, so the provider
+    check passes them, and the grammar's fact answers; only the providers' listing is read."""
+    _space_lists(httpx_mock)
+    text = await _tool_text(f"providerId={LOCAL} AND providerId={OWNER}")
     assert "AND is not an operator" in text and "invalidQosExpression" not in text
+    assert "neither the id nor the name" not in text
+    assert _paths(httpx_mock) == [SPACE_PATH]
+
+
+@pytest.mark.parametrize("expression", ["providerId=*", "providerId=* AND geo=EU"])
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("_env")
+async def test_a_value_that_is_no_providers_id_gets_the_providers_listed_first(
+    httpx_mock: HTTPXMock, expression: str
+) -> None:
+    """`providerId=*`: the space's providers and their ids, as before batch 9, not the scanner's
+    fact; the list is what a model recovers with (M-31's revert)."""
+    _space_lists(httpx_mock)
+    text = await _tool_text(expression)
+    assert "'*' is neither the id nor the name of a provider that supports" in text
+    assert f"vistula-dc (id '{LOCAL}')" in text and f"nordic-marine-dc (id '{OWNER}')" in text
+    assert "no token that starts with" not in text and "is not an operator" not in text
+    assert _paths(httpx_mock) == [SPACE_PATH]
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("_env")
+async def test_a_providers_name_in_an_expression_the_grammar_refuses_gets_its_id_first(
+    httpx_mock: HTTPXMock,
+) -> None:
+    """The provider check answers first; the grammar's fact once the ids are given."""
+    _space_lists(httpx_mock)
+    with pytest.raises(ValueError) as caught:
+        await qos.add_qos_requirement(
+            FILE_ID,
+            "providerId=vistula-dc AND geo=EU",
+            check_expression=True,
+            check_providers=True,
+        )
+    text = str(caught.value)
+    assert "'vistula-dc' is a provider's name; providerId= takes its id" in text
+    assert f"here providerId={LOCAL}" in text and "is not an operator" not in text
+    assert _paths(httpx_mock) == [SPACE_PATH]
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("_env")
+async def test_without_a_provider_operand_the_grammar_refuses_with_no_request(
+    httpx_mock: HTTPXMock,
+) -> None:
+    with pytest.raises(ValueError, match="OR is not an operator"):
+        await qos.add_qos_requirement(
+            FILE_ID, "geo=EU OR geo=PL", check_expression=True, check_providers=True
+        )
     assert httpx_mock.get_requests() == []
 
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("_env")
-async def test_the_grammar_is_read_before_the_provider_check(httpx_mock: HTTPXMock) -> None:
-    """A provider's name in an expression the grammar refuses: the grammar's fact comes first,
-    with no request; the provider check answers the expression once it parses (as before)."""
-    with pytest.raises(ValueError, match="AND is not an operator"):
-        await qos.add_qos_requirement(
-            "0000000000AbCdEf",
-            "providerId=vistula-dc AND geo=EU",
-            check_expression=True,
-            check_providers=True,
-        )
-    assert httpx_mock.get_requests() == []
+async def test_a_valid_expression_with_the_spaces_id_is_sent_with_both_checks(
+    httpx_mock: HTTPXMock,
+) -> None:
+    _space_lists(httpx_mock)
+    httpx_mock.add_response(
+        method="POST", url=QOS_URL, status_code=201, json={"qosRequirementId": "q1"}
+    )
+    out = await qos.add_qos_requirement(
+        FILE_ID, f"providerId={LOCAL} & geo=EU", check_expression=True, check_providers=True
+    )
+    assert out == {"qosRequirementId": "q1"}
+    sent = [r for r in httpx_mock.get_requests() if r.method == "POST"]
+    assert [json.loads(r.content)["expression"] for r in sent] == [f"providerId={LOCAL} & geo=EU"]
 
 
 @pytest.mark.asyncio

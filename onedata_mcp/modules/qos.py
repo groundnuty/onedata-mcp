@@ -146,7 +146,7 @@ def register_module(mcp: FastMCP) -> None:
             file_id_or_path,
             expression,
             replicas_num=replicas_num,
-            check_expression=True,  # M-111: an expression 25.0's grammar refuses, said where
+            check_expression=True,  # M-111: after the provider check; where 25.0's grammar stops
             check_providers=True,
             copied_id=True,
             state_unmet=True,  # M-93: a rule the space's storages cannot meet is said so
