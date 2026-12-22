@@ -497,12 +497,10 @@ async def test_an_id_repeated_on_one_page_is_read_once(
     assert fed.read == ["t-asked"]
 
 
-# --- "newest first" for transfers of one second (design/27) ----------------------------------
+# --- the order: newest first, then by id -------------------------------------------------------
 #
-# 25.0 gives a transfer's times in whole seconds and lists the ended transfers of one second by
-# transfer id (its link key: the inverted time, then the id's first characters). The answer's
-# order is the server's own: by schedule time, and within one second in a fixed order that does
-# not depend on the order the scan met the transfers in.
+# 25.0 gives a transfer's times in whole seconds. The answer's order is the server's own: by
+# schedule time, and within one second by id, not the order the scan met the transfers in.
 
 
 def _file_transfer(fed: Fed, state: str, tid: str, *, sched: int, finish: int) -> None:
@@ -511,33 +509,14 @@ def _file_transfer(fed: Fed, state: str, tid: str, *, sched: int, finish: int) -
 
 @pytest.mark.parametrize("scan", [("t-b", "t-a"), ("t-a", "t-b")])
 @pytest.mark.asyncio
-async def test_one_second_s_transfers_come_in_one_order_whatever_the_scan(
-    fed: Fed, scan: tuple[str, str]
-) -> None:
-    for tid in scan:  # scheduled, started and ended in the same second
-        _file_transfer(fed, "ended", tid, sched=100, finish=100)
-    answer = await transfers.transfers_of_file(SPACE, PATH)
-    assert answer["transfers"] == ["t-a", "t-b"]  # by id, as 25.0 lists one second
-
-
-@pytest.mark.parametrize("scan", [("t-a", "t-b"), ("t-b", "t-a")])
-@pytest.mark.asyncio
-async def test_scheduled_in_one_second_the_later_finish_comes_first(
+async def test_one_second_s_transfers_come_by_id_whatever_the_scan_and_their_end(
     fed: Fed, scan: tuple[str, str]
 ) -> None:
     finishes = {"t-a": 101, "t-b": 103}
     for tid in scan:
         _file_transfer(fed, "ended", tid, sched=100, finish=finishes[tid])
     answer = await transfers.transfers_of_file(SPACE, PATH)
-    assert answer["transfers"] == ["t-b", "t-a"]
-
-
-@pytest.mark.asyncio
-async def test_scheduled_in_one_second_one_not_finished_comes_first(fed: Fed) -> None:
-    _file_transfer(fed, "ended", "t-a", sched=100, finish=101)
-    _file_transfer(fed, "ongoing", "t-z", sched=100, finish=0)  # 25.0 gives 0 until it ends
-    answer = await transfers.transfers_of_file(SPACE, PATH)
-    assert answer["transfers"] == ["t-z", "t-a"]
+    assert answer["transfers"] == ["t-a", "t-b"]
 
 
 @pytest.mark.asyncio
@@ -551,15 +530,8 @@ async def test_the_schedule_time_still_decides_newest_first(fed: Fed) -> None:
     assert "newest first" in answer["note"]
 
 
-@pytest.mark.parametrize("unfinished", [0, None, False, -1, "soon"])
-def test_the_order_key_puts_one_not_finished_first_whatever_the_input_order(unfinished) -> None:
-    """The external review: the scan reads ongoing transfers before ended ones, so the test
-    above passes by the scan's order alone; the key itself, in both input orders and with each
-    way a finish time can say "not ended"."""
-    done = ("t-a", {"scheduleTime": 100, "finishTime": 101})
-    running = ("t-z", {"scheduleTime": 100, "finishTime": unfinished})
-    for items in ([done, running], [running, done]):
-        assert [t for t, _ in sorted(items, key=transfers._newest_first)] == ["t-z", "t-a"]
+def test_one_with_no_time_comes_last() -> None:
+    done = ("t-a", {"scheduleTime": 100})
     no_time = ("t-0", {"finishTime": 1})
-    for items in ([no_time, done], [done, no_time]):  # no schedule or start time: last
+    for items in ([no_time, done], [done, no_time]):
         assert [t for t, _ in sorted(items, key=transfers._newest_first)] == ["t-a", "t-0"]

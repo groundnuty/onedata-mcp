@@ -172,24 +172,11 @@ def _when(body: dict[str, Any]) -> float | None:
     return None
 
 
-def _newest_first(item: tuple[str, dict[str, Any]]) -> tuple[bool, float, bool, float, str]:
-    """The filtered answer's order (design/27): newest first by when the transfer was scheduled
-    (`_when`; none last). 25.0 gives its times in whole seconds, and lists the ended transfers
-    of one second by transfer id, so transfers scheduled in the same second follow in a fixed
-    order, not the order the scan met them in: one not finished yet (no positive `finishTime`)
-    first, then the later finish first, then by id, as 25.0's own listing of one second does
-    (its link key is the inverted finish time and the id's first characters)."""
+def _newest_first(item: tuple[str, dict[str, Any]]) -> tuple[bool, float, str]:
+    """The filtered answer's order: newest first by `_when` (none last), then by id."""
     transfer_id, body = item
     when = _when(body)
-    finish = body.get("finishTime")
-    finished = isinstance(finish, int | float) and not isinstance(finish, bool) and finish > 0
-    return (
-        when is None,
-        -(when or 0.0),
-        finished,
-        -(float(finish) if finished else 0.0),
-        transfer_id,
-    )
+    return (when is None, -(when or 0.0), transfer_id)
 
 
 async def _within(deadline: float, awaitable: Any) -> Any:
