@@ -395,6 +395,7 @@ def test_status_shows_each_storages_labels_and_never_fails(
     home.facts_file.write_text(json.dumps(FACTS))
     valfed.report_labels(home)
     out = capsys.readouterr().out
+    assert len(fake.calls) == 4  # one space's support and one storage per provider
     assert f"labels {LOCAL}: country=PL, geo=EU\n" in out
     assert f"labels {OWNER}: none (layout.toml: country=DK, geo=EU)" in out
     fake.fail = [500]  # one try only, and a report does not fail

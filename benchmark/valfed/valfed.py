@@ -867,14 +867,15 @@ def _storage(
 
 
 def supporting_storages(
-    home: Home, found: dict[str, Any], **options: Any
+    home: Home, found: dict[str, Any], spaces: tuple[str, ...] = (), **options: Any
 ) -> list[tuple[str, str, dict[str, Any]]]:
-    """(provider, storage id, the panel's details) of every storage that supports a space of the
-    layout, as each provider's panel names it in its support of the space."""
+    """(provider, storage id, the panel's details) of every storage that supports one of
+    `spaces` (default: every space of the layout), as each provider's panel names it in its
+    support of the space."""
     out = []
     for provider in layout()["providers"]:
         ids = set()
-        for space in layout()["spaces"]:
+        for space in spaces or layout()["spaces"]:
             path = f"/provider/spaces/{found['spaces'][space]['id']}"
             support = panel(home, found, provider, "GET", path, **options)
             if not isinstance(support, dict) or not isinstance(support.get("storageId"), str):
@@ -989,10 +990,13 @@ def require_labels(home: Home, found: dict[str, Any]) -> None:
 
 
 def report_labels(home: Home) -> None:
-    """Print each storage's labels, and the layout's where they differ; never raises."""
+    """Print each storage's labels, and the layout's where they differ; never raises. It asks
+    for the smoke space's storages only (every space is supported on the provider's one), since
+    a status is taken while runs go on."""
     try:
         wanted = wanted_labels()
-        for provider, _, details in supporting_storages(home, facts(home), tries=1):
+        storages = supporting_storages(home, facts(home), (SMOKE_SPACE,), tries=1)
+        for provider, _, details in storages:
             have = own_labels(details)
             differs = f" (layout.toml: {format_labels(wanted[provider])})"
             note = "" if have == wanted[provider] else differs

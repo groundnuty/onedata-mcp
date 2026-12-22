@@ -690,7 +690,7 @@ class FakeFed:
 
     def _evaluate(self, space: str, body: dict) -> httpx.Response:
         """`POST /spaces/{id}/evaluate_qos_expression` (swagger evaluate_qos_expression)."""
-        if space not in self.roots:
+        if space not in self.roots and space not in self.space_ids.values():
             return error(404)
         found = self.matching(str(body.get("expression", "")))
         if found is None:
