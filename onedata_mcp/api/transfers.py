@@ -785,7 +785,6 @@ REPORT_READ_TIMEOUT_S = 5.0
 
 # One clock, one sleeper and one timer, so tests can run a whole wait on a fake clock.
 _monotonic = time.monotonic
-_wait_for = asyncio.wait_for  # the filtered listing's bound on each request
 _sleep = asyncio.sleep
 _wait_for = asyncio.wait_for
 
