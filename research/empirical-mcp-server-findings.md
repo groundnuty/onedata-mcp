@@ -7024,9 +7024,12 @@ names no operator (M-111).
 polling loops recur: 3 of its 22 PP-A5 and PP-P3 trials polled a summary
 that read `impossible` to the round cap (`b9-bielik-1` A5 #1, 35 reads;
 P3 #6, 32; the smoke's P3 #2, 31), each with a rule on the file that the
-note had said cannot be met (round 2: 0 of 8 P3 trials). The model's; A5
-#1's other reading, L2 (its meetable rule still pending in the load spike),
-recorded. The smoke's P3 #2 reached its `&` rule through M-111's fact.
+note had said cannot be met (round 2: 0 of 8 P3 trials). The model's
+(decided, 2026-12-22). A5 #1 ran in a degraded window of the federation
+(restarted at 03:07:41, the QoS counter pinned until 03:10:57), which held
+its meetable rule pending, but P3 #6, on a healthy federation, looped the
+same way with nothing pending; its L2 reading recorded. The smoke's P3 #2
+reached its `&` rule through M-111's fact.
 
 ---
 
@@ -7446,17 +7449,20 @@ the user for the provider's id (M-114).
 
 **Batch 9's runs (2026-12-22, design/29):** the bound's `pending` was read
 for the first time: 7 of the 52 status reads of batch 9's runs ended
-`pending` at 30 s (none of the 170 in the store before), 5 of them at
-03:08 to 03:10 UTC as the host's load rose to the runs' stop, 2 in the
-smoke's Bielik ST1 #0 and #1, which answered "pending" with the rule's id
-and no poll (#0's copy empty still after the settle, #1's whole at the
-answer, the status lagging). ST1 #2, two minutes later, read `fulfilled`
-after 5.6 s. Recommended L2, the federation slower than the bound, for a
-cause not established (at 06:32 phase C's snapshot arm ran on the same
-federation; the same scenario on a healthy federation, `b6-bielik-1`, 8
-of 8); the
-model's, the wait handed back after a pending read, recorded. The fix
-holds where the bound sees the end; past it the hand-back can return.
+`pending` at 30 s (none of the 170 in the store before), each in a
+degraded window of the federation: the operator's load guard stopped it
+(load above 20), the stack watcher restarted it, and each restart pinned
+the QoS counter (Onedata finding 28, M-107) until the counter guard reset
+it. 5 reads at 03:08 to 03:10 UTC (restarted at 03:07:41, reset at
+03:10:57); 2 in the smoke's Bielik ST1 #0 and #1 (restarted at 06:30:10,
+reset at 06:34:57 and 06:35:02), which answered "pending" with the rule's
+id and no poll (#0's copy empty still after the settle, #1's whole at the
+answer, the status lagging). ST1 #2, the first after the reset, read
+`fulfilled` after 5.6 s. L2 (decided, 2026-12-22: a QoS-shaped failure in
+a degraded window; the same scenario on a healthy federation,
+`b6-bielik-1`, 8 of 8); the model's, the wait handed back after a pending
+read, recorded. The fix holds where the bound sees the end; past it the
+hand-back can return.
 
 ---
 
@@ -8011,12 +8017,16 @@ ordinary pending requirement; only if it reliably tells the two apart
 would one read of it at the bound be a checked fact to state.
 
 **Batch 9's runs (2026-12-22, design/29):** drawn for the first time, 7
-reads (M-99's note): not the pinned counter (a rule two minutes later read
-`fulfilled` after 5.6 s), but a slowness whose cause is not established
-(the host loaded; phase C's `gemma` arms on the same federation). Two ST1
-answers relayed the `pending` and handed the wait back (Bielik). The
-candidate's condition is met; the measurement of the audit log is the
-operator's, with no model and never beside a run.
+reads (M-99's note), each in a window after a restart of the federation
+that pinned the QoS counter: this entry's own case. The operator's logs
+show the load guard stopping the federation (load above 20, other
+parties' too), the stack watcher restarting it, and the counter guard
+resetting the counter 3 to 5 minutes later (03:10:57, 05:45:25,
+06:35:02); a rule added after the reset read `fulfilled` in 5.6 s. Two
+ST1 answers relayed the `pending` and handed the wait back (Bielik; L2,
+decided). The runs went on within seconds of each restart, before the
+reset. The candidate's condition is met; the audit-log measurement: not
+now (the operator, 2026-12-22).
 
 ---
 
@@ -8379,15 +8389,16 @@ resend to the end in 1 of its 4 draws, against 4 of its 6 trials under the
 raw 400. The provider check answered first in 41 trials (72 calls), every
 `providerId=*` and name with the ids, as before batch 9, and in 5 trials
 an expression with a word operator met it and then the fact (the order's
-two refusals). One trial lost to the fact's wording on the recommended
-reading (P3 #4, M-118, L3a by the two families): design/10 asks for a fix
-and a K=3 re-run, the tool staying stable unless the fix fails.
+two refusals). One trial lost to the fact's wording (P3 #4, M-118, L3a
+by the two families, decided): design/10's fix and K=3 re-run, made in
+batch 10 (design/30); the tool stays stable through it.
 
 **Decision:** Fixed (batch 9, design/29); helped in part (2026-12-22): the
 raw 400 gone, Granite recovering as before and Ministral better (`|` where
 it had written `OR` again), Bielik's resend to the end in 1 of 4 draws (4
 of 6 trials before); and a new misreading of its wording, a token the
-fact names written as the next expression, in two families (M-118). Before batch
+fact names written as the next expression, in two families (M-118),
+reworded in batch 10 (design/30; the operator, 2026-12-22). Before batch
 9: Open: model capability (L3b), one family by the record then (Bielik, in
 three trials across phase A and batch 7; four families by the store-wide
 read above); the candidate the operator's, for a later batch (design/23,
@@ -8876,13 +8887,16 @@ first ("AND is not an operator: the operators are the characters &, | and
 …"); and name no example that is itself a whole expression ("a comparison
 such as key=value, or '('"). A stable
 tool's refusal wording: design/10's fix and K=3 re-run on the smoke pair
-(ST1, PP-A5, PP-P3), with a Bielik PP-A5 and PP-P3 run (LLM Lab). The
-mature tree is phase C's arm (a), which any change splits: after phase C,
-or with arm (a) restarted, the operator's.
+(ST1, PP-A5, PP-P3), with a Bielik PP-A5 and PP-P3 run (LLM Lab).
 
-**Decision:** Open: tool-attributable (L3a) recommended (design/29, "For
-the operator", 1); the fix recorded, its timing the operator's. Under
-design/10 the tool stays stable unless the fix fails.
+**Decision:** Open: tool-attributable (L3a), decided (the coordinator,
+2026-12-22), and fixed now rather than after phase C: phase C's arms would
+draw this refusal (the raw 400 it replaced was drawn by four families in
+A5 and P3) and its HPC arms are effectively one-shot. Batch 10
+(design/30) rewords it, is validated on Bielik (PP-A5 and PP-P3 at K=8)
+and by a K=3 smoke with ST1, and its merge becomes the mature server, on
+which phase C's arm (a) runs (Gemma's again). Under design/10 the tool
+stays stable through the fix and its re-run.
 
 ---
 
