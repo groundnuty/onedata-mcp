@@ -1362,7 +1362,7 @@ own `top_p` and `top_k` pinned).
 
 ### The mature server, and the runner
 
-- **`MATURE_COMMIT` is batch 9's merge into master** (a placeholder until it merges). The close-out above recommended
+- **`MATURE_COMMIT` is batch 9's merge into master: `24ac0ef03eb584aad6cd444c0b6cf35c96ce3b2d`** (#103, merged 2026-12-22); its `onedata_mcp/` tree is `f27bfe99e7fcc0bd1f0d96b161811e6c0c1e5e14`, now `server_tree` in `round-c.toml`. The close-out above recommended
   `44f838d`, phase B's last; the operator's batch 9 follows it, and the mature server is the one after it.
 - **The server is defined by its `onedata_mcp/` tree**, `git rev-parse MATURE_COMMIT:onedata_mcp`, as round 2's was. It is
   `server_tree` in `benchmark/k2val/phaseb_rounds/round-c.toml`, **empty until `MATURE_COMMIT` exists**: the queue's dry
