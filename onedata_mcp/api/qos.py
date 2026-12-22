@@ -15,8 +15,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import math
-import os
 import re
 import time
 from typing import Any
@@ -27,6 +25,7 @@ from onedata_mcp.api.files import (
     _file_id_segment,
 )
 from onedata_mcp.api.transfers import _providers_of_space, _providers_sentence
+from onedata_mcp.api.waiting import reads_until, wait_from_env
 from onedata_mcp.config import OnedataConfig, get_oneprovider_config
 from onedata_mcp.utils import (
     OnedataApiError,
@@ -201,27 +200,8 @@ _wait_for = asyncio.wait_for
 
 
 def status_wait_s() -> float:
-    """How long the wait for a new requirement's status may take: the env value, else 30 s;
-    never above 30 s. 0 is allowed: one read, no waiting."""
-    raw = os.environ.get(STATUS_WAIT_ENV, "").strip()
-    if not raw:
-        return STATUS_WAIT_DEFAULT_S
-    try:
-        value = float(raw)
-    except ValueError:
-        value = math.nan
-    if not value >= 0:  # a negative value, or not a number
-        logger.warning(
-            "%s is not a number of seconds from 0 up; using %s s",
-            STATUS_WAIT_ENV,
-            STATUS_WAIT_DEFAULT_S,
-        )
-        return STATUS_WAIT_DEFAULT_S
-    if value > STATUS_WAIT_CAP_S:
-        logger.warning(
-            "%s above %s s is cut to %s s", STATUS_WAIT_ENV, STATUS_WAIT_CAP_S, STATUS_WAIT_CAP_S
-        )
-    return min(value, STATUS_WAIT_CAP_S)
+    """How long the wait for a new requirement's status may take; never above 30 s."""
+    return wait_from_env(STATUS_WAIT_ENV, STATUS_WAIT_DEFAULT_S, STATUS_WAIT_CAP_S, logger)
 
 
 def status_note(status: str | None, at: float | None) -> str:
@@ -234,58 +214,31 @@ def status_note(status: str | None, at: float | None) -> str:
     return f"Its status, read {at} s after it was added, is {status}."
 
 
-async def _read_status(qos_id: str, timeout: float) -> str | None:
-    """One read of the requirement's status (`GET /qos_requirements/{id}`), cut off after
-    `timeout`: the status, or None when the read fails or answers none."""
-    body = await _wait_for(get_qos_requirement(qos_id), timeout)
-    status = body.get("status") if isinstance(body, dict) else None
-    return status if isinstance(status, str) and status else None
-
-
 async def status_after_creation(qos_id: str, created_at: float) -> dict[str, Any]:
-    """Read a new requirement's status until it is no longer `pending` or the wait ends, and say
-    what was read: `{"status", "checked_after_s", "note"}`.
-
-    `created_at` is when the creation returned (`_monotonic`), from which the wait
-    (`status_wait_s`) and `checked_after_s` are counted. One read at once, then one every
-    STATUS_POLL_S; each read is cut off after STATUS_READ_TIMEOUT_S, and every read after the
-    first also at the wait's end; no read starts once the wait is over, and no sleep is taken
-    that no read could follow. A read that fails or answers no status is skipped; a read cut off
-    only by the wait's end ends the wait. The answer is the last status read (pending if that is
-    all that was read), with when it was read; null with the note that it could not be read when
-    no read gave one. An id no requirement can have (`_clean_qos_id`) is not waited on. The
-    evaluation before it is cut off after STATUS_READ_TIMEOUT_S (`_matching_storages`), so with
-    the default wait the first read starts well before the deadline; only a wait the env sets
-    below that can see its one read start after it. Never raises."""
+    """Read a new requirement's status until it is no longer `pending` or the wait ends
+    (`reads_until`, counted from `created_at`), and say what was read:
+    `{"status", "checked_after_s", "note"}`, the last status read, or nulls when none was. An id
+    no requirement can have (`_clean_qos_id`) is not waited on. Never raises (M-99)."""
     try:
         _clean_qos_id(qos_id)
     except ValueError:
         return {"status": None, "checked_after_s": None, "note": status_note(None, None)}
-    deadline = created_at + status_wait_s()
     last: tuple[str, float] | None = None
-    first = True
-    while True:
-        remaining = deadline - _monotonic()
-        if not first and remaining <= 0:
-            break
-        timeout = STATUS_READ_TIMEOUT_S if first else min(STATUS_READ_TIMEOUT_S, remaining)
-        cut_by_deadline = timeout < STATUS_READ_TIMEOUT_S
-        first = False
-        try:
-            status = await _read_status(qos_id, timeout)
-        except TimeoutError:
-            if cut_by_deadline:  # the wait ended during this read: not a failed read
-                break
-            status = None
-        except Exception:  # noqa: BLE001 - best effort: the requirement exists either way
-            status = None
-        if status is not None:
-            last = (status, round(_monotonic() - created_at, 1))
+    async for body, at in reads_until(
+        lambda: get_qos_requirement(qos_id),
+        start=created_at,
+        wait=status_wait_s(),
+        every=STATUS_POLL_S,
+        timeout=STATUS_READ_TIMEOUT_S,
+        clock=_monotonic,
+        sleep=_sleep,
+        wait_for=_wait_for,
+    ):
+        status = body.get("status") if isinstance(body, dict) else None
+        if isinstance(status, str) and status:
+            last = (status, at)
             if status != PENDING:
                 break
-        if deadline - _monotonic() <= STATUS_POLL_S:  # no read could follow the sleep
-            break
-        await _sleep(STATUS_POLL_S)
     status, at = last if last is not None else (None, None)
     return {"status": status, "checked_after_s": at, "note": status_note(status, at)}
 

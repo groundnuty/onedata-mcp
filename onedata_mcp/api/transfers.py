@@ -20,8 +20,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import math
-import os
 import re
 import time
 from dataclasses import dataclass, field
@@ -36,6 +34,7 @@ from onedata_mcp.api.files import (
     get_file_distribution,
 )
 from onedata_mcp.api.spaces import resolve_space_id_or_name
+from onedata_mcp.api.waiting import reads_until, wait_from_env
 from onedata_mcp.config import get_oneprovider_config
 from onedata_mcp.utils import (
     OnedataApiError,
@@ -705,27 +704,8 @@ _wait_for = asyncio.wait_for
 
 
 def report_wait_s() -> float:
-    """How long the report after a schedule may take: the env value, else 30 s; never above
-    30 s. 0 is allowed: one read, no waiting."""
-    raw = os.environ.get(REPORT_WAIT_ENV, "").strip()
-    if not raw:
-        return REPORT_WAIT_DEFAULT_S
-    try:
-        value = float(raw)
-    except ValueError:
-        value = math.nan
-    if not value >= 0:  # a negative value, or not a number
-        logger.warning(
-            "%s is not a number of seconds from 0 up; using %s s",
-            REPORT_WAIT_ENV,
-            REPORT_WAIT_DEFAULT_S,
-        )
-        return REPORT_WAIT_DEFAULT_S
-    if value > REPORT_WAIT_CAP_S:
-        logger.warning(
-            "%s above %s s is cut to %s s", REPORT_WAIT_ENV, REPORT_WAIT_CAP_S, REPORT_WAIT_CAP_S
-        )
-    return min(value, REPORT_WAIT_CAP_S)
+    """How long the report after a schedule may take; never above 30 s."""
+    return wait_from_env(REPORT_WAIT_ENV, REPORT_WAIT_DEFAULT_S, REPORT_WAIT_CAP_S, logger)
 
 
 # The notes. Each says what the target holds, never what the transfer did, so a file the target
@@ -852,40 +832,27 @@ def _report(kind: str, held: int | None, size: int | None, at: float | None) -> 
 
 
 async def report_target(file_id: str, target: str) -> dict[str, Any]:
-    """Read the target's blocks of the file until they cover it or the wait ends, and say what
-    the target holds (`_report`'s fields).
+    """Read the target's blocks of the file until they cover it or the wait ends (`reads_until`),
+    and say what the target holds (`_report`'s fields).
 
-    One read at once, then one every REPORT_POLL_S while the wait (`report_wait_s`) lasts. Each
-    read is cut off after REPORT_READ_TIMEOUT_S, and every read after the first also at the
-    wait's end; no read starts once the wait is over (a late wake-up included), and no sleep is
-    taken that no read could follow. It stops early when the target covers the file, and at a
-    directory or a file whose size is not reported, which waiting does not change. A read that
-    fails (an error, or the full read timeout), cannot be parsed, or does not count
-    (`_target_holdings`) is skipped. A read cut off only by the wait's end is not a failed read:
-    the wait simply ends there. At the end: the last read that counted, if no failed read
-    followed it; a partial read followed only by skipped ones is given with its count and time
-    and a null verdict; and if no read counted, that the blocks could not be read."""
+    It stops early when the target covers the file, and at a directory or a file whose size is
+    not reported, which waiting does not change. A read that fails, cannot be parsed or does not
+    count (`_target_holdings`) is skipped. At the end: the last read that counted, if no skipped
+    read followed it; a partial read followed only by skipped ones is given with its count and
+    time and a null verdict; and if no read counted, that the blocks could not be read (M-63)."""
     start = _monotonic()
-    deadline = start + report_wait_s()
     last: tuple[int | None, int | None, float] | None = None  # the last partial read
     skipped_since = False  # reads after `last` were skipped
-    first = True
-    while True:
-        remaining = deadline - _monotonic()
-        if not first and remaining <= 0:  # a sleep woke after the deadline
-            break
-        timeout = REPORT_READ_TIMEOUT_S if first else min(REPORT_READ_TIMEOUT_S, remaining)
-        cut_by_deadline = timeout < REPORT_READ_TIMEOUT_S  # this read ends with the wait
-        first = False
-        try:
-            body = await _wait_for(get_file_distribution(file_id), timeout)
-        except TimeoutError:
-            if cut_by_deadline:  # the wait ended during this read: not a failed read
-                break
-            body = None
-        except Exception:  # noqa: BLE001 - best-effort: the transfer is scheduled either way
-            body = None
-        at = round(_monotonic() - start, 1)
+    async for body, at in reads_until(
+        lambda: get_file_distribution(file_id),
+        start=start,
+        wait=report_wait_s(),
+        every=REPORT_POLL_S,
+        timeout=REPORT_READ_TIMEOUT_S,
+        clock=_monotonic,
+        sleep=_sleep,
+        wait_for=_wait_for,
+    ):
         try:
             kind, held, size = _target_holdings(body, target)
         except Exception:  # noqa: BLE001 - an answer that cannot be parsed is a skipped read
@@ -897,9 +864,6 @@ async def report_target(file_id: str, target: str) -> dict[str, Any]:
             last, skipped_since = (held, size, at), False
         elif last is not None:
             skipped_since = True
-        if deadline - _monotonic() <= REPORT_POLL_S:  # no read could follow the sleep
-            break
-        await _sleep(REPORT_POLL_S)
     if last is not None:
         return _report(_STALE if skipped_since else _PARTIAL, *last)
     return _report(_UNREAD, None, None, None)
