@@ -38,7 +38,7 @@ class Directory:
     each with the attributes asked for; a token is the next entry's position. `on_page` may
     change or replace an answer."""
 
-    def __init__(self, httpx_mock: HTTPXMock, entries: list[dict], *, page: int = 1000) -> None:
+    def __init__(self, httpx_mock: HTTPXMock, entries: list[dict], *, page: int = 200) -> None:
         self.entries, self.page, self.sent = entries, page, []
         self.on_page = None
         httpx_mock.add_callback(self, method="GET", url=URL, is_reusable=True, is_optional=True)
@@ -112,7 +112,7 @@ async def test_directories_on_several_pages_are_all_returned(httpx_mock: HTTPXMo
     assert set(out) == {"children", "count", "entriesRead", "allEntriesRead", "note"}
     # large pages, each after the last one's token; the usual attributes, which hold the type
     assert [b.get("token") for b in directory.sent] == [None, "t10", "t20", "t30"]
-    assert {b["limit"] for b in directory.sent} == {1000}
+    assert {b["limit"] for b in directory.sent} == {200}
     assert not any("offset" in b for b in directory.sent)
     assert {tuple(b["attributes"]) for b in directory.sent} == {files.DEFAULT_FILE_ATTRIBUTE_KEYS}
 
@@ -245,7 +245,7 @@ async def test_the_type_is_asked_for_and_given_back_only_when_asked(
 
 
 def test_the_bounds() -> None:
-    assert (files.ONLY_MAX_ENTRIES, files.ONLY_BUDGET_S, files.ONLY_PAGE) == (10_000, 30.0, 1000)
+    assert (files.ONLY_MAX_ENTRIES, files.ONLY_BUDGET_S, files.ONLY_PAGE) == (10_000, 30.0, 200)
 
 
 @pytest.mark.asyncio

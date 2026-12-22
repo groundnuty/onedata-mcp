@@ -762,7 +762,8 @@ _ONLY_NAMES = {"directories": "Directories", "files": "Regular files"}
 _KINDS = ("DIR", "REG", "SYMLNK")  # the types 25.0 gives an entry
 ONLY_MAX_ENTRIES = 10_000  # entries one call reads
 ONLY_BUDGET_S = 30.0  # and for how long, every page request bounded by what is left
-ONLY_PAGE = 1000  # the API's largest page
+# 25.0 took 7 to 9 s for a page of 1,000 on a loaded host, 0.9 s for 100: the client gives up at 5 s
+ONLY_PAGE = 200
 _ONLY_FROM_THE_START = (
     "With only, leave token and offset out: the directory is read from its start."
 )

@@ -8,7 +8,7 @@ M-120: LCp asks for the subdirectories of a directory of 113 entries, three of t
 
 ## Change
 
-1. `list_children` gains an optional `only`, `"directories"` or `"files"` (regular files). The server reads the directory's pages itself (1,000 entries a page) and answers:
+1. `list_children` gains an optional `only`, `"directories"` or `"files"` (regular files). The server reads the directory's pages itself (200 entries a page) and answers:
 
    | Field | What it holds |
    |---|---|
@@ -51,7 +51,7 @@ The required call of LC, LCn, LCp and LCi was "every entry seen in a `children` 
 ## Not checked
 
 - No live run. The live test (`test/live/test_files_live.py`) now reads LCp's shape through `only` with pages of 4, so that 25.0's tokens are followed.
-- How long 25.0 takes to serve a page of 1,000 entries was not measured. A request is cut off by the client after 5 s; if large pages take longer, `only` fails where paging by ten would not.
+- **Page size, measured on the validation federation (2026-12-22, a loaded host):** a directory of 1,000 empty files took 6.8 to 9.2 s for one page of 1,000 (three reads) and 0.9 s for a page of 100, about 7 to 9 ms an entry. The client cuts a request off after 5 s, so the first form, 1,000 a page, would have failed on any directory of some 600 entries or more. The read now takes 200 a page. At that speed 30 s covers about 3,000 to 4,000 entries; beyond it the answer says that the rest were not read.
 - Both bounds are tested in unit tests only.
 
 ## Re-check
