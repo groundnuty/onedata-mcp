@@ -107,7 +107,7 @@ def test_round_2s_plan_names_batch_6s_tree_and_its_targeted_runs() -> None:
 def test_round_3s_plan_is_the_newest_models_and_bielik_on_the_simplified_server() -> None:
     p = plan_mod.load(3)
     # onedata_mcp/'s tree of the simplified server (design/31), phase C's too
-    assert p.server_tree == "788cb3d3c67950707f00453591f655d5d4190872" and p.prefix == "ppam-b3-"
+    assert p.server_tree == "64b1f6759eb9d97042869338b2d2c8bf5ac24b69" and p.prefix == "ppam-b3-"
     assert plan_mod.server_trees()[3] == p.server_tree
     assert p.arm_title.startswith("b3 ") and p.start_together == ("1", "2")
     assert [(lane.id, lane.stage, lane.title) for lane in p.lanes] == [

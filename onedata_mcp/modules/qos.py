@@ -34,6 +34,24 @@ def _no_requirement_meaning(status: Any) -> str:
     )
 
 
+def _impossible_note(impossible: int, listed: int) -> str:
+    """What a summary says of the requirements it lists as `impossible` (M-119). 25.0 keeps one
+    impossible until the space's storages change, and the file's own status with it, whatever
+    other requirement is added. It names no tool and gives no expression or operator (M-118)."""
+    count = "The requirement is"
+    if listed > 1:
+        verb = "is" if impossible == 1 else "are"
+        count = f"{impossible} of the {listed} requirements {verb}"
+    one = impossible == 1
+    return (
+        f"{count} impossible: {'' if one else 'for each, '}too few of the space's storages match "
+        "its expression for the copies it asks for. Waiting does not change this. A different "
+        f"requirement is evaluated on its own; {'this one stays' if one else 'these stay'} "
+        "impossible, and so does the file's status, until the space's storages change or "
+        f"{'it is' if one else 'they are'} removed."
+    )
+
+
 def register_module(mcp: FastMCP) -> None:
     """Register Onedata QoS tools with the MCP server."""
 
@@ -111,6 +129,9 @@ def register_module(mcp: FastMCP) -> None:
         out = dict(summary)
         out["requirements"] = enriched
         out["requirements_flat"] = flat
+        impossible = sum(1 for status in flat.values() if status == "impossible")
+        if impossible:
+            out["note"] = _impossible_note(impossible, len(flat))
         return out
 
     @mcp.tool(name="add_file_qos_requirement", annotations=ToolAnnotations(destructiveHint=True))

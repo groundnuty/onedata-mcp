@@ -1601,7 +1601,7 @@ trials, as the re-run's are, so a difference of one is within K=8's spread (the 
 
 ## Round 3: the newest models (prepared 2026-12-22)
 
-By the coordinator's decision of 2026-12-22 the panel takes two newer models, and round 3 runs PPAM's 18 scenarios at K=8 on them and on Bielik against the simplified server of design/31 (`server_tree` `788cb3d3c67950707f00453591f655d5d4190872` in `benchmark/k2val/phaseb_rounds/round-3.toml`).
+By the coordinator's decision of 2026-12-22 the panel takes two newer models, and round 3 runs PPAM's 18 scenarios at K=8 on them and on Bielik against the simplified server of design/31 with design/32's note on an impossible requirement (`server_tree` `64b1f6759e` in `benchmark/k2val/phaseb_rounds/round-3.toml`).
 
 | Config | Model | Space | Settings |
 |---|---|---|---|

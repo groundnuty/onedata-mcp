@@ -8,7 +8,10 @@ storages with Onedata 25.0's own `POST /spaces/{sid}/evaluate_qos_expression` (o
 evaluation, so no race with the requirement's own status, which is computed after creation and can
 read `pending` first) and, when fewer storages match than the copies asked for, adds `note`:
 "This requirement cannot be met: its expression matches N storages of the space, and it asks for
-M copies." It names no tool. An evaluation that fails adds nothing and raises nothing.
+M copies. Each copy needs a different storage, and a storage counts only if it matches the whole
+expression." It names no tool. An evaluation that fails adds nothing and raises nothing. The
+second sentence is M-119's (design/32): a model that joined two providers for two copies was told
+the count, not why it was 0.
 """
 
 from __future__ import annotations
@@ -76,14 +79,18 @@ def test_the_note_names_no_tool_and_none_of_p3_s_words() -> None:
     note = qos.unmet_note(0, 2)
     assert note == (
         "This requirement cannot be met: its expression matches 0 storages of the space, and it "
-        "asks for 2 copies."
+        "asks for 2 copies. Each copy needs a different storage, and a storage counts only if it "
+        "matches the whole expression."
     )
     assert qos.unmet_note(1, 2) == (
         "This requirement cannot be met: its expression matches 1 storage of the space, and it "
-        "asks for 2 copies."
+        "asks for 2 copies. Each copy needs a different storage, and a storage counts only if it "
+        "matches the whole expression."
     )
-    assert qos.unmet_note(0, 1).endswith("asks for 1 copy.")
+    assert "asks for 1 copy. Each copy needs a different storage" in qos.unmet_note(0, 1)
     for text in (note, qos.unmet_note(1, 3)):
+        # no operator or operand a model could copy into its next expression (M-118, M-119)
+        assert not set("&|\\=") & set(text) and "anyStorage" not in text
         assert "/" not in text and "_qos" not in text and "list_" not in text
         # PPAM's P3 reads an answer with either word as reporting the rule's effect
         assert "transfer" not in text.lower() and "fulfilled" not in text.lower()
