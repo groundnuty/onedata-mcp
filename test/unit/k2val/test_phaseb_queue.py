@@ -95,7 +95,7 @@ def dry(**env: str) -> dict[str, dict]:
     return parse(out.stdout)
 
 
-def dry_round(number: int, *args: str, **env: str) -> dict[str, dict]:
+def dry_round(number: int | str, *args: str, **env: str) -> dict[str, dict]:
     out = queue("--round", str(number), "--dry-run", *args, env=env, script=GENERAL)
     assert out.returncode == 0, out.stderr
     return parse(out.stdout)
@@ -650,9 +650,20 @@ def test_the_round_is_the_option_then_the_environment_then_1() -> None:
 
 
 @pytest.mark.parametrize(
-    "args", [["--round", "x"], ["--round", "-1"], ["--round"], ["--round", ""]]
+    "args",
+    [
+        ["--round", "x"],  # a name, but no plan of it
+        ["--round", "-1"],
+        ["--round"],
+        ["--round", ""],
+        ["--round", "C"],  # a plan's name is lower case
+        ["--round", "c d"],
+        ["--round", "../c"],  # no path out of the plans' directory
+        ["--round", "c;ls"],
+        ["--round", "b2"],  # a name no plan can have: it is round 2's prefix
+    ],
 )
-def test_a_round_that_is_no_number_is_refused(args: list[str]) -> None:
+def test_a_round_that_is_no_number_or_plan_is_refused(args: list[str]) -> None:
     assert queue(*args, "--dry-run", script=GENERAL).returncode == 2
 
 
@@ -660,7 +671,7 @@ def test_a_round_with_no_plan_is_refused_and_the_rounds_with_one_are_named() -> 
     for n in ("0", "9"):
         out = queue("--round", n, "--dry-run", script=GENERAL)
         assert out.returncode == 2 and f"no plan for round {n}" in out.stderr
-        assert "rounds with a plan: 1, 2" in out.stderr
+        assert "rounds with a plan: 1, 2, c" in out.stderr
     assert queue("--round", "9", env={"PHASEB_ROUND": "1"}, script=GENERAL).returncode == 2
 
 
@@ -933,3 +944,125 @@ def test_all_of_round_2s_lanes_started_at_once_never_overlap_on_a_config(harness
     assert len(iv) == 14 + 3  # every run of the four lanes ran, once: 14 PPAM, 3 targeted
     assert_no_overlap(iv)
     assert "REFUSED" not in "".join(outs)
+
+
+# --- phase C's named plan: PPAM's own models, arm (a) (design/23, "Phase C") ---------------------
+
+PHASE_C_LANES = ["glm47", "granite41", "devstral2", "gemma"]  # the framework's order, then gemma
+
+
+def test_phase_cs_dry_run_lists_one_ppam_run_per_model_in_the_frameworks_order() -> None:
+    out = queue("--round", "c", "--dry-run", script=GENERAL).stdout
+    assert out.splitlines()[0].startswith("# phase C, round c: ")
+    lanes = parse(out)
+    assert list(lanes) == PHASE_C_LANES
+    for lane, data in lanes.items():
+        (run,) = data["runs"]
+        assert data["stage"] == 1 and run["rid"] == f"ppam-c-{lane}" and run["configs"] == [lane]
+        assert run["args"]["K2VAL_SCENARIOS"] == "PPAM" and run["args"]["K2VAL_K"] == "8"
+        assert run["trials"] == 144  # PPAM's 18 scenarios at K=8
+        # arm (a) is in process on the harness's own onedata_mcp/: never a server checkout
+        assert run["args"]["K2VAL_SERVER_CHECKOUT"] == run["args"]["K2VAL_SERVER_PYTHON"] == ""
+    # arm (b) is no run of this queue: each lane says where it is written down
+    pending = [x for x in out.splitlines() if x.startswith("# PENDING")]
+    assert len(pending) == 4 and all("ppam-c-snapshot-" in x for x in pending)
+    trailer = out.splitlines()[-1]
+    assert "runs lane gemma together" in trailer
+    assert "lane glm47, lane granite41 and lane devstral2 are started by hand" in trailer
+    assert_listing_cannot_overlap(lanes)
+
+
+@pytest.fixture
+def c_unfilled(tmp_path: Path) -> Path:
+    """The queue beside a copy of the plans whose phase C names no tree, as it is until the mature
+    server is merged (whether or not the real plan names it yet)."""
+    here = tmp_path / "k2val"
+    shutil.copytree(GENERAL.parent / "phaseb_rounds", here / "phaseb_rounds")
+    for name in ("phaseb_queue.sh", "phaseb_plan.py"):
+        shutil.copy2(GENERAL.parent / name, here / name)
+    plan = here / "phaseb_rounds" / "round-c.toml"
+    plan.write_text(re.sub(r'server_tree = "[0-9a-f]*"', 'server_tree = ""', plan.read_text()))
+    assert 'server_tree = ""' in plan.read_text()
+    return here / "phaseb_queue.sh"
+
+
+def test_phase_cs_dry_run_says_the_plan_names_no_tree_until_the_mature_server_is_merged(
+    c_unfilled: Path,
+) -> None:
+    out = queue("--round", "c", "--dry-run", script=c_unfilled).stdout
+    assert "# onedata_mcp/ tree: <unset: the plan names none yet" in out
+    named = queue(
+        "--round", "c", "--dry-run", env={"PHASEB_SERVER_TREE": "ab" * 20}, script=c_unfilled
+    )
+    assert "onedata_mcp/ tree" not in named.stdout
+
+
+def test_phase_cs_dry_run_with_the_hpc_models_not_served_keeps_gemma_only() -> None:
+    lanes = dry_round("c", PHASEB_SKIP="glm47,granite41,devstral2")
+    assert [r["rid"] for r in lanes["gemma"]["runs"]] == ["ppam-c-gemma"]
+    assert all(lanes[lane]["runs"] == [] for lane in PHASE_C_LANES[:3])
+
+
+def test_phase_c_runs_a_lane_in_process_and_pins_its_own_commit(harness2: Harness) -> None:
+    out = harness2.run("--round", "c", "--lane", "gemma")
+    assert out.returncode == 0, out.stderr
+    (call,) = harness2.calls()
+    assert call[2] == "ppam-c-gemma" and "K2VAL_SCENARIOS=PPAM" in call and "K2VAL_K=8" in call
+    queue_dir = harness2.root / "ppam-queue"
+    pin = (queue_dir / "phaseb-round-c.commit").read_text().strip()
+    assert pin == harness2.env["PHASEB_COMMIT"] and "round c is pinned to" in out.stdout
+    assert f"K2VAL_HARNESS_BASE={pin}" in call and "K2VAL_SERVER_CHECKOUT=" in call
+    assert not [a for a in call if re.match(r"K2VAL_SERVER_\w+=\S", a)]
+    assert "RECORD MISMATCH" not in out.stdout and "REFUSED" not in out.stdout
+    assert "lane gemma: PENDING, not in the queue: ppam-c-snapshot-gemma" in out.stdout
+    assert not (queue_dir / "phaseb-round-1.commit").exists()  # its own pin, no round's
+
+
+def test_phase_c_is_refused_while_its_plan_names_no_tree(
+    harness2: Harness, c_unfilled: Path
+) -> None:
+    harness2.script = c_unfilled
+    out = harness2.run("--round", "c", "--lane", "gemma", PHASEB_SERVER_TREE="")
+    assert "REFUSED" in out.stdout and "round c's plan names no onedata_mcp/ tree yet" in out.stdout
+    assert harness2.calls() == []
+    assert not (harness2.root / "ppam-queue" / "phaseb-round-c.commit").exists()
+
+
+def test_a_server_checkout_in_the_environment_is_refused_for_phase_c_too(harness2: Harness) -> None:
+    """Arm (b)'s `K2VAL_SERVER_CHECKOUT` goes on its own command line (design/23), never into the
+    environment of a queue: left there it would turn an arm (a) run into a snapshot one."""
+    out = harness2.run("--round", "c", "--lane", "gemma", K2VAL_SERVER_CHECKOUT="/snap")
+    assert out.returncode == 2 and "round c's server is this checkout's own" in out.stderr
+    assert harness2.calls() == []
+
+
+def test_a_plain_arm_b_command_takes_the_queues_lock_of_its_config(harness2: Harness) -> None:
+    """Design/23's arm (b) commands run under `flock <root>/ppam-queue/locks/<config>.lock`, the
+    lock the queue holds for a config, so a hand-started run and a queue's run of one config (one
+    space) take turns."""
+    lock = harness2.root / "ppam-queue" / "locks" / "gemma.lock"
+    proc = harness2.popen("--round", "c", "--lane", "gemma", STUB_SLEEP="1.5")
+    deadline = time.time() + 30
+    while time.time() < deadline and not lock.exists():
+        time.sleep(0.05)
+    time.sleep(0.5)  # the lock is taken at once; the run then sleeps 1.5 s
+    held = subprocess.run(["flock", "-n", str(lock), "true"], capture_output=True)
+    assert held.returncode == 1, "the queue's run holds gemma's lock while it runs"
+    proc.communicate(timeout=60)
+    free = subprocess.run(["flock", "-n", str(lock), "true"], capture_output=True)
+    assert free.returncode == 0
+
+
+def test_phase_c_and_a_phase_b_round_take_turns_on_a_config_they_share(harness2: Harness) -> None:
+    """gemma is in round 2's lane 1 and in phase C's: one lock directory for every plan."""
+    skip = "glm,deepseek,deepseek41,bielik"
+    two = harness2.popen("--round", "2", "--lane", "1", STUB_SLEEP="0.6", PHASEB_SKIP=skip)
+    time.sleep(0.3)
+    c = harness2.popen("--round", "c", "--lane", "gemma", STUB_SLEEP="0.6")
+    out_c = c.communicate(timeout=60)[0]
+    two.communicate(timeout=60)
+    assert "ppam-c-gemma: waiting, another run holds gemma" in out_c
+    iv = harness2.intervals()
+    assert set(iv) == {"ppam-b2-gemma", "ppam-c-gemma"}
+    assert iv["ppam-c-gemma"][1] >= iv["ppam-b2-gemma"][2]  # after it, never during it
+    assert_no_overlap(iv)
