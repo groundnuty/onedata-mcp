@@ -112,19 +112,8 @@ def with_empty_listing_note(body: Any, *, state: str, page_token: str | None) ->
 
 
 # --- list_space_transfers' file filter (M-77) ---------------------------------------------------
-#
-# Onedata 25.0 lists a space's transfers by state only (`get_all_transfers`: state, limit,
-# page_token; the swagger has no file filter), and a listed id says nothing about its file. To
-# find the transfer that copied a file, models read the listed transfers one by one: Qwen4 12 to
-# 40 a trial and 44 on PPAM's P4, Inkling 285 there, Nanbeige up to 90, reading on past the right
-# one until the served context ran out (M-77, three families). With `file`, the server reads the
-# transfers itself and answers with the file's transfers only, newest first, with a count and
-# each one's detail: no model pages through transfers of other files. Every state is read, so a
-# model need not know that a finished transfer is listed apart.
-#
-# The read is bounded by count, by pages and by time, every request included. A read that stops at
-# a bound says how many of the newest transfers it read and that older ones were not (design/31),
-# and an answer never says "none" of transfers it did not read.
+# The server reads the space's transfers itself and answers with one file's only. The read is
+# bounded by count, pages and time, and never says "none" of transfers it did not read.
 MAX_FILE_SCAN = 1000  # transfers one filtered call reads, every state together
 MAX_FILE_SCAN_PAGES = 50  # listing pages one filtered call asks for, empty ones included
 FILE_SCAN_BUDGET_S = 60.0  # and for how long, every request bounded by what is left
@@ -195,20 +184,10 @@ async def transfers_of_file(
     limit: int = 100,
     page_token: str | None = None,
 ) -> dict[str, Any]:
-    """The transfers of one file in a space, newest first: those of the file itself (by its id,
-    in either case: an earlier file at the same path is another file) and of the directories
-    that hold it (by their absolute paths, the space's root included; such a transfer covers the
-    file), read by the server (M-77). A transfer whose `spaceId` names another space is not one.
-    Onedata 25.0 gives a transfer's `fileId` as the file's id and its `filePath` as the file's
-    absolute path (the stored ST4 fixtures).
-
-    `file` is a path (`/<space_name>/<path>`) or a file id, as the file tools take it; a file
-    in another space than `space_id` is refused. Every state is read: waiting, ongoing, ended.
-    The read is bounded (MAX_FILE_SCAN, MAX_FILE_SCAN_PAGES, FILE_SCAN_BUDGET_S); when more is
-    left, the answer says that older transfers were not read. A transfer whose detail cannot be
-    read is counted, and the answer says that one of the file's may be among them. `limit` caps
-    the number of the file's transfers listed; `count` is all of them. No `page_token` is taken.
-    """
+    """The transfers of one file in a space, newest first: its own (by id) and those of the
+    directories that hold it (M-77). `file` is a path or an id in that space; every state is read,
+    within MAX_FILE_SCAN, MAX_FILE_SCAN_PAGES and FILE_SCAN_BUDGET_S. `limit` caps the list,
+    `count` is all of them. No `page_token` is taken."""
     if page_token:
         raise ValueError(_PAGE_TOKEN_WITH_FILE)
     deadline = _monotonic() + FILE_SCAN_BUDGET_S
@@ -271,7 +250,7 @@ async def transfers_of_file(
             if state not in scan.states:
                 scan.states.append(state)
             listed = page.get("transfers") if isinstance(page, dict) else None
-            # each id once, even one a page lists twice (the second verification)
+            # each id once, even one a page lists twice
             ids = list(
                 dict.fromkeys(
                     t for t in listed or [] if isinstance(t, str) and t and t not in scan.seen

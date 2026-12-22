@@ -464,27 +464,14 @@ def id_segment(value: str, what: str = "id", *, hint: str = "") -> str:
     return quote(value, safe="")
 
 
-# The ids of Onedata 25.0's transfers, QoS requirements, spaces and providers are datastore keys
-# (cluster-worker's `datastore_key`, at op-worker 25.0's pin): 16 random bytes in hex (32
-# characters), then "ch" and a 2-byte routing label in hex (4 characters), 38 in all. A key with
-# no label is 32 characters: one made before 19.02.1, and one adjacent to such a key (a QoS
-# requirement is made adjacent to its space's id, `qos_entry:create`), so a 32-character id can be
-# real. What a refusal says is therefore only what holds of the value and of 38-character ids,
-# after Onedata has answered that nothing has the id (M-108): no id is refused for its shape here.
-# The shape is that of a 38-character id cut at or after its 32nd character: Ministral dropped the
-# label (32 characters), Granite kept its `c` (33, all hex); 34 to 37 keep "ch" and some of it.
+# A 38-character Onedata id (32 hex, "ch", 4 hex) cut at or after its 32nd character (M-108).
+# A 32-character id can be real, so none is refused for its shape.
 _CUT_KEY = re.compile(r"[0-9A-Fa-f]{32}(?:c(?:h[0-9A-Fa-f]{0,3})?)?")
 
 
 def cut_key_fact(value: str) -> str | None:
-    """For a value an id was asked for by, which Onedata found no object for: when it has the
-    shape of a 38-character Onedata id cut at or after its 32nd character (`_CUT_KEY`), what it
-    lacks, as a fact about the value and nothing more (M-108). None for any other value.
-
-    It says neither that the value is malformed nor where it came from: such words were read as a
-    fault in the id the model was given (M-69). It names no tool, and has none of PPAM's P3 and P5
-    keywords. The value is judged as given (a caller strips it first when it sends it stripped),
-    so the length stated is the length of what was sent."""
+    """What a value shaped like an id cut short lacks, as a fact about the value only, for after
+    Onedata found nothing under it; None for any other value (M-108)."""
     if not _CUT_KEY.fullmatch(value):
         return None
     return (

@@ -85,17 +85,9 @@ def _add_holds_whole_file(result: dict[str, Any]) -> None:
 
 
 def _whole_file_by_provider(result: dict[str, Any]) -> dict[str, bool | None] | None:
-    """Each provider's `holds_whole_file`, lifted to the top of a regular file's distribution
-    (M-98): `{<provider>: true | false | null}`, so that whether a provider holds the whole file
-    is read without reading the nested entries. Bielik read an entry with `holds_whole_file`
-    false as a copy (SR1o, 8 of 8) and left out one of two entries with it true among six
-    answers (V1 and RCo, 13 of 16).
-
-    A provider is named by its `providerName` when it has one that no other provider of the
-    answer has, else by its id. The value is the entry's own `holds_whole_file` (null when that
-    is not known: a size not reported, blocks not read in full), and null for a failed entry,
-    which says nothing: never false. None (no field) for a directory, which has no blocks, and
-    for an answer without provider entries."""
+    """Each provider's `holds_whole_file` by its name (else its id), for the top of a regular
+    file's distribution (M-98): null when not known, never false for a failed entry; None for a
+    directory."""
     per_provider = result.get("distributionPerProvider")
     if result.get("type") == "DIR" or not isinstance(per_provider, dict) or not per_provider:
         return None
@@ -149,12 +141,8 @@ _NAME_LIST = re.compile(rf"{_NAME}(?:\s*,\s*{_NAME})*")
 
 
 def _attribute_list(value: Any) -> Any:
-    """Read a list sent as its JSON text (`'["size", "mtime"]'`, seen from Qwen3-Coder) as that
-    list, and a bare name or names joined by commas (`"size"`, `"name,type"`, M-115) as a list
-    of those names, read silently as C-57's JSON text and M-61's one-item extent are. Any other
-    string is refused, with what to send instead: one longer than MAX_ATTRIBUTES_TEXT before it
-    is decoded, and one nested too deeply to decode. Everything else goes on to pydantic's own
-    list check, so the published schema stays a list of strings."""
+    """Read a list sent as its JSON text, one name, or names joined by commas as that list
+    (M-115); refuse any other string with what to send. The published schema stays a list."""
     if not isinstance(value, str):
         return value
     parsed: Any = None
@@ -183,15 +171,8 @@ AttributeNames = Annotated[
 RecursiveAttributeNames = Annotated[Optional[list[str]], BeforeValidator(_attribute_list)]
 
 
-# In list_files_recursively's answer (M-48): DeepSeek read a recursive listing that held only
-# files as the whole directory and answered "no subdirectories". The description says it lists
-# non-directory files; the answer now says so where the model reads it. It names no tool.
-# M-70: Gemma, with that note in the page, still answered "no subdirectories" from one page of
-# files; the note now says plainly that the listing cannot answer that question. A file under a
-# subdirectory shows that subdirectory in its path, so what the listing cannot show is that
-# there are none: an empty subdirectory leaves no trace, and no directory is an entry.
-# After `smoke-last-1` (M-70's candidate) it also says where that answer is, naming no tool: a
-# directory's subdirectories are among its own entries.
+# list_files_recursively's note: it lists files only, so it cannot show that a directory has no
+# subdirectories (M-48, M-70). It names no tool.
 FILES_ONLY_NOTE = (
     "Files only: subdirectories are walked for the files in them, but are not listed "
     "themselves, so no directory appears in this listing. This listing cannot show that a "
@@ -199,12 +180,7 @@ FILES_ONLY_NOTE = (
     "A directory's subdirectories are among its own entries, which a listing of that "
     "directory's entries shows."
 )
-# On a page that carries a page token (M-70: Gemma answered from one page of ten files that had
-# one): it is not known to be the whole listing. Onedata 25.0 ends the recursive listing with a
-# null `nextPageToken` (measured live, `readiness._list_dataset`); whether a full last page may
-# still carry one is not known here, so the note says "may" and gives the rules the listing ends
-# by: a page marked isLast true (25.0 gives it a token too, which the listings leave out, M-53),
-# or one with no token or a null one (the external review of design/22).
+# On a page with a token and not marked last: more files may follow (M-70).
 MORE_FILES_NOTE = (
     "More files may follow: this page ends with a nextPageToken. Call again with token set to "
     "nextPageToken for the next page; the listing ends at a page with isLast true or with "
@@ -335,10 +311,8 @@ async def _listed_by_prefix(
 
 
 def _with_files_only_note(result: Any) -> Any:
-    """list_files_recursively's answer with `note` (FILES_ONLY_NOTE), on every page, an empty
-    one included: an empty listing of a directory that holds only empty subdirectories must not
-    read as an empty directory either. A page that carries a page token and is not marked the
-    last also says that more files may follow (`more`, as list_children's answer says it)."""
+    """list_files_recursively's answer with FILES_ONLY_NOTE on every page, and `more` on a page
+    with a token not marked last (M-48, M-70)."""
     if isinstance(result, dict):
         result["note"] = FILES_ONLY_NOTE
         token = result.get("nextPageToken")
@@ -430,19 +404,13 @@ def _may_be_a_file_id(value: str) -> bool:
     )
 
 
-# set_file_metadata on a directory (M-92, design/25): Bielik-11B set the directory's own metadata
-# once where PPAM's A2 asked to tag every file under it (15 of 15 valid trials; A1's 16 the same),
-# got Onedata's 204 and answered "done". The answer now says, after reading the target's type,
-# that the directory itself was tagged: a fact the server checked, naming no tool and no step.
+# M-92: said when the metadata was set on a directory, not on the files in it.
 DIRECTORY_METADATA_NOTE = (
     "This is a directory: the metadata was set on the directory itself, not on the files in it."
 )
 
 
-# create_file's refusal of empty content under a name with no extension (M-11), which names no
-# tool since batch 5 (design/25), as its description does since batch 4: A4 and A5 offer
-# create_file without create_directory (M-81's class). It said "Use create_directory(...)
-# instead"; the meaning is kept: nothing was created, why, and what a regular file there does.
+# M-11: create_file's refusal of what looks like a directory; it names no tool (M-81).
 DIRECTORY_INTENT = (
     "Nothing was created: {shown} with empty content and no file extension looks like a "
     "directory, but this creates a regular file, not a directory, and every later operation "
@@ -451,11 +419,8 @@ DIRECTORY_INTENT = (
 
 
 def _content_facts(raw: bytes) -> dict[str, Any]:
-    """What `download_file` states of the bytes it read and `create_file` of the bytes it wrote
-    (M-86, design/24): their number, and whether the last one is a newline (`\\n`, which a CRLF
-    line ends with too). Counted from the bytes, never from decoded text, so a model that writes
-    back what it read can compare the two; for content that is not UTF-8, which `download_file`
-    gives with replacement characters, the two can differ however the model copies."""
+    """The size in bytes and whether the last byte is a newline, as download_file states of what
+    it read and create_file of what it wrote (M-86)."""
     return {"size_bytes": len(raw), "ends_with_newline": raw.endswith(b"\n")}
 
 
@@ -738,8 +703,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
 
         See research/empirical-mcp-server-findings.md M-10.
         """
-        # M-10's size, and since M-86 (design/24) whether the bytes end with a newline: a copy
-        # made by writing the content back through the model dropped it (18 bytes for 19)
+        # M-10, M-86: the size and the final newline, counted from the bytes
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
         raw, content_type = await download_file_with_meta(file_id_or_path, copied_id=True)
         content = raw.decode("utf-8", errors="replace")
@@ -903,9 +867,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         written, kind = await set_file_metadata_and_kind(
             file_id_or_path, normalized, metadata, copied_id=True
         )
-        # M-92: on a directory, the answer says whose metadata was set (its type read after the
-        # write, by the id written to; a type that cannot be read says nothing). A regular
-        # file's answer is unchanged.
+        # M-92: on a directory, say whose metadata was set
         if isinstance(written, dict) and kind == "DIR":
             return {**written, "note": DIRECTORY_METADATA_NOTE}
         return written

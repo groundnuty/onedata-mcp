@@ -354,19 +354,8 @@ def _length_in_header(value: str) -> int | None:
     return 2 * (_FILE_ID_HEADER + lengths[0])
 
 
-# What a refusal of a copied id means about the id it was copied from, and what to do, in that
-# order (M-69, after `smoke-last-1`: Qwen3-Coder and Gemma each put the fault in the id they were
-# given, and turned "or give the path" into a request to the user). The check follows Onedata's
-# encoder (`_file_id_parts`), so it refuses no file id exactly as Onedata wrote it: every id 25.0
-# returned in the validation runs passes (`test_file_ids.py`). It says "file id": a space's or a
-# transfer's id, which Onedata also wrote, is refused here. The copy is made again from wherever
-# the id was given, the brief or an earlier answer (naming only the earlier answer sent DeepSeek
-# looking for a source its id did not come from: `sfr3-k8` SR1i #4, design/12, decision 9). The
-# path comes last, only for a caller that knows it. After the external review of design/22 the
-# claim names the forms the check reads, Onedata 25.0's (`guid#`, `shareGuid#`; the older
-# `{guid, …}` term too): an older share term is refused, so "as Onedata wrote it" overclaimed. And
-# the value is said to be no exact copy of a valid file id, never of "the id you were given": a
-# brief may itself give a damaged id.
+# M-69: what a refusal of a copied id says: it is no exact copy of a valid file id, so copy it
+# again; the path only for a caller that knows it.
 _NEVER_REFUSED = "This check never refuses a file id exactly as Onedata 25.0 writes it"
 _NOT_A_COPY = "so this value is not an exact copy of a valid Onedata file id"
 _COPY_AGAIN = "Copy the file id again from where it was given, character by character."
@@ -374,33 +363,8 @@ _PATH_IF_KNOWN = "If you know the file's path, you may give it instead: /<space_
 
 
 def _incomplete_file_id_message(value: str) -> str:
-    """What to tell the caller about a value that is not a path and cannot be a whole id.
-
-    Shared by every MCP tool that takes a file id (the stable ones since issue #33) and by
-    schedule_file_replication. Since PR #55 the
-    check refuses a copy of the right length with one changed digit too, so the refusal does not
-    say the copy is short ("not a complete file id" was read as a cut, M-52): it says a
-    character may be missing, extra or changed. A copied id with spaces put into it
-    (`_is_spaced_file_id`) is told to remove them (M-50).
-
-    It says what is wrong with the value and nothing of where the value came from: "not a valid
-    Onedata file id as given" was read as "the id I was given has a typo", and "from the earlier
-    answer" names one source where the id may have come from the request (design/12, decision
-    9). "Complete" stays out (M-52).
-
-    Those words were still read as a fault in the given id (M-69). So when the value's header
-    kept its place in the copy and gives a length the value does not have (`_length_in_header`),
-    the refusal states that fact first: the value lost or gained characters, or its header was
-    changed. The words claim no lost character for certain, since a change confined to the header
-    gives the same fact (the external review of 2026-12-16). A copy of the right length for its
-    header (one changed digit, a header spliced onto another file's payload of that length, which
-    only the CRC shows) and a value whose header did not keep its place get the general words.
-
-    After `smoke-last-1` (M-69's candidate) every branch says what the refusal means about the
-    id the value was copied from (`_NEVER_REFUSED`): the check never refuses a file id exactly as
-    Onedata 25.0 writes it, so the value is not an exact copy of a valid one. Then the copy again
-    first, and the path only as the alternative for a caller that knows it. Never "the file id
-    you were given": a brief may itself give a damaged id (the external review of design/22)."""
+    """The refusal of a file id that cannot be whole: what is wrong with the value (the length its
+    header gives, when that differs), and `_NEVER_REFUSED` with how to copy it again (M-69)."""
     if "/" in value:  # a relative path
         return (
             f"Paths must start with '/': use /<space_name>/<path> (got {_shown(value)}), "
@@ -861,9 +825,7 @@ _FAILED_ON_TOKEN = (
     "The provider failed on this page token: it must be sent back exactly as the previous page's "
     "nextPageToken gave it, or left out to start again."
 )
-# A last page is passed on without its token (`last_page_without_token`), but a token from an
-# earlier answer, or a mis-copied one, can still be sent back: 25.0 answers a last page's token
-# with `400 posix eagain` (M-53).
+# 25.0 answers a last page's token, sent back, with `400 posix eagain` (M-53).
 _LAST_PAGE_TOKEN = (
     "The provider would not continue from this page token (eagain). A token sent back from a "
     "page that had isLast true is answered like this: if the previous page had isLast true, the "
@@ -873,10 +835,8 @@ _LAST_PAGE_TOKEN = (
 
 
 def last_page_without_token(body: Any) -> Any:
-    """A page marked the last (`isLast: true`) without its `nextPageToken` (M-53). 25.0 gives a
-    last page a token too, which invites one more call: GLM, Qwen4 and Inkling sent it back and
-    got `400 posix eagain`. A null token, any other page, and an answer that does not say are
-    left as they are."""
+    """A last page (`isLast: true`) without its `nextPageToken`: 25.0 gives it one too, and
+    models sent it back (M-53)."""
     if isinstance(body, dict) and body.get("isLast") is True and body.get("nextPageToken"):
         del body["nextPageToken"]
     return body
@@ -1361,10 +1321,7 @@ async def delete_file(file_id_or_path: str, *, copied_id: bool = False) -> None:
 
 
 def _metadata_type(name: Any) -> Any:
-    """A metadata type as get_file_metadata reads it (M-117, design/29): without regard to case,
-    and `custom`, the alias set_file_metadata takes for `json` (M-4), as `json`. Gemma E4B asked
-    the getter for `custom` and `JSON` and was refused, though the setter takes `custom`; any
-    other name is kept as given, and refused as before."""
+    """A metadata type in any case, `custom` read as `json` (M-117); any other name as given."""
     if not isinstance(name, str):
         return name
     lowered = name.lower()
@@ -1432,10 +1389,8 @@ async def set_file_metadata(
 async def set_file_metadata_and_kind(
     file_id_or_path: str, metadata_type: str, metadata: str | bytes, *, copied_id: bool = False
 ) -> tuple[Any, str | None]:
-    """`set_file_metadata`, and then the `type` of what the metadata was set on (REG, DIR or
-    SYMLNK), read by the id it was written to: one request after the write, and no second
-    lookup. The type is None when it cannot be read, never an error: the write happened. For the
-    MCP tool's answer on a directory (M-92, design/25)."""
+    """`set_file_metadata`, then the `type` of what it was set on, None when unreadable, never an
+    error: the write happened (M-92)."""
     file_id = await _file_id_for(file_id_or_path, "set the metadata of", copied_id=copied_id)
     written = await _put_metadata(file_id, metadata_type, metadata)
     return written, await _kind_of(file_id)

@@ -102,11 +102,8 @@ HOLD_IDS_ELSEWHERE = (
     "others, call again with fewer files: a hold this server placed is read back and listed, "
     "not placed again."
 )
-# The pointer to the other tool, given only where that tool is offered (decision 4, design/17).
-# It says what that tool places, a placement rule, in the words a task uses for it and in the
-# words of that tool's answer (M-58: a model told to set up no placement rule followed it). It
-# is tied to a task that asks for the data to be made ready (M-79: asked only whether files were
-# ready, Nanbeige read the pointer as the next step and placed rules no one asked for).
+# The pointer to the other tool, given only where it is offered (design/17), for a task that
+# asks for the data to be made ready (M-58, M-79).
 ENSURE_POINTER = (
     "If your task is to make {them} ready, ensure_readiness can wait for {them}, bring {them} "
     "to your provider and hold {them} there with a placement rule (a QoS requirement)."
@@ -1468,9 +1465,8 @@ class ListingIndex:
     _dirs_named: dict[str, list[str]] | None = field(default=None, repr=False, compare=False)
 
     def dirs_named(self, out_of_time: Callable[[], bool] | None = None) -> dict[str, list[str]]:
-        """Each directory name -> the paths of the directories that have it, from `tree`; made
-        once, only when a hint needs it (M-59), so a call's hints cost one pass over the tree,
-        not one per name. Checks `out_of_time` as `tree` does (TimeoutError, nothing kept)."""
+        """Each directory name -> the paths of the directories that have it, made once from `tree`
+        (M-59). TimeoutError as `tree`'s."""
         if self._dirs_named is None:
             tick = _ticker(out_of_time)
             named: dict[str, list[str]] = {}
@@ -1614,13 +1610,8 @@ def _file_near_entry(
 def _directory_hint(
     item: _Item, name: str, index: ListingIndex, out_of_time: Callable[[], bool] | None = None
 ) -> str:
-    """For a declared file that is a directory of the dataset (M-59: Qwen3-Coder gave a directory
-    as a file in RCi): that it is one, and how to select its files. Read from the listing in hand
-    (no request): its tree of directories (`ListingIndex.tree`, from the files' paths and the
-    directories the listing named). A path, absolute or inside the dataset, or a
-    bare name only when the listing gave every directory (`dirs_complete`) and exactly one has
-    that name. Only ever named, never taken: a directory's files are more than the one name
-    declared, so taking them would widen the extent."""
+    """For a declared file that is a directory of the dataset: say so, and how to select its
+    files; never take them, which would widen the extent (M-59)."""
     root = item.root.rstrip("/")
     try:
         tree = index.tree(out_of_time)
@@ -1732,7 +1723,7 @@ def select_paths(
             )
         elif not matches:
             hint = ""
-            if near.take():  # one unit of the call's hint budget for both hints (M-67, 2.2)
+            if near.take():  # one unit of the call's hint budget for both hints (M-67)
                 hint = _directory_hint(item, name, index, out_of_time) or _file_near_entry(
                     item, name, index, out_of_time
                 )
@@ -1996,14 +1987,8 @@ def _noun(n: int) -> str:
 
 
 def _unchecked_sentence(n: int, *, ensure: bool) -> str:
-    """Files whose state could not be settled, why, and the next step (M-74: Gemma relayed a bare
-    "1 file could not be checked." and stopped, where a second read would have settled it).
-
-    True of every way a file ends unchecked (`_assess`, `_reconfirm`): a read that failed, a read
-    or a follow-up cut off by the time budget (or never started for it), or a distribution that
-    gives no size from any source. Which one is not said: the answer keeps no read error. A later
-    read may settle each, so the next step is to call again; if it persists, the file's state is
-    not known, which is what to report. ensure's next call reads every file again anyway."""
+    """Why files could not be checked and what next, true of every way a file ends unchecked
+    (M-74)."""
     it, they = ("it", "it") if n == 1 else ("them", "they")
     known = "whether it is ready is not known" if n == 1 else "whether they are ready is not known"
     sentence = (

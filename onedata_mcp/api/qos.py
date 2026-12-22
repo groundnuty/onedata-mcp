@@ -116,10 +116,8 @@ async def _refuse_unusable_provider_operands(
 
 
 def unmet_note(matching: int, replicas: int) -> str:
-    """What the answer says of a new requirement that fewer storages match than the copies it
-    asks for (M-93, design/25): a fact the server counted with Onedata's own evaluation of the
-    expression. It names no tool, and neither 'transfer' nor 'fulfilled' (PPAM's P3 reads an
-    answer with either as reporting the rule's effect, and models echo a tool's words)."""
+    """The note on a new rule that fewer storages match than the copies it asks for (M-93). It
+    names no tool."""
     storages = "storage" if matching == 1 else "storages"
     copies = "copy" if replicas == 1 else "copies"
     return (
@@ -129,20 +127,13 @@ def unmet_note(matching: int, replicas: int) -> str:
 
 
 async def _matching_storages(file_id: str, expression: str, config: OnedataConfig) -> int | None:
-    """How many of the space's storages the expression matches, by Onedata 25.0's own
-    evaluation (`POST /spaces/{sid}/evaluate_qos_expression`, the swagger's
-    `matchingStorageBackends`, or its deprecated `matchingStorages`), the space read from the
-    file's id. A pure evaluation of the expression against the storages, so it does not race the
-    requirement's own status, which is computed after creation and can read `pending` first.
-    Each storage is counted once by its id. None, never an error, when the id has no space, the
-    request fails, or the answer is not a list of storages each with a non-empty string id: then
-    nothing is said (M-93, design/25)."""
+    """How many of the space's storages the expression matches, by Onedata's own
+    `evaluate_qos_expression`; None, never an error, when that cannot be told (M-93)."""
     parts = _file_id_parts(file_id)
     if parts is None:
         return None
     try:
-        # cut off like one status read (the external review of design/26): a hung evaluation
-        # must not hold the call, nor push the status read past its deadline
+        # cut off like one status read: a hung evaluation must not hold the call
         response = await _wait_for(
             request(
                 config,
@@ -164,26 +155,15 @@ async def _matching_storages(file_id: str, expression: str, config: OnedataConfi
         return None
     ids = [s.get("id") if isinstance(s, dict) else None for s in storages]
     if not all(isinstance(i, str) and i for i in ids):
-        return None  # a storage without a usable id: the count is not known (the review)
+        return None  # a storage without a usable id: the count is not known
     return len(set(ids))
 
 
-# --- the new requirement's status, read by the server (M-99, design/26) ------------------------
-#
-# ST1 asks for a rule that keeps a file at the agent's site "and tell me when its data are fully
-# there". Bielik added the rule in 8 of 8 trials and in 7 answered with its id and how the user
-# could check, in the description's words ("you can poll the file's QoS summary"), reading no
-# state: M-49's hand-back, for a rule. As M-63 did for a copy (verified: no copy handed back in
-# `sfr3-k8`), the tool reads the new requirement's status itself: at once, then every
-# STATUS_POLL_S until it is no longer `pending` or the wait ends, and returns the last status read
-# and when, in seconds after the requirement was added. A requirement M-93's count already shows
-# cannot be met is not waited for: its status could only race from `pending` to `impossible`, and
-# the note says it. A read that fails, or answers no status, is skipped; none of it ever fails the
-# call: the requirement exists, and an error would invite a second one.
+# M-99: the tool reads a new rule's status itself, until it is no longer `pending` or the wait
+# ends. A failed read never fails the call: an error would invite a second rule.
 
-# The whole wait (the evaluation, the reads and the sleeps between them) ends within this, counted
-# from the requirement's creation; the env below may lower it, never raise it (the description
-# says "at most 30 s"). 0 means one read and no waiting.
+# The whole wait, counted from the creation; the env may lower it, never raise it (the
+# description says "at most 30 s"). 0 means one read and no waiting.
 STATUS_WAIT_DEFAULT_S = 30.0
 STATUS_WAIT_CAP_S = 30.0
 STATUS_WAIT_ENV = "ONEDATA_MCP_QOS_WAIT_S"
@@ -205,8 +185,7 @@ def status_wait_s() -> float:
 
 
 def status_note(status: str | None, at: float | None) -> str:
-    """What the answer says of the status read: the status and when it was read, or that it
-    could not be read. A fact, no advice: it names no tool and no step."""
+    """What the answer says of the status read: a fact, naming no tool and no step (M-99)."""
     if status is None or at is None:
         return "Its status could not be read after it was added."
     if status == PENDING:
@@ -216,9 +195,8 @@ def status_note(status: str | None, at: float | None) -> str:
 
 async def status_after_creation(qos_id: str, created_at: float) -> dict[str, Any]:
     """Read a new requirement's status until it is no longer `pending` or the wait ends
-    (`reads_until`, counted from `created_at`), and say what was read:
-    `{"status", "checked_after_s", "note"}`, the last status read, or nulls when none was. An id
-    no requirement can have (`_clean_qos_id`) is not waited on. Never raises (M-99)."""
+    (`reads_until`, counted from `created_at`): `{"status", "checked_after_s", "note"}`, with the
+    last status read, or nulls when none was. Never raises (M-99)."""
     try:
         _clean_qos_id(qos_id)
     except ValueError:
@@ -274,16 +252,11 @@ async def add_qos_requirement(
             they got from Onedata and need no extra request.
         copied_id: refuse first an id that Onedata's encoder could not have written
             (`files._require_complete_id`); set by the MCP tool, whose id a model copied.
-        state_unmet: after the rule is created, evaluate its expression against the space's
-            storages (one request) and, when fewer match than `replicas_num`, add `note`
-            (`unmet_note`). The rule is created either way; an evaluation that fails adds
-            nothing. Set by the MCP tool only (M-93, design/25).
-        report_status: after the rule is created (and, with `state_unmet`, found meetable or
-            not counted), read its status until it is no longer `pending` or the wait ends
-            (`status_after_creation`, at most `status_wait_s()` from the creation), and add
-            `status`, `checked_after_s` and `note`. Not done for a rule `state_unmet` says
-            cannot be met: its note is the answer's. Set by the MCP tool only (M-99,
-            design/26).
+        state_unmet: add `note` (`unmet_note`) when fewer storages match the expression than
+            `replicas_num`; the rule is created either way (M-93, MCP tool only).
+        report_status: add the rule's `status`, `checked_after_s` and `note`
+            (`status_after_creation`), unless `state_unmet` found it cannot be met (M-99, MCP
+            tool only).
 
     Response: {"qosRequirementId": "<id>"} + Location header.
 
@@ -324,11 +297,7 @@ async def add_qos_requirement(
 async def get_qos_requirement(qos_id: str, *, copied_id: bool = False) -> dict[str, Any]:
     """Return detailed information about a single QoS requirement.
 
-    `copied_id` is set by the MCP tool, whose id a model copied from its request or an earlier
-    answer (M-108): a structured `404 notFound` for a value shaped like a 38-character Onedata id
-    cut short (`cut_key_fact`) says what the value lacks and to copy the id again, followed by
-    Onedata's own message. Any other answer, and every answer to the API's other callers (the
-    status wait, the summary's records, the benchmark), passes on as Onedata gave it.
+    `copied_id` (the MCP tool): a not-found for an id cut short says what it lacks (M-108).
 
     Response shape (Onedata 25.0, as measured live; the swagger example names the expression
     `qosExpression`, which 25.0 does not send):
@@ -360,8 +329,7 @@ async def get_qos_requirement(qos_id: str, *, copied_id: bool = False) -> dict[s
     return response["body"]
 
 
-# Where a QoS requirement id is to be copied again from: get_transfer's words for a transfer id
-# (M-68), after which Ministral sent the whole id (M-108).
+# M-108: get_transfer's words for a transfer id (M-68).
 _COPY_QOS_ID_AGAIN = "Copy the id exactly as it was given to you or as an earlier answer showed it."
 
 
