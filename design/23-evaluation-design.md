@@ -1316,9 +1316,9 @@ since phase C's arms would draw this refusal (the raw 400 it replaced was drawn 
 arms are effectively one-shot. **Batch 10 (design/30)** rewords M-111's refusal, is validated on Bielik (PP-A5 and PP-P3 at
 K=8) and by a K=3 smoke with ST1, and **its merge becomes the mature server**; phase C's arm (a) runs on it, Gemma's again
 (only Gemma's had run on `24ac0ef`). `add_file_qos_requirement` stays stable under design/10's fix-and-re-run rule.
-Built on 2026-12-22 (design/30): the refusal's text only (the operators first, the stop by its character number, what the
-grammar takes in words, nothing quoted and no example that is itself an expression), no surface moved, the `onedata_mcp/`
-tree `26ac9b85`. **After batch 10, phase B is closed** ("Open at maturity", below).
+Built on 2026-12-22 (design/30): the refusal's text only (the operators first, each with its meaning, the stop by its
+character number, what the grammar takes in words, nothing quoted and no example that is itself an expression), no surface
+moved, the `onedata_mcp/` tree `d8e9de55`. **After batch 10, phase B is closed** ("Open at maturity", below).
 
 **For the operator (close-out).** Each with a recommendation; none is decided here.
 1. **ST4i's six (M-113):** L1, its rule accepts a listing given the file that returned the given id's detail, as ST4's does
@@ -1421,7 +1421,7 @@ own `top_p` and `top_k` pinned).
 ### The mature server, and the runner
 
 - **`MATURE_COMMIT` is batch 10's merge into master** (design/30; its sha is recorded here once it merges). Its
-  `onedata_mcp/` tree is `26ac9b85bde444a208131f465f9a456069cc1cb5`, the tree of batch 10's tip, now `server_tree` in
+  `onedata_mcp/` tree is `d8e9de5534a4983b0b5b48cfa446342aed3d63b2`, the tree of batch 10's tip, now `server_tree` in
   `round-c.toml`; a merge keeps it unless master's `onedata_mcp/` moves first, so check `git rev-parse
   MATURE_COMMIT:onedata_mcp` against it before a run. **Why batch 10's, not batch 9's:** batch 9's runs found one
   tool-attributable failure of its own wording, M-118 (a token the grammar's refusal named written as the next expression,
