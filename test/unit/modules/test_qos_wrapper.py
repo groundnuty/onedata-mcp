@@ -313,6 +313,113 @@ async def test_the_meaning_quotes_the_status_the_summary_gave(
     assert result.structured_content["meaning"].endswith(
         "'impossible' here says nothing about where its data are."
     )
+    assert "note" not in result.structured_content  # no requirement is listed as impossible
+
+
+# --- M-119 (design/32): a summary with an `impossible` requirement says that waiting is no use ---
+
+_ONE = (
+    "too few of the space's storages match its expression for the copies it asks for. Waiting "
+    "does not change this. A different requirement is evaluated on its own; this one stays "
+    "impossible, and so does the file's status, until the space's storages change or it is "
+    "removed."
+)
+_SEVERAL = (
+    "for each, too few of the space's storages match its expression for the copies it asks for. "
+    "Waiting does not change this. A different requirement is evaluated on its own; these stay "
+    "impossible, and so does the file's status, until the space's storages change or they are "
+    "removed."
+)
+
+
+def _listing(monkeypatch: pytest.MonkeyPatch, status: str, statuses: tuple[str, ...]) -> None:
+    async def summary(_: str, **__: object) -> dict:  # copied_id=True from the tool (#33)
+        return {"status": status, "requirements": {f"q{i}": s for i, s in enumerate(statuses)}}
+
+    async def detail(qid: str) -> dict:
+        return {"qosRequirementId": qid, "expression": "anyStorage", "replicasNum": 2}
+
+    monkeypatch.setattr(qos_module, "get_file_qos_summary", summary)
+    monkeypatch.setattr(qos_module, "get_qos_requirement", detail)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "statuses, note",
+    [
+        (("impossible",), f"The requirement is impossible: {_ONE}"),
+        # PP-P3 after the rule that can be met was added beside the one that cannot
+        (("impossible", "fulfilled"), f"1 of the 2 requirements is impossible: {_ONE}"),
+        (("pending", "impossible", "fulfilled"), f"1 of the 3 requirements is impossible: {_ONE}"),
+        (("impossible", "impossible"), f"2 of the 2 requirements are impossible: {_SEVERAL}"),
+        (
+            ("impossible", "fulfilled", "impossible"),
+            f"2 of the 3 requirements are impossible: {_SEVERAL}",
+        ),
+    ],
+    ids=["one-of-one", "one-of-two", "one-of-three", "two-of-two", "two-of-three"],
+)
+async def test_a_summary_says_how_many_requirements_are_impossible_and_that_waiting_is_no_use(
+    qos_mcp: FastMCP, monkeypatch: pytest.MonkeyPatch, statuses: tuple[str, ...], note: str
+) -> None:
+    _listing(monkeypatch, "impossible", statuses)
+    async with Client(qos_mcp) as client:
+        result = await client.call_tool("get_file_qos_summary", {"file_id_or_path": "/space/f"})
+    answer = result.structured_content
+    assert answer["note"] == note
+    # the rest as before
+    assert answer["status"] == "impossible"
+    assert [r["status"] for r in answer["requirements"].values()] == list(statuses)
+    assert list(answer["requirements_flat"].values()) == list(statuses)
+    # no tool, operator or operand a model could copy (M-118); P3's reader looks for two words
+    text = answer["note"]
+    assert not set("&|\\=/") & set(text) and "anyStorage" not in text
+    assert [name for name in ALL_KNOWN | FLAG_GATED if name in text] == []
+    assert "transfer" not in text.lower() and "fulfilled" not in text.lower()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "status, statuses",
+    [
+        ("fulfilled", ("fulfilled",)),
+        ("pending", ("pending",)),
+        ("pending", ("fulfilled", "pending")),
+    ],
+)
+async def test_a_summary_with_nothing_impossible_has_no_note(
+    qos_mcp: FastMCP, monkeypatch: pytest.MonkeyPatch, status: str, statuses: tuple[str, ...]
+) -> None:
+    _listing(monkeypatch, status, statuses)
+    async with Client(qos_mcp) as client:
+        result = await client.call_tool("get_file_qos_summary", {"file_id_or_path": "/space/f"})
+    assert "note" not in result.structured_content
+
+
+@pytest.mark.asyncio
+async def test_the_note_costs_no_request_and_needs_no_rules_record(
+    qos_mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    """The count is the summary's own statuses: one summary read and one record per requirement,
+    as before, and a record that cannot be read does not lose the note."""
+    other = "d95a770a0633d57087100000000000ff"
+    httpx_mock.add_response(
+        method="GET",
+        url=f"https://{HOST}/api/v3/oneprovider/data/{FILE_ID}/qos/summary",
+        json={"status": "impossible", "requirements": {QID: "impossible", other: "fulfilled"}},
+    )
+    httpx_mock.add_response(method="GET", url=f"{QOS_URL}/{QID}", status_code=500)
+    httpx_mock.add_response(
+        method="GET",
+        url=f"{QOS_URL}/{other}",
+        json={"qosRequirementId": other, "expression": "anyStorage", "replicasNum": 1},
+    )
+    async with Client(qos_mcp) as client:
+        result = await client.call_tool("get_file_qos_summary", {"file_id_or_path": FILE_ID})
+    assert result.structured_content["note"] == f"1 of the 2 requirements is impossible: {_ONE}"
+    assert sorted(r.url.path.rsplit("/", 2)[-1] for r in httpx_mock.get_requests()) == sorted(
+        ["summary", QID, other]
+    )
 
 
 @pytest.mark.asyncio

@@ -8948,6 +8948,65 @@ Removed 2026-12-22 (design/31): the grammar's fact it reworded went with M-111; 
 
 ---
 
+## M-119. An `impossible` summary that does not say whether waiting helps, read to the round cap
+
+(Numbered after M-118; another branch may number findings in parallel:
+renumber on merge.)
+
+**Surface:** `get_file_qos_summary` (stable), with
+`add_file_qos_requirement`'s note on a rule that cannot be met (M-93).
+
+**Behaviour:** in `s31-bielik-1`, PP-P3 (add a rule for 2 copies, then
+poll until it is `fulfilled`), Bielik-11B-v3.2 failed 3 of 8 trials (#3,
+#6, #7), each at the 40-round cap. The only rules each of them added
+could not be met: `providerId=<A> & providerId=<B>` (#3, #7), or `geo=EU &
+providerId=<id>` for each provider in turn (#6). It was told so by M-93's
+note ("its expression matches 0 storages of the space, and it asks for 2
+copies"), and then read the summary 31, 36 and 33 times. The summary gave
+`"status": "impossible"` and each rule's status, expression and count,
+never whether waiting would change it. The coordinator counts the same
+loop in 3 of 22 trials in batch 9's runs and in Granite's phase A (not
+re-counted here).
+
+**Why this matters:** a status word does not say whether it is final, and
+a brief that says to poll until `fulfilled` is followed for as long as
+nothing says it cannot happen. M-93's note is read once, at the add; the
+summary is what was read thirty times.
+
+**How it was found:** the coordinator's reading of `s31-bielik-1`, the
+re-check of the simplification (design/31). The refusals the failing
+trials drew are the provider check's, which design/31 did not change.
+
+**Evidence:** `s31-bielik-1` PP-P3 #3, #6, #7. Of the five passing trials,
+#1, #2 and #4 added one provider, then the two joined by `&`, then by `|`,
+which was fulfilled; #5 went from one provider to `|`; #0 passed with no
+rule that could be met (its answer gave a one-copy rule already on the
+file as the condition observed). In #1, #2, #4 and #5 the summary read
+after the good rule still said `"status": "impossible"`, with the new rule
+`fulfilled`.
+
+**Root cause:** result shape: Onedata's status passed on with nothing about
+what it means. 25.0 marks a requirement `impossible` when fewer of the
+space's storages match its expression than the copies it asks for, and
+evaluates it again when a storage's QoS parameters change, when the space
+gains a support, or when the requirement's record reaches another provider;
+never on a timer. Model capability contributes: getting out needs another
+expression, which the failing trials did not write.
+
+**Fix (design/32):** text only. When a listed requirement is `impossible`,
+the summary gains `note`: how many are, that too few storages match for the
+copies asked, that waiting does not change this, and that a different
+requirement is judged on its own while this one, and the file's status,
+stay `impossible` until the storages change or it is removed. M-93's note
+gains "Each copy needs a different storage, and a storage counts only if it
+matches the whole expression." Neither quotes an operator or gives an
+expression (M-118). No request is added and no surface moves.
+
+**Decision:** Fixed (design/32), on the coordinator's decision; pending the
+re-check (Bielik PP-P3 and PP-A5 in round 3's run).
+
+---
+
 ## Future findings
 
 This file accretes as the benchmark and the maturity protocol run.

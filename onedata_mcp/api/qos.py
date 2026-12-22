@@ -116,13 +116,15 @@ async def _refuse_unusable_provider_operands(
 
 
 def unmet_note(matching: int, replicas: int) -> str:
-    """The note on a new rule that fewer storages match than the copies it asks for (M-93). It
+    """The note on a new rule that fewer storages match than the copies it asks for (M-93), with
+    how 25.0 counts them: distinct storages, each matched by the whole expression (M-119). It
     names no tool."""
     storages = "storage" if matching == 1 else "storages"
     copies = "copy" if replicas == 1 else "copies"
     return (
         f"This requirement cannot be met: its expression matches {matching} {storages} of the "
-        f"space, and it asks for {replicas} {copies}."
+        f"space, and it asks for {replicas} {copies}. Each copy needs a different storage, and a "
+        "storage counts only if it matches the whole expression."
     )
 
 
