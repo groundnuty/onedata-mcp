@@ -18,7 +18,7 @@ M-120: LCp asks for the subdirectories of a directory of 113 entries, three of t
    | `allEntriesRead` | whether that was the whole directory |
    | `note` | the same in words, with what is not listed or not read |
 
-   It reads at most 10,000 entries for at most 30 s, each page request given only what is left of the time. A read that stops early, at either bound or because the provider gives no way to read on, says how many entries were read and that the directory may hold more. A page that fails is an error that says how far the read got. No `token` and no non-zero `offset` is taken, and no token is returned.
+   It reads at most 10,000 entries for at most 30 s, each page request given only what is left of the time. A read that stops early, at either bound or because the provider gives no way to read on, says how many entries were read and that there may be matches among the rest. An entry that comes without a known type is counted in neither, and the note says so rather than leave "none" standing for it. A page that fails is an error that says how far the read got. No `token` and no non-zero `offset` is taken, and no token is returned.
 
 2. Without `only`, a page that is not the last says what it holds, after the sentence it had: "This page holds 0 directories and 10 files." Symbolic links are named when there are any. Nothing is counted when an entry has no type.
 
