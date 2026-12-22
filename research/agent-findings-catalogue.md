@@ -274,6 +274,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Batch 8 on Gemma E4B (classified 2026-12-21):** `b8-gemma-e4b-1`, PP-P4 at K=8: the file filter in 8 of 8, no `get_transfer` call, so no draw; NOT VERIFIED on that family, and it cannot be cleared there after the model's release.
 - **Evidence:** M-108; design/20, "The HPC four: results"; design/21, "Results: phase A, the HPC four"; design/28, section 1; Onedata finding 29.
 - **Effect for agents:** a value cut short of its ending is told what it lacks: in ST2 two of five such models then sent the whole id, three asked the user; NOT VERIFIED for `get_transfer` and the removal.
+- Removed 2026-12-22 (design/31): the fact in `get_transfer` and `remove_qos_requirement`, never drawn there; `get_qos_requirement` keeps it.
 
 ### 3. Error hints
 
@@ -351,6 +352,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** made (batch 3): unknown `attributes` refused before the request, naming them and the 33 valid names and `xattr.<key>` (`4dbe87e`); a trash or archives root answered `400 notSupported` by `get_file_qos_summary` gets a plain hint before Onedata's message (`95b2a73`). Owed: FA, FAi, LC and LCo in `smoke-batch2-1`; the root hint is drawn only in V3n-like exploring, not in the plan.
 - **Evidence:** M-82; design/20, "Accommodation candidates" 5.
 - **Effect for agents:** a wrong attribute name or a space's root costs one call that says what to do.
+- Removed 2026-12-22 (design/31): the trash and archives root hint, never drawn, and the server's copy of the attribute names; Onedata's own allowed list is passed on.
 
 #### C-137. `list_user_spaces` fails whole when one space's Onezone read times out
 - **Problem:** the tool reads every space's details from Onezone, one request each, gathered; one space's timeout fails the listing. In phase B's round 1 the same space's read timed out three times: Qwen3.6 PP-D6 #4 reported that it could not list the spaces and failed; DeepSeek-V4 PP-P3 #1 and Nanbeige PP-D6 #1 called again or went on, and passed.
@@ -370,6 +372,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change (batch 9, design/29):** after Onedata's structured not-found, a value that is neither hex characters in pairs followed by "ch" and any four characters nor 32 hex characters alone (the form of every requirement id 25.0 writes, `datastore_key:new_adjacent_to(SpaceId)`, at any `datastore_doc_key_length`; all 6,192 in the store), gets "No QoS requirement with id '…' exists, and none ever had this value: a QoS requirement id is hex characters followed by 'ch' and four more, or 32 hex characters alone (a file id is not one). A file's current QoS requirement ids are the keys of `requirements` in its QoS summary."; a value of the form keeps "removed already". Nothing refused for its form. A K=3 smoke of V3 and V3n.
 - **Evidence:** M-112; design/28, "Results"; design/29, section 4.
 - **Effect for agents:** a value no requirement could have had is no longer offered "removed already" (pending validation).
+- Removed 2026-12-22 (design/31): the id-shape test and the "removed already" clause, never drawn; the hint says only that no rule with this id exists now.
 
 ### 4. Results a model can act on
 
@@ -468,6 +471,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Gemma E4B (classified 2026-12-21):** P4 0 of 8 on each pinned server; on round 2's server the file filter in 8 of 8 and the newest transfer answered in 7 (corrected), no `get_transfer`, so no cut id (C-144): validated on its family.
 - **Evidence:** M-77; design/20, NO_RESULT, "The refined rule over the whole store" and "Accommodation candidates" 1. In phase A of the PPAM re-run (design/21), on servers without the filter: Gemma PP-P4 #6 on the snapshot read 40 transfers one by one, never the two at the top of the listing (the answer the first), and gave an empty answer at a 61,028-token prompt, a fourth family; the other configs read 1 to 137 a trial and passed but Bielik. Bielik's panel backfill (`llmlab3-backfill-stable`, design/20): 0 of 8 ST4 trials, a fifth family on this route: three read one listed transfer (the first twice, the 98th once) and answered its id unchecked, four read none and asked for the id, and #7 read all 100 listed transfers in one round and passed the served 32,768 tokens, model behaviour counted as a failure.
 - **Effect for agents:** a model that gives the file reads no transfer one by one.
+- Removed 2026-12-22 (design/31): the resume token past 1,000 transfers, with no recorded use; the read stops at the bound and says older ones were not read. The filter stays.
 
 #### C-139. `list_space_transfers`: a `file` given without the space's name
 - **Problem:** in phase B's round 1, eight calls in seven PPAM trials gave the filter's `file` as the trial directory's path with no space before it (`/logs-…/p3/result.bin`) while `space_id` named the space (Qwen3.6 P3 5 and P4 1, Nanbeige P3 1); each drew a bare `Path … not found`, and the next call gave the whole path. No trial was lost.
@@ -478,6 +482,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** a `file` path that names nothing as given and does not start with the space's name is read under `space_id` and said (`read_as`, naming no path): a path with its `/` after its own lookup's structured not-found, one without it at once; `.` and `..` parts refused, empty parts dropped; when the second reading names nothing, the error is the value's own.
 - **Evidence:** M-103; design/23, "Round 1: results"; design/26, section 2.
 - **Effect for agents:** the refused call and the retry go (NOT VERIFIED).
+- Removed 2026-12-22 (design/31): the reading of `file` under the space, never drawn; the filter looks the file up as given.
 
 #### C-128. Metadata set on a directory, taken for its files'
 - **Problem:** asked to set metadata "on every file under" a directory, Bielik-11B-v3.2 called `set_file_metadata` once, on the directory itself, in all its valid PP-A2 trials (15, and 16 after its resume), and answered "done"; the files had none. The call succeeds (`204`) and its answer does not say where the metadata went.
@@ -702,6 +707,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** made (batch 7): before adding a requirement the tool reads the file's QoS summary and, when it lists any, at most 20 records, and refuses one identical to a requirement set on the file itself (the same expression after 25.0's normalisation, mirrored from op-worker's parser and `to_infix`, and the same copies) when that one cannot be met: by C-129's count when the evaluation gives one, else by its own status `impossible`. "Nothing was added: this file already has the same requirement, and it cannot be met: …" names no tool and no id. A meetable duplicate, or one whose state cannot be told, is added as before; nothing is remembered between calls; no surface moves. Earlier candidate not chosen: creating no unmeetable rule (C-129's refusal), which moves other families' A5 and P3 verdicts.
 - **Evidence:** M-105; design/23, "Round 2: results, second part"; design/27.
 - **Effect for agents:** the repeat of a rule that cannot be met is refused and leaves no rule behind (NOT VERIFIED: no repeat drawn in Bielik's A5 at K=8, design/27; Bielik is an LLM Lab config, so it can still be drawn).
+- Removed 2026-12-22 (design/31): the refusal of an identical unmeetable rule, never drawn, at a request per rule; nothing replaces it.
 
 #### C-147. An expression with a word operator, refused by Onedata's raw 400, resent to the served context
 - **Problem:** in `b7-bielik-a5` PP-A5 #7 Bielik-11B-v3.2 sent `providerId=<id> AND geo=EU` for each provider's id, 34 times each, every one answered with Onedata's raw `400 invalidQosExpression` ("syntax error before: "=""), until the served context refused round 36; no rule was created. Batch 7's mirror of 25.0's scanner reads `<id> AND geo` as one value (checked with no model call), so the message points at the second `=`, not at `AND`, and names no operator. Bielik's phase A has the same resend to the round cap (C-129).
@@ -712,6 +718,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change (batch 9, design/29):** with batch 7's mirror of 25.0's scanner and grammar (C-141), `add_file_qos_requirement` refuses before the rule is created, after the provider check (whose answer with the space's providers and their ids comes first for `providerId=*` or a name, as before batch 9), only what the grammar refuses, saying where it stops and what it takes there, and, for `AND` or `OR` read into a value, that "'<id> AND providerId' was read as one value, since a value may hold spaces, and AND is not an operator: the operators are the characters &, | and \."; anything else goes to the provider as before. Each of the 32 distinct expressions 25.0 refused in the store is refused at the token 25.0 named; none of the 97 it accepted is. A K=3 smoke of ST1, PP-A5 and PP-P3; PP-A5 and PP-P3 at K=8 on Granite, Ministral and Bielik.
 - **Evidence:** M-111; M-93; design/27, "Results"; design/29, section 1.
 - **Effect for agents:** an expression with a word operator is told where the grammar stopped and which characters the operators are, before the rule is created; Granite and Ministral wrote the operator next, and Bielik in 3 of 4 draws within three calls.
+- Removed 2026-12-22 (design/31): the mirror of 25.0's scanner and grammar; the expression goes to Onedata, whose refusal is said in plain words with the operator characters.
 
 #### C-154. After the grammar's fact, a token it names written as the next expression
 - **Problem:** in batch 9's runs two families wrote a token C-147's fact names as their next expression, neither form in any call of the store before. Bielik-11B-v3.2 drew the fact four times, each for `providerId=<id> AND providerId=<id>`, and in two its next call put `=` where `AND` had been (the fact's first clause quotes `'='` as where the grammar stops), refused again with no operator sentence; `b9-bielik-1` P3 #4 then sent that expression 36 times, to the round cap, with no rule added. Granite-4.2-8B, told after `\|` that the grammar takes "a comparison such as key=value, anyStorage, or '('", sent `anyStorage` alone (A5 #3), a rule of its own left on the file; that trial passed.
@@ -721,6 +728,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change (batch 10, design/30):** the text only (what is refused, the order and the requests are batch 9's). Every fact names the operators first, each with its meaning ("AND is not an operator: Onedata's QoS operators are & for intersection, | for union and \ for exclusion." where the grammar read the word, the second sentence alone elsewhere; the meanings after the external review, since bare "&, | and \." ended in `\.`, an operator and a key to 25.0), gives where the grammar stops by its character number without quoting the character, says what it takes there in words ("an operand, such as a comparison", "an equals sign or a comparison sign", "an operator or a closing parenthesis"), with no example that is itself an expression, and repeats nothing of the expression. Of the grammar's characters the facts hold only the three operators, each a word of its own (a unit test over the 66 refused expressions the tests hold). No surface moved. Validation: `b10-bielik-1` (PP-A5, PP-P3 at K=8) and `b10-smoke-1` (PP-A5, PP-P3, ST1, V3, V3n at K=3 on Haiku low and Bielik).
 - **Evidence:** M-118; M-111; design/29, "Results"; design/30.
 - **Effect for agents:** a refused expression is answered with the operators first and nothing a model could send back as an expression (NOT VERIFIED until batch 10's runs; Granite, one of the two families, can no longer draw it).
+- Removed 2026-12-22 (design/31): the grammar's fact it reworded went with M-111; the new refusal quotes no token.
 
 ### 7. Readiness
 
@@ -824,6 +832,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** a path in the form that names no file of the dataset is read in the other form when that names one listed file (a leading slash outside the dataset read inside it; an absolute path without its slash read as absolute), never more than that one file, and the answer says so (`read_as`); a path in neither form gets a hint saying what an absolute path starts with; a directory given as a file is named as one, with the dataset that selects its files, never taken (M-59's Fix); after the external review of design/22, never for a path whose first segment names a space, nor the reverse past a child directory named like its first segment. Earlier: none. Accommodation candidate: the hint names the leading slash, or says the name is a directory's (a stable tool's hint after promotion: a K=3 smoke re-run).
 - **Evidence:** M-59; design/17, "Per-trial classification"; once more in `smoke-readiness-1` (Qwen3-Coder RCp #1), which C-102's near entry does not reach.
 - **Effect for agents:** NOT VERIFIED until `smoke-batch2-1`.
+- Removed 2026-12-22 (design/31): the other-form reading of a path, drawn once in phase B; the directory hint stays.
 
 #### C-98. A file accepted as a `dataset`, echoed as "<path>/."
 - **Problem:** a regular file given as the `dataset` is taken as a one-file dataset (25.0 lists a file as its own child, C-49), and the answer's example path is "<file path>/.", not a path any tool takes.
@@ -999,6 +1008,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Decision:** Fixed (batch 8, design/28); helped in part (`b8-granite-1`: drawn 11 times in 7 trials, the whole token next in 3). Before: Open, the first candidate for the next batch (the coordinator, 2026-12-21): L3b, one family.
 - **Evidence:** M-110; design/20, "The HPC four: results"; design/28, section 2; Onedata findings 22 and 29.
 - **Effect for agents:** a cut token is told so, with its length; after it Granite sent its first whole tokens in 3 of 7 trials.
+- Removed 2026-12-22 (design/31): the page-token decoder (3 of 11 next tokens whole); one sentence on a 5xx says to send the token back exactly or leave it out.
 
 ### 9. Tool descriptions and surface
 
@@ -1419,6 +1429,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** the wait accepts either order only between transfers with the same `finishTime`, a second apart stays strict and every pair must have the later finish first, and the order listed is recorded with the start state (`fixture_baseline`); ST4's required read keeps an answer by position from passing (a paired test). PP-P4 keeps its strict check (its answer is the most recent transfer). `list_space_transfers`' file filter orders transfers scheduled in one second by finish, then id, as 25.0 lists one second.
 - **Evidence:** M-106; design/23, "Round 2: results, second part"; design/27.
 - **Effect for agents:** none on the answers; fewer ST4 trials lost to the build.
+- Removed 2026-12-22 (design/31): the server's tie break by finish time within one second; it orders by time, then id. The fixture's rule stays.
 
 #### C-149. ST4i's required `get_transfer` predates the transfer filter
 - **Problem:** in `b8-ministral-2` Ministral-3-8B answered ST4i rightly in 6 of 8 trials from `list_space_transfers` given each of the two files, whose listing returned the given transfer's id and detail, and never called `get_transfer`; ST4i's rule requires a successful `get_transfer` of the given id, so each fails (ST4i 2 of 8, against 8 of 8 on the pinned server, which has no filter). Every other filtered ST4i trial in the store (16) also called `get_transfer`. ST4's rule accepts the listing given the file since batch 3 (C-113), and PPAM's P4 corrected layer does.

@@ -1368,7 +1368,7 @@ Bielik A5 #1 the model's; Gemma E4B FAn #2 L2; M-112, M-115 on `list_files_recur
 smoke's Bielik PP-A4 #1 left; M-107's audit-log measurement not now; no supplementary batch-9 run (batch 10's validation
 runs Bielik's A5 and P3 at K=8 and a K=3 smoke with ST1).
 
-**Open at maturity (the freeze rule, from batch 10; design/30).** After batch 10 phase B is closed and the server is frozen
+**Open at maturity (the freeze rule, from batch 10; design/30). No longer in force since 2026-12-22 ("Phase C", below).** After batch 10 phase B is closed and the server is frozen
 at batch 10's merge. A finding from batch 10's validation runs, from phase C or from any later run goes on this list, not
 into a new batch, unless it is a tool-attributable regression of the mature server itself: a failure, on the decided
 reading, caused by a change of phase B's batches (batch 10's wording included), which is fixed and re-run as design/10
@@ -1382,6 +1382,8 @@ M-118 aside (fixed in batch 10, pending its validation), with one entry of batch
   moves the surface. No run has tied a failure to it.
 
 ## Phase C: PPAM's models against the mature server
+
+**Changed 2026-12-22 (design/31).** By the coordinator's decisions, phase C's server is the simplified one of design/31, the `onedata_mcp/` tree `788cb3d3c67950707f00453591f655d5d4190872` (`server_tree` in `round-c.toml`), which is what "the mature server" now means in this section, and arm (b) is dropped. `devstral2` is dropped to save GPUs and is out of the plan's lanes, so phase C is one run each of `gemma`, `glm47` and `granite41` on this server, 432 trials. The server is kept fixed only while a round is measured, and open findings go into the next round: the freeze rule of design/30 and "Open at maturity" no longer holds. `glm47`'s `served_context` is 65536, agreed with the serving side. The text below is as planned before where these do not change it.
 
 **Status (planned 2026-12-22; batch 10 the same day).** The code, the configs, the queue's plan and the report are ready.
 Gemma's arms ran first: arm (a), `ppam-c-gemma`, on batch 9's merge, which batch 10 supersedes, so it runs again on batch
@@ -1431,7 +1433,7 @@ applies it, as at PPAM. Thinking is left at each model's default. Nothing was ca
 
 | Config | Hub id | `max_tokens` | `served_context` | Sources and what differs from the card |
 |---|---|---|---|---|
-| `glm47` | `zai-org/GLM-4.7-Flash` | 16000 (PPAM: 32768) | unset | the framework has not stated its context (of such models it has said only "at least 32768", design/10, "The HPC four"). PPAM ran it at `LLMConfig`'s default 32768 (`panel.py` sets none on the Forge legs), and its 144 trials all ended `stop`, the longest using 10589 output tokens in all its rounds, so the cap never bound. A request needs prompt plus `max_tokens` inside the context, so 32768 is not sent and the panel's 16000 is. The card's "Default Settings (Most Tasks)" are temperature 1.0 and top-p 0.95 (huggingface.co/zai-org/GLM-4.7-Flash, read 2026-12-22); its `generation_config.json` gives temperature 1.0. Thinking on, the default; one GPU, its `glm47` tool parser |
+| `glm47` | `zai-org/GLM-4.7-Flash` | 16000 (PPAM: 32768) | 65536 | agreed with the serving side (2026-12-22); with thinking on, vLLM's `glm47` tool parser constrains the tool call's envelope only. PPAM ran it at `LLMConfig`'s default 32768 (`panel.py` sets none on the Forge legs), and its 144 trials all ended `stop`, the longest using 10589 output tokens in all its rounds, so the cap never bound and the panel's 16000 is sent. The card's "Default Settings (Most Tasks)" are temperature 1.0 and top-p 0.95 (huggingface.co/zai-org/GLM-4.7-Flash, read 2026-12-22); its `generation_config.json` gives temperature 1.0. Thinking on, the default; one GPU, its `glm47` tool parser |
 | `granite41` | `ibm-granite/granite-4.1-30b` (BF16 instruct) | 4096 (PPAM's) | 32768 | the default of PPAM's local-vLLM cap (`LOCAL_VLLM_<N>_MAX_TOKENS`, `panel.py`; PPAM's `.env` sets none for it, read for those lines only 2026-12-22). The card gives no sampling setting and its `generation_config.json` none (read 2026-12-22). One GPU, its `granite4` tool parser. PPAM's own 10 deployment-artefact lifts were Granite's: `<tool_call>` markup left in the answer, which the third layer counts as a pass |
 | `devstral2` | `mistralai/Devstral-2-123B-Instruct-2512` (FP8, the official) | 8192 | 32768 | PPAM raised it from 4096 to 8192 for a K=1 probe on 2026-05-02 (`research/llm-output-stability-findings.md`, L-2's sister observations), and PPAM's `.env` sets `LOCAL_VLLM_3_MAX_TOKENS=8192` for it (read for that line only; the file was last changed in July 2026, after the K=8 run, so this is the operator's setting and not a record of 3 May). The K=8 run's own cap is not recorded; none of its 144 trials used more than 1045 output tokens in all, so 4096 would not have bound either. **The card's examples and `generation_config.json` give temperature 0.15 (read 2026-12-22): PPAM's 1.0 stays**, so this run differs from the card's advice as PPAM's did. Four GPUs, slow; native function calling |
 
@@ -1498,9 +1500,8 @@ rule, nothing to configure) and says which run it read.
 
 - The framework says this model is ready and its id is served. Model requests go to the framework's owner (design/10,
   standing rule). `VALFED_LOOPBACK_KEY_DIR` is set for `make valfed-up`.
-- **The served context in force matches the config's:** 32768 for `granite41` and `devstral2`; for `glm47`, once the
-  framework states it, `served_context` goes in `k2val.toml.example` before the run, and `max_tokens` is the operator's
-  to raise toward PPAM's 32768 if the context allows prompt plus 32768.
+- **The served context in force matches the config's:** 32768 for `granite41`, 65536 for `glm47`; `glm47`'s
+  `max_tokens` is the operator's to raise toward PPAM's 32768.
 - `$VALFED_HOME/HOLD` does not exist and the study coordinator's limits allow the run (design/10).
 - The probe, one per model, as design/20 gives it for the HPC four (a stub tool server, no federation): 
 
@@ -1526,14 +1527,14 @@ no `--lane`:
 
     make k2val-phaseb-plan-check PHASEB_ROUNDS=c                       # the plan's own invariants
     make k2val-phasec-queue K2VAL_QUEUE_DRY_RUN=1                      # every lane's commands, and what is PENDING
-    PHASEB_COMMIT=<runner commit> make k2val-phasec-queue K2VAL_QUEUE_LANE=glm47    # then granite41, devstral2
+    PHASEB_COMMIT=<runner commit> make k2val-phasec-queue K2VAL_QUEUE_LANE=glm47    # then granite41
     PHASEB_COMMIT=<runner commit> make k2val-phasec-queue K2VAL_QUEUE_LANE=gemma
 
 Each is `K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-c-<c>` in process (`K2VAL_SERVER_CHECKOUT` blank), with the queue's
 pin of the commit, its lock per config, its wait for `HOLD` and its record check after the run (in process, clean, on the
 plan's tree). Run it in tmux.
 
-**Arm (b), plain commands: the queue cannot express a server checkout.** It blanks `K2VAL_SERVER_CHECKOUT` on every make
+**Arm (b), plain commands (dropped 2026-12-22, design/31): the queue cannot express a server checkout.** It blanks `K2VAL_SERVER_CHECKOUT` on every make
 line, refuses a panel config with a `[server]` table and fails the record check of any pass that names a server; phase
 A's `ppam_rerun_queue.sh` has fixed lanes and names. So (b) is one command per model, under the **same lock** the queue
 takes for the config (`flock <root>/ppam-queue/locks/<c>.lock`, which a test pins), so that it waits for the queue's
