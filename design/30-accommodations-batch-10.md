@@ -127,7 +127,7 @@ Gemini 4 Neon XHigh, jailed (`gemreview2.sh`), the packet built as batch 9's (`b
 
 What the review checked clean: what is refused, the token a word operator is looked for in, the order and the requests (the diff touches neither `_scan` nor `_stops_at`, nor the provider check); every other new fact against 25.0's sources (the 1-based character number, "an operand, such as a comparison", "a value", "a number", "an operator or the end of the expression", the scanner's sentence); the word and test counts. Not verified by it: test runs, the surface hashes, the ledgers and design/23 (not in the packet).
 
-VERIFICATION_PLACEHOLDER
+**The verification (2026-12-22, the same reviewer, `build-b10v.sh`; the gate-only pass first, PASS).** The first review and the diff of the fixes were sent beside the whole batch and the texts regenerated from the fixed code. All six findings RESOLVED, and no new BLOCKING or MAJOR. On the main question: no word, phrase or sentence of the new texts parses as an expression (each needs `anyStorage`, `=` or a comparison sign, and none holds one); the meanings are true against `filter_storages` and hold no `AND`, `OR` or PPAM reader word; the words alone ("intersection", "union", "exclusion", "for") written where `AND` stood are refused; an operator copied with the word after it (`| for union`, `\ for exclusion.`) forms an accepted expression with a key of those words, the limit the property's paragraph above states, and not a defect. The text-only invariant, `_word_operator`'s choices and roles, and the counts checked as batch 9's and as recorded. Not verified by it: test runs, the surface hashes, the ledgers. VERDICT: ready for the validation runs. The round stops there, as the brief set.
 
 ## Records
 
