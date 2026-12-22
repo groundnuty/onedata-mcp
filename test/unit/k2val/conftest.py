@@ -37,6 +37,22 @@ def _never_the_real_judge(monkeypatch: pytest.MonkeyPatch):
 
 
 @pytest.fixture(autouse=True)
+def _never_the_real_containers(monkeypatch: pytest.MonkeyPatch):
+    """A unit test never reaches the federation's containers: the two ways to Docker raise (a
+    test of the gate puts a fake in their place), and the gate's options are not read from the
+    shell that runs the tests."""
+    from benchmark.valfed import valfed
+
+    def refuse(*args, **kwargs):
+        raise AssertionError(f"a unit test reached Docker: {args}")
+
+    monkeypatch.setattr(valfed, "docker", refuse)
+    monkeypatch.setattr(valfed, "exec_in", refuse)
+    for name in ("K2VAL_FEDERATION_GATE", "K2VAL_MAX_LOAD5"):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _one_read_after_a_schedule(monkeypatch: pytest.MonkeyPatch):
     """schedule_file_replication reads the target's blocks after scheduling, for up to 30 s
     (M-63). In the panel's tests it reads them once, at once (the env's 0), so a trial's own

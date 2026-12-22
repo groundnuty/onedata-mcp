@@ -15,7 +15,8 @@ each config's phase-A runs beside its runs of every round.
 (commit, dirty) and `in_process_server` (commit, the tree object of `onedata_mcp/`, dirty), per
 pass (`passes`, a resume may come from another commit). `check` reads them and fails when a pass
 was dirty, named a server checkout, recorded no in-process server or another `onedata_mcp/` tree
-than `--tree`, or (with `--commit`) when the last pass was not at the commit. A pass may be at
+than `--tree`, or (with `--commit`) when the last pass was not at the commit. A pass that never
+finished (killed: `finished_at` null) is checked like any other, and named. A pass may be at
 another commit than the round's (`--base`, the queue's pinned commit; default the first pass's)
 only as a harness-only change from it, as a harness fix between a run and its resume makes one:
 the pass records it (`harness_change`, written by `run --harness-base`) and git confirms it (the
@@ -185,6 +186,11 @@ def check_record(
         if changed
         else ""
     )
+    for ix, p in enumerate(passes, start=1):
+        # null, not absent: run.json was written at the pass's start and never completed (a
+        # record from before has no such pass)
+        if "finished_at" in p and p["finished_at"] is None:
+            note += f"; pass {ix} of {len(passes)} never finished"
     return True, [
         f"record ok: {len(passes)} pass(es), in process, onedata_mcp/ tree {served}"
         + (f", the last at {commit[:12]}" if commit else "")
