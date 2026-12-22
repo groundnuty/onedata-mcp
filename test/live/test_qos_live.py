@@ -226,10 +226,10 @@ def _assert_failure_with_the_hint_that_fits(text: str, qos_id: str) -> int:
     assert WHERE in text, text
     if '"notFound"' in text or '"enoent"' in text:
         assert f"No QoS requirement with id '{qos_id[:80]}" in text, text
-        assert "removed already" in text, text
+        assert "exists now" in text, text
     else:
         assert f"Onedata answered {status} without saying the requirement is missing" in text, text
-        assert "removed already" not in text, text
+        assert "exists now" not in text, text
     return status
 
 

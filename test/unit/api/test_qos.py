@@ -342,8 +342,7 @@ async def test_remove_qos_requirement_unknown_id_says_where_the_ids_are(
 
     err = excinfo.value
     text = str(err)
-    assert text.startswith(f"No QoS requirement with id '{qid}' exists")
-    assert "removed already" in text
+    assert text.startswith(f"No QoS requirement with id '{qid}' exists now. ")
     assert WHERE in text
     # Onedata's own message follows, and the response stays on the error
     assert f"(status={status})" in text and body["error"]["description"] in text
@@ -414,7 +413,7 @@ async def test_remove_qos_requirement_an_unrecognised_400_does_not_blame_the_id(
 
 
 @pytest.mark.asyncio
-async def test_remove_qos_requirement_given_a_file_id_that_is_not_found_says_a_file_id_is_not_one(
+async def test_remove_qos_requirement_given_a_file_id_that_is_not_found_says_where_the_ids_are(
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
 ) -> None:
     _set_env(monkeypatch)
@@ -427,7 +426,7 @@ async def test_remove_qos_requirement_given_a_file_id_that_is_not_found_says_a_f
         await qos.remove_qos_requirement(file_id)
 
     text = str(excinfo.value)
-    assert SPECIFIC in text and "a file id is not one" in text and WHERE in text
+    assert SPECIFIC in text and "exists now" in text and WHERE in text
 
 
 @pytest.mark.asyncio
