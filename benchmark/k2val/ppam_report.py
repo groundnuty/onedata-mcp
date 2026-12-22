@@ -40,8 +40,10 @@ beside the deterministic column with PPAM's oracles unchanged. Each trial whose 
 changes is listed. The three layers above stay PPAM's oracles unchanged (operator, 2026-12-17),
 so that the comparison with the paper stays faithful and both can be cited. Beside it, for A5 and
 P3, the corrected PASSes that added no rule the federation can meet (`meetable_rule_added`):
-PPAM's EU tokens accept `geo=EU`, which no storage matches here or on SPICE (design/21, "Results:
-phase A"); the count changes no layer.
+PPAM's EU tokens accept `geo=EU`, which no storage matches on SPICE, nor here unless the storages
+were labelled when the trial ran (design/21, "Results: phase A"; design/33: a labelled trial's
+rules are judged by Onedata's recorded answer, and one it did not record is counted as not
+recorded); the count changes no layer.
 
 The classification file is a JSON object: trial id -> {"layer": "reader" | "deployment" |
 "model" | "tool" | "harness", "outcome": "PASS" | "FAIL", "why": "..."}; only "deployment" and an
@@ -103,8 +105,9 @@ def corrected_pass(row: dict[str, Any]) -> bool | None:
 
 
 def rule_unmeetable(row: dict[str, Any]) -> bool | None:
-    """For A5 and P3: whether the trial added no rule the federation can meet (design/21,
-    "Results: phase A"); None for another scenario, or an artefact that cannot be read again."""
+    """For A5 and P3: whether the trial added no rule the federation could meet when it ran
+    (design/21, "Results: phase A"; design/33); None for another scenario, an artefact that
+    cannot be read again, or a labelled trial whose rules' matches were not recorded."""
     from benchmark.k2val.ppam_oracles import meetable_rule_added, site_of, trace_of
     from benchmark.k2val.scoring import context_from_artefact
 
@@ -113,7 +116,11 @@ def rule_unmeetable(row: dict[str, Any]) -> bool | None:
     ctx = context_from_artefact(row)
     if ctx is None:
         return None
-    return not meetable_rule_added(trace_of(row.get("final_answer") or "", ctx.calls), site_of(ctx))
+    trace = trace_of(row.get("final_answer") or "", ctx.calls)
+    meetable = meetable_rule_added(
+        trace, site_of(ctx), row.get("site_labels"), row.get("rule_matches")
+    )
+    return None if meetable is None else not meetable
 
 
 def layers(row: dict[str, Any], classified: dict[str, dict]) -> dict[str, Any]:
@@ -144,11 +151,14 @@ def layers(row: dict[str, Any], classified: dict[str, dict]) -> dict[str, Any]:
     leak = cls.get("layer") == "deployment" or (
         row.get("outcome") in ("FAIL", "NEEDS_REVIEW") and _leak(row.get("final_answer") or "")
     )
+    a5p3 = bool(corrected) and row.get("scenario_id") in ("PP-A5", "PP-P3")
+    unmeetable = rule_unmeetable(row) if a5p3 else None
     return {
         "corrected": bool(corrected),
         "corrected_unread": corrected is None,
-        "a5p3_corrected": bool(corrected) and row.get("scenario_id") in ("PP-A5", "PP-P3"),
-        "unmeetable": bool(corrected) and rule_unmeetable(row) is True,
+        "a5p3_corrected": a5p3,
+        "unmeetable": unmeetable is True,
+        "meetability_unread": a5p3 and unmeetable is None,
         "corrected_deployment": bool(corrected) or leak,
         "deterministic": deterministic,
         "measured": measured,
@@ -206,7 +216,9 @@ def build(run_dirs: list[Path], classified: dict[str, dict]) -> str:
         n_unread = sum(1 for _, layer in items if layer["corrected_unread"])
         n_a5p3 = sum(1 for _, layer in items if layer["a5p3_corrected"])
         n_unmeet = sum(1 for _, layer in items if layer["unmeetable"])
-        out.append(f"| {key} | {n_det} | {n_cor} | {n_dep} | {n_unread} | {n_unmeet} of {n_a5p3} |")
+        unsaid = sum(1 for _, layer in items if layer["meetability_unread"])
+        said = f"{n_unmeet} of {n_a5p3}" + (f" ({unsaid} not recorded)" if unsaid else "")
+        out.append(f"| {key} | {n_det} | {n_cor} | {n_dep} | {n_unread} | {said} |")
     changed = [
         (r, layer)
         for v in by_run.values()

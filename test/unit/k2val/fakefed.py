@@ -90,6 +90,8 @@ class FakeFed:
         self.list_spaces = False
         # A space's id where it is not its name (RCi): name -> id, in `GET /spaces`.
         self.space_ids: dict[str, str] = {}
+        # the storages' QoS labels (design/33): provider id -> {key: value}; none by default
+        self.labels: dict[str, dict[str, str]] = {}
         # the whole federation is stopped: every request is refused, as a stopped container does
         self.down = False
         self._seq = 0
@@ -638,8 +640,8 @@ class FakeFed:
     def matching(self, expression: str) -> list[dict] | None:
         """The storages an expression matches, or None when it does not parse. A small form of
         Onedata's grammar: `anyStorage`, `providerId=<id>`, `storageId=<id>`, any other
-        `key=value` (no storage here has other attributes: matches none), parentheses, and the
-        operators `|` (union), `&` (intersection) and `\\` (difference), left to right."""
+        `key=value` (matched against the provider's `labels`), parentheses, and the operators
+        `|` (union), `&` (intersection) and `\\` (difference), left to right."""
         tokens = re.findall(r"\(|\)|\||&|\\|[^()|&\\]+", expression)
         tokens = [t.strip() for t in tokens if t.strip()]
         pos = 0
@@ -661,8 +663,13 @@ class FakeFed:
             key, eq, value = (part.strip() for part in tok.partition("="))
             if not eq or not key or not value or "=" in value:
                 return None
-            field_name = {"providerId": "providerId", "storageId": "id"}.get(key)
-            return {st["id"] for st in self.STORAGES if field_name and st[field_name] == value}
+            if field_name := {"providerId": "providerId", "storageId": "id"}.get(key):
+                return {st["id"] for st in self.STORAGES if st[field_name] == value}
+            return {
+                st["id"]
+                for st in self.STORAGES
+                if self.labels.get(st["providerId"], {}).get(key) == value
+            }
 
         def expr() -> set[str] | None:
             nonlocal pos
@@ -683,7 +690,7 @@ class FakeFed:
 
     def _evaluate(self, space: str, body: dict) -> httpx.Response:
         """`POST /spaces/{id}/evaluate_qos_expression` (swagger evaluate_qos_expression)."""
-        if space not in self.roots:
+        if space not in self.roots and space not in self.space_ids.values():
             return error(404)
         found = self.matching(str(body.get("expression", "")))
         if found is None:

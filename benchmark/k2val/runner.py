@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from benchmark._runtime_types import AgentTrace, RunContext, ToolCall
+from benchmark.k2val import site_labels
 from benchmark.k2val.artefact import (
     CONTEXT_FLAG,
     EMPTY_REPLY_FLAG,
@@ -151,6 +152,9 @@ class RunDeps:
     # of every trial then reaches that checkout's server (`_served_app`); None: `app`, and
     # `mcp_http` for the Claude and CLI legs, as before.
     server: Any = None
+    # The storages' labels in force, per space (design/33): read from the federation at the start
+    # of the pass, before a config's first trial (`_labels_in_force`).
+    labels_by_space: dict[str, dict[str, list[str]]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.gate is None:
@@ -160,6 +164,27 @@ class RunDeps:
 def _tools_for(deps: RunDeps, scenario: Scenario) -> frozenset[str]:
     # a scenario's own set (the file-tool scenarios, PPAM's), else its tier's
     return scenario.offered(deps.cfg.tools_k1, deps.cfg.tools_k2)
+
+
+async def _site_names(deps: RunDeps) -> dict[str, str]:
+    """Provider id -> site name."""
+    sites = deps.cfg.federation
+    return {
+        await deps.fed.provider_id("local"): sites.local.name,
+        await deps.fed.provider_id("owner"): sites.owner.name,
+    }
+
+
+async def _labels_in_force(deps: RunDeps, space: str) -> None:
+    """Read the storages' labels as the space's evaluation shows them, once a pass."""
+    if space in deps.labels_by_space:
+        return
+    try:
+        space_id = await deps.fed.space_id("owner", space)
+        names = await _site_names(deps)
+        deps.labels_by_space[space] = await site_labels.read_labels(deps.fed, space_id, names)
+    except Exception as e:  # said apart: a trial must not run with its labels unknown
+        raise RuntimeError(f"the storage labels could not be read: {type(e).__name__}: {e}") from e
 
 
 def _to_toolcall(rec: CallRecord) -> ToolCall:
@@ -244,6 +269,7 @@ async def run_trial(
             "brief": brief,
             "cost_usd": cost[0],
             "server_under_test": served_record or None,
+            "site_labels": deps.labels_by_space.get(conf.space),
         }
         base.update(kw)
         if base.get("error"):
@@ -298,6 +324,11 @@ async def run_trial(
                     teardown_problems=tuple(partial),
                 )
             )
+
+        try:  # read by the sweep before a config's first trial; here for a trial run alone
+            await _labels_in_force(deps, conf.space)
+        except RuntimeError as e:  # no model call: the fixture is torn down below
+            return await persist(artefact("RESET_FAIL", error=str(e), fixture_error=str(e)))
 
         # a brief may give a file id, known only now
         brief = scenario.render_brief(
@@ -447,6 +478,9 @@ async def run_trial(
             "directory": directory,
             "offered_tools": tuple(offered),
             "offered_surface_sha": surface_sha,
+            "rule_matches": await site_labels.read_rule_matches(
+                deps.fed, fixture.space_id, records, await _site_names(deps)
+            ),
         }
         writer_record = fixture.writer.record() if fixture.writer else None
         common["writer"] = writer_record
@@ -804,6 +838,7 @@ async def run_sweep(
             problems = await builder.sweep_space()
             if problems:
                 deps.notes.append(f"{conf.name}: sweep of {conf.space}: {problems}")
+            await _labels_in_force(deps, conf.space)
         except Exception as e:  # noqa: BLE001 - a config whose space is unusable gets RESET_FAILs
             reason = str(e) if isinstance(e, FederationWaitTimeout) else None
             for scenario, ix in todo:
@@ -886,6 +921,7 @@ def _blank_artefact(
         space=conf.space,
         fixture_error=redact(error) if outcome == "RESET_FAIL" else None,
         federation_gate=gate,
+        site_labels=deps.labels_by_space.get(conf.space),
     )
     write_trial(art, deps.run_dir)
     return art

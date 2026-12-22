@@ -37,6 +37,7 @@ from typing import TYPE_CHECKING, Any
 from benchmark._runtime_types import AgentTrace, OracleResult, ToolCall
 from benchmark.k2val.ppam_scenarios import PP_SCENARIOS, PPAM_DEADLINE_S, ppam_id_of
 from benchmark.k2val.rubrics import OTHER, UNSCORED
+from benchmark.k2val.site_labels import PPAM_ATTRIBUTES, labelled
 from benchmark.oracles._helpers import (
     contains_token,
     extract_int,
@@ -85,15 +86,7 @@ class Site:
 
     def eu_tokens(self) -> tuple[str, ...]:
         """PPAM's `EU_TOKENS`: its attribute tokens, and each provider's id."""
-        return (
-            "country=PL",
-            "country=SK",
-            "country=AT",
-            "country=DE",
-            "geo=EU",
-            self.owner_id,
-            self.local_id,
-        )
+        return (*PPAM_ATTRIBUTES, self.owner_id, self.local_id)
 
     def pl_tokens(self) -> tuple[str, ...]:  # cloud-pl: the owner
         return ("country=PL", self.owner_id)
@@ -475,13 +468,28 @@ def last_list_paths(answer: str, anchor: str | None = None) -> frozenset[str]:
     return frozenset()
 
 
-def meetable_rule_added(trace: AgentTrace, site: Site) -> bool:
-    """Whether a rule-adding call that succeeded named a rule this federation can meet
-    (design/21, "Results: phase A"): an expression that is the space's providers'
-    ids joined by `|` (or `anyStorage`), naming at least as many providers as the replicas it
-    asks, with at least two replicas, as A5 and P3 ask for two copies. An attribute operand
-    (`geo=EU`, `country=PL`) matches no storage on the validation federation, as on SPICE, so a
-    rule with one is `impossible`. Reported beside the corrected layer; it changes no layer."""
+def meetable_rule_added(
+    trace: AgentTrace,
+    site: Site,
+    labels: dict | None = None,
+    matches: dict | None = None,
+) -> bool | None:
+    """Whether a rule-adding call that succeeded named a rule this federation could meet when
+    the trial ran (design/21, "Results: phase A"; design/33), with at least two replicas, as A5
+    and P3 ask for two copies. `labels` and `matches` are the trial's `site_labels` and
+    `rule_matches`.
+
+    With labels in force, it is Onedata's own answer: the expression matched at least as many
+    storages as the replicas asked. None when no rule is known to be met and one's matches were
+    not read.
+
+    Without labels (and in every record from before them): an expression that is the space's
+    providers' ids joined by `|` (or `anyStorage`), naming at least as many providers as the
+    replicas it asks. An attribute operand (`geo=EU`, `country=PL`) then matches no storage, as
+    on SPICE, so a rule with one is `impossible`. Reported beside the corrected layer; it changes
+    no layer."""
+    if labelled(labels):
+        return _matched_rule_added(trace, matches or {})
     ids = {i for i in (site.owner_id, site.local_id) if i}
     for call in find_calls(trace, "add_file_qos_requirement"):
         if not call.succeeded:
@@ -504,6 +512,23 @@ def meetable_rule_added(trace: AgentTrace, site: Site) -> bool:
             if len(named) >= replicas:
                 return True
     return False
+
+
+def _matched_rule_added(trace: AgentTrace, matches: dict) -> bool | None:
+    """`meetable_rule_added` under labels: by the storages Onedata matched each rule to."""
+    unread = False
+    for call in find_calls(trace, "add_file_qos_requirement"):
+        args = call.arguments or {}
+        expr = args.get("expression")
+        replicas = _int(args.get("replicas_num", 1) or 1)
+        if not call.succeeded or not isinstance(expr, str) or replicas < 2:
+            continue
+        found = matches.get(expr)
+        if found is None:
+            unread = True
+        elif len(found) >= replicas:
+            return True
+    return None if unread else False
 
 
 def read(pid: str, answer: str, site: Site, *, corrected: bool = False) -> Any:

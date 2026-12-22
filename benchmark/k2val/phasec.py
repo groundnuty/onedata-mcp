@@ -212,6 +212,7 @@ def collect(
         elif arm.present:
             arm.server, flags = phaseb._round_label(used)
             arm.flags.extend(flags)
+    phaseb.flag_mixed_labels(arms.values())
     return arms
 
 
@@ -301,6 +302,7 @@ def _config_section(config: str, arms: dict[str, Arm]) -> list[str]:
         for r, layer in a.items
         if layer["needs_review"]
     ]
+    out += phaseb.labels_section([(TITLES[n], a) for n, a in arms.items()])
     if flags:
         out += ["", "### Flags", "", *flags]
     if open_review:
