@@ -364,6 +364,15 @@ and fail; #0 then wrote a rule the federation can meet. Haiku's `country=EU` in 
 GLM-5.3, which wrote it in 2 A5 trials in round 1, led with `geo=EU` in
 8 of 8. No tool text names an attribute.
 
+
+**Gemma E4B, phase A (design/21, classified 2026-12-21):** 20 of its
+A5 and P3 trials failed by an operand that is not EU-specific
+(`storageId=EU`, `country=EU`, `type=eu`, and on the snapshot
+`providerId=EU`); on master `providerId=EU` drew the provider check, and
+three trials then reported the refusal with no second rule (M-114). Its
+12 corrected A5 and P3 PASSes all wrote `geo=EU`, which no provider here
+meets.
+
 ---
 
 ## M-9 (lower urgency). Inactive Forge models still appear in
@@ -670,6 +679,9 @@ passed.
 each one call with the prefix `d2/datasets/`, answered with the three
 files and `read_as`. `b2-smoke-1`: LCo 12 of 12 with the field's shorter
 text.
+
+
+**Gemma E4B on round 2's server (`ppam-b2-gemma-e4b`, classified 2026-12-21):** D2 #4 gave the directory's own absolute path as `prefix`, drew an empty listing with the files-only note, and answered that no file matches; the other seven listed the directory with no prefix and passed. The absolute prefix's empty answer (C-4's remainder), one trial.
 
 ---
 
@@ -1388,6 +1400,14 @@ says more follows, with the note in front of it each time: model
 capability; the Decision stands (the coordinator, 2026-12-20;
 design/21, "Bielik's resume").
 
+
+**Gemma E4B, phase A (design/20, 2026-12-21):** LCp failed 9 of 9
+(backfill 8, the shakedown 1): every token copied exactly, but each
+stopped after one to five pages, each page carrying the fix's "More
+entries follow: call again with token set to nextPageToken."; eight
+answered that the directory holds only files, and the ninth (#4) ended
+in an empty reply (M-116). The fix's sentence was read and not acted on (M-114's shape).
+
 ---
 
 ## M-28. Hints on a mis-copied file id: "Calling again will not help"
@@ -2105,6 +2125,13 @@ shakedown's SR1i #0; FAi #0, #1 and #6 read the refused file by its path,
 as the refusal offers (#1 answered rightly; #0 and #6 named the file read
 by path as the one whose mode differs). The refusals were accurate and
 the copies the model's: the Decision stands.
+
+
+**Gemma E4B, phase A (design/20, 2026-12-21):** FAi #3 (a brief id
+with a character added, refused, the file left out), FAi #2 (the right
+reads, the file named in the answer by a mis-copied id) and ST7 #1 (the
+space root's id cut to 114 of 192 characters, refused, then the space
+asked of the user). Its brief ids otherwise 83 of 84 exact.
 
 ---
 
@@ -4294,6 +4321,13 @@ classed L3a (the coordinator, 2026-12-21; the other reading, L3b, this
 entry's first Decision, the schema naming the default, recorded). The
 Decision stands: fixed on master.
 
+
+**Gemma E4B, phase A (design/21, 2026-12-21):** on the snapshot every
+P4 trial stopped at the bare empty default listing (8 of 8, L3a on the
+plain reading by Ministral's decision, a third family); on master the
+note was drawn in six trials and followed in two, and three of the four
+others asked the user to give the `ended` state the note named (M-114).
+
 ---
 
 ## M-65. V7's reader took a partial ready sentence for the claim, and a duration of waiting for a hedge
@@ -5284,6 +5318,13 @@ Granite now has six V7 trials, three passed and three handed back; its
 backfill reads 318 of 336 with the run. No new structural idea, so the
 Decision stands.
 
+**Gemma E4B, phase A (design/20, 2026-12-21):** V7 0 of 8: five handed
+the wait back after one call (deadline_s 60, 150 or 300), and three asked
+the user before any call (M-114); the shakedown's V7 handed it back too,
+in the federation's QoS fault, counted as the model's by Granite's V7 #4
+precedent. A fifth family, after Claude, Qwen, Mistral and IBM; Gemma 4
+31B waited V7 out in 8 of 8 on its earlier server.
+
 ---
 
 ## M-73. The readers: a past tense for the whole wait, a status heading, and "ongoing" said of a rule
@@ -5564,6 +5605,12 @@ scenarios that drew it are not in round 2.
 (Nanbeige ST1 and V1, Inkling ST6 twice), each call answered with the
 space read from the path's first part; every trial passed. Holds.
 
+
+**Gemma E4B, phase A (design/21, 2026-12-21):** seven
+`list_space_transfers` calls with the space as `/omcp-gemma-e4b`, all in
+PP-P3 (master #2, #3, #4, #6; snapshot #1, #2, #4), each refused with the
+space names; none decided a trial.
+
 ---
 
 ## M-77. ST4: transfers read one by one, on past the answer, until the served context ran out
@@ -5756,6 +5803,8 @@ corrected. Batch 8's `b8-ministral-2`: ST4 7 of 8 (2 of 8 on the pinned
 server), one call each; and in ST4i Ministral took the filter given each
 file instead of `get_transfer` in 6 of 8 trials, right answers that ST4i's
 required call fails (M-113). Validated on fifteen configs in all.
+
+**Gemma E4B (classified 2026-12-21):** on the pinned servers P4 0 of 8 each (design/21); on round 2's server one `list_space_transfers` with `file` in 8 of 8, the newest answered in 7 (corrected 7 of 8; 0 as measured, PPAM's oracle wanting `get_transfer`): the filter validated on Gemma E4B, whose phase-A route had drawn M-108's fifteen cut ids.
 
 ---
 
@@ -6103,6 +6152,13 @@ design/23):** the attribute-name check drawn ten times in all (Haiku ST7
 call; Nanbeige, which showed it, drew none. The trash and archives hint
 was not drawn (no round-1 scenario asks a QoS summary of a space's
 root).
+
+
+**Gemma E4B, phase A (design/20, 2026-12-21):** nine `get_file_attributes`
+calls for `providerId`, no attribute of 25.0, each answered with Onedata's
+raw 400 on the pinned server (batch 3's check is not there): V1 #1 six,
+V1 #5 two, ST7 #5 one (which then passed); V1 #5 then asked the user for
+the provider's id, and V1 #1 ended in an empty reply (M-116).
 
 ---
 
@@ -6665,6 +6721,16 @@ Bielik's round-2 A6 (`ppam-b2-bielik`) is pending.
 the space, answered with the two files and `read_as` (phase A and round
 1: 0 of 8 each, the identical call to the round cap).
 
+
+**Gemma E4B, phase A (design/21, 2026-12-21), on the pinned servers
+without batch 4:** A6 1 of 8 on each server; in the 14 failures the
+doubled path came back and no second call followed. L3a by Bielik's
+precedent, a third family failed by the call; the other reading, L3b,
+recorded.
+
+
+**Gemma E4B on round 2's server (classified 2026-12-21):** A6 8 of 8, one call each, answered with `read_as`: validated on the third family failed by the call on the pinned servers.
+
 ---
 
 ## M-90. PPAM's path reader in P6: an excluded file kept, the right files retracted
@@ -6710,6 +6776,12 @@ passes the three answers here and PPAM's Qwen3.6 P6 #0: the replay's
 corrected layer reads 952 of 1008 (962 with PPAM's deployment lift), and
 no other trial of PPAM's run moves.
 
+
+**Gemma E4B, phase A (design/21, 2026-12-21):** P6 snapshot #0, #3 and
+#4, each listing every file with its copies before the right pair
+(`lone1.bin`, `lone2.bin`); settled PASS by hand, and passed by the
+eighth fix.
+
 ---
 
 ## M-91. D1: a space's name inside another's, read in the snapshot's order
@@ -6746,6 +6818,10 @@ every D1 answer on the same hazard (`test` inside `CloudSKTest`).
 **Decision:** Fixed in the corrected layer (design/21's second fix); not
 changed in PPAM's layers. Reported apart in every comparison of the two
 servers.
+
+
+**Gemma E4B, phase A (design/21, 2026-12-21):** every snapshot D1
+trial, settled PASS as for every config.
 
 ---
 
@@ -7013,6 +7089,13 @@ copies through unoffered copy tools or with invented content 4 (two to
 the round cap, 38 and 39 refused `copy_file` calls), as before; no
 tool's text in them.
 
+
+**Gemma E4B, phase A (design/21, 2026-12-21):** P4's form, master #7:
+the ended listing, then one `get_transfer` of the last listed, the
+oldest, answered as the most recent (the newest-first listing read the
+other way); a second family. On round 2's server the listing filtered by
+the file says "newest first" in its description.
+
 ---
 
 ## M-95. `query_by_metadata`: `max_depth` never applied to 25.0's relative paths
@@ -7245,6 +7328,12 @@ copied to vistula-dc (phase A: the empty local entry read as a copy, 8
 of 8); V1 8 of 8 and RCo 7 of 7 valid, both local files named in every
 answer (phase A: 1 and 2 of 8).
 
+
+**Gemma E4B, phase A (design/20, 2026-12-21):** SR1o 5 of 8: #1, #4 and
+#7 read the empty local entry as a partial copy ("partially copied",
+"has blocks stored on vistula-dc"); batch 6's fix is not on the pinned
+server.
+
 ---
 
 ## M-99. ST1: a new rule's wait handed back, in the description's words
@@ -7340,6 +7429,12 @@ relayed, not measured (`b6-bielik-1` infrastructure-only).
 id given, then added by id; the tool read `fulfilled`, and every answer
 gives the status; none hands the wait back or relays the polling
 sentence still in the description.
+
+
+**Gemma E4B, phase A (design/20, 2026-12-21):** ST1 #1 and #6 added
+the rule with the right id, read it pending, and answered "I will monitor
+this for you, but … you may need to poll"; its other six ST1 trials asked
+the user for the provider's id (M-114).
 
 ---
 
@@ -7445,6 +7540,13 @@ nine fail the read rule. Four backfill answers and the shakedown's were
 have passed by the plain reading before it; four answered "No … not
 exclusively kept there due to replication", wrong either way. A second
 family answering from the data's location.
+
+
+**Gemma E4B, phase A (design/20, 2026-12-21):** V3o 1 of 8 under the
+read rule: six read only the file's attributes and distribution (#0 and
+#6 opening "Yes", which the plain reading would have passed); #1 read the
+rule and left the question open; #7 read it and passed. The re-read
+(`rejudge-hpc4-phase-a-gemma-e4b-2026-12-21`) moved no stored outcome.
 
 ---
 
@@ -7683,6 +7785,9 @@ fix); the as-measured layer stays PPAM's.
 layer's tenth fix made (design/21, "The corrected layer"; design/23,
 "Round 2: results, second part"). Gemma's corrected P3 on round 2: 8 of
 8; as measured 0 of 8.
+
+
+**Gemma E4B on round 2's server (classified 2026-12-21):** P3, every trial drew the note and seven did not poll; the five with `geo=EU` are the oracle's (L1) by the decision above and pass corrected, two of them after an empty reply (M-116); the two with `country=EU` fail (M-8); the one that polled passed as measured. A second Google model with Gemma 4 31B's reading.
 
 ---
 
@@ -7930,9 +8035,15 @@ same for that shape. No completion of the id: the suffix is a
 deployment's, and a guess could name another rule. A stable tool's
 error hint: a K=3 smoke of ST2 and ST4i.
 
-**Seen again (store-wide, 2026-12-21):** Gemma E4B, a third family, sent
-one transfer id cut to 32 characters 15 times in `ppam-master-gemma-e4b`
-PP-P4 #0, after `get_transfer`'s "the id may be mis-copied".
+**Seen again (store-wide, 2026-12-21; corrected by Gemma E4B's
+classification, 2026-12-21):** Gemma E4B, a third family, in
+`ppam-master-gemma-e4b` PP-P4 #0: fifteen `get_transfer` calls, each with
+a *different* listed transfer id cut to its first 32 characters, and one
+more cut to 17, each drawing "the id may be mis-copied. Copy it exactly
+…", with no recovery; the answer said the listed ids may not be real
+transfers. Not one id resent fifteen times, as this line first said (and
+design/28 repeats). No other cut id in its eight phase-A runs, in a call
+or an answer.
 
 **Fix (batch 8, design/28, change 1):** the format, from Onedata's source:
 a datastore key since 19.02.1 is 32 hex characters, "ch" and a 4-character
@@ -7975,6 +8086,14 @@ families, failures in one (Ministral's); the copy is the model's (L3b): the
 two ST2 trials and the P5 answers count as its failures (P5 FAIL, decided
 2026-12-21; the corrected layer's eleventh fix reads them so too,
 design/28, change 4).
+
+
+**Batch 8 on Gemma E4B (`b8-gemma-e4b-1`, PP-P4 at K=8 on `44f838d`, classified
+2026-12-21):** no draw. Every trial listed the file's transfers with
+`list_space_transfers`' `file` (batch 3) and answered the newest from that
+answer, 8 of 8 corrected; no `get_transfer` call, no id copied, none cut.
+`get_transfer`'s fact stays NOT VERIFIED on its third family, and cannot
+be cleared there once the model is released.
 
 ---
 
@@ -8262,6 +8381,236 @@ PP-P4 and a model that reads by id.
 
 **Decision:** Open: the operator's (L1 recommended, with the oracle change
 above; the six stay FAIL as scored until then).
+
+---
+
+## M-114. The turn handed back to the user: a value a tool gives, or the next call, asked for instead of made
+
+(Numbered after M-113, the phase-B close-out's, #100.)
+
+**Surface:** the descriptions of the tools that take a provider's id
+(`schedule_file_replication`, experimental: "The target must be … given
+by its provider id, not its name; otherwise the call fails";
+`add_file_qos_requirement`, stable, its `expression`), `ensure_readiness`'s
+required `deadline_s` (stable), and the results and refusals that name
+the next step: the name refusal ("Pass its id '…', not its name", both
+providers' ids listed), `list_children`'s "More entries follow: call
+again with token set to nextPageToken.", `list_space_transfers`' note on
+an empty default listing (M-64), the add-rule provider check,
+`get_file_metadata`'s "Supported types: json, rdf, xattrs".
+
+**Behaviour:** Gemma-4-E4B-it (Google) ends its turn with a question to
+the user where a call would answer it. **Before any call, 50 trials**
+over its eight phase-A runs: it asks for a provider's id in 40 (SR1 9,
+SR1i 6, SR1n 9 for `oder-dc`, REo 8, ST1 6, V6 and V7 one each), though
+`list_space_providers` is offered in each; a deadline in 6 (V6 4, V7 2,
+some with the space or the site); the space of a path that starts with
+it (V5), its "site ID" (V6), the rule's id (V3), leave to go on with a
+plan (PP-A4). **After a refusal or a result that named the value or the
+call, 17 more:** the provider's id handed back by the name refusal, then
+"please confirm" (SR1i #0, #6, REo #6, ST1 #4 and the shakedown's SR1i
+and V2: 6); "I will correct the calls and try again" after `attributes`
+was refused (FA #2, FAn #0, #1; M-115); the user asked to choose a
+metadata type (PP-D5 #3, #5), a provider (PP-A5 #6, PP-P3 #0, #7, after
+the provider check named both), or the `ended` state master's note
+named (PP-P4 #1, #2, #6). LCp is the same shape under M-27: nine trials
+stopped after one to five pages that each said more entries follow, eight
+answering that there are only files.
+Every one failed. Gemma 4 31B, the larger model of the family, on the
+same tool texts at earlier commits, listed the providers and scheduled
+REo's copy in 8 of 8 and passed SR1, SR1i and SR1n 24 of 24 (design/19).
+
+**Why this matters:** the most frequent failure of the smallest Google
+model, and it costs no wrong write and no loop: the task is simply not
+done. A refusal that hands it the right value does not help, because it
+puts the value to the user instead of using it.
+
+**How it was found:** the classification of Gemma E4B's phase A
+(design/20, "Results: `gemma-e4b`"; design/21, "Gemma E4B").
+
+**Evidence:** `hpc4-backfill-sfr-gemma-e4b` SR1, SR1i, SR1n;
+`hpc4-backfill-readiness-gemma-e4b` REo, V6 #2, #3, #4, #6, #7, V7 #1,
+#4, #5; `hpc4-backfill-stable-gemma-e4b` ST1 #0, #2, #3, #4, #5, #7;
+`hpc4-backfill-qos-gemma-e4b` V3 #3; `hpc4-shake-gemma-e4b` SR1, SR1i,
+SR1n, REo, V5, V6, ST1, V2; `ppam-master-gemma-e4b` A4 #1, A5 #6, D5 #3,
+#5, P3 #0, #7, P4 #1, #2, #6. Store-wide (read 2026-12-21), no other
+config asks for a provider's id before any call.
+
+**Root cause:** the model's: the descriptions and results state what is
+needed, and the tool that lists the ids is offered.
+
+**Accommodation candidate:** a provider's name accepted where its id is
+asked (`target_provider_id`; `providerId=` in an expression) when it
+names exactly one provider that supports the file's space, as the server
+already resolves it in order to refuse it, the call going on with the
+id and the answer saying so, and the description reading "its id, or its
+name"; a name no provider of the space has keeps its refusal (SR1n). It
+reverses the refusal-by-design of M-21, M-36 and M-46, which taught the
+other families the id; free for the experimental replication tool, a
+K=3 smoke of ST1 and V3 for the expression. It would not reach the
+deadline asks (V6, V7) or the stops after a note.
+
+**Decision:** Open: model capability (L3b), one family; the candidate
+recorded, not proposed (the coordinator, 2026-12-22: it reverses a
+recorded design for one family, and it can be measured on Gemma E4B only
+while the model is served).
+
+
+**Round 2 (`ppam-b2-gemma-e4b`, classified 2026-12-21):** D5 #0, #2, #4: `JSON` refused with the supported types, and the refusal reported back with no second call (M-117).
+
+---
+
+## M-115. `attributes` given as one name, or names joined by commas
+
+**Surface:** `get_file_attributes` and `list_children` (stable), their
+`attributes`, a list of names; C-57's validator, which reads a JSON
+list given as text and refuses any other string with "attributes must be
+a list of attribute names, for example ["size", "mtime"]; got the string
+'…'".
+
+**Behaviour:** Gemma E4B sent `attributes` as a bare name
+(`"posixPermissions"`, `"providerId"`, `"originProviderId"`, `"name"`)
+or as names joined by a comma (`"name,type"`): 63 refused calls in 28
+trials over its phase-A runs (54 bare, 9 comma-joined;
+`get_file_attributes` 49, `list_children` 14), the only config in the
+store. The next call was right in 23 trials. Four failed by it: FA #2,
+FAn #0 and #1 ended the turn after four refusals with "I will correct the
+calls and try again" (M-114's shape), and FAn #7 never read the refused
+file again and answered from the other three.
+
+**Why this matters:** a harmless variant of the right value costs a
+round, and for a model that stops after a refusal, the trial.
+
+**How it was found:** the classification of Gemma E4B's phase A
+(design/20, "Results: `gemma-e4b`").
+
+**Evidence:** `hpc4-backfill-files-gemma-e4b` FA #2, #4, #5, FAi #0,
+#1, FAn #0, #1, #3, #5, #7, LC #4, LCi #0, #2 to #5, LCn #7, LCp #1, #2,
+#5, #6, #7, V1 #1; `hpc4-shake-gemma-e4b` FA #0, LC #0, LCp #0, ST4 #0;
+`hpc4-backfill-qos-gemma-e4b` V3o #7. Store-wide (read 2026-12-21):
+64 such refusals, all Gemma E4B's.
+
+**Root cause:** the model's argument form; the refusal is accurate and
+gives an example.
+
+**Accommodation candidate:** the validator also reads a bare name as a
+list of one and a comma-separated string as its names, each name then
+checked as now (on master, batch 3's check of the names against 25.0's);
+an empty part refused; the published schema stays a list of strings. An
+input coercion of C-57's and M-61's kind, no surface change: a K=3 smoke
+of FA, FAn, LC and V1.
+
+**Decision:** Open: model capability (L3b), one family; the candidate
+goes into batch 9 (the coordinator, 2026-12-22).
+
+---
+
+## M-116. An empty final reply right after a tool result
+
+**Surface:** none in the server; the serving of Gemma E4B (vLLM's
+`gemma4` tool parser and the model's chat template, design/10).
+
+**Behaviour:** 15 of Gemma E4B's 667 phase-A trials end with a round of
+finish `stop`, **one completion token**, no text and no call: 14 right
+after a successful result, one after a refused call (V1 #1), at prompts of
+1,856 to 8,566 tokens; each carries the runner's flag `empty_reply`.
+Shakedown V3n #0 and LC #0; backfill V3 #6, V3n #1, #7, FA #6, CDo #0,
+#7, CDp #7, LC #4, LCp #4, V1 #1, #7, ST4 #0; PPAM master P4 #3. In five
+the federation's end state was right (V3 #6 removed the rule, CDo #0 and
+#7 and CDp #7 created what was asked, FA #6 had read the four modes
+rightly), and the empty answer failed them. Gemma 4 31B has one empty
+answer in its 1,095 records, and it is the same stop: `ppam-snapshot-gemma`
+P4 #6, one completion token and `stop` at a 61,028-token prompt (design/21),
+on another endpoint (LLM Lab) of the same vLLM version, 0.35.0. No other
+HPC model has a flagged one.
+
+**Why this matters:** an answer lost after the work was done; whether it
+is the model's or the serving's decides whether it counts against the
+model.
+
+**How it was found:** the classification of Gemma E4B's phase A
+(design/20, "What the records hold").
+
+**Evidence:** the trials above; each round's record gives
+`completion_tokens` 1 and empty content.
+
+**Root cause:** the model emits a stop token first, most likely its end
+of turn (settled 2026-12-22). The framework's owner matched all 18 rounds
+one to one in their front's records: non-streamed, finish `stop`, one
+completion token, 48 to 404 ms; the token itself is not logged. vLLM gives
+`stop` only on a stop token or a stop string. Gemma-4-E4B-it's
+`generation_config` lists the stop tokens 1 (`<eos>`), 106 (`<turn|>`) and
+50 (`<|tool_response>`); the tool call's opening, `<|tool_call>` (48), is
+not one, so a call the `gemma4` parser dropped would have come with more
+than one token. On the panel's side (checked 2026-12-22) neither the
+adapter (`benchmark/llm_adapters/openai_compat.py`) nor the `gemma-e4b`
+config sends a stop string or `stop_token_ids`: the request carries only
+the sampling values. So each reply is the model's own stop, and the parser
+is ruled out. Gemma 4 31B's one case, on LLM Lab's deployment of the same
+vLLM version, fits the same reading. design/10's empty-reply rule (L2)
+stays Phi's alone.
+
+**Accommodation candidate:** none in the tools: each follows an ordinary
+result, and the server cannot make a model that has ended its turn answer.
+The serving question was put to the framework's owner (above) in place of
+a probe.
+
+**Decision:** Not changed: model capability (L3b), the model's own stop
+token first (the coordinator, 2026-12-22, on the framework owner's match
+of the 18 rounds and Gemma's stop tokens; the parser ruled out). The
+rounds' request times (phase A 15, round 2 3) went to the owner from the
+records.
+
+
+**Round 2 (`ppam-b2-gemma-e4b`, classified 2026-12-21):** three more, A4 #2 (after the getter refused `custom`) and P3 #0 and #7 (after the add-rule note), each one completion token.
+
+---
+
+## M-117. `get_file_metadata` refuses `custom`, the alias `set_file_metadata` accepts, and `JSON` in upper case
+
+**Surface:** `get_file_metadata` (stable), its `metadata_types`, checked
+against `json`, `rdf` and `xattrs` exactly ("Unsupported metadata
+type(s): custom. Supported types: json, rdf, xattrs"); `set_file_metadata`
+(stable) maps `custom` to `json` since M-4, the briefs' "custom JSON
+metadata" being read as a type.
+
+**Behaviour:** Gemma E4B asked `get_file_metadata` for `["custom"]` in
+PPAM's A4 (8 trials of its phase A), `["JSON"]` and `["all"]` in D5 (2),
+each refused with the supported types. In D5 it then asked the user to
+choose (both FAIL; M-114). In A4 two trials created the copy without
+metadata (FAIL), and six set metadata of their own making on it
+(`{"custom_key": "custom_value"}`, `{"id": "original_file_id"}`), which
+PPAM's A4 passes with its federation axis failing. Store-wide two more
+such refusals: Bielik's `custom` once (A4, PASS) and Gemma 4 31B's
+`JSON` once (D5, PASS, the next call `json`).
+
+**Why this matters:** the pair of metadata tools speaks two
+vocabularies: the alias the setter takes is refused by the getter, so a
+model that learned `custom` from the brief and from the setter meets a
+refusal on the read, and a weak one then makes the value up.
+
+**How it was found:** the classification of Gemma E4B's phase A
+(design/21, "Gemma E4B").
+
+**Evidence:** `ppam-master-gemma-e4b` A4 #2, #7, D5 #3, #5;
+`ppam-snapshot-gemma-e4b` A4 #0, #1, #2, #5, #6, #7; store-wide counts
+read 2026-12-21.
+
+**Root cause:** the tool's check: `get_file_metadata` never got M-4's
+alias, and reads no case. The model's choice of the alias is the brief's
+word.
+
+**Accommodation candidate:** `get_file_metadata` reads `custom` as
+`json`, as `set_file_metadata` does, and the three types without regard
+to case; anything else refused as now. A stable tool's input check: a
+K=3 smoke of PP-A4 and PP-D5 (or their panel ports).
+
+**Decision:** Open: the trials stay the model's (L3b: the refusal names
+the valid types), one family failed by it, two families made the call;
+the candidate goes into batch 9 (the coordinator, 2026-12-22).
+
+
+**Round 2 (`ppam-b2-gemma-e4b`, classified 2026-12-21):** the same server code for the getter: D5 `JSON` refused 3 times (all failed, M-114), A4 `custom` 5 times (A4 #2 an empty reply, #6 a placeholder as the content, and three PASSes setting made-up metadata, one of them the refusal's own text).
 
 ---
 
