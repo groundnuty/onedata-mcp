@@ -992,7 +992,8 @@ async def test_attributes_as_json_text_are_read_as_a_list(
 @pytest.mark.parametrize(
     ("arguments", "needle"),
     [
-        ({"attributes": "name,type"}, "attributes must be a list of attribute names"),
+        # "name,type" is read as its names since batch 9 (M-115); a bracketed text is not
+        ({"attributes": "[name, type]"}, "attributes must be a list of attribute names"),
         ({"offset": -1}, "greater than or equal to 0"),
         ({"offset": 501}, "less than or equal to 500"),
         ({"limit": 0}, "greater than or equal to 1"),

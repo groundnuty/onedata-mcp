@@ -142,19 +142,30 @@ DEFAULT_ATTRIBUTES_DOC = (
 MAX_ATTRIBUTES_TEXT = MAX_ATTRIBUTES * 132
 
 
+# M-115 (design/29): one name given as a bare string (`"posixPermissions"`), or names joined by
+# commas (`"name,type"`): Gemma E4B's 64 refused calls, the store's only ones of the kind. Each
+# part is a name's shape (no space, quote, bracket or brace inside); a string of another form
+# keeps the refusal. The names are then checked against 25.0's as any list's are.
+_NAME_LIST = re.compile(r"[^\s,\"'\[\]{}]+(?:\s*,\s*[^\s,\"'\[\]{}]+)*")
+
+
 def _attribute_list(value: Any) -> Any:
     """Read a list sent as its JSON text (`'["size", "mtime"]'`, seen from Qwen3-Coder) as that
-    list. Any other string is refused, with what to send instead: one longer than
-    MAX_ATTRIBUTES_TEXT before it is decoded, and one nested too deeply to decode. Everything
-    else goes on to pydantic's own list check, so the published schema stays a list of
-    strings."""
+    list, and a bare name or names joined by commas (`"size"`, `"name,type"`, M-115) as a list
+    of those names, read silently as C-57's JSON text and M-61's one-item extent are. Any other
+    string is refused, with what to send instead: one longer than MAX_ATTRIBUTES_TEXT before it
+    is decoded, and one nested too deeply to decode. Everything else goes on to pydantic's own
+    list check, so the published schema stays a list of strings."""
     if not isinstance(value, str):
         return value
-    parsed = None
+    parsed: Any = None
     if len(value) <= MAX_ATTRIBUTES_TEXT:
         try:
             parsed = json.loads(value)
         except (ValueError, RecursionError):
+            # not JSON: a bare name or names joined by commas are read as their list (M-115)
+            if _NAME_LIST.fullmatch(value.strip()):
+                return [part.strip() for part in value.split(",")]
             parsed = None
     if isinstance(parsed, list) and all(isinstance(item, str) for item in parsed):
         return parsed
@@ -168,6 +179,9 @@ AttributeNames = Annotated[
     Optional[Annotated[list[str], Field(max_length=MAX_ATTRIBUTES)]],
     BeforeValidator(_attribute_list),
 ]
+# list_files_recursively's `attributes` reads the same forms, with its schema as it was (no
+# maximum: the validator adds nothing to a schema).
+RecursiveAttributeNames = Annotated[Optional[list[str]], BeforeValidator(_attribute_list)]
 
 
 # In list_files_recursively's answer (M-48): DeepSeek read a recursive listing that held only
@@ -623,7 +637,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             description="File id or path to the parent file in format /<space_name>/<path_to_file>"
         ),
         *,
-        attributes: Optional[list[str]] = Field(
+        attributes: RecursiveAttributeNames = Field(
             default=None,
             description="""
             (Optional) List of attribute names to request from Oneprovider. 

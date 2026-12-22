@@ -175,3 +175,188 @@ def same_expression(stored: object, sent: object) -> bool:
     understand is "not the same"."""
     want = stored_form(sent)
     return want is not None and isinstance(stored, str) and stored == want
+
+
+# --- where 25.0's grammar stops on an expression it refuses (M-111, design/29) -----------------
+#
+# 25.0 scans the whole expression first (`qos_expression:parse/1`: the scanner, then the parser)
+# and answers `400 invalidQosExpression` with "illegal characters …" at the first character no
+# token starts with, or "syntax error before: …" at the first token the grammar cannot take
+# there. The provider passes that answer on as it is, which points at a token (Bielik's
+# `providerId=<id> AND geo=EU`: 'syntax error before: "="') and names no operator; Bielik resent
+# it to the end of its served context. This reads the expression with the mirror above and, only
+# where 25.0 would refuse it, says where the reading stops and what the grammar takes there.
+#
+# What is refused is exactly what the grammar refuses: the language of `qos_expression_parser.yrl`
+# (a comparison `key<op>number` or `key=value`, `anyStorage`, a bracketed expression, and an
+# expression, an operator and an expression), read left to right; a parser of that language that
+# stops at the first token no valid expression continues with stops where an LR parser does,
+# since both keep only prefixes of valid expressions. Everything the stored form leaves out (a
+# number with a fraction, an operator between two bare words, a long expression) is accepted
+# here, as 25.0 accepts it. An expression that is empty or only whitespace, one longer than
+# MAX_EXPRESSION characters and one nested deeper than MAX_DEPTH brackets are not judged: they
+# go to the provider as before.
+
+MAX_EXPRESSION = 4096
+MAX_DEPTH = 64
+# What the grammar takes at each place it can stop.
+_TAKES_START = "a comparison such as key=value, anyStorage, or '('"
+_TAKES_AFTER_KEY = "'=' or one of <, <=, >=, >"
+_TAKES_VALUE = "a value"
+_TAKES_NUMBER = "a number"
+_TAKES_AFTER = "one of the operators &, | and \\, or the end of the expression"
+_TAKES_AFTER_INNER = "one of the operators &, | and \\, or ')'"
+_SHOWN_MAX = 60
+# A word operator inside a key or a value: 25.0 reads `<id> AND geo` as one value, since a value
+# may hold spaces. The forms seen in the store, in upper case only: AND (Bielik) and OR (Granite,
+# Ministral, Nanbeige).
+_WORD_OPERATOR = re.compile(r"(?:^|\s)(AND|OR)(?:\s|$)")
+
+
+class _Stop(Exception):
+    """Where 25.0's grammar stops: the offset, the text there ('' for the end), what it takes."""
+
+    def __init__(self, at: int, found: str, takes: str) -> None:
+        super().__init__(found)
+        self.at, self.found, self.takes = at, found, takes
+
+
+class _NotJudged(Exception):
+    """An expression this check leaves to the provider."""
+
+
+def _scan(expression: str) -> list[tuple[str, str, int]]:
+    """The tokens of 25.0's scanner, each with its offset; `_Stop` at the first character no
+    token starts with (the scanner reads the whole expression before the parser starts)."""
+    out: list[tuple[str, str, int]] = []
+    at = 0
+    while at < len(expression):
+        best: tuple[int, str] | None = None
+        for kind, pattern in _RULES:
+            match = pattern.match(expression, at)
+            if match and match.end() > at and (best is None or match.end() > best[0]):
+                best = (match.end(), kind)
+        if best is None:
+            raise _Stop(at, expression[at], "")
+        end, kind = best
+        if kind != "skip":
+            out.append((kind, expression[at:end], at))
+        at = end
+    return out
+
+
+def _stops_at(tokens: list[tuple[str, str, int]], length: int) -> None:
+    """Read the tokens by the grammar; `_Stop` at the first one no valid expression continues
+    with (or at the end, `length`, when it ends early)."""
+    i = 0
+
+    def peek() -> tuple[str, str, int] | None:
+        return tokens[i] if i < len(tokens) else None
+
+    def stop(takes: str) -> _Stop:
+        token = peek()
+        return _Stop(length, "", takes) if token is None else _Stop(token[2], token[1], takes)
+
+    def take(kinds: tuple[str, ...], takes: str) -> tuple[str, str, int]:
+        nonlocal i
+        token = peek()
+        if token is None or token[0] not in kinds:
+            raise stop(takes)
+        i += 1
+        return token
+
+    def expression(depth: int) -> None:
+        primary(depth)
+        while (token := peek()) is not None and token[0] == "operator":
+            take(("operator",), "")
+            primary(depth)
+
+    def primary(depth: int) -> None:
+        token = peek()
+        if token is not None and token[0] == "paren" and token[1] == "(":
+            if depth >= MAX_DEPTH:
+                raise _NotJudged()
+            take(("paren",), "")
+            expression(depth + 1)
+            token = peek()
+            if token is None or token[:2] != ("paren", ")"):
+                raise stop(_TAKES_AFTER_INNER)
+            take(("paren",), "")
+            return
+        kind, _, _ = take(("any_storage", "string"), _TAKES_START)
+        if kind == "any_storage":
+            return
+        op_kind, _, _ = take(("eq", "comparator"), _TAKES_AFTER_KEY)
+        if op_kind == "eq":
+            take(("string", "number"), _TAKES_VALUE)
+        else:
+            take(("number",), _TAKES_NUMBER)
+
+    expression(0)
+    if peek() is not None:
+        raise stop(_TAKES_AFTER)
+
+
+def _quoted(text: str) -> str:
+    """The text in quotes, cut at _SHOWN_MAX characters; a text holding a single quote is put in
+    double quotes."""
+    shown = text if len(text) <= _SHOWN_MAX else text[:_SHOWN_MAX] + "..."
+    mark = '"' if "'" in shown else "'"
+    return mark + shown + mark
+
+
+def grammar_refusal(expression: object) -> str | None:
+    """Why 25.0's grammar refuses this expression, as a fact (where its reading stops, and what
+    the grammar takes there), or None when 25.0 would accept it or it is not judged here (see
+    above). Never raises. The fact opens as the tool's other refusals do, names no tool, and
+    holds none of the words PPAM's readers take from an answer ("cannot", "transfer",
+    "fulfilled", "conflict", "exclusive", "done", ...)."""
+    if not isinstance(expression, str) or not expression.strip():
+        return None
+    if len(expression) > MAX_EXPRESSION:
+        return None
+    tokens: list[tuple[str, str, int]] = []
+    try:
+        tokens = _scan(expression)
+        _stops_at(tokens, len(expression))
+        return None
+    except (_NotJudged, RecursionError):
+        return None
+    except _Stop as where:
+        return _fact(where, tokens)
+
+
+def _fact(where: _Stop, tokens: list[tuple[str, str, int]]) -> str:
+    if not where.takes:  # the scanner's stop: no token starts with this character
+        return (
+            "No QoS requirement was added. Onedata's QoS grammar has no token that starts with "
+            f"{_quoted(where.found)} (character {where.at + 1} of the expression): a key or a "
+            "value is made of letters, digits, '_' and '.', with spaces or '-' only inside it."
+        )
+    found = (
+        "the end of the expression"
+        if not where.found
+        else f"{_quoted(where.found)}, character {where.at + 1} of the expression"
+    )
+    out = [
+        f"No QoS requirement was added. Onedata's QoS grammar stops at {found}, where it takes "
+        f"{where.takes}."
+    ]
+    # a word operator read into a key or a value: the token stopped at, or the one before it
+    upto = [index for index, token in enumerate(tokens) if token[2] <= where.at][-2:]
+    for index in reversed(upto):
+        kind, text, _ = tokens[index]
+        word = _WORD_OPERATOR.search(text) if kind == "string" else None
+        if word is None:
+            continue
+        if text.strip() == word.group(1):
+            out.append(f"{word.group(1)} is not an operator:")
+        else:
+            role = "value" if index > 0 and tokens[index - 1][0] in ("eq", "comparator") else "key"
+            out.append(
+                f"{_quoted(text)} was read as one {role}, since a {role} may hold spaces, and "
+                f"{word.group(1)} is not an operator:"
+            )
+        out[-1] += " the operators are the characters &, | and \\."
+        break
+    return " ".join(out)

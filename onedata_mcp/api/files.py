@@ -1426,6 +1426,19 @@ async def delete_file(file_id_or_path: str, *, copied_id: bool = False) -> None:
     await request(config, "DELETE", f"/data/{_file_id_segment(file_id)}")
 
 
+def _metadata_type(name: Any) -> Any:
+    """A metadata type as get_file_metadata reads it (M-117, design/29): without regard to case,
+    and `custom`, the alias set_file_metadata takes for `json` (M-4), as `json`. Gemma E4B asked
+    the getter for `custom` and `JSON` and was refused, though the setter takes `custom`; any
+    other name is kept as given, and refused as before."""
+    if not isinstance(name, str):
+        return name
+    lowered = name.lower()
+    if lowered == "custom":
+        return "json"
+    return lowered if lowered in {"json", "rdf", "xattrs"} else name
+
+
 async def get_file_metadata(
     file_id_or_path: str, metadata_types: list[str], *, copied_id: bool = False
 ) -> dict[str, Any]:
@@ -1433,7 +1446,9 @@ async def get_file_metadata(
     file_id = await _file_id_for(file_id_or_path, "read the metadata of", copied_id=copied_id)
     allowed_types = {"json", "rdf", "xattrs"}
 
-    invalid_types = sorted(set(metadata_types) - allowed_types)
+    invalid_types = sorted(
+        {str(t) for t in metadata_types if _metadata_type(t) not in allowed_types}
+    )
     if invalid_types:
         supported = ", ".join(sorted(allowed_types))
         invalid = ", ".join(invalid_types)
@@ -1441,7 +1456,8 @@ async def get_file_metadata(
 
     file_segment = _file_id_segment(file_id)
     result: dict[str, Any] = {}
-    for metadata_type in metadata_types:
+    # each type read once, by its own name (`custom` and `JSON` as `json`), in the order asked
+    for metadata_type in dict.fromkeys(_metadata_type(t) for t in metadata_types):
         try:
             additional_headers = (
                 {"Accept": "application/rdf+xml"} if metadata_type == "rdf" else None
