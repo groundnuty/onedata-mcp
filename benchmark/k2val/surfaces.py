@@ -96,6 +96,9 @@ def _ppam_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, st
 # a8c35f7a…, and after its external review (f59bc50d… before). K1, K2 and RC_TOOLS changed with
 # batch 6 (design/26: add_file_qos_requirement's description, M-99), from 7787c981…, dc614f4e…
 # and a4880fc1… respectively.
+# K2 and RE_TOOLS changed when ensure_readiness listed deadline_s before extent (M-97,
+# design/35). A surface is rendered with sorted keys, so the hash sees the order of a schema's
+# `required` list but not of its `properties`; test/unit/test_nested_input_last.py checks both.
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     frozenset(K1_TOOLS): (
         "K1",
@@ -111,10 +114,11 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # 19871c64..., and as a cap on each call 64b4c747..., neither used by any run; since
     # time_limit_s was withdrawn (design/22, section 1: ensure_readiness's surface is master's
     # again, the batch-3 changes to the other tools kept) dc614f4e...; since batch 6 (design/26:
-    # add_file_qos_requirement's description, M-99) as below
+    # add_file_qos_requirement's description, M-99) 8aa9fa19...; since `deadline_s` is listed
+    # before `extent` (design/35) as below
     frozenset(K2_TOOLS): (
         "K2",
-        "8aa9fa1917669f6c24146d4895a57f48430b0366b3ac86380ee2975ce39fcaad",
+        "690ee4a1e8dccf84e02a5a314f40beabdc63cfdd58c0581b9eab2be4ed97be1c",
     ),
     # c030429d... before the fourth batch (design/24: download_file's and create_file's
     # descriptions name the fields they return, M-86, and create_file's names no other tool);
@@ -144,10 +148,11 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # f18dd7de... (f61d323e... before its external review dropped the null default); with the
     # time limit as an absolute end (design/22) f64ba8ff..., and as a cap on each call
     # 86d9861f..., neither used by any run; since time_limit_s was withdrawn (design/22, section
-    # 1) master's again, as below
+    # 1) master's again, 6b0a76ea...; since `deadline_s` is listed before `extent` (design/35)
+    # as below
     frozenset(RE_TOOLS): (
         "RE_TOOLS",
-        "6b0a76ea0a994170e52e5d0fca4f8d9b2d07e570a1cd50eb3079352b3c324aa2",
+        "6b0e8de54dd1f6e4ac692939ab94e5c8f8eba67da5d61c80a91d3682d7c7352f",
     ),
     # PPAM's offered sets as this code serves them (design/21; above)
     **_ppam_table(_PPAM_HERE),

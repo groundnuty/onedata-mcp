@@ -7243,7 +7243,10 @@ unfinished turn (design/18).
 not to run it; a repair would have to guess where the braces go (and,
 in RE, whether `deadline_s` was meant inside `arguments`).
 
-**Decision:** Not changed: model capability (L3b; the operator's
+**Decision:** Fixed for `ensure_readiness`'s shape, pending validation:
+`deadline_s` is published before `extent` (design/35; reopened 2026-12-22,
+below). Not changed for `check_readiness`'s. Before that: not changed: model
+capability (L3b; the operator's
 decision, 2026-12-20; design/21, "Bielik's resume"): the model's
 malformed call, one family, and no lift for an answer that holds
 reasoning closed by `</think>`. The other reading, recorded: design/10's proposal for an answer that is an
@@ -7257,7 +7260,8 @@ fault.
 call nests one level less. Speculative: the same model wrote the nested
 form validly in 51 of its 72 first date-range calls, and in all 16 of
 V6 and V7. An added optional input on a stable tool: K=8 on its
-scenarios (design/10, "Staying stable").
+scenarios (design/10, "Staying stable"). Not taken (2026-12-22): the order
+alone was enough, and the simplest change wins, with no new input form.
 
 **Round 2 (phase B, design/23, first part, classified 2026-12-20):** a
 second shape of the class on Qwen3.6's last run (`b5-l1-qwen36` A2 #2,
@@ -7266,6 +7270,29 @@ classified the model's by round 1's precedent, L2 recorded for the operator
 (design/23).
 
 **The coordinator's decision (2026-12-21):** L2 for `b5-l1-qwen36` A2 #2.
+
+**Reopened (2026-12-22, the coordinator).** The operator had decided it the
+model's (2026-12-20). On 2026-12-22 the operator asked to improve everything
+possible, and the coordinator reopened it on this evidence:
+
+- **Stored runs.** Bielik's 143 trials of the thirteen readiness scenarios
+  (`llmlab3-backfill-readiness`, `b6-bielik-1`, `smoke-batch2-1`,
+  `s31-smoke-1`): 27 end in a malformed call, 9 more had a call refused, and
+  RE passed 2 of 11. The 27 are two shapes: 18 `ensure_readiness` calls in RE
+  and REn with `deadline_s` after the arguments had closed, and 9
+  `check_readiness` calls in RCn, V4 and V5 with an item's braces closed in the
+  wrong order. The 9 refused are `ensure_readiness` calls with no
+  `deadline_s`, in V6 and V7, whose briefs name no time limit.
+- **First calls only,** asked on RE's stored briefs on 2026-12-22 (the
+  coordinator's measurement; the table is in design/35). With the definition as
+  served Bielik wrote none of 16 right; with `deadline_s` listed first and
+  nothing else changed, 16 of 16. Gemma 31B, GLM-5.3-Flash and DeepSeek V4.1
+  wrote 8 of 8 right under both. So the order alone is enough: the model writes
+  the inputs in the schema's order, and after the nested one it closed a
+  bracket too many.
+
+`check_readiness`'s only input is `extent`, so no order can change its shape:
+for those calls the decision of 2026-12-20 stands.
 
 ---
 
