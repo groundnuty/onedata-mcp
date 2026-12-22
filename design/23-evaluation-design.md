@@ -1306,19 +1306,200 @@ fact for one family. Phase C runs against it.
 
 ## Phase C: PPAM's models against the mature server
 
-PPAM's models that are not served today are brought back where possible (Sonnet 4.5, DeepSeek V4-pro,
-Devstral-2-123B, GLM-4.7-flash, Granite-4.1-30B), and the PPAM evaluation is repeated with them against the mature
-server, in the same form as PPAM's: the 18 scenarios at K=8, scored by the ported oracles, reported in PPAM's three
-layers.
+**Status (planned 2026-12-22): nothing has run and no model has been called.** The code, the configs, the queue's plan
+and the report are ready; the runs wait for the mature server to be merged and for the HPC Burst framework's owner to
+serve the three models.
+
+PPAM's models are re-run against the mature server in PPAM's form: PPAM's 18 scenarios at K=8 (144 trials a model),
+scored by the ported oracles, reported in PPAM's three layers and the corrected layer. Each model that can run gets
+**two arms**, both on the validation federation, so that the server's effect is told from the rest (the federation, the
+harness and the serving stack together):
+
+| Arm | Run id | Server | What its difference to the other arms separates |
+|---|---|---|---|
+| (a) | `ppam-c-<config>` | the mature server, the harness's own `onedata_mcp/` in process, from a runner at the mature commit | `(a)` against `(b)`: the server's effect, on one federation, one harness and one serving stack |
+| (b) | `ppam-c-snapshot-<config>` | PPAM's snapshot `08e201b`, through `--server-checkout` | `(b)` against PPAM's published result: the federation's, the server being PPAM's on both sides, together with what else differs between PPAM's run and this one: the harness (fixtures, resets, the second reader) and the serving stack (another endpoint and vLLM, perhaps another quantization) |
+| PPAM | `20260503T002305_k8` | PPAM's server, SPICE's federation | `(a)` against PPAM: all of them |
+
+### Which of PPAM's seven models can run
+
+PPAM's own per-model figures (`research/k8-headline-2026-05-03.md`; PPAM's three layers, 144 trials each):
+
+| PPAM's model (its endpoint) | As measured / parser-bug layer / deployment lift | Today | Phase C |
+|---|---|---|---|
+| `claude-sonnet-4-5` (Claude Code, the subscription) | 144 / 144 / 144 | **Retired on 2026-11-30; the subscription refuses it** (probed 2026-12-22) | **Cannot run.** To run it the operator would need an endpoint that still serves Sonnet 4.5 (only the subscription was probed; whether an API account still reaches it was not) and a config for it; the harness's `anthropic` backend exists for that, billed per token. Without one, `sonnet-default` (Sonnet 5.5 with no effort set, as PPAM's Claude leg ran) is its successor and is measured in phases A and B, which is not the same model |
+| `gemma-4-31b-it` (local vLLM) | 144 / 144 / 144 | on LLM Lab as `gemma` (`google/gemma-4-31B`) | **Runs**, at any time |
+| `deepseek-v4-pro` (OpenRouter, pinned to SiliconFlow) | 141 / 141 / 141 | **Not served by LLM Lab, which has V4-Flash only** (`deepseek`, `deepseek41`) | **Cannot run.** The operator would need an endpoint that serves V4-pro: PPAM's route (an OpenRouter key and credit, the provider pinned to SiliconFlow with `allow_fallbacks` off, `max_tokens` 4096) or another host of a 1.6T-parameter model (49B active, `research/current-state-2026-05-02.md`); a config slot and, for the provider pin, a way to send that block |
+| `qwen3.6-35b` (Cyfronet Forge) | 140 / 141 / 141 | **LLM Lab retired it on 2026-12-21.** It was measured through batch 5 before that (`ppam-snapshot-qwen36`, `ppam-master-qwen36`, `ppam-b1-qwen36`, `b5-l1-qwen36`; round 2 left it out) | **Cannot run on the mature server.** Its three arms stay as measured. The operator would need another endpoint serving Qwen3.6-35B-A3B (the framework, if its owner will serve it) |
+| `glm-4.7-flash` (Cyfronet Forge) | 125 / 130 / 130 | the HPC Burst framework, if its owner serves it (from about 23 December, about a day each) | **Runs when served** (`glm47`): first in the framework's priority |
+| `granite-4.1-30b` (local vLLM) | 106 / 114 / 124 | the framework, as above | **Runs when served** (`granite41`): second |
+| `devstral-2-123b` (local vLLM) | 126 / 132 / 132 | the framework, as above (four GPUs, slow) | **Runs when served** (`devstral2`): third |
+
+So four of the seven can run: the three the framework may serve, and Gemma. Three need the operator: Sonnet 4.5 and
+DeepSeek V4-pro an endpoint, Qwen3.6 an endpoint it no longer has. PPAM's published figure for those three stays in the
+paper and is not re-measured; `make k2val-phasec-report` shows PPAM's arm for a config whose model it ran and leaves the
+other arms "-" until they exist.
+
+### The three configs (`k2val.toml.example`; added 2026-12-22)
+
+The same loopback endpoint and key file as the HPC four (`http://127.0.0.1:29920/v1`, `<loopback key dir>/study.key`),
+each in its own space (`omcp-<config>`, owner `nordic-marine-dc`, mirror `vistula-dc`; `benchmark/valfed/README.md`,
+"PPAM's own models' spaces"). **PPAM's own sampling:** its request carried temperature 1.0 and `max_tokens` and nothing
+else (`benchmark/panel.py` at `08e201b`: `LLMConfig`'s temperature default of 1.0, and the adapter's one `create` call,
+which passes temperature, `max_tokens` and the leg's `extra`, none for these), so each config sends temperature 1.0 and no
+`top_p`, `top_k` or chat-template switch; where a model's `generation_config.json` holds a default for one, the server
+applies it, as at PPAM. Thinking is left at each model's default. Nothing was called.
+
+| Config | Hub id | `max_tokens` | `served_context` | Sources and what differs from the card |
+|---|---|---|---|---|
+| `glm47` | `zai-org/GLM-4.7-Flash` | 16000 (PPAM: 32768) | unset | the framework has not stated its context (of such models it has said only "at least 32768", design/10, "The HPC four"). PPAM ran it at `LLMConfig`'s default 32768 (`panel.py` sets none on the Forge legs), and its 144 trials all ended `stop`, the longest using 10589 output tokens in all its rounds, so the cap never bound. A request needs prompt plus `max_tokens` inside the context, so 32768 is not sent and the panel's 16000 is. The card's "Default Settings (Most Tasks)" are temperature 1.0 and top-p 0.95 (huggingface.co/zai-org/GLM-4.7-Flash, read 2026-12-22); its `generation_config.json` gives temperature 1.0. Thinking on, the default; one GPU, its `glm47` tool parser |
+| `granite41` | `ibm-granite/granite-4.1-30b` (BF16 instruct) | 4096 (PPAM's) | 32768 | the default of PPAM's local-vLLM cap (`LOCAL_VLLM_<N>_MAX_TOKENS`, `panel.py`; PPAM's `.env` sets none for it, read for those lines only 2026-12-22). The card gives no sampling setting and its `generation_config.json` none (read 2026-12-22). One GPU, its `granite4` tool parser. PPAM's own 10 deployment-artefact lifts were Granite's: `<tool_call>` markup left in the answer, which the third layer counts as a pass |
+| `devstral2` | `mistralai/Devstral-2-123B-Instruct-2512` (FP8, the official) | 8192 | 32768 | PPAM raised it from 4096 to 8192 for a K=1 probe on 2026-05-02 (`research/llm-output-stability-findings.md`, L-2's sister observations), and PPAM's `.env` sets `LOCAL_VLLM_3_MAX_TOKENS=8192` for it (read for that line only; the file was last changed in July 2026, after the K=8 run, so this is the operator's setting and not a record of 3 May). The K=8 run's own cap is not recorded; none of its 144 trials used more than 1045 output tokens in all, so 4096 would not have bound either. **The card's examples and `generation_config.json` give temperature 0.15 (read 2026-12-22): PPAM's 1.0 stays**, so this run differs from the card's advice as PPAM's did. Four GPUs, slow; native function calling |
+
+`gemma` is PPAM's Gemma already (design/10, "Gemma, the seventh config": temperature 1.0, `max_tokens` 4096, the model's
+own `top_p` and `top_k` pinned).
+
+### The mature server, and the runner
+
+- **`MATURE_COMMIT` is batch 9's merge into master** (a placeholder until it merges). The close-out above recommended
+  `44f838d`, phase B's last; the operator's batch 9 follows it, and the mature server is the one after it.
+- **The server is defined by its `onedata_mcp/` tree**, `git rev-parse MATURE_COMMIT:onedata_mcp`, as round 2's was. It is
+  `server_tree` in `benchmark/k2val/phaseb_rounds/round-c.toml`, **empty until `MATURE_COMMIT` exists**: the queue's dry
+  run says so and a real start is refused, and the report leaves arm (a) empty and flags it. Filling it is one commit (or
+  `PHASEB_SERVER_TREE=<tree>` in the queue's environment and `PHASEC_TREE=<tree>` for the report).
+- **The runner is a master commit with that tree and with phase C's configs and spaces** (this change), not necessarily
+  `MATURE_COMMIT` itself: a runner at the bare merge would have no `glm47`. Whatever comes after batch 9 and this change in
+  master with `onedata_mcp/` unchanged is the same server; `PHASEB_COMMIT` is that commit. **Both arms run from this one
+  runner**, so the scenarios, fixtures and readers are the same and only the server differs.
+- Run `make valfed-up` from the runner first (it adds the three spaces; `benchmark/valfed/README.md`). Never from a
+  checkout whose layout lacks them.
+
+### Order, trial counts and time
+
+The framework serves its models about a day each, one at a time, in this priority: `glm47`, `granite41`, `devstral2`.
+Per model, once the framework says it is ready: **the probe, then arm (a), then arm (b)**. (a) comes first so that a day
+that ends early leaves one complete arm, the one phase C asks about, and not two halves; (b) follows and a stopped run of
+either is continued with the same line plus `K2VAL_RESUME=1` if the model is served again. `gemma` is on LLM Lab and can
+run at any time, in the gaps between the framework's days, with no other LLM Lab run at the same time (the one key).
+
+| Model | Probe | (a) `ppam-c-<c>` | (b) `ppam-c-snapshot-<c>` | Trials | Rough time of (a) and (b) |
+|---|---|---|---|---|---|
+| `glm47` | `weather`, `array` (at most 3 requests each) | 144 | 144 | 288 | 1.3 h + 1.3 h |
+| `granite41` | as above | 144 | 144 | 288 | 1.6 h + 1.6 h |
+| `devstral2` | as above | 144 | 144 | 288 | 1.4 h + 1.4 h, **a floor**: the framework calls it slow |
+| `gemma` | none: served by LLM Lab | 144 | 144, or none | 288 or 144 | 1.4 h + 1.4 h |
+
+**1152 trials in all, 1008 if `gemma`'s (b) is not repeated.** About 11.3 hours, 9.9 without that run. The times are
+`[ppam_seconds]` of the plan: PPAM's stored `wall_clock_seconds` of a model's 144 trials (`glm-4.7-flash` 1251 s,
+`granite-4.1-30b` 1600, `devstral-2-123b` 1463), times 3.55, the ratio of the harness's run of Gemma (4860 s, round 2)
+to PPAM's own trials of it (1367 s), which stands for the fixtures, the resets and the judge; PPAM's endpoints were not the
+framework's, and the first run of each replaces these.
+
+**`gemma`'s (b) repeats phase A's `ppam-snapshot-gemma`**: the same server (`08e201b`), federation and config, 144 trials
+read by the same harness. It is planned as asked. Lean: run it, since it is cheap, keeps all of phase C's records at one
+harness commit and federation state, and its difference to phase A's run is the run-to-run spread at K=8 on one arm,
+which no other pair gives. If it is not run, the report takes `ppam-snapshot-gemma` as gemma's snapshot arm (the same
+rule, nothing to configure) and says which run it read.
+
+### Before starting, for each model
+
+- The framework says this model is ready and its id is served. Model requests go to the framework's owner (design/10,
+  standing rule). `VALFED_LOOPBACK_KEY_DIR` is set for `make valfed-up`.
+- **The served context in force matches the config's:** 32768 for `granite41` and `devstral2`; for `glm47`, once the
+  framework states it, `served_context` goes in `k2val.toml.example` before the run, and `max_tokens` is the operator's
+  to raise toward PPAM's 32768 if the context allows prompt plus 32768.
+- `$VALFED_HOME/HOLD` does not exist and the study coordinator's limits allow the run (design/10).
+- The probe, one per model, as design/20 gives it for the HPC four (a stub tool server, no federation): 
+
+      make k2val-probe K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=glm47
+
+  What to read: `glm47`, a structured call and the reasoning in its own field (`reasoning_text_length` above 0), none left
+  in the answer; `granite41`, a structured call from the `granite4` parser, also in the `array` case; `devstral2`, the
+  second request is not refused (its Mistral tool-call ids, nine characters, go back as given, as for `ministral`). A probe
+  that does not pass goes to the framework's owner before any run.
+
+### Commands
+
+From the runner (`PHASEB_COMMIT` its commit), with `VALFED_HOME` set and `ROOT=$VALFED_HOME/evidence/k2val`.
+
+**Arm (a), through the generalized queue** (`phaseb_queue.sh`, on the named plan `round-c.toml`, which the queue calls
+round `c`; its dry run says phase C). One lane per model, started by hand when the model is served; `gemma`'s starts with
+no `--lane`:
+
+    make k2val-phaseb-plan-check PHASEB_ROUNDS=c                       # the plan's own invariants
+    make k2val-phasec-queue K2VAL_QUEUE_DRY_RUN=1                      # every lane's commands, and what is PENDING
+    PHASEB_COMMIT=<runner commit> make k2val-phasec-queue K2VAL_QUEUE_LANE=glm47    # then granite41, devstral2
+    PHASEB_COMMIT=<runner commit> make k2val-phasec-queue K2VAL_QUEUE_LANE=gemma
+
+Each is `K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-c-<c>` in process (`K2VAL_SERVER_CHECKOUT` blank), with the queue's
+pin of the commit, its lock per config, its wait for `HOLD` and its record check after the run (in process, clean, on the
+plan's tree). Run it in tmux.
+
+**Arm (b), plain commands: the queue cannot express a server checkout.** It blanks `K2VAL_SERVER_CHECKOUT` on every make
+line, refuses a panel config with a `[server]` table and fails the record check of any pass that names a server; phase
+A's `ppam_rerun_queue.sh` has fixed lanes and names. So (b) is one command per model, under the **same lock** the queue
+takes for the config (`flock <root>/ppam-queue/locks/<c>.lock`, which a test pins), so that it waits for the queue's
+run of that config and the queue's waits for it: the two arms of a model share its space and never overlap. Hand-started
+runs take no other lock, so never start two of the same config. `<snapshot checkout>` is PPAM's snapshot with its own
+`.venv`:
+
+    test "$(git -C <snapshot checkout> rev-parse HEAD)" = 08e201b391560efec5062a612b7a7a4deabba4d6 \
+      && test -z "$(git -C <snapshot checkout> status --porcelain --untracked-files=no)"
+    test "$(git rev-parse HEAD)" = "<runner commit>" && test ! -e "$VALFED_HOME/HOLD"
+    mkdir -p "$ROOT/ppam-queue/locks"
+    SSL_CERT_FILE="$VALFED_HOME/tls/ca-bundle.pem" flock "$ROOT/ppam-queue/locks/<c>.lock" \
+      make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=<c> K2VAL_SCENARIOS=PPAM K2VAL_K=8 \
+        K2VAL_RID=ppam-c-snapshot-<c> K2VAL_SERVER_CHECKOUT=<snapshot checkout> K2VAL_ARTEFACT_ROOT="$ROOT"
+    # a run that stopped: the same line with K2VAL_RESUME=1
+
+`K2VAL_SERVER_CHECKOUT` goes on that line only: exported, the queue refuses to start (a snapshot run must not become an
+arm (a) run). Each (b) run's `run.json` is read before it is classified: `server_under_test.commit` must be `08e201b`
+(the report tells an arm by it).
+
+### The report, and what it can say
+
+    make k2val-ppam-replay PPAM_RUN=<PPAM's stored run, artefacts/20260503T002305_k8> PPAM_REPLAY_OUT=$ROOT/ppam-replay-c
+    make k2val-phasec-report K2VAL_ARTEFACT_ROOT=$ROOT PPAM_REPLAY_OUT=$ROOT/ppam-replay-c \
+      PPAM_CLASSIFIED="<the classification files>" PHASEC_REPORT_OUT=$ROOT/phasec-report.md
+
+Run the replay **from the runner's commit**, so that PPAM's corrected column and the re-run's use the same fixes. The
+report (`benchmark/k2val/phasec.py`) gives each config three arms side by side, in PPAM's layers (as measured, + reader
+fixes, + deployment lift) and in the corrected layer, as totals and per scenario, with three differences: arm (b) against
+PPAM (the federation, with the harness and the serving stack), (a) against (b) (the server), (a) against PPAM (all of
+them). PPAM's arm is PPAM's **own stored
+verdicts** (`replay.jsonl`'s `ppam_as_measured`, `ppam_946` and its deployment lift), not the port's: it gives each
+model's published figures (checked against the stored run on 2026-12-22: `glm-4.7-flash` 125, 130 and 130 of 144;
+`granite-4.1-30b` 106, 114 and 124; `devstral-2-123b` 126, 132 and 132; `gemma-4-31b-it` 144 in all three; 926, 946 and
+956 of 1008 over the seven), and the replay's re-read for the corrected columns. The port's own verdict reads D1 as a fail
+whatever the answer (design/21), so no column of the arm is it. An arm is a record's server, never its directory's: the
+snapshot arm by `server_under_test.commit`, arm (a) by the `onedata_mcp/` tree its pass recorded, matched to the plan's or
+`PHASEC_TREE`'s (a tree not named leaves it empty with a flag). The `ppam` column is **SPICE, another federation**
+(and another harness and endpoint): a difference to it cannot be put down to the server without arm (b).
+
+What it cannot say: a model PPAM ran that cannot run now has only its PPAM arm; and PPAM's per-scenario cells are of 8
+trials, as the re-run's are, so a difference of one is within K=8's spread (the `gemma` pair above measures it).
+
+### For the operator
+
+1. **`glm47`'s `max_tokens`**: 16000 (recommended: PPAM's 32768 never bound, and the context is unknown) or PPAM's 32768
+   once the framework states a context that holds it.
+2. **`devstral2`'s `max_tokens`**: 8192 (PPAM's `.env`, recommended) or 4096 (the code's default); neither bound at PPAM.
+3. **Temperature 1.0 for all three**, PPAM's, against the card's 0.15 for Devstral (recommended: PPAM's, so that only the
+   server and the federation differ); each is one value in `k2val.toml.example`.
+4. **`gemma`'s arm (b):** run it (recommended) or take phase A's.
+5. **Sonnet 4.5, DeepSeek V4-pro, Qwen3.6:** whether to arrange an endpoint for any (above); otherwise they stay PPAM-only.
+6. **`MATURE_COMMIT`:** when batch 9 merges, `server_tree` in `round-c.toml` and the runner commit.
 
 ## What has to stay runnable
 
 Phase C may come long after phase A, so these must keep working on every commit:
 
 - the PPAM scenario port and its replay check (`make k2val-ppam-replay`);
-- the server-under-test path (`--server-checkout`), which runs any server checkout, the snapshot included;
-- the PPAM report in PPAM's three layers (`make k2val-ppam-report`);
-- a configuration slot for each model, served by whatever endpoint is available then.
+- the server-under-test path (`--server-checkout`), which runs any server checkout, the snapshot included (arm (b));
+- the PPAM report in PPAM's three layers (`make k2val-ppam-report`), and phase C's, which puts PPAM's own stored run
+  beside both arms (`make k2val-phasec-report`);
+- a configuration slot for each model, served by whatever endpoint is available then;
+- phase C's plan (`make k2val-phaseb-plan-check`), whose arm (a) the generalized queue runs (`make k2val-phasec-queue`).
 
 ## How failures are counted
 

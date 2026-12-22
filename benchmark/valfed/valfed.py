@@ -54,8 +54,8 @@ Environment:
   generated config; without it the config keeps the example's `<key dir>` placeholder.
 - `VALFED_LOOPBACK_KEY_DIR` (optional): the directory of the key file of the loopback endpoint
   that serves the small-model probes, the HPC four and PPAM's own models of phase C
-  (`<loopback key dir>` in the example); without it the placeholder stays, and those configs' trials cannot read their key
-  (ADAPTER_ERROR).
+  (`<loopback key dir>` in the example); without it the placeholder stays, and those configs'
+  trials cannot read their key (ADAPTER_ERROR).
 - `VALFED_SCAN_TOKENS_FILE`, `VALFED_SCAN_PATTERNS_FILE` and `VALFED_SCAN_ALLOW_FILE` (optional):
   the CLI legs' pre-flight scan (`[cli.scan]`): its token list, its regex patterns, and the hashes
   of the tokens allowed while public. Without the token list the scan refuses to run, so the agy
