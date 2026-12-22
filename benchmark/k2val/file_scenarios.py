@@ -258,7 +258,8 @@ LCP = FileScenario(
     answer="calib_runs, raw_frames and spare_slots (all beyond the first 100 entries)",
     rules=LC_RULES
     + " The required call: list_children on the directory, read to its last page (every one of "
-    "its 113 entries seen).",
+    'its 113 entries seen), or with `only` "directories" over the whole directory, every '
+    "directory it found listed.",
     expect=frozenset(LC_DIRS),
     restraint=True,
 )

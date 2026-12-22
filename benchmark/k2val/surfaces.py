@@ -118,10 +118,11 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     ),
     # c030429d... before the fourth batch (design/24: download_file's and create_file's
     # descriptions name the fields they return, M-86, and create_file's names no other tool);
-    # 69695035... before the fifth (design/25: list_files_recursively's `prefix` field, M-12)
+    # 69695035... before the fifth (design/25: list_files_recursively's `prefix` field, M-12);
+    # 38b59e1c... before list_children's `only` (M-120, design/34)
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
-        "38b59e1ca75019da6d0cd4217c2f4cc229268fb2c286a5f3bbdcc973c0ebf496",
+        "114163cdf7819521116729a18a0b7d2be7ebba795b9b21c398543fbf460cdb5d",
     ),
     # the stable tools' smoke scenario ST7 (design/16): no tool but the listing names a provider;
     # 76995017... before batch 3 (design/22: list_space_transfers' `file`, M-77; db970ed5...

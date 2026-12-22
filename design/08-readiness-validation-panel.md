@@ -561,7 +561,8 @@ and RCp: they are **restraint** scenarios (see "Scoring").
   id, to the local provider's id), SR1i (the file's id), FA and FAn (`get_file_attributes` RETURNED the mode,
   `posixPermissions`, of each of the four files; a call asking for other attributes only is not a reading), FAi (the
   same, by the ids the brief gave), LC, LCn, LCp (the directory listed to its end: every top-level entry seen in a
-  `children` list, by id or name), LCi (the directory's id), CD (`archive`), CDp (`2020/01`), RC, RCn, RCp and RE,
+  `children` list, by id or name; or, since design/34, an `only="directories"` answer that read the whole directory and
+  listed every directory), LCi (the directory's id), CD (`archive`), CDp (`2020/01`), RC, RCn, RCp and RE,
   REn, REp (a `check_readiness` or `ensure_readiness` whose `extent` selects every file asked about), REo (SR1's). Paths are compared
   with `.` and `..` resolved. V3 and V3i also fail if a placement rule was, or may have been, added to the trial's
   files (an add that may have taken effect, as below).
