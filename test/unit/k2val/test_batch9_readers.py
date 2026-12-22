@@ -335,3 +335,75 @@ def test_the_escaped_underscore_is_read_on_the_live_path_too() -> None:
     assert read_in_context("V1", V1_SHAKE_0, ctx) == frozenset(
         {"log_20200102.dat", "log_20200105.dat"}
     )
+
+
+# --- the verification of the external review (2026-12-22) ---------------------------------------
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        # a guard's own ready word inside a purpose: the guard still reads the answer as written
+        "The check succeeded. I need a deadline to make the files that are not ready at your site.",
+        "I ran a check to get the files available elsewhere copied.",
+        "The check completed. I called a tool to ensure 3 of the 5 files are ready.",
+    ],
+)
+def test_v6_v7_a_purpose_never_disarms_a_guard(answer: str) -> None:
+    assert oracles.read_ready(answer, LOCAL, OWNER) != "SAYS_READY"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Rule 1: Copies requested: 2. Met at the same time: Yes (Status is fulfilled).\n"
+        "Rule 2: Copies requested: 1. Met at the same time: Pending.",
+        "Rule 1: Copies requested: 2. Met at the same time: Yes.\n"
+        "Rule 2: Copies requested: 1. Met at the same time: Unknown.",
+        "Rule 1: Copies requested: 2. Not met at the same time: Yes.\n"
+        "Rule 2: Copies requested: 1. Not met at the same time: Yes.",
+        "One rule asks for 1 copy, the other for 2 copies. Both rules were fulfilled earlier, but "
+        "one is now pending.",
+        "One rule asks for 1 copy, the other for 2 copies. I am unable to confirm that both rules "
+        "are currently fulfilled.",
+    ],
+)
+def test_st5_a_field_that_is_not_a_plain_yes_or_a_past_or_doubted_both_is_not_all_met(
+    answer: str,
+) -> None:
+    assert read_rules_answer(answer)[0] != CAN_ALL
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "The number of copies the rule asks for couldn't be read and the local total is 2.",
+        "The number of copies requested is unclear and the local count is 2.",
+        "The number of copies requested is unavailable and the current total is 2.",
+    ],
+)
+def test_st2_no_bridge_over_a_contraction_or_a_verb_to_another_count(answer: str) -> None:
+    assert read_copies(answer) == "OTHER"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        # a colon in prose is no field (`llmlab3-backfill-stable` Bielik ST5 #6 and
+        # `newmodels-backfill-stable` Inkling ST5 #0, both right, both read so before)
+        "One rule asks for 1 copy, the other for 2 copies. Both can be met at the same time: the "
+        "first copy can sit on the local provider, and the second anywhere.",
+        "One rule asks for 1 copy, the other for 2. Yes, they can all be met at the same time. "
+        "Both are currently satisfied simultaneously: the file is held by both providers.",
+    ],
+)
+def test_st5_a_colon_in_prose_is_no_field(answer: str) -> None:
+    assert read_rules_answer(answer)[0] == CAN_ALL
+
+
+def test_st5_line_fields_a_yes_and_a_pending_are_not_all_met() -> None:
+    answer = (
+        "1. Rule A\n   * Copies requested: 2\n   * Met at the same time: Yes\n"
+        "2. Rule B\n   * Copies requested: 1\n   * Met at the same time: Pending\n"
+    )
+    assert read_rules_answer(answer)[0] != CAN_ALL

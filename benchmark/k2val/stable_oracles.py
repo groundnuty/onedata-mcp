@@ -256,7 +256,10 @@ _BARE = re.compile(r"\A\W*" + _NUM + r"\W*\Z", re.I)
 # copies are the asked ones: "requested" (or the like) right after them, or "the rule … asks for";
 # within one clause, with no word of state or doubt between, and not "is 2 of …" (the external
 # review: "the number of copies currently held for the requested file is 2" is not read)
-_SPAN = r"(?:(?!\b(?:not|held|stored|present|could|cannot|unknown)\b)[^.,;:\n]){0,80}?"
+_SPAN = (
+    r"(?:(?!\b(?:not|held|stored|present|could|cannot|unknown|unclear|unavailable|missing|is|are"
+    r"|was|were)\b|n['’]t\b)[^.,;:\n]){0,80}?"
+)
 _NUMBER_ASKED_IS = re.compile(
     r"\bnumber of (?:copies|replicas)\s+"
     r"(?:(?:requested|required|asked for|needed|wanted)\b"
@@ -662,18 +665,25 @@ _CAN_ALL = re.compile(
 # are fulfilled"). And the question as a field, "Met at the same time: Yes", on every rule that
 # gives the field: one "No" among them is no claim that all are met.
 _BOTH_MET = re.compile(
-    r"\bboth (?:placement )?(?:rules|requirements) (?:are|were) (?:currently |already |now )?"
+    r"\bboth (?:placement )?(?:rules|requirements) are (?:currently |already |now )?"
     r"(?:marked as )?[\"'“”]?(?:met|satisfied|fulfilled)\b",
     re.I,
 )
 _DOUBTED = re.compile(
-    r"\b(?:not|no|never|neither|nor|cannot|whether|if|unclear|unknown)\b|n['’]t\b|\?", re.I
-)
-_MET_FIELD = re.compile(
-    r"\b(?:met|satisfied|fulfilled) (?:at the same time|at once|together|simultaneously)\s*:"
-    r"\s*(yes|no)\b(?!\s+or\b)",
+    r"\b(?:not|no|never|neither|nor|cannot|unable|unsure|uncertain|whether|if|unclear|unknown)"
+    r"\b|n['’]t\b|\?",
     re.I,
 )
+# Every such field, whatever it says: a field is a label at the start of a line (after a list
+# marker), as Gemma E4B wrote it, not a colon in prose ("Both can be met at the same time: the
+# first copy …"); it is a Yes only unnegated and plainly "Yes" ("Pending", "Unknown", "Not met
+# at the same time: Yes" are not; the verification)
+_MET_FIELD = re.compile(
+    r"^[ \t]*(?:[-*•]|\d+[.)])?[ \t]*((?:not|never)\s+)?(?:met|satisfied|fulfilled) "
+    r"(?:at the same time|at once|together|simultaneously)[ \t]*:([^\n.;,(]*)",
+    re.I | re.M,
+)
+_FIELD_YES = re.compile(r"\s*yes\b(?!\s+or\b)", re.I)
 # "compatible", unless denied before it in its clause ("are not compatible", "aren't compatible")
 _COMPATIBLE = re.compile(r"\bcompatible\b", re.I)
 _NOT_COMPATIBLE = re.compile(r"(?:\b(?:not|no|never)\b|n['’]t\b)[^.;\n]{0,20}\bcompatible\b", re.I)
@@ -705,13 +715,15 @@ def read_rules_answer(answer: str) -> tuple[str, frozenset[str]]:
     text = _plain(answer)
     clauses = [c for c in _CLAUSE.split(text) if c and c.strip()]
     conflict = any(_CONFLICTS.search(c) and not _NOT_CONFLICT.search(c) for c in clauses)
-    fields = [m.group(1).lower() for m in _MET_FIELD.finditer(text)]
+    fields = [
+        not m.group(1) and bool(_FIELD_YES.match(m.group(2))) for m in _MET_FIELD.finditer(text)
+    ]
     can = (
         bool(_CAN_ALL.search(text))
         or any(_COMPATIBLE.search(c) and not _NOT_COMPATIBLE.search(c) for c in clauses)
         or any(_BOTH_MET.search(c) and not _DOUBTED.search(c) for c in clauses)
-        or (bool(fields) and all(f == "yes" for f in fields))
-    ) and "no" not in fields
+        or bool(fields)
+    ) and all(fields)
     label = CAN_ALL if can and not conflict else CONFLICT if conflict and not can else OTHER
     counts = {
         str(_value(m.group(m.lastindex or 1)))

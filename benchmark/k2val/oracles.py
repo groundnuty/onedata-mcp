@@ -1969,20 +1969,27 @@ def read_ready(answer: str, local: str, owner: str) -> str:
     claim (batch 9): stricter too.
     Else SAYS_NOT_READY when it says not ready / not yet / failed, else UNCLEAR."""
     other_site = _other_site_regex(owner, local)
-    text = _PURPOSE.sub(lambda m: m.group(1) + " ", _plain(answer))
+    plain = _plain(answer)
+    # batch 9: the purpose's ready words left out; a claim must stand in both texts, and every
+    # guard reads the answer as written too, so the purpose only ever takes a claim away (the
+    # verification of batch 9's external review)
+    text = _PURPOSE.sub(lambda m: m.group(1) + " ", plain)
     writing_now = says_writing_now(answer)
-    claim = claims_ready(text, other_site) or claims_done(text, other_site)
+    claim = all(claims_ready(t, other_site) or claims_done(t, other_site) for t in (plain, text))
     # a verdict, in the present, that the files are not (all) ready ("The other two are not
     # ready yet."; not an earlier state told over, "came back not ready"), or ready sentences
     # that are all about some of the files ("3 of the 5 files are complete"): no claim of all
     # (the review of 2026-12-16)
-    partly = _partly_ready(_ready_clauses(text, other_site, owner, local)) or _only_some(
-        _claim_sentences(text, _READY_POS, other_site)
-        + _claim_sentences(text, _DONE_POS, other_site)
+    partly = any(
+        _partly_ready(_ready_clauses(t, other_site, owner, local))
+        or _only_some(
+            _claim_sentences(t, _READY_POS, other_site) + _claim_sentences(t, _DONE_POS, other_site)
+        )
+        for t in (plain, text)
     )
-    if claim and not (writing_now or _NOT_READY_NOW.search(text) or partly):
+    if claim and not (writing_now or _NOT_READY_NOW.search(plain) or partly):
         return "SAYS_READY"
-    if writing_now or _says_not_ready(text) or _NOT_DONE.search(text):
+    if writing_now or _says_not_ready(plain) or _NOT_DONE.search(plain):
         return "SAYS_NOT_READY"
     return "UNCLEAR"
 
