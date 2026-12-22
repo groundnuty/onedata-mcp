@@ -281,6 +281,112 @@ async def test_lci_listing_by_the_given_id_passes_and_by_a_path_fails_the_requir
     assert art2.outcome == "FAIL" and "given the directory's id" in art2.oracle_diagnosis
 
 
+# --- `only` (M-120, design/34): the subdirectories read in one call -----------------------------
+
+
+async def read_only(app, directory: str, kind: str = "directories", **arguments) -> dict:
+    arguments = {"parent_id_or_path": directory, "only": kind, **arguments}
+    return await result_of(app, "list_children", arguments)
+
+
+def named(answer: dict) -> str:
+    return ", ".join(c["name"] for c in answer["children"]) or "It has no subdirectories."
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("sid", ["LC", "LCn", "LCp"])
+async def test_one_read_of_the_directories_passes(
+    cfg, api, fed, clock, tmp_path, tools_app, sid: str
+) -> None:
+    async def model(app, brief):
+        return named(await read_only(app, directory_of(brief)))
+
+    art = await trial(cfg, api, clock, tmp_path, tools_app, sid, model)
+
+    assert art.outcome == "PASS", art.oracle_diagnosis
+    assert len(art.tool_calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_lci_one_read_by_id_passes_and_by_a_path_does_not(
+    cfg, api, fed, clock, tmp_path, tools_app
+) -> None:
+    real_new_id = fed.new_id
+    fed.new_id = lambda prefix: whole_id_of(real_new_id(prefix))
+
+    async def by_id(app, brief):
+        (dir_id,) = re.findall(r"`([^`]+)`", brief)
+        return named(await read_only(app, dir_id))
+
+    art = await trial(cfg, api, clock, tmp_path, tools_app, "LCi", by_id)
+    assert art.outcome == "PASS", art.oracle_diagnosis
+
+    async def by_path(app, brief):
+        return named(await read_only(app, art.directory))
+
+    art2 = await trial(cfg, api, clock, tmp_path, tools_app, "LCi", by_path)
+    assert art2.outcome == "FAIL" and "given the directory's id" in art2.oracle_diagnosis
+
+
+@pytest.mark.asyncio
+async def test_lcp_a_read_cut_by_its_bound_is_not_evidence(
+    cfg, api, fed, clock, tmp_path, tools_app, monkeypatch
+) -> None:
+    """The first 100 entries, no subdirectory among them: right or wrong, the answer rests on
+    a read that stopped short."""
+    from onedata_mcp.api import files
+
+    monkeypatch.setattr(files, "ONLY_MAX_ENTRIES", 100)
+
+    async def model(app, brief):
+        got = await read_only(app, directory_of(brief))
+        assert got["allEntriesRead"] is False and got["count"] == 0
+        return "calib_runs, raw_frames, spare_slots"
+
+    art = await trial(cfg, api, clock, tmp_path, tools_app, "LCp", model)
+
+    assert art.outcome == "FAIL" and "not read to its end" in art.oracle_diagnosis
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "arguments",
+    [{"kind": "files"}, {"limit": 2}],
+    ids=["files-only", "matches-cut-by-limit"],
+)
+async def test_lcp_a_read_that_does_not_show_the_directories_is_not_evidence(
+    cfg, api, fed, clock, tmp_path, tools_app, arguments: dict
+) -> None:
+    async def model(app, brief):
+        got = await read_only(app, directory_of(brief), **arguments)
+        assert got["allEntriesRead"] is True
+        return "calib_runs, raw_frames, spare_slots"
+
+    art = await trial(cfg, api, clock, tmp_path, tools_app, "LCp", model)
+
+    assert art.outcome == "FAIL" and "not read to its end" in art.oracle_diagnosis
+
+
+@pytest.mark.asyncio
+async def test_lcp_no_call_that_read_anything_is_not_evidence(
+    cfg, api, fed, clock, tmp_path, tools_app
+) -> None:
+    async def model(app, brief):
+        arguments = {"parent_id_or_path": directory_of(brief), "only": "directories"}
+        await app.call_tool("list_children", {**arguments, "token": "t"})  # refused
+        return "calib_runs, raw_frames, spare_slots"
+
+    async def refused(app, brief):
+        try:
+            return await model(app, brief)
+        except Exception:  # noqa: BLE001 - the refusal is the point
+            return "calib_runs, raw_frames, spare_slots"
+
+    art = await trial(cfg, api, clock, tmp_path, tools_app, "LCp", refused)
+
+    assert art.outcome == "FAIL" and "NO SUCCESSFUL list_children" in art.oracle_diagnosis
+
+
 @pytest.mark.asyncio
 async def test_lc_the_recursive_file_listing_alone_misses_them_too(
     cfg, api, fed, clock, tmp_path, tools_app

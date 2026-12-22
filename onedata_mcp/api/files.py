@@ -1,9 +1,12 @@
+import asyncio
 import json
 import posixpath
 import re
+import time
 from asyncio.log import logger
+from collections import Counter
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import quote
 
 import httpx
@@ -749,6 +752,26 @@ async def get_file_attributes(
     return response["body"]
 
 
+# --- list_children's `only` (M-120, design/34) --------------------------------------------------
+# The server reads the directory's pages itself and answers with the entries of one type, so that a
+# long directory takes one call. Bounded by count and time, and "none" is never said of entries it
+# did not read (as list_space_transfers' `file`, M-77).
+Only = Literal["directories", "files"]
+_ONLY_TYPES = {"directories": "DIR", "files": "REG"}
+_ONLY_NAMES = {"directories": "Directories", "files": "Regular files"}
+_KINDS = ("DIR", "REG", "SYMLNK")  # the types 25.0 gives an entry
+ONLY_MAX_ENTRIES = 10_000  # entries one call reads
+ONLY_BUDGET_S = 30.0  # and for how long, every page request bounded by what is left
+ONLY_PAGE = 1000  # the API's largest page
+_ONLY_FROM_THE_START = (
+    "With only, leave token and offset out: the directory is read from its start."
+)
+
+# One clock and one timer, so tests can run a whole read on a fake clock.
+_monotonic = time.monotonic
+_wait_for = asyncio.wait_for
+
+
 async def list_children(
     parent_id_or_path: str,
     *,
@@ -756,6 +779,7 @@ async def list_children(
     limit: int,
     offset: int,
     token: str | None = None,
+    only: Only | None = None,
 ) -> dict[str, Any]:
     """One page of a directory's entries, given by path or id.
 
@@ -766,26 +790,70 @@ async def list_children(
     message. 25.0 lists a regular file as its own only entry instead of failing; that first
     page is refused here (`_lists_itself`). An id that Onedata's encoder could not have written
     is refused before any request, and a 403 or `spaceNotSupportedBy` for an id says what to do
-    if it is not the directory meant. When `isLast` is false the answer says so in `more`
-    (`_more_note`)."""
-    config = get_oneprovider_config()
+    if it is not the directory meant. When `isLast` is false the answer says so in `more`, with
+    what the page holds (`_more_note`).
+
+    With `only`, the server reads the directory itself and answers with the entries of that type
+    (`_entries_of_type`): `limit` caps the list, and no `token` or `offset` is taken."""
     requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
     _reject_deprecated_attributes(requested_attributes)
-    if token is not None and offset:
+    if only is not None:
+        if only not in _ONLY_TYPES:
+            raise ValueError(f'only must be "directories" or "files", not {_shown(only)}.')
+        if token is not None or offset:
+            raise ValueError(_ONLY_FROM_THE_START)
+    elif token is not None and offset:
         raise ValueError(
             "Pass token or offset, not both: token continues after the page it came with, "
             "offset counts entries from the start of the directory."
         )
-    request_body: dict[str, Any] = {"limit": limit, "attributes": list(requested_attributes)}
+    # `only` and a page's counts go by the type: always asked for, given back only when asked
+    typed = "type" in requested_attributes
+    request_body: dict[str, Any] = {
+        "limit": limit,
+        "attributes": [*requested_attributes, *([] if typed else ["type"])],
+    }
     if token is not None:
         request_body["token"] = token
-    else:
+    elif only is None:
         request_body["offset"] = offset
 
     parent_id = await _file_id_for(parent_id_or_path, "list", copied_id=True)
+    if only is None:
+        body = await _children_page(
+            parent_id,
+            parent_id_or_path,
+            request_body,
+            token=token,
+            first=token is None and not offset,
+        )
+        body = _more_note(last_page_without_token(body))
+    else:
+        body = await _entries_of_type(
+            only, parent_id, parent_id_or_path, request_body["attributes"], limit
+        )
+    body = _strip_deprecated_fields_in_list(body, "children")
+    if not typed and isinstance(body, dict):
+        for child in body.get("children") or []:
+            if isinstance(child, dict):
+                child.pop("type", None)
+    return body
+
+
+async def _children_page(
+    parent_id: str,
+    parent_id_or_path: str,
+    request_body: dict[str, Any],
+    *,
+    token: str | None,
+    first: bool,
+) -> Any:
+    """One listing request of `list_children`, its errors mapped. `token` is the caller's own: a
+    failure on a token of `only`'s read draws no hint about page tokens. `first`: the page from
+    the start of the directory, where a regular file listed as its own only entry is refused."""
     try:
         response = await request(
-            config,
+            get_oneprovider_config(),
             "GET",
             f"/data/{_file_id_segment(parent_id)}/children",
             json_body=request_body,
@@ -813,11 +881,109 @@ async def list_children(
             raise
         raise replacement from e
     body = response["body"]
-    if token is None and not offset and await _lists_itself(body, parent_id, parent_id_or_path):
+    if first and await _lists_itself(body, parent_id, parent_id_or_path):
         raise NotADirectoryError(
             f"{_shown(parent_id_or_path)} is a regular file, not a directory; it has no children."
         )
-    return _more_note(last_page_without_token(_strip_deprecated_fields_in_list(body, "children")))
+    return body
+
+
+async def _entries_of_type(
+    only: Only,
+    parent_id: str,
+    parent_id_or_path: str,
+    attributes: list[str],
+    limit: int,
+) -> dict[str, Any]:
+    """`list_children`'s `only`: the directory read page by page, within ONLY_MAX_ENTRIES and
+    ONLY_BUDGET_S, and the entries of that type among those read, at most `limit` of them. A read
+    that stops early says so (`allEntriesRead`, and the `note`); a page that fails is an error
+    that says how far the read got."""
+    deadline = _monotonic() + ONLY_BUDGET_S
+    kinds: Counter[Any] = Counter()  # the type of every entry read
+    matches: list[Any] = []
+    token: str | None = None
+    seen_tokens: set[str] = set()
+    whole = False
+    while (read := kinds.total()) < ONLY_MAX_ENTRIES and (left := deadline - _monotonic()) > 0:
+        request_body: dict[str, Any] = {
+            "limit": min(ONLY_PAGE, ONLY_MAX_ENTRIES - read),
+            "attributes": attributes,
+        }
+        if token is not None:
+            request_body["token"] = token
+        listed = _children_page(
+            parent_id, parent_id_or_path, request_body, token=None, first=not read
+        )
+        try:
+            page = await _wait_for(listed, left)
+        except TimeoutError:
+            break
+        except OnedataApiError as e:
+            if not read:
+                raise
+            raise _with_hint(
+                f"Reading the directory failed after {read} entries; call again.", e
+            ) from e
+        children = page.get("children") if isinstance(page, dict) else None
+        if not isinstance(children, list):
+            break
+        for child in children:
+            kind = child.get("type") if isinstance(child, dict) else None
+            kinds[kind] += 1
+            if kind == _ONLY_TYPES[only] and len(matches) < limit:
+                matches.append(child)
+        if page.get("isLast") is True:
+            whole = True
+            break
+        token = page.get("nextPageToken")
+        if not token or token in seen_tokens:  # no way to read on
+            break
+        seen_tokens.add(token)
+    return {
+        "children": matches,
+        "count": kinds[_ONLY_TYPES[only]],
+        "entriesRead": kinds.total(),
+        "allEntriesRead": whole,
+        "note": _only_note(only, kinds, len(matches), whole),
+    }
+
+
+def _counted(n: int, one: str, several: str) -> str:
+    return f"{n} {one if n == 1 else several}"
+
+
+def _only_note(only: Only, kinds: Counter[Any], shown: int, whole: bool) -> str:
+    """What an `only` answer holds, in words: how much of the directory was read, how many
+    entries of the type are among what was read, and what is not listed or not read."""
+    count = kinds[_ONLY_TYPES[only]]
+    if whole:
+        sentences = [
+            f"Read all of this directory's entries ({kinds.total()}). {_ONLY_NAMES[only]} among "
+            f"them: {count or 'none'}."
+        ]
+    else:
+        sentences = [
+            f"Read {_counted(kinds.total(), 'entry', 'entries')} of the directory. "
+            f"{_ONLY_NAMES[only]} among those: {count or 'none'}. The rest were not read (a call "
+            f"reads at most {ONLY_MAX_ENTRIES} entries, for at most {ONLY_BUDGET_S:.0f} s), so "
+            f"there may be {only} among them."
+        ]
+    if shown < count:
+        sentences.append(
+            f"Only the first {shown} are listed (`limit`); list without `only` to page through "
+            "them all."
+        )
+    if links := kinds["SYMLNK"]:
+        sentences.append(
+            f"Symbolic links, counted neither as directories nor as regular files: {links}."
+        )
+    if untyped := kinds.total() - sum(kinds[kind] for kind in _KINDS):
+        sentences.append(
+            f"No known type was given for {untyped} of the entries read, so {only} may be among "
+            "them."
+        )
+    return " ".join(sentences)
 
 
 _MORE = "More entries follow: call again with token set to nextPageToken."
@@ -845,11 +1011,31 @@ def last_page_without_token(body: Any) -> Any:
 def _more_note(body: Any) -> Any:
     """While `isLast` is false, say it in the answer itself (`more`), where a model reads the
     page, not only in the tool's description: gate 4 had models stop at a page that said
-    `isLast: false` and answer for the whole directory. Nothing is added to a last page, or to
-    an answer that does not say."""
+    `isLast: false` and answer for the whole directory. Then what the page holds (M-120: the ten
+    files of a first page were given as the subdirectories). Nothing is added to a last page, or
+    to an answer that does not say."""
     if isinstance(body, dict) and body.get("isLast") is False:
         body["more"] = _MORE if body.get("nextPageToken") else "More entries follow."
+        if holds := _page_holds(body.get("children")):
+            body["more"] += f" {holds}"
     return body
+
+
+def _page_holds(children: Any) -> str | None:
+    """How many directories and files (and symbolic links, if any) a page's entries are; None
+    unless every entry says its type, so that no count is of entries it does not know."""
+    if not isinstance(children, list):
+        return None
+    kinds = Counter(c.get("type") if isinstance(c, dict) else None for c in children)
+    if not kinds or not set(kinds) <= set(_KINDS):
+        return None
+    parts = [
+        _counted(kinds["DIR"], "directory", "directories"),
+        _counted(kinds["REG"], "file", "files"),
+    ]
+    if links := kinds["SYMLNK"]:
+        parts.append(_counted(links, "symbolic link", "symbolic links"))
+    return f"This page holds {', '.join(parts[:-1])} and {parts[-1]}."
 
 
 async def _kind_of(file_id: str) -> str | None:

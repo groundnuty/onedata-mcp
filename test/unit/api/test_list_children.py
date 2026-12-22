@@ -96,7 +96,8 @@ async def test_the_first_page_sends_offset_and_no_token(httpx_mock: HTTPXMock) -
     await files.list_children(DIR, attributes=["name"], limit=10, offset=3)
 
     (sent,) = listings(httpx_mock)
-    assert json.loads(sent.content) == {"limit": 10, "attributes": ["name"], "offset": 3}
+    # `type` is asked for too, for the counts of a page that is not the last (design/34)
+    assert json.loads(sent.content) == {"limit": 10, "attributes": ["name", "type"], "offset": 3}
 
 
 @pytest.mark.asyncio
@@ -108,7 +109,11 @@ async def test_a_next_page_sends_the_token_and_no_offset(httpx_mock: HTTPXMock) 
     await files.list_children(DIR, attributes=["name"], limit=10, offset=0, token="tok-2")
 
     (sent,) = listings(httpx_mock)
-    assert json.loads(sent.content) == {"limit": 10, "attributes": ["name"], "token": "tok-2"}
+    assert json.loads(sent.content) == {
+        "limit": 10,
+        "attributes": ["name", "type"],
+        "token": "tok-2",
+    }
 
 
 @pytest.mark.asyncio
@@ -1040,7 +1045,7 @@ async def test_the_description_follows_the_surface_rules(mcp: FastMCP) -> None:
     props = tool.inputSchema["properties"]
     text = f"{tool.description} " + " ".join(p["description"] for p in props.values())
 
-    for needle in ("Returns one page", "isLast", "nextPageToken", "DIR for a directory"):
+    for needle in ("returns one page", "isLast", "nextPageToken", "DIR for a directory"):
         assert needle in tool.description
     assert "posixPermissions" in props["attributes"]["description"]
     others = (ALL_KNOWN | FLAG_GATED) - {"list_children"}

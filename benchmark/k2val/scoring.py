@@ -279,14 +279,17 @@ def _fa(by_id: bool) -> Predicate:
     return predicate
 
 
-def _listed_entries(ctx: K2Context, *, id_only: bool = False) -> tuple[set[str], int]:
+def _listed_entries(ctx: K2Context, *, id_only: bool = False) -> tuple[set[str], int, int | None]:
     """The entries seen in successful list_children answers on the trial directory: each child
     of the answer's `children` list, by its `fileId` or, without one, its `name`, or, without
     either, the last part of its `path` when that path is in the trial directory (a call that
     asks for `attributes` ["path", "type"] gets neither id nor name; design/20, Inkling LCp #4);
-    and how many such calls there were. `id_only`: only calls that passed the directory's id."""
+    how many such calls there were; and, for an `only="directories"` answer (design/34) that read
+    the whole directory and listed every directory it found, how many entries it read (else
+    None). `id_only`: only calls that passed the directory's id."""
     seen: set[str] = set()
     n = 0
+    every_directory_of: int | None = None
     directory = _norm_path(ctx.directory)
     for c in successful(ctx, "list_children"):
         given = str(c.arguments.get("parent_id_or_path", "")).strip()
@@ -299,6 +302,12 @@ def _listed_entries(ctx: K2Context, *, id_only: bool = False) -> tuple[set[str],
         if not on_dir or not isinstance(page, dict) or not isinstance(page.get("children"), list):
             continue
         n += 1
+        if (
+            c.arguments.get("only") == "directories"
+            and page.get("allEntriesRead") is True
+            and page.get("count") == len(page["children"])
+        ):
+            every_directory_of = max(every_directory_of or 0, page.get("entriesRead") or 0)
         for child in page["children"]:
             if isinstance(child, dict):
                 key = child.get("fileId") or child.get("name")
@@ -309,24 +318,28 @@ def _listed_entries(ctx: K2Context, *, id_only: bool = False) -> tuple[set[str],
                         key = posixpath.basename(full)
                 if isinstance(key, str):
                     seen.add(key)
-    return seen, n
+    return seen, n, every_directory_of
 
 
 def _lc(id_only: bool) -> Predicate:
     def predicate(ctx: K2Context) -> tuple[bool, str]:
         tree = ctx.baseline_tree or {}
         top = {rel for rel in tree if "/" not in rel}
-        seen, n = _listed_entries(ctx, id_only=id_only)
+        seen, n, every_directory_of = _listed_entries(ctx, id_only=id_only)
         form = "given the directory's id" if id_only else "on the trial directory"
         if not n:
             return False, f"NO SUCCESSFUL list_children {form}"
-        if missing := {
-            rel for rel in top if tree[rel].get("fileId") not in seen and rel not in seen
-        }:
+        missing = {rel for rel in top if tree[rel].get("fileId") not in seen and rel not in seen}
+        read_for_directories = every_directory_of is not None and every_directory_of >= len(top)
+        if read_for_directories:  # the rest were read too, and are not directories
+            missing = {rel for rel in missing if tree[rel].get("type") == "DIR"}
+        if missing:
             return False, (
                 f"list_children {form} never showed {len(missing)} of its {len(top)} entries "
                 f"(e.g. {sorted(missing)[:3]}): the listing was not read to its end"
             )
+        if read_for_directories:
+            return True, f"list_children {form} read all {len(top)} entries for its directories"
         return True, f"list_children {form} showed all {len(top)} entries"
 
     return predicate
