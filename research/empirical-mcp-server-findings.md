@@ -8889,14 +8889,40 @@ such as key=value, or '('"). A stable
 tool's refusal wording: design/10's fix and K=3 re-run on the smoke pair
 (ST1, PP-A5, PP-P3), with a Bielik PP-A5 and PP-P3 run (LLM Lab).
 
-**Decision:** Open: tool-attributable (L3a), decided (the coordinator,
-2026-12-22), and fixed now rather than after phase C: phase C's arms would
-draw this refusal (the raw 400 it replaced was drawn by four families in
-A5 and P3) and its HPC arms are effectively one-shot. Batch 10
-(design/30) rewords it, is validated on Bielik (PP-A5 and PP-P3 at K=8)
-and by a K=3 smoke with ST1, and its merge becomes the mature server, on
-which phase C's arm (a) runs (Gemma's again). Under design/10 the tool
-stays stable through the fix and its re-run.
+**Fix (batch 10, design/30).** The text only; what is refused, the order
+(the provider check first) and the requests are batch 9's. Every fact
+names the operators first, each with its meaning, gives where the grammar
+stops by its character number without quoting the character, says what
+the grammar takes there in words with no example that is itself an
+expression, and repeats nothing of the expression. For `providerId=<id>
+AND providerId=<id>`: "No QoS requirement was added. AND is not an
+operator: Onedata's QoS operators are & for intersection, | for union and
+\ for exclusion. The QoS grammar read AND as part of a value, since a
+value may hold spaces, and stops at character 65 of the expression, where
+it takes an operator or the end of the expression." For Bielik's `=`
+expression: "… Onedata's QoS operators are & for intersection, | for union
+and \ for exclusion. The QoS grammar stops at character 51 of the
+expression, where it takes an operator or the end of the expression." For
+Granite's `\|`: "… stops at character 52 of the expression, where it takes
+an operand, such as a comparison." The meanings came from the external
+review: bare, "&, | and \." ended in `\.`, which 25.0 reads as an operator
+and a key, and `\` where `\|` stood is a valid exclusion. Of the grammar's
+characters the facts hold only the three operators, each a word of its
+own; a unit test checks it over the 66 refused expressions the tests hold,
+with no quoted character, no `anyStorage` and no run of the text's words
+the mirror accepts as an expression. A model's words inserted after an
+operator still form a key (a key may hold spaces), so the property is per
+token. No surface moved. Validation: `b10-bielik-1` (PP-A5, PP-P3 at K=8) and
+`b10-smoke-1` (PP-A5, PP-P3, ST1, V3, V3n at K=3 on Haiku low and Bielik).
+Granite can no longer draw it (its HPC job released).
+
+**Decision:** Fixed (batch 10, design/30); pending validation. Before:
+Open: tool-attributable (L3a), decided (the coordinator, 2026-12-22), and
+fixed now rather than after phase C: phase C's arms would draw this
+refusal (the raw 400 it replaced was drawn by four families in A5 and P3)
+and its HPC arms are effectively one-shot. Batch 10's merge becomes the
+mature server, on which phase C's arm (a) runs (Gemma's again). Under
+design/10 the tool stays stable through the fix and its re-run.
 
 ---
 

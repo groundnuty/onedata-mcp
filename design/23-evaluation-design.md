@@ -1291,7 +1291,7 @@ PASS, are not in them: "What stays open" below.)
   or Granite once the HPC jobs end); M-112 (Bielik can still draw it); M-115 on `list_files_recursively` (its family released);
   M-53, M-70's `more`, M-78's trigger, M-82's trash hint, M-63's `false` and `null` answers.
 - **Open findings:** M-118 (a token the grammar's fact names written as the next expression, two families, one trial lost:
-  tool-attributable, decided 2026-12-22; fixed now, in batch 10, design/30, validated on Bielik's PP-A5 and PP-P3 at K=8 and a
+  tool-attributable, decided 2026-12-22; fixed in batch 10, design/30, pending validation on Bielik's PP-A5 and PP-P3 at K=8 and a
   K=3 smoke with ST1; under design/10 `add_file_qos_requirement` stays stable through that re-run), M-109 (assessed, not built), M-114 (model
   capability, the candidate not proposed); M-69 for Gemma only. M-111 helped in part, M-112 is NOT VERIFIED, M-113 is settled
   (design/29, "Results").
@@ -1316,6 +1316,9 @@ since phase C's arms would draw this refusal (the raw 400 it replaced was drawn 
 arms are effectively one-shot. **Batch 10 (design/30)** rewords M-111's refusal, is validated on Bielik (PP-A5 and PP-P3 at
 K=8) and by a K=3 smoke with ST1, and **its merge becomes the mature server**; phase C's arm (a) runs on it, Gemma's again
 (only Gemma's had run on `24ac0ef`). `add_file_qos_requirement` stays stable under design/10's fix-and-re-run rule.
+Built on 2026-12-22 (design/30): the refusal's text only (the operators first, each with its meaning, the stop by its
+character number, what the grammar takes in words, nothing quoted and no example that is itself an expression), no surface
+moved, the `onedata_mcp/` tree `d8e9de55`. **After batch 10, phase B is closed** ("Open at maturity", below).
 
 **For the operator (close-out).** Each with a recommendation; none is decided here.
 1. **ST4i's six (M-113):** L1, its rule accepts a listing given the file that returned the given id's detail, as ST4's does
@@ -1345,11 +1348,25 @@ Bielik A5 #1 the model's; Gemma E4B FAn #2 L2; M-112, M-115 on `list_files_recur
 smoke's Bielik PP-A4 #1 left; M-107's audit-log measurement not now; no supplementary batch-9 run (batch 10's validation
 runs Bielik's A5 and P3 at K=8 and a K=3 smoke with ST1).
 
+**Open at maturity (the freeze rule, from batch 10; design/30).** After batch 10 phase B is closed and the server is frozen
+at batch 10's merge. A finding from batch 10's validation runs, from phase C or from any later run goes on this list, not
+into a new batch, unless it is a tool-attributable regression of the mature server itself: a failure, on the decided
+reading, caused by a change of phase B's batches (batch 10's wording included), which is fixed and re-run as design/10
+asks. Each
+entry: the finding, its evidence, its reading, and the candidate if one exists. The list starts as "What stays open" above,
+M-118 aside (fixed in batch 10, pending its validation), with one entry of batch 10's own:
+- **`add_file_qos_requirement`'s `expression` description** still glosses the operators with words ("Operators: '&' (AND),
+  '|' (OR), '\\\\' (exclusion)"), quotes `'='` ("USE SINGLE EQUALS '=' (NOT '==')") and names example expressions
+  (`country=PL`, `type=ssd`, `geo=EU`): the shape M-118 removed from the refusal, in the tool's surface. The gloss is the
+  candidate cause of `AND` and `OR` that `research/mcp-design-insights.md` (2.5) records. Not changed: a description change
+  moves the surface. No run has tied a failure to it.
+
 ## Phase C: PPAM's models against the mature server
 
-**Status (planned 2026-12-22): nothing has run and no model has been called.** The code, the configs, the queue's plan
-and the report are ready; the runs wait for the mature server to be merged and for the HPC Burst framework's owner to
-serve the three models.
+**Status (planned 2026-12-22; batch 10 the same day).** The code, the configs, the queue's plan and the report are ready.
+Gemma's arms ran first: arm (a), `ppam-c-gemma`, on batch 9's merge, which batch 10 supersedes, so it runs again on batch
+10's merge; arm (b), `ppam-c-snapshot-gemma`, stays valid ("The mature server, and the runner"). The other runs wait for
+batch 10's merge and for the HPC Burst framework's owner to serve the three models.
 
 PPAM's models are re-run against the mature server in PPAM's form: PPAM's 18 scenarios at K=8 (144 trials a model),
 scored by the ported oracles, reported in PPAM's three layers and the corrected layer. Each model that can run gets
@@ -1403,19 +1420,30 @@ own `top_p` and `top_k` pinned).
 
 ### The mature server, and the runner
 
-- **Superseded (2026-12-22, the operator's decision on batch 9's classification):** the mature server will be batch 10's merge
-  (design/30, M-118's rewording), and `server_tree` in `round-c.toml` and the runner follow it then; Gemma's arm (a), run on
-  `24ac0ef`, is run again on it ("Phase B: close-out", "The mature server"). Until then, as written:
-- **`MATURE_COMMIT` is batch 9's merge into master: `24ac0ef03eb584aad6cd444c0b6cf35c96ce3b2d`** (#103, merged 2026-12-22); its `onedata_mcp/` tree is `f27bfe99e7fcc0bd1f0d96b161811e6c0c1e5e14`, now `server_tree` in `round-c.toml`. The close-out above recommended
-  `44f838d`, phase B's last; the operator's batch 9 follows it, and the mature server is the one after it.
+- **`MATURE_COMMIT` is batch 10's merge into master** (design/30; its sha is recorded here once it merges). Its
+  `onedata_mcp/` tree is `d8e9de5534a4983b0b5b48cfa446342aed3d63b2`, the tree of batch 10's tip, now `server_tree` in
+  `round-c.toml`; a merge keeps it unless master's `onedata_mcp/` moves first, so check `git rev-parse
+  MATURE_COMMIT:onedata_mcp` against it before a run. **Why batch 10's, not batch 9's:** batch 9's runs found one
+  tool-attributable failure of its own wording, M-118 (a token the grammar's refusal named written as the next expression,
+  in two families, one trial lost), and the operator decided to fix it before phase C, whose arms would draw this refusal
+  ("Phase B: close-out", "The mature server"). Batch 10 changes that refusal's text only, and no surface. Batch 9's merge,
+  `24ac0ef03eb584aad6cd444c0b6cf35c96ce3b2d` (#103, tree `f27bfe99e7fcc0bd1f0d96b161811e6c0c1e5e14`), was named here
+  first and is superseded; the close-out above had recommended `44f838d`, phase B's last before batch 9.
+- **Gemma's arm (a) on batch 9's merge is superseded; its arm (b) stays valid.** `ppam-c-gemma` ran on `24ac0ef` (tree
+  `f27bfe99`), before batch 10. Its directory is moved aside under the evidence root as `superseded-ppam-c-gemma-24ac0ef`,
+  the store's form for a superseded run, and arm (a) is run again under the same id on batch 10's tree. The move is the
+  operator's, before the re-run (`mv "$ROOT/ppam-c-gemma" "$ROOT/superseded-ppam-c-gemma-24ac0ef"`): left in place, a
+  resume would continue its records, which the report would not count as arm (a) since their tree is not the plan's.
+  `ppam-c-snapshot-gemma`, arm (b), stays valid: its server is PPAM's snapshot `08e201b`, which batch 10 does not touch,
+  and batch 10 changes no harness code (in `benchmark/` only this plan's tree).
 - **The server is defined by its `onedata_mcp/` tree**, `git rev-parse MATURE_COMMIT:onedata_mcp`, as round 2's was. It is
-  `server_tree` in `benchmark/k2val/phaseb_rounds/round-c.toml`, **empty until `MATURE_COMMIT` exists**: the queue's dry
-  run says so and a real start is refused, and the report leaves arm (a) empty and flags it. Filling it is one commit (or
-  `PHASEB_SERVER_TREE=<tree>` in the queue's environment and `PHASEC_TREE=<tree>` for the report).
-- **The runner is a master commit with that tree and with phase C's configs and spaces** (this change), not necessarily
-  `MATURE_COMMIT` itself: a runner at the bare merge would have no `glm47`. Whatever comes after batch 9 and this change in
-  master with `onedata_mcp/` unchanged is the same server; `PHASEB_COMMIT` is that commit. **Both arms run from this one
-  runner**, so the scenarios, fixtures and readers are the same and only the server differs.
+  `server_tree` in `benchmark/k2val/phaseb_rounds/round-c.toml`; empty, the queue's dry run says so and a real start is
+  refused, and the report leaves arm (a) empty and flags it. Changing it is one commit (or `PHASEB_SERVER_TREE=<tree>` in
+  the queue's environment and `PHASEC_TREE=<tree>` for the report).
+- **The runner is a master commit with that tree and with phase C's configs and spaces**, not necessarily `MATURE_COMMIT`
+  itself. Whatever comes after batch 10 in master with `onedata_mcp/` unchanged is the same server; `PHASEB_COMMIT` is that
+  commit. **Both arms run from this one runner**, so the scenarios, fixtures and readers are the same and only the server
+  differs.
 - Run `make valfed-up` from the runner first (it adds the three spaces; `benchmark/valfed/README.md`). Never from a
   checkout whose layout lacks them.
 
@@ -1545,7 +1573,10 @@ trials, as the re-run's are, so a difference of one is within K=8's spread (the 
    server and the federation differ); each is one value in `k2val.toml.example`.
 4. **`gemma`'s arm (b):** run it (recommended) or take phase A's.
 5. **Sonnet 4.5, DeepSeek V4-pro, Qwen3.6:** whether to arrange an endpoint for any (above); otherwise they stay PPAM-only.
-6. **`MATURE_COMMIT`:** when batch 9 merges, `server_tree` in `round-c.toml` and the runner commit.
+6. **`MATURE_COMMIT`:** batch 10's merge (design/30). When it merges: its sha in "The mature server, and the runner",
+   `server_tree` checked against its `onedata_mcp/` tree, the runner commit, and `ppam-c-gemma` moved aside as
+   `superseded-ppam-c-gemma-24ac0ef` before Gemma's arm (a) is run again. Batch 10's validation runs (`b10-bielik-1`,
+   `b10-smoke-1`; design/30) use LLM Lab, as `gemma` does, so not at the same time as its re-run.
 
 ## What has to stay runnable
 

@@ -175,13 +175,15 @@ def test_phase_cs_plan_is_a_named_plan_of_one_ppam_run_per_model_in_the_framewor
 
 
 def test_phase_cs_server_tree_is_a_placeholder_until_the_mature_server_is_merged() -> None:
-    """Batch 9's merge defines the mature server by its `onedata_mcp/` tree; until the plan names
-    it (empty now) the queue refuses a real start and the report leaves the mature arm empty.
-    Naming it is one edit (design/23, "Phase C"), and the plan then holds a tree object, never
-    anything else. The numbered rounds' trees stay what the phase B report reads: a named plan
-    is not one of them, whether it names a tree or not."""
+    """Batch 10's merge defines the mature server by its `onedata_mcp/` tree (batch 9's, which
+    the plan named first, is superseded by M-118's rewording; design/30); while the plan names
+    none the queue refuses a real start and the report leaves the mature arm empty. Naming it is
+    one edit (design/23, "Phase C"), and the plan then holds a tree object, never anything else.
+    The numbered rounds' trees stay what the phase B report reads: a named plan is not one of
+    them, whether it names a tree or not."""
     tree = plan_mod.load("c").server_tree
     assert tree == "" or re.fullmatch(r"[0-9a-f]{40}", tree)
+    assert tree != "f27bfe99e7fcc0bd1f0d96b161811e6c0c1e5e14"  # batch 9's merge, `24ac0ef`
     assert plan_mod.server_trees() == {
         1: plan_mod.load(1).server_tree,
         2: plan_mod.load(2).server_tree,

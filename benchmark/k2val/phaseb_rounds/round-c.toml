@@ -15,12 +15,13 @@
 round = "c"
 phase = "C"
 arm_title = "c (phase C: PPAM's models on the mature server)"
-# FILL IN before a real run: the tree object of onedata_mcp/ at MATURE_COMMIT, batch 9's merge
-# (`git rev-parse MATURE_COMMIT:onedata_mcp`). The queue refuses a start while it is empty (and
-# the dry run says so); the report reads arm (a)'s records by it. The runner is a master commit
-# with this tree and phase C's configs and spaces (design/23, "Phase C"), not necessarily
-# MATURE_COMMIT itself.
-server_tree = "f27bfe99e7fcc0bd1f0d96b161811e6c0c1e5e14"  # MATURE_COMMIT 24ac0ef (#103, batch 9), 2026-12-22
+# The tree object of onedata_mcp/ at MATURE_COMMIT, batch 10's merge (`git rev-parse
+# MATURE_COMMIT:onedata_mcp`; design/30, M-118's rewording of batch 9's grammar refusal). Batch 9's
+# merge, 24ac0ef (tree f27bfe99), was named here first and is superseded. The queue refuses a start
+# while it is empty (and the dry run says so); the report reads arm (a)'s records by it. The runner
+# is a master commit with this tree and phase C's configs and spaces (design/23, "Phase C"), not
+# necessarily MATURE_COMMIT itself.
+server_tree = "d8e9de5534a4983b0b5b48cfa446342aed3d63b2"  # MATURE_COMMIT: batch 10's merge, 2026-12-22
 # gemma is served by LLM Lab and can start with no --lane; the HPC models are started by hand, each
 # when the framework serves it (about a day each, from about 23 December)
 start_together = ["gemma"]

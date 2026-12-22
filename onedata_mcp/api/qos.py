@@ -454,10 +454,11 @@ async def add_qos_requirement(
             Reference: https://onedata.org/#/home/documentation/doc/using_onedata/qos.html
         replicas_num: target replica count. Must be >= 1.
         check_expression: refuse (ValueError), before the rule is created, an expression Onedata
-            25.0's grammar refuses, saying where its reading stops and what it takes there
-            (`qos_expression.grammar_refusal`); anything else passes on as before. Checked after
-            `check_providers`, whose answer with the space's providers comes first, and before
-            `refuse_unmet_duplicate`. Set by the MCP tool only (M-111, design/29).
+            25.0's grammar refuses, naming the operators and saying where its reading stops and
+            what it takes there (`qos_expression.grammar_refusal`); anything else passes on as
+            before. Checked after `check_providers`, whose answer with the space's providers comes
+            first, and before `refuse_unmet_duplicate`. Set by the MCP tool only (M-111,
+            design/29; its wording M-118, design/30).
         check_providers: refuse a `providerId=<value>` operand whose value is not the id of a
             provider supporting the file's space (`_refuse_unusable_provider_operands`). Off by
             default: the MCP tool turns it on, the readiness tools and the fixtures pass ids
