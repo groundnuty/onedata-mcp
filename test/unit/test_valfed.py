@@ -921,5 +921,6 @@ def test_finish_grants_the_zone_privilege_after_the_tokens(monkeypatch) -> None:
     monkeypatch.setattr(valfed, "ensure_tokens", lambda *a: order.append("tokens"))
     monkeypatch.setattr(valfed, "ensure_zone_privileges", lambda *a: order.append("zone"))
     monkeypatch.setattr(valfed, "write_panel_config", lambda *a: order.append("config"))
+    monkeypatch.setattr(valfed, "ensure_labels", lambda *a: order.append("labels"))
     valfed.finish(None)
     assert order.index("tokens") < order.index("zone") < order.index("config")

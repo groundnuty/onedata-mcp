@@ -19,6 +19,18 @@ domain = "omcp-val.test"          # resolves only on the project's own network
 study_space = "omcp-live"         # the tool requires one; nothing else reads it here
 support_bytes = 2147483648        # 2 GiB per supporting provider per space (a quota, not reserved)
 
+# The storages' QoS labels (design/33), which a QoS rule can name (`geo=EU`): the operator asked
+# for them; the values are the study coordinator's choice. Only valfed.py reads this table: the
+# tool refuses keys it does not know, so valfed.py hands it a copy of this file without it.
+# `make valfed-up` gives them to the storage that supports the spaces at each provider. With
+# `enabled = false` it removes them: the unlabelled setup of before.
+[site_labels]
+enabled = true
+
+[site_labels.providers]
+vistula-dc = { geo = "EU", country = "PL" }
+nordic-marine-dc = { geo = "EU", country = "DK" }
+
 [zone]
 port = 27443
 memory_limit = "2g"

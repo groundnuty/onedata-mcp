@@ -253,6 +253,8 @@ def test_check_stops_before_the_fixtures_when_a_counter_is_pinned(
     monkeypatch.setattr("benchmark.k2val.config.load_config", lambda path: cfg)
     monkeypatch.setattr(valfed, "require_panel_names", lambda federation: None)
     monkeypatch.setattr(valfed, "ROLES", ())
+    monkeypatch.setattr(valfed, "facts", lambda home: {})
+    monkeypatch.setattr(valfed, "require_labels", lambda home, found: None)
     monkeypatch.setattr(
         valfed,
         "pool_states",
@@ -278,6 +280,8 @@ def test_check_goes_on_when_the_counter_is_busy_or_unread(
     )
     monkeypatch.setattr(valfed, "require_panel_names", lambda federation: None)
     monkeypatch.setattr(valfed, "ROLES", ())
+    monkeypatch.setattr(valfed, "facts", lambda home: {})
+    monkeypatch.setattr(valfed, "require_labels", lambda home, found: None)
     monkeypatch.setattr(
         valfed,
         "pool_states",

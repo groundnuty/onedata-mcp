@@ -1,13 +1,15 @@
 """The project's own validation federation (design/10-tool-maturity.md, "Test environment").
 
-    make valfed-up                bring it up (or check one that is up), cap it, mint the tokens
+    make valfed-up                bring it up (or check one that is up), cap it, mint the
+                                  tokens, give the storages the layout's QoS labels
     make valfed-reset             empty every space; ids, users and tokens stay
     make valfed-down              remove it, its data and its tokens
-    make valfed-status            containers, CPU and memory caps, peak memory, host load, and
-                                  each provider's QoS traverse slot counter
+    make valfed-status            containers, CPU and memory caps, peak memory, host load, each
+                                  provider's QoS traverse slot counter and storage labels
     make valfed-restart           restart the providers gracefully, one at a time, and reset a
                                   QoS traverse slot counter left at its limit with nothing ongoing
-    make valfed-check             no-model check of the panel's federation layer, in omcp-smoke
+    make valfed-check             no-model check of the panel's federation layer, in omcp-smoke,
+                                  and of the storage labels against the layout
     make k2val-ppam-fixture-check every PP fixture built, read and torn down, N times (no model)
     make valfed-readiness-live    the gated live readiness test, in omcp-live
     make valfed-qos-live          the gated live test of remove_qos_requirement, in omcp-live
@@ -40,6 +42,9 @@ This driver adds what the tool leaves to its user:
 - the user's Onezone admin privilege `oz_spaces_list` (`ZONE_PRIVILEGES`), granted with the
   admin token if missing, so that PPAM's frozen snapshot server can list the user's spaces
   (design/21);
+- the storages' QoS labels of `[site_labels]` (design/33), set through each provider's Onepanel
+  with the admin token and verified through Oneprovider; the tool gets a copy of the layout
+  without that table (`core_layout`), since it refuses keys it does not know;
 - `benchmark/k2val/k2val.valfed.toml` (gitignored), the panel's config for this federation.
 
 Environment:
@@ -90,6 +95,7 @@ from typing import Any
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 LAYOUT = HERE / "layout.toml"
+CORE_LAYOUT = HERE / ".core" / "layout.toml"  # the tool's copy of the layout (gitignored)
 PANEL_EXAMPLE = REPO / "benchmark/k2val/k2val.toml.example"
 PANEL_CONFIG = REPO / "benchmark/k2val/k2val.valfed.toml"
 
@@ -116,6 +122,12 @@ TOKENS = {"tools": "local", "writer": "owner"}  # token file stem -> the role it
 # needs `oz_spaces_list`, as PPAM's own token had it; master's tools never read that listing.
 # Every space of this zone is the user's, so the listing is the user's own spaces.
 ZONE_PRIVILEGES = ("oz_spaces_list",)
+LABELS_TABLE = "site_labels"  # the layout's table of storage QoS labels, this driver's own
+IMPLICIT_QOS = ("providerId", "storageId")  # Onedata adds these to every storage's parameters
+_LABEL_WORD = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
+_JSON_WORDS = ("true", "false", "null")  # Onepanel stores such a value as JSON, not the word
+LABEL_WAIT_S = 120.0  # for both providers to evaluate a storage's new parameters
+PANEL_READ_TRIES = 5
 REBUILD = 'see benchmark/valfed/README.md, "Rebuilding the federation"'
 # Validation-panel config (k2val.toml.example) -> its space in layout.toml.
 PANEL = {
@@ -244,6 +256,57 @@ def provider_facts(found: dict[str, Any], role: str) -> dict[str, Any]:
     return listed[key]
 
 
+# --- the storages' QoS labels, as the layout declares them (design/33) --------------------------
+
+
+def declared_labels(spec: dict[str, Any] | None = None) -> dict[str, dict[str, str]]:
+    """Each provider's labels in `[site_labels.providers]` ({} for one with none). Each key and
+    value is a plain word, so that Onedata keeps it as written (Onepanel reads a value that is
+    JSON, such as 1 or true, as that value) and a QoS expression can name it; never one of the
+    two keys Onedata sets itself."""
+    spec = layout() if spec is None else spec
+    table = spec.get(LABELS_TABLE, {})
+    providers = table.get("providers", {})
+    if set(table) - {"enabled", "providers"} or not isinstance(table.get("enabled", False), bool):
+        raise ValfedError(
+            f"layout.toml: [{LABELS_TABLE}] takes `enabled` (true or false) and `providers` only"
+        )
+    if unknown := sorted(set(providers) - set(spec["providers"])):
+        raise ValfedError(f"layout.toml: {LABELS_TABLE} labels no provider of the layout {unknown}")
+    for provider, labels in providers.items():
+        for key, value in labels.items():
+            if key in IMPLICIT_QOS or not _LABEL_WORD.fullmatch(key):
+                where = f"layout.toml: {LABELS_TABLE}.{provider}"
+                raise ValfedError(f"{where}: not a label key {key!r}")
+            word = isinstance(value, str) and _LABEL_WORD.fullmatch(value)
+            if not word or value in _JSON_WORDS:
+                raise ValfedError(
+                    f"layout.toml: {LABELS_TABLE}.{provider}.{key}: {value!r} is not a plain word"
+                )
+    return {provider: dict(providers.get(provider, {})) for provider in spec["providers"]}
+
+
+def wanted_labels(spec: dict[str, Any] | None = None) -> dict[str, dict[str, str]]:
+    """What each provider's storage must carry: its declared labels, or none when the table's
+    `enabled` is not true."""
+    spec = layout() if spec is None else spec
+    declared = declared_labels(spec)
+    if spec.get(LABELS_TABLE, {}).get("enabled", False):
+        return declared
+    return {provider: {} for provider in declared}
+
+
+def label_expressions(spec: dict[str, Any] | None = None) -> list[str]:
+    """Every declared `key=value`, switched on or not: what a check, and the panel's records,
+    ask the federation about."""
+    declared = declared_labels(spec).values()
+    return list(dict.fromkeys(f"{k}={v}" for labels in declared for k, v in labels.items()))
+
+
+def format_labels(labels: dict[str, Any]) -> str:
+    return ", ".join(f"{k}={v}" for k, v in sorted(labels.items())) or "none"
+
+
 def memory_bytes(limit: str) -> int:
     number, unit = re.fullmatch(r"([1-9][0-9]*)([mg])", limit).groups()
     return int(number) << (30 if unit == "g" else 20)
@@ -313,9 +376,27 @@ def core_env(home: Home) -> dict[str, str]:
     return env
 
 
+def core_layout() -> Path:
+    """layout.toml as the tool takes it: without `[site_labels]`, which it would refuse as a key
+    it does not know. Written beside the layout under the same name, which facts.json records;
+    replaced whole, and only when it changes."""
+    spec = layout()
+    spec.pop(LABELS_TABLE, None)
+    header = f"# Written by valfed.py: ../{LAYOUT.name} without [{LABELS_TABLE}], for the tool."
+    text = "\n".join([header, *_toml_tables(spec)]) + "\n"
+    if tomllib.loads(text) != spec:
+        raise ValfedError("layout.toml: cannot be copied for the federation tool without loss")
+    if not CORE_LAYOUT.is_file() or CORE_LAYOUT.read_text(encoding="utf-8") != text:
+        CORE_LAYOUT.parent.mkdir(exist_ok=True)
+        draft = CORE_LAYOUT.with_name(f".{CORE_LAYOUT.name}.{os.getpid()}")
+        draft.write_text(text, encoding="utf-8")
+        os.replace(draft, CORE_LAYOUT)
+    return CORE_LAYOUT
+
+
 def core_cmd(home: Home, *args: str) -> list[str]:
     run = ["uv", "run", "--frozen", "--quiet", "python", FEDERATION]
-    return [*run, "--layout", str(LAYOUT), *args]
+    return [*run, "--layout", str(core_layout()), *args]
 
 
 def federation(home: Home, *args: str) -> None:
@@ -736,6 +817,190 @@ def ensure_zone_privileges(home: Home, found: dict[str, Any]) -> None:
         )
 
 
+# --- the storages' QoS labels on the federation (design/33) -------------------------------------
+
+
+def panel(
+    home: Home,
+    found: dict[str, Any],
+    provider: str,
+    method: str,
+    path: str,
+    body: Any = None,
+    *,
+    tries: int = PANEL_READ_TRIES,
+) -> Any:
+    """One call of a provider's Onepanel (on its REST port), as the admin, who owns its cluster.
+    A read answered with a server error, or not at all, is tried again (a panel answers 500 for
+    a while after its provider starts); a write is made once."""
+    role = next(r for r, key in roles().items() if key == provider)
+    url = provider_facts(found, role)["url"] + "/api/v3/onepanel" + path
+    admin_file = home.fed / found["credentials"]["admin_access_token_file"]
+    admin = admin_file.read_text(encoding="utf-8").strip()
+    attempts = tries if method == "GET" else 1
+    for attempt in range(1, attempts + 1):
+        try:
+            return call(home, url, admin, method, body)
+        except urllib.error.HTTPError as error:
+            if error.code < 500 or attempt == attempts:
+                detail = error.read().decode(errors="replace")[:300] if error.fp else ""
+                raise ValfedError(f"{method} {url}: HTTP {error.code} {detail}") from None
+        except OSError as error:
+            if attempt == attempts:
+                raise ValfedError(f"{method} {url}: {error}") from None
+        time.sleep(WATCH_S)
+    raise AssertionError("unreachable: the last try returns or raises")
+
+
+def _storage(
+    home: Home, found: dict[str, Any], provider: str, storage_id: str, **options: Any
+) -> dict[str, Any]:
+    details = panel(home, found, provider, "GET", f"/provider/storages/{storage_id}", **options)
+    if not (
+        isinstance(details, dict)
+        and isinstance(details.get("name"), str)
+        and isinstance(details.get("type"), str)
+        and isinstance(details.get("qosParameters", {}), dict)
+    ):
+        raise ValfedError(f"{provider}: the panel's details of storage {storage_id} are not whole")
+    return details
+
+
+def supporting_storages(
+    home: Home, found: dict[str, Any], **options: Any
+) -> list[tuple[str, str, dict[str, Any]]]:
+    """(provider, storage id, the panel's details) of every storage that supports a space of the
+    layout, as each provider's panel names it in its support of the space."""
+    out = []
+    for provider in layout()["providers"]:
+        ids = set()
+        for space in layout()["spaces"]:
+            path = f"/provider/spaces/{found['spaces'][space]['id']}"
+            support = panel(home, found, provider, "GET", path, **options)
+            if not isinstance(support, dict) or not isinstance(support.get("storageId"), str):
+                raise ValfedError(f"{provider}: its support of {space} names no storage")
+            ids.add(support["storageId"])
+        for storage_id in sorted(ids):
+            details = _storage(home, found, provider, storage_id, **options)
+            out.append((provider, storage_id, details))
+    return out
+
+
+def own_labels(details: dict[str, Any]) -> dict[str, Any]:
+    """A storage's QoS parameters without the two Onedata sets itself."""
+    params = details.get("qosParameters", {})
+    return {k: v for k, v in params.items() if k not in IMPLICIT_QOS}
+
+
+def label_problems(home: Home, found: dict[str, Any]) -> tuple[list[str], dict[str, int]]:
+    """How each provider's evaluation of every declared `key=value` in the smoke space differs
+    from the layout, through Oneprovider's REST API, and how many storages each matches."""
+    wanted, keys = wanted_labels(), roles()
+    ids = {key: provider_facts(found, role)["id"] for role, key in keys.items()}
+    names = {pid: key for key, pid in ids.items()}
+    space = found["spaces"][SMOKE_SPACE]["id"]
+    problems: list[str] = []
+    counts: dict[str, int] = {}
+    for role in ROLES:
+        url = provider_facts(found, role)["url"]
+        evaluate = f"{url}/api/v3/oneprovider/spaces/{space}/evaluate_qos_expression"
+        token_name = next(name for name, at in TOKENS.items() if at == role)
+        token = home.token_file(token_name).read_text().strip()
+        for expression in label_expressions():
+            key, value = expression.split("=")
+            want = sorted(ids[p] for p, labels in wanted.items() if labels.get(key) == value)
+            answer = call(home, evaluate, token, "POST", {"expression": expression})
+            matching = answer.get("matchingStorageBackends", answer.get("matchingStorages"))
+            got = sorted(storage["providerId"] for storage in matching)
+            counts[expression] = len(got)
+            if got != want:
+                seen, meant = ([names.get(p, p) for p in listed] for listed in (got, want))
+                problems.append(f"{expression} at {keys[role]} matches {seen}, not {meant}")
+    return problems, counts
+
+
+def verify_labels(home: Home, found: dict[str, Any]) -> None:
+    """Wait until both providers evaluate the layout's labels (the parameters reach a provider
+    through Onezone), and say how many storages each matches."""
+    deadline = time.monotonic() + LABEL_WAIT_S
+    while True:
+        try:
+            problems, counts = label_problems(home, found)
+        except urllib.error.URLError as error:  # a provider that does not answer yet
+            problems, counts = [f"not evaluated ({error})"], {}
+        if not problems:
+            break
+        if time.monotonic() >= deadline:
+            raise ValfedError(f"storage labels after {LABEL_WAIT_S:.0f} s: " + "; ".join(problems))
+        time.sleep(WATCH_S)
+    said = ", ".join(f"{expression} matches {n}" for expression, n in counts.items())
+    print(f"storage labels verified at both providers, in {SMOKE_SPACE}: {said or 'none declared'}")
+
+
+def ensure_labels(home: Home, found: dict[str, Any]) -> None:
+    """Give each storage that supports the spaces the layout's labels, or none when they are
+    switched off (design/33). Onepanel's modification replaces the whole set of QoS parameters,
+    so the two Onedata sets itself are sent along as they are. A storage that has the labels is
+    left alone: a modification checks the storage and evaluates every `impossible` rule of its
+    spaces again. Each is read back, and then verified through Oneprovider."""
+    wanted = wanted_labels()
+    role_of = {key: role for role, key in roles().items()}
+    for provider, storage_id, details in supporting_storages(home, found):
+        have, want = own_labels(details), wanted[provider]
+        if have == want:
+            print(f"labels {provider}: {format_labels(have)} (kept)")
+            continue
+        provider_id = provider_facts(found, role_of[provider])["id"]
+        params = {**want, "providerId": provider_id, "storageId": storage_id}
+        change = {"type": details["type"], "qosParameters": params}
+        path = f"/provider/storages/{storage_id}"
+        panel(home, found, provider, "PATCH", path, {details["name"]: change})
+        _wait_stored(home, found, provider, storage_id, params)
+        print(f"labels {provider}: set to {format_labels(want)} (was {format_labels(have)})")
+    verify_labels(home, found)
+
+
+def _wait_stored(
+    home: Home, found: dict[str, Any], provider: str, storage_id: str, params: dict[str, str]
+) -> None:
+    """Read the storage back until its QoS parameters are `params`: the change is stored at
+    Onezone, and the panel reads it through the provider's cache."""
+    deadline = time.monotonic() + LABEL_WAIT_S
+    while (read := _storage(home, found, provider, storage_id).get("qosParameters")) != params:
+        if time.monotonic() >= deadline:
+            raise ValfedError(f"labels {provider}: after the change the storage reads {read}")
+        time.sleep(WATCH_S)
+
+
+def require_labels(home: Home, found: dict[str, Any]) -> None:
+    """Refuse a federation whose storages' labels, as configured or as evaluated, differ from
+    the layout's. Changes nothing."""
+    wanted = wanted_labels()
+    problems = [
+        f"{provider}'s storage has {format_labels(own_labels(details))}, layout.toml "
+        f"{format_labels(wanted[provider])}"
+        for provider, _, details in supporting_storages(home, found)
+        if own_labels(details) != wanted[provider]
+    ]
+    problems = problems or label_problems(home, found)[0]
+    if problems:
+        raise ValfedError(f"storage labels: {'; '.join(problems)}; run make valfed-up")
+    print("storage labels: as layout.toml")
+
+
+def report_labels(home: Home) -> None:
+    """Print each storage's labels, and the layout's where they differ; never raises."""
+    try:
+        wanted = wanted_labels()
+        for provider, _, details in supporting_storages(home, facts(home), tries=1):
+            have = own_labels(details)
+            differs = f" (layout.toml: {format_labels(wanted[provider])})"
+            note = "" if have == wanted[provider] else differs
+            print(f"labels {provider}: {format_labels(have)}{note}")
+    except Exception as error:  # noqa: BLE001 - a report: it must not fail the command
+        print(f"labels: not read ({error})")
+
+
 def finish(home: Home) -> None:
     apply_caps()
     require_caps()
@@ -744,6 +1009,7 @@ def finish(home: Home) -> None:
     ensure_zone_privileges(home, found)
     write_bundle(home)
     write_panel_config(home, found)
+    ensure_labels(home, found)
     status(home)
 
 
@@ -769,6 +1035,7 @@ def status(home: Home) -> None:
     print(f"host 5-minute load: {load5():.2f} (limit {LOAD_LIMIT})")
     if containers():
         report_pools()  # design/27: a pinned counter keeps every new QoS requirement pending
+        report_labels(home)  # design/33
 
 
 # The gated live tests: name -> (test file, the variable that enables it, the one naming its
@@ -937,9 +1204,9 @@ async def _fixture_check(cfg: Any) -> None:
 
 
 def check(home: Home) -> None:
-    """No model: check the panel config's provider names against the layout, then build and
-    tear down the panel's fixtures in omcp-smoke through its own FixtureBuilder, TLS verified
-    against the bundle."""
+    """No model: check the panel config's provider names and the storages' labels against the
+    layout, then build and tear down the panel's fixtures in omcp-smoke through its own
+    FixtureBuilder, TLS verified against the bundle."""
     from benchmark.k2val.config import load_config
 
     if not PANEL_CONFIG.is_file():
@@ -954,6 +1221,7 @@ def check(home: Home) -> None:
             f"the QoS traverse slot counter of {pinned} is at its limit with nothing ongoing: "
             "new QoS requirements stay pending; run make valfed-restart between runs"
         )
+    require_labels(home, facts(home))
     os.environ["SSL_CERT_FILE"] = str(home.bundle)
     asyncio.run(_fixture_check(cfg))
 

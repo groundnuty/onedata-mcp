@@ -207,6 +207,47 @@ plan, not run"), are added by the same steps, with these differences:
   checkout whose layout lacks them. Round 3's runs (design/23) need them, so run
   `make valfed-up` from the runner before the first run.
 
+## Storage labels
+
+The storage that supports the spaces at each provider carries the QoS labels of
+[`layout.toml`](layout.toml), `[site_labels]` ([design/33](../../design/33-storage-labels.md)):
+`vistula-dc` has `geo=EU`, `country=PL`; `nordic-marine-dc` has `geo=EU`, `country=DK`.
+
+- `make valfed-up` (and `valfed-reset`) sets them through each provider's Onepanel, with the admin
+  token, and then waits until both providers evaluate them in `omcp-smoke`. A storage that has
+  them is not modified again.
+- `make valfed-status` prints each storage's labels, and the layout's where they differ.
+- `make valfed-check` fails when the labels, as configured or as evaluated, differ from the
+  layout.
+- `enabled = false` in the table makes `valfed-up` remove them: the unlabelled setup of before.
+- Only `valfed.py` reads the table. The core tool refuses keys it does not know, so it gets a
+  copy of the layout without it (`.core/layout.toml`, gitignored).
+
+**Status: not yet run.** The steps follow the code and Onedata 25.0's sources.
+
+### Applying them to a federation that is up
+
+1. No panel run or live test is using the federation, `$VALFED_HOME/HOLD` does not exist, and the
+   study coordinator's limits allow it. A labelled federation changes what a running round
+   measures.
+2. Move the checkout to a commit with this section (`git checkout --detach <commit>`, then
+   `uv sync`).
+3. `make valfed-up`, with the same environment as before (`VALFED_HOME`, the key directories and
+   the scan lists: it writes the panel config again). Expect, after the tokens and the panel
+   config:
+   - `labels vistula-dc: set to country=PL, geo=EU (was none)`;
+   - `labels nordic-marine-dc: set to country=DK, geo=EU (was none)`;
+   - `storage labels verified at both providers, in omcp-smoke: geo=EU matches 2, country=PL
+     matches 1, country=DK matches 1`.
+4. `make valfed-check`: it prints `storage labels: as layout.toml` and ends with
+   `fixture check: passed`.
+5. Move every other checkout a panel runs from to such a commit before its next run. **A checkout
+   without this change records no labels, so its trials on the labelled federation would read as
+   unlabelled.**
+
+To go back, set `enabled = false` and run `make valfed-up`: each provider's line reads
+`set to none`, and every count of the verification is 0.
+
 ## Restarting the providers between long runs
 
 **The providers' memory grows with uptime.** Before 2026-12-21 one provider's op_worker was

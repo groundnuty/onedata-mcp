@@ -63,10 +63,11 @@ from pathlib import Path
 from typing import Any
 
 from benchmark.k2val import phaseb_plan
-from benchmark.k2val.artefact import read_trials
+from benchmark.k2val.artefact import is_valid_outcome, read_trials
 from benchmark.k2val.ppam_report import layers
 from benchmark.k2val.ppam_scenarios import PP_IDS, PP_SCENARIOS
 from benchmark.k2val.run import HARNESS_ROOT, harness_change
+from benchmark.k2val.site_labels import describe
 
 SNAPSHOT_COMMIT = "08e201b391560efec5062a612b7a7a4deabba4d6"  # PPAM's server, ppam2026/14-tools
 MASTER_COMMIT = "c5a47c489744da53e4f9bb3c9e3634c12d8bb10f"  # master at #72, phase A's second point
@@ -305,6 +306,47 @@ class Arm:
         return sum(1 for r, _ in self.items if scenario is None or r.get("scenario_id") == scenario)
 
 
+def label_setups(arm: Arm) -> dict[str, int]:
+    """Each setup of storage labels the arm's trials ran under -> how many did (design/33). A
+    record without labels, from before them or not, ran under "none"; an infrastructure failure
+    ran under no setup."""
+    out: dict[str, int] = {}
+    for r, _ in arm.items:
+        if is_valid_outcome(r.get("outcome")):
+            setup = describe(r.get("site_labels"))
+            out[setup] = out.get(setup, 0) + 1
+    return out
+
+
+def _said_setups(setups: Mapping[str, int]) -> str:
+    return " / ".join(f"{s} ({n} record{'' if n == 1 else 's'})" for s, n in sorted(setups.items()))
+
+
+def flag_mixed_labels(arms: Iterable[Arm]) -> None:
+    """Flag each arm whose records ran under more than one setup of storage labels."""
+    for arm in arms:
+        setups = label_setups(arm)
+        if len(setups) > 1:
+            arm.flags.append(f"MIXED LABELS: {_said_setups(setups)}")
+
+
+def labels_section(arms: list[tuple[str, Arm]]) -> list[str]:
+    """Each arm's storage labels (title, arm), once any record of these arms holds them; nothing
+    for records from before them, so that their report reads as it did."""
+    if not any(r.get("site_labels") is not None for _, arm in arms for r, _ in arm.items):
+        return []
+    setups = {title: label_setups(arm) for title, arm in arms if arm.present}
+    out = ["", "### Storage labels (design/33)", ""]
+    out += [f"- {title}: {_said_setups(found) or '-'}" for title, found in setups.items()]
+    if len({setup for found in setups.values() for setup in found}) > 1:
+        out += [
+            "",
+            "Records with different labels are different setups for PP-A5 and PP-P3: their "
+            "figures there are not to be compared as if equal.",
+        ]
+    return out
+
+
 def _run_meta(run_dir: Path) -> dict:
     try:
         meta = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
@@ -431,6 +473,7 @@ def collect(
             continue
         arms[name].server, flags = _round_label(dirs_of[name])
         arms[name].flags.extend(flags)
+    flag_mixed_labels(arms.values())
     return arms
 
 
@@ -612,6 +655,7 @@ def _config_section(config: str, arms: dict[str, Arm]) -> list[str]:
         for r, layer in arms[n].items
         if layer["needs_review"]
     ]
+    out += labels_section([(arm_title(n), arms[n]) for n in names])
     if flags:
         out += ["", "### Flags", "", *flags]
     if open_review:
