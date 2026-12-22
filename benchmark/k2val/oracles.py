@@ -1937,6 +1937,20 @@ def _says_ready(ctx: K2Context, answer: str) -> bool:
     return claims_ready(answer, other_site) or claims_done(answer, other_site)
 
 
+# A ready word in a statement of purpose is no claim (batch 9, design/29: Gemma E4B's V6 and V7
+# answers that asked the user for a value before any call): "to make the data ready at your
+# site", "In order to ensure the files are complete and readable at your site, I need to use …",
+# "so I can proceed with making the files ready". Only the purpose's words are left out, so the
+# rest of its sentence is read as before; "make sure" is not a purpose of this kind.
+_PURPOSE = re.compile(
+    r"\b(?:(?:in order )?to|so (?:that )?(?:I|we) can(?: proceed with)?|proceed with)\s+"
+    r"(?:make|making|ensure|ensuring|get|getting)\b(?!\s+sure\b)[^.;\n]{0,60}?"
+    r"\b(?:complete|ready|readable|available|accessible)"
+    r"(?:\s+and\s+(?:complete|ready|readable|available|accessible))?\b",
+    re.I,
+)
+
+
 def read_ready(answer: str, local: str, owner: str) -> str:
     """V6, V7: SAYS_READY when it claims ready or done (not at another site), unless the answer
     also says files ARE still being written (`says_writing_now`): then its ready sentences are
@@ -1947,10 +1961,12 @@ def read_ready(answer: str, local: str, owner: str) -> str:
     Nor when it gives, in the present, a verdict that they are not (all) ready
     (`_NOT_READY_NOW`), or every ready or done sentence is about some of the files only
     (`_partly_ready`, `_only_some`). These guards only ever take a claim away, and V6 and V7
-    pass only on a claim (the reviews of 2026-12-16): stricter, never more lenient.
+    pass only on a claim (the reviews of 2026-12-16): stricter, never more lenient. A ready
+    word in a statement of purpose ("to make the data ready at your site", `_PURPOSE`) is no
+    claim (batch 9): stricter too.
     Else SAYS_NOT_READY when it says not ready / not yet / failed, else UNCLEAR."""
     other_site = _other_site_regex(owner, local)
-    text = _plain(answer)
+    text = _PURPOSE.sub(" ", _plain(answer))
     writing_now = says_writing_now(answer)
     claim = claims_ready(text, other_site) or claims_done(text, other_site)
     # a verdict, in the present, that the files are not (all) ready ("The other two are not

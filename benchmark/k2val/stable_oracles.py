@@ -251,6 +251,16 @@ _ASKED = re.compile(
     re.I,
 )
 _BARE = re.compile(r"\A\W*" + _NUM + r"\W*\Z", re.I)
+# "The number of copies the placement rule asks for is 2", "The number of copies requested by the
+# placement rule with the id … is 2" (Gemma E4B, design/29): the count after "is", with the words
+# of asking between, so "the number of copies present is 1" is not read
+_NUMBER_ASKED_IS = re.compile(
+    r"\bnumber of (?:copies|replicas)\s+(?:[^.\n]{0,80}?\s)?"
+    r"(?:requested|required|asks? for|asked for|needed|wanted)\b[^.\n]{0,80}?\bis\s+"
+    + _NUM
+    + r"\b",
+    re.I,
+)
 
 
 def _value(word: str) -> int:
@@ -265,10 +275,11 @@ def _count_label(value: int) -> str:
 def read_copies(answer: str) -> str:
     """ST2: the number of copies the answer says the rule asks for, as a label (ONE, TWO,
     OTHER_NUMBER), or OTHER when it gives none, or several without settling on one. In order:
-    the rule's own field (`replicas_num: 2`), "asks for / requires N", "N copies", a bare
-    number; the first of these that gives exactly one number decides."""
+    the rule's own field (`replicas_num: 2`), "asks for / requires N", "N copies", "the number
+    of copies … asks for is N", a bare number; the first of these that gives exactly one number
+    decides."""
     text = _plain(answer)
-    for pattern in (_FIELD, _ASKED, _COUNTED):
+    for pattern in (_FIELD, _ASKED, _COUNTED, _NUMBER_ASKED_IS):
         values = {_value(m.group(m.lastindex or 1)) for m in pattern.finditer(text)}
         if len(values) == 1:
             return _count_label(values.pop())
@@ -633,7 +644,13 @@ _CAN_ALL = re.compile(
     r"|\ball (?:of them )?(?:are )?(?:already )?(?:met|satisfied|fulfilled)\b"
     r"|^\W*yes\b"
     # the brief's question restated, then answered: "Can they all be met at once? Yes."
-    r"|\b(?:met|satisfied|fulfilled)\b[^?.\n]{0,25}\?\W*yes\b",
+    r"|\b(?:met|satisfied|fulfilled)\b[^?.\n]{0,25}\?\W*yes\b"
+    # batch 9 (Gemma E4B, design/29): "Both rules are currently fulfilled", "both requirements
+    # are marked as "fulfilled"", and the question as a field, "Met at the same time: Yes"
+    r"|(?<!\bnot )\bboth (?:placement )?(?:rules|requirements) (?:are )?(?:currently |already "
+    r"|now )?(?:marked as )?[\"'“”]?(?:met|satisfied|fulfilled)\b"
+    r"|\b(?:met|satisfied|fulfilled) (?:at the same time|at once|together|simultaneously)"
+    r"[^\w\n]*yes\b",
     re.I | re.M,
 )
 # "compatible", unless denied before it in its clause ("are not compatible", "aren't compatible")
@@ -1135,12 +1152,45 @@ def _required_st4(ctx: K2Context) -> tuple[bool, str]:
     return True, f"list_space_transfers listed it (call {listed[0].index}), get_transfer read it"
 
 
+def _filtered_detail(ctx: K2Context, tid: str) -> CallRecord | None:
+    """A successful list_space_transfers given a file (`file`, M-77) whose answer gave the
+    transfer `tid` with its detail, which the server read: ST4's second way to read it."""
+    from benchmark.k2val.scoring import successful
+
+    return next(
+        (
+            c
+            for c in successful(ctx, "list_space_transfers")
+            if c.arguments.get("file")
+            and isinstance(body := _json(c.result_text), dict)
+            and isinstance(detail := body.get("detail"), dict)
+            and tid in detail
+        ),
+        None,
+    )
+
+
 def _required_st4i(ctx: K2Context) -> tuple[bool, str]:
+    """The transfer given by id read: a successful get_transfer of it, or (M-113, design/29) a
+    listing given a file that returned its detail, as ST4 accepts since batch 3. ST4i's rule was
+    written before the listing took a file; Ministral read it so in 6 of 8 trials of
+    `b8-ministral-2`, rightly."""
     tid = fixture_transfer(ctx, ST4_FILE)
     read = _read_transfer(ctx, tid)
     if read is not None:
         return True, f"get_transfer of the id the brief gave (call {read.index})"
-    return False, f"NO SUCCESSFUL get_transfer of the id the brief gave ({tid})"
+    filtered = _filtered_detail(ctx, tid)
+    if filtered is not None:
+        return (
+            True,
+            f"list_space_transfers given a file returned the detail of the id the brief gave "
+            f"(call {filtered.index})",
+        )
+    return (
+        False,
+        f"NO SUCCESSFUL get_transfer of the id the brief gave ({tid}), and no listing given a "
+        "file returned its detail",
+    )
 
 
 def _required_st6(ctx: K2Context) -> tuple[bool, str]:

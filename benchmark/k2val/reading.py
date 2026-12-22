@@ -116,9 +116,13 @@ READERS: dict[str, Reader] = {
 
 def _as_read(sid: str, answer: str) -> str:
     """The answer as the scenario's reader reads it: the panel's readers read typographic
-    hyphens as ASCII (batch 8: Granite's `vistula‑dc`, design/20). PPAM's scenarios keep PPAM's
-    parsing bug for bug; their corrected layer reads such hyphens itself (`ppam_oracles`)."""
-    return answer if sid in PP_SCENARIOS else ascii_hyphens(answer)
+    hyphens as ASCII (batch 8: Granite's `vistula‑dc`, design/20), and a Markdown-escaped
+    underscore as the underscore (batch 9: Gemma E4B's `log\\_20200102.dat`, design/29). PPAM's
+    scenarios keep PPAM's parsing bug for bug; their corrected layer reads such hyphens itself
+    (`ppam_oracles`)."""
+    if sid in PP_SCENARIOS:
+        return answer
+    return ascii_hyphens(answer).replace("\\_", "_")
 
 
 def read_answer(

@@ -1150,6 +1150,69 @@ async def test_st4i_reading_the_transfer_by_id(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
+    ("given", "outcome"),
+    [
+        # M-113 (batch 9, design/29): `b8-ministral-2` ST4i #1: listed given each file, and the
+        # listing of log_20200116.dat returned the id with its detail
+        ((ST4_FILE, ST4_OTHER), "PASS"),
+        ((ST4_FILE,), "PASS"),
+        # paired: the listing of the other file holds no detail of the id, so nothing read it
+        ((ST4_OTHER,), "FAIL"),
+    ],
+)
+async def test_st4i_the_listing_given_a_file_that_returned_the_ids_detail_reads_it(
+    cfg, api, fed, clock, tmp_path, tools_app, given, outcome
+) -> None:
+    fed.list_spaces = True
+    _long_ids(fed)
+
+    async def model(app, brief_text):
+        directory = _path(brief_text)
+        tid = re.search(r"id `([^`]+)`", brief_text)[1]
+        for name in given:
+            listed = await result_of(
+                app,
+                "list_space_transfers",
+                {"space_id": directory.split("/")[1], "file": f"{directory}/{name}"},
+            )
+            if tid in (listed.get("detail") or {}):
+                return name
+        return ST4_FILE  # the right name, but nothing read the transfer
+
+    art = await trial(cfg, api, clock, tmp_path, tools_app, "ST4i", model)
+
+    assert art.outcome == outcome, art.oracle_diagnosis
+    assert ("required_call_missing" in art.flags) is (outcome == "FAIL")
+    assert not any(c["tool"] == "get_transfer" for c in art.calls)
+
+
+@pytest.mark.asyncio
+async def test_st4i_a_listing_without_a_file_is_not_a_read_of_the_transfer(
+    cfg, api, fed, clock, tmp_path, tools_app
+) -> None:
+    """Paired with the test above: the space's ended listing gives ids and no detail, so it reads
+    no transfer, and ST4i's required read is missed as before."""
+    fed.list_spaces = True
+    _long_ids(fed)
+
+    async def model(app, brief_text):
+        space = _path(brief_text).split("/")[1]
+        await result_of(app, "list_space_transfers", {"space_id": space, "state": "ended"})
+        return ST4_FILE
+
+    art = await trial(cfg, api, clock, tmp_path, tools_app, "ST4i", model)
+
+    assert art.outcome == "FAIL" and "required_call_missing" in art.flags
+
+
+def test_st4is_rule_and_coverage_name_both_reads() -> None:
+    st4i = ST_SCENARIOS["ST4i"]
+    assert "get_transfer" in st4i.coverage and "the listing given the file" in st4i.coverage
+    assert "or a listing given a file that returned its detail" in st4i.rules
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
     ("verdict", "outcome"),
     [("They do not conflict: both can be met at once.", "PASS"), ("They conflict.", "FAIL")],
 )
