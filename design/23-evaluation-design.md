@@ -1122,7 +1122,7 @@ Of the valid records, after classification; each cell is snapshot (`08e201b`) ·
 PPAM's 18 scenarios. This table replaces the third part's: Bielik's P6 #3 is now valid; Ministral's rows read its phase A
 classified (design/21, "Results: phase A, the HPC four") and the corrected layer's eleventh fix (design/28, change 4: its
 round-2 P5 #0, #1, #4 and #5, settled FAIL before it, now fail the corrected layer too, 139 to 135); Granite is new. Neither
-HPC model has a round-1 arm. Gemma 4 E4B's arms are classified on another branch and are not here.
+HPC model has a round-1 arm. Gemma 4 E4B's row (design/20, "Results: `gemma-e4b`") was added after the close-out and is in neither sum.
 
 | Config | Valid of 144 | Deterministic | As measured | + reader fixes | + deployment lift | Corrected | Fed. diverged | P4 as measured | P4 corrected |
 |---|---|---|---|---|---|---|---|---|---|
@@ -1140,6 +1140,7 @@ HPC model has a round-1 arm. Gemma 4 E4B's arms are classified on another branch
 | Inkling 2 Mini | 144 · 144 · 144 · 144 | 141 · 142 · 139 · 138 | 141 · 141 · 139 · 138 | 141 · 142 · 140 · 138 | 141 · 142 · 140 · 138 | 141 · 142 · 142 · 143 | 0 · 0 · 0 · 0 | 7/8 · 8/8 · 6/8 · 3/8 | 7 · 8 · 8 · 8 |
 | Ministral 3 8B | 144 · 144 · - · 144 | 109 · 129 · - · 118 | 104 · 124 · - · 114 | 112 · 124 · - · 114 | 112 · 124 · - · 114 | 118 · 127 · - · 135 | 2 · 1 · - · 0 | 0/8 · 0/8 · - · 0/8 | 0 · 0 · - · 8 |
 | Granite 4.2 8B | 144 · 144 · - · 142 | 125 · 132 · - · 127 | 124 · 132 · - · 127 | 134 · 133 · - · 128 | 134 · 133 · - · 129 | 138 · 134 · - · 137 | 7 · 7 · - · 1 | 4/8 · 3/8 · - · 0/8 | 4 · 3 · - · 8 |
+| Gemma 4 E4B (round 2 as stored; in brackets with its supplementary runs, design/20) | 144 · 144 · - · 144 | 90 · 112 · - · 106 (109) | 88 · 112 · - · 105 (108) | 99 · 112 · - · 106 (109) | 99 · 112 · - · 109 (109) | 110 · 119 · - · 126 (129) | 4 · 2 · - · 4 | 0/8 · 0/8 · - · 0/8 | 0 · 0 · - · 7 |
 | **The twelve with a round-1 arm** | 1728 · 1726 · 1728 · 1728 | 1549 · 1615 · 1541 · 1546 | 1540 · 1603 · 1536 · 1541 | 1634 · 1629 · 1560 · 1560 | 1634 · 1629 · 1560 · 1560 | 1647 · 1649 · 1650 · 1681 | 13 · 14 · 13 · 12 | 85 · 86 · 8 · 6 | 85 · 86 · 90 · 92 |
 | **All fourteen** (no round-1 arm summed) | 2016 · 2014 · - · 2014 | 1783 · 1876 · - · 1791 | 1768 · 1859 · - · 1782 | 1880 · 1886 · - · 1802 | 1880 · 1886 · - · 1803 | 1903 · 1910 · - · 1953 | 22 · 22 · - · 13 | 89 · 89 · - · 6 | 89 · 89 · - · 108 |
 

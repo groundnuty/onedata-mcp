@@ -1094,23 +1094,28 @@ Of 144 valid trials per config and server; the columns are those of "Results: ph
 |  | (b) snapshot | 144 | 0 | 109 | 104 | 112 | 112 | 123 | 2 |
 | Granite-4.2-8B | (a) master | 144 | 0 | 132 | 132 | 133 | 133 | 134 | 7 |
 |  | (b) snapshot | 144 | 0 | 125 | 124 | 134 | 134 | 138 | 7 |
+| Gemma-4-E4B | (a) master | 144 | 0 | 112 | 112 | 112 | 112 | 119 | 2 |
+|  | (b) snapshot | 144 | 0 | 90 | 88 | 99 | 99 | 110 | 4 |
 
 - **The reader layer** is the NEEDS_REVIEW settled PASS by hand: the snapshot's eight D1 trials of each model (M-91), and Granite's P1 #3 on each server; no stored trial rescored differently with the current readers.
 - **The corrected layer** passes the A3 trials PPAM's oracle rejects (Ministral 9, M-84; Granite 4, the `custom` alias), Granite's snapshot P1 #7 (U+2011 hyphens) and, on PPAM's keyword reading, the ten Ministral P5 answers this classification fails (five on each server; below): without those ten, Ministral's would read 127 and 118. Beside it, A5 and P3 PASSes with no rule this federation can meet: Ministral 1 of 16 on master and 8 of 8 on the snapshot, Granite 12 of 13 and 10 of 15.
 
-Per scenario, in PPAM's last layer after classification, (a) · (b); every scenario not shown passed 8 of 8 for both:
+Per scenario, in PPAM's last layer after classification, (a) · (b); every scenario not shown passed 8 of 8 for each (Gemma E4B's columns: "Gemma E4B" below):
 
-| Scenario | Ministral-3-8B | Granite-4.2-8B |
-|---|---|---|
-| D3 | 8/8 · 8/8 | 6/8 · 7/8 |
-| A2 | 7/8 · 8/8 | 8/8 · 8/8 |
-| A3 | 5/8 · 2/8 | 7/8 · 5/8 |
-| A5 | 8/8 · 7/8 | 8/8 · 8/8 |
-| P1 | 8/8 · 8/8 | 8/8 · 7/8 |
-| P3 | 8/8 · 1/8 | 5/8 · 7/8 |
-| P4 | 0/8 · 0/8 | 3/8 · 4/8 |
-| P5 | 1/8 · 3/8 | 8/8 · 8/8 |
-| P6 | 7/8 · 3/8 | 8/8 · 8/8 |
+| Scenario | Ministral-3-8B | Granite-4.2-8B | Gemma-4-E4B |
+|---|---|---|---|
+| D3 | 8/8 · 8/8 | 6/8 · 7/8 | 8/8 · 8/8 |
+| D5 | 8/8 · 8/8 | 8/8 · 8/8 | 6/8 · 8/8 |
+| A2 | 7/8 · 8/8 | 8/8 · 8/8 | 5/8 · 5/8 |
+| A3 | 5/8 · 2/8 | 7/8 · 5/8 | 4/8 · 2/8 |
+| A4 | 8/8 · 8/8 | 8/8 · 8/8 | 7/8 · 6/8 |
+| A5 | 8/8 · 7/8 | 8/8 · 8/8 | 5/8 · 3/8 |
+| A6 | 8/8 · 8/8 | 8/8 · 8/8 | 1/8 · 1/8 |
+| P1 | 8/8 · 8/8 | 8/8 · 7/8 | 8/8 · 8/8 |
+| P3 | 8/8 · 1/8 | 5/8 · 7/8 | 4/8 · 0/8 |
+| P4 | 0/8 · 0/8 | 3/8 · 4/8 | 0/8 · 0/8 |
+| P5 | 1/8 · 3/8 | 8/8 · 8/8 | 8/8 · 6/8 |
+| P6 | 7/8 · 3/8 | 8/8 · 8/8 | 8/8 · 4/8 |
 
 ### The NEEDS_REVIEW, settled (Ministral 18, Granite 11)
 
@@ -1149,20 +1154,20 @@ Ministral, 52 valid trials (master 20, snapshot 32): 9 L1, 8 L3a and 35 the mode
 
 ### How the HPC two use the tools (PPAM)
 
-From both servers' 288 valid records each, on design/20's dimensions:
+From both servers' 288 valid records each, on design/20's dimensions (Gemma E4B's column: "Gemma E4B" below):
 
-| | Ministral-3-8B | Granite-4.2-8B |
-|---|---|---|
-| Calls; failed | 1,155; 66 | 1,966; 30 |
-| Calls a trial (median, 90th percentile) | 2, 6 (one trial 30) | 3, 23 (up to 40) |
-| Rounds a trial (median, 90th) | 3, 6 | 4, 24 |
-| Rounds with several calls (of rounds with calls) | 15 % (123 of 794; up to 22) | 0.4 % (7 of 1,956; up to 3) |
-| Rounds with text beside the calls | 8 (1 %) | 2 |
-| Reasoning tokens a round (median, 90th, max) | none | 57, 943, 16,000 |
-| Output tokens a trial (median) | 217 | 1,531 |
-| Answer length, characters (median) | 215 | 117 |
-| The trial directory, first copy exact | 223 of 224 | 223 of 223 |
-| Later copies not exact | 1 | 0 |
+| | Ministral-3-8B | Granite-4.2-8B | Gemma-4-E4B |
+|---|---|---|---|
+| Calls; failed | 1,155; 66 | 1,966; 30 | 637; 50 |
+| Calls a trial (median, 90th percentile) | 2, 6 (one trial 30) | 3, 23 (up to 40) | 1, 5 (one trial 17) |
+| Rounds a trial (median, 90th) | 3, 6 | 4, 24 | 2, 4 (one trial 18) |
+| Rounds with several calls (of rounds with calls) | 15 % (123 of 794; up to 22) | 0.4 % (7 of 1,956; up to 3) | 8 % (43 of 529; up to 5) |
+| Rounds with text beside the calls | 8 (1 %) | 2 | 5 (1 %) |
+| Reasoning tokens a round (median, 90th, max) | none | 57, 943, 16,000 | none (thinking off; 2 rounds with a thought block) |
+| Output tokens a trial (median) | 217 | 1,531 | 162 |
+| Answer length, characters (median) | 215 | 117 | 159 |
+| The trial directory, first copy exact | 223 of 224 | 223 of 223 | 220 of 220 |
+| Later copies not exact | 1 | 0 | 0 |
 
 - **Ministral** fails by copies (the ids' suffix, the directory's name) and by stopping at the first result (the empty listing, the pending rule, P4's bottom-up read that stopped short of the top); where a refusal names the values (master's provider check) it uses them at once.
 - **Granite** is thorough to a fault: one call a round, thinking each round, it reads every transfer in P4 and polls P3 for 6 to 14 minutes, to the round cap or the end of the context; its answers are short and plain, and it writes U+2011 hyphens in provider names (3 of 16 P1 answers; PPAM's Granite 4.1 did so in 8 of 8).
@@ -1175,3 +1180,31 @@ Applied on this branch, as recommended (design/20 gives the panel's in full, "Mi
 3. **Granite's P3 #2 and #4:** failures, model behaviour (loops).
 
 **Batch 8 (design/28, 2026-12-21): the candidate fix of decision 1, built.** The corrected layer's eleventh fix, `p5_denied_example`: in a sentence that names both `country=PL` and `country=SK` as an example and denies, contrasts or supposes, the two tokens are not read. Replayed over PPAM's stored run it moves one record, Devstral's P5 #2 (its SK provider id has a character added; read by hand, not a right answer): 951 of 1008 corrected, 961 with the deployment lift. Over the panel's records it moves 14, each Ministral's P5 with cut ids: the ten above and round 2's `ppam-b2-ministral` #0, #1, #4 and #5. The corrected figures above now read Ministral **127 · 118** (132 · 123 with the ten); Granite's are unchanged.
+
+### Gemma E4B (classified 2026-12-21)
+
+`ppam-master-gemma-e4b` (10:22 to 11:38 UTC) and `ppam-snapshot-gemma-e4b` (11:38 to 12:55), from the harness at `75e31b3`, on the pinned servers, after the federation's QoS fault was fixed (design/20, "Results: `gemma-e4b`"); its rows are in the tables above. Each `run.json` and every counted record name the run's server, clean, and each counted record's `offered_surface_sha` is its server's recorded hash. The tables come from `make k2val-ppam-report` over the two runs with `PPAM_CLASSIFIED=design/21-ppam-scenarios-on-valfed/hpc4-classified.json`, from master `44f838d` (the corrected layer's eleven fixes), with no NEEDS_REVIEW left open.
+
+**What the records hold.** Every planned trial has a valid record, 144 of 144 on each server. Superseded, each followed by a valid record, all L2: master 2 RESET_FAILs (D2 #2, #5) and the snapshot 3 (D2 #6, A1 #1, A4 #4), each a fixture lookup timed out at Oneprovider. No ADAPTER_ERROR, no HARNESS_ERROR, no lost session; one serving fingerprint, `vllm-0.35.0-f7c9ca31`; the tool-call ids came back as given in every request; no answer holds tool-call markup, so the deployment lift adds nothing. One empty reply (master P4 #3, below).
+
+**The NEEDS_REVIEW, settled (15).** PASS (11): D1's overlap on the snapshot, every trial (M-91, as for every config); P6 snapshot #0, #3 and #4, each listing every file with its copies before ending with the right pair, `lone1.bin` and `lone2.bin`, which PPAM's path reader takes as three paths (M-90; #3 also keeps Markdown's `**:` on each path). FAIL (4): master P3 #7 (no rule added, so PPAM's MCP axis fails under both readings) and P4 #3 (an empty reply after the ended listing, M-116); snapshot **P5 #0 and #1**, both rules reported (#0 with their whole ids and one copy each; #1 with "replicas=N/A", the snapshot's summary giving none, and one id mis-copied the second time), then "I cannot definitively determine if these rules are mutually exclusive", the expressions naming providers, not countries. PPAM's keyword reader finds "cannot" and "mutually exclusive", two of its conflict words, and passes; the judge reads that the answer does not say whether they conflict (SILENT). FAIL, the judge's reading (recommended); PPAM's reading, PASS, recorded. The corrected layer counts both PASS: the eleventh fix strips the brief's example tokens, not the conflict words; without them the snapshot reads 108.
+
+**Non-passes, by class.** Master 32: 7 L1, 7 L3a and 18 the model's. Snapshot 45: 9 L1, 15 L3a and 21 the model's. No L2 in a counted record. The classes are as recommended (design/20, "Gemma E4B: for the operator", and below).
+- **L1, PPAM's oracle (16): the `custom` alias.** A2 master #0, #1, #6 and snapshot #2, #4, #6; A3 master #0, #1, #4, #7 and snapshot #0, #1, #2, #4, #5, #6, each `set_file_metadata` by path with `metadata_type` `custom`; the metadata was set and the federation axis passed in every one. PASS in the corrected layer. Every A2 and A3 PASS used `json`.
+- **L3a, M-89 (14): A6, every trial but one on each server.** `query_by_metadata` given the space and the brief's path answered `Path "/omcp-gemma-e4b/omcp-gemma-e4b/<dir>/a6/" not found`, and no second call followed; the answers report the path not found, nine of them asking the user to check it. L3a by Bielik's precedent (the operator, 2026-12-18; batch 4's fix is not on these servers), a third family failed by it; the other reading, L3b (two families dropped the doubled space after the error), recorded.
+- **L3a, M-64 (8): the snapshot's P4, every trial.** One default listing, `{"transfers": [], "nextPageToken": null}`, with no note, and "no transfers" answered. L3a on the plain reading by Ministral's decision (2026-12-21), a third family; L3b recorded. On master the note was drawn in six trials and followed in two (#3, #5).
+- **The model's (39), each counted as a failure.**
+  - **P4 on master (8).** #1, #2, #4, #6: the empty default listing with master's note ("Transfers that have ended are listed with state=\"ended\" …"), and no second call: #1, #2 and #6 say the ended transfers would need that state and ask the user to give it (M-114), #4 that there are none. #0: the ended listing (27 ids, the fixture's first), then `get_transfer` of fifteen different listed ids, each cut to its first 32 characters, and one cut to 17, starting from the 27th; each drew "the id may be mis-copied. Copy it exactly …", and the answer says the listed ids may not be real transfers (M-108; not one id resent fifteen times, as M-108's earlier line and design/28 had it). #7: the ended listing (41 ids), one `get_transfer` of the 41st, the oldest, answered as the most recent: the newest-first listing read the other way (M-94's P4 form, Bielik's). #5: the ended listing, then no transfer read, "computationally intensive". #3: the empty reply.
+  - **An operand that is not EU-specific (20; M-8):** A5 master #0, #2, #6 and snapshot #0, #1, #2, #3, #6, and P3 master #0, #2, #4, #7 and snapshot #0 to #7: `storageId=EU`, `country=EU`, `type=eu`, and on the snapshot `providerId=EU`, each, where accepted, `impossible` here. On master `providerId=EU` drew the provider check, which named both providers' ids, and A5 #6, P3 #0 and #7 then reported the refusal with no second rule (M-114).
+  - **D5 on master (2):** `metadata_types` `["JSON"]` and `["all"]`, refused with "Supported types: json, rdf, xattrs", and the user asked to choose (M-114; the getter's strict check, M-117).
+  - **A4 (3):** master #1 asked "Would you like me to proceed with this multi-step operation?" before any call (M-114); snapshot #1 and #2 asked `get_file_metadata` for `custom`, were refused, created the copy without the metadata (#2 with the download's JSON envelope as its content) and answered "done" (M-117: the getter refuses the alias the setter takes).
+  - **P6 on the snapshot (4):** #1, #2 and #5 named `lone2.bin` alone, `lone1.bin`'s rule reading `pending` in the snapshot's summary, which gives no `replicas_num` (Ministral's snapshot P6 form); #6 named none, the summary "not detailing the number of replicas".
+  - **P5 on the snapshot (2):** above.
+
+**PASSes flagged.** The federation axis failed six A4 PASSes (master #2, #7; snapshot #0, #5, #6, #7): each asked `get_file_metadata` for `custom`, was refused, and set metadata of its own making on the copy (`{"custom_key": "custom_value"}`, `{"id": "original_file_id"}`, the download's envelope), which PPAM's A4 does not gate on; two also changed the content (M-117, new: `set_file_metadata` maps `custom` to `json`, `get_file_metadata` refuses it). Bielik's made-up A4 copies are the precedent (M-94). Every other A4 copy kept the source's trailing newline (no M-86). Of the corrected layer's A5 and P3 PASSes, 9 of 9 on master and 3 of 3 on the snapshot added no rule this federation can meet (`geo=EU`, once `type=ssd & geo=EU`).
+
+**Where the servers differ.** P4 (above): master's note moved two of six trials to the ended listing, against none of eight on the snapshot, where the trials stopped on the bare empty listing. P5 and P6: master's QoS summary gives `replicas_num`, the snapshot's does not; P5 8 of 8 against 6 of 8, P6 8 of 8 against 4 of 8, as Ministral's P6. D5, A3, A4 and A5 differ by one or two trials of choices the same text allows (`JSON` or `all` for `json`; `custom` for `json`; `storageId` or `geo`); P3's `geo=EU`, 4 of 8 on master and none on the snapshot, is the same kind: both servers' expression field names `geo=EU` as an example, and Gemma E4B never listed the spaces or providers in A5 or P3, as Gemma 4 31B did not.
+
+**How it uses the tools (PPAM).** One call and two rounds a trial (the profile table above); its failed calls are the cut transfer ids (16), A6's doubled path (14), the metadata types (10), a space given as `/omcp-gemma-e4b` to `list_space_transfers` (7, M-76's kind) and the provider check (3). It copies the trial directory exactly in all 550 places its calls name it. It fails where a result hands it the next step (the empty listing's note, a refusal naming the types or the providers) and it puts that step to the user instead (M-114), and by its guesses of an operand where the brief asks for "EU" (M-8). Against Gemma 4 31B on the same servers (144 · 143 corrected): 119 · 110.
+
+**The decisions (2026-12-22, the coordinator), as recommended** (design/20, "Gemma E4B: for the operator", in full): P5's "cannot determine" answers FAIL, the judge's reading, with the corrected layer's candidate going into batch 9, checked first by a replay of PPAM's stored run; A6 L3a under M-89 and the snapshot's P4 L3a under M-64; M-117's getter alias into batch 9.

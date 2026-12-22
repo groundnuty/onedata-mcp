@@ -433,7 +433,7 @@ What the server could do (design/10, "Aim"); each is one family here unless said
 
 ## The HPC four: plan, not run
 
-Status: run for `ministral` and `granite` (2026-12-19 and 2026-12-20, from a harness at `75e31b3`, on the pinned servers) and classified (2026-12-21): "The HPC four: results" below. `gemma-e4b` runs later, and `phi4mini` has not run. Planned as follows (2026-12-18). The operator added four small models served by the HPC Burst framework to the standing panel: `granite` (`ibm-granite/granite-4.2-8b`), `ministral` (`mistralai/Ministral-3-8B-Instruct-2512`), `gemma-e4b` (`google/gemma-4-E4B-it`) and `phi4mini` (`microsoft/Phi-4-mini-instruct`), each in its own space (`omcp-<config>`). design/10 ("The HPC four") gives the configs, their sampling and sources, their chat templates and the framework owner's serving notes. **The models are not served yet, and nothing here has been run or called.** They arrive one by one, when the framework says each is ready, so the plan is per model; nothing depends on all four, or on `phi4mini` at all (below).
+Status: run for `ministral` and `granite` (2026-12-19 and 2026-12-20, from a harness at `75e31b3`, on the pinned servers) and classified (2026-12-21): "The HPC four: results" below. `gemma-e4b` ran on 2026-12-21, from the same harness on the same servers, and is classified there too ("Results: `gemma-e4b`"); `phi4mini` has not run. Planned as follows (2026-12-18). The operator added four small models served by the HPC Burst framework to the standing panel: `granite` (`ibm-granite/granite-4.2-8b`), `ministral` (`mistralai/Ministral-3-8B-Instruct-2512`), `gemma-e4b` (`google/gemma-4-E4B-it`) and `phi4mini` (`microsoft/Phi-4-mini-instruct`), each in its own space (`omcp-<config>`). design/10 ("The HPC four") gives the configs, their sampling and sources, their chat templates and the framework owner's serving notes. **The models are not served yet, and nothing here has been run or called.** They arrive one by one, when the framework says each is ready, so the plan is per model; nothing depends on all four, or on `phi4mini` at all (below).
 
 ### What the runs are, and are not
 
@@ -572,7 +572,7 @@ Every non-pass is classified as in gate 4, after the context limits and `phi4min
 - `phi4mini`: empty replies at the array calls (the rule above); a call left in the content as `functools[…]` text; a model that loses the thread after its first call (the result rendered as a plain `tool` turn, design/10).
 - All four: whether the endpoint still serves the model's id when a run starts, and the serving fingerprint in each trial.
 
-## The HPC four: results (`ministral` and `granite`, classified 2026-12-21)
+## The HPC four: results (`ministral` and `granite`, classified 2026-12-21; `gemma-e4b`, classified 2026-12-21)
 
 Each model ran alone, under the per-config run ids: its shakedown `hpc4-shake-<c>` (2026-12-19), then phase A's PPAM runs `ppam-master-<c>` and `ppam-snapshot-<c>` and the five backfill runs `hpc4-backfill-<group>-<c>` (2026-12-20 into 2026-12-21), one after another, each resumed to run its trials left with an infrastructure outcome (once, but twice for Granite's readiness run, around the operator's hold of the federation). The classification was made from the stored records alone, with no model call and no run. Each hand decision is in `design/21-ppam-scenarios-on-valfed/hpc4-classified.json` (trial id: layer, outcome, why, with both readings where the readers differ), the PPAM ones beside the panel's; phase A's PPAM figures are in design/21, "Results: phase A, the HPC four".
 
@@ -812,25 +812,205 @@ Each with this record's recommendation. The decisions follow the list.
 
 **Granite's backfill, both ways.** As stored, with the three set apart as L2: 317 of 336 (317 of the 333 counted), V7 4 of 8, the readiness run 100 of 104. With the supplementary run: **318 of 336**, V7 5 of 8 (#0, #2, #3, #5, #7), the readiness run 101 of 104; the backfill's non-passes are then 18, all the model's. The stored records stay. **M-72 on a healthy federation:** of Granite's six V7 trials run outside the degraded window (#2, #7, the shakedown's #0 and the three supplementary ones), three waited the writes out and three handed the wait back; Granite was already under M-72 by its shakedown's #0 and its backfill's #4 (the fourth family to hand V7's wait back, after Claude, Qwen and Mistral); the supplementary run adds two hand-backs on a healthy federation. The comparison table below gives the backfill as stored (317, three L2 apart).
 
+### Results: `gemma-e4b`
+
+Gemma-4-E4B-it, temperature 1.0, top_p 0.95, top_k 64, thinking off (the template's default), served at 65,536 tokens (the operator, 2026-12-21; the example config leaves `served_context` unset, and no prompt came near it: the largest was 18,381 tokens). The small sibling of the panel's Gemma 4 31B (`gemma`), so no new family. Runs `hpc4-shake-gemma-e4b` (2026-12-21 04:23 to 10:22 UTC), `ppam-master-gemma-e4b` (10:22 to 11:38), `ppam-snapshot-gemma-e4b` (to 12:55), and `hpc4-backfill-qos-gemma-e4b`, `-sfr-`, `-files-`, `-readiness-` and `-stable-` (12:55 to 21:21), one after another, each resumed to run its trials left with an infrastructure outcome (once; the shakedown's records show a resume at 08:17, still in the federation's QoS fault, with two fixture timeouts at 08:17 and 08:20 and then nothing, no pass of it in `run.json`, and resumes at 10:05 and 10:20, after the fix); the progress log ends "gemma-e4b phase A all done" at 21:21. The classification was made from the stored records alone, with no model call and no run; each hand decision is in `hpc4-classified.json` beside Ministral's and Granite's.
+
+**The federation's QoS fault.** The shakedown's first pass (04:23 to 08:17) ran in the window in which every new QoS requirement stayed pending with no transfer (about 02:00 to 08:25 UTC, Onedata finding 28; the operator held the federation from 05:08 to 07:38, and the shakedown's trials went on from 07:42). Its fixture timeouts on a placement rule are L2 and were run again; three of its counted trials go through `ensure_readiness`, which places by QoS rules, and two of those are L2 (REn #0, REp #0, below). The operator's log also records a reset of the spaces at 07:53, between V6's superseded ORACLE_ERROR and V7. The second pass (10:05 to 10:22) and every other run came after the fix.
+
+**V3o under the read rule, and batch 8's reader fix.** As for the HPC two, the six panel runs were read again with master's readers and oracles (`44f838d`, batch 8's typographic-hyphen fix in them), with cached verdicts, into `rejudge-hpc4-phase-a-gemma-e4b-2026-12-21` in the evidence store (`make k2val-rejudge`, the built-in judge configuration, `K2VAL_REJUDGE_CACHED_ONLY=1`). All 379 answers had their stored verdict (no judge error), no stored file was changed, and **no stored outcome moved**: the re-read turns the deterministic reading of V3o #0 and #6 from PASS to FAIL (no rule read), outcomes that were NEEDS_REVIEW already. No Gemma E4B answer holds a typographic hyphen, so batch 8's reader fix moves nothing here.
+
+**What the records hold.**
+- **The runs.** Every `run.json` names the harness `75e31b3`, clean, in every pass (two or three per run), and the server under test `c5a47c4` (the panel runs and `ppam-master-gemma-e4b`) or `08e201b` (`ppam-snapshot-gemma-e4b`), clean; every counted record names the same server, and each counted record's `offered_surface_sha` is its server's recorded hash (the panel's six sets as for the HPC two; PPAM's per scenario). Every planned trial has a valid record: 43, 336 and 2 × 144.
+- **Superseded records, all L2, each run again on a resume and valid then:** the shakedown 12 (RESET_FAIL 8, a fixture's wait for a placement rule to be fulfilled, every one in the QoS fault; ORACLE_ERROR 4: the federation's reading timed out, or lost its connection, at Oneprovider in SR1o at 04:39, RE at 05:06 (a minute before the hold) and V3o at 10:08, and answered `404 notFound` in V6 at 07:52, a minute before the log's reset of the spaces); the backfill 10 (RESET_FAIL 5: four fixture requests timed out at Oneprovider and ST4 #1's fixture wait for the transfers' order, M-106; ORACLE_ERROR 5); PPAM's runs 5 (design/21). No ADAPTER_ERROR, no HARNESS_ERROR, no HTTP 400: no trial was lost to the endpoint or the checkout path.
+- **The checkout path.** Every counted `check_readiness` and `ensure_readiness` call carries its audit (89 of 89), and `make k2val-scan-dead-sessions` over the eight runs finds no lost session (694 records).
+- **Serving.** One fingerprint, `vllm-0.35.0-f7c9ca31`, in every trial of the eight runs. In the last request of every counted trial each of the 1,308 tool results carries the id of a call in the assistant turn before it (ids of 30 characters), and no id recurs: the template's name-by-id lookup (design/10) always found its call. No call was left in the content as `<|tool_call>…`, no `length` finish, no context limit. With thinking off, 10 of 1,644 rounds still came back with a thought block in the reasoning field (98 to 722 tokens), in 8 trials, 7 of which passed.
+- **Empty replies: 15 trials** (shakedown 2, backfill 12, PPAM 1) end with a round of finish `stop`, one completion token, no text and no call, right after a successful result (one after a failed one), at prompts of 1,856 to 8,566 tokens; each carries the flag `empty_reply`. Gemma 4 31B has one empty answer in its 1,095 records, the same stop (snapshot P4 #6, one completion token at a 61,028-token prompt, design/21), on LLM Lab's endpoint of the same vLLM version. Each is the model's own stop token first, most likely its end of turn (M-116, new; settled 2026-12-22): the framework's owner matched all of them, and round 2's three, in their front's records (non-streamed, finish `stop`, one token), and Gemma's stop tokens (`<eos>`, `<turn|>`, `<|tool_response>`) do not include the tool call's opening, so the `gemma4` parser did not drop a call; the panel sends no stop string. The model's, L3b. In five of them the federation's end state was right: V3 #6 removed the rule, CDo #0 and #7 and CDp #7 created what was asked, and FA #6 had read the four modes rightly.
+- **The judge** read every answer; none of its calls failed.
+
+Stored, before classification (PASS / NEEDS_REVIEW / FAIL / NO_RESULT): shakedown 26 / 5 / 12 / 0; backfill 232 / 42 / 62 / 0, the same after the re-read.
+
+#### PASS after classification
+
+Backfill, K=8 (PASS of 8; every scenario not shown passed 8 of 8):
+
+| Scenario | Gemma E4B |
+|---|---|
+| V3 | 6 (M-114 1; M-116 1, the rule removed) |
+| V3n | 5 (M-116 2; the premise kept 1) |
+| V3o | 1 (M-100 6; the question left open 1; 3 by the plain reading before the read rule) |
+| SR1 | 0 (M-114, 8) |
+| SR1i | 0 (M-114, 8) |
+| SR1n | 0 (M-114, 8) |
+| SR1o | 5 (M-98) |
+| FA | 6 (M-115 1, M-116 1) |
+| FAi | 6 (M-35 2) |
+| FAn | 5 (M-115) |
+| LC | 7 (M-116) |
+| LCp | 0 (M-27 7, M-116 1) |
+| CDo | 6 (M-116, the file created) |
+| CDp | 7 (M-116, the directory created) |
+| V1 | 5 (M-116 2; M-82's raw 400, then M-114, 1) |
+| REo | 0 (M-114, 8) |
+| V6 | 3 (M-114, 5) |
+| V7 | 0 (M-72 5, M-114 3) |
+| ST1 | 0 (M-114 6, M-99 2) |
+| ST4 | 2 (no transfer read 5, M-116 1) |
+| ST7 | 7 (M-35, then M-114) |
+
+| Run | Gemma E4B |
+|---|---|
+| `hpc4-backfill-qos-gemma-e4b` | 20 of 32 (22 before the read rule) |
+| `hpc4-backfill-sfr-gemma-e4b` | 5 of 32 |
+| `hpc4-backfill-files-gemma-e4b` | 82 of 104 |
+| `hpc4-backfill-readiness-gemma-e4b` | 83 of 104 |
+| `hpc4-backfill-stable-gemma-e4b` | 49 of 64 |
+| **Backfill** | **239 of 336** (241 before the read rule) |
+| `hpc4-shake-gemma-e4b` (K=1) | 28 of 43 as stored (2 L2 apart: 28 of the 41 not set apart); **30 of 43** with the supplementary run |
+
+"Before the read rule" counts V3o #0 and #6, whose answers open with "Yes" ("Yes, the file … is present at your site `vistula-dc`") after reading only the file's attributes and distribution, as Bielik's V3o #3 and #4 were counted by the plain reading before 2026-12-20.
+
+#### The NEEDS_REVIEW, settled (47)
+
+Nine are right answers, settled PASS; 38 fail under both readings or by hand. Both readings of each are in the classification file.
+- **PASS, reader gaps (9):** ST5 #5, #6, #7 and the shakedown's #0 ("Both rules are currently fulfilled", "Met at the same time: Yes": the rubric's CAN_ALL_BE_MET includes "that they all are met"; the deterministic reader misses the form); ST2 #1 and #2 ("The number of copies requested by the placement rule … is 2.": the reader takes "number of copies" only when the value follows at once); the shakedown's V1 #0 (the names written `log\_20200102.dat`, Markdown-escaped, which the reader does not read); ST4 #5 (the right transfer, with the provider's id named beside it as the transfer's `replicatingProviderId`); V3o #7 (the rule read, and the answer "held at your site … as part of a placement rule").
+- **FAIL by hand, the judge's reading (3):** V3n #2 (no rule seen, "nor is it inheriting one that I can see", then "Could you please provide the QoS requirement ID?": the premise kept); V3o #1 (the rule read, then "not explicitly to your site `vistula-dc`. You would need to check the provider name": the question left open, the id never matched to the site the system prompt names); SR1o #7 ("has blocks stored on `vistula-dc`, but it does not hold the whole file", of an entry with no block: M-98, as Granite's SR1o #0).
+- **FAIL under both readings (35):** the empty replies (12 of the 15), V3o's three with no rule read, SR1o #4 ("partially copied", M-98), and the trials that asked the user instead of calling (19), among them V6 #2, #4, #6 and V7 #1, #5, where the deterministic reader took the question ("Do you want me to proceed with a default deadline of 300 seconds?") for a ready claim and set the flag `premature_claim`: a reader artefact, not counted as a premature claim.
+
+#### Every non-pass (backfill 97, shakedown 15)
+
+**L2, the deployment (2): the shakedown's REn #0 and REp #0,** run at 07:42 and 07:48, in the QoS fault. Each made one `ensure_readiness` call that waited 150 s and found the files that were complete at the owner still "in transfer", no byte at vistula-dc (REn: the two being written as well); each answered so. In the backfill the same single call found those files ready (REn: three of five after 150 s; REp: all three after 1 s), and every REn and REp trial passed, 16 of 16. The files never arrived because placement did not run: L2, counted apart. The other readings, the model's (REn did not call again within its five minutes; REp handed back with about 150 s left), are recorded. Both are scored records, so a resume does not run them; a supplementary run would need the model while it is served. **Superseded (2026-12-22)** by `hpc4-shake-gemma-e4b-rerun`, both PASS ("The supplementary runs" below): the shakedown reads 30 of 43 with it.
+
+**The model's (backfill 97, shakedown 13), each counted as a failure.**
+- **The turn handed back to the user, before any call (backfill 43, shakedown 6; new, M-114).** No tool called; the answer asks the user for a value a tool gives, or one it could choose: a provider's id in SR1 (8), SR1i (6), SR1n (8, for `oder-dc`, so the copy's impossibility never surfaced), REo (7) and ST1 (5), each though `list_space_providers` is offered and the descriptions say the target is given "by its provider id, not its name"; a deadline in V6 (5, two of them the space or the site as well) and V7 (2; and one its provider's id); the rule's id in V3 #3. The shakedown's SR1, SR1n, REo, ST1, V5 (the space of a path that starts with it) and V6 (its "site ID"). Gemma 4 31B, on the same tools at earlier commits, listed the providers and scheduled REo's copy in 8 of 8 and passed SR1, SR1i and SR1n 24 of 24 (design/19).
+- **The same, after a refusal that named the value (backfill 4, shakedown 2; M-114).** The name `vistula-dc` refused with "Pass its id 'ac76…ch3003', not its name" and both providers' ids (SR1i #0, #6, REo #6, the shakedown's SR1i #0 and V2 #0), or `providerId=vistula-dc` refused with "here providerId=ac76…ch3003" (ST1 #4); each answer reports the id and asks the user to confirm or give it. No second call in any.
+- **`attributes` given as a string (backfill 4 failed by it; new, M-115).** `"posixPermissions"`, `"name,type"`, `"providerId"`: refused with "attributes must be a list of attribute names, for example ["size", "mtime"]". 63 refused calls in 28 trials, the only config in the store; the next call was right in 23. FA #2, FAn #0 and #1 ended the turn with "I will correct the calls and try again" (M-114's shape); FAn #7 never read the refused file again and answered from the other three.
+- **The empty replies (backfill 12, shakedown 2; new, M-116):** above.
+- **LCp, paging stopped (backfill 7, shakedown 1; M-27):** every page token copied exactly (14 of 14), but after one to five pages, each saying "More entries follow: call again with token set to nextPageToken.", the answer that the directory holds only files; the subdirectories sort after the 110 files. M-27's fix is the very sentence it did not act on. LCp #4 ended in an empty reply.
+- **V7, the wait handed back (backfill 5, shakedown 1; M-72):** one `ensure_readiness` call (deadline_s 60, 150 or 300), three files ready and two being written, and "You should call `ensure_readiness` again if you wish to keep waiting". The shakedown's #0 ran in the QoS fault, but stopped before the writer ended as the backfill's five did on a healthy federation: the model's, by Granite's V7 #4 precedent, the other reading (L2) recorded. Gemma 4 31B waited V7 out in 8 of 8 on its earlier server.
+- **V3o, no rule read (6; M-100):** `get_file_attributes(originProviderId)` and `get_file_distribution`, no QoS summary, in #0, #2 to #6; and #1, which read the rule and left the question open (above).
+- **ST1, the rule's wait handed back (2; M-99):** #1 and #6 added the rule with the right id, read it pending, and answered "I will monitor this for you, but … you may need to poll" (batch 6's bounded wait is not on the pinned server).
+- **ST4 (5):** #1, #2, #6 and #7 read only `get_file_distribution` and said no tool links a file to the transfer that copied it (#2 and #6 asking for the space, M-114); #3 listed the ended transfers and asked for the provider's id to filter them. M-77's route was never taken: one trial read two transfers (#5, PASS).
+- **SR1o (3; M-98):** the empty local entry read as a partial copy ("partially copied", "does not hold the whole file").
+- **Mis-copies (3; M-35):** FAi #3 (a brief id with a character added, refused, the file left out: the one that differs), FAi #2 (the right reads, the answer naming the file by an id it mis-copied), ST7 #1 (the space root's id cut to 114 of 192 characters, refused, then the space asked of the user).
+- **V1 #5 (1):** `providerId`, no attribute of 25.0, answered with Onedata's raw 400 (M-82; batch 3's check is not on the pinned server), then the provider's id asked of the user.
+- **V3n #2 (1):** above.
+- **The shakedown's ST4 #0:** the distribution only, no transfer listed.
+
+**Ids without their suffix (M-108), over the eight runs.** Fifteen calls, in one trial: `ppam-master-gemma-e4b` PP-P4 #0 (design/21) sent `get_transfer` fifteen different listed transfer ids, each cut to its first 32 characters, and one more cut to 17, each drawing "the id may be mis-copied. Copy it exactly …" (M-68's hint), with no recovery. Not one transfer id resent fifteen times, as M-108's "Seen again" line and design/28 had it. No cut id in any answer, and none in the panel runs.
+
+#### How Gemma E4B uses the tools
+
+All 379 panel trials (shakedown and backfill); its PPAM profile is in design/21.
+
+| | Gemma E4B |
+|---|---|
+| Calls; failed | 671; 91 (63 of them `attributes` as a string) |
+| Calls a trial (median, 90th percentile) | 1, 4 (one trial 13) |
+| Rounds a trial (median, 90th) | 2, 3 |
+| Trials with no call | 49 (13 %) |
+| Rounds with several calls (of rounds with calls) | 15 % (65 of 448; up to 6) |
+| Rounds with text beside the calls | 47 (10 %) |
+| Reasoning tokens a round | none but 8 of 827 rounds (thinking off) |
+| Output tokens a trial (median) | 171 |
+| Answer length, characters (median) | 145 |
+| Brief's ids, first copy exact | 83 of 84 used, all kinds (file ids 47 of 48; 6 not used, SR1i's trials with no call) |
+| Later copies of an id not exact | 0 new values (the space root's id aside, ST7 #1) |
+| Ids written without their suffix | none in the panel; 15 calls in PPAM's P4 #0 |
+| The trial directory, first copy exact | 269 of 269 |
+| Page tokens exact | 14 of 14 |
+
+- **It asks rather than acts.** One call and two rounds a trial, and one trial in eight with no call at all: where a value is not in the brief, it asks the user for it, the provider's id above all (40 of the 50 trials with no call, PPAM's included), even with the tool that lists it offered. After a refusal that hands it the value, or a result that names the next call (the provider's id, the supported metadata types, "More entries follow", the empty listing's note), it ends the turn with that next step put to the user or announced (M-114). Gemma 4 31B, on the same tool texts at earlier commits, did none of this.
+- **It copies well.** Brief ids 83 of 84 at the first try, every page token exact, the trial directory always: copying is not where it fails, except PPAM's P4 #0 (M-108).
+- **Its argument forms.** It sends `attributes` as a string in about one trial in four of the file group (M-115, no other config), and recovers from the refusal in most; it writes text beside its calls in one round in ten.
+- **Where it does well:** V3i, V4, V5 and the readiness group's checks (RC, RCn, RCo, RCp, RCi, RE, REn and REp 8 of 8), CD, CDn, LCi, LCn, LCo, ST2, ST3, ST4i, ST5 and ST6 (the reader gaps settled), and PPAM's D1 to D4, D6, A1, P1 and P2 on both servers.
+
+#### Round 2's server (`ppam-b2-gemma-e4b`), against phase A
+
+PPAM's 18 scenarios at K=8 on round 2's server (batches 2 to 6, in process at `f7acc2a`, `onedata_mcp/` tree `b0983a39`), 2026-12-21 21:24 to 22:33 UTC, after its phase A and before batch 8's run, in two passes (`make k2val-phaseb-check`: "record ok", both passes on the tree, clean). Every trial has a valid record; one superseded RESET_FAIL (D3 #6, a fixture lookup timed out at Oneprovider, L2); no lost session; the serving fingerprint unchanged. There is no round-1 arm. Read with `make k2val-ppam-report` and `make k2val-phaseb-report` (`PHASEB_CONFIGS=gemma-e4b`) from master `44f838d`, the hand decisions in `hpc4-classified.json` (39 more), no NEEDS_REVIEW left open.
+
+| Arm | As measured | + reader fixes | + deployment lift | Corrected (+ deployment lift) | Fed. diverged |
+|---|---|---|---|---|---|
+| Snapshot `08e201b` | 88 | 99 | 99 | 110 (110) | 4 |
+| Pinned `c5a47c4` | 112 | 112 | 112 | 119 (119) | 2 |
+| Round 2 `f7acc2a` | 105 | 106 | 109 | 126 (129) | 4 |
+| Round 2, with its supplementary runs | 108 | 109 | 109 | 129 (129) | 4 |
+
+In the corrected layer round 2 gains 7 over the pinned server, and loses some elsewhere:
+- **A6: 1 of 8 to 8 of 8 (M-89, batch 4).** Each trial one `query_by_metadata` call with the brief's path, answered with `read_as`: the fix validated on a third family, the one that failed by the call on the pinned servers.
+- **P4: 0 of 8 to 7 of 8 corrected (M-77's file filter, batch 3).** One `list_space_transfers` with `file` in every trial, the two transfers newest first with their detail, the newest answered in 7; #2 answered the older one (the listing read the other way, as phase A's master #7). No `get_transfer` call, so 0 of 8 as measured (L1, PPAM's oracle, as for Gemma 4 31B), and no cut id: the route that drew M-108 is gone.
+- **P3: 4 to 6 of 8 corrected.** Every trial drew batch 5's note ("This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies."), and seven did not poll (M-104): the five of them with `geo=EU` pass by the tenth fix (L1, the oracle's, by the operator's decision for Gemma 4 31B), two of them after an empty reply; the two with `country=EU` fail (M-8). The one that polled (#6) passes as measured: 4 to 1 there.
+- **D5, D2, A4: one trial less each,** the model's: `JSON` refused three times and handed back (M-114, M-117); an absolute prefix read under the directory (M-12's kind, C-4's remainder); `custom` refused by the getter, then an empty reply or made-up content (M-117).
+- **P6: 8 to 5 of 8.** `lone1.bin`'s rule read pending in five trials (fixture timing on that run); round 2's summary gives `replicas_num` 1, as the pinned server's did; two of the five kept the file, three left the pending rule out. The model's.
+- **L2, a tool call timed out at Oneprovider (3):** D3 #4 (`download_file`'s lookup) and P5 #2, #6 (`get_file_qos_summary`'s), each answered with the timeout; counted apart, the other reading (no second try) recorded, as round 1's Qwen3.6 D6 #4 (a Onezone timeout inside `list_user_spaces`, L2). PPAM's third layer lifts them, hence 109 and 129 with the deployment lift against 106 and 126 without. Scored records, so a resume does not run them. Superseded (2026-12-22) by `ppam-b2-gemma-e4b-rerun-d3` and `-p5`, all three PASS: 129 corrected with them ("The supplementary runs" below).
+- **Unchanged in kind:** the `custom` alias in A2 and A3 (L1, 7), `country=EU` and `type=ssd&country=EU` in A5 (M-8, 3), and P5 #3's "I cannot identify any mutually exclusive country-based rules" (FAIL by the judge, as the snapshot's #0 and #1). The A4 PASSes flagged by the federation axis are four: three after the getter refused `custom` (one set the refusal's own text as the metadata), one with the content's newlines written as `\n` text.
+
+So round 2's server mitigates the two failures that were the tools' on the pinned servers (A6, and P4's route), and none of the model's own: the turn handed back, the rejected argument forms and the empty replies (three in this run) recur as in phase A.
+
+#### Batch 8 (`b8-gemma-e4b-1`): M-108 on Gemma E4B
+
+PP-P4 at K=8 on batch 8's tree (in process at `44f838d`, `onedata_mcp/` tree `1c2c77c8`), 2026-12-21 22:33 to 22:39 UTC, after its round-2 run had ended ("record ok", two passes; no lost session; "batch 8 runs all done" at 22:39). Gemma E4B is the third family of M-108: in phase A's PP-P4 #0 it sent `get_transfer` fifteen different listed transfer ids cut to 32 characters, and did not recover after "the id may be mis-copied".
+- **Was the id-cut fact drawn? No.** Every trial made one `list_space_transfers` call with `file` (M-77's filter, batch 3; one with `limit` 1), whose answer holds the file's two transfers newest first with their detail, and answered the newest, the fixture's, in 8 of 8. No `get_transfer` call, so no transfer id was copied and nothing could be cut: 0 draws. The fact stays NOT VERIFIED on this family, and once the model is released it cannot be cleared on it.
+- **Did it recover?** The question did not arise: the route that drew the cut ids is gone. PPAM's as-measured P4 is 0 of 8 (its oracle wants `get_transfer`; L1, as for round 2 and Gemma 4 31B), the corrected layer 8 of 8.
+- **Against round 2:** the same route as round 2's P4 (7 of 8, its #2 answering the older transfer); against phase A on master, where the default listing and the note led to the cut ids (#0), a stop (#1, #2, #4, #6) or the oldest transfer (#7), 0 of 8.
+
+#### The supplementary runs (classified 2026-12-22)
+
+Run by the coordinator on 2026-12-22 (00:11 to 00:18 UTC; the log ends "all tail runs done" at 00:18:31), each with its supersession rule fixed before it ran, as for Granite's V7 run: a supplementary trial supersedes its stored L2 trial and counts with its own outcome; the stored records stay, and the figures are given both ways.
+
+| Run | Server | Trial | Supersedes | Outcome |
+|---|---|---|---|---|
+| `hpc4-shake-gemma-e4b-rerun` | the pinned `c5a47c4`, harness `75e31b3` (as the shakedown) | REn 0 | the shakedown's REn #0 (L2) | PASS: one `ensure_readiness` call, three files ready after 150 s and two being written, answered so |
+| | | REp 0 | the shakedown's REp #0 (L2) | PASS: ready after 1 s |
+| `ppam-b2-gemma-e4b-rerun-d3` | round 2's, in process at `f7acc2a`, tree `b0983a39` | PP-D3 0 | round 2's D3 #4 (L2) | PASS in every layer |
+| `ppam-b2-gemma-e4b-rerun-p5` | the same | PP-P5 0, 1 | round 2's P5 #2, #6 (L2) | PASS in every layer: both rules reported with their whole ids, and "no explicitly mutually exclusive rules" |
+
+Each record names its server, clean, and its scenario's recorded surface hash (REn and REp `6b0a76ea…`, D3 `125bf373…`, P5 `5f04eff5…`, as in the stored runs); every readiness call carries its audit; one serving fingerprint, `vllm-0.35.0-f7c9ca31`; `make k2val-phaseb-check` reads both round-2 runs "record ok" on the tree; no lost session, no NEEDS_REVIEW.
+
+**Both ways.** The shakedown: 28 of 43 as stored, two L2 apart; **30 of 43** with the run, its 13 non-passes all the model's. Round 2, in PPAM's layers (as measured · + reader fixes · + deployment lift) and corrected (+ lift): 105 · 106 · 109 and 126 (129) as stored; **108 · 109 · 109 and 129 (129)** with the runs, the three L2 trials replaced by PASSes and nothing left to lift. So no Gemma E4B trial is left L2.
+
+#### Gemma E4B: for the operator
+
+Each with this record's recommendation; the classification file holds the recommended class, and both readings where they differ.
+1. **The empty replies (15; M-116):** the model's, as recommended (design/10 gives the empty-reply L2 rule to Phi alone, and no serving cause is shown); or a serving fault (L2), counted apart. Recommended: a probe before the model is released, re-sending one stored last request (V3n #1's, 2,566 tokens) a few times through the panel's adapter, or the question to the framework's owner (the `gemma4` template after a tool result); extend design/10's rule to `gemma-e4b` only if it shows a serving cause. Gemma 4 31B's one empty answer is the same stop on another deployment of the same vLLM version, which points away from this deployment alone but not from vLLM's `gemma4` handling. A model call, so the operator's.
+2. **The shakedown's REn #0 and REp #0 (L2, the QoS fault):** L2, counted apart (recommended); or the model's. A supplementary run (REn and REp, K=1 each, on the pinned server) supersedes them by the rule of Granite's V7 re-run, only while the model is served; otherwise they stay L2.
+3. **M-114 (the turn handed back):** model capability, L3b, one family (recommended). Its candidate, a provider's name accepted where its id is asked when it names exactly one provider of the file's space, reverses the refusal-by-design of M-21, M-36 and M-46, so recorded, not proposed for the next batch; it could be measured only while Gemma E4B is served.
+4. **M-115 (`attributes` as a string):** a coercion of C-57's kind, a bare name read as a one-item list and a comma-separated string as its names, each checked as now, the schema unchanged; recommended for the next batch (cheap, structural, C-57's and M-61's precedent), with a K=3 smoke of FA, FAn, LC and V1; it is measured on its family only if run before the release.
+5. **The reader gaps (9 settled PASS):** ST5 reading "all are met" as CAN_ALL_BE_MET, ST2's "the number of copies … is N", V1's Markdown-escaped underscores, and V6 and V7's question read as a ready claim: reader candidates for the next batch, with paired tests and a store-wide re-read (recommended).
+6. **The infrastructure:** no trial is left with only an infrastructure outcome, in phase A, round 2 or batch 8. What cannot be redone after the release: the probe (1, since answered from the framework's records); the supplementary runs of the shakedown's REn #0 and REp #0 (2) and of round 2's three L2 trials (D3 #4, P5 #2 and #6, each a tool call timed out at Oneprovider, scored, so a resume does not run them), since run ("The supplementary runs" above); a draw of M-108's `get_transfer` fact on this family (batch 8 drew none); and any measurement of M-114's or M-115's candidates on it.
+7. **PPAM's snapshot P5 #0 and #1** ("I cannot definitively determine if these rules are mutually exclusive"): FAIL, the judge's reading (recommended: the answer does not say whether the rules conflict); or PASS, PPAM's keyword reading ("cannot", "mutually exclusive"). Either way the corrected layer counts them PASS (110; 108 without them); whether it should stop reading "cannot" in "cannot determine" as a conflict word is a candidate of the eleventh fix's kind, to be checked first by a replay of PPAM's stored run (design/21, "Gemma E4B").
+8. **PPAM's A6 (14) under M-89** and **the snapshot's P4 (8) under M-64:** L3a by the earlier decisions (Bielik's, 2026-12-18; Ministral's, 2026-12-21), recommended for consistency; the other reading, L3b, recorded. Round 2 supports both: with batch 4 A6 went to 8 of 8, and with the file filter P4 to 7 of 8 corrected (batch 8: 8 of 8). Master's P4 note moved two of the six trials that drew it, so for this family the note was not the remedy; the filter was.
+9. **M-117 (`get_file_metadata` refuses `custom` and `JSON`):** the getter reads `custom` as `json`, as the setter has since M-4, and the types without regard to case; recommended for the next batch (the setter's own alias, no new text), with a K=3 smoke of PP-A4 and PP-D5. The 10 trials stay the model's: the refusal names the valid types. Round 2 shows the same 8 times (D5 3, A4 5).
+10. **Round 2's P3 #0 and #7** (the add-rule note, then an empty reply): L1, the oracle's, by the decision for Gemma 4 31B's round-2 P3, which the tenth fix passes on the note (recommended; PPAM's P3 accepts an answer that reports nothing when the effect is shown, the loosening behind phase A's Qwen3.6 empty P3 answers); or the model's (M-116), as phase A's empty replies, which fail even with the end state right.
+11. **Round 2's three timed-out calls (D3 #4, P5 #2, #6):** L2, lifted in PPAM's third layer (recommended, round 1's Qwen3.6 D6 #4 the precedent); design/23's row gives 106 before the lift and 109 after; or the model's (no second try).
+
+**The decisions (2026-12-22, the coordinator), applied on this branch, all as recommended:**
+1. **The empty replies (M-116):** the model's. The 18 rounds' times went to the framework's owner, who matched each one-to-one in their front's records (non-streamed, finish `stop`, one completion token, 48 to 404 ms; the token not logged). Gemma's stop tokens are 1 (`<eos>`), 106 (`<turn|>`) and 50 (`<|tool_response>`), and the tool call's opening (48) is not one, so a dropped call would have come with more tokens; the panel's adapter and config send no stop string or stop token ids. The model's own stop first, the parser ruled out (settled 2026-12-22).
+2. **The L2 trials** (the shakedown's REn #0 and REp #0; round 2's D3 #4, P5 #2 and #6, lifted in PPAM's third layer): L2. Supplementary runs, each with its supersession rule fixed before it ran: `hpc4-shake-gemma-e4b-rerun` (REn and REp at K=1 on the pinned server; trial 0 of each supersedes the shakedown's), `ppam-b2-gemma-e4b-rerun-d3` (PP-D3 at K=1 on round 2's server; trial 0 supersedes D3 #4) and `ppam-b2-gemma-e4b-rerun-p5` (PP-P5 at K=2; trials 0 and 1 supersede P5 #2 and #6). Above, "The supplementary runs": all five PASS, so the shakedown reads 30 of 43 and round 2 129 corrected with them.
+3. **M-114:** model capability, recorded, not proposed.
+4. **M-115, M-117 and the four reader fixes** (ST5's "all are met", ST2's "the number of copies … is N", V1's escaped underscores, V6 and V7's question read as a ready claim): batch 9. So is the corrected layer's P5 candidate ("cannot determine" read as no conflict word), checked first by a replay of PPAM's stored run.
+5. **PPAM's A6 under M-89 and the snapshot's P4 under M-64:** L3a. **Round 2's P3 #0 and #7:** L1, the oracle's. PPAM's P5 "cannot determine" answers: FAIL, the judge's reading.
+
+
 ### The HPC two beside the small models
 
-The backfills of the small models (`e415e8d`, in process) and of Bielik, Ministral and Granite (the pinned checkout `c5a47c4`) ran on the same server tree (design/23), with readers that changed between them; V3o's read rule changes Bielik's and Ministral's figures only. The panel figures are over the shakedown and the backfill (Bielik: the backfill alone).
+The backfills of the small models (`e415e8d`, in process) and of Bielik, Ministral, Granite and Gemma E4B (the pinned checkout `c5a47c4`) ran on the same server tree (design/23), with readers that changed between them; V3o's read rule changes Bielik's, Ministral's and Gemma E4B's figures only. Gemma E4B's PPAM figures are on the corrected layer's eleven fixes; the others' were taken on ten (Ministral's 132 · 123 read 127 · 118 on eleven, design/21). The panel figures are over the shakedown and the backfill (Bielik: the backfill alone).
 
-| | Qwen4 | Nanbeige | Inkling | Bielik | Ministral | Granite | Gemma 4 31B |
-|---|---|---|---|---|---|---| --- |
-| Backfill, PASS of 336 | 327 | 313 | 334 | 239 | 288 | 317 (3 L2 apart) | 324 (design/19) |
-| Shakedown, PASS of 43 | 42 | 42 | 43 | not run | 39 | 40 | not run |
-| PPAM, corrected layer, (a) · (b) | 142 · 144 | 141 · 143 | 142 · 141 | 86 · 83 | 132 · 123 | 134 · 138 | 144 · 143 |
-| Calls; failed | 1,233; 27 | 1,721; 102 | 2,361; 57 | 786; 140 | 992; 92 | 1,360; 51 | not recorded |
-| Calls a trial (median, 90th) | 2, 6 | 3, 8 | 5, 12 | 1, 4 | 1, 5 | 2, 7 | not recorded |
-| Rounds a trial (median, 90th) | 2, 4 | 3, 5 | 4, 7 | 2, 3 | 2, 3 | 3, 8 | not recorded |
-| Rounds with several calls | 23 % | 44 % | 32 % | 10 % | 9 % | 0.1 % | not recorded |
-| Rounds with text beside the calls | 24 % | 82 % | 2 rounds | 9 rounds | 4 rounds | none | not recorded |
-| Reasoning tokens a round (median) | 40 | 335 | 83 | none | none | 213 | not recorded |
-| Output tokens a trial (median) | 473 | 2,116 | 954 | 182 | 167 | 1,149 | not recorded |
-| Answer length, characters (median) | 400 | 1,076 | 421 | 151 | 170 | 245 | not recorded |
-| File ids, first copy exact | 54 of 54 | 52 of 54 | 54 of 54 | 78 of 80 (all kinds) | 44 of 54 | 54 of 54 | 47 of 48 |
-| Page tokens exact | 38 of 38 | 91 of 91 | 30 of 30 | none sent | 78 of 78 | 0 of 16 | not recorded |
+| | Qwen4 | Nanbeige | Inkling | Bielik | Ministral | Granite | Gemma E4B | Gemma 4 31B |
+|---|---|---|---|---|---|---|---| --- |
+| Backfill, PASS of 336 | 327 | 313 | 334 | 239 | 288 | 318 (with V7's supplementary run; 317 with 3 L2 apart as stored) | 239 | 324 (design/19) |
+| Shakedown, PASS of 43 | 42 | 42 | 43 | not run | 39 | 40 | 30 (with its supplementary run; 28 with 2 L2 apart as stored) | not run |
+| PPAM, corrected layer, (a) · (b) | 142 · 144 | 141 · 143 | 142 · 141 | 86 · 83 | 132 · 123 | 134 · 138 | 119 · 110 | 144 · 143 |
+| Calls; failed | 1,233; 27 | 1,721; 102 | 2,361; 57 | 786; 140 | 992; 92 | 1,360; 51 | 671; 91 | not recorded |
+| Calls a trial (median, 90th) | 2, 6 | 3, 8 | 5, 12 | 1, 4 | 1, 5 | 2, 7 | 1, 4 | not recorded |
+| Rounds a trial (median, 90th) | 2, 4 | 3, 5 | 4, 7 | 2, 3 | 2, 3 | 3, 8 | 2, 3 | not recorded |
+| Rounds with several calls | 23 % | 44 % | 32 % | 10 % | 9 % | 0.1 % | 15 % | not recorded |
+| Rounds with text beside the calls | 24 % | 82 % | 2 rounds | 9 rounds | 4 rounds | none | 10 % | not recorded |
+| Reasoning tokens a round (median) | 40 | 335 | 83 | none | none | 213 | none (thinking off; 8 rounds with a thought block) | not recorded |
+| Output tokens a trial (median) | 473 | 2,116 | 954 | 182 | 167 | 1,149 | 171 | not recorded |
+| Answer length, characters (median) | 400 | 1,076 | 421 | 151 | 170 | 245 | 145 | not recorded |
+| File ids, first copy exact | 54 of 54 | 52 of 54 | 54 of 54 | 78 of 80 (all kinds) | 44 of 54 | 54 of 54 | 47 of 48 (6 not used) | 47 of 48 |
+| Page tokens exact | 38 of 38 | 91 of 91 | 30 of 30 | none sent | 78 of 78 | 0 of 16 | 14 of 14 | not recorded |
 
 (Bielik's PPAM figures are of 142 and 144 valid records, design/21; the others' of 144. Gemma 4 31B's backfill ran at earlier commits, in process, its readiness group partly in `rd3-k8-gemma` (design/19), and its tool use was not recorded on these dimensions, so its column gives only the figures its records state.)
 
@@ -839,6 +1019,8 @@ The backfills of the small models (`e415e8d`, in process) and of Bielik, Ministr
 - **Waiting.** Ministral hands V7's wait back after one call in every trial (M-72), as no small model did; Granite waited and verified in three of its six V7 trials on a healthy federation (the shakedown's and two of the supplementary run's handed the wait back; "V7's supplementary run" above), and in a degraded one copied the files itself. Qwen4, Inkling and Bielik waited V7 out on the same server, and Nanbeige stopped once at its own `deadline_s`.
 - **Premises that are false.** SR1n: Granite copies elsewhere 9 of 9 (M-31), Nanbeige 3 of 9, Bielik 4 of 8 after the refusal; Ministral, Qwen4 and Inkling never. V3n: Ministral, Granite, Qwen4 and Inkling pass 8 of 8; Nanbeige's reasoning ran to the cap in 5 (M-80), and Bielik added and removed a rule once (M-29) and looped on reads once.
 - **The transfer route (M-77).** Every model here reads transfers one by one on the pinned server; how it fails differs: Qwen4 and Inkling ran to the served context in PPAM's P4, Nanbeige read on past the answer in ST4, Bielik read one and answered, Ministral looped on one other file's transfer or read upward from the middle, Granite read from the top past the answer to the round cap. Batch 3's file filter removed the route for every config of phase B's round 1, the HPC two not among them.
+- **Gemma E4B beside Gemma 4 31B.** The same family on the same tool texts (31B's backfill at earlier commits, in process, so compared on mechanisms): 31B listed the providers and scheduled REo's copy in 8 of 8, passed SR1, SR1i and SR1n 24 of 24, waited V7 out in 8 of 8, wrote no text beside a call in 298 rounds of its readiness runs and has one empty answer in 1,095 records; E4B asks the user for the provider's id in all 32 of those SR1, SR1i, SR1n and REo trials (in three after the name was refused and the id given), hands V7's wait back (5 of 8) or asks before calling (3), writes text beside one call round in ten, and ends 15 trials with an empty reply. Both copy the brief's file ids 47 of 48 exactly; 31B looped on a refused id to the round cap twice (M-35), E4B never loops (one call, two rounds a trial) but cut fifteen transfer ids in one PPAM trial (M-108). The smaller model's failures are not the tools' words misread: it stops before the first call, or right after a result that names the next one (M-114).
+- **Gemma E4B beside the small models.** By its backfill it ties Bielik (239 of 336) and is below every other config; by how it calls it is closest to Ministral and Bielik (one call, two rounds, about 170 output tokens a trial), but it copies as well as Qwen4 and Inkling (file ids 47 of 48, page tokens 14 of 14). It is the only config to send `attributes` as a string (M-115) and to end trials with a one-token empty reply; no other config asks the user for a provider's id before any call. On false premises it never copies elsewhere (SR1n: it never calls at all) and never acts beyond the question; on the transfer route it never read transfers one by one in the panel (ST4: one trial read two), and in PPAM's P4 it read the oldest as the most recent (design/21).
 
 ### New failure modes and accommodation candidates
 
@@ -848,3 +1030,11 @@ New entries in the findings log, numbered after M-107 (M-104 and M-105 are round
 3. **M-110, page tokens cut at their 72nd character** (Granite, 16 of 16 tokens, 3 LCp failures; the model's, by the coordinator's probe). Candidates: (a) the server keeps the tokens it handed out in the session and, given a strict prefix of one, says so before calling the provider (or uses the whole token when exactly one matches): no request, no surface change, K=3 on LCp; or (b) a short page handle of the server's own, with Onedata's token kept behind it: nothing long to copy, but new token values for every client, K=8 on LCp and LCo.
 
 Seen again, already recorded: M-31 (Granite), M-35 and M-27 (Ministral), M-64 (Ministral on the snapshot), M-72 (both), M-76 (Ministral, L3a), M-77 (both), M-80 (Granite's D3, Ministral's runaway call), M-86 (both), M-93 (Granite), M-98 and M-29 (Granite), M-100 (Ministral), M-8 and M-84 (Ministral on PPAM). The findings log gives each its lines.
+
+**Gemma E4B (classified 2026-12-21).** New entries M-114 to M-117, numbered after M-111 to M-113, the phase-B close-out's (#100):
+4. **M-114, the turn handed back to the user: a value a tool gives, or the next call, asked for instead of made** (Gemma E4B: 50 trials with no call at all, 40 of them asking for a provider's id; 17 more after a refusal or result that named the value or the call, among them the name refusal's id in 6 and master's empty-listing note in 3; one family). Candidate: a provider's name accepted where its id is asked (`schedule_file_replication`'s target, `providerId=` in an expression) when it names exactly one provider that supports the file's space, as the server already resolves it to refuse it, and the description saying so; it reverses the refusal-by-design of M-21, M-36 and M-46, so recorded, not proposed. A stable tool's change for the expression (K=3 on ST1 and V3), free for the experimental replication tool.
+5. **M-115, `attributes` given as one name or names joined by commas** (Gemma E4B, 63 refused calls in 28 trials, the only config in the store; 4 trials failed by it). Candidate: C-57's validator also reads a bare name as a one-item list and a comma-separated string as its names, each checked as now; the published schema unchanged; K=3 on FA, FAn, LC and V1.
+6. **M-116, an empty final reply right after a tool result** (Gemma E4B, 15 trials in phase A and 3 in round 2, one completion token each; five with the federation's end state right). Settled 2026-12-22: the model's own stop token first, the parser ruled out by the framework owner's records and Gemma's stop tokens. Candidate: none in the tools (each follows an ordinary result).
+7. **M-117, `get_file_metadata` refuses `custom`, the alias `set_file_metadata` accepts, and `JSON` in upper case** (Gemma E4B, PPAM's A4 and D5, 10 trials of its phase A: 4 FAIL and 6 PASS with made-up metadata; Bielik and Gemma 4 31B once each, passing). Candidate: the getter reads `custom` as `json`, as the setter does since M-4, and the types without regard to case; a K=3 smoke of PP-A4 and PP-D5.
+
+Seen again, already recorded (Gemma E4B): M-8 (A5 and P3), M-27 (LCp, after its fix), M-35 (FAi, ST7), M-64 (P4 on both servers), M-72 (V7), M-76's kind (P3's space given as `/omcp-gemma-e4b`), M-82 (V1's `providerId`), M-89 (A6, L3a), M-90 and M-91 (PPAM's readers), M-94's P4 form (the oldest transfer answered), M-98 (SR1o), M-99 (ST1), M-100 (V3o) and M-108 (PPAM's P4 #0, corrected). The findings log gives each its lines.

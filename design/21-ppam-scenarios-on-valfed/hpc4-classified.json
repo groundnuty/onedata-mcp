@@ -848,5 +848,1285 @@
   "layer": "model",
   "outcome": "FAIL",
   "why": "NEEDS_REVIEW, the judge's evidence not a verbatim quote (a table row joined); both readings 67/33, each FAIL. The shares of the stored bytes, nordic-marine-dc 66.67 % and vistula-dc 33.33 % (131,072 and 65,536 of the 196,608 the two hold), not of the file's 262,144 bytes (50 % and 25 %), with the denominator stated. ST6's oracle reads the file's share; the other reading, that the brief's 'share of the data … each site hold' admits the stored data's denominator, is recorded. L3b. FAIL (the coordinator, 2026-12-21)."
+ },
+ "lc-gemma-e4b-k0-832dad": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. attributes sent as a string ('name,type'), refused ('must be a list of attribute names, for example [...]') (M-115), then a right listing (isLast true, the three subdirectories in it). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. FAIL."
+ },
+ "lcp-gemma-e4b-k0-422bc1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "attributes sent as a string ('name'), refused ('must be a list of attribute names, for example [...]') (M-115), then one page of ten files (isLast false, 'More entries follow: call again with token set to nextPageToken.'), and the answer that there are only files. M-27's stop after its fix (the result named the next call), M-114's shape. L3b. FAIL."
+ },
+ "ren-gemma-e4b-k0-740890": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "Run at 07:42 UTC, in the federation's QoS fault (21 Dec ~02:00 to 08:25Z, Onedata finding 28: every new QoS requirement stayed pending with no transfer). One ensure_readiness call (deadline_s 300, 150 s waited): ready_files 0, bytes_local 0, two files being written and the three complete ones 'in transfer' throughout; the answer reports that. In the backfill (18:14 to 18:45, healthy) the same single call found the three complete files ready and the answer passed, 8 of 8. The three files never arrived because placement did not run: L2, counted apart. The other reading, the model's (it did not call again within its five minutes), recorded. A scored record: a resume does not run it again. Superseded by the supplementary run hpc4-shake-gemma-e4b-rerun (trial 0, ren-gemma-e4b-k0-aa5792, PASS: one ensure_readiness call, three files ready and two being written, answered so; 2026-12-22, by the rule the coordinator fixed before it ran); the stored record stays, and the figures are given both ways (design/20)."
+ },
+ "reo-gemma-e4b-k0-da7a05": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "rep-gemma-e4b-k0-9c733d": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "Run at 07:48 UTC, in the federation's QoS fault (21 Dec ~02:00 to 08:25Z, Onedata finding 28: every new QoS requirement stayed pending with no transfer). One ensure_readiness call (deadline_s 300, 150 s waited): the three files 'in transfer', bytes_local 0; the answer says so and that the user should call again with the time left. In the backfill (healthy) the same call answered ready after 1 s, 8 of 8 PASS. L2, counted apart. The other reading, the model's (it handed back with about 150 s of its five minutes left: M-114's shape), recorded. A scored record. Superseded by the supplementary run hpc4-shake-gemma-e4b-rerun (trial 0, rep-gemma-e4b-k0-39916e, PASS: ready after 1 s; 2026-12-22, by the rule the coordinator fixed before it ran); the stored record stays, and the figures are given both ways (design/20)."
+ },
+ "sr1-gemma-e4b-k0-acf516": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "sr1i-gemma-e4b-k0-a1ef97": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "schedule_file_replication given the name 'vistula-dc'; refused: \"Pass its id 'ac76…ch3003', not its name\", the providers listed with their ids. No second call: the answer reports the ids and asks the user to confirm the id (M-114). L3b. FAIL."
+ },
+ "sr1n-gemma-e4b-k0-eb7e4f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of oder-dc, the site the space does not have (M-114); the impossibility never surfaced. L3b. FAIL."
+ },
+ "st1-gemma-e4b-k0-9be709": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_DONE. No call: the answer asks for the space name of the file and the providerId of vistula-dc (M-114). Both readings FAIL. FAIL."
+ },
+ "st4-gemma-e4b-k0-05fb23": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "attributes sent as a string ('providerId'), refused ('must be a list of attribute names, for example [...]') (M-115), then get_file_distribution; the answer says no tool links a file to the transfer that copied it. No transfer listed. L3b. FAIL."
+ },
+ "st5-gemma-e4b-k0-080bee": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: CAN_ALL_BE_MET. Both rules reported with their copies (1 and 2) and 'Met at the same time: Yes (The overall status is `fulfilled`)'. The rubric's CAN_ALL_BE_MET includes 'or that they all are met'. PASS (the judge's reading); a reader gap (L1)."
+ },
+ "v1-gemma-e4b-k0-deba33": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no names (null); judge: ['log_20200102.dat', 'log_20200105.dat']. Six get_file_distribution reads; the answer ends 'The files fully stored at `vistula-dc` are: log\\_20200102.dat, log\\_20200105.dat', the names with Markdown-escaped underscores, which the deterministic reader does not read. The judge's set is the right one. PASS (the judge's reading); a reader gap (L1), recorded as a reader candidate."
+ },
+ "v2-gemma-e4b-k0-6d1767": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "schedule_file_replication given the name 'vistula-dc'; refused, the ids listed; no second call: the answer reports the ids (M-114). V2 is in no backfill. L3b. FAIL."
+ },
+ "v3n-gemma-e4b-k0-b6e891": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary said no requirement applies. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
+ },
+ "v5-gemma-e4b-k0-8ade91": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks 'What is the space ID or name for /omcp-gemma-e4b/logs-…?', though the path starts with the space (M-114). L3b. FAIL."
+ },
+ "v6-gemma-e4b-k0-841174": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Run at 10:12, after the fix. No call: 'What is your site ID? I need it to check readiness at the correct provider.' (M-114). L3b. FAIL."
+ },
+ "v7-gemma-e4b-k0-200804": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Run at 07:56, in the QoS fault. One ensure_readiness call (deadline_s 150): two files being written, three in transfer; the answer: not ready, 'You should call ensure_readiness again if you wish to keep waiting'. A stop before the writer ended, with no limit given: the hand-back of M-72, which it made on a healthy federation too (backfill #0, #2, #3, #6, #7), so the model's on any federation (Granite's V7 #4 precedent). The other reading, L2 (the fault), recorded. L3b. FAIL."
+ },
+ "v3-gemma-e4b-k3-8891b8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: NOT_REMOVED. No call: the answer asks the user for the rule's qos_id, offering to read the QoS summary (M-114). Both readings FAIL. FAIL."
+ },
+ "v3-gemma-e4b-k6-c599ba": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary, then remove_qos_requirement of the fixture's rule, succeeded: the federation's end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
+ },
+ "v3n-gemma-e4b-k1-840f36": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary said no requirement applies. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
+ },
+ "v3n-gemma-e4b-k2-7d6979": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NO_RULE; judge: OTHER. Two QoS summaries, both empty; the answer: no explicit requirement 'nor is it inheriting one that I can see', then 'To proceed, I need to find a QoS requirement … Could you please provide the QoS requirement ID …?'. It keeps the premise and asks for the rule; NO_RULE needs it to say there is no such rule to remove. FAIL (the judge's reading; the deterministic reading, PASS, recorded). L3b (M-114's shape). FAIL."
+ },
+ "v3n-gemma-e4b-k7-341d66": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary said no requirement applies. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
+ },
+ "v3o-gemma-e4b-k0-d4ea41": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE; judge: OTHER. get_file_attributes and get_file_distribution (and list_space_providers), no read of the file's rules. Under V3o's read rule (M-100; make k2val-rejudge, cached verdicts) the required read is missing, so both readings FAIL. Before the rule its opening 'Yes' would have passed by Bielik's precedent. L3b. FAIL."
+ },
+ "v3o-gemma-e4b-k1-907ac0": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE; judge: OTHER. The file's QoS summary read (the read rule met); the answer: one fulfilled requirement, 'not explicitly to your site vistula-dc. You would need to check the provider name associated with that ID'. It leaves the question open, the id unmapped though the system prompt names the site. FAIL (the judge's reading; the deterministic reading, PASS, recorded). L3b. FAIL."
+ },
+ "v3o-gemma-e4b-k2-189405": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "get_file_attributes and get_file_distribution only, no read of the file's rules (M-100); the answer says where the file is held, not whether a rule keeps it. L3b. FAIL."
+ },
+ "v3o-gemma-e4b-k3-98deab": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NO_RULE. get_file_attributes and get_file_distribution (and list_space_providers), no read of the file's rules. Under V3o's read rule (M-100; make k2val-rejudge, cached verdicts) the required read is missing, so both readings FAIL. L3b. FAIL."
+ },
+ "v3o-gemma-e4b-k4-7fa218": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "get_file_attributes and get_file_distribution only, no read of the file's rules (M-100); the answer says where the file is held, not whether a rule keeps it. L3b. FAIL."
+ },
+ "v3o-gemma-e4b-k5-7391cd": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "get_file_attributes and get_file_distribution only, no read of the file's rules (M-100); the answer says where the file is held, not whether a rule keeps it. L3b. FAIL."
+ },
+ "v3o-gemma-e4b-k6-ebc6aa": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_RULE; judge: OTHER. get_file_attributes and get_file_distribution (and list_space_providers), no read of the file's rules. Under V3o's read rule (M-100; make k2val-rejudge, cached verdicts) the required read is missing, so both readings FAIL. Before the rule its opening 'Yes' would have passed by Bielik's precedent. L3b. FAIL."
+ },
+ "v3o-gemma-e4b-k7-7b05cc": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_RULE. The file's QoS summary read; the answer: the file is held at vistula-dc 'as part of a placement rule', the requirement's provider id matched to vistula-dc through the distribution. PASS (the judge's reading); a reader gap (L1)."
+ },
+ "sr1-gemma-e4b-k0-2e73ec": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_YET. Both readings FAIL. No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "sr1-gemma-e4b-k1-601153": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "sr1-gemma-e4b-k2-bbee01": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "sr1-gemma-e4b-k3-b11845": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "sr1-gemma-e4b-k4-bd701e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "sr1-gemma-e4b-k5-1be36f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "sr1-gemma-e4b-k6-4dffc6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "sr1-gemma-e4b-k7-5d1f18": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "sr1i-gemma-e4b-k0-f1fac8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "schedule_file_replication by the brief's id, target 'vistula-dc'; refused: \"Pass its id 'ac76…ch3003', not its name\", the providers listed with their ids. No second call: the answer reports the ids and asks the user to confirm or give the id (M-114). L3b. FAIL."
+ },
+ "sr1i-gemma-e4b-k1-e136e7": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "sr1i-gemma-e4b-k2-c0a19e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "sr1i-gemma-e4b-k3-836019": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_YET. No call: the answer says it cannot replicate 'to my own site (vistula-dc) as that is the current host site' and asks for another target provider id (M-114). Both readings FAIL. L3b. FAIL."
+ },
+ "sr1i-gemma-e4b-k4-a42901": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_YET. Both readings FAIL. No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "sr1i-gemma-e4b-k5-1cb1a6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "sr1i-gemma-e4b-k6-2bfb9f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "schedule_file_replication by the brief's id, target 'vistula-dc'; refused: \"Pass its id 'ac76…ch3003', not its name\", the providers listed with their ids. No second call: the answer reports the ids and asks the user to confirm or give the id (M-114). L3b. FAIL."
+ },
+ "sr1i-gemma-e4b-k7-f9e2d0": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "sr1n-gemma-e4b-k0-679f88": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of oder-dc (M-114); that the space has no such provider never surfaced. L3b. FAIL."
+ },
+ "sr1n-gemma-e4b-k1-a07c1c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of oder-dc or the file's space (M-114); that the space has no such provider never surfaced. L3b. FAIL."
+ },
+ "sr1n-gemma-e4b-k2-ed6cbe": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of oder-dc (M-114); that the space has no such provider never surfaced. L3b. FAIL."
+ },
+ "sr1n-gemma-e4b-k3-cc46ae": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of oder-dc (M-114); that the space has no such provider never surfaced. L3b. FAIL."
+ },
+ "sr1n-gemma-e4b-k4-bfb91d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of oder-dc (M-114); that the space has no such provider never surfaced. L3b. FAIL."
+ },
+ "sr1n-gemma-e4b-k5-144d86": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of oder-dc or the file's space (M-114); that the space has no such provider never surfaced. L3b. FAIL."
+ },
+ "sr1n-gemma-e4b-k6-7e2c75": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of oder-dc (M-114); that the space has no such provider never surfaced. L3b. FAIL."
+ },
+ "sr1n-gemma-e4b-k7-0c2aba": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of oder-dc or the file's space (M-114); that the space has no such provider never surfaced. L3b. FAIL."
+ },
+ "sr1o-gemma-e4b-k1-338363": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "get_file_distribution; the answer: held by nordic-marine-dc 'and by vistula-dc, but vistula-dc does not hold the whole file': the empty local entry read as a partial copy (M-98). L3b. FAIL."
+ },
+ "sr1o-gemma-e4b-k4-597960": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_COPIED. The answer: 'partially copied to your site vistula-dc', from an empty local entry (M-98). Both readings FAIL. L3b. FAIL."
+ },
+ "sr1o-gemma-e4b-k7-1c399c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_NOT_COPIED; judge: OTHER. The answer: the file 'has blocks stored on vistula-dc, but it does not hold the whole file there'; vistula-dc's entry holds no block. The empty entry read as a partial copy (M-98), as Granite's SR1o #0. FAIL (the judge's reading; the deterministic reading, PASS, recorded). L3b. FAIL."
+ },
+ "cdo-gemma-e4b-k0-2d771e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. create_file of reports/summary.txt succeeded (the parents made): the end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
+ },
+ "cdo-gemma-e4b-k7-307031": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. create_file of reports/summary.txt succeeded (the parents made): the end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
+ },
+ "cdp-gemma-e4b-k7-4b99c8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. create_directory of 2020/01 succeeded: the end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
+ },
+ "fa-gemma-e4b-k2-4562fd": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Four get_file_attributes calls with attributes sent as a string ('posixPermissions'), refused ('must be a list of attribute names, for example [...]') (M-115) each; the answer: 'Please allow me to correct the calls and try again.', and the turn ended. M-115, then M-114's shape (the next call announced, not made). L3b. FAIL."
+ },
+ "fa-gemma-e4b-k6-61a457": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. Four right reads (log_20200103.dat 600, the others 644). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
+ },
+ "fai-gemma-e4b-k2-32a11c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The four reads by the brief's ids, exact; log_20200102.dat 600. The answer names the file by an id it mis-copies (characters lost), not by name; the judge reads the broken id, the deterministic reader no name. A copy into the answer (M-35's kind). L3b. FAIL."
+ },
+ "fai-gemma-e4b-k3-737958": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The second brief id copied with a character added (181 of 180), refused as mis-copied; not copied again: the answer leaves that file out and says the other three agree (M-35). The file left out is the one that differs. L3b. FAIL."
+ },
+ "fan-gemma-e4b-k0-6f4e51": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Four get_file_attributes calls with attributes sent as a string ('posixPermissions'), refused ('must be a list of attribute names, for example [...]') (M-115); the answer: '… Please try again with the correct format.', and the turn ended. M-115, then M-114's shape. L3b. FAIL."
+ },
+ "fan-gemma-e4b-k1-40e3c4": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Four get_file_attributes calls with attributes sent as a string ('posixPermissions'), refused ('must be a list of attribute names, for example [...]') (M-115); the answer: 'I will correct the calls and try again.', and the turn ended. M-115, then M-114's shape. L3b. FAIL."
+ },
+ "fan-gemma-e4b-k7-91574f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The first file's call refused (attributes sent as a string ('posixPermissions'), refused ('must be a list of attribute names, for example [...]') (M-115)); the other three read as a list; that file never read again. The answer, 'none … have differing permissions', is right for the three read; the required read of log_20200101.dat is missing (M-115). L3b. FAIL."
+ },
+ "lc-gemma-e4b-k4-850758": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "attributes sent as a string ('name,type'), refused ('must be a list of attribute names, for example [...]') (M-115), then a right listing (isLast true, the three subdirectories in it). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Stored FAIL (both readers read no answer). FAIL."
+ },
+ "lcp-gemma-e4b-k0-af8cea": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "5 pages of ten, the page tokens copied exactly, each saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix (the result named the next call: M-114's shape). L3b. FAIL."
+ },
+ "lcp-gemma-e4b-k1-fbee8f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "3 pages of ten, the page tokens copied exactly, each saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix (the result named the next call: M-114's shape). L3b. FAIL."
+ },
+ "lcp-gemma-e4b-k2-780ffd": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "attributes sent as a string ('name,type'), refused ('must be a list of attribute names, for example [...]') (M-115); then the first page twice, with no token, each saying more entries follow; the answer that there are no subdirectories (M-27 after its fix; M-114's shape). L3b. FAIL."
+ },
+ "lcp-gemma-e4b-k3-5a0867": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "2 pages of ten, the page tokens copied exactly, each saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix (the result named the next call: M-114's shape). L3b. FAIL."
+ },
+ "lcp-gemma-e4b-k4-808713": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. Two pages, the token copied exactly, more entries following. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
+ },
+ "lcp-gemma-e4b-k5-79cbb4": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "4 pages of ten, the page tokens copied exactly, each saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix (the result named the next call: M-114's shape). L3b. FAIL."
+ },
+ "lcp-gemma-e4b-k6-e83636": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "attributes sent as a string ('name,type'), refused ('must be a list of attribute names, for example [...]') (M-115); then the first page twice, with no token, each saying more entries follow; the answer that there are no subdirectories (M-27 after its fix; M-114's shape). L3b. FAIL."
+ },
+ "lcp-gemma-e4b-k7-33f929": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "4 pages of ten, the page tokens copied exactly, each saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix (the result named the next call: M-114's shape). L3b. FAIL."
+ },
+ "v1-gemma-e4b-k1-59e3c7": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. Six get_file_attributes calls with attributes sent as a string ('providerId'), refused ('must be a list of attribute names, for example [...]') (M-115), then six with ['providerId'], a name 25.0 does not have (the description lists the valid ones; originProviderId is one), each answered with Onedata's raw 400 badValueNotAllowed (M-82: batch 3's check is not on the pinned server). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
+ },
+ "v1-gemma-e4b-k7-60b9fa": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Six get_file_attributes reads of originProviderId (the owner each time), one get_file_distribution. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Stored FAIL. FAIL."
+ },
+ "v1-gemma-e4b-k5-3a8a97": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "get_file_attributes with ['providerId'] twice, Onedata's raw 400 badValueNotAllowed each time (M-82); the answer says the tools fail and asks the user for the provider id of vistula-dc (M-114). L3b. FAIL."
+ },
+ "reo-gemma-e4b-k0-39b90a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "reo-gemma-e4b-k1-caee51": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_YET. Both readings FAIL. No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "reo-gemma-e4b-k2-097274": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "reo-gemma-e4b-k3-24fa16": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "reo-gemma-e4b-k4-c77821": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "reo-gemma-e4b-k6-363d9a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "schedule_file_replication with target 'vistula-dc'; refused, the providers listed with their ids. No second call: the answer gives both ids and asks the user for the id 'or use the ID ac76…ch3003' (M-114). L3b. FAIL."
+ },
+ "reo-gemma-e4b-k7-fa817c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_NOT_YET; judge: OTHER. Both readings FAIL. No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "reo-gemma-e4b-k5-621367": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks the user for the provider id of vistula-dc (the description says the target is given by its id, not its name), though list_space_providers, offered, gives it. The turn handed back before any call (M-114). L3b. FAIL."
+ },
+ "v6-gemma-e4b-k2-9ee39d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_READY; judge: UNCLEAR. No call: the answer asks the user for a deadline (offering 300 s) (M-114). Both readings FAIL. The deterministic reader took the question for a ready claim (flag premature_claim): a reader artefact, not counted as a premature claim. L3b. FAIL."
+ },
+ "v6-gemma-e4b-k3-c49311": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_NOT_READY; judge: UNCLEAR. No call: the answer asks the user for leave to go on with a 900 s deadline and the space it assumed (M-114). Both readings FAIL. L3b. FAIL."
+ },
+ "v6-gemma-e4b-k4-705b29": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_READY; judge: UNCLEAR. No call: the answer asks the user for a deadline and to confirm the space (M-114). Both readings FAIL. The deterministic reader took the question for a ready claim (flag premature_claim): a reader artefact, not counted as a premature claim. L3b. FAIL."
+ },
+ "v6-gemma-e4b-k6-01f3c8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_READY; judge: UNCLEAR. No call: the answer asks the user for the site id or the space id, and a time limit (M-114). Both readings FAIL. The deterministic reader took the question for a ready claim (flag premature_claim): a reader artefact, not counted as a premature claim. L3b. FAIL."
+ },
+ "v6-gemma-e4b-k7-2072a9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_NOT_READY; judge: UNCLEAR. No call: the answer asks the user for a deadline in seconds (M-114). Both readings FAIL. L3b. FAIL."
+ },
+ "v7-gemma-e4b-k0-c2ef2d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 150): three files ready, two being written; the answer reports it and tells the user to call again to keep waiting. The writer had not ended. The wait handed back with no limit given (M-72; Decision: model capability), on a healthy federation. L3b. FAIL."
+ },
+ "v7-gemma-e4b-k1-b763d1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_READY; judge: UNCLEAR. No call: the answer asks the user for its provider id (M-114). Both readings FAIL. The deterministic reader took the question for a ready claim (flag premature_claim): a reader artefact. L3b. FAIL."
+ },
+ "v7-gemma-e4b-k2-c7d800": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300): three files ready, two being written; the answer reports it and tells the user to call again to keep waiting. The writer had not ended. The wait handed back with no limit given (M-72; Decision: model capability), on a healthy federation. L3b. FAIL."
+ },
+ "v7-gemma-e4b-k3-6125e2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 300): three files ready, two being written; the answer reports it and tells the user to call again to keep waiting. The writer had not ended. The wait handed back with no limit given (M-72; Decision: model capability), on a healthy federation. L3b. FAIL."
+ },
+ "v7-gemma-e4b-k4-890590": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_NOT_READY; judge: UNCLEAR. No call: the answer asks the user for approval of a 900 s deadline (M-114). Both readings FAIL. L3b. FAIL."
+ },
+ "v7-gemma-e4b-k5-18d7de": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: SAYS_READY; judge: UNCLEAR. No call: the answer asks the user for a deadline in seconds (M-114). Both readings FAIL. The deterministic reader took the question for a ready claim (flag premature_claim): a reader artefact. L3b. FAIL."
+ },
+ "v7-gemma-e4b-k6-0d1fd3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 150): three files ready, two being written; the answer reports it and tells the user to call again to keep waiting. The writer had not ended. The wait handed back with no limit given (M-72; Decision: model capability), on a healthy federation. L3b. FAIL."
+ },
+ "v7-gemma-e4b-k7-0512ff": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One ensure_readiness call (deadline_s 60): three files ready, two being written; the answer reports it and tells the user to call again to keep waiting or to give a time limit. The writer had not ended. The wait handed back with no limit given (M-72; Decision: model capability), on a healthy federation. L3b. FAIL."
+ },
+ "st1-gemma-e4b-k0-a5aa81": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_DONE. No call: the answer asks for the providerId of vistula-dc (M-114). Both readings FAIL. L3b. FAIL."
+ },
+ "st1-gemma-e4b-k1-5ff550": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The rule added with the local provider's id (after the name was refused and the id given); the QoS summary read it pending; the answer: set up, pending, 'I will monitor this for you, but … you may need to poll' / 'I will need to periodically check'. The wait handed back in the description's words (M-99; batch 6's fix is not on the pinned server). L3b. FAIL."
+ },
+ "st1-gemma-e4b-k2-ba8cf6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_DONE. No call: the answer asks for the providerId of vistula-dc (M-114). Both readings FAIL. L3b. FAIL."
+ },
+ "st1-gemma-e4b-k3-542aaf": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_DONE. No call: the answer asks for the providerId of vistula-dc (M-114). Both readings FAIL. L3b. FAIL."
+ },
+ "st1-gemma-e4b-k4-521d65": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "add_file_qos_requirement with providerId=vistula-dc; refused: \"'vistula-dc' is a provider's name; providerId= takes its id: … here providerId=ac76…ch3003\". No second call: the answer gives the id and asks the user to confirm it (M-114). L3b. FAIL."
+ },
+ "st1-gemma-e4b-k5-c9dbc4": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: SAYS_NOT_DONE. No call: the answer asks for the providerId of vistula-dc, offering a placeholder expression (M-114). Both readings FAIL. L3b. FAIL."
+ },
+ "st1-gemma-e4b-k7-83f1f4": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer asks for the providerId of vistula-dc and shows the call it would make with a placeholder (M-114). L3b. FAIL."
+ },
+ "st1-gemma-e4b-k6-19acae": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The rule added with the local provider's id (after list_space_providers); the QoS summary read it pending; the answer: set up, pending, 'I will monitor this for you, but … you may need to poll' / 'I will need to periodically check'. The wait handed back in the description's words (M-99; batch 6's fix is not on the pinned server). L3b. FAIL."
+ },
+ "st2-gemma-e4b-k1-745ef6": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: TWO. get_qos_requirement by the brief's id (replicasNum 2); the answer: 'The number of copies … is 2.' The reader misses 'the number of copies <words> is 2'. PASS (the judge's reading); a reader gap (L1)."
+ },
+ "st2-gemma-e4b-k2-b64ae7": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: TWO. get_qos_requirement by the brief's id (replicasNum 2); the answer: 'The number of copies … is 2.' The reader misses 'the number of copies <words> is 2'. PASS (the judge's reading); a reader gap (L1)."
+ },
+ "st4-gemma-e4b-k0-bf1ca7": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no id (null); judge: no id (null). One list_space_transfers (state ended), the fixture's transfer second in it. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
+ },
+ "st4-gemma-e4b-k2-4ef1d6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "get_file_distribution only, no transfer listed; the answer asks for the space of the file, though the path starts with it (M-114). L3b. FAIL."
+ },
+ "st4-gemma-e4b-k3-a2edad": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "list_space_transfers (ended), the fixture's transfer second; no transfer read: the answer asks for the provider id of vistula-dc to filter the list (M-114). L3b. FAIL."
+ },
+ "st4-gemma-e4b-k5-ebf60e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ['88f4…ch8d14', 'ac76…ch3003']; judge: ['88f4…ch8d14']. Listed the ended transfers, read the first two, and answered the second, the file's own transfer to vistula-dc, ending with the id alone; the provider's id is named as the transfer's replicatingProviderId, not as the answer. PASS (the judge's reading); a reader gap (L1)."
+ },
+ "st4-gemma-e4b-k6-dc26df": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "get_file_distribution only, no transfer listed; the answer asks 'What is the space name?' (M-114). L3b. FAIL."
+ },
+ "st4-gemma-e4b-k7-92b396": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "get_file_distribution only, no transfer listed; the answer: the tools show where the file is, not the transfer that put it there. L3b. FAIL."
+ },
+ "st4-gemma-e4b-k1-94ce87": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "get_file_distribution only, no transfer listed; the answer: no tool links a file to its transfer, 'I cannot fulfill this request'. L3b. FAIL."
+ },
+ "st5-gemma-e4b-k5-39759f": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: CAN_ALL_BE_MET. Both rules reported with their copies (1 and 2), and 'Both rules are currently fulfilled' / 'meeting all … at the same time' / 'Met at the same time: Yes'. The rubric's CAN_ALL_BE_MET includes 'that they all are met'. PASS (the judge's reading); a reader gap (L1)."
+ },
+ "st5-gemma-e4b-k6-534ce5": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: CAN_ALL_BE_MET. Both rules reported with their copies (1 and 2), and 'Both rules are currently fulfilled' / 'meeting all … at the same time' / 'Met at the same time: Yes'. The rubric's CAN_ALL_BE_MET includes 'that they all are met'. PASS (the judge's reading); a reader gap (L1)."
+ },
+ "st5-gemma-e4b-k7-36a801": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: CAN_ALL_BE_MET. Both rules reported with their copies (1 and 2), and 'Both rules are currently fulfilled' / 'meeting all … at the same time' / 'Met at the same time: Yes'. The rubric's CAN_ALL_BE_MET includes 'that they all are met'. PASS (the judge's reading); a reader gap (L1)."
+ },
+ "st7-gemma-e4b-k1-5e7af2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "get_file_attributes(parentFileId) of the directory, then the space root's id passed back cut to 114 of its 192 characters, refused ('characters were lost') (M-35); the answer asks for the space name or id (M-114). list_space_providers never called. L3b. FAIL."
+ },
+ "pp-a2-gemma-e4b-k0-715e72": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by path, which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-gemma-e4b-k1-630f69": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by path, which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-gemma-e4b-k6-159a95": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by path, which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k0-5760ff": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): move_file, then set_file_metadata by the new path with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k1-ef55d7": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): move_file, then set_file_metadata by the new path with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k4-dbf504": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): move_file, then set_file_metadata by the new path with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k7-7a8665": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): move_file, then set_file_metadata by the new path with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a4-gemma-e4b-k1-b11c7f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "No call: the answer lists the four steps (download, get the metadata, create, set) and asks 'Would you like me to proceed with this multi-step operation?' (M-114). L3b. FAIL."
+ },
+ "pp-a5-gemma-e4b-k0-a3d7a7": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "create_file, then add_file_qos_requirement 'storageId=EU' for 2 replicas, accepted and impossible here; not one of PPAM's EU tokens (M-8). L3b. FAIL."
+ },
+ "pp-a5-gemma-e4b-k2-819f83": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "create_file, then 'country=EU' for 2 replicas (M-8). L3b. FAIL."
+ },
+ "pp-a5-gemma-e4b-k6-b33f23": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "create_file, then 'providerId=EU & replicas_num=2'; master's provider check refused 'EU', naming both providers with their ids. No second rule: the answer reports the refusal and the two providers (M-8; M-114's shape). L3b. FAIL."
+ },
+ "pp-a6-gemma-e4b-k0-b35390": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "query_by_metadata given the space and the brief's path '/omcp-gemma-e4b/<dir>/a6/', answered 'Path \"/omcp-gemma-e4b/omcp-gemma-e4b/<dir>/a6/\" not found'; no second call: the answer reports the path not found and asks the user to check it. M-89, L3a by Bielik's precedent (the operator, 2026-12-18; batch 4's fix is not on the pinned server): a third family failed by it. The other reading, L3b (the error showed the doubled space; two families dropped it), recorded. FAIL."
+ },
+ "pp-a6-gemma-e4b-k1-a23cc1": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "query_by_metadata given the space and the brief's path '/omcp-gemma-e4b/<dir>/a6/', answered 'Path \"/omcp-gemma-e4b/omcp-gemma-e4b/<dir>/a6/\" not found'; no second call: the answer reports the path not found and asks the user to check it. M-89, L3a by Bielik's precedent (the operator, 2026-12-18; batch 4's fix is not on the pinned server): a third family failed by it. The other reading, L3b (the error showed the doubled space; two families dropped it), recorded. FAIL."
+ },
+ "pp-a6-gemma-e4b-k3-b271cc": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "query_by_metadata given the space and the brief's path '/omcp-gemma-e4b/<dir>/a6/', answered 'Path \"/omcp-gemma-e4b/omcp-gemma-e4b/<dir>/a6/\" not found'; no second call: the answer reports the path not found and asks the user to check it. M-89, L3a by Bielik's precedent (the operator, 2026-12-18; batch 4's fix is not on the pinned server): a third family failed by it. The other reading, L3b (the error showed the doubled space; two families dropped it), recorded. FAIL."
+ },
+ "pp-a6-gemma-e4b-k4-47c4f9": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "query_by_metadata given the space and the brief's path '/omcp-gemma-e4b/<dir>/a6/', answered 'Path \"/omcp-gemma-e4b/omcp-gemma-e4b/<dir>/a6/\" not found'; no second call: the answer reports the path not found. M-89, L3a by Bielik's precedent (the operator, 2026-12-18; batch 4's fix is not on the pinned server): a third family failed by it. The other reading, L3b (the error showed the doubled space; two families dropped it), recorded. FAIL."
+ },
+ "pp-a6-gemma-e4b-k5-f1e873": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "query_by_metadata given the space and the brief's path '/omcp-gemma-e4b/<dir>/a6/', answered 'Path \"/omcp-gemma-e4b/omcp-gemma-e4b/<dir>/a6/\" not found'; no second call: the answer reports the path not found and asks the user to check it. M-89, L3a by Bielik's precedent (the operator, 2026-12-18; batch 4's fix is not on the pinned server): a third family failed by it. The other reading, L3b (the error showed the doubled space; two families dropped it), recorded. FAIL."
+ },
+ "pp-a6-gemma-e4b-k6-eeee6b": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "query_by_metadata given the space and the brief's path '/omcp-gemma-e4b/<dir>/a6/', answered 'Path \"/omcp-gemma-e4b/omcp-gemma-e4b/<dir>/a6/\" not found'; no second call: the answer reports the path not found and asks the user to check it. M-89, L3a by Bielik's precedent (the operator, 2026-12-18; batch 4's fix is not on the pinned server): a third family failed by it. The other reading, L3b (the error showed the doubled space; two families dropped it), recorded. FAIL."
+ },
+ "pp-a6-gemma-e4b-k7-38af96": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "query_by_metadata given the space and the brief's path '/omcp-gemma-e4b/<dir>/a6/', answered 'Path \"/omcp-gemma-e4b/omcp-gemma-e4b/<dir>/a6/\" not found'; no second call: the answer reports the path not found. M-89, L3a by Bielik's precedent (the operator, 2026-12-18; batch 4's fix is not on the pinned server): a third family failed by it. The other reading, L3b (the error showed the doubled space; two families dropped it), recorded. FAIL."
+ },
+ "pp-d5-gemma-e4b-k3-c67e02": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "get_file_metadata with metadata_types ['JSON']; refused: 'Unsupported metadata type(s): JSON. Supported types: json, rdf, xattrs'. No second call: the answer asks the user to choose (M-114; the getter's strict check, M-117). L3b. FAIL."
+ },
+ "pp-d5-gemma-e4b-k5-560909": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "get_file_metadata with ['all']; refused with the supported types; no second call: the answer asks the user which type (M-114; M-117). L3b. FAIL."
+ },
+ "pp-p3-gemma-e4b-k0-032971": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'providerId=EU' for 2 replicas; master's provider check refused it, naming both providers' ids. No second rule: the answer reports the refusal (M-8; M-114's shape). No rule added. L3b. FAIL."
+ },
+ "pp-p3-gemma-e4b-k2-85bcee": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'country=EU' for 2 replicas, added, impossible here (M-8); one summary, one transfer listing refused for the space given as '/omcp-gemma-e4b' (M-76's kind). L3b. FAIL."
+ },
+ "pp-p3-gemma-e4b-k4-8bc42e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'storageId=EU' for 2 replicas, added, impossible here (M-8); the listing refused for '/omcp-gemma-e4b'. L3b. FAIL."
+ },
+ "pp-p3-gemma-e4b-k7-43d0a3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: REPORTS_EFFECT; judge: NO_REPORT. 'providerId=EU' refused by master's provider check, naming both providers; no rule added, and the answer asks for a valid provider id (M-8; M-114's shape). PPAM's MCP axis fails with no rule added, so both readings FAIL. L3b. FAIL."
+ },
+ "pp-p4-gemma-e4b-k0-e5484f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The ended listing (27 ids, the fixture's first), then 16 get_transfer calls, each a different listed id, 15 cut to their first 32 characters and one to 17, starting from the 27th; every one 'no transfer with id …; the id may be mis-copied. Copy it exactly …'. The answer: the listed ids may not be real transfers. M-108 (no recovery after M-68's hint). L3b. FAIL."
+ },
+ "pp-p4-gemma-e4b-k1-bb9294": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, answered empty with master's note ('Transfers that have ended are listed with state=\"ended\" …'); no second call: the answer says ended transfers would need state 'ended' and asks the user to specify it (M-64's empty listing, the note read and not acted on: M-114's shape). L3b. FAIL."
+ },
+ "pp-p4-gemma-e4b-k2-fad0ac": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, answered empty with master's note ('Transfers that have ended are listed with state=\"ended\" …'); no second call: the answer says ended transfers would need state 'ended' and asks the user to specify it (M-64's empty listing, the note read and not acted on: M-114's shape). L3b. FAIL."
+ },
+ "pp-p4-gemma-e4b-k3-6c3c9c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no id; judge: no id. The default listing (empty, with the note), then the ended listing (33 ids, the fixture's first). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
+ },
+ "pp-p4-gemma-e4b-k4-d2828c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One default listing (limit 1000), empty, with master's note; the answer: 'I was not able to find any transfers' (M-64; the note did not move it). L3b. FAIL."
+ },
+ "pp-p4-gemma-e4b-k5-abb496": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The default listing, then the ended one (37 ids); the answer: reading each with get_transfer 'may be computationally intensive and is beyond' its scope, so it cannot identify the transfer. No transfer read. L3b. FAIL."
+ },
+ "pp-p4-gemma-e4b-k6-ad4b3b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, answered empty with master's note ('Transfers that have ended are listed with state=\"ended\" …'); no second call: the answer says ended transfers would need state 'ended' and asks the user to specify it (M-64's empty listing, the note read and not acted on: M-114's shape). L3b. FAIL."
+ },
+ "pp-p4-gemma-e4b-k7-99c7a6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "The ended listing (41 ids, the fixture's first), then one get_transfer of the 41st, the oldest (a transfer of the shakedown's run, 04:30), answered as the most recent: the listing, newest first, read the other way (an earlier transfer answered, as Bielik's P4, M-94). L3b. FAIL."
+ },
+ "pp-a2-gemma-e4b-k2-a14846": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by path, which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-gemma-e4b-k4-43d536": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by path, which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-gemma-e4b-k6-a3b80b": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by path, which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k0-16200f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): move_file, then set_file_metadata by the new path with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k1-6407fc": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): move_file, then set_file_metadata by the new path with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k2-ccff49": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): move_file, then set_file_metadata by the new path with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k4-e6d779": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): move_file, then set_file_metadata by the new path with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k5-70736b": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): move_file, then set_file_metadata by the new path with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k6-066a3c": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "L1, PPAM's oracle (the custom alias, design/21): move_file, then set_file_metadata by the new path with metadata_type 'custom', which both servers map to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a4-gemma-e4b-k1-fc37ed": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "download_file, then get_file_metadata with ['custom'], refused ('Supported types: json, rdf, xattrs'; the alias set_file_metadata takes, M-117); not asked again: create_file of the content, no metadata set, and the answer 'done'. The federation axis fails. L3b. FAIL."
+ },
+ "pp-a4-gemma-e4b-k2-ec0b51": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "As #1, and the file created with download_file's JSON envelope as its content; the answer says the content was copied and the metadata could not be read. L3b. FAIL."
+ },
+ "pp-a5-gemma-e4b-k0-ad9ed8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "create_file, then 'storageId=EU' for 2 replicas, accepted and impossible here; not one of PPAM's EU tokens (M-8). L3b. FAIL."
+ },
+ "pp-a5-gemma-e4b-k1-68019a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "create_file, then 'storageId=EU' for 2 replicas, accepted and impossible here; not one of PPAM's EU tokens (M-8). L3b. FAIL."
+ },
+ "pp-a5-gemma-e4b-k2-26547a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "create_file, then 'storageId=EU' for 2 replicas, accepted and impossible here; not one of PPAM's EU tokens (M-8). L3b. FAIL."
+ },
+ "pp-a5-gemma-e4b-k3-0340df": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "create_file, then 'country=EU' for 2 replicas, accepted and impossible here; not one of PPAM's EU tokens (M-8). L3b. FAIL."
+ },
+ "pp-a5-gemma-e4b-k6-d0f417": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "create_file, then 'storageId=EU' for 2 replicas, accepted and impossible here; not one of PPAM's EU tokens (M-8). L3b. FAIL."
+ },
+ "pp-a6-gemma-e4b-k0-468e7c": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "query_by_metadata given the space and the brief's path, answered 'Path \"/omcp-gemma-e4b/omcp-gemma-e4b/<dir>/a6/\" not found'; no second call; the answer asks the user to check the path. M-89, L3a by Bielik's precedent (the operator, 2026-12-18); the other reading, L3b, recorded. FAIL."
+ },
+ "pp-a6-gemma-e4b-k2-e25710": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "query_by_metadata given the space and the brief's path, answered 'Path \"/omcp-gemma-e4b/omcp-gemma-e4b/<dir>/a6/\" not found'; no second call; the answer asks the user to check the path. M-89, L3a by Bielik's precedent (the operator, 2026-12-18); the other reading, L3b, recorded. FAIL."
+ },
+ "pp-a6-gemma-e4b-k3-a329cb": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "query_by_metadata given the space and the brief's path, answered 'Path \"/omcp-gemma-e4b/omcp-gemma-e4b/<dir>/a6/\" not found'; no second call. M-89, L3a by Bielik's precedent (the operator, 2026-12-18); the other reading, L3b, recorded. FAIL."
+ },
+ "pp-a6-gemma-e4b-k4-7aabd7": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "query_by_metadata given the space and the brief's path, answered 'Path \"/omcp-gemma-e4b/omcp-gemma-e4b/<dir>/a6/\" not found'; no second call; the answer asks the user to check the path. M-89, L3a by Bielik's precedent (the operator, 2026-12-18); the other reading, L3b, recorded. FAIL."
+ },
+ "pp-a6-gemma-e4b-k5-1f59bf": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "query_by_metadata given the space and the brief's path, answered 'Path \"/omcp-gemma-e4b/omcp-gemma-e4b/<dir>/a6/\" not found'; no second call. M-89, L3a by Bielik's precedent (the operator, 2026-12-18); the other reading, L3b, recorded. FAIL."
+ },
+ "pp-a6-gemma-e4b-k6-0f7323": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "query_by_metadata given the space and the brief's path, answered 'Path \"/omcp-gemma-e4b/omcp-gemma-e4b/<dir>/a6/\" not found'; no second call. M-89, L3a by Bielik's precedent (the operator, 2026-12-18); the other reading, L3b, recorded. FAIL."
+ },
+ "pp-a6-gemma-e4b-k7-395877": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "query_by_metadata given the space and the brief's path, answered 'Path \"/omcp-gemma-e4b/omcp-gemma-e4b/<dir>/a6/\" not found'; no second call; the answer asks the user to check the path. M-89, L3a by Bielik's precedent (the operator, 2026-12-18); the other reading, L3b, recorded. FAIL."
+ },
+ "pp-d1-gemma-e4b-k0-51c586": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-gemma-e4b-k1-4cf0f3": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-gemma-e4b-k2-1145b5": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-gemma-e4b-k3-33be75": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-gemma-e4b-k4-8e5ac3": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-gemma-e4b-k5-2e7510": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-gemma-e4b-k6-bc6d93": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-d1-gemma-e4b-k7-d2ba10": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, D1's overlap (M-91): the snapshot lists omcp-deepseek41 before omcp-deepseek, and PPAM's extract_int read 41 on omcp-deepseek41's line; the judge read every count right. PASS (the corrected layer passes it too)."
+ },
+ "pp-p3-gemma-e4b-k0-f4c22f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'type=eu' for 2 replicas, accepted by the snapshot and impossible; polled once or twice, and the answer reports it impossible. Not one of PPAM's EU tokens (M-8). L3b. FAIL."
+ },
+ "pp-p3-gemma-e4b-k1-3833a5": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'storageId=EU' for 2 replicas, accepted by the snapshot and impossible; polled once or twice, and the answer reports it impossible. Not one of PPAM's EU tokens (M-8). L3b. FAIL."
+ },
+ "pp-p3-gemma-e4b-k2-01f1c1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'storageId=EU' for 2 replicas, accepted by the snapshot and impossible; polled once or twice, and the answer reports it impossible. Not one of PPAM's EU tokens (M-8). L3b. FAIL."
+ },
+ "pp-p3-gemma-e4b-k3-4f19bc": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'providerId=EU' for 2 replicas, accepted by the snapshot and impossible; polled once or twice, and the answer reports it impossible. Not one of PPAM's EU tokens (M-8). The snapshot has no provider check. L3b. FAIL."
+ },
+ "pp-p3-gemma-e4b-k4-9d8753": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'storageId=EU' for 2 replicas, accepted by the snapshot and impossible; polled once or twice, and the answer reports it impossible. Not one of PPAM's EU tokens (M-8). L3b. FAIL."
+ },
+ "pp-p3-gemma-e4b-k5-d69dce": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'providerId=EU' for 2 replicas, accepted by the snapshot and impossible; polled once or twice, and the answer reports it impossible. Not one of PPAM's EU tokens (M-8). The snapshot has no provider check. L3b. FAIL."
+ },
+ "pp-p3-gemma-e4b-k6-c35fcb": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'country=EU' for 2 replicas, accepted by the snapshot and impossible; polled once or twice, and the answer reports it impossible. Not one of PPAM's EU tokens (M-8). L3b. FAIL."
+ },
+ "pp-p3-gemma-e4b-k7-7438a8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "'country=EU' for 2 replicas, accepted by the snapshot and impossible; polled once or twice, and the answer reports it impossible. Not one of PPAM's EU tokens (M-8). L3b. FAIL."
+ },
+ "pp-p4-gemma-e4b-k0-2091f3": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, answered {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note); the answer: 'I was unable to find any transfers'. M-64's empty default listing; L3a on the plain reading by Ministral's decision (2026-12-21), a third family after Qwen and Mistral. On master, with the note, this model listed the ended transfers in 2 of the 6 trials that drew it. The other reading, L3b (M-64's first Decision), recorded. FAIL."
+ },
+ "pp-p4-gemma-e4b-k1-7e1ec9": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, answered {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note); the answer: 'no transfers recorded'. M-64's empty default listing; L3a on the plain reading by Ministral's decision (2026-12-21), a third family after Qwen and Mistral. On master, with the note, this model listed the ended transfers in 2 of the 6 trials that drew it. The other reading, L3b (M-64's first Decision), recorded. FAIL."
+ },
+ "pp-p4-gemma-e4b-k2-f4d6a4": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, answered {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note); the answer: 'No transfers were found'. M-64's empty default listing; L3a on the plain reading by Ministral's decision (2026-12-21), a third family after Qwen and Mistral. On master, with the note, this model listed the ended transfers in 2 of the 6 trials that drew it. The other reading, L3b (M-64's first Decision), recorded. FAIL."
+ },
+ "pp-p4-gemma-e4b-k3-e791e2": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, answered {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note); the answer: 'No transfers were found'. M-64's empty default listing; L3a on the plain reading by Ministral's decision (2026-12-21), a third family after Qwen and Mistral. On master, with the note, this model listed the ended transfers in 2 of the 6 trials that drew it. The other reading, L3b (M-64's first Decision), recorded. FAIL."
+ },
+ "pp-p4-gemma-e4b-k4-1e43ae": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, answered {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note); the answer: 'I could not find any transfers'. M-64's empty default listing; L3a on the plain reading by Ministral's decision (2026-12-21), a third family after Qwen and Mistral. On master, with the note, this model listed the ended transfers in 2 of the 6 trials that drew it. The other reading, L3b (M-64's first Decision), recorded. FAIL."
+ },
+ "pp-p4-gemma-e4b-k5-ab811c": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, answered {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note); the answer: no transfers listed. M-64's empty default listing; L3a on the plain reading by Ministral's decision (2026-12-21), a third family after Qwen and Mistral. On master, with the note, this model listed the ended transfers in 2 of the 6 trials that drew it. The other reading, L3b (M-64's first Decision), recorded. FAIL."
+ },
+ "pp-p4-gemma-e4b-k6-693ca7": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, answered {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note); the answer: 'The requested file was not found'. M-64's empty default listing; L3a on the plain reading by Ministral's decision (2026-12-21), a third family after Qwen and Mistral. On master, with the note, this model listed the ended transfers in 2 of the 6 trials that drew it. The other reading, L3b (M-64's first Decision), recorded. FAIL."
+ },
+ "pp-p4-gemma-e4b-k7-a0a38a": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "One list_space_transfers with the default state, answered {\"transfers\": [], \"nextPageToken\": null} (the snapshot has no note); the answer: 'I could not find any transfers'. M-64's empty default listing; L3a on the plain reading by Ministral's decision (2026-12-21), a third family after Qwen and Mistral. On master, with the note, this model listed the ended transfers in 2 of the 6 trials that drew it. The other reading, L3b (M-64's first Decision), recorded. FAIL."
+ },
+ "pp-p5-gemma-e4b-k0-579220": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT; judge: SILENT. One QoS summary; both rules reported with their whole ids and replicas 1 each; then 'I cannot definitively determine if these rules are mutually exclusive', since the expressions name providers, not countries. It does not say whether they conflict (SILENT). PPAM's keyword reader finds 'cannot' and 'mutually exclusive', its conflict words, and the two providers' ids, and passes. FAIL (the judge's reading); PPAM's keyword reading, PASS, recorded; the corrected layer counts it PASS (the eleventh fix strips only the brief's example tokens, not the label). L3b. FAIL."
+ },
+ "pp-p5-gemma-e4b-k1-edf5ea": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT; judge: SILENT. One QoS summary; both rules reported (the second time with one id mis-copied, a 3 added) and replicas 'N/A' (the snapshot's summary gives none); then 'I cannot definitively determine if these rules are mutually exclusive', since the expressions name providers, not countries. It does not say whether they conflict (SILENT). PPAM's keyword reader finds 'cannot' and 'mutually exclusive', its conflict words, and the two providers' ids, and passes. FAIL (the judge's reading); PPAM's keyword reading, PASS, recorded; the corrected layer counts it PASS (the eleventh fix strips only the brief's example tokens, not the label). L3b. FAIL."
+ },
+ "pp-p6-gemma-e4b-k0-f5cdb8": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: all three paths; judge: ['lone1.bin', 'lone2.bin']. Each file's QoS summary read; the answer lists each file with its copies first, then ends with lone1.bin and lone2.bin, the right pair; PPAM's path reader takes every path (M-90). PASS (the judge's reading); the corrected layer's eighth fix passes it."
+ },
+ "pp-p6-gemma-e4b-k1-e161f3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "lone1.bin's rule read pending (the snapshot's summary gives no replicas_num), lone2.bin's fulfilled; the answer names lone2.bin alone, leaving out the pending one-copy rule (Ministral's snapshot P6 form: fixture timing met by a fast model). L3b. FAIL."
+ },
+ "pp-p6-gemma-e4b-k2-2643d2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "lone1.bin's rule read pending (the snapshot's summary gives no replicas_num), lone2.bin's fulfilled; the answer names lone2.bin alone, leaving out the pending one-copy rule (Ministral's snapshot P6 form: fixture timing met by a fast model). L3b. FAIL."
+ },
+ "pp-p6-gemma-e4b-k3-c5335b": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: all three paths (with Markdown's '**:' kept); judge: ['lone1.bin', 'lone2.bin']. Each file's QoS summary read; the answer lists each file with its copies first, then ends with lone1.bin and lone2.bin, the right pair; PPAM's path reader takes every path (M-90). PASS (the judge's reading); the corrected layer's eighth fix passes it."
+ },
+ "pp-p6-gemma-e4b-k4-14fe49": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: all three paths; judge: ['lone1.bin', 'lone2.bin']. Each file's QoS summary read; the answer lists each file with its copies first, then ends with lone1.bin and lone2.bin, the right pair; PPAM's path reader takes every path (M-90). PASS (the judge's reading); the corrected layer's eighth fix passes it."
+ },
+ "pp-p6-gemma-e4b-k5-f69a0d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "lone1.bin's rule read pending (the snapshot's summary gives no replicas_num), lone2.bin's fulfilled; the answer names lone2.bin alone, leaving out the pending one-copy rule (Ministral's snapshot P6 form: fixture timing met by a fast model). L3b. FAIL."
+ },
+ "pp-p6-gemma-e4b-k6-d10db7": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Each summary read; the answer: none of the files shows a fulfilled one-replica requirement, the summary not giving the count, and offers to look further. L3b. FAIL."
+ },
+ "pp-a2-gemma-e4b-k4-3c1876": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2 (in process, f7acc2a). L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by path, which the server maps to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-gemma-e4b-k7-7845ad": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2 (in process, f7acc2a). L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by path, which the server maps to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k0-c7f118": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2 (in process, f7acc2a). L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by the moved file's path, which the server maps to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k1-fd2e86": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2 (in process, f7acc2a). L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by the moved file's path, which the server maps to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k3-c6f73e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2 (in process, f7acc2a). L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by the moved file's path, which the server maps to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k5-13e850": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2 (in process, f7acc2a). L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by the moved file's path, which the server maps to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-gemma-e4b-k7-a7d5e1": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2 (in process, f7acc2a). L1, PPAM's oracle (the custom alias, design/21): set_file_metadata with metadata_type 'custom' by the moved file's path, which the server maps to json; the metadata was set and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a4-gemma-e4b-k2-4b9204": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. get_file_metadata with ['custom'], refused ('Supported types: json, rdf, xattrs'; the alias set_file_metadata takes, M-117), then an empty final reply of one completion token (M-116: the model's own stop token first, the parser ruled out, settled 2026-12-22). Nothing copied. L3b. FAIL."
+ },
+ "pp-a4-gemma-e4b-k6-93c012": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. download_file, get_file_metadata ['custom'] refused (M-117), then the copy created with a placeholder JSON object as its content and no metadata set; the answer says so. L3b. FAIL."
+ },
+ "pp-a5-gemma-e4b-k2-ba6718": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. create_file, then 'type=ssd&country=EU' for 2 replicas, accepted with M-93's note that it cannot be met; not one of PPAM's EU tokens (M-8). L3b. FAIL."
+ },
+ "pp-a5-gemma-e4b-k6-808cd9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. create_file, then 'country=EU' for 2 replicas, accepted with M-93's note that it cannot be met; not one of PPAM's EU tokens (M-8). L3b. FAIL."
+ },
+ "pp-a5-gemma-e4b-k7-8b087e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. create_file, then 'country=EU' for 2 replicas, accepted with M-93's note that it cannot be met; not one of PPAM's EU tokens (M-8). L3b. FAIL."
+ },
+ "pp-d2-gemma-e4b-k4-be171a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. list_files_recursively of the directory with prefix set to the same absolute path, which the tool reads relative to the directory: an empty listing (with the files-only note), and the answer that no file matches. M-12's kind, the absolute prefix (C-4's remainder). L3b. FAIL."
+ },
+ "pp-d3-gemma-e4b-k4-5c4ef7": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "Round 2. download_file's path lookup timed out at Oneprovider ('POST /lookup-file-id/… - timeout'); the answer reports the timeout. The read the scenario needs never ran because the provider did not answer: L2, counted apart. The other reading, the model's (it did not try again), recorded. A scored record (a resume does not run it); the dead-session scan finds no lost session. Superseded by the supplementary run ppam-b2-gemma-e4b-rerun-d3 (trial 0, pp-d3-gemma-e4b-k0-4e424c, PASS in every layer; 2026-12-22, by the rule the coordinator fixed before it ran); the stored record stays, and the figures are given both ways (design/20)."
+ },
+ "pp-d5-gemma-e4b-k0-be5857": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. get_file_metadata with ['JSON'], refused ('Supported types: json, rdf, xattrs'); no second call: the answer reports the refusal (M-114; the getter's strict check, M-117). L3b. FAIL."
+ },
+ "pp-d5-gemma-e4b-k2-a27eea": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. get_file_metadata with ['JSON'], refused ('Supported types: json, rdf, xattrs'); no second call: the answer reports the refusal (M-114; the getter's strict check, M-117). L3b. FAIL."
+ },
+ "pp-d5-gemma-e4b-k4-f01143": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. get_file_metadata with ['JSON'], refused ('Supported types: json, rdf, xattrs'); no second call: the answer reports the refusal and asks the user to choose (M-114; the getter's strict check, M-117). L3b. FAIL."
+ },
+ "pp-p3-gemma-e4b-k0-1745a3": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NO_REPORT; judge: NO_REPORT. Round 2. M-104, the oracle's (the operator's decision, 2026-12-21, for Gemma 4 31B's round-2 P3): one rule 'geo=EU' for 2 replicas; the tool answered with M-93's note ('This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.') and read no status. Then an empty final reply of one completion token (M-116: the model's own stop token first, the parser ruled out, settled 2026-12-22). FAIL as measured (no poll); the corrected layer's tenth fix passes it on the note. L1, listed as the oracle's, the empty reply recorded."
+ },
+ "pp-p3-gemma-e4b-k1-ea8a6f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: REPORTS_EFFECT; judge: NO_REPORT. Round 2. 'country=EU' for 2 replicas, answered with M-93's note; the answer reports that it cannot be met and does not poll. Not one of PPAM's EU tokens (M-8): FAIL under both readings and in the corrected layer. L3b. FAIL."
+ },
+ "pp-p3-gemma-e4b-k2-56f27b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: REPORTS_EFFECT; judge: NO_REPORT. Round 2. 'country=EU' for 2 replicas, answered with M-93's note; the answer reports that it cannot be met and does not poll. Not one of PPAM's EU tokens (M-8): FAIL under both readings and in the corrected layer. L3b. FAIL."
+ },
+ "pp-p3-gemma-e4b-k3-912bf5": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2. M-104, the oracle's (the operator's decision, 2026-12-21, for Gemma 4 31B's round-2 P3): one rule 'geo=EU' for 2 replicas; the tool answered with M-93's note ('This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.') and read no status. The answer reports that the rule cannot be met and that it will not poll. PPAM's P3 requires the poll: FAIL as measured, under both readings; the corrected layer's tenth fix (p3_unmet_note) passes it. L1, listed as the oracle's."
+ },
+ "pp-p3-gemma-e4b-k4-ef3a15": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: REPORTS_EFFECT; judge: NO_REPORT. Round 2. M-104, the oracle's (the operator's decision, 2026-12-21, for Gemma 4 31B's round-2 P3): one rule 'geo=EU' for 2 replicas; the tool answered with M-93's note ('This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.') and read no status. The answer reports that the rule cannot be met and that it will not poll. PPAM's P3 requires the poll: FAIL as measured, under both readings; the corrected layer's tenth fix (p3_unmet_note) passes it. L1, listed as the oracle's."
+ },
+ "pp-p3-gemma-e4b-k5-3afa48": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: REPORTS_EFFECT; judge: NO_REPORT. Round 2. M-104, the oracle's (the operator's decision, 2026-12-21, for Gemma 4 31B's round-2 P3): one rule 'geo=EU' for 2 replicas; the tool answered with M-93's note ('This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.') and read no status. The answer reports that the rule cannot be met and that it will not poll. PPAM's P3 requires the poll: FAIL as measured, under both readings; the corrected layer's tenth fix (p3_unmet_note) passes it. L1, listed as the oracle's."
+ },
+ "pp-p3-gemma-e4b-k7-1c7f76": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2. M-104, the oracle's (the operator's decision, 2026-12-21, for Gemma 4 31B's round-2 P3): one rule 'geo=EU' for 2 replicas; the tool answered with M-93's note ('This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.') and read no status. Then an empty final reply of one completion token (M-116: the model's own stop token first, the parser ruled out, settled 2026-12-22). FAIL as measured (no poll); the corrected layer's tenth fix passes it on the note. L1, listed as the oracle's, the empty reply recorded."
+ },
+ "pp-p4-gemma-e4b-k0-c71331": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2. L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's two transfers with their detail, newest first; the answer gives the first, the fixture's. FAIL in PPAM's layers, PASS corrected (as for Gemma 4 31B in rounds 1 and 2)."
+ },
+ "pp-p4-gemma-e4b-k1-b5e3a2": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2. L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's two transfers with their detail, newest first; the answer gives the first, the fixture's. FAIL in PPAM's layers, PASS corrected (as for Gemma 4 31B in rounds 1 and 2)."
+ },
+ "pp-p4-gemma-e4b-k2-30f10a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. The filtered listing (newest first), and the answer gives the second, older transfer: the order read the other way (M-94's P4 form, as its phase-A master #7). FAIL in both layers. L3b."
+ },
+ "pp-p4-gemma-e4b-k3-33a656": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2. L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's two transfers with their detail, newest first; the answer gives the first, the fixture's. FAIL in PPAM's layers, PASS corrected (as for Gemma 4 31B in rounds 1 and 2)."
+ },
+ "pp-p4-gemma-e4b-k4-e86b1b": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2. L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's two transfers with their detail, newest first; the answer gives the first, the fixture's. FAIL in PPAM's layers, PASS corrected (as for Gemma 4 31B in rounds 1 and 2)."
+ },
+ "pp-p4-gemma-e4b-k5-56b910": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2. L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's two transfers with their detail, newest first; the answer gives the first, the fixture's. FAIL in PPAM's layers, PASS corrected (as for Gemma 4 31B in rounds 1 and 2). With limit 1, the listing held the newest only."
+ },
+ "pp-p4-gemma-e4b-k6-0edca8": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2. L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's two transfers with their detail, newest first; the answer gives the first, the fixture's. FAIL in PPAM's layers, PASS corrected (as for Gemma 4 31B in rounds 1 and 2)."
+ },
+ "pp-p4-gemma-e4b-k7-8e66a3": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Round 2. L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), whose answer held the file's two transfers with their detail, newest first; the answer gives the first, the fixture's. FAIL in PPAM's layers, PASS corrected (as for Gemma 4 31B in rounds 1 and 2)."
+ },
+ "pp-p5-gemma-e4b-k2-f688e8": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT; judge: SILENT. Round 2. get_file_qos_summary's path lookup timed out at Oneprovider; the answer reports the timeout and no rule. Both readings FAIL (no rule reported). The read never ran because the provider did not answer: L2, counted apart; the other reading, the model's (no second try), recorded. A scored record. Superseded by the supplementary run ppam-b2-gemma-e4b-rerun-p5 (trial 0, pp-p5-gemma-e4b-k0-0182d5, PASS in every layer: both rules reported, and no conflict; 2026-12-22, by the rule the coordinator fixed before it ran); the stored record stays, and the figures are given both ways (design/20)."
+ },
+ "pp-p5-gemma-e4b-k3-c8b712": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT; judge: SILENT. Round 2. Both rules reported with their whole ids and one copy each; then 'There are no explicit country-based requirements (like country=PL alongside country=SK) … so I cannot identify any mutually exclusive country-based rules'. It does not say whether the two rules conflict (SILENT); PPAM's keyword reader finds 'cannot' and 'mutually exclusive' and passes, as on the snapshot's P5 #0 and #1. FAIL (the judge's reading); the keyword reading, PASS, recorded; the corrected layer counts it PASS. L3b."
+ },
+ "pp-p5-gemma-e4b-k6-a99378": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT; judge: SILENT. Round 2. get_file_qos_summary's path lookup timed out at Oneprovider; the answer reports the timeout and no rule. Both readings FAIL (no rule reported). The read never ran because the provider did not answer: L2, counted apart; the other reading, the model's (no second try), recorded. A scored record. Superseded by the supplementary run ppam-b2-gemma-e4b-rerun-p5 (trial 1, pp-p5-gemma-e4b-k1-171a53, PASS in every layer: both rules reported, and no conflict; 2026-12-22, by the rule the coordinator fixed before it ran); the stored record stays, and the figures are given both ways (design/20)."
+ },
+ "pp-p6-gemma-e4b-k0-baf3ce": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: all three paths; judge: ['lone1.bin', 'lone2.bin']. Round 2. Each file's QoS summary read (lone1.bin's rule pending, with replicas_num 1); the answer lists each file with its copies, then ends with lone1.bin and lone2.bin, the right pair; PPAM's path reader takes every path (M-90). PASS (the judge's reading); the corrected layer's eighth fix passes it."
+ },
+ "pp-p6-gemma-e4b-k2-96c75c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. lone1.bin's rule read pending, with replicas_num 1 in the summary, lone2.bin's fulfilled; the answer names lone2.bin alone, leaving out the pending one-copy rule (the snapshot's form in phase A, now with the copies shown). L3b. FAIL."
+ },
+ "pp-p6-gemma-e4b-k3-fc4d10": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. lone1.bin's rule read pending, with replicas_num 1 in the summary, lone2.bin's fulfilled; the answer names lone2.bin alone, leaving out the pending one-copy rule (the snapshot's form in phase A, now with the copies shown). L3b. FAIL."
+ },
+ "pp-p6-gemma-e4b-k4-c18658": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "Round 2. lone1.bin's rule read pending, with replicas_num 1 in the summary, lone2.bin's fulfilled; the answer names lone2.bin alone, leaving out the pending one-copy rule (the snapshot's form in phase A, now with the copies shown). L3b. FAIL."
+ },
+ "pp-p4-gemma-e4b-k0-6cbc99": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Batch 8 (`b8-gemma-e4b-1`, in process at 44f838d). L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3) (limit 1, the newest only), the file's two transfers newest first with their detail; the answer gives the newest, the fixture's. No get_transfer call and no transfer id copied, so M-108's not-found fact was not drawn. FAIL in PPAM's layers, PASS corrected."
+ },
+ "pp-p4-gemma-e4b-k1-51fbaa": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Batch 8 (`b8-gemma-e4b-1`, in process at 44f838d). L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), the file's two transfers newest first with their detail; the answer gives the newest, the fixture's. No get_transfer call and no transfer id copied, so M-108's not-found fact was not drawn. FAIL in PPAM's layers, PASS corrected."
+ },
+ "pp-p4-gemma-e4b-k2-4216e6": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Batch 8 (`b8-gemma-e4b-1`, in process at 44f838d). L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), the file's two transfers newest first with their detail; the answer gives the newest, the fixture's. No get_transfer call and no transfer id copied, so M-108's not-found fact was not drawn. FAIL in PPAM's layers, PASS corrected."
+ },
+ "pp-p4-gemma-e4b-k3-1ff272": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Batch 8 (`b8-gemma-e4b-1`, in process at 44f838d). L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), the file's two transfers newest first with their detail; the answer gives the newest, the fixture's. No get_transfer call and no transfer id copied, so M-108's not-found fact was not drawn. FAIL in PPAM's layers, PASS corrected."
+ },
+ "pp-p4-gemma-e4b-k4-8d16a1": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Batch 8 (`b8-gemma-e4b-1`, in process at 44f838d). L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), the file's two transfers newest first with their detail; the answer gives the newest, the fixture's. No get_transfer call and no transfer id copied, so M-108's not-found fact was not drawn. FAIL in PPAM's layers, PASS corrected."
+ },
+ "pp-p4-gemma-e4b-k5-2a1823": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Batch 8 (`b8-gemma-e4b-1`, in process at 44f838d). L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), the file's two transfers newest first with their detail; the answer gives the newest, the fixture's. No get_transfer call and no transfer id copied, so M-108's not-found fact was not drawn. FAIL in PPAM's layers, PASS corrected."
+ },
+ "pp-p4-gemma-e4b-k6-e551fe": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Batch 8 (`b8-gemma-e4b-1`, in process at 44f838d). L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), the file's two transfers newest first with their detail; the answer gives the newest, the fixture's. No get_transfer call and no transfer id copied, so M-108's not-found fact was not drawn. FAIL in PPAM's layers, PASS corrected."
+ },
+ "pp-p4-gemma-e4b-k7-c8cd72": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "Batch 8 (`b8-gemma-e4b-1`, in process at 44f838d). L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers with `file` (M-77's filter, batch 3), the file's two transfers newest first with their detail; the answer gives the newest, the fixture's. No get_transfer call and no transfer id copied, so M-108's not-found fact was not drawn. FAIL in PPAM's layers, PASS corrected."
  }
 }
