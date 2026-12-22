@@ -221,8 +221,16 @@ ERL_VALID = [
     "latency=10",
     "latency=0.123",
     "latency=0123",
-    "country=PL|type=disk&country=FR",
-    "(country=PL\\type=disk)|country=FR",
+    # each pair of operators, without and with a bracket (the test's loop over `Operators`)
+    *(
+        expression
+        for op1 in ("|", "&", "\\")
+        for op2 in ("|", "&", "\\")
+        for expression in (
+            f"country=PL{op1}type=disk{op2}country=FR",
+            f"(country=PL{op1}type=disk){op2}country=FR",
+        )
+    ),
     "country=PL&type=disk|latency<8",
     "(country=PL&type=disk)|latency>8",
     "country=PL&(type=disk|latency=8)",

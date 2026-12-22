@@ -8315,7 +8315,7 @@ value is made of. A number with a fraction, an operator between two bare
 words, an empty, very long or very deep expression go to the provider as
 before; the readiness tools and the fixtures pass no flag. Every distinct
 expression 25.0 refused in the store (32) is refused at the token 25.0
-named, none of the 97 it accepted is, and 25.0's own test cases (42 valid,
+named, none of the 97 it accepted is, and 25.0's own test cases (58 valid,
 20 invalid) read as 25.0 reads them. No surface change; a stable tool's
 behaviour: a K=3 smoke of ST1, PP-A5 and PP-P3, and K=8 runs of PP-A5 and
 PP-P3 on Granite, Ministral and Bielik.
