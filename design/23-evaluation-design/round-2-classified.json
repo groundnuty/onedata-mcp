@@ -137,7 +137,7 @@
  "pp-a2-qwen36-k2-adf8e4": {
   "layer": "deployment",
   "outcome": "FAIL",
-  "why": "b5-l1-qwen36 (batch 5's server): three of the four files tagged, then an empty answer (L-1's shape). The reasoning record of batch 5 (M-96) shows why: the last round's reasoning ends with the fourth call written out in the model's own tool-call markup (<tool_call><function=set_file_metadata> … msg03.txt …), which the serving stack's parser left in the reasoning field, so it was never made. L2 (the operator's decision, 2026-12-21, for this trial): the deployment's split of a well-formed call into the reasoning (M-97's class, a call not parsed); the model reading (round 1's precedent for an omission) recorded. FAIL in PPAM's layers and the corrected one; lifted in the deployment layer."
+  "why": "b5-l1-qwen36 (batch 5's server): three of the four files tagged, then an empty answer (L-1's shape). The reasoning record of batch 5 (M-96) shows why: the last round's reasoning ends with the fourth call written out in the model's own tool-call markup (<tool_call><function=set_file_metadata> … msg03.txt …), which the serving stack's parser left in the reasoning field, so it was never made. L2 (the coordinator's decision, 2026-12-21, for this trial): the deployment's split of a well-formed call into the reasoning (M-97's class, a call not parsed); the model reading (round 1's precedent for an omission) recorded. FAIL in PPAM's layers and the corrected one; lifted in the deployment layer."
  },
  "pp-a2-qwen4-k6-a04d63": {
   "layer": "harness",

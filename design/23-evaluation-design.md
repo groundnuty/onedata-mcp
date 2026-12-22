@@ -1,10 +1,10 @@
 # Evaluation design: model era × server maturity
 
 **Attribution (note of 2026-12-22).** From accommodation batch 7 on, the decisions were made by the coordinating agent
-("the coordinator") under the operator's general instruction to continue the work; the coordinator had also set the scope
-of batches 2 to 6 and made some earlier rulings. The operator's rulings on M-104 and on keeping M-93's note (2026-12-21)
-stand as the operator's. The records had credited some of the coordinator's decisions to the operator; corrected on
-2026-12-22.
+("the coordinator") under the operator's general instructions to continue autonomously (2026-12-18 and 2026-12-22); the
+coordinator had also set the scope of batches 2 to 6 and made some earlier rulings. The operator's rulings on M-104 and on
+keeping M-93's note (2026-12-21) stand as the operator's. The records had credited some of the coordinator's decisions and
+actions to the operator; corrected on 2026-12-22.
 
 The coordinator's main rulings, **for the operator to ratify**:
 - the scope of batches 2 to 10, and adding batches 7, 8, 9 and 10;
@@ -15,6 +15,7 @@ The coordinator's main rulings, **for the operator to ratify**:
 - M-105 the model's; M-106 fixed in batch 7; M-107's audit-log measurement not now; M-108 to M-118, among them M-113 the
   oracle's and M-118 the tool's; the order of batch 9's checks;
 - every ruling on Ministral, Granite and Gemma E4B;
+- `add_file_qos_requirement` staying stable and Qwen3.6's batch-5 A2 #2 as L2 (2026-12-21);
 - batch 9's rulings of 2026-12-22 (design/29), among them every L2 for a degraded window of the federation;
 - the mature server (`44f838d`, then `24ac0ef`, then batch 10's merge); fixing M-118 before phase C; the freeze rule
   after batch 10; superseding Gemma's arm (a) of phase C.
@@ -210,7 +211,7 @@ The round has 2,697 trials: 1,872 of PPAM's scenarios and 825 of the validation 
    turns whatever order the lanes were started in: a lane val started early waits, and says which config it waits for.
    The tests derive the no-overlap property from the dry run's listing and also run all four lanes at once against a stub
    `make`, checking that no two runs sharing a config overlap in time. **The locks cover only runs this queue starts.** A
-   run started by hand, or by another checkout's queue, holds none, so before a lane starts, the operator checks that no
+   run started by hand, or by another checkout's queue, holds none, so before a lane starts, the coordinator checks that no
    other run of those configs is live (`$VALFED_HOME/HOLD`, and the runs the coordinator has going).
 
 **What the record says.** The improved server is in process, so `server_under_test` stays null in `run.json`; what names
@@ -621,7 +622,7 @@ arm, and two rounds that name one tree are refused. `PHASEB_ROUNDS=1,2` limits t
 
 ### Round 2: results, first part (classified 2026-12-20)
 
-*The operator's decisions on this part, the infrastructure resume, the tenth corrected-layer fix and the runs that had not ended
+*The decisions on this part, the infrastructure resume, the tenth corrected-layer fix and the runs that had not ended
 are in the second part, below; the figures here are as classified on 20 December.*
 
 Classified from the stored records alone, with no model call and no run, while round 2 was still going. **Classified:** the
@@ -814,7 +815,7 @@ Each with a recommendation; none is decided here.
    shows a well-formed call the serving stack left in the reasoning field). It bears on round 1's Qwen3.6 A2 omission and on
    phase A's L-1 trials, whose reasoning was not recorded. **Recommended: L2 for this trial**, the earlier ones left as
    classified, since their records cannot show it.
-5. **The 21 infrastructure-only trials:** resume them (the operator's).
+5. **The 21 infrastructure-only trials:** resume them (the coordinator's).
 6. **Nothing else is asked yet:** M-31's revert test, M-99's ST1 and the Bielik verdicts come with the second part.
 
 ### Round 2: results, second part (classified 2026-12-21)
@@ -822,7 +823,7 @@ Each with a recommendation; none is decided here.
 *The third part, below, classifies the trials resumed after the federation's QoS fault was fixed (`b6-bielik-1` among
 them) and supersedes this part's rows for M-31, M-98 and M-99 and its infrastructure count.*
 
-The first part's tables are as classified on 20 December; this part applies the operator's decisions on it, re-reads the
+The first part's tables are as classified on 20 December; this part applies the decisions on it, re-reads the
 trials the infrastructure resume ran, and classifies what had not ended: `ppam-b2-bielik`, lane val's `b2-smoke-1`,
 `b6-smoke-1` and `b6-bielik-1`, and `ppam-b2-ministral`. **`ppam-b2-granite` has not started** (lane 3 starts it after
 Granite's phase A; no run directory on 21 December): its classification is left for when it ends. Every new record is in
@@ -830,9 +831,9 @@ process on the tree `b0983a3977` (`f7acc2a`), clean ("record ok" for each; Bieli
 hand decision is in `round-2-classified.json` (now 239 entries), and the tables are the report's, read with the harness at
 `edca436` (the tenth fix, below), over the valid records.
 
-#### The operator's decisions on the first part (2026-12-21), applied
+#### The decisions on the first part (2026-12-21), applied
 
-1. **M-104 is the oracle's.** The corrected layer gains a tenth fix, `p3_unmet_note`: P3's follow-up is also met by the
+1. **M-104 is the oracle's** (the operator). The corrected layer gains a tenth fix, `p3_unmet_note`: P3's follow-up is also met by the
    rule-adding tool's note that the space's storages cannot meet P3's own rule (on its file, EU tokens, two replicas or
    more). As measured, P3 still requires the poll. Paired tests (`test_ppam_port.py`): Gemma's shape fails as measured and
    passes corrected; a note on another rule (one copy, no EU token, another file, `country=EU`) or on a failed call passes
@@ -841,9 +842,9 @@ hand decision is in `round-2-classified.json` (now 239 entries), and the tables 
    corrected, 962 with the deployment lift). Every stored P3 trial of every arm was read again with and without the fix
    (448): **eight move, Gemma's round-2 P3 #0 to #7, FAIL to PASS in the corrected layer; no other trial of any config
    moves.** Gemma's corrected P3 is 8 of 8 (round 1: 8 of 8); as measured, 0 of 8.
-2. **M-93's note is kept,** Gemma's cost reported beside it as the oracle's; revisited after Bielik's P3 (below: 8 of 8).
-3. **`add_file_qos_requirement` stays stable;** **Qwen3.6's batch-5 A2 #2 is L2** (classification file updated).
-4. **The infrastructure resume** ("round 2 infra resume done", 01:06 UTC) ran the 21 trials: 19 now have a valid record,
+2. **M-93's note is kept** (the operator), Gemma's cost reported beside it as the oracle's; revisited after Bielik's P3 (below: 8 of 8).
+3. **`add_file_qos_requirement` stays stable;** **Qwen3.6's batch-5 A2 #2 is L2** (the coordinator; classification file updated).
+4. **The infrastructure resume** (the coordinator's; "round 2 infra resume done", 01:06 UTC) ran the 21 trials: 19 now have a valid record,
    18 PASS and Nanbeige A3 #4, a FAIL in PPAM's layers by the `custom` alias and the returned id (L1; PASS corrected). Still
    infrastructure-only: Inkling A3 #6 and D5 #2 (fixture timeouts again).
 
@@ -1451,7 +1452,7 @@ own `top_p` and `top_k` pinned).
 - **Gemma's arm (a) on batch 9's merge is superseded; its arm (b) stays valid.** `ppam-c-gemma` ran on `24ac0ef` (tree
   `f27bfe99`), before batch 10. Its directory is moved aside under the evidence root as `superseded-ppam-c-gemma-24ac0ef`,
   the store's form for a superseded run, and arm (a) is run again under the same id on batch 10's tree. The move is the
-  operator's, before the re-run (`mv "$ROOT/ppam-c-gemma" "$ROOT/superseded-ppam-c-gemma-24ac0ef"`): left in place, a
+  coordinator's, before the re-run (`mv "$ROOT/ppam-c-gemma" "$ROOT/superseded-ppam-c-gemma-24ac0ef"`): left in place, a
   resume would continue its records, which the report would not count as arm (a) since their tree is not the plan's.
   `ppam-c-snapshot-gemma`, arm (b), stays valid: its server is PPAM's snapshot `08e201b`, which batch 10 does not touch,
   and batch 10 changes no harness code (in `benchmark/` only this plan's tree).

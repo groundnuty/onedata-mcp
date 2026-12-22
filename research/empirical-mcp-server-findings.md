@@ -7192,7 +7192,7 @@ answer, or the last call, left in the reasoning field. On round 2's
 server the record holds 1,851 rounds of five reasoning legs, all
 `reasoning`, 18 cut.
 
-**The operator's decision (2026-12-21):** `b5-l1-qwen36` A2 #2 is L2 for
+**The coordinator's decision (2026-12-21):** `b5-l1-qwen36` A2 #2 is L2 for
 that trial.
 
 ---
@@ -7259,7 +7259,7 @@ batch 5's server): a well-formed call left in the reasoning field, found through
 classified the model's by round 1's precedent, L2 recorded for the operator
 (design/23).
 
-**The operator's decision (2026-12-21):** L2 for `b5-l1-qwen36` A2 #2.
+**The coordinator's decision (2026-12-21):** L2 for `b5-l1-qwen36` A2 #2.
 
 ---
 
@@ -7450,7 +7450,7 @@ the user for the provider's id (M-114).
 **Batch 9's runs (2026-12-22, design/29):** the bound's `pending` was read
 for the first time: 7 of the 52 status reads of batch 9's runs ended
 `pending` at 30 s (none of the 170 in the store before), each in a
-degraded window of the federation: the operator's load guard stopped it
+degraded window of the federation: the project's load guard stopped it
 (load above 20), the stack watcher restarted it, and each restart pinned
 the QoS counter (Onedata finding 28, M-107) until the counter guard reset
 it. 5 reads at 03:08 to 03:10 UTC (restarted at 03:07:41, reset at
@@ -7938,7 +7938,7 @@ its losses are not this; which of ST4's were is not recorded.
 **Why this matters:** each such trial measures nothing, and the smoke run
 of `list_space_transfers`' batch-6 change stayed incomplete.
 
-**How it was found:** the operator, from round 2's infrastructure-only
+**How it was found:** the coordinator, from round 2's infrastructure-only
 records (the brief of design/27).
 
 **Fix (batch 7, design/27):** the wait accepts two transfers in either
@@ -7987,7 +7987,7 @@ waiting for rules, and no stored trial reads the bound's `pending`.
 transfer is on its way. A model may wait, poll or answer "in progress"
 for a rule that will never be met.
 
-**How it was found:** the operator's diagnosis of the incident; design/27
+**How it was found:** the coordinator's diagnosis of the incident; design/27
 assesses what the server could say.
 
 **Assessment (design/27, section 5):** the counter lives in the
@@ -8018,7 +8018,7 @@ would one read of it at the bound be a checked fact to state.
 
 **Batch 9's runs (2026-12-22, design/29):** drawn for the first time, 7
 reads (M-99's note), each in a window after a restart of the federation
-that pinned the QoS counter: this entry's own case. The operator's logs
+that pinned the QoS counter: this entry's own case. The project's logs
 show the load guard stopping the federation (load above 20, other
 parties' too), the stack watcher restarting it, and the counter guard
 resetting the counter 3 to 5 minutes later (03:10:57, 05:45:25,
