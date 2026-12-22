@@ -192,6 +192,21 @@ plan, not run"), are added by the same steps, with these differences:
   checkout whose layout lacks them. Phase C's runs (design/23) go from a checkout that has
   them, so run `make valfed-up` from that checkout before the first run.
 
+### The newest models' spaces (2026-12-22)
+
+`omcp-claude-sonnet56` and `omcp-qwen38`, for the configs `sonnet56` and `qwen38` (design/23,
+"Round 3"), are added by the same steps, with these differences:
+
+- `sonnet56`'s space is not named after its config: `omcp-sonnet56` would begin with
+  `omcp-sonnet`, and PPAM's D1 reader matches a space's name as a substring;
+- step 3: `qwen38` is on LLM Lab, so `VALFED_KEY_DIR` as for `glm`; `sonnet56` uses the Claude
+  subscription and no key. The tokens' check reads `sees all 27 spaces`, and the panel config
+  holds `[models.sonnet56]` and `[models.qwen38]`, each with its own space;
+- step 4: `grep -c` each of the two names in `facts.json`;
+- the warning above holds for the two spaces: never `valfed-up` or `valfed-reset` from a
+  checkout whose layout lacks them. Round 3's runs (design/23) need them, so run
+  `make valfed-up` from the runner before the first run.
+
 ## Restarting the providers between long runs
 
 **The providers' memory grows with uptime.** Before 2026-12-21 one provider's op_worker was

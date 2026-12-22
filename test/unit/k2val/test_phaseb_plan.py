@@ -54,12 +54,12 @@ def raw(**over) -> dict:
 
 
 def test_the_plan_files_are_valid_and_their_invariants_hold() -> None:
-    assert plan_mod.available_rounds() == [1, 2]  # the numbered plans: phase B's rounds
-    assert plan_mod.available_plans() == [1, 2, "c"]  # and phase C's named one
+    assert plan_mod.available_rounds() == [1, 2, 3]  # the numbered plans
+    assert plan_mod.available_plans() == [1, 2, 3, "c"]  # and phase C's named one
     for n in plan_mod.available_plans():
         plan = plan_mod.load(n)
         assert plan.number == n and plan_mod.problems(plan) == [], plan.source
-    assert cli("check").returncode == 0 and cli("check", "1", "2", "c").returncode == 0
+    assert cli("check").returncode == 0 and cli("check", "1", "2", "3", "c").returncode == 0
 
 
 def test_every_plan_file_parses_as_toml_and_names_its_round() -> None:
@@ -94,13 +94,32 @@ def test_round_2s_plan_names_batch_6s_tree_and_its_targeted_runs() -> None:
     p = plan_mod.load(2)
     # onedata_mcp/'s tree at batch 6's tip (design/26), which the report reads b2's records by
     assert p.server_tree == "b0983a3977066fc287f7e4c68ef065c8da432d9f" and p.prefix == "ppam-b2-"
-    assert plan_mod.server_trees() == {1: plan_mod.load(1).server_tree, 2: p.server_tree}
+    trees = plan_mod.server_trees()
+    assert (trees[1], trees[2]) == (plan_mod.load(1).server_tree, p.server_tree)
     assert p.arm_title.startswith("b2 ")
     configs = [r.configs[0] for lane in p.lanes[:3] for r in lane.runs]
     assert len(configs) == len(set(configs)) == 14 and "qwen36" not in configs
     # batch 6's runs are written down: the placeholder is gone
     assert not p.lane("val").pending
     assert [r.rid for r in p.lane("val").runs] == ["b2-smoke-1", "b6-smoke-1", "b6-bielik-1"]
+
+
+def test_round_3s_plan_is_the_newest_models_and_bielik_on_the_simplified_server() -> None:
+    p = plan_mod.load(3)
+    # onedata_mcp/'s tree of the simplified server (design/31), phase C's too
+    assert p.server_tree == "788cb3d3c67950707f00453591f655d5d4190872" and p.prefix == "ppam-b3-"
+    assert plan_mod.server_trees()[3] == p.server_tree
+    assert p.arm_title.startswith("b3 ") and p.start_together == ("1", "2")
+    assert [(lane.id, lane.stage, lane.title) for lane in p.lanes] == [
+        ("1", 1, "LLM Lab"),
+        ("2", 1, "the subscription"),
+    ]
+    assert [r.rid for r in p.lane("1").runs] == ["ppam-b3-qwen38", "ppam-b3-bielik"]
+    assert [r.rid for r in p.lane("2").runs] == ["ppam-b3-sonnet56"]
+    runs = [r for _, r in p.runs({})]
+    assert all(r.is_ppam and (r.k, r.trials()) == (8, 144) for r in runs)
+    assert sum(r.trials() for r in runs) == 432
+    assert not any(lane.pending for lane in p.lanes) and plan_mod.problems(p) == []
 
 
 def test_a_conditional_run_is_in_the_plan_by_its_environment() -> None:
@@ -114,7 +133,7 @@ def test_a_conditional_run_is_in_the_plan_by_its_environment() -> None:
 
 
 def test_the_command_line_prints_what_the_queue_reads() -> None:
-    assert cli("rounds").stdout.split() == ["1", "2"]
+    assert cli("rounds").stdout.split() == ["1", "2", "3"]
     assert cli("tree", "1").stdout.strip() == plan_mod.load(1).server_tree
     assert cli("tree", "2").stdout == "b0983a3977066fc287f7e4c68ef065c8da432d9f\n"
     assert cli("together", "2").stdout.split() == ["1", "2"]
@@ -183,11 +202,8 @@ def test_phase_cs_server_tree_is_a_placeholder_until_the_mature_server_is_merged
     tree = plan_mod.load("c").server_tree
     assert tree == "" or re.fullmatch(r"[0-9a-f]{40}", tree)
     assert tree != "f27bfe99e7fcc0bd1f0d96b161811e6c0c1e5e14"  # batch 9's merge, `24ac0ef`
-    assert plan_mod.server_trees() == {
-        1: plan_mod.load(1).server_tree,
-        2: plan_mod.load(2).server_tree,
-    }
-    assert plan_mod.available_rounds() == [1, 2]
+    assert plan_mod.server_trees() == {n: plan_mod.load(n).server_tree for n in (1, 2, 3)}
+    assert plan_mod.available_rounds() == [1, 2, 3]
 
 
 def test_a_named_plan_takes_its_prefix_and_phase_from_its_name_and_its_file() -> None:
@@ -244,8 +260,12 @@ def test_a_key_is_a_number_or_a_name_and_a_path_is_never_a_key(tmp_path: Path) -
 
 
 def test_the_command_line_reads_a_named_plan_as_it_reads_a_round() -> None:
-    assert cli("plans").stdout.split() == ["1", "2", "c"]
-    assert cli("rounds").stdout.split() == ["1", "2"]  # the numbered ones: the phase B report's
+    assert cli("plans").stdout.split() == ["1", "2", "3", "c"]
+    assert cli("rounds").stdout.split() == [
+        "1",
+        "2",
+        "3",
+    ]  # the numbered ones: the phase B report's
     assert cli("phase", "c").stdout.strip() == "C" and cli("phase", "2").stdout.strip() == "B"
     assert cli("tree", "c").stdout.strip() == plan_mod.load("c").server_tree
     assert cli("together", "c").stdout.split() == ["gemma"]

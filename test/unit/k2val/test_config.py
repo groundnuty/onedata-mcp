@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -152,6 +153,8 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
         "sonnet-low",
         "sonnet-default",
         "agy-gemini-low",
+        "sonnet56",
+        "qwen38",
     }
     assert {m.space for m in cfg.models.values()} == {
         "k2val-sonnet",
@@ -181,6 +184,8 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
         "k2val-sonnet-low",
         "k2val-sonnet-default",
         "k2val-agy-gemini-low",
+        "k2val-claude-sonnet56",
+        "k2val-qwen38",
     }
     assert cfg.models["deepseek"].api_id == "deepseek-ai/DeepSeek-V4-Flash-0731"
     assert cfg.models["deepseek"].top_p == 0.95
@@ -541,6 +546,82 @@ def test_the_phase_c_configs_settings_reach_their_adapter(secret_files, name) ->
     assert (llm.model_id, llm.api_base) == (example.api_id, LOOPBACK)
     assert (llm.temperature, llm.top_p, llm.extra) == (1.0, None, {})
     assert (llm.max_tokens, llm.served_context) == (example.max_tokens, example.served_context)
+
+
+# --- the newest models, for round 3 (design/23, "Round 3") ----------------------------------
+
+
+def test_the_example_sonnet56_is_sonnet_default_with_the_model_and_the_space_changed() -> None:
+    """No effort set, and nothing else differs: every other setting is `sonnet-default`'s."""
+    models = load_config(EXAMPLE).models
+    old, new = models["sonnet-default"], models["sonnet56"]
+    assert (new.api_id, new.space, new.effort) == (
+        "claude-sonnet-5-6",
+        "k2val-claude-sonnet56",
+        "default",
+    )
+    assert new == replace(old, name="sonnet56", api_id=new.api_id, space=new.space)
+
+
+@pytest.mark.parametrize("name", ["sonnet56", "qwen38"])
+def test_a_newest_models_example_space_begins_no_other_and_begins_with_no_other(name) -> None:
+    models = load_config(EXAMPLE).models
+    space = models[name].space
+    others = [m.space for n, m in models.items() if n != name]
+    assert not [o for o in others if o.startswith(space) or space.startswith(o)]
+
+
+def test_the_example_qwen38_carries_the_cards_thinking_mode_sampling_on_llm_lab() -> None:
+    """The card's thinking-mode set, all six (its generation_config.json agrees on the three it
+    holds), its `max_tokens` of 32768, no served context (LLM Lab's list gives none), and no
+    chat-template switch: thinking stays at the model's default."""
+    models = load_config(EXAMPLE).models
+    conf, glm = models["qwen38"], models["glm"]
+    assert (conf.backend, conf.api_id, conf.space) == (
+        "openai_compat",
+        "Qwen/Qwen3.8-27B",
+        "k2val-qwen38",
+    )
+    assert (conf.base_url, conf.key_file) == (LLM_LAB, glm.key_file)
+    assert (conf.temperature, conf.top_p) == (1.0, 0.95)
+    assert conf.extra_body == {
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+    }
+    assert (conf.max_tokens, conf.served_context) == (32768, None)
+    assert not (conf.control or conf.is_anthropic or conf.is_claude_sdk or conf.is_cli)
+    assert not conf.thinking
+
+
+def test_qwen38s_settings_reach_its_adapter(secret_files) -> None:
+    from benchmark.k2val.legs import make_api_adapter_factory
+    from benchmark.llm_adapters import OpenAICompatAdapter
+
+    example = load_config(EXAMPLE).models["qwen38"]
+    raw = raw_config(secret_files)
+    raw["models"]["qwen38"] = {
+        "backend": "openai_compat",
+        "api_id": example.api_id,
+        "space": example.space,
+        "base_url": example.base_url,
+        "key_file": str(secret_files["lk"]),
+        "max_tokens": example.max_tokens,
+        "sampling": {
+            "temperature": example.temperature,
+            "top_p": example.top_p,
+            **example.extra_body,
+        },
+    }
+    cfg = parse_config(raw)
+    adapter = make_api_adapter_factory(cfg, None)(cfg.models["qwen38"], lambda c: None)
+
+    assert isinstance(adapter, OpenAICompatAdapter)
+    llm = adapter.config
+    assert (llm.model_id, llm.api_base) == ("Qwen/Qwen3.8-27B", LLM_LAB)
+    assert (llm.temperature, llm.top_p, llm.extra) == (1.0, 0.95, example.extra_body)
+    assert (llm.max_tokens, llm.served_context) == (32768, None)
 
 
 # --- the LLM Lab trio (design/10, "The LLM Lab trio") ---------------------------------------

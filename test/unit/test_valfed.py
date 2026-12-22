@@ -205,9 +205,9 @@ def test_panel_config_keeps_the_example_settings(tmp_path: Path) -> None:
 def test_gemma_is_a_panel_config_with_its_own_space_owned_and_mirrored_like_the_others() -> None:
     assert valfed.PANEL["gemma"] == "omcp-gemma"
     # the seventh; then the small-model probes, the PPAM re-run's legs, the LLM Lab trio, the
-    # HPC four and PPAM's own models of phase C
+    # HPC four, PPAM's own models of phase C and round 3's newest
     assert len(valfed.PANEL) == (
-        7 + len(SMALL) + len(PPAM_LEGS) + len(TRIO) + len(HPC4) + len(PHASE_C)
+        7 + len(SMALL) + len(PPAM_LEGS) + len(TRIO) + len(HPC4) + len(PHASE_C) + len(NEWEST)
     )
     space = LAYOUT["spaces"]["omcp-gemma"]
     assert space == {"owner": "nordic-marine-dc", "mirrors": ["vistula-dc"], "baseline": False}
@@ -252,9 +252,9 @@ def test_each_small_model_has_its_own_space_owned_and_mirrored_like_the_others(
     assert valfed.roles() == SITES
 
 
-def test_the_tokens_user_is_a_member_of_every_declared_space_twenty_five_now() -> None:
+def test_the_tokens_user_is_a_member_of_every_declared_space_twenty_seven_now() -> None:
     assert sorted(LAYOUT["principals"][valfed.USER]["spaces"]) == sorted(SPACES)
-    assert len(SPACES) == 25  # the token check's "sees all 25 spaces" (README, "Adding a space")
+    assert len(SPACES) == 27  # the token check's "sees all 27 spaces" (README, "Adding a space")
 
 
 # --- the PPAM re-run's legs: two Sonnet efforts and agy (design/21, "The run plan") ---------
@@ -516,6 +516,55 @@ def test_the_generated_config_runs_ppams_own_models_on_the_loopback_endpoint(
         32768,
         32768,
     )
+
+
+# --- the newest models, for round 3 (design/23, "Round 3") --------------------------------------
+
+NEWEST = {"sonnet56": "omcp-claude-sonnet56", "qwen38": "omcp-qwen38"}
+
+
+@pytest.mark.parametrize(("config", "space"), sorted(NEWEST.items()))
+def test_each_newest_model_has_its_own_space_owned_and_mirrored_like_the_others(
+    config: str, space: str
+) -> None:
+    assert valfed.PANEL[config] == space
+    assert LAYOUT["spaces"][space] == {
+        "owner": "nordic-marine-dc",
+        "mirrors": ["vistula-dc"],
+        "baseline": False,
+    }
+    assert space in LAYOUT["principals"][valfed.USER]["spaces"]
+    assert valfed.roles() == SITES
+
+
+@pytest.mark.parametrize("space", sorted(NEWEST.values()))
+def test_a_newest_models_space_name_begins_no_other_and_begins_with_no_other(space: str) -> None:
+    """PPAM's D1 reader matches a space's name as a substring (design/21, "D1's space match"):
+    `omcp-deepseek` is read on `omcp-deepseek41`'s line. `omcp-sonnet56` would begin with
+    `omcp-sonnet`, so `sonnet56`'s space is named otherwise."""
+    others = [name for name in SPACES if name != space]
+    assert not [n for n in others if n.startswith(space) or space.startswith(n)]
+    assert "omcp-sonnet56".startswith("omcp-sonnet") and "omcp-sonnet" in SPACES
+
+
+def test_the_generated_config_runs_the_newest_models_in_their_own_spaces(
+    tmp_path: Path,
+) -> None:
+    """`qwen38` on LLM Lab's base URL and key file, `sonnet56` on the subscription with no key
+    and no effort set, as `sonnet-default`."""
+    cfg = parse_config(tomllib.loads(_config(tmp_path, "/keys", "/svc-keys")))
+    sonnet, qwen = cfg.models["sonnet56"], cfg.models["qwen38"]
+    assert {m.name: m.space for m in (sonnet, qwen)} == NEWEST
+    assert (sonnet.backend, sonnet.api_id, sonnet.effort) == (
+        "claude_sdk",
+        "claude-sonnet-5-6",
+        "default",
+    )
+    assert (sonnet.key_file, sonnet.price, sonnet.control) == ("", None, False)
+    glm = cfg.models["glm"]
+    assert (qwen.backend, qwen.api_id) == ("openai_compat", "Qwen/Qwen3.8-27B")
+    assert (qwen.base_url, qwen.key_file) == (glm.base_url, "/keys/lk")
+    assert (qwen.max_tokens, qwen.served_context, qwen.control) == (32768, None, False)
 
 
 def test_the_generated_config_reads_the_small_models_key_from_the_loopback_key_dir(

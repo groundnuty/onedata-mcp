@@ -147,6 +147,10 @@ PANEL = {
     "glm47": "omcp-glm47",
     "granite41": "omcp-granite41",
     "devstral2": "omcp-devstral2",
+    # the newest models, added 2026-12-22 (design/23, "Round 3"); not omcp-sonnet56, which begins
+    # with another space's name
+    "sonnet56": "omcp-claude-sonnet56",
+    "qwen38": "omcp-qwen38",
 }
 # A placeholder of the example's key paths -> the environment variable that fills it in.
 KEY_DIRS = {"<key dir>": "VALFED_KEY_DIR", "<loopback key dir>": "VALFED_LOOPBACK_KEY_DIR"}

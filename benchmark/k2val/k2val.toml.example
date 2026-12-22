@@ -479,6 +479,45 @@ api_id = "claude-sonnet-5-5"
 space = "k2val-sonnet-default"
 effort = "default"
 
+# ---- The newest models (design/23, "Round 3"; added 2026-12-22) ---------------------------------
+
+# Sonnet 5.6 on the subscription: `sonnet-default` with the model id and the space changed, and
+# nothing else (no effort set). The space is not k2val-sonnet56, which begins with `sonnet-medium`'s
+# k2val-sonnet: PPAM's D1 reader matches a space's name as a substring, so one space's name must
+# not begin with another's (design/21, "D1's space match").
+[models.sonnet56]
+backend = "claude_sdk"
+api_id = "claude-sonnet-5-6"
+space = "k2val-claude-sonnet56"
+effort = "default"
+
+# Qwen3.8-27B (Qwen, Alibaba), on LLM Lab, at the same base URL and key file as `qwen36` and
+# `glm`. Sampling: the card's thinking-mode set, "temperature=1.0, top_p=0.95, top_k=20,
+# min_p=0.0, presence_penalty=0.0, repetition_penalty=1.0" (huggingface.co/Qwen/Qwen3.8-27B,
+# "Best Practices", accessed 2026-12-22), all six pinned; its generation_config.json gives the
+# same temperature, top_p and top_k, and no output limit (accessed 2026-12-22). Thinking: the
+# card's default (on, reasoning_effort xhigh, preserve_thinking); nothing is sent to change it.
+# max_tokens 32768: the one value the card gives for `max_tokens` in an agentic run
+# ("QwenSWEBench ... max_tokens=32,768, temperature=1.0, and a 256K context window"). Its "Best
+# Practices" figures, 262,144 for the reasoning and 131,072 for the answer, are separate limits
+# within a 1M-token context, which LLM Lab does not say it serves. served_context unset: LLM
+# Lab's model list gives max_model_len and metadata.limit null for it (read 2026-12-22); the
+# card's native context is 262,144.
+[models.qwen38]
+backend = "openai_compat"
+api_id = "Qwen/Qwen3.8-27B"
+space = "k2val-qwen38"
+base_url = "https://llmlab.plgrid.pl/api/v1"
+key_file = "<key dir>/lk"
+max_tokens = 32768
+[models.qwen38.sampling]             # all but temperature and top_p go in extra_body (vLLM)
+temperature = 1.0
+top_p = 0.95
+top_k = 20
+min_p = 0.0
+presence_penalty = 0.0
+repetition_penalty = 1.0
+
 # ---- Wave 2: the CLI agent legs (disabled until [cli.jail] wrapper is set AND a clean
 # `k2val scan` exists for the config; otherwise the run skips them and says so) -------------
 

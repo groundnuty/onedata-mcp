@@ -1,0 +1,36 @@
+# Round 3's run plan (design/23, "Round 3"): the newest models. Read by phaseb_queue.sh and the
+# report through phaseb_plan.py; the format is in that module's docstring.
+#
+# PPAM's 18 scenarios at K=8 on the simplified server (design/31): this checkout's own
+# onedata_mcp/, in process, with no server checkout. One run per config, run id ppam-b3-<config>:
+# the two new models, sonnet56 and qwen38, and bielik, which rounds 1 and 2 also ran. Each new
+# model's run on PPAM's own server (ppam-snapshot-<config>) is a plain command in design/23: the
+# queue cannot make it.
+round = 3
+arm_title = "b3 (the simplified server, design/31)"
+# onedata_mcp/'s tree object of the simplified server, which phase C's plan names too: the phase B
+# report reads numbered rounds' directories only, and phase C's report phase C's.
+server_tree = "788cb3d3c67950707f00453591f655d5d4190872"
+# With no --lane both lanes run at once: they share no config.
+start_together = ["1", "2"]
+default_ppam_seconds = 5500
+
+# Rough seconds of one PPAM run (144 trials). bielik's and sonnet56's are round 2's plan figures
+# for bielik and for sonnet-default; qwen38 has nothing to go by and takes the default. The first
+# run of each replaces them.
+[ppam_seconds]
+qwen38 = 5500
+bielik = 12212
+sonnet56 = 5589
+
+[[lane]]
+id = "1"
+stage = 1
+title = "LLM Lab"
+ppam = ["qwen38", "bielik"]
+
+[[lane]]
+id = "2"
+stage = 1
+title = "the subscription"
+ppam = ["sonnet56"]
