@@ -19,7 +19,7 @@ Assessed, not built (section 5): M-109's nearest entry, since the shared path re
 
 ## 1. Ids cut short of their `ch…` ending (M-108)
 
-**The finding.** Ministral wrote Onedata's 38-character ids cut to their first 32 characters in 22 calls of 20 trials over its eight phase-A runs; Granite cut provider ids after the `c` of the ending, 33 characters, in 5 calls. Store-wide (2026-12-21) one more config does it: Gemma E4B, in `ppam-master-gemma-e4b` PP-P4 #0, sent one transfer id cut to 32 characters 15 times, after `get_transfer`'s general words ("the id may be mis-copied"). After `get_qos_requirement`'s raw 404 Ministral answered that the rule does not exist (ST2 #1, #4).
+**The finding.** Ministral wrote Onedata's 38-character ids cut to their first 32 characters in 22 calls of 20 trials over its eight phase-A runs; Granite cut provider ids after the `c` of the ending, 33 characters, in 5 calls. Store-wide (2026-12-21) one more config does it: Gemma E4B, in `ppam-master-gemma-e4b` PP-P4 #0, sent 15 different listed transfer ids each cut to 32 characters, and one cut to 17, and never recovered, after `get_transfer`'s general words ("the id may be mis-copied"). After `get_qos_requirement`'s raw 404 Ministral answered that the rule does not exist (ST2 #1, #4).
 
 **The format, from Onedata's source.** The ids of 25.0's transfers, QoS requirements, spaces and providers are datastore keys (cluster-worker's `datastore_key`, at op-worker 25.0's pin `95586a23368b`):
 - **A key since 19.02.1:** 16 random bytes in hex (32 characters), "ch", and a 2-byte routing label in hex (`new/0`), 38 characters.
@@ -171,8 +171,8 @@ To finish before 23 Dec ~20:00Z, while the HPC two are served (their jobs end ar
     scenarios = ["ST2", "ST4i", "V3", "LCp"]
     k = 3
 
-    # Optional, the coordinator's call: Gemma E4B, the one config that resent a cut transfer id
-    # (15 times, ppam-master-gemma-e4b PP-P4 #0, on the pinned server), after its phase-A queue
+    # Optional, the coordinator's call: Gemma E4B, which sent 15 different listed transfer ids cut to
+    # 32 characters, and one cut to 17 (ppam-master-gemma-e4b PP-P4 #0, on the pinned server), after its phase-A queue
     # ends (its lock; it was writing at 13:56Z). On this tree P4 offers list_space_transfers'
     # file, which may take it off get_transfer, so its draws are uncertain. 8 trials.
     id = "b8-gemma-e4b-1"
