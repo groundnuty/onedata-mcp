@@ -147,6 +147,23 @@ owner = "nordic-marine-dc"
 mirrors = ["vistula-dc"]
 baseline = false
 
+# PPAM's own models, for phase C (GLM-4.7-Flash, Granite-4.1-30B and Devstral-2-123B; added
+# 2026-12-22), added in place the same way: README.md beside this file, "Adding a space".
+[spaces.omcp-glm47]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
+baseline = false
+
+[spaces.omcp-granite41]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
+baseline = false
+
+[spaces.omcp-devstral2]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
+baseline = false
+
 [spaces.omcp-smoke]              # no-model checks of the panel's federation layer
 owner = "nordic-marine-dc"
 mirrors = ["vistula-dc"]
@@ -186,5 +203,8 @@ spaces = [
     "omcp-ministral",
     "omcp-gemma-e4b",
     "omcp-phi4mini",
+    "omcp-glm47",
+    "omcp-granite41",
+    "omcp-devstral2",
     "omcp-smoke",
 ]
