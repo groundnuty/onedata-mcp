@@ -181,11 +181,8 @@ def register_module(mcp: FastMCP) -> None:
         annotations=ToolAnnotations(destructiveHint=False),
     )
     async def mcp_ensure_readiness(
-        extent: Extent = Field(
-            description=EXTENT_FIELD_DESCRIPTION,
-            min_length=1,
-            max_length=MAX_EXTENT_ITEMS,
-        ),
+        # Before `extent`: the nested input goes last. A small model writes a call's arguments in
+        # this order and closed a bracket too many after `extent` (M-97, design/35).
         deadline_s: int = Field(
             ge=1,
             le=MAX_DEADLINE_S,
@@ -194,6 +191,11 @@ def register_module(mcp: FastMCP) -> None:
                 "to 20 more to confirm its answer. It bounds this call only, not a total over "
                 "several calls"
             ),
+        ),
+        extent: Extent = Field(
+            description=EXTENT_FIELD_DESCRIPTION,
+            min_length=1,
+            max_length=MAX_EXTENT_ITEMS,
         ),
     ) -> dict[str, Any]:
         return await api_ensure_readiness(_as_dicts(extent), deadline_s)
