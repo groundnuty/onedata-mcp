@@ -770,6 +770,37 @@ def test_the_cli_finds_the_rounds_under_the_root_and_takes_trees_for_them(
     assert same == 2 and "name the same onedata_mcp/ tree" in capsys.readouterr().err
 
 
+def test_the_report_and_the_record_check_take_round_3_and_the_newest_configs(
+    tmp_path: Path, capsys
+) -> None:
+    """With the plans' own trees: a new model has a snapshot arm and a b3 arm and no other, the
+    rounds and configs are found under the root, and the record check passes on round 3's tree."""
+    tree = phaseb.plan_trees()[3]
+    for config in ("sonnet56", "qwen38"):
+        put(tmp_path, f"ppam-snapshot-{config}", [rec(config, "PP-D2", 0, "FAIL", SNAP)])
+        put(
+            tmp_path,
+            f"ppam-b3-{config}",
+            [rec(config, "PP-D2", 0, "PASS", None)],
+            passes(ROUND, trees=(tree,)),
+        )
+    assert phaseb.rounds_found(tmp_path) == [3]
+    assert phaseb.round_configs(tmp_path, [3]) == ["qwen38", "sonnet56"]
+    assert phaseb.main(["report", "--root", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("# Phase B, round 3:")
+    for config in ("sonnet56", "qwen38"):
+        section = out[out.index(f"\n## {config}\n") :]
+        b3 = cells(section, f"| b3 (the simplified server, design/31) | ppam-b3-{config}")
+        assert b3[3] == "1" and b3[6] == "1/1"
+        assert cells(section, "| snapshot (PPAM's server)")[6] == "0/1"
+        assert cells(section, "| b3 - snapshot |")[6] == "+1"
+    assert "MISLABELLED" not in out
+    ok, lines = phaseb.check_record(tmp_path / "ppam-b3-qwen38", ROUND, tree)
+    assert ok and f"onedata_mcp/ tree {tree[:12]}" in lines[0], lines
+    assert not phaseb.check_record(tmp_path / "ppam-b3-qwen38", ROUND, TREE)[0]
+
+
 def test_a_partial_second_round_marks_its_differences_against_the_first(tmp_path: Path) -> None:
     put(
         tmp_path,
