@@ -1001,6 +1001,7 @@ def test_the_example_config_runs_the_claude_configs_on_the_subscription() -> Non
         ("haiku-high", "high"),
         ("sonnet-low", "low"),  # the PPAM re-run's Sonnet legs (design/21)
         ("sonnet-default", "default"),
+        ("sonnet56", "default"),  # round 3's Sonnet 5.6, as sonnet-default (design/23)
     ):
         conf = cfg.models[name]
         assert conf.backend == "claude_sdk" and conf.effort == effort

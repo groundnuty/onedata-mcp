@@ -41,7 +41,7 @@ agent study's outcome.
 - Spaces, one per config: `k2val-glm`, `k2val-qwen36`, `k2val-qwencoder`, `k2val-deepseek`, `k2val-gemma`,
   `k2val-qwen4`, `k2val-nanbeige`, `k2val-inkling`, `k2val-bielik`, `k2val-llama33`, `k2val-deepseek41`,
   `k2val-granite`, `k2val-ministral`, `k2val-gemma-e4b`, `k2val-phi4mini`,
-  `k2val-glm47`, `k2val-granite41`, `k2val-devstral2`,
+  `k2val-glm47`, `k2val-granite41`, `k2val-devstral2`, `k2val-qwen38`, `k2val-claude-sonnet56` (`sonnet56`'s: `k2val-sonnet56` would begin with `k2val-sonnet`),
   `k2val-haiku-low`, `k2val-haiku-medium`, `k2val-haiku-high`, `k2val-sonnet`, `k2val-sonnet-low`,
   `k2val-sonnet-default`, and for wave 2 `k2val-gemini`, `k2val-gpt` and `k2val-agy-gemini-low`. Plus `k2-live` (manual live checks, not used by the panel). The validation federation names them
   `omcp-<config>` (`benchmark/valfed/layout.toml`).
@@ -65,7 +65,7 @@ agent study's outcome.
 
 ## Models (as the agent study serves them)
 
-Wave 1 is the twenty-four API configs (twenty-one until `glm47`, `granite41` and `devstral2` were added on 2026-12-22 for phase C, design/23; seventeen until `granite`, `ministral`, `gemma-e4b` and `phi4mini` were added on 2026-12-18; eight until `gemma` was added on 2026-12-16; nine until `qwen4`, `nanbeige` and `inkling` were added on 2026-12-17; twelve until `sonnet-low` and `sonnet-default` were added the same day for the PPAM re-run, design/21; fourteen until `bielik`, `llama33` and `deepseek41` were added the same day), and they must work end to end first. Wave 2 is the three CLI agent legs (`agy-gemini-low` added on 2026-12-17 for the PPAM re-run), disabled by
+Wave 1 is the twenty-six API configs (twenty-four until `sonnet56` and `qwen38` were added on 2026-12-22 for round 3, design/23; twenty-one until `glm47`, `granite41` and `devstral2` were added on 2026-12-22 for phase C, design/23; seventeen until `granite`, `ministral`, `gemma-e4b` and `phi4mini` were added on 2026-12-18; eight until `gemma` was added on 2026-12-16; nine until `qwen4`, `nanbeige` and `inkling` were added on 2026-12-17; twelve until `sonnet-low` and `sonnet-default` were added the same day for the PPAM re-run, design/21; fourteen until `bielik`, `llama33` and `deepseek41` were added the same day), and they must work end to end first. Wave 2 is the three CLI agent legs (`agy-gemini-low` added on 2026-12-17 for the PPAM re-run), disabled by
 default.
 
 | name | backend | api_id | sampling / extra |
@@ -92,6 +92,8 @@ default.
 | haiku-low, haiku-medium, haiku-high | `claude_sdk`: Claude Code on the subscription, no key | `claude-haiku-5-5` | the same model at three efforts: `effort = "low" / "medium" / "high"`; no sampling params; `thinking` left at the model's default; no price: the cost of a trial is 0, noted "subscription" |
 | sonnet-low (added 2026-12-17) | `claude_sdk`: Claude Code on the subscription, no key | `claude-sonnet-5-5` | `effort = "low"`, the lowest; otherwise as `sonnet-medium`; not the control. A PPAM re-run leg (design/21) |
 | sonnet-default (added 2026-12-17) | `claude_sdk`: Claude Code on the subscription, no key | `claude-sonnet-5-5` | `effort = "default"`: no `--effort`, and `CLAUDE_CODE_EFFORT_LEVEL` blank, which the CLI (2.1.330) reads as no override, so the model runs at the CLI's own default. PPAM's Claude leg ran Sonnet 4.5 through Claude Code with no effort set; the subscription no longer serves 4.5. Not observed, like every effort here. Not the control. A PPAM re-run leg (design/21) |
+| sonnet56 (added 2026-12-22, round 3) | `claude_sdk`: Claude Code on the subscription, no key | `claude-sonnet-5-6` | `sonnet-default`'s: `effort = "default"`. Not the control. Family Anthropic |
+| qwen38 (added 2026-12-22, round 3) | openai_compat, LLM Lab's base and key | `Qwen/Qwen3.8-27B` | the card's thinking-mode set: temperature 1.0, top_p 0.95, top_k 20, min_p 0.0, presence_penalty 0.0, repetition_penalty 1.0; `max_tokens = 32768`; no served context stated. Family Qwen |
 | gpt-luna-low (wave 2) | Codex CLI 0.169, `codex exec --json --ephemeral --dangerously-bypass-approvals-and-sandbox` (in the jail only) | `gpt-5.6-luna` | `-c model_reasoning_effort=low` |
 | gemini-flash-low (wave 2) | Antigravity CLI 1.5.12, `agy --output-format stream-json --dangerously-skip-permissions --print=<prompt>` (in the jail only) | `gemini-3.8-flash-low` | `--effort low` |
 | agy-gemini-low (wave 2, added 2026-12-17) | Antigravity CLI 1.5.27, the same command line (in the jail only) | `gemini-4-hydrogen-low` | `--effort low`. The cheapest Google model agy offers this sign-in, at its lowest setting: `agy models`, run in the jail on 2026-12-17, lists Gemini 4 Neon (Low to XHigh), Carbon (Low to High) and Hydrogen (Low to XHigh), and no Gemini 3.8 Flash; Google's Gemini API price list ("Gemini Developer API pricing", aistudio.google.com/docs/pricing, accessed 2026-12-17) gives Hydrogen $1.50 input and $7.50 output per million tokens, Neon $3.00 and $15.00, Carbon $4.00 and $20.00. agy runs on the sign-in's quota, not those prices, so they rank the models rather than cost the runs. A PPAM re-run leg (design/21) |

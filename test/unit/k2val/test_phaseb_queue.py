@@ -671,7 +671,7 @@ def test_a_round_with_no_plan_is_refused_and_the_rounds_with_one_are_named() -> 
     for n in ("0", "9"):
         out = queue("--round", n, "--dry-run", script=GENERAL)
         assert out.returncode == 2 and f"no plan for round {n}" in out.stderr
-        assert "rounds with a plan: 1, 2, c" in out.stderr
+        assert "rounds with a plan: 1, 2, 3, c" in out.stderr
     assert queue("--round", "9", env={"PHASEB_ROUND": "1"}, script=GENERAL).returncode == 2
 
 
@@ -944,6 +944,42 @@ def test_all_of_round_2s_lanes_started_at_once_never_overlap_on_a_config(harness
     assert len(iv) == 14 + 3  # every run of the four lanes ran, once: 14 PPAM, 3 targeted
     assert_no_overlap(iv)
     assert "REFUSED" not in "".join(outs)
+
+
+# --- round 3: the newest models and Bielik on the simplified server (design/23, "Round 3") --------
+
+
+def test_round_3_lists_one_ppam_run_per_config_in_an_llm_lab_and_a_subscription_lane() -> None:
+    out = queue("--round", "3", "--dry-run", script=GENERAL).stdout
+    assert out.splitlines()[0].startswith("# phase B, round 3: ")
+    lanes = parse(out)
+    assert {k: [r["rid"] for r in v["runs"]] for k, v in lanes.items()} == {
+        "1": ["ppam-b3-qwen38", "ppam-b3-bielik"],
+        "2": ["ppam-b3-sonnet56"],
+    }
+    for lane in lanes.values():
+        for r in lane["runs"]:
+            assert r["configs"] == [r["rid"].removeprefix("ppam-b3-")] and r["trials"] == 144
+            assert r["args"]["K2VAL_SCENARIOS"] == "PPAM" and r["args"]["K2VAL_K"] == "8"
+            assert r["args"]["K2VAL_SERVER_CHECKOUT"] == r["args"]["K2VAL_SERVER_PYTHON"] == ""
+            assert r["scans"] == []
+    assert_listing_cannot_overlap(lanes)
+    assert out.splitlines()[-1] == "# with no --lane a real start runs lanes 1 and 2 together"
+    assert "onedata_mcp/ tree" not in out and "# PENDING" not in out
+
+
+def test_round_3_runs_with_the_federation_gate_it_is_started_with(harness2: Harness) -> None:
+    out = harness2.run("--round", "3", K2VAL_FEDERATION_GATE="1", K2VAL_MAX_LOAD5="18")
+    assert out.returncode == 0, out.stderr
+    calls = harness2.calls()
+    assert sorted(c[2] for c in calls) == [
+        "ppam-b3-bielik",
+        "ppam-b3-qwen38",
+        "ppam-b3-sonnet56",
+    ]
+    assert all("K2VAL_FEDERATION_GATE=1" in c and "K2VAL_MAX_LOAD5=18" in c for c in calls)
+    pin = (harness2.root / "ppam-queue" / "phaseb-round-3.commit").read_text().strip()
+    assert pin == harness2.env["PHASEB_COMMIT"] and "RECORD MISMATCH" not in out.stdout
 
 
 # --- phase C's named plan: PPAM's own models, arm (a) (design/23, "Phase C") ---------------------

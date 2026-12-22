@@ -1599,6 +1599,50 @@ trials, as the re-run's are, so a difference of one is within K=8's spread (the 
    `superseded-ppam-c-gemma-24ac0ef` before Gemma's arm (a) is run again. Batch 10's validation runs (`b10-bielik-1`,
    `b10-smoke-1`; design/30) use LLM Lab, as `gemma` does, so not at the same time as its re-run.
 
+## Round 3: the newest models (prepared 2026-12-22)
+
+By the coordinator's decision of 2026-12-22 the panel takes two newer models, and round 3 runs PPAM's 18 scenarios at K=8 on them and on Bielik against the simplified server of design/31 (`server_tree` `788cb3d3c67950707f00453591f655d5d4190872` in `benchmark/k2val/phaseb_rounds/round-3.toml`).
+
+| Config | Model | Space | Settings |
+|---|---|---|---|
+| `sonnet56` | `claude-sonnet-5-6`, Claude Code on the subscription | `omcp-claude-sonnet56` (`omcp-sonnet56` would begin with `omcp-sonnet`) | `sonnet-default`'s: no effort set |
+| `qwen38` | `Qwen/Qwen3.8-27B`, LLM Lab | `omcp-qwen38` | the card's thinking-mode sampling, `max_tokens` 32768, no served context stated (`k2val.toml.example` has the sources) |
+
+| Runs | Run id | Server | Trials |
+|---|---|---|---|
+| lane 1, LLM Lab: `qwen38`, then `bielik` | `ppam-b3-<config>` | the runner's own `onedata_mcp/`, in process | 288 |
+| lane 2, the subscription: `sonnet56` | `ppam-b3-sonnet56` | the same | 144 |
+| each new model once more | `ppam-snapshot-<config>` | PPAM's `08e201b`, as in phase A | 288 |
+
+No run is made on `c5a47c4`. Run `make valfed-up` from the runner first (it adds the two spaces). Then, from the runner, with `VALFED_HOME` set, `ROOT=$VALFED_HOME/evidence/k2val` and `<snapshot checkout>` PPAM's snapshot with its own `.venv`:
+
+    make k2val-phaseb-queue PHASEB_ROUND=3 K2VAL_QUEUE_DRY_RUN=1    # the commands; starts nothing
+    K2VAL_FEDERATION_GATE=1 K2VAL_MAX_LOAD5=18 PHASEB_COMMIT=<runner commit> make k2val-phaseb-queue PHASEB_ROUND=3
+
+The runs on PPAM's server are plain commands, one per new model, each under the lock the queue takes for its config, so that a model's two runs (one space) take turns:
+
+    mkdir -p "$ROOT/ppam-queue/locks"
+
+    test "$(git -C <snapshot checkout> rev-parse HEAD)" = 08e201b391560efec5062a612b7a7a4deabba4d6 \
+      && test -z "$(git -C <snapshot checkout> status --porcelain --untracked-files=no)" \
+      && test ! -e "$VALFED_HOME/HOLD" \
+      && SSL_CERT_FILE="$VALFED_HOME/tls/ca-bundle.pem" flock "$ROOT/ppam-queue/locks/sonnet56.lock" \
+        make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=sonnet56 K2VAL_SCENARIOS=PPAM K2VAL_K=8 \
+          K2VAL_RID=ppam-snapshot-sonnet56 K2VAL_SERVER_CHECKOUT=<snapshot checkout> K2VAL_ARTEFACT_ROOT="$ROOT" \
+          K2VAL_FEDERATION_GATE=1 K2VAL_MAX_LOAD5=18
+
+    test "$(git -C <snapshot checkout> rev-parse HEAD)" = 08e201b391560efec5062a612b7a7a4deabba4d6 \
+      && test -z "$(git -C <snapshot checkout> status --porcelain --untracked-files=no)" \
+      && test ! -e "$VALFED_HOME/HOLD" \
+      && SSL_CERT_FILE="$VALFED_HOME/tls/ca-bundle.pem" flock "$ROOT/ppam-queue/locks/qwen38.lock" \
+        make k2val K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=qwen38 K2VAL_SCENARIOS=PPAM K2VAL_K=8 \
+          K2VAL_RID=ppam-snapshot-qwen38 K2VAL_SERVER_CHECKOUT=<snapshot checkout> K2VAL_ARTEFACT_ROOT="$ROOT" \
+          K2VAL_FEDERATION_GATE=1 K2VAL_MAX_LOAD5=18
+
+A run that stopped continues with the same line plus `K2VAL_RESUME=1`. `K2VAL_SERVER_CHECKOUT` stays on these lines: exported, the queue refuses to start. `make k2val-phaseb-report K2VAL_ARTEFACT_ROOT="$ROOT" PHASEB_CONFIGS=sonnet56,qwen38,bielik` then puts each config's arms side by side.
+
+**For the coordinator.** The harness runs the `claude` first on `PATH` unless a config names `binary`. In the shell that prepared this plan (2026-12-22; the runner's was not looked at) that was 2.1.330, which does not contain the id `claude-sonnet-5-6`; a 2.1.354 also installed on the host does. What 2.1.330 sends for the model with no effort set, beside what it sends for Sonnet 5.5, was not checked, so under it `sonnet56` against `sonnet-default` may differ in more than the model. `sonnet56` names no `binary`, as `sonnet-default` names none. `qwen38`'s `max_tokens` (32768, not the panel's 16000 or the card's 131,072) is also to be confirmed.
+
 ## What has to stay runnable
 
 Phase C may come long after phase A, so these must keep working on every commit:
