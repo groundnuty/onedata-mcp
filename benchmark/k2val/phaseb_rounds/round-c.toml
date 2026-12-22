@@ -20,7 +20,7 @@ arm_title = "c (phase C: PPAM's models on the mature server)"
 # the dry run says so); the report reads arm (a)'s records by it. The runner is a master commit
 # with this tree and phase C's configs and spaces (design/23, "Phase C"), not necessarily
 # MATURE_COMMIT itself.
-server_tree = ""
+server_tree = "f27bfe99e7fcc0bd1f0d96b161811e6c0c1e5e14"  # MATURE_COMMIT 24ac0ef (#103, batch 9), 2026-12-22
 # gemma is served by LLM Lab and can start with no --lane; the HPC models are started by hand, each
 # when the framework serves it (about a day each, from about 23 December)
 start_together = ["gemma"]
