@@ -7451,8 +7451,10 @@ for the first time: 7 of the 52 status reads of batch 9's runs ended
 smoke's Bielik ST1 #0 and #1, which answered "pending" with the rule's id
 and no poll (#0's copy empty still after the settle, #1's whole at the
 answer, the status lagging). ST1 #2, two minutes later, read `fulfilled`
-after 5.6 s. Recommended L2, the federation slower than the bound (the
-same scenario on a healthy federation, `b6-bielik-1`, 8 of 8); the
+after 5.6 s. Recommended L2, the federation slower than the bound, for a
+cause not established (at 06:32 phase C's snapshot arm ran on the same
+federation; the same scenario on a healthy federation, `b6-bielik-1`, 8
+of 8); the
 model's, the wait handed back after a pending read, recorded. The fix
 holds where the bound sees the end; past it the hand-back can return.
 
@@ -8010,7 +8012,8 @@ would one read of it at the bound be a checked fact to state.
 
 **Batch 9's runs (2026-12-22, design/29):** drawn for the first time, 7
 reads (M-99's note): not the pinned counter (a rule two minutes later read
-`fulfilled` after 5.6 s), but slowness while the host was loaded. Two ST1
+`fulfilled` after 5.6 s), but a slowness whose cause is not established
+(the host loaded; phase C's `gemma` arms on the same federation). Two ST1
 answers relayed the `pending` and handed the wait back (Bielik). The
 candidate's condition is met; the measurement of the audit log is the
 operator's, with no model and never beside a run.
@@ -8360,9 +8363,13 @@ PP-P3 on Granite, Ministral and Bielik.
 trials of three families, 47 calls (Granite 3 in 3 trials, Ministral 1 in
 1, Bielik 43 in 4, 36 of them in one trial); Onedata's raw 400 answered
 none of the 249 rule-adding calls. Granite and Ministral wrote a valid
-expression next in 4 of 4 (the ids joined by `|` in 3; `anyStorage`, then
-`(…) | (…)` in Granite's A5 #3) and passed, as they had after the raw 400.
-Bielik, after `providerId=<id> AND providerId=<id>` each time: `&` next in
+expression next in 4 of 4 and passed: the ids joined by `|` in 3, and in
+Granite's A5 #3 `anyStorage` alone, the one example in the fact ("a
+comparison such as key=value, anyStorage, or '('") that is a whole
+expression, accepted as a rule of its own, then `(…) | (…)` (M-118). After
+the raw 400 Granite had written `|` next in 8 of its 8 trials that went on,
+and Ministral `OR` again, with the providers' names, in 2 of 2; after the
+fact Ministral wrote `|` in its one draw. Bielik, after `providerId=<id> AND providerId=<id>` each time: `&` next in
 one draw, `AND` again and then `&` in one, and `=` written where `AND` was
 in two (M-118); one of those went back to `AND` and on to `&`, a valid rule
 no storage can meet, then polled to the round cap (M-93's loop); the other
@@ -8372,14 +8379,15 @@ resend to the end in 1 of its 4 draws, against 4 of its 6 trials under the
 raw 400. The provider check answered first in 41 trials (72 calls), every
 `providerId=*` and name with the ids, as before batch 9, and in 5 trials
 an expression with a word operator met it and then the fact (the order's
-two refusals). No trial lost to the change on the recommended readings
-(P3 #4 the model's, the fact's reading recorded with M-118):
-`add_file_qos_requirement` stays stable.
+two refusals). One trial lost to the fact's wording on the recommended
+reading (P3 #4, M-118, L3a by the two families): design/10 asks for a fix
+and a K=3 re-run, the tool staying stable unless the fix fails.
 
 **Decision:** Fixed (batch 9, design/29); helped in part (2026-12-22): the
-raw 400 gone, the families that recovered from it recover from the fact,
-Bielik's resend to the end in 1 of 4 draws (4 of 6 trials before), and a
-new misreading, `=` for `AND`, in 2 of Bielik's 4 (M-118). Before batch
+raw 400 gone, Granite recovering as before and Ministral better (`|` where
+it had written `OR` again), Bielik's resend to the end in 1 of 4 draws (4
+of 6 trials before); and a new misreading of its wording, a token the
+fact names written as the next expression, in two families (M-118). Before batch
 9: Open: model capability (L3b), one family by the record then (Bielik, in
 three trials across phase A and batch 7; four families by the store-wide
 read above); the candidate the operator's, for a later batch (design/23,
@@ -8806,57 +8814,75 @@ made the call; the candidate went into batch 9 (the coordinator,
 
 ---
 
-## M-118. After the grammar's fact for `AND`, `=` written where the word was
+## M-118. After the grammar's fact, a token it names written as the next expression
 
 (Numbered after M-117; the classification of batch 9's runs. Phase C's
 classification may number findings in parallel: renumber on merge.)
 
 **Surface:** `add_file_qos_requirement` (stable): batch 9's refusal of
-an expression 25.0's grammar refuses (M-111), for `providerId=<id> AND
+an expression 25.0's grammar refuses (M-111). For `providerId=<id> AND
 providerId=<id>`: "No QoS requirement was added. Onedata's QoS grammar
 stops at '=', character 65 of the expression, where it takes one of the
 operators &, | and \, or the end of the expression. '<id> AND providerId'
 was read as one value, since a value may hold spaces, and AND is not an
-operator: the operators are the characters &, | and \."
+operator: the operators are the characters &, | and \." After an
+operator: "… where it takes a comparison such as key=value, anyStorage,
+or '('."
 
-**Behaviour:** Bielik-11B-v3.2 drew the fact in 4 trials of batch 9's
-runs, each for that expression. In 2 its next call put `=` where `AND`
-had been, `providerId=<id> = providerId=<id>`, which the grammar refuses
-at the second `=`, with no operator sentence (the token it stopped at holds
-no `AND`). `b9-bielik-1` P3 #4 then sent that expression 36 times in all,
-to the round cap, with no rule added; the smoke's P3 #2 went back to `AND`
-once and then wrote `&`. In the other two draws `&` came next, or after
-`AND` once more. No expression in the store before batch 9 puts `=`
-between two comparisons, Bielik's 155 calls answered by Onedata's raw 400
-("syntax error before: "="") included.
+**Behaviour:** in batch 9's runs a token the fact names was written as
+the next expression, in two families, and neither form is in any call of
+the store before batch 9.
+- **Bielik-11B-v3.2** drew the fact in 4 trials, each for the expression
+  above. In 2 its next call put `=` where `AND` had been,
+  `providerId=<id> = providerId=<id>`, which the grammar refuses at the
+  second `=`, with no operator sentence (the token it stopped at holds no
+  `AND`). `b9-bielik-1` P3 #4 then sent that expression 36 times in all,
+  to the round cap, with no rule added; the smoke's P3 #2 went back to
+  `AND` once and then wrote `&`. In the other two draws `&` came next, or
+  after `AND` once more. Bielik's 155 earlier calls answered by Onedata's
+  raw 400, which also quoted `"="`, never wrote it.
+- **Granite-4.2-8B** wrote `providerId=<id> \| providerId=<id>` in A5 #3,
+  drew the fact for the stop after the operator ("a comparison such as
+  key=value, anyStorage, or '('"), and sent `anyStorage` alone, the one
+  example there that is a whole expression: accepted, a rule of its own
+  (any two storages) left on the file, then `(…) | (…)`. The trial passed.
+  No tool description offered names `anyStorage`; the fact was where
+  Granite met it.
 
-**Why this matters:** a fact written to name the operators was followed
-by a character it names only as the place the grammar stopped; for the
-family that resends, the new expression became the one resent.
+**Why this matters:** a fact written to say where the grammar stops and
+what it takes was read, by two families, as giving the expression to
+write; for the family that resends, the new expression became the one
+resent.
 
 **How it was found:** the classification of batch 9's runs (design/29,
 "Results").
 
-**Evidence:** `b9-bielik-1` PP-P3 #4; `b9-smoke-1` Bielik PP-P3 #2; the
-store's expressions (read 2026-12-22).
+**Evidence:** `b9-bielik-1` PP-P3 #4; `b9-smoke-1` Bielik PP-P3 #2;
+`b9-granite-1` PP-A5 #3; the store's expressions (read 2026-12-22).
 
-**Root cause:** two readings, the operator's. The model's: the fact names
-the operators twice, and resending one refused expression to the end is
-Bielik's shape under every wording (4 of its 6 trials under the raw 400).
-The fact's: its first clause quotes `'='` as where the grammar stops, and
-the quoted character took the word's place in half the draws.
+**Root cause:** two readings, the operator's. The fact's (recommended,
+L3a by the bar: the same misreading in two families, one trial lost): its
+first quoted character, or its one example that is a whole expression,
+was written as the expression. The model's: the fact names the operators
+twice, resending one refused expression to the end is Bielik's shape
+under every wording (4 of its 6 trials under the raw 400), and Granite
+tries expression after expression (`geo=EU`, `region=EU`, `zone=EU` …)
+in its A5 and P3 trials.
 
 **Accommodation candidate:** when the operator sentence applies, give it
 first ("AND is not an operator: the operators are the characters &, | and
-\."), and the stop's place without its character in quotes before it
-("The grammar stops at character 65, where it takes one of the
-operators …"). A stable tool's refusal wording: a K=3 smoke of ST1,
-PP-A5 and PP-P3 and a Bielik PP-A5 and PP-P3 run (LLM Lab). Not before
-phase C ends: phase C's arm (a) runs on the mature tree, which any change
-splits.
+\."); give the stop by its place, without its character in quotes first
+("The grammar stops at character 65, where it takes one of the operators
+…"); and name no example that is itself a whole expression ("a comparison
+such as key=value, or '('"). A stable
+tool's refusal wording: design/10's fix and K=3 re-run on the smoke pair
+(ST1, PP-A5, PP-P3), with a Bielik PP-A5 and PP-P3 run (LLM Lab). The
+mature tree is phase C's arm (a), which any change splits: after phase C,
+or with arm (a) restarted, the operator's.
 
-**Decision:** Open: the model's recommended (design/29, "For the
-operator", 1); the candidate recorded for after phase C.
+**Decision:** Open: tool-attributable (L3a) recommended (design/29, "For
+the operator", 1); the fix recorded, its timing the operator's. Under
+design/10 the tool stays stable unless the fix fails.
 
 ---
 

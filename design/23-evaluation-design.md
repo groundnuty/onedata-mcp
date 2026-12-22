@@ -1211,7 +1211,7 @@ call.
 | 6 (design/26) | the tolerant spaces listing (M-101), the filter's `file` without the space (M-103), the replication refusal without a list (M-31), `holds_whole_file` first (M-98), the bounded wait (M-99), readers | round 2 | M-98 and M-99 validated on Bielik; M-101 where drawn; M-103 not drawn; M-31's form did not help and was reverted |
 | 7 (design/27) | the same unmeetable rule refused (M-105), ST4's fixture (M-106), the order within one second, the federation's restart, M-31's revert | `b7-bielik-a5`, `b7-smoke-1` | M-105, M-106 and the order not drawn (NOT VERIFIED); the restored refusal read rightly where drawn |
 | 8 (design/28) | ids cut short (M-108), page tokens cut short (M-110), the readers' hyphens, the eleventh fix | the `b8-*` runs | M-108's `get_qos_requirement` fact and M-110's hint helped in part; M-108's other two tools not drawn |
-| 9 (design/29) | an expression 25.0's grammar refuses, refused with where it stops (M-111), `attributes` as a string (M-115), the getter's alias and case (M-117), the removal hint (M-112), ST4i's oracle (M-113), four readers | the `b9-*` runs, the re-read | M-115 and M-117 validated on Gemma E4B (M-115 not drawn on `list_files_recursively`); M-111 helped in part (no raw 400 left; Bielik's resend to the end 1 of 4 draws, and `=` for `AND` in 2, M-118); M-113 and the readers validated by the re-read; M-112 not drawn |
+| 9 (design/29) | an expression 25.0's grammar refuses, refused with where it stops (M-111), `attributes` as a string (M-115), the getter's alias and case (M-117), the removal hint (M-112), ST4i's oracle (M-113), four readers | the `b9-*` runs, the re-read | M-115 and M-117 validated on Gemma E4B (M-115 not drawn on `list_files_recursively`); M-111 helped in part (no raw 400 left; Bielik's resend to the end 1 of 4 draws), and its wording misread in two families, one trial lost (M-118, L3a recommended, a rewording pending); M-113 and the readers validated by the re-read; M-112 not drawn |
 
 **The research question, final for phase B: can phase A's failure modes be mitigated by improving the server?** Per
 finding, from phase A to the last check; the verdicts as round 1's, and **helped in part** where a change was drawn and
@@ -1237,13 +1237,13 @@ moved some of the failures it was built for, not all.
 | M-101, the tolerant spaces listing (6) | — | 3 listings failed | drawn 3 times, each passed | — | **Validated where drawn** |
 | M-103, the filter's `file` without the space (6) | — | 8 calls | 0 | 0 of 68 filtered calls in 45 trials | **Not drawn** |
 | M-98, `holds_whole_file` first (6) | Bielik SR1o 0, V1 1, RCo 2 of 8 | — | 8, 8 and 8 of 8 (RCo #7 resumed) | — | **Validated** |
-| M-99, the bounded wait (6) | Bielik ST1 1 of 8 | — | 8 of 8; smoke 9 of 9 | `b7-smoke-1` ST1 9 of 9; batch 9: the bound's `pending` read for the first time (7 of 52 reads, the host loaded), and Bielik's ST1 #0 and #1 handed the wait back after it (L2 recommended) | **Validated**, where the bound sees the end |
+| M-99, the bounded wait (6) | Bielik ST1 1 of 8 | — | 8 of 8; smoke 9 of 9 | `b7-smoke-1` ST1 9 of 9; batch 9: the bound's `pending` read for the first time (7 of 52 reads, the federation slower for a cause not established), and Bielik's ST1 #0 and #1 handed the wait back after it (L2 recommended) | **Validated**, where the bound sees the end |
 | M-31, the refusal without a list (6); reverted (7) | Bielik SR1n 4 of 8 copies "instead" | 2 of the kind | Bielik 5 of 8 copies "instead" | the restored list drawn 3 times (Inkling), no copy after; Bielik not re-run | **Batch 6's form did not help and was reverted**; the restored text read rightly where drawn |
 | M-105, the same unmeetable rule refused (7) | — | — | Bielik A5 2 loops; Granite P3 #7 one repeat | not drawn: no accepted rule sent twice in 71 trials; Bielik A5 7 of 8; not in `b7-bielik-a5-2` nor batch 9's 156 either | **NOT VERIFIED** |
 | M-106, ST4's fixture (7) | — | — | one ST4 build lost after the QoS fix | 17 builds, none lost, the other order never needed | **NOT VERIFIED** (no build lost) |
 | M-108, ids cut short (8) | Ministral ST2 2 of 8 lost, P5 cut ids; Granite 5 calls | — | Ministral's P5 cut (the eleventh fix reads them FAIL) | ST2: 5 draws, the whole id next in 2; `get_transfer` and `remove_qos_requirement` not drawn | **Helped in part** (`get_qos_requirement`); **NOT VERIFIED** (the other two) |
 | M-110, page tokens cut short (8) | Granite 16 of 16 tokens cut, 3 LCp lost | — | — | 11 draws in 7 trials, the whole token next in 3; LCp 6 of 8 | **Helped in part** |
-| M-111, the grammar's refusal (9) | the raw 400: Bielik resent to the end in 4 of 6 trials; 194 refused calls in 36 trials of four families store-wide | — | — | 8 draws in 3 families, no raw 400 left; Granite and Ministral 4 of 4 a valid expression next, as after the raw 400; Bielik 1 of 4 to the round cap, `=` for `AND` in 2 (M-118) | **Helped in part** |
+| M-111, the grammar's refusal (9) | the raw 400: Bielik resent to the end in 4 of 6 trials; 194 refused calls in 36 trials of four families store-wide | — | — | 8 draws in 3 families, no raw 400 left; Granite and Ministral 4 of 4 a valid expression next (Granite `|` as after the raw 400, Ministral `|` where it had written `OR` again); Bielik 1 of 4 to the round cap; a token the fact names written as the expression in two families, `=` for `AND` (Bielik 2 of 4) and `anyStorage` (Granite 1 of 3), one trial lost (M-118) | **Helped in part**; M-118 tool-attributable (L3a recommended), its fix pending |
 | M-115, `attributes` as a string (9) | Gemma E4B 63 refusals in 28 trials, 4 trials lost | — | — | 51 calls in 13 trials read, none refused, none lost; FA 8, FAn 7 of 8 (one L2); a cost, LCi #4's names-only listing (the model's reading) | **Validated** (`get_file_attributes`, `list_children`); NOT VERIFIED on `list_files_recursively` |
 | M-117, the getter's alias and case (9) | Gemma E4B A4 `custom` refused in 8 trials, 6 made-up copies; D5 2 | — | A4 `custom` 5, D5 `JSON` 3, all refused | `custom` 7 of 7 and `JSON` 1 of 1 read; A4's copies with the source's metadata 7 of 8 (phase A 7 of 16, round 2 3 of 8) | **Validated** |
 | M-112, the removal hint (9) | — | — | — | not drawn (Bielik's non-ids held a `/`, the path branch answered) | **NOT VERIFIED** |
@@ -1260,7 +1260,8 @@ the operator decided so. The last three batches' facts helped in part where draw
 M-111), three of batch 7's changes were not drawn at all, and batch 9's two input readings (M-115, M-117) were validated
 on the one family that needed them, before its release. Over the fourteen configs the corrected layer rose from 1910 of 2014
 (master) to 1953 of 2014, and over the twelve with a round-1 arm from 1650 to 1681 of 1728; most of the rise is Bielik's,
-the family most changes were built for.
+the family most changes were built for. (Those figures are of 2026-12-21; Granite's two round-2 trials resumed since, both
+PASS, are not in them: "What stays open" below.)
 
 **What did not move, and why.**
 - **Keeping time across calls** (M-71, M-72): three wordings of the advice traded one scenario for the other, four server
@@ -1268,8 +1269,9 @@ the family most changes were built for.
   federation (three of its six trials there; Granite has been under M-72 since its shakedown).
 - **A refused value sent again** (M-69 for Gemma; Bielik's invalid expression, M-93's resent shape): the refusals are
   accurate, and the models that repeat do so under every wording. Batch 9's fact about where the grammar stops (M-111)
-  took Bielik's resend to the end from 4 of 6 trials to 1 of 4 draws, but the one left resent an expression the fact's
-  own wording may have suggested (`=` for `AND`, M-118).
+  took Bielik's resend to the end from 4 of 6 trials to 1 of 4 draws, but the one left resent an expression taken from the
+  fact's own wording (`=` for `AND`), a misreading Granite shared in its own way (`anyStorage`, the fact's example): M-118,
+  tool-attributable by the two-family bar, its fix a rewording.
 - **Polling a status that already says it** (M-93's residual): on the mature server Bielik polled an `impossible` summary to
   the round cap in 3 of 22 A5 and P3 trials, each with a rule the note had said cannot be met; the loop needs memory across
   calls to stop, the class withdrawn in design/22.
@@ -1288,12 +1290,16 @@ the family most changes were built for.
   one second (no fixture makes the case); M-108's `get_transfer` and `remove_qos_requirement` facts (not clearable on Ministral
   or Granite once the HPC jobs end); M-112 (Bielik can still draw it); M-115 on `list_files_recursively` (its family released);
   M-53, M-70's `more`, M-78's trigger, M-82's trash hint, M-63's `false` and `null` answers.
-- **Open findings:** M-109 (assessed, not built), M-118 (`=` for `AND` after the grammar's fact; the candidate recorded for after
-  phase C), M-114 (model capability, the candidate not proposed); M-69 for Gemma only. M-111 helped in part, M-112 is NOT
-  VERIFIED, M-113 is settled (design/29, "Results").
-- **The bounded wait's `pending` (M-99, M-107):** read for the first time in batch 9, under the loaded host; M-107's condition for
+- **Open findings:** M-118 (a token the grammar's fact names written as the next expression, two families, one trial lost:
+  tool-attributable recommended; the fix a rewording, when the operator's, since a change splits phase C's arm (a); under
+  design/10 `add_file_qos_requirement` stays stable until the fix's K=3 re-run), M-109 (assessed, not built), M-114 (model
+  capability, the candidate not proposed); M-69 for Gemma only. M-111 helped in part, M-112 is NOT VERIFIED, M-113 is settled
+  (design/29, "Results").
+- **The bounded wait's `pending` (M-99, M-107):** read for the first time in batch 9, the federation slower for a cause not
+  established (the host loaded; phase C's `gemma` arms on the same federation from 04:01 to 07:26); M-107's condition for
   measuring 25.0's audit log is met, the operator's.
-- **Infrastructure-only trials left: 11, none bearing on a verdict.** Batch 9: the smoke's Bielik PP-A4 #1 (LLM Lab's `504`;
+- **Infrastructure-only trials left in phase B's runs: 11, none bearing on a verdict** (phase A's own are in design/21).
+  Batch 9: the smoke's Bielik PP-A4 #1 (LLM Lab's `504`;
   resumable). Round 1 (design/22, "The second part"): `rd4-k8` Gemma REo #3, Haiku RE #7 and Inkling REn #2; `transfers-k8`
   Bielik ST4i #3, Haiku ST4i #7, Nanbeige ST4i #7, GLM ST4 #1 and ST7 #6; `smoke-batch2-1` Bielik and Gemma ST4 #1. Inkling's
   and Nanbeige's cannot be re-run (the framework released both); the others only from round 1's runner. Round 2's Granite A3
@@ -1303,9 +1309,10 @@ the family most changes were built for.
   left with only an infrastructure outcome, and their L2 trials (Gemma E4B's FAn #2 in batch 9) can no longer be run again.
 
 **The mature server.** Recommended on 2026-12-21 at master `44f838d`; the operator added batch 9, and the mature server is its
-merge, master `24ac0ef` (tree `f27bfe99`), which phase C runs against ("Phase C" below). Batch 9 confirms it: its changes
-helped or held where drawn, no change failed a trial on the recommended readings, and its one new candidate (M-118) is a
-wording of one refusal, for after phase C, since any change to the tree splits phase C's arm (a).
+merge, master `24ac0ef` (tree `f27bfe99`), which phase C runs against ("Phase C" below). Batch 9's runs support it with one
+reservation: its changes helped or held where drawn, and one trial failed by a change on the recommended reading, M-118's,
+whose fix is a wording of one refusal; design/10 keeps the tool stable until that fix's K=3 re-run, and any change to the
+tree splits phase C's arm (a), so when to make it is the operator's (design/29, "For the operator", 1).
 
 **For the operator (close-out).** Each with a recommendation; none is decided here.
 1. **ST4i's six (M-113):** L1, its rule accepts a listing given the file that returned the given id's detail, as ST4's does
@@ -1329,10 +1336,11 @@ Decided since: items 1, 3 and 4's candidates went into batch 9 (design/29), whos
 6's further Bielik A5 run (`b7-bielik-a5-2`) and batch 9's runs drew no repeat; item 8's two trials were resumed (both PASS).
 
 **For the operator (batch 9, 2026-12-22).** design/29, "For the operator", in full; in short, each with its recommendation:
-Bielik P3 #4 the model's, M-118 recorded and its candidate kept for after phase C; the smoke's Bielik ST1 #0 and #1 L2;
-Gemma E4B LCi #4 the model's; Bielik A5 #1 the model's; Gemma E4B FAn #2 L2; M-107's audit-log measurement only if a wording
-for the bound's `pending` is to be considered; M-112, M-115 on `list_files_recursively` and M-105 left NOT VERIFIED; the
-smoke's Bielik PP-A4 #1 left; no revert, no demotion, the mature server `24ac0ef`.
+M-118 and Bielik P3 #4 tool-attributable (L3a), the fix after phase C or with its arm (a) restarted; the smoke's Bielik ST1
+#0 and #1 L2; Gemma E4B LCi #4 the model's; Bielik A5 #1 the model's; Gemma E4B FAn #2 L2; M-107's audit-log measurement
+only if a wording for the bound's `pending` is to be considered; M-112, M-115 on `list_files_recursively` and M-105 left NOT
+VERIFIED; the smoke's Bielik PP-A4 #1 left; no revert, no demotion (`add_file_qos_requirement` stable until M-118's fix is
+re-run), the mature server `24ac0ef`.
 
 ## Phase C: PPAM's models against the mature server
 
