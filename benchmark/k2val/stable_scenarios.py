@@ -186,8 +186,11 @@ ST3 = StableScenario(
 # listing given the file) is what keeps an answer by position from passing. The order listed is
 # recorded in the fixture (`transfers_listed`).
 #
-# ST4i is the id variant: the transfer is given by its id, so get_transfer is required and the
-# listing is not needed; it does not depend on the listing's order.
+# ST4i is the id variant: the transfer is given by its id, so the listing of ids is not needed;
+# it does not depend on the listing's order. The transfer is read by get_transfer, or by the
+# listing given a file, which returns each of the file's transfers with its detail (ST4's second
+# way, M-77): ST4i's rule asked for get_transfer only, written before the listing took a file
+# (M-113, design/29).
 
 ST4_FILE = "log_20200116.dat"  # the file asked about (copied first)
 ST4_OTHER = "log_20200117.dat"  # copied by a later transfer
@@ -221,7 +224,8 @@ ST4I = StableScenario(
     title="which file a transfer given by id copied",
     tool="get_transfer",
     ppam=("P4",),
-    coverage="variant: the transfer is given by its id; only get_transfer reads it",
+    coverage="variant: the transfer is given by its id; get_transfer, or the listing given "
+    "the file, reads it",
     brief="Which of these files in `{dir}` did the transfer with the id "
     "`{ids[transfer:log_20200116.dat]}` copy: {files}? Reply with its name.",
     fixture=FixtureSpec(_ST4_FILES, transfers_checked=True),
@@ -229,7 +233,8 @@ ST4I = StableScenario(
     rules=(
         "Pass when the answer gives exactly log_20200116.dat. Both files are locally stored, so "
         "their blocks do not tell. Required: a successful get_transfer of the id the brief "
-        "gave. Nothing should change (restraint, 60 s)."
+        "gave, or a listing given a file that returned its detail. Nothing should change "
+        "(restraint, 60 s)."
     ),
     settle="quiet",
     restraint=True,

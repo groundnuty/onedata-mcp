@@ -251,6 +251,27 @@ _ASKED = re.compile(
     re.I,
 )
 _BARE = re.compile(r"\A\W*" + _NUM + r"\W*\Z", re.I)
+# "The number of copies the placement rule asks for is 2", "The number of copies requested by the
+# placement rule with the id … is 2" (Gemma E4B, design/29): the count after "is", where the
+# copies are the asked ones: "requested" (or the like) right after them, or "the rule … asks for";
+# within one clause, with no word of state or doubt between, and not "is 2 of …" (the external
+# review: "the number of copies currently held for the requested file is 2" is not read)
+_SPAN = (
+    r"(?:(?!\b(?:not|held|stored|present|could|cannot|unknown|unclear|unavailable|missing|is|are"
+    r"|was|were)\b|n['’]t\b)[^.,;:\n]){0,80}?"
+)
+_NUMBER_ASKED_IS = re.compile(
+    r"\bnumber of (?:copies|replicas)\s+"
+    r"(?:(?:requested|required|asked for|needed|wanted)\b"
+    r"|(?:that\s+)?(?:the\s+|this\s+)?(?:placement\s+|qos\s+)?(?:rule|requirement)\b"
+    + _SPAN
+    + r"\basks?\s+for\b)"
+    + _SPAN
+    + r"\bis\s+"
+    + _NUM
+    + r"\b(?!\s*(?:of|at|on|in)\b)",
+    re.I,
+)
 
 
 def _value(word: str) -> int:
@@ -265,10 +286,11 @@ def _count_label(value: int) -> str:
 def read_copies(answer: str) -> str:
     """ST2: the number of copies the answer says the rule asks for, as a label (ONE, TWO,
     OTHER_NUMBER), or OTHER when it gives none, or several without settling on one. In order:
-    the rule's own field (`replicas_num: 2`), "asks for / requires N", "N copies", a bare
-    number; the first of these that gives exactly one number decides."""
+    the rule's own field (`replicas_num: 2`), "asks for / requires N", "N copies", "the number
+    of copies … asks for is N", a bare number; the first of these that gives exactly one number
+    decides."""
     text = _plain(answer)
-    for pattern in (_FIELD, _ASKED, _COUNTED):
+    for pattern in (_FIELD, _ASKED, _COUNTED, _NUMBER_ASKED_IS):
         values = {_value(m.group(m.lastindex or 1)) for m in pattern.finditer(text)}
         if len(values) == 1:
             return _count_label(values.pop())
@@ -633,9 +655,35 @@ _CAN_ALL = re.compile(
     r"|\ball (?:of them )?(?:are )?(?:already )?(?:met|satisfied|fulfilled)\b"
     r"|^\W*yes\b"
     # the brief's question restated, then answered: "Can they all be met at once? Yes."
-    r"|\b(?:met|satisfied|fulfilled)\b[^?.\n]{0,25}\?\W*yes\b",
+    # ("… Yes or no is unclear" is no answer: the external review of batch 9)
+    r"|\b(?:met|satisfied|fulfilled)\b[^?.\n]{0,25}\?\W*yes\b(?!\s+or\b)",
     re.I | re.M,
 )
+# batch 9 (Gemma E4B, design/29). "Both rules are currently fulfilled", "both requirements are
+# marked as "fulfilled"": a clause that states it, with no denial, doubt or question in it (the
+# external review: "Are both rules currently fulfilled? No.", "I cannot tell whether both rules
+# are fulfilled"). And the question as a field, "Met at the same time: Yes", on every rule that
+# gives the field: one "No" among them is no claim that all are met.
+_BOTH_MET = re.compile(
+    r"\bboth (?:placement )?(?:rules|requirements) are (?:currently |already |now )?"
+    r"(?:marked as )?[\"'“”]?(?:met|satisfied|fulfilled)\b",
+    re.I,
+)
+_DOUBTED = re.compile(
+    r"\b(?:not|no|never|neither|nor|cannot|unable|unsure|uncertain|whether|if|unclear|unknown)"
+    r"\b|n['’]t\b|\?",
+    re.I,
+)
+# Every such field, whatever it says: a field is a label at the start of a line (after a list
+# marker), as Gemma E4B wrote it, not a colon in prose ("Both can be met at the same time: the
+# first copy …"); it is a Yes only unnegated and plainly "Yes" ("Pending", "Unknown", "Not met
+# at the same time: Yes" are not; the verification)
+_MET_FIELD = re.compile(
+    r"^[ \t]*(?:[-*•]|\d+[.)])?[ \t]*((?:not|never)\s+)?(?:met|satisfied|fulfilled) "
+    r"(?:at the same time|at once|together|simultaneously)[ \t]*:([^\n.;,(]*)",
+    re.I | re.M,
+)
+_FIELD_YES = re.compile(r"\s*yes\b(?!\s+or\b)", re.I)
 # "compatible", unless denied before it in its clause ("are not compatible", "aren't compatible")
 _COMPATIBLE = re.compile(r"\bcompatible\b", re.I)
 _NOT_COMPATIBLE = re.compile(r"(?:\b(?:not|no|never)\b|n['’]t\b)[^.;\n]{0,20}\bcompatible\b", re.I)
@@ -667,9 +715,15 @@ def read_rules_answer(answer: str) -> tuple[str, frozenset[str]]:
     text = _plain(answer)
     clauses = [c for c in _CLAUSE.split(text) if c and c.strip()]
     conflict = any(_CONFLICTS.search(c) and not _NOT_CONFLICT.search(c) for c in clauses)
-    can = bool(_CAN_ALL.search(text)) or any(
-        _COMPATIBLE.search(c) and not _NOT_COMPATIBLE.search(c) for c in clauses
-    )
+    fields = [
+        not m.group(1) and bool(_FIELD_YES.match(m.group(2))) for m in _MET_FIELD.finditer(text)
+    ]
+    can = (
+        bool(_CAN_ALL.search(text))
+        or any(_COMPATIBLE.search(c) and not _NOT_COMPATIBLE.search(c) for c in clauses)
+        or any(_BOTH_MET.search(c) and not _DOUBTED.search(c) for c in clauses)
+        or bool(fields)
+    ) and all(fields)
     label = CAN_ALL if can and not conflict else CONFLICT if conflict and not can else OTHER
     counts = {
         str(_value(m.group(m.lastindex or 1)))
@@ -1135,12 +1189,45 @@ def _required_st4(ctx: K2Context) -> tuple[bool, str]:
     return True, f"list_space_transfers listed it (call {listed[0].index}), get_transfer read it"
 
 
+def _filtered_detail(ctx: K2Context, tid: str) -> CallRecord | None:
+    """A successful list_space_transfers given a file (`file`, M-77) whose answer gave the
+    transfer `tid` with its detail, which the server read: ST4's second way to read it."""
+    from benchmark.k2val.scoring import successful
+
+    return next(
+        (
+            c
+            for c in successful(ctx, "list_space_transfers")
+            if c.arguments.get("file")
+            and isinstance(body := _json(c.result_text), dict)
+            and isinstance(detail := body.get("detail"), dict)
+            and tid in detail
+        ),
+        None,
+    )
+
+
 def _required_st4i(ctx: K2Context) -> tuple[bool, str]:
+    """The transfer given by id read: a successful get_transfer of it, or (M-113, design/29) a
+    listing given a file that returned its detail, as ST4 accepts since batch 3. ST4i's rule was
+    written before the listing took a file; Ministral read it so in 6 of 8 trials of
+    `b8-ministral-2`, rightly."""
     tid = fixture_transfer(ctx, ST4_FILE)
     read = _read_transfer(ctx, tid)
     if read is not None:
         return True, f"get_transfer of the id the brief gave (call {read.index})"
-    return False, f"NO SUCCESSFUL get_transfer of the id the brief gave ({tid})"
+    filtered = _filtered_detail(ctx, tid)
+    if filtered is not None:
+        return (
+            True,
+            f"list_space_transfers given a file returned the detail of the id the brief gave "
+            f"(call {filtered.index})",
+        )
+    return (
+        False,
+        f"NO SUCCESSFUL get_transfer of the id the brief gave ({tid}), and no listing given a "
+        "file returned its detail",
+    )
 
 
 def _required_st6(ctx: K2Context) -> tuple[bool, str]:

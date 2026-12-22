@@ -28,7 +28,7 @@ from onedata_mcp.api.files import (
     _status,
     _with_hint,
 )
-from onedata_mcp.api.qos_expression import stored_form
+from onedata_mcp.api.qos_expression import grammar_refusal, stored_form
 from onedata_mcp.api.transfers import _providers_of_space, _providers_sentence
 from onedata_mcp.config import OnedataConfig, get_oneprovider_config
 from onedata_mcp.utils import (
@@ -431,6 +431,7 @@ async def add_qos_requirement(
     expression: str,
     replicas_num: int = 1,
     *,
+    check_expression: bool = False,
     check_providers: bool = False,
     copied_id: bool = False,
     state_unmet: bool = False,
@@ -452,6 +453,11 @@ async def add_qos_requirement(
             Operators: '&' (AND), '|' (OR), '\\' (exclusion).
             Reference: https://onedata.org/#/home/documentation/doc/using_onedata/qos.html
         replicas_num: target replica count. Must be >= 1.
+        check_expression: refuse (ValueError), before the rule is created, an expression Onedata
+            25.0's grammar refuses, saying where its reading stops and what it takes there
+            (`qos_expression.grammar_refusal`); anything else passes on as before. Checked after
+            `check_providers`, whose answer with the space's providers comes first, and before
+            `refuse_unmet_duplicate`. Set by the MCP tool only (M-111, design/29).
         check_providers: refuse a `providerId=<value>` operand whose value is not the id of a
             provider supporting the file's space (`_refuse_unusable_provider_operands`). Off by
             default: the MCP tool turns it on, the readiness tools and the fixtures pass ids
@@ -488,6 +494,12 @@ async def add_qos_requirement(
     file_id = await _file_id_for(file_id_or_path, "add a QoS requirement to", copied_id=copied_id)
     if check_providers:
         await _refuse_unusable_provider_operands(file_id, expression, config)
+    if check_expression and (refused := grammar_refusal(expression)) is not None:
+        # M-111: 25.0 would answer `400 invalidQosExpression` naming only a token. After the
+        # provider check, so a `providerId=` value that is no provider's id of the space (`*`, a
+        # name) keeps the providers' list, as before batch 9; before the duplicate check, so no
+        # request evaluates the expression and no rule is created
+        raise ValueError(refused)
     counted: int | None | object = _NOT_COUNTED
     if refuse_unmet_duplicate:
         same = await _same_requirements(file_id, expression, replicas_num, config)
@@ -631,6 +643,16 @@ def _clean_qos_id(qos_id: str) -> str:
     return stripped
 
 
+# The form of every QoS requirement id 25.0 writes (M-112, design/29): `qos_entry:create` keys the
+# entry by `datastore_key:new_adjacent_to(SpaceId)`, which is random hex characters (2 per byte of
+# cluster-worker's `datastore_doc_key_length`, 16 bytes by default) followed by "ch" and the space
+# id's own 4-character label, or, for a space id with no label, a 32-character MD5 hex digest
+# (cluster-worker's `datastore_key`, at op-worker 25.0's pin). The label is taken as the space id's
+# last four characters, so any four are allowed here, and either case. All 6,192 QoS requirement ids
+# in the store have this form (read 2026-12-22).
+_QOS_ID_FORM = re.compile(r"[0-9a-f]{32}|(?:[0-9a-f]{2})+ch.{4}", re.I | re.S)
+
+
 def _status_of(error: OnedataApiError) -> int | None:
     response = error.response if isinstance(error.response, dict) else {}
     status = response.get("status_code")
@@ -671,6 +693,15 @@ def _remove_error_hint(error: OnedataApiError, qos_id: str) -> str | None:
         # M-108: a value shaped like an id cut short is said so too; a 32-character id can be
         # real (a requirement of a space whose id has no label), so "removed already" stays
         fact = cut_key_fact(qos_id)
+        if not _QOS_ID_FORM.fullmatch(qos_id):
+            # M-112: no requirement ever had a value of another form, so "removed already" is
+            # not said for it (Bielik relayed it for an invented id as the answer)
+            return (
+                f"No QoS requirement with id {shown} exists, and none ever had this value: a QoS "
+                "requirement id is hex characters followed by 'ch' and four more, or 32 hex "
+                f"characters alone (a file id is not one).{f' {fact}' if fact else ''} "
+                f"{_WHERE_IDS_ARE}"
+            )
         return (
             f"No QoS requirement with id {shown} exists: it may have been removed already, "
             f"or the value is not a QoS requirement id (a file id is not one)."

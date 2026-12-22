@@ -537,7 +537,10 @@ async def test_the_panels_direct_call_path_reads_json_text_too(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "value", ["size", "size,mtime", "[size, mtime]", "[1, 2]", '{"size": true}', '"size"']
+    # a bare name and names joined by commas are read since batch 9 (M-115,
+    # test_attributes_as_names.py)
+    "value",
+    ["[size, mtime]", "[1, 2]", '{"size": true}', '"size"', "size mtime", "name,,type"],
 )
 async def test_a_string_that_is_not_a_json_list_of_names_is_refused_with_what_to_send(
     mcp: FastMCP, httpx_mock: HTTPXMock, value: str
