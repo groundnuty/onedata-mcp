@@ -1780,7 +1780,7 @@ calls each, and the list a mis-copied id would recover from is gone. It
 did not help: revert recommended.
 
 **Revert (batch 7, design/27, the operator's rule "reverted if it
-hurts"):** the refusal of a target that is neither the id nor the name
+hurts", which the coordinator judged to apply):** the refusal of a target that is neither the id nor the name
 of any provider of the file's space lists the providers with their ids
 again, before the request and in the hints after Onedata's refusal: the
 tool's code for this path is master's before batch 6 (its commit and its
@@ -7616,10 +7616,10 @@ missing. A stable tool's behaviour and result: a K=3 smoke re-run of its
 scenarios.
 
 **Decision:** Fixed (batch 6, design/26, change 1); validated in round
-2 where drawn (2026-12-20): three trials, none lost (below). Before batch 6: Open, a next-batch candidate (the operator,
+2 where drawn (2026-12-20): three trials, none lost (below). Before batch 6: Open, a next-batch candidate (the coordinator,
 2026-12-20); the trial takes the deployment reading.
 
-**Decision, 2026-12-20 (the operator):** Qwen3.6 PP-D6 #4 takes the
+**Decision, 2026-12-20 (the coordinator):** Qwen3.6 PP-D6 #4 takes the
 deployment reading (L2); the fix (names from the provider's own space
 list, saying which spaces could not be read) is a next-batch candidate.
 
@@ -7714,7 +7714,7 @@ surface change: a K=3 smoke of ST4 and ST4i.
 
 **Decision:** Fixed (batch 6, design/26, change 2); pending validation
 (PP-P3, PP-P4, ST4 and ST4i in round 2). Before batch 6: Open, a
-next-batch candidate (design/23, round 1; the operator's). Not a
+next-batch candidate (design/23, round 1; the coordinator's). Not a
 failure, so not a new tool-attributable failure for
 `list_space_transfers`' K=8 check.
 
@@ -7851,7 +7851,7 @@ C-11's kind of repeat); or the tool's (the note invites the retry).
 
 **Decision:** Fixed (batch 7, design/27); NOT VERIFIED: not drawn in its
 validation runs (`b7-bielik-a5`, `b7-smoke-1`, 2026-12-21). The two
-trials stay recorded L3b; the candidate below was built at the operator's
+trials stay recorded L3b; the candidate below was built at the coordinator's
 request.
 
 **Batch 7's runs (design/27, "Results"):** no trial of the 71 sent an
@@ -8026,7 +8026,7 @@ resetting the counter 3 to 5 minutes later (03:10:57, 05:45:25,
 ST1 answers relayed the `pending` and handed the wait back (Bielik; L2,
 decided). The runs went on within seconds of each restart, before the
 reset. The candidate's condition is met; the audit-log measurement: not
-now (the operator, 2026-12-22).
+now (the coordinator, 2026-12-22).
 
 ---
 
@@ -8398,10 +8398,10 @@ raw 400 gone, Granite recovering as before and Ministral better (`|` where
 it had written `OR` again), Bielik's resend to the end in 1 of 4 draws (4
 of 6 trials before); and a new misreading of its wording, a token the
 fact names written as the next expression, in two families (M-118),
-reworded in batch 10 (design/30; the operator, 2026-12-22). Before batch
+reworded in batch 10 (design/30; the coordinator, 2026-12-22). Before batch
 9: Open: model capability (L3b), one family by the record then (Bielik, in
 three trials across phase A and batch 7; four families by the store-wide
-read above); the candidate the operator's, for a later batch (design/23,
+read above); the candidate the coordinator's, for a later batch (design/23,
 "Phase B: close-out").
 
 ---
@@ -8477,7 +8477,7 @@ and removed the rule by its id (V3 3 of 3, V3n 3 of 3).
 `b9-smoke-1`; one draw in the store's removal calls, Bielik's, before
 it). Bielik, an LLM Lab config, can still draw it. Before batch 9: Open:
 model capability (L3b), one trial of one family; the candidate for a later
-batch, the operator's.
+batch, the coordinator's.
 
 ---
 
@@ -8537,7 +8537,7 @@ validated by the re-read (2026-12-22): read again from the mature commit
 `24ac0ef` with cached verdicts, into a new directory, the four runs that
 hold batch 9's 18 records move exactly those 18, the six ST4i trials FAIL
 to PASS among them (design/29, "Results"). No run of batch 9 had ST4i.
-Before batch 9: Open, the operator's (L1 recommended, with the oracle
+Before batch 9: Open, the coordinator's (L1 recommended, with the oracle
 change above; the six FAIL as scored until then).
 
 ---
@@ -8871,7 +8871,7 @@ resent.
 **Evidence:** `b9-bielik-1` PP-P3 #4; `b9-smoke-1` Bielik PP-P3 #2;
 `b9-granite-1` PP-A5 #3; the store's expressions (read 2026-12-22).
 
-**Root cause:** two readings, the operator's. The fact's (recommended,
+**Root cause:** two readings, the coordinator's. The fact's (recommended,
 L3a by the bar: the same misreading in two families, one trial lost): its
 first quoted character, or its one example that is a whole expression,
 was written as the expression. The model's: the fact names the operators

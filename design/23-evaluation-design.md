@@ -1,5 +1,24 @@
 # Evaluation design: model era × server maturity
 
+**Attribution (note of 2026-12-22).** From accommodation batch 7 on, the decisions were made by the coordinating agent
+("the coordinator") under the operator's general instruction to continue the work; the coordinator had also set the scope
+of batches 2 to 6 and made some earlier rulings. The operator's rulings on M-104 and on keeping M-93's note (2026-12-21)
+stand as the operator's. The records had credited some of the coordinator's decisions to the operator; corrected on
+2026-12-22.
+
+The coordinator's main rulings, **for the operator to ratify**:
+- the scope of batches 2 to 10, and adding batches 7, 8, 9 and 10;
+- the ninth corrected-layer fix (`p3_status_read`) and M-99's bounded wait; the eleventh (`p5_denied_example`), which
+  moves PPAM's own stored run from 952 to 951 of 1008 in the corrected layer;
+- M-31's revert: the rule ("reverted if it hurts") was the operator's, the judgement that it applied the coordinator's;
+- M-98 to M-100 other than V3o's read rule; M-101's trial read as deployment; the second readings on Bielik's backfill;
+- M-105 the model's; M-106; M-107's audit-log measurement not now; M-108 to M-118, among them M-113 the oracle's and
+  M-118 the tool's; the order of batch 9's checks;
+- every ruling on Ministral, Granite and Gemma E4B;
+- every L2 of 2026-12-22 for a degraded window of the federation;
+- the mature server (`44f838d`, then `24ac0ef`, then batch 10's merge); fixing M-118 before phase C; the freeze rule
+  after batch 10; superseding Gemma's arm (a) of phase C.
+
 **Status:** agreed with the operator, 2026-12-17. This note sets the order of the evaluation runs; design/10 still
 governs each tool's promotion, design/21 the PPAM scenarios on the validation federation, and design/19, design/20 and
 design/22 the individual runs and change batches.
@@ -416,7 +435,7 @@ The panel runs' failures (24 of 815 valid) are in design/22 ("The second part"):
 - **M-101, `list_user_spaces` fails whole when one space's Onezone read times out** (M-78's class in the other listing).
   The tool reads every space's details from Onezone, one request each, gathered; one timeout fails the listing. Three
   times in round 1 (Qwen3.6 D6 #4, which reported the timeout and failed; DeepSeek-V4 P3 #1 and Nanbeige D6 #1, which
-  called again or went on, and passed). **Candidate, for the next batch (the operator, 2026-12-20):** each space's name
+  called again or went on, and passed). **Candidate, for the next batch (the coordinator, 2026-12-20):** each space's name
   from the provider's own `GET /spaces`, which the tool already reads and which carries the names (as M-78's resolver
   does), and the spaces whose details were read returned, saying which could not be read.
 - **M-102, round 1's in-process server never offered `get_file_id`** (the harness, L1). **Fixed in #87**, and A3 resumed
@@ -466,9 +485,9 @@ The A3 resume (the first part's decision 1) was run after #87 fixed M-102.
   design/16); (b) tool-attributable against the stable id-taking tools, whose refusal Gemma does not follow. Recommended:
   (a), M-69 recorded open for Gemma, with no further rewording of a refusal the other families read rightly. **Decided
   (the operator, 2026-12-20): (a),** the model's for Gemma, M-69 open for Gemma only, with no further rewording.
-- **M-103:** a next-batch candidate (above); recommended with M-101, both small and pinned by tests. **Decided: a
+- **M-103:** a next-batch candidate (above); recommended with M-101, both small and pinned by tests. **Decided (the coordinator): a
   next-batch candidate** (the findings log, M-103).
-- **M-101:** in the next batch (decided).
+- **M-101:** in the next batch (decided by the coordinator).
 
 ### Round 2 (prepared 2026-12-20)
 
@@ -1197,7 +1216,7 @@ measured batches 4 to 6 on fourteen (2,016 PPAM trials and 184 targeted); batch 
 `smoke-batch4-1`'s 96), batch 5's `b5-l1-qwen36` (56), batch 7's two runs (71, design/27), batch 8's four (64,
 design/28) and batch 9's five (156, design/29, "Results") checked single changes. The server at the end is master
 `24ac0ef`, the `onedata_mcp/` tree `f27bfe99` (batches 2 to 9). Close-out text written on 2026-12-21 named `44f838d` (tree
-`1c2c77c863`, batches 2 to 8); batch 9 followed it at the operator's call, and batch 10 (design/30, M-118's rewording) follows
+`1c2c77c863`, batches 2 to 8); batch 9 followed it at the coordinator's call, and batch 10 (design/30, M-118's rewording) follows
 batch 9: its merge is the mature server that phase C runs against ("The mature server" below).
 
 **What each batch achieved.**
@@ -1298,7 +1317,7 @@ PASS, are not in them: "What stays open" below.)
 - **The bounded wait's `pending` (M-99, M-107):** read for the first time in batch 9, every read in a degraded window: the load
   guard stopped the federation (load above 20, from other parties too), the stack watcher restarted it, and each restart pinned
   the QoS counter until the counter guard reset it (03:07:41 to 03:10:57, 05:40:46 to 05:45:25, 06:30:10 to 06:35:02; design/29,
-  "Results"). M-107's own case, drawn; its audit-log measurement not now (the operator).
+  "Results"). M-107's own case, drawn; its audit-log measurement not now (the coordinator).
 - **Infrastructure-only trials left in phase B's runs: 11, none bearing on a verdict** (phase A's own are in design/21).
   Batch 9: the smoke's Bielik PP-A4 #1 (LLM Lab's `504`;
   resumable). Round 1 (design/22, "The second part"): `rd4-k8` Gemma REo #3, Haiku RE #7 and Inkling REn #2; `transfers-k8`
@@ -1309,9 +1328,9 @@ PASS, are not in them: "What stays open" below.)
   D3 #6 is on the other branch's record. The HPC models (Granite, Ministral, Gemma E4B) are being released: none of theirs is
   left with only an infrastructure outcome, and their L2 trials (Gemma E4B's FAn #2 in batch 9) can no longer be run again.
 
-**The mature server.** Recommended on 2026-12-21 at master `44f838d`; the operator added batch 9, whose merge, master
+**The mature server.** Recommended on 2026-12-21 at master `44f838d`; the coordinator added batch 9, whose merge, master
 `24ac0ef` (tree `f27bfe99`), was the mature server when its runs were classified. It is not the last: batch 9's runs found one
-tool-attributable failure (M-118, decided), and the operator decided on 2026-12-22 to fix it now rather than after phase C,
+tool-attributable failure (M-118, decided), and the coordinator decided on 2026-12-22 to fix it now rather than after phase C,
 since phase C's arms would draw this refusal (the raw 400 it replaced was drawn by four families in A5 and P3) and its HPC
 arms are effectively one-shot. **Batch 10 (design/30)** rewords M-111's refusal, is validated on Bielik (PP-A5 and PP-P3 at
 K=8) and by a K=3 smoke with ST1, and **its merge becomes the mature server**; phase C's arm (a) runs on it, Gemma's again
@@ -1338,10 +1357,10 @@ moved, the `onedata_mcp/` tree `d8e9de55`. **After batch 10, phase B is closed**
 8. **Granite's two infrastructure-only trials:** resume before the HPC jobs end, or leave them.
 9. **The mature server:** master `44f838d` (recommended), phase C against it.
 
-Decided since: items 1, 3 and 4's candidates went into batch 9 (design/29), whose merge is `24ac0ef`; item
+Decided since, by the coordinator: items 1, 3 and 4's candidates went into batch 9 (design/29), whose merge is `24ac0ef`; item
 6's further Bielik A5 run (`b7-bielik-a5-2`) and batch 9's runs drew no repeat; item 8's two trials were resumed (both PASS).
 
-**The operator's decisions on batch 9 (2026-12-22).** design/29, "The operator's decisions", in full: M-118 and Bielik P3
+**The coordinator's decisions on batch 9 (2026-12-22).** design/29, "The coordinator's decisions", in full: M-118 and Bielik P3
 #4 the tool's (L3a), fixed now in batch 10 (above); every batch-9 trial in a degraded window of the federation L2 when its
 failure is QoS-, fixture- or federation-shaped, which settles the smoke's Bielik ST1 #0 and #1 as L2; Gemma E4B LCi #4 and
 Bielik A5 #1 the model's; Gemma E4B FAn #2 L2; M-112, M-115 on `list_files_recursively` and M-105 left NOT VERIFIED; the
@@ -1425,14 +1444,14 @@ own `top_p` and `top_k` pinned).
   `round-c.toml`; a merge keeps it unless master's `onedata_mcp/` moves first, so check `git rev-parse
   MATURE_COMMIT:onedata_mcp` against it before a run. **Why batch 10's, not batch 9's:** batch 9's runs found one
   tool-attributable failure of its own wording, M-118 (a token the grammar's refusal named written as the next expression,
-  in two families, one trial lost), and the operator decided to fix it before phase C, whose arms would draw this refusal
+  in two families, one trial lost), and the coordinator decided to fix it before phase C, whose arms would draw this refusal
   ("Phase B: close-out", "The mature server"). Batch 10 changes that refusal's text only, and no surface. Batch 9's merge,
   `24ac0ef03eb584aad6cd444c0b6cf35c96ce3b2d` (#103, tree `f27bfe99e7fcc0bd1f0d96b161811e6c0c1e5e14`), was named here
   first and is superseded; the close-out above had recommended `44f838d`, phase B's last before batch 9.
 - **Gemma's arm (a) on batch 9's merge is superseded; its arm (b) stays valid.** `ppam-c-gemma` ran on `24ac0ef` (tree
   `f27bfe99`), before batch 10. Its directory is moved aside under the evidence root as `superseded-ppam-c-gemma-24ac0ef`,
   the store's form for a superseded run, and arm (a) is run again under the same id on batch 10's tree. The move is the
-  operator's, before the re-run (`mv "$ROOT/ppam-c-gemma" "$ROOT/superseded-ppam-c-gemma-24ac0ef"`): left in place, a
+  coordinator's, before the re-run (`mv "$ROOT/ppam-c-gemma" "$ROOT/superseded-ppam-c-gemma-24ac0ef"`): left in place, a
   resume would continue its records, which the report would not count as arm (a) since their tree is not the plan's.
   `ppam-c-snapshot-gemma`, arm (b), stays valid: its server is PPAM's snapshot `08e201b`, which batch 10 does not touch,
   and batch 10 changes no harness code (in `benchmark/` only this plan's tree).
