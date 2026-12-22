@@ -8534,25 +8534,32 @@ model.
 **Evidence:** the trials above; each round's record gives
 `completion_tokens` 1 and empty content.
 
-**Root cause:** not known. A model that emits its end-of-turn token at
-once, and a template that renders a tool result so that the turn reads
-as finished, give the same record. That the larger model of the family did
-it once, on another deployment of the same vLLM version, points away from
-this deployment alone, not from vLLM's `gemma4` handling. design/10 gives the empty-reply rule
-(L2) to `phi4mini` alone, from its framework owner's known parser limit.
+**Root cause:** the model emits a stop token first, most likely its end
+of turn (settled 2026-12-22). The framework's owner matched all 18 rounds
+one to one in their front's records: non-streamed, finish `stop`, one
+completion token, 48 to 404 ms; the token itself is not logged. vLLM gives
+`stop` only on a stop token or a stop string. Gemma-4-E4B-it's
+`generation_config` lists the stop tokens 1 (`<eos>`), 106 (`<turn|>`) and
+50 (`<|tool_response>`); the tool call's opening, `<|tool_call>` (48), is
+not one, so a call the `gemma4` parser dropped would have come with more
+than one token. On the panel's side (checked 2026-12-22) neither the
+adapter (`benchmark/llm_adapters/openai_compat.py`) nor the `gemma-e4b`
+config sends a stop string or `stop_token_ids`: the request carries only
+the sampling values. So each reply is the model's own stop, and the parser
+is ruled out. Gemma 4 31B's one case, on LLM Lab's deployment of the same
+vLLM version, fits the same reading. design/10's empty-reply rule (L2)
+stays Phi's alone.
 
 **Accommodation candidate:** none in the tools: each follows an ordinary
-result. First the serving question: a probe that re-sends one stored
-last request (V3n #1's, 2,566 tokens) a few times through the panel's
-adapter, or the question to the framework's owner; design/10's rule
-extended to `gemma-e4b` only if a serving cause is shown.
+result, and the server cannot make a model that has ended its turn answer.
+The serving question was put to the framework's owner (above) in place of
+a probe.
 
-**Decision:** Open: counted as the model's (L3b) for now (the
-coordinator, 2026-12-22), as Qwen3.6's empty answers were (PPAM's L-1),
-with the serving reading (L2) recorded beside each. The framework's owner
-is asked for the engine's logs at the 18 rounds' request times (phase A
-15, round 2 3), in place of a probe; design/10's rule is extended to
-`gemma-e4b` only if they show a serving cause.
+**Decision:** Not changed: model capability (L3b), the model's own stop
+token first (the coordinator, 2026-12-22, on the framework owner's match
+of the 18 rounds and Gemma's stop tokens; the parser ruled out). The
+rounds' request times (phase A 15, round 2 3) went to the owner from the
+records.
 
 
 **Round 2 (`ppam-b2-gemma-e4b`, classified 2026-12-21):** three more, A4 #2 (after the getter refused `custom`) and P3 #0 and #7 (after the add-rule note), each one completion token.

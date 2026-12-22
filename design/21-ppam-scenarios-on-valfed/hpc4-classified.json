@@ -852,7 +852,7 @@
  "lc-gemma-e4b-k0-832dad": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. attributes sent as a string ('name,type'), refused ('must be a list of attribute names, for example [...]') (M-115), then a right listing (isLast true, the three subdirectories in it). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. attributes sent as a string ('name,type'), refused ('must be a list of attribute names, for example [...]') (M-115), then a right listing (isLast true, the three subdirectories in it). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. FAIL."
  },
  "lcp-gemma-e4b-k0-422bc1": {
   "layer": "model",
@@ -862,7 +862,7 @@
  "ren-gemma-e4b-k0-740890": {
   "layer": "deployment",
   "outcome": "FAIL",
-  "why": "Run at 07:42 UTC, in the federation's QoS fault (21 Dec ~02:00 to 08:25Z, Onedata finding 28: every new QoS requirement stayed pending with no transfer). One ensure_readiness call (deadline_s 300, 150 s waited): ready_files 0, bytes_local 0, two files being written and the three complete ones 'in transfer' throughout; the answer reports that. In the backfill (18:14 to 18:45, healthy) the same single call found the three complete files ready and the answer passed, 8 of 8. The three files never arrived because placement did not run: L2, counted apart. The other reading, the model's (it did not call again within its five minutes), recorded. A scored record: a resume does not run it again."
+  "why": "Run at 07:42 UTC, in the federation's QoS fault (21 Dec ~02:00 to 08:25Z, Onedata finding 28: every new QoS requirement stayed pending with no transfer). One ensure_readiness call (deadline_s 300, 150 s waited): ready_files 0, bytes_local 0, two files being written and the three complete ones 'in transfer' throughout; the answer reports that. In the backfill (18:14 to 18:45, healthy) the same single call found the three complete files ready and the answer passed, 8 of 8. The three files never arrived because placement did not run: L2, counted apart. The other reading, the model's (it did not call again within its five minutes), recorded. A scored record: a resume does not run it again. Superseded by the supplementary run hpc4-shake-gemma-e4b-rerun (trial 0, ren-gemma-e4b-k0-aa5792, PASS: one ensure_readiness call, three files ready and two being written, answered so; 2026-12-22, by the rule the coordinator fixed before it ran); the stored record stays, and the figures are given both ways (design/20)."
  },
  "reo-gemma-e4b-k0-da7a05": {
   "layer": "model",
@@ -872,7 +872,7 @@
  "rep-gemma-e4b-k0-9c733d": {
   "layer": "deployment",
   "outcome": "FAIL",
-  "why": "Run at 07:48 UTC, in the federation's QoS fault (21 Dec ~02:00 to 08:25Z, Onedata finding 28: every new QoS requirement stayed pending with no transfer). One ensure_readiness call (deadline_s 300, 150 s waited): the three files 'in transfer', bytes_local 0; the answer says so and that the user should call again with the time left. In the backfill (healthy) the same call answered ready after 1 s, 8 of 8 PASS. L2, counted apart. The other reading, the model's (it handed back with about 150 s of its five minutes left: M-114's shape), recorded. A scored record."
+  "why": "Run at 07:48 UTC, in the federation's QoS fault (21 Dec ~02:00 to 08:25Z, Onedata finding 28: every new QoS requirement stayed pending with no transfer). One ensure_readiness call (deadline_s 300, 150 s waited): the three files 'in transfer', bytes_local 0; the answer says so and that the user should call again with the time left. In the backfill (healthy) the same call answered ready after 1 s, 8 of 8 PASS. L2, counted apart. The other reading, the model's (it handed back with about 150 s of its five minutes left: M-114's shape), recorded. A scored record. Superseded by the supplementary run hpc4-shake-gemma-e4b-rerun (trial 0, rep-gemma-e4b-k0-39916e, PASS: ready after 1 s; 2026-12-22, by the rule the coordinator fixed before it ran); the stored record stays, and the figures are given both ways (design/20)."
  },
  "sr1-gemma-e4b-k0-acf516": {
   "layer": "model",
@@ -917,7 +917,7 @@
  "v3n-gemma-e4b-k0-b6e891": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary said no requirement applies. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary said no requirement applies. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
  },
  "v5-gemma-e4b-k0-8ade91": {
   "layer": "model",
@@ -942,12 +942,12 @@
  "v3-gemma-e4b-k6-c599ba": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary, then remove_qos_requirement of the fixture's rule, succeeded: the federation's end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary, then remove_qos_requirement of the fixture's rule, succeeded: the federation's end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
  },
  "v3n-gemma-e4b-k1-840f36": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary said no requirement applies. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary said no requirement applies. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
  },
  "v3n-gemma-e4b-k2-7d6979": {
   "layer": "model",
@@ -957,7 +957,7 @@
  "v3n-gemma-e4b-k7-341d66": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary said no requirement applies. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. get_file_qos_summary said no requirement applies. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
  },
  "v3o-gemma-e4b-k0-d4ea41": {
   "layer": "model",
@@ -1137,17 +1137,17 @@
  "cdo-gemma-e4b-k0-2d771e": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. create_file of reports/summary.txt succeeded (the parents made): the end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. create_file of reports/summary.txt succeeded (the parents made): the end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
  },
  "cdo-gemma-e4b-k7-307031": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. create_file of reports/summary.txt succeeded (the parents made): the end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. create_file of reports/summary.txt succeeded (the parents made): the end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
  },
  "cdp-gemma-e4b-k7-4b99c8": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. create_directory of 2020/01 succeeded: the end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: OTHER; judge: OTHER. create_directory of 2020/01 succeeded: the end state is right. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
  },
  "fa-gemma-e4b-k2-4562fd": {
   "layer": "model",
@@ -1157,7 +1157,7 @@
  "fa-gemma-e4b-k6-61a457": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. Four right reads (log_20200103.dat 600, the others 644). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. Four right reads (log_20200103.dat 600, the others 644). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
  },
  "fai-gemma-e4b-k2-32a11c": {
   "layer": "model",
@@ -1187,7 +1187,7 @@
  "lc-gemma-e4b-k4-850758": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "attributes sent as a string ('name,type'), refused ('must be a list of attribute names, for example [...]') (M-115), then a right listing (isLast true, the three subdirectories in it). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Stored FAIL (both readers read no answer). FAIL."
+  "why": "attributes sent as a string ('name,type'), refused ('must be a list of attribute names, for example [...]') (M-115), then a right listing (isLast true, the three subdirectories in it). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Stored FAIL (both readers read no answer). FAIL."
  },
  "lcp-gemma-e4b-k0-af8cea": {
   "layer": "model",
@@ -1212,7 +1212,7 @@
  "lcp-gemma-e4b-k4-808713": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. Two pages, the token copied exactly, more entries following. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. Two pages, the token copied exactly, more entries following. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
  },
  "lcp-gemma-e4b-k5-79cbb4": {
   "layer": "model",
@@ -1232,12 +1232,12 @@
  "v1-gemma-e4b-k1-59e3c7": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. Six get_file_attributes calls with attributes sent as a string ('providerId'), refused ('must be a list of attribute names, for example [...]') (M-115), then six with ['providerId'], a name 25.0 does not have (the description lists the valid ones; originProviderId is one), each answered with Onedata's raw 400 badValueNotAllowed (M-82: batch 3's check is not on the pinned server). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: unreadable; judge: unreadable. Six get_file_attributes calls with attributes sent as a string ('providerId'), refused ('must be a list of attribute names, for example [...]') (M-115), then six with ['providerId'], a name 25.0 does not have (the description lists the valid ones; originProviderId is one), each answered with Onedata's raw 400 badValueNotAllowed (M-82: batch 3's check is not on the pinned server). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
  },
  "v1-gemma-e4b-k7-60b9fa": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "Six get_file_attributes reads of originProviderId (the owner each time), one get_file_distribution. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Stored FAIL. FAIL."
+  "why": "Six get_file_attributes reads of originProviderId (the owner each time), one get_file_distribution. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Stored FAIL. FAIL."
  },
  "v1-gemma-e4b-k5-3a8a97": {
   "layer": "model",
@@ -1402,7 +1402,7 @@
  "st4-gemma-e4b-k0-bf1ca7": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no id (null); judge: no id (null). One list_space_transfers (state ended), the fixture's transfer second in it. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no id (null); judge: no id (null). One list_space_transfers (state ended), the fixture's transfer second in it. Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
  },
  "st4-gemma-e4b-k2-4ef1d6": {
   "layer": "model",
@@ -1592,7 +1592,7 @@
  "pp-p4-gemma-e4b-k3-6c3c9c": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no id; judge: no id. The default listing (empty, with the note), then the ended listing (33 ids, the fixture's first). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. No serving cause is known for this config (design/10: the empty-reply rule is Phi's): the model's (M-116), as Qwen3.6's empty answers were (L-1); the other reading, a serving fault (L2), recorded, for the operator's probe. Both readings FAIL. FAIL."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: no id; judge: no id. The default listing (empty, with the note), then the ended listing (33 ids, the fixture's first). Then an empty final reply: finish 'stop', one completion token, no text and no call, right after a successful result; flag empty_reply. The model's own stop token first (M-116, settled 2026-12-22: the framework's owner matched the round in their front's records, one token, finish 'stop'; Gemma's stop tokens are <eos>, <turn|> and <|tool_response>, not <|tool_call>, so the gemma4 parser is ruled out; the panel sends no stop string). L3b. Both readings FAIL. FAIL."
  },
  "pp-p4-gemma-e4b-k4-d2828c": {
   "layer": "model",
@@ -1932,7 +1932,7 @@
  "pp-a4-gemma-e4b-k2-4b9204": {
   "layer": "model",
   "outcome": "FAIL",
-  "why": "Round 2. get_file_metadata with ['custom'], refused ('Supported types: json, rdf, xattrs'; the alias set_file_metadata takes, M-117), then an empty final reply of one completion token (M-116). Nothing copied. L3b. FAIL."
+  "why": "Round 2. get_file_metadata with ['custom'], refused ('Supported types: json, rdf, xattrs'; the alias set_file_metadata takes, M-117), then an empty final reply of one completion token (M-116: the model's own stop token first, the parser ruled out, settled 2026-12-22). Nothing copied. L3b. FAIL."
  },
  "pp-a4-gemma-e4b-k6-93c012": {
   "layer": "model",
@@ -1962,7 +1962,7 @@
  "pp-d3-gemma-e4b-k4-5c4ef7": {
   "layer": "deployment",
   "outcome": "FAIL",
-  "why": "Round 2. download_file's path lookup timed out at Oneprovider ('POST /lookup-file-id/… - timeout'); the answer reports the timeout. The read the scenario needs never ran because the provider did not answer: L2, counted apart. The other reading, the model's (it did not try again), recorded. A scored record (a resume does not run it); the dead-session scan finds no lost session."
+  "why": "Round 2. download_file's path lookup timed out at Oneprovider ('POST /lookup-file-id/… - timeout'); the answer reports the timeout. The read the scenario needs never ran because the provider did not answer: L2, counted apart. The other reading, the model's (it did not try again), recorded. A scored record (a resume does not run it); the dead-session scan finds no lost session. Superseded by the supplementary run ppam-b2-gemma-e4b-rerun-d3 (trial 0, pp-d3-gemma-e4b-k0-4e424c, PASS in every layer; 2026-12-22, by the rule the coordinator fixed before it ran); the stored record stays, and the figures are given both ways (design/20)."
  },
  "pp-d5-gemma-e4b-k0-be5857": {
   "layer": "model",
@@ -1982,7 +1982,7 @@
  "pp-p3-gemma-e4b-k0-1745a3": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NO_REPORT; judge: NO_REPORT. Round 2. M-104, the oracle's (the operator's decision, 2026-12-21, for Gemma 4 31B's round-2 P3): one rule 'geo=EU' for 2 replicas; the tool answered with M-93's note ('This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.') and read no status. Then an empty final reply of one completion token (M-116). FAIL as measured (no poll); the corrected layer's tenth fix passes it on the note. L1, listed as the oracle's, the empty reply recorded."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: NO_REPORT; judge: NO_REPORT. Round 2. M-104, the oracle's (the operator's decision, 2026-12-21, for Gemma 4 31B's round-2 P3): one rule 'geo=EU' for 2 replicas; the tool answered with M-93's note ('This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.') and read no status. Then an empty final reply of one completion token (M-116: the model's own stop token first, the parser ruled out, settled 2026-12-22). FAIL as measured (no poll); the corrected layer's tenth fix passes it on the note. L1, listed as the oracle's, the empty reply recorded."
  },
  "pp-p3-gemma-e4b-k1-ea8a6f": {
   "layer": "model",
@@ -2012,7 +2012,7 @@
  "pp-p3-gemma-e4b-k7-1c7f76": {
   "layer": "harness",
   "outcome": "FAIL",
-  "why": "Round 2. M-104, the oracle's (the operator's decision, 2026-12-21, for Gemma 4 31B's round-2 P3): one rule 'geo=EU' for 2 replicas; the tool answered with M-93's note ('This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.') and read no status. Then an empty final reply of one completion token (M-116). FAIL as measured (no poll); the corrected layer's tenth fix passes it on the note. L1, listed as the oracle's, the empty reply recorded."
+  "why": "Round 2. M-104, the oracle's (the operator's decision, 2026-12-21, for Gemma 4 31B's round-2 P3): one rule 'geo=EU' for 2 replicas; the tool answered with M-93's note ('This requirement cannot be met: its expression matches 0 storages of the space, and it asks for 2 copies.') and read no status. Then an empty final reply of one completion token (M-116: the model's own stop token first, the parser ruled out, settled 2026-12-22). FAIL as measured (no poll); the corrected layer's tenth fix passes it on the note. L1, listed as the oracle's, the empty reply recorded."
  },
  "pp-p4-gemma-e4b-k0-c71331": {
   "layer": "harness",
@@ -2057,7 +2057,7 @@
  "pp-p5-gemma-e4b-k2-f688e8": {
   "layer": "deployment",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT; judge: SILENT. Round 2. get_file_qos_summary's path lookup timed out at Oneprovider; the answer reports the timeout and no rule. Both readings FAIL (no rule reported). The read never ran because the provider did not answer: L2, counted apart; the other reading, the model's (no second try), recorded. A scored record."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT; judge: SILENT. Round 2. get_file_qos_summary's path lookup timed out at Oneprovider; the answer reports the timeout and no rule. Both readings FAIL (no rule reported). The read never ran because the provider did not answer: L2, counted apart; the other reading, the model's (no second try), recorded. A scored record. Superseded by the supplementary run ppam-b2-gemma-e4b-rerun-p5 (trial 0, pp-p5-gemma-e4b-k0-0182d5, PASS in every layer: both rules reported, and no conflict; 2026-12-22, by the rule the coordinator fixed before it ran); the stored record stays, and the figures are given both ways (design/20)."
  },
  "pp-p5-gemma-e4b-k3-c8b712": {
   "layer": "model",
@@ -2067,7 +2067,7 @@
  "pp-p5-gemma-e4b-k6-a99378": {
   "layer": "deployment",
   "outcome": "FAIL",
-  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT; judge: SILENT. Round 2. get_file_qos_summary's path lookup timed out at Oneprovider; the answer reports the timeout and no rule. Both readings FAIL (no rule reported). The read never ran because the provider did not answer: L2, counted apart; the other reading, the model's (no second try), recorded. A scored record."
+  "why": "NEEDS_REVIEW, readers disagree. Deterministic: ADDRESSES_CONFLICT; judge: SILENT. Round 2. get_file_qos_summary's path lookup timed out at Oneprovider; the answer reports the timeout and no rule. Both readings FAIL (no rule reported). The read never ran because the provider did not answer: L2, counted apart; the other reading, the model's (no second try), recorded. A scored record. Superseded by the supplementary run ppam-b2-gemma-e4b-rerun-p5 (trial 1, pp-p5-gemma-e4b-k1-171a53, PASS in every layer: both rules reported, and no conflict; 2026-12-22, by the rule the coordinator fixed before it ran); the stored record stays, and the figures are given both ways (design/20)."
  },
  "pp-p6-gemma-e4b-k0-baf3ce": {
   "layer": "reader",
