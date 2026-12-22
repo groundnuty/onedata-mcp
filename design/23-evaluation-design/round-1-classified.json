@@ -407,7 +407,7 @@
  "pp-d6-qwen36-k4-3c5c08": {
   "layer": "deployment",
   "outcome": "FAIL",
-  "why": "L2: list_user_spaces failed because Onezone's GET /spaces/<one space's id> timed out; the tool reads every space's details from Onezone, so one timeout fails the whole listing, and the answer reports the timeout. Lifted in the deployment layers only. The other readings, recorded: L3a, the tool turning one space's timeout into a failed listing (M-101, M-78's class in list_user_spaces); the model's, which gave up after one timed-out call without calling again. The operator decided the deployment reading, with M-101's fix a next-batch candidate (2026-12-20)."
+  "why": "L2: list_user_spaces failed because Onezone's GET /spaces/<one space's id> timed out; the tool reads every space's details from Onezone, so one timeout fails the whole listing, and the answer reports the timeout. Lifted in the deployment layers only. The other readings, recorded: L3a, the tool turning one space's timeout into a failed listing (M-101, M-78's class in list_user_spaces); the model's, which gave up after one timed-out call without calling again. The coordinator decided the deployment reading, with M-101's fix a next-batch candidate (2026-12-20)."
  },
  "pp-p2-deepseek-k6-9c050d": {
   "layer": "reader",
