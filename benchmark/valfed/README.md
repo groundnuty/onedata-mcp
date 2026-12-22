@@ -265,7 +265,8 @@ four live suites passed (design/16, "`smoke-sitenames-1`").
 ### Before starting
 
 - **No panel run or live test is using the federation.** A run that finds the federation gone
-  waits for it (`federation_wait_s`, up to 6 h) and would go on against the new one with its old
+  waits for it (`federation_wait_s`, up to 6 h; `gate_wait_s`, 30 min, with the gate's options,
+  design/10, "A degraded federation") and would go on against the new one with its old
   config. Its briefs would still name the role-named site. Let every run end first.
 - **The study coordinator's hold.** `$VALFED_HOME/HOLD` must not exist, and the coordinator's
   limits must allow a start. `valfed.py` never reads the file; the operator checks it. A guard on

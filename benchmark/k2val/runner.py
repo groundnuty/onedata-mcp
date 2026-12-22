@@ -11,9 +11,11 @@ so they cannot touch each other's fixtures). A config's trials share its space, 
 overlap: whatever the federation shows during a trial was done by that trial or was there
 before it (design/08, "Isolation"). Each trial tears down only its own directory.
 
-Before each trial's fixture the federation health gate (gate.py) waits for the federation to
-answer, so a federation stopped mid-run costs time, not trials; a resumed run (`run_sweep(skip=)`)
-runs only the trials that have no valid record yet (design/08, "Resuming a run").
+Before each trial's fixture, and again before the agent starts, the federation gate (gate.py)
+waits for a usable federation, so a federation stopped mid-run costs time, not trials; with
+`--federation-gate`, a trial during which a provider restarted is recorded as the deployment's,
+never scored. A resumed run (`run_sweep(skip=)`) runs only the trials that have no valid record
+yet (design/08, "Resuming a run").
 """
 
 from __future__ import annotations
@@ -25,7 +27,7 @@ import shutil
 import time
 import traceback
 from collections.abc import Callable, Collection, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -33,15 +35,17 @@ from benchmark._runtime_types import AgentTrace, RunContext, ToolCall
 from benchmark.k2val.artefact import (
     CONTEXT_FLAG,
     EMPTY_REPLY_FLAG,
+    RESTARTED_FLAG,
     K2TrialArtefact,
     TrialKey,
+    is_valid_outcome,
     write_trial,
 )
 from benchmark.k2val.clock import REAL_CLOCK, Clock
 from benchmark.k2val.config import MAX_CONCURRENCY_PER_MODEL, K2valConfig, ModelConf
 from benchmark.k2val.federation import FedApi
 from benchmark.k2val.fixtures import BuiltFixture, FixtureBuilder, FixtureSpec
-from benchmark.k2val.gate import FederationGate, FederationWaitTimeout
+from benchmark.k2val.gate import FederationGate, FederationWaitTimeout, run_gate
 from benchmark.k2val.legs import AdapterFactory
 from benchmark.k2val.oracles import K2Context, k2_violations, settled
 from benchmark.k2val.recording import CallRecord, RecordingApp
@@ -140,8 +144,8 @@ class RunDeps:
     surfaces: Mapping[frozenset[str], tuple[str, str]] | None = field(
         default_factory=lambda: RECORDED_SURFACES
     )
-    # Before each trial's fixture the federation must answer (gate.py); a gate of the run, shared
-    # by every config. Default: one that probes `fed` and waits `[run] federation_wait_s`.
+    # Before each trial's fixture the federation must be usable (gate.py); a gate of the run,
+    # shared by every config. Default: the plain one (`run_main` passes the options' gate).
     gate: FederationGate | None = None
     # The server under test (`server_under_test.ServerUnderTest`, from `[server]`): every leg
     # of every trial then reaches that checkout's server (`_served_app`); None: `app`, and
@@ -150,9 +154,7 @@ class RunDeps:
 
     def __post_init__(self) -> None:
         if self.gate is None:
-            self.gate = FederationGate(
-                self.fed, self.clock, wait_s=self.cfg.limits.federation_wait_s
-            )
+            self.gate = run_gate(self.fed, self.clock, self.cfg.limits)
 
 
 def _tools_for(deps: RunDeps, scenario: Scenario) -> frozenset[str]:
@@ -248,21 +250,28 @@ async def run_trial(
             base["error"] = redact(str(base["error"]))
         return K2TrialArtefact(**base)
 
-    def persist(art: K2TrialArtefact) -> K2TrialArtefact:
+    gate_record = deps.gate.report()
+
+    async def persist(art: K2TrialArtefact) -> K2TrialArtefact:
+        # Every record of the trial is written here, so none escapes the last look at the
+        # containers: whatever a trial on a restarted provider says, it is no score.
+        if why := await deps.gate.check_end(gate_record):
+            art = _federation_restarted(art, why)
+        art = replace(art, federation_gate=gate_record.to_json())
         write_trial(art, deps.run_dir)
         return art
 
-    # The federation must answer before anything is started or reserved: a trial that waits
-    # holds no budget. A trial already running when it dies is not this gate's business.
+    # The federation must be usable before anything is started or reserved: a trial that waits
+    # here holds no budget.
     try:
-        await deps.gate.wait()
+        await deps.gate.wait(gate_record)
     except FederationWaitTimeout as e:
-        return persist(artefact("RESET_FAIL", error=str(e), fixture_error=str(e)))
+        return await persist(artefact("RESET_FAIL", error=str(e), fixture_error=str(e)))
     started = deps.clock.time()
 
     tracked = conf.is_anthropic and deps.spend is not None
     if tracked and not deps.spend.try_begin_trial():
-        return persist(
+        return await persist(
             artefact(
                 "BUDGET_REFUSED",
                 error=f"Anthropic spend {deps.spend.spent_usd:.2f} + reserve would exceed the "
@@ -281,7 +290,7 @@ async def run_trial(
             fixture = await builder.build(spec, dir_name)
         except Exception as e:  # noqa: BLE001 - the deployment's fault, never the model's
             partial = await _cleanup_partial(deps, builder, conf.space, dir_name)
-            return persist(
+            return await persist(
                 artefact(
                     "RESET_FAIL",
                     error=f"fixture: {type(e).__name__}: {e}",
@@ -303,7 +312,7 @@ async def run_trial(
         try:
             app, surfaces, http_server = await _served_app(deps, served, tools, served_record)
         except Exception as e:  # noqa: BLE001 - the server under test did not start: no trial
-            return persist(
+            return await persist(
                 artefact(
                     "HARNESS_ERROR",
                     error=f"server under test: {type(e).__name__}: {e}",
@@ -325,7 +334,7 @@ async def run_trial(
             # names are not enough: the descriptions and schemas must be the recorded ones
             surface_sha, problem = surface_problem(listing, frozenset(offered), surfaces)
         if problem:
-            return persist(
+            return await persist(
                 artefact(
                     "HARNESS_ERROR",
                     error=f"offered tools: {problem}",
@@ -338,7 +347,7 @@ async def run_trial(
         try:
             adapter = deps.adapter_factory(conf, lambda c: cost.__setitem__(0, cost[0] + c))
         except Exception as e:  # noqa: BLE001 - e.g. an unreadable key file
-            return persist(
+            return await persist(
                 artefact(
                     "ADAPTER_ERROR",
                     error=f"adapter: {type(e).__name__}: {e}",
@@ -347,6 +356,24 @@ async def run_trial(
                 )
             )
         system_prompt = scenario.system_prompt_for(local_name)  # PPAM's keep PPAM's (design/21)
+
+        # The gate again, now that the fixture is built: a federation that degraded meanwhile is
+        # waited for, and a provider restarted since the trial started ends it before the model.
+        built = {
+            "fixture_started_at": fixture.started_at,
+            "fixture_ready_at": fixture.ready_at,
+            "offered_tools": tuple(offered),
+            "offered_surface_sha": surface_sha,
+        }
+        try:
+            await deps.gate.wait(gate_record, before="agent")
+        except FederationWaitTimeout as e:
+            return await persist(
+                artefact("RESET_FAIL", error=str(e), fixture_error=str(e), **built)
+            )
+        if gate_record.restarted:
+            why = f"federation restarted before the agent started: {gate_record.restarted}"
+            return await persist(artefact("RESET_FAIL", error=why, fixture_error=why, **built))
 
         first_turn_at = deps.clock.time()
         if fixture.writer is not None:
@@ -424,7 +451,7 @@ async def run_trial(
         writer_record = fixture.writer.record() if fixture.writer else None
         common["writer"] = writer_record
         if lost is not None:  # the harness's client lost its session: nothing here is scored
-            return persist(_session_was_lost(artefact, lost, common))
+            return await persist(_session_was_lost(artefact, lost, common))
         flags: list[str] = []
         if writer_record and writer_record.get("error"):
             flags.append("writer_error")
@@ -436,15 +463,17 @@ async def run_trial(
             flags.append(EMPTY_REPLY_FLAG)
 
         if error is not None:
-            return persist(artefact("ADAPTER_ERROR", error=error, flags=tuple(flags), **common))
+            return await persist(
+                artefact("ADAPTER_ERROR", error=error, flags=tuple(flags), **common)
+            )
         if writer_record and writer_record.get("error"):
-            return persist(_writer_failed(artefact, writer_record, flags, common))
+            return await persist(_writer_failed(artefact, writer_record, flags, common))
         if finish_reason == "budget_exhausted" and no_result:
-            return persist(
+            return await persist(
                 artefact("BUDGET_STOP", no_result_reason=no_result, flags=tuple(flags), **common)
             )
         if no_result is not None:
-            return persist(
+            return await persist(
                 artefact("NO_RESULT", no_result_reason=no_result, flags=tuple(flags), **common)
             )
 
@@ -453,7 +482,7 @@ async def run_trial(
         common["writer"] = writer_record
         if writer_record and writer_record.get("error"):  # failed during the settle
             common["snapshot_after_settle"] = after_settle.to_json()
-            return persist(_writer_failed(artefact, writer_record, flags, common))
+            return await persist(_writer_failed(artefact, writer_record, flags, common))
         run_ctx = RunContext(
             scenario_id=scenario.id,
             fixture_paths={bf.path: bf.file_id for bf in fixture.files.values()},
@@ -495,7 +524,7 @@ async def run_trial(
             verdict = await _judge(deps, scenario, brief, local_name, final_answer)
             scored = score_dual(scenario, ctx, trace, verdict)
         except UnusableSnapshot as e:
-            return persist(
+            return await persist(
                 artefact(
                     "ORACLE_ERROR",
                     error=f"unusable federation reading: {e}",
@@ -504,7 +533,7 @@ async def run_trial(
                 )
             )
         except UnverifiableEvidence as e:
-            return persist(
+            return await persist(
                 artefact(
                     "HARNESS_ERROR",
                     error=f"unverifiable write: {e}",
@@ -513,7 +542,7 @@ async def run_trial(
                 )
             )
         except Exception as e:  # noqa: BLE001 - recorded, so the sweep goes on
-            return persist(
+            return await persist(
                 artefact(
                     "ORACLE_ERROR",
                     error=f"oracle: {type(e).__name__}: {e}\n{traceback.format_exc()}",
@@ -522,7 +551,7 @@ async def run_trial(
                 )
             )
         common["writer"] = writer_record
-        return persist(
+        return await persist(
             artefact(
                 scored.outcome,
                 oracle_mcp_pass=scored.oracle.mcp_pass,
@@ -535,6 +564,9 @@ async def run_trial(
                 **common,
             )
         )
+    except Exception as e:  # noqa: BLE001 - a harness bug: recorded with the trial's gate record
+        error = f"{type(e).__name__}: {e}\n{traceback.format_exc()}"
+        return await persist(artefact("HARNESS_ERROR", error=error))
     finally:
         await _stop_served(served, deps, trial_id)
         if fixture is not None:
@@ -653,6 +685,28 @@ async def _stop_served(stack: contextlib.AsyncExitStack, deps: RunDeps, trial_id
         deps.notes.append(f"{trial_id}: stopping the server under test: {type(e).__name__}: {e}")
 
 
+def _federation_restarted(art: K2TrialArtefact, why: str) -> K2TrialArtefact:
+    """A provider restarted or stopped during the trial (gate.check_end): the deployment's
+    (L2), never a score. Flagged `federation_restarted`; a scored or capped trial becomes a
+    RESET_FAIL, which a resume runs again, and every verdict goes, with `oracle_context`, so that
+    no rescore or report can read one back. The calls, the answer and the snapshots are kept."""
+    changes: dict[str, Any] = {
+        "flags": tuple(dict.fromkeys([*art.flags, RESTARTED_FLAG])),
+        "no_result_reason": None,
+        "oracle_mcp_pass": None,
+        "oracle_federation_pass": None,
+        "oracle_diagnosis": "",
+        "checks": (),
+        "answer_reading": None,
+        "k2_violations": (),
+        "oracle_context": None,
+    }
+    if is_valid_outcome(art.outcome):  # an infrastructure outcome keeps its own error
+        error = redact(f"federation restarted during the trial: {why}")
+        changes |= {"outcome": "RESET_FAIL", "error": error, "fixture_error": error}
+    return replace(art, **changes)
+
+
 def _writer_failed(artefact: Any, record: dict, flags: list[str], common: dict) -> Any:
     """The background writer failed (before or during the settle): the fixture never reached
     the state the scenario describes, so the trial is the deployment's (RESET_FAIL)."""
@@ -743,9 +797,10 @@ async def run_sweep(
         if not todo:  # a resume with nothing left of this config's: its space is not touched
             return
         builder = FixtureBuilder(deps.fed, conf.space, deps.clock)
+        gate_record = deps.gate.report()
         try:
             # a federation that is down now must not turn the sweep into a failure of every trial
-            await deps.gate.wait()
+            await deps.gate.wait(gate_record)
             problems = await builder.sweep_space()
             if problems:
                 deps.notes.append(f"{conf.name}: sweep of {conf.space}: {problems}")
@@ -759,6 +814,7 @@ async def run_sweep(
                     ix,
                     "RESET_FAIL",
                     reason or f"sweep: {type(e).__name__}: {e}",
+                    gate=gate_record.to_json(),
                 )
                 out.append(art)
                 if on_trial:
@@ -792,7 +848,14 @@ async def run_sweep(
 
 
 def _blank_artefact(
-    deps: RunDeps, conf: ModelConf, scenario: Scenario, ix: int, outcome: str, error: str
+    deps: RunDeps,
+    conf: ModelConf,
+    scenario: Scenario,
+    ix: int,
+    outcome: str,
+    error: str,
+    *,
+    gate: dict | None = None,
 ) -> K2TrialArtefact:
     now = deps.clock.time()
     art = K2TrialArtefact(
@@ -822,6 +885,7 @@ def _blank_artefact(
         tier=scenario.tier,
         space=conf.space,
         fixture_error=redact(error) if outcome == "RESET_FAIL" else None,
+        federation_gate=gate,
     )
     write_trial(art, deps.run_dir)
     return art
