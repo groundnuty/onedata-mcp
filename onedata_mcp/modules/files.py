@@ -1,6 +1,7 @@
 import json
 import re
 from collections.abc import Callable
+from enum import IntEnum
 from typing import Annotated, Any, Optional
 from urllib.parse import urlparse
 
@@ -12,6 +13,7 @@ from pydantic import BeforeValidator, Field
 from onedata_mcp.api.files import (
     _ID_HEADER_ZEROS,
     _ID_PAYLOAD_STARTS,
+    Only,
     _looks_like_directory_intent,
     _shown,
     _starts_as_file_id,
@@ -342,11 +344,30 @@ GET_FILE_ATTRIBUTES_DOC = (
 LIST_CHILDREN_DOC = (
     "List the entries of a directory (its files and subdirectories), given by path or file "
     "id.\n\n"
-    "Returns one page: `children`, the requested attributes of each entry; `isLast`, true "
-    "when no entries follow; and `nextPageToken`. Without `attributes`, each entry has its "
+    "To find the subdirectories (or the files) of a directory without paging through it, set "
+    '`only` to "directories" (or "files").\n\n'
+    "Without `only`, it returns one page: `children`, the requested attributes of each entry; "
+    "`isLast`, true when no entries follow; and `nextPageToken`. Without `attributes`, each "
+    "entry has its "
     f"{DEFAULT_ATTRIBUTES_DOC}. When `isLast` is false, call again with `token` set to "
     "`nextPageToken` to get the next page."
 )
+ONLY_DOC = (
+    '(Optional) "directories" or "files": the server reads the directory itself and returns '
+    "only the entries of that type (symbolic links are neither), with `count`, how many it "
+    "found. It reads at most 10,000 entries, for at most 30 s; `allEntriesRead` says whether "
+    "that was the whole directory."
+)
+
+
+class _ListLimit(IntEnum):
+    """list_children's `limit` when left out: published and paged as 10, but told from a 10 that
+    was asked for, since `only` then returns up to 100. The published schema stays as it was."""
+
+    OMITTED = 10
+
+
+LIST_CHILDREN_ONLY_LIMIT = 100
 
 
 # --- create_directory fails safe on what may be a file id ----------------------------------------
@@ -568,10 +589,13 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         *,
         attributes: AttributeNames = Field(default=None, description=ATTRIBUTE_NAMES_DOC),
         limit: int = Field(
-            default=10,
+            default=_ListLimit.OMITTED,
             ge=1,
             le=100,
-            description="Maximum number of entries in this page (1 to 100)",
+            description=(
+                "Maximum number of entries returned (1 to 100). Without it, a page holds up to 10 "
+                "and `only` returns up to 100."
+            ),
         ),
         offset: int = Field(
             default=0,
@@ -579,20 +603,31 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             le=500,
             description=(
                 "Number of entries to skip from the start of the directory (0 to 500). Not "
-                "used with `token`."
+                "used with `token` or `only`."
             ),
         ),
         token: Optional[str] = Field(
             default=None,
-            description="The `nextPageToken` of the previous page, to get the next page",
+            description=(
+                "The `nextPageToken` of the previous page, to get the next page. Not used with "
+                "`only`."
+            ),
         ),
+        only: Optional[Only] = Field(default=None, description=ONLY_DOC),
         ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
         parent_id_or_path = await _resolve_with_mcp_root(
             parent_id_or_path, ctx, form=DIRECTORY_FORM
         )
+        if limit is _ListLimit.OMITTED and only is not None:
+            limit = LIST_CHILDREN_ONLY_LIMIT
         return await list_children(
-            parent_id_or_path, attributes=attributes, limit=limit, offset=offset, token=token
+            parent_id_or_path,
+            attributes=attributes,
+            limit=int(limit),
+            offset=offset,
+            token=token,
+            only=only,
         )
 
     @mcp.tool(name="list_files_recursively", annotations=ToolAnnotations(readOnlyHint=True))

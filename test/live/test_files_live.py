@@ -41,6 +41,7 @@ import pytest
 import pytest_asyncio
 from fastmcp import Client, FastMCP
 
+from onedata_mcp.api import files as files_api
 from onedata_mcp.api.files import create_file, delete_file, get_file_id, list_children
 from onedata_mcp.config import get_oneprovider_config
 from onedata_mcp.modules import files as files_module
@@ -305,7 +306,7 @@ async def _all_pages(mcp: FastMCP, path: str, **arguments) -> tuple[list[dict], 
 
 @pytest.mark.asyncio
 async def test_a_directory_longer_than_one_page_is_listed_with_the_token(
-    files_mcp: FastMCP, probe: str
+    files_mcp: FastMCP, probe: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """LCp's shape: 11 files and 3 subdirectories (two empty), 14 entries for a page of 10. It
     settles that a token page is accepted (the tool no longer sends offset with it), and prints
@@ -354,6 +355,30 @@ async def test_a_directory_longer_than_one_page_is_listed_with_the_token(
     by_offset = [c["name"] for c in _payload(result, text)["children"]]
     print(f"offset 10: {by_offset}")
     assert by_offset == names[10:20]  # the same entries as the token walk's second page
+
+    # a page that is not the last says what it holds (design/34)
+    shown = sum(c["type"] == "DIR" for c in first["children"])
+    print(f"first page's note: {first['more']}")
+    assert f"This page holds {shown} director" in first["more"]
+
+    # `only`: the server walks the tokens itself; small pages here, so that 25.0's are followed
+    monkeypatch.setattr(files_api, "ONLY_PAGE", 4)
+    for kind, expected in (
+        ("directories", ["calib_runs", "raw_frames", "spare_slots"]),
+        ("files", [f"log_202001{d:02d}.dat" for d in range(1, 12)]),
+    ):
+        result, text = await _call(
+            files_mcp,
+            "list_children",
+            {"parent_id_or_path": base, "only": kind, "attributes": ["name"]},
+        )
+        assert result.is_error is False, text
+        found = _payload(result, text)
+        print(f"only {kind}: {found['note']}")
+        assert sorted(c["name"] for c in found["children"]) == expected
+        assert all(set(c) == {"name"} for c in found["children"])
+        assert (found["count"], found["entriesRead"]) == (len(expected), 14)
+        assert found["allEntriesRead"] is True
 
 
 @pytest.mark.asyncio

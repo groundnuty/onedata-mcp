@@ -9007,6 +9007,57 @@ re-check (Bielik PP-P3 and PP-A5 in round 3's run).
 
 ---
 
+## M-120. The subdirectories of a long directory, behind twelve pages of ten
+
+(Numbered after M-119; another branch may number findings in parallel:
+renumber on merge.)
+
+**Surface:** `list_children` (stable).
+
+**Behaviour:** LCp asks which subdirectories a directory of 113 entries
+has. The three were made last and lie beyond any first page. A page holds
+10 entries by default (100 at most) and a token for the next. Over the
+stored runs, passes over the trials with a verdict or left for hand sorting
+(infrastructure failures aside):
+
+| Config | Passed | What the failures did |
+|---|---|---|
+| `bielik` | 0 of 20 | one call each, then an answer from the ten files of the first page, mostly giving them as the subdirectories |
+| `gemma-e4b` | 0 of 17 | 1 to 10 calls, none reaching the last page: "no subdirectories", or no answer |
+| `granite` | 12 of 17 | in all five the provider failed on a page token sent back, cut (M-110) or changed |
+| `gemma` | 11 of 14 | in all three a page token failed, then the recursive file listing was taken for the directory (M-70) |
+| `qwencoder` | 18 of 25 | stopped paging and answered "no subdirectories" |
+| `deepseek`, `ministral`, `qwen36` | one FAIL each | the listing not read to its end |
+
+`inkling`'s one stored FAIL is not the tool's: the harness misread a
+listing asked for `path` and `type` (design/20, corrected). GLM, Haiku,
+Sonnet, Nanbeige and Qwen4 have no FAIL. In the median passing trial,
+`gemma`, `glm`, `ministral`, `nanbeige` and `qwencoder` made 12 calls;
+the others 2 to 9, with a larger `limit` or an `offset`.
+
+**Why this matters:** a question a file system answers in one step costs
+twelve calls and eleven copies of a 155-character token. Every entry read
+on the way is of no use to the answer, and stopping early reads as "there
+are none".
+
+**How it was found:** the panel's stored LCp runs, read by the coordinator
+and checked against the traces.
+
+**Evidence:** `llmlab3-backfill-files`, `hpc4-backfill-files-gemma-e4b`,
+`hpc4-backfill-files-granite`, `b8-granite-1`, `b9-gemma-e4b-1`,
+`gemma-backfill-files`, `files-k8-qwencoder-deepseek`,
+`rerun-k8-qwencoder-deepseek`, `smoke-last-1`, LCp.
+
+**Fix (design/34):** `only`, `"directories"` or `"files"`: the server reads
+the directory itself, up to 10,000 entries in 30 s, and answers with the
+entries of that type and how much it read. A page that is not the last also
+says how many directories and files it holds.
+
+**Decision:** Fixed (design/34), the change the coordinator asked for;
+pending the K=8 re-check. The tool's tier is the coordinator's call.
+
+---
+
 ## Future findings
 
 This file accretes as the benchmark and the maturity protocol run.
