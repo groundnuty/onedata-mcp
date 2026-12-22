@@ -183,8 +183,17 @@ async def test_with_the_files_transfers_found_an_unread_one_invites_no_call(fed:
     )
 
 
+def stopped(read: int) -> str:
+    """The note's end when the read stopped at a bound (design/31)."""
+    return (
+        f"This call reads at most {transfers.MAX_FILE_SCAN} transfers, for at most "
+        f"{transfers.FILE_SCAN_BUDGET_S:.0f} s: it read {read} of the newest transfers, and older "
+        "ones were not read."
+    )
+
+
 @pytest.mark.asyncio
-async def test_the_read_is_bounded_and_says_how_to_read_on(fed: Fed) -> None:
+async def test_the_read_is_bounded_and_says_older_ones_were_not_read(fed: Fed) -> None:
     n = transfers.MAX_FILE_SCAN + 500
     for i in range(n):
         if i == transfers.MAX_FILE_SCAN + 200:
@@ -192,20 +201,12 @@ async def test_the_read_is_bounded_and_says_how_to_read_on(fed: Fed) -> None:
         else:
             fed.add("ended", f"t-{i}", when=-i)
 
-    first = await transfers.transfers_of_file(SPACE, PATH)
+    answer = await transfers.transfers_of_file(SPACE, PATH)
 
     assert len(fed.read) == transfers.MAX_FILE_SCAN
-    assert first["count"] == 0
-    assert (
-        "the rest of the space's transfers were not read. To read on, call again" in (first["note"])
-    )
-    assert first["nextPageToken"].startswith("ended:")
-
-    second = await transfers.transfers_of_file(SPACE, PATH, page_token=first["nextPageToken"])
-
-    assert second["transfers"] == ["t-asked"]
-    assert "nextPageToken" not in second
-    assert len(fed.read) == n
+    assert answer["count"] == 0 and "nextPageToken" not in answer
+    assert answer["note"].startswith(f"No transfer of {PATH} is among the 1000 transfers")
+    assert answer["note"].endswith(stopped(1000))
 
 
 @pytest.mark.asyncio
@@ -231,8 +232,8 @@ async def test_a_file_of_another_space_is_refused_before_any_listing(fed: Fed) -
 
 
 @pytest.mark.asyncio
-async def test_a_page_token_not_from_a_filtered_answer_is_refused(fed: Fed) -> None:
-    with pytest.raises(ValueError, match="only the nextPageToken of an earlier answer"):
+async def test_a_page_token_with_file_is_refused_before_any_request(fed: Fed) -> None:
+    with pytest.raises(ValueError, match="leave page_token out"):
         await transfers.transfers_of_file(SPACE, PATH, page_token="g2gDZAAKbGlua190b2tl")
     assert fed.listed == []
 
@@ -257,9 +258,8 @@ def _emulated_wait_for(now: list[float], deadlines: list[float]):
 @pytest.mark.asyncio
 async def test_the_read_is_bounded_in_time_too(fed: Fed, monkeypatch: pytest.MonkeyPatch) -> None:
     """A loaded provider must not hold the call past what a client allows: every request is
-    given only what is left of FILE_SCAN_BUDGET_S, and a page cut by it is read again by the next
-    call (the review of batches 2 and 3: the first form checked the time between pages only, and
-    its test accepted 75 s)."""
+    given only what is left of FILE_SCAN_BUDGET_S (the review of batches 2 and 3: the first form
+    checked the time between pages only, and its test accepted 75 s)."""
     now = [0.0]
     deadlines: list[float] = []
     monkeypatch.setattr(transfers, "_monotonic", lambda: now[0])
@@ -281,22 +281,14 @@ async def test_the_read_is_bounded_in_time_too(fed: Fed, monkeypatch: pytest.Mon
 
     assert max(deadlines) <= transfers.FILE_SCAN_BUDGET_S and now[0] <= 60.0
     assert len(fed.read) == 2 * transfers.FILE_SCAN_PAGE  # pages at 0 and 25 s; the third cut
-    assert answer["transfers"] == ["t-asked"]
-    assert answer["nextPageToken"].startswith("ended:")
-    assert "for at most 60 s" in answer["note"]
-    assert "To look among them too, call again with page_token" in answer["note"]
-    # the cut page is read again by the next call, from where this one stopped
-    before = len(fed.listed)
-    again = await transfers.transfers_of_file(SPACE, PATH, page_token=answer["nextPageToken"])
-    page = transfers.FILE_SCAN_PAGE
-    assert fed.listed[before] == ("ended", page, str(2 * page))
-    assert again["count"] == 0
+    assert answer["transfers"] == ["t-asked"] and "nextPageToken" not in answer
+    assert answer["note"].endswith(stopped(2 * transfers.FILE_SCAN_PAGE))
 
 
 @pytest.mark.asyncio
 async def test_slow_details_keep_the_budget(fed: Fed, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Each detail read takes 20 s: the reads not started by the end of the budget are not made,
-    and the page is read again by the next call; the call ends within 60 s."""
+    """Each detail read takes 20 s: the reads not started by the end of the budget are not made
+    and not counted as read; the call ends within 60 s."""
     now = [0.0]
     deadlines: list[float] = []
     monkeypatch.setattr(transfers, "_monotonic", lambda: now[0])
@@ -314,8 +306,9 @@ async def test_slow_details_keep_the_budget(fed: Fed, monkeypatch: pytest.Monkey
     answer = await transfers.transfers_of_file(SPACE, PATH)
 
     assert now[0] <= transfers.FILE_SCAN_BUDGET_S and max(deadlines) <= 60.0
-    assert answer["nextPageToken"].startswith("ended:") and answer["count"] == 0
-    assert "No transfer of" in answer["note"] and "To read on" in answer["note"]
+    assert answer["count"] == 0 and "nextPageToken" not in answer
+    assert answer["note"].startswith(f"No transfer of {PATH} is among the 3 transfers")
+    assert answer["note"].endswith(stopped(3)) and "could not be read" not in answer["note"]
 
 
 @pytest.mark.asyncio
@@ -371,7 +364,7 @@ async def test_empty_pages_are_bounded(fed: Fed, monkeypatch: pytest.MonkeyPatch
     answer = await transfers.transfers_of_file(SPACE, PATH)
 
     assert len(fed.listed) == transfers.MAX_FILE_SCAN_PAGES
-    assert answer["count"] == 0 and answer["nextPageToken"]
+    assert answer["count"] == 0 and answer["note"].endswith(stopped(0))
 
 
 @pytest.mark.asyncio
@@ -447,67 +440,16 @@ async def test_the_file_id_is_compared_in_either_case_and_the_space_checked(fed:
 async def test_the_note_names_the_states_read(fed: Fed) -> None:
     for i in range(transfers.MAX_FILE_SCAN + 10):
         fed.add("ended", f"t-{i}", when=-i)
-    first = await transfers.transfers_of_file(SPACE, PATH)
-    assert "(waiting, ongoing and ended)" in first["note"]
 
-    second = await transfers.transfers_of_file(SPACE, PATH, page_token=first["nextPageToken"])
+    answer = await transfers.transfers_of_file(SPACE, PATH)
 
-    assert "transfers of this space read (ended)" in second["note"]
+    assert "(waiting, ongoing and ended)" in answer["note"]
 
 
 @pytest.mark.asyncio
-async def test_a_token_is_bound_to_its_space_and_file(fed: Fed) -> None:
-    for i in range(transfers.MAX_FILE_SCAN + 10):
-        fed.add("ended", f"t-{i}", when=-i)
-    fed.files["/omcp-x/other.dat"] = (OTHER_FILE, "/omcp-x/other.dat")
-    first = await transfers.transfers_of_file(SPACE, PATH)
-    listed = len(fed.listed)
-
-    with pytest.raises(ValueError, match="from an answer about another file or space"):
-        await transfers.transfers_of_file(
-            SPACE, "/omcp-x/other.dat", page_token=first["nextPageToken"]
-        )
-    assert len(fed.listed) == listed
-
-
-@pytest.mark.asyncio
-async def test_a_cut_first_page_is_not_read_again_forever(
+async def test_a_page_cut_by_the_budget_lists_the_matches_read_before_the_cut(
     fed: Fed, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The verification of the review: a page whose detail reads never all fit in the budget
-    was read again from its start by every call, and cut again: no call made progress. Cut
-    before any transfer was read, its unread transfers are counted and the read goes on after
-    it, so the next call starts on the next page."""
-    now = [0.0]
-    monkeypatch.setattr(transfers, "_monotonic", lambda: now[0])
-    monkeypatch.setattr(transfers, "_wait_for", _emulated_wait_for(now, []))
-    real = fed.get_transfer
-
-    async def slow(transfer_id: str, *, copied_id: bool = False):
-        now[0] += 20.0
-        return await real(transfer_id)
-
-    monkeypatch.setattr(transfers, "get_transfer", slow)
-    page = transfers.FILE_SCAN_PAGE
-    for i in range(3 * page):
-        fed.add("ended", f"t-{i}", when=-i)
-
-    first = await transfers.transfers_of_file(SPACE, PATH)
-    now[0] = 0.0
-    before = len(fed.listed)
-    second = await transfers.transfers_of_file(SPACE, PATH, page_token=first["nextPageToken"])
-
-    assert fed.listed[before] == ("ended", page, str(page))  # the next page, not the same one
-    assert f"{page - 3} of the transfers could not be read" in first["note"]
-    assert second["nextPageToken"] != first["nextPageToken"]
-
-
-@pytest.mark.asyncio
-async def test_a_page_cut_after_others_were_read_lists_none_of_its_matches(
-    fed: Fed, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A page cut after earlier transfers were read is read again by the next call, so this
-    call lists none of its matches: no match is listed by two answers."""
     now = [0.0]
     monkeypatch.setattr(transfers, "_monotonic", lambda: now[0])
     monkeypatch.setattr(transfers, "_wait_for", _emulated_wait_for(now, []))
@@ -526,10 +468,10 @@ async def test_a_page_cut_after_others_were_read_lists_none_of_its_matches(
         mine = i == page  # the first transfer of the second page is the file's
         fed.add("ended", f"t-{i}", fid=FILE if mine else OTHER_FILE, path=PATH, when=-i)
 
-    first = await transfers.transfers_of_file(SPACE, PATH)
+    answer = await transfers.transfers_of_file(SPACE, PATH)
 
-    assert first["count"] == 0  # its match was on the cut page, read again by the next call
-    assert first["nextPageToken"] == first["nextPageToken"].rsplit(":", 1)[0] + f":{page}"
+    assert answer["transfers"] == [f"t-{page}"]
+    assert answer["note"].endswith(stopped(page + 2))
 
 
 @pytest.mark.asyncio
