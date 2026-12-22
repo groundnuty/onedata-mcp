@@ -5808,7 +5808,7 @@ required call fails (M-113). Validated on fifteen configs in all.
 
 **Gemma E4B (classified 2026-12-21):** on the pinned servers P4 0 of 8 each (design/21); on round 2's server one `list_space_transfers` with `file` in 8 of 8, the newest answered in 7 (corrected 7 of 8; 0 as measured, PPAM's oracle wanting `get_transfer`): the filter validated on Gemma E4B, whose phase-A route had drawn M-108's fifteen cut ids.
 
-Removed 2026-12-22 (design/31): the resume token past 1,000 transfers, with no recorded use; the read stops at the bound and says older ones were not read. The filter stays.
+Removed 2026-12-22 (design/31): the resume token past 1,000 transfers, with no measured benefit; the read stops at the bound and says older ones were not read. The filter stays.
 
 ---
 

@@ -20,8 +20,8 @@ The accommodation batches added about 2,600 lines to `onedata_mcp/` since `c5a47
 | M-111: the mirror of 25.0's scanner and grammar (`api/qos_expression.py`), M-118's wording with it | -233 | a copy of Onedata's rules | the expression goes to Onedata; on `400 invalidQosExpression` the tool says it could not be read and names the operator characters |
 | M-82: the copy of the attribute names and the check before the request | -49 | a copy of Onedata's rules | the allowed list of Onedata's own 400 |
 | M-112: the id-shape test and "it may have been removed already" | -21 | never drawn | "no requirement with this id exists now", and where the ids are |
-| M-77: the resume token past 1,000 transfers | -72 | no recorded use | the read stops at the bound and says older transfers were not read |
-| The same-second tie break of the filtered order | -13 | no trial needed it | time, then id |
+| M-77: the resume token past 1,000 transfers | -72 | the audit: no measured benefit | the read stops at the bound and says older transfers were not read |
+| The same-second tie break of the filtered order | -13 | the audit: no measured benefit | time, then id |
 | The two near copies of the bounded wait (M-63, M-99) | -15 | duplication | `api/waiting.py`; same limits, texts and environment variables |
 | Rationale and history in comments and docstrings | -218 | it is in the design notes | one or two lines with the finding id |
 
