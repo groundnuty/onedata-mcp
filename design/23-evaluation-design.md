@@ -985,6 +985,9 @@ M-98 and M-99 on Bielik (`b6-bielik-1` failed whole on the federation), and Gran
 
 ### Round 2: results, third part (classified 2026-12-21)
 
+*The fourth part, below, classifies Granite's run and the three trials this part leaves with an infrastructure outcome, and
+its arms table replaces this part's.*
+
 **What happened.** The infrastructure-only trials of the second part, `b6-bielik-1`'s 40 among them, came from a federation
 fault: Onedata's QoS traverse scheduler had its counter stuck at its limit after an out-of-memory kill, so new QoS work and
 the fixtures waiting on it timed out (recorded as an Onedata finding with batch 7). It was fixed at 08:25 UTC on 21 December,
@@ -1053,7 +1056,6 @@ at the site, after a leaked `</think>`; the judge reads the two).
 | Nanbeige 4.3 3B | 144 · 144 · 144 · 144 | 135 · 130 · 128 · 126 | 133 · 128 · 128 · 125 | 135 · 131 · 129 · 127 | 135 · 131 · 129 · 127 | 143 · 141 · 143 · 143 | 2 · 2 · 0 · 0 | 7/8 · 7/8 · 0/8 · 0/8 | 7 · 7 · 8 · 8 |
 | Inkling 2 Mini | 144 · 144 · 144 · 144 | 141 · 142 · 139 · 138 | 141 · 141 · 139 · 138 | 141 · 142 · 140 · 138 | 141 · 142 · 140 · 138 | 141 · 142 · 142 · 143 | 0 · 0 · 0 · 0 | 7/8 · 8/8 · 6/8 · 3/8 | 7 · 8 · 8 · 8 |
 | Ministral 3 8B | 144 · 144 · - · 144 | 109 · 129 · - · 118 | 104 · 124 · - · 114 | 104 · 124 · - · 114 | 104 · 124 · - · 114 | 123 · 132 · - · 139 | 2 · 1 · - · 0 | 0/8 · 0/8 · - · 0/8 | 0 · 0 · - · 8 |
-| Gemma 4 E4B | 144 · 144 · - · 144 | 90 · 112 · - · 106 | 88 · 112 · - · 105 | 99 · 112 · - · 106 | 99 · 112 · - · 109 | 110 · 119 · - · 126 | 4 · 2 · - · 4 | 0/8 · 0/8 · - · 0/8 | 0 · 0 · - · 7 |
 | **The twelve with a round-1 arm** | 1728 · 1726 · 1728 · 1727 | 1549 · 1615 · 1541 · 1545 | 1540 · 1603 · 1536 · 1540 | 1634 · 1629 · 1560 · 1559 | 1634 · 1629 · 1560 · 1559 | 1647 · 1649 · 1650 · 1680 | 13 · 14 · 13 · 12 | 85 · 86 · 8 · 6 | 85 · 86 · 90 · 92 |
 
 The twelve configs with a round-1 arm, corrected layer: round 2 1680 of 1727 valid (97.3 %), round 1 1650 of 1728 (95.5 %),
@@ -1085,6 +1087,222 @@ A1 answers made true by M-92's note.
    branch's id, which a further change would have to address.
 2. **The 3 infrastructure-only trials:** resume them (none bears on a verdict above).
 3. **Granite:** to classify when `ppam-b2-granite` has run.
+
+### Round 2: results, fourth part (Granite, and the last resumes; classified 2026-12-21)
+
+The last round-2 run, Granite's, and the three trials the third part left with an infrastructure outcome, resumed after
+batch 7's runs. Classified from the stored records alone, with no model call and no run. Each hand decision is in
+`design/23-evaluation-design/close-out-classified.json` (a new file, beside `round-2-classified.json`, which this part does
+not change), and the tables come from
+
+    make k2val-phaseb-report K2VAL_ARTEFACT_ROOT=$ROOT PHASEB_ROUNDS=1,2 PPAM_CLASSIFIED="design/21-ppam-scenarios-on-valfed/phase-a-classified.json \
+      design/21-ppam-scenarios-on-valfed/newmodels-classified.json design/21-ppam-scenarios-on-valfed/bielik-classified.json \
+      design/21-ppam-scenarios-on-valfed/hpc4-classified.json design/23-evaluation-design/round-1-classified.json \
+      design/23-evaluation-design/round-2-classified.json design/23-evaluation-design/close-out-classified.json"
+
+from the main clone at master `44f838d` (the corrected layer's eleven fixes), over the valid records; the federation axis
+is `make k2val-ppam-report`'s over the same runs.
+
+#### What the records hold
+
+- **Granite's run.** `ppam-b2-granite`, 12:16 to 15:14 UTC on 21 December, one pass, in process at `f7acc2a`, the tree
+  `b0983a3977`, clean ("record ok"). Its interrupted first attempt is kept apart under another directory name and not read.
+  One serving fingerprint, `vllm-0.35.0-954f9539`, in every trial with a model call, as in its phase A. 142 of 144 trials
+  have a valid record; A3 #6 and P6 #1 are RESET_FAILs (a `lookup-file-id` and a `GET /spaces` timeout at the provider),
+  not resumed. No answer holds unparsed markup; the judge read every answer.
+- **The last resumes** (12:45 to 12:56 UTC, round 2's runner, "record ok" for each): Bielik PP-P6 #3, `b6-bielik-1` RCo #7
+  and `b6-smoke-1` Nanbeige ST4 #2 now each have a valid record, all PASS. So `b6-bielik-1` has 40 valid trials, 35 PASS
+  after classification (RCo 8 of 8), and `b6-smoke-1` 72, 67 PASS.
+- **No lost MCP session:** `make k2val-scan-dead-sessions` over the eleven directories with new records (these four,
+  batch 7's and batch 8's runs and Granite's V7 supplement; 594 records): 0.
+
+#### The arms, per config (final for round 2)
+
+Of the valid records, after classification; each cell is snapshot (`08e201b`) · master (`c5a47c4`) · round 1 · round 2,
+PPAM's 18 scenarios. This table replaces the third part's: Bielik's P6 #3 is now valid; Ministral's rows read its phase A
+classified (design/21, "Results: phase A, the HPC four") and the corrected layer's eleventh fix (design/28, change 4: its
+round-2 P5 #0, #1, #4 and #5, settled FAIL before it, now fail the corrected layer too, 139 to 135); Granite is new. Neither
+HPC model has a round-1 arm. Gemma 4 E4B's row (design/20, "Results: `gemma-e4b`") was added after the close-out and is in neither sum.
+
+| Config | Valid of 144 | Deterministic | As measured | + reader fixes | + deployment lift | Corrected | Fed. diverged | P4 as measured | P4 corrected |
+|---|---|---|---|---|---|---|---|---|---|
+| Gemma 4 31B | 144 · 144 · 144 · 144 | 135 · 144 · 136 · 128 | 135 · 143 · 134 · 128 | 143 · 144 · 136 · 128 | 143 · 144 · 136 · 128 | 143 · 144 · 144 · 144 | 0 · 0 · 0 · 0 | 7/8 · 8/8 · 0/8 · 0/8 | 7 · 8 · 8 · 8 |
+| GLM-5.3-Flash | 144 · 144 · 144 · 144 | 128 · 132 · 129 · 130 | 127 · 130 · 129 · 130 | 143 · 140 · 134 · 136 | 143 · 140 · 134 · 136 | 143 · 141 · 142 · 144 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 0/8 · 0/8 | 8 · 8 · 8 · 8 |
+| DeepSeek-V4-Flash | 144 · 144 · 144 · 144 | 135 · 144 · 134 · 132 | 134 · 144 · 133 · 132 | 143 · 144 · 137 · 134 | 143 · 144 · 137 · 134 | 143 · 144 · 141 · 140 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 2/8 · 1/8 | 8 · 8 · 8 · 8 |
+| DeepSeek-V4.1-Flash | 144 · 144 · 144 · 144 | 134 · 142 · 132 · 133 | 134 · 141 · 132 · 133 | 144 · 142 · 136 · 136 | 144 · 142 · 136 · 136 | 144 · 144 · 144 · 144 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 0/8 · 1/8 | 8 · 8 · 8 · 8 |
+| Bielik-11B-v3.2 | 144 · 142 · 144 · 144 | 70 · 79 · 89 · 105 | 70 · 79 · 89 · 105 | 78 · 79 · 89 · 105 | 78 · 79 · 89 · 105 | 83 · 86 · 95 · 121 | 3 · 4 · 5 · 4 | 0/8 · 0/8 · 0/8 · 0/8 | 0 · 0 · 2 · 4 |
+| Haiku 5.5, low | 144 · 144 · 144 · 144 | 125 · 140 · 127 · 126 | 124 · 140 · 127 · 126 | 133 · 140 · 127 · 126 | 133 · 140 · 127 · 126 | 133 · 140 · 135 · 135 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 0/8 · 0/8 | 8 · 8 · 8 · 8 |
+| Sonnet 5.5, low | 144 · 144 · 144 · 144 | 135 · 140 · 131 · 133 | 135 · 140 · 131 · 133 | 143 · 140 · 131 · 133 | 143 · 140 · 131 · 133 | 143 · 140 · 139 · 141 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 0/8 · 0/8 | 8 · 8 · 8 · 8 |
+| Sonnet 5.5, default | 144 · 144 · 144 · 144 | 135 · 141 · 129 · 130 | 135 · 141 · 129 · 129 | 143 · 141 · 129 · 130 | 143 · 141 · 129 · 130 | 143 · 141 · 137 · 138 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 0/8 · 0/8 | 8 · 8 · 8 · 8 |
+| Gemini 4 Hydrogen (agy), low | 144 · 144 · 144 · 144 | 136 · 144 · 136 · 131 | 136 · 143 · 135 · 131 | 144 · 144 · 136 · 131 | 144 · 144 · 136 · 131 | 144 · 144 · 144 · 144 | 0 · 0 · 0 · 0 | 8/8 · 8/8 · 0/8 · 0/8 | 8 · 8 · 8 · 8 |
+| Qwen4 | 144 · 144 · 144 · 144 | 140 · 137 · 131 · 134 | 136 · 133 · 130 · 131 | 144 · 142 · 136 · 136 | 144 · 142 · 136 · 136 | 144 · 142 · 144 · 144 | 8 · 8 · 8 · 8 | 8/8 · 7/8 · 0/8 · 1/8 | 8 · 7 · 8 · 8 |
+| Nanbeige 4.3 3B | 144 · 144 · 144 · 144 | 135 · 130 · 128 · 126 | 133 · 128 · 128 · 125 | 135 · 131 · 129 · 127 | 135 · 131 · 129 · 127 | 143 · 141 · 143 · 143 | 2 · 2 · 0 · 0 | 7/8 · 7/8 · 0/8 · 0/8 | 7 · 7 · 8 · 8 |
+| Inkling 2 Mini | 144 · 144 · 144 · 144 | 141 · 142 · 139 · 138 | 141 · 141 · 139 · 138 | 141 · 142 · 140 · 138 | 141 · 142 · 140 · 138 | 141 · 142 · 142 · 143 | 0 · 0 · 0 · 0 | 7/8 · 8/8 · 6/8 · 3/8 | 7 · 8 · 8 · 8 |
+| Ministral 3 8B | 144 · 144 · - · 144 | 109 · 129 · - · 118 | 104 · 124 · - · 114 | 112 · 124 · - · 114 | 112 · 124 · - · 114 | 118 · 127 · - · 135 | 2 · 1 · - · 0 | 0/8 · 0/8 · - · 0/8 | 0 · 0 · - · 8 |
+| Granite 4.2 8B | 144 · 144 · - · 142 | 125 · 132 · - · 127 | 124 · 132 · - · 127 | 134 · 133 · - · 128 | 134 · 133 · - · 129 | 138 · 134 · - · 137 | 7 · 7 · - · 1 | 4/8 · 3/8 · - · 0/8 | 4 · 3 · - · 8 |
+| Gemma 4 E4B | 144 · 144 · - · 144 | 90 · 112 · - · 106 | 88 · 112 · - · 105 | 99 · 112 · - · 106 | 99 · 112 · - · 109 | 110 · 119 · - · 126 | 4 · 2 · - · 4 | 0/8 · 0/8 · - · 0/8 | 0 · 0 · - · 7 |
+| **The twelve with a round-1 arm** | 1728 · 1726 · 1728 · 1728 | 1549 · 1615 · 1541 · 1546 | 1540 · 1603 · 1536 · 1541 | 1634 · 1629 · 1560 · 1560 | 1634 · 1629 · 1560 · 1560 | 1647 · 1649 · 1650 · 1681 | 13 · 14 · 13 · 12 | 85 · 86 · 8 · 6 | 85 · 86 · 90 · 92 |
+| **All fourteen** (no round-1 arm summed) | 2016 · 2014 · - · 2014 | 1783 · 1876 · - · 1791 | 1768 · 1859 · - · 1782 | 1880 · 1886 · - · 1802 | 1880 · 1886 · - · 1803 | 1903 · 1910 · - · 1953 | 22 · 22 · - · 13 | 89 · 89 · - · 6 | 89 · 89 · - · 108 |
+
+- **The twelve configs with a round-1 arm, corrected layer:** round 2 1681 of 1728 valid (97.3 %), round 1 1650 of 1728
+  (95.5 %), master 1649 of 1726, the snapshot 1647 of 1728; in PPAM's last layer 1560, 1560, 1629 and 1634. Bielik carries
+  most of round 2's rise (95 to 121 of 144).
+- **All fourteen, corrected layer:** round 2 1953 of 2014 valid (97.0 %), master 1910 of 2014 (94.8 %), the snapshot 1903
+  of 2016 (94.4 %). In PPAM's last layer with its deployment lift round 2 passes 1803, against 1886 and 1880; 102 of round
+  2's 211 failures there are P4's oracle (108 of 112 P4 trials pass corrected, 6 as measured).
+- **Granite's arm.** Corrected 137 of 142 valid (138 with the deployment lift) against 134 (master) and 138 (the snapshot)
+  of 144; in PPAM's last layer with the lift 129 against 133 and 134, P4's oracle taking 8.
+
+#### Granite on round 2's server
+
+| Scenario (finding) | Snapshot | Master | Round 2 | What happened |
+|---|---|---|---|---|
+| P4 (M-77) | 4 of 8 | 3 of 8 | **8 of 8** corrected (0 as measured, PPAM's oracle) | one filtered `list_space_transfers` call each, the file's transfers newest first, the newest answered, at most 2,854 input tokens a trial; phase A read transfers one by one, 13 to 40 calls a trial and up to 869,668 input tokens, 9 trials at the round cap across both arms |
+| P3 (M-93, M-99) | 7 of 8 | 5 of 8 | **8 of 8**, both layers | no round cap and no context limit (phase A: the snapshot's #1 at the cap; master's #2 and #4 at the served context, #3 at the cap); reads of the summary and transfers a median of 10 a trial (master 26, the snapshot 19); M-93's note 22 times in 8 trials; at most 596,716 input tokens a trial (master 1,149,693). It still polls past the brief's 60 s, but every trial answered |
+| A5 (M-93) | 8 of 8 | 8 of 8 | 8 of 8 | the note in 7 trials (9 draws), one to three rules a trial, none sent twice |
+| D1 | 8 of 8 | 8 of 8 | 6 of 8 | #2 and #7 listed 21 of the 22 spaces, leaving out `omcp-ministral`, whose entry in the spaces listing was whole and the same as in the six passing trials: an omission, the model's |
+| D3 (M-80) | 7 of 8 | 6 of 8 | 6 of 8 | #0 and #3: the second round's 16,000 completion tokens all reasoning, as phase A's three |
+| D5 | 8 of 8 | 8 of 8 | 7 of 8 (8 with the deployment lift) | #1: the one read of the file's JSON metadata timed out at the provider (5.6 s, "timeout (service: oneprovider)"); Granite read the xattrs and the directory and answered that there is none: L2 by round 1's precedent (Qwen3.6 D6 #4), the model's false absence recorded as the other reading |
+| P1 | 8 of 8 corrected (6 as measured) | 8 of 8 (7) | 8 of 8 corrected (6 as measured) | both providers named with U+2011 hyphens in every answer; #0's judge kept them (L1, the corrected layer's first fix), #2 NEEDS_REVIEW settled PASS |
+| A4 (M-86) | 8 of 8 (fed. diverged 7) | 8 of 8 (fed. diverged 7) | 8 of 8 (fed. diverged 1) | the copy without the source's trailing newline (18 bytes for 19) in 14 of 16 phase-A trials, in 1 of 8 here: `download_file` now states `ends_with_newline: true` beside the size (batch 4), and Granite wrote the newline in 7 of 8, one write each. PPAM's A4 does not gate on the federation axis, so the PASS count does not move; the table's "Fed. diverged" column for Granite is these copies |
+| A3, P6 | 8 of 8 | 8 of 8 | 7 of 7 valid | one RESET_FAIL each |
+
+Every other scenario passed 8 of 8 in every arm. One more record bears on M-105: in P3 #7 Granite added the same unmeetable
+rule twice (one provider's id for two copies, the note both times) around a meetable one, and passed. On this tree nothing
+refuses it; the second call is the case batch 7's refusal is built for (expected, not observed: no run of batch 7's tree drew
+it). It is M-105's shape in a second family, once, not a loop.
+
+#### NEEDS_REVIEW, settled in this part (1)
+
+- **Granite P1 #2 (PASS):** both providers named with U+2011 hyphens; the deterministic reader misses them, the judge reads
+  both. As phase A's P1 #3; PPAM's ASCII parser recorded as the other reading.
+
+#### Non-passes, by class (Granite)
+
+Of 142 valid trials, 13 fail PPAM's last layer with the deployment lift: L1 9 (P4's oracle 8, P1 #0's hyphens 1; all PASS in
+the corrected layer) and the model's 4 (D1 #2 and #7, omissions; D3 #0 and #3, M-80). D5 #1 is L2, lifted. In the corrected
+layer 5 fail: the four the model's and D5 #1.
+
+#### For the operator (fourth part)
+
+1. **Granite D5 #1:** L2, the provider's timeout (recommended, round 1's precedent), or the model's (a false absence after
+   one failed read, not retried). It moves the deployment layer by one.
+2. **Granite's two infrastructure-only trials** (A3 #6, P6 #1): resumable from round 2's runner while the framework serves
+   Granite (its jobs end about 24 December 02:00 UTC); neither bears on a verdict.
+
+### Phase B: close-out (2026-12-21)
+
+**What phase B ran.** Round 1 measured batches 2 and 3 on thirteen configs (1,872 PPAM trials and 825 targeted); round 2
+measured batches 4 to 6 on fourteen (2,016 PPAM trials and 184 targeted); batch 4's targeted runs (32 trials and
+`smoke-batch4-1`'s 96), batch 5's `b5-l1-qwen36` (56), batch 7's two runs (71, design/27) and batch 8's four (64,
+design/28) checked single changes. The server at the end is master `44f838d`, the `onedata_mcp/` tree `1c2c77c863`
+(batches 2 to 8).
+
+**What each batch achieved.**
+
+| Batch | Built for | Measured in | What it achieved |
+|---|---|---|---|
+| 2 (design/22) | a refused file id read as the brief's fault (M-69), paths in the other form (M-59), why a file could not be checked (M-74), the recursive listing's notes (M-70); the server-kept clock, withdrawn | round 1 | read rightly by the families that met them; M-69 not for Gemma; M-70's `more` not drawn |
+| 3 (design/22) | the transfer filter (M-77), a path as a space (M-76), one extent item (M-61), the pointer as a condition (M-79), no tool named (M-81), values checked first (M-82), a space's name from the provider (M-78), a last page (M-53) | round 1 | M-77, M-76 and M-61 validated (M-77 on fourteen configs by round 2); M-81's pointer effect gone, the Claude configs' A5 and P3 PASSes fell; M-82 read rightly; M-79 too few; M-78 and M-53 not drawn |
+| 4 (design/24) | a path that starts with the space (M-89), the facts of a copy (M-86), the depth cap (M-95) | batch 4's runs, round 2 | M-89 validated on Bielik; M-86 held for the claim, and for the act on the HPC two (Granite's short copies 14 of 16 to 1 of 8, Ministral's 3 of 16 to 0 of 8); M-95 drawn, no regression |
+| 5 (design/25) | a prefix that repeats its directory (M-12), metadata set on a directory (M-92), a rule that cannot be met (M-93's note), the reasoning record (M-96) | round 2 | M-12, M-92 (A2) and M-93's polling loops validated on Bielik; Granite's loops did not recur (0 of 8 against 4 of 16); costs: Gemma's P3 (the oracle's, the tenth fix), Bielik's A5 rule loop (M-105), two A1 answers made true |
+| 6 (design/26) | the tolerant spaces listing (M-101), the filter's `file` without the space (M-103), the replication refusal without a list (M-31), `holds_whole_file` first (M-98), the bounded wait (M-99), readers | round 2 | M-98 and M-99 validated on Bielik; M-101 where drawn; M-103 not drawn; M-31's form did not help and was reverted |
+| 7 (design/27) | the same unmeetable rule refused (M-105), ST4's fixture (M-106), the order within one second, the federation's restart, M-31's revert | `b7-bielik-a5`, `b7-smoke-1` | M-105, M-106 and the order not drawn (NOT VERIFIED); the restored refusal read rightly where drawn |
+| 8 (design/28) | ids cut short (M-108), page tokens cut short (M-110), the readers' hyphens, the eleventh fix | the `b8-*` runs | M-108's `get_qos_requirement` fact and M-110's hint helped in part; M-108's other two tools not drawn |
+
+**The research question, final for phase B: can phase A's failure modes be mitigated by improving the server?** Per
+finding, from phase A to the last check; the verdicts as round 1's, and **helped in part** where a change was drawn and
+moved some of the failures it was built for, not all.
+
+| Finding (batch) | Phase A | Round 1 | Round 2 | Batches 7, 8 | Verdict |
+|---|---|---|---|---|---|
+| M-77, the transfer filter (3) | P4 read one by one: master medians 5 to 99 calls, overflows in three trials; Ministral 0 and Granite 3 of 8 on master | the file given in 104 of 104 P4 and 71 of 71 ST4 trials; P4 98 of 104 corrected | the file given in 112 of 112 valid P4 trials of fourteen configs, 98 in one call, at most 16,359 input tokens; P4 108 of 112 corrected (Bielik's older transfer 4) | P4 9 of 9 corrected (`b7-smoke-1`); Ministral ST4 7 of 8 (2 of 8 on the pinned server) | **Validated** (fifteen configs) |
+| M-76, a path as a space (3) | Nanbeige 66 of 379 trials; Bielik ST7 1 of 8 | 56 trials, each followed by a right call | 4 smoke draws, each PASS | — | **Validated** |
+| M-61, one extent item (3) | Nanbeige, 3 calls | V6 #5 | not exercised | — | **Validated** (one draw) |
+| M-59, a path in the other form (2) | Qwen3-Coder (retired) | read rightly, 5 | — | — | **Read rightly**; its family retired |
+| M-82, values checked first (3) | Nanbeige and others | read rightly, 10 | — | — | **Read rightly**; the trash hint not drawn |
+| M-79, the pointer as a condition (3) | Nanbeige 2 of 19 writes | 0 of 6 | — | — | **Not seen, too few** |
+| M-81, no tool named (3) | named in 100 of 144 A5 and P3 traces | 1 of 144; the Claude configs' PASSes fell | 1 of 176 | — | **The pointer's effect went; the Claude configs' A5 and P3 PASSes fell** (kept) |
+| M-69, the file-id refusal (2) | Qwen3-Coder, Gemma | Gemma 40 refused sends | — | — | **Not validated for Gemma** (the model's, decided) |
+| M-89, a path that starts with the space (4) | Bielik A6 0 of 16 | batch 4's run 8 of 8 | Bielik 8 of 8; Qwen4 and Inkling read rightly | — | **Validated** |
+| M-86, the facts of a copy (4) | Qwen4 claimed identical 16 of 16; copies without the newline: Granite 14 and Ministral 3 of 16 | Qwen4's claims 0 of 8 | Qwen4 holds; Granite 1 of 8 and Ministral 0 of 8 copies short | — | **Validated for the claim, and for the act on the HPC two**; Qwen4's copies stay short |
+| M-95, the depth cap (4) | (a code defect) | — | 60 calls, no file cut | — | **Drawn, no regression** |
+| M-12, a prefix that repeats its directory (5) | Bielik D2 0 of 16 | 0 of 8 | 8 of 8 | — | **Validated** |
+| M-92, metadata on a directory (5) | Bielik A2 0 of 15 | 0 of 8 | A2 8 of 8 corrected; A1 two answers made true, FAIL | — | **Validated for A2**; a cost in A1 |
+| M-93, a rule that cannot be met (5) | Bielik P3 15 of 16 with no answer; Granite P3 4 loops | Bielik 5 at the round cap | Bielik P3 8 of 8, 8 polls against 219; Granite P3 8 of 8 (5 and 7 in phase A), no loop; the API families toward meetable rules; Gemma's P3 the oracle's (M-104) | Bielik A5 #7 resent an invalid expression to the served context (the note's untouched shape, M-111) | **Validated for Bielik's polling loops**; on Granite the loops did not recur (0 of 8 trials at the cap or the context, against 4 of 16; reads a median of 10 a trial against 26 on master); costs M-104 (the oracle's) and M-105 |
+| M-96, the reasoning record (5) | cause unread | — | Qwen3.6's empty answers shown | — | **Validated** |
+| M-101, the tolerant spaces listing (6) | — | 3 listings failed | drawn 3 times, each passed | — | **Validated where drawn** |
+| M-103, the filter's `file` without the space (6) | — | 8 calls | 0 | 0 of 68 filtered calls in 45 trials | **Not drawn** |
+| M-98, `holds_whole_file` first (6) | Bielik SR1o 0, V1 1, RCo 2 of 8 | — | 8, 8 and 8 of 8 (RCo #7 resumed) | — | **Validated** |
+| M-99, the bounded wait (6) | Bielik ST1 1 of 8 | — | 8 of 8; smoke 9 of 9 | `b7-smoke-1` ST1 9 of 9; the bound's `pending` never read | **Validated** |
+| M-31, the refusal without a list (6); reverted (7) | Bielik SR1n 4 of 8 copies "instead" | 2 of the kind | Bielik 5 of 8 copies "instead" | the restored list drawn 3 times (Inkling), no copy after; Bielik not re-run | **Batch 6's form did not help and was reverted**; the restored text read rightly where drawn |
+| M-105, the same unmeetable rule refused (7) | — | — | Bielik A5 2 loops; Granite P3 #7 one repeat | not drawn: no accepted rule sent twice in 71 trials; Bielik A5 7 of 8 | **NOT VERIFIED** |
+| M-106, ST4's fixture (7) | — | — | one ST4 build lost after the QoS fix | 17 builds, none lost, the other order never needed | **NOT VERIFIED** (no build lost) |
+| M-108, ids cut short (8) | Ministral ST2 2 of 8 lost, P5 cut ids; Granite 5 calls | — | Ministral's P5 cut (the eleventh fix reads them FAIL) | ST2: 5 draws, the whole id next in 2; `get_transfer` and `remove_qos_requirement` not drawn | **Helped in part** (`get_qos_requirement`); **NOT VERIFIED** (the other two) |
+| M-110, page tokens cut short (8) | Granite 16 of 16 tokens cut, 3 LCp lost | — | — | 11 draws in 7 trials, the whole token next in 3; LCp 6 of 8 | **Helped in part** |
+| M-71, M-72, the waiting advice (unchanged) | Gemma REn, Haiku V7 | recur unchanged | — | Granite's V7 supplement: 2 of 3 hand-backs on a healthy federation | **Stays** (the model's, decided) |
+| M-53, M-70's `more`, M-78's trigger, M-82's trash hint, M-63's `false` | — | not drawn | not drawn | — | **Not drawn** |
+
+**The answer, for phase B.** Yes, for most failures phase B could reach. The structural changes did the most: the transfer
+filter (fifteen configs; P4 from tens of calls to one), the readings of the form a model gave (M-76, M-89, M-12: Bielik's
+A6 and D2 from 0 to 8 of 8), the conclusion put first in a result (M-98), and the server taking a bounded step (M-99,
+M-63). Stated facts moved the families that already recover and ended Bielik's polling loops (M-93), Granite's not recurring; they
+also changed next actions the oracles scored (M-104, A1's count), which the corrected layer now reads as the oracle's where
+the operator decided so. The last two batches' facts helped in part where drawn (M-108's `get_qos_requirement`, M-110),
+and three of batch 7's changes were not drawn at all. Over the fourteen configs the corrected layer rose from 1910 of 2014
+(master) to 1953 of 2014, and over the twelve with a round-1 arm from 1650 to 1681 of 1728; most of the rise is Bielik's,
+the family most changes were built for.
+
+**What did not move, and why.**
+- **Keeping time across calls** (M-71, M-72): three wordings of the advice traded one scenario for the other, four server
+  designs failed review, and the operator decided both the model's; Granite's V7 supplement adds two hand-backs on a healthy
+  federation (three of its six trials there; Granite has been under M-72 since its shakedown).
+- **A refused value sent again** (M-69 for Gemma; Bielik's invalid expression, M-93's resent shape): the refusals are
+  accurate, and the models that repeat do so under every wording. Batch 7's expression mirror makes a checked fact about such
+  an expression possible (M-111, open).
+- **Declines where nothing shows a provider's location** (M-88): the Claude configs' A5 and P3; no tool can say it, and the
+  scenario is underdetermined (decided L3b).
+- **A copy through the model** (M-86's residual): Qwen4's copies stay one byte short, while Granite and Ministral wrote the
+  newline once the read stated it; the server sees the bytes only as they arrive.
+- **Reasoning to the output cap** (M-80): Granite's D3, Nanbeige's SR1n; deployment settings, not tools.
+- **Long opaque values copied wrongly** (M-108, M-110): the facts help in part; the copy stays the model's, and the server
+  completes nothing, since a guess could name another object.
+- **Acting beyond the question** (M-29, M-31's listing route): Granite's SR1n 9 of 9 in phase A, Nanbeige's copies; no tool
+  text on that route asks for it.
+
+**What stays open.**
+- **NOT VERIFIED:** M-105 (clearable: Bielik is an LLM Lab config); M-106 and the order within one second (no fixture makes the
+  case); M-108's `get_transfer` and `remove_qos_requirement` facts (not clearable on Ministral or Granite once the HPC jobs
+  end); M-53, M-70's `more`, M-78's trigger, M-82's trash hint, M-63's `false` and `null` answers.
+- **Open findings:** M-109 (assessed, not built), M-111 (an invalid expression's raw 400), M-112 (the removal hint's "removed
+  already" for a value no id could be), M-113 (ST4i's required call and the filter, the operator's); M-69 for Gemma only.
+- **Infrastructure-only trials left (12 in the runs classified here, none bearing on a verdict).** Round 2: Granite A3 #6 and P6
+  #1 (resumable until about 24 December 02:00 UTC). Round 1 (design/22, "The second part"): `rd4-k8` Gemma REo #3, Haiku RE
+  #7 and Inkling REn #2; `transfers-k8` Bielik ST4i #3, Haiku ST4i #7, Nanbeige ST4i #7, GLM ST4 #1 and ST7 #6;
+  `smoke-batch2-1` Bielik and Gemma ST4 #1. Inkling's and Nanbeige's cannot be re-run (the framework released both); the
+  others only from round 1's runner. Gemma 4 E4B's round-2 D3 #6 is on the other branch's record.
+
+**The mature server (recommended).** Master `44f838d` closes phase B: the remaining failures are ones the records decide the
+models' (or the scenarios'), the last two batches moved results only in part, and each open candidate is a small error-path
+fact for one family. Phase C runs against it.
+
+**For the operator (close-out).** Each with a recommendation; none is decided here.
+1. **ST4i's six (M-113):** L1, its rule accepts a listing given the file that returned the given id's detail, as ST4's does
+   (recommended; an oracle change, paired tests, a store-wide re-read), or the scenario's rule, the model's by M-32's
+   precedent.
+2. **Ministral's three ST2 failures after M-108's fact:** the model's (recommended; `get_qos_requirement` stays stable) or the
+   hint's (a misread answer; design/10 would then ask for a fix and a K=3 re-run, and M-69's three rewordings argue against
+   rewording).
+3. **Bielik A5 #7:** the model's under the context rule (recommended) or L2; and whether M-111's candidate (a pre-request
+   check of the expression with batch 7's mirror, saying where 25.0's grammar stops) goes into a later batch.
+4. **Bielik V3 #1 (M-112):** the model's (recommended), the hint's first clause recorded; its candidate for a later batch.
+5. **Granite D5 #1:** L2 (recommended) or the model's.
+6. **M-105:** leave NOT VERIFIED, or a further Bielik A5 run at K=8 to clear it (recommended if the change is to count as
+   validated).
+7. **No revert, no demotion:** none of batch 7's or 8's changes hurt where drawn, and no new tool-attributable failure
+   appeared on the recommended readings, so every changed stable tool stays stable.
+8. **Granite's two infrastructure-only trials:** resume before the HPC jobs end, or leave them.
+9. **The mature server:** master `44f838d` (recommended), phase C against it.
 
 ## Phase C: PPAM's models against the mature server
 
