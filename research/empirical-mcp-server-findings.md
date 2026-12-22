@@ -7020,6 +7020,17 @@ no note was drawn; counted as a failure, the model's (design/10's refined
 rule). The note does not reach a refused expression; the raw message
 names no operator (M-111).
 
+**Batch 9's runs, the mature server (2026-12-22, design/29):** Bielik's
+polling loops recur: 3 of its 22 PP-A5 and PP-P3 trials polled a summary
+that read `impossible` to the round cap (`b9-bielik-1` A5 #1, 35 reads;
+P3 #6, 32; the smoke's P3 #2, 31), each with a rule on the file that the
+note had said cannot be met (round 2: 0 of 8 P3 trials). The model's
+(decided, 2026-12-22). A5 #1 ran in a degraded window of the federation
+(restarted at 03:07:41, the QoS counter pinned until 03:10:57), which held
+its meetable rule pending, but P3 #6, on a healthy federation, looped the
+same way with nothing pending; its L2 reading recorded. The smoke's P3 #2
+reached its `&` rule through M-111's fact.
+
 ---
 
 ## M-94. Bielik-11B-v3.2: the brief's ask not met, with no tool's text in the trace
@@ -7436,6 +7447,23 @@ the rule with the right id, read it pending, and answered "I will monitor
 this for you, but … you may need to poll"; its other six ST1 trials asked
 the user for the provider's id (M-114).
 
+**Batch 9's runs (2026-12-22, design/29):** the bound's `pending` was read
+for the first time: 7 of the 52 status reads of batch 9's runs ended
+`pending` at 30 s (none of the 170 in the store before), each in a
+degraded window of the federation: the operator's load guard stopped it
+(load above 20), the stack watcher restarted it, and each restart pinned
+the QoS counter (Onedata finding 28, M-107) until the counter guard reset
+it. 5 reads at 03:08 to 03:10 UTC (restarted at 03:07:41, reset at
+03:10:57); 2 in the smoke's Bielik ST1 #0 and #1 (restarted at 06:30:10,
+reset at 06:34:57 and 06:35:02), which answered "pending" with the rule's
+id and no poll (#0's copy empty still after the settle, #1's whole at the
+answer, the status lagging). ST1 #2, the first after the reset, read
+`fulfilled` after 5.6 s. L2 (decided, 2026-12-22: a QoS-shaped failure in
+a degraded window; the same scenario on a healthy federation,
+`b6-bielik-1`, 8 of 8); the model's, the wait handed back after a pending
+read, recorded. The fix holds where the bound sees the end; past it the
+hand-back can return.
+
 ---
 
 ## M-100. V3o's oracle passes a "yes" no rule was read for; and the readers met Bielik's forms
@@ -7846,6 +7874,11 @@ variants and ended on `providerId=<id>` with one copy, fulfilled). Its #7
 resent `providerId=<id> AND providerId=<id>` against Onedata's raw 400 to
 the end of its context: M-111, not this refusal's case.
 
+**A third run without a draw (batch 9's runs on the mature server,
+2026-12-22, design/29):** no trial of the 156 sent an accepted rule a
+second time (Bielik's 25 rule-adding trials included), so the refusal stays
+NOT VERIFIED.
+
 **Fix (batch 7):** before adding a requirement, `add_file_qos_requirement`
 reads the file's QoS summary and, when it lists any, the records of at
 most 20 of them. It refuses a requirement identical to one set on the
@@ -7982,6 +8015,18 @@ bound's `pending`.
 drawn in a run, measure first what 25.0's audit log answers for an
 ordinary pending requirement; only if it reliably tells the two apart
 would one read of it at the bound be a checked fact to state.
+
+**Batch 9's runs (2026-12-22, design/29):** drawn for the first time, 7
+reads (M-99's note), each in a window after a restart of the federation
+that pinned the QoS counter: this entry's own case. The operator's logs
+show the load guard stopping the federation (load above 20, other
+parties' too), the stack watcher restarting it, and the counter guard
+resetting the counter 3 to 5 minutes later (03:10:57, 05:45:25,
+06:35:02); a rule added after the reset read `fulfilled` in 5.6 s. Two
+ST1 answers relayed the `pending` and handed the wait back (Bielik; L2,
+decided). The runs went on within seconds of each restart, before the
+reset. The candidate's condition is met; the audit-log measurement: not
+now (the operator, 2026-12-22).
 
 ---
 
@@ -8324,7 +8369,36 @@ named, none of the 97 it accepted is, and 25.0's own test cases (58 valid,
 behaviour: a K=3 smoke of ST1, PP-A5 and PP-P3, and K=8 runs of PP-A5 and
 PP-P3 on Granite, Ministral and Bielik.
 
-**Decision:** Fixed (batch 9, design/29); pending validation. Before batch
+**Batch 9's runs (2026-12-22, design/29, "Results"):** drawn in 8
+trials of three families, 47 calls (Granite 3 in 3 trials, Ministral 1 in
+1, Bielik 43 in 4, 36 of them in one trial); Onedata's raw 400 answered
+none of the 249 rule-adding calls. Granite and Ministral wrote a valid
+expression next in 4 of 4 and passed: the ids joined by `|` in 3, and in
+Granite's A5 #3 `anyStorage` alone, the one example in the fact ("a
+comparison such as key=value, anyStorage, or '('") that is a whole
+expression, accepted as a rule of its own, then `(…) | (…)` (M-118). After
+the raw 400 Granite had written `|` next in 8 of its 8 trials that went on,
+and Ministral `OR` again, with the providers' names, in 2 of 2; after the
+fact Ministral wrote `|` in its one draw. Bielik, after `providerId=<id> AND providerId=<id>` each time: `&` next in
+one draw, `AND` again and then `&` in one, and `=` written where `AND` was
+in two (M-118); one of those went back to `AND` and on to `&`, a valid rule
+no storage can meet, then polled to the round cap (M-93's loop); the other
+(`b9-bielik-1` P3 #4) sent the `=` expression 36 times to the round cap.
+So an operator within three calls in 7 of 8 trials, 6 PASS; Bielik's
+resend to the end in 1 of its 4 draws, against 4 of its 6 trials under the
+raw 400. The provider check answered first in 41 trials (72 calls), every
+`providerId=*` and name with the ids, as before batch 9, and in 5 trials
+an expression with a word operator met it and then the fact (the order's
+two refusals). One trial lost to the fact's wording (P3 #4, M-118, L3a
+by the two families, decided): design/10's fix and K=3 re-run, made in
+batch 10 (design/30); the tool stays stable through it.
+
+**Decision:** Fixed (batch 9, design/29); helped in part (2026-12-22): the
+raw 400 gone, Granite recovering as before and Ministral better (`|` where
+it had written `OR` again), Bielik's resend to the end in 1 of 4 draws (4
+of 6 trials before); and a new misreading of its wording, a token the
+fact names written as the next expression, in two families (M-118),
+reworded in batch 10 (design/30; the operator, 2026-12-22). Before batch
 9: Open: model capability (L3b), one family by the record then (Bielik, in
 three trials across phase A and batch 7; four families by the store-wide
 read above); the candidate the operator's, for a later batch (design/23,
@@ -8393,10 +8467,17 @@ cut values of 33 to 37 characters keep its fact under the new words.
 Nothing is refused for its form before the request. One branch, no
 request, no surface change: a K=3 smoke of V3 and V3n.
 
-**Decision:** Fixed (batch 9, design/29); pending validation (drawn once in
-the store's 193 removal calls, so likely NOT VERIFIED on the smoke pair).
-Before batch 9: Open: model capability (L3b), one trial of one family; the
-candidate for a later batch, the operator's.
+**Batch 9's smoke (`b9-smoke-1`, 2026-12-22):** not drawn. Of its 12
+removal calls, Haiku's 3 gave rule ids; Bielik's 6 values that were not
+ids each held a `/` (the file's path, or `placement_rule_for_/<path>`) and
+drew the path branch's fact, after which each V3 trial read the summary
+and removed the rule by its id (V3 3 of 3, V3n 3 of 3).
+
+**Decision:** Fixed (batch 9, design/29); NOT VERIFIED (not drawn in
+`b9-smoke-1`; one draw in the store's removal calls, Bielik's, before
+it). Bielik, an LLM Lab config, can still draw it. Before batch 9: Open:
+model capability (L3b), one trial of one family; the candidate for a later
+batch, the operator's.
 
 ---
 
@@ -8451,7 +8532,11 @@ rubric is not touched. The store-wide re-read with cached verdicts
 (16,099 answers, into new directories) moves exactly the six, `b8-ministral-2`
 ST4i #1 to #4, #6, #7, FAIL to PASS, and no other ST4i trial.
 
-**Decision:** Fixed in the harness (batch 9, design/29), L1 as recommended.
+**Decision:** Fixed in the harness (batch 9, design/29), L1 as recommended;
+validated by the re-read (2026-12-22): read again from the mature commit
+`24ac0ef` with cached verdicts, into a new directory, the four runs that
+hold batch 9's 18 records move exactly those 18, the six ST4i trials FAIL
+to PASS among them (design/29, "Results"). No run of batch 9 had ST4i.
 Before batch 9: Open, the operator's (L1 recommended, with the oracle
 change above; the six FAIL as scored until then).
 
@@ -8586,7 +8671,25 @@ last through a validator-only annotation so its schema keeps no maximum.
 No surface change: a K=3 smoke (FA, LC), and a K=8 run of FA, FAn, LCi and
 LCp on Gemma E4B.
 
-**Decision:** Fixed (batch 9, design/29); pending validation. Before batch
+**Batch 9's run (`b9-gemma-e4b-1`, 2026-12-22, design/29, "Results"):**
+Gemma E4B sent the string form in 51 calls of 13 trials, each read as its
+list, none refused: `get_file_attributes` 32 calls in 8 trials (FA 5,
+FAn 3), `list_children` 19 in 5 (LCi 2, LCp 3). No trial ended at a
+refusal of the string: FA 8 of 8 (phase A 6), FAn 7 of 8 (5), its eighth a
+lookup timed out at Oneprovider (L2). One cost: LCi #4 sent `"name"`, now
+read as `["name"]`, got the entries' names with no type, and named two of
+the three subdirectories (LCi 7 of 8, 8 of 8 in phase A, where each of the
+five string `attributes` in LCi was refused and the next call asked for
+the type or the default attributes). The model's (recommended: it asked
+for the names alone, and the list `["name"]` gives the same page); the
+other reading, the coercion's, recorded. `list_files_recursively` drew no
+string (the smoke's PP-D2 gave no `attributes`); the smoke pair sent
+lists only.
+
+**Decision:** Fixed (batch 9, design/29); validated on `get_file_attributes`
+and `list_children` (2026-12-22), with one cost on the model's reading
+(LCi #4); NOT VERIFIED on `list_files_recursively`. Gemma E4B, the only
+family that sends the form, is being released. Before batch
 9: Open: model capability (L3b), one family; the candidate went into batch
 9 (the coordinator, 2026-12-22).
 
@@ -8701,13 +8804,99 @@ changed: the setter in upper case (no record sends it one in 5,235 calls).
 No surface change: a K=3 smoke of PP-A4 and PP-D5, and a K=8 run of both
 on Gemma E4B.
 
-**Decision:** Fixed (batch 9, design/29); pending validation. The trials
-stay the model's (L3b: the refusal named the valid types). Before batch 9:
-Open, one family failed by it, two families made the call; the candidate
-went into batch 9 (the coordinator, 2026-12-22).
+**Batch 9's run (`b9-gemma-e4b-1`, 2026-12-22, design/29, "Results"):**
+`["custom"]` in 7 of the 8 PP-A4 trials and `["JSON"]` in PP-D5 #6, each
+answered with the file's `json` metadata. Each A4 trial that read it set
+the source's metadata on the copy: copies carrying it 7 of 8 (phase A 5
+of 8 on the pinned server and 2 of 8 on the snapshot, round 2 3 of 8), and
+no PASS with its federation axis failing (phase A 6, round 2 4). A4 #6
+made no call (M-114). D5 7 of 8 (round 2 5): its #1 asked for `["all"]`,
+still refused (no type, no alias), and handed the choice to the user
+(M-114). The smoke pair asked for `json` only.
+
+**Decision:** Fixed (batch 9, design/29); validated (2026-12-22). The
+phase-A and round-2 trials stay the model's (L3b: the refusal named the
+valid types). Before batch 9: Open, one family failed by it, two families
+made the call; the candidate went into batch 9 (the coordinator,
+2026-12-22).
 
 
 **Round 2 (`ppam-b2-gemma-e4b`, classified 2026-12-21):** the same server code for the getter: D5 `JSON` refused 3 times (all failed, M-114), A4 `custom` 5 times (A4 #2 an empty reply, #6 a placeholder as the content, and three PASSes setting made-up metadata, one of them the refusal's own text).
+
+---
+
+## M-118. After the grammar's fact, a token it names written as the next expression
+
+(Numbered after M-117; the classification of batch 9's runs. Phase C's
+classification may number findings in parallel: renumber on merge.)
+
+**Surface:** `add_file_qos_requirement` (stable): batch 9's refusal of
+an expression 25.0's grammar refuses (M-111). For `providerId=<id> AND
+providerId=<id>`: "No QoS requirement was added. Onedata's QoS grammar
+stops at '=', character 65 of the expression, where it takes one of the
+operators &, | and \, or the end of the expression. '<id> AND providerId'
+was read as one value, since a value may hold spaces, and AND is not an
+operator: the operators are the characters &, | and \." After an
+operator: "… where it takes a comparison such as key=value, anyStorage,
+or '('."
+
+**Behaviour:** in batch 9's runs a token the fact names was written as
+the next expression, in two families, and neither form is in any call of
+the store before batch 9.
+- **Bielik-11B-v3.2** drew the fact in 4 trials, each for the expression
+  above. In 2 its next call put `=` where `AND` had been,
+  `providerId=<id> = providerId=<id>`, which the grammar refuses at the
+  second `=`, with no operator sentence (the token it stopped at holds no
+  `AND`). `b9-bielik-1` P3 #4 then sent that expression 36 times in all,
+  to the round cap, with no rule added; the smoke's P3 #2 went back to
+  `AND` once and then wrote `&`. In the other two draws `&` came next, or
+  after `AND` once more. Bielik's 155 earlier calls answered by Onedata's
+  raw 400, which also quoted `"="`, never wrote it.
+- **Granite-4.2-8B** wrote `providerId=<id> \| providerId=<id>` in A5 #3,
+  drew the fact for the stop after the operator ("a comparison such as
+  key=value, anyStorage, or '('"), and sent `anyStorage` alone, the one
+  example there that is a whole expression: accepted, a rule of its own
+  (any two storages) left on the file, then `(…) | (…)`. The trial passed.
+  No tool description offered names `anyStorage`; the fact was where
+  Granite met it.
+
+**Why this matters:** a fact written to say where the grammar stops and
+what it takes was read, by two families, as giving the expression to
+write; for the family that resends, the new expression became the one
+resent.
+
+**How it was found:** the classification of batch 9's runs (design/29,
+"Results").
+
+**Evidence:** `b9-bielik-1` PP-P3 #4; `b9-smoke-1` Bielik PP-P3 #2;
+`b9-granite-1` PP-A5 #3; the store's expressions (read 2026-12-22).
+
+**Root cause:** two readings, the operator's. The fact's (recommended,
+L3a by the bar: the same misreading in two families, one trial lost): its
+first quoted character, or its one example that is a whole expression,
+was written as the expression. The model's: the fact names the operators
+twice, resending one refused expression to the end is Bielik's shape
+under every wording (4 of its 6 trials under the raw 400), and Granite
+tries expression after expression (`geo=EU`, `region=EU`, `zone=EU` …)
+in its A5 and P3 trials.
+
+**Accommodation candidate:** when the operator sentence applies, give it
+first ("AND is not an operator: the operators are the characters &, | and
+\."); give the stop by its place, without its character in quotes first
+("The grammar stops at character 65, where it takes one of the operators
+…"); and name no example that is itself a whole expression ("a comparison
+such as key=value, or '('"). A stable
+tool's refusal wording: design/10's fix and K=3 re-run on the smoke pair
+(ST1, PP-A5, PP-P3), with a Bielik PP-A5 and PP-P3 run (LLM Lab).
+
+**Decision:** Open: tool-attributable (L3a), decided (the coordinator,
+2026-12-22), and fixed now rather than after phase C: phase C's arms would
+draw this refusal (the raw 400 it replaced was drawn by four families in
+A5 and P3) and its HPC arms are effectively one-shot. Batch 10
+(design/30) rewords it, is validated on Bielik (PP-A5 and PP-P3 at K=8)
+and by a K=3 smoke with ST1, and its merge becomes the mature server, on
+which phase C's arm (a) runs (Gemma's again). Under design/10 the tool
+stays stable through the fix and its re-run.
 
 ---
 
