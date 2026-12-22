@@ -141,6 +141,9 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
         "ministral",
         "gemma-e4b",
         "phi4mini",
+        "glm47",
+        "granite41",
+        "devstral2",
         "haiku-low",
         "haiku-medium",
         "haiku-high",
@@ -167,6 +170,9 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
         "k2val-ministral",
         "k2val-gemma-e4b",
         "k2val-phi4mini",
+        "k2val-glm47",
+        "k2val-granite41",
+        "k2val-devstral2",
         "k2val-haiku-low",
         "k2val-haiku-medium",
         "k2val-haiku-high",
@@ -290,12 +296,23 @@ def test_no_earlier_config_states_a_served_context() -> None:
     refusal ("maximum context length is 32768 tokens", phase A; design/21)."""
     models = load_config(EXAMPLE).models
     stated = {name for name, m in models.items() if m.served_context is not None}
-    # the small-model probes, the two of the HPC four whose context the framework stated, and
-    # Bielik (the coordinator's decision, 2026-12-18)
-    assert stated == {"qwen4", "nanbeige", "inkling", "granite", "ministral", "bielik"}
+    # the small-model probes, the two of the HPC four whose context the framework stated,
+    # Bielik (the coordinator's decision, 2026-12-18), and the two of PPAM's own models that the
+    # operator gave 32768 for (phase C, 2026-12-22)
+    assert stated == {
+        "qwen4",
+        "nanbeige",
+        "inkling",
+        "granite",
+        "ministral",
+        "bielik",
+        "granite41",
+        "devstral2",
+    }
     assert models["bielik"].served_context == 32768
     assert all(models[name].served_context is None for name in ("llama33", "deepseek41"))
     assert all(models[name].served_context is None for name in ("gemma-e4b", "phi4mini"))
+    assert models["glm47"].served_context is None  # the framework has not said it
 
 
 @pytest.mark.parametrize("value", [0, -1, "65536", 6.5e4, True])
@@ -441,6 +458,86 @@ def test_the_hpc_fours_settings_reach_their_adapter(secret_files, name) -> None:
         example.top_p,
         example.extra_body,
     )
+    assert (llm.max_tokens, llm.served_context) == (example.max_tokens, example.served_context)
+
+
+# --- PPAM's own models, for phase C (design/23, "Phase C") ----------------------------------
+
+# config -> (served id, max_tokens, served_context): PPAM sent temperature 1.0 and nothing else
+PPAM_OWN = {
+    "glm47": ("zai-org/GLM-4.7-Flash", 16000, None),
+    "granite41": ("ibm-granite/granite-4.1-30b", 4096, 32768),
+    "devstral2": ("mistralai/Devstral-2-123B-Instruct-2512", 8192, 32768),
+}
+
+
+@pytest.mark.parametrize(("name", "expected"), sorted(PPAM_OWN.items()))
+def test_the_example_phase_c_configs_send_ppams_sampling_on_the_loopback(name, expected) -> None:
+    """The same base URL and key file as the HPC four, each with its own space; the sampling is
+    what PPAM's request carried (temperature 1.0 and nothing else: no top_p, no top_k, no
+    chat-template switch), and thinking is left at each model's default."""
+    models = load_config(EXAMPLE).models
+    api_id, max_tokens, served_context = expected
+    conf = models[name]
+    assert (conf.backend, conf.api_id, conf.space) == ("openai_compat", api_id, f"k2val-{name}")
+    assert (conf.base_url, conf.key_file) == (LOOPBACK, LOOPBACK_KEY)
+    assert (conf.temperature, conf.top_p, conf.extra_body) == (1.0, None, {})
+    assert (conf.max_tokens, conf.served_context) == (max_tokens, served_context)
+    assert not (conf.control or conf.is_anthropic or conf.is_claude_sdk or conf.is_cli)
+    assert not conf.thinking
+
+
+def test_phase_cs_temperature_is_the_default_of_ppams_own_config_class() -> None:
+    """PPAM's panel entries set no temperature: `LLMConfig`'s default of 1.0 went on every
+    request (benchmark/panel.py at 08e201b; this checkout keeps that class)."""
+    from benchmark.llm_adapters import LLMConfig
+
+    default = LLMConfig(name="x")
+    models = load_config(EXAMPLE).models
+    assert all(models[name].temperature == default.temperature == 1.0 for name in PPAM_OWN)
+
+
+def test_phase_cs_caps_are_ppams_where_the_context_allows_and_stay_inside_it() -> None:
+    """Granite's 4096 is the default of PPAM's local-vLLM cap and Devstral's 8192 its .env's
+    setting; GLM's 32768 (`LLMConfig`'s default, no override in PPAM's panel) is not sent, since
+    the framework has not said a context it would fit in, and the panel's 16000 is. Where a
+    context is stated, the cap leaves at least half of it for the prompt."""
+    from benchmark.llm_adapters import LLMConfig
+
+    models = load_config(EXAMPLE).models
+    assert LLMConfig(name="x").max_tokens == 32768  # what PPAM's GLM ran at
+    assert models["glm47"].max_tokens == 16000 < LLMConfig(name="x").max_tokens
+    assert (models["granite41"].max_tokens, models["devstral2"].max_tokens) == (4096, 8192)
+    for name in ("granite41", "devstral2"):
+        conf = models[name]
+        assert conf.served_context == 32768
+        assert conf.max_tokens <= conf.served_context // 2
+
+
+@pytest.mark.parametrize("name", sorted(PPAM_OWN))
+def test_the_phase_c_configs_settings_reach_their_adapter(secret_files, name) -> None:
+    from benchmark.k2val.legs import make_api_adapter_factory
+    from benchmark.llm_adapters import OpenAICompatAdapter
+
+    example = load_config(EXAMPLE).models[name]
+    raw = raw_config(secret_files)
+    raw["models"][name] = {
+        "backend": "openai_compat",
+        "api_id": example.api_id,
+        "space": example.space,
+        "base_url": example.base_url,
+        "key_file": str(secret_files["lk"]),
+        "max_tokens": example.max_tokens,
+        **({"served_context": example.served_context} if example.served_context else {}),
+        "sampling": {"temperature": example.temperature},
+    }
+    cfg = parse_config(raw)
+    adapter = make_api_adapter_factory(cfg, None)(cfg.models[name], lambda c: None)
+
+    assert isinstance(adapter, OpenAICompatAdapter)
+    llm = adapter.config
+    assert (llm.model_id, llm.api_base) == (example.api_id, LOOPBACK)
+    assert (llm.temperature, llm.top_p, llm.extra) == (1.0, None, {})
     assert (llm.max_tokens, llm.served_context) == (example.max_tokens, example.served_context)
 
 

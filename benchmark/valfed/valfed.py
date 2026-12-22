@@ -53,9 +53,9 @@ Environment:
 - `VALFED_KEY_DIR` (optional): the directory of the panel's model key files, written into the
   generated config; without it the config keeps the example's `<key dir>` placeholder.
 - `VALFED_LOOPBACK_KEY_DIR` (optional): the directory of the key file of the loopback endpoint
-  that serves the small-model probes and the HPC four (`<loopback key dir>` in the example);
-  without it the placeholder stays, and those configs' trials cannot read their key
-  (ADAPTER_ERROR).
+  that serves the small-model probes, the HPC four and PPAM's own models of phase C
+  (`<loopback key dir>` in the example); without it the placeholder stays, and those configs'
+  trials cannot read their key (ADAPTER_ERROR).
 - `VALFED_SCAN_TOKENS_FILE`, `VALFED_SCAN_PATTERNS_FILE` and `VALFED_SCAN_ALLOW_FILE` (optional):
   the CLI legs' pre-flight scan (`[cli.scan]`): its token list, its regex patterns, and the hashes
   of the tokens allowed while public. Without the token list the scan refuses to run, so the agy
@@ -143,6 +143,10 @@ PANEL = {
     "ministral": "omcp-ministral",
     "gemma-e4b": "omcp-gemma-e4b",
     "phi4mini": "omcp-phi4mini",
+    # PPAM's own models, for phase C, added 2026-12-22 (design/23, "Phase C")
+    "glm47": "omcp-glm47",
+    "granite41": "omcp-granite41",
+    "devstral2": "omcp-devstral2",
 }
 # A placeholder of the example's key paths -> the environment variable that fills it in.
 KEY_DIRS = {"<key dir>": "VALFED_KEY_DIR", "<loopback key dir>": "VALFED_LOOPBACK_KEY_DIR"}

@@ -176,6 +176,22 @@ plan, not run"), are added by the same steps, with these differences:
 - the warning above holds for the four spaces: never `valfed-up` or `valfed-reset` from a
   checkout whose layout lacks them.
 
+### PPAM's own models' spaces, for phase C (2026-12-22)
+
+`omcp-glm47`, `omcp-granite41` and `omcp-devstral2`, for the configs `glm47`, `granite41` and
+`devstral2` (design/23, "Phase C"), are added by the same steps, with these differences:
+
+- step 3: `VALFED_LOOPBACK_KEY_DIR`, as for the HPC four: the three are served by the same
+  loopback endpoint and use its one key file; `VALFED_KEY_DIR` and the scan lists play no part.
+  The tokens' check reads `sees all 25 spaces`, and the panel config holds `[models.glm47]`,
+  `[models.granite41]` and `[models.devstral2]`, each with its own space and the key file's path;
+- step 4: `grep -c` each of the three names in `facts.json`. The models are not served when the
+  spaces are added, so no trial runs then; the one-request check per model is design/23's probe
+  (`make k2val-probe`), run when the framework says that model is ready;
+- the warning above holds for the three spaces: never `valfed-up` or `valfed-reset` from a
+  checkout whose layout lacks them. Phase C's runs (design/23) go from a checkout that has
+  them, so run `make valfed-up` from that checkout before the first run.
+
 ## Restarting the providers between long runs
 
 **The providers' memory grows with uptime.** Before 2026-12-21 one provider's op_worker was

@@ -4,8 +4,15 @@ A round is a file, `benchmark/k2val/phaseb_rounds/round-<N>.toml`. The queue
 (`phaseb_queue.sh`) and the report (`phaseb.py`) read it through this module, so the run list,
 the run-id prefix, the pin file's name and the server the round is defined on are written once.
 
-    python3 benchmark/k2val/phaseb_plan.py rounds
+A plan may be named instead of numbered: phase C's is `round-c.toml` (`round = "c"`), whose PPAM
+runs are `ppam-c-<config>` (a number N gives `ppam-b<N>-<config>`) and whose dry run says phase C.
+A named plan is not one of phase B's rounds: `rounds` and `server_trees` list the numbered ones
+only, so the phase B report never reads it, and `plans` and `check` take every plan.
+
+    python3 benchmark/k2val/phaseb_plan.py rounds                     # the numbered plans
+    python3 benchmark/k2val/phaseb_plan.py plans                      # every plan
     python3 benchmark/k2val/phaseb_plan.py tree <round>
+    python3 benchmark/k2val/phaseb_plan.py phase <round>              # B, or the plan's `phase`
     python3 benchmark/k2val/phaseb_plan.py lanes <round>              # id|stage|title
     python3 benchmark/k2val/phaseb_plan.py together <round>           # lane ids, space-separated
     python3 benchmark/k2val/phaseb_plan.py records <round> <lane>     # id|configs|scenarios|k|sec
@@ -15,7 +22,8 @@ the run-id prefix, the pin file's name and the server the round is defined on ar
 Standard library only (Python 3.11+, `tomllib`): the queue runs it from the script's own directory,
 with no virtual environment. The file's format:
 
-    round = 2                          # the file's own number (round-<N>.toml)
+    round = 2                          # the file's own number (round-<N>.toml), or a name ("c")
+    phase = "B"                        # optional, B by default: what the dry run calls the plan
     arm_title = "b2 (...)"             # the report's name for the round's arm
     server_tree = "<sha>"              # onedata_mcp/'s tree object; "" until the server is fixed
     default_ppam_seconds = 5500        # for a config with no entry below
@@ -60,6 +68,18 @@ PPAM = "PPAM"  # a run of PPAM's 18 scenarios (K=8 in a round's own PPAM runs)
 PPAM_SCENARIOS = 18
 PPAM_PREFIX = "PP-"  # the id prefix of PPAM's scenarios in the harness (`ppam_scenarios.PREFIX`)
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+# A named plan's key: lower case, a letter first, hyphens between words (`c`). Digits alone are a
+# round's number, so a name is never one.
+PLAN_NAME = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
+_PHASE = re.compile(r"^[A-Za-z0-9]{1,4}$")
+# phase A's run-id prefixes (`ppam-snapshot-`, `ppam-master-`): a named plan may not take them
+RESERVED_NAMES = frozenset({"snapshot", "master"})
+
+
+def plan_key(text: str) -> int | str:
+    """A plan's key as a command line gives it: digits are a round's number, anything else a
+    name (`load` refuses what is no name)."""
+    return int(text) if re.fullmatch(r"[0-9]+", text) else text
 
 
 @dataclass(frozen=True)
@@ -101,18 +121,20 @@ class Lane:
 
 @dataclass(frozen=True)
 class Plan:
-    number: int
+    number: int | str  # a round's number, or a named plan's name (`c`)
     arm_title: str
     server_tree: str
     start_together: tuple[str, ...]
     lanes: tuple[Lane, ...]
     ppam_k: int = 8
+    phase: str = "B"
     source: Path | None = field(default=None, compare=False)
 
     @property
     def prefix(self) -> str:
-        """The run-id prefix of the round's PPAM runs."""
-        return f"ppam-b{self.number}-"
+        """The run-id prefix of the plan's PPAM runs: `ppam-b<N>-` for round N, `ppam-<name>-`
+        for a named plan."""
+        return _prefix(self.number)
 
     def lane(self, lane_id: str) -> Lane:
         for lane in self.lanes:
@@ -129,17 +151,32 @@ class PlanError(ValueError):
     pass
 
 
-def round_path(number: int, directory: Path | None = None) -> Path:
+def _prefix(key: int | str) -> str:
+    return f"ppam-b{key}-" if isinstance(key, int) else f"ppam-{key}-"
+
+
+def round_path(number: int | str, directory: Path | None = None) -> Path:
     return (directory or ROUNDS_DIR) / f"round-{number}.toml"
 
 
 def available_rounds(directory: Path | None = None) -> list[int]:
+    """The numbered plans (phase B's rounds): the report reads these and no other."""
     found = []
     for p in (directory or ROUNDS_DIR).glob("round-*.toml"):
         m = re.fullmatch(r"round-(\d+)\.toml", p.name)
         if m:
             found.append(int(m[1]))
     return sorted(found)
+
+
+def available_plans(directory: Path | None = None) -> list[int | str]:
+    """Every plan: the numbered ones, then the named ones by name."""
+    names = []
+    for p in (directory or ROUNDS_DIR).glob("round-*.toml"):
+        m = re.fullmatch(r"round-([a-z][a-z0-9-]*)\.toml", p.name)
+        if m and PLAN_NAME.match(m[1]):
+            names.append(m[1])
+    return [*available_rounds(directory), *sorted(names)]
 
 
 def _strs(value: object, what: str) -> tuple[str, ...]:
@@ -163,14 +200,16 @@ def _run_of(raw: Mapping[str, Any], where: str) -> Run:
     )
 
 
-def _lane_of(raw: Mapping[str, Any], number: int, seconds: Mapping[str, Any], where: str) -> Lane:
+def _lane_of(
+    raw: Mapping[str, Any], number: int | str, seconds: Mapping[str, Any], where: str
+) -> Lane:
     lid = str(raw["id"])
     if not _NAME.match(lid):
         raise PlanError(f"{where}: {lid!r} is no lane id")
     default_s, ppam_k = int(seconds["_default"]), int(seconds["_k"])
     ppam = _strs(raw["ppam"], f"{where}: lane {lid} ppam") if "ppam" in raw else ()
     runs = [
-        Run(f"ppam-b{number}-{c}", (c,), (PPAM,), ppam_k, int(seconds.get(c, default_s)))
+        Run(f"{_prefix(number)}{c}", (c,), (PPAM,), ppam_k, int(seconds.get(c, default_s)))
         for c in ppam
     ]
     runs += [_run_of(r, where) for r in raw.get("run", [])]
@@ -188,20 +227,33 @@ def parse(raw: Mapping[str, Any], source: Path | None = None) -> Plan:
     where = str(source or "plan")
     try:
         number = raw["round"]
-        if not isinstance(number, int) or isinstance(number, bool) or number < 1:
-            raise PlanError(f"{where}: round must be a positive integer")
+        is_round = isinstance(number, int) and not isinstance(number, bool) and number >= 1
+        if not is_round and not (isinstance(number, str) and PLAN_NAME.match(number)):
+            raise PlanError(
+                f"{where}: round must be a positive integer, or a name (lower case, a letter first)"
+            )
+        if isinstance(number, str) and (
+            number in RESERVED_NAMES or re.fullmatch(r"b[0-9]+", number)
+        ):
+            # `ppam-<name>-` must not be a round's prefix (`ppam-b<N>-`) or phase A's
+            raise PlanError(f"{where}: {number!r} is another arm's name: take another")
         table = raw.get("ppam_seconds", {})
         if not isinstance(table, dict):
             raise PlanError(f"{where}: ppam_seconds must be a table")
+        phase = raw.get("phase", "B")
+        if not isinstance(phase, str) or not _PHASE.match(phase):
+            raise PlanError(f"{where}: phase must be a short word such as B or C")
         ppam_k = int(raw.get("ppam_k", 8))
         seconds = {**table, "_default": raw.get("default_ppam_seconds", 5500), "_k": ppam_k}
+        default_title = f"b{number} (round {number}'s server)" if is_round else f"{number}"
         return Plan(
             number=number,
-            arm_title=str(raw.get("arm_title") or f"b{number} (round {number}'s server)"),
+            arm_title=str(raw.get("arm_title") or default_title),
             server_tree=str(raw.get("server_tree", "")),
             start_together=tuple(str(x) for x in raw.get("start_together", [])),
             lanes=tuple(_lane_of(lane, number, seconds, where) for lane in raw["lane"]),
             ppam_k=ppam_k,
+            phase=phase,
             source=source,
         )
     except PlanError:
@@ -212,12 +264,14 @@ def parse(raw: Mapping[str, Any], source: Path | None = None) -> Plan:
         raise PlanError(f"{where}: {e}") from e
 
 
-def load(number: int, directory: Path | None = None) -> Plan:
+def load(number: int | str, directory: Path | None = None) -> Plan:
+    if isinstance(number, str) and not PLAN_NAME.match(number):
+        raise PlanError(f"{number!r} is neither a round's number nor a plan's name")
     path = round_path(number, directory)
     try:
         raw = tomllib.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError as e:
-        have = ", ".join(map(str, available_rounds(directory))) or "none"
+        have = ", ".join(map(str, available_plans(directory))) or "none"
         raise PlanError(f"no plan for round {number}: {path} (rounds with a plan: {have})") from e
     except tomllib.TOMLDecodeError as e:
         raise PlanError(f"{path}: {e}") from e
@@ -297,17 +351,22 @@ def main(argv: list[str] | None = None) -> int:
         if cmd == "rounds":
             print(" ".join(map(str, available_rounds())))
             return 0
+        if cmd == "plans":
+            print(" ".join(map(str, available_plans())))
+            return 0
         if cmd == "check":
-            nums = [int(x) for x in rest] or available_rounds()
+            keys = [plan_key(x) for x in rest] or available_plans()
             bad = 0
-            for n in nums:
+            for n in keys:
                 for p in problems(load(n)):
                     print(f"round {n}: {p}")
                     bad += 1
             return 1 if bad else 0
-        plan = load(int(rest[0]))
+        plan = load(plan_key(rest[0]))
         if cmd == "tree":
             print(plan.server_tree)
+        elif cmd == "phase":
+            print(plan.phase)
         elif cmd == "lanes":
             for lane in plan.lanes:
                 print(f"{lane.id}|{lane.stage}|{lane.title}")
