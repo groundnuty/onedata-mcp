@@ -12,11 +12,15 @@ with batch 7's mirror of 25.0's scanner and grammar (`qos_expression.py`) and re
 token 25.0 named; every distinct expression it accepted there; and the cases of op-worker 25.0's
 own `qos_expression_test.erl`. The stores' provider ids are replaced by the two of the
 validation federation, which changes no token's kind.
+
+M-118 (batch 10, design/30) changes the facts' wording only ("the facts", below): what is refused,
+the order and the requests are batch 9's, pinned by the tests outside that section unchanged.
 """
 
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 from fastmcp import Client, FastMCP
@@ -430,30 +434,109 @@ def test_the_scanner_reads_the_whole_expression_before_the_grammar() -> None:
 
 
 # --- the facts ------------------------------------------------------------------------------------
+#
+# M-118 (batch 10, design/30): in batch 9's runs two families wrote a token the fact named as their
+# next expression, a form found in no call of the store before: Bielik `=` where `AND` had been
+# (2 of its 4 draws; the fact opened "stops at '=', character 65"), resent 36 times to the round
+# cap in `b9-bielik-1` PP-P3 #4; Granite `anyStorage` alone, the fact's one example that is a
+# whole expression (`b9-granite-1` PP-A5 #3). So a fact names the operators first, gives where
+# the grammar stops by its place only, and quotes no character and gives no example a model could
+# send as an expression: the three operators are the only characters of the grammar it holds.
+
+OPERATORS = "Onedata's QoS operators are the characters &, | and \\."
+# Batch 9's draws, not in the store above (which was read before batch 9's runs)
+BIELIK_AND = f"providerId={LOCAL} AND providerId={OWNER}"  # `b9-bielik-1` PP-P3 #4, first
+BIELIK_EQUALS = f"providerId={LOCAL} = providerId={OWNER}"  # then, 36 times to the round cap
+GRANITE_SLASH_BAR = f"providerId={OWNER} \\| providerId={LOCAL}"  # `b9-granite-1` PP-A5 #3
+BATCH9_REFUSED = [BIELIK_AND, BIELIK_EQUALS, GRANITE_SLASH_BAR]
+EVERY_REFUSED = list(
+    dict.fromkeys(
+        [expression for expression, _ in STORE_REFUSED]
+        + BATCH9_REFUSED
+        + ERL_INVALID
+        + [expression for expression, _ in MORE_INVALID]
+    )
+)
+# The grammar's characters other than its three operators (and `%`, a comment, `"`, skipped)
+_OTHER_GRAMMAR_CHARACTERS = set('=<>()%"')
 
 
 def test_bieliks_word_operator_is_said_where_25_0_stops() -> None:
-    """`b7-bielik-a5-2` PP-A5 #7, resent at least six times against Onedata's raw 400."""
-    text = grammar_refusal(f"providerId={LOCAL} AND providerId={OWNER}")
+    """`b7-bielik-a5-2` PP-A5 #7 and `b9-bielik-1` PP-P3 #4: the operators first, the stop by its
+    place, no `=` and nothing quoted (M-118: batch 9's "stops at '='" was written as the next
+    expression's operator)."""
+    text = grammar_refusal(BIELIK_AND)
     assert text == (
-        "No QoS requirement was added. Onedata's QoS grammar stops at '=', character 65 of the "
-        "expression, where it takes one of the operators &, | and \\, or the end of the "
-        f"expression. '{LOCAL} AND providerId' was read as one value, since a value may hold "
-        "spaces, and AND is not an operator: the operators are the characters &, | and \\."
+        "No QoS requirement was added. AND is not an operator: Onedata's QoS operators are the "
+        "characters &, | and \\. The QoS grammar read AND as part of a key or a value, since both "
+        "may hold spaces, and stops at character 65 of the expression, where it takes an operator "
+        "or the end of the expression."
     )
+    assert "=" not in text and "'='" not in text
+
+
+def test_bieliks_next_expression_is_answered_without_its_sign() -> None:
+    """`b9-bielik-1` PP-P3 #4's next expression, sent 36 times to the round cap after batch 9's
+    "stops at '=', character 51 …": the same fact, which no longer names the sign."""
+    text = grammar_refusal(BIELIK_EQUALS)
+    assert text == (
+        "No QoS requirement was added. " + OPERATORS + " The QoS grammar stops at character 51 "
+        "of the expression, where it takes an operator or the end of the expression."
+    )
+
+
+def test_granites_double_operator_is_answered_without_any_storage() -> None:
+    """`b9-granite-1` PP-A5 #3: after batch 9's "where it takes a comparison such as key=value,
+    anyStorage, or '('", Granite sent `anyStorage` alone, a rule of its own on the file."""
+    text = grammar_refusal(GRANITE_SLASH_BAR)
+    assert text is not None and "anyStorage" not in text and "key=value" not in text
+    assert text == (
+        "No QoS requirement was added. " + OPERATORS + " The QoS grammar stops at character 52 "
+        "of the expression, where it takes an operand, such as a comparison."
+    )
+
+
+def _chunks(text: str) -> list[str]:
+    """Every run of one to eight whitespace-separated words of the text, as given and without
+    the punctuation that ends a word in a sentence."""
+    words = text.split()
+    runs = [
+        " ".join(words[i:j])
+        for i in range(len(words))
+        for j in range(i + 1, min(i + 8, len(words)) + 1)
+    ]
+    return sorted({chunk for run in runs for chunk in (run, run.rstrip(".,:"))} - {""})
+
+
+@pytest.mark.parametrize("expression", EVERY_REFUSED)
+def test_no_fact_quotes_a_character_or_holds_an_expression_a_model_could_send(
+    expression: str,
+) -> None:
+    """M-118's property, over every refused expression of the store, batch 9's draws and 25.0's
+    own invalid cases: no quoted single character; of the grammar's characters only the three
+    operators, named first; no `anyStorage`; and no run of the text's words that 25.0's grammar,
+    as mirrored, takes as an expression."""
+    text = grammar_refusal(expression)
+    assert text is not None
+    assert re.search(r"(['\"]).\1", text) is None
+    assert not _OTHER_GRAMMAR_CHARACTERS & set(text)
+    assert "'" not in re.sub(r"\b[A-Za-z]+'s\b", "", text)  # a possessive is the only apostrophe
+    assert "anystorage" not in text.lower()
+    assert [chunk for chunk in _chunks(text) if grammar_refusal(chunk) is None] == []
+    assert text.index(OPERATORS) < text.index("The QoS grammar")
 
 
 @pytest.mark.parametrize(
     ("expression", "says"),
     [
-        (f"providerId={LOCAL} AND geo=EU", f"'{LOCAL} AND geo' was read as one value"),
+        (f"providerId={LOCAL} AND geo=EU", "read AND as part of a key or a value"),
         (f"(providerId={LOCAL}) OR (providerId={OWNER})", "OR is not an operator:"),
         ("replicaCount >= 2 AND geo=EU", "where it takes a number."),
-        ("providerId=* AND geo=EU", "no token that starts with '*' (character 12"),
-        ("geo='EU'", 'no token that starts with "\'"'),
-        ("EU", "stops at the end of the expression, where it takes '=' or one of"),
-        ("geo=EU && replicas=2", "where it takes a comparison such as key=value, anyStorage, or"),
-        ("(geo=EU", "one of the operators &, | and \\, or ')'."),
+        ("providerId=* AND geo=EU", "no token that starts with character 12 of the expression:"),
+        ("geo='EU'", "no token that starts with character 5 of the expression:"),
+        ("EU", "stops at the end of the expression, where it takes the sign between a key and"),
+        ("geo=EU && replicas=2", "character 9 of the expression, where it takes an operand,"),
+        ("(geo=EU", "the end of the expression, where it takes an operator or a closing bracket."),
         ("geo=EU & providerId=<any>", "where it takes a value."),
     ],
 )
@@ -481,22 +564,28 @@ def test_a_word_the_grammar_did_not_stop_on_is_not_blamed(expression: str) -> No
 
 
 @pytest.mark.parametrize(
-    ("expression", "says"),
+    ("expression", "word", "where"),
     [
-        # stopped at the token itself: a token, not a key or value
-        ("(providerId=x) OR geo=EU", "'OR geo' was read as one token, since a key or a value"),
-        ("replicaCount >= 2 AND geo=EU", "'2 AND geo' was read as one token, since a key or a"),
+        # stopped at the token itself
+        ("(providerId=x) OR geo=EU", "OR", "character 16 of the expression"),
+        ("replicaCount >= 2 AND geo=EU", "AND", "character 17 of the expression"),
         # the value read before the '=' it stopped at
-        ("x=1 AND b=c", "'1 AND b' was read as one value, since a value may hold spaces"),
-        # the key it ended on, where '=' is due
-        ("country AND x", "'country AND x' was read as one key, since a key may hold spaces"),
+        ("x=1 AND b=c", "AND", "character 10 of the expression"),
+        # the key it ended on, where the sign is due
+        ("country AND x", "AND", "the end of the expression"),
     ],
 )
 def test_the_word_operator_is_named_for_the_token_the_grammar_read(
-    expression: str, says: str
+    expression: str, word: str, where: str
 ) -> None:
+    """The operator sentence first, then the word read into the token, which is not echoed."""
     text = grammar_refusal(expression)
-    assert text is not None and says in text
+    assert text is not None
+    assert text.startswith(f"No QoS requirement was added. {word} is not an operator: {OPERATORS}")
+    assert (
+        f" The QoS grammar read {word} as part of a key or a value, since both may hold spaces, "
+        f"and stops at {where}, where it takes "
+    ) in text
 
 
 def test_a_lower_case_word_in_a_value_is_not_called_an_operator() -> None:
@@ -512,9 +601,14 @@ def test_no_fact_names_a_tool_or_holds_a_ppam_keyword(expression: str, reason: s
     assert not any(name in text for name in TOOL_NAMES)
 
 
-def test_a_long_value_is_shown_cut() -> None:
+def test_no_part_of_the_expression_is_echoed() -> None:
+    """Batch 9 quoted the token read with the word ("'<id> AND providerId' was read as one
+    value"), cut at 60 characters; the place says where, and nothing of the expression is
+    repeated (M-118)."""
     text = grammar_refusal("a=" + "b" * 100 + " AND c=d")
-    assert text is not None and "'" + "b" * 60 + "...'" in text
+    assert text is not None and "bbb" not in text and "AND is not an operator" in text
+    text = grammar_refusal(BIELIK_AND)
+    assert text is not None and LOCAL not in text and "providerId" not in text
 
 
 # --- the API and the tool -------------------------------------------------------------------------
@@ -577,6 +671,23 @@ async def test_the_tool_refuses_ids_with_a_word_operator_before_the_rule_is_crea
     text = await _tool_text(f"providerId={LOCAL} AND providerId={OWNER}")
     assert "AND is not an operator" in text and "invalidQosExpression" not in text
     assert "neither the id nor the name" not in text
+    assert _paths(httpx_mock) == [SPACE_PATH]
+
+
+@pytest.mark.parametrize("expression", BATCH9_REFUSED)
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("_env")
+async def test_the_tool_answers_batch_9s_draws_with_nothing_to_copy(
+    httpx_mock: HTTPXMock, expression: str
+) -> None:
+    """M-118 through the tool: Bielik's two expressions and Granite's, each with the space's ids,
+    so the provider check passes them; the answer quotes no `=` and names no `anyStorage`, and
+    the providers' listing is still the one request."""
+    _space_lists(httpx_mock)
+    text = await _tool_text(expression)
+    assert OPERATORS in text and "No QoS requirement was added." in text
+    assert "=" not in text.split("No QoS requirement was added.", 1)[1]
+    assert "anyStorage" not in text and "key=value" not in text
     assert _paths(httpx_mock) == [SPACE_PATH]
 
 

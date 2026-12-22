@@ -196,17 +196,27 @@ def same_expression(stored: object, sent: object) -> bool:
 # here, as 25.0 accepts it. An expression that is empty or only whitespace, one longer than
 # MAX_EXPRESSION characters and one nested deeper than MAX_DEPTH brackets are not judged: they
 # go to the provider as before.
+#
+# The fact's wording (M-118, batch 10, design/30). In batch 9's runs two families wrote a token
+# the fact named as their next expression: Bielik `=` where `AND` had been, after "stops at '=',
+# character 65", and Granite `anyStorage` alone, the one example of "a comparison such as
+# key=value, anyStorage, or '('" that is a whole expression. So the fact names the operators
+# first, gives where the grammar stops by its place only, quotes no character and echoes no part
+# of the expression, and gives no example a model could send: of the grammar's characters it
+# holds only the three operators, the ones to write. What the grammar takes is said in words, and
+# where the words leave an alternative out (`anyStorage` after an operator) the wording says "such
+# as", so that each fact stays true.
 
 MAX_EXPRESSION = 4096
 MAX_DEPTH = 64
+_OPERATORS = "Onedata's QoS operators are the characters &, | and \\."
 # What the grammar takes at each place it can stop.
-_TAKES_START = "a comparison such as key=value, anyStorage, or '('"
-_TAKES_AFTER_KEY = "'=' or one of <, <=, >=, >"
+_TAKES_START = "an operand, such as a comparison"  # a comparison, anyStorage or '('
+_TAKES_AFTER_KEY = "the sign between a key and its value"  # '=' or one of <, <=, >=, >
 _TAKES_VALUE = "a value"
 _TAKES_NUMBER = "a number"
-_TAKES_AFTER = "one of the operators &, | and \\, or the end of the expression"
-_TAKES_AFTER_INNER = "one of the operators &, | and \\, or ')'"
-_SHOWN_MAX = 60
+_TAKES_AFTER = "an operator or the end of the expression"
+_TAKES_AFTER_INNER = "an operator or a closing bracket"
 # A word operator inside a key or a value: 25.0 reads `<id> AND geo` as one value, since a value
 # may hold spaces (the space character only: U+00A0 is a key's or value's character). The forms
 # seen in the store, in upper case only: AND (Bielik) and OR (Granite, Ministral, Nanbeige).
@@ -297,20 +307,13 @@ def _stops_at(tokens: list[tuple[str, str, int]], length: int) -> None:
         raise stop(_TAKES_AFTER)
 
 
-def _quoted(text: str) -> str:
-    """The text in quotes, cut at _SHOWN_MAX characters; a text holding a single quote is put in
-    double quotes."""
-    shown = text if len(text) <= _SHOWN_MAX else text[:_SHOWN_MAX] + "..."
-    mark = '"' if "'" in shown else "'"
-    return mark + shown + mark
-
-
 def grammar_refusal(expression: object) -> str | None:
-    """Why 25.0's grammar refuses this expression, as a fact (where its reading stops, and what
-    the grammar takes there), or None when 25.0 would accept it or it is not judged here (see
-    above). Never raises. The fact opens as the tool's other refusals do, names no tool, and
-    holds none of the words PPAM's readers take from an answer ("cannot", "transfer",
-    "fulfilled", "conflict", "exclusive", "done", ...)."""
+    """Why 25.0's grammar refuses this expression, as a fact (the operators, where its reading
+    stops, and what the grammar takes there), or None when 25.0 would accept it or it is not
+    judged here (see above). Never raises. The fact opens as the tool's other refusals do, names
+    no tool, holds none of the words PPAM's readers take from an answer ("cannot", "transfer",
+    "fulfilled", "conflict", "exclusive", "done", ...), and none of the grammar's characters but
+    its three operators (M-118)."""
     if not isinstance(expression, str) or not expression.strip():
         return None
     if len(expression) > MAX_EXPRESSION:
@@ -326,48 +329,47 @@ def grammar_refusal(expression: object) -> str | None:
         return _fact(where, tokens)
 
 
-def _fact(where: _Stop, tokens: list[tuple[str, str, int]]) -> str:
-    if not where.takes:  # the scanner's stop: no token starts with this character
-        return (
-            "No QoS requirement was added. Onedata's QoS grammar has no token that starts with "
-            f"{_quoted(where.found)} (character {where.at + 1} of the expression): a key or a "
-            "value is made of letters, digits, '_' and '.', with spaces or '-' only inside it."
-        )
-    found = (
-        "the end of the expression"
-        if not where.found
-        else f"{_quoted(where.found)}, character {where.at + 1} of the expression"
-    )
-    out = [
-        f"No QoS requirement was added. Onedata's QoS grammar stops at {found}, where it takes "
-        f"{where.takes}."
-    ]
-    # a word operator read into the token the grammar stopped at, or into the value read just
-    # before the '=' or comparison sign it stopped at, or into the key it ended on; no other token
-    # (the external review: `state=OR &` blames no OR)
-    worded: tuple[str, str] | None = None
+def _word_operator(where: _Stop, tokens: list[tuple[str, str, int]]) -> tuple[str, bool] | None:
+    """`AND` or `OR` read into the token the grammar stopped at, or into the value read just
+    before the '=' or comparison sign it stopped at, or into the key it ended on; no other token
+    (batch 9's external review: `state=OR &` blames no OR). With whether the token is the word
+    alone."""
+    worded: str | None = None
     at = next((i for i, token in enumerate(tokens) if token[2] == where.at), None)
     if at is not None and tokens[at][0] == "string":
-        worded = (tokens[at][1], "token")
+        worded = tokens[at][1]  # the token stopped at
     elif at is not None and at > 0 and tokens[at][0] in ("eq", "comparator"):
         if tokens[at - 1][0] == "string" and at > 1 and tokens[at - 2][0] in ("eq", "comparator"):
-            worded = (tokens[at - 1][1], "value")
+            worded = tokens[at - 1][1]  # the value before the sign stopped at
     elif at is None and where.takes == _TAKES_AFTER_KEY and tokens and tokens[-1][0] == "string":
-        worded = (tokens[-1][1], "key")
-    word = _WORD_OPERATOR.search(worded[0]) if worded else None
-    if worded is not None and word is not None:
-        text, role = worded
-        if text.strip() == word.group(1):
-            out.append(f"{word.group(1)} is not an operator:")
-        elif role == "token":
-            out.append(
-                f"{_quoted(text)} was read as one token, since a key or a value may hold spaces, "
-                f"and {word.group(1)} is not an operator:"
-            )
-        else:
-            out.append(
-                f"{_quoted(text)} was read as one {role}, since a {role} may hold spaces, and "
-                f"{word.group(1)} is not an operator:"
-            )
-        out[-1] += " the operators are the characters &, | and \\."
-    return " ".join(out)
+        worded = tokens[-1][1]  # the key ended on
+    word = _WORD_OPERATOR.search(worded) if worded else None
+    if worded is None or word is None:
+        return None
+    return word.group(1), worded.strip() == word.group(1)
+
+
+def _fact(where: _Stop, tokens: list[tuple[str, str, int]]) -> str:
+    """The operators first; where the grammar stops, by its place only; what it takes there, in
+    words (M-118)."""
+    place = "the end of the expression"
+    if where.found:
+        place = f"character {where.at + 1} of the expression"
+    if not where.takes:  # the scanner's stop: no token starts with the character there
+        return (
+            f"No QoS requirement was added. {_OPERATORS} The QoS grammar has no token that starts "
+            f"with {place}: a key or a value is made of letters, digits, underscores and dots, "
+            "with spaces or hyphens only inside it."
+        )
+    stop = f"stops at {place}, where it takes {where.takes}."
+    word = _word_operator(where, tokens)
+    if word is None:
+        return f"No QoS requirement was added. {_OPERATORS} The QoS grammar {stop}"
+    name, alone = word
+    read = ""
+    if not alone:
+        read = f"read {name} as part of a key or a value, since both may hold spaces, and "
+    return (
+        f"No QoS requirement was added. {name} is not an operator: {_OPERATORS} "
+        f"The QoS grammar {read}{stop}"
+    )
