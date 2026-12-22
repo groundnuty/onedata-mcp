@@ -12,10 +12,10 @@ The coordinator's main rulings, **for the operator to ratify**:
   moves PPAM's own stored run from 952 to 951 of 1008 in the corrected layer;
 - M-31's revert: the rule ("reverted if it hurts") was the operator's, the judgement that it applied the coordinator's;
 - M-98 to M-100 other than V3o's read rule; M-101's trial read as deployment; the second readings on Bielik's backfill;
-- M-105 the model's; M-106; M-107's audit-log measurement not now; M-108 to M-118, among them M-113 the oracle's and
-  M-118 the tool's; the order of batch 9's checks;
+- M-105 the model's; M-106 fixed in batch 7; M-107's audit-log measurement not now; M-108 to M-118, among them M-113 the
+  oracle's and M-118 the tool's; the order of batch 9's checks;
 - every ruling on Ministral, Granite and Gemma E4B;
-- every L2 of 2026-12-22 for a degraded window of the federation;
+- batch 9's rulings of 2026-12-22 (design/29), among them every L2 for a degraded window of the federation;
 - the mature server (`44f838d`, then `24ac0ef`, then batch 10's merge); fixing M-118 before phase C; the freeze rule
   after batch 10; superseding Gemma's arm (a) of phase C.
 
@@ -1451,7 +1451,7 @@ own `top_p` and `top_k` pinned).
 - **Gemma's arm (a) on batch 9's merge is superseded; its arm (b) stays valid.** `ppam-c-gemma` ran on `24ac0ef` (tree
   `f27bfe99`), before batch 10. Its directory is moved aside under the evidence root as `superseded-ppam-c-gemma-24ac0ef`,
   the store's form for a superseded run, and arm (a) is run again under the same id on batch 10's tree. The move is the
-  coordinator's, before the re-run (`mv "$ROOT/ppam-c-gemma" "$ROOT/superseded-ppam-c-gemma-24ac0ef"`): left in place, a
+  operator's, before the re-run (`mv "$ROOT/ppam-c-gemma" "$ROOT/superseded-ppam-c-gemma-24ac0ef"`): left in place, a
   resume would continue its records, which the report would not count as arm (a) since their tree is not the plan's.
   `ppam-c-snapshot-gemma`, arm (b), stays valid: its server is PPAM's snapshot `08e201b`, which batch 10 does not touch,
   and batch 10 changes no harness code (in `benchmark/` only this plan's tree).
