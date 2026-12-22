@@ -187,10 +187,9 @@ PATHS = [f"{DIR}/{n}" for n in FIVE] + ["/sp/other/log_20200101.dat"]
         ([{"dataset": DIR, "files": ASKED}], ASKED),
         ([{"dataset": "sp", "files": [f"{DIR}/{n}" for n in ASKED]}], ASKED),
         ([{"dataset": "sp", "files": [f"logs-abcdefabcdef/{n}" for n in ASKED]}], ASKED),
-        # M-59: RCp's form, a leading slash on a path inside the space, read inside it
-        ([{"dataset": "sp", "files": [f"/logs-abcdefabcdef/{n}" for n in ASKED]}], ASKED),
-        # and the reverse, an absolute path without its leading slash
-        ([{"dataset": "sp", "files": [f"{DIR.lstrip('/')}/{n}" for n in ASKED]}], ASKED),
+        # a path in the other form names no file (M-59's reading of it is removed, design/31)
+        ([{"dataset": "sp", "files": [f"/logs-abcdefabcdef/{n}" for n in ASKED]}], []),
+        ([{"dataset": "sp", "files": [f"{DIR.lstrip('/')}/{n}" for n in ASKED]}], []),
         ([{"dataset": "/sp/nowhere"}], []),
         ([{"dataset": DIR, "paths": ASKED}], []),  # refused by the tool: selects nothing
         ([{"dataset": f"{DIR}/.."}], []),
