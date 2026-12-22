@@ -6,7 +6,7 @@ Status: built 2026-12-22 on branch `feat/accommodations-batch-10`, from master `
 - **Bielik-11B-v3.2**, after "No QoS requirement was added. Onedata's QoS grammar stops at '=', character 65 of the expression, …" for `providerId=<id> AND providerId=<id>`, put `=` where `AND` had been in 2 of its 4 draws; in `b9-bielik-1` PP-P3 #4 it then sent `providerId=<id> = providerId=<id>` 36 times, to the round cap, each refused with "stops at '=', character 51 of the expression, where it takes one of the operators &, | and \, or the end of the expression" and no sentence on the word.
 - **Granite-4.2-8B**, after "… stops at '|', character 52 of the expression, where it takes a comparison such as key=value, anyStorage, or '('" for `providerId=<id> \| providerId=<id>`, sent `anyStorage` alone (`b9-granite-1` PP-A5 #3), a rule of its own left on the file, then `(…) | (…)`; the trial passed.
 
-The operator decided it the tool's (L3a, two families) and to fix it now, before phase C, whose arms would draw this refusal (design/29, "The operator's decisions", 1).
+The coordinator decided it the tool's (L3a, two families) and to fix it now, before phase C, whose arms would draw this refusal (design/29, "The coordinator's decisions", 1).
 
 ## The change
 
