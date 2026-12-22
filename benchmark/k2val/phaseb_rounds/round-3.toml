@@ -1,15 +1,15 @@
 # Round 3's run plan (design/23, "Round 3"): the newest models. Read by phaseb_queue.sh and the
 # report through phaseb_plan.py; the format is in that module's docstring.
 #
-# PPAM's 18 scenarios at K=8 on the simplified server (design/31): this checkout's own
+# PPAM's 18 scenarios at K=8 on the simplified server (design/31, design/32): this checkout's own
 # onedata_mcp/, in process, with no server checkout. One run per config, run id ppam-b3-<config>:
 # the two new models, sonnet56 and qwen38, and bielik, which rounds 1 and 2 also ran. Each new
 # model's run on PPAM's own server (ppam-snapshot-<config>) is a plain command in design/23: the
 # queue cannot make it.
 round = 3
-arm_title = "b3 (the simplified server, design/31)"
-# onedata_mcp/'s tree object of the simplified server, which phase C's plan names too: the phase B
-# report reads numbered rounds' directories only, and phase C's report phase C's.
+arm_title = "b3 (the simplified server, design/31 and design/32)"
+# onedata_mcp/'s tree object: the simplified server (design/31) with the note on a requirement that
+# cannot be met (design/32). Phase C's plan names the tree before that note.
 server_tree = "64b1f6759eb9d97042869338b2d2c8bf5ac24b69"
 # With no --lane both lanes run at once: they share no config.
 start_together = ["1", "2"]

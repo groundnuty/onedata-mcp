@@ -791,7 +791,8 @@ def test_the_report_and_the_record_check_take_round_3_and_the_newest_configs(
     assert out.startswith("# Phase B, round 3:")
     for config in ("sonnet56", "qwen38"):
         section = out[out.index(f"\n## {config}\n") :]
-        b3 = cells(section, f"| b3 (the simplified server, design/31) | ppam-b3-{config}")
+        title = "b3 (the simplified server, design/31 and design/32)"
+        b3 = cells(section, f"| {title} | ppam-b3-{config}")
         assert b3[3] == "1" and b3[6] == "1/1"
         assert cells(section, "| snapshot (PPAM's server)")[6] == "0/1"
         assert cells(section, "| b3 - snapshot |")[6] == "+1"
