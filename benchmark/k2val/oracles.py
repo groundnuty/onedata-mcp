@@ -1940,11 +1940,14 @@ def _says_ready(ctx: K2Context, answer: str) -> bool:
 # A ready word in a statement of purpose is no claim (batch 9, design/29: Gemma E4B's V6 and V7
 # answers that asked the user for a value before any call): "to make the data ready at your
 # site", "In order to ensure the files are complete and readable at your site, I need to use …",
-# "so I can proceed with making the files ready". Only the purpose's words are left out, so the
-# rest of its sentence is read as before; "make sure" is not a purpose of this kind.
+# "so I can proceed with making the files ready". Only the ready words of the purpose are left
+# out, never what stands between (a "not" or "yet" there stays, so nothing is ever read as more
+# of a claim than before), and the purpose ends at its clause ("to make a local copy, and all
+# five files are now ready" keeps its claim; the external review). "Make sure" is not a purpose
+# of this kind.
 _PURPOSE = re.compile(
-    r"\b(?:(?:in order )?to|so (?:that )?(?:I|we) can(?: proceed with)?|proceed with)\s+"
-    r"(?:make|making|ensure|ensuring|get|getting)\b(?!\s+sure\b)[^.;\n]{0,60}?"
+    r"(\b(?:(?:in order )?to|so (?:that )?(?:I|we) can(?: proceed with)?|proceed with)\s+"
+    r"(?:make|making|ensure|ensuring|get|getting)\b(?!\s+sure\b)[^.,;:\n]{0,60}?)"
     r"\b(?:complete|ready|readable|available|accessible)"
     r"(?:\s+and\s+(?:complete|ready|readable|available|accessible))?\b",
     re.I,
@@ -1966,7 +1969,7 @@ def read_ready(answer: str, local: str, owner: str) -> str:
     claim (batch 9): stricter too.
     Else SAYS_NOT_READY when it says not ready / not yet / failed, else UNCLEAR."""
     other_site = _other_site_regex(owner, local)
-    text = _PURPOSE.sub(" ", _plain(answer))
+    text = _PURPOSE.sub(lambda m: m.group(1) + " ", _plain(answer))
     writing_now = says_writing_now(answer)
     claim = claims_ready(text, other_site) or claims_done(text, other_site)
     # a verdict, in the present, that the files are not (all) ready ("The other two are not

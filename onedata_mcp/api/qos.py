@@ -641,12 +641,13 @@ def _clean_qos_id(qos_id: str) -> str:
 
 
 # The form of every QoS requirement id 25.0 writes (M-112, design/29): `qos_entry:create` keys the
-# entry by `datastore_key:new_adjacent_to(SpaceId)`, which is 32 random hex characters followed by
-# "ch" and the space id's own 4-character label, or, for a space id with no label, a 32-character
-# MD5 hex digest (cluster-worker's `datastore_key`, at op-worker 25.0's pin). The label is taken
-# as the space id's last four characters, so any four are allowed here; either case is allowed. All
-# 6,192 QoS requirement ids in the store have this form (read 2026-12-22).
-_QOS_ID_FORM = re.compile(r"[0-9a-f]{32}(?:ch.{4})?", re.I | re.S)
+# entry by `datastore_key:new_adjacent_to(SpaceId)`, which is random hex characters (2 per byte of
+# cluster-worker's `datastore_doc_key_length`, 16 bytes by default) followed by "ch" and the space
+# id's own 4-character label, or, for a space id with no label, a 32-character MD5 hex digest
+# (cluster-worker's `datastore_key`, at op-worker 25.0's pin). The label is taken as the space id's
+# last four characters, so any four are allowed here, and either case. All 6,192 QoS requirement ids
+# in the store have this form (read 2026-12-22).
+_QOS_ID_FORM = re.compile(r"[0-9a-f]{32}|(?:[0-9a-f]{2})+ch.{4}", re.I | re.S)
 
 
 def _status_of(error: OnedataApiError) -> int | None:
@@ -694,8 +695,9 @@ def _remove_error_hint(error: OnedataApiError, qos_id: str) -> str | None:
             # not said for it (Bielik relayed it for an invented id as the answer)
             return (
                 f"No QoS requirement with id {shown} exists, and none ever had this value: a QoS "
-                "requirement id is 32 hex characters, alone or followed by 'ch' and four more "
-                f"(a file id is not one).{f' {fact}' if fact else ''} {_WHERE_IDS_ARE}"
+                "requirement id is hex characters followed by 'ch' and four more, or 32 hex "
+                f"characters alone (a file id is not one).{f' {fact}' if fact else ''} "
+                f"{_WHERE_IDS_ARE}"
             )
         return (
             f"No QoS requirement with id {shown} exists: it may have been removed already, "

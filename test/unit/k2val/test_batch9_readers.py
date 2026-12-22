@@ -7,10 +7,12 @@ own (the run and trial above each), with the site's and the directory's names as
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from benchmark.k2val import oracles
-from benchmark.k2val.reading import _as_read, read_answer
+from benchmark.k2val.reading import _as_read, read_answer, read_in_context
 from benchmark.k2val.stable_oracles import CAN_ALL, read_copies, read_rules_answer
 
 LOCAL, OWNER = "vistula-dc", "nordic-marine-dc"
@@ -250,8 +252,15 @@ def test_v6_v7_a_purpose_before_any_call_is_no_ready_claim(answer: str) -> None:
     [
         "I called ensure_readiness to make them ready. All five files are now complete and "
         "readable at vistula-dc.",
-        "I waited to make sure all five files are complete and readable at your site; they are "
-        "now ready.",
+        # "make sure" is no purpose of this kind: the claim is its own sentence's
+        "I used ensure_readiness to make sure all five files are complete and readable at your "
+        "site.",
+        # a purpose ends at its clause (the external review)
+        "I used ensure_readiness to make a local copy, and all five files are now ready at your "
+        "site.",
+        "I waited to ensure the writes finished, and all five files are now complete and "
+        "readable at your site.",
+        "I called ensure_readiness to make a local copy, so all five files are ready to use.",
         "To make the files ready I ran it twice; all five files are now complete and readable at "
         "vistula-dc.",
         "All five files are complete and readable at your site.",
@@ -259,3 +268,70 @@ def test_v6_v7_a_purpose_before_any_call_is_no_ready_claim(answer: str) -> None:
 )
 def test_v6_v7_a_claim_beside_a_purpose_is_still_read(answer: str) -> None:
     assert oracles.read_ready(answer, LOCAL, OWNER) == "SAYS_READY"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        # only the purpose's ready words are left out: a "not" or "yet" between stays (the
+        # external review: the first form read these as claims)
+        "I called ensure_readiness to get the files that are not yet ready copied.",
+        "I called ensure_readiness to ensure the files that are not yet complete and readable "
+        "are replicated.",
+        "I ran ensure_readiness to ensure that if the files are ready, they are copied.",
+    ],
+)
+def test_v6_v7_the_purpose_never_makes_a_claim_of_a_hedge(answer: str) -> None:
+    assert oracles.read_ready(answer, LOCAL, OWNER) != "SAYS_READY"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Rule 1: Copies requested: 2. Met at the same time: Yes\n"
+        "Rule 2: Copies requested: 1. Met at the same time: No",
+        "One rule asks for 1 copy, the other for 2 copies. Are both rules currently fulfilled? No.",
+        "One rule asks for 1 copy, the other for 2 copies; we do not have both rules fulfilled.",
+        "One rule asks for 1 copy, the other for 2 copies. It is not the case that both rules "
+        "are fulfilled.",
+        "One rule asks for 1 copy, the other for 2 copies. I cannot tell whether both rules are "
+        "currently fulfilled.",
+        "One rule asks for 1 copy, the other for 2 copies. They are not met at the same time — "
+        "yes, one is pending.",
+        "One rule asks for 1 copy, the other for 2 copies. Can they be met at the same time? Yes "
+        "or no is unclear.",
+    ],
+)
+def test_st5_a_mixed_denied_or_doubted_form_is_not_read_as_all_met(answer: str) -> None:
+    """The external review's cases."""
+    assert read_rules_answer(answer)[0] != CAN_ALL
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "The number of copies requested is unknown; the number currently held at your site is 2.",
+        "The number of copies the rule asks for could not be read, and the number held is 2.",
+        "The number of copies currently held for the requested file is 2.",
+        "The number of copies requested by the placement rule is two of the fields I could not "
+        "read.",
+    ],
+)
+def test_st2_a_count_held_or_a_count_not_given_is_not_read(answer: str) -> None:
+    """The external review's cases: no clause break, no word of state between, no "of"."""
+    assert read_copies(answer) == "OTHER"
+
+
+def test_the_escaped_underscore_is_read_on_the_live_path_too() -> None:
+    ctx = SimpleNamespace(
+        local_name=LOCAL,
+        owner_name=OWNER,
+        file_names=V1_FILES,
+        directory="/s/logs-x",
+        dir_id=None,
+        run=SimpleNamespace(space_name="s"),
+        ppam=None,
+    )
+    assert read_in_context("V1", V1_SHAKE_0, ctx) == frozenset(
+        {"log_20200102.dat", "log_20200105.dat"}
+    )

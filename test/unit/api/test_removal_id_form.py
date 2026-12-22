@@ -69,8 +69,8 @@ async def test_bieliks_invented_id_is_not_offered_removed_already(
 
     assert text.startswith(
         f"No QoS requirement with id '{INVENTED}' exists, and none ever had this value: a QoS "
-        "requirement id is 32 hex characters, alone or followed by 'ch' and four more (a file "
-        f"id is not one). {WHERE} ["
+        "requirement id is hex characters followed by 'ch' and four more, or 32 hex characters "
+        f"alone (a file id is not one). {WHERE} ["
     )
     assert "removed" not in text.split("[")[0]
 
@@ -83,6 +83,8 @@ async def test_bieliks_invented_id_is_not_offered_removed_already(
         RULE[:32],  # a 32-character id can be real (a space id with no label)
         RULE.upper(),  # either case, so as not to drop it for a value that could be one
         "77be68849074d249356c5132c45c40c8chXY_1",  # any label of four characters
+        # a longer `datastore_doc_key_length` (cluster-worker's, 16 bytes by default): 32 bytes
+        "77be68849074d249356c5132c45c40c877be68849074d249356c5132c45c40c8checbc",
     ],
 )
 async def test_a_value_of_the_ids_form_keeps_removed_already(
@@ -124,3 +126,60 @@ def test_every_id_form_the_store_holds_is_of_the_form() -> None:
         "b430938d13b43dec38dab567dc8897d0ch4b83",
     ):
         assert _QOS_ID_FORM.fullmatch(value)
+
+
+@pytest.mark.asyncio
+async def test_a_32_character_value_keeps_m108s_fact_beside_removed_already(
+    mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    text = await _removal_error(mcp, httpx_mock, RULE[:32])
+
+    assert "it may have been removed already" in text
+    assert "This value is 32 characters and does not end with 'ch'" in text
+
+
+@pytest.mark.asyncio
+async def test_a_400_with_enoent_is_read_as_not_found_too(
+    mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    from urllib.parse import quote
+
+    httpx_mock.add_response(
+        method="DELETE",
+        url=f"{QOS_URL}/{quote(INVENTED, safe='')}",
+        status_code=400,
+        json={"error": {"id": "posix", "details": {"errno": "enoent"}, "description": "x"}},
+    )
+    async with Client(mcp) as client:
+        result = await client.call_tool(
+            "remove_qos_requirement", {"qos_id": INVENTED}, raise_on_error=False
+        )
+    text = "\n".join(c.text for c in result.content if hasattr(c, "text"))
+    assert result.is_error is True and "none ever had this value" in text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "body", "says"),
+    [
+        (403, {"error": {"id": "forbidden", "description": "x"}}, "Not allowed to remove"),
+        (404, None, "Onedata answered 404 without saying the requirement is missing"),
+        (500, {"error": {"id": "notFound", "description": "x"}}, "Onedata answered 500"),
+    ],
+)
+async def test_an_invented_id_s_other_answers_read_as_before(
+    mcp: FastMCP, httpx_mock: HTTPXMock, status: int, body: dict | None, says: str
+) -> None:
+    from urllib.parse import quote
+
+    url = f"{QOS_URL}/{quote(INVENTED, safe='')}"
+    if body is None:
+        httpx_mock.add_response(method="DELETE", url=url, status_code=status, text="not found")
+    else:
+        httpx_mock.add_response(method="DELETE", url=url, status_code=status, json=body)
+    async with Client(mcp) as client:
+        result = await client.call_tool(
+            "remove_qos_requirement", {"qos_id": INVENTED}, raise_on_error=False
+        )
+    text = "\n".join(c.text for c in result.content if hasattr(c, "text"))
+    assert result.is_error is True and says in text and "none ever had" not in text

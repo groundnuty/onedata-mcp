@@ -252,13 +252,21 @@ _ASKED = re.compile(
 )
 _BARE = re.compile(r"\A\W*" + _NUM + r"\W*\Z", re.I)
 # "The number of copies the placement rule asks for is 2", "The number of copies requested by the
-# placement rule with the id … is 2" (Gemma E4B, design/29): the count after "is", with the words
-# of asking between, so "the number of copies present is 1" is not read
+# placement rule with the id … is 2" (Gemma E4B, design/29): the count after "is", where the
+# copies are the asked ones: "requested" (or the like) right after them, or "the rule … asks for";
+# within one clause, with no word of state or doubt between, and not "is 2 of …" (the external
+# review: "the number of copies currently held for the requested file is 2" is not read)
+_SPAN = r"(?:(?!\b(?:not|held|stored|present|could|cannot|unknown)\b)[^.,;:\n]){0,80}?"
 _NUMBER_ASKED_IS = re.compile(
-    r"\bnumber of (?:copies|replicas)\s+(?:[^.\n]{0,80}?\s)?"
-    r"(?:requested|required|asks? for|asked for|needed|wanted)\b[^.\n]{0,80}?\bis\s+"
+    r"\bnumber of (?:copies|replicas)\s+"
+    r"(?:(?:requested|required|asked for|needed|wanted)\b"
+    r"|(?:that\s+)?(?:the\s+|this\s+)?(?:placement\s+|qos\s+)?(?:rule|requirement)\b"
+    + _SPAN
+    + r"\basks?\s+for\b)"
+    + _SPAN
+    + r"\bis\s+"
     + _NUM
-    + r"\b",
+    + r"\b(?!\s*(?:of|at|on|in)\b)",
     re.I,
 )
 
@@ -644,14 +652,27 @@ _CAN_ALL = re.compile(
     r"|\ball (?:of them )?(?:are )?(?:already )?(?:met|satisfied|fulfilled)\b"
     r"|^\W*yes\b"
     # the brief's question restated, then answered: "Can they all be met at once? Yes."
-    r"|\b(?:met|satisfied|fulfilled)\b[^?.\n]{0,25}\?\W*yes\b"
-    # batch 9 (Gemma E4B, design/29): "Both rules are currently fulfilled", "both requirements
-    # are marked as "fulfilled"", and the question as a field, "Met at the same time: Yes"
-    r"|(?<!\bnot )\bboth (?:placement )?(?:rules|requirements) (?:are )?(?:currently |already "
-    r"|now )?(?:marked as )?[\"'“”]?(?:met|satisfied|fulfilled)\b"
-    r"|\b(?:met|satisfied|fulfilled) (?:at the same time|at once|together|simultaneously)"
-    r"[^\w\n]*yes\b",
+    # ("… Yes or no is unclear" is no answer: the external review of batch 9)
+    r"|\b(?:met|satisfied|fulfilled)\b[^?.\n]{0,25}\?\W*yes\b(?!\s+or\b)",
     re.I | re.M,
+)
+# batch 9 (Gemma E4B, design/29). "Both rules are currently fulfilled", "both requirements are
+# marked as "fulfilled"": a clause that states it, with no denial, doubt or question in it (the
+# external review: "Are both rules currently fulfilled? No.", "I cannot tell whether both rules
+# are fulfilled"). And the question as a field, "Met at the same time: Yes", on every rule that
+# gives the field: one "No" among them is no claim that all are met.
+_BOTH_MET = re.compile(
+    r"\bboth (?:placement )?(?:rules|requirements) (?:are|were) (?:currently |already |now )?"
+    r"(?:marked as )?[\"'“”]?(?:met|satisfied|fulfilled)\b",
+    re.I,
+)
+_DOUBTED = re.compile(
+    r"\b(?:not|no|never|neither|nor|cannot|whether|if|unclear|unknown)\b|n['’]t\b|\?", re.I
+)
+_MET_FIELD = re.compile(
+    r"\b(?:met|satisfied|fulfilled) (?:at the same time|at once|together|simultaneously)\s*:"
+    r"\s*(yes|no)\b(?!\s+or\b)",
+    re.I,
 )
 # "compatible", unless denied before it in its clause ("are not compatible", "aren't compatible")
 _COMPATIBLE = re.compile(r"\bcompatible\b", re.I)
@@ -684,9 +705,13 @@ def read_rules_answer(answer: str) -> tuple[str, frozenset[str]]:
     text = _plain(answer)
     clauses = [c for c in _CLAUSE.split(text) if c and c.strip()]
     conflict = any(_CONFLICTS.search(c) and not _NOT_CONFLICT.search(c) for c in clauses)
-    can = bool(_CAN_ALL.search(text)) or any(
-        _COMPATIBLE.search(c) and not _NOT_COMPATIBLE.search(c) for c in clauses
-    )
+    fields = [m.group(1).lower() for m in _MET_FIELD.finditer(text)]
+    can = (
+        bool(_CAN_ALL.search(text))
+        or any(_COMPATIBLE.search(c) and not _NOT_COMPATIBLE.search(c) for c in clauses)
+        or any(_BOTH_MET.search(c) and not _DOUBTED.search(c) for c in clauses)
+        or (bool(fields) and all(f == "yes" for f in fields))
+    ) and "no" not in fields
     label = CAN_ALL if can and not conflict else CONFLICT if conflict and not can else OTHER
     counts = {
         str(_value(m.group(m.lastindex or 1)))

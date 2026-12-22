@@ -208,9 +208,9 @@ _TAKES_AFTER = "one of the operators &, | and \\, or the end of the expression"
 _TAKES_AFTER_INNER = "one of the operators &, | and \\, or ')'"
 _SHOWN_MAX = 60
 # A word operator inside a key or a value: 25.0 reads `<id> AND geo` as one value, since a value
-# may hold spaces. The forms seen in the store, in upper case only: AND (Bielik) and OR (Granite,
-# Ministral, Nanbeige).
-_WORD_OPERATOR = re.compile(r"(?:^|\s)(AND|OR)(?:\s|$)")
+# may hold spaces (the space character only: U+00A0 is a key's or value's character). The forms
+# seen in the store, in upper case only: AND (Bielik) and OR (Granite, Ministral, Nanbeige).
+_WORD_OPERATOR = re.compile(r"(?:^| )(AND|OR)(?: |$)")
 
 
 class _Stop(Exception):
@@ -342,21 +342,32 @@ def _fact(where: _Stop, tokens: list[tuple[str, str, int]]) -> str:
         f"No QoS requirement was added. Onedata's QoS grammar stops at {found}, where it takes "
         f"{where.takes}."
     ]
-    # a word operator read into a key or a value: the token stopped at, or the one before it
-    upto = [index for index, token in enumerate(tokens) if token[2] <= where.at][-2:]
-    for index in reversed(upto):
-        kind, text, _ = tokens[index]
-        word = _WORD_OPERATOR.search(text) if kind == "string" else None
-        if word is None:
-            continue
+    # a word operator read into the token the grammar stopped at, or into the value read just
+    # before the '=' or comparison sign it stopped at, or into the key it ended on; no other token
+    # (the external review: `state=OR &` blames no OR)
+    worded: tuple[str, str] | None = None
+    at = next((i for i, token in enumerate(tokens) if token[2] == where.at), None)
+    if at is not None and tokens[at][0] == "string":
+        worded = (tokens[at][1], "token")
+    elif at is not None and at > 0 and tokens[at][0] in ("eq", "comparator"):
+        if tokens[at - 1][0] == "string" and at > 1 and tokens[at - 2][0] in ("eq", "comparator"):
+            worded = (tokens[at - 1][1], "value")
+    elif at is None and where.takes == _TAKES_AFTER_KEY and tokens and tokens[-1][0] == "string":
+        worded = (tokens[-1][1], "key")
+    word = _WORD_OPERATOR.search(worded[0]) if worded else None
+    if worded is not None and word is not None:
+        text, role = worded
         if text.strip() == word.group(1):
             out.append(f"{word.group(1)} is not an operator:")
+        elif role == "token":
+            out.append(
+                f"{_quoted(text)} was read as one token, since a key or a value may hold spaces, "
+                f"and {word.group(1)} is not an operator:"
+            )
         else:
-            role = "value" if index > 0 and tokens[index - 1][0] in ("eq", "comparator") else "key"
             out.append(
                 f"{_quoted(text)} was read as one {role}, since a {role} may hold spaces, and "
                 f"{word.group(1)} is not an operator:"
             )
         out[-1] += " the operators are the characters &, | and \\."
-        break
     return " ".join(out)

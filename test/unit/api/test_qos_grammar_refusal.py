@@ -262,6 +262,59 @@ ERL_VALID = [
     "a = aaaa.888.888",
     "a = 888.888.888",
 ]
+# op-worker 25.0's `filter_storages_test`: each expression it filters by parses
+ERL_FILTER = [
+    "anyStorage",
+    "geo = PL",
+    "latency = not_integer",
+    "latency = 8",
+    "latency > 8",
+    "latency < 8",
+    "latency >= 8",
+    "latency <= 8",
+    "geo=PL | geo=DE",
+    "geo=PL & geo=DE",
+    "(geo=PL | geo=DE) & latency <= 8",
+    "(geo=PL | geo=DE) | latency <= 8",
+    "(geo=PL | geo=DE) \\ latency <= 8",
+    "geo=PL | (geo=DE & latency <= 8)",
+    "latency < 8 | latency > 320",
+    "latency > 320 \\ latency < 400",
+    "(geo=PL | geo=DE) & latency <= 8 | (latency > 320 \\ latency < 400)",
+    "((geo=PL | geo=DE) & latency <= 8 ) | (latency > 320 \\ latency < 400)",
+    "(geo=PL | geo=DE) | (latency > 320 \\ latency < 400) & latency <= 8 ",
+    "(((geo=PL | geo=DE) & latency <= 8 ) | (latency > 320 \\ latency < 400) \n"
+    "        | ((geo=PL | geo=DE) & latency <= 8 ) | (latency > 320 \\ latency < 400))\n"
+    "        \\ ((geo=PL | geo=DE) | (latency > 320 \\ latency < 400) & latency <= 8) ",
+    "latency = 123.4",
+    "latency = 8.0",
+    "latency = 12.34e1",
+    "latency = 12.34E1",
+    "latency = 12.34E+1",
+    "latency = 1234.0e-1",
+    "latency = 1234.0E-1",
+    "latency = 1234e-1",
+    "latency = 1234E-1",
+    "latency < 8.0",
+    "latency <= 8.0",
+]
+# The scanner's and grammar's other corners, as 25.0 reads them (the external review)
+MORE_VALID = [
+    "geo=EU % a comment to the end of the line",
+    'geo="EU"',  # every '"' is skipped
+    "anyStorage2=1",  # a key longer than the word anyStorage: a string
+    "anyStorage OR geo=EU",  # one key, 'anyStorage OR geo', since a key may hold spaces
+    "a=b\u00a0c",  # U+00A0 is a key's or value's character
+]
+MORE_INVALID = [
+    ("% only a comment", ""),  # no token: the end, where a comparison is due
+    ('"', ""),
+    ("latency<0123", "0123"),  # a string (the longer match), where a number is due
+    ("foo=anyStorage", "anyStorage"),  # the word anyStorage is no value
+    ("anyStorage=foo", "="),
+    ("a=1e+", "+"),  # '1e' is a string, and '+' starts no token
+    ("a=1e-", "-"),
+]
 ERL_INVALID = [
     "country",
     "country|type",
@@ -332,6 +385,17 @@ def test_25_0s_own_invalid_expressions_are_refused(expression: str) -> None:
     assert grammar_refusal(expression) is not None
 
 
+@pytest.mark.parametrize("expression", ERL_FILTER + MORE_VALID)
+def test_25_0s_filter_expressions_and_other_valid_corners_pass(expression: str) -> None:
+    assert grammar_refusal(expression) is None
+
+
+@pytest.mark.parametrize(("expression", "found"), MORE_INVALID)
+def test_other_refused_corners_stop_where_25_0_does(expression: str, found: str) -> None:
+    assert grammar_refusal(expression) is not None
+    assert _where(expression).found == found
+
+
 @pytest.mark.parametrize(
     "expression",
     [
@@ -347,10 +411,13 @@ def test_what_the_stored_form_leaves_out_is_not_refused(expression: str) -> None
 
 
 def test_too_long_or_too_deep_is_not_judged() -> None:
-    assert grammar_refusal("(" * (MAX_DEPTH + 1) + "a=b" + ")" * (MAX_DEPTH + 1)) is None
-    assert grammar_refusal("(" * MAX_DEPTH + "a=b" + ")" * MAX_DEPTH) is None  # valid, deep
+    """Each bound on an expression 25.0 refuses, so that the test fails if the bound goes (the
+    external review: the first form tested valid expressions)."""
+    assert grammar_refusal("(" * (MAX_DEPTH + 1) + "a=b") is None  # unclosed, past the bound
     assert grammar_refusal("(" * MAX_DEPTH + "a=b") is not None  # unclosed, within the bound
-    assert grammar_refusal("a=" + "b" * MAX_EXPRESSION) is None
+    assert grammar_refusal("(" * MAX_DEPTH + "a=b" + ")" * MAX_DEPTH) is None  # valid, deep
+    assert grammar_refusal("a=" + "b" * MAX_EXPRESSION + "=") is None  # refused, too long
+    assert grammar_refusal("a=" + "b" * (MAX_EXPRESSION - 3) + "=") is not None  # at the bound
     assert grammar_refusal(None) is None and grammar_refusal(3) is None
 
 
@@ -398,6 +465,35 @@ def test_each_fact_says_where_the_grammar_stops_and_what_it_takes(
 @pytest.mark.parametrize("expression", ["geo=EU && replicas=2", "geo=EU & providerId=<any>", "EU"])
 def test_without_a_word_operator_no_operator_fact_is_added(expression: str) -> None:
     assert "is not an operator" not in (grammar_refusal(expression) or "")
+
+
+@pytest.mark.parametrize(
+    "expression",
+    # the word is a whole value or key, and the grammar stops elsewhere (the external review)
+    ["state=OR &", "country=AND &", "(state=OR", "state=OR)", "a=b\u00a0AND c=d"],
+)
+def test_a_word_the_grammar_did_not_stop_on_is_not_blamed(expression: str) -> None:
+    text = grammar_refusal(expression)
+    assert text is not None and "is not an operator" not in text
+
+
+@pytest.mark.parametrize(
+    ("expression", "says"),
+    [
+        # stopped at the token itself: a token, not a key or value
+        ("(providerId=x) OR geo=EU", "'OR geo' was read as one token, since a key or a value"),
+        ("replicaCount >= 2 AND geo=EU", "'2 AND geo' was read as one token, since a key or a"),
+        # the value read before the '=' it stopped at
+        ("x=1 AND b=c", "'1 AND b' was read as one value, since a value may hold spaces"),
+        # the key it ended on, where '=' is due
+        ("country AND x", "'country AND x' was read as one key, since a key may hold spaces"),
+    ],
+)
+def test_the_word_operator_is_named_for_the_token_the_grammar_read(
+    expression: str, says: str
+) -> None:
+    text = grammar_refusal(expression)
+    assert text is not None and says in text
 
 
 def test_a_lower_case_word_in_a_value_is_not_called_an_operator() -> None:

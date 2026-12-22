@@ -194,3 +194,70 @@ async def test_the_published_schemas_are_unchanged(mcp: FastMCP) -> None:
         assert schema["anyOf"][0] == {"items": {"type": "string"}, "maxItems": 64, "type": "array"}
     schema = tools["list_files_recursively"].inputSchema["properties"]["attributes"]
     assert schema["anyOf"][0] == {"items": {"type": "string"}, "type": "array"}
+
+
+# --- the bounds and the other names (the external review) ---------------------------------------
+
+
+def test_a_long_comma_joined_text_is_refused_before_it_is_read() -> None:
+    value = "size," * 2000 + "size"  # longer than MAX_ATTRIBUTES_TEXT
+    assert len(value) > files_module.MAX_ATTRIBUTES_TEXT
+    with pytest.raises(ValueError, match=REFUSAL):
+        files_module._attribute_list(value)
+
+
+@pytest.mark.parametrize("value", ["true", "false"])
+def test_json_booleans_keep_the_refusal(value: str) -> None:
+    with pytest.raises(ValueError, match=REFUSAL):
+        files_module._attribute_list(value)
+
+
+@pytest.mark.asyncio
+async def test_more_than_64_comma_joined_names_are_refused_by_the_maximum(
+    mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    names = ",".join(f"xattr.k{i}" for i in range(65))
+
+    is_error, text = await call(
+        mcp, "get_file_attributes", {"file_id_or_path": WHOLE, "attributes": names}
+    )
+
+    assert is_error is True and "at most 64" in text
+    assert sent_attributes(httpx_mock) == []
+
+
+@pytest.mark.asyncio
+async def test_a_deprecated_bare_name_is_refused_with_its_new_name(
+    mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    is_error, text = await call(
+        mcp, "get_file_attributes", {"file_id_or_path": WHOLE, "attributes": "mode"}
+    )
+
+    assert is_error is True and "Deprecated attribute names are not supported" in text
+    assert sent_attributes(httpx_mock) == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("value", "outcome"),
+    [("providerId", "Not attribute names Onedata takes"), ('["path", "size"]', None)],
+)
+async def test_list_files_recursively_checks_the_names_it_reads(
+    mcp: FastMCP, httpx_mock: HTTPXMock, value: str, outcome: str | None
+) -> None:
+    if outcome is None:
+        httpx_mock.add_response(
+            method="GET", url=f"{API}/data/{WHOLE}/files", json={"files": [], "nextPageToken": None}
+        )
+
+    is_error, text = await call(
+        mcp, "list_files_recursively", {"parent_id_or_path": WHOLE, "attributes": value}
+    )
+
+    if outcome is None:
+        assert is_error is False, text
+        assert sent_attributes(httpx_mock) == [["path", "size"]]
+    else:
+        assert is_error is True and outcome in text
+        assert sent_attributes(httpx_mock) == []

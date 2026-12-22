@@ -8309,7 +8309,9 @@ stops at '=', character 65 of the expression, where it takes one of the
 operators &, | and \, or the end of the expression. '<id> AND providerId'
 was read as one value, since a value may hold spaces, and AND is not an
 operator: the operators are the characters &, | and \." The last sentence
-only for `AND` or `OR` read into a key or value, the forms in the store; a
+only for `AND` or `OR` in the token the grammar read into (the value before
+the sign it stopped at, the token it stopped at, or the key it ended on),
+the forms in the store; a
 character no token starts with gets the scanner's stop and what a key or
 value is made of. A number with a fraction, an operator between two bare
 words, an empty, very long or very deep expression go to the provider as
@@ -8374,15 +8376,16 @@ are. No tool named; a value of an id's form keeps today's hint. A stable tool's 
 V3n.
 
 **Fix (batch 9, design/29):** after Onedata's structured not-found, a
-value that is not 32 hex characters, alone or followed by "ch" and any
-four characters (25.0 keys every requirement by
-`datastore_key:new_adjacent_to(SpaceId)`: 32 hex characters and the space
-id's 4-character label, or a 32-character digest for a space id with no
-label; all 6,192 distinct requirement ids in the store have the form) gets
-"No QoS requirement with id '…' exists, and none ever had this value: a
-QoS requirement id is 32 hex characters, alone or followed by 'ch' and
-four more (a file id is not one). A file's current QoS requirement ids are
-the keys of `requirements` in its QoS summary." A value of the form keeps
+value that is neither hex characters in pairs followed by "ch" and any four
+characters nor 32 hex characters alone (25.0 keys every requirement by
+`datastore_key:new_adjacent_to(SpaceId)`: hex characters, 32 under the
+default `datastore_doc_key_length`, and the space id's 4-character label,
+or a 32-character digest for a space id with no label; all 6,192 distinct
+requirement ids in the store have the form) gets "No QoS requirement with
+id '…' exists, and none ever had this value: a QoS requirement id is hex
+characters followed by 'ch' and four more, or 32 hex characters alone (a
+file id is not one). A file's current QoS requirement ids are the keys of
+`requirements` in its QoS summary." A value of the form keeps
 "removed already" (M-108's fact for a 32-character one included); M-108's
 cut values of 33 to 37 characters keep its fact under the new words.
 Nothing is refused for its form before the request. One branch, no
