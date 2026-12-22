@@ -267,7 +267,7 @@ async def test_attribute_errors_as_the_model_reads_them(files_mcp: FastMCP, prob
     )
     print(f"unknown attribute name answered: {text}")
     # TODO(first live run): pin 25.0's status and error id, printed above.
-    assert result.is_error is True and "owner" in text
+    assert result.is_error is True and "ownerUserId" in text  # Onedata's list of allowed names
 
     result, text = await _call(
         files_mcp,
@@ -389,7 +389,7 @@ async def test_listing_errors_and_an_empty_directory_as_the_model_reads_them(
     print(f"a made-up token answered: is_error={result.is_error} {text}")
     assert result.is_error is True, text
     assert "rejected" not in text and "reports nothing" not in text  # no id hint
-    assert "valid only as returned in the previous page's nextPageToken" in text
+    assert "exactly as the previous page's nextPageToken gave it" in text
     # 25.0 answers a made-up token with 500 internalServerError (seen live, 2026-11-21), the same
     # status and id as an unrelated server failure. So the token is shown to be the cause by a
     # control: the same directory lists without a token right before and right after.

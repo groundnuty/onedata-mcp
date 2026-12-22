@@ -208,84 +208,77 @@ async def test_a_deprecated_attribute_name_is_refused_with_its_new_name(
     assert provider_requests(httpx_mock) == []
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "asked",
-    [
-        ["name", "requirement", "qos", "placementRule"],  # Nanbeige V3n #0 (M-82)
-        ["identity", "location"],  # the field text's group headings, taken for names
-        ["owner"],
-    ],
-)
-async def test_an_unknown_attribute_name_is_refused_before_the_request_with_the_valid_ones(
-    httpx_mock: HTTPXMock, asked: list[str]
-) -> None:
-    """M-82: Onedata answered such names with a raw `400 badValueNotAllowed`, which does not
-    name the valid ones in a form a model reads. They are refused here, before any request,
-    naming the unknown ones and every name Onedata takes."""
-    with pytest.raises(ValueError) as caught:
-        await files.get_file_attributes(FID, attributes=asked)
+# --- an attribute name Onedata does not take (M-82, design/31) ------------------------------
+# 25.0 answers it with `400 badValueNotAllowed`, key `attributes`, listing the names it allows;
+# the list is passed on in a short error.
 
-    text = str(caught.value)
-    unknown = [a for a in asked if a != "name"]
-    assert text.startswith(
-        "Not attribute names Onedata takes: " + ", ".join(repr(a) for a in unknown) + "."
-    )
-    assert "posixPermissions" in text and "aggregateQosStatus" in text
-    assert text.endswith("and xattr.<key> for one extended attribute.")
-    assert provider_requests(httpx_mock) == []
+ALLOWED = ["fileId", "name", "path", "size", "ownerUserId", "xattr.*"]
+NOT_ALLOWED = onedata_error(400, "badValueNotAllowed", key="attributes", allowed=ALLOWED)
+SAYS = (
+    "Onedata refused an attribute name. The names it allows are: fileId, name, path, size, "
+    "ownerUserId, xattr.*."
+)
+
+
+@pytest.mark.asyncio
+async def test_onedatas_refusal_of_a_name_passes_on_its_list(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(method="GET", url=f"{API}/data/{FID}", **NOT_ALLOWED)
+
+    with pytest.raises(OnedataApiError) as caught:
+        await files.get_file_attributes(FID, attributes=["name", "qos"])
+
+    assert str(caught.value) == SAYS
+    assert caught.value.error_id == "badValueNotAllowed"
+    assert json.loads(attrs_requests(httpx_mock)[0].content)["attributes"] == ["name", "qos"]
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "asked",
+    ("listing", "path"),
+    [("list_children", "children"), ("list_files_recursively", "files")],
+)
+async def test_the_listings_pass_the_list_on_too(
+    httpx_mock: HTTPXMock, listing: str, path: str
+) -> None:
+    httpx_mock.add_response(method="GET", url=f"{API}/data/{WHOLE}/{path}", **NOT_ALLOWED)
+    kwargs: dict = {"attributes": ["qos"], "limit": 10}
+    if listing == "list_children":
+        kwargs["offset"] = 0
+
+    with pytest.raises(OnedataApiError) as caught:
+        await getattr(files, listing)(WHOLE, **kwargs)
+
+    assert str(caught.value) == SAYS
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error",
     [
-        ["aggregateQosStatus", "effQosInheritancePath"],  # valid, though the field text omits them
-        ["xattr.license", "size"],
-        list(files.FILE_ATTRIBUTE_NAMES),
+        onedata_error(400, "badValueNotAllowed", key="attributes"),  # no list
+        onedata_error(400, "badValueNotAllowed", key="attributes", allowed=[]),
+        onedata_error(400, "badValueNotAllowed", key="attributes", allowed=[1, 2]),
+        onedata_error(400, "badValueNotAllowed", key="state", allowed=["a"]),  # another value
     ],
 )
-async def test_every_name_onedata_takes_goes_to_onedata(
-    httpx_mock: HTTPXMock, asked: list[str]
+async def test_a_refusal_without_that_list_passes_on_as_onedata_gave_it(
+    httpx_mock: HTTPXMock, error: dict
 ) -> None:
-    httpx_mock.add_response(method="GET", url=f"{API}/data/{FID}", json={"name": "a.nc"})
+    httpx_mock.add_response(method="GET", url=f"{API}/data/{FID}", **error)
 
-    assert await files.get_file_attributes(FID, attributes=asked) == {"name": "a.nc"}
-    assert json.loads(attrs_requests(httpx_mock)[0].content)["attributes"] == asked
+    with pytest.raises(OnedataApiError) as caught:
+        await files.get_file_attributes(FID, attributes=["qos"])
 
-
-@pytest.mark.asyncio
-async def test_the_swagger_lists_the_names_the_check_takes() -> None:
-    """The 33 names of the 25.0 swagger's `FileAttributeNames` enum (and `xattr.*`)."""
-    assert len(files.FILE_ATTRIBUTE_NAMES) == len(set(files.FILE_ATTRIBUTE_NAMES)) == 33
+    assert str(caught.value).startswith("Onedata API request failed")
 
 
 @pytest.mark.asyncio
-async def test_the_listings_refuse_an_unknown_attribute_name_too(httpx_mock: HTTPXMock) -> None:
-    """The two listings take the same names (the swagger's `GetDirectoryChildrenRequest` and
-    `GetRecursiveFileListRequest` both use `FileAttributeNames`)."""
-    with pytest.raises(ValueError, match=r"^Not attribute names Onedata takes: 'qos'\."):
-        await files.list_children(FID, attributes=["name", "qos"], limit=10, offset=0)
-    with pytest.raises(ValueError, match=r"^Not attribute names Onedata takes: 'location'\."):
-        await files.list_files_recursively(FID, attributes=["path", "location"], limit=10)
-    assert attrs_requests(httpx_mock) == []
-    # given a path too, before its lookup (the review: the recursive listing looked it up first)
-    for call in (
-        files.list_children("/Alpha/dir", attributes=["qos"], limit=10, offset=0),
-        files.list_files_recursively("/Alpha/dir", attributes=["qos"], limit=10),
-        files.get_file_attributes("/Alpha/dir", attributes=["qos"]),
-    ):
-        with pytest.raises(ValueError, match=r"^Not attribute names Onedata takes: 'qos'\."):
-            await call
-    assert provider_requests(httpx_mock) == []
-
-
-@pytest.mark.asyncio
-async def test_a_deprecated_name_is_refused_with_its_new_name_before_the_unknown_check(
+async def test_a_deprecated_name_is_refused_with_its_new_name_before_any_request(
     httpx_mock: HTTPXMock,
 ) -> None:
     with pytest.raises(ValueError, match=r"^Deprecated attribute names .* mode->posixPermissions"):
         await files.get_file_attributes(FID, attributes=["mode", "qos"])
+    assert provider_requests(httpx_mock) == []
 
 
 # --- error paths with hints ---------------------------------------------------------------------

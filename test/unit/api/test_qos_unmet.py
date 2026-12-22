@@ -267,12 +267,6 @@ def qos_mcp() -> FastMCP:
 async def test_the_tool_states_it_and_waits_for_no_status(
     httpx_mock: HTTPXMock, qos_mcp: FastMCP
 ) -> None:
-    # the file's requirements, read first since M-105 (design/27): none
-    httpx_mock.add_response(
-        method="GET",
-        url=f"{BASE}/data/{FILE_ID}/qos/summary",
-        json={"requirements": {}, "status": "pending"},
-    )
     _created(httpx_mock)
     _evaluated(httpx_mock, json=_storages())
     async with Client(qos_mcp) as client:

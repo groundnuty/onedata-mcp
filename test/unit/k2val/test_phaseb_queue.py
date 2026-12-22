@@ -948,7 +948,7 @@ def test_all_of_round_2s_lanes_started_at_once_never_overlap_on_a_config(harness
 
 # --- phase C's named plan: PPAM's own models, arm (a) (design/23, "Phase C") ---------------------
 
-PHASE_C_LANES = ["glm47", "granite41", "devstral2", "gemma"]  # the framework's order, then gemma
+PHASE_C_LANES = ["glm47", "granite41", "gemma"]  # the framework's order, then gemma
 
 
 def test_phase_cs_dry_run_lists_one_ppam_run_per_model_in_the_frameworks_order() -> None:
@@ -963,12 +963,11 @@ def test_phase_cs_dry_run_lists_one_ppam_run_per_model_in_the_frameworks_order()
         assert run["trials"] == 144  # PPAM's 18 scenarios at K=8
         # arm (a) is in process on the harness's own onedata_mcp/: never a server checkout
         assert run["args"]["K2VAL_SERVER_CHECKOUT"] == run["args"]["K2VAL_SERVER_PYTHON"] == ""
-    # arm (b) is no run of this queue: each lane says where it is written down
-    pending = [x for x in out.splitlines() if x.startswith("# PENDING")]
-    assert len(pending) == 4 and all("ppam-c-snapshot-" in x for x in pending)
+    # one run per model: nothing is left PENDING (arm (b) is dropped, design/23)
+    assert not [x for x in out.splitlines() if x.startswith("# PENDING")]
     trailer = out.splitlines()[-1]
     assert "runs lane gemma together" in trailer
-    assert "lane glm47, lane granite41 and lane devstral2 are started by hand" in trailer
+    assert "lane glm47 and lane granite41 are started by hand" in trailer
     assert_listing_cannot_overlap(lanes)
 
 
@@ -998,9 +997,9 @@ def test_phase_cs_dry_run_says_the_plan_names_no_tree_until_the_mature_server_is
 
 
 def test_phase_cs_dry_run_with_the_hpc_models_not_served_keeps_gemma_only() -> None:
-    lanes = dry_round("c", PHASEB_SKIP="glm47,granite41,devstral2")
+    lanes = dry_round("c", PHASEB_SKIP="glm47,granite41")
     assert [r["rid"] for r in lanes["gemma"]["runs"]] == ["ppam-c-gemma"]
-    assert all(lanes[lane]["runs"] == [] for lane in PHASE_C_LANES[:3])
+    assert all(lanes[lane]["runs"] == [] for lane in PHASE_C_LANES[:2])
 
 
 def test_phase_c_runs_a_lane_in_process_and_pins_its_own_commit(harness2: Harness) -> None:
@@ -1014,7 +1013,7 @@ def test_phase_c_runs_a_lane_in_process_and_pins_its_own_commit(harness2: Harnes
     assert f"K2VAL_HARNESS_BASE={pin}" in call and "K2VAL_SERVER_CHECKOUT=" in call
     assert not [a for a in call if re.match(r"K2VAL_SERVER_\w+=\S", a)]
     assert "RECORD MISMATCH" not in out.stdout and "REFUSED" not in out.stdout
-    assert "lane gemma: PENDING, not in the queue: ppam-c-snapshot-gemma" in out.stdout
+    assert "PENDING" not in out.stdout
     assert not (queue_dir / "phaseb-round-1.commit").exists()  # its own pin, no round's
 
 

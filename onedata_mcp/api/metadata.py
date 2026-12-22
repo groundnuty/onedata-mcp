@@ -48,21 +48,15 @@ def _parse_predicate(predicate: str) -> list[tuple[str, str | None]]:
 
 
 def _depth_of(file_path: str, root_path: str) -> int:
-    """Number of path segments below root_path: /space/a/b given /space → 2, and a file directly
-    in root_path → 1. 25.0's recursive listing gives a path relative to the listed directory
-    (M-6: 'a/b' listing /space), which is its own depth; an absolute path is counted below the
-    root, or from the top when it is not under it (never less than its depth). Before design/24
-    a relative path was sliced by the root's length, so `max_depth` never dropped a file."""
+    """Number of path segments below root_path; 25.0's recursive listing gives paths relative to
+    the listed directory (M-6)."""
     root = root_path.rstrip("/")
     if file_path.startswith(root + "/"):
         file_path = file_path[len(root) :]
     return len([part for part in file_path.split("/") if part])
 
 
-# What the answer says when the path was read as absolute (M-89). It names no path: a model that
-# echoes it in an answer must not have the searched directory read as one of its files (PPAM's A6
-# reader takes a path with no trailing slash as an answer path, in both layers; design/24). The
-# model has the path it gave, and the matches are absolute paths.
+# M-89: said when the path was read as absolute. It names no path.
 READ_AS = (
     "The path starts with the space's name and names nothing under the space, so it was read "
     "as an absolute path."
@@ -75,11 +69,8 @@ def _parts(value: str) -> list[str]:
 
 
 def _checked(space: str, path: str) -> tuple[str, list[str]]:
-    """The space as a path of its parts, and the path's parts, refused before any request when the
-    space names nothing or either has a '.' or '..' part: such a value could search outside the
-    space, in either reading (the external review of design/24; the file tools refuse such parts
-    the same way, C-7). A space with a '/' inside is kept as a path, as the join has always taken
-    it; empty parts are dropped, so the path looked up, `read_as` and the matches are canonical."""
+    """The space and the path as parts. Refuses, before any request, an empty space and any '.'
+    or '..' part, which could search outside the space (M-89)."""
     space_parts = _parts(space)
     if not space_parts:
         raise ValueError(f"space {space!r} names no space: give the space's name.")
@@ -94,20 +85,14 @@ def _checked(space: str, path: str) -> tuple[str, list[str]]:
 
 
 def _joined(space: str, parts: list[str], trailing: bool) -> str:
-    """The subtree `path` names under the space, as the tool's field says: no parts ('/', '') is
-    the whole space; any other path is put under it with one '/' between them, its trailing '/'
-    kept. (Before M-89's fix the join put none: 'a6' under 'omcp-x' was '/omcp-xa6', and '41'
-    under 'omcp-deepseek' another space, '/omcp-deepseek41'.)"""
+    """The subtree `path` names under the space, joined with one '/' (M-89)."""
     if not parts:
         return f"/{space}"
     return f"/{space}/" + "/".join(parts) + ("/" if trailing else "")
 
 
 def _as_absolute(space: str, parts: list[str], trailing: bool) -> str | None:
-    """The path read as an absolute path, when its first part is the space itself (M-89): Bielik
-    gave the brief's '/omcp-x/<dir>/a6/', which the join made '/omcp-x/omcp-x/<dir>/a6/'. The
-    space's own path, with a leading '/' and the trailing one kept as given. None for any other
-    first part; '.' and '..' parts are refused before (`_checked`)."""
+    """The path read as absolute, when its first part is the space itself; else None (M-89)."""
     if not parts or parts[0] != space:
         return None
     return "/" + "/".join(parts) + ("/" if trailing else "")
@@ -165,13 +150,8 @@ async def query_by_metadata(
           "read_as": str,       # only when `path` was read as an absolute path (M-89)
         }
 
-    A `path` is first read under the space, as the field says. When that names nothing (its
-    lookup answers a structured not-found) and the path's first part is the space, it is read as
-    an absolute path, the space's own, and the answer says so in `read_as` (M-89; as batch 3
-    reads a path given as a space, M-76). A space with a top-level directory named like itself
-    keeps the reading under the space. Any other failure of the lookup is raised as before. A
-    space that names nothing, and a '.' or '..' part in the space or the path, are refused before
-    any request; empty parts ('//') are dropped (`_checked`).
+    A `path` that names nothing under the space, and whose first part is the space, is read as
+    absolute, said in `read_as` (M-89).
     """
     if max_depth < 1:
         raise ValueError("max_depth must be >= 1")

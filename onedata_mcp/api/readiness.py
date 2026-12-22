@@ -39,7 +39,7 @@ import re
 import time
 import weakref
 from collections import Counter
-from collections.abc import Awaitable, Callable, Collection, Coroutine, Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -102,11 +102,8 @@ HOLD_IDS_ELSEWHERE = (
     "others, call again with fewer files: a hold this server placed is read back and listed, "
     "not placed again."
 )
-# The pointer to the other tool, given only where that tool is offered (decision 4, design/17).
-# It says what that tool places, a placement rule, in the words a task uses for it and in the
-# words of that tool's answer (M-58: a model told to set up no placement rule followed it). It
-# is tied to a task that asks for the data to be made ready (M-79: asked only whether files were
-# ready, Nanbeige read the pointer as the next step and placed rules no one asked for).
+# The pointer to the other tool, given only where it is offered (design/17), for a task that
+# asks for the data to be made ready (M-58, M-79).
 ENSURE_POINTER = (
     "If your task is to make {them} ready, ensure_readiness can wait for {them}, bring {them} "
     "to your provider and hold {them} there with a placement rule (a QoS requirement)."
@@ -816,8 +813,6 @@ class _Run:
         self._spaces: list[dict[str, Any]] | None = None
         self._online: dict[str, asyncio.Future[bool]] = {}
         self._transfers: dict[str, asyncio.Future[list[_Transfer] | None]] = {}
-        # declared paths read in their other form (M-59, `_other_form`), told in the answer
-        self.read_as: list[str] = []
 
     def out_of_time(self) -> bool:
         return _monotonic() >= self.deadline
@@ -850,15 +845,6 @@ class _Run:
         if space not in self._space_of:
             self._space_of[space] = _choose_space(space, await self.within(self._space_list()))
         return self._space_of[space]
-
-    def space_names(self) -> set[str]:
-        """The names and ids of the spaces the provider listed for this call (none if unread)."""
-        return {
-            str(value)
-            for entry in self._spaces or []
-            for value in (entry.get("name"), entry.get("spaceId"))
-            if isinstance(value, str) and value
-        }
 
     async def space_id(self, space: str) -> str:
         return (await self.space(space)).space_id
@@ -1479,9 +1465,8 @@ class ListingIndex:
     _dirs_named: dict[str, list[str]] | None = field(default=None, repr=False, compare=False)
 
     def dirs_named(self, out_of_time: Callable[[], bool] | None = None) -> dict[str, list[str]]:
-        """Each directory name -> the paths of the directories that have it, from `tree`; made
-        once, only when a hint needs it (M-59), so a call's hints cost one pass over the tree,
-        not one per name. Checks `out_of_time` as `tree` does (TimeoutError, nothing kept)."""
+        """Each directory name -> the paths of the directories that have it, made once from `tree`
+        (M-59). TimeoutError as `tree`'s."""
         if self._dirs_named is None:
             tick = _ticker(out_of_time)
             named: dict[str, list[str]] = {}
@@ -1582,13 +1567,13 @@ def _file_near_entry(
         if match is None or len(index.by_name[match]) != 1:
             return ""
         return f" The nearest existing file is '{match}'."
-    root = item.root.rstrip("/")
-    absolute = name.startswith("/")
-    if absolute and not name.startswith(root + "/"):
-        return _not_inside_hint(item, name, index, out_of_time)
     if not index.dirs_complete:
         return ""
+    root = item.root.rstrip("/")
+    absolute = name.startswith("/")
     if absolute:
+        if not name.startswith(root + "/"):
+            return ""
         base, segments = root, name[len(root) + 1 :].split("/")
     else:
         base, segments = item.dataset.rstrip("/"), name.split("/")
@@ -1622,126 +1607,11 @@ def _file_near_entry(
     return ""
 
 
-def _names_a_space(item: _Item, name: str, spaces: Collection[str] = ()) -> bool:
-    """A path with a leading slash whose first segment names a space: the dataset's own (by its
-    name in the listing's paths), the space as the item declared it (a name or an id), or another
-    space the token sees (`spaces`, names and ids). Such a path is an absolute one, outside the
-    dataset's directory when it is not under it, and is never read inside the dataset (the
-    external review of design/22: a subdirectory named like the space would be selected)."""
-    first = name[1:].split("/", 1)[0]
-    own = item.root.lstrip("/").split("/", 1)[0]
-    return first in {own, item.space} or first in spaces
-
-
-def _outside_hint(item: _Item, name: str) -> str:
-    """For such a path (`_names_a_space`) not under the dataset's directory: that it is outside."""
-    return (
-        f" '{name}' starts with a space's name or id, so it is an absolute path, outside the "
-        f"dataset's directory '{item.root.rstrip('/')}': give a path inside that directory, or "
-        "declare as the dataset the directory that holds the file."
-    )
-
-
-def _other_form(
-    item: _Item,
-    name: str,
-    known: set[str],
-    complete: bool,
-    *,
-    spaces: Collection[str] = (),
-    index: ListingIndex | None = None,
-    out_of_time: Callable[[], bool] | None = None,
-) -> str | None:
-    """The one listed file a declared path names in its other form, when its own form can name
-    none (M-59: Qwen3-Coder gave the files of a space as '/logs-…/log_….dat', with a leading
-    slash, read as absolute; every item came back not found, and it answered that the files did
-    not exist). None when there is no such file. Never more than the one file at that path:
-    the extent is not widened.
-
-    - A path with a leading slash that is not under the dataset's directory can name no file
-      of the dataset as an absolute path (the listing is the dataset's), so it is read inside
-      the dataset: '/logs-a/x.dat' in the space 'omcp-x' is '/omcp-x/logs-a/x.dat'. Taken from
-      any listing, a partial one included: its own form is outside the dataset in any case.
-    - A path without a leading slash that names no file inside the dataset is read as an
-      absolute path when that is under the dataset's directory: 'omcp-x/logs-a/x.dat' in the
-      space 'omcp-x' is '/omcp-x/logs-a/x.dat'. Only from a whole listing: in a partial one its
-      own form may be among the files not listed (a subdirectory named like the space).
-
-    After the external review of design/22: a leading-slash path whose first segment names a
-    space (`_names_a_space`) is an absolute path and is not read inside; and a path without its
-    slash is not read as absolute when the dataset's directory has a child directory named like
-    its first segment (from the listing's tree, `index`; none read, none taken): its own form
-    names that directory."""
-    root = item.root.rstrip("/")
-    if name.startswith("/"):
-        if _within(name, root) or _names_a_space(item, name, spaces):
-            return None
-        inside = _absolute(root, name[1:])
-        return inside if inside in known else None
-    if not complete:
-        return None
-    absolute = "/" + name
-    if not (absolute.startswith(root + "/") and absolute in known):
-        return None
-    if index is None:
-        index = ListingIndex.of(sorted(known))
-    try:
-        tree = index.tree(out_of_time)
-    except TimeoutError:
-        return None
-    if tree.get(root, {}).get(name.split("/", 1)[0]) is True:
-        return None
-    return absolute
-
-
-def _read_as(item: _Item, name: str, taken: str) -> str:
-    """What `_other_form` took, said in the answer (`read_as`): which form, and why."""
-    if name.startswith("/"):
-        return (
-            f"file '{name}' in '{item.dataset}': no file of the dataset has that absolute path (an "
-            f"absolute path starts with the space's name), so it was read as a path inside the "
-            f"dataset: '{taken}'."
-        )
-    return (
-        f"file '{name}' in '{item.dataset}': no file is at that path inside the dataset, so it "
-        f"was read as an absolute path: '{taken}'."
-    )
-
-
-def _not_inside_hint(
-    item: _Item,
-    name: str,
-    index: ListingIndex,
-    out_of_time: Callable[[], bool] | None = None,
-) -> str:
-    """For a path with a leading slash outside the dataset whose reading inside the dataset is
-    not a file either (M-59): what an absolute path is, and that reading not there either; then
-    the nearest entry of that reading (M-67), or, for a single name, the one file of that name
-    in the dataset. Only ever named, never taken."""
-    root = item.root.rstrip("/")
-    inside = name[1:]
-    hint = (
-        f" An absolute path starts with the space's name, and one inside this dataset with "
-        f"'{root}/'; read as a path inside the dataset, '{inside}', it is not there either."
-    )
-    if "/" in inside:
-        return hint + _file_near_entry(item, inside, index, out_of_time)
-    same = index.by_name.get(inside, [])
-    if len(same) == 1:
-        return hint + f" The dataset's one file named '{inside}' is at '{same[0]}'."
-    return hint
-
-
 def _directory_hint(
     item: _Item, name: str, index: ListingIndex, out_of_time: Callable[[], bool] | None = None
 ) -> str:
-    """For a declared file that is a directory of the dataset (M-59: Qwen3-Coder gave a directory
-    as a file in RCi): that it is one, and how to select its files. Read from the listing in hand
-    (no request): its tree of directories (`ListingIndex.tree`, from the files' paths and the
-    directories the listing named). A path, in its own form or the other one (`_other_form`), or a
-    bare name only when the listing gave every directory (`dirs_complete`) and exactly one has
-    that name. Only ever named, never taken: a directory's files are more than the one name
-    declared, so taking them would widen the extent."""
+    """For a declared file that is a directory of the dataset: say so, and how to select its
+    files; never take them, which would widen the extent (M-59)."""
     root = item.root.rstrip("/")
     try:
         tree = index.tree(out_of_time)
@@ -1783,8 +1653,6 @@ def select_paths(
     out_of_time: Callable[[], bool] | None = None,
     index: ListingIndex | None = None,
     near: _NearBudget | None = None,
-    read_as: list[str] | None = None,
-    spaces: Collection[str] = (),
 ) -> tuple[list[str], list[str]]:
     """The paths of `paths` (every file listed under the item's dataset, absolute, named by the
     space's name) that an item selects, and a text for each thing it declares that selects no
@@ -1794,10 +1662,7 @@ def select_paths(
     - neither `files` nor `date_ranges`: every file of the dataset;
     - `files`: each matched exactly as declared, by its absolute path, its path inside the
       dataset, or its name; a name that more than one file has selects none of them (the text
-      lists them, to be given by path), never all of them. A path whose own form can name no file
-      of the dataset is read in the other form when that names one listed file (M-59,
-      `_other_form`): one declared path, one file, never more; each such reading is told in
-      `read_as`, when the caller gives a list for it;
+      lists them, to be given by path), never all of them;
     - `date_ranges`: the files whose name carries a YYYYMMDD inside one of the ranges;
     - both: the files that either one selects (their union).
 
@@ -1828,28 +1693,12 @@ def select_paths(
     near = near if near is not None else _NearBudget()
     for i, name in enumerate(item.files):
         tick(i)
-        # Names are matched exactly as declared: no trimming, no normalising. A path whose own
-        # form can name no file of the dataset is read in the other form (M-59, `_other_form`).
-        if "/" in name:
-            own = name if name.startswith("/") else _absolute(item.root, name)
-            matches = [own] if own in known else []
-            other = (
-                None
-                if matches
-                else _other_form(
-                    item,
-                    name,
-                    known,
-                    complete,
-                    spaces=spaces,
-                    index=index,
-                    out_of_time=out_of_time,
-                )
-            )
-            if other is not None:
-                matches = [other]
-                if read_as is not None:
-                    read_as.append(_read_as(item, name, other))
+        # Names are matched exactly as declared: no trimming, no normalising.
+        if name.startswith("/"):
+            matches = [name] if name in known else []
+        elif "/" in name:
+            full = _absolute(item.root, name)
+            matches = [full] if full in known else []
         else:
             matches = by_name.get(name, [])
             if len(matches) > 1:
@@ -1872,19 +1721,9 @@ def select_paths(
                 f"file '{name}' in '{item.dataset}' not found: it looks like a file id, and "
                 "files are given by their exact name or their absolute path."
             )
-        elif (
-            not matches
-            and name.startswith("/")
-            and not _within(name, item.root.rstrip("/"))
-            and _names_a_space(item, name, spaces)
-        ):
-            unresolved.append(
-                f"file '{name}' in '{item.dataset}' not found: "
-                "give the exact file name, or its absolute path." + _outside_hint(item, name)
-            )
         elif not matches:
             hint = ""
-            if near.take():  # one unit of the call's hint budget for both hints (M-67, 2.2)
+            if near.take():  # one unit of the call's hint budget for both hints (M-67)
                 hint = _directory_hint(item, name, index, out_of_time) or _file_near_entry(
                     item, name, index, out_of_time
                 )
@@ -1944,22 +1783,13 @@ def _select(
     index: ListingIndex | None = None,
     by_path: Mapping[str, FileInfo] | None = None,
     near: _NearBudget | None = None,
-    read_as: list[str] | None = None,
-    spaces: Collection[str] = (),
 ) -> list[FileInfo]:
     """The files an item declares (`select_paths`); what selects nothing goes to `unresolved`.
     `index` and `by_path`: the listing's, made once for all its items; `near`: the call's
-    near-hint budget; `read_as`: where a path read in its other form is told (M-59)."""
+    near-hint budget."""
     by_path = by_path if by_path is not None else {f.path: f for f in files}
     selected, problems = select_paths(
-        item,
-        list(by_path),
-        complete=complete,
-        out_of_time=out_of_time,
-        index=index,
-        near=near,
-        read_as=read_as,
-        spaces=spaces,
+        item, list(by_path), complete=complete, out_of_time=out_of_time, index=index, near=near
     )
     unresolved.extend(problems)
     tick = _ticker(out_of_time)
@@ -2025,8 +1855,6 @@ async def _resolve(run: _Run, items: list[_Item]) -> tuple[list[FileInfo], list[
                 index=listing_index,
                 by_path=by_path,
                 near=near,
-                read_as=run.read_as,
-                spaces=run.space_names(),
             )
         except TimeoutError:
             unresolved.append(not_in_time)
@@ -2159,14 +1987,8 @@ def _noun(n: int) -> str:
 
 
 def _unchecked_sentence(n: int, *, ensure: bool) -> str:
-    """Files whose state could not be settled, why, and the next step (M-74: Gemma relayed a bare
-    "1 file could not be checked." and stopped, where a second read would have settled it).
-
-    True of every way a file ends unchecked (`_assess`, `_reconfirm`): a read that failed, a read
-    or a follow-up cut off by the time budget (or never started for it), or a distribution that
-    gives no size from any source. Which one is not said: the answer keeps no read error. A later
-    read may settle each, so the next step is to call again; if it persists, the file's state is
-    not known, which is what to report. ensure's next call reads every file again anyway."""
+    """Why files could not be checked and what next, true of every way a file ends unchecked
+    (M-74)."""
     it, they = ("it", "it") if n == 1 else ("them", "they")
     known = "whether it is ready is not known" if n == 1 else "whether they are ready is not known"
     sentence = (
@@ -2481,7 +2303,6 @@ def _answer(
     ensure_offered: bool = False,
     cap_s: float | None = None,
     local_id: str | None = None,
-    read_as: Sequence[str] = (),
 ) -> dict[str, Any]:
     """The answer of either tool. `resolved_files` counts the files the extent resolved to (not
     those unresolved), `ready_files` those of them confirmed ready. ensure's `ready` asks more
@@ -2520,11 +2341,6 @@ def _answer(
         answer["unresolved"] = shown
         if unchecked:
             answer["unchecked"] = unchecked
-    if read_as:  # declared paths read in their other form (M-59): said, whatever the verdict
-        shown_as = list(read_as[:MAX_UNRESOLVED_SHOWN])  # capped as `unresolved` is (the review)
-        if len(read_as) > len(shown_as):
-            shown_as.append(f"... and {len(read_as) - len(shown_as)} more")
-        answer["read_as"] = shown_as
     answer["advice"] = _advice(
         ready=ready,
         counts={r: len(fs) for r, fs in by_reason.items()},
@@ -2629,7 +2445,7 @@ async def check_readiness(
     files, unresolved = await _resolve(run, items)
     await _assess(run, files)
     _note_resolved(files)
-    return _answer(files, unresolved, ensure_offered=ensure_offered, read_as=run.read_as)
+    return _answer(files, unresolved, ensure_offered=ensure_offered)
 
 
 # ---------------------------------------------------------------------------
@@ -3055,5 +2871,4 @@ async def ensure_readiness(extent: Sequence[Mapping[str, Any]], deadline_s: int)
         waited_s=elapsed(),
         cap_s=cap,
         local_id=run.local_id,
-        read_as=run.read_as,
     )

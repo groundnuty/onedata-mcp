@@ -14,6 +14,14 @@ from onedata_mcp.api.qos import (
     remove_qos_requirement,
 )
 from onedata_mcp.modules.files import _resolve_with_mcp_root
+from onedata_mcp.utils import OnedataApiError
+
+# For Onedata's `400 invalidQosExpression` (M-111). Its own message quotes a single token, which
+# models copied into their next expression, so it is not passed on (M-118, design/30).
+INVALID_EXPRESSION = (
+    "No QoS requirement was added. Onedata could not read this QoS expression. Its operators are "
+    "the characters & (both), | (either) and \\ (except); the words AND and OR are not operators."
+)
 
 
 def _no_requirement_meaning(status: Any) -> str:
@@ -142,18 +150,20 @@ def register_module(mcp: FastMCP) -> None:
         space's transfers to observe materialisation.
         """
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
-        return await add_qos_requirement(
-            file_id_or_path,
-            expression,
-            replicas_num=replicas_num,
-            check_expression=True,  # M-111: after the provider check; where 25.0's grammar stops
-            check_providers=True,
-            copied_id=True,
-            state_unmet=True,  # M-93: a rule the space's storages cannot meet is said so
-            report_status=True,  # M-99: the server reads the new rule's status, not the model
-            # M-105: the same rule again is refused when the one on the file cannot be met
-            refuse_unmet_duplicate=True,
-        )
+        try:
+            return await add_qos_requirement(
+                file_id_or_path,
+                expression,
+                replicas_num=replicas_num,
+                check_providers=True,
+                copied_id=True,
+                state_unmet=True,  # M-93: a rule the space's storages cannot meet is said so
+                report_status=True,  # M-99: the server reads the new rule's status, not the model
+            )
+        except OnedataApiError as error:
+            if error.error_id != "invalidQosExpression":
+                raise
+            raise OnedataApiError(INVALID_EXPRESSION, response=error.response) from error
 
     @mcp.tool(name="get_qos_requirement", annotations=ToolAnnotations(readOnlyHint=True))
     async def mcp_get_qos_requirement(

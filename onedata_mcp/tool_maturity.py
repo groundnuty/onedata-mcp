@@ -67,10 +67,8 @@ STABLE: frozenset[str] = frozenset(
     }
 )
 
-# maturity == "experimental": registered, not (yet) through the promotion protocol.
-# Empty by default since ensure_readiness, the last one, was promoted (2026-12-20,
-# design/18). A new tool starts here, and a stable tool comes back here when a change of
-# its surface sends it back (design/10-tool-maturity.md, "Staying stable").
+# maturity == "experimental": registered, not (yet) through the promotion protocol. Empty
+# since ensure_readiness was promoted (design/18).
 EXPERIMENTAL: frozenset[str] = frozenset()
 
 # origin == "upstream": present at the upstream base commit (85b8515).

@@ -1,27 +1,21 @@
-# Phase C's run plan (design/23, "Phase C"): PPAM's own models, re-run against the MATURE server in
+# Phase C's run plan (design/23, "Phase C"): PPAM's own models, re-run against the current server in
 # PPAM's form, 18 scenarios at K=8. Read by phaseb_queue.sh (`make k2val-phasec-queue`) and the
 # phase C report through phaseb_plan.py; the format is in that module's docstring. A named plan,
 # not a numbered round: its runs are ppam-c-<config>, and the phase B report never reads it.
 #
-# Each model has two arms. This plan holds arm (a), ppam-c-<config>: the harness's own onedata_mcp/
-# in process, with no server checkout, from a runner at a master commit whose onedata_mcp/ is the
-# mature server's tree (below). Arm (b), ppam-c-snapshot-<config>, is the same 18 scenarios on
-# PPAM's snapshot (08e201b) through a server checkout, which this queue cannot run (it blanks the
-# server checkout and checks every record for none): design/23 gives its plain commands, and each
-# lane says so below as a PENDING line.
-#   stage 1  one lane per model, one PPAM run each, in the framework's priority for the models it
-#            serves one at a time (glm47, then granite41, then devstral2); gemma is on LLM Lab and
-#            can run at any time
+# One run per model (design/23, "Phase C"): ppam-c-<config>, the harness's own onedata_mcp/ in
+# process, with no server checkout, from a runner at a master commit whose onedata_mcp/ is the
+# tree below. Arm (b), PPAM's snapshot, and devstral2 are dropped (devstral2 to save GPUs).
+#   stage 1  one lane per model, one PPAM run each: glm47 and granite41 as the framework serves
+#            them, one at a time; gemma is on LLM Lab and can run at any time
 round = "c"
 phase = "C"
 arm_title = "c (phase C: PPAM's models on the mature server)"
-# The tree object of onedata_mcp/ at MATURE_COMMIT, batch 10's merge (`git rev-parse
-# MATURE_COMMIT:onedata_mcp`; design/30, M-118's rewording of batch 9's grammar refusal). Batch 9's
-# merge, 24ac0ef (tree f27bfe99), was named here first and is superseded. The queue refuses a start
-# while it is empty (and the dry run says so); the report reads arm (a)'s records by it. The runner
-# is a master commit with this tree and phase C's configs and spaces (design/23, "Phase C"), not
-# necessarily MATURE_COMMIT itself.
-server_tree = "d8e9de5534a4983b0b5b48cfa446342aed3d63b2"  # MATURE_COMMIT: batch 10's merge, 2026-12-22
+# The tree object of onedata_mcp/ of the server measured: the simplified one (design/31), in place
+# of batch 10's merge. The queue refuses a start while it is empty (and the dry run says so); the
+# report reads the records by it. The runner is a master commit with this tree and phase C's
+# configs and spaces (design/23, "Phase C").
+server_tree = "788cb3d3c67950707f00453591f655d5d4190872"  # design/31, 2026-12-22
 # gemma is served by LLM Lab and can start with no --lane; the HPC models are started by hand, each
 # when the framework serves it (about a day each, from about 23 December)
 start_together = ["gemma"]
@@ -29,14 +23,12 @@ default_ppam_seconds = 5500
 
 # Rough seconds of one PPAM run (144 trials). The harness's run of PPAM's 18 takes about 3.5 times
 # what PPAM's own trials took, which the stored K=8 run gives per model (wall_clock_seconds, summed
-# over a model's 144 trials: glm-4.7-flash 1251, granite-4.1-30b 1600, devstral-2-123b 1463), as
-# phase B's gemma run (4860) took 3.55 times its 1367: 4500, 5700 and 5200. PPAM's endpoints were
-# other servers than the framework's, and the framework calls Devstral slow (four GPUs), so
-# devstral2's is a floor. gemma's is its phase B round 2 run's. The first run of each replaces them.
+# over a model's 144 trials: glm-4.7-flash 1251, granite-4.1-30b 1600), as phase B's gemma run
+# (4860) took 3.55 times its 1367: 4500 and 5700. PPAM's endpoints were other servers than the
+# framework's. gemma's is its phase B round 2 run's. The first run of each replaces them.
 [ppam_seconds]
 glm47 = 4500
 granite41 = 5700
-devstral2 = 5200
 gemma = 4860
 
 [[lane]]
@@ -44,33 +36,15 @@ id = "glm47"
 stage = 1
 title = "GLM-4.7-Flash, the framework's first priority: started by hand when it is served"
 ppam = ["glm47"]
-pending = [
-    "ppam-c-snapshot-glm47, arm (b) on PPAM's snapshot through a server checkout: design/23's command, after this run",
-]
 
 [[lane]]
 id = "granite41"
 stage = 1
 title = "Granite-4.1-30B, the second priority: started by hand when it is served"
 ppam = ["granite41"]
-pending = [
-    "ppam-c-snapshot-granite41, arm (b) on PPAM's snapshot through a server checkout: design/23's command, after this run",
-]
-
-[[lane]]
-id = "devstral2"
-stage = 1
-title = "Devstral-2-123B, the third priority (four GPUs, slow): started by hand when it is served"
-ppam = ["devstral2"]
-pending = [
-    "ppam-c-snapshot-devstral2, arm (b) on PPAM's snapshot through a server checkout: design/23's command, after this run",
-]
 
 [[lane]]
 id = "gemma"
 stage = 1
 title = "Gemma 4 31B on LLM Lab: at any time"
 ppam = ["gemma"]
-pending = [
-    "ppam-c-snapshot-gemma, arm (b) on PPAM's snapshot through a server checkout: design/23's command, after this run (phase A's ppam-snapshot-gemma is the same arm: design/23 says whether to repeat it)",
-]

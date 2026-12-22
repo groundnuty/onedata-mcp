@@ -33,15 +33,8 @@ def _looks_like_space_id(value: str) -> bool:
 
 
 async def _provider_space_list(value: str) -> list[dict[str, Any]]:
-    """The user's spaces as the local Oneprovider lists them (`GET /spaces`), each with its
-    `name` and `spaceId`, for finding the space `value` names (M-78).
-
-    One request, and no Onezone request per space, as the readiness tools resolve names
-    (`readiness._Run._space_list`). A name used to be resolved through every space's details
-    from Onezone, so one other space's failed fetch failed the lookup, with an error that named
-    that space's id, which a model then took for its own space's (Qwen4 ST7 #0). A failure here
-    names no space: it says that the list could not be read and to call again, followed by
-    Onedata's message, which names only the listing."""
+    """The user's spaces from the local Oneprovider's own list, one request, to find the space
+    `value` names; a failure names no space (M-78)."""
     try:
         response = await request(get_oneprovider_config(), "GET", "/spaces")
         _space_ids_of_provider_listing(response["body"])
@@ -75,9 +68,7 @@ def _one_space(value: str, matches: list[dict[str, Any]]) -> str:
     return matches[0]["spaceId"]
 
 
-# Where a space is in what a model holds (M-76): Nanbeige and Inkling passed a directory's name
-# or a path where a space is asked, and the refusal listed every space's name without saying
-# which part of a path is the space. It names no tool.
+# M-76: which part of a path is the space. It names no tool.
 SPACE_IS_FIRST_PART = (
     "A space is given by its name or its id. In a path /<space_name>/<path>, the space is the "
     "first part; a directory inside it is not a space."
@@ -87,9 +78,7 @@ SPACE_IS_FIRST_PART = (
 def _not_found(
     value: str, entries: list[dict[str, Any]], *, first_part: str | None = None
 ) -> ValueError:
-    """The refusal of a value that names none of the user's spaces: the first part of a path,
-    when one was tried (`first_part`), where a space is in a path (M-76), and the names of the
-    user's spaces."""
+    """The refusal of a value that names no space of the user's (M-76)."""
     names = sorted(e["name"] for e in entries if isinstance(e.get("name"), str) and e["name"])
     lead = f"Space {value!r} not found"
     if first_part is not None:
@@ -98,16 +87,8 @@ def _not_found(
 
 
 async def resolve_space_argument(value: str) -> tuple[str, str | None]:
-    """The space a tool's `space_id` names, and how it was read when not as given (M-76).
-
-    A hex spaceId is used as it is, with no request. Anything else is looked up by exact name
-    or id in the provider's own list of the user's spaces (`_provider_space_list`, M-78). A
-    value that names no space but is a path (it has a `/`: '/omcp-x/logs', 'omcp-x/logs',
-    '/omcp-x/') whose first part names one is read as that space, and the second element says
-    so, for the answer to carry: no call acts on a space other than the one its value shows
-    without saying so. Anything else is refused with where a space is in a path and the names
-    of the user's spaces (`_not_found`). A bare directory name is not searched for: it may be in
-    several spaces."""
+    """The space a tool's `space_id` names. A path whose first part names a space is read as
+    that space, said in the second element; a bare directory name is not searched for (M-76)."""
     if not isinstance(value, str) or not value:
         raise ValueError("space identifier must be a non-empty string")
     if _looks_like_space_id(value):
@@ -132,14 +113,9 @@ async def resolve_space_argument(value: str) -> tuple[str, str | None]:
 
 
 def with_space_read_as(result: Any, read_as: str | None) -> Any:
-    """A tool's answer with `read_as` when its `space_id` was read as a path's first part. An
-    answer that already says how another of its values was read (list_space_transfers' `file`,
-    M-103) keeps that too, before it: the space's sentence stays the reading's end, which is how
-    the harness reads it (`stable_oracles._read_as`)."""
+    """A tool's answer with `read_as` when its `space_id` was read as a path's first part."""
     if read_as and isinstance(result, dict):
-        other = result.get("read_as")
-        joined = f"{other} {read_as}" if isinstance(other, str) and other else read_as
-        return {**result, "read_as": joined}
+        return {**result, "read_as": read_as}
     return result
 
 
@@ -221,9 +197,8 @@ def _space_ids_of_provider_listing(body: Any) -> list[str]:
     return space_ids
 
 
-# On an entry of list_user_spaces whose details Onezone did not give (M-101). Its other fields
-# are left out, not set to null: a `providers` of null would read as a space with no provider.
-# It names no tool, no other space and no digit (PPAM's D1 reads counts beside space names).
+# M-101: on a space whose details Onezone did not give; its other fields are left out, since
+# a null `providers` would read as none.
 UNREAD_SPACE_NOTE = (
     "This space's details could not be read, so only its name and id are given; its other "
     "fields are left out, not empty."
@@ -251,12 +226,8 @@ async def list_user_spaces(*, tolerant: bool = False) -> list[dict[str, Any]]:
     come from Onezone's `GET /spaces/{id}`, which a member may read, so
     the returned fields are the same as before.
 
-    `tolerant` (the MCP tool's, M-101): a space whose details cannot be read no longer fails
-    the call. Its entry gives the id and the name from the provider's own list, which the call
-    has already read (as the space resolver does since M-78), with `note` (UNREAD_SPACE_NOTE)
-    in place of the other fields. Every space read is answered as before, field for field. One
-    space's Onezone read that timed out had failed the whole listing in phase B's round 1. The
-    fixtures and the harness call it strict: any failed read raises.
+    `tolerant` (the MCP tool's): a space whose details cannot be read is given by id and name,
+    with UNREAD_SPACE_NOTE, instead of failing the call (M-101).
     """
     config = get_oneprovider_config()
     response = await request(config, "GET", "/spaces")
@@ -317,10 +288,7 @@ async def get_space_providers(space_id: str) -> dict[str, Any]:
         }
 
     Note: this endpoint does NOT include geographic / storage-class
-    attributes per provider; Onezone's provider record (/providers/{id}) has the provider's
-    coordinates (design/24, section 3). The `list_space_providers` tool returns this response
-    as it is, with `read_as` added when its `space_id` was read as a path's first part (M-76);
-    it makes no request per provider.
+    attributes per provider; Onezone's /providers/{id} has its coordinates.
     """
     config = get_oneprovider_config()
     response = await request(config, "GET", f"/spaces/{id_segment(space_id, 'space id')}")

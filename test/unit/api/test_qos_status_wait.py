@@ -370,12 +370,6 @@ def test_the_notes_name_no_tool_and_no_transfer(status: str | None, at: float | 
 async def test_the_tool_answers_the_status_and_its_description_says_so(
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock, clock: Clock
 ) -> None:
-    # the file's requirements, read first since M-105 (design/27): none
-    httpx_mock.add_response(
-        method="GET",
-        url=f"{BASE}/data/{FILE_ID}/qos/summary",
-        json={"requirements": {}, "status": "fulfilled"},
-    )
     _created(httpx_mock)
     _evaluated(httpx_mock, 1)
     _script(monkeypatch, clock, _status("pending"), _status("fulfilled"))

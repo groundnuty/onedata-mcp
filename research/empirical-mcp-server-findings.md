@@ -4032,6 +4032,8 @@ design/23):** the other-form reading drawn once (Nanbeige `rd4-k8` REo
 draws (Qwen4), every draw was read rightly. Qwen3-Coder, the family that
 showed M-59, has retired, so the original failure cannot be re-tested.
 
+Removed 2026-12-22 (design/31): the other-form reading of a path, drawn once in phase B; the directory hint stays.
+
 ---
 
 ## M-60. A file given as `dataset` accepted, its path echoed with "/."
@@ -5806,6 +5808,8 @@ required call fails (M-113). Validated on fifteen configs in all.
 
 **Gemma E4B (classified 2026-12-21):** on the pinned servers P4 0 of 8 each (design/21); on round 2's server one `list_space_transfers` with `file` in 8 of 8, the newest answered in 7 (corrected 7 of 8; 0 as measured, PPAM's oracle wanting `get_transfer`): the filter validated on Gemma E4B, whose phase-A route had drawn M-108's fifteen cut ids.
 
+Removed 2026-12-22 (design/31): the resume token past 1,000 transfers, with no measured benefit; the read stops at the bound and says older ones were not read. The filter stays.
+
 ---
 
 ## M-78. A space's name looked up through every space, and the error named another space's id
@@ -6159,6 +6163,8 @@ calls for `providerId`, no attribute of 25.0, each answered with Onedata's
 raw 400 on the pinned server (batch 3's check is not there): V1 #1 six,
 V1 #5 two, ST7 #5 one (which then passed); V1 #5 then asked the user for
 the provider's id, and V1 #1 ended in an empty reply (M-116).
+
+Removed 2026-12-22 (design/31): the trash and archives root hint, never drawn, and the server's copy of the attribute names; Onedata's own allowed list is passed on.
 
 ---
 
@@ -7740,6 +7746,8 @@ the space. Qwen3.6, the family that showed it most, is retired; its last
 run, on batch 5's server without this fix, gave the form twice. NOT
 VERIFIED.
 
+Removed 2026-12-22 (design/31): the reading of `file` under the space, never drawn; the filter looks the file up as given.
+
 ---
 
 ## M-104. P3: told its rule cannot be met, the model reported it and skipped the poll the brief asks for
@@ -7916,6 +7924,8 @@ the count shows unmeetable (M-93's refusal), was not chosen in batch 5
 because it moves other families' A5 and P3 verdicts. A stable tool's
 behaviour: its scenarios on the smoke set at K=3.
 
+Removed 2026-12-22 (design/31): the refusal of an identical unmeetable rule, never drawn, at a request per rule; nothing replaces it.
+
 ---
 
 ## M-106. ST4's fixture waited for an order 25.0 does not give when two transfers end in the same second
@@ -7967,6 +7977,8 @@ reverse order, so the branch that accepts the other order was never
 needed (whether a pair ended in one second is not recorded); no ST4 build
 was lost. The order within one second for the file filter was not drawn
 either (no fixture schedules two transfers of a file in one second).
+
+Removed 2026-12-22 (design/31): the server's tie break by finish time within one second; it orders by time, then id. The fixture's rule stays.
 
 ---
 
@@ -8148,6 +8160,8 @@ answer, 8 of 8 corrected; no `get_transfer` call, no id copied, none cut.
 `get_transfer`'s fact stays NOT VERIFIED on its third family, and cannot
 be cleared there once the model is released.
 
+Removed 2026-12-22 (design/31): the fact in `get_transfer` and `remove_qos_requirement`, never drawn there; `get_qos_requirement` keeps it.
+
 ---
 
 ## M-109. A file named beside its directory, put under the space root
@@ -8286,6 +8300,8 @@ candidate (a) for the next batch (the coordinator, 2026-12-21): model
 capability (L3b), one family, its three LCp trials counted as failures;
 the probe ruled out the parser.
 
+Removed 2026-12-22 (design/31): the page-token decoder (3 of 11 next tokens whole); one sentence on a 5xx says to send the token back exactly or leave it out.
+
 ---
 
 ## M-111. An expression written with a word operator, refused by Onedata's raw 400, resent to the served context
@@ -8404,6 +8420,8 @@ three trials across phase A and batch 7; four families by the store-wide
 read above); the candidate the coordinator's, for a later batch (design/23,
 "Phase B: close-out").
 
+Removed 2026-12-22 (design/31): the mirror of 25.0's scanner and grammar; the expression goes to Onedata, whose refusal is said in plain words with the operator characters.
+
 ---
 
 ## M-112. `remove_qos_requirement`: "removed already" relayed for a value no id could be
@@ -8478,6 +8496,8 @@ and removed the rule by its id (V3 3 of 3, V3n 3 of 3).
 it). Bielik, an LLM Lab config, can still draw it. Before batch 9: Open:
 model capability (L3b), one trial of one family; the candidate for a later
 batch, the coordinator's.
+
+Removed 2026-12-22 (design/31): the id-shape test and the "removed already" clause, never drawn; the hint says only that no rule with this id exists now.
 
 ---
 
@@ -8923,6 +8943,8 @@ refusal (the raw 400 it replaced was drawn by four families in A5 and P3)
 and its HPC arms are effectively one-shot. Batch 10's merge becomes the
 mature server, on which phase C's arm (a) runs (Gemma's again). Under
 design/10 the tool stays stable through the fix and its re-run.
+
+Removed 2026-12-22 (design/31): the grammar's fact it reworded went with M-111; the new refusal quotes no token.
 
 ---
 

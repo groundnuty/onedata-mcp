@@ -19,10 +19,7 @@ to keep the cost of the list call bounded.
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import logging
-import math
-import os
 import re
 import time
 from dataclasses import dataclass, field
@@ -37,12 +34,12 @@ from onedata_mcp.api.files import (
     get_file_distribution,
 )
 from onedata_mcp.api.spaces import resolve_space_id_or_name
+from onedata_mcp.api.waiting import reads_until, wait_from_env
 from onedata_mcp.config import get_oneprovider_config
 from onedata_mcp.utils import (
     OnedataApiError,
     OnedataError,
     bound_message,
-    cut_key_fact,
     id_segment,
     redact_endpoints,
     request,
@@ -115,25 +112,8 @@ def with_empty_listing_note(body: Any, *, state: str, page_token: str | None) ->
 
 
 # --- list_space_transfers' file filter (M-77) ---------------------------------------------------
-#
-# Onedata 25.0 lists a space's transfers by state only (`get_all_transfers`: state, limit,
-# page_token; the swagger has no file filter), and a listed id says nothing about its file. To
-# find the transfer that copied a file, models read the listed transfers one by one: Qwen4 12 to
-# 40 a trial and 44 on PPAM's P4, Inkling 285 there, Nanbeige up to 90, reading on past the right
-# one until the served context ran out (M-77, three families). With `file`, the server reads the
-# transfers itself and answers with the file's transfers only, newest first, with a count and
-# each one's detail: no model pages through transfers of other files. Every state is read, so a
-# model need not know that a finished transfer is listed apart.
-#
-# The read is bounded (after the external review of batches 2 and 3): by count (MAX_FILE_SCAN
-# transfers), by pages (MAX_FILE_SCAN_PAGES, empty ones included, which are followed while they
-# carry a token), and by time (FILE_SCAN_BUDGET_S, well under the ~180 s many MCP clients allow a
-# call), every request, the file's lookup included, given only what is left of it. A token the
-# provider gives twice ends that state's listing, and an id seen twice (a transfer that moved
-# from one state to the next during the scan) is read once. An answer never says "none" of
-# transfers it did not read: a page whose reads the budget cut is read again by the next call,
-# unless it was the call's first (read again, it would be cut again): its unread transfers are
-# then counted as such, and the read goes on after it.
+# The server reads the space's transfers itself and answers with one file's only. The read is
+# bounded by count, pages and time, and never says "none" of transfers it did not read.
 MAX_FILE_SCAN = 1000  # transfers one filtered call reads, every state together
 MAX_FILE_SCAN_PAGES = 50  # listing pages one filtered call asks for, empty ones included
 FILE_SCAN_BUDGET_S = 60.0  # and for how long, every request bounded by what is left
@@ -152,14 +132,10 @@ FILE_TRANSFER_FIELDS = (
     "startTime",
     "finishTime",
 )
-# A cut filtered answer's page token: `<state>:<tag>:<Onedata's token>`, the tag bound to the
-# space and the file (`_scan_tag`), so a token reads on only the listing it came from.
-_SEP = ":"
 _NOT_READ = object()  # a detail read the budget did not let start, or cut
-
-
-def _scan_tag(space_id: str, file_id: str) -> str:
-    return hashlib.sha256(f"{space_id}\0{file_id}".encode()).hexdigest()[:12]
+_PAGE_TOKEN_WITH_FILE = (
+    "With file, leave page_token out: every call reads from the newest transfers."
+)
 
 
 def _holding_directory(directory: Any, path: str) -> bool:
@@ -168,15 +144,6 @@ def _holding_directory(directory: Any, path: str) -> bool:
         return False
     stem = directory.rstrip("/")
     return bool(stem.strip("/")) and path.startswith(stem + "/")
-
-
-def _after(state: TransferState, tag: str, next_token: str | None) -> str:
-    """The token that reads on after a page of `state`: its next page, or the next state's
-    first; "" when the page was the last state's last."""
-    if next_token is not None:
-        return f"{state}{_SEP}{tag}{_SEP}{next_token}"
-    later = FILE_SCAN_STATES[FILE_SCAN_STATES.index(state) + 1 :]
-    return f"{later[0]}{_SEP}{tag}{_SEP}" if later else ""
 
 
 def _same_id(a: Any, b: str) -> bool:
@@ -193,43 +160,11 @@ def _when(body: dict[str, Any]) -> float | None:
     return None
 
 
-def _newest_first(item: tuple[str, dict[str, Any]]) -> tuple[bool, float, bool, float, str]:
-    """The filtered answer's order (design/27): newest first by when the transfer was scheduled
-    (`_when`; none last). 25.0 gives its times in whole seconds, and lists the ended transfers
-    of one second by transfer id, so transfers scheduled in the same second follow in a fixed
-    order, not the order the scan met them in: one not finished yet (no positive `finishTime`)
-    first, then the later finish first, then by id, as 25.0's own listing of one second does
-    (its link key is the inverted finish time and the id's first characters)."""
+def _newest_first(item: tuple[str, dict[str, Any]]) -> tuple[bool, float, str]:
+    """The filtered answer's order: newest first by `_when` (none last), then by id."""
     transfer_id, body = item
     when = _when(body)
-    finish = body.get("finishTime")
-    finished = isinstance(finish, int | float) and not isinstance(finish, bool) and finish > 0
-    return (
-        when is None,
-        -(when or 0.0),
-        finished,
-        -(float(finish) if finished else 0.0),
-        transfer_id,
-    )
-
-
-_TOKEN_NOT_OURS = (
-    "With file, page_token is only the nextPageToken of an earlier answer about the same file, "
-    "which reads on where that answer stopped. Leave page_token out to read the file's transfers "
-    "from the newest."
-)
-
-
-def _scan_token(page_token: str | None) -> tuple[int, str, str | None] | None:
-    """A filtered answer's page token as (the index of its state, its tag, Onedata's token);
-    None with no token. Any other value is refused."""
-    if not page_token:
-        return None
-    state, sep, rest = page_token.partition(_SEP)
-    tag, sep2, token = rest.partition(_SEP)
-    if not sep or not sep2 or state not in FILE_SCAN_STATES or not tag:
-        raise ValueError(_TOKEN_NOT_OURS)
-    return FILE_SCAN_STATES.index(state), tag, token or None
+    return (when is None, -(when or 0.0), transfer_id)
 
 
 async def _within(deadline: float, awaitable: Any) -> Any:
@@ -249,25 +184,17 @@ async def transfers_of_file(
     limit: int = 100,
     page_token: str | None = None,
 ) -> dict[str, Any]:
-    """The transfers of one file in a space, newest first: those of the file itself (by its id,
-    in either case: an earlier file at the same path is another file) and of the directories
-    that hold it (by their absolute paths, the space's root included; such a transfer covers the
-    file), read by the server (M-77). A transfer whose `spaceId` names another space is not one.
-    Onedata 25.0 gives a transfer's `fileId` as the file's id and its `filePath` as the file's
-    absolute path (the stored ST4 fixtures).
-
-    `file` is a path (`/<space_name>/<path>`) or a file id, as the file tools take it; a file
-    in another space than `space_id` is refused. Every state is read: waiting, ongoing, ended.
-    The read is bounded (MAX_FILE_SCAN, MAX_FILE_SCAN_PAGES, FILE_SCAN_BUDGET_S); when more is
-    left, the answer says so and gives a `nextPageToken` that reads on, bound to this space and
-    file (`_scan_token`). A transfer whose detail cannot be read is counted, and the answer says
-    that one of the file's may be among them. `limit` caps the number of the file's transfers
-    listed; `count` is all of them.
-    """
-    resume = _scan_token(page_token)
+    """The transfers of one file in a space, newest first: its own (by id) and those of the
+    directories that hold it (M-77). `file` is a path or an id in that space; every state is read,
+    within MAX_FILE_SCAN, MAX_FILE_SCAN_PAGES and FILE_SCAN_BUDGET_S. `limit` caps the list,
+    `count` is all of them. No `page_token` is taken."""
+    if page_token:
+        raise ValueError(_PAGE_TOKEN_WITH_FILE)
     deadline = _monotonic() + FILE_SCAN_BUDGET_S
     try:
-        attributes, file_read_as = await _file_in_space(space_id, file, deadline)
+        attributes = await _within(
+            deadline, get_file_attributes(file, attributes=["fileId", "path"], copied_id=True)
+        )
     except TimeoutError:
         raise OnedataError(
             f"{_shown(file)} could not be looked up within {FILE_SCAN_BUDGET_S:.0f} s; call again."
@@ -282,17 +209,6 @@ async def transfers_of_file(
             f"{_shown(file)} is not in the space given as space_id: it is in the space its path "
             f"starts with ({path}). Give that space as space_id."
         )
-    tag = _scan_tag(space_id, file_id)
-    first, token = 0, None
-    if resume is not None:
-        first, resume_tag, token = resume
-        if resume_tag != tag:
-            raise ValueError(
-                "This page_token is from an answer about another file or space; it reads on "
-                "only that listing. Leave page_token out to read this file's transfers from the "
-                "newest."
-            )
-
     scan = _Scan()
     semaphore = asyncio.Semaphore(FILE_SCAN_CONCURRENCY)
 
@@ -306,15 +222,16 @@ async def transfers_of_file(
                 return None
         return body if isinstance(body, dict) else None
 
-    for state in FILE_SCAN_STATES[first:]:
-        seen_tokens = {token} if token else set()
-        while scan.cut is None:
+    for state in FILE_SCAN_STATES:
+        token: str | None = None
+        seen_tokens: set[str] = set()
+        while True:
             if (
-                scan.listed >= MAX_FILE_SCAN
+                scan.read >= MAX_FILE_SCAN
                 or scan.pages >= MAX_FILE_SCAN_PAGES
                 or _monotonic() >= deadline
             ):
-                scan.cut = f"{state}{_SEP}{tag}{_SEP}{token or ''}"
+                scan.cut = True
                 break
             try:
                 page = await _within(
@@ -322,63 +239,48 @@ async def transfers_of_file(
                     list_space_transfers(
                         space_id,
                         state=state,
-                        limit=min(MAX_FILE_SCAN - scan.listed, FILE_SCAN_PAGE),
+                        limit=min(MAX_FILE_SCAN - scan.read, FILE_SCAN_PAGE),
                         page_token=token,
                     ),
                 )
             except TimeoutError:
-                scan.cut = f"{state}{_SEP}{tag}{_SEP}{token or ''}"
+                scan.cut = True
                 break
             scan.pages += 1
             if state not in scan.states:
                 scan.states.append(state)
             listed = page.get("transfers") if isinstance(page, dict) else None
-            # each id once, even one a page lists twice (the second verification)
+            # each id once, even one a page lists twice
             ids = list(
                 dict.fromkeys(
                     t for t in listed or [] if isinstance(t, str) and t and t not in scan.seen
                 )
             )
             scan.seen.update(ids)
-            scan.listed += len(ids)
             bodies = await asyncio.gather(*(detail(t) for t in ids))
-            cut_here = any(body is _NOT_READ for body in bodies)
-            next_token = page.get("nextPageToken") if isinstance(page, dict) else None
-            if not isinstance(next_token, str) or not next_token:
-                next_token = None
-            if cut_here and scan.read > 0:
-                # The budget cut this page after earlier transfers were read: none of it counts,
-                # and the next call reads it again from its start (no match is listed twice).
-                scan.cut = f"{state}{_SEP}{tag}{_SEP}{token or ''}"
-                break
-            # Read in full, or cut before this call read any transfer: read again from its
-            # start, it would be cut again (the verification of the review), so its unread
-            # transfers are counted as such and the read goes on after it.
             for transfer_id, body in zip(ids, bodies, strict=True):
+                if body is _NOT_READ:
+                    scan.cut = True
+                    continue
                 scan.read += 1
-                if body is None or body is _NOT_READ:
+                if body is None:
                     scan.unread += 1
                 elif _of_file(body, space_id, file_id, path):
                     scan.found.append((transfer_id, body))
-            if next_token is not None and next_token in seen_tokens:
-                scan.repeated.append(state)
-                next_token = None
-            if cut_here:
-                scan.cut = _after(state, tag, next_token)
+            next_token = page.get("nextPageToken") if isinstance(page, dict) else None
+            if scan.cut or not isinstance(next_token, str) or not next_token:
                 break
-            if next_token is None:
-                token = None
+            if next_token in seen_tokens:
+                scan.repeated.append(state)
                 break
             seen_tokens.add(next_token)
             token = next_token
-        if scan.cut is not None:
+        if scan.cut:
             break
-    if scan.cut == "":
-        scan.cut = None  # the last state's last page: nothing is left to read
 
     found = sorted(scan.found, key=_newest_first)
     listed = found[:limit]
-    answer: dict[str, Any] = {
+    return {
         "file": path,
         "count": len(found),
         "transfers": [transfer_id for transfer_id, _ in listed],
@@ -388,133 +290,20 @@ async def transfers_of_file(
         },
         "note": _file_transfers_note(path, file_id, found, len(listed), scan),
     }
-    if file_read_as is not None:
-        answer["read_as"] = file_read_as
-    if scan.cut is not None:
-        answer["nextPageToken"] = scan.cut
-    return answer
-
-
-# --- `file` given as a path under the space (M-103) ----------------------------------------------
-#
-# In phase B's round 1 eight filtered calls gave `file` as the trial directory's path without the
-# space before it, with `space_id` naming the space: `/logs-x/p3/result.bin` seven times (Qwen3.6
-# P3 and P4, Nanbeige P3), drawing `Path "/logs-x/p3/result.bin" not found`, and once
-# `logs-x/p3/result.bin`, refused before any request ("Paths must start with '/'"). Each next
-# call gave the whole path. The tool now takes that step itself, by the rule batches 2 to 5 use
-# for a path in another form (M-59, M-76, M-89, M-12): the value's own reading first; the reading
-# under the space only when the own one names nothing; and the answer says so.
-
-# What the answer says when `file` was read under the space (M-103). It names no path, no tool and
-# no digit, and neither "transfer" nor "fulfilled": PPAM's P3 reads an answer with either word as
-# reporting the rule's effect, and models echo a tool's words.
-FILE_READ_AS = (
-    "The file's path, as given, names no file, so it was read as a path under the space given "
-    "as space_id."
-)
-
-
-async def _file_in_space(
-    space_id: str, file: str, deadline: float
-) -> tuple[dict[str, Any], str | None]:
-    """The `fileId` and `path` attributes of the file `file` names, and FILE_READ_AS when it was
-    read under the space `space_id` (None when read as given).
-
-    - A value without a '/' is a file id, read as before (refused when no file id can be it).
-    - A path with a '.' or '..' part is refused before any request, in either reading (the file
-      tools refuse such parts, C-7; batch 4's rule for M-89). Empty parts are dropped ('//' adds
-      none); a trailing '/' is kept. A path with neither goes out byte for byte as before.
-    - A path that starts with '/' is looked up as given first. Only when that lookup answers a
-      structured not-found (FileNotFoundError), and the path's first part is not the space's own
-      name (then it was already under the space), is it read under the space:
-      `/<space name>/<path>`.
-    - A path without its leading '/' has no reading as given (the file tools refuse it), so it is
-      read under the space at once, unless its first part is the space's name (that form was not
-      seen, and its refusal already says what to add).
-
-    Whenever the reading under the space cannot be made (the space's name could not be read) or
-    names nothing, the error is the one the value as given got: `Path "..." not found` for the
-    path as given, or the refusal of a path without its '/', so no error names a path the caller
-    did not give. Nothing is remembered between calls: a later page of the same `file` takes the
-    same reading again."""
-
-    async def look_up(value: str) -> dict[str, Any]:
-        return await _within(
-            deadline, get_file_attributes(value, attributes=["fileId", "path"], copied_id=True)
-        )
-
-    if "/" not in file:
-        return await look_up(file), None
-    parts = [part for part in file.split("/") if part]
-    if any(part in (".", "..") for part in parts):
-        raise ValueError(
-            f"file {_shown(file)} has a '.' or '..' part: give the file's path "
-            "/<space_name>/<path> without them, or its id."
-        )
-    trailing = "/" if file.endswith("/") and parts else ""
-    if file.startswith("/"):
-        as_given = "/" + "/".join(parts) + trailing
-        try:
-            return await look_up(as_given), None
-        except FileNotFoundError as not_found:
-            under = await _under_space(space_id, parts, trailing, deadline)
-            if under is None:
-                raise
-            try:
-                return await look_up(under), FILE_READ_AS
-            except TimeoutError:
-                raise
-            except Exception:  # noqa: BLE001 - the error is the one the path as given got
-                raise not_found from None
-    refusal = ValueError(_incomplete_file_id_message(file))
-    under = await _under_space(space_id, parts, trailing, deadline)
-    if under is None:
-        raise refusal
-    try:
-        return await look_up(under), FILE_READ_AS
-    except TimeoutError:
-        raise
-    except Exception:  # noqa: BLE001 - the error is the one the value as given got
-        raise refusal from None
-
-
-async def _under_space(
-    space_id: str, parts: list[str], trailing: str, deadline: float
-) -> str | None:
-    """The path `parts` name under the space `space_id`: `/<space name>/<parts>`. None when its
-    first part is the space's own name, or the space's name cannot be read (one request, the
-    provider's `GET /spaces/{sid}`, on this path only)."""
-    from onedata_mcp.api.spaces import get_space_providers
-
-    if not parts:
-        return None
-    try:
-        body = await _within(deadline, get_space_providers(space_id))
-    except TimeoutError:
-        raise
-    except Exception:  # noqa: BLE001 - no name, no second reading: the first error stands
-        return None
-    name = body.get("name") if isinstance(body, dict) else None
-    if not isinstance(name, str) or not name or "/" in name or name in (".", ".."):
-        return None
-    if parts[0] == name:
-        return None
-    return f"/{name}/" + "/".join(parts) + trailing
 
 
 @dataclass
 class _Scan:
     """What one filtered read has done so far."""
 
-    listed: int = 0  # ids taken from the listing's pages
-    read: int = 0  # of them, those whose detail was read or failed (not cut by the budget)
+    read: int = 0  # transfers whose detail was read or failed (not cut by the budget)
     unread: int = 0  # of them, those whose detail could not be read
     pages: int = 0
     states: list[str] = field(default_factory=list)  # the states whose listing was asked for
     repeated: list[str] = field(default_factory=list)  # states whose listing repeated a token
     seen: set[str] = field(default_factory=set)
     found: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
-    cut: str | None = None  # the token that reads on, when the read stopped at a bound
+    cut: bool = False  # the read stopped at a bound
 
 
 def _of_file(body: dict[str, Any], space_id: str, file_id: str, path: str) -> bool:
@@ -576,15 +365,11 @@ def _file_transfers_note(
             f"{scan.unread} of the transfers could not be read, so one of the file's may be "
             "among them; a later call may read them."
         )
-    if scan.cut is not None:
+    if scan.cut:
         sentences.append(
             f"This call reads at most {MAX_FILE_SCAN} transfers, for at most "
-            f"{FILE_SCAN_BUDGET_S:.0f} s, so the rest of the space's transfers were not read. "
-            + (
-                "To look among them too, call again with page_token set to nextPageToken."
-                if found
-                else "To read on, call again with page_token set to nextPageToken."
-            )
+            f"{FILE_SCAN_BUDGET_S:.0f} s: it read {scan.read} of the newest transfers, and older "
+            "ones were not read."
         )
     return " ".join(sentences)
 
@@ -619,11 +404,9 @@ def _require_transfer_id(transfer_id: str) -> None:
             f"{_COPY_TRANSFER_ID_AGAIN}"
         )
     if not _TRANSFER_ID.fullmatch(transfer_id):
-        # a 38-character id cut inside its "ch…" ending (34 to 37 characters) is said so (M-108)
-        fact = cut_key_fact(transfer_id)
         raise ValueError(
             f"{_shown(transfer_id)} is not a valid Onedata transfer id: a character may be "
-            f"missing, extra or changed.{f' {fact}' if fact else ''} {_COPY_TRANSFER_ID_AGAIN}"
+            f"missing, extra or changed. {_COPY_TRANSFER_ID_AGAIN}"
         )
 
 
@@ -633,10 +416,8 @@ async def get_transfer(transfer_id: str, *, copied_id: bool = False) -> dict[str
     `copied_id` is set by the MCP tool, whose id a model copied from its request or an earlier
     answer (M-68): a value that no transfer id can be is refused before any request, and a
     structured `404 notFound` says that no transfer has that id and that it may be mis-copied,
-    followed by Onedata's own message; for a value shaped like a 38-character id cut short, it
-    first says what the value lacks (`cut_key_fact`, M-108). The API's other callers (the
-    benchmark, the fixtures) pass ids that came from Onedata, or a fake's, and get Onedata's
-    answer as it is.
+    followed by Onedata's own message. The API's other callers (the benchmark, the fixtures) pass
+    ids that came from Onedata, or a fake's, and get Onedata's answer as it is.
 
     Response shape (per Transfer swagger definition):
         {
@@ -675,18 +456,10 @@ async def get_transfer(transfer_id: str, *, copied_id: bool = False) -> dict[str
     except OnedataApiError as error:
         status, error_id, _, _ = _error_parts(error)
         if copied_id and status == 404 and error_id == "notFound":
-            if fact := cut_key_fact(transfer_id):
-                # a 38-character id cut at or after its 32nd character is said so (M-108): the
-                # general words alone left Gemma E4B sending the same 32 characters 15 times
-                hint = (
-                    f"This provider reports no transfer with id {_shown(transfer_id)}. {fact} "
-                    f"The id may be mis-copied. {_COPY_TRANSFER_ID_AGAIN}"
-                )
-            else:
-                hint = (
-                    f"This provider reports no transfer with id {_shown(transfer_id)}; the id "
-                    f"may be mis-copied. {_COPY_TRANSFER_ID_AGAIN}"
-                )
+            hint = (
+                f"This provider reports no transfer with id {_shown(transfer_id)}; the id may be "
+                f"mis-copied. {_COPY_TRANSFER_ID_AGAIN}"
+            )
             raise _hinted(hint, error) from error
         raise
     return response["body"]
@@ -905,33 +678,13 @@ REPORT_READ_TIMEOUT_S = 5.0
 
 # One clock, one sleeper and one timer, so tests can run a whole wait on a fake clock.
 _monotonic = time.monotonic
-_wait_for = asyncio.wait_for  # the filtered listing's bound on each request
 _sleep = asyncio.sleep
 _wait_for = asyncio.wait_for
 
 
 def report_wait_s() -> float:
-    """How long the report after a schedule may take: the env value, else 30 s; never above
-    30 s. 0 is allowed: one read, no waiting."""
-    raw = os.environ.get(REPORT_WAIT_ENV, "").strip()
-    if not raw:
-        return REPORT_WAIT_DEFAULT_S
-    try:
-        value = float(raw)
-    except ValueError:
-        value = math.nan
-    if not value >= 0:  # a negative value, or not a number
-        logger.warning(
-            "%s is not a number of seconds from 0 up; using %s s",
-            REPORT_WAIT_ENV,
-            REPORT_WAIT_DEFAULT_S,
-        )
-        return REPORT_WAIT_DEFAULT_S
-    if value > REPORT_WAIT_CAP_S:
-        logger.warning(
-            "%s above %s s is cut to %s s", REPORT_WAIT_ENV, REPORT_WAIT_CAP_S, REPORT_WAIT_CAP_S
-        )
-    return min(value, REPORT_WAIT_CAP_S)
+    """How long the report after a schedule may take; never above 30 s."""
+    return wait_from_env(REPORT_WAIT_ENV, REPORT_WAIT_DEFAULT_S, REPORT_WAIT_CAP_S, logger)
 
 
 # The notes. Each says what the target holds, never what the transfer did, so a file the target
@@ -1058,40 +811,27 @@ def _report(kind: str, held: int | None, size: int | None, at: float | None) -> 
 
 
 async def report_target(file_id: str, target: str) -> dict[str, Any]:
-    """Read the target's blocks of the file until they cover it or the wait ends, and say what
-    the target holds (`_report`'s fields).
+    """Read the target's blocks of the file until they cover it or the wait ends (`reads_until`),
+    and say what the target holds (`_report`'s fields).
 
-    One read at once, then one every REPORT_POLL_S while the wait (`report_wait_s`) lasts. Each
-    read is cut off after REPORT_READ_TIMEOUT_S, and every read after the first also at the
-    wait's end; no read starts once the wait is over (a late wake-up included), and no sleep is
-    taken that no read could follow. It stops early when the target covers the file, and at a
-    directory or a file whose size is not reported, which waiting does not change. A read that
-    fails (an error, or the full read timeout), cannot be parsed, or does not count
-    (`_target_holdings`) is skipped. A read cut off only by the wait's end is not a failed read:
-    the wait simply ends there. At the end: the last read that counted, if no failed read
-    followed it; a partial read followed only by skipped ones is given with its count and time
-    and a null verdict; and if no read counted, that the blocks could not be read."""
+    It stops early when the target covers the file, and at a directory or a file whose size is
+    not reported, which waiting does not change. A read that fails, cannot be parsed or does not
+    count (`_target_holdings`) is skipped. At the end: the last read that counted, if no skipped
+    read followed it; a partial read followed only by skipped ones is given with its count and
+    time and a null verdict; and if no read counted, that the blocks could not be read (M-63)."""
     start = _monotonic()
-    deadline = start + report_wait_s()
     last: tuple[int | None, int | None, float] | None = None  # the last partial read
     skipped_since = False  # reads after `last` were skipped
-    first = True
-    while True:
-        remaining = deadline - _monotonic()
-        if not first and remaining <= 0:  # a sleep woke after the deadline
-            break
-        timeout = REPORT_READ_TIMEOUT_S if first else min(REPORT_READ_TIMEOUT_S, remaining)
-        cut_by_deadline = timeout < REPORT_READ_TIMEOUT_S  # this read ends with the wait
-        first = False
-        try:
-            body = await _wait_for(get_file_distribution(file_id), timeout)
-        except TimeoutError:
-            if cut_by_deadline:  # the wait ended during this read: not a failed read
-                break
-            body = None
-        except Exception:  # noqa: BLE001 - best-effort: the transfer is scheduled either way
-            body = None
-        at = round(_monotonic() - start, 1)
+    async for body, at in reads_until(
+        lambda: get_file_distribution(file_id),
+        start=start,
+        wait=report_wait_s(),
+        every=REPORT_POLL_S,
+        timeout=REPORT_READ_TIMEOUT_S,
+        clock=_monotonic,
+        sleep=_sleep,
+        wait_for=_wait_for,
+    ):
         try:
             kind, held, size = _target_holdings(body, target)
         except Exception:  # noqa: BLE001 - an answer that cannot be parsed is a skipped read
@@ -1103,9 +843,6 @@ async def report_target(file_id: str, target: str) -> dict[str, Any]:
             last, skipped_since = (held, size, at), False
         elif last is not None:
             skipped_since = True
-        if deadline - _monotonic() <= REPORT_POLL_S:  # no read could follow the sleep
-            break
-        await _sleep(REPORT_POLL_S)
     if last is not None:
         return _report(_STALE if skipped_since else _PARTIAL, *last)
     return _report(_UNREAD, None, None, None)

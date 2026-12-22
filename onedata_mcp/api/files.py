@@ -8,7 +8,6 @@ from urllib.parse import quote
 
 import httpx
 
-from onedata_mcp.api.page_tokens import listing_token_is_incomplete
 from onedata_mcp.api.spaces import _space_ids_of_provider_listing, list_user_spaces
 from onedata_mcp.config import get_oneprovider_config
 from onedata_mcp.utils import (
@@ -66,71 +65,6 @@ def _reject_deprecated_attributes(attributes: Iterable[str] | None) -> None:
     )
     raise ValueError(
         f"Deprecated attribute names are not supported. Use the new names instead: {replacements}"
-    )
-
-
-# The attribute names Onedata 25.0 takes (oneprovider swagger, `FileAttributeNames`: 33 names and
-# `xattr.*`, one extended attribute by its key). An unknown name was answered with Onedata's raw
-# `400 badValueNotAllowed`, whose text does not name the valid ones in a form a model reads
-# (M-82: Nanbeige asked for `requirement`, `qos`, `placementRule`, `identity` and `location`).
-# The check covers every name the swagger lists, the six the tools' own field text leaves out
-# among them, so that no name Onedata takes is refused here.
-FILE_ATTRIBUTE_NAMES: tuple[str, ...] = (
-    "fileId",
-    "index",
-    "type",
-    "activePermissionsType",
-    "posixPermissions",
-    "acl",
-    "name",
-    "conflictingName",
-    "path",
-    "parentFileId",
-    "displayGid",
-    "displayUid",
-    "creationTime",
-    "atime",
-    "mtime",
-    "ctime",
-    "size",
-    "isFullyReplicatedLocally",
-    "localReplicationRate",
-    "originProviderId",
-    "directShareIds",
-    "ownerUserId",
-    "hardlinkCount",
-    "symlinkValue",
-    "effProtectionFlags",
-    "effDatasetProtectionFlags",
-    "effDatasetInheritancePath",
-    "effQosInheritancePath",
-    "aggregateQosStatus",
-    "archiveRecallRootFileId",
-    "hasCustomMetadata",
-    "hasJsonMetadata",
-    "jsonMetadata",
-)
-_XATTR_PREFIX = "xattr."
-
-
-def _reject_unknown_attributes(attributes: Iterable[str] | None) -> None:
-    """Refuse, before the request, attribute names Onedata 25.0 does not take, naming them and
-    listing the valid ones (M-82). A deprecated name is refused first, with its new name
-    (`_reject_deprecated_attributes`)."""
-    if attributes is None:
-        return
-    known = set(FILE_ATTRIBUTE_NAMES)
-    unknown = [
-        name
-        for name in attributes
-        if name not in known and not (name.startswith(_XATTR_PREFIX) and len(name) > 6)
-    ]
-    if not unknown:
-        return
-    shown = ", ".join(repr(name) for name in dict.fromkeys(unknown))
-    raise ValueError(
-        f"Not attribute names Onedata takes: {shown}. The names are: "
-        f"{', '.join(FILE_ATTRIBUTE_NAMES)}, and xattr.<key> for one extended attribute."
     )
 
 
@@ -420,19 +354,8 @@ def _length_in_header(value: str) -> int | None:
     return 2 * (_FILE_ID_HEADER + lengths[0])
 
 
-# What a refusal of a copied id means about the id it was copied from, and what to do, in that
-# order (M-69, after `smoke-last-1`: Qwen3-Coder and Gemma each put the fault in the id they were
-# given, and turned "or give the path" into a request to the user). The check follows Onedata's
-# encoder (`_file_id_parts`), so it refuses no file id exactly as Onedata wrote it: every id 25.0
-# returned in the validation runs passes (`test_file_ids.py`). It says "file id": a space's or a
-# transfer's id, which Onedata also wrote, is refused here. The copy is made again from wherever
-# the id was given, the brief or an earlier answer (naming only the earlier answer sent DeepSeek
-# looking for a source its id did not come from: `sfr3-k8` SR1i #4, design/12, decision 9). The
-# path comes last, only for a caller that knows it. After the external review of design/22 the
-# claim names the forms the check reads, Onedata 25.0's (`guid#`, `shareGuid#`; the older
-# `{guid, …}` term too): an older share term is refused, so "as Onedata wrote it" overclaimed. And
-# the value is said to be no exact copy of a valid file id, never of "the id you were given": a
-# brief may itself give a damaged id.
+# M-69: what a refusal of a copied id says: it is no exact copy of a valid file id, so copy it
+# again; the path only for a caller that knows it.
 _NEVER_REFUSED = "This check never refuses a file id exactly as Onedata 25.0 writes it"
 _NOT_A_COPY = "so this value is not an exact copy of a valid Onedata file id"
 _COPY_AGAIN = "Copy the file id again from where it was given, character by character."
@@ -440,33 +363,8 @@ _PATH_IF_KNOWN = "If you know the file's path, you may give it instead: /<space_
 
 
 def _incomplete_file_id_message(value: str) -> str:
-    """What to tell the caller about a value that is not a path and cannot be a whole id.
-
-    Shared by every MCP tool that takes a file id (the stable ones since issue #33) and by
-    schedule_file_replication. Since PR #55 the
-    check refuses a copy of the right length with one changed digit too, so the refusal does not
-    say the copy is short ("not a complete file id" was read as a cut, M-52): it says a
-    character may be missing, extra or changed. A copied id with spaces put into it
-    (`_is_spaced_file_id`) is told to remove them (M-50).
-
-    It says what is wrong with the value and nothing of where the value came from: "not a valid
-    Onedata file id as given" was read as "the id I was given has a typo", and "from the earlier
-    answer" names one source where the id may have come from the request (design/12, decision
-    9). "Complete" stays out (M-52).
-
-    Those words were still read as a fault in the given id (M-69). So when the value's header
-    kept its place in the copy and gives a length the value does not have (`_length_in_header`),
-    the refusal states that fact first: the value lost or gained characters, or its header was
-    changed. The words claim no lost character for certain, since a change confined to the header
-    gives the same fact (the external review of 2026-12-16). A copy of the right length for its
-    header (one changed digit, a header spliced onto another file's payload of that length, which
-    only the CRC shows) and a value whose header did not keep its place get the general words.
-
-    After `smoke-last-1` (M-69's candidate) every branch says what the refusal means about the
-    id the value was copied from (`_NEVER_REFUSED`): the check never refuses a file id exactly as
-    Onedata 25.0 writes it, so the value is not an exact copy of a valid one. Then the copy again
-    first, and the path only as the alternative for a caller that knows it. Never "the file id
-    you were given": a brief may itself give a damaged id (the external review of design/22)."""
+    """The refusal of a file id that cannot be whole: what is wrong with the value (the length its
+    header gives, when that differs), and `_NEVER_REFUSED` with how to copy it again (M-69)."""
     if "/" in value:  # a relative path
         return (
             f"Paths must start with '/': use /<space_name>/<path> (got {_shown(value)}), "
@@ -749,6 +647,21 @@ def _with_hint(
     return cls(f"{hint} [{error}]", response=error.response)
 
 
+def _attribute_refusal(error: OnedataApiError) -> OnedataApiError | None:
+    """Onedata's `400 badValueNotAllowed` about `attributes` as a short error with its own list
+    of the allowed names (M-82); None for any other error."""
+    if error.error_id != "badValueNotAllowed":
+        return None
+    details = error.body["error"].get("details")
+    if not isinstance(details, dict) or details.get("key") != "attributes":
+        return None
+    allowed = details.get("allowed")
+    if not isinstance(allowed, list) or not allowed or not all(isinstance(a, str) for a in allowed):
+        return None
+    message = f"Onedata refused an attribute name. The names it allows are: {', '.join(allowed)}."
+    return OnedataApiError(message, response=error.response)
+
+
 async def get_file_id(path: str, action: str = "resolve", *, accepts_id: bool = False) -> str:
     """The file id of `path` at this provider (`POST /lookup-file-id/{path}`): the one path
     resolver of every tool (issue #33). A path given without its leading '/' is looked up with
@@ -815,7 +728,6 @@ async def get_file_attributes(
     config = get_oneprovider_config()
     requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
     _reject_deprecated_attributes(requested_attributes)
-    _reject_unknown_attributes(requested_attributes)
 
     action = "read the attributes of"
     file_id = await _file_id_for(file_id_or_path, action, copied_id=copied_id)
@@ -827,6 +739,8 @@ async def get_file_attributes(
             json_body={"attributes": list(requested_attributes)},
         )
     except OnedataApiError as e:
+        if refused := _attribute_refusal(e):
+            raise refused from e
         replacement = await _file_error(e, file_id_or_path, action, copied_id=copied_id)
         if replacement is e:
             raise
@@ -857,7 +771,6 @@ async def list_children(
     config = get_oneprovider_config()
     requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
     _reject_deprecated_attributes(requested_attributes)
-    _reject_unknown_attributes(requested_attributes)
     if token is not None and offset:
         raise ValueError(
             "Pass token or offset, not both: token continues after the page it came with, "
@@ -891,20 +804,10 @@ async def list_children(
             raise _with_hint(_LAST_PAGE_TOKEN, e) from e
         status = (e.response or {}).get("status_code") if isinstance(e.response, dict) else None
         if token is not None and isinstance(status, int) and status >= 500:
-            # Onedata 25.0 answers a made-up or stale page token with 500 internalServerError
-            # (seen live 2026-11-21); the uncertainty stays, but the token is the likely cause.
-            # A token whose own data end part way through is said to be incomplete (M-110):
-            # Granite sent back the first 72 characters of every token, 16 of 16.
-            hint = (
-                _INCOMPLETE_TOKEN.format(length=len(token))
-                if listing_token_is_incomplete(token)
-                else (
-                    "The provider failed on this page token. A token is valid only as returned "
-                    "in the previous page's nextPageToken; to start over, list again without a "
-                    "token."
-                )
-            )
-            raise _with_hint(hint, e) from e
+            # Onedata 25.0 answers a made-up, cut or stale page token with a 500.
+            raise _with_hint(_FAILED_ON_TOKEN, e) from e
+        if refused := _attribute_refusal(e):
+            raise refused from e
         replacement = await _file_error(e, parent_id_or_path, "list", copied_id=True)
         if replacement is e:
             raise
@@ -918,18 +821,11 @@ async def list_children(
 
 
 _MORE = "More entries follow: call again with token set to nextPageToken."
-# The provider failed on a token that the server read as incomplete (`page_tokens`, M-110): the
-# fact checked (its length, and that its data stop part way through), then the copy again. It
-# says "incomplete", not "cut": a changed character can end the data early too.
-_INCOMPLETE_TOKEN = (
-    "The provider failed on this page token, and the token is incomplete: it is {length} "
-    "characters, and decoded, its data stop part way through. Send back the previous page's "
-    "nextPageToken exactly as it was given, every character; to start over, list again without "
-    "a token."
+_FAILED_ON_TOKEN = (
+    "The provider failed on this page token: it must be sent back exactly as the previous page's "
+    "nextPageToken gave it, or left out to start again."
 )
-# A last page is passed on without its token (`last_page_without_token`), but a token from an
-# earlier answer, or a mis-copied one, can still be sent back: 25.0 answers a last page's token
-# with `400 posix eagain` (M-53).
+# 25.0 answers a last page's token, sent back, with `400 posix eagain` (M-53).
 _LAST_PAGE_TOKEN = (
     "The provider would not continue from this page token (eagain). A token sent back from a "
     "page that had isLast true is answered like this: if the previous page had isLast true, the "
@@ -939,10 +835,8 @@ _LAST_PAGE_TOKEN = (
 
 
 def last_page_without_token(body: Any) -> Any:
-    """A page marked the last (`isLast: true`) without its `nextPageToken` (M-53). 25.0 gives a
-    last page a token too, which invites one more call: GLM, Qwen4 and Inkling sent it back and
-    got `400 posix eagain`. A null token, any other page, and an answer that does not say are
-    left as they are."""
+    """A last page (`isLast: true`) without its `nextPageToken`: 25.0 gives it one too, and
+    models sent it back (M-53)."""
     if isinstance(body, dict) and body.get("isLast") is True and body.get("nextPageToken"):
         del body["nextPageToken"]
     return body
@@ -1026,10 +920,9 @@ async def list_files_recursively(
     already (`listing_parent_id`), so that several listings of one call list one directory with
     one lookup; errors still name `parent_id_or_path`."""
     config = get_oneprovider_config()
-    # the names are checked before any request, the path's lookup included (the review)
+    # deprecated names are refused before any request, the path's lookup included
     requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
     _reject_deprecated_attributes(requested_attributes)
-    _reject_unknown_attributes(requested_attributes)
     if parent_id is None:
         parent_id = await _file_id_for(
             parent_id_or_path, "list", copied_id=copied_id, accepts_id=accepts_id
@@ -1053,6 +946,8 @@ async def list_files_recursively(
             json_body=request_body,
         )
     except OnedataApiError as e:
+        if refused := _attribute_refusal(e):
+            raise refused from e
         if _is_client_error(e) and e.error_id == "spaceNotSupportedBy":
             # Read as the file tools read it, not as a missing space (issue #33).
             raise await _file_error(
@@ -1075,7 +970,6 @@ async def listing_parent_id(
     so that they cannot list two directories if the path changes between them."""
     requested_attributes = tuple[str, ...](attributes or DEFAULT_FILE_ATTRIBUTE_KEYS)
     _reject_deprecated_attributes(requested_attributes)
-    _reject_unknown_attributes(requested_attributes)
     return await _file_id_for(parent_id_or_path, "list", copied_id=copied_id)
 
 
@@ -1427,10 +1321,7 @@ async def delete_file(file_id_or_path: str, *, copied_id: bool = False) -> None:
 
 
 def _metadata_type(name: Any) -> Any:
-    """A metadata type as get_file_metadata reads it (M-117, design/29): without regard to case,
-    and `custom`, the alias set_file_metadata takes for `json` (M-4), as `json`. Gemma E4B asked
-    the getter for `custom` and `JSON` and was refused, though the setter takes `custom`; any
-    other name is kept as given, and refused as before."""
+    """A metadata type in any case, `custom` read as `json` (M-117); any other name as given."""
     if not isinstance(name, str):
         return name
     lowered = name.lower()
@@ -1498,10 +1389,8 @@ async def set_file_metadata(
 async def set_file_metadata_and_kind(
     file_id_or_path: str, metadata_type: str, metadata: str | bytes, *, copied_id: bool = False
 ) -> tuple[Any, str | None]:
-    """`set_file_metadata`, and then the `type` of what the metadata was set on (REG, DIR or
-    SYMLNK), read by the id it was written to: one request after the write, and no second
-    lookup. The type is None when it cannot be read, never an error: the write happened. For the
-    MCP tool's answer on a directory (M-92, design/25)."""
+    """`set_file_metadata`, then the `type` of what it was set on, None when unreadable, never an
+    error: the write happened (M-92)."""
     file_id = await _file_id_for(file_id_or_path, "set the metadata of", copied_id=copied_id)
     written = await _put_metadata(file_id, metadata_type, metadata)
     return written, await _kind_of(file_id)

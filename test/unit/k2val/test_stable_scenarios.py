@@ -1507,13 +1507,14 @@ def test_st4_reader_with_the_real_sites_skips_only_a_labelled_provider_id(answer
 
 
 def test_smoke_evidence_reads_the_space_with_the_files_reading_beside_it() -> None:
-    """Review finding 5: an answer that read both its space and its file in the other form
-    (M-76, M-103) still counts as one of the trial's space."""
-    from onedata_mcp.api.spaces import with_space_read_as
-    from onedata_mcp.api.transfers import FILE_READ_AS
-
+    """Review finding 5: an old record's answer that read both its space and its file in the
+    other form (M-76; M-103, removed by design/31) still counts as one of the trial's space."""
+    file_read = (
+        "The file's path, as given, names no file, so it was read as a path under the space "
+        "given as space_id."
+    )
     read = f"space_id '/{SPACE}/logs-x' was read as the space {SPACE!r}, its path's first part."
-    body = with_space_read_as({"transfers": [], "read_as": FILE_READ_AS}, read)
+    body = {"transfers": [], "read_as": f"{file_read} {read}"}
     row = {
         "space": SPACE,
         "calls": [

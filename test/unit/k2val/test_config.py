@@ -298,7 +298,7 @@ def test_no_earlier_config_states_a_served_context() -> None:
     stated = {name for name, m in models.items() if m.served_context is not None}
     # the small-model probes, the two of the HPC four whose context the framework stated,
     # Bielik (the coordinator's decision, 2026-12-18), and the two of PPAM's own models that the
-    # operator gave 32768 for (phase C, 2026-12-22)
+    # operator gave 32768 for (phase C, 2026-12-22), and glm47, agreed with the serving side since
     assert stated == {
         "qwen4",
         "nanbeige",
@@ -308,11 +308,12 @@ def test_no_earlier_config_states_a_served_context() -> None:
         "bielik",
         "granite41",
         "devstral2",
+        "glm47",
     }
     assert models["bielik"].served_context == 32768
     assert all(models[name].served_context is None for name in ("llama33", "deepseek41"))
     assert all(models[name].served_context is None for name in ("gemma-e4b", "phi4mini"))
-    assert models["glm47"].served_context is None  # the framework has not said it
+    assert models["glm47"].served_context == 65536
 
 
 @pytest.mark.parametrize("value", [0, -1, "65536", 6.5e4, True])
@@ -465,7 +466,7 @@ def test_the_hpc_fours_settings_reach_their_adapter(secret_files, name) -> None:
 
 # config -> (served id, max_tokens, served_context): PPAM sent temperature 1.0 and nothing else
 PPAM_OWN = {
-    "glm47": ("zai-org/GLM-4.7-Flash", 16000, None),
+    "glm47": ("zai-org/GLM-4.7-Flash", 16000, 65536),
     "granite41": ("ibm-granite/granite-4.1-30b", 4096, 32768),
     "devstral2": ("mistralai/Devstral-2-123B-Instruct-2512", 8192, 32768),
 }
@@ -499,18 +500,19 @@ def test_phase_cs_temperature_is_the_default_of_ppams_own_config_class() -> None
 
 def test_phase_cs_caps_are_ppams_where_the_context_allows_and_stay_inside_it() -> None:
     """Granite's 4096 is the default of PPAM's local-vLLM cap and Devstral's 8192 its .env's
-    setting; GLM's 32768 (`LLMConfig`'s default, no override in PPAM's panel) is not sent, since
-    the framework has not said a context it would fit in, and the panel's 16000 is. Where a
-    context is stated, the cap leaves at least half of it for the prompt."""
+    setting; GLM's 32768 (`LLMConfig`'s default, no override in PPAM's panel) never bound, and the
+    panel's 16000 is sent. Where a context is stated, the cap leaves at least half of it for the
+    prompt."""
     from benchmark.llm_adapters import LLMConfig
 
     models = load_config(EXAMPLE).models
     assert LLMConfig(name="x").max_tokens == 32768  # what PPAM's GLM ran at
     assert models["glm47"].max_tokens == 16000 < LLMConfig(name="x").max_tokens
     assert (models["granite41"].max_tokens, models["devstral2"].max_tokens) == (4096, 8192)
-    for name in ("granite41", "devstral2"):
+    contexts = {"glm47": 65536, "granite41": 32768, "devstral2": 32768}
+    for name, context in contexts.items():
         conf = models[name]
-        assert conf.served_context == 32768
+        assert conf.served_context == context
         assert conf.max_tokens <= conf.served_context // 2
 
 

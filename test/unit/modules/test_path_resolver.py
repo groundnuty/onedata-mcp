@@ -150,9 +150,6 @@ BY_ID_OR_PATH: dict[str, tuple[Any, list[tuple[str, str]]]] = {
     "add_file_qos_requirement": (  # then its expression evaluated in the space (M-93, design/25)
         lambda v: {"file_id_or_path": v, "expression": "anyStorage"},
         [
-            # the file's requirements first: the same one again is refused when it cannot be
-            # met (M-105, design/27); none here
-            ("GET", "/data/FID/qos/summary"),
             ("POST", "/qos_requirements"),
             ("POST", "/spaces/s0/evaluate_qos_expression"),
             ("GET", "/qos_requirements/q1"),  # its status, read by the tool (M-99, design/26)
