@@ -82,8 +82,12 @@ Options for letting a model see which provider is in the EU, none built:
 |---|---|---|
 | Nothing: the model writes `geo=EU` | 0 | now met here; a careful model still cannot check first |
 | Name the matching sites in `add_file_qos_requirement`'s answer (from the evaluation it already makes for M-93, plus the space's provider names) | 0 to 1 | field left out, as M-93's note; tells only after the rule is added |
-| A read-only evaluate tool | 1 per expression, plus 1 for names | 400 on a bad expression; an empty answer does not tell a wrong key from no such provider |
+| A read-only evaluate tool | 1 per expression, plus 1 for names | 400 on a bad expression; an empty answer does not tell a wrong key from no such provider; PPAM's A5 and P3 tool sets would not offer a new tool |
+| A check-only parameter on `add_file_qos_requirement`: evaluate, add nothing | 1 evaluation, plus 1 for names (and the path's lookup) | as the evaluate tool; it reaches A5's and P3's sets, which offer this tool |
 | Probe a fixed set of `key=value` in the space or provider listing | 1 per pair | a failed probe must say "unknown", never "no"; keys differ between federations |
 | `available_qos_parameters`, then one evaluation per pair | a Graph Sync handshake and request, plus 1 per pair | not REST, needs a WebSocket client; untried |
 | Operator-declared labels in the server's settings or the prompt | 0 | goes stale silently; not read from Onedata |
 | Onezone's provider coordinates | 1 per provider | both read 0, 0 here (design/24, section 3); coordinates are not EU membership |
+
+Testing an expression without creating a rule is what the evaluate tool and the check-only
+parameter give. Naming the sites in the add's answer does not: a rule must be added first.

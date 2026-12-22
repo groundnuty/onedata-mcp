@@ -229,7 +229,9 @@ The storage that supports the spaces at each provider carries the QoS labels of
 
 1. No panel run or live test is using the federation, `$VALFED_HOME/HOLD` does not exist, and the
    study coordinator's limits allow it. A labelled federation changes what a running round
-   measures.
+   measures. Make any resume of an unlabelled round first: its own older checkout would record no
+   labels, and a checkout with this section has another `onedata_mcp/` than round 3's, so
+   `--harness-base` refuses it.
 2. Move the checkout to a commit with this section (`git checkout --detach <commit>`, then
    `uv sync`).
 3. `make valfed-up`, with the same environment as before (`VALFED_HOME`, the key directories and
@@ -244,6 +246,7 @@ The storage that supports the spaces at each provider carries the QoS labels of
 5. Move every other checkout a panel runs from to such a commit before its next run. **A checkout
    without this change records no labels, so its trials on the labelled federation would read as
    unlabelled.**
+6. Write the date in [design/33](../../design/33-storage-labels.md), "Which runs are labelled".
 
 To go back, set `enabled = false` and run `make valfed-up`: each provider's line reads
 `set to none`, and every count of the verification is 0.
