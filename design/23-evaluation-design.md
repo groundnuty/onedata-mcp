@@ -1323,7 +1323,8 @@ harness and the serving stack together):
 
 ### Which of PPAM's seven models can run
 
-PPAM's own per-model figures (`research/k8-headline-2026-05-03.md`; PPAM's three layers, 144 trials each):
+PPAM's own per-model figures (PPAM's three layers, 144 trials each; the last layer is in `research/k8-headline-2026-05-03.md`,
+and all three were read from the stored run `20260503T002305_k8` by `make k2val-ppam-replay`'s rows on 2026-12-22):
 
 | PPAM's model (its endpoint) | As measured / parser-bug layer / deployment lift | Today | Phase C |
 |---|---|---|---|
@@ -1413,10 +1414,15 @@ rule, nothing to configure) and says which run it read.
 
       make k2val-probe K2VAL_CONFIG=benchmark/k2val/k2val.valfed.toml K2VAL_MODELS=glm47
 
-  What to read: `glm47`, a structured call and the reasoning in its own field (`reasoning_text_length` above 0), none left
-  in the answer; `granite41`, a structured call from the `granite4` parser, also in the `array` case; `devstral2`, the
-  second request is not refused (its Mistral tool-call ids, nine characters, go back as given, as for `ministral`). A probe
-  that does not pass goes to the framework's owner before any run.
+  What to look for (the cards were read for their serve lines on 2026-12-22; the framework's own flags are the owner's):
+  `glm47`, a structured call, and the reasoning in its own field (`reasoning_text_length` above 0) with none left in the
+  answer: the card serves it with `--tool-call-parser glm47 --reasoning-parser glm45`, and the framework has named the
+  tool parser only; `granite41`, a structured call from the `granite4` parser, also in the `array` case (PPAM's own
+  L-3: that parser covered the early rounds of a long chain and leaked `<tool_call>` markup into the answer in later ones,
+  which is what its 10 deployment-artefact lifts were); `devstral2`, a second request that is not refused: the card
+  serves it with `--tool-call-parser mistral`, and a Mistral template may insist on one tool-call id form (Ministral's is
+  nine characters), which the adapter sends back as given (`test_openai_compat_tool_call_ids.py`). A probe that does not
+  pass goes to the framework's owner before any run.
 
 ### Commands
 
@@ -1475,6 +1481,13 @@ whatever the answer (design/21), so no column of the arm is it. An arm is a reco
 snapshot arm by `server_under_test.commit`, arm (a) by the `onedata_mcp/` tree its pass recorded, matched to the plan's or
 `PHASEC_TREE`'s (a tree not named leaves it empty with a flag). The `ppam` column is **SPICE, another federation**
 (and another harness and endpoint): a difference to it cannot be put down to the server without arm (b).
+
+**D1 is not like for like in PPAM's layers, for these three models.** PPAM's offline rescore never judged D1 (it replayed
+it with an empty spaces snapshot, which passes any answer), so every one of its measured D1 fails was lifted by the
+parser-bug layer, and 17 of those 18 lifts, all in `devstral-2-123b`, `granite-4.1-30b` and `glm-4.7-flash`, are not
+right answers (`research/ppam-k8-replay-2026-12-17.md`). `glm47`'s PPAM cell for PP-D1 reads 4 / 8 / 8 of 8 in PPAM's
+layers and 5 of 8 in the corrected layer. So in PPAM's layers `c-snapshot - ppam` on D1 is not a federation effect, and the
+**corrected columns are the like-for-like ones** for these models, with the replay run from the runner's commit.
 
 What it cannot say: a model PPAM ran that cannot run now has only its PPAM arm; and PPAM's per-scenario cells are of 8
 trials, as the re-run's are, so a difference of one is within K=8's spread (the `gemma` pair above measures it).
