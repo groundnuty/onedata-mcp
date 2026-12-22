@@ -66,6 +66,8 @@
 #                     0: the eight
 #   K2VAL_CONFIG      the panel config (default benchmark/k2val/k2val.valfed.toml)
 #   K2VAL_ROOT        the artefact root (default $VALFED_HOME/evidence/k2val)
+#   K2VAL_FEDERATION_GATE, K2VAL_MAX_LOAD5  the gate's two options (design/10, "A degraded
+#                     federation"), passed to every run; unset: off
 #
 # The improved server is the harness's own code in process: `server_under_test` stays null in
 # run.json, and the run records `harness` (commit, dirty) and `in_process_server` (commit, the
@@ -218,6 +220,8 @@ build_args() {  # <run id> <configs> <scenarios> <k>: ARGS = the make k2val argu
         K2VAL_ARTEFACT_ROOT="$ROOT" K2VAL_SERVER_CHECKOUT= K2VAL_SERVER_PYTHON=
         K2VAL_HARNESS_BASE="$(cat "$PIN" 2>/dev/null)")
   [ -f "$ROOT/$1/run.json" ] && ARGS+=(K2VAL_RESUME=1)
+  [ -n "${K2VAL_FEDERATION_GATE:-}" ] && ARGS+=(K2VAL_FEDERATION_GATE="$K2VAL_FEDERATION_GATE")
+  [ -n "${K2VAL_MAX_LOAD5:-}" ] && ARGS+=(K2VAL_MAX_LOAD5="$K2VAL_MAX_LOAD5")
   return 0
 }
 

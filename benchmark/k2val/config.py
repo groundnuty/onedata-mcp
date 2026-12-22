@@ -63,10 +63,10 @@ def _concurrency(run: dict) -> int:
     return value
 
 
-def _federation_wait(run: dict) -> float:
-    value = float(run.get("federation_wait_s", RunLimits.federation_wait_s))
+def _wait_setting(run: dict, key: str) -> float:
+    value = float(run.get(key, getattr(RunLimits, key)))
     if not value >= 0:  # also refuses NaN
-        raise ConfigError(f"run.federation_wait_s must be 0 or more (got {value})")
+        raise ConfigError(f"run.{key} must be 0 or more (got {value})")
     return value
 
 
@@ -139,6 +139,9 @@ class RunLimits:
     # stopped its containers) is waited for, polled every minute, for at most this long; then
     # the trial is a RESET_FAIL. 0: do not wait. Default 6 h.
     federation_wait_s: float = 21600.0
+    # The same wait when the run has `--federation-gate` or `--max-load5` (design/10, "A
+    # degraded federation"): polled every 15 s, it replaces `federation_wait_s`. Default 30 min.
+    gate_wait_s: float = 1800.0
 
 
 @dataclass(frozen=True)
@@ -448,7 +451,8 @@ def parse_config(raw: dict[str, Any], *, path: Path | None = None) -> K2valConfi
         tool_call_cap_s=float(run.get("tool_call_cap_s", 300)),
         settle_s=float(run.get("settle_s", 60)),
         concurrency_per_model=_concurrency(run),
-        federation_wait_s=_federation_wait(run),
+        federation_wait_s=_wait_setting(run, "federation_wait_s"),
+        gate_wait_s=_wait_setting(run, "gate_wait_s"),
     )
     spend_raw = _table(raw, "spend")
     spend = SpendConf(

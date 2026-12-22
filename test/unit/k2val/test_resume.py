@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import json
 import subprocess
+import time
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -554,6 +555,192 @@ def test_make_passes_resume_to_the_run_command() -> None:
     assert "--resume" not in dry("K2VAL_RID=r1")
 
 
+# --- run.json, from the start of a pass (design/10, "A degraded federation") ----------------------
+
+
+class Killed(BaseException):
+    """The run's process, killed: nothing after the sweep runs."""
+
+
+def sweeping(ix: int, then: BaseException | None = None, seen: list | None = None):
+    """A sweep that reads run.json, writes one trial's record and, with `then`, is killed."""
+
+    async def sweep(deps, models, scenarios, k, **kw):
+        if seen is not None:
+            seen.append(json.loads((deps.run_dir / "run.json").read_text()))
+        write_trial(art("glm", "V4", ix, "PASS", started_at=time.time()), deps.run_dir)
+        if then is not None:
+            raise then
+        return []
+
+    return sweep
+
+
+def test_run_json_is_written_when_a_pass_starts_and_completed_at_its_end(
+    panel, monkeypatch
+) -> None:
+    from benchmark.k2val import runner
+
+    seen: list[dict] = []
+    monkeypatch.setattr(runner, "run_sweep", sweeping(0, seen=seen))
+
+    assert panel.go("--scenarios", "V4", "--k", "1", "--run-id", "s1") == 0
+
+    (started,) = seen
+    assert started["finished_at"] is None
+    assert started["models"] == ["glm"] and started["scenarios"] == ["V4"] and started["k"] == 1
+    assert started["harness"] == run_module.harness_record()
+    assert len(started["in_process_server"]["onedata_mcp_tree"]) == 40
+    assert started["gate"] == {"federation_gate": False, "max_load5": None, "wait_s": 21600.0}
+    done = json.loads((panel.root / "s1" / "run.json").read_text())
+    assert done["finished_at"] >= done["started_at"] == started["started_at"]
+    assert "passes" not in done
+    assert [p.name for p in (panel.root / "s1").glob("run.json*")] == ["run.json"]
+
+
+def test_a_killed_pass_stays_unfinished_and_its_resume_places_every_trial(
+    panel, monkeypatch
+) -> None:
+    from benchmark.k2val import phaseb, runner
+
+    commit, first, second = "f" * 40, "1" * 40, "2" * 40
+    trees = iter([first, second])
+    monkeypatch.setattr(
+        run_module, "harness_record", lambda root=None: {"commit": commit, "dirty": False}
+    )
+    monkeypatch.setattr(
+        run_module,
+        "in_process_server_record",
+        lambda harness: {
+            "kind": "in_process",
+            "commit": commit,
+            "onedata_mcp_tree": next(trees),
+            "dirty": False,
+        },
+    )
+    args = ["--scenarios", "V4", "--k", "2", "--run-id", "k1", "--no-report"]
+    run_dir = panel.root / "k1"
+    monkeypatch.setattr(runner, "run_sweep", sweeping(0, then=Killed()))
+
+    with pytest.raises(Killed):
+        panel.go(*args)
+
+    killed = json.loads((run_dir / "run.json").read_text())
+    assert killed["finished_at"] is None
+    assert killed["in_process_server"]["onedata_mcp_tree"] == first
+    ok, lines = phaseb.check_record(run_dir, commit=commit, tree=first)
+    assert ok and "pass 1 of 1 never finished" in lines[0], lines
+
+    monkeypatch.setattr(runner, "run_sweep", sweeping(1))
+    assert panel.go(*args, "--resume") == 0
+
+    meta = json.loads((run_dir / "run.json").read_text())
+    assert [p["finished_at"] is None for p in meta["passes"]] == [True, False]
+    assert meta["finished_at"] == meta["passes"][1]["finished_at"]
+    assert meta["started_at"] == killed["started_at"] and len(meta["resumed_at"]) == 1
+    rows = {r["trial_ix"]: r for r in read_trials(run_dir)}
+    passes = phaseb._passes_of(phaseb._run_meta(run_dir))
+    arms = {first: "b1", second: "b2"}  # arm_of_record picks the pass by the trial's start
+    assert [phaseb.arm_of_record(rows[ix], passes, arms) for ix in (0, 1)] == ["b1", "b2"]
+    ok, lines = phaseb.check_record(run_dir, commit=commit)
+    assert ok and "pass 1 of 2 never finished" in lines[0], lines
+
+
+def test_a_record_from_before_finished_at_was_kept_is_not_called_unfinished(tmp_path) -> None:
+    from benchmark.k2val import phaseb
+
+    old = {
+        "started_at": 1.0,
+        "harness": {"commit": "f" * 40, "dirty": False},
+        "server_under_test": None,
+        "in_process_server": {"onedata_mcp_tree": "1" * 40, "dirty": False},
+    }
+    (tmp_path / "run.json").write_text(json.dumps({**old, "passes": [old, old]}))
+    ok, lines = phaseb.check_record(tmp_path)
+    assert ok and "never finished" not in lines[0], lines
+
+
+# --- the gate's options ---------------------------------------------------------------------------
+
+
+def validation_hosts(toml: Path) -> None:
+    """Point the panel at the validation federation's published ports (benchmark/valfed)."""
+    text = toml.read_text()
+    for host, port in ((ZONE_HOST, 27443), (LOCAL_HOST, 27444), (OWNER_HOST, 27445)):
+        text = text.replace(host, f"https://127.0.0.1:{port}")
+    toml.write_text(text)
+
+
+def gates_of(monkeypatch) -> list:
+    from benchmark.k2val import runner
+
+    gates: list = []
+
+    async def sweep(deps, *args, **kw):
+        gates.append(deps.gate)
+        return []
+
+    monkeypatch.setattr(runner, "run_sweep", sweep)
+    return gates
+
+
+def test_the_federation_gate_is_refused_on_any_other_federation(panel, capsys) -> None:
+    code = panel.go("--scenarios", "V4", "--k", "1", "--run-id", "g1", "--federation-gate")
+
+    assert code == 2
+    assert "validation federation" in capsys.readouterr().err
+    assert panel.seen == [] and not (panel.root / "g1").exists()
+
+
+@pytest.mark.parametrize("how", ["neither", "flags", "environment"])
+def test_the_run_command_builds_the_gate_its_options_ask_for(
+    panel, tmp_path, monkeypatch, how
+) -> None:
+    from benchmark.k2val.gate import ValidationContainers
+
+    validation_hosts(tmp_path / "k2val.toml")
+    gates = gates_of(monkeypatch)
+    args = ["--scenarios", "V4", "--k", "1", "--run-id", "g1", "--no-report"]
+    if how == "flags":
+        args += ["--federation-gate", "--max-load5", "18"]
+    if how == "environment":
+        monkeypatch.setenv("K2VAL_FEDERATION_GATE", "1")
+        monkeypatch.setenv("K2VAL_MAX_LOAD5", "18")
+
+    assert panel.go(*args) == 0
+
+    (gate,) = gates
+    on = how != "neither"
+    assert isinstance(gate.containers, ValidationContainers) is on
+    assert gate.max_load5 == (18.0 if on else None)
+    assert (gate.wait_s, gate.poll_s) == ((1800.0, 15.0) if on else (21600.0, 60.0))
+    meta = json.loads((panel.root / "g1" / "run.json").read_text())
+    assert meta["gate"] == {
+        "federation_gate": on,
+        "max_load5": 18.0 if on else None,
+        "wait_s": 1800.0 if on else 21600.0,
+    }
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("K2VAL_FEDERATION_GATE", "true"),
+        ("K2VAL_MAX_LOAD5", "high"),
+        ("K2VAL_MAX_LOAD5", "0"),
+        ("K2VAL_MAX_LOAD5", "nan"),
+    ],
+)
+def test_a_mistyped_gate_option_is_refused(panel, capsys, monkeypatch, name, value) -> None:
+    monkeypatch.setenv(name, value)
+
+    assert panel.go("--scenarios", "V4", "--k", "1", "--run-id", "g1") == 2
+
+    assert panel.seen == [] and not (panel.root / "g1").exists()
+    err = capsys.readouterr().err
+    assert "K2VAL_" in err or "max-load5" in err
+
+
 # --- the federation health gate ------------------------------------------------------------------
 
 
@@ -776,9 +963,9 @@ async def test_a_trial_waits_for_the_federation_before_it_reserves_budget_and_ti
     seen: list[int] = []
 
     class SpyGate(FederationGate):
-        async def wait(self) -> None:
+        async def wait(self, *args, **kwargs) -> None:
             seen.append(spend.in_flight)  # what the budget holds while a trial waits
-            await super().wait()
+            await super().wait(*args, **kwargs)
 
     fed.down = True
     gate = SpyGate(api, clock, wait_s=120.0)

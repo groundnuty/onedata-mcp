@@ -48,6 +48,10 @@ JUDGED = ("PASS", "FAIL")
 # such a trial again; every other outcome (`NO_RESULT`, a cap reached, included) is a result.
 INFRASTRUCTURE_OUTCOMES = ("RESET_FAIL", "HARNESS_ERROR", "ORACLE_ERROR", "ADAPTER_ERROR")
 
+# The flag of a trial during which a provider's container restarted or stopped (gate.py,
+# design/10, "A degraded federation"): the deployment's (L2), never a score.
+RESTARTED_FLAG = "federation_restarted"
+
 # The flag of a NO_RESULT whose conversation no longer fit the served context (runner.py): a
 # deployment limit (L2), counted apart from the model's failures (design/10, "The context
 # limit"). Being a NO_RESULT, a resume does not run it again.
@@ -152,6 +156,9 @@ class K2TrialArtefact(TrialArtefact):
     # its commit, a dirty tree, whether it is the harness's own, the surface it served, the
     # preview flag; None: the harness's own code, in process (the default).
     server_under_test: dict | None = None
+    # What the trial saw of the federation gate (gate.GateReport): its waits and their reasons,
+    # the QoS counters read, the provider containers' start times; None: a record from before.
+    federation_gate: dict | None = None
 
 
 def artefact_path(run_dir: Path, llm_name: str, scenario_id: str) -> Path:

@@ -5,6 +5,8 @@
         --scenarios V1..V7 --k 3
 
     python -m benchmark.k2val.run --config ... --run-id <id> --resume    (continue that run)
+    python -m benchmark.k2val.run --config ... --federation-gate --max-load5 18
+                                              (design/10, "A degraded federation")
     python -m benchmark.k2val.run scan   --config ... --models gpt-luna-low,gemini-flash-low
     python -m benchmark.k2val.run change --run-id ... --target ... --trigger-trial ... \\
         --reason ... --before-file ... --after-file ...
@@ -18,10 +20,12 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import os
 import subprocess
 import sys
 import time
+from collections.abc import Mapping
 from pathlib import Path
 
 from benchmark.k2val.artefact import K2TrialArtefact, TrialKey, valid_trial_keys
@@ -96,7 +100,42 @@ def _run_parser() -> argparse.ArgumentParser:
         "harness-only change from it (it descends from it, and onedata_mcp/ and the "
         "dependencies are unchanged), recorded in run.json as the pass's `harness_change`",
     )
+    p.add_argument(
+        "--federation-gate",
+        action="store_true",
+        help="the validation federation only (docker; also K2VAL_FEDERATION_GATE=1): wait before "
+        "each trial's fixture and agent while a provider's container is down or its qos_traverse "
+        "counter is pinned, and record a trial during which a provider restarted as an "
+        "infrastructure outcome (design/10)",
+    )
+    p.add_argument(
+        "--max-load5",
+        default=None,
+        help="wait before each trial's fixture and agent while the host's 5-minute load is above "
+        "this (also K2VAL_MAX_LOAD5; default: no limit)",
+    )
     return p
+
+
+def gate_options(args: argparse.Namespace, env: Mapping[str, str]) -> tuple[bool, float | None]:
+    """(the federation gate is on, the load limit or None), from the flags and the environment
+    (which the queues pass). A value that says neither on nor off is refused, never read as off:
+    a run would go on ungated, and nothing would say so."""
+    switch = env.get("K2VAL_FEDERATION_GATE", "")
+    if switch not in ("", "0", "1"):
+        raise ConfigError(f"K2VAL_FEDERATION_GATE must be 1, 0 or unset, not {switch!r}")
+    name, raw = "--max-load5", args.max_load5
+    if raw is None:
+        name, raw = "K2VAL_MAX_LOAD5", env.get("K2VAL_MAX_LOAD5") or None
+    load: float | None = None
+    if raw is not None:
+        try:
+            load = float(raw)
+        except ValueError:
+            load = math.nan
+        if not load > 0:  # also refuses NaN
+            raise ConfigError(f"{name} must be a load above 0, not {raw!r}")
+    return args.federation_gate or switch == "1", load
 
 
 def judge_conf(cfg: K2valConfig | None):
@@ -400,6 +439,14 @@ PASS_KEYS = (
     "in_process_server",
     "harness_change",
 )
+# recorded since run.json is written when a pass starts: an older pass has neither, and one that
+# never finished has `finished_at` null
+LATER_PASS_KEYS = ("finished_at", "gate")
+
+
+def _pass_entry(meta: dict) -> dict:
+    later = {k: meta[k] for k in LATER_PASS_KEYS if k in meta}
+    return {**{k: meta.get(k) for k in PASS_KEYS}, **later}
 
 
 def _merge_meta(prev: dict, new: dict) -> dict:
@@ -407,7 +454,7 @@ def _merge_meta(prev: dict, new: dict) -> dict:
     resume must not shrink what the report counts as planned), the first start, each resume.
     `passes` keeps each start's harness and server under test (the top-level ones are the last
     pass's): a resume may come from a newer harness. A first pass written before `harness` was
-    recorded has it None."""
+    recorded has it None; a pass that never finished keeps `finished_at` null."""
     out = dict(new)
     for key in ("models", "scenarios"):
         out[key] = list(dict.fromkeys([*(prev.get(key) or []), *(new.get(key) or [])]))
@@ -415,8 +462,8 @@ def _merge_meta(prev: dict, new: dict) -> dict:
     out["k"] = max(ks) if ks else new.get("k")
     out["started_at"] = prev.get("started_at", new.get("started_at"))
     out["resumed_at"] = [*(prev.get("resumed_at") or []), new.get("started_at")]
-    earlier = prev.get("passes") or [{k: prev.get(k) for k in PASS_KEYS}]
-    out["passes"] = [*earlier, {k: new.get(k) for k in PASS_KEYS}]
+    earlier = prev.get("passes") or [_pass_entry(prev)]
+    out["passes"] = [*earlier, _pass_entry(new)]
     return out
 
 
@@ -426,6 +473,14 @@ def _read_meta(run_dir: Path) -> dict:
     except (OSError, ValueError):
         return {}
     return meta if isinstance(meta, dict) else {}
+
+
+def _write_meta(run_dir: Path, meta: dict) -> None:
+    """Replace `run.json` in one step: a run killed while writing it must not leave half a file,
+    which a resume would read as no record of the earlier passes."""
+    part = run_dir / "run.json.part"
+    part.write_text(redact(json.dumps(meta, indent=2)), encoding="utf-8")
+    os.replace(part, run_dir / "run.json")
 
 
 def refuse_run_id(args: argparse.Namespace, run_dir: Path) -> str | None:
@@ -490,9 +545,20 @@ def run_main(argv: list[str]) -> int:
         cfg = with_server_args(cfg, args)
         scenarios = [SCENARIOS[s] for s in parse_scenarios(args.scenarios)]
         selected = _select(cfg, args.models)
+        federation_gate, max_load5 = gate_options(args, os.environ)
     except (ConfigError, ValueError, OSError) as e:
         say(f"[k2val] {e}", file=sys.stderr)
         return 2
+    if federation_gate:
+        from benchmark.k2val.gate import validation_federation_problem
+
+        if problem := validation_federation_problem(cfg.federation):
+            say(
+                "[k2val] --federation-gate reads the validation federation's containers, and the "
+                f"config's federation is not that one: {problem}",
+                file=sys.stderr,
+            )
+            return 2
 
     from benchmark.k2val import claude_sdk, cli_agents
 
@@ -532,7 +598,9 @@ def run_main(argv: list[str]) -> int:
 
     try:
         from benchmark.k2val.app import build_app, configure_environment
+        from benchmark.k2val.clock import REAL_CLOCK
         from benchmark.k2val.federation import FedApi
+        from benchmark.k2val.gate import run_gate
         from benchmark.k2val.legs import make_api_adapter_factory
         from benchmark.k2val.report import build_report, write_report
         from benchmark.k2val.runner import RunDeps, run_sweep
@@ -566,16 +634,21 @@ def run_main(argv: list[str]) -> int:
 
     from benchmark.k2val.judge import make_judge
 
+    fed = FedApi.from_conf(cfg.federation, secrets)
+    gate = run_gate(
+        fed, REAL_CLOCK, cfg.limits, federation_gate=federation_gate, max_load5=max_load5
+    )
     deps = RunDeps(
         cfg=cfg,
         run_id=run_id,
         run_dir=run_dir,
-        fed=FedApi.from_conf(cfg.federation, secrets),
+        fed=fed,
         app=app,
         adapter_factory=adapter_factory,
         spend=spend,
         judge=None if args.no_judge else make_judge(judge_conf(cfg)),
         server=server,
+        gate=gate,
     )
     meta = {
         "judge": None if args.no_judge else vars(judge_conf(cfg)),
@@ -584,6 +657,8 @@ def run_main(argv: list[str]) -> int:
         "scenarios": [s.id for s in scenarios],
         "skipped": skipped,
         "started_at": time.time(),
+        "finished_at": None,  # until the pass ends: a killed one stays so
+        "gate": {"federation_gate": federation_gate, "max_load5": max_load5, "wait_s": gate.wait_s},
         # the harness's own checkout (its commit), which a resume may change
         "harness": harness,
         # the server under test (design/21); None: the harness's own code, in process
@@ -624,13 +699,21 @@ def run_main(argv: list[str]) -> int:
             deps, models, scenarios, args.k, on_trial=on_trial, **({"skip": done} if done else {})
         )
 
+    # run.json is written now and completed at the end, so that a run that is killed keeps the
+    # provenance of its records. The earlier passes are read once, before the first write.
+    prev = _read_meta(run_dir) if args.resume else {}
+
+    def save_meta() -> dict:
+        whole = _merge_meta(prev, meta) if args.resume else meta
+        _write_meta(run_dir, whole)
+        return whole
+
+    save_meta()
     t0 = time.time()
     asyncio.run(go())
     meta["finished_at"] = time.time()
     meta["spend"] = spend.summary() if spend else None
-    if args.resume:
-        meta = _merge_meta(_read_meta(run_dir), meta)
-    (run_dir / "run.json").write_text(redact(json.dumps(meta, indent=2)), encoding="utf-8")
+    meta = save_meta()
     for note in deps.notes:
         say(f"[k2val] NOTE {note}")
     say(f"[k2val] DONE in {time.time() - t0:.0f}s")

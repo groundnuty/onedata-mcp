@@ -93,6 +93,11 @@ help:
 	@echo "                       Each answer is read by its deterministic reader AND a rubric judge"
 	@echo "                       ([judge], default claude-sonnet-5-5 at effort medium, on the"
 	@echo "                       subscription); a disagreement is NEEDS_REVIEW (design/08)"
+	@echo "      make k2val ... K2VAL_FEDERATION_GATE=1   validation federation only (docker): wait, at"
+	@echo "                       most [run] gate_wait_s (30 min), while a provider is down or its QoS"
+	@echo "                       counter is pinned; a trial during which one restarted is a RESET_FAIL"
+	@echo "                       K2VAL_MAX_LOAD5=18: wait while the host's 5-minute load is above it"
+	@echo "                       (both also on the k2val-*-queue targets, which pass them to every run)"
 	@echo "      make k2val K2VAL_SERVER_CHECKOUT=<checkout>   every leg reaches THAT checkout's server,"
 	@echo "                       run by its own .venv (K2VAL_SERVER_PYTHON=<python> overrides; design/21)"
 	@echo "    k2val-surfaces     the surface hash of each of PPAM's offered sets (PANEL=1: and the"
@@ -480,6 +485,12 @@ K2VAL_SERVER_PYTHON ?=
 # The commit a run's in-process server is pinned to (phase B's round, set by its queue): a harness
 # at another commit runs only as a harness-only change from it (`run --harness-base`).
 K2VAL_HARNESS_BASE ?=
+# The gate (design/10, "A degraded federation"), both off by default. K2VAL_FEDERATION_GATE=1: on
+# the validation federation, wait while a provider is down or its QoS counter pinned, and record a
+# trial during which one restarted as the deployment's (docker). K2VAL_MAX_LOAD5=<load>: wait
+# while the host's 5-minute load is above it. The queues pass both to every run.
+K2VAL_FEDERATION_GATE ?=
+K2VAL_MAX_LOAD5 ?=
 
 RID ?=
 K2VAL_RUN_DIRS ?= $(if $(RID),$(or $(K2VAL_ARTEFACT_ROOT),artefacts/k2val)/$(RID))
@@ -507,6 +518,8 @@ k2val:
 	  $(if $(K2VAL_SERVER_CHECKOUT),--server-checkout $(K2VAL_SERVER_CHECKOUT)) \
 	  $(if $(K2VAL_SERVER_PYTHON),--server-python $(K2VAL_SERVER_PYTHON)) \
 	  $(if $(K2VAL_HARNESS_BASE),--harness-base $(K2VAL_HARNESS_BASE)) \
+	  $(if $(filter 1,$(K2VAL_FEDERATION_GATE)),--federation-gate) \
+	  $(if $(K2VAL_MAX_LOAD5),--max-load5 $(K2VAL_MAX_LOAD5)) \
 	  $(if $(K2VAL_RESUME),--resume)
 
 # A probe of one model's tool calling through the panel's own adapter, against a stub tool server

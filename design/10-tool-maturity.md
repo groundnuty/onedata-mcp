@@ -255,6 +255,31 @@ Both shapes reproduce exactly when new connects to a loopback server are made to
 
 **Scope.** The fix covers trials on a server under test. The in-process path (no server under test) has no session to lose. The transport, the client's report and the scan are the API legs'. The Claude and CLI legs reach the server with their own MCP clients: a server process that exits during one of their trials makes it HARNESS_ERROR as above, but a session their client loses while the server runs shows only in the server's own record, and this fix does not detect it. Neither does it detect a pre-fix trial whose only symptom is an empty error with no later call; the scan names every trial with a failed call whose error is empty, for a reading by hand (over the store, the GLM trial alone).
 
+## A degraded federation (a deployment fault, L2; 2026-12-22)
+
+**The defect.** The validation federation runs in Docker on a shared host. A guard stops its containers when the host's five-minute load passes 20, and a watcher starts them again below 15. After a provider restarts, Onedata's `qos_traverse` slot counter is pinned at its limit until it is reset, and every new QoS requirement stays `pending` (Onedata finding 28). The harness's health gate asked only whether the services answered. A trial during an outage failed as infrastructure, and a trial in the minutes after a restart gave a valid-looking record of a broken QoS pool, to be reclassified by hand from the project's logs (design/29, "Results").
+
+**The gate** (`benchmark/k2val/gate.py`) is asked before each trial's fixture is built, and again after it, before the agent starts. The plain gate is as before: every service answers, polled every 60 s for at most `[run] federation_wait_s` (design/08, "Resuming a run"). Two options ask more. Both are off by default.
+
+| Option | Make and queue variable | The federation is also unusable while |
+|---|---|---|
+| `--max-load5 <load>` | `K2VAL_MAX_LOAD5=<load>` | the host's five-minute load is above `<load>` |
+| `--federation-gate` | `K2VAL_FEDERATION_GATE=1` | a provider's container is not running, or a provider's `qos_traverse` counter is at its limit with nothing ongoing, or cannot be read |
+
+With either option the gate polls every 15 s and waits at most `[run] gate_wait_s` (default 1800, 30 minutes), which then replaces `federation_wait_s` for every reason, an unreachable service included. When the wait runs out the trial is a `RESET_FAIL` whose error begins `federation unreachable for N s` or `federation not usable for N s`; the model is not called. One outage is still one wait for every config of a run, so an outage longer than the maximum ends every remaining trial of the pass as `RESET_FAIL` within seconds, because the clock is the outage's and not the trial's: raise `gate_wait_s` for a run that should sit through a longer one, or resume it. The load limit shares the same bound.
+
+`--federation-gate` is for the validation federation alone, whose containers it reads through Docker: it is refused at the start unless the config's providers have the layout's names, on the loopback at its ports. The counter probe is batch 7's (design/27): two `docker exec` per provider, so it is made at most once a minute per process, unless a container's start time changed since the last one. A value of `K2VAL_FEDERATION_GATE` other than `1`, `0` or empty is refused, never read as off.
+
+**A restart during a trial** (with `--federation-gate`). Each provider container's `StartedAt` is read when the trial passes the gate and again when its record is written. If one changed, or a container was not running, or cannot be read at the end, the trial is flagged `federation_restarted` and is never a score, whatever the answer says. A scored, capped or budget-stopped trial becomes a `RESET_FAIL`, and its verdicts and `oracle_context` are removed, so that no rescore or report reads one back; the calls, the answer and the snapshots are kept. A trial that had an infrastructure outcome already keeps it. A restart seen after the fixture, before the agent, ends the trial without calling the model. A resume runs every such trial again.
+
+**The record.** Each trial's `federation_gate` holds the waits (seconds, reason, before the fixture or the agent), the counters read, each provider's start time at the trial's start and end, and why it was flagged. A record from before has none.
+
+**Provenance when a run is killed.** `run.json` was written only when a pass ended, so a killed run left records with no provenance. It is now written when the pass starts, with `finished_at` null, and completed at its end; each entry of `passes` keeps its own `finished_at`. A pass that never finished keeps null, `make k2val-phaseb-check` names it, and its trials are placed by its start time and server like any other's.
+
+**In a queue run.** Set the variables on the queue's target or in its environment, for example `make k2val-phaseb-queue PHASEB_ROUND=<N> PHASEB_COMMIT=<sha> K2VAL_FEDERATION_GATE=1 K2VAL_MAX_LOAD5=18`. Both queues pass them to every run.
+
+**What it does not see.** An `op_worker` restarted inside a running container leaves `StartedAt` as it was. A counter that is pinned without a restart is seen only at the next probe before a trial, up to a minute later, and never during a trial. The Onezone's start time is not read.
+
 ## A flag-gated tool in process (a harness fault, L1; 2026-12-19)
 
 **The defect.** PPAM's A3 set offers `get_file_id`, which this code registers only under the preview flag (`ONEDATA_MCP_EXPERIMENTAL`; `tool_maturity.FLAG_GATED`). The checkout path serves such a set with the flag on and the instructions reset to main's base text (`serve_checkout.py --preview`, chosen by `server_under_test.needs_preview`), and A3's recorded surface (`13fcf309`…) was hashed that way. The in-process server did neither. `app.build_app` registered the modules without the flag, so the runner's check of the offered tools refused every A3 trial before the model was called, as HARNESS_ERROR "offered tools: the app does not offer ['get_file_id']". The Claude and CLI legs' server (`mcp_http`) would have refused A3 at its start for the same reason: it served main with the flag off, since its process is given no `ONEDATA_*` variable. Its trials never got that far.

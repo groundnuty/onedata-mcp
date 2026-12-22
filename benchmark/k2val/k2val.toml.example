@@ -33,6 +33,8 @@ concurrency_per_model = 1            # one trial at a time per config (the only 
 federation_wait_s = 21600            # a federation that does not answer (a shared host stopped its
                                      # containers) is waited for, polled every 60 s, up to 6 h before
                                      # each trial; then the trial is a RESET_FAIL. 0: do not wait
+gate_wait_s = 1800                   # with --max-load5 or --federation-gate (design/10, "A degraded
+                                     # federation") this wait, polled every 15 s, replaces the one above
 artefact_root = "artefacts/k2val"    # gitignored
 research_dir = "research"            # where research/k2val-<run_id>.md is written
 

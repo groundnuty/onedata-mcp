@@ -20,6 +20,8 @@
 #   PPAM_SERVER_B     required: the (b) server's checkout, PPAM's snapshot (PINNED_B), clean
 #   K2VAL_CONFIG      the panel config (default benchmark/k2val/k2val.valfed.toml)
 #   K2VAL_ROOT        the artefact root (default $VALFED_HOME/evidence/k2val)
+#   K2VAL_FEDERATION_GATE, K2VAL_MAX_LOAD5  the gate's two options (design/10, "A degraded
+#                     federation"), passed to every run; unset: off
 #
 # Before each run: waits while $VALFED_HOME/HOLD exists (polled every 60 s), and checks that each
 # server checkout is still at its pinned commit with a clean tree. A run whose directory already
@@ -76,6 +78,8 @@ run_one() {  # <config> <a|b>
   local make_args=(K2VAL_CONFIG="$CONFIG" K2VAL_MODELS="$config" K2VAL_SCENARIOS=PPAM K2VAL_K=8
                    K2VAL_RID="$rid" K2VAL_SERVER_CHECKOUT="$server" K2VAL_ARTEFACT_ROOT="$ROOT")
   [ -f "$ROOT/$rid/run.json" ] && make_args+=(K2VAL_RESUME=1)
+  [ -n "${K2VAL_FEDERATION_GATE:-}" ] && make_args+=(K2VAL_FEDERATION_GATE="$K2VAL_FEDERATION_GATE")
+  [ -n "${K2VAL_MAX_LOAD5:-}" ] && make_args+=(K2VAL_MAX_LOAD5="$K2VAL_MAX_LOAD5")
   if [ "$DRY" = 1 ]; then
     case $CLI_CONFIGS in *" $config "*)
       echo "make k2val-scan K2VAL_CONFIG=$CONFIG K2VAL_MODELS=$config K2VAL_ARTEFACT_ROOT=$ROOT K2VAL_SERVER_CHECKOUT=$server" ;;
