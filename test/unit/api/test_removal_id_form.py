@@ -8,7 +8,7 @@ file. 25.0 keys every QoS requirement by `datastore_key:new_adjacent_to(SpaceId)
 (`qos_entry:create`): 32 hex characters and "ch" with the space id's 4-character label, or a
 32-character MD5 hex digest for a space id with no label. A value of another form never was an id,
 so for it the hint says so instead, and keeps where the ids are. A value of the form keeps the
-hint as it was, M-108's fact for a 32-character one included.
+hint as it was.
 """
 
 from __future__ import annotations
@@ -101,11 +101,11 @@ async def test_a_value_of_the_ids_form_keeps_removed_already(
     [
         ("q1", False),
         ("0000000000AbCdEf0123456789", False),  # a file id's start: not of the form
-        (RULE[:34], True),  # M-108's cut, 34 characters: no id, and the fact kept
+        (RULE[:34], False),  # M-108's cut, 34 characters: no id
         (RULE + "0", False),  # 39 characters
     ],
 )
-async def test_any_other_value_draws_the_fact_and_keeps_where_the_ids_are(
+async def test_any_other_value_keeps_where_the_ids_are(
     mcp: FastMCP, httpx_mock: HTTPXMock, value: str, fact: bool
 ) -> None:
     text = await _removal_error(mcp, httpx_mock, value)
@@ -126,16 +126,6 @@ def test_every_id_form_the_store_holds_is_of_the_form() -> None:
         "b430938d13b43dec38dab567dc8897d0ch4b83",
     ):
         assert _QOS_ID_FORM.fullmatch(value)
-
-
-@pytest.mark.asyncio
-async def test_a_32_character_value_keeps_m108s_fact_beside_removed_already(
-    mcp: FastMCP, httpx_mock: HTTPXMock
-) -> None:
-    text = await _removal_error(mcp, httpx_mock, RULE[:32])
-
-    assert "it may have been removed already" in text
-    assert "This value is 32 characters and does not end with 'ch'" in text
 
 
 @pytest.mark.asyncio

@@ -42,7 +42,6 @@ from onedata_mcp.utils import (
     OnedataApiError,
     OnedataError,
     bound_message,
-    cut_key_fact,
     id_segment,
     redact_endpoints,
     request,
@@ -512,11 +511,9 @@ def _require_transfer_id(transfer_id: str) -> None:
             f"{_COPY_TRANSFER_ID_AGAIN}"
         )
     if not _TRANSFER_ID.fullmatch(transfer_id):
-        # a 38-character id cut inside its "ch…" ending (34 to 37 characters) is said so (M-108)
-        fact = cut_key_fact(transfer_id)
         raise ValueError(
             f"{_shown(transfer_id)} is not a valid Onedata transfer id: a character may be "
-            f"missing, extra or changed.{f' {fact}' if fact else ''} {_COPY_TRANSFER_ID_AGAIN}"
+            f"missing, extra or changed. {_COPY_TRANSFER_ID_AGAIN}"
         )
 
 
@@ -526,10 +523,8 @@ async def get_transfer(transfer_id: str, *, copied_id: bool = False) -> dict[str
     `copied_id` is set by the MCP tool, whose id a model copied from its request or an earlier
     answer (M-68): a value that no transfer id can be is refused before any request, and a
     structured `404 notFound` says that no transfer has that id and that it may be mis-copied,
-    followed by Onedata's own message; for a value shaped like a 38-character id cut short, it
-    first says what the value lacks (`cut_key_fact`, M-108). The API's other callers (the
-    benchmark, the fixtures) pass ids that came from Onedata, or a fake's, and get Onedata's
-    answer as it is.
+    followed by Onedata's own message. The API's other callers (the benchmark, the fixtures) pass
+    ids that came from Onedata, or a fake's, and get Onedata's answer as it is.
 
     Response shape (per Transfer swagger definition):
         {
@@ -568,18 +563,10 @@ async def get_transfer(transfer_id: str, *, copied_id: bool = False) -> dict[str
     except OnedataApiError as error:
         status, error_id, _, _ = _error_parts(error)
         if copied_id and status == 404 and error_id == "notFound":
-            if fact := cut_key_fact(transfer_id):
-                # a 38-character id cut at or after its 32nd character is said so (M-108): the
-                # general words alone left Gemma E4B sending the same 32 characters 15 times
-                hint = (
-                    f"This provider reports no transfer with id {_shown(transfer_id)}. {fact} "
-                    f"The id may be mis-copied. {_COPY_TRANSFER_ID_AGAIN}"
-                )
-            else:
-                hint = (
-                    f"This provider reports no transfer with id {_shown(transfer_id)}; the id "
-                    f"may be mis-copied. {_COPY_TRANSFER_ID_AGAIN}"
-                )
+            hint = (
+                f"This provider reports no transfer with id {_shown(transfer_id)}; the id may be "
+                f"mis-copied. {_COPY_TRANSFER_ID_AGAIN}"
+            )
             raise _hinted(hint, error) from error
         raise
     return response["body"]

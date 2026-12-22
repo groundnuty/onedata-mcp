@@ -533,22 +533,17 @@ def _remove_error_hint(error: OnedataApiError, qos_id: str) -> str | None:
             "the token has that privilege is not affected."
         )
     if client_error and not_found:
-        # M-108: a value shaped like an id cut short is said so too; a 32-character id can be
-        # real (a requirement of a space whose id has no label), so "removed already" stays
-        fact = cut_key_fact(qos_id)
         if not _QOS_ID_FORM.fullmatch(qos_id):
             # M-112: no requirement ever had a value of another form, so "removed already" is
             # not said for it (Bielik relayed it for an invented id as the answer)
             return (
                 f"No QoS requirement with id {shown} exists, and none ever had this value: a QoS "
                 "requirement id is hex characters followed by 'ch' and four more, or 32 hex "
-                f"characters alone (a file id is not one).{f' {fact}' if fact else ''} "
-                f"{_WHERE_IDS_ARE}"
+                f"characters alone (a file id is not one). {_WHERE_IDS_ARE}"
             )
         return (
             f"No QoS requirement with id {shown} exists: it may have been removed already, "
-            f"or the value is not a QoS requirement id (a file id is not one)."
-            f"{f' {fact}' if fact else ''} {_WHERE_IDS_ARE}"
+            f"or the value is not a QoS requirement id (a file id is not one). {_WHERE_IDS_ARE}"
         )
     if status == 404:
         return (

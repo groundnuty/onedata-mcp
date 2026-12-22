@@ -1,5 +1,6 @@
-"""M-108 (batch 8, design/28): an Onedata id cut short of its `ch…` ending, said so after a
-not-found, never refused for its shape.
+"""M-108 (batch 8, design/28): an Onedata id cut short of its `ch…` ending, said so after
+get_qos_requirement's not-found, never refused for its shape. get_transfer and
+remove_qos_requirement say nothing of it (design/31).
 
 Onedata 25.0's transfer, QoS requirement, space and provider ids are 32 hex characters, "ch" and
 four more (cluster-worker's `datastore_key`); a key with no label is 32 characters and can be real
@@ -208,93 +209,54 @@ async def test_the_surrounding_whitespace_is_stripped_before_the_length_is_state
     assert text.startswith(f"No QoS requirement has the id '{RULE_CUT}'. {FACT_32}")
 
 
-# --- remove_qos_requirement --------------------------------------------------------------------
+# --- remove_qos_requirement and get_transfer say nothing of a cut id (design/31) -----------------
 
 
 @pytest.mark.asyncio
-async def test_a_removal_of_a_cut_id_keeps_removed_already_and_adds_the_fact(
+async def test_a_removal_of_a_cut_id_states_no_fact_about_it(
     mcp: FastMCP, httpx_mock: HTTPXMock
 ) -> None:
-    """A 32-character id can be real (a space whose id has no label), so "removed already" is
-    still one of the possibilities; the fact about the value is added to it."""
     httpx_mock.add_response(
         method="DELETE", url=f"{QOS_URL}/{RULE_CUT}", status_code=404, json=NOT_FOUND
     )
 
     text = await _error(mcp, "remove_qos_requirement", {"qos_id": RULE_CUT})
 
-    assert text.startswith(
-        f"No QoS requirement with id '{RULE_CUT}' exists: it may have been removed already, or "
-        f"the value is not a QoS requirement id (a file id is not one). {FACT_32} A file's "
-        "current QoS requirement ids are the keys of `requirements` in its QoS summary. ["
-    )
-
-
-@pytest.mark.asyncio
-async def test_a_removal_of_a_whole_id_not_found_reads_as_before(
-    mcp: FastMCP, httpx_mock: HTTPXMock
-) -> None:
-    httpx_mock.add_response(
-        method="DELETE", url=f"{QOS_URL}/{RULE}", status_code=404, json=NOT_FOUND
-    )
-
-    text = await _error(mcp, "remove_qos_requirement", {"qos_id": RULE})
-
-    assert text.startswith(
-        f"No QoS requirement with id '{RULE}' exists: it may have been removed already, or "
-        "the value is not a QoS requirement id (a file id is not one). A file's current QoS "
-        "requirement ids are the keys of `requirements` in its QoS summary. ["
-    )
-
-
-# --- get_transfer --------------------------------------------------------------------------------
+    assert text.startswith(f"No QoS requirement with id '{RULE_CUT}' exists")
+    assert "38-character" not in text
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("value", [TRANSFER_CUT, TRANSFER[:33]])
-async def test_a_cut_transfer_id_is_answered_with_what_it_lacks(
+async def test_a_cut_transfer_id_reads_as_any_id_not_found(
     mcp: FastMCP, httpx_mock: HTTPXMock, value: str
 ) -> None:
-    """ST4 #0 (Ministral) and PP-P4 #0 (Gemma E4B, 15 times): the general mis-copy words, then
-    the same 32 characters again from Gemma. The fact comes first now."""
     httpx_mock.add_response(
         method="GET", url=f"{BASE}/transfers/{value}", status_code=404, json=NOT_FOUND
     )
 
     text = await _error(mcp, "get_transfer", {"transfer_id": value})
 
-    fact = cut_key_fact(value)
     assert text.startswith(
-        f"This provider reports no transfer with id '{value}'. {fact} The id may be "
-        f"mis-copied. {TRANSFER_COPY_AGAIN} ["
+        f"This provider reports no transfer with id '{value}'; the id may be mis-copied. "
+        f"{TRANSFER_COPY_AGAIN} ["
     )
     assert "The requested resource could not be found." in text and HOST not in text
+    assert "38-character" not in text
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("value", [TRANSFER[:34], TRANSFER[:36]])
-async def test_a_transfer_id_cut_inside_its_ending_is_refused_before_any_request_with_the_fact(
+@pytest.mark.parametrize("value", [TRANSFER[:34], TRANSFER[:36], TRANSFER + "-x"])
+async def test_a_value_no_transfer_id_can_be_is_refused_before_any_request(
     mcp: FastMCP, httpx_mock: HTTPXMock, value: str
 ) -> None:
     text = await _error(mcp, "get_transfer", {"transfer_id": value})
 
     assert text == (
         f"'{value}' is not a valid Onedata transfer id: a character may be missing, extra or "
-        f"changed. {cut_key_fact(value)} {TRANSFER_COPY_AGAIN}"
+        f"changed. {TRANSFER_COPY_AGAIN}"
     )
     assert httpx_mock.get_requests() == []
-
-
-@pytest.mark.asyncio
-async def test_a_refused_value_of_another_shape_reads_as_before(
-    mcp: FastMCP, httpx_mock: HTTPXMock
-) -> None:
-    text = await _error(mcp, "get_transfer", {"transfer_id": TRANSFER + "-x"})
-
-    assert text == (
-        f"'{TRANSFER}-x' is not a valid Onedata transfer id: a character may be missing, extra "
-        f"or changed. {TRANSFER_COPY_AGAIN}"
-    )
 
 
 @pytest.mark.asyncio
@@ -331,57 +293,3 @@ async def test_no_description_or_input_schema_changed(mcp: FastMCP) -> None:
 def test_a_33_character_value_not_ending_in_c_draws_no_fact() -> None:
     assert cut_key_fact(RULE_CUT + "a") is None
     assert cut_key_fact(RULE_CUT + "c") is not None
-
-
-@pytest.mark.asyncio
-async def test_a_whole_transfer_id_not_found_reads_as_before(
-    mcp: FastMCP, httpx_mock: HTTPXMock
-) -> None:
-    httpx_mock.add_response(
-        method="GET", url=f"{BASE}/transfers/{TRANSFER}", status_code=404, json=NOT_FOUND
-    )
-
-    text = await _error(mcp, "get_transfer", {"transfer_id": TRANSFER})
-
-    assert text.startswith(
-        f"This provider reports no transfer with id '{TRANSFER}'; the id may be mis-copied. "
-        f"{TRANSFER_COPY_AGAIN} ["
-    )
-    assert "38-character" not in text
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("status", "body", "opening"),
-    [
-        (403, {"error": {"id": "forbidden", "description": "No."}}, "Not allowed to remove"),
-        (404, {"unexpected": True}, "Onedata answered 404 without saying"),
-    ],
-)
-async def test_a_removal_of_a_cut_id_without_a_structured_not_found_states_no_fact(
-    mcp: FastMCP, httpx_mock: HTTPXMock, status: int, body: dict, opening: str
-) -> None:
-    httpx_mock.add_response(
-        method="DELETE", url=f"{QOS_URL}/{RULE_CUT}", status_code=status, json=body
-    )
-
-    text = await _error(mcp, "remove_qos_requirement", {"qos_id": f" {RULE_CUT} "})
-
-    assert text.startswith(opening)
-    assert "38-character" not in text
-
-
-@pytest.mark.asyncio
-async def test_the_removal_hint_names_no_tool_and_holds_no_ppam_keyword(
-    mcp: FastMCP, httpx_mock: HTTPXMock
-) -> None:
-    httpx_mock.add_response(
-        method="DELETE", url=f"{QOS_URL}/{RULE_CUT}", status_code=404, json=NOT_FOUND
-    )
-
-    text = await _error(mcp, "remove_qos_requirement", {"qos_id": f"  {RULE_CUT}"})
-
-    hint = text.split(" [", 1)[0]
-    assert FACT_32 in hint  # the stripped value's length
-    assert not [w for w in PPAM_WORDS if w in hint.lower()]
-    assert [name for name in ALL_KNOWN | FLAG_GATED if name in hint] == []
