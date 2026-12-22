@@ -44,4 +44,4 @@ Bielik PP-P3 and PP-A5 in round 3's run. To read there:
 - whether rules are added again and again (M-105's loop), which "a different requirement" could invite;
 - the rules on the file, not only the verdict: PP-P3 can pass with no rule that can be met (#0).
 
-design/10 ("Staying stable") asks, for a change to a stable tool's result, for its scenarios on the smoke pair at K=3. What to run besides round 3 is the coordinator's to decide.
+design/10 ("Staying stable") asks, for a change to a stable tool's result, for its scenarios on the smoke pair at K=3. Round 3 stands for it (the coordinator, 2026-12-22): its three configs run PP-P2, PP-P3 and PP-A5 at K=8, where the summary or the note is read.

@@ -10,7 +10,7 @@ round = 3
 arm_title = "b3 (the simplified server, design/31)"
 # onedata_mcp/'s tree object of the simplified server, which phase C's plan names too: the phase B
 # report reads numbered rounds' directories only, and phase C's report phase C's.
-server_tree = "788cb3d3c67950707f00453591f655d5d4190872"
+server_tree = "64b1f6759eb9d97042869338b2d2c8bf5ac24b69"
 # With no --lane both lanes run at once: they share no config.
 start_together = ["1", "2"]
 default_ppam_seconds = 5500
