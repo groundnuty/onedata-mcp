@@ -309,8 +309,9 @@ def test_no_config_found_says_so(tmp_path: Path) -> None:
 
 
 def test_the_tree_defaults_to_phase_cs_plan_and_is_empty_without_one(monkeypatch) -> None:
-    """The plan's `server_tree` is a placeholder until batch 9 is merged: filling it in is the
-    one edit that lets the queue start and the report count the mature arm."""
+    """The plan's `server_tree` names the mature server, batch 10's merge (design/30); empty, the
+    queue does not start and the report counts no mature arm, so filling it in is the one edit
+    that lets both."""
     plan = phaseb_plan.load(phasec.PLAN)
     assert phasec.plan_tree() == plan.server_tree
     monkeypatch.setattr(
