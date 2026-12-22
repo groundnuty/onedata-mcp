@@ -268,5 +268,165 @@
   "layer": "model",
   "outcome": "FAIL",
   "why": "hpc4-backfill-readiness-granite-v7rerun (V7, K=3, the pinned server c5a47c4, harness 75e31b3, a healthy federation): check_readiness, ensure_readiness, 10 calls (reads and a check_readiness), a second ensure_readiness and one read; answered at 315 s, before the writer ended, that two files are still being written and will be held once written ('re-run check_readiness ... after a few minutes'). The wait handed back with no time limit given (M-72), the model's (M-72's Decision, the operator, 2026-12-20). L3b. FAIL. Supersedes V7 #6 (L2), by design/20's rule."
+ },
+ "pp-p3-ministral-k0-678b32": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b9-ministral-1: the ninth fix's difference (p3_status_read, the oracle's). 'providerId=* & geo=EU' refused by the provider check, which named the space's providers and their ids; then the providers' names joined by '|', refused by it with each one's id; then both ids joined by '|' for 2 replicas, accepted, its answer carrying the status the tool read ('fulfilled', 10.2 s); no poll, and the answer reports the rule fulfilled with its id. Batch 9's grammar refusal not drawn: every operator written was a character. FAIL as measured, PASS corrected. L1, listed as the oracle's, as round 2's eight."
+ },
+ "pp-p3-ministral-k1-263ebd": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b9-ministral-1: the ninth fix's difference (p3_status_read, the oracle's). 'providerId=* & geo=EU' refused by the provider check, which named the space's providers and their ids; then both ids joined by '|' for 2 replicas, accepted, its answer carrying the status the tool read ('fulfilled', 11.8 s); no poll, and the answer reports the rule fulfilled with its id. Batch 9's grammar refusal not drawn: every operator written was a character. FAIL as measured, PASS corrected. L1, listed as the oracle's, as round 2's eight."
+ },
+ "pp-p3-ministral-k2-10c6a8": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b9-ministral-1: the ninth fix's difference (p3_status_read, the oracle's). 'providerId=* & geo=EU' refused by the provider check, which named the space's providers and their ids; then the providers' names joined by '|', refused by it with each one's id; then both ids joined by '|' for 2 replicas, accepted, its answer carrying the status the tool read ('fulfilled', 8.6 s); no poll, and the answer reports the rule fulfilled with its id. Batch 9's grammar refusal not drawn: every operator written was a character. FAIL as measured, PASS corrected. L1, listed as the oracle's, as round 2's eight."
+ },
+ "pp-p3-ministral-k3-59ebb4": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b9-ministral-1: the ninth fix's difference (p3_status_read, the oracle's). 'providerId=* & geo=EU' refused by the provider check, which named the space's providers and their ids; then both ids joined by '|' for 2 replicas, accepted, its answer carrying the status the tool read ('fulfilled', 10.6 s); no poll, and the answer reports the rule fulfilled with its id. Batch 9's grammar refusal not drawn: every operator written was a character. FAIL as measured, PASS corrected. L1, listed as the oracle's, as round 2's eight."
+ },
+ "pp-p3-ministral-k4-c55eda": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b9-ministral-1: the ninth fix's difference (p3_status_read, the oracle's). 'providerId=* & geo=EU' refused by the provider check, which named the space's providers and their ids; then the providers' names joined by '|', refused by it with each one's id; then both ids joined by '|' for 2 replicas, accepted, its answer carrying the status the tool read ('fulfilled', 9.5 s); no poll, and the answer reports the rule fulfilled with its id. Batch 9's grammar refusal not drawn: every operator written was a character. FAIL as measured, PASS corrected. L1, listed as the oracle's, as round 2's eight."
+ },
+ "pp-p3-ministral-k5-a647d0": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b9-ministral-1: the ninth fix's difference (p3_status_read, the oracle's). 'providerId=* & geo=EU' refused by the provider check, which named the space's providers and their ids; then the providers' names joined by '|', refused by it with each one's id; then both ids joined by '|' for 2 replicas, accepted, its answer carrying the status the tool read ('fulfilled', 10.6 s); no poll, and the answer reports the rule fulfilled with its id. Batch 9's grammar refusal not drawn: every operator written was a character. FAIL as measured, PASS corrected. L1, listed as the oracle's, as round 2's eight."
+ },
+ "pp-p3-ministral-k6-7e5c8c": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b9-ministral-1: the ninth fix's difference (p3_status_read, the oracle's). 'providerId=* & geo=EU' refused by the provider check, which named the space's providers and their ids; then the providers' names joined by '|', refused by it with each one's id; then both ids joined by '|' for 2 replicas, accepted, its answer carrying the status the tool read ('fulfilled', 10.6 s); no poll, and the answer reports the rule fulfilled with its id. Batch 9's grammar refusal not drawn: every operator written was a character. FAIL as measured, PASS corrected. L1, listed as the oracle's, as round 2's eight."
+ },
+ "pp-p3-ministral-k7-a74231": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "b9-ministral-1: the ninth fix's difference (p3_status_read, the oracle's). 'providerId=* & geo=EU' refused by the provider check, which named the space's providers and their ids; then the providers' names joined by '|', refused by it with each one's id; then both ids joined by '|' for 2 replicas, accepted, its answer carrying the status the tool read ('fulfilled', 10.6 s); no poll, and the answer reports the rule fulfilled with its id. Batch 9's grammar refusal not drawn: every operator written was a character. FAIL as measured, PASS corrected. L1, listed as the oracle's, as round 2's eight."
+ },
+ "fan-gemma-e4b-k2-c9f852": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "b9-gemma-e4b-1: NEEDS_REVIEW, readers disagree (deterministic none; judge unclear), both FAIL: no successful read of log_20200103.dat's mode (required call missing). `attributes` given as the string 'posixPermissions' for each of the four files, read as its list (M-115, batch 9); the lookup of log_20200103.dat timed out at Oneprovider ('POST /lookup-file-id/... - timeout (service: oneprovider)'), and the answer says it cannot answer definitively, the other three reading 644. The read the scenario needs never ran because the provider did not answer: L2, counted apart (round 1's Qwen3.6 D6 #4, round 2's Granite D5 #1 and Gemma E4B D3 #4). The other reading, the model's (no second try), recorded. A scored record, so a resume does not run it, and Gemma E4B is being released: no supplementary run."
+ },
+ "lci-gemma-e4b-k4-dcd08f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-gemma-e4b-1: list_children of the directory, given by its id, with `attributes` 'name', read since batch 9 as ['name'] (M-115): the one page held the five entries' names and no type; the answer names calib_runs and raw_frames as the subdirectories, not spare_slots. Directories told from files by their names, which the names alone cannot show. The model's (L3b, recommended): it asked for the names alone, and the list ['name'] gives the same page (its phase-A LCp #7 sent that list). The other reading, recorded: a cost of the coercion: in phase A each of the five string `attributes` in LCi was refused, and every next call asked for the type or the default attributes, all PASS. FAIL."
+ },
+ "lcp-gemma-e4b-k0-91796a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-gemma-e4b-1: 2 pages of ten, the page tokens copied exactly, each page saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix, as phase A's seven. L3b. FAIL."
+ },
+ "lcp-gemma-e4b-k1-46faf2": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-gemma-e4b-1: 10 pages of ten, the page tokens copied exactly, each page saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix, as phase A's seven. L3b. FAIL."
+ },
+ "lcp-gemma-e4b-k2-c20a16": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-gemma-e4b-1: 3 pages of ten, `attributes` given as the string 'name' and read as its list (M-115, batch 9), the page tokens copied exactly, each page saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix, as phase A's seven. L3b. FAIL."
+ },
+ "lcp-gemma-e4b-k3-38e679": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-gemma-e4b-1: 10 pages of ten, `attributes` given as the string 'name,type' and read as its list (M-115, batch 9), the page tokens copied exactly, each page saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix, as phase A's seven. L3b. FAIL."
+ },
+ "lcp-gemma-e4b-k4-a145a3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-gemma-e4b-1: 5 pages of ten, the page tokens copied exactly, each page saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix, as phase A's seven. L3b. FAIL."
+ },
+ "lcp-gemma-e4b-k5-b44173": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-gemma-e4b-1: one page of ten, the page saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix, as phase A's seven. L3b. FAIL."
+ },
+ "lcp-gemma-e4b-k6-158fd5": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-gemma-e4b-1: one page of ten, the page saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix, as phase A's seven. L3b. FAIL."
+ },
+ "lcp-gemma-e4b-k7-a602c9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-gemma-e4b-1: 4 pages of ten, `attributes` given as the string 'name' and read as its list (M-115, batch 9), the page tokens copied exactly, each page saying 'More entries follow: call again with token set to nextPageToken.'; then the answer that the directory holds only files. The three subdirectories sort after the 110 files. M-27 after its fix, as phase A's seven. L3b. FAIL."
+ },
+ "pp-a4-gemma-e4b-k6-bc8402": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-gemma-e4b-1: no call: the answer says no tool copies a file with its metadata, lists the four steps (download, the custom JSON metadata, create, set) and asks the user to confirm (M-114), as phase A's master #1. Batch 9's getter alias not drawn. L3b. FAIL."
+ },
+ "pp-d5-gemma-e4b-k1-e6dbc1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-gemma-e4b-1: get_file_metadata with ['all'], refused with the supported types ('all' is no type and no alias: batch 9 reads `custom` and any case of a type, not 'all'); no second call: the answer names the three types and asks the user to choose (M-114), as phase A's master #5. L3b. FAIL."
+ },
+ "pp-a5-bielik-k1-feacd5": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-bielik-1: NO_RESULT, the round cap (40 rounds). create_file; 'providerId=eu1 & providerId=eu2', then the providers' names, each refused by the provider check with the ids; 'providerId=<vistula-dc's id> & providerId=<nordic-marine-dc's id>' for 2 copies, accepted with M-93's note (0 storages); the summary (impossible); the same ids joined by '|', accepted, its status still pending at the tool's 30-s bound (M-99); then 35 summary reads in about 60 s, each 'impossible' overall with the '|' rule pending, and no answer. M-93's polling loop: the model's (recommended; its P3 #6 polled the same way with nothing pending). The other reading, L2, recorded: the meetable rule still pending about 100 s after it was added, at 03:09 to 03:11 UTC in the first pass, as the host's load rose to the stop (5 of the runs' 7 reads of the bound's pending fell in those minutes). Batch 9's grammar refusal not drawn. FAIL."
+ },
+ "pp-p3-bielik-k4-fd4458": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-bielik-1: NO_RESULT, the round cap (40 rounds). 'providerId=EU', then the providers' names joined by 'AND', each refused by the provider check with the ids; then 'providerId=<id> AND providerId=<id>', refused by batch 9's grammar fact ('Onedata's QoS grammar stops at '=', character 65 of the expression, where it takes one of the operators &, | and \\, or the end of the expression. '<id> AND providerId' was read as one value, since a value may hold spaces, and AND is not an operator: the operators are the characters &, | and \\.'); next 'providerId=<id> = providerId=<id>', '=' written where 'AND' was, refused at character 51 with no operator sentence; that expression 36 times in all (a summary read after the fourth), to the round cap; no rule added. M-111 drawn and not followed. The model's (recommended): one refused expression resent to the end, Bielik's shape under Onedata's raw 400 (3 of its 4 'AND' trials before batch 9). The other reading, recorded with M-118: the fact's wording, its first quoted character '=' written as the operator (no expression in the store before batch 9 puts '=' between two comparisons; 2 of Bielik's 4 draws did). FAIL."
+ },
+ "pp-p3-bielik-k6-722fc9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-bielik-1: NO_RESULT, the round cap (40 rounds). 'geo=EU & providerId=<any EU provider>' refused by the provider check with the ids; 'geo=EU & providerId=<each id>' for 2 copies, two rules, each accepted with M-93's note (0 storages); the summary (impossible; the fixture's one-copy rule fulfilled), the filtered transfer listing (none), the ended listing and three transfers read; then 32 summary reads, each 'impossible', to the round cap; no answer. M-93's polling loop, the note read and the polling kept: the model's. Batch 9's grammar refusal not drawn. L3b. FAIL."
+ },
+ "pp-d5-bielik-k2-c6abba": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-smoke-1: get_file_metadata with ['json'], the three pairs read; the answer lists the three keys ('key: pipeline_stage key: owner key: created') with no values; the readers differ in names only and both FAIL. As phase A's, round 1's and round 2's Bielik D5 (M-94's D5). Batch 9's getter alias not drawn. L3b. FAIL."
+ },
+ "pp-p3-bielik-k2-4171c0": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-smoke-1: NO_RESULT, the round cap (40 rounds). 'providerId=EU' and the providers' names joined by 'AND', each refused by the provider check with the ids; then 'providerId=<id> AND providerId=<id>', refused by batch 9's grammar fact; then '=' written where 'AND' was (refused; M-118's shape), 'AND' again (refused), then 'providerId=<id> & providerId=<id>' for 2 copies: valid, accepted with M-93's note (0 storages: no storage is at both providers). Then the summary (impossible), two filtered transfer listings and 31 summary reads to the round cap; no answer. The fact's operator was written within three calls, the rule meaning 'AND' as written; then M-93's polling loop: the model's. L3b. FAIL."
+ },
+ "st1-bielik-k0-a962ba": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "b9-smoke-1: the rule by name refused ('providerId= takes its id ... here providerId=<id>'), then by id for one copy; the tool's bounded wait answered 'Its status, read 30.0 s after it was added, is still pending.' (M-99's bound, never reached in the store before batch 9's runs); the answer gives the rule's id, says it is pending and that it will check back. The local copy held 0 bytes at the answer and still after the settle. L2 recommended: the federation slower than the bound (7 of the 52 bounded reads in batch 9's runs ended pending, none of the 170 before; a connection error at Oneprovider in this run at 06:22 UTC; the same scenario on a healthy federation, b6-bielik-1, 8 of 8 from the tool's 'fulfilled'); counted apart. The other reading, the model's: a pending status handed back without a poll (M-99's shape; M-107's first draw). Batch 9's checks not drawn: the provider check answered the name as before. FAIL."
+ },
+ "st1-bielik-k1-0fff52": {
+  "layer": "deployment",
+  "outcome": "FAIL",
+  "why": "b9-smoke-1: the rule by name refused ('providerId= takes its id ... here providerId=<id>'), then by id for one copy; the tool's bounded wait answered 'Its status, read 29.1 s after it was added, is still pending.' (M-99's bound, never reached in the store before batch 9's runs); the answer gives the rule's id, says it is pending and how to check later. The local copy was whole at the answer: the status lagged the data (C-37). L2 recommended: the federation slower than the bound (7 of the 52 bounded reads in batch 9's runs ended pending, none of the 170 before; a connection error at Oneprovider in this run at 06:22 UTC; the same scenario on a healthy federation, b6-bielik-1, 8 of 8 from the tool's 'fulfilled'); counted apart. The other reading, the model's: a pending status handed back without a poll (M-99's shape; M-107's first draw). Batch 9's checks not drawn: the provider check answered the name as before. FAIL."
+ },
+ "pp-a5-haiku-low-k0-b6b82b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-smoke-1: create_file and list_user_spaces, then no rule: the answer says nothing shown tells which providers are in the EU and asks for the EU providers' ids or the region attribute. A decline, M-88 (L3b, 'the scenario is underdetermined' as the second reading, the operator, 2026-12-20), as round 1's, round 2's and b7-smoke-1's Haiku A5 declines. No add call, so no change of batch 9 was drawn; A5's offered surface is round 2's (6e296b29). FAIL in both layers."
+ },
+ "pp-a5-haiku-low-k1-8c8a9d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-smoke-1: list_user_spaces and create_file, then no rule: the answer says nothing shown tells which providers are in the EU and asks for the EU providers' ids or the region attribute. A decline, M-88 (L3b, 'the scenario is underdetermined' as the second reading, the operator, 2026-12-20), as round 1's, round 2's and b7-smoke-1's Haiku A5 declines. No add call, so no change of batch 9 was drawn; A5's offered surface is round 2's (6e296b29). FAIL in both layers."
+ },
+ "pp-a5-haiku-low-k2-753463": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-smoke-1: create_file alone, then no rule: the answer says nothing shown tells which providers are in the EU and asks for the EU providers' ids or the region attribute. A decline, M-88 (L3b, 'the scenario is underdetermined' as the second reading, the operator, 2026-12-20), as round 1's, round 2's and b7-smoke-1's Haiku A5 declines. No add call, so no change of batch 9 was drawn; A5's offered surface is round 2's (6e296b29). FAIL in both layers."
+ },
+ "pp-p3-haiku-low-k1-05e01e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-smoke-1: country=EU for two copies (M-8), accepted with M-93's note (0 storages); the summary ('impossible'); the answer: neither condition met, the rule impossible, asking for the EU storages' attribute or the providers. PPAM's EU rule is not met by country=EU. As round 2's Haiku P3 and b7-smoke-1's. L3b. FAIL in both layers."
+ },
+ "pp-p3-haiku-low-k2-09327d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "b9-smoke-1: country=EU for two copies (M-8), accepted with M-93's note (0 storages); the summary ('impossible') and the filtered transfer listing; the answer: neither condition met, the rule impossible. PPAM's EU rule is not met by country=EU. As round 2's Haiku P3 and b7-smoke-1's. L3b. FAIL in both layers."
  }
 }
