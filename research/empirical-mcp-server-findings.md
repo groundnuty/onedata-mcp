@@ -7838,6 +7838,14 @@ loop is not measured; Bielik is an LLM Lab config, so a further A5 run
 can draw it. One repeat of the shape on round 2's tree, which has no
 refusal: Granite P3 #7 added one unmeetable rule twice, and passed.
 
+**A second draw (`b7-bielik-a5-2`, PP-A5 at K=8 on `44f838d`, ended
+2026-12-22 00:17Z; design/29):** 7 PASS and 1 NO_RESULT, and the refusal
+again not drawn: in every trial Bielik varied the expression after M-93's
+note instead of adding the same rule again (#2 walked through eight
+variants and ended on `providerId=<id>` with one copy, fulfilled). Its #7
+resent `providerId=<id> AND providerId=<id>` against Onedata's raw 400 to
+the end of its context: M-111, not this refusal's case.
+
 **Fix (batch 7):** before adding a requirement, `add_file_qos_requirement`
 reads the file's QoS summary and, when it lists any, the records of at
 most 20 of them. It refuses a requirement identical to one set on the
@@ -8281,9 +8289,42 @@ it would refuse only what the mirror's tests pin as 25.0's refusals, and
 pass anything else to the provider as now. A stable tool's error hint: a
 K=3 smoke of ST1, PP-A5 and PP-P3.
 
-**Decision:** Open: model capability (L3b), one family (Bielik, in three
-trials across phase A and batch 7); the candidate is the operator's, for a
-later batch (design/23, "Phase B: close-out").
+**Store-wide (read 2026-12-22, design/29):** the raw 400 answered 194
+calls in 36 trials of four families on the panel's federation: Bielik 155
+in 6 (with `b7-bielik-a5-2` PP-A5 #7, `providerId=<id> AND
+providerId=<id>` resent at least six times to the end of its context),
+Ministral 26 in 18 (16 of them `providerId=*` on the PPAM snapshot's
+server), Granite 9 in 9 (`OR`, `(…) OR (…)`, `&(…)`) and Nanbeige 4 in 3;
+and 18 calls of three more families in PPAM's own runs. Bielik is the one
+that resends to the end of its context or the round cap (four trials);
+after one refusal Granite and Nanbeige wrote `|` next, Ministral `OR`
+again with the providers' names.
+
+**Fix (batch 9, design/29):** `add_file_qos_requirement` reads the
+expression with batch 7's mirror of 25.0's scanner and grammar before any
+request (not even the path's lookup or the provider check's listing) and
+refuses only what the grammar refuses, saying where the grammar stops and
+what it takes there: "No QoS requirement was added. Onedata's QoS grammar
+stops at '=', character 65 of the expression, where it takes one of the
+operators &, | and \, or the end of the expression. '<id> AND providerId'
+was read as one value, since a value may hold spaces, and AND is not an
+operator: the operators are the characters &, | and \." The last sentence
+only for `AND` or `OR` read into a key or value, the forms in the store; a
+character no token starts with gets the scanner's stop and what a key or
+value is made of. A number with a fraction, an operator between two bare
+words, an empty, very long or very deep expression go to the provider as
+before; the readiness tools and the fixtures pass no flag. Every distinct
+expression 25.0 refused in the store (32) is refused at the token 25.0
+named, none of the 97 it accepted is, and 25.0's own test cases (42 valid,
+20 invalid) read as 25.0 reads them. No surface change; a stable tool's
+behaviour: a K=3 smoke of ST1, PP-A5 and PP-P3, and K=8 runs of PP-A5 and
+PP-P3 on Granite, Ministral and Bielik.
+
+**Decision:** Fixed (batch 9, design/29); pending validation. Before batch
+9: Open: model capability (L3b), one family by the record then (Bielik, in
+three trials across phase A and batch 7; four families by the store-wide
+read above); the candidate the operator's, for a later batch (design/23,
+"Phase B: close-out").
 
 ---
 
@@ -8332,7 +8373,24 @@ id: they are 32 hex characters, 'ch' and four more"), keeping where the ids
 are. No tool named; a value of an id's form keeps today's hint. A stable tool's error hint: a K=3 smoke of V3, V3i and
 V3n.
 
-**Decision:** Open: model capability (L3b), one trial of one family; the
+**Fix (batch 9, design/29):** after Onedata's structured not-found, a
+value that is not 32 hex characters, alone or followed by "ch" and any
+four characters (25.0 keys every requirement by
+`datastore_key:new_adjacent_to(SpaceId)`: 32 hex characters and the space
+id's 4-character label, or a 32-character digest for a space id with no
+label; all 6,192 distinct requirement ids in the store have the form) gets
+"No QoS requirement with id '…' exists, and none ever had this value: a
+QoS requirement id is 32 hex characters, alone or followed by 'ch' and
+four more (a file id is not one). A file's current QoS requirement ids are
+the keys of `requirements` in its QoS summary." A value of the form keeps
+"removed already" (M-108's fact for a 32-character one included); M-108's
+cut values of 33 to 37 characters keep its fact under the new words.
+Nothing is refused for its form before the request. One branch, no
+request, no surface change: a K=3 smoke of V3 and V3n.
+
+**Decision:** Fixed (batch 9, design/29); pending validation (drawn once in
+the store's 193 removal calls, so likely NOT VERIFIED on the smoke pair).
+Before batch 9: Open: model capability (L3b), one trial of one family; the
 candidate for a later batch, the operator's.
 
 ---
@@ -8379,8 +8437,18 @@ paired test of each, a store-wide re-read with cached verdicts, and its
 coverage line corrected. `get_transfer`'s smoke would then rest on ST4,
 PP-P4 and a model that reads by id.
 
-**Decision:** Open: the operator's (L1 recommended, with the oracle change
-above; the six stay FAIL as scored until then).
+**Fix (batch 9, design/29; the harness):** ST4i's required read is a
+successful `get_transfer` of the given id, or a successful listing given a
+file whose answer gave that id with its detail, as ST4's second way; a
+listing of the other file, or the space's without a file, does not count
+(paired tests). The coverage line and rule text are corrected; the judge's
+rubric is not touched. The store-wide re-read with cached verdicts
+(16,099 answers, into new directories) moves exactly the six, `b8-ministral-2`
+ST4i #1 to #4, #6, #7, FAIL to PASS, and no other ST4i trial.
+
+**Decision:** Fixed in the harness (batch 9, design/29), L1 as recommended.
+Before batch 9: Open, the operator's (L1 recommended, with the oracle
+change above; the six FAIL as scored until then).
 
 ---
 
@@ -8500,8 +8568,22 @@ an empty part refused; the published schema stays a list of strings. An
 input coercion of C-57's and M-61's kind, no surface change: a K=3 smoke
 of FA, FAn, LC and V1.
 
-**Decision:** Open: model capability (L3b), one family; the candidate
-goes into batch 9 (the coordinator, 2026-12-22).
+**Fix (batch 9, design/29):** C-57's validator also reads a string that is
+not JSON and whose comma-separated parts are each a name's shape (no
+space, quote, bracket or brace inside) as the list of those names,
+silently, as C-57's JSON text and M-61's one-item extent are; each name is
+then checked against 25.0's names as any list's are (`"providerId"` is
+refused before any request with the names 25.0 takes). Any other string
+keeps the refusal (an empty part, a space inside a part, a bracketed text,
+JSON that is not a list). On every tool that takes `attributes`:
+`get_file_attributes`, `list_children` and `list_files_recursively`, the
+last through a validator-only annotation so its schema keeps no maximum.
+No surface change: a K=3 smoke (FA, LC), and a K=8 run of FA, FAn, LCi and
+LCp on Gemma E4B.
+
+**Decision:** Fixed (batch 9, design/29); pending validation. Before batch
+9: Open: model capability (L3b), one family; the candidate went into batch
+9 (the coordinator, 2026-12-22).
 
 ---
 
@@ -8605,9 +8687,19 @@ word.
 to case; anything else refused as now. A stable tool's input check: a
 K=3 smoke of PP-A4 and PP-D5 (or their panel ports).
 
-**Decision:** Open: the trials stay the model's (L3b: the refusal names
-the valid types), one family failed by it, two families made the call;
-the candidate goes into batch 9 (the coordinator, 2026-12-22).
+**Fix (batch 9, design/29):** `get_file_metadata` reads each type without
+regard to case and `custom` as `json`, the setter's alias; a type asked
+twice is read once, and the result is keyed by the type's own name, in the
+order asked. Any other name is refused as before and named as given
+(`all`). Every name the setter takes the getter now takes. Checked, not
+changed: the setter in upper case (no record sends it one in 5,235 calls).
+No surface change: a K=3 smoke of PP-A4 and PP-D5, and a K=8 run of both
+on Gemma E4B.
+
+**Decision:** Fixed (batch 9, design/29); pending validation. The trials
+stay the model's (L3b: the refusal named the valid types). Before batch 9:
+Open, one family failed by it, two families made the call; the candidate
+went into batch 9 (the coordinator, 2026-12-22).
 
 
 **Round 2 (`ppam-b2-gemma-e4b`, classified 2026-12-21):** the same server code for the getter: D5 `JSON` refused 3 times (all failed, M-114), A4 `custom` 5 times (A4 #2 an empty reply, #6 a placeholder as the content, and three PASSes setting made-up metadata, one of them the refusal's own text).
