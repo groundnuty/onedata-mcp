@@ -122,6 +122,20 @@ def test_ppams_arm_is_ppams_own_verdicts_and_never_the_ports() -> None:
     assert port == 5 and arm.count("measured") != port
 
 
+def test_ppams_work_done_is_unknown_where_its_replay_cannot_tell() -> None:
+    """A replay row keeps neither calls nor the federation axis: D2 has no axis, so its two
+    corrected PASSes are told; P4's three are not. A rule that cannot be met is not done."""
+    arm = phasec.collect(Path("/nonexistent"), "glm47", glm_replay(), {})["ppam"]
+    assert (arm.count("done", "PP-D2"), arm.count("done_unknown", "PP-D2")) == (2, 0)
+    assert (arm.count("done", "PP-P4"), arm.count("done_unknown", "PP-P4")) == (0, 3)
+    row = replay_row("glm-4.7-flash", "A5", 0, measured=True, parser=False, lift=False,
+                     corrected=True)  # fmt: skip
+    unmeetable = phasec.ppam_layers({**row, "corrected_rule_unmeetable": True})
+    assert (unmeetable["done"], unmeetable["done_unknown"]) == (False, False)
+    a1 = phasec.ppam_layers({**row, "scenario": "A1"})
+    assert (a1["done"], a1["done_unknown"]) == (False, True)
+
+
 def test_the_names_of_ppams_models_are_those_of_its_own_registry() -> None:
     """A name that is not PPAM's own would leave a config with no PPAM arm."""
     assert set(phasec.PPAM_MODELS.values()) <= set(PER_LLM_SPACE)
@@ -145,25 +159,39 @@ def test_the_three_arms_side_by_side_and_what_each_difference_separates(tmp_path
     # the summary: PPAM's last layer (+ deployment lift), then the corrected + deployment lift,
     # for ppam, c-snapshot, c, then c-snapshot - ppam, c - c-snapshot and c - ppam
     row = cells(out, "| glm47 |")
-    assert row[1:] == ["5/8", "3/8", "7/8", "-2", "+4", "+2", "6/8", "4/8", "7/8", "-2", "+3", "+1"]
+    assert row[1:13] == [
+        "5/8",
+        "3/8",
+        "7/8",
+        "-2",
+        "+4",
+        "+2",
+        "6/8",
+        "4/8",
+        "7/8",
+        "-2",
+        "+3",
+        "+1",
+    ]
+    assert row[13:] == ["2/8 (3 unknown)", "4/8", "7/8"]  # work done, per arm
     # the config's layers, per arm
     ppam = cells(out, "| PPAM's run (SPICE")
     assert ppam[1:4] == [f"{phasec.PPAM_RUN} (glm-4.7-flash)", "08e201b", "8"]
-    assert ppam[6:] == ["3/8", "3/8", "4/8", "5/8", "5/8", "6/8"]
+    assert ppam[6:] == ["3/8", "3/8", "4/8", "5/8", "5/8", "6/8", "2/8 (3 unknown)"]
     snap = cells(out, "| snapshot, 08e201b (validation")
     assert snap[1:4] == ["ppam-c-snapshot-glm47", SNAPSHOT_COMMIT[:10], "8"]
-    assert snap[6:] == ["3/8", "3/8", "3/8", "3/8", "4/8", "4/8"]
+    assert snap[6:] == ["3/8", "3/8", "3/8", "3/8", "4/8", "4/8", "4/8"]
     mature = cells(out, "| mature server (validation")
     assert mature[1] == "ppam-c-glm47"
     assert mature[2] == f"in-process {MATURE[:10]}, onedata_mcp/ {TREE[:10]}"
-    assert mature[6:] == ["7/8", "7/8", "7/8", "7/8", "7/8", "7/8"]
+    assert mature[6:] == ["7/8", "7/8", "7/8", "7/8", "7/8", "7/8", "7/8"]
     # the differences, labelled by what they separate
     fed = cells(out, "| c-snapshot - ppam (the federation)")
-    assert fed[6:] == ["0", "0", "-1", "-2", "-1", "-2"]
+    assert fed[6:] == ["0", "0", "-1", "-2", "-1", "-2", "?"]
     srv = cells(out, "| c - c-snapshot (the server)")
-    assert srv[6:] == ["+4", "+4", "+4", "+4", "+3", "+3"]
+    assert srv[6:] == ["+4", "+4", "+4", "+4", "+3", "+3", "+3"]
     both = cells(out, "| c - ppam (both)")
-    assert both[6:] == ["+4", "+4", "+3", "+2", "+2", "+1"]
+    assert both[6:] == ["+4", "+4", "+3", "+2", "+2", "+1", "?"]
     # per scenario, PPAM's layers: as measured / + reader fixes / + deployment lift, then the
     # change in the last, in the order ppam, c-snapshot, c, c-snapshot - ppam, c - c-snapshot,
     # c - ppam

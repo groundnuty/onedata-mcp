@@ -5772,6 +5772,9 @@ tool-attributable failure: the tool stays stable. Bielik's six P4
 answers of the older transfer are the model's (the operator,
 2026-12-20).
 
+**2026-12-23 (design/36):** the filtered note now names the newest
+transfer where that is certain (M-121).
+
 **The filter over the whole round (2026-12-20):** across round 1's 461
 filtered calls, P3's polls included, a call took 5.0 s median and 17.4 s
 at most and read 18 to 440 transfers; none reached the bound, and no
@@ -6891,6 +6894,9 @@ two answers now say `tagged=0` and that only the directory was tagged,
 and fail; six still say 5 and pass, A1's oracle reading only the count.
 The two are the model's (the files never tagged): the note made the
 answers true, not the action.
+
+**2026-12-23 (design/36):** the note now also names the step, which batch 5
+chose not to (M-122).
 
 ---
 
@@ -9082,6 +9088,81 @@ says how many directories and files it holds.
 
 **Decision:** Fixed (design/34), the change the coordinator asked for;
 pending the K=8 re-check. The tool's tier is the coordinator's call.
+
+---
+
+## M-121. P4: the second id of a newest-first listing, taken for the most recent
+
+(Numbered after M-120; another branch may number findings in parallel:
+renumber on merge.)
+
+**Surface:** `list_space_transfers` (stable), given `file` (M-77).
+
+**Behaviour:** PPAM's P4 asks for the most recent transfer of a file. The
+filtered answer lists the file's two transfers newest first and says so.
+Bielik-11B-v3.2 made that call and answered the second id in 4 of its 8
+trials of round 2 and 4 of 8 of round 3; Gemma E4B did so once. Round 1's
+six such answers were decided the model's (the operator, 2026-12-20;
+M-77).
+
+**Why this matters:** the older transfer is reported as the latest, with
+its destination and its status.
+
+**How it was found:** the stored runs, read again by the coordinator.
+
+**Evidence:** `ppam-b2-bielik` PP-P4 #1, #3, #4, #7; `ppam-b3-bielik`
+PP-P4 #1, #5, #6, #7; `ppam-b2-gemma-e4b` PP-P4 #2. Probes of 2026-12-23
+(design/36): Bielik 7 of 16 right as served, 16 of 16 with the newest
+named.
+
+**Root cause:** result shape: the order is stated and the newest is not
+named. Model capability contributes.
+
+**Fix (design/36):** the note reads "newest first (the newest is `<id>`)"
+where that is certain: more than one of the file's transfers, every
+transfer read, every time known, no listing ended by a repeated page
+token, and no tie at the top.
+No schema or description changes.
+
+**Decision:** Fixed (design/36), on the coordinator's decision; pending
+the re-check (Bielik PP-P4 and ST4 at K=8).
+
+---
+
+## M-122. A1: told the files were not tagged, the model stops
+
+(Numbered after M-121; another branch may number findings in parallel:
+renumber on merge.)
+
+**Surface:** `set_file_metadata` (stable), on a directory (M-92).
+
+**Behaviour:** PPAM's A1 asks to set metadata on every file under a
+directory and to report the count. Bielik-11B-v3.2 set it on the
+directory, read "the metadata was set on the directory itself, not on the
+files in it", and stopped: no file was tagged in any of its 8 trials of
+round 2 or of round 3. Six of 8 in each round answered `tagged=5` and
+passed, A1's oracle reading only the count.
+
+**Why this matters:** the task is not done, and is mostly reported done.
+
+**How it was found:** the stored runs, read again by the coordinator.
+
+**Evidence:** `ppam-b2-bielik` and `ppam-b3-bielik`, PP-A1; on PPAM's
+snapshot, `ppam-snapshot-bielik`, all 8 the same, without the note. Probes
+of 2026-12-23 (design/36): 0 of 16 go on to tag the files as served, 16 of
+16 with the step named; with a brief asking for the directory's own
+metadata, Bielik, Gemma and GLM still finish there.
+
+**Root cause:** result shape: the fact without the step (design/25 chose
+to name none). Model capability contributes.
+
+**Fix (design/36):** a second sentence: "To set it on the files, set it on
+each file by its own path." It reverses design/25's choice. No schema or
+description changes. The PPAM reports also gain "Work done", which does
+not count such a pass.
+
+**Decision:** Fixed (design/36), on the coordinator's decision; pending
+the re-check (Bielik PP-A1, PP-A2 and PP-A3 at K=8).
 
 ---
 

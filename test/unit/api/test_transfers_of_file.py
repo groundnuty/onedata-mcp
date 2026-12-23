@@ -112,7 +112,7 @@ async def test_only_the_files_transfers_newest_first_with_a_count(fed: Fed) -> N
     assert detail["transferStatus"] == "completed"
     assert detail["replicatingProviderId"] == "p-local"
     assert "minHist" not in detail and "bytesReplicated" not in detail
-    assert "newest first: 3 of the 33 transfers" in answer["note"]
+    assert "newest first (the newest is t-dir): 3 of the 33 transfers" in answer["note"]
     assert "1 of them is of a directory that holds the file" in answer["note"]
     assert "nextPageToken" not in answer
     assert {state for state, _, _ in fed.listed} == {"waiting", "ongoing", "ended"}
@@ -236,6 +236,135 @@ async def test_a_page_token_with_file_is_refused_before_any_request(fed: Fed) ->
     with pytest.raises(ValueError, match="leave page_token out"):
         await transfers.transfers_of_file(SPACE, PATH, page_token="g2gDZAAKbGlua190b2tl")
     assert fed.listed == []
+
+
+def first_sentence(newest: str | None, found: int, read: int) -> str:
+    """The note's first sentence: it names the newest transfer only where it is certain."""
+    named = f" (the newest is {newest})" if newest else ""
+    return (
+        f"The transfers of {PATH}, newest first{named}: {found} of the {read} transfers of this "
+        "space read (waiting, ongoing and ended)."
+    )
+
+
+@pytest.mark.asyncio
+async def test_with_two_transfers_of_the_file_the_note_names_the_newest(fed: Fed) -> None:
+    """Asked for the most recent transfer, a small model gave the second id of the list."""
+    fed.add("ended", "t-older", fid=FILE, path=PATH, when=1)
+    fed.add("ended", "t-newest", fid=FILE, path=PATH, when=2)
+    fed.add("ended", "t-other", when=3)  # the space's newest is another file's
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == ["t-newest", "t-older"]
+    assert answer["note"] == first_sentence("t-newest", 2, 3)
+
+
+@pytest.mark.asyncio
+async def test_the_newest_is_named_where_the_limit_lists_it_alone(fed: Fed) -> None:
+    for i in range(3):
+        fed.add("ended", f"t-asked-{i}", fid=FILE, path=PATH, when=i)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH, limit=1)
+
+    assert answer["transfers"] == ["t-asked-2"]
+    assert answer["note"].startswith(first_sentence("t-asked-2", 3, 3))
+
+
+@pytest.mark.asyncio
+async def test_one_transfer_of_the_file_is_not_called_the_newest(fed: Fed) -> None:
+    fed.add("ended", "t-asked", fid=FILE, path=PATH, when=1)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["note"] == first_sentence(None, 1, 1)
+
+
+@pytest.mark.asyncio
+async def test_a_tie_at_the_top_names_no_newest(fed: Fed) -> None:
+    fed.add("ended", "t-a", fid=FILE, path=PATH, when=5)
+    fed.add("ended", "t-b", fid=FILE, path=PATH, when=5)
+    fed.add("ended", "t-c", fid=FILE, path=PATH, when=1)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["note"] == first_sentence(None, 3, 3)
+
+
+@pytest.mark.asyncio
+async def test_a_tie_below_the_top_still_names_the_newest(fed: Fed) -> None:
+    fed.add("ended", "t-a", fid=FILE, path=PATH, when=1)
+    fed.add("ended", "t-b", fid=FILE, path=PATH, when=1)
+    fed.add("ended", "t-newest", fid=FILE, path=PATH, when=5)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["note"] == first_sentence("t-newest", 3, 3)
+
+
+@pytest.mark.asyncio
+async def test_an_unread_transfer_names_no_newest(fed: Fed) -> None:
+    """The unread one may be the file's and newer."""
+    fed.add("ended", "t-older", fid=FILE, path=PATH, when=1)
+    fed.add("ended", "t-newer", fid=FILE, path=PATH, when=2)
+    fed.add("ended", "t-unread", when=3)
+    fed.unreadable.add("t-unread")
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["note"].startswith(first_sentence(None, 2, 3))
+    assert "the newest is" not in answer["note"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("untimed", ["t-b", "t-c"])
+async def test_a_transfer_with_no_time_names_no_newest(fed: Fed, untimed: str) -> None:
+    """One whose time the provider does not give may be the newest."""
+    for when, transfer_id in enumerate(("t-c", "t-b", "t-a"), start=1):
+        fed.add("ended", transfer_id, fid=FILE, path=PATH, when=when)
+    for key in ("scheduleTime", "startTime"):
+        fed.details[untimed].pop(key, None)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"][0] == "t-a" and answer["transfers"][-1] == untimed
+    assert answer["note"] == first_sentence(None, 3, 3)
+
+
+@pytest.mark.asyncio
+async def test_a_listing_that_repeats_its_token_names_no_newest(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The listing ended early, so a newer transfer may not have been listed."""
+    fed.add("ended", "t-older", fid=FILE, path=PATH, when=1)
+    fed.add("ended", "t-newer", fid=FILE, path=PATH, when=2)
+    listing = fed.list_space_transfers
+
+    async def repeats(space_id: str, *, state: str, limit: int, page_token: str | None = None):
+        page = await listing(space_id, state=state, limit=limit)
+        return {**page, "nextPageToken": "0"} if state == "ended" else page
+
+    monkeypatch.setattr(transfers, "list_space_transfers", repeats)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert set(answer["transfers"]) == {"t-newer", "t-older"}
+    assert "the newest is" not in answer["note"]
+
+
+@pytest.mark.asyncio
+async def test_a_cut_read_names_no_newest(fed: Fed, monkeypatch: pytest.MonkeyPatch) -> None:
+    """What was not read may hold a newer one."""
+    monkeypatch.setattr(transfers, "MAX_FILE_SCAN", 2)
+    fed.add("ended", "t-newer", fid=FILE, path=PATH, when=3)
+    fed.add("ended", "t-older", fid=FILE, path=PATH, when=2)
+    fed.add("ended", "t-other", when=1)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == ["t-newer", "t-older"]
+    assert answer["note"].endswith(stopped(2))
+    assert "the newest is" not in answer["note"]
 
 
 def _emulated_wait_for(now: list[float], deadlines: list[float]):

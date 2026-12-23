@@ -99,10 +99,13 @@ def _answer(result: Any) -> Any:
     return json.loads(result.content[0].text)
 
 
-def test_the_note_names_no_tool_path_or_digit() -> None:
+def test_the_note_says_how_to_tag_the_files_and_names_no_tool_path_or_digit() -> None:
+    """With the first sentence alone Bielik stopped, the files untagged; the second sentence
+    names the step (design/36)."""
     note = files_module.DIRECTORY_METADATA_NOTE
     assert note == (
-        "This is a directory: the metadata was set on the directory itself, not on the files in it."
+        "This is a directory: the metadata was set on the directory itself, not on the files in "
+        "it. To set it on the files, set it on each file by its own path."
     )
     assert "/" not in note and not any(c.isdigit() for c in note)
     assert "_file" not in note and "list_" not in note
