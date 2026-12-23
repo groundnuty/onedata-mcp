@@ -2,7 +2,7 @@
 
 Date: 2026-12-23. Status: built on branch `feat/qos-refusal-lists-labels`, in code, unit tests and records, and **pending the operator's decision**. No model was called for the change and no federation was touched. The probes below were the coordinator's. The live test and the re-check have not run.
 
-Two changes read the same labels: a rule that no storage can satisfy is refused with them (the first four sections), and `list_user_spaces` shows them ("The space listing"), for a model that looks before it writes.
+Two changes read the same labels: a rule that no storage can satisfy is refused with them, and `list_user_spaces` shows them ("The space listing"), for a model that looks before it writes. How the labels are read, the token and the labels as untrusted text are described for the refusal and hold for both.
 
 **The refusal would partly reverse the operator's decision on M-93.** That decision is to state the fact: the rule is created, with a note when it cannot be met. In the one case below no rule is created.
 
@@ -80,6 +80,7 @@ The operands of an expression are read as 25.0's scanner reads them: a key or a 
 ## Limits
 
 - **An undocumented channel, tried on 25.0 only.** The read was tried with a prototype; the code here has run against no federation. Another release may change it, and then nothing is refused.
+- **An answer is found by its `id`.** The prototype read the next message; the server now takes the answer that echoes the request's `id` and skips any other message, for a rule's one read too. The echo was read from the `develop` sources ("The read", below), not 25.0's. An answer that never comes under its `id` (an error sent as a push message, say) now costs the full 5 s instead of failing at once, for a refused rule and for a listing.
 - **Labels are pooled over the space.** The list does not say which storage carries which, so two listed labels may never meet on one storage. An expression of existing labels that matches nothing is not refused.
 - **Some tokens cannot read them.** Graph Sync refuses a token with data access caveats (`disallow_data_access_caveats` in the sources), and a token restricted to the REST interface should be refused too. Behaviour with such a token is as before.
 - A proxy or gateway that does not pass WebSocket upgrades: as before.
@@ -108,7 +109,7 @@ The last row is a harm the field can do: the labels are right, the model's geogr
 
 Each space gets `storageQosLabels`, after its other fields: the labels its storages carry, as `key=value` strings.
 
-- The same filter and bounds as in the refusal (below): `providerId` and `storageId` left out; only a label an expression can name; at most 64 characters; at most 20, in the refusal's order (by key, then value).
+- The same filter and bounds as in the refusal ("The labels are untrusted text", above): `providerId` and `storageId` left out; only a label an expression can name; at most 64 characters; at most 20, in the refusal's order (by key, then value).
 - `[]`: the space's storages carry no label.
 - No field: the labels could not be read. Also when the space has labels of which none can be listed, since `[]` would say that it has none.
 - A space whose details Onezone did not give (M-101) has no field: its note says that only its name and id are given.
@@ -123,7 +124,7 @@ One Graph Sync connection for the whole listing: the handshake, then one `get` p
 
 Only the tool reads labels. The other callers of the listing (`get_file_distribution`'s provider names, the path hints, the fixtures) open no connection.
 
-**Time, estimated, not measured on a federation.** The read runs beside the Onezone reads of the spaces' details. It takes about five round trips to the provider (TCP, TLS, upgrade, handshake, reads) and the provider's handling, against about three for a details read, each on its own connection: about two round trips more, so tens of milliseconds on the local federation and about 0.1 s on a 30 ms link. The client's own part for 30 spaces was about 13 ms against the fake endpoint, and a TLS context about 16 ms. Never more than 5 s. The live test prints the listing's time with and without the labels.
+**Time, estimated, not measured on a federation.** The read runs beside the Onezone reads of the spaces' details. It takes about five round trips to the provider (TCP, TLS, upgrade, handshake, reads) and the provider's handling, against about three for a details read, each on its own connection: about two round trips more if the provider's handling is small: tens of milliseconds on the local federation, about 0.1 s on a 30 ms link. That condition is not established: the provider serves only so many of one connection's requests at once (`gs_worker_pool`, by default 5% of its pool), so the time may grow with the number of spaces, and past 5 s the spaces not yet answered have no field. The client's own part for 30 spaces was about 13 ms against the fake endpoint, and a TLS context about 16 ms. Never more than 5 s. The live test prints the listing's time with and without the labels.
 
 ### Limits of the list
 
