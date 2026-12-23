@@ -163,16 +163,16 @@ def test_the_three_arms_side_by_side_in_ppams_layers_and_the_corrected_one(tmp_p
     # the summary: PPAM's last layer (+ deployment lift) then the corrected + deployment lift,
     # for snapshot, master, b1 and the two differences
     row = cells(out, "| glm |")
-    assert row[1:] == ["3/8", "1/8", "5/8", "+2", "+4", "4/8", "3/8", "7/8", "+3", "+4"]
+    assert row[1:11] == ["3/8", "1/8", "5/8", "+2", "+4", "4/8", "3/8", "7/8", "+3", "+4"]
     # the layers of the config, per arm; the improved server's difference to each phase-A arm
     snap_row = cells(out, "| snapshot (PPAM's server) | ppam-snapshot-glm")
     assert snap_row[1:4] == ["ppam-snapshot-glm", SNAP[:10], "8"]
-    assert snap_row[6:] == ["3/8", "3/8", "3/8", "3/8", "4/8", "4/8"]
+    assert snap_row[6:12] == ["3/8", "3/8", "3/8", "3/8", "4/8", "4/8"]
     b1_row = cells(out, "| b1 (the improved server) | ppam-b1-glm")
     assert b1_row[2] == f"in-process {ROUND[:10]}, onedata_mcp/ {'8' * 10}"
-    assert b1_row[6:] == ["5/8", "5/8", "5/8", "5/8", "7/8", "7/8"]
-    assert cells(out, "| b1 - master |")[6:] == ["+4"] * 6
-    assert cells(out, "| b1 - snapshot |")[6:] == ["+2", "+2", "+2", "+2", "+3", "+3"]
+    assert b1_row[6:12] == ["5/8", "5/8", "5/8", "5/8", "7/8", "7/8"]
+    assert cells(out, "| b1 - master |")[6:12] == ["+4"] * 6
+    assert cells(out, "| b1 - snapshot |")[6:12] == ["+2", "+2", "+2", "+2", "+3", "+3"]
     # per scenario, PPAM's layers: as measured / + reader fixes / + deployment lift, then the
     # change against the snapshot and the master in the last
     d2 = cells(out, "| PP-D2 ")
@@ -216,7 +216,7 @@ def test_a_missing_b1_arm_shows_as_not_run(tmp_path: Path) -> None:
     put(tmp_path, "ppam-master-glm", [rec("glm", "PP-D2", 0, "FAIL", MAST)])
     out = build(tmp_path, ["glm"], {})
     assert "| b1 (the improved server) | not run |" in out
-    assert cells(out, "| b1 - master |")[6:] == ["-"] * 6
+    assert cells(out, "| b1 - master |")[6:12] == ["-"] * 6
     assert cells(out, "| glm |")[3] == "-"
 
 
@@ -515,8 +515,8 @@ def test_a_partial_b1_arm_marks_its_differences_and_a_missing_one_has_none(tmp_p
     put(tmp_path, "ppam-master-glm", [rec("glm", "PP-D2", i, "PASS", MAST) for i in range(4)])
     put(tmp_path, "ppam-b1-glm", [rec("glm", "PP-D2", 0, "PASS", None)], passes(ROUND))
     out = build(tmp_path, ["glm"], {})
-    assert cells(out, "| b1 - master |")[6:] == ["-3*"] * 4 + ["0*", "0*"]
-    assert cells(out, "| b1 - snapshot |")[6:] == ["+1*"] * 4 + ["0*", "0*"]
+    assert cells(out, "| b1 - master |")[6:12] == ["-3*"] * 4 + ["0*", "0*"]
+    assert cells(out, "| b1 - snapshot |")[6:12] == ["+1*"] * 4 + ["0*", "0*"]
     assert cells(out, "| PP-D2 ")[4:] == ["+1*", "-3*"]
     assert "`*`: the two arms have different numbers of trials" in out
     # full arms: no mark
@@ -598,15 +598,16 @@ def test_each_round_is_an_arm_with_its_own_columns_and_differences(tmp_path: Pat
         "config", "snapshot", "master", "b1", "b2",
         "b1 - snapshot", "b1 - master", "b2 - snapshot", "b2 - master", "b2 - b1",
     ]  # fmt: skip
-    assert names[10].startswith("corrected: snapshot") and len(names) == 19
+    assert names[10].startswith("corrected: snapshot")
+    assert names[19:] == ["Work done: snapshot", "master", "b1", "b2"]
     row = cells(out, "| glm |")
     assert row[1:10] == ["3/8", "1/8", "5/8", "7/8", "+2", "+4", "+4", "+6", "+2"]
-    assert row[10:] == ["4/8", "3/8", "7/8", "8/8", "+3", "+4", "+4", "+5", "+1"]
+    assert row[10:19] == ["4/8", "3/8", "7/8", "8/8", "+3", "+4", "+4", "+5", "+1"]
     # the layers' table: the arms, then each round's rows (b2 also against b1)
     assert cells(out, "| b2 (the improved server, batches 4 to 6) | ppam-b2-glm")[3:5] == ["8", "8"]
-    assert cells(out, "| b2 - b1 |")[6:] == ["+2", "+2", "+2", "+2", "+1", "+1"]
-    assert cells(out, "| b2 - master |")[6:] == ["+6", "+6", "+6", "+6", "+5", "+5"]
-    assert cells(out, "| b2 - snapshot |")[6:] == ["+4"] * 6
+    assert cells(out, "| b2 - b1 |")[6:12] == ["+2", "+2", "+2", "+2", "+1", "+1"]
+    assert cells(out, "| b2 - master |")[6:12] == ["+6", "+6", "+6", "+6", "+5", "+5"]
+    assert cells(out, "| b2 - snapshot |")[6:12] == ["+4"] * 6
     # per scenario: a column per arm and per difference
     d2 = cells(out, "| PP-D2 ")
     assert d2[:4] == ["PP-D2 (D2)", "2 / 2 / 2 of 4", "1 / 1 / 1 of 4", "3 / 3 / 3 of 4"]
@@ -621,7 +622,7 @@ def test_a_second_round_that_has_not_run_shows_as_not_run(tmp_path: Path) -> Non
     three_arms(tmp_path)
     out = build(tmp_path, ["glm"], {}, ROUNDS2)
     assert "| b2 (the improved server, batches 4 to 6) | not run |" in out
-    assert cells(out, "| b2 - b1 |")[6:] == ["-"] * 6
+    assert cells(out, "| b2 - b1 |")[6:12] == ["-"] * 6
     assert cells(out, "| glm |")[4] == "-"
 
 
@@ -816,6 +817,37 @@ def test_a_partial_second_round_marks_its_differences_against_the_first(tmp_path
         passes_at((ROUND2_COMMIT, TREE2, 0.0)),
     )
     out = build(tmp_path, ["glm"], {}, ROUNDS2)
-    assert cells(out, "| b2 - b1 |")[6:] == ["+1*"] * 4 + ["0*", "0*"]
+    assert cells(out, "| b2 - b1 |")[6:12] == ["+1*"] * 4 + ["0*", "0*"]
     d2 = cells(out, "| PP-D2 ")
     assert d2[1:3] == ["-", "-"] and d2[-5:-1] == ["-"] * 4 and d2[-1] == "+1*"
+
+
+def test_the_work_done_column_counts_the_unknown_apart(tmp_path: Path) -> None:
+    """The score is the last column of a config's arm table and the last group of the summary; an
+    arm with a trial the record cannot tell says so, and no difference is taken with it."""
+    snap = [
+        rec("glm", "PP-D2", i, "PASS" if c else "FAIL", SNAP, corrected=c)
+        for i, c in enumerate([True, True, False])
+    ]
+    snap[1]["oracle_federation_pass"] = False
+    # an A1 PASS of a record that keeps no context: whether the files were tagged is not known
+    snap.append(rec("glm", "PP-A1", 0, "PASS", SNAP, corrected=True))
+    b1 = [
+        rec("glm", "PP-D2", i, "PASS" if c else "FAIL", None, corrected=c)
+        for i, c in enumerate([True, True, True, False])
+    ]
+    put(tmp_path, "ppam-snapshot-glm", snap)
+    put(tmp_path, "ppam-b1-glm", b1, passes(ROUND))
+    out = build(tmp_path, ["glm"], {})
+    head = next(x for x in out.splitlines() if x.startswith("| arm |"))
+    assert head.endswith("| corrected + deployment lift | Work done |")
+    assert cells(out, "| snapshot (PPAM's server) | ppam-snapshot-glm")[-1] == "1/4 (1 unknown)"
+    assert cells(out, "| b1 (the improved server) | ppam-b1-glm")[-1] == "3/4"
+    assert cells(out, "| b1 - snapshot |")[-1] == "?"
+    assert cells(out, "| b1 - master |")[-1] == "-"
+    assert cells(out, "| glm |")[-3:] == ["1/4 (1 unknown)", "-", "3/4"]
+    assert out.count(ppam_report.WORK_DONE_NOTE) == 1
+    # with nothing unknown the difference is a number
+    (tmp_path / "ppam-snapshot-glm" / "glm__PP-A1.jsonl").unlink()
+    known = build(tmp_path, ["glm"], {})
+    assert cells(known, "| b1 - snapshot |")[-1] == "+2*"

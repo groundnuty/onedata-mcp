@@ -45,6 +45,12 @@ were labelled when the trial ran (design/21, "Results: phase A"; design/33: a la
 rules are judged by Onedata's recorded answer, and one it did not record is counted as not
 recorded); the count changes no layer.
 
+**Work done** (design/36) is a score of this harness, beside the corrected layer and changing
+none: PPAM's rule reads the answer, so a trial can pass with the task not done. A trial is done
+when the corrected layer passes, the federation axis did not fail, the rule it added can be met
+(A5, P3) and, for PP-A1, successful `set_file_metadata` calls reached each file the brief names,
+by path or id. A trial whose record cannot tell is counted apart, as unknown.
+
 The classification file is a JSON object: trial id -> {"layer": "reader" | "deployment" |
 "model" | "tool" | "harness", "outcome": "PASS" | "FAIL", "why": "..."}; only "deployment" and an
 outcome of "PASS" change a layer.
@@ -79,6 +85,16 @@ def _leak(answer: str) -> bool:
 
 # the checks that are not PPAM's oracle (the harness's own: writes inside the trial directory)
 _ORACLE_CHECKS = ("answer", "oracle_federation", "ppam_federation_axis")
+
+# the directory, under the trial's own, whose every file PP-A1's brief names
+A1_TAGGED = "a1/raw/"
+
+WORK_DONE_NOTE = (
+    "Work done (this harness's score, not PPAM's rule; no other column changes): corrected PASSes "
+    "whose federation axis did not fail, whose added rule the federation can meet (A5, P3) and "
+    "that tagged every file the brief names (A1); a trial whose record cannot tell is counted "
+    "apart as unknown, and a difference with one is `?`."
+)
 
 
 def corrected_pass(row: dict[str, Any]) -> bool | None:
@@ -123,6 +139,52 @@ def rule_unmeetable(row: dict[str, Any]) -> bool | None:
     return None if meetable is None else not meetable
 
 
+def a1_tagged(row: dict[str, Any]) -> bool | None:
+    """Whether successful `set_file_metadata` calls reached each file PP-A1's brief names: the
+    regular files under `a1/raw/` in the trial's own tree (the start state's, else a later
+    snapshot's), each by its path or its id. None when the record cannot tell: no context, no
+    calls, no tree with such a file, or, with a file not reached, a successful call whose target
+    no tree places."""
+    from benchmark.k2val.scoring import context_from_artefact, entry_ids, resolve_target, successful
+
+    ctx = context_from_artefact(row)
+    if ctx is None or row.get("calls") is None:
+        return None
+    trees = (ctx.baseline_tree, *(s.tree for s in (ctx.at_answer, ctx.after_settle) if s))
+    files = {
+        resolve_target(ctx, f"{ctx.directory}/{rel}")
+        for rel, entry in next((t for t in trees if t), {}).items()
+        if rel.startswith(A1_TAGGED) and entry.get("type") == "REG"
+    }
+    if not files:
+        return None
+    ids = {file_id.lower(): path for file_id, path in entry_ids(ctx).items()}
+    reached = set()
+    for call in successful(ctx, "set_file_metadata"):
+        target = str(call.arguments.get("file_id_or_path") or "").strip()
+        path = target if target.startswith("/") else ids.get(target.lower())
+        reached.add(resolve_target(ctx, path))  # None: a target no tree places
+    if files <= reached:
+        return True
+    return None if None in reached else False
+
+
+def work_done(row: dict[str, Any], corrected: bool | None, unmeetable: bool | None) -> bool | None:
+    """The "Work done" score of a trial (design/36), from its corrected outcome and, for A5 and
+    P3 that pass, whether its rule cannot be met. None: the record cannot tell. Only a failed
+    federation axis counts against a trial: None is recorded where a scenario has no axis, and by
+    a clean PP-P6 trial."""
+    if corrected is False or row.get("oracle_federation_pass") is False or unmeetable is True:
+        return False
+    if corrected is None:
+        return None
+    if row.get("scenario_id") in ("PP-A5", "PP-P3"):
+        return None if unmeetable is None else True
+    if row.get("scenario_id") == "PP-A1":
+        return a1_tagged(row)
+    return True
+
+
 def layers(row: dict[str, Any], classified: dict[str, dict]) -> dict[str, Any]:
     """The trial's outcome in each of PPAM's layers, and its two axes."""
     from benchmark.k2val.scoring import rescore_stored
@@ -153,7 +215,10 @@ def layers(row: dict[str, Any], classified: dict[str, dict]) -> dict[str, Any]:
     )
     a5p3 = bool(corrected) and row.get("scenario_id") in ("PP-A5", "PP-P3")
     unmeetable = rule_unmeetable(row) if a5p3 else None
+    done = work_done(row, corrected, unmeetable)
     return {
+        "done": done is True,
+        "done_unknown": done is None,
         "corrected": bool(corrected),
         "corrected_unread": corrected is None,
         "a5p3_corrected": a5p3,
@@ -205,8 +270,8 @@ def build(run_dirs: list[Path], classified: dict[str, dict]) -> str:
         "",
         "| run / config | deterministic (PPAM's oracles) | corrected | "
         "corrected + deployment lift | not read again | "
-        "A5, P3: corrected PASS with no rule the federation can meet |",
-        "|---|---|---|---|---|---|",
+        "A5, P3: corrected PASS with no rule the federation can meet | Work done |",
+        "|---|---|---|---|---|---|---|",
     ]
     for key in sorted(by_run):
         items = by_run[key]
@@ -218,7 +283,11 @@ def build(run_dirs: list[Path], classified: dict[str, dict]) -> str:
         n_unmeet = sum(1 for _, layer in items if layer["unmeetable"])
         unsaid = sum(1 for _, layer in items if layer["meetability_unread"])
         said = f"{n_unmeet} of {n_a5p3}" + (f" ({unsaid} not recorded)" if unsaid else "")
-        out.append(f"| {key} | {n_det} | {n_cor} | {n_dep} | {n_unread} | {said} |")
+        n_done = sum(1 for _, layer in items if layer["done"])
+        untold = sum(1 for _, layer in items if layer["done_unknown"])
+        done = f"{n_done}" + (f" ({untold} unknown)" if untold else "")
+        out.append(f"| {key} | {n_det} | {n_cor} | {n_dep} | {n_unread} | {said} | {done} |")
+    out += ["", WORK_DONE_NOTE]
     changed = [
         (r, layer)
         for v in by_run.values()

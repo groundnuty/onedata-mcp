@@ -44,7 +44,8 @@ the three HPC configs phase A ran together `ppam-<arm>-newmodels`, read for the 
 only), but a record whose arm differs from its directory's name is left out of the tables and
 listed, never counted under the wrong server. Per config: PPAM's layers and the corrected layer as
 totals and per scenario, each round's difference against each phase-A arm and, from round 2, against
-the round before, and PPAM's P4 as measured, under PPAM's oracle (deterministic) and corrected. A
+the round before, and PPAM's P4 as measured, under PPAM's oracle (deterministic) and corrected. The
+totals also give the "Work done" score (`ppam_report`, design/36). A
 missing arm (a round not run yet, a config phase A never ran) shows as "-".
 
 The classification files are `ppam_report`'s (trial id -> layer, outcome, why); give each phase's
@@ -64,7 +65,7 @@ from typing import Any
 
 from benchmark.k2val import phaseb_plan
 from benchmark.k2val.artefact import is_valid_outcome, read_trials
-from benchmark.k2val.ppam_report import layers
+from benchmark.k2val.ppam_report import WORK_DONE_NOTE, layers
 from benchmark.k2val.ppam_scenarios import PP_IDS, PP_SCENARIOS
 from benchmark.k2val.run import HARNESS_ROOT, harness_change
 from benchmark.k2val.site_labels import describe
@@ -482,6 +483,10 @@ def _dcell(new: Arm, base: Arm, key: str, scenario: str | None = None) -> str:
     (a partial arm: the difference is of counts, not of rates); `-` when one has none."""
     if not new.total(scenario) or not base.total(scenario):
         return "-"
+    if key == "done" and (
+        new.count("done_unknown", scenario) or base.count("done_unknown", scenario)
+    ):
+        return "?"
     d = new.count(key, scenario) - base.count(key, scenario)
     return (f"{d:+d}" if d else "0") + ("*" if new.total(scenario) != base.total(scenario) else "")
 
@@ -493,7 +498,12 @@ def _delta(a: int | None, b: int | None) -> str:
 
 
 def _cell(arm: Arm, key: str, scenario: str | None = None) -> str:
-    return f"{arm.count(key, scenario)}/{arm.total(scenario)}" if arm.present else "-"
+    if not arm.present:
+        return "-"
+    said = f"{arm.count(key, scenario)}/{arm.total(scenario)}"
+    if key == "done" and (unknown := arm.count("done_unknown", scenario)):
+        said += f" ({unknown} unknown)"
+    return said
 
 
 LAYER_COLUMNS = (
@@ -503,6 +513,7 @@ LAYER_COLUMNS = (
     ("deployment", "+ deployment lift"),
     ("corrected", "corrected"),
     ("corrected_deployment", "corrected + deployment lift"),
+    ("done", "Work done"),
 )
 
 
@@ -671,7 +682,7 @@ def _config_section(config: str, arms: dict[str, Arm]) -> list[str]:
 def summary(configs: list[str], per_config: dict[str, dict[str, Arm]]) -> list[str]:
     names = list(next(iter(per_config.values()))) if per_config else list(BASE_ARMS)
     cols = col_diffs(names)
-    width = 1 + 2 * (len(names) + len(cols))
+    width = 1 + 2 * (len(names) + len(cols)) + len(names)
     one = " | ".join([*names, *_diff_header(cols)])
     out = [
         "## All configs",
@@ -679,7 +690,9 @@ def summary(configs: list[str], per_config: dict[str, dict[str, Arm]]) -> list[s
         "PASSes of trials, in PPAM's last layer (+ deployment lift) and in the corrected layer "
         "(corrected + deployment lift); `-` where an arm was not run.",
         "",
-        f"| config | {one} | corrected: {one} |",
+        WORK_DONE_NOTE,
+        "",
+        f"| config | {one} | corrected: {one} | Work done: {' | '.join(names)} |",
         "|" + "---|" * width,
     ]
     for c in configs:
@@ -688,6 +701,7 @@ def summary(configs: list[str], per_config: dict[str, dict[str, Arm]]) -> list[s
         for key in ("deployment", "corrected_deployment"):
             row += [_cell(arms[n], key) for n in names]
             row += [_dcell(arms[new], arms[base], key) for new, base in cols]
+        row += [_cell(arms[n], "done") for n in names]
         out.append("| " + " | ".join(row) + " |")
     return out + [""]
 

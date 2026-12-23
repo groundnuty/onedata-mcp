@@ -33,6 +33,10 @@ and told by the server each record names, never by its directory: a record that 
 checkout is the snapshot's by `server_under_test.commit`, and an in-process record is the mature
 server's when its pass recorded the `onedata_mcp/` tree phase C's plan names (`--tree` overrides
 it). A tree the plan has not named yet leaves the `c` arm empty, and a flag says so.
+
+The "Work done" score (`ppam_report`, design/36) stands beside the layers. The replay keeps
+neither a trial's calls nor its federation axis, so a corrected PASS of `ppam` is unknown where
+either would count.
 """
 
 from __future__ import annotations
@@ -47,7 +51,7 @@ from typing import Any
 from benchmark.k2val import phaseb, phaseb_plan
 from benchmark.k2val.artefact import read_trials
 from benchmark.k2val.phaseb import LAYER_COLUMNS, Arm
-from benchmark.k2val.ppam_report import layers
+from benchmark.k2val.ppam_report import WORK_DONE_NOTE, layers
 from benchmark.k2val.ppam_scenarios import PP_IDS, PP_SCENARIOS, pp_id
 
 PPAM_RUN = "20260503T002305_k8"  # PPAM's stored K=8 run
@@ -105,7 +109,14 @@ def ppam_layers(row: Mapping[str, Any]) -> dict[str, Any]:
     reader = bool(row.get("ppam_946"))
     lifted = bool(row.get("ppam_deployment_lift"))
     corrected = bool(row.get("port_pass_corrected"))
+    # "Work done": a row keeps neither the calls nor the federation axis, so a PASS is told only
+    # where neither counts (not A1, and a scenario with no axis)
+    sid = pp_id(str(row.get("scenario")))
+    could = corrected and not row.get("corrected_rule_unmeetable")
+    untold = could and (sid == "PP-A1" or bool(PP_SCENARIOS[sid].fixture.reads))
     return {
+        "done": could and not untold,
+        "done_unknown": untold,
         "deterministic": measured,
         "measured": measured,
         "reader": reader,
@@ -323,8 +334,11 @@ def summary(configs: list[str], per_config: dict[str, dict[str, Arm]]) -> list[s
         "PASSes of trials, in PPAM's last layer (+ deployment lift) and in the corrected layer "
         "(corrected + deployment lift); `-` where an arm was not run.",
         "",
-        f"| config | {one} | corrected: {one} |",
-        "|" + "---|" * (1 + 2 * (len(ARMS) + len(DIFFS))),
+        f"{WORK_DONE_NOTE} PPAM's replay keeps neither a trial's calls nor its federation axis: "
+        "a PASS of `ppam` is unknown where either counts.",
+        "",
+        f"| config | {one} | corrected: {one} | Work done: {' | '.join(ARMS)} |",
+        "|" + "---|" * (1 + 2 * (len(ARMS) + len(DIFFS)) + len(ARMS)),
     ]
     for c in configs:
         arms = per_config[c]
@@ -332,6 +346,7 @@ def summary(configs: list[str], per_config: dict[str, dict[str, Arm]]) -> list[s
         for key in ("deployment", "corrected_deployment"):
             row += [phaseb._cell(arms[n], key) for n in ARMS]
             row += [phaseb._dcell(arms[new], arms[base], key) for new, base, _ in DIFFS]
+        row += [phaseb._cell(arms[n], "done") for n in ARMS]
         out.append("| " + " | ".join(row) + " |")
     return out + [""]
 
