@@ -4413,7 +4413,9 @@ def test_no_answer_text_advises_the_agent_on_its_analysis() -> None:
         ([{"dataset": "x", "file": ["a.nc"]}], r"has no field 'file'"),
         (
             [{"dataset": "x", "date_ranges": [{"from": "2018-06-01", "to": "2018-06-02"}]}],
-            r"extent\[0\]\.date_ranges\[0\] has no field 'from', 'to': its fields are start, end",
+            # the hint shows the published form, not the earlier object's fields (M-97)
+            r'extent\[0\]\.date_ranges\[0\] must be a range of days as "YYYY-MM-DD/YYYY-MM-DD"'
+            r".*got \{'from'",
         ),
     ],
 )
@@ -4512,6 +4514,167 @@ async def test_a_file_path_with_a_dot_or_empty_component_is_refused_before_any_r
 async def test_a_bad_date_range_says_how_to_fix_it(bad: list, needle: str) -> None:
     with pytest.raises(ValueError, match=needle):
         await readiness.check_readiness(bad)
+
+
+# --- a date range as a string (M-97, design/38) ------------------------------------------------
+
+
+def _ranges_read(*ranges: object) -> list[tuple[date, date]]:
+    (item,) = readiness._normalise_extent(extent(date_ranges=list(ranges)))
+    return item.ranges
+
+
+AUGUST = (date(2018, 8, 1), date(2018, 8, 31))
+ONE_DAY = (date(2018, 9, 3), date(2018, 9, 3))
+
+
+@pytest.mark.parametrize(
+    ("given", "read"),
+    [
+        (["2018-08-01/2018-08-31"], [AUGUST]),
+        (["2018-08-01/2018-08-31", "2018-09-03/2018-09-03"], [AUGUST, ONE_DAY]),
+        (["2018-09-03"], [ONE_DAY]),  # one day alone, not published
+        ([{"start": "2018-08-01", "end": "2018-08-31"}], [AUGUST]),  # the earlier object
+        (
+            ["2018-08-01/2018-08-31", {"start": "2018-09-03", "end": "2018-09-03"}],
+            [AUGUST, ONE_DAY],
+        ),
+        # one range said twice, in two forms, is looked for once
+        (["2018-08-01/2018-08-31", {"start": "2018-08-01", "end": "2018-08-31"}], [AUGUST]),
+    ],
+    ids=["interval", "several", "one-day", "object", "mixed", "same-range-twice"],
+)
+def test_m97_a_date_range_is_read_in_each_accepted_form(given: list, read: list) -> None:
+    assert _ranges_read(*given) == read
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        # other separators are other people's notations: refused, never guessed at
+        "2018-08-01..2018-08-31",
+        "2018-08-01 to 2018-08-31",
+        "2018-08-01,2018-08-31",
+        "2018-08-01 - 2018-08-31",
+        "2018-08-01--2018-08-31",
+        "2018-08-01:2018-08-31",
+        "2018-08-01 / 2018-08-31",
+        " 2018-08-01/2018-08-31",
+        "2018-08-01/2018-08-31\n",
+        # ISO 8601's other intervals, and its other date forms
+        "2018-08-01/P1M",
+        "2018-08-01/31",
+        "2018-08-01/..",
+        "20180801/20180831",
+        "2018-08",
+        "2018-08-01/",
+        "/2018-08-31",
+        "2018-08-01/2018-08-31/2018-09-30",
+        "June 1/2018-08-31",
+        "",
+        20180801,
+        None,
+        ["2018-08-01", "2018-08-31"],
+        # an object that is not exactly {start, end}
+        {"start": "2018-08-01"},
+        {"from": "2018-08-01", "to": "2018-08-31"},
+        {"start": "2018-08-01", "end": "2018-08-31", "step": 1},
+        {},
+    ],
+    ids=repr,
+)
+@pytest.mark.asyncio
+async def test_m97_what_is_no_date_range_is_refused_with_the_form_before_any_request(
+    fed: Fed, bad: object
+) -> None:
+    fed.add("data_20180801.nc", 10, local="full", owner="full")
+    hint = (
+        'extent[0].date_ranges[0] must be a range of days as "YYYY-MM-DD/YYYY-MM-DD", such as '
+        f'"2018-06-01/2018-08-31"; got {bad!r}'
+    )
+
+    for call in (
+        check(date_ranges=[bad]),
+        readiness.ensure_readiness(extent(date_ranges=[bad]), 60),
+    ):
+        with pytest.raises(ValueError) as caught:
+            await call
+        assert str(caught.value) == hint
+    assert fed.requests == []
+
+
+@pytest.mark.parametrize(
+    ("bad", "needle"),
+    [
+        (
+            "2020-02-30/2020-03-01",
+            r"date_ranges\[0\] '2020-02-30' is not a calendar date: give a real day, as YYYY-MM-DD",
+        ),
+        ("2020-02-01/2020-02-30", r"date_ranges\[0\] '2020-02-30' is not a calendar date"),
+        ("2020-13-01", r"date_ranges\[0\] '2020-13-01' is not a calendar date"),
+        (
+            "2020-03-02/2020-03-01",
+            r"date_ranges\[0\]: start 2020-03-02 is after end 2020-03-01; "
+            "give the earlier day as start",
+        ),
+    ],
+)
+@pytest.mark.asyncio
+async def test_m97_a_bad_day_or_a_reversed_range_in_a_string_says_how_to_fix_it(
+    fed: Fed, bad: str, needle: str
+) -> None:
+    with pytest.raises(ValueError, match=needle):
+        await check(date_ranges=[bad])
+    assert fed.requests == []
+
+
+@pytest.mark.parametrize(
+    "given", ["2018-08-01/2018-08-31", {"start": "2018-08-01", "end": "2018-08-31"}]
+)
+@pytest.mark.asyncio
+async def test_m97_a_date_range_that_is_not_in_a_list_is_refused_with_the_form(
+    fed: Fed, given: object
+) -> None:
+    with pytest.raises(ValueError) as caught:
+        await check(date_ranges=given)
+
+    assert str(caught.value) == (
+        'extent[0].date_ranges must be a list of ranges, such as ["2018-06-01/2018-08-31"]'
+    )
+    assert fed.requests == []
+
+
+@pytest.mark.asyncio
+async def test_m97_string_ranges_select_by_date_with_inclusive_bounds(fed: Fed) -> None:
+    for day in ("20180731", "20180801", "20180831", "20180901", "20180903", "20180904"):
+        fed.add(f"data_{day}.nc", 10, local="full", owner="full")
+
+    result = await check(date_ranges=["2018-08-01/2018-08-31", "2018-09-03"])
+
+    assert (result["ready"], result["resolved_files"]) == (True, 3), result
+
+
+@pytest.mark.asyncio
+async def test_m97_a_string_range_that_matches_nothing_is_reported_as_an_object_one_is(
+    fed: Fed,
+) -> None:
+    fed.add("data_20180801.nc", 10, local="full", owner="full")
+
+    result = await check(date_ranges=["2018-09-01/2018-09-30"])
+
+    assert result["unresolved"] == [range_matched_nothing("2018-09-01", "2018-09-30")]
+
+
+@pytest.mark.asyncio
+async def test_m97_files_and_a_whole_dataset_are_as_before(fed: Fed) -> None:
+    fed.add("data_20180801.nc", 10, local="full", owner="full")
+    fed.add("other.nc", 10, local="full", owner="full")
+
+    named = await check(files=["other.nc"])
+    both = await check(files=["other.nc"], date_ranges=["2018-08-01/2018-08-01"])
+    whole = await check()
+
+    assert [r["resolved_files"] for r in (named, both, whole)] == [1, 2, 2]
 
 
 @pytest.mark.asyncio

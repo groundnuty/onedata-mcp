@@ -99,6 +99,8 @@ def _ppam_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, st
 # K2 and RE_TOOLS changed when ensure_readiness listed deadline_s before extent (M-97,
 # design/35). A surface is rendered with sorted keys, so the hash sees the order of a schema's
 # `required` list but not of its `properties`; test/unit/test_nested_input_last.py checks both.
+# K2, RC_TOOLS and RE_TOOLS changed when both readiness tools took a date range as one string
+# (M-97, design/38), from 690ee4a1..., 1f5cd733... and 6b0e8de5... respectively.
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     frozenset(K1_TOOLS): (
         "K1",
@@ -115,10 +117,10 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # time_limit_s was withdrawn (design/22, section 1: ensure_readiness's surface is master's
     # again, the batch-3 changes to the other tools kept) dc614f4e...; since batch 6 (design/26:
     # add_file_qos_requirement's description, M-99) 8aa9fa19...; since `deadline_s` is listed
-    # before `extent` (design/35) as below
+    # before `extent` (design/35) 690ee4a1...; since a date range is a string (design/38) as below
     frozenset(K2_TOOLS): (
         "K2",
-        "690ee4a1e8dccf84e02a5a314f40beabdc63cfdd58c0581b9eab2be4ed97be1c",
+        "95507b32b6e68f6795e8afc73c12c384abd2f6bdec52976d11545bfc756eae23",
     ),
     # c030429d... before the fourth batch (design/24: download_file's and create_file's
     # descriptions name the fields they return, M-86, and create_file's names no other tool);
@@ -138,10 +140,11 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # the readiness tools' requiring scenarios (design/17, design/18): RC, RCn, RCp, RCi;
     # 99f5acb5... before batch 3 (design/22: add_file_qos_requirement's description, M-81;
     # f33abcf8... before its external review reworded the `expression` text); a4880fc1... before
-    # batch 6 (design/26: add_file_qos_requirement's description, M-99)
+    # batch 6 (design/26: add_file_qos_requirement's description, M-99); 1f5cd733... before a
+    # date range was a string (design/38)
     frozenset(RC_TOOLS): (
         "RC_TOOLS",
-        "1f5cd7333e61ce7083fe584737de837694f7e9fe0fe349cdb12b4a3739e147b0",
+        "9d09a2c60fabfd598d5df97baa8ee6c260d3171b952557bae531069a7f49ed1b",
     ),
     # M-57, M-58, M-66 (design/18; at rd-k8 4337b0cc..., at rd2-k8 6a611ad2..., the first form
     # of M-66's fix f0b606cd..., at rd3-k8 6b0a76ea...); since time_limit_s (design/22)
@@ -149,10 +152,10 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # time limit as an absolute end (design/22) f64ba8ff..., and as a cap on each call
     # 86d9861f..., neither used by any run; since time_limit_s was withdrawn (design/22, section
     # 1) master's again, 6b0a76ea...; since `deadline_s` is listed before `extent` (design/35)
-    # as below
+    # 6b0e8de5...; since a date range is a string (design/38) as below
     frozenset(RE_TOOLS): (
         "RE_TOOLS",
-        "6b0e8de54dd1f6e4ac692939ab94e5c8f8eba67da5d61c80a91d3682d7c7352f",
+        "a6a30dcb77cd2614b80a46cde57e9621d7ff299c11e6fdea3a46a45b076b5508",
     ),
     # PPAM's offered sets as this code serves them (design/21; above)
     **_ppam_table(_PPAM_HERE),
