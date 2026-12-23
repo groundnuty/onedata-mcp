@@ -333,11 +333,13 @@ def _file_transfers_note(
     states = _states_phrase(scan.states)
     if found:
         # M-121: asked for the most recent, a small model gave the second id of the list; name
-        # the newest where it is certain (every transfer read, and no tie at the top)
+        # the newest where it is certain (every transfer read, every time known, no tie at the top)
+        times = [_when(body) for _, body in found]
         sure = (
             len(found) > 1
-            and not (scan.unread or scan.cut)
-            and _when(found[0][1]) != _when(found[1][1])
+            and not (scan.unread or scan.cut or scan.repeated)
+            and None not in times
+            and times[0] != times[1]
         )
         newest = f" (the newest is {found[0][0]})" if sure else ""
         sentences = [

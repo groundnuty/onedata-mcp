@@ -9120,8 +9120,8 @@ named. Model capability contributes.
 
 **Fix (design/36):** the note reads "newest first (the newest is `<id>`)"
 where that is certain: more than one of the file's transfers, every
-transfer read, and no tie at the top. A listing that repeated its page
-token is not covered by the condition; the note reports it separately.
+transfer read, every time known, no listing ended by a repeated page
+token, and no tie at the top.
 No schema or description changes.
 
 **Decision:** Fixed (design/36), on the coordinator's decision; pending

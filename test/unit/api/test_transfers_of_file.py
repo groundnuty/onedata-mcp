@@ -317,6 +317,42 @@ async def test_an_unread_transfer_names_no_newest(fed: Fed) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("untimed", ["t-b", "t-c"])
+async def test_a_transfer_with_no_time_names_no_newest(fed: Fed, untimed: str) -> None:
+    """One whose time the provider does not give may be the newest."""
+    for when, transfer_id in enumerate(("t-c", "t-b", "t-a"), start=1):
+        fed.add("ended", transfer_id, fid=FILE, path=PATH, when=when)
+    for key in ("scheduleTime", "startTime"):
+        fed.details[untimed].pop(key, None)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"][0] == "t-a" and answer["transfers"][-1] == untimed
+    assert answer["note"] == first_sentence(None, 3, 3)
+
+
+@pytest.mark.asyncio
+async def test_a_listing_that_repeats_its_token_names_no_newest(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The listing ended early, so a newer transfer may not have been listed."""
+    fed.add("ended", "t-older", fid=FILE, path=PATH, when=1)
+    fed.add("ended", "t-newer", fid=FILE, path=PATH, when=2)
+    listing = fed.list_space_transfers
+
+    async def repeats(space_id: str, *, state: str, limit: int, page_token: str | None = None):
+        page = await listing(space_id, state=state, limit=limit)
+        return {**page, "nextPageToken": "0"} if state == "ended" else page
+
+    monkeypatch.setattr(transfers, "list_space_transfers", repeats)
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert set(answer["transfers"]) == {"t-newer", "t-older"}
+    assert "the newest is" not in answer["note"]
+
+
+@pytest.mark.asyncio
 async def test_a_cut_read_names_no_newest(fed: Fed, monkeypatch: pytest.MonkeyPatch) -> None:
     """What was not read may hold a newer one."""
     monkeypatch.setattr(transfers, "MAX_FILE_SCAN", 2)

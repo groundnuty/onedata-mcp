@@ -10,7 +10,7 @@ Each is a small addition to a stable tool's result text. No name, description or
 
    > The transfers of `<path>`, newest first (the newest is `<id>`): 2 of the `<n>` transfers of this space read (waiting, ongoing and ended).
 
-   Only where it is certain: more than one of the file's transfers, every transfer read (none unread, the read not cut at a bound) and no tie at the top (`scheduleTime`, else `startTime`). One gap is left: a listing that repeated its page token (a provider fault, which the note reports in its own sentence) is read only up to there, and the condition does not cover it.
+   Only where it is certain: more than one of the file's transfers, every transfer read (none unread, the read not cut at a bound) and no tie at the top (`scheduleTime`, else `startTime`). Nor is it named when a transfer of the file has no time, or when a listing ended early because the provider repeated its page token.
 
 2. **`set_file_metadata` on a directory** (M-122). In PP-A1 Bielik sets the metadata on the directory, reads that it is not on the files, and stops. The note is now:
 
