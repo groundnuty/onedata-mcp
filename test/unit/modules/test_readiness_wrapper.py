@@ -160,9 +160,15 @@ async def test_extent_schema_is_small(readiness_mcp: FastMCP) -> None:
         item = extent["items"]
         assert set(item["properties"]) == {"dataset", "files", "date_ranges"}
         assert item["required"] == ["dataset"]
-        date_range = item["properties"]["date_ranges"]["items"]
-        assert set(date_range["properties"]) == {"start", "end"}
-        assert sorted(date_range["required"]) == ["end", "start"]
+        # a range is one string, so that nothing nests below the list of them (M-97, design/38)
+        assert item["properties"]["date_ranges"]["items"] == {
+            "type": "string",
+            "pattern": r"^\d{4}-\d{2}-\d{2}/\d{4}-\d{2}-\d{2}$",
+        }
+        assert item["properties"]["date_ranges"]["description"] == (
+            'Inclusive day ranges, each "YYYY-MM-DD/YYYY-MM-DD". They select the files whose '
+            "name carries a YYYYMMDD date inside any range"
+        )
         # a selector is a non-empty list, or left out: never null, never [] (Codex 1, Gemini 4)
         # and capped per item: 20000 names, 400 date ranges
         arrays = {name: item["properties"][name] for name in ("files", "date_ranges")}
@@ -246,13 +252,12 @@ async def test_the_extent_field_carries_an_example_that_its_own_schema_accepts(
 
 
 @pytest.mark.asyncio
-async def test_an_extent_item_or_a_date_range_takes_no_other_field(readiness_mcp: FastMCP) -> None:
+async def test_an_extent_item_takes_no_other_field(readiness_mcp: FastMCP) -> None:
     """An unknown field used to be dropped: `{dataset, paths}` became the whole dataset."""
     tools = await _tools(readiness_mcp)
     for name in ("check_readiness", "ensure_readiness"):
         item = tools[name].inputSchema["properties"]["extent"]["items"]
         assert item["additionalProperties"] is False
-        assert item["properties"]["date_ranges"]["items"]["additionalProperties"] is False
 
 
 @pytest.mark.asyncio
@@ -720,3 +725,93 @@ async def test_an_extent_that_is_no_item_and_no_list_is_still_refused(
         for value in ("my-dataset", 3, None):
             with pytest.raises(ToolError):
                 await client.call_tool("check_readiness", {"extent": value})
+
+
+# --- M-97 (design/38): a date range is one string ----------------------------------------------
+
+BOTH_TOOLS = [("check_readiness", {}), ("ensure_readiness", {"deadline_s": 60})]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("tool", "extra"), BOTH_TOOLS)
+@pytest.mark.parametrize(
+    "given",
+    [
+        ["2018-06-01/2018-08-31", "2018-09-03/2018-09-03"],
+        # not published, still taken: the earlier objects, one day alone, and a mix
+        [
+            {"start": "2018-06-01", "end": "2018-08-31"},
+            {"start": "2018-09-03", "end": "2018-09-03"},
+        ],
+        ["2018-06-01/2018-08-31", "2018-09-03"],
+        ["2018-06-01/2018-08-31", {"start": "2018-09-03", "end": "2018-09-03"}],
+    ],
+    ids=["strings", "objects", "one-day", "mixed"],
+)
+async def test_m97_every_accepted_form_reaches_the_tool_as_the_published_string(
+    readiness_mcp: FastMCP, monkeypatch: pytest.MonkeyPatch, tool: str, extra: dict, given: list
+) -> None:
+    seen: list = []
+
+    async def api(extent, *args, **kwargs):
+        seen.append(extent)
+        return {"ready": True}
+
+    monkeypatch.setattr(module, "api_check_readiness", api)
+    monkeypatch.setattr(module, "api_ensure_readiness", api)
+
+    async with Client(readiness_mcp) as client:
+        await client.call_tool(
+            tool, {"extent": [{"dataset": "my-dataset", "date_ranges": given}], **extra}
+        )
+
+    assert seen == [
+        [
+            {
+                "dataset": "my-dataset",
+                "date_ranges": ["2018-06-01/2018-08-31", "2018-09-03/2018-09-03"],
+            }
+        ]
+    ]
+
+
+@pytest.mark.asyncio
+async def test_m97_check_readiness_reads_a_string_range_through_the_mcp_client(
+    readiness_mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    _mock_one_ready_file(httpx_mock)
+    item = {"dataset": "my-dataset", "date_ranges": ["2018-06-01/2018-08-31"]}
+
+    async with Client(readiness_mcp) as client:
+        result = await client.call_tool("check_readiness", {"extent": [item]})
+
+    assert (result.data["ready"], result.data["resolved_files"]) == (True, 1), result.data
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("tool", "extra"), BOTH_TOOLS)
+@pytest.mark.parametrize(
+    ("given", "needle"),
+    [
+        (
+            ["2018-06-01..2018-08-31"],
+            r'extent\[0\]\.date_ranges\[0\] must be a range of days as "YYYY-MM-DD/YYYY-MM-DD"',
+        ),
+        (["2018-08-31/2018-06-01"], r"start 2018-08-31 is after end 2018-06-01"),
+        (["2018-06-01/2018-06-31"], r"'2018-06-31' is not a calendar date"),
+        ("2018-06-01/2018-08-31", r"extent\[0\]\.date_ranges must be a list of ranges"),
+    ],
+    ids=["separator", "reversed", "no-such-day", "not-a-list"],
+)
+async def test_m97_a_bad_range_gets_the_hint_and_never_the_schemas_words(
+    readiness_mcp: FastMCP, tool: str, extra: dict, given: object, needle: str
+) -> None:
+    """No request is mocked: a request would fail the test."""
+    item = {"dataset": "my-dataset", "date_ranges": given}
+
+    async with Client(readiness_mcp) as client:
+        with pytest.raises(ToolError, match=needle) as caught:
+            await client.call_tool(tool, {"extent": [item], **extra})
+
+    assert "should match pattern" not in str(caught.value)
+    assert "valid string" not in str(caught.value)

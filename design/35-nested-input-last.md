@@ -2,6 +2,8 @@
 
 Status: built 2026-12-22 on branch `fix/nested-input-last`, in code, unit tests and records. No model was called for the change and no federation was touched. The first-call measurement below was the coordinator's.
 
+**Not enough (2026-12-23, design/38).** Where 13 tools are offered Bielik still wrote malformed calls with the order changed. The probe below offered three tools and could not see it. The ranges are now strings.
+
 ## Finding
 
 M-97, reopened. Bielik-11B leaves malformed tool calls in its answer for `ensure_readiness`: it closes one bracket too many after the nested `extent` and then adds `deadline_s`. In the stored runs 27 of its 143 readiness trials are malformed and 9 more had a call refused; its RE scenario passed 2 of 11.

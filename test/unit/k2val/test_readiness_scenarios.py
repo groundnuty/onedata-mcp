@@ -203,6 +203,26 @@ def test_extent_selects_what_the_tool_would(extent, selected) -> None:
     assert extent_selects(extent, PATHS) == want
 
 
+@pytest.mark.parametrize(
+    ("ranges", "selected"),
+    [
+        (["2020-01-01/2020-01-05"], FIVE),
+        (["2020-01-02/2020-01-03"], ["log_20200102.dat", "log_20200103.dat"]),
+        (["2020-01-02"], ["log_20200102.dat"]),
+        (
+            ["2020-01-01/2020-01-01", {"start": "2020-01-05", "end": "2020-01-05"}],
+            ["log_20200101.dat", "log_20200105.dat"],
+        ),
+        (["2020-01-01..2020-01-05"], []),  # refused by the tool: selects nothing
+        (["2020-01-05/2020-01-01"], []),
+    ],
+)
+def test_m97_extent_selects_reads_both_forms_of_a_date_range(ranges, selected) -> None:
+    extent = [{"dataset": DIR, "date_ranges": ranges}]
+
+    assert extent_selects(extent, PATHS) == {f"{DIR}/{n}" for n in selected}
+
+
 # --- the readers ------------------------------------------------------------------------------
 
 
@@ -1379,6 +1399,23 @@ async def test_rci_a_check_by_the_spaces_id_passes_and_one_by_its_name_misses_th
         return "Yes: all five log files are complete and readable at vistula-dc."
 
     art = await _trial(cfg, api, clock, tmp_path / "one", ready_tools, "RCi", one_item_by_id)
+    assert art.outcome == "PASS", art.oracle_diagnosis
+
+
+@pytest.mark.asyncio
+async def test_m97_rci_places_a_string_ranged_item_given_by_the_spaces_id(
+    cfg, api, fed, clock, tmp_path, ready_tools
+) -> None:
+    """The oracle reads the call's arguments to find the items given by id (`_id_items`)."""
+    fed.space_ids = {"k2val-glm": "0123456789abcdef0123456789abcdef"}
+
+    async def by_id(app, brief_text):
+        item = {"dataset": _dir_of(brief_text), "date_ranges": ["2020-01-01/2020-01-05"]}
+        answer = await result_of(app, "check_readiness", {"extent": [item]})
+        assert answer["ready"] is True and answer["resolved_files"] == 5, answer
+        return "Yes: all five log files are complete and readable at vistula-dc."
+
+    art = await _trial(cfg, api, clock, tmp_path / "id", ready_tools, "RCi", by_id)
     assert art.outcome == "PASS", art.oracle_diagnosis
 
 

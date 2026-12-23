@@ -13,6 +13,7 @@ from onedata_mcp.api.readiness import (
     MAX_EXTENT_ITEMS,
     MAX_FILES_PER_ITEM,
     check_extent_item,
+    date_range,
 )
 from onedata_mcp.api.readiness import check_readiness as api_check_readiness
 from onedata_mcp.api.readiness import ensure_readiness as api_ensure_readiness
@@ -72,23 +73,26 @@ ENSURE_DESCRIPTION = (
 EXTENT_EXAMPLE = (
     '[{"dataset": "my-dataset", "files": ["data_20180801.nc"]}, '
     '{"dataset": "/my-dataset/sub/dir", '
-    '"date_ranges": [{"start": "2018-06-01", "end": "2018-08-31"}]}]'
+    '"date_ranges": ["2018-06-01/2018-08-31"]}]'
 )
 EXTENT_FIELD_DESCRIPTION = "The data you need: one item per dataset. Example: " + EXTENT_EXAMPLE
 
 
-class DateRange(BaseModel):
-    # An unknown field is refused, not dropped.
-    model_config = ConfigDict(extra="forbid")
+def _as_interval(value: Any) -> str:
+    """What the API reads as a date range and the schema does not publish (one day alone, the
+    earlier {start, end} object), as the published string. `_hint_first` refused all else."""
+    start, end = date_range(value, "date_ranges")
+    return f"{start.isoformat()}/{end.isoformat()}"
 
-    start: str = Field(
-        description="First day, inclusive, as YYYY-MM-DD",
-        pattern=r"^\d{4}-\d{2}-\d{2}$",
-    )
-    end: str = Field(
-        description="Last day, inclusive, as YYYY-MM-DD",
-        pattern=r"^\d{4}-\d{2}-\d{2}$",
-    )
+
+# One string, not an object with two fields: an object inside each item's list is where small
+# models closed their brackets wrongly (M-97, design/38).
+DateRange = Annotated[
+    str,
+    # before the validator: listed after it, the pattern is left out of the published schema
+    Field(pattern=r"^\d{4}-\d{2}-\d{2}/\d{4}-\d{2}-\d{2}$"),
+    BeforeValidator(_as_interval),
+]
 
 
 def _no_default(schema: dict[str, Any]) -> None:
@@ -125,8 +129,8 @@ class ExtentItem(BaseModel):
         min_length=1,
         max_length=MAX_DATE_RANGES_PER_ITEM,
         description=(
-            "Inclusive day ranges. They select the files whose name carries a YYYYMMDD "
-            "date inside any range"
+            'Inclusive day ranges, each "YYYY-MM-DD/YYYY-MM-DD". They select the files whose '
+            "name carries a YYYYMMDD date inside any range"
         ),
         json_schema_extra=_no_default,
     )
