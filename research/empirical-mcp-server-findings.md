@@ -7249,10 +7249,10 @@ unfinished turn (design/18).
 not to run it; a repair would have to guess where the braces go (and,
 in RE, whether `deadline_s` was meant inside `arguments`).
 
-**Decision:** Fixed for `ensure_readiness`'s shape, pending validation:
-`deadline_s` is published before `extent` (design/35; reopened 2026-12-22,
-below). Not changed for `check_readiness`'s. Before that: not changed: model
-capability (L3b; the operator's
+**Decision:** Fixed, pending validation: a date range is one string
+(design/38, 2026-12-23, "Again" below), and `deadline_s` is published before
+`extent` (design/35; reopened 2026-12-22, below). Before 2026-12-22: not
+changed: model capability (L3b; the operator's
 decision, 2026-12-20; design/21, "Bielik's resume"): the model's
 malformed call, one family, and no lift for an answer that holds
 reasoning closed by `</think>`. The other reading, recorded: design/10's proposal for an answer that is an
@@ -7268,6 +7268,7 @@ form validly in 51 of its 72 first date-range calls, and in all 16 of
 V6 and V7. An added optional input on a stable tool: K=8 on its
 scenarios (design/10, "Staying stable"). Not taken (2026-12-22): the order
 alone was enough, and the simplest change wins, with no new input form.
+The order was not enough ("Again", 2026-12-23).
 
 **Round 2 (phase B, design/23, first part, classified 2026-12-20):** a
 second shape of the class on Qwen3.6's last run (`b5-l1-qwen36` A2 #2,
@@ -7299,6 +7300,25 @@ possible, and the coordinator reopened it on this evidence:
 
 `check_readiness`'s only input is `extent`, so no order can change its shape:
 for those calls the decision of 2026-12-20 stands.
+
+**Again (2026-12-23, the coordinator).** design/35's order fix was not enough
+where many tools are offered.
+
+- **Stored run `r4-bielik`.** With three or five tools offered no call of RE,
+  REn or RCn is malformed (8, 7 and 8 of 8 pass). With 13 offered, calls are
+  still malformed: V4 6 of 8, V5 4, V6 4, V7 5, each closing the item before
+  its list (`"date_ranges": [{…}]}}]}}`).
+- **Why design/35's probe missed it:** it offered three tools, RE's set, and
+  asked RE's briefs only.
+- **First calls only,** with the real 13 tools and the stored first messages of
+  V4 and V6 (the table is in design/38). With ranges as objects Bielik wrote 4
+  of 16 (`check_readiness`) and 2 of 16 (`ensure_readiness`) right; with each
+  range one string, `"2018-06-01/2018-08-31"`, 16 of 16 on both.
+- **Root cause:** nesting depth, an object inside an item's list. The order
+  only helped where few tools are offered.
+- **Change:** `date_ranges` is a list of `"YYYY-MM-DD/YYYY-MM-DD"` strings on
+  both tools; the earlier objects and one day alone are still read, not
+  published. Re-check owed (design/38).
 
 ---
 

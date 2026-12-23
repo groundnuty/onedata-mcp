@@ -63,6 +63,8 @@ this branch, must be empty.
 
 The same argument for both tools. It is a list of 1–20 items:
 
+**Since 2026-12-23 (design/38)** a date range is published as one string, `"2018-06-01/2018-08-31"`; the objects below are still accepted.
+
 ```json
 {"dataset": "my-dataset",
  "files": ["data_20180801.nc"],

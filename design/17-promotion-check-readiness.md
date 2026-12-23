@@ -277,6 +277,8 @@ By the operator's principle of 2026-12-17 ("if we can improve our MCP to make it
 
 The pointer (M-58's words) is unchanged. `ensure_readiness`'s description changed (design/18, "After `rd3-k8`: the clock"), which moves the K2 set's hash (`976b9172…`) but not this tool's; V4, V5 and RCo are not re-run for it, as after `rd2-k8`.
 
+**Changed in the form of its date ranges (2026-12-23, branch `feat/readiness-range-strings`; M-97 again, design/38).** `date_ranges` is published as `YYYY-MM-DD/YYYY-MM-DD` strings; the earlier objects are still accepted. An input schema changed, which by design/10 returns the tool to experimental; the tool's tier is unchanged in the code, and is the coordinator's call. The surface moves: `check_readiness` alone `ec057f4d…` to `4e4a51aa696a853b98058c55132ce1a4e5f3b999f586478b83860e6edad99b4c`, and RC_TOOLS `1f5cd733…` to `9d09a2c60fabfd598d5df97baa8ee6c260d3171b952557bae531069a7f49ed1b`. The re-check at K=8 in design/38 has not run.
+
 ## External review (done, 2026-11-23; verified twice)
 
 The package (both tools' code and tests, `benchmark/k2val/readiness_*.py`, the V5 reading, the scorer, both records) went to two external frontier models, jailed (design/10, gate 5): Codex (7 BLOCKING, 7 MAJOR) and Gemini (5 BLOCKING, 6 MAJOR, 1 MINOR); both said "not ready". Each BLOCKING finding was first reproduced by a test on the merged code (branch commit `b9c845b`, kept as strict xfails), then fixed; the commit that fixed it removed its mark. The same table is in design/18.

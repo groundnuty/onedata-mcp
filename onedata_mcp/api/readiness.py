@@ -531,7 +531,31 @@ class _Item:
 
 _ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _ITEM_KEYS = ("dataset", "files", "date_ranges")
-_RANGE_KEYS = ("start", "end")
+# One entry of `date_ranges` as published: ISO 8601's interval, "first/last". One day alone is
+# read as that day, and the earlier {start, end} object is still read.
+_INTERVAL = re.compile(r"(\d{4}-\d{2}-\d{2})(?:/(\d{4}-\d{2}-\d{2}))?")
+_RANGE_KEYS = frozenset({"start", "end"})
+
+
+def date_range(value: Any, where: str) -> tuple[date, date]:
+    """An entry of `date_ranges` as its first and last day, both inclusive. Anything but the
+    forms above is refused with the published one: no other separator is guessed at."""
+    if isinstance(value, Mapping) and set(value) == _RANGE_KEYS:
+        days = (value["start"], f"{where}.start"), (value["end"], f"{where}.end")
+    elif isinstance(value, str) and (match := _INTERVAL.fullmatch(value)):
+        days = (match[1], where), (match[2] or match[1], where)
+    else:
+        raise ValueError(
+            f'{where} must be a range of days as "YYYY-MM-DD/YYYY-MM-DD", such as '
+            f'"2018-06-01/2018-08-31"; got {value!r}'
+        )
+    start, end = (_parse_day(day, at) for day, at in days)
+    if start > end:
+        raise ValueError(
+            f"{where}: start {start.isoformat()} is after end {end.isoformat()}; "
+            "give the earlier day as start"
+        )
+    return start, end
 
 
 def _parse_day(value: Any, where: str) -> date:
@@ -612,20 +636,18 @@ def _selector(raw: Mapping[str, Any], key: str, where: str) -> list[Any]:
             f"{key} out (an item with neither files nor date_ranges means its whole dataset)"
         )
     if not isinstance(value, list):
-        raise ValueError(f"{where}.{key} must be a list")
+        form = ' of ranges, such as ["2018-06-01/2018-08-31"]' if key == "date_ranges" else ""
+        raise ValueError(f"{where}.{key} must be a list{form}")
     return value
 
 
 def check_extent_item(raw: Mapping[str, Any], where: str) -> None:
     """What the MCP schema would refuse with a generic error, refused first with a hint: a field
-    the item (or a date range) does not have, and a selector given as null or empty."""
+    the item does not have, a selector given as null or empty, and what is no date range."""
     _unknown_keys(raw, _ITEM_KEYS, where)
-    for key in ("files", "date_ranges"):
-        _selector(raw, key, where)
-    ranges = raw.get("date_ranges")
-    for r_index, rng in enumerate(ranges if isinstance(ranges, list) else ()):
-        if isinstance(rng, Mapping):
-            _unknown_keys(rng, _RANGE_KEYS, f"{where}.date_ranges[{r_index}]")
+    _selector(raw, "files", where)
+    for r_index, rng in enumerate(_selector(raw, "date_ranges", where)):
+        date_range(rng, f"{where}.date_ranges[{r_index}]")
 
 
 def _normalise_extent(extent: Sequence[Mapping[str, Any]]) -> list[_Item]:
@@ -664,20 +686,10 @@ def _normalise_extent(extent: Sequence[Mapping[str, Any]]) -> list[_Item]:
                 f"across calls of at most {MAX_DATE_RANGES}: a range that also spans the gaps "
                 "between them would select the files in those gaps too."
             )
-        ranges: list[tuple[date, date]] = []
-        for r_index, rng in enumerate(raw_ranges):
-            r_where = f"{where}.date_ranges[{r_index}]"
-            if not isinstance(rng, Mapping):
-                raise ValueError(f"{r_where} must be an object with start and end")
-            _unknown_keys(rng, _RANGE_KEYS, r_where)
-            start = _parse_day(rng.get("start"), f"{r_where}.start")
-            end = _parse_day(rng.get("end"), f"{r_where}.end")
-            if start > end:
-                raise ValueError(
-                    f"{r_where}: start {start.isoformat()} is after end {end.isoformat()}; "
-                    "give the earlier day as start"
-                )
-            ranges.append((start, end))
+        ranges = [
+            date_range(rng, f"{where}.date_ranges[{r_index}]")
+            for r_index, rng in enumerate(raw_ranges)
+        ]
         # A name or a range declared twice is looked for once.
         unique = list(dict.fromkeys(files))
         named += len(unique)
@@ -1746,12 +1758,12 @@ def select_paths(
             continue
         if not complete:
             unresolved.append(
-                f"date range {start.isoformat()}..{end.isoformat()} in '{item.dataset}' is "
+                f"date range {start.isoformat()}/{end.isoformat()} in '{item.dataset}' is "
                 "unknown: it matched no file among those listed before the listing stopped."
             )
         else:
             unresolved.append(
-                f"date range {start.isoformat()}..{end.isoformat()} in '{item.dataset}' "
+                f"date range {start.isoformat()}/{end.isoformat()} in '{item.dataset}' "
                 "matched no file: dates are read from the YYYYMMDD in file names. "
                 "Widen the range or name the files."
             )
