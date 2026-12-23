@@ -9,16 +9,21 @@ Endpoints (Onedata 25.0, oneprovider-swagger):
 
 Note: add_qos_requirement is the only QoS write op on the public REST surface.
 The fileId is in the body, not the URL (per swagger paths/qos_requirements.yaml).
+
+No REST route gives a user the storages' labels; `add_qos_requirement` reads them, for a rule it
+may refuse, over Graph Sync (`graph_sync`, design/37).
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import re
 import time
 from typing import Any
 
+from onedata_mcp.api import graph_sync
 from onedata_mcp.api.files import (
     _file_id_for,
     _file_id_parts,
@@ -130,7 +135,8 @@ def unmet_note(matching: int, replicas: int) -> str:
 
 async def _matching_storages(file_id: str, expression: str, config: OnedataConfig) -> int | None:
     """How many of the space's storages the expression matches, by Onedata's own
-    `evaluate_qos_expression`; None, never an error, when that cannot be told (M-93)."""
+    `evaluate_qos_expression`; None, never an error, when that cannot be told (M-93). It is a
+    pure evaluation: it gives the same answer before the rule is made as after."""
     parts = _file_id_parts(file_id)
     if parts is None:
         return None
@@ -146,7 +152,7 @@ async def _matching_storages(file_id: str, expression: str, config: OnedataConfi
             STATUS_READ_TIMEOUT_S,
         )
         body = response["body"]
-    except Exception:  # noqa: BLE001 - the rule exists; a failed or cut evaluation says nothing
+    except Exception:  # noqa: BLE001 - a failed or cut evaluation says nothing
         return None
     if not isinstance(body, dict):
         return None
@@ -159,6 +165,151 @@ async def _matching_storages(file_id: str, expression: str, config: OnedataConfi
     if not all(isinstance(i, str) and i for i in ids):
         return None  # a storage without a usable id: the count is not known
     return len(set(ids))
+
+
+# --- labels no storage carries (design/37) -----------------------------------------------------
+
+# A QoS expression's operands are what its operators and brackets leave between them.
+_OPERAND_BREAKS = re.compile(r"[&|\\()]")
+# The two keys Onedata sets on every storage itself; every other key is a label an administrator
+# set.
+_NOT_LABELS = ("providerId", "storageId")
+# A number, and a key or a value, as 25.0's scanner reads them (op-worker's
+# qos_expression_scanner). Only such a label can be written in an expression, and none holds an
+# operator, a quote, a comma or a line break, so only such a label is shown.
+_NUMBER = re.compile(r"(?:[0-9]|[1-9][0-9]+)(?:\.[0-9]+)?(?:[Ee][+-]?[0-9]+)?")
+_WORD_CHAR = r"A-Za-z0-9_.\u00a1-\u1fff"
+_WORD = re.compile(f"[{_WORD_CHAR}](?:[{_WORD_CHAR} -]*[{_WORD_CHAR}])?")
+LABELS_READ_TIMEOUT_S = 5.0
+_LABELS_SHOWN_MAX = 20
+_ASKED_SHOWN_MAX = 5
+_LABEL_SHOWN_CHARS = 64
+
+
+def _label_operands(expression: str) -> list[tuple[str, str]]:
+    """The `(key, value)` of each `key=value` operand that names a label, read as 25.0's scanner
+    does: `%` starts a comment, quotes are skipped, and a key or a value may hold spaces and `-`.
+    Comparisons (`<=`), `==` and the keys Onedata sets itself are left out."""
+    text = re.sub(r"%.*", " ", expression).replace('"', "")
+    operands: list[tuple[str, str]] = []
+    for operand in _OPERAND_BREAKS.split(text):
+        key, equals, value = operand.partition("=")
+        key, value = key.strip(), value.strip()
+        if not (equals and key and value) or "=" in value or key[-1] in "<>":
+            continue
+        if key not in _NOT_LABELS:
+            operands.append((key, value))
+    return list(dict.fromkeys(operands))
+
+
+def _written(value: Any) -> str:
+    """A label's value as an expression writes it."""
+    return value if isinstance(value, str) else json.dumps(value)
+
+
+async def _space_labels(space_id: str, config: OnedataConfig) -> dict[str, list[Any]] | None:
+    """The labels the space's storages carry, pooled over them, as key -> values (`providerId`
+    and `storageId` left out); None, never an error, when they cannot be read. The whole read,
+    one connection, is cut off after `LABELS_READ_TIMEOUT_S`.
+
+    No REST route of 25.0 gives them to a user: this is the `available_qos_parameters` that
+    Oneprovider's own GUI reads over Graph Sync, open to any member of the space."""
+    try:
+        gri = f"op_space.{id_segment(space_id, 'space id')}.available_qos_parameters:private"
+        resource = await _wait_for(graph_sync.get_resource(config, gri), LABELS_READ_TIMEOUT_S)
+        labels: dict[str, list[Any]] = {}
+        for key, values in resource["qosParameters"].items():
+            if key in _NOT_LABELS:
+                continue
+            strings, numbers = values["stringValues"], values["numberValues"]
+            if not (isinstance(strings, list) and isinstance(numbers, list)):
+                return None
+            found = [*strings, *numbers]
+            if not all(v is None or isinstance(v, str | int | float) for v in found):
+                return None
+            labels[key] = found
+        return labels
+    except Exception as error:  # noqa: BLE001 - closed off, refused, another version: not known
+        # a GraphSyncError's text is safe; of another exception only the type is logged
+        reason = error if isinstance(error, graph_sync.GraphSyncError) else type(error).__name__
+        logger.debug("the space's storage labels could not be read (%s)", reason)
+        return None
+
+
+def _carried(labels: dict[str, list[Any]], key: str, value: str) -> bool:
+    """Whether some storage of the space carries the label. Numbers are compared as numbers
+    (`tier=2.0` is the label `tier=2`)."""
+    values = labels.get(key, [])
+    if value in map(_written, values):
+        return True
+    if not _NUMBER.fullmatch(value):
+        return False
+    number = json.loads(value)
+    return any(v == number for v in values if type(v) in (int, float))
+
+
+def _shown_labels(
+    labels: dict[str, list[Any]], asked: list[tuple[str, str]]
+) -> tuple[list[str], int]:
+    """The labels to list and how many are left out. Listed: those an expression can name, of at
+    most `_LABEL_SHOWN_CHARS` characters, `_LABELS_SHOWN_MAX` of them. When there are more, those
+    with a key or a value the expression asked for are kept first, so that the cut does not drop
+    the one that may fit."""
+    total, listed = 0, []
+    for key, values in labels.items():
+        for value in values:
+            total += 1
+            written = _written(value)
+            as_value = _NUMBER if type(value) in (int, float) else _WORD
+            label = f"{key}={written}"
+            if (
+                _WORD.fullmatch(key)
+                and as_value.fullmatch(written)
+                and label.isprintable()
+                and len(label) <= _LABEL_SHOWN_CHARS
+            ):
+                listed.append((key, written))
+    listed.sort()
+    if len(listed) > _LABELS_SHOWN_MAX:
+        keys = {k.casefold() for k, _ in asked}
+        wanted = {v.casefold() for _, v in asked}
+        listed.sort(key=lambda kv: kv[0].casefold() not in keys and kv[1].casefold() not in wanted)
+    shown = [f"{k}={v}" for k, v in listed[:_LABELS_SHOWN_MAX]]
+    return shown, total - len(shown)
+
+
+def _asked_label(key: str, value: str) -> str:
+    """An operand of the caller's expression as echoed: on one line, printable, and cut short."""
+    text = "".join(c for c in " ".join(f"{key}={value}".split()) if c.isprintable())
+    return text if len(text) <= _LABEL_SHOWN_CHARS else text[:_LABEL_SHOWN_CHARS] + "..."
+
+
+async def _refuse_unknown_labels(
+    file_id: str, operands: list[tuple[str, str]], replicas: int, config: OnedataConfig
+) -> None:
+    """Refuse, before any rule is created, an expression that matches no storage (the caller's
+    count) and names a label that no storage of the space carries, listing the labels they do
+    carry. Nothing is refused when the labels cannot be read, when there is none that could be
+    listed, or when every label asked for is carried."""
+    parts = _file_id_parts(file_id)
+    labels = await _space_labels(parts[1], config) if parts else None
+    if not labels:
+        return
+    unknown = [(k, v) for k, v in operands if not _carried(labels, k, v)]
+    shown, more = _shown_labels(labels, unknown)
+    if not unknown or not shown:
+        return
+    asked = ", ".join(_asked_label(k, v) for k, v in unknown[:_ASKED_SHOWN_MAX])
+    if len(unknown) > _ASKED_SHOWN_MAX:
+        asked += f", and {len(unknown) - _ASKED_SHOWN_MAX} more"
+    copies = "copy" if replicas == 1 else "copies"
+    message = (
+        "No QoS requirement was added: its expression matches 0 storages of the space, and it "
+        f"asks for {replicas} {copies}. No storage of the space carries {asked}. The labels its "
+        "storages carry, as their administrators set them: "
+        f"{', '.join(shown)}{f', and {more} more' if more else ''}."
+    )
+    raise ValueError(bound_message(redact_endpoints(message, config)))
 
 
 # M-99: the tool reads a new rule's status itself, until it is no longer `pending` or the wait
@@ -195,10 +346,13 @@ def status_note(status: str | None, at: float | None) -> str:
     return f"Its status, read {at} s after it was added, is {status}."
 
 
-async def status_after_creation(qos_id: str, created_at: float) -> dict[str, Any]:
+async def status_after_creation(
+    qos_id: str, created_at: float, spent_s: float = 0.0
+) -> dict[str, Any]:
     """Read a new requirement's status until it is no longer `pending` or the wait ends
     (`reads_until`, counted from `created_at`): `{"status", "checked_after_s", "note"}`, with the
-    last status read, or nulls when none was. Never raises (M-99)."""
+    last status read, or nulls when none was. `spent_s`, the time the call already spent on M-93's
+    count before the creation, comes off the wait. Never raises (M-99)."""
     try:
         _clean_qos_id(qos_id)
     except ValueError:
@@ -207,7 +361,7 @@ async def status_after_creation(qos_id: str, created_at: float) -> dict[str, Any
     async for body, at in reads_until(
         lambda: get_qos_requirement(qos_id),
         start=created_at,
-        wait=status_wait_s(),
+        wait=max(status_wait_s() - spent_s, 0.0),
         every=STATUS_POLL_S,
         timeout=STATUS_READ_TIMEOUT_S,
         clock=_monotonic,
@@ -255,7 +409,9 @@ async def add_qos_requirement(
         copied_id: refuse first an id that Onedata's encoder could not have written
             (`files._require_complete_id`); set by the MCP tool, whose id a model copied.
         state_unmet: add `note` (`unmet_note`) when fewer storages match the expression than
-            `replicas_num`; the rule is created either way (M-93, MCP tool only).
+            `replicas_num`; the rule is created all the same (M-93, MCP tool only). One case
+            creates none and raises ValueError: the expression matches no storage and names a
+            label that no storage of the space carries (`_refuse_unknown_labels`, design/37).
         report_status: add the rule's `status`, `checked_after_s` and `note`
             (`status_after_creation`), unless `state_unmet` found it cannot be met (M-99, MCP
             tool only).
@@ -273,6 +429,16 @@ async def add_qos_requirement(
     file_id = await _file_id_for(file_id_or_path, "add a QoS requirement to", copied_id=copied_id)
     if check_providers:
         await _refuse_unusable_provider_operands(file_id, expression, config)
+    # An expression with a label is counted before the rule exists, so that it can be refused;
+    # any other is counted after, as before.
+    operands = _label_operands(expression) if state_unmet else []
+    matching, spent_s = None, 0.0
+    if operands:
+        began = _monotonic()
+        matching = await _matching_storages(file_id, expression, config)
+        spent_s = _monotonic() - began
+        if matching == 0:
+            await _refuse_unknown_labels(file_id, operands, replicas_num, config)
     response = await request(
         config,
         "POST",
@@ -286,13 +452,14 @@ async def add_qos_requirement(
     created_at = _monotonic()
     body = response["body"]
     if state_unmet and isinstance(body, dict):
-        matching = await _matching_storages(file_id, expression, config)
+        if not operands:
+            matching = await _matching_storages(file_id, expression, config)
         if matching is not None and matching < replicas_num:
             # a fact that does not race the requirement's processing; no wait follows (M-99)
             return {**body, "note": unmet_note(matching, replicas_num)}
     qos_id = body.get("qosRequirementId") if isinstance(body, dict) else None
     if report_status and isinstance(qos_id, str) and qos_id:
-        return {**body, **await status_after_creation(qos_id, created_at)}
+        return {**body, **await status_after_creation(qos_id, created_at, spent_s)}
     return body
 
 

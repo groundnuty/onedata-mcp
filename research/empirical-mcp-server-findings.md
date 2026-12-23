@@ -9166,6 +9166,45 @@ the re-check (Bielik PP-A1, PP-A2 and PP-A3 at K=8).
 
 ---
 
+## M-123. `country=EU`: "matches 0 storages" read, and the model stops
+
+(Numbered after M-122; another branch may number findings in parallel:
+renumber on merge.)
+
+**Surface:** `add_file_qos_requirement` (stable): the answer for a rule
+whose label no storage carries.
+
+**Behaviour:** on the labelled federation Claude Haiku added
+`country=EU` for two copies, read M-93's note, "matches 0 storages", and
+stopped. The note gives a count; nothing says that the label is the
+trouble, or which labels exist, and no tool shows them.
+
+**Why this matters:** 9 of Haiku's 11 failures in `r4-haiku-low`.
+
+**How it was found:** the stored run, read by the coordinator.
+
+**Evidence:** `r4-haiku-low`, PP-A5 and PP-P3. Probes of 2026-12-23
+(design/37), next messages only: with the note Haiku added another rule
+in 0 of 12, with a refusal that lists the labels it wrote `geo=EU` in 12
+of 12 (Bielik 0 of 8 against 8 of 8), and with a refusal that lists none
+in 0 of 12.
+
+**Root cause:** result shape: the fact without what could be written
+instead. No REST route of 25.0 gives a user the labels; Oneprovider's GUI
+channel (Graph Sync) does. Model capability contributes.
+
+**Fix (design/37, proposed):** where the expression matches no storage
+and names a label none carries, create no rule and answer with the labels
+the storages do carry, read over Graph Sync. Every other case, unreadable
+labels included, is as before. It would partly reverse the operator's
+decision on M-93. No name, description or schema changes.
+
+**Decision:** Open: built on branch `feat/qos-refusal-lists-labels`,
+pending the operator's decision; the re-check (Haiku, Bielik and Sonnet
+5.6 on PP-A5 and PP-P3 at K=8) has not run.
+
+---
+
 ## Future findings
 
 This file accretes as the benchmark and the maturity protocol run.

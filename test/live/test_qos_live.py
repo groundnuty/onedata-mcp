@@ -1,5 +1,6 @@
-"""Live test of `remove_qos_requirement` (and the `get_qos_requirement` it shares a guard with)
-against the LOCAL Compose federation.
+"""Live test of `remove_qos_requirement` (and the `get_qos_requirement` it shares a guard with),
+and of the refusal of a rule that names a label no storage carries (design/37), against the
+LOCAL Compose federation.
 
 Skipped unless ONEDATA_MCP_LIVE_QOS=1. With it set, the test REFUSES to run (it fails) unless the
 Oneprovider host, and the Onezone host when one is set, is `127.0.0.1`, `localhost` or ends in
@@ -29,7 +30,10 @@ for the hint, and each prints the answer for the record:
   stops listing it (printed: how long each took);
 - removing the same id again fails with a 400 or 404 and the hint that fits the body;
 - an id that never existed fails the same way, and so does reading it;
-- a real FILE id passed as the requirement id fails, and removes nothing.
+- a real FILE id passed as the requirement id fails, and removes nothing;
+- a rule naming a label no storage carries is refused, with the labels read over Graph Sync, and
+  leaves nothing on the file. This needs a federation whose storages carry labels (the project's
+  own does, design/33): where the rule is created instead, the test fails.
 
 Every summary read must carry a `requirements` mapping: a missing field is a failure, not "gone".
 Cleanup removes ONLY the requirement ids this test created (it tracks them), never an id from a
@@ -320,3 +324,35 @@ async def test_get_qos_requirement_for_an_id_that_never_existed_fails_with_a_doc
     print(f"get_qos_requirement unknown id answered: {text}")
     assert f"GET /qos_requirements/{qos_id}" in text
     assert _status_of(text) in UNKNOWN_ID_STATUSES, text
+
+
+@pytest.mark.asyncio
+async def test_a_rule_naming_a_label_no_storage_carries_is_refused_and_leaves_nothing(
+    qos_mcp: FastMCP, probe_file: Probe
+) -> None:
+    probe = probe_file
+    before = await _requirement_ids(qos_mcp, probe.path)
+
+    result, text = await _call(
+        qos_mcp,
+        "add_file_qos_requirement",
+        {"file_id_or_path": probe.path, "expression": "country=ZZ", "replicas_num": 2},
+    )
+
+    print(f"unknown label answered: {text}")
+    if result.is_error is False:
+        qos_id = _payload(result, text).get("qosRequirementId")
+        if isinstance(qos_id, str) and qos_id:
+            probe.created.append(qos_id)  # a rule after all: cleanup removes it
+        pytest.fail(
+            "the rule was created: the space's labels could not be read over Graph Sync, or its "
+            f"storages carry none. Answer: {text}",
+            pytrace=False,
+        )
+    assert "No storage of the space carries country=ZZ." in text, text
+    assert "The labels its storages carry, as their administrators set them: " in text, text
+
+    # a control rule, added after: once the summary lists it, it would list the other one too
+    control = await _add_requirement(qos_mcp, probe)
+    await _wait_listed(qos_mcp, probe.path, control, listed=True, timeout=APPEAR_TIMEOUT_S)
+    assert await _requirement_ids(qos_mcp, probe.path) == before | {control}
