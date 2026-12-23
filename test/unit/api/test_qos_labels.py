@@ -70,6 +70,11 @@ class FakeGraphSync:
         self.mode = "ok"
         self.parameters: Any = SITES
         self.resource: Any = None  # given instead of `{"qosParameters": parameters}`
+        # space id -> its own parameters, or "forbidden", "silent" (no answer), "close"
+        self.spaces: dict[str, Any] = {}
+        self.hold = 0  # hold the answers to `get` until this many are due, then send them reversed
+        self.held: list[str] = []
+        self.noise = False  # a push message and an answer to nothing before each answer
         self.redirect_to = ""
         self.connections: list[str] = []  # the path of each upgrade request
         self.messages: list[dict[str, Any]] = []
@@ -95,9 +100,12 @@ class FakeGraphSync:
             self.messages.append(message)
             subtype = message["subtype"]
 
-            def answer(data: Any, error: Any = None, subtype: str = subtype) -> str:
+            def answer(
+                data: Any, error: Any = None, subtype: str = subtype, ref: str = message["id"]
+            ) -> str:
                 payload = {"success": error is None, "error": error, "data": data}
-                return json.dumps({"type": "response", "subtype": subtype, "payload": payload})
+                response = {"id": ref, "type": "response", "subtype": subtype}
+                return json.dumps({**response, "payload": payload})
 
             if self.mode == "hang":
                 continue
@@ -109,13 +117,33 @@ class FakeGraphSync:
                 await ws.send(answer(None, {"id": self.mode}))
             elif subtype == "handshake":
                 await ws.send(answer({"version": 4, "sessionId": "s"}))
-            elif self.mode == "forbidden":
-                await ws.send(answer(None, {"id": "forbidden", "description": TOKEN}))
             else:
-                resource = self.resource
-                if resource is None:
-                    resource = {"qosParameters": self.parameters}
-                await ws.send(answer({"format": "resource", "resource": resource}))
+                parameters = self.spaces.get(message["payload"]["gri"].split(".")[1])
+                if parameters == "silent":
+                    continue
+                if parameters == "close":
+                    await ws.close()
+                elif self.mode == "forbidden" or parameters == "forbidden":
+                    await self._send(ws, answer(None, {"id": "forbidden", "description": TOKEN}))
+                else:
+                    resource = self.resource
+                    if resource is None:
+                        given = self.parameters if parameters is None else parameters
+                        resource = {"qosParameters": given}
+                    await self._send(ws, answer({"format": "resource", "resource": resource}))
+
+    async def _send(self, ws: Any, text: str) -> None:
+        if self.noise:
+            push = {"type": "push", "subtype": "graph", "payload": {"gri": "another"}}
+            await ws.send(json.dumps(push))
+            await ws.send(json.dumps({**json.loads(text), "id": "never-asked"}))
+        if not self.hold:
+            await ws.send(text)
+            return
+        self.held.append(text)
+        if len(self.held) == self.hold:
+            for held in reversed(self.held):
+                await ws.send(held)
 
 
 def _quiet() -> logging.Logger:
@@ -587,7 +615,8 @@ async def test_a_peer_that_answers_and_never_closes_is_bounded_too(
         await _upgrade_by_hand(await reader.readuntil(b"\r\n\r\n"), writer)
         for data in ({"version": 4}, resource):
             await _read_frame(reader)
-            writer.write(_text_frame(json.dumps({"payload": {"success": True, "data": data}})))
+            answer = {"id": "0", "payload": {"success": True, "data": data}}
+            writer.write(_text_frame(json.dumps(answer)))
         await release.wait()
         writer.close()
 

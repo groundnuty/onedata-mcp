@@ -1,4 +1,4 @@
-"""One read over Oneprovider's Graph Sync channel (`/graph_sync/gui`).
+"""Reads over Oneprovider's Graph Sync channel (`/graph_sync/gui`), one connection a call.
 
 The channel Oneprovider's own GUI uses, for what no REST route of 25.0 gives a user (design/37).
 It is not part of the documented API, and was tried on 25.0 only. The server's token travels in
@@ -9,8 +9,10 @@ httpx calls.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
+from collections.abc import Sequence
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
@@ -53,31 +55,41 @@ def _proxy_for(url: str) -> str | None:
     return next((mounts[p] for p in sorted(mounts) if p.matches(target)), None)
 
 
-async def _ask(ws: ClientConnection, subtype: str, payload: dict[str, Any]) -> Any:
-    """Send one request and return the `data` of the answer that follows it."""
-    message = {"id": subtype, "type": "request", "subtype": subtype, "payload": payload}
+async def _send(ws: ClientConnection, ref: str, subtype: str, payload: dict[str, Any]) -> None:
+    message = {"id": ref, "type": "request", "subtype": subtype, "payload": payload}
     await ws.send(json.dumps(message))
-    answer = json.loads(await ws.recv())["payload"]
-    if answer["success"] is not True:
-        raise GraphSyncError(f"{subtype} refused")
-    return answer["data"]
 
 
 async def get_resource(config: OnedataConfig, gri: str) -> Any:
-    """The `resource` of one Graph Sync `get` at this Oneprovider, over one connection.
+    """The `resource` of one Graph Sync `get`: `read_resources` for one, which fails when the
+    answer gives none."""
+    found: dict[str, Any] = {}
+    await read_resources(config, [gri], found)
+    if gri not in found:
+        raise GraphSyncError("graph refused")
+    return found[gri]
 
-    Raises `GraphSyncError`, and nothing else, on any failure. It sets no time limit of its own:
-    the caller bounds the whole read.
+
+async def read_resources(config: OnedataConfig, gris: Sequence[str], found: dict[str, Any]) -> None:
+    """Put into `found`, by GRI, the `resource` of a Graph Sync `get` of each of `gris` at this
+    Oneprovider, over one connection. The requests are sent together and each answer is matched
+    to its own by `id`, in whatever order they come. A `get` that is refused, or answered
+    without a resource, is only missing from `found`. `found` fills as the answers come, so a
+    caller that cuts the read off keeps those already given.
+
+    Raises `GraphSyncError`, and nothing else, when the connection or the handshake fails, or the
+    connection breaks before every answer came. It sets no time limit of its own: the caller
+    bounds the whole read.
     """
     try:
-        return await _read(config, gri)
+        await _read(config, gris, found)
     except GraphSyncError:
         raise
     except Exception as error:  # the type only: the text of the others may quote the peer
         raise GraphSyncError(type(error).__name__) from None
 
 
-async def _read(config: OnedataConfig, gri: str) -> Any:
+async def _read(config: OnedataConfig, gris: Sequence[str], found: dict[str, Any]) -> None:
     token = config.auth_headers.get("X-Auth-Token")
     if not token:
         raise GraphSyncError("no token")
@@ -94,10 +106,22 @@ async def _read(config: OnedataConfig, gri: str) -> Any:
         close_timeout=_CLOSE_TIMEOUT_S,
     ) as ws:
         try:
-            await _ask(ws, "handshake", {"supportedVersions": [3, 4], "auth": {"token": token}})
-            data = await _ask(ws, "graph", {"gri": gri, "operation": "get"})
+            auth = {"supportedVersions": [3, 4], "auth": {"token": token}}
+            await _send(ws, "handshake", "handshake", auth)
+            if json.loads(await ws.recv())["payload"]["success"] is not True:
+                raise GraphSyncError("handshake refused")
+            asked = {str(number): gri for number, gri in enumerate(gris)}
+            for ref, gri in asked.items():
+                await _send(ws, ref, "graph", {"gri": gri, "operation": "get"})
+            while asked:
+                answer = json.loads(await ws.recv())
+                gri = asked.pop(answer.get("id"), None)  # None: a push, or an id never sent
+                if gri is None:
+                    continue
+                with contextlib.suppress(KeyError, TypeError):  # this one gives no resource
+                    if answer["payload"]["success"] is True:
+                        found[gri] = answer["payload"]["data"]["resource"]
         except BaseException:
             # no closing handshake: a peer that stopped answering must not hold the call
             ws.transport.abort()
             raise
-    return data["resource"]

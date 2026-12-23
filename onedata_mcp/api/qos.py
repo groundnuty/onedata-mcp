@@ -10,17 +10,19 @@ Endpoints (Onedata 25.0, oneprovider-swagger):
 Note: add_qos_requirement is the only QoS write op on the public REST surface.
 The fileId is in the body, not the URL (per swagger paths/qos_requirements.yaml).
 
-No REST route gives a user the storages' labels; `add_qos_requirement` reads them, for a rule it
-may refuse, over Graph Sync (`graph_sync`, design/37).
+No REST route gives a user the storages' labels; they are read over Graph Sync (`graph_sync`,
+design/37), by `add_qos_requirement` for a rule it may refuse and for list_user_spaces.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import re
 import time
+from collections.abc import Sequence
 from typing import Any
 
 from onedata_mcp.api import graph_sync
@@ -207,6 +209,33 @@ def _written(value: Any) -> str:
     return value if isinstance(value, str) else json.dumps(value)
 
 
+def _labels_gri(space_id: str) -> str:
+    return f"op_space.{id_segment(space_id, 'space id')}.available_qos_parameters:private"
+
+
+def _labels_of(resource: Any) -> dict[str, list[Any]] | None:
+    """The labels in an `available_qos_parameters` resource, as key -> values (`providerId` and
+    `storageId` left out); another shape gives None or raises."""
+    labels: dict[str, list[Any]] = {}
+    for key, values in resource["qosParameters"].items():
+        if key in _NOT_LABELS:
+            continue
+        strings, numbers = values["stringValues"], values["numberValues"]
+        if not (isinstance(strings, list) and isinstance(numbers, list)):
+            return None
+        found = [*strings, *numbers]
+        if not all(v is None or isinstance(v, str | int | float) for v in found):
+            return None
+        labels[key] = found
+    return labels
+
+
+def _log_unread(error: Exception) -> None:
+    # a GraphSyncError's text is safe; of another exception only the type is logged
+    reason = error if isinstance(error, graph_sync.GraphSyncError) else type(error).__name__
+    logger.debug("the space's storage labels could not be read (%s)", reason)
+
+
 async def _space_labels(space_id: str, config: OnedataConfig) -> dict[str, list[Any]] | None:
     """The labels the space's storages carry, pooled over them, as key -> values (`providerId`
     and `storageId` left out); None, never an error, when they cannot be read. The whole read,
@@ -215,24 +244,10 @@ async def _space_labels(space_id: str, config: OnedataConfig) -> dict[str, list[
     No REST route of 25.0 gives them to a user: this is the `available_qos_parameters` that
     Oneprovider's own GUI reads over Graph Sync, open to any member of the space."""
     try:
-        gri = f"op_space.{id_segment(space_id, 'space id')}.available_qos_parameters:private"
-        resource = await _wait_for(graph_sync.get_resource(config, gri), LABELS_READ_TIMEOUT_S)
-        labels: dict[str, list[Any]] = {}
-        for key, values in resource["qosParameters"].items():
-            if key in _NOT_LABELS:
-                continue
-            strings, numbers = values["stringValues"], values["numberValues"]
-            if not (isinstance(strings, list) and isinstance(numbers, list)):
-                return None
-            found = [*strings, *numbers]
-            if not all(v is None or isinstance(v, str | int | float) for v in found):
-                return None
-            labels[key] = found
-        return labels
+        read = graph_sync.get_resource(config, _labels_gri(space_id))
+        return _labels_of(await _wait_for(read, LABELS_READ_TIMEOUT_S))
     except Exception as error:  # noqa: BLE001 - closed off, refused, another version: not known
-        # a GraphSyncError's text is safe; of another exception only the type is logged
-        reason = error if isinstance(error, graph_sync.GraphSyncError) else type(error).__name__
-        logger.debug("the space's storage labels could not be read (%s)", reason)
+        _log_unread(error)
         return None
 
 
@@ -276,6 +291,41 @@ def _shown_labels(
         listed.sort(key=lambda kv: kv[0].casefold() not in keys and kv[1].casefold() not in wanted)
     shown = [f"{k}={v}" for k, v in listed[:_LABELS_SHOWN_MAX]]
     return shown, total - len(shown)
+
+
+async def listed_storage_labels(space_ids: Sequence[str]) -> dict[str, list[str]]:
+    """Each space's `storageQosLabels` for list_user_spaces, by space id: the labels its storages
+    carry, listed as the refusal lists them (design/37). A space whose labels could not be read
+    is left out, and so is one that has labels of which none can be listed: `[]` says that its
+    storages carry none. One connection for all the spaces, cut off after
+    `LABELS_READ_TIMEOUT_S`, keeping what was answered by then. Never raises."""
+    asked: dict[str, str] = {}  # GRI -> space id
+    for space_id in space_ids:
+        with contextlib.suppress(ValueError):  # an id that cannot stand in a GRI
+            asked[_labels_gri(space_id)] = space_id
+    if not asked:
+        return {}
+    found: dict[str, Any] = {}
+    try:
+        read = graph_sync.read_resources(get_oneprovider_config(), list(asked), found)
+        await _wait_for(read, LABELS_READ_TIMEOUT_S)
+    except Exception as error:  # noqa: BLE001 - what was answered before it is kept
+        _log_unread(error)
+    if len(found) < len(asked):
+        logger.debug("no storage labels for %d of %d spaces", len(asked) - len(found), len(asked))
+    listed: dict[str, list[str]] = {}
+    for gri, resource in found.items():
+        try:
+            labels = _labels_of(resource)
+        except Exception as error:  # noqa: BLE001 - this space's answer has another shape
+            _log_unread(error)
+            continue
+        if labels is None:
+            continue
+        shown, more = _shown_labels(labels, [])
+        if shown or not more:
+            listed[asked[gri]] = shown
+    return listed
 
 
 def _asked_label(key: str, value: str) -> str:
