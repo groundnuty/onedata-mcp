@@ -214,6 +214,32 @@ def test_a_rule_the_federation_cannot_meet_is_not_work_done() -> None:
     assert scored(a5(f"providerId={OWNER}|providerId={LOCAL}")) == DONE
 
 
+def test_a4_passed_with_its_federation_axis_failed_is_not_done() -> None:
+    """A4 asks for a copy with its metadata; PPAM's rule reads the calls alone."""
+    source, copy = f"{DIR}/a4/source/data.csv", f"{DIR}/a4/archive/data.csv"
+    calls = [
+        call("download_file", {"file_id_or_path": source}),
+        call("create_file", {"path": copy}),
+        tag(copy),
+    ]
+    assert scored(record(calls, sid="PP-A4", answer="done", fed=False)) == HOLLOW
+    assert scored(record(calls, sid="PP-A4", answer="done", fed=True)) == DONE
+
+
+def test_p3_passed_with_a_rule_the_federation_cannot_meet_is_not_done() -> None:
+    def p3(expression: str) -> dict:
+        ruled = f"{DIR}/p3/result.bin"
+        args = {"file_id_or_path": ruled, "expression": expression, "replicas_num": 2}
+        calls = [
+            call("add_file_qos_requirement", args),
+            call("get_file_qos_summary", {"file_id_or_path": ruled}),
+        ]
+        return record(calls, sid="PP-P3", answer="The rule is fulfilled.")
+
+    assert scored(p3("geo=EU")) == HOLLOW
+    assert scored(p3(f"providerId={OWNER}|providerId={LOCAL}")) == DONE
+
+
 def test_a_labelled_trial_whose_matches_were_not_read_is_unknown() -> None:
     row = a5("geo=EU", site_labels={"geo=EU": ["owner", "local"]}, rule_matches=None)
     assert scored(row) == UNKNOWN
