@@ -7,7 +7,7 @@ An [MCP](https://modelcontextprotocol.io/) server that gives AI agents access to
 - place data with QoS requirements, and schedule and follow transfers;
 - check, or make sure, that the data an analysis needs are complete and readable at its provider.
 
-It talks to the Onezone and Oneprovider REST APIs of **Onedata 25.0**. One case goes outside them: when a QoS rule names a label and matches no storage, `add_file_qos_requirement` reads the storages' labels over Graph Sync (`/graph_sync/gui`, the WebSocket channel Oneprovider's web interface uses), and may refuse the rule with them ([design/37](design/37-refusal-lists-labels.md)).
+It talks to the Onezone and Oneprovider REST APIs of **Onedata 25.0**. One thing goes outside them: the storages' QoS labels, read over Graph Sync (`/graph_sync/gui`, the WebSocket channel Oneprovider's web interface uses). `list_user_spaces` shows them for each space, and `add_file_qos_requirement` may refuse, with them, a rule that names a label and matches no storage ([design/37](design/37-refusal-lists-labels.md)). Where they cannot be read, both answer without them.
 
 ## Tools
 

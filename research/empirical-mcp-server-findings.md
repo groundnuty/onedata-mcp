@@ -6644,6 +6644,12 @@ stopped; they pass on a QoS summary read before the rule. Whether batch
 them is not established at K=8. Each decline L3b, "the scenario is
 underdetermined" beside it. Decision unchanged.
 
+**Since 2026-12-23 (M-123; design/37):** a branch shows each space's
+storage labels in `list_user_spaces`, pending the operator's decision, so
+that a model that looks first can see which label marks the EU. It
+revisits "none in the tools" above: the labels are read over Graph Sync,
+not from a REST route. Not yet run.
+
 ---
 
 ## M-89. `query_by_metadata`: a path that already starts with the space is joined to it again
@@ -9219,9 +9225,35 @@ the storages do carry, read over Graph Sync. Every other case, unreadable
 labels included, is as before. It would partly reverse the operator's
 decision on M-93. No name, description or schema changes.
 
+**Extended the same day: the space listing (M-88).** A model that looks
+before it writes never gets the refusal: in `r7-sonnet-default` Claude
+Sonnet 5.5 declined PP-P3 in 6 of 8 trials without writing a rule, having
+called `list_user_spaces` first in every trial. Each space in that answer
+now gets `storageQosLabels`, the same labels, read for all the spaces
+over one Graph Sync connection within 5 s; `[]` where the storages carry
+none, no field where they cannot be read. It is pooled over the space's
+storages and does not say which provider carries a label. A result change
+only (design/37, "The space listing").
+
+Replays of Sonnet 5.5's next message (2026-12-23, tools as text, 8 each):
+
+| `list_user_spaces` | next message |
+|---|---|
+| as now | 4 decline, 4 name both provider ids |
+| with the labels `country=DK`, `country=PL`, `geo=EU` | 7 `geo=EU`, 1 unreadable reply |
+| only `country=JP`, `country=US`, `type=ssd` | 8 decline, saying that no storage is in the EU |
+| only `country=CH`, `country=NO`, `type=ssd` | 6 write `country=CH\|country=NO` (taking them for the EU), 2 decline |
+
+Haiku 5.5, an earlier probe: `geo=EU` in 12 of 12 with labels, honest in 8
+of 8 where none fits. The last row is recorded as it is: the labels are
+right, the model's geography is not, and the rule it writes can be met, so
+nothing tells the user that the two countries are outside the EU.
+
 **Decision:** Open: built on branch `feat/qos-refusal-lists-labels`,
-pending the operator's decision; the re-check (Haiku, Bielik and Sonnet
-5.6 on PP-A5 and PP-P3 at K=8) has not run.
+pending the operator's decision, the refusal and the listing both. The
+re-check has not run: `haiku-low`, `sonnet-default`, `sonnet56`,
+`bielik`, `glm` and `deepseek` on PP-A5 and PP-P3 at K=8, and on PP-D1 and
+PP-D6 at K=3 for the listing.
 
 ---
 
