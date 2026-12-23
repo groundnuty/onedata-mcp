@@ -39,7 +39,7 @@ Both readiness tools.
 
 The hint for an object with unknown fields no longer lists `start, end`: it shows the string.
 
-**Open (the coordinator's).** The note for a range that matched no file prints it as `2018-06-01..2018-08-31`, a form the tool refuses. The note is text in a stable tool's result and is unchanged here.
+The note for a range that matched no file printed it as `2018-06-01..2018-08-31`, a form the tool now refuses. It prints the published form, `2018-06-01/2018-08-31`, since models copy what they read (M-118).
 
 ## Nesting depth
 
@@ -76,7 +76,7 @@ The other sets of `make k2val-surfaces PANEL=1` hash as before: K1, FILE_TOOLS, 
 Written, not run. K=8 on RC, RCi, RCn, RCo, RCp, RE, REn, REo, REp and V4 to V7, on every served config, Bielik first. Every one offers a tool whose surface moved. Read:
 
 - **Malformed calls**, V4 to V7 first: the change's own test, at 13 tools.
-- **Refused ranges**: which forms models write that the tool refuses, `..` from the note above among them, and whether the next call is right.
+- **Refused ranges**: which forms models write that the tool refuses, and whether the next call is right.
 - **The other families**: whether any writes the string form worse than the object (the harm check saw none on first calls).
 
 It does not cover `ensure_readiness` calls refused for a missing `deadline_s` (design/35): the probe's counts say nothing of them.

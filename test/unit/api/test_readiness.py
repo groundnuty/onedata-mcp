@@ -524,7 +524,7 @@ def file_not_found(name: str, dataset: str = SPACE) -> str:
 
 def range_matched_nothing(start: str, end: str, dataset: str = SPACE) -> str:
     return (
-        f"date range {start}..{end} in '{dataset}' matched no file: "
+        f"date range {start}/{end} in '{dataset}' matched no file: "
         "dates are read from the YYYYMMDD in file names. Widen the range or name the files."
     )
 

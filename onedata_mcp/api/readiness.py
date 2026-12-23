@@ -1758,12 +1758,12 @@ def select_paths(
             continue
         if not complete:
             unresolved.append(
-                f"date range {start.isoformat()}..{end.isoformat()} in '{item.dataset}' is "
+                f"date range {start.isoformat()}/{end.isoformat()} in '{item.dataset}' is "
                 "unknown: it matched no file among those listed before the listing stopped."
             )
         else:
             unresolved.append(
-                f"date range {start.isoformat()}..{end.isoformat()} in '{item.dataset}' "
+                f"date range {start.isoformat()}/{end.isoformat()} in '{item.dataset}' "
                 "matched no file: dates are read from the YYYYMMDD in file names. "
                 "Widen the range or name the files."
             )
