@@ -425,9 +425,11 @@ def _may_be_a_file_id(value: str) -> bool:
     )
 
 
-# M-92: said when the metadata was set on a directory, not on the files in it.
+# M-92: said when the metadata was set on a directory, not on the files in it. M-122: a model
+# read that and stopped, the files untagged, so the second sentence says how to reach them.
 DIRECTORY_METADATA_NOTE = (
-    "This is a directory: the metadata was set on the directory itself, not on the files in it."
+    "This is a directory: the metadata was set on the directory itself, not on the files in it. "
+    "To set it on the files, set it on each file by its own path."
 )
 
 

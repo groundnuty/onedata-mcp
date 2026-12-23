@@ -332,9 +332,17 @@ def _file_transfers_note(
     in which states, how many of those are of a directory holding it, and what was not read."""
     states = _states_phrase(scan.states)
     if found:
+        # M-121: asked for the most recent, a small model gave the second id of the list; name
+        # the newest where it is certain (every transfer read, and no tie at the top)
+        sure = (
+            len(found) > 1
+            and not (scan.unread or scan.cut)
+            and _when(found[0][1]) != _when(found[1][1])
+        )
+        newest = f" (the newest is {found[0][0]})" if sure else ""
         sentences = [
-            f"The transfers of {path}, newest first: {len(found)} of the {scan.read} transfers "
-            f"of this space read ({states})."
+            f"The transfers of {path}, newest first{newest}: {len(found)} of the {scan.read} "
+            f"transfers of this space read ({states})."
         ]
         of_directories = sum(1 for _, body in found if not _same_id(body.get("fileId"), file_id))
         if of_directories:
