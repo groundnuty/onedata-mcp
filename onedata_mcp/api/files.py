@@ -1,11 +1,13 @@
 import asyncio
 import json
+import os
 import posixpath
 import re
 import time
 from asyncio.log import logger
 from collections import Counter
 from collections.abc import Iterable
+from dataclasses import replace
 from typing import Any, Literal
 from urllib.parse import quote
 
@@ -1738,6 +1740,168 @@ def _moved_but(src_path: str, dst_path: str, error: Exception) -> str:
         f"reading the moved file's id at {_shown(dst_path)} then failed. Check what exists at "
         f"{_shown(dst_path)} and at {_shown(src_path)} before calling again. [{raw}]"
     )
+
+
+# --- copy_file (M-94, design/39) ----------------------------------------------------------------
+#
+# Onedata copies the content itself, inside the one request that asks for it (Onedata finding 30),
+# so no content passes through this server. The request lasts as long as the copy, and one cut
+# short (given up here, or by the provider after 300 s) ends the copy where it is, leaving what was
+# written under the final name. So the size is limited, and after a failure the target is read.
+COPY_MAX_ENV = "ONEDATA_MCP_COPY_MAX_MB"
+COPY_MAX_MB = 100.0  # 11 s at the slowest rate measured, 9 MB/s, with the data at another provider
+COPY_TIMEOUT_S = 150.0  # the longest any call here waits (ensure_readiness)
+COPY_SETTLE_S = 2.0  # a cut copy reads 0 bytes at first, and what it holds after about 1 s
+_COPY_READS = ("type", "size", "posixPermissions", "acl", "hasCustomMetadata")
+_KINDS_SHOWN = {"DIR": "a directory", "REG": "a regular file", "SYMLNK": "a symbolic link"}
+_COPY_NAME = "dst_path is the copy's full path, its name included."
+
+
+def copy_max_mb() -> float:
+    """The largest file copied, in MB (10^6 bytes): what the operator set, else COPY_MAX_MB."""
+    try:
+        value = float(os.environ.get(COPY_MAX_ENV, "").strip() or COPY_MAX_MB)
+    except ValueError:
+        return COPY_MAX_MB
+    return value if value > 0 else COPY_MAX_MB
+
+
+async def copy_file(src_path: str, dst_path: str) -> dict[str, Any]:
+    """Copy one regular file within its space, by Onedata's own copy (CDMI `PUT` with `copy`).
+
+    Everything that can be refused is refused before that request: another space, a directory or a
+    symbolic link, a file over the limit, a target that exists. Missing parents are created, as
+    create_file does. Afterwards the copy is read by the id Onedata gave it, and only what compares
+    equal with the source is called copied."""
+    src_space, _ = _parse_space_path(src_path, "src_path")
+    dst_space, dst_inner = _parse_space_path(dst_path, "dst_path")
+    src, dst = _shown(src_path), _shown(dst_path)
+    if src_space != dst_space:
+        raise ValueError(
+            f"This tool copies within one space: src_path is in {src_space!r}, dst_path in "
+            f"{dst_space!r}. Nothing was copied."
+        )
+    if "" in dst_inner.split("/"):
+        raise ValueError(f"{dst} does not name a file: {_COPY_NAME} Nothing was copied.")
+    encoded_dst = path_segments(dst_inner, "dst_path", hint=_HOW_TO_NAME_A_FILE_PATH)
+
+    src_id = await get_file_id(src_path, "copy")
+    source = await get_file_attributes(src_id, attributes=_COPY_READS)
+    kind, size, limit = source["type"], source["size"], copy_max_mb()
+    if kind != "REG":
+        raise ValueError(
+            f"{src} is {_KINDS_SHOWN.get(kind, kind)}, and this tool copies one regular file. "
+            "Nothing was copied."
+        )
+    if size > limit * 1_000_000:
+        raise ValueError(
+            f"{src} is {size} bytes, over this tool's limit of {limit:g} MB, so nothing was "
+            "copied. Onedata copies a file within a single request, and a copy cut short by a "
+            "timeout would leave an unfinished file at dst_path."
+        )
+    if there := await _entry_at(dst_path):
+        raise FileExistsError(_not_overwritten(dst, there["type"]))
+    parent = dst_path.rsplit("/", 1)[0]
+    try:
+        await get_file_id(parent, "copy a file into")
+    except FileNotFoundError:
+        await create_directory(parent)
+
+    config = get_oneprovider_config()
+    # CDMI is at the host root, not under /api/v3/oneprovider (as for move_file).
+    host_root = replace(config, base_url=config.base_url.removesuffix("/api/v3/oneprovider"))
+    try:
+        answer = await request(
+            host_root,
+            "PUT",
+            f"/cdmi/{id_segment(dst_space, 'space name')}/{encoded_dst}",
+            json_body={"copy": f"/cdmi_objectid/{src_id}"},
+            additional_headers={
+                "X-CDMI-Specification-Version": "1.1.1",
+                "Content-Type": "application/cdmi-object",
+                "Accept": "application/cdmi-object",
+            },
+            timeout=COPY_TIMEOUT_S,
+        )
+    except OnedataApiError as e:
+        raise await _copy_error(e, dst_path, size) from e
+    try:
+        copy_id = json.loads(answer["body"])["objectID"]
+        copy = await get_file_attributes(copy_id, attributes=_COPY_READS)
+    except (OnedataError, ValueError, TypeError, KeyError) as e:
+        raise OnedataApiError(
+            f"This provider reported the copy of {src} to {dst} as done, but the new file could "
+            f"not be read, so nothing about it was checked. [{e}]"
+        ) from e
+    if copy["size"] != size:
+        raise OnedataApiError(
+            f"This provider reported the copy as done, but {dst} is {copy['size']} bytes and "
+            f"{src} was {size} bytes just before: the source changed meanwhile, or the copy is "
+            "not whole."
+        )
+    copied, not_copied = ["content"], []
+    same = all(copy.get(k) == source.get(k) for k in ("posixPermissions", "acl"))
+    (copied if same else not_copied).append("permissions")
+    if source.get("hasCustomMetadata"):
+        kept = copied if copy.get("hasCustomMetadata") else not_copied
+        kept.append("custom metadata (JSON, RDF, xattrs)")
+        none = ""
+    else:
+        none = "; the source has no custom metadata"
+    return {
+        "fileId": copy_id,
+        "path": dst_path,
+        "size_bytes": size,
+        "copied": ", ".join(copied) + none,
+        "not_copied": ", ".join([*not_copied, "QoS rules"]),
+    }
+
+
+async def _entry_at(path: str) -> dict[str, Any] | None:
+    """The type and size of what is at `path`; None when nothing is."""
+    try:
+        file_id = await get_file_id(path, "read")
+    except FileNotFoundError:
+        return None
+    return await get_file_attributes(file_id, attributes=["type", "size"])
+
+
+def _not_overwritten(dst: str, kind: str | None = None) -> str:
+    what = f" as {_KINDS_SHOWN.get(kind, kind)}" if kind else ""
+    why = _COPY_NAME if kind == "DIR" else "This tool never overwrites."
+    return f"{dst} already exists{what}, so nothing was copied. {why}"
+
+
+async def _copy_error(error: OnedataApiError, dst_path: str, size: int) -> Exception:
+    """A failed copy, with what it left at `dst_path`, where nothing was before the request.
+    Onedata removes nothing after a failure or a request cut short, and neither does this tool: it
+    cannot prove that what it finds is its own. All bytes there is not a whole copy: the metadata,
+    ACL and mode are written after them."""
+    dst = _shown(dst_path)
+    if _errno_is(error, "eexist"):
+        return FileExistsError(_not_overwritten(dst))
+    failed = "The copy failed."
+    if error.kind == "timeout":
+        failed = f"The copy did not finish within {COPY_TIMEOUT_S:.0f} s and was given up."
+    await asyncio.sleep(COPY_SETTLE_S)
+    before = "Nothing was there before this call."
+    try:
+        left = await _entry_at(dst_path)
+    except Exception:  # noqa: BLE001 - the copy's own failure is the one reported
+        found = f"What is at {dst} now could not be read: it may be an unfinished copy."
+    else:
+        if left is None:
+            found = f"Nothing is at {dst}."
+        elif left["size"] == size:
+            found = (
+                f"A file with all {size} bytes was left at {dst}, but its permissions or custom "
+                f"metadata may be missing. {before}"
+            )
+        else:
+            found = (
+                f"An unfinished copy was left at {dst}: {left['size']} of {size} bytes. {before}"
+            )
+    return _with_hint(f"{failed} {found}", error)
 
 
 def _parse_space_path(path: str, arg_name: str) -> tuple[str, str]:

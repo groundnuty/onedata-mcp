@@ -4,6 +4,7 @@ import pytest
 
 from onedata_mcp import token_policy
 from onedata_mcp.main import mcp
+from onedata_mcp.tool_maturity import FLAG_GATED
 
 
 def _clear_onezone_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -89,7 +90,8 @@ async def test_fails_open_when_examine_raises(
 async def test_write_tool_names_match_the_destructive_annotations(
     monkeypatch: pytest.MonkeyPatch, flag: str | None
 ) -> None:
-    """WRITE_TOOL_NAMES == the destructive-annotated tools + ensure_readiness.
+    """WRITE_TOOL_NAMES, less copy_file with the preview flag off, == the destructive-annotated
+    tools + ensure_readiness.
 
     ensure_readiness places QoS rules but is annotated destructiveHint=False (documented
     in token_policy.py), so it is the one write tool without the annotation. Checked with
@@ -108,14 +110,15 @@ async def test_write_tool_names_match_the_destructive_annotations(
     destructive = {
         t.name for t in tools if t.annotations is not None and t.annotations.destructiveHint is True
     }
-    assert destructive | {"ensure_readiness"} == token_policy.WRITE_TOOL_NAMES
+    gated = set() if flag else {"copy_file"}
+    assert destructive | {"ensure_readiness"} == token_policy.WRITE_TOOL_NAMES - gated
     assert "ensure_readiness" not in destructive
 
 
 @pytest.mark.asyncio
 async def test_every_write_tool_name_is_a_real_registered_tool() -> None:
     """WRITE_TOOL_NAMES must reference tools that actually exist (catch renames)."""
-    server_tools = {t.name for t in await mcp.list_tools()}
+    server_tools = {t.name for t in await mcp.list_tools()} | FLAG_GATED
     missing = token_policy.WRITE_TOOL_NAMES - server_tools
     assert not missing, f"WRITE_TOOL_NAMES references unknown tools: {sorted(missing)}"
 
@@ -128,7 +131,7 @@ async def test_pruning_removes_exactly_the_write_tools() -> None:
     from onedata_mcp.modules import files, qos, readiness, transfers
 
     probe = FastMCP(name="probe")
-    files.register_module(probe)
+    files.register_module(probe, experimental=True)
     qos.register_module(probe)
     readiness.register_module(probe)
     transfers.register_module(probe)
