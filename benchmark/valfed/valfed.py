@@ -163,6 +163,8 @@ PANEL = {
     # with another space's name
     "sonnet56": "omcp-claude-sonnet56",
     "qwen38": "omcp-qwen38",
+    # a small model on the HPC endpoint, added 2026-12-24 (design/23, "Phase C")
+    "lfm3": "omcp-lfm3",
 }
 # A placeholder of the example's key paths -> the environment variable that fills it in.
 KEY_DIRS = {"<key dir>": "VALFED_KEY_DIR", "<loopback key dir>": "VALFED_LOOPBACK_KEY_DIR"}

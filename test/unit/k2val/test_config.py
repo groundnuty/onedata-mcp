@@ -155,6 +155,7 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
         "agy-gemini-low",
         "sonnet56",
         "qwen38",
+        "lfm3",
     }
     assert {m.space for m in cfg.models.values()} == {
         "k2val-sonnet",
@@ -186,6 +187,7 @@ def test_the_example_config_is_valid_and_lists_every_config_and_space() -> None:
         "k2val-agy-gemini-low",
         "k2val-claude-sonnet56",
         "k2val-qwen38",
+        "k2val-lfm3",
     }
     assert cfg.models["deepseek"].api_id == "deepseek-ai/DeepSeek-V4-Flash-0731"
     assert cfg.models["deepseek"].top_p == 0.95
@@ -303,7 +305,8 @@ def test_no_earlier_config_states_a_served_context() -> None:
     stated = {name for name, m in models.items() if m.served_context is not None}
     # the small-model probes, the two of the HPC four whose context the framework stated,
     # Bielik (the coordinator's decision, 2026-12-18), and the two of PPAM's own models that the
-    # operator gave 32768 for (phase C, 2026-12-22), and glm47, agreed with the serving side since
+    # operator gave 32768 for (phase C, 2026-12-22), and glm47, agreed with the serving side since,
+    # and lfm3 (the HPC team, 2026-12-24)
     assert stated == {
         "qwen4",
         "nanbeige",
@@ -314,6 +317,7 @@ def test_no_earlier_config_states_a_served_context() -> None:
         "granite41",
         "devstral2",
         "glm47",
+        "lfm3",
     }
     assert models["bielik"].served_context == 32768
     assert all(models[name].served_context is None for name in ("llama33", "deepseek41"))
@@ -563,7 +567,7 @@ def test_the_example_sonnet56_is_sonnet_default_with_the_model_and_the_space_cha
     assert new == replace(old, name="sonnet56", api_id=new.api_id, space=new.space)
 
 
-@pytest.mark.parametrize("name", ["sonnet56", "qwen38"])
+@pytest.mark.parametrize("name", ["sonnet56", "qwen38", "lfm3"])
 def test_a_newest_models_example_space_begins_no_other_and_begins_with_no_other(name) -> None:
     models = load_config(EXAMPLE).models
     space = models[name].space
@@ -622,6 +626,27 @@ def test_qwen38s_settings_reach_its_adapter(secret_files) -> None:
     assert (llm.model_id, llm.api_base) == ("Qwen/Qwen3.8-27B", LLM_LAB)
     assert (llm.temperature, llm.top_p, llm.extra) == (1.0, 0.95, example.extra_body)
     assert (llm.max_tokens, llm.served_context) == (32768, None)
+
+
+# --- LFM3-1.7B on the HPC endpoint (design/23, "Phase C") -------------------------------------
+
+
+def test_the_example_lfm3_sends_its_temperature_and_leaves_the_rest_to_the_server() -> None:
+    """The request carries the card's temperature alone: the server applies the checkpoint's
+    generation_config.json (top_k 50, repetition_penalty 1.1) to what a request does not set, so
+    a top_p, top_k or penalty here would override it. The endpoint and key file of `glm47`, the
+    served context 65536 and the panel's 16000 for a reply with its reasoning."""
+    models = load_config(EXAMPLE).models
+    conf, glm = models["lfm3"], models["glm47"]
+    assert (conf.backend, conf.api_id, conf.space) == (
+        "openai_compat",
+        "LiquidAI/LFM3-1.7B",
+        "k2val-lfm3",
+    )
+    assert (conf.base_url, conf.key_file) == (glm.base_url, glm.key_file)
+    assert (conf.temperature, conf.top_p, conf.extra_body) == (0.1, None, {})
+    assert (conf.max_tokens, conf.served_context) == (16000, 65536)
+    assert not (conf.control or conf.thinking or conf.reasoning_effort or conf.is_cli)
 
 
 # --- the LLM Lab trio (design/10, "The LLM Lab trio") ---------------------------------------

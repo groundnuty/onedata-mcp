@@ -31,8 +31,10 @@ one serving stack; `c - ppam` is all of them. The two re-run arms are
 read by the one harness (`ppam_report.layers`: the current readers and the stored judge verdicts),
 and told by the server each record names, never by its directory: a record that names a server
 checkout is the snapshot's by `server_under_test.commit`, and an in-process record is the mature
-server's when its pass recorded the `onedata_mcp/` tree phase C's plan names (`--tree` overrides
-it). A tree the plan has not named yet leaves the `c` arm empty, and a flag says so.
+server's when its pass recorded the `onedata_mcp/` tree phase C's plan names: `server_tree`, or
+for a config measured before that moved, its entry in the plan's `measured_trees` (`--tree`
+overrides both, for every config). A tree the plan has not named yet leaves the `c` arm empty, and
+a flag says so. A config of the plan that PPAM never ran (LFM3) has the two re-run arms only.
 
 The "Work done" score (`ppam_report`, design/36) stands beside the layers. The replay keeps
 neither a trial's calls nor its federation axis, so a corrected PASS of `ppam` is unknown where
@@ -357,13 +359,17 @@ def build(
     replay: list[dict],
     classified: dict[str, dict],
     tree: str = "",
+    measured: Mapping[str, str] | None = None,
 ) -> str:
+    """`tree` is the mature server's `onedata_mcp/` tree; `measured` gives a config measured on
+    another its own (the plan's `measured_trees`)."""
     out = ["# Phase C: PPAM's models against the mature server, per config", ""]
     if not configs:
         return "\n".join(
             [*out, "No config: no ppam-c-<config> run under the root, and none named.", ""]
         )
-    per_config = {c: collect(root, c, replay, classified, tree) for c in configs}
+    earlier = {c: t for c, t in (measured or {}).items() if c in configs}
+    per_config = {c: collect(root, c, replay, classified, earlier.get(c, tree)) for c in configs}
     out += [
         "Three arms per config, each in PPAM's layers and in the corrected layer: `ppam` is "
         f"PPAM's own run ({PPAM_RUN}, SPICE's federation, PPAM's server `08e201b`), `c-snapshot` "
@@ -376,6 +382,9 @@ def build(
         f"The mature server's `onedata_mcp/` tree: {tree or '(not named: the c arm is empty)'}.",
         "",
     ]
+    if earlier:
+        named = ", ".join(f"{c} on {t}" for c, t in earlier.items())
+        out += [f"Measured on an earlier tree: {named}.", ""]
     out += summary(configs, per_config)
     for c in configs:
         out += _config_section(c, per_config[c])
@@ -390,11 +399,29 @@ def plan_tree() -> str:
         return ""
 
 
+def measured_trees() -> Mapping[str, str]:
+    """config -> the tree it was measured on, where phase C's plan names one for it."""
+    try:
+        return phaseb_plan.load(PLAN).measured_trees
+    except phaseb_plan.PlanError:
+        return {}
+
+
+def plan_configs() -> list[str]:
+    """The configs of phase C's plan's PPAM runs."""
+    try:
+        plan = phaseb_plan.load(PLAN)
+    except phaseb_plan.PlanError:
+        return []
+    return [r.configs[0] for _, r in plan.runs({}) if r.is_ppam]
+
+
 def configs_found(root: Path) -> list[str]:
-    """The PPAM configs that have a run of either re-run arm under `root`."""
+    """The configs of PPAM's run or of phase C's plan that have a run of either re-run arm under
+    `root`."""
     return [
         c
-        for c in PPAM_MODELS
+        for c in dict.fromkeys([*PPAM_MODELS, *plan_configs()])
         if any((root / p.format(c=c)).is_dir() for ps in DIRS.values() for p in ps)
     ]
 
@@ -428,9 +455,9 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
     configs = [x for c in a.config for x in c.split(",") if x] or configs_found(root)
-    text = build(
-        root, configs, replay, phaseb._merge_classified(a.classified), a.tree or plan_tree()
-    )
+    classified = phaseb._merge_classified(a.classified)
+    measured = {} if a.tree else measured_trees()  # a tree given is every config's
+    text = build(root, configs, replay, classified, a.tree or plan_tree(), measured)
     if a.out:
         Path(a.out).write_text(text, encoding="utf-8")
         print(f"-> {a.out}")

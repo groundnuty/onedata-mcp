@@ -176,20 +176,30 @@ def test_phase_cs_plan_is_a_named_plan_of_one_ppam_run_per_model_in_the_framewor
     p = plan_mod.load("c")
     assert (p.number, p.phase, p.prefix) == ("c", "C", "ppam-c-")
     assert p.arm_title.startswith("c (phase C")
-    assert [lane.id for lane in p.lanes] == ["glm47", "granite41", "gemma"]
-    assert [lane.stage for lane in p.lanes] == [1, 1, 1]
+    assert [lane.id for lane in p.lanes] == ["glm47", "granite41", "lfm3", "gemma"]
+    assert [lane.stage for lane in p.lanes] == [1, 1, 1, 1]
     for lane in p.lanes:  # PPAM's 18 at K=8 on one config, run id ppam-c-<config>
         (run,) = lane.runs
         assert run.rid == f"ppam-c-{lane.id}" and run.configs == (lane.id,) and run.is_ppam
         assert (run.k, run.trials()) == (8, 144)
-        assert not lane.pending  # arm (b) is dropped (design/23)
-    assert sum(r.trials() for _, r in p.runs({})) == 432
+    assert sum(r.trials() for _, r in p.runs({})) == 576
     # the framework serves one HPC model at a time: only gemma (LLM Lab) starts with no --lane
     assert p.start_together == ("gemma",)
     assert {r.configs[0]: r.seconds for _, r in p.runs({})} == {
-        "glm47": 4500, "granite41": 5700, "gemma": 4860,
+        "glm47": 4500, "granite41": 5700, "lfm3": 5500, "gemma": 4860,
     }  # fmt: skip
     assert plan_mod.problems(p) == []
+
+
+def test_phase_cs_plan_reminds_of_each_hpc_models_second_run_on_ppams_server() -> None:
+    """Each HPC model runs twice, on the present server (its lane) and on PPAM's `08e201b`, which
+    the queue cannot do (it takes no server checkout): the lane says so. Gemma has run on both."""
+    p = plan_mod.load("c")
+    for lane_id in ("glm47", "granite41", "lfm3"):
+        (text,) = p.lane(lane_id).pending
+        assert f"ppam-c-snapshot-{lane_id}" in text and "08e201b" in text
+    assert p.lane("gemma").pending == ()
+    assert "devstral2" not in [c for _, r in p.runs({}) for c in r.configs]
 
 
 def test_phase_cs_server_tree_is_a_placeholder_until_the_mature_server_is_merged() -> None:
@@ -204,6 +214,30 @@ def test_phase_cs_server_tree_is_a_placeholder_until_the_mature_server_is_merged
     assert tree != "f27bfe99e7fcc0bd1f0d96b161811e6c0c1e5e14"  # batch 9's merge, `24ac0ef`
     assert plan_mod.server_trees() == {n: plan_mod.load(n).server_tree for n in (1, 2, 3)}
     assert plan_mod.available_rounds() == [1, 2, 3]
+
+
+def test_phase_cs_server_is_the_present_one_and_gemma_keeps_the_tree_it_was_measured_on() -> None:
+    p = plan_mod.load("c")
+    assert p.server_tree == "2a719e93090fe1b36bde53e087bfedfe7835759e"
+    assert p.measured_trees == {"gemma": "788cb3d3c67950707f00453591f655d5d4190872"}
+
+
+def test_a_plan_names_no_measured_tree_unless_it_says_so() -> None:
+    assert plan_mod.parse(raw()).measured_trees == {}
+    p = plan_mod.parse(raw(measured_trees={"x": "cd" * 20}))
+    assert p.measured_trees == {"x": "cd" * 20} and plan_mod.problems(p) == []
+
+
+@pytest.mark.parametrize("bad", ["cd" * 20, ["x"], {"x": "cdcdcdcd"}, {"x": 3}, {"x": ""}])
+def test_a_measured_tree_is_a_full_tree_object_by_config(bad: object) -> None:
+    with pytest.raises(PlanError, match="measured_trees"):
+        plan_mod.parse(raw(measured_trees=bad))
+
+
+def test_a_measured_tree_of_a_config_with_no_ppam_run_is_a_problem() -> None:
+    """A mistyped config would leave its records out of the report without a word of why."""
+    p = plan_mod.parse(raw(measured_trees={"gema": "cd" * 20}))
+    assert plan_mod.problems(p) == ["measured_trees names no config of a PPAM run: gema"]
 
 
 def test_a_named_plan_takes_its_prefix_and_phase_from_its_name_and_its_file() -> None:
@@ -270,9 +304,10 @@ def test_the_command_line_reads_a_named_plan_as_it_reads_a_round() -> None:
     assert cli("tree", "c").stdout.strip() == plan_mod.load("c").server_tree
     assert cli("together", "c").stdout.split() == ["gemma"]
     assert [x.split("|")[0] for x in cli("lanes", "c").stdout.splitlines()] == [
-        "glm47", "granite41", "gemma",
+        "glm47", "granite41", "lfm3", "gemma",
     ]  # fmt: skip
     assert cli("records", "c", "glm47").stdout.splitlines() == ["ppam-c-glm47|glm47|PPAM|8|4500"]
+    assert cli("records", "c", "lfm3").stdout.splitlines() == ["ppam-c-lfm3|lfm3|PPAM|8|5500"]
     assert cli("pending", "c", "gemma").stdout == ""
     assert cli("check", "c").returncode == 0
 

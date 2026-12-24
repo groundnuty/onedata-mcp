@@ -984,7 +984,8 @@ def test_round_3_runs_with_the_federation_gate_it_is_started_with(harness2: Harn
 
 # --- phase C's named plan: PPAM's own models, arm (a) (design/23, "Phase C") ---------------------
 
-PHASE_C_LANES = ["glm47", "granite41", "gemma"]  # the framework's order, then gemma
+PHASE_C_HPC = ["glm47", "granite41", "lfm3"]  # the framework's models, started by hand
+PHASE_C_LANES = [*PHASE_C_HPC, "gemma"]
 
 
 def test_phase_cs_dry_run_lists_one_ppam_run_per_model_in_the_frameworks_order() -> None:
@@ -999,11 +1000,15 @@ def test_phase_cs_dry_run_lists_one_ppam_run_per_model_in_the_frameworks_order()
         assert run["trials"] == 144  # PPAM's 18 scenarios at K=8
         # arm (a) is in process on the harness's own onedata_mcp/: never a server checkout
         assert run["args"]["K2VAL_SERVER_CHECKOUT"] == run["args"]["K2VAL_SERVER_PYTHON"] == ""
-    # one run per model: nothing is left PENDING (arm (b) is dropped, design/23)
-    assert not [x for x in out.splitlines() if x.startswith("# PENDING")]
+    # each HPC model's second run, on PPAM's server, is a plain command: its lane says so
+    pending = [x for x in out.splitlines() if x.startswith("# PENDING")]
+    assert len(pending) == len(PHASE_C_HPC)
+    assert all(
+        f"ppam-c-snapshot-{lane}" in line for lane, line in zip(PHASE_C_HPC, pending, strict=True)
+    )
     trailer = out.splitlines()[-1]
     assert "runs lane gemma together" in trailer
-    assert "lane glm47 and lane granite41 are started by hand" in trailer
+    assert "lane glm47, lane granite41 and lane lfm3 are started by hand" in trailer
     assert_listing_cannot_overlap(lanes)
 
 
@@ -1033,9 +1038,9 @@ def test_phase_cs_dry_run_says_the_plan_names_no_tree_until_the_mature_server_is
 
 
 def test_phase_cs_dry_run_with_the_hpc_models_not_served_keeps_gemma_only() -> None:
-    lanes = dry_round("c", PHASEB_SKIP="glm47,granite41")
+    lanes = dry_round("c", PHASEB_SKIP=",".join(PHASE_C_HPC))
     assert [r["rid"] for r in lanes["gemma"]["runs"]] == ["ppam-c-gemma"]
-    assert all(lanes[lane]["runs"] == [] for lane in PHASE_C_LANES[:2])
+    assert all(lanes[lane]["runs"] == [] for lane in PHASE_C_HPC)
 
 
 def test_phase_c_runs_a_lane_in_process_and_pins_its_own_commit(harness2: Harness) -> None:

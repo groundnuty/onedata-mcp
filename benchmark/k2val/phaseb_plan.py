@@ -32,6 +32,9 @@ with no virtual environment. The file's format:
     [ppam_seconds]                     # rough seconds of one PPAM run (18 scenarios, K=8)
     gemma = 4860
 
+    [measured_trees]                   # optional: a config measured before server_tree moved, and
+    gemma = "<sha>"                    # the tree its PPAM run's records are read on (phase C)
+
     [[lane]]
     id = "1"
     stage = 1                          # stage 1 lanes share no config; stage 2 runs after them
@@ -72,6 +75,7 @@ _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 # round's number, so a name is never one.
 PLAN_NAME = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 _PHASE = re.compile(r"^[A-Za-z0-9]{1,4}$")
+_TREE = re.compile(r"[0-9a-f]{40}")  # a full git tree object
 # phase A's run-id prefixes (`ppam-snapshot-`, `ppam-master-`): a named plan may not take them
 RESERVED_NAMES = frozenset({"snapshot", "master"})
 
@@ -128,6 +132,8 @@ class Plan:
     lanes: tuple[Lane, ...]
     ppam_k: int = 8
     phase: str = "B"
+    # config -> the onedata_mcp/ tree its PPAM run was measured on, where that is not server_tree
+    measured_trees: Mapping[str, str] = field(default_factory=dict)
     source: Path | None = field(default=None, compare=False)
 
     @property
@@ -243,6 +249,11 @@ def parse(raw: Mapping[str, Any], source: Path | None = None) -> Plan:
         phase = raw.get("phase", "B")
         if not isinstance(phase, str) or not _PHASE.match(phase):
             raise PlanError(f"{where}: phase must be a short word such as B or C")
+        measured = raw.get("measured_trees", {})
+        if not isinstance(measured, dict) or not all(
+            isinstance(t, str) and _TREE.fullmatch(t) for t in measured.values()
+        ):
+            raise PlanError(f"{where}: measured_trees must be a table of config = full tree object")
         ppam_k = int(raw.get("ppam_k", 8))
         seconds = {**table, "_default": raw.get("default_ppam_seconds", 5500), "_k": ppam_k}
         default_title = f"b{number} (round {number}'s server)" if is_round else f"{number}"
@@ -254,6 +265,7 @@ def parse(raw: Mapping[str, Any], source: Path | None = None) -> Plan:
             lanes=tuple(_lane_of(lane, number, seconds, where) for lane in raw["lane"]),
             ppam_k=ppam_k,
             phase=phase,
+            measured_trees=dict(measured),
             source=source,
         )
     except PlanError:
@@ -316,6 +328,11 @@ def problems(plan: Plan) -> list[str]:
                 out.append(f"{r.configs[0]} has two PPAM runs ({ppam_of[r.configs[0]]}, {r.rid})")
             else:
                 ppam_of[r.configs[0]] = r.rid
+    out += [
+        f"measured_trees names no config of a PPAM run: {c}"
+        for c in sorted(plan.measured_trees)
+        if c not in ppam_of
+    ]
     stage1: dict[str, str] = {}  # config -> its stage 1 lane
     for lane in plan.lanes:
         if lane.stage != 1:

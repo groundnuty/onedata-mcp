@@ -443,6 +443,31 @@ served_context = 32768
 [models.devstral2.sampling]
 temperature = 1.0
 
+# LFM3-1.7B (Liquid AI, a reasoning model; added 2026-12-24, design/23, "Phase C"), the smallest
+# current model built for tool calling, on the HPC team's endpoint, at the same base URL and key
+# file as `glm47`. Not one of PPAM's models: its sampling is the card's for "chat, tool use,
+# agents, coding", "temperature=0.1,top_k=50, repetition_penalty=1.1"
+# (huggingface.co/LiquidAI/LFM3-1.7B, "Sampling parameters", accessed 2026-12-24), the values of
+# its generation_config.json too. **Only the temperature is sent.** The serving side applies that
+# file to whatever a request does not set (the HPC team, 2026-12-24): top_k 50 and
+# repetition_penalty 1.1 are the server's, and no top_p, top_k or penalty is sent here, which
+# would override them. Thinking: on, the model's default; nothing is sent to change it. The card
+# asks to keep the reasoning of the current tool-use turn in the history ("Tool calling"), which
+# the adapter does. max_tokens 16000, as `glm47` with thinking on: the reasoning counts toward it
+# (the card's 2048 is its quick start's), and 49536 of the served 65536 are left for the prompt.
+# Served (the HPC team): vLLM 0.35.0, revision f72dfe95, BF16, tool parser `qwen3_coder`,
+# reasoning parser `qwen3`.
+[models.lfm3]
+backend = "openai_compat"
+api_id = "LiquidAI/LFM3-1.7B"
+space = "k2val-lfm3"
+base_url = "http://127.0.0.1:29920/v1"
+key_file = "<loopback key dir>/study.key"
+max_tokens = 16000
+served_context = 65536
+[models.lfm3.sampling]
+temperature = 0.1
+
 # The Haiku effort sweep: the same model at three efforts.
 [models.haiku-low]
 backend = "claude_sdk"

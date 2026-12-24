@@ -277,6 +277,77 @@ def test_a_mixed_pass_of_the_mature_arm_is_flagged(tmp_path: Path) -> None:
     assert arm.present and any("MIXED PASSES: harness commits" in f for f in arm.flags)
 
 
+# --- a config measured before the plan's tree moved -----------------------------------------------
+
+EARLIER_TREE = "6" * 40
+GEMMA_TREE = "788cb3d3c67950707f00453591f655d5d4190872"  # round-c.toml's `measured_trees`
+
+
+def put_gemma(root: Path, tree: str) -> None:
+    rows = [rec("gemma", "PP-D2", 0, "PASS", None, corrected=True)]
+    put(root, "ppam-c-gemma", rows, passes(MATURE, trees=(tree,)))
+
+
+def section(out: str, config: str) -> str:
+    return out[out.index(f"\n## {config}") :].split("\n## ", 2)[1]
+
+
+def test_each_config_is_read_on_the_tree_it_was_measured_on_and_says_which(
+    tmp_path: Path,
+) -> None:
+    put_gemma(tmp_path, EARLIER_TREE)
+    put_rerun(tmp_path)  # glm47, on TREE
+    out = phasec.build(tmp_path, ["gemma", "glm47"], [], {}, TREE, {"gemma": EARLIER_TREE})
+    for config, tree in (("gemma", EARLIER_TREE), ("glm47", TREE)):
+        mature = cells(section(out, config), "| mature server (validation")
+        assert mature[1:3] == [
+            f"ppam-c-{config}",
+            f"in-process {MATURE[:10]}, onedata_mcp/ {tree[:10]}",
+        ]
+    assert f"Measured on an earlier tree: gemma on {EARLIER_TREE}." in out
+    assert "MISLABELLED" not in out
+
+
+def test_a_configs_earlier_tree_is_no_other_configs(tmp_path: Path) -> None:
+    put_gemma(tmp_path, TREE)
+    rows = [rec("glm47", "PP-D2", 0, "PASS", None, corrected=True)]
+    put(tmp_path, "ppam-c-glm47", rows, passes(MATURE, trees=(EARLIER_TREE,)))
+    out = phasec.build(tmp_path, ["gemma", "glm47"], [], {}, TREE, {"gemma": EARLIER_TREE})
+    # glm47's record on gemma's earlier tree is in no arm, and so is gemma's on the plan's
+    assert "1 record(s) of ppam-c-glm47 name another server" in out
+    assert "1 record(s) of ppam-c-gemma name another server" in out
+
+
+def test_the_command_line_takes_the_plans_trees_unless_it_is_given_one(
+    tmp_path: Path, capsys
+) -> None:
+    """With the real plan: gemma's records on the earlier server and glm47's on the present one
+    are both found with no `--tree`; a tree given is the tree of every config."""
+    present = phaseb_plan.load(phasec.PLAN).server_tree
+    put_gemma(tmp_path, GEMMA_TREE)
+    rows = [rec("glm47", "PP-D2", 0, "PASS", None, corrected=True)]
+    put(tmp_path, "ppam-c-glm47", rows, passes(MATURE, trees=(present,)))
+    (tmp_path / "replay.jsonl").write_text("")
+    args = ["report", "--root", str(tmp_path), "--replay", str(tmp_path / "replay.jsonl")]
+
+    assert phasec.main(args) == 0
+    out = capsys.readouterr().out
+    assert "MISLABELLED" not in out and f"gemma on {GEMMA_TREE}" in out
+
+    assert phasec.main([*args, "--tree", present]) == 0
+    out = capsys.readouterr().out
+    assert "1 record(s) of ppam-c-gemma name another server" in out
+    assert "Measured on an earlier tree" not in out
+
+
+def test_a_model_of_the_plan_that_ppam_never_ran_is_found_under_the_root(tmp_path: Path) -> None:
+    for config in ("lfm3", "gemma", "qwen4"):
+        put_rerun(tmp_path, config)
+    assert phasec.configs_found(tmp_path) == ["gemma", "lfm3"]  # qwen4 is in no plan of phase C
+    arms = phasec.collect(tmp_path, "lfm3", [], {}, TREE)
+    assert arms["c"].present and arms["c-snapshot"].present and not arms["ppam"].present
+
+
 # --- the snapshot arm's two run names -----------------------------------------------------------
 
 
