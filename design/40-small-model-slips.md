@@ -153,7 +153,7 @@ No oracle or reader reads the changed texts. What a refused call changes:
 
 ## Tried or seen, and not built
 
-- **An id without its key** (since the re-check M-127, open), `(<id> | <id>)` or `providerId=<id>|<id>`: LFM3 in 3 PP-P3 trials, once 17 times over, and GLM-4.7 in 2. The grammar's refusal speaks of operators only. With "An id in it has no key: a provider's id is written providerId=<id>, here providerId=…" LFM3 gave every id its key in 11 of 16 next messages against 3 of 12, but a rule on both providers in only 2 of 16 (0 of 12): in one of the two conversations another operand (`storagePath=/…`) keeps the expression unreadable. Too little for one more text.
+- **An id without its key** (since the re-check M-127, built in batch 13, design/41), `(<id> | <id>)` or `providerId=<id>|<id>`: LFM3 in 3 PP-P3 trials, once 17 times over, and GLM-4.7 in 2. The grammar's refusal speaks of operators only. With "An id in it has no key: a provider's id is written providerId=<id>, here providerId=…" LFM3 gave every id its key in 11 of 16 next messages against 3 of 12, but a rule on both providers in only 2 of 16 (0 of 12): in one of the two conversations another operand (`storagePath=/…`) keeps the expression unreadable. Too little for one more text.
 - **`replicates_num`,** an input the tool does not have: LFM3 wrote it in PP-P3 #5 and #7, right after the answers M-124 replaces, and then left the number out. Other names were invented for other tools by Granite (`parent_path`, 7 trials), DeepSeek, Nanbeige and Gemini. The refusal is the schema validator's raw text. Naming the tool's inputs there would touch every tool; not probed. After M-124's texts LFM3 invented an input in 1 of 110 next messages.
 
 ## LFM3's other misses
@@ -162,7 +162,7 @@ No oracle or reader reads the changed texts. What a refused call changes:
 |---|---|---|
 | PP-P3 #0, #3 to #5, #7; PP-A5 #0, #2, #7 | the operand of M-124 (with an id without its key in #0 and #4, `replicates_num` in #5 and #7) | the server's, this batch |
 | PP-D2 #0; PP-D5 #3 | M-126; M-125 | the server's, this batch |
-| PP-D1, 4 trials | 28 names copied from the listing: from about the seventeenth on, ids or names without their first part. No sampling setting tried mends it | the server's (corrected on 2026-12-24, first read as the model's): the name comes after long ids. With the name, the id and the providers first, 21 of 23 replays were exact, 8 of 32 as it is (design/23, "Phase C", "Results"). For batch 13, not merged |
+| PP-D1, 4 trials | 28 names copied from the listing: from about the seventeenth on, ids or names without their first part. No sampling setting tried mends it | the server's (corrected on 2026-12-24, first read as the model's): the name comes after long ids. With the name, the id and the providers first, 21 of 23 replays were exact, 8 of 32 as it is (design/23, "Phase C", "Results"). Built in batch 13 (M-129, design/41) |
 | PP-D6 #5 | the same listing; all tokens used up in thinking | the model's; not replayed |
 | PP-A6 #0 | the two paths given with letters of the directory left out, "correcting" itself | the model's |
 | PP-P5 #7 | the two rules reported by id, copies and status, the expressions left out | the model's |
