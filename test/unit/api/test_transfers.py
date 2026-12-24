@@ -453,6 +453,16 @@ async def test_a_value_with_url_characters_is_refused_as_a_file_id_before_any_re
     assert httpx_mock.get_requests() == []
 
 
+def _space_not_found(httpx_mock: HTTPXMock) -> None:
+    """The look for a miscopied directory (design/40) ends at once: the space is not there."""
+    httpx_mock.add_response(
+        method="POST",
+        url=f"{BASE}/lookup-file-id/%2Fk2val-x",
+        status_code=400,
+        json={"error": {"id": "posix", "details": {"errno": "enoent"}}},
+    )
+
+
 @pytest.mark.asyncio
 async def test_an_unknown_path_is_a_not_found_error_without_a_transfer(
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
@@ -464,11 +474,12 @@ async def test_an_unknown_path_is_a_not_found_error_without_a_transfer(
         status_code=400,
         json={"error": {"id": "posix", "details": {"errno": "enoent"}, "description": "enoent"}},
     )
+    _space_not_found(httpx_mock)
 
     with pytest.raises(FileNotFoundError, match='Path "/k2val-x/logs/nope.dat" not found'):
         await transfers.schedule_file_replication("/k2val-x/logs/nope.dat", "pLocal")
 
-    (only,) = httpx_mock.get_requests()  # the lookup; no transfer was posted
+    only, _ = httpx_mock.get_requests()  # the lookup, and the space's; no transfer was posted
     assert only.url.raw_path.decode().endswith("/lookup-file-id/%2Fk2val-x%2Flogs%2Fnope.dat")
 
 
@@ -737,10 +748,11 @@ async def test_a_lookup_not_found_is_still_path_not_found(
         status_code=400,
         json={"error": {"id": "posix", "details": {"errno": "enoent"}}},
     )
+    _space_not_found(httpx_mock)
 
     with pytest.raises(FileNotFoundError, match=r'^Path "/k2val-x/logs/nope.dat" not found$'):
         await transfers.schedule_file_replication("/k2val-x/logs/nope.dat", "pLocal")
-    assert len(httpx_mock.get_requests()) == 1
+    assert len(httpx_mock.get_requests()) == 2
 
 
 @pytest.mark.asyncio

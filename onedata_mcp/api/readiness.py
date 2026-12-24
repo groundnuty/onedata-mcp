@@ -38,7 +38,6 @@ import os
 import re
 import time
 import weakref
-from collections import Counter
 from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -52,6 +51,7 @@ from onedata_mcp.api.files import (
     get_file_id,
     list_files_recursively,
 )
+from onedata_mcp.api.names import nearest_name
 from onedata_mcp.api.qos import add_qos_requirement, get_qos_requirement
 from onedata_mcp.api.transfers import get_transfer, list_space_transfers
 from onedata_mcp.config import get_oneprovider_config, get_onezone_config
@@ -1047,8 +1047,6 @@ def _no_such_directory(item: _Item) -> str:
 # A name not found is compared with its parent directory's entries, and the nearest is named
 # when it is close: a name mis-copied from the brief by a letter or two (M-67). It is only ever
 # named, never taken: the item stays unresolved, so the extent is never widened.
-_DIGIT_RUNS = re.compile(r"\d+")
-NEAR_CHECK_EVERY = 64  # candidates compared between two checks of the deadline
 MAX_NEAR_HINTS = 10  # near hints in one call, all items together (each costs work, some a request)
 
 
@@ -1064,72 +1062,6 @@ class _NearBudget:
             return False
         self.left -= 1
         return True
-
-
-def _edit_distance(a: str, b: str, limit: int) -> int:
-    """Levenshtein distance of `a` and `b`, or `limit + 1` when it exceeds `limit`. Banded: only
-    the cells within `limit` of the diagonal are counted (O(limit x length))."""
-    if abs(len(a) - len(b)) > limit:
-        return limit + 1
-    big = limit + 1
-    previous = {j: j for j in range(min(len(b), limit) + 1)}
-    for i in range(1, len(a) + 1):
-        lo, hi = max(0, i - limit), min(len(b), i + limit)
-        current: dict[int, int] = {}
-        for j in range(lo, hi + 1):
-            if j == 0:
-                current[j] = i
-                continue
-            cost = 0 if a[i - 1] == b[j - 1] else 1
-            current[j] = min(
-                previous.get(j, big) + 1,
-                current.get(j - 1, big) + 1,
-                previous.get(j - 1, big) + cost,
-            )
-        if min(current.values()) > limit:
-            return big
-        previous = current
-    return min(previous.get(len(b), big), big)
-
-
-def _bag_distance(a: Counter[str], b: Counter[str]) -> int:
-    """A lower bound of the edit distance of two names from their letters alone: cheap, so most
-    candidates are dropped before the distance itself is counted."""
-    return max(sum((a - b).values()), sum((b - a).values()))
-
-
-def nearest_name(
-    missing: str, candidates: Iterable[str], out_of_time: Callable[[], bool] | None = None
-) -> str | None:
-    """The one entry of `candidates` close to `missing`, a name not found, or None. Close: at
-    most 2 edits, and at most one per 8 characters of the longer name (so short names, which a
-    letter tells apart, get none). Never an entry whose runs of digits differ from the name's in
-    any way: another day's or another run's file is no slip of the name. Not when two entries
-    are as close: nothing is guessed. `out_of_time` (the call's deadline), checked every
-    NEAR_CHECK_EVERY candidates: once true, None (a hint is never worth the time)."""
-    digits = _DIGIT_RUNS.findall(missing)
-    letters = Counter(missing)
-    best: str | None = None
-    best_distance = 3
-    tied = False
-    for i, candidate in enumerate(candidates):
-        if out_of_time is not None and i % NEAR_CHECK_EVERY == 0 and out_of_time():
-            return None
-        if candidate == missing or abs(len(candidate) - len(missing)) > 2:
-            continue
-        allowed = min(2, max(len(missing), len(candidate)) // 8)
-        if allowed == 0 or _DIGIT_RUNS.findall(candidate) != digits:
-            continue
-        if _bag_distance(letters, Counter(candidate)) > allowed:
-            continue
-        distance = _edit_distance(missing, candidate, allowed)
-        if distance > allowed:
-            continue
-        if distance < best_distance:
-            best, best_distance, tied = candidate, distance, False
-        elif distance == best_distance:
-            tied = True
-    return None if tied else best
 
 
 def _joined(base: str, *segments: str) -> str:

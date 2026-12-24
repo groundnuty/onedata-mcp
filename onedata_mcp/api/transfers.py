@@ -1131,7 +1131,7 @@ async def _file_id_of(file_arg: str) -> str:
     Before this (the polish round), the tool had its own lookup (`_lookup_path`), with its own
     hints for a 403, a 4xx `spaceNotSupportedBy` and a 5xx `enoent` (design/12, gate 1)."""
     try:
-        return await _file_id_for(file_arg, _LOOKUP_ACTION)
+        return await _file_id_for(file_arg, _LOOKUP_ACTION, copied_id=True)
     except OnedataError as error:
         if not isinstance(error.__cause__, OnedataApiError):  # nothing was added to it
             raise

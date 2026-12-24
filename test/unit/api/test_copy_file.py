@@ -223,6 +223,7 @@ async def test_only_a_regular_file_is_copied(provider: Provider, kind: str, said
 @pytest.mark.asyncio
 async def test_a_missing_source(provider: Provider) -> None:
     provider.lookup(SRC, None)
+    provider.lookup("/Alpha", None)  # the look for a miscopied directory (design/40) ends here
     with pytest.raises(FileNotFoundError, match=re.escape(SRC)):
         await files.copy_file(SRC, DST)
 

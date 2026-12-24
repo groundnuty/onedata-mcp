@@ -1,0 +1,346 @@
+"""A path not found because a directory on its way was miscopied by a letter or two (M-125,
+design/40): the answer names the entry that is one slip away. Three more requests at most, only
+after the failure, and any failure of them leaves the answer as it was."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import posixpath
+from collections.abc import Awaitable, Callable
+from typing import Any
+from urllib.parse import unquote
+
+import httpx
+import pytest
+from pytest_httpx import HTTPXMock
+
+from onedata_mcp.api import files, metadata, qos, transfers
+from onedata_mcp.api.names import miscopied_name, nearest_name
+from test.unit.object_ids import object_id
+
+SPACE = "omcp-x"
+RIGHT = "logs-jijjnofjenie"
+WRONG = "logs-jijjofjenie"  # GLM-4.7, asked six times
+FILE = f"/{SPACE}/{RIGHT}/p6/single-copy/lone1.bin"
+SLIP = FILE.replace(RIGHT, WRONG)
+HINT = f' "/{SPACE}" exists and has no "{WRONG}"; the closest name in it is "{RIGHT}".'
+
+
+@pytest.fixture(autouse=True)
+def _env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ONEDATA_ONEPROVIDER_HOST", "https://provider.example")
+    monkeypatch.setenv("ONEDATA_ONEPROVIDER_TOKEN", "token")
+    monkeypatch.setenv("ONEDATA_ALLOW_INSECURE_TLS", "false")
+
+
+# --- how close is close enough ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("missing", "exists"),
+    [
+        # the slips of the stored runs, by seven model families
+        ("logs-gdanfohnjmi", "logs-gndanfohnjmi"),
+        ("logs-nnhhcpmbbbjcm", "logs-nnhcpmbbbjcm"),
+        (WRONG, RIGHT),
+        ("logs-pkeaibmhojk", "logs-pkeaibmhmojk"),
+        ("logs-mmnaibfgdfdd", "logs-mmnaibfgfddf"),
+        ("logs-iimffmcfcpcf", "logs-iimffcfmcpcf"),
+        ("logs-djjecjbcjpnb", "logs-djjecjbjcpnb"),
+        ("logs-hkmbmfejcjfm", "logs-hmbkmfejcjfm"),
+        ("logs-eenipmkknkle", "logs-eenipmkkncle"),
+        ("logs-bkjmccehon", "logs-bkjmccecehon"),
+        ("logs-pahhjjpdklehd", "logs-pahhjpdklehd"),
+        ("logs-aapboabidodmc", "logs-aapboabidomc"),
+        ("logs-ankjlmheohm", "logs-ankjlmhehohm"),
+        ("logs-ofgnoognskipd", "logs-ofgnoognkipd"),
+        ("logs-gcojpiklopc", "logs-gcojpijklopc"),
+        ("logs-cgbokdanef", "logs-cgbokdkdanef"),
+        ("logs-nddpooemacle", "logs-nddpoeemacle"),
+        ("logs-mbpmffdeda", "logs-mbpmffphdeda"),
+        ("logs-jipolmobjb", "logs-jipolmobjbpb"),
+        ("experimnt_run_10", "experiment_run_10"),
+    ],
+)
+def test_a_slip_in_a_long_name_is_close(missing: str, exists: str) -> None:
+    assert miscopied_name(missing, ["a5", "logs-zzzzzzzzzzzz", exists]) == exists
+
+
+@pytest.mark.parametrize(
+    ("missing", "exists"),
+    [
+        # numbered or dated: another one, not a slip
+        ("report1.csv", "report2.csv"),
+        ("day-01", "day-02"),
+        ("measurements_2020", "measurements_2021"),
+        # told apart by a short part: M-67's rule alone would name the other one
+        ("sample-set-a", "sample-set-b"),
+        ("station_north_data", "station_south_data"),
+        ("temperature_min.d", "temperature_max.d"),
+        ("observations-train", "observations-trial"),
+        ("results_of_model", "result_of_model"),
+        # words two edits apart, under twelve letters
+        ("stations-northern", "stations-southern"),
+        ("sector-northeast", "sector-southeast"),
+        # short names, and names that share only their form
+        ("raw", "row"),
+        ("logs-a", "logs-b"),
+        ("logs-abcdefabcdef", RIGHT),
+        # a separator lost or changed, and more than two edits: not drawn, or once, not named
+        ("calibrationset", "calibration_set"),
+        ("logs-kmcmcnbmelde", "logs-kmcncmbnelde"),
+    ],
+)
+def test_names_that_only_look_alike_are_not_close(missing: str, exists: str) -> None:
+    assert miscopied_name(missing, [exists]) is None
+    assert miscopied_name(exists, [missing]) is None
+
+
+def test_of_two_equally_close_names_none_is_given() -> None:
+    assert miscopied_name(WRONG, [RIGHT, "logs-jijjgofjenie"]) is None
+
+
+def test_the_rule_only_narrows_the_readiness_tools_rule() -> None:
+    assert nearest_name("station_north_data", ["station_south_data"]) == "station_south_data"
+
+
+# --- the answer ---------------------------------------------------------------------------------
+
+
+def _enoent() -> httpx.Response:
+    return httpx.Response(
+        400,
+        json={"error": {"id": "posix", "description": "x", "details": {"errno": "enoent"}}},
+    )
+
+
+class Fed:
+    """The given files, and every directory on their paths, at one provider."""
+
+    def __init__(self, *paths: str, page: Callable[[dict[str, Any]], Any] | None = None) -> None:
+        self.kinds = dict.fromkeys(paths, "REG")
+        for path in paths:
+            while (path := posixpath.dirname(path)) != "/":
+                self.kinds[path] = "DIR"
+        self.ids = {
+            p: object_id(f"guid#{i:032x}#{'5' * 32}".encode()) for i, p in enumerate(self.kinds)
+        }
+        self.page = page or (lambda body: httpx.Response(200, json=body))
+        self.requests: list[str] = []
+
+    def __call__(self, request: httpx.Request) -> Any:
+        rel = unquote(request.url.raw_path.decode().removeprefix("/api/v3/oneprovider"))
+        if rel.startswith("/lookup-file-id/"):
+            path = rel.removeprefix("/lookup-file-id/").rstrip("/")
+            self.requests.append(f"lookup {path}")
+            return (
+                httpx.Response(200, json={"fileId": self.ids[path]})
+                if path in self.ids
+                else _enoent()
+            )
+        if rel.endswith("/children"):
+            path = next(p for p, i in self.ids.items() if i == rel.split("/")[2])
+            body = json.loads(request.content)
+            self.requests.append(f"list {path}")
+            entries = [
+                {"name": posixpath.basename(p), "type": k}
+                for p, k in sorted(self.kinds.items())
+                if posixpath.dirname(p) == path
+            ]
+            limit = body["limit"]
+            return self.page({"children": entries[:limit], "isLast": len(entries) <= limit})
+        raise AssertionError(f"unexpected request {request.method} {rel}")
+
+
+async def _message(call: Awaitable[Any]) -> str:
+    with pytest.raises(FileNotFoundError) as caught:
+        await call
+    return str(caught.value)
+
+
+def _serve(httpx_mock: HTTPXMock, fed: Fed) -> Fed:
+    httpx_mock.add_callback(fed, is_reusable=True)
+    return fed
+
+
+@pytest.mark.asyncio
+async def test_a_slip_under_the_space_is_named(httpx_mock: HTTPXMock) -> None:
+    fed = _serve(httpx_mock, Fed(FILE))
+    message = await _message(qos.get_file_qos_summary(SLIP, copied_id=True))
+    assert message == f'Path "{SLIP}" not found.{HINT}'
+    assert fed.requests == [
+        f"lookup {SLIP}",
+        f"lookup /{SPACE}/{WRONG}",
+        f"lookup /{SPACE}",
+        f"list /{SPACE}",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_slip_one_level_down_is_named(httpx_mock: HTTPXMock) -> None:
+    fed = _serve(httpx_mock, Fed("/s/project/calibration/d5/x.txt"))
+    path = "/s/project/calibraton/d5/x.txt"
+    message = await _message(files.get_file_attributes(path, copied_id=True))
+    assert message == (
+        f'Path "{path}" not found. "/s/project" exists and has no "calibraton"; the closest name '
+        'in it is "calibration".'
+    )
+    assert fed.requests[1:] == ["lookup /s/project", "list /s/project"]
+
+
+@pytest.mark.asyncio
+async def test_a_short_path_costs_two_requests(httpx_mock: HTTPXMock) -> None:
+    fed = _serve(httpx_mock, Fed(f"/{SPACE}/{RIGHT}/log.dat"))
+    path = f"/{SPACE}/{WRONG}/log.dat"
+    assert (await _message(files.get_file_attributes(path, copied_id=True))).endswith(HINT)
+    assert fed.requests[1:] == [f"lookup /{SPACE}", f"list /{SPACE}"]
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda: qos.add_qos_requirement(SLIP, "geo=EU", 2, copied_id=True),
+        lambda: files.list_children(SLIP, limit=10, offset=0),
+        lambda: files.list_files_recursively(SLIP, limit=10, copied_id=True),
+        lambda: files.listing_parent_id(SLIP, copied_id=True),
+        lambda: files.download_file_with_meta(SLIP, copied_id=True),
+        lambda: files.get_file_metadata(SLIP, ["json"], copied_id=True),
+        lambda: files.set_file_metadata_and_kind(SLIP, "json", "{}", copied_id=True),
+        lambda: files.get_file_distribution(SLIP, copied_id=True),
+        lambda: transfers.transfers_of_file("5" * 32, SLIP),
+        lambda: transfers._file_id_of(SLIP),
+        lambda: files.copy_file(SLIP, f"/{SPACE}/{RIGHT}/copy.bin"),
+        lambda: metadata.query_by_metadata(SPACE, "a=b", path=f"/{WRONG}/p6/"),
+        lambda: metadata.query_by_metadata(SPACE, "a=b", path=f"/{SPACE}/{WRONG}/p6/"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_every_tool_that_needs_what_exists_says_it(
+    httpx_mock: HTTPXMock, call: Callable[[], Awaitable[Any]]
+) -> None:
+    _serve(httpx_mock, Fed(FILE))
+    assert (await _message(call())).endswith(HINT)
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda: files.create_file(SLIP, "x"),  # the target of a creation: its parent is missing
+        lambda: files.delete_file(SLIP, copied_id=True),  # a wrong guess here loses a file
+        # the fixtures and the readiness tools, which have a hint of their own (M-67)
+        lambda: files.get_file_id(SLIP),
+        lambda: files.get_file_attributes(SLIP),
+        lambda: qos.get_file_qos_summary(SLIP),
+    ],
+)
+@pytest.mark.asyncio
+async def test_the_others_answer_as_before_and_ask_nothing_more(
+    httpx_mock: HTTPXMock, call: Callable[[], Awaitable[Any]]
+) -> None:
+    fed = _serve(httpx_mock, Fed(FILE))
+    assert (await _message(call())).endswith('" not found')
+    assert len(fed.requests) == 1
+
+
+@pytest.mark.parametrize(
+    ("exists", "asked", "more"),
+    [
+        # the file itself is not there, whatever is beside it: a model takes the one it is shown
+        ((FILE,), f"/{SPACE}/{RIGHT}/p6/single-copy/lone2.bin", 2),
+        (("/s/data/measurements.txt",), "/s/data/measurement.txt", 2),
+        (("/s/measurements.txt",), "/s/measurement.txt", 0),
+        (("/s/measurements/x.txt",), "/s/measurement", 0),
+        # the last directory of four, below the two looked at
+        (("/s/a/b/calibration/x.txt",), "/s/a/b/calibraton/x.txt", 2),
+        # a file of a close name is not a directory on the way
+        (("/s/calibration",), "/s/calibraton/x.txt", 2),
+        # nothing close, two close, an unknown space
+        (("/s/other/x.txt",), "/s/calibraton/x.txt", 2),
+        (("/s/calibration/x", "/s/calibratton/x"), "/s/calibraton/x", 2),
+        ((FILE,), "/nospace/dir/p6/x.txt", 2),
+        # PPAM's own copy target, asked for before it exists (CPb), and P2's guessed file
+        ((f"/s/{RIGHT}/a4/source/data.csv",), f"/s/{RIGHT}/a4/archive/data.csv", 2),
+        ((f"/s/{RIGHT}/p2/critical/violator.bin",), f"/s/{RIGHT}/p2/critical/critical.log", 2),
+    ],
+)
+@pytest.mark.asyncio
+async def test_without_one_close_directory_the_answer_is_as_before(
+    httpx_mock: HTTPXMock, exists: tuple[str, ...], asked: str, more: int
+) -> None:
+    fed = _serve(httpx_mock, Fed(*exists))
+    message = await _message(files.get_file_attributes(asked, copied_id=True))
+    assert message == f'Path "{asked}" not found'
+    assert len(fed.requests) == 1 + more
+
+
+@pytest.mark.asyncio
+async def test_the_directory_deepseek_made_itself_is_not_near(httpx_mock: HTTPXMock) -> None:
+    """DeepSeek V4, PP-A4: it created a file under the miscopied name, and then looked for the
+    source there. The miscopied directory exists by then; what is missing is further down."""
+    _serve(httpx_mock, Fed("/s/logs-mmnaibfgfddf/a4/source/d", "/s/logs-mmnaibfgdfdd/a4/archive/d"))
+    asked = "/s/logs-mmnaibfgdfdd/a4/source/d"
+    message = await _message(files.get_file_attributes(asked, copied_id=True))
+    assert message == f'Path "{asked}" not found'
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        lambda body: httpx.Response(500, json={"error": {"id": "internalServerError"}}),
+        lambda body: httpx.Response(403, json={"error": {"id": "forbidden"}}),
+        lambda body: httpx.Response(200, json={**body, "isLast": False}),  # a long directory
+        lambda body: httpx.Response(200, json={"children": body["children"]}),  # does not say
+        lambda body: httpx.Response(200, json={"isLast": True}),
+        lambda body: httpx.Response(200, json={"children": [{"type": "DIR"}], "isLast": True}),
+        lambda body: httpx.Response(200, text="<html>"),
+        lambda body: _raise(httpx.ReadTimeout("slow")),
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_listing_that_fails_or_is_not_whole_changes_nothing(
+    httpx_mock: HTTPXMock, page: Callable[[dict[str, Any]], Any]
+) -> None:
+    _serve(httpx_mock, Fed(FILE, page=page))
+    message = await _message(files.get_file_attributes(SLIP, copied_id=True))
+    assert message == f'Path "{SLIP}" not found'
+
+
+def _raise(error: Exception) -> Any:
+    raise error
+
+
+@pytest.mark.asyncio
+async def test_the_look_is_cut_off_after_a_few_seconds(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    fed = Fed(FILE)
+
+    async def slow(request: httpx.Request) -> Any:
+        if len(fed.requests) == 1:
+            await asyncio.sleep(30)
+        return fed(request)
+
+    httpx_mock.add_callback(slow, is_reusable=True)
+    monkeypatch.setattr(files, "MISCOPY_TIMEOUT_S", 0.05)
+    message = await _message(files.get_file_attributes(SLIP, copied_id=True))
+    assert message == f'Path "{SLIP}" not found'
+    assert files.MISCOPY_TIMEOUT_S == 0.05
+
+
+@pytest.mark.asyncio
+async def test_the_file_id_hint_keeps_its_place(httpx_mock: HTTPXMock) -> None:
+    """M-51: an id put under a directory. Its hint is the answer, and nothing more is asked."""
+    fed = _serve(httpx_mock, Fed(FILE))
+    path = f"/{SPACE}/{WRONG}/{object_id(b'guid#' + b'a' * 32 + b'#' + b'5' * 32)}"
+    message = await _message(files.get_file_attributes(path, copied_id=True))
+    assert "is a file id, not a name" in message and "closest" not in message
+    assert len(fed.requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_another_failure_of_the_lookup_asks_nothing_more(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(status_code=403, json={"error": {"id": "forbidden"}})
+    with pytest.raises(Exception, match="Not allowed"):
+        await files.get_file_attributes(SLIP, copied_id=True)
+    assert len(httpx_mock.get_requests()) == 1
