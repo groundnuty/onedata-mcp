@@ -73,4 +73,5 @@ On the server with both sentences:
 
 **Since (2026-12-24, M-121).** Given `file`, a detail read that failed by a timeout, a connection error, a 5xx or a 429 is
 made once more after the scan, within the same 60 s, so one failed read need not withhold the newest. No text or surface
-change; unit tests only. To re-check: Bielik on PP-P4 and ST4 at K=8.
+change; unit tests only. Bielik on PP-P4 and ST4 at K=8 (round 8, `r8-bielik`): 16 of 16 right, the newest named in 8 of 8
+P4 trials. No transfer was left unread in any, so the second read was not seen at work (design/23, "Rounds 8 to 11").

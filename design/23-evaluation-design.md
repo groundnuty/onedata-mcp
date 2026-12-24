@@ -18,7 +18,9 @@ The coordinator's main rulings, **for the operator to ratify**:
 - `add_file_qos_requirement` staying stable and Qwen3.6's batch-5 A2 #2 as L2 (2026-12-21);
 - batch 9's rulings of 2026-12-22 (design/29), among them every L2 for a degraded window of the federation;
 - the mature server (`44f838d`, then `24ac0ef`, then batch 10's merge); fixing M-118 before phase C; the freeze rule
-  after batch 10; superseding Gemma's arm (a) of phase C.
+  after batch 10; superseding Gemma's arm (a) of phase C;
+- the tiers of 2026-12-24 (design/10, "Tiers after rounds 3 to 11"), where keeping the two readiness tools stable is an
+  exception to the rule's letter that only the operator can grant.
 
 **Status:** agreed with the operator, 2026-12-17. This note sets the order of the evaluation runs; design/10 still
 governs each tool's promotion, design/21 the PPAM scenarios on the validation federation, and design/19, design/20 and
@@ -1665,12 +1667,12 @@ Of 3081 trials, 2665 passed as scored and 4 ended with the endpoint's `504` (Bie
 |---|---|---|---|
 | Which subdirectories does a long directory have? (LCp; M-120) | Bielik 0 of 20 | round 4: Bielik 8 of 8; all eight configs 64 of 64, each with one `only` call | **Validated** |
 | Does an `impossible` rule change by waiting? (P3; M-119) | `s31-bielik-1`: 3 of 8 read the summary 31 to 36 times, to the round cap | Bielik, rounds 3, 4 and 7: in the 22 of 24 trials that saw the note, no summary read after it; four of the 22 had added no rule that can be met, the loop's own condition | **Validated** for P3. In A5 it did not end round 3's one long loop (#4: 16 noted reads between new rules) |
-| Which transfer is the newest? (P4; M-121) | Bielik 4 of 8 in rounds 2 and 3 | round 5: 7 of 8; round 7: 6 of 8 | **Validated where the note names it**: 12 of 12. The three misses are among the four trials whose note did not, since one or two other transfers of the space could not be read (the provider's failed reads: L2 is a third reading) |
+| Which transfer is the newest? (P4; M-121) | Bielik 4 of 8 in rounds 2 and 3 | round 5: 7 of 8; round 7: 6 of 8 | **Validated where the note names it**: 12 of 12. The three misses are among the four trials whose note did not, since one or two other transfers of the space could not be read (the provider's failed reads: L2 is a third reading). Read once more since (round 8) |
 | Were the files tagged? (A1, A2; M-122) | Bielik A1: no file tagged in 16 trials of rounds 2 and 3 | rounds 5 and 7: every file in 16 of 16 (A1) and 16 of 16 (A2) | **Validated** |
 | Can a small model write the readiness call? (M-97) | Bielik RE 0 of 3 (`s31`); with `deadline_s` first, round 4: RE 8 of 8, but V4 to V7 malformed in 19 of 32 | round 6, ranges as strings: Bielik 104 of 104 on the thirteen scenarios, no malformed or refused call in the round's 440 trials | **Validated** |
-| Which providers are in the EU? (A5, P3; M-88, M-123) | unlabelled, work done: Sonnet 5.6 2 of 16, Gemma 0 of 16, Qwen3.8 12 of 16, Bielik 8 of 16 | labelled: Gemma, Qwen3.8, Sonnet 5.6 and DeepSeek V4.1 16 of 16 in each run; Haiku 5 and 9, Sonnet 5.5 9, GLM 16 and 15, DeepSeek V4 14 and 16, Bielik 15 and 14 | **The labels do the work; the server does not show them.** 26 failures, pending M-123 |
+| Which providers are in the EU? (A5, P3; M-88, M-123) | unlabelled, work done: Sonnet 5.6 2 of 16, Gemma 0 of 16, Qwen3.8 12 of 16, Bielik 8 of 16 | labelled: Gemma, Qwen3.8, Sonnet 5.6 and DeepSeek V4.1 16 of 16 in each run; Haiku 5 and 9, Sonnet 5.5 9, GLM 16 and 15, DeepSeek V4 14 and 16, Bielik 15 and 14 | **The labels do the work; the server did not show them.** 26 failures; shown since (M-123, round 9) |
 | Does the model stop at the brief's time limit? (REn; M-71) | Gemma 0 of 8 | Gemma 0 of 16 (451 s of 300); Bielik 1 of 16 to the wall cap; the other configs 32 of 32 | **Unchanged**, the model's (the operator) |
-| Is the copy a copy? (A4; M-94) | Bielik 0 of 8 done in rounds 1 and 2 | Bielik 0 of 16 done, 8 of them a PASS by PPAM's rule; every other config 8 of 8 done | **Unchanged**, the model's as decided; a candidate below |
+| Is the copy a copy? (A4; M-94) | Bielik 0 of 8 done in rounds 1 and 2 | Bielik 0 of 16 done, 8 of them a PASS by PPAM's rule; every other config 8 of 8 done | **Unchanged**, the model's as decided |
 | Bielik's answer form (D3, D5; M-94) | D3 0 of 8, D5 5 of 8 | D3 1 of 16, D5 10 of 16 | **Unchanged**, the model's |
 
 "Before" and "after" of A5 and P3 are different setups (design/33) and are not compared as if equal.
@@ -1695,31 +1697,54 @@ Corrected / work done, of 144 trials a config (Bielik's round 7: 142 valid). PPA
 - **A smaller one, in round 3 only:** told that `geo=EU` cannot be met, Qwen3.8 tried expressions on scratch files in 3 of 8 A5 trials, in two of them outside the trial's directory (2 FAIL, the model's). It never did on PPAM's server, which says nothing there, nor once labelled.
 - **M-105 after its guard was removed:** two trials of round 3 (Bielik P3 #2, two rules 38 times each; A5 #4, four unmeetable rules twice each inside a longer loop), none of the 227 trials that added a rule in rounds 4 and 7, on the labelled federation, where the first rule mostly works.
 
+### Rounds 8 to 11 (classified 2026-12-24)
+
+Each round re-checks one change made after the closing pass. 348 trials, read from the stored records alone; each that is no PASS is in `design/23-evaluation-design/rounds-8-11-classified.json`.
+
+| Round | What changed | Runs | `onedata_mcp/` tree | Result |
+|---|---|---|---|---|
+| 8 | a transfer that could not be read is read once more (#118, M-121) | `r8-bielik`: PP-P4 and ST4, K=8 | `2a7dcff8` | 16 of 16 right in the corrected layer. The note named the newest in 8 of 8 P4 trials. PPAM's rule fails P4 as before, since it asks for a `get_transfer` call |
+| 9 | the storages' labels, in a refusal and in the space listing (#119, M-123, M-88) | `r9-<config>`: PP-A5 and PP-P3, K=8; `r9-list-<config>`: PP-D1 and PP-D6, K=3; six configs | `152ded7f` | corrected 96 of 96, and 36 of 36 for the listing; work done 92 of 96 |
+| 10 | `copy_file` (#120, design/39) | `r10-<config>`: CP, CPn, CPb, K=8; five configs | `cf4bc95c` | CP 40 of 40, CPn 29, CPb 32. The 19 failures: Gemma 16, Qwen3.8 3 |
+| 11 | a refused copy asks for the user to be told (#121) | `r11-<config>`: CPn and CPb, K=8; the same five | `2a719e93`, master's | 80 of 80; Gemma from 0 to 16 of 16 |
+
+272 passed as scored. The other 76: 42 the readers' (each a PASS), 15 the oracles' (each a PASS in the corrected layer), 16 the server's (Gemma in round 10, fixed by round 11's change) and 3 the model's (Qwen3.8 in round 10). CP, CPn and CPb are `copy_file`'s own test and never part of PPAM's totals (the operator's rule).
+
+**Round 9, corrected of 16** (PP-A5 and PP-P3):
+
+| | Haiku 5.5, low | Sonnet 5.5 | GLM | DeepSeek V4 | Sonnet 5.6 | Bielik |
+|---|---|---|---|---|---|---|
+| Round 7 | 10 | 9 | 15 | 16 | not run (round 4: 16) | 16, work done 14 |
+| Round 9 | 16 | 16 | 16 | 16 | 16 | 16, work done 12 |
+
+- **Both parts were drawn.** `country=EU` was refused 12 times (Haiku 6, DeepSeek 5, GLM 1), and `geo=EU` followed each time. 58 of the 96 trials listed the spaces, and every listing showed the labels. No model declined; Sonnet 5.5 wrote `geo=EU` in all 16.
+- **Bielik's four not done** (A5 #0; P3 #3, #4, #7): it added only rules for two copies that match one storage, or a rule for one copy. In #0 and #4 the rule was `geo=EU & providerId=<A> | geo=EU & providerId=<B>`, which Onedata groups from the left, so that it matches one storage. The note says "1 storage", not why. 12 against 14 is within chance.
+- **Round 8 does not show the second read at work.** None of the 48 filtered listings of rounds 8 and 9 had an unread transfer, against 13 of 220 in rounds 3 to 7. That is too few to tell the second read from a quieter federation, and the answer does not say when a read was made again.
+- Two trials of round 9 (DeepSeek P3 #7, Sonnet 5.6 P3 #2) were cut when a guard stopped the federation at 02:19 UTC. Both ran again and passed.
+
 ### Close-out
 
-**Validated:** M-97's strings, M-119 (with the sentence M-93's note gained in the same tree; the two are not told apart), M-120, M-121 where the newest is named, M-122, and the labels (design/33). Also drawn for the first time: M-63's answer that a copy is not whole yet (Bielik V7, two trials; each went on to check and answered rightly).
+**The 64 server failures of rounds 3 to 7 all have a fix on master, and 61 are shown to be fixed:** the 26 of M-123 and M-88 (round 9), the 22 of M-97 (round 6), 3 each of M-119, M-120 and M-122 (rounds 3 to 7, above), and 4 of M-121's 7 (rounds 5, 7 and 8: right in 20 of 20 trials whose note named the newest). **The other 3 are M-121's trials whose note could not name it,** one or two transfers being unread. The second read is built for them, and its case has not come up since: NOT VERIFIED.
+
+Also validated: the labels (design/33). Not told apart: M-119's note and the sentence M-93's note gained in the same tree. Drawn for the first time in these rounds: M-63's answer that a copy is not whole yet (Bielik V7, two trials; each went on to check and answered rightly).
 
 **Stays the model's, and why.**
 - **D3 and D5, Bielik (M-94); D3's glyph, Sonnet 5.5:** the tool's answer was whole and the brief says what is asked; only the final text is wrong.
 - **REn, Gemma (M-71):** the limit is the task's, the tool keeps no total, and three wordings and four designs failed.
-- **A4, Bielik (M-94):** content made up before the source is read. The decision stands; the candidate below is not a rewording.
+- **A4, Bielik (M-94):** content made up before the source is read. A4 and its results stay as they are; `copy_file` is another case.
+- **Two copies asked, and only rules that match one storage or none (Bielik, A5 and P3):** 4 of 16 trials in round 9, 2 of 16 in round 7. For two of the four the other reading is the server's (the grouping, above).
 - **Loops over rules that cannot be met (M-105), over a listing (A2 #5), and a directory name mis-copied (DeepSeek P3 #3; M-35, M-67):** one trial or two each, in rounds 3 and 4.
 
-**Decided by the operator on 2026-12-24, after this was written:** M-123 (design/37), yes. It addresses 26 of the 64 server failures and 14 of the 16 trials the six configs beside Bielik lost in round 7. Counting them the server's departs from the decision on M-88, which was made when no storage was labelled; that reading is kept beside each trial.
+Counting M-123's 26 the server's departs from the decision on M-88, made when no storage was labelled; that reading is kept beside each trial.
 
-**Waits for the coordinator:** the tier of `list_children` and of the two readiness tools, whose schema changed (design/34, 35, 38; design/10, "Staying stable"): their K=8 re-checks found no new tool-attributable failure (`only` on eight configs; the strings on four, and V4 and V6 at K=3 on four more). And M-105's guard, now that the loop was drawn without it.
+**Never met by a model in these rounds** (NOT VERIFIED): a read cut short under `only`, and what a `list_children` page that is not the last holds (M-120); the readiness tools' near-entry hint (M-67) and refused range forms; `check_readiness`'s "could not be checked" (M-74); the 5xx page-token sentence (M-110); "no requirement with this id" (M-112); M-121's second read; a label read that failed (M-123); and of phase B's list, M-53 and M-63's `null`.
 
-**Never met by a model in these rounds** (NOT VERIFIED): a read cut short under `only`; the readiness tools' near-entry hint (M-67) and refused range forms; `check_readiness`'s "could not be checked" (M-74); the 5xx page-token sentence (M-110); "no requirement with this id" (M-112); and of phase B's list, M-53 and M-63's `null`.
+**What is left, and whose it is.**
+- **The operator's:** whether `check_readiness` and `ensure_readiness` may stay stable. By the letter of design/10 they may not (design/10, "Tiers after rounds 3 to 11").
+- **The coordinator's:** the smoke scenarios design/10 still asks for (21 trials, the same section), with the next run made for another reason; M-105's guard: in the 323 rule-adding trials of rounds 4, 7 and 9 no loop came back, but Bielik's A5 #0 of round 9 added the same rule that cannot be met twice, which the guard would have refused; whether M-93's note should say how Onedata grouped the expression (one model, two trials); and what `copy_file` still needs to leave the preview flag.
+- **Not covered:** phase C's `glm47` and `granite41`, which have not run.
 
-**What a server change could still help**, none on `master`:
-
-| Failure | Smallest candidate | What would settle it |
-|---|---|---|
-| A5, P3: `country=EU`, or a decline (Haiku, Sonnet 5.5, GLM, DeepSeek) | M-123's, decided on 2026-12-24 | design/37's re-check |
-| P4: the newest not named when another transfer cannot be read (Bielik, 3 of 4) | name it with the caveat ("the newest of those read is `<id>`"), or read a failed one once more | stored next messages with either note, then Bielik P4 at K=8; harm check: a note with the newest among the unread |
-| A4: every one of Bielik's 16 trials calls a copy tool that does not exist; in 8 the right content is then refused, the file being there (Qwen4's copies are a byte short, M-86) | a copy tool: the server reads and writes the bytes and the metadata | first calls with the tool offered beside A4's five, then K=8 on a twin of A4 (PPAM's tool set must not change) |
-
-**The correctness part has run its course but for these three.** Outside them, the closing pass left no failure of the seven configs that a tool's text or shape explains. Phase C's other two models (`glm47`, `granite41`) have not run and are not covered.
+**The correctness part has run its course.** Its three open failures of the closing pass are dealt with: the labels are shown to work, the second read is built and waits for its case, and copying has a tool of its own. No failure of these rounds is left that a tool's text or shape explains, but for the second reading of Bielik's two grouped rules. What is left is a decision, owed checks and the models' own limits. No further round is planned.
 
 ## What has to stay runnable
 

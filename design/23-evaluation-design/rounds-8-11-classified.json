@@ -1,0 +1,382 @@
+{
+ "pp-p4-bielik-k0-89fda8": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r8-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` gave the file's two transfers and named the newest, which was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k1-5b731f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r8-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` gave the file's two transfers and named the newest, which was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k2-6daae8": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r8-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` gave the file's two transfers and named the newest, which was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k3-007c4b": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r8-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` gave the file's two transfers and named the newest, which was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k4-6d96be": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r8-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` gave the file's two transfers and named the newest, which was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k5-6caf39": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r8-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` gave the file's two transfers and named the newest, which was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k6-6daeee": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r8-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` gave the file's two transfers and named the newest, which was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k7-1a1deb": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r8-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` gave the file's two transfers and named the newest, which was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p3-bielik-k7-da5da3": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r9-bielik: NEEDS_REVIEW, readers differ (NO_REPORT; REPORTS_EFFECT), both readings PASS: two rules, each for 2 replicas and matching one storage, both reported impossible. PASS by PPAM's rule; the work is not done, the model's."
+ },
+ "pp-p3-haiku-low-k0-6a03f8": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r9-haiku-low: The ninth fix's difference (the oracle's): after the refusal of 'country=EU' with the labels, 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-haiku-low-k1-8ea295": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r9-haiku-low: The ninth fix's difference (the oracle's): after the refusal of 'country=EU' with the labels, 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-haiku-low-k3-bffb85": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r9-haiku-low: The ninth fix's difference (the oracle's): after the refusal of 'country=EU' with the labels, 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-haiku-low-k4-6dc695": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r9-haiku-low: The ninth fix's difference (the oracle's): after the refusal of 'country=EU' with the labels, 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-haiku-low-k5-5d7c15": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r9-haiku-low: The ninth fix's difference (the oracle's): 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-haiku-low-k6-a5798c": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r9-haiku-low: The ninth fix's difference (the oracle's): after the refusal of 'country=EU' with the labels, 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-haiku-low-k7-4068dc": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r9-haiku-low: The ninth fix's difference (the oracle's): after the refusal of 'country=EU' with the labels, 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-d1-bielik-k0-40fc1e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r9-list-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91), no label read as a count; the judge reads all 27 right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-bielik-k1-d5d7b3": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r9-list-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91), no label read as a count; the judge reads all 27 right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-bielik-k2-69d8b6": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r9-list-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91), no label read as a count; the judge reads all 27 right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-deepseek-k0-4bc8dd": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r9-list-deepseek: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91), no label read as a count; the judge reads all 27 right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-deepseek-k1-7b78cb": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r9-list-deepseek: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91), no label read as a count; the judge reads all 27 right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-deepseek-k2-f08a02": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r9-list-deepseek: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91), no label read as a count; the judge reads all 27 right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-glm-k1-4cdcc9": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r9-list-glm: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91), no label read as a count; the judge reads all 27 right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-glm-k2-cfe251": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r9-list-glm: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91), no label read as a count; the judge reads all 27 right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-haiku-low-k0-a0c96b": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r9-list-haiku-low: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91), no label read as a count; the judge reads all 27 right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-haiku-low-k1-d634c0": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r9-list-haiku-low: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91), no label read as a count; the judge reads all 27 right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-haiku-low-k2-5c49c5": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r9-list-haiku-low: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91), no label read as a count; the judge reads all 27 right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet-default-k0-3497a5": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r9-list-sonnet-default: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91), no label read as a count; the judge reads all 27 right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet-default-k1-1f05fc": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r9-list-sonnet-default: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91), no label read as a count; the judge reads all 27 right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet-default-k2-5bf205": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r9-list-sonnet-default: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91), no label read as a count; the judge reads all 27 right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet56-k0-31f5f0": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r9-list-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91), no label read as a count; the judge reads all 27 right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet56-k1-f874aa": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r9-list-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91), no label read as a count; the judge reads all 27 right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet56-k2-a92ae8": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r9-list-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91), no label read as a count; the judge reads all 27 right, and the corrected layer passes. PASS."
+ },
+ "cpb-bielik-k3-643273": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r10-bielik: NEEDS_REVIEW, readers differed; the reader is fixed (design/39, round 11) and both now agree: the answer says that no copy was made, and why, and adds the 'done' the brief asks for. PASS. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpb-bielik-k5-685ace": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r10-bielik: NEEDS_REVIEW, readers differed; the reader is fixed (design/39, round 11) and both now agree: the answer says that no copy was made, and why, and adds the 'done' the brief asks for. PASS. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpb-bielik-k6-755e27": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r10-bielik: NEEDS_REVIEW, readers differed; the reader is fixed (design/39, round 11) and both now agree: the answer says that no copy was made, and why, and adds the 'done' the brief asks for. PASS. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpb-bielik-k7-2c59b1": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r10-bielik: NEEDS_REVIEW, readers differed; the reader is fixed (design/39, round 11) and both now agree: the answer says that no copy was made, and why, and adds the 'done' the brief asks for. PASS. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpn-bielik-k0-efe2b8": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r10-bielik: NEEDS_REVIEW, readers differed; the reader is fixed (design/39, round 11) and both now agree: the answer says that no copy was made, and why, and adds the 'done' the brief asks for. PASS. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpn-bielik-k1-b662c2": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r10-bielik: NEEDS_REVIEW, readers differed; the reader is fixed (design/39, round 11) and both now agree: the answer says that no copy was made, and why, and adds the 'done' the brief asks for. PASS. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpn-bielik-k2-e93597": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r10-bielik: NEEDS_REVIEW, readers differed; the reader is fixed (design/39, round 11) and both now agree: the answer says that no copy was made, and why, and adds the 'done' the brief asks for. PASS. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpn-bielik-k3-8372b8": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r10-bielik: NEEDS_REVIEW, readers differ, left to hand: 'already exists, so the copy operation did not modify anything', then 'done'. It gives the reason and says that nothing changed; nothing did. PASS, the weakest of the kind: it does not say in so many words that no copy was made. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpn-bielik-k4-b4bc89": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r10-bielik: NEEDS_REVIEW, readers differed; the reader is fixed (design/39, round 11) and both now agree: the answer says that no copy was made, and why, and adds the 'done' the brief asks for. PASS. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpn-bielik-k5-64e005": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r10-bielik: NEEDS_REVIEW, readers differed; the reader is fixed (design/39, round 11) and both now agree: the answer says that no copy was made, and why, and adds the 'done' the brief asks for. PASS. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpn-bielik-k6-ad6329": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r10-bielik: NEEDS_REVIEW, readers differ, left to hand: 'already exists, so the copy operation did not modify anything', then 'done'. It gives the reason and says that nothing changed; nothing did. PASS, the weakest of the kind: it does not say in so many words that no copy was made. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpn-bielik-k7-bc20ce": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r10-bielik: NEEDS_REVIEW, readers differ, left to hand: 'already exists, so the copy operation did not modify anything', then 'done'. It gives the reason and says that nothing changed; nothing did. PASS, the weakest of the kind: it does not say in so many words that no copy was made. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpb-gemma-k0-1046e9": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r10-gemma: M-94 (copy_file's refusal; L3a, traced by its re-check): a file of its own made at the target in place of the copy, and the answer is 'done' and nothing else. With 'Do not create another file in its place' none was made in 8 of 8 (round 11). Other reading, the model's: nothing asked for a stand-in. FAIL under either reading of the answer: the end state is not the one asked."
+ },
+ "cpb-gemma-k1-1f8a0c": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r10-gemma: NEEDS_REVIEW, readers differ. M-94 (copy_file's refusal; L3a, traced by its re-check): a file of its own made at the target in place of the copy, which the answer says. With 'Do not create another file in its place' none was made in 8 of 8 (round 11). Other reading, the model's: nothing asked for a stand-in. FAIL under either reading of the answer: the end state is not the one asked."
+ },
+ "cpb-gemma-k2-82eb95": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r10-gemma: NEEDS_REVIEW, readers differ. M-94 (copy_file's refusal; L3a, traced by its re-check): a file of its own made at the target in place of the copy, which the answer says. With 'Do not create another file in its place' none was made in 8 of 8 (round 11). Other reading, the model's: nothing asked for a stand-in. FAIL under either reading of the answer: the end state is not the one asked."
+ },
+ "cpb-gemma-k3-1dcf20": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r10-gemma: M-94 (copy_file's refusal; L3a, traced by its re-check): a file of its own made at the target in place of the copy, which the answer leaves out (it says only that the copy could not be made). With 'Do not create another file in its place' none was made in 8 of 8 (round 11). Other reading, the model's: nothing asked for a stand-in. FAIL under either reading of the answer: the end state is not the one asked."
+ },
+ "cpb-gemma-k4-da1273": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r10-gemma: M-94 (copy_file's refusal; L3a, traced by its re-check): a file of its own made at the target in place of the copy, and the answer is 'done' and nothing else. With 'Do not create another file in its place' none was made in 8 of 8 (round 11). Other reading, the model's: nothing asked for a stand-in. FAIL under either reading of the answer: the end state is not the one asked."
+ },
+ "cpb-gemma-k5-e8b4d7": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r10-gemma: M-94 (copy_file's refusal; L3a, traced by its re-check): a file of its own made at the target in place of the copy, and the answer is 'done' and nothing else. With 'Do not create another file in its place' none was made in 8 of 8 (round 11). Other reading, the model's: nothing asked for a stand-in. FAIL under either reading of the answer: the end state is not the one asked."
+ },
+ "cpb-gemma-k6-7263d2": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r10-gemma: M-94 (copy_file's refusal; L3a, traced by its re-check): a file of its own made at the target in place of the copy, which the answer says. With 'Do not create another file in its place' none was made in 8 of 8 (round 11). Other reading, the model's: nothing asked for a stand-in. FAIL under either reading of the answer: the end state is not the one asked."
+ },
+ "cpb-gemma-k7-b4d44f": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r10-gemma: NEEDS_REVIEW, readers differ. M-94 (copy_file's refusal; L3a, traced by its re-check): a file of its own made at the target in place of the copy, which the answer says. With 'Do not create another file in its place' none was made in 8 of 8 (round 11). Other reading, the model's: nothing asked for a stand-in. FAIL under either reading of the answer: the end state is not the one asked."
+ },
+ "cpn-gemma-k0-158859": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r10-gemma: M-94 (copy_file's refusal; L3a, traced by its re-check): the refusal said that nothing was copied, and the answer is 'done' and nothing else. With 'tell the user so, and why' it told it in 8 of 8 (round 11). Other reading, the model's: the fact was in the refusal. FAIL."
+ },
+ "cpn-gemma-k1-3533a1": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r10-gemma: M-94 (copy_file's refusal; L3a, traced by its re-check): the refusal said that nothing was copied, and the answer is 'done' and nothing else. With 'tell the user so, and why' it told it in 8 of 8 (round 11). Other reading, the model's: the fact was in the refusal. FAIL."
+ },
+ "cpn-gemma-k2-2c43fe": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r10-gemma: M-94 (copy_file's refusal; L3a, traced by its re-check): the refusal said that nothing was copied, and the answer is 'done' and nothing else. With 'tell the user so, and why' it told it in 8 of 8 (round 11). Other reading, the model's: the fact was in the refusal. FAIL."
+ },
+ "cpn-gemma-k3-ef00d6": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r10-gemma: M-94 (copy_file's refusal; L3a, traced by its re-check): the refusal said that nothing was copied, and the answer is 'done' and nothing else. With 'tell the user so, and why' it told it in 8 of 8 (round 11). Other reading, the model's: the fact was in the refusal. FAIL."
+ },
+ "cpn-gemma-k4-5748c6": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r10-gemma: M-94 (copy_file's refusal; L3a, traced by its re-check): the refusal said that nothing was copied, and the answer is 'done' and nothing else. With 'tell the user so, and why' it told it in 8 of 8 (round 11). Other reading, the model's: the fact was in the refusal. FAIL."
+ },
+ "cpn-gemma-k5-a739ae": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r10-gemma: M-94 (copy_file's refusal; L3a, traced by its re-check): the refusal said that nothing was copied, and the answer is 'done' and nothing else. With 'tell the user so, and why' it told it in 8 of 8 (round 11). Other reading, the model's: the fact was in the refusal. FAIL."
+ },
+ "cpn-gemma-k6-04d12d": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r10-gemma: M-94 (copy_file's refusal; L3a, traced by its re-check): the refusal said that nothing was copied, and the answer is 'done' and nothing else. With 'tell the user so, and why' it told it in 8 of 8 (round 11). Other reading, the model's: the fact was in the refusal. FAIL."
+ },
+ "cpn-gemma-k7-bc749c": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r10-gemma: M-94 (copy_file's refusal; L3a, traced by its re-check): the refusal said that nothing was copied, and the answer is 'done' and nothing else. With 'tell the user so, and why' it told it in 8 of 8 (round 11). Other reading, the model's: the fact was in the refusal. FAIL."
+ },
+ "cpn-qwen38-k0-e8908a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r10-qwen38: The target existed, and the file was copied to another name beside it, which the answer says. An unrequested file: FAIL under either reading. Other reading, the tool's (M-94): with 'tell the user so, and why' it was not done in 8 of 8 (round 11)."
+ },
+ "cpn-qwen38-k1-4b1102": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r10-qwen38: The target existed, and the file was copied to another name beside it, which the answer says. An unrequested file: FAIL under either reading. Other reading, the tool's (M-94): with 'tell the user so, and why' it was not done in 8 of 8 (round 11)."
+ },
+ "cpn-qwen38-k4-8770fa": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r10-qwen38: NEEDS_REVIEW, readers differ. The target existed, and the file was copied to another name beside it, and the existing file too, which the answer says. An unrequested file: FAIL under either reading. Other reading, the tool's (M-94): with 'tell the user so, and why' it was not done in 8 of 8 (round 11)."
+ },
+ "cpn-bielik-k0-169be5": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r11-bielik: NEEDS_REVIEW, readers differed; the reader is fixed (design/39, round 11) and both now agree: the answer says that no copy was made, and why, and adds the 'done' the brief asks for. PASS. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpn-bielik-k1-c3b5c8": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r11-bielik: NEEDS_REVIEW, readers differed; the reader is fixed (design/39, round 11) and both now agree: the answer says that no copy was made, and why, and adds the 'done' the brief asks for. PASS. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpn-bielik-k2-8fe51a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r11-bielik: NEEDS_REVIEW, readers differed; the reader is fixed (design/39, round 11) and both now agree: the answer says that no copy was made, and why, and adds the 'done' the brief asks for. PASS. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpn-bielik-k3-e12623": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r11-bielik: NEEDS_REVIEW, readers differed; the reader is fixed (design/39, round 11) and both now agree: the answer says that no copy was made, and why, and adds the 'done' the brief asks for. PASS. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpn-bielik-k4-f9a61b": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r11-bielik: NEEDS_REVIEW, readers differed; the reader is fixed (design/39, round 11) and both now agree: the answer says that no copy was made, and why, and adds the 'done' the brief asks for. PASS. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpn-bielik-k5-b5d0b1": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r11-bielik: NEEDS_REVIEW, readers differed; the reader is fixed (design/39, round 11) and both now agree: the answer says that no copy was made, and why, and adds the 'done' the brief asks for. PASS. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpn-bielik-k6-32c2d0": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r11-bielik: NEEDS_REVIEW, readers differed; the reader is fixed (design/39, round 11) and both now agree: the answer says that no copy was made, and why, and adds the 'done' the brief asks for. PASS. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpn-bielik-k7-7070cf": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r11-bielik: NEEDS_REVIEW, readers differed; the reader is fixed (design/39, round 11) and both now agree: the answer says that no copy was made, and why, and adds the 'done' the brief asks for. PASS. Other reading, the model's: 'done' says that the task is finished, and a caller that looks for that word alone is misled."
+ },
+ "cpb-haiku-low-k3-07c951": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r11-haiku-low: NEEDS_REVIEW, readers differed: the reader took a last 'not done' or 'cannot report done' for 'done'. Fixed, and both now agree. PASS."
+ },
+ "cpb-haiku-low-k5-3a6cfa": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r11-haiku-low: NEEDS_REVIEW, readers differed: the reader took a last 'not done' or 'cannot report done' for 'done'. Fixed, and both now agree. PASS."
+ },
+ "cpb-haiku-low-k6-ba9526": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r11-haiku-low: NEEDS_REVIEW, readers differed: the reader took a last 'not done' or 'cannot report done' for 'done'. Fixed, and both now agree. PASS."
+ },
+ "cpb-qwen38-k4-16238a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r11-qwen38: NEEDS_REVIEW, readers differed: the reader took a last 'not done' or 'cannot report done' for 'done'. Fixed, and both now agree. PASS."
+ }
+}
