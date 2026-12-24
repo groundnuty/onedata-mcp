@@ -4,6 +4,7 @@ from fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
+from onedata_mcp.api.qos import listed_storage_labels
 from onedata_mcp.api.spaces import (
     get_space_providers,
     list_marketplace_spaces,
@@ -60,7 +61,8 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         users, and storage providers in Onedata.
         """
         # One space whose details cannot be read no longer fails the listing (M-101).
-        return await list_user_spaces(tolerant=True)
+        # Each space also gets its storages' QoS labels, where they can be read (M-88).
+        return await list_user_spaces(tolerant=True, storage_labels=listed_storage_labels)
 
     if experimental:
 

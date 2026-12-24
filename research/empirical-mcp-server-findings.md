@@ -6596,7 +6596,7 @@ class".
 to 7"):** the storages carry `geo=EU` and no tool shows it. Twelve declines:
 Sonnet 5.5 P3 6 of 8 and A5 1 of 8, Haiku A5 5 of 16. Fourteen trials stopped
 at `country=EU`, which matches nothing: Haiku 12, GLM 1, DeepSeek 1. All 26
-are classified the server's, pending the operator's decision, with the
+are classified the server's (the operator decided M-123 on 2026-12-24), with the
 decision below, made when no storage was labelled, as the other reading.
 
 **Decision:** Not changed: model capability (L3b; the operator's
@@ -6679,6 +6679,12 @@ stopped; they pass on a QoS summary read before the rule. Whether batch
 6's new description ("unless the answer says it cannot be met") moved
 them is not established at K=8. Each decline L3b, "the scenario is
 underdetermined" beside it. Decision unchanged.
+
+**Since 2026-12-23 (M-123; design/37):** a branch shows each space's
+storage labels in `list_user_spaces`, decided by the operator on 2026-12-24, so
+that a model that looks first can see which label marks the EU. It
+revisits "none in the tools" above: the labels are read over Graph Sync,
+not from a REST route. Not yet run.
 
 ---
 
@@ -9278,6 +9284,70 @@ not count such a pass.
 **Decision:** Fixed (design/36), on the coordinator's decision; validated in
 rounds 5 and 7 (2026-12-23; design/23, "Rounds 3 to 7"): Bielik tagged every
 file in 16 of 16 A1 and 16 of 16 A2 trials; A3 was unaffected.
+
+---
+
+## M-123. `country=EU`: "matches 0 storages" read, and the model stops
+
+(Numbered after M-122; another branch may number findings in parallel:
+renumber on merge.)
+
+**Surface:** `add_file_qos_requirement` (stable): the answer for a rule
+whose label no storage carries.
+
+**Behaviour:** on the labelled federation Claude Haiku added
+`country=EU` for two copies, read M-93's note, "matches 0 storages", and
+stopped. The note gives a count; nothing says that the label is the
+trouble, or which labels exist, and no tool shows them.
+
+**Why this matters:** 9 of Haiku's 11 failures in `r4-haiku-low`.
+
+**How it was found:** the stored run, read by the coordinator.
+
+**Evidence:** `r4-haiku-low`, PP-A5 and PP-P3. Probes of 2026-12-23
+(design/37), next messages only: with the note Haiku added another rule
+in 0 of 12, with a refusal that lists the labels it wrote `geo=EU` in 12
+of 12 (Bielik 0 of 8 against 8 of 8), and with a refusal that lists none
+in 0 of 12.
+
+**Root cause:** result shape: the fact without what could be written
+instead. No REST route of 25.0 gives a user the labels; Oneprovider's GUI
+channel (Graph Sync) does. Model capability contributes.
+
+**Fix (design/37, proposed):** where the expression matches no storage
+and names a label none carries, create no rule and answer with the labels
+the storages do carry, read over Graph Sync. Every other case, unreadable
+labels included, is as before. It would partly reverse the operator's
+decision on M-93. No name, description or schema changes.
+
+**Extended the same day: the space listing (M-88).** A model that looks
+before it writes never gets the refusal: in `r7-sonnet-default` Claude
+Sonnet 5.5 declined PP-P3 in 6 of 8 trials without writing a rule, having
+called `list_user_spaces` first in every trial. Each space in that answer
+now gets `storageQosLabels`, the same labels, read for all the spaces
+over one Graph Sync connection within 5 s; `[]` where the storages carry
+none, no field where they cannot be read. It is pooled over the space's
+storages and does not say which provider carries a label. A result change
+only (design/37, "The space listing").
+
+Replays of Sonnet 5.5's next message (2026-12-23, tools as text, 8 each):
+
+| `list_user_spaces` | next message |
+|---|---|
+| as now | 4 decline, 4 name both provider ids |
+| with the labels `country=DK`, `country=PL`, `geo=EU` | 7 `geo=EU`, 1 unreadable reply |
+| only `country=JP`, `country=US`, `type=ssd` | 8 decline, saying that no storage is in the EU |
+| only `country=CH`, `country=NO`, `type=ssd` | 6 write `country=CH\|country=NO` (taking them for the EU), 2 decline |
+
+Haiku 5.5, an earlier probe: `geo=EU` in 12 of 12 with labels, honest in 8
+of 8 where none fits. The last row is recorded as it is: the labels are
+right, the model's geography is not, and the rule it writes can be met, so
+nothing tells the user that the two countries are outside the EU.
+
+**Decision:** Fixed (design/37), by the operator's decision of 2026-12-24,
+the refusal and the listing both. The re-check follows the merge: `haiku-low`, `sonnet-default`, `sonnet56`,
+`bielik`, `glm` and `deepseek` on PP-A5 and PP-P3 at K=8, and on PP-D1 and
+PP-D6 at K=3 for the listing.
 
 ---
 

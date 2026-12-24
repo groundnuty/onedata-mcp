@@ -12,6 +12,10 @@ M copies. Each copy needs a different storage, and a storage counts only if it m
 expression." It names no tool. An evaluation that fails adds nothing and raises nothing. The
 second sentence is M-119's (design/32): a model that joined two providers for two copies was told
 the count, not why it was 0.
+
+Since design/37 an expression with a label is counted before the rule is made, and one that names
+a label no storage carries is refused (test_qos_labels.py). Here the labels cannot be read (no
+Graph Sync endpoint, `test/unit/conftest.py`), so every rule is created as before.
 """
 
 from __future__ import annotations
@@ -122,13 +126,21 @@ async def test_fewer_matching_storages_than_copies_is_said(
     _evaluated(httpx_mock, json=_storages(*storages))
     result = await _add(expression, replicas, check_providers=True)
     assert result == {"qosRequirementId": "q1", "note": note}
-    # the rule first, as before; then one evaluation of its expression in the file's space
-    assert _requests(httpx_mock)[-2:] == [
+    # the rule, and one evaluation of its expression in the file's space: before the rule when
+    # the expression names a label (design/37), else after it, as before
+    order = [
         ("POST", "/qos_requirements"),
         ("POST", f"/spaces/{SPACE_ID}/evaluate_qos_expression"),
     ]
-    sent = json.loads(httpx_mock.get_requests()[-1].content)
-    assert sent == {"expression": expression}
+    if expression.startswith("geo="):
+        order.reverse()
+    assert _requests(httpx_mock)[-2:] == order
+    sent = [
+        json.loads(r.content)
+        for r in httpx_mock.get_requests()
+        if r.url.path.endswith("/evaluate_qos_expression")
+    ]
+    assert sent == [{"expression": expression}]
 
 
 @pytest.mark.asyncio
