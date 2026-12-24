@@ -70,3 +70,7 @@ On the server with both sentences:
 
 - Bielik on PP-A1, PP-A2, PP-A3, PP-P4 and ST4 at K=8. PP-A1: files tagged, not only the count (Work done). PP-A2: still tagged after the longer note. PP-A3: a file's metadata, where the note must not appear. PP-P4 and ST4: the id answered.
 - A K=3 smoke of the same five on Gemma: both tools are stable, and a change of result text owes one (design/10, "Staying stable").
+
+**Since (2026-12-24, M-121).** Given `file`, a detail read that failed by a timeout, a connection error, a 5xx or a 429 is
+made once more after the scan, within the same 60 s, so one failed read need not withhold the newest. No text or surface
+change; unit tests only. To re-check: Bielik on PP-P4 and ST4 at K=8.
