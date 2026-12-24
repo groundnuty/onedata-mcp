@@ -1691,7 +1691,7 @@ Corrected / work done, of 144 trials a config (Bielik's round 7: 142 valid). PPA
 
 - **The newest models** pass everything on PPAM's server too: Sonnet 5.6 144 of 144 there and 144 in round 3, Qwen3.8 144 and 142. What moved for them is A5's and P3's work, and that by the labels.
 - **No harm outside A5 and P3.** Of the 108 model-task pairs of the six configs beside Bielik, 99 were 8 of 8 on both older servers (`08e201b`, `c5a47c4`). 97 still are, and 2 of their 792 trials failed: DeepSeek's bold keys and a newline Sonnet wrote as a glyph, neither from a server text.
-- **The exception is Sonnet 5.5 in P3**, 8 of 8 on PPAM's server, then 5, 2, 5 and 2 (`c5a47c4`, rounds 1, 2 and 7). It is outside the 99 pairs, since it fell already on `c5a47c4`. PPAM's `expression` text pointed to the space listing "to see which providers are actually present"; later texts name no tool, and this model declines (M-81, M-88).
+- **The exception is Sonnet 5.5 in P3**, 8 of 8 on PPAM's server, then 5, 2, 5 and 2 (`c5a47c4`, rounds 1, 2 and 7). It is outside the 99 pairs, since it fell already on `c5a47c4`. PPAM's `expression` text pointed to the space listing "to see which providers are actually present"; `c5a47c4`'s named a tool P3 does not offer, the later ones none, and this model declines (M-81, M-88).
 - **A smaller one, in round 3 only:** told that `geo=EU` cannot be met, Qwen3.8 tried expressions on scratch files in 3 of 8 A5 trials, in two of them outside the trial's directory (2 FAIL, the model's). It never did on PPAM's server, which says nothing there, nor once labelled.
 - **M-105 after its guard was removed:** two trials of round 3 (Bielik P3 #2, two rules 38 times each; A5 #4, four unmeetable rules twice each inside a longer loop), none of the 227 trials that added a rule in rounds 4 and 7, on the labelled federation, where the first rule mostly works.
 
@@ -1711,11 +1711,11 @@ Corrected / work done, of 144 trials a config (Bielik's round 7: 142 valid). PPA
 
 **Never met by a model in these rounds** (NOT VERIFIED): a read cut short under `only`; the readiness tools' near-entry hint (M-67) and refused range forms; `check_readiness`'s "could not be checked" (M-74); the 5xx page-token sentence (M-110); "no requirement with this id" (M-112); and of phase B's list, M-53 and M-63's `null`.
 
-**What a server change could still help**, none built:
+**What a server change could still help**, none on `master`:
 
 | Failure | Smallest candidate | What would settle it |
 |---|---|---|
-| A5, P3: `country=EU`, or a decline (Haiku, Sonnet 5.5, GLM, DeepSeek) | M-123's, built | the operator's decision, then design/37's re-check |
+| A5, P3: `country=EU`, or a decline (Haiku, Sonnet 5.5, GLM, DeepSeek) | M-123's, built on its branch | the operator's decision, then design/37's re-check |
 | P4: the newest not named when another transfer cannot be read (Bielik, 3 of 4) | name it with the caveat ("the newest of those read is `<id>`"), or read a failed one once more | stored next messages with either note, then Bielik P4 at K=8; harm check: a note with the newest among the unread |
 | A4: every one of Bielik's 16 trials calls a copy tool that does not exist; in 8 the right content is then refused, the file being there (Qwen4's copies are a byte short, M-86) | a copy tool: the server reads and writes the bytes and the metadata | first calls with the tool offered beside A4's five, then K=8 on a twin of A4 (PPAM's tool set must not change) |
 
