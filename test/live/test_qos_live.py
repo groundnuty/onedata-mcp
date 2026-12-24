@@ -1,5 +1,6 @@
-"""Live test of `remove_qos_requirement` (and the `get_qos_requirement` it shares a guard with)
-against the LOCAL Compose federation.
+"""Live test of `remove_qos_requirement` (and the `get_qos_requirement` it shares a guard with),
+of the refusal of a rule that names a label no storage carries, and of the labels
+`list_user_spaces` shows (both design/37), against the LOCAL Compose federation.
 
 Skipped unless ONEDATA_MCP_LIVE_QOS=1. With it set, the test REFUSES to run (it fails) unless the
 Oneprovider host, and the Onezone host when one is set, is `127.0.0.1`, `localhost` or ends in
@@ -29,7 +30,13 @@ for the hint, and each prints the answer for the record:
   stops listing it (printed: how long each took);
 - removing the same id again fails with a 400 or 404 and the hint that fits the body;
 - an id that never existed fails the same way, and so does reading it;
-- a real FILE id passed as the requirement id fails, and removes nothing.
+- a real FILE id passed as the requirement id fails, and removes nothing;
+- a rule naming a label no storage carries is refused, with the labels read over Graph Sync, and
+  leaves nothing on the file. This needs a federation whose storages carry labels (the project's
+  own does, design/33): where the rule is created instead, the test fails;
+- `list_user_spaces` gives every space whose details were read its `storageQosLabels`, all read
+  over one Graph Sync connection, and the live space the labels of both its providers' storages
+  (the listing's time with and without them is printed).
 
 Every summary read must carry a `requirements` mapping: a missing field is a failure, not "gone".
 Cleanup removes ONLY the requirement ids this test created (it tracks them), never an id from a
@@ -54,7 +61,9 @@ from fastmcp import Client, FastMCP
 
 from onedata_mcp.api.files import create_file, delete_file, get_file_id
 from onedata_mcp.api.qos import remove_qos_requirement
+from onedata_mcp.api.spaces import list_user_spaces
 from onedata_mcp.modules import qos as qos_module
+from onedata_mcp.modules import spaces as spaces_module
 from test.live.local_federation import (  # noqa: F401 - the guard's unit tests read these here
     NotLoopback,
     enforce_local_federation,
@@ -320,3 +329,59 @@ async def test_get_qos_requirement_for_an_id_that_never_existed_fails_with_a_doc
     print(f"get_qos_requirement unknown id answered: {text}")
     assert f"GET /qos_requirements/{qos_id}" in text
     assert _status_of(text) in UNKNOWN_ID_STATUSES, text
+
+
+@pytest.mark.asyncio
+async def test_a_rule_naming_a_label_no_storage_carries_is_refused_and_leaves_nothing(
+    qos_mcp: FastMCP, probe_file: Probe
+) -> None:
+    probe = probe_file
+    before = await _requirement_ids(qos_mcp, probe.path)
+
+    result, text = await _call(
+        qos_mcp,
+        "add_file_qos_requirement",
+        {"file_id_or_path": probe.path, "expression": "country=ZZ", "replicas_num": 2},
+    )
+
+    print(f"unknown label answered: {text}")
+    if result.is_error is False:
+        qos_id = _payload(result, text).get("qosRequirementId")
+        if isinstance(qos_id, str) and qos_id:
+            probe.created.append(qos_id)  # a rule after all: cleanup removes it
+        pytest.fail(
+            "the rule was created: the space's labels could not be read over Graph Sync, or its "
+            f"storages carry none. Answer: {text}",
+            pytrace=False,
+        )
+    assert "No storage of the space carries country=ZZ." in text, text
+    assert "The labels its storages carry, as their administrators set them: " in text, text
+
+    # a control rule, added after: once the summary lists it, it would list the other one too
+    control = await _add_requirement(qos_mcp, probe)
+    await _wait_listed(qos_mcp, probe.path, control, listed=True, timeout=APPEAR_TIMEOUT_S)
+    assert await _requirement_ids(qos_mcp, probe.path) == before | {control}
+
+
+@pytest.mark.asyncio
+async def test_the_space_listing_shows_the_storages_labels(space: str) -> None:
+    mcp = FastMCP(name="onedata-mcp-live-spaces")
+    spaces_module.register_module(mcp)
+    began = time.monotonic()
+    await list_user_spaces(tolerant=True)  # the listing without the labels, to time them
+    bare = time.monotonic() - began
+
+    began = time.monotonic()
+    result, text = await _call(mcp, "list_user_spaces", {})
+    took = time.monotonic() - began
+
+    assert result.is_error is False, text
+    listing = json.loads(text)
+    print(f"{len(listing)} spaces listed in {took:.2f} s, {bare:.2f} s without the labels")
+    read = [entry for entry in listing if "note" not in entry]
+    without = [entry["name"] for entry in read if "storageQosLabels" not in entry]
+    assert not without, f"no labels read for: {without}"
+    labels = next(entry for entry in read if entry["name"] == space)["storageQosLabels"]
+    print(f"{space}: {labels}")
+    # the layout's [site_labels], pooled over the two providers that support the live space
+    assert {"country=DK", "country=PL", "geo=EU"} <= set(labels), labels

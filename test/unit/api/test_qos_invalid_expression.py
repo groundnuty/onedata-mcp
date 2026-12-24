@@ -20,6 +20,7 @@ HOST = "provider.example"
 BASE = f"https://{HOST}/api/v3/oneprovider"
 QOS_URL = f"{BASE}/qos_requirements"
 SPACE_ID = "9JO5__9nL1b01YEvwnft1r20gwgwlkIp19ND_n8hgxs"
+EVALUATE_URL = f"{BASE}/spaces/{SPACE_ID}/evaluate_qos_expression"
 # a file id as Onedata's encoder writes it, whose space the provider check can tell
 FILE_ID = object_id(f"guid#t_w-ghd1c7eDoMvTmo-gW_3aszvpHkGzy6Xw4#{SPACE_ID}".encode())
 SPACE_PATH = f"/api/v3/oneprovider/spaces/{SPACE_ID}"
@@ -82,8 +83,11 @@ def _paths(httpx_mock: HTTPXMock) -> list[str]:
 
 
 def _sent(httpx_mock: HTTPXMock) -> list[str]:
+    """The expression of each rule asked for."""
     return [
-        json.loads(r.content)["expression"] for r in httpx_mock.get_requests() if r.method == "POST"
+        json.loads(r.content)["expression"]
+        for r in httpx_mock.get_requests()
+        if r.method == "POST" and r.url.path == QOS_PATH
     ]
 
 
@@ -101,6 +105,10 @@ async def test_an_expression_onedata_refuses_is_answered_in_plain_words(
 ) -> None:
     if "providerId=" in expression:
         _space_lists(httpx_mock)  # the ids are the space's: the provider check passes them
+    if "&&" in expression:
+        # an expression with a label is counted before the rule is asked for (design/37);
+        # Onedata refuses it there too
+        httpx_mock.add_response(method="POST", url=EVALUATE_URL, status_code=400, json=REFUSED)
     httpx_mock.add_response(method="POST", url=QOS_URL, status_code=400, json=REFUSED)
 
     text = await _tool_error(expression)
@@ -138,6 +146,8 @@ async def test_a_value_that_is_no_providers_id_gets_the_providers_listed_first(
 async def test_another_refusal_passes_on_as_onedata_gave_it(
     httpx_mock: HTTPXMock, status: int, body: dict
 ) -> None:
+    # counted before the rule is asked for, as an expression with a label is (design/37)
+    httpx_mock.add_response(method="POST", url=EVALUATE_URL, status_code=status, json=body)
     httpx_mock.add_response(method="POST", url=QOS_URL, status_code=status, json=body)
 
     text = await _tool_error("geo=EU")

@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Any, Literal, TypedDict
 
 from onedata_mcp.config import get_oneprovider_config, get_onezone_config
@@ -215,7 +216,13 @@ async def _space_details_or_none(space_id: str) -> dict[str, Any] | None:
     return details if isinstance(details, dict) else None
 
 
-async def list_user_spaces(*, tolerant: bool = False) -> list[dict[str, Any]]:
+# `qos.listed_storage_labels`, handed in by the tool: `qos` imports this module.
+StorageLabels = Callable[[Sequence[str]], Awaitable[dict[str, list[str]]]]
+
+
+async def list_user_spaces(
+    *, tolerant: bool = False, storage_labels: StorageLabels | None = None
+) -> list[dict[str, Any]]:
     """Return the user's own spaces, each with its details from Onezone.
 
     The ids come from Oneprovider's `GET /spaces`, which answers any user
@@ -228,6 +235,10 @@ async def list_user_spaces(*, tolerant: bool = False) -> list[dict[str, Any]]:
 
     `tolerant` (the MCP tool's): a space whose details cannot be read is given by id and name,
     with UNREAD_SPACE_NOTE, instead of failing the call (M-101).
+
+    `storage_labels` (the MCP tool's, used with `tolerant`): read beside the details, and given
+    as `storageQosLabels` to each space it answers for whose details were read (design/37). An
+    unread space stays as M-101 words it, its name and id only.
     """
     config = get_oneprovider_config()
     response = await request(config, "GET", "/spaces")
@@ -239,13 +250,20 @@ async def list_user_spaces(*, tolerant: bool = False) -> list[dict[str, Any]]:
     names = {
         entry["spaceId"]: entry.get("name") for entry in response["body"] if isinstance(entry, dict)
     }
-    read = await asyncio.gather(*(_space_details_or_none(space_id) for space_id in space_ids))
-    return [
-        _space_entry(space)
-        if space is not None
-        else {"spaceId": space_id, "name": names.get(space_id), "note": UNREAD_SPACE_NOTE}
-        for space_id, space in zip(space_ids, read, strict=True)
-    ]
+    read, labels = await asyncio.gather(
+        asyncio.gather(*(_space_details_or_none(space_id) for space_id in space_ids)),
+        storage_labels(space_ids) if storage_labels else asyncio.sleep(0, result={}),
+    )
+    listed = []
+    for space_id, space in zip(space_ids, read, strict=True):
+        if space is None:
+            entry = {"spaceId": space_id, "name": names.get(space_id), "note": UNREAD_SPACE_NOTE}
+        else:
+            entry = _space_entry(space)
+            if space_id in labels:
+                entry["storageQosLabels"] = labels[space_id]
+        listed.append(entry)
+    return listed
 
 
 def _space_entry(space: dict[str, Any]) -> dict[str, Any]:
