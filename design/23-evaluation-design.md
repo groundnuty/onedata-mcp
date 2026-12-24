@@ -1705,7 +1705,7 @@ Corrected / work done, of 144 trials a config (Bielik's round 7: 142 valid). PPA
 - **A4, Bielik (M-94):** content made up before the source is read. The decision stands; the candidate below is not a rewording.
 - **Loops over rules that cannot be met (M-105), over a listing (A2 #5), and a directory name mis-copied (DeepSeek P3 #3; M-35, M-67):** one trial or two each, in rounds 3 and 4.
 
-**Waits for the operator:** M-123 (design/37, on its branch), 26 of the 64 server failures and 14 of the 16 trials the six configs beside Bielik lost in round 7. Counting them the server's departs from the decision on M-88, which was made when no storage was labelled; that reading is kept beside each trial.
+**Decided by the operator on 2026-12-24, after this was written:** M-123 (design/37), yes. It addresses 26 of the 64 server failures and 14 of the 16 trials the six configs beside Bielik lost in round 7. Counting them the server's departs from the decision on M-88, which was made when no storage was labelled; that reading is kept beside each trial.
 
 **Waits for the coordinator:** the tier of `list_children` and of the two readiness tools, whose schema changed (design/34, 35, 38; design/10, "Staying stable"): their K=8 re-checks found no new tool-attributable failure (`only` on eight configs; the strings on four, and V4 and V6 at K=3 on four more). And M-105's guard, now that the loop was drawn without it.
 
@@ -1715,7 +1715,7 @@ Corrected / work done, of 144 trials a config (Bielik's round 7: 142 valid). PPA
 
 | Failure | Smallest candidate | What would settle it |
 |---|---|---|
-| A5, P3: `country=EU`, or a decline (Haiku, Sonnet 5.5, GLM, DeepSeek) | M-123's, built on its branch | the operator's decision, then design/37's re-check |
+| A5, P3: `country=EU`, or a decline (Haiku, Sonnet 5.5, GLM, DeepSeek) | M-123's, decided on 2026-12-24 | design/37's re-check |
 | P4: the newest not named when another transfer cannot be read (Bielik, 3 of 4) | name it with the caveat ("the newest of those read is `<id>`"), or read a failed one once more | stored next messages with either note, then Bielik P4 at K=8; harm check: a note with the newest among the unread |
 | A4: every one of Bielik's 16 trials calls a copy tool that does not exist; in 8 the right content is then refused, the file being there (Qwen4's copies are a byte short, M-86) | a copy tool: the server reads and writes the bytes and the metadata | first calls with the tool offered beside A4's five, then K=8 on a twin of A4 (PPAM's tool set must not change) |
 

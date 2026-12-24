@@ -1,10 +1,10 @@
 # The labels the storages carry: in a refusal and in the space listing
 
-Date: 2026-12-23. Status: built on branch `feat/qos-refusal-lists-labels`, in code, unit tests and records, and **pending the operator's decision**. No model was called for the change and no federation was touched. The probes below were the coordinator's. The live test and the re-check have not run.
+Date: 2026-12-23. Status: **decided by the operator on 2026-12-24: yes, both parts.** The live tests passed on the validation federation (2026-12-23). The probes below were the coordinator's. The K=8 re-check follows the merge.
 
 Two changes read the same labels: a rule that no storage can satisfy is refused with them, and `list_user_spaces` shows them ("The space listing"), for a model that looks before it writes. How the labels are read, the token and the labels as untrusted text are described for the refusal and hold for both.
 
-**The refusal would partly reverse the operator's decision on M-93.** That decision is to state the fact: the rule is created, with a note when it cannot be met. In the one case below no rule is created.
+**The refusal partly reverses the operator's decision on M-93**, by the operator's decision of 2026-12-24. That decision is to state the fact: the rule is created, with a note when it cannot be met. In the one case below no rule is created.
 
 ## What it does
 
@@ -162,4 +162,4 @@ Then, on a server with this change, on the labelled federation:
 - `haiku-low`, `sonnet-default`, `sonnet56`, `bielik`, `glm` and `deepseek` on PP-A5 and PP-P3 at K=8, with the refusals and the listings' `storageQosLabels` counted in the traces;
 - the same configs on PP-D1 and PP-D6 at K=3, for the listing.
 
-design/10 ("Staying stable") also owes a smoke re-run for a changed answer of a stable tool, of `list_user_spaces` and of `add_file_qos_requirement`. The decisions on both changes are the operator's.
+design/10 ("Staying stable") also owes a smoke re-run for a changed answer of a stable tool, of `list_user_spaces` and of `add_file_qos_requirement`. The operator decided for both changes on 2026-12-24.

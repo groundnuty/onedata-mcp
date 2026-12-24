@@ -9344,9 +9344,8 @@ of 8 where none fits. The last row is recorded as it is: the labels are
 right, the model's geography is not, and the rule it writes can be met, so
 nothing tells the user that the two countries are outside the EU.
 
-**Decision:** Open: built on branch `feat/qos-refusal-lists-labels`,
-pending the operator's decision, the refusal and the listing both. The
-re-check has not run: `haiku-low`, `sonnet-default`, `sonnet56`,
+**Decision:** Fixed (design/37), by the operator's decision of 2026-12-24,
+the refusal and the listing both. The re-check follows the merge: `haiku-low`, `sonnet-default`, `sonnet56`,
 `bielik`, `glm` and `deepseek` on PP-A5 and PP-P3 at K=8, and on PP-D1 and
 PP-D6 at K=3 for the listing.
 
