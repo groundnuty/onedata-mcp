@@ -9473,8 +9473,10 @@ without a word, and GLM-5.3 put a rule on it in 3 of 4. Not for
 creations, deletions or targets.
 
 **Decision:** Fixed (design/40), as the coordinator asked; the re-check is
-not run. Residual, accepted: where the user's own directory is not there
-and one a letter away holds the same path, a model may take that one.
+not run. Open for the operator: where the user's own directory is not
+there and one a letter away is, LFM3 went on in the other in 10 of 12
+next messages, and answered without saying so; GLM-5.3 in 8 of 8, saying
+so; Bielik asked back.
 
 ---
 

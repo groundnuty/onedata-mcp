@@ -36,7 +36,7 @@ The second is for when no call can be shown with certainty. LFM3 wrote the opera
 | the call shown without quotes | 16 | 24 |
 | **the call shown as above** | **22** | 24 |
 
-The sentence alone and the one before it were given as plain text, not in the JSON the harness wraps an error in; the shown call was tried both ways (21 and 22).
+Naming this first and then the other mistakes, in one text, was not tried: the others take requests to find. The sentence alone and the one before it were given as plain text, not in the JSON the harness wraps an error in; the shown call was tried both ways (21 and 22).
 
 | The same, other cases | as today | now |
 |---|---|---|
@@ -46,13 +46,15 @@ The sentence alone and the one before it were given as plain text, not in the JS
 
 In PP-P3 LFM3 ended 6 of its 8 trials with one-copy rules, one for each provider or one in all, and reported "fulfilled". After the new text it wrote no one-provider rule in 14 next messages, and left the number out once. Seven of the 14 are one rule for 2 copies that the federation can meet; the others still hold a mistake that the next answer names (`providerId=EU`, `OR`, two providers joined by `&`), and two keep the operand.
 
+Bielik's eight are weak evidence: most are later calls of one trial, whose earlier answers show the operand accepted and whose next result still lists the rule that the new text says was not added.
+
 **Correcting it silently** would save that one call, but the rule on the file would not be the one the model wrote, and where the two numbers differ the server would have to choose; the refusal costs one call and leaves the decision with the caller.
 
 ## M-125: a path not found, and the directory it miscopied
 
 > Path "/omcp-glm47/logs-jijjofjenie/p6/single-copy/lone1.bin" not found. "/omcp-glm47" exists and has no "logs-jijjofjenie"; the closest name in it is "logs-jijjnofjenie".
 
-A fact, no instruction, and the server never acts on it. In the `ppam-*` and `r3` to `r11` runs 20 trials of seven families miscopied the trial's directory, 70 calls; 11 ended as FAIL or NO_RESULT.
+A fact, no instruction, and the server never acts on it. In the `ppam-*` and `r3` to `r11` runs 20 trials of seven families miscopied the trial's directory, 70 calls; 11 ended as FAIL or NO_RESULT. (The coordinator's first count was 19 and 12; one of these, LFM3's PP-P2 #2, came in later.)
 
 ### How close is close enough
 
@@ -100,7 +102,9 @@ Under today's text LFM3 gave up in 6 of 9 on its own PP-D5 trial and repeated th
 | GLM-5.3 | 8 of 8 | yes, 4 of 4 |
 | Bielik | 1 of 8 | it asks back in 4 of 4 reads |
 
-A further sentence, "If "calibration" is the name you were given, tell the user that it does not exist.", changed none of this (9, 8 and 2) and did not help in the slip itself (LFM3 16 of 16, Bielik 2 of 4), so it is left out. No rule or metadata was written in these next messages. The case needs two directories one slip apart in a long word; the slip it is taken for was seen in 27 trials.
+A further sentence, "If "calibration" is the name you were given, tell the user that it does not exist.", changed none of this (9, 8 and 2) and did not help in the slip itself (LFM3 16 of 16, Bielik 2 of 4), so it is left out. None of these next messages wrote a rule or metadata; whether one would have followed was not probed, and it is likely where the brief asks for one.
+
+**This is open, for the operator.** The case needs two directories one slip apart in a long word, both holding the path asked for; the slip it is taken for was seen in 27 stored trials, the case in none. The hint can be kept for the tools that only read (`set_file_metadata`, `add_file_qos_requirement` and `schedule_file_replication` would go without it, a small change); of the 55 calls it would have answered, 20 were to set metadata or add a rule.
 
 ### Requests
 
@@ -140,11 +144,12 @@ A note in the empty result was the fallback if the reading was not safe; it was 
 No oracle or reader reads the changed texts. What a refused call changes:
 
 - **PP-A5 and PP-P3.** `replicas_num>=2 & geo=EU` made a rule that cannot be met. PP-A5's federation axis took it for a rule on the file, and PP-P3's corrected layer for one added: LFM3's PP-A5 #3 and PP-P3 #1 passed with nothing else. Now there is no rule, and the trial fails unless the model goes on. PPAM's own rule for PP-A5 counts attempted calls and does not move. "Work done" never counted such a rule.
-- **Paths that are not there.** No scenario asks about a path that is absent on purpose. Where models look for one (PP-A4's and CPb's copy before it exists, CDp's directories, file names guessed in PP-P2 and PP-P6), it is the last part or has no near name, and the answer is as before (tests).
+- **Paths that are not there.** Read in every brief: the only paths absent at the start are those to be created (CD, CDo, CDp, the copy in PP-A4, CP and CPb, the new file of PP-A5, the new name of PP-A3). The negative variants (FAn, LCn, CDn, RCn, REn, SR1n, V3n, CPn) are about files and directories that exist. Where a model looks for a target before it is made, or guesses a file's name (PP-P2, PP-P6, ST3's files under the space root), what is missing is the last part or has no near name, and the answer is as before (tests).
+- **The fixtures and oracles** call the API functions without the hint, and none of those that always give it (`list_children`, `query_by_metadata`, `transfers_of_file`, `schedule_file_replication`): no request is added there.
 
 ## Tried or seen, and not built
 
-- **An id without its key,** `(<id> | <id>)` or `providerId=<id>|<id>`: LFM3 in 3 PP-P3 trials, once 17 times over, and GLM-4.7 in 2. The grammar's refusal speaks of operators only. With "An id in it has no key: a provider's id is written providerId=<id>, here providerId=…" LFM3 gave every id its key in 11 of 16 next messages against 4 of 12, but a rule on both providers in only 2 of 16 (0 of 12): in one of the two conversations another operand (`storagePath=/…`) keeps the expression unreadable. Too little for one more text.
+- **An id without its key,** `(<id> | <id>)` or `providerId=<id>|<id>`: LFM3 in 3 PP-P3 trials, once 17 times over, and GLM-4.7 in 2. The grammar's refusal speaks of operators only. With "An id in it has no key: a provider's id is written providerId=<id>, here providerId=…" LFM3 gave every id its key in 11 of 16 next messages against 3 of 12, but a rule on both providers in only 2 of 16 (0 of 12): in one of the two conversations another operand (`storagePath=/…`) keeps the expression unreadable. Too little for one more text.
 - **`replicates_num`,** an input the tool does not have: LFM3 wrote it in PP-P3 #5 and #7, right after the answers M-124 replaces, and then left the number out. Other names were invented for other tools by Granite (`parent_path`, 7 trials), DeepSeek, Nanbeige and Gemini. The refusal is the schema validator's raw text. Naming the tool's inputs there would touch every tool; not probed. After M-124's texts LFM3 invented an input in 1 of 110 next messages.
 
 ## LFM3's other misses

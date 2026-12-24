@@ -196,7 +196,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Decision:** Fixed (design/40); the re-check is not run. Numbered after C-160: renumber on merge.
 - **Change:** after a not-found, at most two lookups and one listing: when exactly one directory is a slip away from a directory on the path's way, the answer names it. Never for the path's last part, a creation, a deletion or a target.
 - **Evidence:** M-125; design/40.
-- **Effect for agents:** on next messages only, the right name in 23 of 24 (LFM3, 9 before) and 23 of 24 (Bielik, DeepSeek, GLM-5.3, 12 before). A similar file named in place of an absent one was read, or given a rule, by LFM3 and GLM-5.3, which is why the last part gets no hint. NOT VERIFIED.
+- **Effect for agents:** on next messages only, the right name in 23 of 24 (LFM3, 9 before) and 23 of 24 (Bielik, DeepSeek, GLM-5.3, 12 before). A similar file named in place of an absent one was read, or given a rule, by LFM3 and GLM-5.3, which is why the last part gets no hint; for an absent directory with a similar one beside it the same is left, open for the operator (design/40). NOT VERIFIED.
 
 ### 2. Ids
 
