@@ -17,6 +17,7 @@ The coordinator's main rulings, **for the operator to ratify**:
 - every ruling on Ministral, Granite and Gemma E4B;
 - `add_file_qos_requirement` staying stable and Qwen3.6's batch-5 A2 #2 as L2 (2026-12-21);
 - batch 9's rulings of 2026-12-22 (design/29), among them every L2 for a degraded window of the federation;
+- the twelfth corrected-layer fix (`bold_paths`, 2026-12-24), which moves two trials of phase C and none of PPAM's run;
 - the mature server (`44f838d`, then `24ac0ef`, then batch 10's merge); fixing M-118 before phase C; the freeze rule
   after batch 10; superseding Gemma's arm (a) of phase C;
 - the tiers of 2026-12-24 (design/10, "Tiers after rounds 3 to 11"), where keeping the two readiness tools stable is an
@@ -1387,13 +1388,15 @@ M-118 aside (fixed in batch 10, pending its validation), with one entry of batch
 
 **Changed 2026-12-22 (design/31).** By the coordinator's decisions, phase C's server is the simplified one of design/31, the `onedata_mcp/` tree `788cb3d3c67950707f00453591f655d5d4190872` (`server_tree` in `round-c.toml`), which is what "the mature server" now means in this section, and arm (b) is dropped. `devstral2` is dropped to save GPUs and is out of the plan's lanes, so phase C is one run each of `gemma`, `glm47` and `granite41` on this server, 432 trials. The server is kept fixed only while a round is measured, and open findings go into the next round: the freeze rule of design/30 and "Open at maturity" no longer holds. `glm47`'s `served_context` is 65536, agreed with the serving side. The text below is as planned before where these do not change it.
 
+**Run on 2026-12-24: "Results", at the end of this section.**
+
 **Changed 2026-12-24.** These replace what the paragraph above and the text below say on the same points.
 
 - **The server** is master's, the `onedata_mcp/` tree `2a719e93090fe1b36bde53e087bfedfe7835759e` (`server_tree`). `ppam-c-gemma` was measured on `788cb3d3c67950707f00453591f655d5d4190872`: `round-c.toml`'s `measured_trees` keeps the report reading it on that tree, and the report says so (`PHASEC_TREE` overrides both). Gemma has both its arms. Its lane stays in the plan, and the queue refuses it, since it resumes no run with a pass on another tree.
 - **LFM3-1.7B joins** (`lfm3`, `omcp-lfm3`), by the coordinator's choice, as the smallest current model built for tool calling; its card says it "is designed for local agents, tool calling, structured outputs, and domain-specific fine-tuning" and is not recommended for complex multi-step reasoning (huggingface.co/LiquidAI/LFM3-1.7B, accessed 2026-12-24). The card gives no release day: it cites the model as of 2026, with a technical report numbered arXiv 2612.00514 (December 2026). PPAM never ran it, so it has no PPAM arm.
 - **Mistral 5 Nano** (`mistralai/NemoChonk-Nano-95B-A7B-Preview`, released 2026-12-17 by its card), the newest open Mistral, was considered and dropped: its architecture is only in Mistral's own vLLM fork and needs newer GPUs than the serving side has.
 - **`devstral2` stays dropped:** by the coordinator, a year old and deprecated by its maker.
-- **Each HPC model (`glm47`, `granite41`, `lfm3`) runs twice:** `ppam-c-<config>` on the present server and `ppam-c-snapshot-<config>` on PPAM's `08e201b` (arm (b), back for these three; "Commands").
+- **Each HPC model (`glm47`, `granite41`, `lfm3`) runs twice:** `ppam-c-<config>` on the present server and `ppam-c-snapshot-<config>` on PPAM's `08e201b` (arm (b), back for these three; "Commands"). It was run as `ppam-snapshot-<config>`, which the report reads as the same arm.
 - **Before a queue start on this tree (the coordinator's):** `$ROOT/ppam-queue/phaseb-round-c.commit` pins the commit of Gemma's run, `343a329`, so the queue refuses every lane at a commit with another `onedata_mcp/`. (`ppam-c-glm47` and `ppam-c-granite41` had been started from `d5498c1`, on this tree, and not finished, when this was written. Under a pin at a later commit the queue's record check refuses to resume them, so a resume of either is from `d5498c1`.) Move the pin aside, as the one before it was (`.superseded-24ac0ef`):
   `mv "$ROOT/ppam-queue/phaseb-round-c.commit" "$ROOT/ppam-queue/phaseb-round-c.commit.superseded-343a329"`.
 
@@ -1627,6 +1630,51 @@ trials, as the re-run's are, so a difference of one is within K=8's spread (the 
    `superseded-ppam-c-gemma-24ac0ef` before Gemma's arm (a) is run again. Batch 10's validation runs (`b10-bielik-1`,
    `b10-smoke-1`; design/30) use LLM Lab, as `gemma` does, so not at the same time as its re-run.
 
+### Results (2026-12-24)
+
+Read from the stored records alone. `glm47` and `granite41` ran on both servers the same day (11:08 to 14:48 UTC), `lfm3` after them (14:57 to 18:14), one run of 144 trials per model and server, each trial with a valid record. The storages carried their labels in all six. Corrected layer / work done, of 144:
+
+| Config | PPAM's server, `08e201b` | the present server, tree `2a719e93` |
+|---|---|---|
+| `glm47` | 133 / 130 | 143 / 138 |
+| `granite41` | 137 / 137 | 144 / 144 |
+| `lfm3`, not one of PPAM's | 121 / 113 | 127 / 118 |
+
+`gemma`, measured on 2026-12-22 on the tree `788cb3d3` and without labels: 140 / 124, then 144 / 128.
+
+**The reader.** GLM-4.7 gave two right P6 answers as a list with the paths in bold, and PPAM's path reader kept the asterisks. The corrected layer's twelfth fix reads them (design/21). Of the some 13,500 stored PP records it moves these two, from FAIL to PASS (#0 on PPAM's server, 132 to 133; #3 on ours, 142 to 143), and none of PPAM's own run (951 of 1008).
+
+**Compared with the same day's run on PPAM's server, not with the paper's 130 and 124.** The paper's figures come from another federation, harness and endpoint, without the labels, and from PPAM's last layer, which lifts every failed D1, right or wrong, and ten of Granite's answers with leaked tool-call markup. PPAM's own server, run again here, gives 133 and 137. Against the paper, three trials of GLM's gain and thirteen of Granite's would be put down to our server and are not its work. PPAM's own layers do not show the servers' difference either (120 and 121, 109 and 109): its oracle asks for a `get_transfer` call, so it fails every P4 answered with one filtered listing.
+
+**Per task**, corrected of 8, work done in brackets where it differs. Not listed: 8 of 8 in every cell.
+
+| Task | `glm47` | `granite41` | `lfm3` |
+|---|---|---|---|
+| A5 | 5 (3) to 8 (7) | 5 to 8 | 0 to 5 (4) |
+| P3 | 6 (5) to 8 | 7 to 8 | 4 (2) to 3 (1) |
+| P4 | 7 to 8 | 5 to 8 | 1 to 8 |
+| D1 | 7 to 8 | 8, 8 | 7 to 4 |
+| D2 | 8, 8 | 8, 8 | 6 to 7 |
+| D3, A2, A3 | 7 to 8 each | 8, 8 | 8, 8 |
+| A4 | 7 to 8 (4) | 8, 8 | 7 (1) to 8 (2) |
+| D5, D6, A6, P5 | 8, 8 | 8, 8 | 8 to 7 each |
+| P6 | 8 to 7 | 8, 8 | 8, 8 |
+
+**GLM-4.7 and Granite 4.1: 18 failures on PPAM's server, 1 on ours.**
+
+- **13 of the 18 are the server's, in three tasks.** A5 and P3, nine: `country=EU`, `region=EU` or `providerId=eu` accepted with an id and no word that no storage matches (8), and one rule declined because the space listing shows no labels. P4, four: the default listing holds ongoing transfers only, and its empty list was read as "no transfers".
+- **On ours the same first guesses were made, and answered.** `country=EU` or `region=EU` was refused with the storages' labels in 17 of the 32 A5 and P3 trials, and `geo=EU` followed in all 17 (M-123). All 16 P4 trials gave the listing the file (M-77).
+- **5 are the model's**, all GLM-4.7's, one each: a miscopied directory in A2 and in A3, the metadata forgotten in A4, one of 27 spaces left out in D1, a garbled answer in D3. None came back on ours, but nothing in our server explains that, and one slip in eight trials may not come back in a second run either.
+- **The one failure on ours** is GLM-4.7's P6 #5, a miscopied directory name repeated six times (M-125, batch 12).
+- **One number went the other way: GLM-4.7's work done in A4, 7 to 4.** Its copy, written back through the model, lost the last newline twice and got a second one twice; on PPAM's server all eight copies were right. In PPAM's own run it dropped the newline in 7 of 8 (M-86), so the slip is the model's; whether our results' `ends_with_newline` plays a part in the doubled one, seen in no other stored copy, is not known. 0 against 4 of 8 is within chance (p = 0.08).
+
+**LFM3, the addition: 121 to 127.**
+
+- **Served** as planned ("The three configs"). In the serving side's start-up check, as they reported it, the model first spent all 4,224 reply tokens on thinking at a prompt of 28,672; with 16,000 it passed.
+- **The gain is P4 (1 to 8) and A5 (0 to 5)**, the server's: the listing given the file in all 8, and a wrong expression answered with the labels or the providers' ids. In A5 `replicas_num` inside the expression held it back (M-124).
+- **The other 16 tasks together: 120 to 114 of 128**, within chance (p = 0.26). Of the 14 failures, D2's and D5's are the server's (M-126, M-125) and P3's five are M-124's kind; the rest are the model's (design/40, "LFM3's other misses").
+- **D1, 7 to 4, is not the labels' doing.** The answer step was replayed 32 times for each of three listings, counting only exact lists of the 28 spaces: ours 10, ours without the labels 8, PPAM's 11. On either server it copies the list without a slip in about one of three.
+
 ## Round 3: the newest models (prepared 2026-12-22)
 
 By the coordinator's decision of 2026-12-22 the panel takes two newer models, and round 3 runs PPAM's 18 scenarios at K=8 on them and on Bielik against the simplified server of design/31 with design/32's note on an impossible requirement (`server_tree` `64b1f6759e` in `benchmark/k2val/phaseb_rounds/round-3.toml`).
@@ -1768,9 +1816,36 @@ Counting M-123's 26 the server's departs from the decision on M-88, made when no
 **What is left, and whose it is.**
 - **The operator's:** whether `check_readiness` and `ensure_readiness` may stay stable. By the letter of design/10 they may not (design/10, "Tiers after rounds 3 to 11").
 - **The coordinator's:** the smoke scenarios design/10 still asked for (21 trials, the same section) ran on 2026-12-24 and all passed; M-105's guard: in the 323 rule-adding trials of rounds 4, 7 and 9 no loop came back, but Bielik's A5 #0 of round 9 added the same rule that cannot be met twice, which the guard would have refused; whether M-93's note should say how Onedata grouped the expression (one model, two trials); and what `copy_file` still needs to leave the preview flag.
-- **Not covered:** phase C's `glm47`, `granite41` and `lfm3` (added 2026-12-24), which have no results here.
+- **Not covered here:** phase C's `glm47`, `granite41` and `lfm3`: "Phase C", "Results".
 
-**The correctness part has run its course.** Its three open failures of the closing pass are dealt with: the labels are shown to work, the second read is built and waits for its case, and copying has a tool of its own. No failure of these rounds is left that a tool's text or shape explains, but for the second reading of Bielik's two grouped rules. What is left is a decision, owed checks and the models' own limits. No further round is planned.
+**The correctness part has run its course.** Its three open failures of the closing pass are dealt with: the labels are shown to work, the second read is built and waits for its case, and copying has a tool of its own. No failure of these rounds is left that a tool's text or shape explains, but for the second reading of Bielik's two grouped rules. What is left is a decision, owed checks and the models' own limits. No further round was planned; one followed, for LFM3's failures.
+
+### Round 12: batch 12's re-check (2026-12-24)
+
+The three changes of design/40, on the tree `8bd4bcfd` (#124), labels on. Corrected of 8, work done in brackets where it differs:
+
+| Run | Task | Before | Round 12 |
+|---|---|---|---|
+| `r12-lfm3`, K=8 | A5 | 5 (4) | 8 (7) |
+| | P3 | 3 (1) | 6 (4) |
+| | D2, D5 | 7, 7 | 8, 8 |
+| `r12-glm`, K=8 | A5, P3, P6 | | 24 of 24 |
+| `r12-gemma`, K=3 | A5, P3, P6, D2, D5 | | 15 of 15 |
+| `r12-bielik`, K=8 | A5, P3, P6 | | 7 of 8; 8 (7); 7 of 7 |
+
+Bielik's PP-P6 #5 has no valid record: its endpoint answered `504` in three passes, and a fourth met the federation just after a start. PP-A5 and PP-P3 are complete.
+
+- **M-124's answer is validated on LFM3**, the only model that drew it: 17 times in 12 of its 16 A5 and P3 trials. M-126's was drawn twice, both right. **M-125's is not**: drawn once, where it could not show an effect. design/40, "Re-check", has the counts.
+- **What still failed.** LFM3's P3 #3 and #7: ids without their key, or `= 2` after one, refused with a text that names only the operators (M-127, open). Bielik's A5 #6: the right rule, fulfilled, then added 11 times more (M-128, open).
+- **8 trials against 8.** A5's 5 to 8 and P3's 3 to 6 are each within chance alone. That the operand went, and with it the one-copy rules (7 trials to none), is the firmer result.
+
+**Interrupted, on two federations.** The host's load guard stopped the federation six times between 18:30 and 20:50 UTC. The start of 19:51 was itself cut by the load and took the federation's containers and data down, so the next, at 20:05, built it anew: new provider and space ids, new tokens, the same labels, set and checked again. LFM3's A5 and its P3 #0 to #2, #5 and #6 ran before that, the other 19 trials after it; so did Bielik's P6 #0 and #6. The briefs name none of what changed.
+
+**Open, the harness's (`gate.py`): the gate kept waiting after the federation was back.** LFM3's first process never went on, and was stopped by hand at about 21:33.
+
+- Its log: two waits that ended by themselves, after 1375 s and 2432 s, when stopped containers were started again; then a third that only alternates between the host's load above 18 and `local provider: connection_error`, and ends on the latter.
+- The provider answered the federation's own check at 20:10 and 21:00, and a fresh process, Bielik's of 21:19, passed the gate. LFM3's fresh one of 21:33 ran its 19 trials, with two short waits for the zone.
+- The log's lines carry no time, so what the gate read at a given moment is not known. The third wait is the one in which the federation was built anew; that the process held on to something of the old one is a guess. Not looked into, not fixed. Until then: after a rebuild, start the run again with `K2VAL_RESUME=1`.
 
 ## What has to stay runnable
 
