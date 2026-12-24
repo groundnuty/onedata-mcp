@@ -1,6 +1,7 @@
 """MCP tool registration for QoS operations."""
 
 import asyncio
+import re
 from typing import Any, Optional
 
 from fastmcp import Context, FastMCP
@@ -15,14 +16,8 @@ from onedata_mcp.api.qos import (
     remove_qos_requirement,
 )
 from onedata_mcp.modules.files import _resolve_with_mcp_root
-from onedata_mcp.utils import OnedataApiError
 
-# For Onedata's `400 invalidQosExpression` (M-111). Its own message quotes a single token, which
-# models copied into their next expression, so it is not passed on (M-118, design/30).
-INVALID_EXPRESSION = (
-    "No QoS requirement was added. Onedata could not read this QoS expression. Its operators are "
-    "the characters & (both), | (either) and \\ (except); the words AND and OR are not operators."
-)
+_MET_SHOWN_MAX = 3  # requirements that `_fulfilled_note` names
 
 
 def _no_requirement_meaning(status: Any) -> str:
@@ -51,6 +46,28 @@ def _impossible_note(impossible: int, listed: int) -> str:
         "impossible, and so does the file's status, until the space's storages change or "
         f"{'it is' if one else 'they are'} removed."
     )
+
+
+def _fulfilled_note(requirements: dict[str, dict[str, Any]], impossible: int) -> str | None:
+    """Which requirements are met, for a summary that also lists impossible ones (M-128): the
+    file's own status is then `impossible`, and Bielik added a rule that was met 11 times more.
+    None unless one of them asks for as many copies as every impossible one: told first that one
+    copy is in place, models that were asked for two stopped there (design/41)."""
+    rules = [(rule.get("replicas_num"), qid, rule) for qid, rule in requirements.items()]
+    met = [r for r in rules if r[2]["status"] == "fulfilled" and r[0] and r[2].get("expression")]
+    met.sort(key=lambda r: -r[0])
+    asked = [copies for copies, _, rule in rules if rule["status"] == "impossible"]
+    if not met or None in asked or met[0][0] < max(asked):
+        return None
+    shown = []
+    for copies, qos_id, rule in met[:_MET_SHOWN_MAX]:
+        expression = rule["expression"]
+        if re.fullmatch(r"\([^()]*\)", expression):
+            expression = expression[1:-1]  # 25.0 prints `(a|b)`
+        shown.append(f"{qos_id} ({expression}, {copies} {'copy' if copies == 1 else 'copies'})")
+    more = f", and {len(met) - len(shown)} more" if len(met) > len(shown) else ""
+    others = "requirement does" if impossible == 1 else "requirements do"
+    return f"Fulfilled: {', '.join(shown)}{more}. The impossible {others} not undo that."
 
 
 def register_module(mcp: FastMCP) -> None:
@@ -132,7 +149,10 @@ def register_module(mcp: FastMCP) -> None:
         out["requirements_flat"] = flat
         impossible = sum(1 for status in flat.values() if status == "impossible")
         if impossible:
-            out["note"] = _impossible_note(impossible, len(flat))
+            note = _impossible_note(impossible, len(flat))
+            if met := _fulfilled_note(enriched, impossible):
+                return {"note": f"{met} {note}", **out}  # first: Bielik passed over it at the end
+            out["note"] = note
         return out
 
     @mcp.tool(name="add_file_qos_requirement", annotations=ToolAnnotations(destructiveHint=True))
@@ -173,20 +193,15 @@ def register_module(mcp: FastMCP) -> None:
         """
         refuse_replicas_operand(expression, replicas_num)  # M-124
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
-        try:
-            return await add_qos_requirement(
-                file_id_or_path,
-                expression,
-                replicas_num=replicas_num,
-                check_providers=True,
-                copied_id=True,
-                state_unmet=True,  # M-93: a rule the space's storages cannot meet is said so
-                report_status=True,  # M-99: the server reads the new rule's status, not the model
-            )
-        except OnedataApiError as error:
-            if error.error_id != "invalidQosExpression":
-                raise
-            raise OnedataApiError(INVALID_EXPRESSION, response=error.response) from error
+        return await add_qos_requirement(
+            file_id_or_path,
+            expression,
+            replicas_num=replicas_num,
+            check_providers=True,
+            copied_id=True,
+            state_unmet=True,  # M-93: a rule the space's storages cannot meet is said so
+            report_status=True,  # M-99: the server reads the new rule's status, not the model
+        )
 
     @mcp.tool(name="get_qos_requirement", annotations=ToolAnnotations(readOnlyHint=True))
     async def mcp_get_qos_requirement(

@@ -65,15 +65,26 @@ def _details(sid: str, name: str, providers: int = 2) -> dict:
 
 
 READ_ENTRY = {
-    "tags": [],
-    "description": "",
+    "name": "omcp-qwen36",
     "spaceId": "sp1",
     "providers": {"p0": 1024, "p1": 1024},
+    "tags": [],
+    "description": "",
     "organizationName": "",
-    "name": "omcp-qwen36",
     "creationTime": 1700000000,
 }
-UNREAD_ENTRY = {"spaceId": "sp2", "name": "omcp-slow", "note": spaces.UNREAD_SPACE_NOTE}
+UNREAD_ENTRY = {"name": "omcp-slow", "spaceId": "sp2", "note": spaces.UNREAD_SPACE_NOTE}
+# as the listing was ordered before M-129, and as the stored records have it
+OLD_ORDER = (
+    "tags",
+    "description",
+    "spaceId",
+    "providers",
+    "organizationName",
+    "name",
+    "creationTime",
+    "note",
+)
 
 
 def _two_spaces(httpx_mock: HTTPXMock, failure: object) -> None:
@@ -108,8 +119,8 @@ async def test_one_unread_space_is_given_by_name_and_id_and_the_call_succeeds(
     _two_spaces(httpx_mock, failure)
     result = await spaces.list_user_spaces(tolerant=True)
     assert result == [READ_ENTRY, UNREAD_ENTRY]
-    # the read entry is the strict listing's, key order included (PPAM's replay reads the text)
-    assert list(result[0]) == list(READ_ENTRY)
+    # the name first, before the ids: models copy a long listing's names wrong otherwise (M-129)
+    assert [list(entry) for entry in result] == [list(READ_ENTRY), list(UNREAD_ENTRY)]
 
 
 @pytest.mark.asyncio
@@ -181,7 +192,9 @@ async def test_the_tool_answers_every_space(httpx_mock: HTTPXMock) -> None:
     spaces_module.register_module(mcp)
     async with Client(mcp) as client:
         result = await client.call_tool("list_user_spaces", {})
-    assert json.loads(result.content[0].text) == [READ_ENTRY, UNREAD_ENTRY]
+    listed = json.loads(result.content[0].text)
+    assert listed == [READ_ENTRY, UNREAD_ENTRY]
+    assert [list(entry) for entry in listed] == [list(READ_ENTRY), list(UNREAD_ENTRY)]
 
 
 # --- what reads the listing: PPAM's replay, D1 and D6, the preflight ---------------------------
@@ -191,19 +204,29 @@ def _tool_text(entries: list[dict]) -> str:
     return json.dumps({"result": entries})
 
 
-def test_the_replay_counts_the_read_spaces_and_skips_the_unread_one() -> None:
-    """`spaces_seen` reads `providers` before `name` from the text: an unread entry has no
-    providers, so it is not read as a space with none."""
+@pytest.mark.parametrize("old", [False, True], ids=["name first", "as stored before"])
+@pytest.mark.parametrize("cut", [0, 60], ids=["whole", "cut"])
+def test_the_replay_counts_the_read_spaces_and_skips_the_unread_one(old: bool, cut: int) -> None:
+    """`spaces_seen` reads `name` and `providers` from the text, in either order: an unread entry
+    has no providers, so it is not read as a space with none."""
+    last = {**READ_ENTRY, "name": "last", "spaceId": "sp3", "providers": None}
+    entries = [READ_ENTRY, UNREAD_ENTRY, {**READ_ENTRY, "name": 'a "b"', "providers": {}}, last]
+    if old:
+        entries = [{key: e[key] for key in OLD_ORDER if key in e} for e in entries]
+    text = _tool_text(entries)
     rec = {
         "tool_calls": [
             {
                 "tool_name": "list_user_spaces",
                 "succeeded": True,
-                "result": _tool_text([READ_ENTRY, UNREAD_ENTRY]),
+                "result": text[: len(text) - cut],
             }
         ]
     }
-    assert spaces_seen(rec) == ((("omcp-qwen36", 2),), False)
+    seen, was_cut = spaces_seen(rec)
+    assert was_cut is bool(cut)
+    assert seen is not None and seen[:2] == (("omcp-qwen36", 2), ('a "b"', 0))
+    assert cut or seen[2:] == (("last", 0),)
 
 
 def test_d1_and_d6_read_an_answer_that_echoes_the_note_as_before() -> None:

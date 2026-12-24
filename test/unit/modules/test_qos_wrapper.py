@@ -348,16 +348,14 @@ def _listing(monkeypatch: pytest.MonkeyPatch, status: str, statuses: tuple[str, 
     "statuses, note",
     [
         (("impossible",), f"The requirement is impossible: {_ONE}"),
-        # PP-P3 after the rule that can be met was added beside the one that cannot
-        (("impossible", "fulfilled"), f"1 of the 2 requirements is impossible: {_ONE}"),
-        (("pending", "impossible", "fulfilled"), f"1 of the 3 requirements is impossible: {_ONE}"),
+        (("pending", "impossible"), f"1 of the 2 requirements is impossible: {_ONE}"),
         (("impossible", "impossible"), f"2 of the 2 requirements are impossible: {_SEVERAL}"),
         (
-            ("impossible", "fulfilled", "impossible"),
+            ("impossible", "pending", "impossible"),
             f"2 of the 3 requirements are impossible: {_SEVERAL}",
         ),
     ],
-    ids=["one-of-one", "one-of-two", "one-of-three", "two-of-two", "two-of-three"],
+    ids=["one-of-one", "one-of-two", "two-of-two", "two-of-three"],
 )
 async def test_a_summary_says_how_many_requirements_are_impossible_and_that_waiting_is_no_use(
     qos_mcp: FastMCP, monkeypatch: pytest.MonkeyPatch, statuses: tuple[str, ...], note: str
@@ -366,7 +364,7 @@ async def test_a_summary_says_how_many_requirements_are_impossible_and_that_wait
     async with Client(qos_mcp) as client:
         result = await client.call_tool("get_file_qos_summary", {"file_id_or_path": "/space/f"})
     answer = result.structured_content
-    assert answer["note"] == note
+    assert answer["note"] == note and list(answer)[-1] == "note"
     # the rest as before
     assert answer["status"] == "impossible"
     assert [r["status"] for r in answer["requirements"].values()] == list(statuses)
@@ -376,6 +374,123 @@ async def test_a_summary_says_how_many_requirements_are_impossible_and_that_wait
     assert not set("&|\\=/") & set(text) and "anyStorage" not in text
     assert [name for name in ALL_KNOWN | FLAG_GATED if name in text] == []
     assert "transfer" not in text.lower() and "fulfilled" not in text.lower()
+
+
+# --- M-128 (design/41): a requirement that is met is said first ---
+
+
+def _rules(monkeypatch: pytest.MonkeyPatch, rules: dict[str, tuple[str, str, int] | str]) -> None:
+    """The file's requirements: id -> (status, expression, copies), or the status alone when the
+    requirement's record cannot be read."""
+
+    async def summary(_: str, **__: object) -> dict:
+        flat = {qid: rule if isinstance(rule, str) else rule[0] for qid, rule in rules.items()}
+        return {"status": "impossible", "requirements": flat}
+
+    async def detail(qid: str) -> dict:
+        rule = rules[qid]
+        if isinstance(rule, str):
+            raise RuntimeError("unread")
+        return {"qosRequirementId": qid, "expression": rule[1], "replicasNum": rule[2]}
+
+    monkeypatch.setattr(qos_module, "get_file_qos_summary", summary)
+    monkeypatch.setattr(qos_module, "get_qos_requirement", detail)
+
+
+_CANNOT = ("impossible", "(geo=EU&providerId=a1)", 2)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "rules, first, then",
+    [
+        # Bielik's PP-A5: the right rule beside older ones that cannot be met
+        (
+            {"q0": _CANNOT, "q1": ("fulfilled", "(providerId=a1|providerId=b2)", 2), "q2": _CANNOT},
+            "Fulfilled: q1 (providerId=a1|providerId=b2, 2 copies). The impossible requirements "
+            "do not undo that.",
+            f"2 of the 3 requirements are impossible: {_SEVERAL}",
+        ),
+        # PP-P3 after the right rule: the fixture's one-copy rule after it, its copies said
+        (
+            {
+                "q0": ("fulfilled", "providerId=b2", 1),
+                "q1": _CANNOT,
+                "q2": ("fulfilled", "geo=EU", 2),
+            },
+            "Fulfilled: q2 (geo=EU, 2 copies), q0 (providerId=b2, 1 copy). The impossible "
+            "requirement does not undo that.",
+            f"1 of the 3 requirements is impossible: {_ONE}",
+        ),
+        # a nested expression is given as Onedata prints it; a pending one is not called met
+        (
+            {
+                "q0": ("fulfilled", "((providerId=a1|providerId=b2)&geo=EU)", 2),
+                "q1": _CANNOT,
+                "q2": ("pending", "geo=EU", 2),
+            },
+            "Fulfilled: q0 (((providerId=a1|providerId=b2)&geo=EU), 2 copies). The impossible "
+            "requirement does not undo that.",
+            f"1 of the 3 requirements is impossible: {_ONE}",
+        ),
+        # many: three, and how many more
+        (
+            {"q9": _CANNOT, **{f"q{i}": ("fulfilled", "geo=EU", 2) for i in range(5)}},
+            "Fulfilled: q0 (geo=EU, 2 copies), q1 (geo=EU, 2 copies), q2 (geo=EU, 2 copies), and 2 "
+            "more. The impossible requirement does not undo that.",
+            f"1 of the 6 requirements is impossible: {_ONE}",
+        ),
+    ],
+    ids=["bielik", "and-one-copy", "nested", "many"],
+)
+async def test_what_is_met_is_said_first_when_others_cannot_be(
+    qos_mcp: FastMCP,
+    monkeypatch: pytest.MonkeyPatch,
+    rules: dict[str, tuple[str, str, int]],
+    first: str,
+    then: str,
+) -> None:
+    _rules(monkeypatch, rules)
+    async with Client(qos_mcp) as client:
+        result = await client.call_tool("get_file_qos_summary", {"file_id_or_path": "/space/f"})
+    answer = result.structured_content
+    assert answer["note"] == f"{first} {then}"  # M-119's note whole, after it
+    assert list(answer) == ["note", "status", "requirements", "requirements_flat"]
+    assert result.content[0].text.startswith('{"note":"Fulfilled: ')  # what a model reads first
+    assert answer["status"] == "impossible"  # Onedata's own word is not changed
+    for qid, rule in rules.items():  # an impossible one is never among the met
+        assert answer["requirements"][qid]["status"] == rule[0]
+        assert rule[0] == "fulfilled" or qid not in first
+    # P3's reader looks for "fulfilled" in the model's answer. The word is not new to it here: the
+    # statuses below the note have it whenever the note does. M-119's own part stays without it.
+    assert "fulfilled" not in then.lower() and "transfer" not in answer["note"].lower()
+    assert [name for name in ALL_KNOWN | FLAG_GATED if name in answer["note"]] == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "rules",
+    [
+        # one copy is in place and two were asked for: PP-P3 before the right rule
+        {"q0": ("fulfilled", "providerId=b2", 1), "q1": _CANNOT},
+        # not known whether it is as much as was asked for
+        {"q0": "fulfilled", "q1": _CANNOT},
+        {"q0": ("fulfilled", "providerId=b2", 2), "q1": "impossible"},
+    ],
+    ids=["fewer-copies", "met-unread", "impossible-unread"],
+)
+async def test_less_than_what_is_impossible_is_not_said_first(
+    qos_mcp: FastMCP,
+    monkeypatch: pytest.MonkeyPatch,
+    rules: dict[str, tuple[str, str, int] | str],
+) -> None:
+    """Told so first, models that were asked for two copies stopped at one (design/41)."""
+    _rules(monkeypatch, rules)
+    async with Client(qos_mcp) as client:
+        result = await client.call_tool("get_file_qos_summary", {"file_id_or_path": "/space/f"})
+    answer = result.structured_content
+    assert answer["note"] == f"1 of the 2 requirements is impossible: {_ONE}"
+    assert list(answer) == ["status", "requirements", "requirements_flat", "note"]
 
 
 @pytest.mark.asyncio

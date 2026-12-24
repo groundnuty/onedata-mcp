@@ -95,20 +95,17 @@ def _sent(httpx_mock: HTTPXMock) -> list[str]:
 @pytest.mark.parametrize(
     "expression",
     [
-        "geo=EU OR geo=PL",
-        "geo=EU && type=ssd",
-        f"providerId={LOCAL} AND providerId={OWNER}",
+        "geo:EU",
+        "geo==EU",
+        f"providerId={LOCAL} AND NOT providerId={OWNER}",
     ],
 )
 async def test_an_expression_onedata_refuses_is_answered_in_plain_words(
     httpx_mock: HTTPXMock, expression: str
 ) -> None:
+    """One whose mistake the tool cannot correct; the others are in test_qos_corrected_call.py."""
     if "providerId=" in expression:
         _space_lists(httpx_mock)  # the ids are the space's: the provider check passes them
-    if "&&" in expression:
-        # an expression with a label is counted before the rule is asked for (design/37);
-        # Onedata refuses it there too
-        httpx_mock.add_response(method="POST", url=EVALUATE_URL, status_code=400, json=REFUSED)
     httpx_mock.add_response(method="POST", url=QOS_URL, status_code=400, json=REFUSED)
 
     text = await _tool_error(expression)

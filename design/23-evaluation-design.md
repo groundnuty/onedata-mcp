@@ -1685,7 +1685,7 @@ Read from the stored records alone. `glm47` and `granite41` ran on both servers 
   | the name first, the empty fields left out | **28 of 32** |
   | the empty fields left out, the order as it is | 8 of 32 |
 
-  The second, third and fourth are from a probe cut short by its time limit (as it is, there: 6 of 21). The fix, the order of the fields, is meant for batch 13, which is not merged.
+  The second, third and fourth are from a probe cut short by its time limit (as it is, there: 6 of 21). The fix, the order of the fields, is batch 13's (M-129, design/41); not yet re-run.
 - **So D1's 7 and 4 of 8 are not a difference between the servers:** PPAM's has the same order. Nor are the labels the cause: in an earlier replay, 32 each, ours gave 10 exact lists, ours without the labels 8, PPAM's 11.
 
 ## Round 3: the newest models (prepared 2026-12-22)
@@ -1849,7 +1849,7 @@ The three changes of design/40, on the tree `8bd4bcfd` (#124), labels on. Correc
 Bielik's PP-P6 #5 has no valid record: its endpoint answered `504` in three passes, and a fourth met the federation just after a start. PP-A5 and PP-P3 are complete.
 
 - **M-124's answer is validated on LFM3**, the only model that drew it: 17 times in 12 of its 16 A5 and P3 trials. M-126's was drawn twice, both right. **M-125's is not**: drawn once, where it could not show an effect. design/40, "Re-check", has the counts.
-- **What still failed.** LFM3's P3 #3 and #7: ids without their key, or `= 2` after one, refused with a text that names only the operators (M-127, open). Bielik's A5 #6: the right rule, fulfilled, then added 11 times more (M-128, open).
+- **What still failed.** LFM3's P3 #3 and #7: ids without their key, or `= 2` after one, refused with a text that names only the operators (M-127; batch 13, design/41). Bielik's A5 #6: the right rule, fulfilled, then added 11 times more (M-128; batch 13, design/41).
 - **8 trials against 8.** A5's 5 to 8 and P3's 3 to 6 are each within chance alone. That the operand went, and with it the one-copy rules (7 trials to none), is the firmer result.
 
 **Interrupted, on two federations.** The host's load guard stopped the federation six times between 18:30 and 20:50 UTC. The start of 19:51 was itself cut by the load and took the federation's containers and data down, so the next, at 20:05, built it anew: new provider and space ids, new tokens, the same labels, set and checked again. LFM3's A5 and its P3 #0 to #2, #5 and #6 ran before that, the other 19 trials after it; so did Bielik's P6 #0 and #6. The briefs name none of what changed.

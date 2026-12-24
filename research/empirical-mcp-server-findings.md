@@ -9564,15 +9564,24 @@ passed.
 **Root cause:** error hint: a true fact that is not about the mistake
 made. Model capability contributes.
 
-**Decision:** Open: a candidate, not built.
+**Decision:** Fixed (batch 13, design/41); NOT VERIFIED: the re-check has
+not run.
 
-**Accommodation candidate:** where the expression holds an id of a
-provider of the space with no key, or a comparison after a whole operand,
-say that, and show the operand as it should be. A probe of the first form
-(design/40): every id with its key in 11 of 16 next messages against 3 of
-12, a rule on both providers in 2 of 16 against 0 of 12. The corrected
-call shown, which did most for M-124, has not been probed here. A stable
-tool's refusal: its scenarios on the smoke set at K=3.
+**Fix (batch 13):** after Onedata's refusal, when the mistake is mechanical
+(the words `AND` and `OR`, an id or a provider's name without its key, a
+number of copies after an id, two providers joined by `&`), the refusal
+names it and shows the corrected call, once Onedata's own evaluation has
+counted storages enough for it. Otherwise the earlier text stays, and no
+corrected rule is ever sent. One evaluation more, and a read of the space's
+providers for a word without its key, only after a refusal. The same code
+corrects a rule that also holds `replicas_num` (M-124), whose shown call
+could be two providers joined by `&`, which no storage matches. In next
+messages LFM3 wrote the right rule in 24 of 24 against 13, and for two
+providers joined by "and" in 23 of 24 against 2 (Bielik 8 of 8 against 0).
+
+**Open:** a rule whose correction cannot be met either (`providerId=<id> =
+2`, one storage there) keeps the earlier text. Advice to join two providers
+moved LFM3 in 9 of 12, and to a provider the user had excluded in 6 of 6.
 
 ---
 
@@ -9609,14 +9618,52 @@ requirement is evaluated on its own; these stay impossible, and so does
 the file's status, until ... they are removed." It does not say that the
 other one is fulfilled, and the scenario offers no tool to remove a rule.
 
-**Decision:** Open: a candidate, not built; one model, one trial.
+**Decision:** Fixed (batch 13, design/41); NOT VERIFIED: the re-check has
+not run. One model, one trial.
 
-**Accommodation candidate:** the note could begin with what holds ("1 of
-the 5 requirements is fulfilled: <id>"); or a rule equal to one that is
-already fulfilled on the file could be answered with that rule, not added,
-for one read of the summary per call. Batch 7's refusal, removed in
-design/31, would not have stopped this: it let a rule that can be met be
-added again. Either is a stable tool's behaviour: K=3 on the smoke set.
+**Fix (batch 13):** the summary's note comes first in the answer and begins
+with the requirements that are met (id, expression, copies), and that the
+impossible ones do not undo that; M-119's note follows. Only when a met one
+asks for as many copies as every impossible one: told first that one copy
+is in place, models that were asked for two stopped there more often. No
+request. Bielik's next message after its first repeat: an answer in 4 of 4,
+where it was the same rule again in 4 of 4. A repeated rule refused, the
+other candidate, sent it back to the summary in 6 of 8; not built.
+
+---
+
+## M-129. A space's name after three long ids in the listing, and names lost in a long table
+
+**Surface:** `list_user_spaces` (stable): the order of each space's fields,
+`tags, description, spaceId, providers, organizationName, name,
+creationTime, storageQosLabels`.
+
+**Behaviour:** asked for a table of all 28 spaces (PP-D1), LFM3-1.7B left
+names out, or wrote ids or parts of ids for names, from about the
+seventeenth on.
+
+**Why this matters:** 4 of LFM3's 8 D1 trials failed on it on this server;
+design/40 had first called it the model's own limit.
+
+**How it was found:** the coordinator's replays of the answer step on
+changed listings (2026-12-24).
+
+**Evidence:** `ppam-c-lfm3` PP-D1; design/41, "M-129"; design/23, "Phase
+C", "Results". LFM3's alone: Granite 4.2 and GLM-4.7 also left names out
+once or twice, after asking for the providers space by space.
+
+**Root cause:** result shape; model capability contributes.
+
+**Decision:** Fixed (batch 13, design/41); NOT VERIFIED: the re-check has
+not run.
+
+**Fix (batch 13):** `name, spaceId, providers`, then the other fields as
+they were; also for a space whose details could not be read (M-101). No
+field is added, removed or changed. Exact lists in 21 of 23 replays against
+6 of 21; Bielik and Gemma 4 31B exact either way. The name alone at the
+front gave 12 of 21, and for a list of paths the name first was worse than
+the path first: what is asked for belongs first. The PPAM replay read the
+fields in the old order; it now reads both.
 
 ---
 

@@ -65,15 +65,76 @@ async def get_file_qos_summary(file_id_or_path: str, *, copied_id: bool = False)
     return response["body"]
 
 
+# --- mistakes in a rule that can be corrected (M-124, design/40; M-127, design/41) -------------
+
 # The tool's own input written as an operand: `replicas_num=2`, `replicasNum >= 2` (M-124).
 _REPLICAS_OPERAND = re.compile(
     r"(?<![\w.-])replicas?(?:_?num)?\s*([<>=]+)\s*(\d+)(?![\w.])", re.IGNORECASE
 )
-_PLAIN_OPERAND = re.compile(r"[\w.]+\s*[<>]?=\s*[\w.-]+|anyStorage")
-_REPLICAS_IS_AN_INPUT = (
-    "No QoS requirement was added. replicas_num is an input of this tool, not part of the "
-    "expression"
+# The number of copies written after a provider's id: `providerId=<id> = 2`, `<id> = 2`.
+_COPIES_AFTER_ID = re.compile(
+    r"(\bproviderId\s*=\s*[\w.-]+|\b[0-9a-f]{32}(?:ch[0-9a-f]{4})?)\s*==?\s*(\d+)(?![\w.-])"
 )
+_PLAIN_OPERAND = re.compile(r"[\w.]+\s*[<>]?=\s*[\w.-]+|anyStorage")
+# An operand is what the operators and brackets leave between them; a bare one has no key.
+_OPERAND = re.compile(r"[^\s&|\\()](?:[^&|\\()]*[^\s&|\\()])?")
+_BARE_OPERAND = re.compile(r"(?!anyStorage$)[\w.-]+")
+_ONE_PROVIDER = re.compile(r"[\s(]*(providerId\s*=\s*[\w.-]+)[\s)]*")
+_NOT_ADDED = "No QoS requirement was added. "
+_REPLICAS_IS_AN_INPUT = "replicas_num is an input of this tool, not part of the expression"
+_LEAVE_IT_OUT = (
+    f"{_NOT_ADDED}{_REPLICAS_IS_AN_INPUT}: leave it out of the expression and give the number of "
+    "copies as replicas_num."
+)
+# For Onedata's `400 invalidQosExpression` (M-111), when no corrected call can be shown. Its own
+# message quotes a single token, which models copied into their next expression, so it is not
+# passed on (M-118, design/30).
+INVALID_EXPRESSION = (
+    f"{_NOT_ADDED}Onedata could not read this QoS expression. Its operators are "
+    "the characters & (both), | (either) and \\ (except); the words AND and OR are not operators."
+)
+
+
+def _is_plain(expression: str) -> bool:
+    """Whether it is operands `key=value` joined by the three operators, the brackets closed."""
+    shape = re.sub(r"\s+", "", _PLAIN_OPERAND.sub("x", expression))
+    while shape != (shorter := re.sub(r"\(x\)|x[&|\\]x", "x", shape)):
+        shape = shorter
+    return shape == "x"
+
+
+def _corrected(expression: str, replicas_num: int) -> tuple[str, int, list[str]] | None:
+    """The expression with `&&` and `AND` written `&`, `||` and `OR` written `|`, and the number
+    of copies taken out of it; that number; and what was wrong. None when the number is not
+    certain: two different ones, or a comparison other than `=` and `>=`."""
+    text = re.sub(r"&&|\band\b", "&", expression, flags=re.IGNORECASE)
+    text = re.sub(r"\|\||\bor\b", "|", text, flags=re.IGNORECASE)
+    wrong = []
+    if text != expression:
+        wrong.append(
+            "the operators are the single characters & (both), | (either) and \\ (except), "
+            "not words"
+        )
+    found = _REPLICAS_OPERAND.findall(text)
+    text = _REPLICAS_OPERAND.sub("\0", text)
+    text = re.sub(r"\s*&\s*\0|\0\s*&\s*", "", text)
+    if after_ids := _COPIES_AFTER_ID.findall(text):
+        text = _COPIES_AFTER_ID.sub(r"\1", text)
+        wrong.append("the number of copies is replicas_num, not part of the expression")
+    copies = {int(number) for *_, number in [*found, *after_ids]}
+    if replicas_num != 1 or not copies:  # 1 is also what a call that leaves the input out has
+        copies.add(replicas_num)
+    if {sign for sign, _ in found} - {"=", "==", ">="} or len(copies) != 1 or 0 in copies:
+        return None
+    return text.strip(), copies.pop(), wrong
+
+
+def _joined_providers(expression: str) -> list[str]:
+    """The operands of an expression that only joins two or more providers by `&`: a storage
+    belongs to one provider, so it matches none."""
+    operands = [_ONE_PROVIDER.fullmatch(part) for part in expression.split("&")]
+    joined = list(dict.fromkeys(m[1] for m in operands if m))
+    return joined if len(joined) == len(operands) > 1 else []
 
 
 def refuse_replicas_operand(expression: str, replicas_num: int) -> None:
@@ -81,27 +142,65 @@ def refuse_replicas_operand(expression: str, replicas_num: int) -> None:
     reads it as a label, which no storage carries. For the MCP tool, before any request, and
     before every other refusal, which models took to be about the rest of the expression.
 
-    The call without it is shown when that is certain: one number of copies, and what is left,
-    with `&&` and `AND` written `&` and `||` and `OR` written `|`, is a plain expression."""
-    found = set(_REPLICAS_OPERAND.findall(expression))
-    if not found:
+    The call without it is shown when that is certain: one number of copies, and what is left is
+    a plain expression. What needs the space's providers to be corrected as well is left to
+    `add_qos_requirement`, which refuses it too."""
+    if not _REPLICAS_OPERAND.search(expression):
         return
-    text = re.sub(r"&&|\band\b", "&", expression, flags=re.IGNORECASE)
-    text = re.sub(r"\|\||\bor\b", "|", text, flags=re.IGNORECASE)
-    text = _REPLICAS_OPERAND.sub("\0", text)
-    left = re.sub(r"\s*&\s*\0|\0\s*&\s*", "", text).strip()
-    shape = re.sub(r"\s+", "", _PLAIN_OPERAND.sub("x", left))
-    while shape != (shorter := re.sub(r"\(x\)|x[&|\\]x", "x", shape)):
-        shape = shorter
-    copies = {int(number) for _, number in found}
-    if replicas_num != 1:  # 1 is also what a call that leaves the input out has
-        copies.add(replicas_num)
-    signs = {sign for sign, _ in found}
-    if shape == "x" and signs <= {"=", "==", ">="} and len(copies) == 1 and 0 not in copies:
-        shown = f'. Without it, the call is: expression="{left}", replicas_num={copies.pop()}.'
-    else:
-        shown = ": leave it out of the expression and give the number of copies as replicas_num."
-    raise ValueError(bound_message(_REPLICAS_IS_AN_INPUT + shown))
+    corrected = _corrected(expression, replicas_num)
+    left, copies, _ = corrected or ("", 0, [])
+    keyed = _OPERAND.sub(lambda m: "x=x" if _BARE_OPERAND.fullmatch(m[0]) else m[0], left)
+    if not _is_plain(keyed):
+        raise ValueError(_LEAVE_IT_OUT)
+    if _is_plain(left) and not _joined_providers(left):
+        shown = f'Without it, the call is: expression="{left}", replicas_num={copies}.'
+        raise ValueError(bound_message(f"{_NOT_ADDED}{_REPLICAS_IS_AN_INPUT}. {shown}"))
+
+
+async def _corrected_call(
+    file_id: str, expression: str, replicas_num: int, config: OnedataConfig
+) -> str | None:
+    """What is wrong with a rule that cannot be sent, and the call without it (M-127); None when
+    it is not certain. Onedata, asked to evaluate the rule shown, could read it and matched it to
+    storages enough for its copies. It names no provider the caller did not."""
+    corrected, parts = _corrected(expression, replicas_num), _file_id_parts(file_id)
+    if corrected is None or parts is None:
+        return None
+    text, copies, wrong = corrected
+    if _REPLICAS_OPERAND.search(expression):
+        wrong.insert(0, _REPLICAS_IS_AN_INPUT)
+    bare = [operand for operand in _OPERAND.findall(text) if _BARE_OPERAND.fullmatch(operand)]
+    if bare:
+        providers = await _providers_of_space(parts[1]) or []
+        ids = {pid for _, pid in providers}
+        names = [name for name, _ in providers]
+        named = {name: pid for name, pid in providers if name and names.count(name) == 1}
+        if not all(operand in ids or operand in named for operand in bare):
+            return None
+        text = _OPERAND.sub(
+            lambda m: f"providerId={named.get(m[0], m[0])}" if m[0] in bare else m[0], text
+        )
+        if ids & set(bare):
+            wrong.append("a provider's id is written with its key, providerId=<id>")
+        if set(named) & set(bare):
+            wrong.append("a provider is written providerId=<id>, with its id and not its name")
+    if not wrong or not _is_plain(text):
+        return None
+    shown = "Corrected, the call is:"
+    joined = _joined_providers(text)
+    if joined:
+        if copies not in (1, len(joined)):
+            return None
+        text, copies = " | ".join(joined), len(joined)
+        shown = (
+            "No storage belongs to two providers, so none matches both. For a copy at each of "
+            f"the {'two' if copies == 2 else copies}, the call is:"
+        )
+    matching = await _matching_storages(file_id, text, config)
+    # joined: as many storages as providers, so that each copy is at another provider
+    if matching is None or matching < copies or (joined and matching != copies):
+        return None
+    return f'{", and ".join(wrong)}. {shown} expression="{text}", replicas_num={copies}.'
 
 
 # A `providerId=<value>` operand of a QoS expression: the key as a whole word (not the tail of
@@ -500,7 +599,9 @@ async def add_qos_requirement(
         state_unmet: add `note` (`unmet_note`) when fewer storages match the expression than
             `replicas_num`; the rule is created all the same (M-93, MCP tool only). One case
             creates none and raises ValueError: the expression matches no storage and names a
-            label that no storage of the space carries (`_refuse_unknown_labels`, design/37).
+            label that no storage of the space carries (`_refuse_unknown_labels`, design/37). It
+            also has a rule that Onedata cannot read, or that holds `replicas_num`, refused with
+            the corrected call where there is a certain one (`_corrected_call`, M-127).
         report_status: add the rule's `status`, `checked_after_s` and `note`
             (`status_after_creation`), unless `state_unmet` found it cannot be met (M-99, MCP
             tool only).
@@ -518,6 +619,9 @@ async def add_qos_requirement(
     file_id = await _file_id_for(
         file_id_or_path, "add a QoS requirement to", copied_id=copied_id, near=False
     )
+    if state_unmet and _REPLICAS_OPERAND.search(expression):  # M-124: not sent, whatever it is
+        call = await _corrected_call(file_id, expression, replicas_num, config)
+        raise ValueError(bound_message(f"{_NOT_ADDED}{call}") if call else _LEAVE_IT_OUT)
     if check_providers:
         await _refuse_unusable_provider_operands(file_id, expression, config)
     # An expression with a label is counted before the rule exists, so that it can be refused;
@@ -530,16 +634,25 @@ async def add_qos_requirement(
         spent_s = _monotonic() - began
         if matching == 0:
             await _refuse_unknown_labels(file_id, operands, replicas_num, config)
-    response = await request(
-        config,
-        "POST",
-        "/qos_requirements",
-        json_body={
-            "expression": expression,
-            "replicasNum": replicas_num,
-            "fileId": file_id,
-        },
-    )
+    try:
+        response = await request(
+            config,
+            "POST",
+            "/qos_requirements",
+            json_body={
+                "expression": expression,
+                "replicasNum": replicas_num,
+                "fileId": file_id,
+            },
+        )
+    except OnedataApiError as error:
+        if not state_unmet or error.error_id != "invalidQosExpression":
+            raise
+        call = await _corrected_call(file_id, expression, replicas_num, config)
+        message = INVALID_EXPRESSION
+        if call:
+            message = f"{_NOT_ADDED}Onedata could not read this QoS expression: {call}"
+        raise OnedataApiError(bound_message(message), response=error.response) from error
     created_at = _monotonic()
     body = response["body"]
     if state_unmet and isinstance(body, dict):
