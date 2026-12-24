@@ -97,8 +97,7 @@ async def test_one_request_copies_and_no_content_passes_through(provider: Provid
         "fileId": DST_ID,
         "path": DST,
         "size_bytes": 15_000_000,
-        "copied": "content, permissions, custom metadata (JSON, RDF, xattrs)",
-        "not_copied": "QoS rules",
+        "copied": "content, permissions, custom metadata",
     }
     (put,) = provider.sent("PUT")
     assert json.loads(put.content) == {"copy": f"/cdmi_objectid/{SRC_ID}"}
@@ -123,13 +122,20 @@ async def test_a_name_is_sent_encoded(provider: Provider, name: str) -> None:
 
 
 @pytest.mark.asyncio
-async def test_missing_parents_are_created_first(provider: Provider) -> None:
+@pytest.mark.parametrize("fails", [False, True])
+async def test_missing_parents_are_created_first(provider: Provider, fails: bool) -> None:
     provider.source()
     provider.lookup(DST, None)
     provider.lookup("/Alpha/out", None)
     provider.lookup("/Alpha", DIR_ID)
     url = f"{API}/data/{DIR_ID}/path/out?type=DIR&create_parents=true"
     provider.mock.add_response(method="PUT", url=url, status_code=201, json={"fileId": "d"})
+    if fails:
+        provider.answers_copy(status_code=400, json=posix("enospc"))
+        provider.lookup(DST, None)
+        with pytest.raises(OnedataApiError, match="'/Alpha/out' was created by this call"):
+            await files.copy_file(SRC, DST)
+        return
     provider.answers_copy()
     provider.attrs(DST_ID, **SOURCE)
 
@@ -145,32 +151,32 @@ async def test_missing_parents_are_created_first(provider: Provider) -> None:
             {"hasCustomMetadata": False},
             {"hasCustomMetadata": False},
             "content, permissions; the source has no custom metadata",
-            "QoS rules",
+            None,
         ),
         # 25.0 ignores a failure to set the ACL, so what differs is not called copied
         (
             {"acl": [{"aceMask": 1}]},
             {},
-            "content, custom metadata (JSON, RDF, xattrs)",
-            "permissions, QoS rules",
+            "content, custom metadata",
+            "permissions",
         ),
         (
             {},
             {"hasCustomMetadata": False},
             "content, permissions",
-            "custom metadata (JSON, RDF, xattrs), QoS rules",
+            "custom metadata",
         ),
     ],
 )
 async def test_it_says_what_it_compared(
-    provider: Provider, source: dict, copy: dict, copied: str, not_copied: str
+    provider: Provider, source: dict, copy: dict, copied: str, not_copied: str | None
 ) -> None:
     provider.ready(**source)
     provider.answers_copy()
     provider.attrs(DST_ID, **{**SOURCE, **copy})
 
     result = await files.copy_file(SRC, DST)
-    assert (result["copied"], result["not_copied"]) == (copied, not_copied)
+    assert (result["copied"], result.get("not_copied")) == (copied, not_copied)
 
 
 # --- refused before anything is written --------------------------------------------------------
@@ -290,6 +296,7 @@ async def test_a_timeout_says_what_was_left(
         await files.copy_file(SRC, DST)
     assert "did not finish within 150 s" in str(e.value)
     assert ("Nothing was there before this call" in str(e.value)) is (left is not None)
+    assert "The directory" not in str(e.value)  # it was there
     assert not provider.sent("DELETE")
 
 

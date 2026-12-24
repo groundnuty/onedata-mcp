@@ -161,7 +161,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # copy_file's scenarios (design/39): PPAM_A4's five tools and copy_file, a set of its own
     frozenset(COPY_TOOLS): (
         "COPY_TOOLS",
-        "0f74cd189aa7000d34658a3dde49a071584f99a8f7a027bdfef56f8930140505",
+        "6d4effd75fc0a6d0580b8cce75f030b7ebda3f1c01b04264d0188c5f19417913",
     ),
     # PPAM's offered sets as this code serves them (design/21; above)
     **_ppam_table(_PPAM_HERE),

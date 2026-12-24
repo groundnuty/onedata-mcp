@@ -1,5 +1,5 @@
-"""Live test of `get_file_attributes`, `list_children` and `create_directory` against the LOCAL
-Compose federation (design/13, design/14, design/15).
+"""Live test of `get_file_attributes`, `list_children`, `create_directory` and `copy_file` against
+the LOCAL Compose federation (design/13, design/14, design/15, design/39).
 
 Skipped unless ONEDATA_MCP_LIVE_FILES=1. With it set, the test REFUSES to run (it fails) unless
 the Oneprovider host, and the Onezone host when one is set, is `127.0.0.1`, `localhost` or ends
@@ -555,7 +555,7 @@ async def test_a_copy_has_the_content_metadata_and_mode_and_the_source_is_untouc
     print(f"copy_file: {copy}")
     assert copy["fileId"] == await get_file_id(dst) != src_id
     assert copy["size_bytes"] == before["size"]
-    assert copy["copied"] == "content, permissions, custom metadata (JSON, RDF, xattrs)"
+    assert copy["copied"] == "content, permissions, custom metadata" and "not_copied" not in copy
     assert await files_api.download_file(copy["fileId"]) == "żółć\n1,42\n".encode()
     kinds = ["json", "xattrs"]
     assert await files_api.get_file_metadata(copy["fileId"], kinds) == (

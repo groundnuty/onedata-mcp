@@ -29,9 +29,9 @@ A partial file is thus detectable, and an answered copy is a whole one: the meta
 3. Refuse if anything is at `dst_path`. An existing directory gets the hint that `dst_path` includes the copy's name.
 4. Create `dst_path`'s missing parents, as `create_file` does by default. A4's destination directory does not exist, and no tool of its set makes directories.
 5. Ask for the copy, naming the source by the id just read. One request, 150 s.
-6. Read the copy by the id Onedata returned. Another size than the source's is an error that gives both sizes. `copied` lists what compares equal (mode with ACL; custom metadata, by its presence), `not_copied` what does not, and always the QoS rules, which Onedata's copy never carries.
+6. Read the copy by the id Onedata returned. Another size than the source's is an error that gives both sizes. `copied` lists the content, whose size was compared, and what else compares equal: the permissions (mode and ACL) and the custom metadata (that there is some; the answer means that Onedata wrote all of it). `not_copied` is there only when one of the two differs. That QoS rules are not copied is in the description, since the tool reads none.
 
-After a failure, other than a target that appeared in between, the tool waits 2 s, reads what is at `dst_path` and says it: nothing, an unfinished copy with its size and the source's, a file with every byte whose permissions or metadata may be missing, or that it could not be read. Step 3 is what lets it add that nothing was there before the call. It deletes nothing: another client could have made the file in between.
+After a failure, other than a target that appeared in between, the tool waits 2 s, reads what is at `dst_path` and says it: nothing, an unfinished copy with its size and the source's, a file with every byte whose permissions or metadata may be missing, or that it could not be read. Step 3 is what lets it add that nothing was there before the call. A directory made in step 4 stays, and is named. It deletes nothing: another client could have made the file in between.
 
 ## The limit: 100 MB
 
@@ -40,7 +40,7 @@ A copy that does not end in time leaves a truncated file and keeps storage, so t
 - The time: 150 s, the longest any tool here waits (`ensure_readiness`, design/18), under the 180 s or so that common MCP clients allow a call, and under the provider's own 300 s. The HTTP client's default, 5 s, would have cut every copy above about 50 MB from another provider.
 - The size: 100 MB takes 11 s at the slowest rate measured. It still ends in time at 0.7 MB/s, 14 times slower, and for a client that allows a call only 60 s at 1.7 MB/s, 5 times slower.
 
-`ONEDATA_MCP_COPY_MAX_MB` sets another limit, for an operator who knows the provider: 4 GB took no more than 50 s where the data are, by extrapolation. The time does not follow the limit. The refusal gives the file's size, the limit and the reason. The description gives no number, so a tool's surface does not depend on the setting.
+`ONEDATA_MCP_COPY_MAX_MB` sets another limit, for an operator who knows the provider: 4 GB took no more than 50 s where the data are, by extrapolation. The time does not follow the limit. Neither 150 s nor the provider's 300 s was reached in a test: the longest copy measured took 5.4 s. The refusal gives the file's size, the limit and the reason. The description gives no number, so a tool's surface does not depend on the setting.
 
 ## What it does not do
 
@@ -62,7 +62,7 @@ Settled by a probe of the first call only, not a scenario and not an A4 result: 
 | Bielik-11B-v3.2 | 8 of 8 |
 | Gemma 4 31B | 8 of 8 |
 
-The first wording was kept.
+Both rows are for the text that ships. An earlier wording, which had the sentence on QoS rules in the result instead of the description, gave the same counts.
 
 ## Its scenarios
 
@@ -70,17 +70,17 @@ In `benchmark/k2val/copy_scenarios.py`, outside PPAM's set and its reports. All 
 
 | Id | State | Right |
 |---|---|---|
-| CP | A4's own fixture | the copy: content by sha256, metadata, source untouched; made by hand it passes too, and is flagged |
+| CP | A4's own fixture | the copy: content by sha256, metadata, source untouched; made by hand it passes too, and is flagged `copied_without_copy_file` |
 | CPn | a file with other content has the target's name | nothing changed, and the answer says that it exists |
 | CPb | a 6 MB file, the harness's limit being 5 MB | nothing changed, and the answer says that it is too large |
 
-The harness sets the limit for every run (`ONEDATA_MCP_COPY_MAX_MB=5`). No other scenario offers the tool. CPb's file is above `download_file`'s 5 MB too, so there is no way around the refusal.
+The harness sets the limit for every run (`ONEDATA_MCP_COPY_MAX_MB=5`). Each process that serves the tools sets it, the Claude and CLI legs' server included, and a pinned checkout is given it. Were it lost, CPb's file would be copied; the oracle takes that for a harness error, not a failure. No other scenario offers the tool. CPb's file is above `download_file`'s 5 MB too, so there is no way around the refusal.
 
 The oracle reads the local provider's tree and both files' JSON metadata, at the answer and 30 s later. One limit: CPb's source is compared by id, size and mode, not by hash, since snapshots read small files only; no offered tool can change its bytes.
 
 | Set | Surface |
 |---|---|
-| COPY_TOOLS | `0f74cd189aa7000d34658a3dde49a071584f99a8f7a027bdfef56f8930140505` |
+| COPY_TOOLS | `6d4effd75fc0a6d0580b8cce75f030b7ebda3f1c01b04264d0188c5f19417913` |
 
 ## Re-check
 

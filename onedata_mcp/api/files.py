@@ -1801,11 +1801,12 @@ async def copy_file(src_path: str, dst_path: str) -> dict[str, Any]:
         )
     if there := await _entry_at(dst_path):
         raise FileExistsError(_not_overwritten(dst, there["type"]))
-    parent = dst_path.rsplit("/", 1)[0]
+    parent, made = dst_path.rsplit("/", 1)[0], ""
     try:
         await get_file_id(parent, "copy a file into")
     except FileNotFoundError:
         await create_directory(parent)
+        made = f" The directory {_shown(parent)} was created by this call."
 
     config = get_oneprovider_config()
     # CDMI is at the host root, not under /api/v3/oneprovider (as for move_file).
@@ -1824,7 +1825,7 @@ async def copy_file(src_path: str, dst_path: str) -> dict[str, Any]:
             timeout=COPY_TIMEOUT_S,
         )
     except OnedataApiError as e:
-        raise await _copy_error(e, dst_path, size) from e
+        raise await _copy_error(e, dst_path, size, made) from e
     try:
         copy_id = json.loads(answer["body"])["objectID"]
         copy = await get_file_attributes(copy_id, attributes=_COPY_READS)
@@ -1843,18 +1844,17 @@ async def copy_file(src_path: str, dst_path: str) -> dict[str, Any]:
     same = all(copy.get(k) == source.get(k) for k in ("posixPermissions", "acl"))
     (copied if same else not_copied).append("permissions")
     if source.get("hasCustomMetadata"):
-        kept = copied if copy.get("hasCustomMetadata") else not_copied
-        kept.append("custom metadata (JSON, RDF, xattrs)")
+        (copied if copy.get("hasCustomMetadata") else not_copied).append("custom metadata")
         none = ""
     else:
         none = "; the source has no custom metadata"
-    return {
+    result = {
         "fileId": copy_id,
         "path": dst_path,
         "size_bytes": size,
         "copied": ", ".join(copied) + none,
-        "not_copied": ", ".join([*not_copied, "QoS rules"]),
     }
+    return {**result, "not_copied": ", ".join(not_copied)} if not_copied else result
 
 
 async def _entry_at(path: str) -> dict[str, Any] | None:
@@ -1872,8 +1872,9 @@ def _not_overwritten(dst: str, kind: str | None = None) -> str:
     return f"{dst} already exists{what}, so nothing was copied. {why}"
 
 
-async def _copy_error(error: OnedataApiError, dst_path: str, size: int) -> Exception:
-    """A failed copy, with what it left at `dst_path`, where nothing was before the request.
+async def _copy_error(error: OnedataApiError, dst_path: str, size: int, made: str) -> Exception:
+    """A failed copy, with what it left at `dst_path`, where nothing was before the request, and
+    `made`, the sentence on a directory created for it ("" for none).
     Onedata removes nothing after a failure or a request cut short, and neither does this tool: it
     cannot prove that what it finds is its own. All bytes there is not a whole copy: the metadata,
     ACL and mode are written after them."""
@@ -1901,7 +1902,7 @@ async def _copy_error(error: OnedataApiError, dst_path: str, size: int) -> Excep
             found = (
                 f"An unfinished copy was left at {dst}: {left['size']} of {size} bytes. {before}"
             )
-    return _with_hint(f"{failed} {found}", error)
+    return _with_hint(f"{failed} {found}{made}", error)
 
 
 def _parse_space_path(path: str, arg_name: str) -> tuple[str, str]:

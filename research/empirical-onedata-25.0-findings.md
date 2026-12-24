@@ -751,7 +751,7 @@ about 7 minutes from the other provider, more than one request may last (below);
 **What ends it early.** The client going away: abandoned after 0.35 and
 0.8 s, two copies of a 150 MB file stopped at 4 and 3 chunks, and did not
 move in the next 60 s. The provider itself, read in the source and not
-measured: the listener sets no idle timeout, but Cowboy 2.9.0 closes a
+measured (the longest copy took 5.4 s): the listener sets no idle timeout, but Cowboy 2.9.0 closes a
 connection on which nothing arrived for `inactivity_timeout`, 5 minutes here,
 and stops its request. So no copy can last longer than 300 s.
 
@@ -777,8 +777,8 @@ measured). A copy that fails with an answer closes its files.
 **What a copy carries over:** the content (compared by sha256), JSON and RDF
 metadata, xattrs, the POSIX mode and the ACL (a failure to set the ACL is
 ignored, by the source). **Not:** the QoS rules set on the source; its times
-(the copy's are new); hard links (the copy is a file of its own). It belongs
-to the user who asked. A symbolic link is copied as a link, with its value.
+(the copy's are new); hard links (the copy is a file of its own). By the
+source it belongs to the user who asked (one user in the test). A symbolic link is copied as a link, with its value.
 
 **Other cases.** A directory as the source is copied whole, recursively. An
 existing target: `400 eexist`, untouched. An existing directory as the

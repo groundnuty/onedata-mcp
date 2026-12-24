@@ -20,6 +20,7 @@ from fastmcp.exceptions import ToolError
 
 from benchmark.k2val import server_under_test as sut
 from benchmark.k2val.config import ServerConf
+from benchmark.k2val.copy_scenarios import COPY_TOOLS
 from benchmark.k2val.mcp_http import McpHttpError, McpHttpServer
 from benchmark.k2val.surfaces import RECORDED_SURFACES
 from test.unit.k2val.conftest import TOKEN_LOCAL, raw_config
@@ -296,12 +297,14 @@ async def test_the_harnesss_own_server_requires_the_token_too(secret_files, tmp_
 
 
 @pytest.mark.asyncio
-async def test_the_harnesss_own_server_serves_a3_as_a_checkouts_server_does(
-    secret_files, tmp_path
+@pytest.mark.parametrize("offered", [A3_SET, frozenset(COPY_TOOLS)], ids=["A3", "copy_file"])
+async def test_the_harnesss_own_server_serves_a_preview_set_as_a_checkouts_server_does(
+    secret_files, tmp_path, offered: frozenset[str]
 ) -> None:
-    """The Claude and CLI legs' server (`mcp_http`) serves PPAM's A3 set, `get_file_id` with
-    it, under the preview flag and with main's base instructions, as the shim does for the same
-    tree. Phase B round 1's A3 trials of those legs would have met a server that refused it."""
+    """The Claude and CLI legs' server (`mcp_http`) serves a set with a preview tool, PPAM's A3
+    (`get_file_id`) and copy_file's (design/39), under the preview flag and with main's base
+    instructions, as the shim does for the same tree. Phase B round 1's A3 trials of those legs
+    would have met a server that refused it."""
     import onedata_mcp.main as master
 
     raw = raw_config(secret_files)
@@ -309,15 +312,15 @@ async def test_the_harnesss_own_server_serves_a3_as_a_checkouts_server_does(
         raw["federation"][site]["host"] = NOWHERE
     config = tmp_path / "k2val.toml"
     config.write_text(_toml(raw))
-    server = McpHttpServer(config, A3_SET, _scratch(tmp_path))
+    server = McpHttpServer(config, offered, _scratch(tmp_path))
     async with server:
         info = server.info()
-        assert info["surface_sha"] == RECORDED_SURFACES[A3_SET][1]
+        assert info["surface_sha"] == RECORDED_SURFACES[offered][1]
         assert info["preview"] is True and info["preview_reset"] is True
         base = hashlib.sha256(master._BASE_INSTRUCTIONS.encode()).hexdigest()
         assert info["instructions_sha"] == base
         async with sut.RemoteApp(server.url, auth=server.auth_token) as app:
-            assert sorted(t.name for t in await app.list_tools()) == sorted(A3_SET)
+            assert sorted(t.name for t in await app.list_tools()) == sorted(offered)
     assert _ended(server)
 
 

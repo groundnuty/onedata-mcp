@@ -777,11 +777,12 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             and custom metadata (JSON, RDF, xattrs). The source stays as it is.
 
             Onedata makes the copy itself, so the content need not be read or written. Missing
-            parent directories are created. Nothing is overwritten: an existing `dst_path` is
-            refused, as are a directory and a file over the size limit.
+            parent directories are created. QoS rules set on the source are not copied. Nothing is
+            overwritten: an existing `dst_path` is refused, as are a directory and a file over the
+            size limit.
 
-            Returns `fileId`, `path` and `size_bytes` of the copy, and `copied` and `not_copied`:
-            what was and was not carried over."""
+            Returns `fileId`, `path` and `size_bytes` of the copy, and `copied`: what it has from
+            the source. `not_copied` is there only when something is missing."""
             src_path = await _resolve_with_mcp_root(src_path, ctx)
             dst_path = await _resolve_with_mcp_root(dst_path, ctx)
             return await copy_file(src_path, dst_path)

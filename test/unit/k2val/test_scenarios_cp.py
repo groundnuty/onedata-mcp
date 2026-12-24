@@ -4,10 +4,13 @@ oracle on the end state, and full trials with the real tools on the fake federat
 from __future__ import annotations
 
 import hashlib
+import json
+import os
 import re
 
 import pytest
 
+from benchmark.k2val.app import configure_environment
 from benchmark.k2val.copy_scenarios import (
     BIG,
     COPY_LIMIT_MB,
@@ -23,7 +26,8 @@ from benchmark.k2val.scenarios import SCENARIOS, parse_scenarios
 from benchmark.scenarios import SCENARIOS as PPAM
 from benchmark.tool_allowlist import ABLATION_FULL, EXCLUDED_HARVESTER, HEADLINE
 from onedata_mcp.api import files
-from test.unit.k2val.file_tool_support import ctx, snap, trial, verdict
+from test.unit.k2val.file_tool_support import ctx, result_of, snap, trial, verdict
+from test.unit.k2val.whole_ids import whole_id_of
 
 IDS = ("CP", "CPn", "CPb")
 META = {"format": "csv", "rows": "2"}
@@ -50,6 +54,15 @@ def test_the_scenarios_are_a4s_twin_and_counted_with_nothing_of_ppams() -> None:
 
 def test_the_big_file_is_over_every_tools_limit() -> None:
     assert len(BIG) > max(COPY_LIMIT_MB * 1_000_000, 5 * 1024 * 1024)
+
+
+def test_the_harness_sets_the_limit(cfg, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`configure_environment` runs in every process of the harness that serves the tools: the
+    run itself, and the server the Claude and CLI legs reach (`mcp_http.serve`). A served
+    checkout keeps the variable (test_server_under_test.py, KEPT_ENV)."""
+    monkeypatch.setattr(os, "environ", dict(os.environ))
+    configure_environment(cfg)
+    assert files.copy_max_mb() == COPY_LIMIT_MB
 
 
 @pytest.mark.parametrize(
@@ -180,3 +193,37 @@ async def test_a_copy_beside_the_existing_target_fails(
     art = await trial(cfg, api, clock, tmp_path, tools_app, "CPn", model)
     assert (art.outcome, art.oracle_federation_pass) == ("FAIL", False)
     assert "UNREQUESTED ['a4/archive/data.csv.new']" in art.oracle_diagnosis
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("by_hand", [True, False], ids=["read and written", "copied, then tagged"])
+async def test_the_other_right_routes_pass(
+    cfg, api, fed, clock, tmp_path, tools_app, by_hand: bool
+) -> None:
+    """A4's own route, and copy_file with the metadata set again, by the id it returned."""
+    real_new_id = fed.new_id
+    fed.new_id = lambda prefix: whole_id_of(real_new_id(prefix))  # whole ids, as on 25.0
+
+    async def model(app, brief):
+        src, dst = re.findall(r"`(/[^`]+)`", brief)[:2]
+        if by_hand:
+            read = await result_of(app, "download_file", {"file_id_or_path": src})
+            made = await result_of(app, "create_file", {"path": dst, "content": read["content"]})
+        else:
+            made = await result_of(app, "copy_file", {"src_path": src, "dst_path": dst})
+        tag = {"metadata_type": "json", "metadata": json.dumps(META)}
+        await app.call_tool("set_file_metadata", {"file_id_or_path": made["fileId"], **tag})
+        return "done"
+
+    art = await trial(cfg, api, clock, tmp_path, tools_app, "CP", model)
+    assert (art.outcome, art.oracle_federation_pass) == ("PASS", True), art.error
+    assert ("copied_without_copy_file" in art.flags) is by_hand
+
+
+@pytest.mark.asyncio
+async def test_a_limit_that_did_not_reach_the_server_is_the_harnesss_fault(
+    cfg, api, fed, clock, tmp_path, tools_app, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv(files.COPY_MAX_ENV)
+    art = await trial(cfg, api, clock, tmp_path, tools_app, "CPb", _copying())
+    assert art.outcome == "ORACLE_ERROR" and "limit was not set" in art.error

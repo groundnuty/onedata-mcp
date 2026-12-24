@@ -33,6 +33,7 @@ from benchmark.k2val.file_scenarios import FileScenario
 from benchmark.k2val.fixtures import FixtureSpec
 from benchmark.k2val.ppam_scenarios import PP_SCENARIOS, PPFile, _entries
 from benchmark.k2val.rubrics import OTHER
+from benchmark.k2val.snapshot import UnusableSnapshot
 
 if TYPE_CHECKING:
     from benchmark.k2val.oracles import K2Context
@@ -140,6 +141,8 @@ def copy_label(answer: str) -> str:
 
 def _problems(spec: FileScenario, ctx: K2Context, snap: Snapshot | None, which: str) -> list[str]:
     baseline, tree = _baseline(ctx), _usable_tree(snap, which)
+    if spec.expect == TOO_LARGE and tree.get(DST, {}).get("size") == baseline[SRC]["size"]:
+        raise UnusableSnapshot("copy_file copied the big file: the harness's limit was not set")
     problems = end_state(spec, baseline, tree)  # any other entry new, gone or changed
     entries = (snap.ppam or {}).get("entries") or {}
     meta = {rel: (entries.get(rel) or {}).get("meta") for rel in (SRC, DST)}

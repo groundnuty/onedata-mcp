@@ -51,7 +51,7 @@ help:
 	@echo "    test-readiness-live  readiness tools against the LOCAL Compose federation only"
 	@echo "    test-qos-live      remove_qos_requirement against the LOCAL Compose federation only"
 	@echo "    test-transfer-live schedule_file_replication against the LOCAL Compose federation only"
-	@echo "    test-files-live    get_file_attributes, list_children, create_directory, LOCAL only"
+	@echo "    test-files-live    get_file_attributes, list_children, create_directory, copy_file, LOCAL only"
 	@echo ""
 	@echo "  Federation provisioning  (run once per panel-LLM addition)"
 	@echo "    spaces-create      create per-LLM Onedata spaces (idempotent)"
