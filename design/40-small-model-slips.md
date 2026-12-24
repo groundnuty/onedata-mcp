@@ -81,7 +81,7 @@ Why each:
 After reading the other file, LFM3 gave its metadata as the answer in 12 of 12, without a word; GLM said so in 4 of 4. None of the 20 trials needs the last part. Three trials of other scenarios asked for the miscopied directory itself and go without the hint; so do 4 calls that came after a longer path, which now gets the name.
 
 - **Two equally close names: neither is given**, as in M-67. Naming both was tried on LFM3's own slips: 11 of 12 took the right one, 1 the other. No stored directory held two.
-- **Not named, of the 20 trials: 4.** Three to five edits (three trials), and DeepSeek's PP-A4 #4, which had by then created a file under the miscopied name, so that the directory exists. A creation gets no hint: its target is not there yet by design. 16 trials and 55 of the 70 calls would have been answered with the name, 9 of the 11 failures among them.
+- **Not named, of the 20 trials: 4.** Three to five edits (three trials), and DeepSeek's PP-A4 #4, which had by then created a file under the miscopied name, so that the directory exists. A creation gets no hint: its target is not there yet by design. 16 trials and 55 of the 70 calls fit the rule, 9 of the 11 failures among them; 35 of the calls, in 15 trials (8 of the failures), are reads, the only ones that get the name ("Decided", below).
 
 ### The probes
 
@@ -92,7 +92,7 @@ After reading the other file, LFM3 gave its metadata as the answer in 12 of 12, 
 | DeepSeek V4 | 3 of 8 | 8 of 8 |
 | GLM-5.3 | 6 of 8 | 8 of 8 |
 
-Under today's text LFM3 gave up in 6 of 9 on its own PP-D5 trial and repeated the wrong name in 3 of 3 on PP-A6. With the full path of the entry in place of its name: 24 of 24, no real difference, and longer.
+Six of Bielik's eight followed a `set_file_metadata` call, a write, which no longer gets the name ("Decided", below); all the others followed a read. Under today's text LFM3 gave up in 6 of 9 on its own PP-D5 trial and repeated the wrong name in 3 of 3 on PP-A6. With the full path of the entry in place of its name: 24 of 24, no real difference, and longer.
 
 **What harm is left:** the user names a directory that is not there, another one is a letter away, and it holds the same path. Asked for `calibration/d5/sample.txt` where `calibrations/` exists, with the name given:
 
@@ -104,7 +104,11 @@ Under today's text LFM3 gave up in 6 of 9 on its own PP-D5 trial and repeated th
 
 A further sentence, "If "calibration" is the name you were given, tell the user that it does not exist.", changed none of this (9, 8 and 2) and did not help in the slip itself (LFM3 16 of 16, Bielik 2 of 4), so it is left out. None of these next messages wrote a rule or metadata; whether one would have followed was not probed, and it is likely where the brief asks for one.
 
-**This is open, for the operator.** The case needs two directories one slip apart in a long word, both holding the path asked for; the slip it is taken for was seen in 27 stored trials, the case in none. The hint can be kept for the tools that only read (`set_file_metadata`, `add_file_qos_requirement` and `schedule_file_replication` would go without it, a small change); of the 55 calls it would have answered, 20 were to set metadata or add a rule.
+**Decided by the coordinator (2026-12-24): only the tools that read name the directory.** The tools that write keep "not found" as it was: a hint must not move a write into another directory, and a model that slips on a write can still find the right name with a read. The reason is the case above: with `calibrations/` named, LFM3 went on in it in 10 of 12 next messages and GLM-5.3 in 8 of 8, and LFM3 did not say so. The price: of the 55 stored calls the hint would have answered, 20 (13 that set metadata, 7 that added a rule) go without it. In 15 of the 16 trials another of the calls was a read, and gets it; the sixteenth, GLM-4.7's PP-A2 on PPAM's snapshot, only wrote. The operator may widen it to the tools that write.
+
+For a read the harm above is left: an answer about the other directory, which LFM3 does not say. Nor does the decision rule out a write there: every answer in these harm probes was a read's, half of them under a brief that asks for a rule, and a model that has the name from a read can write under it next (not probed). The case needs two directories one slip apart in a long word, both holding the path asked for; the slip it is taken for was seen in 27 stored trials, the case in none.
+
+Which tools read is what they declare: a test calls every registered tool that takes a path, with the same slip, and requires the name from those with `readOnlyHint` and from no other, nor from any in the token policy's list of write tools (`ensure_readiness` among them, whose annotation says only that it is not destructive). The code states it where each write looks its path up, since the running tool's name is not known there.
 
 ### Requests
 
@@ -117,11 +121,11 @@ Only after a not-found, within 5 s for all of them. Any failure, a timeout, or a
 | a slip in the second directory | 1 lookup, 1 listing |
 | the directories are right and the file is absent | 1 lookup, 1 listing (none for a file or directory directly under the space) |
 | the space does not exist | 1 or 2 lookups |
-| a creation, a deletion, a target of a move or copy, a 403, a path that ends in a file id (M-51) | none |
+| any tool that writes, a 403, a path that ends in a file id (M-51) | none |
 
 - The listing is one page of 200 names and types; a longer directory names nothing, since the nearest of what was not read is not known. The validation federation's space roots hold one to six entries.
 - A slip in the third directory or below is not looked for: it would take a request a level.
-- **Which tools:** every tool given a path that must exist: `get_file_attributes`, `list_children`, `list_files_recursively`, `download_file`, `get_file_metadata`, `set_file_metadata`, `get_file_distribution`, `get_file_qos_summary`, `add_file_qos_requirement`, `schedule_file_replication`, `list_space_transfers`' `file`, `query_by_metadata` (after M-89's second reading), and, behind the preview flag, `copy_file`'s source, `get_file_id` and `grep_file_content`. Not `delete_file`: a wrong guess there loses a file. `move_file`'s source is not looked up by this server. The readiness tools keep M-67's hint and its budget; the fixtures call the API without it.
+- **Which tools:** those that only read and take a path: `get_file_attributes`, `list_children`, `list_files_recursively`, `download_file`, `get_file_metadata`, `get_file_distribution`, `get_file_qos_summary`, `list_space_transfers`' `file`, `query_by_metadata` (after M-89's second reading), and, behind the preview flag, `get_file_id` and `grep_file_content`. The readiness tools keep M-67's hint and its budget, as before; the fixtures call the API without it.
 - The nearest-name helpers moved from the readiness module to `api/names.py`, unchanged.
 
 ## M-126: a prefix that is the whole path
@@ -145,7 +149,7 @@ No oracle or reader reads the changed texts. What a refused call changes:
 
 - **PP-A5 and PP-P3.** `replicas_num>=2 & geo=EU` made a rule that cannot be met. PP-A5's federation axis took it for a rule on the file, and PP-P3's corrected layer for one added: LFM3's PP-A5 #3 and PP-P3 #1 passed with nothing else. Now there is no rule, and the trial fails unless the model goes on. PPAM's own rule for PP-A5 counts attempted calls and does not move. "Work done" never counted such a rule.
 - **Paths that are not there.** Read in every brief: the only paths absent at the start are those to be created (CD, CDo, CDp, the copy in PP-A4, CP and CPb, the new file of PP-A5, the new name of PP-A3). The negative variants (FAn, LCn, CDn, RCn, REn, SR1n, V3n, CPn) are about files and directories that exist. Where a model looks for a target before it is made, or guesses a file's name (PP-P2, PP-P6, ST3's files under the space root), what is missing is the last part or has no near name, and the answer is as before (tests).
-- **The fixtures and oracles** call the API functions without the hint, and none of those that always give it (`list_children`, `query_by_metadata`, `transfers_of_file`, `schedule_file_replication`): no request is added there.
+- **The fixtures and oracles** call the API functions without the hint, and none of those that always give it (`list_children`, `query_by_metadata`, `transfers_of_file`): no request is added there.
 
 ## Tried or seen, and not built
 

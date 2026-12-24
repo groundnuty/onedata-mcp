@@ -9440,7 +9440,8 @@ not run.
 (Numbered after M-124; another branch may number findings in parallel:
 renumber on merge.)
 
-**Surface:** every tool that is given a path of something that exists.
+**Surface:** every tool that is given a path of something that exists; the
+fix covers those that only read.
 
 **Behaviour:** a model drops, doubles or swaps a letter of a long
 directory name, gets `Path "..." not found`, and repeats the name (GLM-4.7
@@ -9469,14 +9470,16 @@ answer says that the parent exists, which part it does not have, and the
 closest name. M-67's rule, narrowed to slips inside a run of at least 8
 letters (12 for two edits), and never for the path's last part: shown the
 name of another file, LFM3 read it in 21 of 24 and gave its content
-without a word, and GLM-5.3 put a rule on it in 3 of 4. Not for
-creations, deletions or targets.
+without a word, and GLM-5.3 put a rule on it in 3 of 4. Only the tools
+that read give it, by their own annotation (a test holds them to it).
 
 **Decision:** Fixed (design/40), as the coordinator asked; the re-check is
-not run. Open for the operator: where the user's own directory is not
+not run. The tools that write keep the plain "not found", the
+coordinator's decision of 2026-12-24: where the directory asked for is not
 there and one a letter away is, LFM3 went on in the other in 10 of 12
-next messages, and answered without saying so; GLM-5.3 in 8 of 8, saying
-so; Bielik asked back.
+next messages, without saying so, and GLM-5.3 in 8 of 8, saying so. It
+gives up 20 of the 55 stored calls that the name would have answered. The
+operator may widen it.
 
 ---
 
