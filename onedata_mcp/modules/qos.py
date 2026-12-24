@@ -16,6 +16,8 @@ from onedata_mcp.api.qos import (
 )
 from onedata_mcp.modules.files import _resolve_with_mcp_root
 
+_MET_SHOWN_MAX = 3  # requirements that `_fulfilled_note` names
+
 
 def _no_requirement_meaning(status: Any) -> str:
     """What a summary with an empty `requirements` says. It names no tool: the one that shows
@@ -42,6 +44,29 @@ def _impossible_note(impossible: int, listed: int) -> str:
         f"requirement is evaluated on its own; {'this one stays' if one else 'these stay'} "
         "impossible, and so does the file's status, until the space's storages change or "
         f"{'it is' if one else 'they are'} removed."
+    )
+
+
+def _fulfilled_note(requirements: dict[str, dict[str, Any]], impossible: int) -> str | None:
+    """Which requirements are met, for a summary that also lists impossible ones (M-128): the
+    file's own status is then `impossible`, and Bielik added a rule that was met 11 times more.
+    A requirement's copies are given, so that one copy is not taken for the two asked for."""
+    met = []
+    for qos_id, rule in requirements.items():
+        if rule["status"] != "fulfilled":
+            continue
+        expression, copies = rule.get("expression"), rule.get("replicas_num")
+        if isinstance(expression, str) and expression.count("(") == 1:
+            expression = expression.removeprefix("(").removesuffix(")")  # 25.0 prints `(a|b)`
+        said = f" ({expression}, {copies} {'copy' if copies == 1 else 'copies'})"
+        met.append(qos_id + (said if expression and copies else ""))
+    if not met:
+        return None
+    more = f", and {len(met) - _MET_SHOWN_MAX} more" if len(met) > _MET_SHOWN_MAX else ""
+    others = "requirement does" if impossible == 1 else "requirements do"
+    return (
+        f"Fulfilled: {', '.join(met[:_MET_SHOWN_MAX])}{more}. The impossible {others} not undo "
+        "that."
     )
 
 
@@ -124,7 +149,10 @@ def register_module(mcp: FastMCP) -> None:
         out["requirements_flat"] = flat
         impossible = sum(1 for status in flat.values() if status == "impossible")
         if impossible:
-            out["note"] = _impossible_note(impossible, len(flat))
+            note = _impossible_note(impossible, len(flat))
+            if met := _fulfilled_note(enriched, impossible):
+                return {"note": f"{met} {note}", **out}  # first: Bielik passed over it at the end
+            out["note"] = note
         return out
 
     @mcp.tool(name="add_file_qos_requirement", annotations=ToolAnnotations(destructiveHint=True))
