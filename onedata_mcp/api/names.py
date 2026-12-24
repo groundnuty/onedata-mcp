@@ -1,5 +1,5 @@
 """A name not found, compared with the names that exist: the readiness tools' near hint (M-67) and
-the path lookups' (M-125). Text only: a name is ever named, never taken."""
+the path lookups' (M-125). A name is only ever named, never taken."""
 
 from __future__ import annotations
 

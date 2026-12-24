@@ -21,7 +21,7 @@ import httpx
 import pytest
 from pytest_httpx import HTTPXMock
 
-from onedata_mcp.api import readiness
+from onedata_mcp.api import names, readiness
 from onedata_mcp.api.readiness import Distribution
 from test.unit.object_ids import object_id
 
@@ -6058,7 +6058,7 @@ def test_m67_the_banded_distance_is_exact_within_its_limit() -> None:
     ]
     for a, b, d in cases:
         for limit in (0, 1, 2, 3):
-            got = readiness._edit_distance(a, b, limit)
+            got = names._edit_distance(a, b, limit)
             assert got == (d if d <= limit else limit + 1), (a, b, limit, got)
 
 
