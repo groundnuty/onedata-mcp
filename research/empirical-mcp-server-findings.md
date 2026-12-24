@@ -6596,7 +6596,7 @@ class".
 to 7"):** the storages carry `geo=EU` and no tool shows it. Twelve declines:
 Sonnet 5.5 P3 6 of 8 and A5 1 of 8, Haiku A5 5 of 16. Fourteen trials stopped
 at `country=EU`, which matches nothing: Haiku 12, GLM 1, DeepSeek 1. All 26
-are classified the server's, pending the operator's decision, with the
+are classified the server's (the operator decided M-123 on 2026-12-24), with the
 decision below, made when no storage was labelled, as the other reading.
 
 **Decision:** Not changed: model capability (L3b; the operator's
@@ -6681,7 +6681,7 @@ them is not established at K=8. Each decline L3b, "the scenario is
 underdetermined" beside it. Decision unchanged.
 
 **Since 2026-12-23 (M-123; design/37):** a branch shows each space's
-storage labels in `list_user_spaces`, pending the operator's decision, so
+storage labels in `list_user_spaces`, decided by the operator on 2026-12-24, so
 that a model that looks first can see which label marks the EU. It
 revisits "none in the tools" above: the labels are read over Graph Sync,
 not from a REST route. Not yet run.
