@@ -439,6 +439,42 @@ Phase B ran batches 2 to 9 against phase A: round 1 (batches 2 and 3, thirteen c
 
 **What it says about the aim.** For less capable models the server helps most where it takes the step or reads what the model meant, and least where the failure is the model's own handling of a long value, of time across calls, or of a task the tools cannot settle. Stated facts help the models that already recover and change next actions in ways an oracle may score, and their wording, down to what is quoted first, is read by the models that copy; text taken away moves a determined model's route rather than stopping it.
 
+### 3.12 The correctness part, closed: what a later study needs
+
+From rounds 3 to 7 (design/23, "Rounds 3 to 7"; 3081 trials, classified 2026-12-24). Most of the gains below were measured on one small model, Bielik-11B-v3.2; the other configs show that a change did no harm more than that it helped.
+
+**What helped, by kind of change.**
+
+- **The server does the step: most.** Asked for the subdirectories of a directory of 113 entries, Bielik went from 0 of 20 to 8 of 8 once one call could return only the directories, and all eight configs passed 64 of 64 (M-120). It is section 3.1's pattern again (the transfer filter, the path read in the form given).
+- **A conclusion stated in the result: next.** "The newest is `<id>`" took Bielik from 4 of 8 to 12 of 12 (M-121). "To set it on the files, set it on each file by its own path" took it from no file tagged in 16 trials to every file in 16 of 16 (M-122). "Waiting does not change this" ended a polling loop seen in 3 of 8 trials: 0 of 22 since, though only four of the 22 were in the loop's own condition (M-119).
+- **Its limit:** a conclusion helps only where it is shown and only for the act it speaks of. In 4 of Bielik's 16 trials the newest could not be named, and it was right in 1. The note on waiting did not stop a loop of new rules, read 16 times in one trial.
+- **A rewording: least.** Three wordings of the waiting advice traded one failure for another, and under the last Gemma still waits 451 s of an allowed 300 in all 32 of its trials (M-71). The refusal reworded without its list left Bielik's substitutions at 5 of 8 against 4 (M-31).
+
+**Whether a small model can write the call at all.**
+
+- **Nesting depth and argument order decide it.** With a list of objects inside each item of a list, Bielik closed the brackets wrongly; with each range one string, 104 of 104 readiness trials passed, on eight configs with no malformed call (M-97).
+- **Probe with the scenario's own tools.** A probe of first calls with three tools offered found that moving one argument was enough, 16 of 16. In trials with thirteen tools 19 of 32 calls were malformed. The next probe offered all thirteen and predicted the round.
+- **Test for depth.** A unit test now holds every published input to three levels and a nested one to the last place.
+
+**What to report.**
+
+- **"Work done" beside the pass rate.** PPAM's rule reads the answer, and some passes did nothing: in round 3 Bielik passed 118 with 102 done, Sonnet 5.6 passed 144 with 130 done. Eight of Bielik's 16 copy trials passed with no right copy made (design/36).
+- **How often a change was shown.** A re-check that counts trials, not trials that saw the new text, would have read M-121 as 13 of 16 and hidden why.
+- **The state of the federation.** The labels on the storages, not the server, moved the work done on "2 EU providers": Gemma 0 of 16 to 16 of 16 on the same rule, `geo=EU`. Runs before and after are two setups (design/33).
+
+**Did helping weak models harm others?** Not outside one task pair, on these numbers.
+
+- Of 108 model-task pairs (six configs beside Bielik, PPAM's 18 tasks), 99 were perfect on both older servers. 97 still are, and 2 of their 792 trials failed, neither by a server text.
+- Without A5 and P3, the two tasks that ask for EU providers, those six configs passed 767 of 768 on PPAM's server and 766 on the last one; Bielik went from 76 of 128 to 109 of 126.
+- **The exception is Claude Sonnet 5.5 in P3:** 8 of 8 on PPAM's server, 5, 2, 5 and 2 since. PPAM's text sent the model to the space listing "to see which providers are actually present"; the later texts do not (M-81), and this model, more careful than PPAM's, declines what it cannot check (M-88). The text was changed for a rule of ours, that no tool names one that may not be offered, not for a weak model. The 99 pairs leave the case out, since it fell on the first of the later servers.
+- **A strong model can react to a hint meant for a weak one.** Told that a rule cannot be met, Qwen3.8 probed other expressions on scratch files in 3 of 8 trials, twice outside its directory. On PPAM's server, which says nothing, it did not.
+
+**The newest strong models do not need the changes.** Sonnet 5.6 and Qwen3.8 passed 144 of 144 each on PPAM's own server, and 144 and 142 on round 3's. PPAM's tasks no longer separate them; a study of them needs harder tasks.
+
+**A guard no model has met is not a guard no model will meet.** Design/31 removed what no trial had drawn or shown a use for. One of them, the refusal to add the same impossible rule twice (M-105), had not been drawn in 235 trials, most of them other models' or other tasks'; the next round drew the loop in two of Bielik's 16 rule-setting trials, two rules 38 times each in one. It has not come back in 227 rule-adding trials since, on the labelled federation, where the first rule mostly works. The removal followed its rule, but "never drawn in n trials" bounds a rate at about 3 in n, for the models that ran, and says nothing of the next one.
+
+**What stayed with the model:** its final wording (D3, D5), time kept across calls (REn), content made up before the source is read (A4), and long names copied wrongly. For the copy, a tool that does it is the untried structural change (M-94).
+
 ## 4. Lessons about the method
 
 ### 4.1 A maturity protocol with a two-family bar
@@ -571,7 +607,7 @@ Phase A's twenty runs are classified (design/21, "Results: phase A"); after the 
 3. **Should the transfer listing name each transfer's file?** Settled: the optional file filter (batch 3) ended the one-by-one reading on every config offered it, fifteen, and passed its K=8 check (M-77; C-113; section 3.11). One scenario's oracle has not caught up (ST4i, M-113; question 16).
 4. **Should pointers be tied to the task?** Made in batch 3; in round 1 no model wrote unasked in 30 V4 and V5 trials, too few at K=3 to tell from Nanbeige's 2 of 19 before (M-79). Still open.
 5. **How often does a transfer's "completed" precede the data?** The sources disagree: an earlier agent study reported it on a live production federation, while in one run on the project's unloaded federation no poll read "completed" before the blocks covered the file (C-30). `get_transfer`'s note against the misreading is NOT VERIFIED; a run on a loaded federation, where the two can diverge, would show both (C-30).
-6. **What happens when a copy outlasts the replication tool's 30 s wait?** The `false` and `null` answers of M-63 were drawn by no trial; only a copy that takes longer than the wait can draw them, where a 128 MiB copy on the validation federation is whole in about 2 s (M-63; C-32; C-76).
+6. **What happens when a copy outlasts the replication tool's 30 s wait?** Partly settled (2026-12-23): `false` was drawn in two of Bielik's V7 trials, which went on to check and answered rightly. `null` has been drawn by no trial; only a copy that takes longer than the wait can draw them, where a 128 MiB copy on the validation federation is whole in about 2 s (M-63; C-32; C-76).
 7. **Which of the remaining small-model candidates to make.** Settled: batch 3 made them all. Round 1 validated a path's first part read as a space (M-76) and a single extent item taken as a list (M-61), read the unknown-attribute refusal rightly (M-82), drew no failed name lookup for M-78, and showed M-81's trade: the pointer's effect went and the Claude configs' A5 and P3 PASSes fell (section 3.9).
 8. **How much of a result is the model's era and how much the server's maturity?** design/23's phases A to C are designed to separate the two. Phases A and B are classified (design/21, "Results: phase A"; design/23, "Phase B: close-out"): the same models gained most where the server took a step for them (section 3.11). Phase C, PPAM's own models against the mature server, is to come.
 9. **Do the stable tools' newer hints work?** Most of the shared resolver's hints, and several refusals, have been drawn by no model; each stays open until a trial draws it (catalogue, "Deferred items", the NOT VERIFIED list; design/10, "Staying stable").
@@ -582,7 +618,7 @@ Phase A's twenty runs are classified (design/21, "Results: phase A"); after the 
 14. **Will `query_by_metadata` reading a path that starts with the space end the loop?** Settled: yes, Bielik's A6 0 of 16 to 8 of 8 (batch 4), and two more families read rightly (M-89).
 15. **Does V3o need a read of the file's rules to pass?** Settled (2026-12-20): yes. Bielik answered "Yes" in 8 of 8 trials with no rule read, and six passed under both readers (M-100); the operator decided that V3o requires the read, and the re-score of every stored V3o trial (63, nine configs) changes Bielik 8 of 8 and one Ministral shakedown trial, nothing else (design/26, section 8).
 16. **Should ST4i accept the filtered listing as its read?** Settled (batch 9): yes, as ST4's rule does; the re-read moves exactly the six (M-113, design/29). `get_transfer`'s smoke now needs a draw from ST4, PP-P4 or a model that reads by id.
-17. **Does refusing the same unmeetable rule stop the loop it was built for?** Not drawn in three runs on trees with it (Bielik's A5 at K=8 twice, and batch 9's 156 trials): no accepted rule was sent twice (M-105). It stays NOT VERIFIED; Bielik can still draw it.
+17. **Does refusing the same unmeetable rule stop the loop it was built for?** Not drawn in three runs on trees with it (Bielik's A5 at K=8 twice, and batch 9's 156 trials): no accepted rule was sent twice (M-105). It was removed (design/31), and the next round drew the loop without it (section 3.12); whether the refusal would have ended it is still not known.
 18. **Can batch 7's expression mirror state where an invalid expression stops?** Built and measured (batch 9): it stops at the token 25.0 names on every refused expression in the store and refuses none it accepted; in its runs it left no raw 400, Bielik's resend to the end fell from 4 of 6 trials to 1 of 4 draws, Granite recovered as before and Ministral better. It helped in part, and drew a new misreading of its wording in two families (question 20) (M-111, design/29).
 19. **Is master `44f838d` the mature server?** Superseded twice: the coordinator added batch 9 (merge `24ac0ef`, tree `f27bfe99`), and after its runs batch 10 (design/30, M-118's rewording), whose merge is the mature server phase C's arm (a) runs on (design/23).
 20. **Does a fact that names the operators first, and gives no example that is a whole expression, stop a named token being written as the expression?** M-118, the tool's by the two-family bar (Bielik's `=`, Granite's `anyStorage`): the operator sentence first, the stop by its place without its quoted character first, no whole-expression example. Decided the tool's and built as batch 10 (design/30), before phase C's HPC arms: the operators first in every fact, each with its meaning, the stop by its character number, what the grammar takes in words, nothing quoted. Its validation, `b10-bielik-1` (PP-A5 and PP-P3 at K=8) and `b10-smoke-1` (K=3, with ST1), answers the question for Bielik only; design/10 keeps the tool stable through it.

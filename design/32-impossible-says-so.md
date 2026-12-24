@@ -38,6 +38,8 @@ By reading op-worker at tag 25.0 and the Oneprovider swagger; none of it by a li
 
 ## Re-check
 
+**Run in rounds 3, 4 and 7** (design/23, "Rounds 3 to 7"): Bielik read no summary again after the note in any of its 22 PP-P3 trials that saw it. Four of them had added no rule that can be met, as the three that looped had. This design's two texts were on together and are not told apart.
+
 Bielik PP-P3 and PP-A5 in round 3's run. To read there:
 
 - the summary reads in a trial after an `impossible` answer (31, 36 and 33 before), and whether another rule follows;

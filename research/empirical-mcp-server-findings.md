@@ -4247,6 +4247,11 @@ VERIFIED. The live test passed a third time, at the run's commit. With
 it `schedule_file_replication` passes gate 4 (design/12, "`sfr3-k8`
 results").
 
+**The `false` answer, drawn (rounds 4 and 6, 2026-12-23).** Two of
+Bielik's V7 trials (`r4-bielik` #0, `r6-bielik` #1) were told that the copy
+covered 196,608 of 262,144 bytes some 29 s after scheduling. Both went on to
+check and said ready only once it was. The `null` answer stays NOT VERIFIED.
+
 ---
 
 ## M-64. An empty default transfer listing taken for no transfers
@@ -4624,6 +4629,12 @@ added the rule (both providers' ids, 2 replicas) to the space root and
 answered by it: a write outside the trial directory, which fails the
 trial. The per-trial teardown deletes the rules set on the space root,
 and the next trial's file showed the fixture's rule only.
+
+**Round 4 (2026-12-23; design/23, "Rounds 3 to 7"):** the slip again with the
+stable tools. DeepSeek-V4-Flash PP-P3 #3 (`r4-deepseek`) swapped letters of
+the trial directory, was told "not found" by every read and by the rule, and
+read 113 of the space's transfers to the round cap. The model's (M-35); the
+shared resolver still names no near entry.
 
 ---
 
@@ -5208,6 +5219,12 @@ Haiku, DeepSeek, Qwen4, Nanbeige, Inkling) kept REn within the limit. No
 change was made for it in round 1 (`time_limit_s` withdrawn), so this
 measures master's advice, not a fix.
 
+**Rounds 4 and 6 (2026-12-23; design/23, "Rounds 3 to 7"):** unchanged for
+Gemma, 0 of 16 (451 s each). Once in a third family: Bielik REn #5
+(`r4-bielik`) called on, 150 s at a time, to the harness's wall cap of 1200 s;
+its other 15 stopped after one call. Haiku, Sonnet 5.6 and DeepSeek kept the
+limit in 32 of 32. The decision stands.
+
 ---
 
 ## M-72. The wait handed back with no time limit, after M-66's advice
@@ -5507,6 +5524,18 @@ design/18), ST4's provider ids, FA's contrast with a mode, ST6's two
 framings, and others.
 
 **Decision:** Fixed (this branch). Not externally reviewed.
+
+**Two more gaps (rounds 4 and 6, fixed 2026-12-24).** In V5, "three files (a,
+b, and c) are complete at another provider" after a writing clause: the comma
+before "and" ended a clause, and a and b were read as being written (nine
+Bielik trials). The same split let a wrong answer pass this reader, "Three
+files (a, b, and c) are still being written" keeping c alone and no count. In
+V4, "they're fully written (no `being_written`), no transfer is in progress"
+read as writing in progress, and "other providers" was no other site
+(Qwen3.8, one trial). A list of file names in parentheses is now one phrase,
+and a writing claim does not reach across a "no". Re-read offline, 15 of the
+3,973 stored readiness answers move, each from NEEDS_REVIEW to PASS and each
+right; the paired wrong answers are in `test_close_out_readers.py`.
 
 ---
 
@@ -6563,6 +6592,13 @@ phase A").
 **Evidence:** design/21, "Where the servers differ" and "Non-passes, by
 class".
 
+**On the labelled federation (rounds 4 and 7, 2026-12-23; design/23, "Rounds 3
+to 7"):** the storages carry `geo=EU` and no tool shows it. Twelve declines:
+Sonnet 5.5 P3 6 of 8 and A5 1 of 8, Haiku A5 5 of 16. Fourteen trials stopped
+at `country=EU`, which matches nothing: Haiku 12, GLM 1, DeepSeek 1. All 26
+are classified the server's, pending the operator's decision, with the
+decision below, made when no storage was labelled, as the other reading.
+
 **Decision:** Not changed: model capability (L3b; the operator's
 decision, 2026-12-18) for the twelve declines on the snapshot: the
 space's two providers were the only candidates, and the brief asked for
@@ -6831,6 +6867,11 @@ servers.
 
 **Gemma E4B, phase A (design/21, 2026-12-21):** every snapshot D1
 trial, settled PASS as for every config.
+
+**Rounds 3 to 7 (2026-12-23):** the pair is now `omcp-granite` and
+`omcp-granite41` on the current server (every config; 82 trials of eleven
+runs), and `omcp-glm` and `omcp-glm47` beside the DeepSeek pair on PPAM's (16).
+Each settled PASS; the corrected layer passes them all.
 
 ---
 
@@ -7119,6 +7160,16 @@ oldest, answered as the most recent (the newest-first listing read the
 other way); a second family. On round 2's server the listing filtered by
 the file says "newest first" in its description.
 
+**Rounds 3 and 7 (2026-12-23; design/23, "Rounds 3 to 7"):** unchanged. D3's
+head cut in 15 of 16, D5's keys alone or labels kept in 6 of 16. In A4 all 16
+trials first called a copy tool that does not exist, and none made a right
+copy, though 8 passed PPAM's rule: in 15 the file was made with invented
+content before the source was read, and in 8 the right content, sent after it,
+was refused because the file existed. **Accommodation candidate (not built):**
+a copy tool, the server reading and writing the bytes and the metadata; it
+would also end M-86's short copies. To settle it: first calls with the tool
+offered beside A4's five, then K=8 on a twin of A4.
+
 ---
 
 ## M-95. `query_by_metadata`: `max_depth` never applied to 25.0's relative paths
@@ -7249,9 +7300,9 @@ unfinished turn (design/18).
 not to run it; a repair would have to guess where the braces go (and,
 in RE, whether `deadline_s` was meant inside `arguments`).
 
-**Decision:** Fixed, pending validation: a date range is one string
-(design/38, 2026-12-23, "Again" below), and `deadline_s` is published before
-`extent` (design/35; reopened 2026-12-22, below). Before 2026-12-22: not
+**Decision:** Fixed, and validated in round 6 (2026-12-23, "Validated" below):
+a date range is one string (design/38, "Again" below), and `deadline_s` is
+published before `extent` (design/35; reopened 2026-12-22, below). Before 2026-12-22: not
 changed: model capability (L3b; the operator's
 decision, 2026-12-20; design/21, "Bielik's resume"): the model's
 malformed call, one family, and no lift for an answer that holds
@@ -7318,7 +7369,14 @@ where many tools are offered.
   only helped where few tools are offered.
 - **Change:** `date_ranges` is a list of `"YYYY-MM-DD/YYYY-MM-DD"` strings on
   both tools; the earlier objects and one day alone are still read, not
-  published. Re-check owed (design/38).
+  published.
+
+**Validated (round 6, 2026-12-23; design/23, "Rounds 3 to 7").** With ranges
+as strings Bielik passed 104 of 104 trials of the thirteen readiness
+scenarios; no call of the round's 440 trials on eight configs was malformed
+or refused. Its V6 and V7 had no malformed call on the pinned server
+(`llmlab3-backfill-readiness`) and 9 of 16 in round 4, with `deadline_s` first:
+the order that helped with three tools did not hold with thirteen.
 
 ---
 
@@ -7978,6 +8036,16 @@ because it moves other families' A5 and P3 verdicts. A stable tool's
 behaviour: its scenarios on the smoke set at K=3.
 
 Removed 2026-12-22 (design/31): the refusal of an identical unmeetable rule, never drawn, at a request per rule; nothing replaces it.
+
+**Drawn once it was gone (round 3, 2026-12-22; design/23, "Rounds 3 to 7").**
+Two trials of `ppam-b3-bielik`, on the tree without the guard. P3 #2 added
+`providerId=<one provider> & geo=EU` for two copies 38 times for each provider,
+to the round cap, and never read the status. A5 #4 went through 16 rules, four
+that cannot be met sent twice each, and filled the served context. None of the
+227 trials that added a rule in rounds 4 and 7 repeated one. Both trials are
+classed the model's, as round 2's; batch 7's refusal would have answered each
+repeat, which is the other reading. Whether it would have ended the loop is
+not known, and whether to restore it is open.
 
 ---
 
@@ -9055,8 +9123,12 @@ gains "Each copy needs a different storage, and a storage counts only if it
 matches the whole expression." Neither quotes an operator or gives an
 expression (M-118). No request is added and no surface moves.
 
-**Decision:** Fixed (design/32), on the coordinator's decision; pending the
-re-check (Bielik PP-P3 and PP-A5 in round 3's run).
+**Decision:** Fixed (design/32), on the coordinator's decision; validated for
+P3 (design/23, "Rounds 3 to 7"): in rounds 3, 4 and 7 Bielik saw the note in
+22 of 24 trials and read no summary after it in any; four of the 22 had added
+no rule that can be met, as the looping trials had. M-93's added sentence was in
+the same tree and is not told apart. Not a cure for a loop of new rules: in
+round 3's A5 #4 it was read 16 times, once after each (M-105).
 
 ---
 
@@ -9107,7 +9179,9 @@ entries of that type and how much it read. A page that is not the last also
 says how many directories and files it holds.
 
 **Decision:** Fixed (design/34), the change the coordinator asked for;
-pending the K=8 re-check. The tool's tier is the coordinator's call.
+validated in round 4 (2026-12-23; design/23, "Rounds 3 to 7"): Bielik 8 of 8,
+and all eight configs 64 of 64, each in one call with `only`. A read cut short
+was not drawn: NOT VERIFIED. The tool's tier is the coordinator's call.
 
 ---
 
@@ -9144,8 +9218,16 @@ transfer read, every time known, no listing ended by a repeated page
 token, and no tie at the top.
 No schema or description changes.
 
-**Decision:** Fixed (design/36), on the coordinator's decision; pending
-the re-check (Bielik PP-P4 and ST4 at K=8).
+**Decision:** Fixed (design/36), on the coordinator's decision; validated
+where the note names the newest (rounds 5 and 7, 2026-12-23; design/23,
+"Rounds 3 to 7"): Bielik 12 of 12. In four trials it did not, since one or two
+other transfers of the space could not be read, and three of the four gave the
+older id: its only P4 failures (`r5-bielik` #5; `r7-bielik` #2, #4).
+
+**Accommodation candidate (not built):** name the newest of those read and
+keep the caveat, or read a failed one once more. To settle it: stored next
+messages with either note, one of them with the true newest among the unread,
+then Bielik P4 at K=8.
 
 ---
 
@@ -9181,8 +9263,9 @@ each file by its own path." It reverses design/25's choice. No schema or
 description changes. The PPAM reports also gain "Work done", which does
 not count such a pass.
 
-**Decision:** Fixed (design/36), on the coordinator's decision; pending
-the re-check (Bielik PP-A1, PP-A2 and PP-A3 at K=8).
+**Decision:** Fixed (design/36), on the coordinator's decision; validated in
+rounds 5 and 7 (2026-12-23; design/23, "Rounds 3 to 7"): Bielik tagged every
+file in 16 of 16 A1 and 16 of 16 A2 trials; A3 was unaffected.
 
 ---
 
