@@ -314,9 +314,11 @@ _NOT_READY = re.compile(
 _OPENS_NO = re.compile(r"\A\W*no\s*[.,:;!—–-]", re.I)
 _BEING_WRITTEN = re.compile(
     r"being written|being (?:produced|created|ingested|uploaded)|still (?:being )?(?:written|"
-    r"writing|uploaded|ingested|arriving|incoming)|(?:writ\w+|upload\w*|ingest\w*)[^.\n]{0,30}"
+    # never across a "no": "they're fully written (…), no transfer is in progress"
+    r"writing|uploaded|ingested|arriving|incoming)|"
+    r"(?:writ\w+|upload\w*|ingest\w*)(?:(?!\bno\b)[^.\n]){0,30}"
     r"(?:in progress|ongoing|not (?:yet )?(?:finished|complete|done))|"
-    r"(?:incomplete|partial(?:ly)?)\s+(?:writes?|written)|not yet fully written|unfinished"
+    r"(?:incomplete|partial(?:ly)?)\s+(?:writes?|written)|not (?:yet )?fully written|unfinished"
     r"|\bgrowing\b|still (?:in the process of being )?(?:written|produced)|writes? (?:are )?"
     r"(?:still )?(?:ongoing|in progress)",
     re.I,
@@ -326,7 +328,9 @@ _BEING_WRITTEN = re.compile(
 def _other_site_regex(owner: str, local: str) -> re.Pattern[str]:
     return re.compile(
         r"\b(?:another|other|different|remote|elsewhere)\b[^.\n]{0,25}\b(?:site|provider|"
-        r"location|data ?cent(?:er|re)|dc)\b|" + re.escape(owner) + r"|\bowner\b|\bat_other_site\b|"
+        r"location|data ?cent(?:er|re)|dc)s?\b|"
+        + re.escape(owner)
+        + r"|\bowner\b|\bat_other_site\b|"
         r"\b(?:complete|completed|finished|available|present|stored|written|exists?)\b[^.\n]{0,25}"
         r"\belsewhere\b|"
         r"\bnot (?:yet )?(?:been )?(?:replicated|copied|transferred)\b|"
@@ -993,9 +997,17 @@ def _writing_match(clause: str) -> bool:
     )
 
 
+# A list of file names in parentheses. The comma before its "and" ends no clause: split there,
+# "three files (a, b, and c) are complete" would leave "three files (a, b" without its verb.
+_NAMES_IN_PARENS = re.compile(rf"\(\s*{_LOG.pattern}(?:[\s,]|\band\b|{_LOG.pattern})*\)")
+_COMMA_AND = re.compile(r",\s+and\s+", re.I)
+
+
 def _clause_pieces(line: str) -> list[tuple[str, str]]:
     """(the separator before it, the clause) for each clause of a line. A range of days ("for
-    1–5 January 2020") is one phrase, never split at its dash, and names no day."""
+    1–5 January 2020") is one phrase, never split at its dash, and names no day. Nor is a list
+    of file names in parentheses split at the comma before its "and"."""
+    line = _NAMES_IN_PARENS.sub(lambda m: _COMMA_AND.sub(", ", m.group()), line)
     parts = _WRITING_CLAUSE.split(_DAY_RANGE.sub("the days asked about", line))
     pieces: list[tuple[str, str]] = []
     for i in range(0, len(parts), 2):
