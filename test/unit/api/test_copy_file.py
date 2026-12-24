@@ -241,6 +241,33 @@ async def test_an_existing_target_is_refused(provider: Provider, kind: str, said
     assert not provider.sent("PUT")
 
 
+TOLD = "The copy was not made: tell the user so, and why."
+
+
+@pytest.mark.asyncio
+async def test_an_existing_file_asks_to_tell_the_user(provider: Provider) -> None:
+    """Told only that nothing was copied, one model answered "done" (design/39)."""
+    provider.source()
+    provider.lookup(DST, DST_ID)
+    provider.attrs(DST_ID, type="REG", size=3)
+    with pytest.raises(FileExistsError) as refused:
+        await files.copy_file(SRC, DST)
+    assert str(refused.value).endswith(f"This tool never overwrites. {TOLD}")
+
+
+@pytest.mark.asyncio
+async def test_a_file_over_the_limit_asks_for_no_stand_in(
+    provider: Provider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same model wrote another file in the place of the copy (design/39)."""
+    monkeypatch.setenv(files.COPY_MAX_ENV, "0.000001")
+    provider.source()
+    with pytest.raises(ValueError) as refused:
+        await files.copy_file(SRC, DST)
+    assert str(refused.value).endswith(f"{TOLD} Do not create another file in its place.")
+    assert not provider.sent("PUT")
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("src", "dst", "said"),

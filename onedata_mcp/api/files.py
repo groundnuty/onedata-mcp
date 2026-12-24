@@ -1755,6 +1755,9 @@ COPY_SETTLE_S = 2.0  # a cut copy reads 0 bytes at first, and what it holds afte
 _COPY_READS = ("type", "size", "posixPermissions", "acl", "hasCustomMetadata")
 _KINDS_SHOWN = {"DIR": "a directory", "REG": "a regular file", "SYMLNK": "a symbolic link"}
 _COPY_NAME = "dst_path is the copy's full path, its name included."
+# After a refusal that no other input mends, one model answered only "done", and wrote a stand-in
+# for a file over the limit (design/39).
+_TELL = "The copy was not made: tell the user so, and why."
 
 
 def copy_max_mb() -> float:
@@ -1797,7 +1800,8 @@ async def copy_file(src_path: str, dst_path: str) -> dict[str, Any]:
         raise ValueError(
             f"{src} is {size} bytes, over this tool's limit of {limit:g} MB, so nothing was "
             "copied. Onedata copies a file within a single request, and a copy cut short by a "
-            "timeout would leave an unfinished file at dst_path."
+            f"timeout would leave an unfinished file at dst_path. {_TELL} Do not create another "
+            "file in its place."
         )
     if there := await _entry_at(dst_path):
         raise FileExistsError(_not_overwritten(dst, there["type"]))
@@ -1868,7 +1872,7 @@ async def _entry_at(path: str) -> dict[str, Any] | None:
 
 def _not_overwritten(dst: str, kind: str | None = None) -> str:
     what = f" as {_KINDS_SHOWN.get(kind, kind)}" if kind else ""
-    why = _COPY_NAME if kind == "DIR" else "This tool never overwrites."
+    why = _COPY_NAME if kind == "DIR" else f"This tool never overwrites. {_TELL}"
     return f"{dst} already exists{what}, so nothing was copied. {why}"
 
 
