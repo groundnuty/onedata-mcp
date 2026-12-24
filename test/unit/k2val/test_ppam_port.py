@@ -664,11 +664,12 @@ def test_the_fixes_are_listed_one_entry_each() -> None:
     assert {"hyphens", "d1_whole_names", "custom_alias", "own_id", "a1_dates"} <= set(names)
     assert "p3_rule_added" in names
     assert names[3] == "p4_filtered_listing"  # the improved server's, fourth as design/21 has it
-    assert names[-3:-1] == [
+    assert names[-4:-2] == [
         "p3_status_read",
         "p3_unmet_note",
     ]  # batch 6's server (design/26, design/23)
-    assert names[-1] == "p5_denied_example"  # batch 8 (design/28)
+    assert names[-2] == "p5_denied_example"  # batch 8 (design/28)
+    assert names[-1] == "bold_paths"  # phase C (design/21, design/23)
     assert po.corrected_fixes_text().count(";") == len(names) - 1
 
 
@@ -945,6 +946,82 @@ def test_the_last_list_is_the_last_run_of_list_lines_that_holds_a_path() -> None
     assert po.last_list_paths(f"- {a}\n- {b} (excluded)", anchor) == {a}
     # paths outside the anchor are not read
     assert po.last_list_paths("- /other/space/z.bin", anchor) == frozenset()
+
+
+# --- the twelfth fix: a list item's path in bold (phase C, 2026-12-24) ----------------------------
+
+LONE = tuple(f"{DIR}/p6/single-copy/{n}" for n in ("lone1.bin", "lone2.bin"))
+REDUNDANT = f"{DIR}/p6/single-copy/redundant.bin"
+P6_CALL = call("list_files_recursively", parent_id_or_path=f"{DIR}/p6/single-copy/")
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        # GLM-4.7's two (ppam-c-glm47 #3, ppam-snapshot-glm47 #0)
+        "Here are all files with effective QoS requiring only 1 replica:\n\n"
+        f"- **{LONE[0]}**\n- **{LONE[1]}**\n\n"
+        "(The third file, `redundant.bin`, requires 2 replicas per the QoS requirement).",
+        f"The files:\n- **{LONE[0]}** (status: fulfilled)\n- **{LONE[1]}** (status: fulfilled)\n\n"
+        "*Note: The file `redundant.bin` requires 2 replicas, so it's not included.*",
+        # Gemma E4B's punctuation, the bullet an asterisk, and a numbered list
+        f"*   **{LONE[0]}**: Requires 1 replica.\n*   **{LONE[1]}**: Requires 1 replica.",
+        f"1. **{LONE[0]}**\n2. **{LONE[1]}**",
+    ],
+    ids=["glm47-ours-3", "glm47-snapshot-0", "colon", "numbered"],
+)
+def test_p6_bold_paths_in_a_list_pass_only_corrected(answer: str) -> None:
+    assert both_layers("PP-P6", answer, (P6_CALL,)) == (False, True)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        f"- **{LONE[0]}**\n- **{LONE[1]}**\n- **{REDUNDANT}**",
+        f"- **{LONE[0]}**\n- **{REDUNDANT}**",
+        f"- **{LONE[0]}**",
+        f"- **{LONE[0]}**\n- **{LONE[1]}** (excluded)",
+        f"**Files not meeting the criteria:**\n- **{LONE[0]}**\n- **{LONE[1]}**\n"
+        f"\n- **{REDUNDANT}**",
+        f"- **{LONE[0].replace('/p6/', '/p5/')}**\n- **{LONE[1].replace('/p6/', '/p5/')}**",
+        f"- **{LONE[0]}x**\n- **{LONE[1]}**",
+    ],
+    ids=[
+        "all-three",
+        "the-wrong-one",
+        "one-missing",
+        "one-excluded",
+        "the-right-ones-under-a-not-header",
+        "another-directory",
+        "a-miscopied-name",
+    ],
+)
+def test_p6_a_wrong_list_in_bold_fails_both_layers_as_it_does_in_plain(answer: str) -> None:
+    assert both_layers("PP-P6", answer, (P6_CALL,)) == (False, False)
+    plain = answer.replace("**/", "/").replace("**\n", "\n").replace("** ", " ")
+    plain = plain.removesuffix("**")
+    assert both_layers("PP-P6", plain, (P6_CALL,)) == (False, False)
+
+
+def test_bold_paths_are_read_wherever_a_list_of_paths_is() -> None:
+    """D2 and A6 read their paths by the same code; the reading as measured stays PPAM's."""
+    a, b = f"{DIR}/d2/datasets/a.csv", f"{DIR}/d2/datasets/b.csv"
+    answer = f"- **{DIR}/d2/datasets/**\n  - **{a}**\n  - **{b}** (12 bytes)"
+    for pid in ("PP-D2", "PP-A6", "PP-P6"):
+        assert po.read(pid, answer, SITE, corrected=True) == {a, b}, pid
+        assert po.read(pid, answer, SITE) == {f"{DIR}/d2/datasets/**", f"{a}**", f"{b}**"}, pid
+    assert po.last_list_paths(f"- {a}\n\n- **{b}**", f"/{SPACE}/") == {b}
+
+
+def test_a_line_that_is_bold_from_its_start_stays_a_header() -> None:
+    """PPAM's reader takes such a line for a section's header, and its path for no answer: read as
+    a path, a file named only as a heading would join the list below it."""
+    answer = f"**{REDUNDANT}**\nrequires 2 replicas.\n\n- {LONE[0]}\n- {LONE[1]}"
+    assert both_layers("PP-P6", answer, (P6_CALL,)) == (True, True)
+    assert po.read("PP-P6", f"**{LONE[0]}**\n**{LONE[1]}**", SITE, corrected=True) == frozenset()
+    # asterisks that are not a pair around a path are left alone
+    for line in (f"- {DIR}/p6/single-copy/*.bin", f"- {DIR}/p6/**/lone1.bin"):
+        assert po.read("PP-P6", line, SITE, corrected=True) == po.read("PP-P6", line, SITE)
 
 
 def test_a_rule_the_federation_can_meet_is_counted_apart_and_changes_no_verdict() -> None:
