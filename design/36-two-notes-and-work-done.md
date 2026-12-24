@@ -1,6 +1,6 @@
 # Two result notes and a score for work done
 
-Status: built 2026-12-23 on branch `feat/notes-and-work-done`, in code, unit tests and records. No model was called for the change and no federation was touched. The probes below were the coordinator's. The K=8 re-check has not run.
+Status: built 2026-12-23 on branch `feat/notes-and-work-done`, in code, unit tests and records. No model was called for the change and no federation was touched. The probes below were the coordinator's. The K=8 re-check ran in round 5, and again in round 7 ("Re-check").
 
 ## The two notes
 
@@ -62,7 +62,9 @@ A trial whose record cannot tell (no oracle context, no calls, no tree, a target
 
 Of 144 trials each; none unknown. The A4 passes not done are those whose federation axis failed. The A5 and P3 ones added no rule the federation could meet when they ran: the storages had no labels, so an attribute operand such as `geo=EU` matched none. That is the whole gap for Claude Sonnet; Bielik also joined the two provider ids with `&`, which no storage matches.
 
-## Re-check (not run)
+## Re-check
+
+**Run in rounds 5 and 7** (design/23, "Rounds 3 to 7"). Bielik tagged every file in 16 of 16 PP-A1 and 16 of 16 PP-A2 trials. In PP-P4 it answered the newest in 12 of 12 trials whose note named it and in 1 of 4 whose note did not, because one or two other transfers of the space could not be read. PP-A3 and ST4 passed. Gemma passed throughout. As it was planned:
 
 On the server with both sentences:
 

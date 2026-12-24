@@ -25,10 +25,11 @@ Steps: [the federation's README](../benchmark/valfed/README.md), "Storage labels
 
 ## Which runs are labelled
 
-**Not yet applied when this was written.** The labels go on when the running round ends, with the
-first `make valfed-up` that has this change. No date is needed to tell the runs apart: each trial
-record says which setup it ran in (`site_labels`), and a record without the field ran without
-labels.
+**Applied on 2026-12-23 at about 03:22 UTC**, after round 3's last trial (03:21) and before round 4's
+first (03:38), and verified through both providers: `geo=EU` matches 2 storages, `country=PL` and
+`country=DK` 1 each. Rounds 4 to 7 are labelled; round 3, phase C's Gemma run and everything before
+are not (design/23, "Rounds 3 to 7"). No date is needed to tell the runs apart: each trial record
+says which setup it ran in (`site_labels`), and a record without the field ran without labels.
 
 **PP-A5 and PP-P3 results before and after are different setups and are not to be compared as if
 equal.** Before, a `geo=EU` rule is `impossible`; after, it is met. The same holds for any scenario
@@ -56,7 +57,8 @@ harness records no `site_labels`, so its trials on a labelled federation would r
 
 ## Onedata 25.0 behaviour this rests on
 
-From the sources at tag `25.0` and the swaggers; not yet run on the federation.
+From the sources at tag `25.0` and the swaggers. On the federation since 2026-12-23 the labels are
+set and matched as described; the other points were not tried on their own.
 
 - A Onepanel storage modification **replaces** the whole set of `qosParameters`.
 - Onezone adds `storageId` and `providerId` on every change, and refuses another value of either.

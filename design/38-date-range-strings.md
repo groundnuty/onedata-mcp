@@ -73,7 +73,9 @@ The other sets of `make k2val-surfaces PANEL=1` hash as before: K1, FILE_TOOLS, 
 
 ## Re-check
 
-Written, not run. K=8 on RC, RCi, RCn, RCo, RCp, RE, REn, REo, REp and V4 to V7, on every served config, Bielik first. Every one offers a tool whose surface moved. Read:
+**Run in round 6** (design/23, "Rounds 3 to 7"): Bielik 104 of 104 on the thirteen scenarios, no malformed call and no refused one in the round's 440 trials (eight configs; four of them on V4 and V6 only, at K=3). Every range was a string but one, Bielik's, given as the earlier object and read.
+
+As it was written: K=8 on RC, RCi, RCn, RCo, RCp, RE, REn, REo, REp and V4 to V7, on every served config, Bielik first. Every one offers a tool whose surface moved. Read:
 
 - **Malformed calls**, V4 to V7 first: the change's own test, at 13 tools.
 - **Refused ranges**: which forms models write that the tool refuses, and whether the next call is right.
