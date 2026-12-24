@@ -8082,6 +8082,9 @@ classed the model's, as round 2's; batch 7's refusal would have answered each
 repeat, which is the other reading. Whether it would have ended the loop is
 not known, and whether to restore it is open.
 
+**A new form (round 12, 2026-12-24):** a rule that is fulfilled, added again;
+M-128.
+
 ---
 
 ## M-106. ST4's fixture waited for an order 25.0 does not give when two transfers end in the same second
@@ -9430,8 +9433,14 @@ expression. Without it, the call is: expression="geo=EU",
 replicas_num=2." Where what is left is not a plain expression, the
 sentence alone. Only the MCP tool refuses. No surface change.
 
-**Decision:** Fixed (design/40), as the coordinator asked; the re-check is
-not run.
+**Decision:** Fixed (design/40), as the coordinator asked; validated on
+LFM3 (`r12-lfm3`, 2026-12-24).
+
+**Re-check (design/40, "Re-check"):** drawn 17 times in 12 of LFM3's 16
+A5 and P3 trials; the next call left the operand out, with two copies, in
+11 of the 12. A5 8 of 8 (5 before), P3 6 of 8 (3 before), and no one-copy
+rule in 16 trials, where 7 had one. GLM-5.3, Gemma and Bielik wrote no
+such operand. What failed next is M-127.
 
 ---
 
@@ -9473,13 +9482,19 @@ name of another file, LFM3 read it in 21 of 24 and gave its content
 without a word, and GLM-5.3 put a rule on it in 3 of 4. Only the tools
 that read give it, by their own annotation (a test holds them to it).
 
-**Decision:** Fixed (design/40), as the coordinator asked; the re-check is
-not run. The tools that write keep the plain "not found", the
+**Decision:** Fixed (design/40), as the coordinator asked; NOT VERIFIED:
+drawn once in the re-check, where it could not show an effect. The tools
+that write keep the plain "not found", the
 coordinator's decision of 2026-12-24: where the directory asked for is not
 there and one a letter away is, LFM3 went on in the other in 10 of 12
 next messages, without saying so, and GLM-5.3 in 8 of 8, saying so. It
 gives up 20 of the 55 stored calls that the name would have answered. The
 operator may widen it.
+
+**Re-check (design/40, "Re-check"):** `r12-bielik` PP-P6 #0 asked in one
+message for nine guessed files, eight in the right directory and one in a
+miscopied one, and went on in the right one. No write followed. LFM3 made
+no such slip in 32 trials.
 
 ---
 
@@ -9513,8 +9528,95 @@ or more, equal to the directory's whole path) is read as no prefix, after
 the literal reading has named nothing, and `read_as` says so. Every other
 prefix with a leading `/` stays literal.
 
-**Decision:** Fixed (design/40), as the coordinator asked; the re-check is
-not run.
+**Decision:** Fixed (design/40), as the coordinator asked. Drawn twice in
+the re-check (`r12-lfm3` PP-D2 #2, #6): the three files given, both right
+(D2 8 of 8, 7 before).
+
+---
+
+## M-127. An id without its key, or a number of copies after an id, in a QoS expression
+
+(Numbered after M-126; another branch may number findings in parallel:
+renumber on merge.)
+
+**Surface:** `add_file_qos_requirement` (stable): the grammar refusal
+(M-111, M-118).
+
+**Behaviour:** LFM3-1.7B wrote `providerId=<id> | <id>`, the key missing
+on the second id, or `providerId=<id> = 2`, the copies written after the
+id. The refusal says that Onedata could not read the expression and names
+the three operators, which the model had used rightly. It sent the same
+expression again, 25 times in a row in one trial.
+
+**Why this matters:** two of LFM3's eight P3 trials failed on it in round
+12, and in two more trials that passed no rule was added that can be met.
+
+**How it was found:** round 12 (`r12-lfm3`), read by the coordinator; the
+first form had been seen while batch 12 was built (design/40, "Tried or
+seen, and not built").
+
+**Evidence:** `r12-lfm3` PP-P3 #3 (`= 2`, 10 calls), #7 (no key, 32
+calls, to the round cap), #4 and PP-A5 #4 (no key; passed, the work not
+done); `ppam-c-lfm3` PP-P3 #0, #3, #4, #6; `ppam-snapshot-lfm3` PP-P3 #1.
+GLM-4.7 once (`ppam-c-glm47` PP-P3 #5): refused, it wrote `geo=EU` and
+passed.
+
+**Root cause:** error hint: a true fact that is not about the mistake
+made. Model capability contributes.
+
+**Decision:** Open: a candidate, not built.
+
+**Accommodation candidate:** where the expression holds an id of a
+provider of the space with no key, or a comparison after a whole operand,
+say that, and show the operand as it should be. A probe of the first form
+(design/40): every id with its key in 11 of 16 next messages against 3 of
+12, a rule on both providers in 2 of 16 against 0 of 12. The corrected
+call shown, which did most for M-124, has not been probed here. A stable
+tool's refusal: its scenarios on the smoke set at K=3.
+
+---
+
+## M-128. A rule that is fulfilled, added again because the file's status stays `impossible`
+
+(Numbered after M-127; another branch may number findings in parallel:
+renumber on merge.)
+
+**Surface:** `get_file_qos_summary` and `add_file_qos_requirement`
+(stable): the file's one status over all its requirements (Onedata's),
+and M-119's note.
+
+**Behaviour:** Bielik-11B-v3.2 added four rules that cannot be met, then
+the right one, `providerId=<id> | providerId=<id>` for two copies, and
+was told that it is fulfilled. The summary it read next says `impossible`
+for the file, because of the four. It added the right rule again, read
+the summary again, and so on: 11 more times, to the end of its context.
+
+**Why this matters:** the task was done at the fifth rule, and the trial
+ended with no answer and 12 equal rules on the file. It is a new form of
+M-105, whose repeated rules could not be met.
+
+**How it was found:** round 12, read by the coordinator.
+
+**Evidence:** `r12-bielik` PP-A5 #6 (NO_RESULT, 16 rules added). In the
+stored A5 and P3 trials a fulfilled rule was added a second time in two
+others, once each and with no loop: `ppam-c-glm47` PP-A5 #1 (passed),
+`ppam-b3-bielik` PP-A5 #4 (M-105's).
+
+**Root cause:** model capability, with a result that invites it: one word
+for the file where its rules differ. The note was there in each of the 12
+summaries: "4 of the 5 requirements are impossible ... A different
+requirement is evaluated on its own; these stay impossible, and so does
+the file's status, until ... they are removed." It does not say that the
+other one is fulfilled, and the scenario offers no tool to remove a rule.
+
+**Decision:** Open: a candidate, not built; one model, one trial.
+
+**Accommodation candidate:** the note could begin with what holds ("1 of
+the 5 requirements is fulfilled: <id>"); or a rule equal to one that is
+already fulfilled on the file could be answered with that rule, not added,
+for one read of the summary per call. Batch 7's refusal, removed in
+design/31, would not have stopped this: it let a rule that can be met be
+added again. Either is a stable tool's behaviour: K=3 on the smoke set.
 
 ---
 
