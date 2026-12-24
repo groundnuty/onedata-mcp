@@ -241,6 +241,10 @@ For phase C (design/23, "Phase C") the coordinator added three of the models PPA
 
 For round 3 (design/23, "Round 3") the coordinator added `sonnet56` (`claude-sonnet-5-6` on the subscription, set as `sonnet-default`) and `qwen38` (`Qwen/Qwen3.8-27B` on LLM Lab, the card's thinking-mode sampling), each in its own space (`omcp-claude-sonnet56`, `omcp-qwen38`). The settings and their sources are comments on each config in `k2val.toml.example`. They add no family to the panel (Anthropic and Qwen are in it already). The coordinator reports that a tool-call probe had passed for both when they were added.
 
+### LFM3 (2026-12-24)
+
+The coordinator added `lfm3` (`LiquidAI/LFM3-1.7B`), served by the HPC team, in its own space (`omcp-lfm3`); design/23, "Phase C", has the settings and their sources. Its maker, Liquid AI, is new to the panel; whether it counts as a family toward the two-family bar is the operator's to say. Nothing has been called from here.
+
 ### The context limit (2026-12-17, before any result)
 
 A trial that ends because the conversation no longer fits the served context is a **deployment limit, class L2**: the served context is a deployment setting, and a larger one would have let the trial go on. Such a trial is NO_RESULT with a `no_result_reason` that begins `context limit` and the flag `context_overflow`. It is counted and reported separately, and it is excluded from the model-failure counts (never L3a or L3b), as the PPAM benchmark's deployment-artefact layer lifted such trials out of the model's (`research/k8-headline-2026-05-03.md`, "Layer 2"). It is never an ADAPTER_ERROR, which a resumed run would run again to the same end, and never the model's FAIL. The report shows it as `NO_RESULT (context limit)` in the table and lists it under "Harness and deployment problems".

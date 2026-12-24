@@ -58,7 +58,7 @@ Environment:
 - `VALFED_KEY_DIR` (optional): the directory of the panel's model key files, written into the
   generated config; without it the config keeps the example's `<key dir>` placeholder.
 - `VALFED_LOOPBACK_KEY_DIR` (optional): the directory of the key file of the loopback endpoint
-  that serves the small-model probes, the HPC four and PPAM's own models of phase C
+  that serves the small-model probes, the HPC four, PPAM's own models of phase C and LFM3
   (`<loopback key dir>` in the example); without it the placeholder stays, and those configs'
   trials cannot read their key (ADAPTER_ERROR).
 - `VALFED_SCAN_TOKENS_FILE`, `VALFED_SCAN_PATTERNS_FILE` and `VALFED_SCAN_ALLOW_FILE` (optional):
