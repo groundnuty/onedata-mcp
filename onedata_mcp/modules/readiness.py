@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from typing import Annotated, Any
 
-from fastmcp import FastMCP
+from fastmcp import Context, FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
@@ -17,6 +17,7 @@ from onedata_mcp.api.readiness import (
 )
 from onedata_mcp.api.readiness import check_readiness as api_check_readiness
 from onedata_mcp.api.readiness import ensure_readiness as api_ensure_readiness
+from onedata_mcp.session_memory import session_memory
 from onedata_mcp.tool_maturity import is_offered
 
 # How both tools take the data. Each description says it in full: either tool may be offered
@@ -201,5 +202,7 @@ def register_module(mcp: FastMCP) -> None:
             min_length=1,
             max_length=MAX_EXTENT_ITEMS,
         ),
+        ctx: Context | None = None,
     ) -> dict[str, Any]:
-        return await api_ensure_readiness(_as_dicts(extent), deadline_s)
+        # A later answer for the same files says how long the calls waited in all (M-71)
+        return await api_ensure_readiness(_as_dicts(extent), deadline_s, memory=session_memory(ctx))

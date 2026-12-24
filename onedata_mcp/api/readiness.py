@@ -32,6 +32,7 @@ from __future__ import annotations
 import asyncio
 import bisect
 import functools
+import hashlib
 import logging
 import math
 import os
@@ -55,6 +56,7 @@ from onedata_mcp.api.names import nearest_name
 from onedata_mcp.api.qos import add_qos_requirement, get_qos_requirement
 from onedata_mcp.api.transfers import get_transfer, list_space_transfers
 from onedata_mcp.config import get_oneprovider_config, get_onezone_config
+from onedata_mcp.session_memory import SessionMemory
 from onedata_mcp.utils import (
     OnedataApiError,
     OnedataError,
@@ -123,7 +125,8 @@ def ensure_pointer(n: int) -> str:
 # deadline_s is sized so that the call, with its confirmation, still fits (M-57: REn had calls
 # past the brief's five minutes). The caller's own deadline_s is never told back as a limit or
 # a budget, and every bound said is one the call keeps: a call waits up to deadline_s, at most
-# about the cap, then confirms within ENSURE_GRACE_S (the review of 2026-12-16).
+# about the cap, then confirms within ENSURE_GRACE_S (the review of 2026-12-16). From the second
+# call for the same files on, the total itself is said before them (`_waited_in_all`, design/42).
 GO_AHEAD = (
     "If your task set no time limit, call again to keep waiting (a call waits up to the "
     "deadline_s you give it, at most about {cap} s{confirm})."
@@ -2041,10 +2044,63 @@ def _cap_shown(cap_s: float) -> str:
 
 def _time_took(waited_s: int) -> str:
     """How long this ensure call took (M-57, M-66): only what was measured, the call's own
-    `waited_s`, confirmation included (no running total: the tool keeps none across calls). The
+    `waited_s`, confirmation included (the total over calls is `_waited_so_far`'s to say). The
     caller's `deadline_s` is not told back: a model with no time limit took it for a budget
     (M-66). No split of the time between phases is said (the review of 2026-12-15)."""
     return f"This call took {waited_s} s."
+
+
+# --- the waiting of a session's calls for the same files, added up (M-71, design/42) ---
+#
+# Gemma waited 451 s of a task's 300 in every trial, whatever the advice said of adding up each
+# call's `waited_s`; told the sum, it stopped. The server adds up and reports: it limits no call,
+# promises no time left and advises nothing by it. Four designs that limited a task's waiting across
+# calls each had a blocking defect, calls that overlap on some of their files the hard case
+# (design/22). So only calls that resolved to exactly the same files are added, each when it ends.
+
+
+def _in_minutes(seconds: int) -> str:
+    """Whole or half minutes for a time within 5 s of them, from one minute up; else seconds. A
+    task's limit is given in minutes: told "301 s" alone, Gemma went on past five minutes."""
+    halves = round(seconds / 30)
+    if halves < 2 or abs(seconds - 30 * halves) > 5:
+        return f"{seconds} s"
+    return "1 minute" if halves == 2 else f"{halves / 2:g} minutes"
+
+
+def _waited_so_far(seconds: int, calls: int) -> str:
+    said = _in_minutes(seconds)
+    exact = "" if said.endswith(" s") else f" ({seconds} s)"
+    return f"Waited for these files so far: {said}{exact} in all, in {calls} calls."
+
+
+def _waited_in_all(
+    memory: SessionMemory | None, files: Sequence[FileInfo], start: float, end: float
+) -> tuple[int, int] | None:
+    """(the seconds this session has waited in all for exactly these files, in how many calls), the
+    call from `start` to `end` included; None when it is the first that is known, and with no
+    session to tell. The files ready, their count is forgotten.
+
+    The time is that of the calls together, a time that two of them share counted once, so it is
+    never more than the time since the first began. A call is counted when it ends (nothing here
+    waits, so two that end together cannot lose one), and one that failed is not counted: the
+    number of calls says how many are. What a call that began more than KEPT_S after the last one
+    ended had before it is not told (`SessionMemory.get`)."""
+    if memory is None or not files:
+        return None
+    ids = "\n".join(sorted(f.file_id for f in files))
+    key = ("waited for", hashlib.sha256(ids.encode()).digest())
+    if all(f.state == "ready" for f in files):
+        memory.forget(key)
+        return None
+    spans, calls = memory.get(key, start) or ((), 0)
+    first = start
+    while spans and spans[-1][1] >= first:  # they overlap: calls end in this order
+        first = min(first, spans[-1][0])
+        spans = spans[:-1]
+    spans = (*spans, (first, end))
+    memory.put(key, (spans, calls + 1), end)
+    return (int(round(sum(b - a for a, b in spans))), calls + 1) if calls else None
 
 
 def _call_again(cap_s: float | None, report: str, *, confirmed: bool = True) -> list[str]:
@@ -2120,6 +2176,7 @@ def _advice(
     ensure_offered: bool = False,
     cap_s: float | None = None,
     missing_bytes: int = 0,
+    in_all: tuple[int, int] | None = None,
 ) -> str:
     """Plain sentences: what the answer means. Every reason a file is not ready is named, in
     REASONS order, then what was not resolved or checked, then why holds are missing (ensure),
@@ -2128,8 +2185,9 @@ def _advice(
     (`ensure_offered`), for files whose reason ensure_readiness can act on.
 
     Where ensure's data could still come by waiting, it says what is still to come, how long
-    this call took, then the no-limit go-ahead and the branch for a task that set a limit
-    (M-57, M-66).
+    this session's calls for these files waited in all when this is not the first (`in_all`), how
+    long this call took, then the no-limit go-ahead and the branch for a task that set a limit
+    (M-57, M-66, M-71).
 
     Never advice on what the agent does with the data.
     """
@@ -2166,6 +2224,8 @@ def _advice(
     waitable = sum(counts.get(reason, 0) for reason in _CAN_WAIT_FOR)
     if ensure and waitable:
         sentences.extend(_still_to_come(counts, missing_bytes))
+        if in_all is not None:
+            sentences.append(_waited_so_far(*in_all))
         if cap_s is not None:
             sentences.append(_time_took(waited_s))
         sentences.extend(_call_again(cap_s, REPORT_NOT_READY))
@@ -2247,12 +2307,15 @@ def _answer(
     ensure_offered: bool = False,
     cap_s: float | None = None,
     local_id: str | None = None,
+    in_all: tuple[int, int] | None = None,
 ) -> dict[str, Any]:
     """The answer of either tool. `resolved_files` counts the files the extent resolved to (not
     those unresolved), `ready_files` those of them confirmed ready. ensure's `ready` asks more
     than its `data_ready`: every resolved file also held, its hold confirmed for this answer.
     ensure passes the cap of one call, which its advice says, and the local provider's id,
-    against which the bytes still missing are counted (M-57, M-66)."""
+    against which the bytes still missing are counted (M-57, M-66); and the time that this
+    session's calls for these files waited in all (`_waited_in_all`), told only where every item
+    resolved and waiting may still bring the data."""
     data_ready = bool(files) and not unresolved and all(f.state == "ready" for f in files)
     ready = data_ready and (hold is None or len(hold.held) + len(hold.found) == len(files))
     by_reason: dict[str, list[FileInfo]] = {}
@@ -2262,6 +2325,8 @@ def _answer(
             by_reason.setdefault(f.state, []).append(f)
         elif f.state != "ready":
             unchecked += 1
+    if unresolved or not any(reason in by_reason for reason in _CAN_WAIT_FOR):
+        in_all = None
 
     answer: dict[str, Any] = {"ready": ready}
     if hold is not None:
@@ -2296,6 +2361,7 @@ def _answer(
         ensure_offered=ensure_offered and hold is None,
         cap_s=cap_s,
         missing_bytes=_missing_counted(by_reason, unresolved, unchecked, local_id),
+        in_all=in_all,
     )
     if hold is not None:
         answer["waited_s"] = waited_s
@@ -2334,6 +2400,8 @@ def _answer(
                         any_found = any_found or found
             if any_found:
                 answer["hold_failed"]["existing_note"] = FOUND_FAILED_NOTE
+    if in_all is not None:
+        answer["waited_in_all"] = _in_minutes(in_all[0])
     return answer
 
 
@@ -2755,13 +2823,18 @@ def ensure_timing(deadline_s: float, cap: float | None = None) -> tuple[float, f
     return min(float(deadline_s), cap), ENSURE_GRACE_S * cap / MAX_WAIT_DEFAULT_S
 
 
-async def ensure_readiness(extent: Sequence[Mapping[str, Any]], deadline_s: int) -> dict[str, Any]:
+async def ensure_readiness(
+    extent: Sequence[Mapping[str, Any]], deadline_s: int, *, memory: SessionMemory | None = None
+) -> dict[str, Any]:
     """Make the declared data ready at the local provider and hold them there.
 
     On one clock: the provider's id, resolve, place, poll, all within the caller's effective
     budget (`ensure_timing`: `min(deadline_s, max_wait_s())`, never above 150 s); then the
     final pass (re-confirm the files and the holds, classify the rest) within the grace (20 s
     at the default cap). The answer's `waited_s` is the call's time, measured at return.
+
+    `memory` is the client session's (the MCP wrapper gives it): a not-ready answer then also says
+    how long the session's calls for the same files waited in all, from the second on (M-71).
     """
     if (
         not isinstance(deadline_s, int)
@@ -2808,11 +2881,13 @@ async def ensure_readiness(extent: Sequence[Mapping[str, Any]], deadline_s: int)
     run.deadline = hard_end - grace / 20
     await _assess(run, [f for f in files if f.state is None], raise_errors=False)
     _note_resolved(files)
+    end = _monotonic()
     return _answer(
         files,
         unresolved,
         hold=hold,
-        waited_s=elapsed(),
+        waited_s=int(round(end - start)),
         cap_s=cap,
         local_id=run.local_id,
+        in_all=_waited_in_all(memory, files, start, end),
     )

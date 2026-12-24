@@ -18,6 +18,7 @@ from fastmcp.exceptions import ToolError
 
 from benchmark.llm_adapters.openai_compat import _result_to_text
 from onedata_mcp.api.readiness import CALL_RECORD, RECORDED_TOOLS, new_call_record
+from onedata_mcp.session_memory import SESSION_MEMORY, SessionMemory
 from onedata_mcp.tool_maturity import OFFERED_TOOLS
 
 # The error of a call cancelled while it ran: "not confirmed" makes it a write that may have
@@ -62,6 +63,11 @@ class RecordingApp:
         self._clock = clock
         self.calls: list[CallRecord] = []
         self._offered: frozenset[str] | None = None
+        # The trial's client session: the in-process app has none, and is one for all trials of a
+        # run. The runner makes one RecordingApp per trial, so what the server remembers of a
+        # session (`session_memory.py`: the waiting added up, the files written) is this trial's
+        # alone. A server in its own process serves one trial, on that trial's own session.
+        self._session = SessionMemory()
 
     async def list_tools(self) -> list[Any]:
         """The scenario's tools only: a model never sees a tool it may not call. The first
@@ -95,6 +101,7 @@ class RecordingApp:
         record.audit = audit if audited else None
         self.calls.append(record)
         recording = CALL_RECORD.set(audit)
+        session = SESSION_MEMORY.set(self._session)
         offered = None
         try:
             # The tools see what the model was offered, not every tool the app registers nor
@@ -123,6 +130,7 @@ class RecordingApp:
             raise
         finally:
             CALL_RECORD.reset(recording)
+            SESSION_MEMORY.reset(session)
             if offered is not None:
                 OFFERED_TOOLS.reset(offered)
             record.audit = audit if audited else (audit or None)
