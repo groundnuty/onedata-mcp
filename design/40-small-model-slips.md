@@ -1,6 +1,6 @@
 # Three small mistakes of a small model: the tool's own input in a rule, a miscopied directory, a prefix that is the whole path
 
-Date: 2026-12-24. Status: **built, not yet run on a federation.** The re-check is at the end. Findings M-124 to M-126.
+Date: 2026-12-24. Status: **built (#124) and re-checked the same day** ("Re-check", at the end): M-124 validated on LFM3, M-126 drawn twice and right, M-125 not shown to help. Findings M-124 to M-126.
 
 LFM3-1.7B joined the panel on 2026-12-24 (`ppam-c-lfm3`: 144 trials, 127 passed in the corrected layer, 118 with the work done). Three of its mistakes are ones other models make too, and in each the server's answer did not say what was wrong. The project's owner reopened the correctness part for this batch.
 
@@ -153,7 +153,7 @@ No oracle or reader reads the changed texts. What a refused call changes:
 
 ## Tried or seen, and not built
 
-- **An id without its key,** `(<id> | <id>)` or `providerId=<id>|<id>`: LFM3 in 3 PP-P3 trials, once 17 times over, and GLM-4.7 in 2. The grammar's refusal speaks of operators only. With "An id in it has no key: a provider's id is written providerId=<id>, here providerId=…" LFM3 gave every id its key in 11 of 16 next messages against 3 of 12, but a rule on both providers in only 2 of 16 (0 of 12): in one of the two conversations another operand (`storagePath=/…`) keeps the expression unreadable. Too little for one more text.
+- **An id without its key** (since the re-check M-127, open), `(<id> | <id>)` or `providerId=<id>|<id>`: LFM3 in 3 PP-P3 trials, once 17 times over, and GLM-4.7 in 2. The grammar's refusal speaks of operators only. With "An id in it has no key: a provider's id is written providerId=<id>, here providerId=…" LFM3 gave every id its key in 11 of 16 next messages against 3 of 12, but a rule on both providers in only 2 of 16 (0 of 12): in one of the two conversations another operand (`storagePath=/…`) keeps the expression unreadable. Too little for one more text.
 - **`replicates_num`,** an input the tool does not have: LFM3 wrote it in PP-P3 #5 and #7, right after the answers M-124 replaces, and then left the number out. Other names were invented for other tools by Granite (`parent_path`, 7 trials), DeepSeek, Nanbeige and Gemini. The refusal is the schema validator's raw text. Naming the tool's inputs there would touch every tool; not probed. After M-124's texts LFM3 invented an input in 1 of 110 next messages.
 
 ## LFM3's other misses
@@ -162,7 +162,8 @@ No oracle or reader reads the changed texts. What a refused call changes:
 |---|---|---|
 | PP-P3 #0, #3 to #5, #7; PP-A5 #0, #2, #7 | the operand of M-124 (with an id without its key in #0 and #4, `replicates_num` in #5 and #7) | the server's, this batch |
 | PP-D2 #0; PP-D5 #3 | M-126; M-125 | the server's, this batch |
-| PP-D1, 4 trials; PP-D6 #5 | 28 names copied from the listing: from about the seventeenth on, ids or names without their first part; once, all tokens used up in thinking | the model's: no sampling setting tried mends it |
+| PP-D1, 4 trials | 28 names copied from the listing: from about the seventeenth on, ids or names without their first part. No sampling setting tried mends it | the server's (corrected on 2026-12-24, first read as the model's): the name comes after long ids. With the name, the id and the providers first, 21 of 23 replays were exact, 8 of 32 as it is (design/23, "Phase C", "Results"). For batch 13, not merged |
+| PP-D6 #5 | the same listing; all tokens used up in thinking | the model's; not replayed |
 | PP-A6 #0 | the two paths given with letters of the directory left out, "correcting" itself | the model's |
 | PP-P5 #7 | the two rules reported by id, copies and status, the expressions left out | the model's |
 | PP-A4, passed 8 of 8, 6 copies without the last newline | the content copied through the model (M-86); the answer says `ends_with_newline` | known; `copy_file` (design/39) |
@@ -170,10 +171,26 @@ No oracle or reader reads the changed texts. What a refused call changes:
 
 ## Re-check
 
-Not run. On a server with this change, on the labelled federation:
+Round 12, 2026-12-24, on the labelled federation, server tree `8bd4bcfd`: `r12-lfm3` (32 trials) and `r12-glm` (24) at K=8, `r12-gemma` as a K=3 smoke (15), `r12-bielik` (23 of 24). Scores in the corrected layer, work done in brackets; the run's interruptions are in design/23, "Round 12".
 
-- `lfm3` on PP-A5, PP-P3, PP-D2 and PP-D5 at K=8, 32 trials: the M-124 refusal in most of A5 and P3, `read_as` and the near name perhaps once each;
-- `bielik` and `glm` on PP-A5, PP-P3 and PP-P6 at K=8, 48 trials;
-- `gemma` on the same scenarios as a K=3 smoke, which design/10 ("Staying stable") asks for the changed answers of stable tools.
+| LFM3, of 8 | before (`ppam-c-lfm3`) | round 12 |
+|---|---|---|
+| PP-A5 | 5 (4) | 8 (7) |
+| PP-P3 | 3 (1) | 6 (4) |
+| PP-D2, PP-D5 | 7, 7 | 8, 8 |
 
-To count in the traces: each refusal of M-124 and what followed it, one-copy rules in P3 and A5, every not-found with a name and whether the name was the right one. A slip was made in 20 of 12,878 trials of the runs above, and in 3 of LFM3's 144, so a run of this size may draw none, and M-125 then stays NOT VERIFIED.
+GLM-5.3 24 of 24, Gemma 15 of 15, all with the work done. Bielik PP-A5 7 of 8, PP-P3 8 (7), PP-P6 7 of 7 (#5 has no valid record: its endpoint answered `504`).
+
+| Text | Drawn | What followed |
+|---|---|---|
+| M-124 | 17 times in 12 of LFM3's 16 PP-A5 and PP-P3 trials; by no other model | the operand left out, with two copies, in the next call of 11 of the 12 (the probe: 22 of 24). The twelfth, A5 #7, repeated it 3 times, left it out, wrote it twice more beside `geo=EU`, and passed |
+| M-126 | twice, LFM3 PP-D2 #2 and #6 | the three files given, both right |
+| M-125 | once, Bielik PP-P6 #0 | nothing that shows an effect, see below |
+
+- **M-124: validated on LFM3.** No trial added a one-copy rule, where 7 of the 16 had before.
+- **M-125: NOT VERIFIED.** Bielik asked in one message for nine files it had guessed, eight of them in the right directory and the ninth in a miscopied one. The answer named the directory; the next message went to the right one, for the files the listing had given it by then. It did not need the name. LFM3 miscopied no directory in its 32 trials.
+- **No write followed a named directory.** The three calls after it were reads.
+- **Five of LFM3's A5 and P3 trials failed or did no work.** In four (P3 #3, #4, #7, A5 #4) it wrote an id without its key, or `= 2` after an id, and repeated it against a refusal that speaks of operators: M-127. In the fifth, P3 #2, it joined both providers with `&`.
+- **Bielik's PP-A5 #6** added the rule that works, fulfilled, and then again 11 times: M-128.
+
+A slip was made in 20 of 12,878 trials of the runs above, so M-125's text is best watched for in later runs, not chased with one of its own.

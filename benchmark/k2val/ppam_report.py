@@ -35,7 +35,8 @@ rule counted only when its call succeeded and added a rule, since phase A P6's f
 read from the answer's last list, and since batch 6 P3's follow-up met by the status the
 rule-adding tool read or, since round 2 (M-104), by its note that the rule cannot be met, and
 since batch 8 P5's rules not read from the brief's own example where an answer denies,
-contrasts or supposes it), on the deterministic reading,
+contrasts or supposes it, and since phase C a path in bold in a list read without its asterisks
+in D2, A6 and P6), on the deterministic reading,
 beside the deterministic column with PPAM's oracles unchanged. Each trial whose outcome a fix
 changes is listed. The three layers above stay PPAM's oracles unchanged (operator, 2026-12-17),
 so that the comparison with the paper stays faithful and both can be cited. Beside it, for A5 and
