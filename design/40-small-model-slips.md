@@ -162,7 +162,8 @@ No oracle or reader reads the changed texts. What a refused call changes:
 |---|---|---|
 | PP-P3 #0, #3 to #5, #7; PP-A5 #0, #2, #7 | the operand of M-124 (with an id without its key in #0 and #4, `replicates_num` in #5 and #7) | the server's, this batch |
 | PP-D2 #0; PP-D5 #3 | M-126; M-125 | the server's, this batch |
-| PP-D1, 4 trials; PP-D6 #5 | 28 names copied from the listing: from about the seventeenth on, ids or names without their first part; once, all tokens used up in thinking | the model's: no sampling setting tried mends it |
+| PP-D1, 4 trials | 28 names copied from the listing: from about the seventeenth on, ids or names without their first part. No sampling setting tried mends it | the server's (corrected on 2026-12-24, first read as the model's): the name comes after long ids. With the name, the id and the providers first, 21 of 23 replays were exact, 8 of 32 as it is (design/23, "Phase C", "Results"). For batch 13, not merged |
+| PP-D6 #5 | the same listing; all tokens used up in thinking | the model's; not replayed |
 | PP-A6 #0 | the two paths given with letters of the directory left out, "correcting" itself | the model's |
 | PP-P5 #7 | the two rules reported by id, copies and status, the expressions left out | the model's |
 | PP-A4, passed 8 of 8, 6 copies without the last newline | the content copied through the model (M-86); the answer says `ends_with_newline` | known; `copy_file` (design/39) |

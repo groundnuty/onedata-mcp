@@ -1664,7 +1664,8 @@ Read from the stored records alone. `glm47` and `granite41` ran on both servers 
 
 - **13 of the 18 are the server's, in three tasks.** A5 and P3, nine: `country=EU`, `region=EU` or `providerId=eu` accepted with an id and no word that no storage matches (8), and one rule declined because the space listing shows no labels. P4, four: the default listing holds ongoing transfers only, and its empty list was read as "no transfers".
 - **On ours the same first guesses were made, and answered.** `country=EU` or `region=EU` was refused with the storages' labels in 17 of the 32 A5 and P3 trials, and `geo=EU` followed in all 17 (M-123). All 16 P4 trials gave the listing the file (M-77).
-- **5 are the model's**, all GLM-4.7's, one each: a miscopied directory in A2 and in A3, the metadata forgotten in A4, one of 27 spaces left out in D1, a garbled answer in D3. None came back on ours, but nothing in our server explains that, and one slip in eight trials may not come back in a second run either.
+- **5 are the model's**, all GLM-4.7's, one each: a miscopied directory in A2 and in A3, the metadata forgotten in A4, the last six of 27 spaces left out in D1, a garbled answer in D3. None came back on ours, but nothing in our server explains that, and one slip in eight trials may not come back in a second run either.
+- **D1's has another reading, the server's** (the coordinator's, with LFM3's below, for the order of the listing's fields). The trial does not show that cause: GLM-4.7 wrote every name it gave rightly. It asked for the providers space by space, though the listing holds them, stopped after 20 of the 27, and answered with the first 21.
 - **The one failure on ours** is GLM-4.7's P6 #5, a miscopied directory name repeated six times (M-125, batch 12).
 - **One number went the other way: GLM-4.7's work done in A4, 7 to 4.** Its copy, written back through the model, lost the last newline twice and got a second one twice; on PPAM's server all eight copies were right. In PPAM's own run it dropped the newline in 7 of 8 (M-86), so the slip is the model's; whether our results' `ends_with_newline` plays a part in the doubled one, seen in no other stored copy, is not known. 0 against 4 of 8 is within chance (p = 0.08).
 
@@ -1672,8 +1673,20 @@ Read from the stored records alone. `glm47` and `granite41` ran on both servers 
 
 - **Served** as planned ("The three configs"). In the serving side's start-up check, as they reported it, the model first spent all 4,224 reply tokens on thinking at a prompt of 28,672; with 16,000 it passed.
 - **The gain is P4 (1 to 8) and A5 (0 to 5)**, the server's: the listing given the file in all 8, and a wrong expression answered with the labels or the providers' ids. In A5 `replicas_num` inside the expression held it back (M-124).
-- **The other 16 tasks together: 120 to 114 of 128**, within chance (p = 0.26). Of the 14 failures, D2's and D5's are the server's (M-126, M-125) and P3's five are M-124's kind; the rest are the model's (design/40, "LFM3's other misses").
-- **D1, 7 to 4, is not the labels' doing.** The answer step was replayed 32 times for each of three listings, counting only exact lists of the 28 spaces: ours 10, ours without the labels 8, PPAM's 11. On either server it copies the list without a slip in about one of three.
+- **The other 16 tasks together: 120 to 114 of 128**, within chance (p = 0.26). Of the 14 failures, D1's four are the server's (next), as are D2's and D5's (M-126, M-125), and P3's five are M-124's kind; the other three are the model's (design/40, "LFM3's other misses").
+- **D1's failures are the server's, on both servers.** `list_user_spaces` gives a space's name after its id and its two providers' ids, and LFM3 wrote ids for names, or names without their first part. Its answer step was replayed on changed listings, counting only exact lists of the 28 spaces:
+
+  | Listing | exact |
+  |---|---|
+  | as it is | 8 of 32 |
+  | the name last | 4 of 20 |
+  | only the name moved, to the front | 12 of 21 |
+  | the name, the id, the providers, then the other fields | **21 of 23** |
+  | the name first, the empty fields left out | **28 of 32** |
+  | the empty fields left out, the order as it is | 8 of 32 |
+
+  The second, third and fourth are from a probe cut short by its time limit (as it is, there: 6 of 21). The fix, the order of the fields, is meant for batch 13, which is not merged.
+- **So D1's 7 and 4 of 8 are not a difference between the servers:** PPAM's has the same order. Nor are the labels the cause: in an earlier replay, 32 each, ours gave 10 exact lists, ours without the labels 8, PPAM's 11.
 
 ## Round 3: the newest models (prepared 2026-12-22)
 

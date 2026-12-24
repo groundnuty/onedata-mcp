@@ -794,7 +794,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** LFM3-1.7B wrote `providerId=<id> | <id>` or `providerId=<id> = 2`. The grammar refusal names the three operators, which were right, and the model sent the same expression again, 25 times in a row in one trial. GLM-4.7 wrote the first form once and went on with `geo=EU`.
 - **Reported by:** Validation (`r12-lfm3`, 2026-12-24; the first form seen while design/40 was built).
 - **Root cause class:** *Error hint* (a true fact that is not about the mistake made); model capability contributes.
-- **Decision:** Open: a candidate, not built. Numbered after C-162: renumber on merge.
+- **Decision:** Open: a candidate, not built here; batch 13, not merged, takes it up. Numbered after C-162: renumber on merge.
 - **Change:** none. Candidate: say which operand has no key, or a comparison too many, and show it as it should be.
 - **Evidence:** M-127; design/40, "Re-check" and "Tried or seen, and not built".
 - **Effect for agents:** none yet. LFM3 lost 2 of 8 PP-P3 trials on it in round 12.
@@ -803,7 +803,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** Bielik added four rules that cannot be met, then the right one, fulfilled. The summary still said `impossible` for the file, and it added the right rule 11 times more, to the end of its context. A new form of C-141. The summary's note says that a different requirement is evaluated on its own, not that this one is fulfilled.
 - **Reported by:** Validation (`r12-bielik` PP-A5 #6, 2026-12-24).
 - **Root cause class:** model capability, with a *result shape* that invites it (one status over rules that differ).
-- **Decision:** Open: a candidate, not built; one model, one trial. Numbered after C-163: renumber on merge.
+- **Decision:** Open: a candidate, not built here; batch 13, not merged, takes it up. One model, one trial. Numbered after C-163: renumber on merge.
 - **Change:** none. Candidates: the note begins with the requirements that are fulfilled; or an equal rule that is already fulfilled is answered, not added.
 - **Evidence:** M-128; M-105; M-119; design/23, "Round 12".
 - **Effect for agents:** none yet.
@@ -1753,7 +1753,8 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-94, a new tool:** `copy_file`, behind the preview flag (design/39; Onedata finding 30), tested on its own scenarios (CP, CPn, CPb), which are counted with none of PPAM's; A4 and its results are unchanged. Live test passed; run in rounds 10 and 11 (120 and 80 trials). Experimental; what it lacks for the default list is in design/10, "Tiers after rounds 3 to 11".
 - **M-123:** the storages' labels in a refusal and in the space listing (design/37), decided by the operator on 2026-12-24, live tests passed, validated in round 9 (C-159, C-124). Owed by design/10: ST1 at K=3 on the smoke set.
 - **M-124, M-125, M-126:** `replicas_num` inside an expression, a miscopied directory on a path, a prefix that is the whole path (design/40): re-checked in round 12. Left: M-125's text, drawn once and not shown to help (C-160 to C-162).
-- **M-127, M-128:** an id without its key in a QoS expression, and a fulfilled rule added again under an `impossible` file: open candidates, not built (C-163, C-164).
+- **M-127, M-128:** an id without its key in a QoS expression, and a fulfilled rule added again under an `impossible` file: open candidates; batch 13, not merged, takes them up (C-163, C-164).
+- **The order of `list_user_spaces`' fields:** the name after three long ids, where LFM3 loses it in PP-D1 (design/23, "Phase C", "Results"); meant for batch 13, which numbers it.
 - **The federation gate (`gate.py`), an open harness issue:** in round 12 one process kept reading `connection_error` after the federation had been built anew and answered others; a fresh process went on. The cause is not known (design/23, "Round 12").
 - **M-97:** date ranges as strings (design/38) and `ensure_readiness`'s input order (design/35): validated in round 6 (C-133), at K=8 on four configs and in part on four more. The 9 calls refused for a missing `deadline_s` are addressed by neither; round 6 had no refused call. By the letter of design/10 the change of schema demotes both tools; they are kept stable for now, an exception for the operator to grant or refuse (design/10, "Tiers after rounds 3 to 11").
 - **M-74:** `check_readiness`'s "could not be checked" with no cause or next step: an accommodation candidate, the cause a deployment artefact (C-110).

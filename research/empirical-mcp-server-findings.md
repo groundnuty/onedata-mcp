@@ -9564,7 +9564,8 @@ passed.
 **Root cause:** error hint: a true fact that is not about the mistake
 made. Model capability contributes.
 
-**Decision:** Open: a candidate, not built.
+**Decision:** Open: a candidate, not built here; batch 13, not merged,
+takes it up.
 
 **Accommodation candidate:** where the expression holds an id of a
 provider of the space with no key, or a comparison after a whole operand,
@@ -9609,7 +9610,8 @@ requirement is evaluated on its own; these stay impossible, and so does
 the file's status, until ... they are removed." It does not say that the
 other one is fulfilled, and the scenario offers no tool to remove a rule.
 
-**Decision:** Open: a candidate, not built; one model, one trial.
+**Decision:** Open: a candidate, not built here; batch 13, not merged,
+takes it up. One model, one trial.
 
 **Accommodation candidate:** the note could begin with what holds ("1 of
 the 5 requirements is fulfilled: <id>"); or a rule equal to one that is
