@@ -237,6 +237,54 @@ async def test_the_directory_s_own_last_parts_read_as_every_file(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("parent", [f"{D2}/", D2])
+async def test_the_directory_s_own_full_path_reads_as_every_file(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP, parent: str
+) -> None:
+    """M-126 (design/40): LFM3 and Gemma E4B gave the directory's absolute path again as the
+    prefix, and reported that there were no files. An absolute path that is the listed directory
+    names that directory and nothing else in it."""
+    fed = _d2()
+    httpx_mock.add_callback(fed, is_reusable=True)
+    result = await _list(files_mcp, parent_id_or_path=parent, prefix=f"{D2}/")
+    assert _paths(result) == [f"{D2}/{name}" for name in D2_FILES]
+    assert result.data["read_as"] == files_module.PREFIX_READ_AS
+    assert [b.get("prefix") for b in fed.listings] == [f"{D2[1:]}/", None]
+    assert _lookups(fed) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_full_path_repeated_inside_the_directory_keeps_the_literal_reading(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP
+) -> None:
+    fed = Fed(["/s/a/s/a/deep.txt", "/s/a/x.txt"])
+    httpx_mock.add_callback(fed, is_reusable=True)
+    result = await _list(files_mcp, parent_id_or_path="/s/a", prefix="/s/a/")
+    assert _paths(result) == ["/s/a/s/a/deep.txt"]
+    assert "read_as" not in result.data
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        f"/{SPACE}x/logs-x/d2/datasets/",  # another space's directory of the same path
+        f"/{SPACE}/logs-y/d2/datasets/",  # another directory
+        f"{DIR}/d2/",  # the directory above it
+        f"{D2}/sub/",  # one below it
+    ],
+)
+@pytest.mark.asyncio
+async def test_another_directory_s_full_path_keeps_the_literal_reading(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP, prefix: str
+) -> None:
+    fed = _d2()
+    httpx_mock.add_callback(fed, is_reusable=True)
+    result = await _list(files_mcp, parent_id_or_path=f"{D2}/", prefix=prefix)
+    assert _paths(result) == []
+    assert "read_as" not in result.data
+
+
+@pytest.mark.asyncio
 async def test_two_repeated_parts_of_one_name_read_as_every_file(
     httpx_mock: HTTPXMock, files_mcp: FastMCP
 ) -> None:
@@ -251,9 +299,8 @@ async def test_two_repeated_parts_of_one_name_read_as_every_file(
     "prefix, sent",
     [
         # the narrowing (design/25): each of these was read the other way by the wider first form
-        (f"{D2}/", f"{D2[1:]}/"),  # a leading slash: an absolute path, never read another way
         ("/d2/datasets/", "d2/datasets/"),
-        (D2, D2[1:]),  # unclosed
+        (D2, D2[1:]),  # unclosed, with its leading slash too (never drawn: design/40)
         ("d2/datasets", "d2/datasets"),
         ("datasets/", "datasets/"),  # one part only
         ("d2/datasets/alpha", "d2/datasets/alpha"),  # something after the repeated parts

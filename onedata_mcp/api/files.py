@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import json
 import os
 import posixpath
@@ -13,6 +14,7 @@ from urllib.parse import quote
 
 import httpx
 
+from onedata_mcp.api.names import miscopied_name
 from onedata_mcp.api.spaces import _space_ids_of_provider_listing, list_user_spaces
 from onedata_mcp.config import get_oneprovider_config
 from onedata_mcp.utils import (
@@ -644,6 +646,38 @@ async def _file_error(
     return _with_hint(hint, error)
 
 
+MISCOPY_TIMEOUT_S = 5.0  # for all the requests of one look
+
+
+async def _miscopied_directory(path: str) -> str:
+    """What follows `Path "<path>" not found` when a directory on the way was miscopied by a
+    letter or two (`names.miscopied_name`): the directory that exists, the part it does not have,
+    and the closest name in it; "" otherwise, and when anything fails (M-125).
+
+    Never for the path's last part: shown the name of another file, models read it or put a rule
+    on it, some without a word (design/40). Looked for under the space and under the first
+    directory in it, by at most two lookups and one listing, which must be the whole directory."""
+    parts = [part for part in path.split("/") if part]
+    for depth in (2, 1):
+        if len(parts) < depth + 2:
+            continue
+        parent, missing = "/" + "/".join(parts[:depth]), parts[depth]
+        try:
+            parent_id = await get_file_id(parent)
+        except FileNotFoundError:
+            continue
+        asked = {"limit": ONLY_PAGE, "offset": 0, "attributes": ["name", "type"]}
+        page = await _children_page(parent_id, parent, asked, token=None, first=False)
+        kinds = {entry["name"]: entry["type"] for entry in page["children"]}
+        if page.get("isLast") is not True or missing in kinds:
+            return ""
+        near = miscopied_name(missing, [name for name, kind in kinds.items() if kind == "DIR"])
+        if near is None:
+            return ""
+        return f'. "{parent}" exists and has no "{missing}"; the closest name in it is "{near}".'
+    return ""
+
+
 def _with_hint(
     hint: str, error: OnedataApiError, cls: type[OnedataApiError] = OnedataApiError
 ) -> OnedataApiError:
@@ -667,7 +701,9 @@ def _attribute_refusal(error: OnedataApiError) -> OnedataApiError | None:
     return OnedataApiError(message, response=error.response)
 
 
-async def get_file_id(path: str, action: str = "resolve", *, accepts_id: bool = False) -> str:
+async def get_file_id(
+    path: str, action: str = "resolve", *, accepts_id: bool = False, near: bool = False
+) -> str:
     """The file id of `path` at this provider (`POST /lookup-file-id/{path}`): the one path
     resolver of every tool (issue #33). A path given without its leading '/' is looked up with
     one, and named with it in an error.
@@ -683,7 +719,11 @@ async def get_file_id(path: str, action: str = "resolve", *, accepts_id: bool = 
 
     `accepts_id`: the caller also takes a file id where it took this path, so the advice may
     mention one. It takes a path, so by default it does not (create_file, create_directory, the
-    readiness tools, the metadata query); `_file_id_for` sets it for the tools that take either."""
+    readiness tools, the metadata query); `_file_id_for` sets it for the tools that take either.
+
+    `near`: a not-found may name the directory that was miscopied (`_miscopied_directory`). Set
+    for a path a model gave a tool that only reads (its `readOnlyHint`): a hint must not move a
+    write into another directory (design/40; a test holds every tool to its annotation)."""
     normalized = path if path.startswith("/") else f"/{path}"
     try:
         response = await request(
@@ -694,20 +734,33 @@ async def get_file_id(path: str, action: str = "resolve", *, accepts_id: bool = 
         replacement = await _file_error(e, normalized, action, lookup=True, accepts_id=accepts_id)
         if replacement is e:
             raise
+        if near and str(replacement) == f'Path "{normalized}" not found':  # no hint of its own
+            with contextlib.suppress(Exception):  # then the answer stays as it is
+                closest = await _wait_for(_miscopied_directory(normalized), MISCOPY_TIMEOUT_S)
+                replacement = FileNotFoundError(f"{replacement}{closest}")
         raise replacement from e
     return response["body"]["fileId"]
 
 
 async def _file_id_for(
-    file_id_or_path: str, action: str, *, copied_id: bool = False, accepts_id: bool = True
+    file_id_or_path: str,
+    action: str,
+    *,
+    copied_id: bool = False,
+    accepts_id: bool = True,
+    near: bool = True,
 ) -> str:
     """The file id to act on: a path resolved with `get_file_id`; an id as given, refused first
     when `copied_id` and it cannot be whole (`_require_complete_id`). `copied_id` is set by the
     MCP tools, whose id a model copied from an earlier answer; the API functions' other callers
     (readiness, metadata queries, the benchmark) pass ids that came from Onedata. `accepts_id`
-    false: the caller takes a path (`get_file_id`)."""
+    false: the caller takes a path (`get_file_id`). A path is a model's own copy too, so with
+    `copied_id` a not-found may name the directory it miscopied; a tool that writes sets `near`
+    false."""
     if file_id_or_path.startswith("/"):
-        return await get_file_id(file_id_or_path, action, accepts_id=accepts_id)
+        return await get_file_id(
+            file_id_or_path, action, accepts_id=accepts_id, near=near and copied_id
+        )
     if copied_id:
         _require_complete_id(file_id_or_path)
     return file_id_or_path
@@ -1503,7 +1556,7 @@ def _looks_like_directory_intent(path: str, content: str) -> bool:
 
 async def delete_file(file_id_or_path: str, *, copied_id: bool = False) -> None:
     config = get_oneprovider_config()
-    file_id = await _file_id_for(file_id_or_path, "delete", copied_id=copied_id)
+    file_id = await _file_id_for(file_id_or_path, "delete", copied_id=copied_id, near=False)
     # Encoded and guarded: an id with a `?` or `#` would otherwise delete the object named by
     # the part before it (issue #44).
     await request(config, "DELETE", f"/data/{_file_id_segment(file_id)}")
@@ -1571,7 +1624,9 @@ async def set_file_xattrs(file_id_or_path: str, xattrs: dict[str, str] | str) ->
 async def set_file_metadata(
     file_id_or_path: str, metadata_type: str, metadata: str | bytes, *, copied_id: bool = False
 ) -> None:
-    file_id = await _file_id_for(file_id_or_path, "set the metadata of", copied_id=copied_id)
+    file_id = await _file_id_for(
+        file_id_or_path, "set the metadata of", copied_id=copied_id, near=False
+    )
     return await _put_metadata(file_id, metadata_type, metadata)
 
 
@@ -1580,7 +1635,9 @@ async def set_file_metadata_and_kind(
 ) -> tuple[Any, str | None]:
     """`set_file_metadata`, then the `type` of what it was set on, None when unreadable, never an
     error: the write happened (M-92)."""
-    file_id = await _file_id_for(file_id_or_path, "set the metadata of", copied_id=copied_id)
+    file_id = await _file_id_for(
+        file_id_or_path, "set the metadata of", copied_id=copied_id, near=False
+    )
     written = await _put_metadata(file_id, metadata_type, metadata)
     return written, await _kind_of(file_id)
 

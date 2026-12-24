@@ -39,7 +39,7 @@ Anything else is left as it is, with one listing.
 
   It names no path, no tool and no digit, as batch 4's sentence does: models echo a tool's words, and an echo must not add a path to D2's and P6's path readers or a number to A1's count (a paired reader test).
 - **Everything else is literal,** as before this batch, each form pinned by a test:
-  - a leading `/`: an absolute path names a place, not this directory's tail (`/s/x/d2/datasets/`, `/d2/datasets/`, and M-12's first case, V3's `/d2/datasets/alpha`);
+  - a leading `/`: an absolute path names a place, not this directory's tail (`/s/x/d2/datasets/`, `/d2/datasets/`, and M-12's first case, V3's `/d2/datasets/alpha`; since design/40 the first of these, the listed directory's whole path, is read as the directory);
   - a part after the repeated ones (`d2/datasets/alpha`, `d2/datasets/sub/`): it may be a filter inside an existing subdirectory named like the tail;
   - an unclosed last part (`d2/datasets`): the start of names;
   - one part alone (`datasets/` listing `/s/x/d2/datasets`; `data/` on the space `/data`): too often a common name;

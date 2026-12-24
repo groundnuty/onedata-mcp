@@ -175,16 +175,17 @@ async def query_by_metadata(
             LIST_PAGE_LIMIT,
             MAX_FILES_VISITED - files_visited,
         )
+        absolute = _as_absolute(space_name, path_parts, trailing) if first_page else None
         try:
             page = await list_files_recursively(
                 root_path,
                 attributes=["fileId", "path"],
                 limit=page_limit,
                 token=next_token,
+                copied_id=first_page and absolute is None,  # no other reading of it is left
                 accepts_id=False,  # a space and a subtree under it: no advice mentions an id
             )
         except FileNotFoundError:
-            absolute = _as_absolute(space_name, path_parts, trailing) if first_page else None
             if absolute is None:
                 raise
             root_path = absolute
@@ -194,6 +195,7 @@ async def query_by_metadata(
                 attributes=["fileId", "path"],
                 limit=page_limit,
                 token=next_token,
+                copied_id=True,
                 accepts_id=False,
             )
         first_page = False

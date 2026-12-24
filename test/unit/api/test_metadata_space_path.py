@@ -276,7 +276,8 @@ async def test_a_first_part_that_only_starts_like_the_space_is_not_read_as_absol
 
     with pytest.raises(FileNotFoundError, match=f'Path "/{SPACE}/{SPACE}2/logs-x" not found'):
         await metadata.query_by_metadata(SPACE, "k=v", path=f"/{SPACE}2/logs-x")
-    assert fed.looked_up == [f"/{SPACE}/{SPACE}2/logs-x"]
+    # the one reading, then the look for a miscopied directory on its way (design/40)
+    assert fed.looked_up == [f"/{SPACE}/{SPACE}2/logs-x", f"/{SPACE}"]
 
 
 @pytest.mark.asyncio
@@ -286,7 +287,9 @@ async def test_another_space_s_path_is_not_read_as_absolute(httpx_mock: HTTPXMoc
 
     with pytest.raises(FileNotFoundError, match=f'Path "/{SPACE}/omcp-other/logs-x/a6/" not found'):
         await metadata.query_by_metadata(SPACE, "k=v", path="/omcp-other/logs-x/a6/")
-    assert fed.looked_up == [f"/{SPACE}/omcp-other/logs-x/a6/"]
+    # the one reading, then the look for a miscopied directory on its way (design/40)
+    literal = f"/{SPACE}/omcp-other"
+    assert fed.looked_up == [f"{literal}/logs-x/a6/", literal, f"/{SPACE}"]
 
 
 @pytest.mark.asyncio

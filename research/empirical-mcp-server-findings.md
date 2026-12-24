@@ -9394,6 +9394,130 @@ none, a list cut at 20.
 
 ---
 
+## M-124. The tool's own `replicas_num` written inside the QoS expression
+
+(Numbered after M-123; another branch may number findings in parallel:
+renumber on merge.)
+
+**Surface:** `add_file_qos_requirement` (stable): its refusals.
+
+**Behaviour:** LFM3-1.7B wrote `replicas_num=2 & geo=EU` as the
+expression, in 14 of its 16 PPAM A5 and P3 trials. M-123's refusal took
+the operand for a label: "No storage of the space carries
+replicas_num=2". The model kept it and changed the other parts.
+`replicas_num>=2` is a comparison, which the label check does not read: a
+rule was made that no storage can meet. Beside `&&`, `OR` or
+`providerId=EU` the refusal spoke of those only.
+
+**Why this matters:** three of LFM3's eight A5 trials failed on it, and
+six of its eight P3 trials ended with one-copy rules.
+
+**How it was found:** `ppam-c-lfm3`, read by the coordinator while it ran.
+
+**Evidence:** `ppam-c-lfm3` PP-A5 (7 trials) and PP-P3 (7); `ppam-b3-bielik`
+PP-A5 #4, `r9-bielik` PP-A5 #2; `ppam-c-glm47` PP-A5 #1, #5 and PP-P3 #6,
+`ppam-snapshot-glm47` PP-A5 #4; `ppam-master-gemma-e4b` PP-A5 #6. Probes of
+2026-12-24 (design/40): the operand left out, with two copies, in 1 of 24
+next messages as served, 13 with a sentence that says it is an input, 22
+with the call shown without it.
+
+**Root cause:** error hint: a wrong cause named, or the lesser one. Model
+capability contributes.
+
+**Fix (design/40):** refused before any request and before every other
+refusal: "replicas_num is an input of this tool, not part of the
+expression. Without it, the call is: expression="geo=EU",
+replicas_num=2." Where what is left is not a plain expression, the
+sentence alone. Only the MCP tool refuses. No surface change.
+
+**Decision:** Fixed (design/40), as the coordinator asked; the re-check is
+not run.
+
+---
+
+## M-125. A miscopied directory name, "not found", and the same name again
+
+(Numbered after M-124; another branch may number findings in parallel:
+renumber on merge.)
+
+**Surface:** every tool that is given a path of something that exists; the
+fix covers those that only read.
+
+**Behaviour:** a model drops, doubles or swaps a letter of a long
+directory name, gets `Path "..." not found`, and repeats the name (GLM-4.7
+six times in one trial, for a directory it had just listed), or gives up,
+blaming permissions.
+
+**Why this matters:** in the `ppam-*` and `r3` to `r11` runs, 20 trials of
+seven models (Bielik, DeepSeek V4, GLM-5.3, GLM-4.7, LFM3, Ministral,
+Nanbeige), 70 calls; 11 of the trials ended as FAIL or NO_RESULT.
+
+**How it was found:** the coordinator's reading of `ppam-c-lfm3`, then the
+store.
+
+**Evidence:** `ppam-c-glm47` PP-P6 #5; `ppam-c-lfm3` PP-D5 #3;
+`ppam-b2-bielik` PP-A2 #2; `ppam-snapshot-glm47` PP-A2 #4; `r4-deepseek`
+PP-P3 #3. Probes of 2026-12-24 (design/40): the right name next in 9 of 24
+(LFM3) and 12 of 24 (Bielik, DeepSeek, GLM) as served, 23 and 23 with the
+name given.
+
+**Root cause:** error hint: the fact without what is there. The slip is the
+model's. M-67 is the readiness tools' form of it.
+
+**Fix (design/40):** after the failure, at most two lookups and one
+listing, within 5 s; when one directory of the parent is a slip away, the
+answer says that the parent exists, which part it does not have, and the
+closest name. M-67's rule, narrowed to slips inside a run of at least 8
+letters (12 for two edits), and never for the path's last part: shown the
+name of another file, LFM3 read it in 21 of 24 and gave its content
+without a word, and GLM-5.3 put a rule on it in 3 of 4. Only the tools
+that read give it, by their own annotation (a test holds them to it).
+
+**Decision:** Fixed (design/40), as the coordinator asked; the re-check is
+not run. The tools that write keep the plain "not found", the
+coordinator's decision of 2026-12-24: where the directory asked for is not
+there and one a letter away is, LFM3 went on in the other in 10 of 12
+next messages, without saying so, and GLM-5.3 in 8 of 8, saying so. It
+gives up 20 of the 55 stored calls that the name would have answered. The
+operator may widen it.
+
+---
+
+## M-126. A prefix that is the listed directory's own full path
+
+(Numbered after M-125; another branch may number findings in parallel:
+renumber on merge.)
+
+**Surface:** `list_files_recursively` (stable), `prefix`.
+
+**Behaviour:** LFM3-1.7B and Gemma E4B listed `/<space>/.../d2/datasets/`
+with that whole path as the prefix. Paths are matched relative to the
+directory, so nothing matched, and both reported that there are no files.
+M-12's second reading (design/25) left out every prefix with a leading
+`/`.
+
+**Why this matters:** a wrong "none", with no error to doubt.
+
+**How it was found:** `ppam-c-lfm3`, read by the coordinator; Gemma E4B's
+in the store.
+
+**Evidence:** `ppam-c-lfm3` PP-D2 #0; `ppam-b2-gemma-e4b` PP-D2 #4. Probes of
+2026-12-24 (design/40): the three files given in 0 of 24 next messages
+as served, 24 of 24 with the listing read as the directory's.
+
+**Root cause:** result shape: an empty list for a prefix that can match
+nothing. The brief ("whose path begins with ...") invites it.
+
+**Fix (design/40):** such a prefix (a leading and a closing `/`, two parts
+or more, equal to the directory's whole path) is read as no prefix, after
+the literal reading has named nothing, and `read_as` says so. Every other
+prefix with a leading `/` stays literal.
+
+**Decision:** Fixed (design/40), as the coordinator asked; the re-check is
+not run.
+
+---
+
 ## Future findings
 
 This file accretes as the benchmark and the maturity protocol run.

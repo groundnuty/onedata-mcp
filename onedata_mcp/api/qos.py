@@ -65,6 +65,45 @@ async def get_file_qos_summary(file_id_or_path: str, *, copied_id: bool = False)
     return response["body"]
 
 
+# The tool's own input written as an operand: `replicas_num=2`, `replicasNum >= 2` (M-124).
+_REPLICAS_OPERAND = re.compile(
+    r"(?<![\w.-])replicas?(?:_?num)?\s*([<>=]+)\s*(\d+)(?![\w.])", re.IGNORECASE
+)
+_PLAIN_OPERAND = re.compile(r"[\w.]+\s*[<>]?=\s*[\w.-]+|anyStorage")
+_REPLICAS_IS_AN_INPUT = (
+    "No QoS requirement was added. replicas_num is an input of this tool, not part of the "
+    "expression"
+)
+
+
+def refuse_replicas_operand(expression: str, replicas_num: int) -> None:
+    """Refuse an expression that holds the tool's own `replicas_num` (M-124, design/40): Onedata
+    reads it as a label, which no storage carries. For the MCP tool, before any request, and
+    before every other refusal, which models took to be about the rest of the expression.
+
+    The call without it is shown when that is certain: one number of copies, and what is left,
+    with `&&` and `AND` written `&` and `||` and `OR` written `|`, is a plain expression."""
+    found = set(_REPLICAS_OPERAND.findall(expression))
+    if not found:
+        return
+    text = re.sub(r"&&|\band\b", "&", expression, flags=re.IGNORECASE)
+    text = re.sub(r"\|\||\bor\b", "|", text, flags=re.IGNORECASE)
+    text = _REPLICAS_OPERAND.sub("\0", text)
+    left = re.sub(r"\s*&\s*\0|\0\s*&\s*", "", text).strip()
+    shape = re.sub(r"\s+", "", _PLAIN_OPERAND.sub("x", left))
+    while shape != (shorter := re.sub(r"\(x\)|x[&|\\]x", "x", shape)):
+        shape = shorter
+    copies = {int(number) for _, number in found}
+    if replicas_num != 1:  # 1 is also what a call that leaves the input out has
+        copies.add(replicas_num)
+    signs = {sign for sign, _ in found}
+    if shape == "x" and signs <= {"=", "==", ">="} and len(copies) == 1 and 0 not in copies:
+        shown = f'. Without it, the call is: expression="{left}", replicas_num={copies.pop()}.'
+    else:
+        shown = ": leave it out of the expression and give the number of copies as replicas_num."
+    raise ValueError(bound_message(_REPLICAS_IS_AN_INPUT + shown))
+
+
 # A `providerId=<value>` operand of a QoS expression: the key as a whole word (not the tail of
 # another attribute's name), a single `=` (`==` is Onedata's to refuse), and a value that runs to
 # the next operator, bracket, `=` or space.
@@ -476,7 +515,9 @@ async def add_qos_requirement(
         raise ValueError("replicas_num must be >= 1")
 
     config = get_oneprovider_config()
-    file_id = await _file_id_for(file_id_or_path, "add a QoS requirement to", copied_id=copied_id)
+    file_id = await _file_id_for(
+        file_id_or_path, "add a QoS requirement to", copied_id=copied_id, near=False
+    )
     if check_providers:
         await _refuse_unusable_provider_operands(file_id, expression, config)
     # An expression with a label is counted before the rule exists, so that it can be refused;
