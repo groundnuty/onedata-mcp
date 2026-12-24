@@ -2097,3 +2097,8 @@ ORACLES.update(READINESS_ORACLES)
 from benchmark.k2val.ppam_oracles import PP_ORACLES  # noqa: E402
 
 ORACLES.update(PP_ORACLES)
+
+# --- copy_file's scenarios (CP*; design/39), in copy_scenarios.py ------------------------------
+from benchmark.k2val.copy_scenarios import COPY_SCENARIOS, verify_copy  # noqa: E402
+
+ORACLES.update(dict.fromkeys(COPY_SCENARIOS, verify_copy))

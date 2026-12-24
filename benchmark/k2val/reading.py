@@ -17,6 +17,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from benchmark.k2val import (
+    copy_scenarios,
     file_oracles,
     file_scenarios,
     oracles,
@@ -106,6 +107,7 @@ READERS: dict[str, Reader] = {
     **stable_oracles.ST_READERS,
     # the readiness tools' scenarios (design/17, design/18)
     **readiness_oracles.READINESS_READERS,
+    **dict.fromkeys(copy_scenarios.COPY_SCENARIOS, lambda a, w: copy_scenarios.copy_label(a)),
     # PPAM's 18 scenarios (design/21): PPAM's own parsing, with the trial's facts
     **{
         pid: (lambda a, w, p=pid: ppam_oracles.read(p, a, ppam_oracles.site_of_who(w)))
@@ -168,6 +170,7 @@ _RIGHT: dict[str, Reading] = {
     **readiness_oracles.READINESS_RIGHT,  # type: ignore[dict-item]
     # PPAM's: most depend on the trial (its directory, spaces, transfer): None
     **ppam_oracles.PP_RIGHT,
+    **{s.id: s.expect for s in copy_scenarios.COPY_SCENARIOS.values()},
 }
 
 

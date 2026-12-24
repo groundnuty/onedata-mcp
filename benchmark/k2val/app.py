@@ -28,6 +28,8 @@ from pathlib import Path
 from fastmcp import FastMCP
 
 from benchmark.k2val.config import K2valConfig, check_hosts, read_federation_secrets
+from benchmark.k2val.copy_scenarios import COPY_LIMIT_MB
+from onedata_mcp.api.files import COPY_MAX_ENV
 
 MODULE_NAMES = ("files", "harvesters", "metadata", "qos", "readiness", "spaces", "transfers")
 # the modules main gives the preview flag to (`register_module(mcp, experimental=...)`; a drift
@@ -50,6 +52,7 @@ def configure_environment(cfg: K2valConfig) -> None:
     env["ONEDATA_ONEZONE_HOST"] = cfg.federation.onezone_host
     env["ONEDATA_ONEZONE_TOKEN"] = secrets.onezone_token.reveal()
     env["ONEDATA_ALLOW_INSECURE_TLS"] = "true" if cfg.federation.allow_insecure_tls else "false"
+    env[COPY_MAX_ENV] = str(COPY_LIMIT_MB)  # CPb: a file over the limit that is still small
     for name in ("ONEDATA_MCP_NODE_NAMES", "ONEDATA_MCP_TOOLS", "ONEDATA_MCP_MATURITY"):
         env.pop(name, None)  # the allow-list is applied per scenario, not at launch
     check_hosts({label: env.get(var, "") for var, label in _ENV_FROM_HOSTS.items()})

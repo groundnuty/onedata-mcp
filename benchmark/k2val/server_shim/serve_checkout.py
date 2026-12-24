@@ -90,7 +90,10 @@ EXIT_NOT_THE_CHECKOUT = 5
 EXIT_PARENT_GONE = 6
 
 # The environment a served checkout keeps (`allowed_env`); everything else is dropped.
-ENV_KEEP = frozenset({"PATH", "SSL_CERT_FILE", "SSL_CERT_DIR", "LANG", "TZ", "TMPDIR"})
+# ONEDATA_MCP_COPY_MAX_MB: copy_file's limit as the harness sets it (design/39).
+ENV_KEEP = frozenset(
+    {"PATH", "SSL_CERT_FILE", "SSL_CERT_DIR", "LANG", "TZ", "TMPDIR", "ONEDATA_MCP_COPY_MAX_MB"}
+)
 ENV_KEEP_PREFIXES = ("LC_",)
 
 

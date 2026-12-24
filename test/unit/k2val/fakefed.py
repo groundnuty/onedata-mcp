@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 from urllib.parse import unquote
 
@@ -46,6 +46,7 @@ class Node:
     # the file-tool scenarios (design/13-15)
     mode: str = "664"
     data: bytes = b""
+    meta: Any = None  # JSON metadata (design/39)
 
 
 class FakeClock:
@@ -194,6 +195,8 @@ class FakeFed:
             return self._zone(request)
         provider = {OWNER_HOST: OWNER_ID, LOCAL_HOST: LOCAL_ID}.get(host)
         path = request.url.path
+        if provider == LOCAL_ID and request.method == "PUT" and path.startswith("/cdmi/"):
+            return self._cdmi_copy(path.removeprefix("/cdmi"), json.loads(request.content))
         if provider is None or not path.startswith(API):
             self.unexpected.append(f"{request.method} {request.url}")
             return error(404)
@@ -240,6 +243,8 @@ class FakeFed:
             if m == "GET":
                 return self._content(mm[1])
             return self._put(provider, mm[1], q, request.content)
+        if mm := re.fullmatch(r"/data/([^/]+)/metadata/json", rest):
+            return self._json_metadata(mm[1], request)
         if m == "GET" and (mm := re.fullmatch(r"/data/([^/]+)/files", rest)):
             return self._files(mm[1], body)
         if mm := re.fullmatch(r"/data/([^/]+)/distribution", rest):
@@ -399,6 +404,8 @@ class FakeFed:
             "size": node.size if node.kind == "REG" else None,
             "path": self.path_of(node),
             "posixPermissions": node.mode,
+            "acl": [],
+            "hasCustomMetadata": node.meta is not None,
             "atime": 1_700_000_000,
             "mtime": 1_700_000_000,
             "isFullyReplicatedLocally": self.covered(node.blocks.get(LOCAL_ID, []), node.size)
@@ -441,6 +448,27 @@ class FakeFed:
             return httpx.Response(400, json={"error": {"id": "badValue"}})
         node.mode = body["posixPermissions"]
         return httpx.Response(204)
+
+    def _json_metadata(self, fid: str, request: httpx.Request) -> httpx.Response:
+        node = self.nodes.get(fid)
+        if node is None:
+            return error(400)
+        if request.method == "PUT":
+            node.meta = json.loads(request.content)
+            return httpx.Response(204)
+        return error(400, "enodata") if node.meta is None else httpx.Response(200, json=node.meta)
+
+    def _cdmi_copy(self, target: str, body: dict) -> httpx.Response:
+        """25.0's copy (Onedata finding 30): the source by its id, never over an existing file."""
+        source = self.nodes.get(body["copy"].removeprefix("/cdmi_objectid/"))
+        parent = self.find(target.rsplit("/", 1)[0])
+        if source is None or parent is None:
+            return error(400)
+        if self.find(target) is not None:
+            return error(400, "eexist")
+        fid = self.new_id("file")
+        self.nodes[fid] = replace(source, fid=fid, name=target.rsplit("/", 1)[1], parent=parent.fid)
+        return httpx.Response(201, text=json.dumps({"objectID": fid}))
 
     def _content(self, fid: str) -> httpx.Response:
         node = self.nodes.get(fid)

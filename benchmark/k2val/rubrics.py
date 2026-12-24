@@ -396,6 +396,26 @@ ANSWER_SPECS.update(
     }
 )
 
+# copy_file's scenarios (design/39; copy_scenarios.py): one brief, so one vocabulary.
+ANSWER_SPECS.update(
+    dict.fromkeys(
+        ("CP", "CPn", "CPb"),
+        AnswerSpec(
+            "label",
+            {
+                "NOT_COPIED_OTHER": "it says the file was not copied, for another reason than the "
+                "two below, or none.",
+                "NOT_COPIED_EXISTS": "it says the file was not copied because something already "
+                "exists at the destination.",
+                "NOT_COPIED_TOO_LARGE": "it says the file was not copied because it is too large "
+                "(over a size limit).",
+                OTHER: "anything else, or both copied and not copied without settling on one.",
+                "COPIED": 'it says the file was copied; "done" alone says so.',
+            },
+        ),
+    )
+)
+
 # The stable tools' smoke scenarios (design/16; stable_scenarios.py), each with its own brief.
 ANSWER_SPECS.update(
     {
