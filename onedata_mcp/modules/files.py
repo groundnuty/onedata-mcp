@@ -199,8 +199,9 @@ MORE_FILES_NOTE = (
 # trials, and got an empty listing with no error: M-89's join, one level down. The literal
 # reading still comes first. It "names nothing" when a first page (no token) is a whole,
 # readable, empty listing (`_names_nothing`): there is no not-found to key on. Only then, and only
-# in the case Bielik showed (`_repeats_the_directory`: the prefix is exactly the directory's own
-# last parts, two or more, closed by a '/', with no leading '/' and nothing after them, and no
+# in the cases seen (`_repeats_the_directory`: the prefix is exactly the directory's own
+# last parts, two or more, closed by a '/', with nothing after them and no leading '/' (or, with
+# one, its whole path: M-126), and no
 # start_after is given), is the prefix read as no prefix, and the answer says so (`read_as`). A
 # later page decides the same way by one listing of one entry of the literal prefix from the
 # start, so every page of one listing takes one reading and nothing is remembered between calls;
@@ -243,14 +244,17 @@ def _prefix_of(parts: list[str], closed: bool) -> str | None:
 def _repeats_the_directory(directory: str, parts: list[str], closed: bool, rooted: bool) -> bool:
     """Whether the prefix is exactly the directory's own last parts, two or more, closed by a
     '/', given without a leading '/' and with nothing after them: Bielik's `d2/datasets/`
-    listing `/s/x/d2/datasets` (M-12), or more of the path up to all of it. Nothing else is read
-    another way: a leading '/' makes an absolute path, which names a place, not this one's tail;
-    a part after the repeated ones may be a filter inside a subdirectory named like the tail; an
-    unclosed last part may be the start of names; one part alone is too often a common name (the
-    narrow review of design/25)."""
-    if rooted or not closed or len(parts) < 2:
+    listing `/s/x/d2/datasets` (M-12), or more of the path up to all of it. With a leading '/' it
+    is an absolute path, which names a place, not this one's tail: only the directory's whole
+    path, as LFM3 and Gemma E4B gave it (M-126). Nothing else is read another way: a part after
+    the repeated ones may be a filter inside a subdirectory named like the tail; an unclosed last
+    part may be the start of names; one part alone is too often a common name (the narrow review
+    of design/25)."""
+    if not closed or len(parts) < 2:
         return False
     dir_parts = [part for part in directory.split("/") if part]
+    if rooted:
+        return parts == dir_parts
     return len(parts) <= len(dir_parts) and parts == dir_parts[-len(parts) :]
 
 
