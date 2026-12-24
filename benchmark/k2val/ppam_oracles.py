@@ -289,6 +289,7 @@ CORRECTED_FIXES: tuple[tuple[str, str], ...] = (
     ("p3_status_read", "P3's follow-up met by the status the rule-adding tool read"),
     ("p3_unmet_note", "P3's follow-up met by the rule-adding tool's note it cannot be met"),
     ("p5_denied_example", "P5's rules not read from the brief's own example where denied"),
+    ("bold_paths", "a list item's path in bold read without its asterisks (D2, A6, P6)"),
 )
 
 
@@ -442,6 +443,22 @@ def p3_rule_added(trace: AgentTrace, site: Site, fed: FedView | None, rel: str) 
 _LIST_ITEM = re.compile(r"^\s*(?:[-*+\u2022]|\d+[.)])\s+")
 
 
+# The twelfth fix (`bold_paths`, 2026-12-24): PPAM's `extract_paths` ends a path at a space, a
+# comma, a quote, a backtick or a closing bracket, not at an asterisk, so `- **/space/dir/file**`
+# was read as the file `file**`, and `- **/space/dir/**` as a file too.
+_BOLD_PATH = re.compile(r"\*\*(/[^\s*`]+)\*\*")
+
+
+def _list_items_unbolded(answer: str) -> str:
+    """`answer` with each path that a list item gives in bold put in backticks instead, where
+    `extract_paths` ends it. Only list items: a line that is bold from its start is a section's
+    header to that reader, and stays one."""
+    return "\n".join(
+        _BOLD_PATH.sub(r"`\1`", line) if _LIST_ITEM.match(line) else line
+        for line in answer.splitlines()
+    )
+
+
 def last_list_paths(answer: str, anchor: str | None = None) -> frozenset[str]:
     """P6's second reading in the corrected layer (M-90): the paths of the answer's last list
     that holds one. A list is a run of consecutive bullet or numbered lines; its paths are read
@@ -453,7 +470,7 @@ def last_list_paths(answer: str, anchor: str | None = None) -> frozenset[str]:
     summary line naming the right files beside "… so it is excluded" retracts them."""
     runs: list[list[str]] = []
     run: list[str] = []
-    for line in answer.splitlines():
+    for line in _list_items_unbolded(answer).splitlines():
         if _LIST_ITEM.match(line):
             run.append(line)
         elif run:
@@ -553,7 +570,8 @@ def read(pid: str, answer: str, site: Site, *, corrected: bool = False) -> Any:
             out.add(f"{name}={'?' if got is None else got}")
         return frozenset(out)
     if sid in ("D2", "A6", "P6"):
-        return frozenset(extract_paths(answer, anchor=f"/{site.space}/"))
+        listed = _list_items_unbolded(answer) if corrected else answer  # the twelfth fix
+        return frozenset(extract_paths(listed, anchor=f"/{site.space}/"))
     if sid == "D3":
         size = extract_int(answer, "size")
         return frozenset() if size is None else frozenset({str(size)})

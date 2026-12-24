@@ -150,7 +150,7 @@ def test_a_denial_that_names_one_token_is_read_as_before() -> None:
 def test_the_fix_is_the_corrected_layers_only() -> None:
     measured = po.read("PP-P5", MINISTRAL_0, SITE)
     assert measured[1] == frozenset({"country=PL", "country=SK"})
-    assert ("p5_denied_example", po.CORRECTED_FIXES[-1][1]) in po.CORRECTED_FIXES
+    assert "p5_denied_example" in dict(po.CORRECTED_FIXES)
 
 
 # --- after the external review: right answers on a federation whose rules are the tags ----------
