@@ -6,17 +6,22 @@ from __future__ import annotations
 import copy
 import dataclasses
 import io
+import json
 import re
 import tarfile
 import tomllib
 from pathlib import Path
 from types import SimpleNamespace
 
+import httpx
 import pytest
+from openai import AsyncOpenAI
 
 from benchmark.k2val.config import load_config, parse_config
+from benchmark.k2val.legs import make_api_adapter_factory
 from benchmark.k2val.scenarios import SR_ELSEWHERE
 from benchmark.valfed import valfed
+from test.unit.llm_adapters.fakes import FakeMcpApp
 
 LAYOUT = valfed.layout()
 SPACES = set(LAYOUT["spaces"])
@@ -183,9 +188,9 @@ def test_panel_config_passes_the_panels_own_checks(tmp_path: Path) -> None:
     keyed = [m for m in cfg.models.values() if m.backend == "openai_compat"]
     assert keyed and all(m.key_file.startswith(("/keys/", "/svc-keys/")) for m in keyed)
     assert all(not m.key_file for m in cfg.models.values() if m.is_claude_sdk or m.is_cli)
-    # the loopback key file serves the small-model probes, the HPC four and PPAM's own models
+    # the loopback key file serves the small-model probes, the HPC four, PPAM's own models and LFM3
     served = {m.name for m in keyed if m.key_file.startswith("/svc-keys/")}
-    assert served == set(SMALL) | set(HPC4) | set(PHASE_C)
+    assert served == set(SMALL) | set(HPC4) | set(PHASE_C) | set(LFM)
 
 
 def test_panel_config_keeps_the_example_settings(tmp_path: Path) -> None:
@@ -205,9 +210,16 @@ def test_panel_config_keeps_the_example_settings(tmp_path: Path) -> None:
 def test_gemma_is_a_panel_config_with_its_own_space_owned_and_mirrored_like_the_others() -> None:
     assert valfed.PANEL["gemma"] == "omcp-gemma"
     # the seventh; then the small-model probes, the PPAM re-run's legs, the LLM Lab trio, the
-    # HPC four, PPAM's own models of phase C and round 3's newest
+    # HPC four, PPAM's own models of phase C, round 3's newest and LFM3
     assert len(valfed.PANEL) == (
-        7 + len(SMALL) + len(PPAM_LEGS) + len(TRIO) + len(HPC4) + len(PHASE_C) + len(NEWEST)
+        7
+        + len(SMALL)
+        + len(PPAM_LEGS)
+        + len(TRIO)
+        + len(HPC4)
+        + len(PHASE_C)
+        + len(NEWEST)
+        + len(LFM)
     )
     space = LAYOUT["spaces"]["omcp-gemma"]
     assert space == {"owner": "nordic-marine-dc", "mirrors": ["vistula-dc"], "baseline": False}
@@ -252,9 +264,26 @@ def test_each_small_model_has_its_own_space_owned_and_mirrored_like_the_others(
     assert valfed.roles() == SITES
 
 
-def test_the_tokens_user_is_a_member_of_every_declared_space_twenty_seven_now() -> None:
+def test_the_tokens_user_is_a_member_of_every_declared_space_twenty_eight_now() -> None:
     assert sorted(LAYOUT["principals"][valfed.USER]["spaces"]) == sorted(SPACES)
-    assert len(SPACES) == 27  # the token check's "sees all 27 spaces" (README, "Adding a space")
+    assert len(SPACES) == 28  # the token check's "sees all 28 spaces" (README, "Adding a space")
+
+
+# The spaces whose name began another's before this was checked: PPAM's D1 reader matches a
+# space's name as a substring (design/21, "D1's space match"). No space added since may join.
+OLD_PREFIX_PAIRS = {
+    ("omcp-deepseek", "omcp-deepseek41"),
+    ("omcp-gemma", "omcp-gemma-e4b"),
+    ("omcp-glm", "omcp-glm47"),
+    ("omcp-granite", "omcp-granite41"),
+    ("omcp-sonnet", "omcp-sonnet-default"),
+    ("omcp-sonnet", "omcp-sonnet-low"),
+}
+
+
+def test_no_new_space_name_begins_another_spaces_name() -> None:
+    pairs = {(a, b) for a in SPACES for b in SPACES if a != b and b.startswith(a)}
+    assert pairs == OLD_PREFIX_PAIRS
 
 
 # --- the PPAM re-run's legs: two Sonnet efforts and agy (design/21, "The run plan") ---------
@@ -565,6 +594,72 @@ def test_the_generated_config_runs_the_newest_models_in_their_own_spaces(
     assert (qwen.backend, qwen.api_id) == ("openai_compat", "Qwen/Qwen3.8-27B")
     assert (qwen.base_url, qwen.key_file) == (glm.base_url, "/keys/lk")
     assert (qwen.max_tokens, qwen.served_context, qwen.control) == (32768, None, False)
+
+
+# --- LFM3-1.7B on the HPC endpoint (design/23, "Phase C") ---------------------------------------
+
+LFM = {"lfm3": "omcp-lfm3"}
+
+
+def test_lfm3_has_its_own_space_owned_and_mirrored_like_the_others() -> None:
+    assert valfed.PANEL["lfm3"] == "omcp-lfm3"
+    assert LAYOUT["spaces"]["omcp-lfm3"] == {
+        "owner": "nordic-marine-dc",
+        "mirrors": ["vistula-dc"],
+        "baseline": False,
+    }
+    assert "omcp-lfm3" in LAYOUT["principals"][valfed.USER]["spaces"]
+    assert valfed.roles() == SITES
+
+
+@pytest.mark.asyncio
+async def test_lfm3s_request_from_the_generated_config_sets_no_top_p_top_k_or_penalty(
+    tmp_path: Path,
+) -> None:
+    """From the config `make valfed-up` writes to the body on the wire, through the real OpenAI
+    SDK on a mock transport. The server applies the checkpoint's generation_config.json to what a
+    request does not set (top_k 50, repetition_penalty 1.1), so nothing here may set them."""
+    keys = tmp_path / "svc"
+    keys.mkdir()
+    (keys / "study.key").write_text("loopback-SECRET\n")
+    cfg = parse_config(tomllib.loads(_config(tmp_path, loopback_key_dir=str(keys))))
+    conf = cfg.models["lfm3"]
+    assert (conf.space, conf.key_file) == ("omcp-lfm3", str(keys / "study.key"))
+    adapter = make_api_adapter_factory(cfg, None)(conf, lambda cost: None)
+    bodies: list[dict] = []
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        choice = {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {"role": "assistant", "content": "ok"},
+        }
+        return httpx.Response(
+            200,
+            json={
+                "id": "c",
+                "object": "chat.completion",
+                "created": 0,
+                "model": conf.api_id,
+                "choices": [choice],
+            },
+        )
+
+    adapter._client = AsyncOpenAI(
+        api_key="loopback-SECRET",
+        base_url=conf.base_url,
+        max_retries=0,
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(serve)),
+    )
+    out = await adapter.dispatch(
+        system_prompt="s", user_prompt="u", mcp_app=FakeMcpApp(), allowed_tools=frozenset({"echo"})
+    )
+
+    assert out.final_answer == "ok"
+    (body,) = bodies
+    sent = {k: v for k, v in body.items() if k not in ("messages", "tools", "tool_choice")}
+    assert sent == {"model": "LiquidAI/LFM3-1.7B", "temperature": 0.1, "max_tokens": 16000}
 
 
 def test_the_generated_config_reads_the_small_models_key_from_the_loopback_key_dir(

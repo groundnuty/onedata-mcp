@@ -207,6 +207,20 @@ plan, not run"), are added by the same steps, with these differences:
   checkout whose layout lacks them. Round 3's runs (design/23) need them, so run
   `make valfed-up` from the runner before the first run.
 
+### LFM3's space (2026-12-24)
+
+`omcp-lfm3`, for the config `lfm3` (design/23, "Phase C"), is added by the same steps, with these
+differences:
+
+- step 3: `VALFED_LOOPBACK_KEY_DIR`, as for the HPC four: `lfm3` is served by the same loopback
+  endpoint and uses its one key file. Keep `VALFED_KEY_DIR` and the scan lists as before, since
+  `up` writes the whole panel config again. The tokens' check reads `sees all 28 spaces`, and the
+  panel config holds `[models.lfm3]` with `space = "omcp-lfm3"`;
+- step 4: `grep -c omcp-lfm3 "$VALFED_HOME/fed/facts.json"`. One request checks the model when it
+  is served (`make k2val-probe`, design/23);
+- the warning above holds for the space: never `valfed-up` or `valfed-reset` from a checkout
+  whose layout lacks it.
+
 ## Storage labels
 
 The storage that supports the spaces at each provider carries the QoS labels of

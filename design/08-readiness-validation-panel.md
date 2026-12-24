@@ -41,7 +41,7 @@ agent study's outcome.
 - Spaces, one per config: `k2val-glm`, `k2val-qwen36`, `k2val-qwencoder`, `k2val-deepseek`, `k2val-gemma`,
   `k2val-qwen4`, `k2val-nanbeige`, `k2val-inkling`, `k2val-bielik`, `k2val-llama33`, `k2val-deepseek41`,
   `k2val-granite`, `k2val-ministral`, `k2val-gemma-e4b`, `k2val-phi4mini`,
-  `k2val-glm47`, `k2val-granite41`, `k2val-devstral2`, `k2val-qwen38`, `k2val-claude-sonnet56` (`sonnet56`'s: `k2val-sonnet56` would begin with `k2val-sonnet`),
+  `k2val-glm47`, `k2val-granite41`, `k2val-devstral2`, `k2val-lfm3`, `k2val-qwen38`, `k2val-claude-sonnet56` (`sonnet56`'s: `k2val-sonnet56` would begin with `k2val-sonnet`),
   `k2val-haiku-low`, `k2val-haiku-medium`, `k2val-haiku-high`, `k2val-sonnet`, `k2val-sonnet-low`,
   `k2val-sonnet-default`, and for wave 2 `k2val-gemini`, `k2val-gpt` and `k2val-agy-gemini-low`. Plus `k2-live` (manual live checks, not used by the panel). The validation federation names them
   `omcp-<config>` (`benchmark/valfed/layout.toml`).
@@ -65,7 +65,7 @@ agent study's outcome.
 
 ## Models (as the agent study serves them)
 
-Wave 1 is the twenty-six API configs (twenty-four until `sonnet56` and `qwen38` were added on 2026-12-22 for round 3, design/23; twenty-one until `glm47`, `granite41` and `devstral2` were added on 2026-12-22 for phase C, design/23; seventeen until `granite`, `ministral`, `gemma-e4b` and `phi4mini` were added on 2026-12-18; eight until `gemma` was added on 2026-12-16; nine until `qwen4`, `nanbeige` and `inkling` were added on 2026-12-17; twelve until `sonnet-low` and `sonnet-default` were added the same day for the PPAM re-run, design/21; fourteen until `bielik`, `llama33` and `deepseek41` were added the same day), and they must work end to end first. Wave 2 is the three CLI agent legs (`agy-gemini-low` added on 2026-12-17 for the PPAM re-run), disabled by
+Wave 1 is the twenty-seven API configs (twenty-six until `lfm3` was added on 2026-12-24, design/23; twenty-four until `sonnet56` and `qwen38` were added on 2026-12-22 for round 3, design/23; twenty-one until `glm47`, `granite41` and `devstral2` were added on 2026-12-22 for phase C, design/23; seventeen until `granite`, `ministral`, `gemma-e4b` and `phi4mini` were added on 2026-12-18; eight until `gemma` was added on 2026-12-16; nine until `qwen4`, `nanbeige` and `inkling` were added on 2026-12-17; twelve until `sonnet-low` and `sonnet-default` were added the same day for the PPAM re-run, design/21; fourteen until `bielik`, `llama33` and `deepseek41` were added the same day), and they must work end to end first. Wave 2 is the three CLI agent legs (`agy-gemini-low` added on 2026-12-17 for the PPAM re-run), disabled by
 default.
 
 | name | backend | api_id | sampling / extra |
@@ -89,6 +89,7 @@ default.
 | glm47 (added 2026-12-22, phase C) | openai_compat, same loopback base and key | `zai-org/GLM-4.7-Flash` | PPAM's own: temperature 1.0 and nothing else (its request carried no other setting); `max_tokens = 16000`, where PPAM ran at 32768 and never reached it (design/23, "The three configs"); no served context stated; thinking on, the model's default. Family Z.ai, as `glm` |
 | granite41 (added 2026-12-22, phase C) | openai_compat, same loopback base and key | `ibm-granite/granite-4.1-30b` | PPAM's own: temperature 1.0 only; `max_tokens = 4096`, PPAM's local-vLLM default; `served_context = 32768`. Family IBM Granite, as `granite` |
 | devstral2 (added 2026-12-22, phase C) | openai_compat, same loopback base and key | `mistralai/Devstral-2-123B-Instruct-2512` | PPAM's own: temperature 1.0 only, not the card's 0.15; `max_tokens = 8192` (PPAM's `.env`; the K=8 run's own cap is unrecorded); `served_context = 32768`. Family Mistral, as `ministral` |
+| lfm3 (added 2026-12-24, phase C) | openai_compat, same loopback base and key | `LiquidAI/LFM3-1.7B` | temperature 0.1 only; the server applies the checkpoint's `generation_config.json` (top_k 50, repetition_penalty 1.1); `max_tokens = 16000`; `served_context = 65536`; thinking on, the default. Family Liquid AI, new (design/23, "Phase C") |
 | haiku-low, haiku-medium, haiku-high | `claude_sdk`: Claude Code on the subscription, no key | `claude-haiku-5-5` | the same model at three efforts: `effort = "low" / "medium" / "high"`; no sampling params; `thinking` left at the model's default; no price: the cost of a trial is 0, noted "subscription" |
 | sonnet-low (added 2026-12-17) | `claude_sdk`: Claude Code on the subscription, no key | `claude-sonnet-5-5` | `effort = "low"`, the lowest; otherwise as `sonnet-medium`; not the control. A PPAM re-run leg (design/21) |
 | sonnet-default (added 2026-12-17) | `claude_sdk`: Claude Code on the subscription, no key | `claude-sonnet-5-5` | `effort = "default"`: no `--effort`, and `CLAUDE_CODE_EFFORT_LEVEL` blank, which the CLI (2.1.330) reads as no override, so the model runs at the CLI's own default. PPAM's Claude leg ran Sonnet 4.5 through Claude Code with no effort set; the subscription no longer serves 4.5. Not observed, like every effort here. Not the control. A PPAM re-run leg (design/21) |

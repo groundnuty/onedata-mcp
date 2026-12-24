@@ -1387,6 +1387,16 @@ M-118 aside (fixed in batch 10, pending its validation), with one entry of batch
 
 **Changed 2026-12-22 (design/31).** By the coordinator's decisions, phase C's server is the simplified one of design/31, the `onedata_mcp/` tree `788cb3d3c67950707f00453591f655d5d4190872` (`server_tree` in `round-c.toml`), which is what "the mature server" now means in this section, and arm (b) is dropped. `devstral2` is dropped to save GPUs and is out of the plan's lanes, so phase C is one run each of `gemma`, `glm47` and `granite41` on this server, 432 trials. The server is kept fixed only while a round is measured, and open findings go into the next round: the freeze rule of design/30 and "Open at maturity" no longer holds. `glm47`'s `served_context` is 65536, agreed with the serving side. The text below is as planned before where these do not change it.
 
+**Changed 2026-12-24.** These replace what the paragraph above and the text below say on the same points.
+
+- **The server** is master's, the `onedata_mcp/` tree `2a719e93090fe1b36bde53e087bfedfe7835759e` (`server_tree`). `ppam-c-gemma` was measured on `788cb3d3c67950707f00453591f655d5d4190872`: `round-c.toml`'s `measured_trees` keeps the report reading it on that tree, and the report says so (`PHASEC_TREE` overrides both). Gemma has both its arms. Its lane stays in the plan, and the queue refuses it, since it resumes no run with a pass on another tree.
+- **LFM3-1.7B joins** (`lfm3`, `omcp-lfm3`), by the coordinator's choice, as the smallest current model built for tool calling; its card says it "is designed for local agents, tool calling, structured outputs, and domain-specific fine-tuning" and is not recommended for complex multi-step reasoning (huggingface.co/LiquidAI/LFM3-1.7B, accessed 2026-12-24). The card gives no release day: it cites the model as of 2026, with a technical report numbered arXiv 2612.00514 (December 2026). PPAM never ran it, so it has no PPAM arm.
+- **Mistral 5 Nano** (`mistralai/NemoChonk-Nano-95B-A7B-Preview`, released 2026-12-17 by its card), the newest open Mistral, was considered and dropped: its architecture is only in Mistral's own vLLM fork and needs newer GPUs than the serving side has.
+- **`devstral2` stays dropped:** by the coordinator, a year old and deprecated by its maker.
+- **Each HPC model (`glm47`, `granite41`, `lfm3`) runs twice:** `ppam-c-<config>` on the present server and `ppam-c-snapshot-<config>` on PPAM's `08e201b` (arm (b), back for these three; "Commands").
+- **Before a queue start on this tree (the coordinator's):** `$ROOT/ppam-queue/phaseb-round-c.commit` pins the commit of Gemma's run, `343a329`, so the queue refuses every lane at a commit with another `onedata_mcp/`. (`ppam-c-glm47` and `ppam-c-granite41` had been started from `d5498c1`, on this tree, and not finished, when this was written. Under a pin at a later commit the queue's record check refuses to resume them, so a resume of either is from `d5498c1`.) Move the pin aside, as the one before it was (`.superseded-24ac0ef`):
+  `mv "$ROOT/ppam-queue/phaseb-round-c.commit" "$ROOT/ppam-queue/phaseb-round-c.commit.superseded-343a329"`.
+
 **Status (planned 2026-12-22; batch 10 the same day).** The code, the configs, the queue's plan and the report are ready.
 Gemma's arms ran first: arm (a), `ppam-c-gemma`, on batch 9's merge, which batch 10 supersedes, so it runs again on batch
 10's merge; arm (b), `ppam-c-snapshot-gemma`, stays valid ("The mature server, and the runner"). The other runs wait for
@@ -1438,6 +1448,19 @@ applies it, as at PPAM. Thinking is left at each model's default. Nothing was ca
 | `glm47` | `zai-org/GLM-4.7-Flash` | 16000 (PPAM: 32768) | 65536 | agreed with the serving side (2026-12-22); with thinking on, vLLM's `glm47` tool parser constrains the tool call's envelope only. PPAM ran it at `LLMConfig`'s default 32768 (`panel.py` sets none on the Forge legs), and its 144 trials all ended `stop`, the longest using 10589 output tokens in all its rounds, so the cap never bound and the panel's 16000 is sent. The card's "Default Settings (Most Tasks)" are temperature 1.0 and top-p 0.95 (huggingface.co/zai-org/GLM-4.7-Flash, read 2026-12-22); its `generation_config.json` gives temperature 1.0. Thinking on, the default; one GPU, its `glm47` tool parser |
 | `granite41` | `ibm-granite/granite-4.1-30b` (BF16 instruct) | 4096 (PPAM's) | 32768 | the default of PPAM's local-vLLM cap (`LOCAL_VLLM_<N>_MAX_TOKENS`, `panel.py`; PPAM's `.env` sets none for it, read for those lines only 2026-12-22). The card gives no sampling setting and its `generation_config.json` none (read 2026-12-22). One GPU, its `granite4` tool parser. PPAM's own 10 deployment-artefact lifts were Granite's: `<tool_call>` markup left in the answer, which the third layer counts as a pass |
 | `devstral2` | `mistralai/Devstral-2-123B-Instruct-2512` (FP8, the official) | 8192 | 32768 | PPAM raised it from 4096 to 8192 for a K=1 probe on 2026-05-02 (`research/llm-output-stability-findings.md`, L-2's sister observations), and PPAM's `.env` sets `LOCAL_VLLM_3_MAX_TOKENS=8192` for it (read for that line only; the file was last changed in July 2026, after the K=8 run, so this is the operator's setting and not a record of 3 May). The K=8 run's own cap is not recorded; none of its 144 trials used more than 1045 output tokens in all, so 4096 would not have bound either. **The card's examples and `generation_config.json` give temperature 0.15 (read 2026-12-22): PPAM's 1.0 stays**, so this run differs from the card's advice as PPAM's did. Four GPUs, slow; native function calling |
+| `lfm3` (added 2026-12-24) | `LiquidAI/LFM3-1.7B`, revision `f72dfe95`, BF16 | 16000 | 65536 (`max-model-len`) | the card's sampling, not PPAM's (below). Served (the HPC team, 2026-12-24) by vLLM 0.35.0 on one A100, tool parser `qwen3_coder`, reasoning parser `qwen3`, **thinking on by default**; nothing is sent to change it. The reasoning counts toward `max_tokens`, so the panel's 16000 is sent, as for `glm47` with thinking on (the card's 2048 is its quick start's); 49536 tokens are left for the prompt. The card asks to keep the current tool-use turn's reasoning in the history, and the adapter sends it back as `reasoning_content`, never in `content` |
+
+**`lfm3`: what the request sets and what the server does** (the card's set for "chat, tool use, agents, coding" is `temperature=0.1,top_k=50, repetition_penalty=1.1`, and the checkpoint's `generation_config.json` gives the same three; both read 2026-12-24):
+
+| Value | Set by |
+|---|---|
+| `temperature` 0.1 | the request |
+| `max_tokens` 16000 | the request |
+| `top_k` 50 | the server, from the checkpoint's `generation_config.json` |
+| `repetition_penalty` 1.1 | the server, from the same file |
+| `top_p` | neither: not sent, and not in the file; vLLM's own default |
+
+The HPC team states that the file is applied whenever a request does not set a value, so the config sends no `top_p`, `top_k` or penalty, and a test reads the request's body. **To watch, a hypothesis that nothing here tests:** vLLM's `repetition_penalty` counts tokens of the prompt as well as of the reply, so 1.1 may bear on the copying of long file ids and page tokens.
 
 `gemma` is PPAM's Gemma already (design/10, "Gemma, the seventh config": temperature 1.0, `max_tokens` 4096, the model's
 own `top_p` and `top_k` pinned).
@@ -1518,6 +1541,8 @@ rule, nothing to configure) and says which run it read.
   serves it with `--tool-call-parser mistral`, and a Mistral template may insist on one tool-call id form (Ministral's is
   nine characters), which the adapter sends back as given (`test_openai_compat_tool_call_ids.py`). A probe that does not
   pass goes to the framework's owner before any run.
+- `lfm3`: `VALFED_LOOPBACK_KEY_DIR` again, and `make valfed-up` for its space. The probe should show a structured call
+  from `qwen3_coder` and the reasoning in its own field, none left in the answer.
 
 ### Commands
 
@@ -1530,13 +1555,14 @@ no `--lane`:
     make k2val-phaseb-plan-check PHASEB_ROUNDS=c                       # the plan's own invariants
     make k2val-phasec-queue K2VAL_QUEUE_DRY_RUN=1                      # every lane's commands, and what is PENDING
     PHASEB_COMMIT=<runner commit> make k2val-phasec-queue K2VAL_QUEUE_LANE=glm47    # then granite41
-    PHASEB_COMMIT=<runner commit> make k2val-phasec-queue K2VAL_QUEUE_LANE=gemma
+    PHASEB_COMMIT=<runner commit> make k2val-phasec-queue K2VAL_QUEUE_LANE=lfm3     # when it is served
+    PHASEB_COMMIT=<runner commit> make k2val-phasec-queue K2VAL_QUEUE_LANE=gemma    # measured: refused (2026-12-24)
 
 Each is `K2VAL_SCENARIOS=PPAM K2VAL_K=8 K2VAL_RID=ppam-c-<c>` in process (`K2VAL_SERVER_CHECKOUT` blank), with the queue's
 pin of the commit, its lock per config, its wait for `HOLD` and its record check after the run (in process, clean, on the
 plan's tree). Run it in tmux.
 
-**Arm (b), plain commands (dropped 2026-12-22, design/31): the queue cannot express a server checkout.** It blanks `K2VAL_SERVER_CHECKOUT` on every make
+**Arm (b), plain commands (dropped 2026-12-22, design/31; back for `glm47`, `granite41` and `lfm3` on 2026-12-24): the queue cannot express a server checkout.** It blanks `K2VAL_SERVER_CHECKOUT` on every make
 line, refuses a panel config with a `[server]` table and fails the record check of any pass that names a server; phase
 A's `ppam_rerun_queue.sh` has fixed lanes and names. So (b) is one command per model, under the **same lock** the queue
 takes for the config (`flock <root>/ppam-queue/locks/<c>.lock`, which a test pins), so that it waits for the queue's
@@ -1741,8 +1767,8 @@ Counting M-123's 26 the server's departs from the decision on M-88, made when no
 
 **What is left, and whose it is.**
 - **The operator's:** whether `check_readiness` and `ensure_readiness` may stay stable. By the letter of design/10 they may not (design/10, "Tiers after rounds 3 to 11").
-- **The coordinator's:** the smoke scenarios design/10 still asks for (21 trials, the same section), with the next run made for another reason; M-105's guard: in the 323 rule-adding trials of rounds 4, 7 and 9 no loop came back, but Bielik's A5 #0 of round 9 added the same rule that cannot be met twice, which the guard would have refused; whether M-93's note should say how Onedata grouped the expression (one model, two trials); and what `copy_file` still needs to leave the preview flag.
-- **Not covered:** phase C's `glm47` and `granite41`, which have not run.
+- **The coordinator's:** the smoke scenarios design/10 still asked for (21 trials, the same section) ran on 2026-12-24 and all passed; M-105's guard: in the 323 rule-adding trials of rounds 4, 7 and 9 no loop came back, but Bielik's A5 #0 of round 9 added the same rule that cannot be met twice, which the guard would have refused; whether M-93's note should say how Onedata grouped the expression (one model, two trials); and what `copy_file` still needs to leave the preview flag.
+- **Not covered:** phase C's `glm47`, `granite41` and `lfm3` (added 2026-12-24), which have no results here.
 
 **The correctness part has run its course.** Its three open failures of the closing pass are dealt with: the labels are shown to work, the second read is built and waits for its case, and copying has a tool of its own. No failure of these rounds is left that a tool's text or shape explains, but for the second reading of Bielik's two grouped rules. What is left is a decision, owed checks and the models' own limits. No further round is planned.
 

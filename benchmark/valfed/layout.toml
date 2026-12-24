@@ -189,6 +189,13 @@ owner = "nordic-marine-dc"
 mirrors = ["vistula-dc"]
 baseline = false
 
+# LFM3-1.7B (added 2026-12-24), added in place the same way: README.md beside this file, "Adding a
+# space".
+[spaces.omcp-lfm3]
+owner = "nordic-marine-dc"
+mirrors = ["vistula-dc"]
+baseline = false
+
 [spaces.omcp-smoke]              # no-model checks of the panel's federation layer
 owner = "nordic-marine-dc"
 mirrors = ["vistula-dc"]
@@ -233,5 +240,6 @@ spaces = [
     "omcp-devstral2",
     "omcp-claude-sonnet56",
     "omcp-qwen38",
+    "omcp-lfm3",
     "omcp-smoke",
 ]
