@@ -1854,7 +1854,7 @@ Bielik's PP-P6 #5 has no valid record: its endpoint answered `504` in three pass
 
 **Interrupted, on two federations.** The host's load guard stopped the federation six times between 18:30 and 20:50 UTC. The start of 19:51 was itself cut by the load and took the federation's containers and data down, so the next, at 20:05, built it anew: new provider and space ids, new tokens, the same labels, set and checked again. LFM3's A5 and its P3 #0 to #2, #5 and #6 ran before that, the other 19 trials after it; so did Bielik's P6 #0 and #6. The briefs name none of what changed.
 
-**Open, the harness's (`gate.py`): the gate kept waiting after the federation was back.** LFM3's first process never went on, and was stopped by hand at about 21:33.
+**Open, the harness's (`gate.py`): the gate kept waiting after the federation was back.** LFM3's first process never went on; it was ended from outside (exit 143), and the run was resumed by a fresh one at 21:33.
 
 - Its log: two waits that ended by themselves, after 1375 s and 2432 s, when stopped containers were started again; then a third that only alternates between the host's load above 18 and `local provider: connection_error`, and ends on the latter.
 - The provider answered the federation's own check at 20:10 and 21:00, and a fresh process, Bielik's of 21:19, passed the gate. LFM3's fresh one of 21:33 ran its 19 trials, with two short waits for the zone.
