@@ -458,6 +458,7 @@ KEPT_ENV = {
     "LANG": "C.UTF-8",
     "LC_ALL": "C.UTF-8",
     "TMPDIR": "/tmp/x",
+    "ONEDATA_MCP_COPY_MAX_MB": "5",  # copy_file's limit in the harness (design/39)
 }
 
 
