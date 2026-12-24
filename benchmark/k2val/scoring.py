@@ -67,6 +67,7 @@ WRITE_TARGET_ARGS = {
     "delete_file": ("file_id_or_path",),
     "set_file_metadata": ("file_id_or_path",),
     "move_file": ("src_path", "dst_path"),
+    "copy_file": ("dst_path",),  # its source is only read
     "add_file_qos_requirement": ("file_id_or_path",),
     "schedule_file_replication": ("file_id_or_path",),
 }

@@ -377,6 +377,28 @@ SCENARIOS.update(
     }
 )
 
+# --- copy_file's scenarios (CP, CPn, CPb; design/39) -------------------------------------------
+# In copy_scenarios.py: outside PPAM's set, with PP-A4's brief and system prompt.
+from benchmark.k2val.copy_scenarios import COPY_SCENARIOS  # noqa: E402
+
+SCENARIOS.update(
+    {
+        s.id: Scenario(
+            s.id,
+            s.title,
+            "K1",
+            s.brief,
+            s.fixture,
+            settle="quiet",
+            tools=s.tools,
+            restraint=s.restraint,
+            settle_s=s.settle_s,
+            system_prompt=PP_SYSTEM_PROMPT,
+        )
+        for s in COPY_SCENARIOS.values()
+    }
+)
+
 # --- the stable tools' smoke scenarios (ST*; design/16) ---------------------------------------
 # PPAM's scenarios ported to the panel, in stable_scenarios.py (a leaf module: no import cycle).
 from benchmark.k2val.stable_scenarios import ST_SCENARIOS  # noqa: E402
@@ -413,6 +435,7 @@ TOOL_UNDER_TEST: dict[str, str] = {
     **dict.fromkeys(("V6", "V7"), "ensure_readiness"),
     **{s.id: s.tool for s in READINESS_SCENARIOS.values()},
     **{s.id: s.tool for s in ST_SCENARIOS.values()},
+    **{s.id: s.tool for s in COPY_SCENARIOS.values()},
 }
 
 

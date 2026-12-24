@@ -33,6 +33,7 @@ WRITE_TOOL_NAMES = frozenset(
         "delete_file",
         "set_file_metadata",
         "move_file",
+        "copy_file",  # registered only with the preview flag
         # qos
         "add_file_qos_requirement",
         "remove_qos_requirement",

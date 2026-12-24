@@ -97,9 +97,9 @@ UPSTREAM: frozenset[str] = frozenset(
 # (onedata_mcp/experimental.py): with it off they do not exist on the server, so
 # they are kept out of ALL_KNOWN, the surface registered by default. All are
 # ``experimental`` (``maturity_of`` already answers that for anything outside
-# STABLE) and ``upstream`` in origin (``origin_of`` answers that for every member).
-# The first two were adapted from later upstream commits (63c21b5, 46f030a), so they
-# are not in UPSTREAM; the other six are inherited from the base commit and stay in
+# STABLE) and, but for copy_file, ``upstream`` in origin (``origin_of`` answers that).
+# list_space_datasets and set_file_xattrs were adapted from later upstream commits (63c21b5,
+# 46f030a), so they are not in UPSTREAM; six are inherited from the base commit and stay in
 # it. The six were moved off the default list (design/10-tool-maturity.md, "Leaving
 # the default surface"); each comment says why. They can return to the default list
 # through the promotion protocol.
@@ -107,6 +107,7 @@ FLAG_GATED: frozenset[str] = frozenset(
     {
         "list_space_datasets",
         "set_file_xattrs",
+        "copy_file",  # new: gate 4's runs to come (design/39)
         "get_file_id",  # redundant: every path-taking tool resolves paths itself
         "get_harvester_index_schema",  # no harvester in the test federation to validate it
         "grep_file_content",  # untested; matches a literal, case-sensitive substring
@@ -154,7 +155,8 @@ def maturity_of(tool: str) -> str:
 def origin_of(tool: str) -> str:
     """Provenance of a tool. Unknown tools default to ``ours``."""
 
-    return "upstream" if tool in UPSTREAM or tool in FLAG_GATED else "ours"
+    gated = FLAG_GATED - {"copy_file"}
+    return "upstream" if tool in UPSTREAM or tool in gated else "ours"
 
 
 def registered_surface(experimental: bool) -> frozenset[str]:

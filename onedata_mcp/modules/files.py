@@ -17,6 +17,7 @@ from onedata_mcp.api.files import (
     _looks_like_directory_intent,
     _shown,
     _starts_as_file_id,
+    copy_file,
     create_file,
     delete_file,
     download_file_with_meta,
@@ -523,7 +524,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
     """Register onedata files module tools and prompts with the MCP server.
 
     When ``experimental`` is set, additionally registers the preview tools
-    ``set_file_xattrs``, ``get_file_id`` and ``grep_file_content``, gated behind
+    ``set_file_xattrs``, ``get_file_id``, ``grep_file_content`` and ``copy_file``, gated behind
     ONEDATA_MCP_EXPERIMENTAL — see onedata_mcp/experimental.py and
     design/10-tool-maturity.md.
     """
@@ -763,6 +764,28 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             """
             file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
             return await grep_file_content(file_id_or_path, pattern, copied_id=True)
+
+        @mcp.tool(name="copy_file", annotations=ToolAnnotations(destructiveHint=True))
+        async def mcp_copy_file(
+            src_path: str = Field(description="File to copy, /<space_name>/<path_to_file>"),
+            dst_path: str = Field(
+                description="Full path of the copy, its name included, in the same space"
+            ),
+            ctx: Optional[Context] = None,
+        ) -> dict[str, Any]:
+            """Copy a file, text or binary, to a new path in the same space, with its permissions
+            and custom metadata (JSON, RDF, xattrs). The source stays as it is.
+
+            Onedata makes the copy itself, so the content need not be read or written. Missing
+            parent directories are created. QoS rules set on the source are not copied. Nothing is
+            overwritten: an existing `dst_path` is refused, as are a directory and a file over the
+            size limit.
+
+            Returns `fileId`, `path` and `size_bytes` of the copy, and `copied`: what it has from
+            the source. `not_copied` is there only when something is missing."""
+            src_path = await _resolve_with_mcp_root(src_path, ctx)
+            dst_path = await _resolve_with_mcp_root(dst_path, ctx)
+            return await copy_file(src_path, dst_path)
 
     @mcp.tool(name="create_file", annotations=ToolAnnotations(destructiveHint=True))
     async def mcp_create_file(

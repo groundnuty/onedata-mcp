@@ -18,6 +18,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from benchmark.k2val.config import K1_TOOLS, K2_TOOLS
+from benchmark.k2val.copy_scenarios import COPY_TOOLS
 from benchmark.k2val.file_scenarios import FILE_TOOLS
 from benchmark.k2val.ppam_scenarios import PP_TOOL_SETS
 from benchmark.k2val.readiness_scenarios import RC_TOOLS, RE_TOOLS
@@ -156,6 +157,11 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     frozenset(RE_TOOLS): (
         "RE_TOOLS",
         "a6a30dcb77cd2614b80a46cde57e9621d7ff299c11e6fdea3a46a45b076b5508",
+    ),
+    # copy_file's scenarios (design/39): PPAM_A4's five tools and copy_file, a set of its own
+    frozenset(COPY_TOOLS): (
+        "COPY_TOOLS",
+        "6d4effd75fc0a6d0580b8cce75f030b7ebda3f1c01b04264d0188c5f19417913",
     ),
     # PPAM's offered sets as this code serves them (design/21; above)
     **_ppam_table(_PPAM_HERE),

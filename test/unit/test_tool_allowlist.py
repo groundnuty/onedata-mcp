@@ -31,7 +31,7 @@ READINESS_TOOLS = frozenset({"check_readiness", "ensure_readiness"})
 
 # Preview tools the flag-on surface adds that the PPAM benchmark never classified, for the
 # same reason.
-PREVIEW_ONLY_TOOLS = frozenset({"list_space_datasets", "set_file_xattrs"})
+PREVIEW_ONLY_TOOLS = frozenset({"list_space_datasets", "set_file_xattrs", "copy_file"})
 
 
 async def _flag_on_surface(monkeypatch: pytest.MonkeyPatch) -> set[str]:

@@ -714,6 +714,90 @@ provider gave whole; that can be told from the token alone, with nothing
 remembered between calls. Batch 8 states both facts after the provider's
 not-found or failure (design/28).
 
+## 30. CDMI copies a file on the provider, inside one request; a request cut short leaves a truncated file
+
+`PUT /cdmi/<space>/<target>` with the headers of entry 11 and the body
+`{"copy": "<source path>"}` or `{"copy": "/cdmi_objectid/<file id>"}`
+answers 201 once the copy is made. The swagger does not list it and
+`cdmi_capabilities` does not name it. The answer is about 850 bytes at any
+size; its `objectID` is the copy's file id, character for character.
+
+Read in op-worker's tag `25.0` (`cdmi_dataobject:put_cdmi`, `cdmi_lfm:cp`,
+`file_copy`), and measured on 2026-12-24 on the two-provider validation
+federation, both providers on one host with a load of 7 to 13.
+
+**How it copies.** Synchronously, in the process that serves the request: it
+creates the target under its final name, copies `rename_file_chunk_size`
+bytes at a time (8 MiB by `app.config`; the target's size was seen at 12, 17
+and 21 times 8 MiB), then writes the metadata, the ACL and the mode, then
+syncs. While it runs the target is there and reads 0 bytes, or a part.
+
+| Source | Size | Time | Rate |
+|---|---|---|---|
+| at the provider asked | 50 MB, three times | 0.30 to 0.35 s | 142 to 169 MB/s |
+| | 100 MB, twice | 0.72, 0.82 s | 139, 122 MB/s |
+| | 200 MB, twice | 1.65, 2.49 s | 122, 80 MB/s |
+| only at the other provider | 10 MB | 0.98 s | 10 MB/s |
+| | 50 MB | 5.39 s | 9 MB/s |
+
+A source held elsewhere is fetched as it is read, and **stays**: afterwards
+the provider asked holds a whole replica of the source beside the copy. The
+copy itself is at that provider only.
+
+*Extrapolated, not measured:* 4 GB takes 25 to 50 s where the data are, and
+about 7 minutes from the other provider, more than one request may last (below);
+4 TB takes 7 to 14 hours, and about 5 days.
+
+**What ends it early.** The client going away: abandoned after 0.35 and
+0.8 s, two copies of a 150 MB file stopped at 4 and 3 chunks, and did not
+move in the next 60 s. The provider itself, read in the source and not
+measured (the longest copy took 5.4 s): the listener sets no idle timeout, but Cowboy 2.9.0 closes a
+connection on which nothing arrived for `inactivity_timeout`, 5 minutes here,
+and stops its request. So no copy can last longer than 300 s.
+
+**What is left.** The target, under its final name, with what was written: a
+prefix of the source and no metadata. Nothing marks it as unfinished, and
+nothing removes it. The same call again answers `400 eexist`. Its size reads
+0 for up to a second and is right after that. Four more ways to the same end:
+
+- a source with custom metadata and no write permission for its owner (mode
+  444): `400 eacces`, with all the bytes there (without metadata it copies);
+- a source its owner may not read (mode 244): `400 eacces`, an empty target;
+- a source deleted meanwhile: `400 enoent`, 16 MiB of 40 MB left;
+- a full storage or quota: by the source the same (any error of a write is
+  returned and the target left); not measured.
+
+**An abandoned copy also keeps disk space.** The stopped process never closes
+its two files. Deleting them then removes the names, but Onedata moves the
+data to its `.__onedata__deleted` directory (217 MB seen) until they are
+closed: when the provider starts (seen: the 217 MB were gone after a
+restart), or when the token's REST session ends, after an hour without a
+request with that token (read in the source). They stayed for the 40 minutes
+until that restart, the token being in use. A copy that fails with an answer
+closes its files.
+
+**What a copy carries over:** the content (compared by sha256), JSON and RDF
+metadata, xattrs, the POSIX mode and the ACL (a failure to set the ACL is
+ignored, by the source). **Not:** the QoS rules set on the source; its times
+(the copy's are new); hard links (the copy is a file of its own). By the
+source it belongs to the user who asked (one user in the test). A symbolic link is copied as a link, with its value.
+
+**Other cases.** A directory as the source is copied whole, recursively. An
+existing target: `400 eexist`, untouched. An existing directory as the
+target: `302`. A missing source and a missing parent: both `400 enoent`,
+nothing left. Names with spaces, `%`, `?`, `#`, `&`, `;` and non-ASCII
+letters work, percent-encoded in the URL and as they are in the body. Bytes
+appended to the source while it was copied were in the copy (45 MB of 45).
+Another space: nothing in the source forbids it; not measured.
+
+**No asynchronous way for one file.** CDMI's copy has none. The nearest is an
+archive's recall (`POST /archives/{aid}/recall`), which copies in the
+background and reports its progress, but needs a dataset, an archive and
+their privileges first; `POST /transfers` makes replicas, not files.
+
+**For the MCP server:** `copy_file` (design/39) limits the size, gives the
+request 150 s, and reads the target after any failure.
+
 ## Maintenance
 
 This file accretes as we discover more empirical behaviour. New entries

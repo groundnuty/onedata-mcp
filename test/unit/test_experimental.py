@@ -46,7 +46,7 @@ def test_gate_off_when_unset(monkeypatch: pytest.MonkeyPatch) -> None:
     assert experimental.experimental_enabled() is False
 
 
-# --- surface: off is the default list (23), on adds exactly the 8 preview tools (31) --
+# --- surface: off is the default list (23), on adds exactly the 9 preview tools (32) --
 
 # Inherited tools moved off the default list (design/10-tool-maturity.md).
 MOVED_OFF_DEFAULT = frozenset(
@@ -69,12 +69,13 @@ async def test_flag_off_registers_the_23_default_tools() -> None:
 
 
 @pytest.mark.asyncio
-async def test_flag_on_registers_31_tools() -> None:
+async def test_flag_on_registers_32_tools() -> None:
     off = {t.name for t in await _build(False).list_tools()}
     on = {t.name for t in await _build(True).list_tools()}
-    assert len(on) == 31
+    assert len(on) == 32
     assert on - off == tm.FLAG_GATED
-    assert MOVED_OFF_DEFAULT | {"set_file_xattrs", "list_space_datasets"} == tm.FLAG_GATED
+    new = {"set_file_xattrs", "list_space_datasets", "copy_file"}
+    assert MOVED_OFF_DEFAULT | new == tm.FLAG_GATED
     assert off < on  # the flag only adds tools
 
 
@@ -160,7 +161,7 @@ async def test_main_build_on(monkeypatch: pytest.MonkeyPatch) -> None:
 
     srv = main._create_onedata_mcp_server()
     assert srv.instructions == main._EXPERIMENTAL_INSTRUCTIONS
-    assert len({t.name for t in await srv.list_tools()}) == 31
+    assert len({t.name for t in await srv.list_tools()}) == 32
 
 
 # --- classification: every tool registered with the flag on is classified ---
@@ -174,15 +175,15 @@ async def test_registered_surface_matches_the_classification_in_both_modes() -> 
     assert tm.registered_surface(True) == tm.ALL_KNOWN | tm.FLAG_GATED
 
 
-def test_flag_gated_tools_are_experimental_and_upstream_origin() -> None:
+def test_flag_gated_tools_are_experimental_and_all_but_copy_file_upstream() -> None:
     """Never panel-validated. Two were adapted from later upstream commits (not in
     UPSTREAM); the six moved off the default list are inherited (still in UPSTREAM)."""
     adapted = {"list_space_datasets", "set_file_xattrs"}
-    assert adapted | MOVED_OFF_DEFAULT == tm.FLAG_GATED
+    assert adapted | MOVED_OFF_DEFAULT | {"copy_file"} == tm.FLAG_GATED
     assert not (tm.FLAG_GATED & tm.ALL_KNOWN)  # absent from the default surface
     for name in tm.FLAG_GATED:
         assert tm.maturity_of(name) == "experimental"
-        assert tm.origin_of(name) == "upstream"
+        assert tm.origin_of(name) == ("ours" if name == "copy_file" else "upstream")
         assert name not in tm.STABLE | tm.EXPERIMENTAL
     assert not (adapted & tm.UPSTREAM)
     assert MOVED_OFF_DEFAULT <= tm.UPSTREAM

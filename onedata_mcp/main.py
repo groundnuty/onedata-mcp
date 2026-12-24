@@ -111,7 +111,7 @@ def _create_onedata_mcp_server() -> FastMCP:
     # untouched. This prunes already-registered tools by name — it does not
     # alter any tool definition.
     if not resolve_register_write_tools_sync():
-        write_tools = WRITE_TOOL_NAMES | ({"set_file_xattrs"} if experimental else set())
+        write_tools = (WRITE_TOOL_NAMES | {"set_file_xattrs"}) & registered_surface(experimental)
         for tool_name in write_tools:
             try:
                 mcp.local_provider.remove_tool(tool_name)

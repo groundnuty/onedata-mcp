@@ -539,9 +539,10 @@ async def _send(
     params: dict[str, Any] | None,
     json_body: dict[str, Any] | None,
     body: bytes | None,
+    timeout: float,
 ) -> httpx.Response:
     async with httpx.AsyncClient(
-        base_url=config.base_url, headers=headers, verify=config.verify_ssl
+        base_url=config.base_url, headers=headers, verify=config.verify_ssl, timeout=timeout
     ) as client:
         if json_body is not None:
             return await client.request(method, path, params=params, json=json_body)
@@ -563,6 +564,7 @@ async def request(
     json_body: dict[str, Any] | None = None,
     body: bytes | None = None,
     additional_headers: dict[str, str] | None = None,
+    timeout: float = 5.0,  # httpx's own default
 ) -> Any:
     method = method.upper()
     headers = dict(config.auth_headers)
@@ -595,7 +597,9 @@ async def request(
                 span.set_attribute("url.path", path)
                 telemetry.inject_traceparent(headers)
             try:
-                response = await _send(config, method, path, headers, params, json_body, body)
+                response = await _send(
+                    config, method, path, headers, params, json_body, body, timeout
+                )
             except Exception as exc:
                 transport_error = transport_failure(exc, config, method, path)
                 if span is not None:

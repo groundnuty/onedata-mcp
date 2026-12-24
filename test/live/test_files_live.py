@@ -1,5 +1,5 @@
-"""Live test of `get_file_attributes`, `list_children` and `create_directory` against the LOCAL
-Compose federation (design/13, design/14, design/15).
+"""Live test of `get_file_attributes`, `list_children`, `create_directory` and `copy_file` against
+the LOCAL Compose federation (design/13, design/14, design/15, design/39).
 
 Skipped unless ONEDATA_MCP_LIVE_FILES=1. With it set, the test REFUSES to run (it fails) unless
 the Oneprovider host, and the Onezone host when one is set, is `127.0.0.1`, `localhost` or ends
@@ -522,3 +522,68 @@ async def test_a_question_mark_and_a_hash_are_part_of_the_name(
     result, text = await _call(files_mcp, "list_children", {"parent_id_or_path": probe})
     names = [c["name"] for c in _payload(result, text)["children"]]
     assert "a?b#c" in names and "a" not in names
+
+
+# =============================================================================================
+# copy_file (design/39)
+# =============================================================================================
+
+
+@pytest.fixture
+def preview_mcp() -> FastMCP:
+    mcp = FastMCP(name="onedata-mcp-live-preview")
+    files_module.register_module(mcp, experimental=True)
+    return mcp
+
+
+@pytest.mark.asyncio
+async def test_a_copy_has_the_content_metadata_and_mode_and_the_source_is_untouched(
+    preview_mcp: FastMCP, probe: str
+) -> None:
+    """Names that need encoding, a parent that does not exist, and a second call refused."""
+    src, dst = f"{probe}/sp ace 100%25 ż.bin", f"{probe}/new/sub dir/copy ż.bin"
+    src_id = await create_file(src, "żółć\n1,42\n")
+    await files_api.set_file_metadata(src_id, "json", '{"rows": "1"}')
+    await files_api.set_file_metadata(src_id, "xattrs", '{"site": "x"}')
+    await set_mode(src, "640")
+    before = await files_api.get_file_attributes(src_id, attributes=["size", "mtime", "ctime"])
+
+    result, text = await _call(preview_mcp, "copy_file", {"src_path": src, "dst_path": dst})
+
+    assert result.is_error is False, text
+    copy = _payload(result, text)
+    print(f"copy_file: {copy}")
+    assert copy["fileId"] == await get_file_id(dst) != src_id
+    assert copy["size_bytes"] == before["size"]
+    assert copy["copied"] == "content, permissions, custom metadata" and "not_copied" not in copy
+    assert await files_api.download_file(copy["fileId"]) == "żółć\n1,42\n".encode()
+    kinds = ["json", "xattrs"]
+    assert await files_api.get_file_metadata(copy["fileId"], kinds) == (
+        await files_api.get_file_metadata(src_id, kinds)
+    )
+    attributes = ["size", "mtime", "ctime"]
+    assert await files_api.get_file_attributes(src_id, attributes=attributes) == before
+
+    result, text = await _call(preview_mcp, "copy_file", {"src_path": probe, "dst_path": dst})
+    assert result.is_error and "is a directory" in text
+    result, text = await _call(preview_mcp, "copy_file", {"src_path": src, "dst_path": dst})
+    assert result.is_error and "already exists as a regular file" in text
+
+
+@pytest.mark.asyncio
+async def test_a_failed_copy_leaves_a_file_and_the_tool_says_so(
+    preview_mcp: FastMCP, probe: str
+) -> None:
+    """25.0 cannot set the metadata of a read-only copy: it fails with the target already there
+    (Onedata finding 30). No test here cuts a copy short: that keeps both files' space taken on
+    the storage until the token's session ends, even once they are deleted."""
+    src, dst = f"{probe}/read-only.txt", f"{probe}/copy.txt"
+    src_id = await create_file(src, "read only\n")
+    await files_api.set_file_metadata(src_id, "json", '{"a": 1}')
+    await set_mode(src, "444")
+
+    result, text = await _call(preview_mcp, "copy_file", {"src_path": src, "dst_path": dst})
+
+    print(f"a copy that 25.0 refuses half-way: {text}")
+    assert result.is_error and "eacces" in text and "was left at" in text
+    assert "Nothing was there before this call" in text and await get_file_id(dst)
