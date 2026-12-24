@@ -1,0 +1,350 @@
+"""add_file_qos_requirement when Onedata refuses a rule with a mechanical mistake (M-127):
+the refusal names the mistake and shows the call without it, once Onedata has counted that the
+storages can meet it. Anything less certain keeps the text that names the operators."""
+
+from __future__ import annotations
+
+import json
+import re
+
+import httpx
+import pytest
+from fastmcp import Client, FastMCP
+from pytest_httpx import HTTPXMock
+
+from onedata_mcp.api import qos
+from onedata_mcp.modules import qos as qos_module
+from test.unit.object_ids import object_id
+
+BASE = "https://provider.example/api/v3/oneprovider"
+SPACE_ID = "9JO5__9nL1b01YEvwnft1r20gwgwlkIp19ND_n8hgxs"
+FILE_ID = object_id(f"guid#t_w-ghd1c7eDoMvTmo-gW_3aszvpHkGzy6Xw4#{SPACE_ID}".encode())
+A = "ac76d1873069fae136a2c734be3fac66ch3003"
+B = "bfe6a8189a4987582fa480910c509c7fchaa76"
+OTHER = "2f91d089af9fe8ba5205b45cdeb0910fch31bf"  # supports another space
+NO = "No QoS requirement was added. "
+UNREAD = NO + "Onedata could not read this QoS expression: "
+OPERATORS = (
+    "the operators are the single characters & (both), | (either) and \\ (except), not words"
+)
+KEY = "a provider's id is written with its key, providerId=<id>"
+NAME = "a provider is written providerId=<id>, with its id and not its name"
+NUMBER = "the number of copies is replicas_num, not part of the expression"
+BOTH = " No storage belongs to two providers, so none matches both."
+EITHER = f"providerId={A} | providerId={B}"
+TODAY = qos.INVALID_EXPRESSION
+
+
+def _call(expression: str, copies: int = 2) -> str:
+    return f' Corrected, the call is: expression="{expression}", replicas_num={copies}.'
+
+
+def _at_each(copies: int = 2) -> str:
+    return (
+        f"{BOTH} For a copy at each of the {'two' if copies == 2 else copies}, the call is: "
+        f'expression="{EITHER}", replicas_num={copies}.'
+    )
+
+
+@pytest.fixture(autouse=True)
+def _env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ONEDATA_ONEPROVIDER_HOST", "https://provider.example")
+    monkeypatch.setenv("ONEDATA_ONEPROVIDER_TOKEN", "token")
+    monkeypatch.setenv("ONEDATA_ALLOW_INSECURE_TLS", "false")
+
+
+class Space:
+    """Two providers that support the file's space, with `storages` (provider, labels). It reads
+    an expression as 25.0 does: `key=value` operands, brackets, three operators, left to right."""
+
+    def __init__(self, *storages: tuple[str, set[str]]) -> None:
+        self.storages = storages or ((A, {"geo=EU"}), (B, {"geo=EU"}))
+        self.asked: list[str] = []
+        self.sent: list[tuple[str, int]] = []
+
+    def matching(self, expression: str) -> set[int] | None:
+        tokens = [t for t in re.split(r"([()&|\\])", expression) if t.strip()]
+
+        def term() -> set[int]:
+            token = tokens.pop(0).strip()
+            if token == "(":
+                found = both()
+                assert tokens.pop(0) == ")"
+                return found
+            if not re.fullmatch(r"[\w.]([\w. -]*[\w.])?\s*=\s*[\w.]([\w. -]*[\w.])?", token):
+                raise ValueError(token)
+            key, _, value = (part.strip() for part in token.partition("="))
+            return {
+                i
+                for i, (provider, labels) in enumerate(self.storages)
+                if (value == provider if key == "providerId" else f"{key}={value}" in labels)
+            }
+
+        def both() -> set[int]:
+            left = term()
+            while tokens and tokens[0] in ("&", "|", "\\"):
+                sign, right = tokens.pop(0), term()
+                left = (
+                    left & right if sign == "&" else left | right if sign == "|" else left - right
+                )
+            return left
+
+        try:
+            found = both()
+        except (ValueError, IndexError, AssertionError):
+            return None
+        return None if tokens else found
+
+    def answer(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path.removeprefix("/api/v3/oneprovider")
+        self.asked.append(f"{request.method} {path.replace(SPACE_ID, '<space>')}")
+        if request.method == "GET" and path == f"/spaces/{SPACE_ID}":
+            named = [
+                {"providerId": A, "providerName": "vistula-dc"},
+                {"providerId": B, "providerName": "nordic-marine-dc"},
+            ]
+            return httpx.Response(200, json={"providers": named})
+        body = json.loads(request.content)
+        found = self.matching(body["expression"])
+        if path == "/qos_requirements":
+            self.sent.append((body["expression"], body["replicasNum"]))
+        if found is None:
+            return httpx.Response(400, json={"error": {"id": "invalidQosExpression"}})
+        if path == "/qos_requirements":
+            return httpx.Response(201, json={"qosRequirementId": "q1"})
+        return httpx.Response(
+            200, json={"matchingStorageBackends": [{"id": f"st-{i}"} for i in sorted(found)]}
+        )
+
+
+@pytest.fixture
+def space(httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch) -> Space:
+    space = Space()
+    httpx_mock.add_callback(lambda r: space.answer(r), is_reusable=True, is_optional=True)
+
+    async def no_labels(*_: object) -> None:
+        return None
+
+    monkeypatch.setattr(qos, "_space_labels", no_labels)
+    monkeypatch.setenv(qos.STATUS_WAIT_ENV, "0")
+    return space
+
+
+async def _answer(expression: str, **args: int) -> str:
+    server = FastMCP(name="onedata-mcp-test")
+    qos_module.register_module(server)
+    async with Client(server) as client:
+        result = await client.call_tool(
+            "add_file_qos_requirement",
+            {"file_id_or_path": FILE_ID, "expression": expression, **args},
+            raise_on_error=False,
+        )
+    text = "\n".join(c.text for c in result.content if hasattr(c, "text"))
+    return text.removeprefix("Error calling tool 'add_file_qos_requirement': ")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "copies", "answer"),
+    [
+        # as LFM3, Bielik, Granite, Nanbeige, Ministral and GLM-4.7 wrote them
+        (f"providerId={A} OR providerId={B}", 2, UNREAD + OPERATORS + "." + _call(EITHER)),
+        (f"providerId={A} || providerId={B}", 2, UNREAD + OPERATORS + "." + _call(EITHER)),
+        (f"({EITHER.replace('|', 'OR')})", 2, UNREAD + OPERATORS + "." + _call(f"({EITHER})")),
+        (f"providerId={A} | {B}", 2, UNREAD + KEY + "." + _call(EITHER)),
+        (f"({A} | {B})", 2, UNREAD + KEY + "." + _call(f"({EITHER})")),
+        ("vistula-dc | nordic-marine-dc", 2, UNREAD + NAME + "." + _call(EITHER)),
+        (f"{EITHER} = 2", 1, UNREAD + NUMBER + "." + _call(EITHER)),
+        (f"{EITHER} = 2", 2, UNREAD + NUMBER + "." + _call(EITHER)),
+        ("geo=EU AND geo=EU", 2, UNREAD + OPERATORS + "." + _call("geo=EU & geo=EU")),
+        # one copy, as asked
+        (
+            f"providerId={A} AND geo=EU",
+            1,
+            UNREAD + OPERATORS + "." + _call(f"providerId={A} & geo=EU", 1),
+        ),
+        # several at once
+        (
+            f"providerId={A} OR {B} = 2",
+            1,
+            UNREAD + f"{OPERATORS}, and {NUMBER}, and {KEY}" + "." + _call(EITHER),
+        ),
+        (
+            f"providerId={A} OR providerId={B} = 2",
+            2,
+            UNREAD + f"{OPERATORS}, and {NUMBER}" + "." + _call(EITHER),
+        ),
+        # two providers joined by "and"
+        (f"providerId={A} AND providerId={B}", 2, UNREAD + OPERATORS + "." + _at_each()),
+        (f"providerId={A}&{B}", 1, UNREAD + KEY + "." + _at_each()),
+        (f"providerId={A} & providerId={B} = 2", 1, UNREAD + NUMBER + "." + _at_each()),
+        (f"providerId={A} = 2 & providerId={B} = 2", 1, UNREAD + NUMBER + "." + _at_each()),
+    ],
+)
+async def test_the_mistake_is_named_and_the_corrected_call_shown(
+    space: Space, expression: str, copies: int, answer: str
+) -> None:
+    assert await _answer(expression, replicas_num=copies) == answer
+    # what was shown is a rule that Onedata reads and the space's storages can meet
+    shown = re.search(r'expression="([^"]*)", replicas_num=(\d+)\.$', answer)
+    assert shown is not None
+    found = space.matching(shown[1])
+    assert found is not None and len(found) >= int(shown[2])
+    # and it was not sent for the caller: only the expression as given
+    assert [sent for sent, _ in space.sent] == [expression]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "copies"),
+    [
+        # corrected, the storages could not meet it
+        (f"providerId={A} AND geo=EU", 2),
+        (f"providerId={A} = 2", 1),
+        (f"({A} | {B}) & storagePath=/space/f", 2),
+        (f"providerId={A} OR providerId={B}", 3),
+        # the number of copies is not certain
+        (f"{EITHER} = 2", 3),
+        (f"providerId={A} = 1 | providerId={B} = 2", 1),
+        (f"providerId={A} AND providerId={B}", 3),
+        # a word that is neither an id nor a name of a provider of the space
+        (f"{A} | {OTHER}", 2),
+        ("vistula-dc | lab-dc", 2),
+        ("vistula | nordic", 1),
+        # not one of these mistakes
+        (f"providerId={A} |", 1),
+        (f"&(providerId={A} OR providerId={B})", 2),
+        (f"(providerId={A} OR providerId={B}", 2),
+        (f"providerId={A} AND NOT providerId={B}", 1),
+        (f"providerId in ({A},{B})", 2),
+        ("geo==EU", 1),
+        ("geo:EU", 1),
+    ],
+)
+async def test_what_is_not_certain_keeps_the_text_that_names_the_operators(
+    space: Space, expression: str, copies: int
+) -> None:
+    assert await _answer(expression, replicas_num=copies) == TODAY
+    assert [sent for sent, _ in space.sent] == [expression]
+
+
+@pytest.mark.asyncio
+async def test_two_storages_at_one_provider_leave_no_certain_call_for_both(space: Space) -> None:
+    """`A | B` for 2 copies could then be met at one of them, and the caller asked for both."""
+    space.storages = ((A, set()), (A, set()), (B, set()))
+    assert await _answer(f"providerId={A} AND providerId={B}", replicas_num=2) == TODAY
+    # "either" stays what it says
+    text = await _answer(f"providerId={A} OR providerId={B}", replicas_num=2)
+    assert text == UNREAD + OPERATORS + "." + _call(EITHER)
+
+
+@pytest.mark.asyncio
+async def test_two_providers_of_one_name_are_not_chosen_between(
+    space: Space, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def twins(_: str) -> list[tuple[str | None, str]]:
+        return [("vistula-dc", A), ("vistula-dc", B)]
+
+    monkeypatch.setattr(qos, "_providers_of_space", twins)
+    assert await _answer("(vistula-dc)", replicas_num=1) == TODAY
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "copies", "more"),
+    [
+        (f"providerId={A} OR providerId={B}", 2, 1),  # its evaluation
+        (f"{A} | {B}", 2, 2),  # and the space's providers
+        ("vistula-dc | nordic-marine-dc", 2, 2),
+        (f"providerId={A} = 2 | providerId={B} = 3", 1, 0),
+        ("geo==EU", 1, 0),
+    ],
+)
+async def test_the_requests_come_only_after_the_refusal(
+    space: Space, expression: str, copies: int, more: int
+) -> None:
+    await _answer(expression, replicas_num=copies)
+    refused = space.asked.index("POST /qos_requirements")
+    assert len(space.asked) - refused - 1 == more
+    assert all(
+        request.startswith("GET") or "evaluate" in request for request in space.asked[refused + 1 :]
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "copies"),
+    [
+        (EITHER, 2),
+        (f"providerId={A}", 1),
+        ("geo=EU", 2),
+        # words Onedata allows inside a label's value
+        ("site=Stratford and Avon", 1),
+        ("tier=hot or cold", 1),
+        ("rack=a-1", 1),
+        # readable, though the storages cannot meet it: said by M-93's note, as before
+        (f"providerId={A} & providerId={B}", 2),
+    ],
+)
+async def test_a_rule_onedata_reads_is_never_refused_or_checked(
+    space: Space, expression: str, copies: int
+) -> None:
+    space.storages = (
+        (A, {"geo=EU", "site=Stratford and Avon", "tier=hot or cold", "rack=a-1"}),
+        (B, {"geo=EU"}),
+    )
+    assert '"qosRequirementId":"q1"' in (await _answer(expression, replicas_num=copies))
+    assert space.sent == [(expression, copies)]
+    evaluated = [request for request in space.asked if "evaluate" in request]
+    assert len(evaluated) == 1  # M-93's own count, once
+
+
+@pytest.mark.asyncio
+async def test_a_correction_onedata_does_not_confirm_is_not_shown(
+    space: Space, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def unread(*_: object) -> None:
+        return None
+
+    monkeypatch.setattr(qos, "_matching_storages", unread)
+    assert await _answer(f"providerId={A} OR providerId={B}", replicas_num=2) == TODAY
+
+
+# --- with the tool's own input in it too (M-124) ----------------------------------------------
+
+INPUT = NO + "replicas_num is an input of this tool, not part of the expression"
+LEAVE_OUT = (
+    f"{INPUT}: leave it out of the expression and give the number of copies as replicas_num."
+)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "answer"),
+    [
+        (f"({A} | {B}) & replicas_num=2", f"{INPUT}, and {KEY}." + _call(f"({EITHER})")),
+        (
+            f"replicas_num>=2 && ({A} || {B})",
+            f"{INPUT}, and {OPERATORS}, and {KEY}." + _call(f"({EITHER})"),
+        ),
+        # it showed `A & B` for 2 copies, which no storage matches
+        (f"providerId={A} & providerId={B} & replicas_num>=2", f"{INPUT}." + _at_each()),
+        # corrected, still a rule that cannot be met
+        (f"({A} | {B}) & storagePath=/space/f & replicas_num=2", LEAVE_OUT),
+        ("replicas_num=2 & (EU)", LEAVE_OUT),
+        ("providerId=EU & providerId=PL & replicas_num=2", LEAVE_OUT),
+    ],
+)
+async def test_the_tools_input_and_another_mistake_are_corrected_together(
+    space: Space, expression: str, answer: str
+) -> None:
+    assert await _answer(expression) == answer
+    assert space.sent == []  # as before: such a rule is not sent
+
+
+@pytest.mark.asyncio
+async def test_the_apis_other_callers_ask_nothing_more(space: Space) -> None:
+    with pytest.raises(qos.OnedataApiError) as caught:
+        await qos.add_qos_requirement(FILE_ID, f"providerId={A} OR providerId={B}", 2)
+    assert str(caught.value).startswith("Onedata API request failed")
+    assert space.asked == ["POST /qos_requirements"]
