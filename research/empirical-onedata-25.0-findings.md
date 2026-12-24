@@ -770,9 +770,11 @@ nothing removes it. The same call again answers `400 eexist`. Its size reads
 **An abandoned copy also keeps disk space.** The stopped process never closes
 its two files. Deleting them then removes the names, but Onedata moves the
 data to its `.__onedata__deleted` directory (217 MB seen) until they are
-closed: when the token's REST session ends, after an hour without a request
-with that token, or when the provider starts (both read in the source, not
-measured). A copy that fails with an answer closes its files.
+closed: when the provider starts (seen: the 217 MB were gone after a
+restart), or when the token's REST session ends, after an hour without a
+request with that token (read in the source). They stayed for the 40 minutes
+until that restart, the token being in use. A copy that fails with an answer
+closes its files.
 
 **What a copy carries over:** the content (compared by sha256), JSON and RDF
 metadata, xattrs, the POSIX mode and the ACL (a failure to set the ACL is
