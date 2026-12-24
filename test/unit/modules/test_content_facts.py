@@ -12,6 +12,7 @@ the server claims nothing it has not counted.
 
 from __future__ import annotations
 
+import json
 import re
 from urllib.parse import quote
 
@@ -93,14 +94,18 @@ async def test_download_file_states_size_and_trailing_newline_from_the_bytes(
 
 
 @pytest.mark.asyncio
-async def test_download_file_keeps_its_fields_in_order(
+async def test_download_file_states_the_facts_before_the_content(
     httpx_mock: HTTPXMock, files_mcp: FastMCP
 ) -> None:
+    """Batch 14 (design/42): with the size and the final newline read first, LFM3 copied the
+    content exactly in 23 of 29 next messages, from 10. In the text a model reads, too."""
     _file(httpx_mock, A4_SOURCE)
 
-    payload = await _download(files_mcp)
+    async with Client(files_mcp) as client:
+        result = await client.call_tool("download_file", {"file_id_or_path": "/space/data.csv"})
 
-    assert list(payload) == ["content", "size_bytes", "ends_with_newline", "content_type"]
+    assert list(result.data) == ["size_bytes", "ends_with_newline", "content", "content_type"]
+    assert list(json.loads(result.content[0].text)) == list(result.data)
 
 
 # --- create_file: the content written ------------------------------------------------------------

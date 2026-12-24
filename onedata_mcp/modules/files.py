@@ -749,7 +749,8 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
         raw, content_type = await download_file_with_meta(file_id_or_path, copied_id=True)
         content = raw.decode("utf-8", errors="replace")
-        return {"content": content, **_content_facts(raw), "content_type": content_type}
+        # The facts first: a small model then copies the last newline more often (M-86, design/42)
+        return {**_content_facts(raw), "content": content, "content_type": content_type}
 
     if experimental:
 
