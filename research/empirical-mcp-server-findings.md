@@ -9280,8 +9280,8 @@ not built.
 **Round 8 (`r8-bielik`, 2026-12-24; design/23, "Rounds 8 to 11"):** Bielik 16 of
 16 right, the newest named in 8 of 8 P4 trials. The second read itself is NOT
 VERIFIED: none of the 48 filtered calls of rounds 8 and 9 had an unread transfer,
-which at the earlier rate chance alone gives about once in 20, and the answer does
-not say when a read was made again.
+too few to tell it from a quieter federation, and the answer does not say when a
+read was made again.
 
 ---
 

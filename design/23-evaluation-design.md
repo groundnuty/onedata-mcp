@@ -1719,7 +1719,7 @@ Each round re-checks one change made after the closing pass. 348 trials, read fr
 
 - **Both parts were drawn.** `country=EU` was refused 12 times (Haiku 6, DeepSeek 5, GLM 1), and `geo=EU` followed each time. 58 of the 96 trials listed the spaces, and every listing showed the labels. No model declined; Sonnet 5.5 wrote `geo=EU` in all 16.
 - **Bielik's four not done** (A5 #0; P3 #3, #4, #7): it added only rules for two copies that match one storage, or a rule for one copy. In #0 and #4 the rule was `geo=EU & providerId=<A> | geo=EU & providerId=<B>`, which Onedata groups from the left, so that it matches one storage. The note says "1 storage", not why. 12 against 14 is within chance.
-- **Round 8 does not show the second read at work.** None of the 48 filtered listings of rounds 8 and 9 had an unread transfer, against 13 of 220 in rounds 3 to 7. At that rate chance alone gives such a run about once in 20, and the answer does not say when a read was made again.
+- **Round 8 does not show the second read at work.** None of the 48 filtered listings of rounds 8 and 9 had an unread transfer, against 13 of 220 in rounds 3 to 7. That is too few to tell the second read from a quieter federation, and the answer does not say when a read was made again.
 - Two trials of round 9 (DeepSeek P3 #7, Sonnet 5.6 P3 #2) were cut when a guard stopped the federation at 02:19 UTC. Both ran again and passed.
 
 ### Close-out
@@ -1737,11 +1737,11 @@ Also validated: the labels (design/33). Not told apart: M-119's note and the sen
 
 Counting M-123's 26 the server's departs from the decision on M-88, made when no storage was labelled; that reading is kept beside each trial.
 
-**Never met by a model in these rounds** (NOT VERIFIED): a read cut short under `only`; the readiness tools' near-entry hint (M-67) and refused range forms; `check_readiness`'s "could not be checked" (M-74); the 5xx page-token sentence (M-110); "no requirement with this id" (M-112); M-121's second read; a label read that failed (M-123); and of phase B's list, M-53 and M-63's `null`.
+**Never met by a model in these rounds** (NOT VERIFIED): a read cut short under `only`, and what a `list_children` page that is not the last holds (M-120); the readiness tools' near-entry hint (M-67) and refused range forms; `check_readiness`'s "could not be checked" (M-74); the 5xx page-token sentence (M-110); "no requirement with this id" (M-112); M-121's second read; a label read that failed (M-123); and of phase B's list, M-53 and M-63's `null`.
 
 **What is left, and whose it is.**
 - **The operator's:** whether `check_readiness` and `ensure_readiness` may stay stable. By the letter of design/10 they may not (design/10, "Tiers after rounds 3 to 11").
-- **The coordinator's:** the smoke scenarios design/10 still asks for (21 trials, the same section), with the next run made for another reason; M-105's guard, whose loop has not come back in the 323 rule-adding trials of rounds 4, 7 and 9; whether M-93's note should say how Onedata grouped the expression (one model, two trials); and what `copy_file` still needs to leave the preview flag.
+- **The coordinator's:** the smoke scenarios design/10 still asks for (21 trials, the same section), with the next run made for another reason; M-105's guard: in the 323 rule-adding trials of rounds 4, 7 and 9 no loop came back, but Bielik's A5 #0 of round 9 added the same rule that cannot be met twice, which the guard would have refused; whether M-93's note should say how Onedata grouped the expression (one model, two trials); and what `copy_file` still needs to leave the preview flag.
 - **Not covered:** phase C's `glm47` and `granite41`, which have not run.
 
 **The correctness part has run its course.** Its three open failures of the closing pass are dealt with: the labels are shown to work, the second read is built and waits for its case, and copying has a tool of its own. No failure of these rounds is left that a tool's text or shape explains, but for the second reading of Bielik's two grouped rules. What is left is a decision, owed checks and the models' own limits. No further round is planned.
