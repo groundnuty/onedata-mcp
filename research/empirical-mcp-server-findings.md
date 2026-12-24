@@ -7176,6 +7176,19 @@ a copy tool, the server reading and writing the bytes and the metadata; it
 would also end M-86's short copies. To settle it: first calls with the tool
 offered beside A4's five, then K=8 on a twin of A4.
 
+**A copy tool, built 2026-12-24 (design/39): a new capability with its own
+test, not a change to A4.** A4 asks for a copy with read and write tools only;
+it stays as it is, and so do Bielik's results in it, above, a different case
+kept for its own discussion. The candidate above had the server read and write
+the bytes. Built instead, since a file may be of any size and binary:
+`copy_file`, behind the preview flag, by a copy Onedata makes itself (Onedata
+finding 30). No content passes through the server or the model. No PPAM tool
+set offers it (a test holds that), no PPAM surface hash moved, and its
+scenarios (CP, CPn, CPb) are counted with none of PPAM's. *Probe only, not an
+A4 result:* given A4's stored first messages and `copy_file` beside A4's five
+tools, the first call was `copy_file` with the right paths in 8 of 8 for
+Bielik and 8 of 8 for Gemma 31B. The K=8 run of its scenarios is pending.
+
 ---
 
 ## M-95. `query_by_metadata`: `max_depth` never applied to 25.0's relative paths

@@ -84,9 +84,10 @@ ONEDATA_MCP_MATURITY=stable uv run onedata-mcp
 
 **Preview features** are a separate switch from the maturity tiers. `ONEDATA_MCP_EXPERIMENTAL=1` turns them on:
 
-- eight extra tools, all experimental:
+- nine extra tools, all experimental:
   - `list_space_datasets`: list a space's top-level datasets;
   - `set_file_xattrs`: merge extended attributes (hidden under a read-only token);
+  - `copy_file`: copy one file within a space, by a copy Onedata makes itself, with its permissions and custom metadata; no content passes through this server (hidden under a read-only token). Files over 100 MB are refused; `ONEDATA_MCP_COPY_MAX_MB` sets another limit. A copy must end within 150 s, and one cut short leaves an unfinished file, so raise the limit only for a provider known to be fast enough ([`design/39-copy-file.md`](design/39-copy-file.md));
   - `get_file_id`: resolve a path to a file id (not needed: every tool that takes a path resolves it itself);
   - `grep_file_content`: return the lines of a file that contain a literal, case-sensitive substring (not a regex);
   - `list_marketplace_spaces`: list spaces advertised in the marketplace (it finds spaces no other tool can act on);
