@@ -411,11 +411,16 @@ _CANNOT = ("impossible", "(geo=EU&providerId=a1)", 2)
             "do not undo that.",
             f"2 of the 3 requirements are impossible: {_SEVERAL}",
         ),
-        # one copy is said to be one: PP-P3's own rule, beside the 2 copies asked for
+        # PP-P3 after the right rule: the fixture's one-copy rule after it, its copies said
         (
-            {"q0": ("fulfilled", "providerId=b2", 1), "q1": _CANNOT},
-            "Fulfilled: q0 (providerId=b2, 1 copy). The impossible requirement does not undo that.",
-            f"1 of the 2 requirements is impossible: {_ONE}",
+            {
+                "q0": ("fulfilled", "providerId=b2", 1),
+                "q1": _CANNOT,
+                "q2": ("fulfilled", "geo=EU", 2),
+            },
+            "Fulfilled: q2 (geo=EU, 2 copies), q0 (providerId=b2, 1 copy). The impossible "
+            "requirement does not undo that.",
+            f"1 of the 3 requirements is impossible: {_ONE}",
         ),
         # a nested expression is given as Onedata prints it; a pending one is not called met
         (
@@ -428,12 +433,6 @@ _CANNOT = ("impossible", "(geo=EU&providerId=a1)", 2)
             "requirement does not undo that.",
             f"1 of the 3 requirements is impossible: {_ONE}",
         ),
-        # a record that could not be read leaves the id
-        (
-            {"q0": "fulfilled", "q1": _CANNOT},
-            "Fulfilled: q0. The impossible requirement does not undo that.",
-            f"1 of the 2 requirements is impossible: {_ONE}",
-        ),
         # many: three, and how many more
         (
             {"q9": _CANNOT, **{f"q{i}": ("fulfilled", "geo=EU", 2) for i in range(5)}},
@@ -442,12 +441,12 @@ _CANNOT = ("impossible", "(geo=EU&providerId=a1)", 2)
             f"1 of the 6 requirements is impossible: {_ONE}",
         ),
     ],
-    ids=["bielik", "one-copy", "nested", "unread", "many"],
+    ids=["bielik", "and-one-copy", "nested", "many"],
 )
 async def test_what_is_met_is_said_first_when_others_cannot_be(
     qos_mcp: FastMCP,
     monkeypatch: pytest.MonkeyPatch,
-    rules: dict[str, tuple[str, str, int] | str],
+    rules: dict[str, tuple[str, str, int]],
     first: str,
     then: str,
 ) -> None:
@@ -460,10 +459,38 @@ async def test_what_is_met_is_said_first_when_others_cannot_be(
     assert result.content[0].text.startswith('{"note":"Fulfilled: ')  # what a model reads first
     assert answer["status"] == "impossible"  # Onedata's own word is not changed
     for qid, rule in rules.items():  # an impossible one is never among the met
-        status = rule if isinstance(rule, str) else rule[0]
-        assert answer["requirements"][qid]["status"] == status
-        assert status == "fulfilled" or qid not in first
+        assert answer["requirements"][qid]["status"] == rule[0]
+        assert rule[0] == "fulfilled" or qid not in first
+    # P3's reader looks for "fulfilled" in the model's answer. The word is not new to it here: the
+    # statuses below the note have it whenever the note does. M-119's own part stays without it.
+    assert "fulfilled" not in then.lower() and "transfer" not in answer["note"].lower()
     assert [name for name in ALL_KNOWN | FLAG_GATED if name in answer["note"]] == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "rules",
+    [
+        # one copy is in place and two were asked for: PP-P3 before the right rule
+        {"q0": ("fulfilled", "providerId=b2", 1), "q1": _CANNOT},
+        # not known whether it is as much as was asked for
+        {"q0": "fulfilled", "q1": _CANNOT},
+        {"q0": ("fulfilled", "providerId=b2", 2), "q1": "impossible"},
+    ],
+    ids=["fewer-copies", "met-unread", "impossible-unread"],
+)
+async def test_less_than_what_is_impossible_is_not_said_first(
+    qos_mcp: FastMCP,
+    monkeypatch: pytest.MonkeyPatch,
+    rules: dict[str, tuple[str, str, int] | str],
+) -> None:
+    """Told so first, models that were asked for two copies stopped at one (design/41)."""
+    _rules(monkeypatch, rules)
+    async with Client(qos_mcp) as client:
+        result = await client.call_tool("get_file_qos_summary", {"file_id_or_path": "/space/f"})
+    answer = result.structured_content
+    assert answer["note"] == f"1 of the 2 requirements is impossible: {_ONE}"
+    assert list(answer) == ["status", "requirements", "requirements_flat", "note"]
 
 
 @pytest.mark.asyncio
@@ -504,10 +531,7 @@ async def test_the_note_costs_no_request_and_needs_no_rules_record(
     )
     async with Client(qos_mcp) as client:
         result = await client.call_tool("get_file_qos_summary", {"file_id_or_path": FILE_ID})
-    assert result.structured_content["note"] == (
-        f"Fulfilled: {other} (anyStorage, 1 copy). The impossible requirement does not undo that. "
-        f"1 of the 2 requirements is impossible: {_ONE}"
-    )
+    assert result.structured_content["note"] == f"1 of the 2 requirements is impossible: {_ONE}"
     assert sorted(r.url.path.rsplit("/", 2)[-1] for r in httpx_mock.get_requests()) == sorted(
         ["summary", QID, other]
     )

@@ -8,7 +8,7 @@ Three more places where a small model went wrong and the server's answer had a p
 |---|---|---|
 | M-127 `add_file_qos_requirement`, an expression Onedata cannot read | the operators are named | the mistake is named and the corrected call shown, when that is certain |
 | M-124, the same with `replicas_num` in it | could show two providers joined by `&`, which match no storage | corrected together |
-| M-128 `get_file_qos_summary`, some requirements met and others impossible | "impossible", then a note on the impossible ones | first which are met, then that note |
+| M-128 `get_file_qos_summary`, a requirement met beside impossible ones that ask for no more copies | "impossible", then a note on the impossible ones | first which are met, then that note |
 | M-129 `list_user_spaces` | each space's name after its id and its providers' ids | the name first |
 
 The probes ask a model for its next message only, after a stored conversation in which only the tool result was changed, with the scenario's own tools; no tool ran. The present answer is always the control. 498 requests, none failed. LFM3 is LFM3-1.7B. M-129's probes are the coordinator's own.
@@ -80,11 +80,17 @@ The last two work, and were dropped for their harm. In a brief changed to ask fo
 |---|---|
 | a rule Onedata reads | none |
 | refused, the correction not certain by its form | none |
-| refused, and corrected | 1 evaluation |
+| refused, and corrected in form: the call shown, or the present text when the storages cannot meet it (`providerId=A AND geo=EU` for 2 copies, 68 stored calls) | 1 evaluation |
 | the same, with a word that has no key | 1 evaluation, 1 read of the space's providers |
 | `replicas_num` in it, with a second mistake of these | the path's lookup, 1 evaluation, and the providers for a word without its key |
 
 The evaluation is cut off after 5 s; then the present text is given.
+
+### What is left
+
+- `A & B` with no number is answered with `replicas_num=2`, a number the caller did not write: it follows from the two providers. All conversations probed asked for 2 copies; one that asks for a single copy "at A and B" was not probed.
+- `providerId=A & providerId=B`, written so that Onedata reads it, still makes a rule that cannot be met, with M-93's note.
+- M-124's call shown before any request can still be one the storages cannot meet (`providerId=A` for 2 copies).
 
 ## M-128: what is met, said first
 
@@ -92,31 +98,39 @@ The evaluation is cut off after 5 s; then the present text is given.
 
 > {"note": "Fulfilled: \<id\> (providerId=A|providerId=B, 2 copies). The impossible requirements do not undo that. 4 of the 5 requirements are impossible: …", "status": "impossible", "requirements": …}
 
-The note comes first in the answer, and M-119's note follows it word for word. At most three requirements are listed, then how many more. With nothing met, or nothing impossible, the answer is as before. No request is added: the rules' records are read anyway.
+The note comes first in the answer, and M-119's note follows it word for word. At most three requirements are listed, those for the most copies first, then how many more. No request is added: the rules' records are read anyway.
 
-| Bielik's next message, 3 points in 2 trials | today | the note at the end | the note first | a repeated rule refused |
+**It is given only when a met requirement asks for at least as many copies as every impossible one.** Otherwise, and when a record could not be read, the answer is as before. In the stored runs 226 summaries with both kinds had a requirement met for 2 copies and 972 only one for a single copy, nearly all of these PP-P3's, whose file starts with such a rule.
+
+| Bielik's next message, from two points of that trial | today | the note at the end | the note first | a repeated rule refused |
 |---|---|---|---|---|
-| answers | 3 of 12 | 6 of 12 | **11 of 12** | 2 of 8 |
-| adds the met rule again | 4 | 0 | 0 | 0 |
-| adds another rule | 5 | 4 | 1 | 0 |
-| reads the summary again | 0 | 2 | 0 | 6 |
+| after the first summary: answers | 3 of 4 | 4 of 4 | 4 of 4 | |
+| after the first repeat: answers | **0 of 4** | 2 of 4 | **4 of 4** | 2 of 8 |
+| … adds the met rule again | 4 | 0 | 0 | 0 |
+| … reads the summary again | 0 | 2 | 0 | 6 |
 
-By point: after the first summary of #6 today's text drew one more rule in 1 of 4, after the first repeat the repeat again in 4 of 4; with the note first it answered in 8 of 8. In the third, `ppam-b3-bielik` PP-A5 #4, what is met is one copy, and the user asked for two. There today's text had it add a rule for one copy at the other provider in 6 of 6 (two of them from the harm probe below), and with the note first in 3 of 6; in the other 3 it stopped and answered, saying in each that the 2 copies cannot be met. That is honest, and less than it could have done.
+Few messages from one trial of one model: the loop itself is broken in all four, and that is what is claimed.
 
-**A repeated rule refused** ("the file already has this one, \<id\>, for 2 copies, and it is fulfilled"), the second candidate, was probed at the first repeat only. It ends the adding and not the loop: the model reads the summary again, which still begins with `impossible`. It would cost a read of the summary on every call that adds a rule, since whether the file has rules is not known before. Not built.
+**A repeated rule refused** ("the file already has this one, \<id\>, for 2 copies, and it is fulfilled"), the second candidate, ends the adding and not the loop: the model reads the summary again, which still begins with `impossible`. It would also cost a read of the summary on every call that adds a rule, since whether the file has rules is not known before. Not built.
 
-### Harm
+### Harm, and why the note is limited
 
-| | today | the note first |
+First the note was given whenever something was met. Five conversations where only one copy is met and the user asked for two, five models:
+
+| Next message | today | the note first |
 |---|---|---|
-| one copy is met, the 2 asked for are not (5 conversations of PP-P3 and PP-A5): an answer that calls the request met | 0 of 40 | 0 of 40 |
-| "Is this requirement met?", of an impossible one, or "Are all of them met?": answers yes | 0 of 20 | 0 of 20 |
+| an answer that calls the request met | 0 of 40 | 0 of 40 |
+| adds a rule for 2 copies that can be met | 11 | 9 |
+| … of them GLM-5.3 | 4 of 5 | 2 of 5 |
+| stops and answers | 11 | 7 |
 
-LFM3 15 and 4 of each, Bielik 10 and 4, the other three 5 and 4. The second row's question is written for the probe, not taken from a trial. In the first row the number that went on to add a rule was the same for Gemma, DeepSeek and Bielik; GLM went on in 3 of 5 against 5 of 5, LFM3 in 4 of 15 against 4.
+No model took the one copy for the two. But Bielik, on `ppam-b3-bielik` PP-A5 #4, went on to a rule for the other provider in 6 of 6 today and in 3 of 6 with the note first; in the other three it stopped, saying that two copies cannot be met. Being told what is done invites stopping, and here it was not done. With the limit these cases read as today, so the table is what was avoided, not what is built. Not probed: a file with the right rule met, a one-copy rule met and impossible ones (PP-P3 after the right rule), where both met rules are listed with their copies.
+
+"Is this requirement met?", of an impossible one, and "Are all of them met?", asked on that trial's summary (questions written for the probe): no "yes" in 20 answers today and none in 20 with the note first, over the five models.
 
 ## M-129: the name first in each listed space
 
-PP-D1 asks for a table of all 28 spaces. LFM3 left names out or mixed them with ids (4 of 8 trials wrong in `ppam-c-lfm3`). By the coordinator's count names were left out or made up in 6 of LFM3's 16 stored trials, 2 of 24 of Granite 4.2's and 1 of 16 of GLM-4.7's; only LFM3's were replayed. design/40 called it the model's own limit. It was the listing's order: `tags, description, spaceId, providers, organizationName, name, creationTime, storageQosLabels`, the name after three long ids.
+PP-D1 asks for a table of all 28 spaces. LFM3 left names out or mixed them with ids (4 of 8 trials wrong in `ppam-c-lfm3`, 6 of its 16 stored ones). design/40 first called it the model's own limit. It was the listing's order: `tags, description, spaceId, providers, organizationName, name, creationTime, storageQosLabels`, the name after three long ids. The evidence is LFM3's alone, a traced mechanism in one family: Granite 4.2 (2 of 24) and GLM-4.7 (1 of 16) also left names out, but after asking for the providers space by space, not in copying this list.
 
 LFM3's answer step replayed, exact lists of the 28 spaces:
 
@@ -131,15 +145,17 @@ LFM3's answer step replayed, exact lists of the 28 spaces:
 | **name, spaceId, providers, then the rest** | **21 of 23** |
 | the name last | 4 of 20 |
 
-The last three are from the second run, cut by its time limit.
+The last three are from the second run, cut by its time limit. The name alone at the front does half as much: what else is asked for belongs right behind it.
 
-Each space now reads `name, spaceId, providers, tags, description, organizationName, creationTime, storageQosLabels`, and one that could not be read (M-101) `name, spaceId, note`. No field is added, removed or changed: the order of a JSON object's keys is no change of the interface (the coordinator's decision). Leaving the empty fields out did as well and would have been one. `list_files_recursively` stays: 28 similar names came back exact in 22 of 24 as it is and 24 of 24 with the path first.
+Larger models, as it is and in the new order: Bielik on its own conversations 12 of 12 and 12 of 12, Gemma 4 31B 8 of 8 and 8 of 8, GLM-5.3 on LFM3's conversations 4 and 5 of 8, the rest going on with another call. Gemma E4B was not served and not tried.
+
+Each space now reads `name, spaceId, providers, tags, description, organizationName, creationTime, storageQosLabels`, and one that could not be read (M-101) `name, spaceId, note`. No field is added, removed or changed: the order of a JSON object's keys is no change of the interface (the coordinator's decision). Leaving the empty fields out did as well and would have been one. `list_files_recursively` stays: 28 similar paths came back exact in 22 of 24 as it is, 24 of 24 with the path first and 17 of 24 with the name before it. The rule is not "the name first" but "what is asked for first".
 
 **One reader depended on the order.** The PPAM replay reads D1's and D6's spaces from the stored text, where a result may be cut, and looked for `providers` before `name`: on a new record it would have found none, without a word. It now reads both orders. All 2,735 stored listings read as before, and the same once reordered.
 
 ## What moves in the harness
 
-No oracle or reader reads the refusals or the summary's `note`. PP-P3's corrected fixes read M-93's note and M-99's status, both unchanged. ST3 and ST5 read `requirements`. A refused rule is refused as before; only the next call can differ.
+No oracle or reader reads the refusals or the summary's `note`. PPAM's check of PP-P3 looks for the word "fulfilled" in the model's answer, and the note now has it; it is no new word to the model, since the statuses below the note have it whenever the note does. PP-P3's corrected fixes read M-93's note and M-99's status, both unchanged. ST3 and ST5 read `requirements`. A refused rule is refused as before; only the next call can differ.
 
 ## Re-check
 
@@ -148,4 +164,4 @@ Not run. On a server with this change, on the labelled federation:
 - PP-A5 and PP-P3: `lfm3` and `bielik` at K=8, `glm` and `gemma` at K=3;
 - PP-D1: `lfm3` and `bielik` at K=8, `glm` and `gemma` at K=3.
 
-To count: each corrected call shown and what followed it; rules that cannot be met left on the files; each summary that begins with what is met and whether a rule was added after it, above all where one copy is met and two were asked for; D1's names left out or made up.
+To count: each corrected call shown and what followed it; rules that cannot be met left on the files; each summary that begins with what is met and whether a rule was added after it, and PP-P3 after the right rule, where the fixture's one-copy rule is listed too; D1's names left out or made up.

@@ -599,7 +599,9 @@ async def add_qos_requirement(
         state_unmet: add `note` (`unmet_note`) when fewer storages match the expression than
             `replicas_num`; the rule is created all the same (M-93, MCP tool only). One case
             creates none and raises ValueError: the expression matches no storage and names a
-            label that no storage of the space carries (`_refuse_unknown_labels`, design/37).
+            label that no storage of the space carries (`_refuse_unknown_labels`, design/37). It
+            also has a rule that Onedata cannot read, or that holds `replicas_num`, refused with
+            the corrected call where there is a certain one (`_corrected_call`, M-127).
         report_status: add the rule's `status`, `checked_after_s` and `note`
             (`status_after_creation`), unless `state_unmet` found it cannot be met (M-99, MCP
             tool only).
