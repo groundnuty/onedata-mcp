@@ -51,7 +51,7 @@ The hash renders a listing with sorted keys, so it sees the order of `required` 
 
 ## Design/10
 
-"Staying stable" counts every change of an input schema, an added optional input apart, as a reason to return a stable tool to experimental. Here every name, type, bound and description is as before and the same inputs are required, so no client breaks, and as a JSON Schema the definition accepts the same calls: only the order differs, which is what a model reads. By the letter of the rule this change demotes all the same. This branch does not demote: `ensure_readiness` stays in `STABLE`, the K=8 re-check below is owed, and whether to demote is the coordinator's call (open).
+"Staying stable" counts every change of an input schema, an added optional input apart, as a reason to return a stable tool to experimental. Here every name, type, bound and description is as before and the same inputs are required, so no client breaks, and as a JSON Schema the definition accepts the same calls: only the order differs, which is what a model reads. By the letter of the rule this change demotes all the same. This branch does not demote: `ensure_readiness` stays in `STABLE`, the K=8 re-check below is owed, and whether to demote is the coordinator's call. Since 2026-12-24: kept stable for now, an exception for the operator to grant or refuse (design/10, "Tiers after rounds 3 to 11").
 
 ## What it does not cover
 

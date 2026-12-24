@@ -69,7 +69,7 @@ The other sets of `make k2val-surfaces PANEL=1` hash as before: K1, FILE_TOOLS, 
 
 ## Design/10
 
-"Staying stable" returns a stable tool to experimental for a change of its input schema, an added optional input apart. This is such a change, to both readiness tools: the published type of `date_ranges`' entries changes, though the server still takes the earlier one. This branch does not demote: both stay in `STABLE`, the K=8 re-check below is owed, and whether to demote is the coordinator's call (open, as design/35's is).
+"Staying stable" returns a stable tool to experimental for a change of its input schema, an added optional input apart. This is such a change, to both readiness tools: the published type of `date_ranges`' entries changes, though the server still takes the earlier one. This branch does not demote: both stay in `STABLE`, the K=8 re-check below is owed, and whether to demote is the coordinator's call. Since 2026-12-24: kept stable for now, an exception for the operator to grant or refuse (design/10, "Tiers after rounds 3 to 11").
 
 ## Re-check
 

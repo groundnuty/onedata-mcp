@@ -473,7 +473,13 @@ From rounds 3 to 7 (design/23, "Rounds 3 to 7"; 3081 trials, classified 2026-12-
 
 **A guard no model has met is not a guard no model will meet.** Design/31 removed what no trial had drawn or shown a use for. One of them, the refusal to add the same impossible rule twice (M-105), had not been drawn in 235 trials, most of them other models' or other tasks'; the next round drew the loop in two of Bielik's 16 rule-setting trials, two rules 38 times each in one. It has not come back in 227 rule-adding trials since, on the labelled federation, where the first rule mostly works. The removal followed its rule, but "never drawn in n trials" bounds a rate at about 3 in n, for the models that ran, and says nothing of the next one.
 
-**What stayed with the model:** its final wording (D3, D5), time kept across calls (REn), content made up before the source is read (A4), and long names copied wrongly. For the copy, a tool that does it is the untried structural change (M-94).
+**What stayed with the model:** its final wording (D3, D5), time kept across calls (REn), content made up before the source is read (A4), and long names copied wrongly.
+
+**Three lessons from rounds 8 to 11** (design/23, "Rounds 8 to 11"; 348 trials, 2026-12-24).
+
+- **Show the values a call can take.** Seeing the storages' labels ended both a wrong guess and a refusal to guess. Before, on the same labelled storages, 14 trials stopped at `country=EU` and Sonnet 5.5 declined in 7 of 16. With the labels in the space listing and in the refusal, six configs passed 96 of 96. `country=EU` was still tried 12 times, and `geo=EU` followed each time (M-123, M-88).
+- **To have a refusal reported, ask for the report.** A fact in a refusal does not make every model pass it on. "Nothing was copied" left Gemma 31B answering "done", or making a file of its own in the copy's place: 0 of 16. "Tell the user so, and why", and for a file over the limit "Do not create another file in its place", made it 16 of 16 (design/39). No other tool was changed: in the stored runs of PPAM's tasks and rounds 3 to 9 only 11 answered trials ended on a refused write, and one answer hid it.
+- **The same request with and without the right tool.** With read and write tools only (PPAM's A4), Bielik made no right copy in 16 trials. With `copy_file` beside them (CP, the same brief), it made 8 of 8. These are two cases: A4 and its results stay as they are, and CP is never part of PPAM's totals (the operator's rule).
 
 ## 4. Lessons about the method
 

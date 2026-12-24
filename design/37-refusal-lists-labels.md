@@ -1,6 +1,6 @@
 # The labels the storages carry: in a refusal and in the space listing
 
-Date: 2026-12-23. Status: **decided by the operator on 2026-12-24: yes, both parts.** The live tests passed on the validation federation (2026-12-23). The probes below were the coordinator's. The K=8 re-check follows the merge.
+Date: 2026-12-23. Status: **decided by the operator on 2026-12-24: yes, both parts.** The live tests passed on the validation federation (2026-12-23). The probes below were the coordinator's. The K=8 re-check ran in round 9 ("Re-check").
 
 Two changes read the same labels: a rule that no storage can satisfy is refused with them, and `list_user_spaces` shows them ("The space listing"), for a model that looks before it writes. How the labels are read, the token and the labels as untrusted text are described for the refusal and hold for both.
 
@@ -153,7 +153,9 @@ For the refusal: fixtures build their rules from provider ids, which are never r
 
 `country=EU`, the case above, is not one of PPAM's EU tokens: its verdicts do not move. The counts of rules the federation could meet read successful calls, and a refused rule was never one.
 
-## Re-check (not run)
+## Re-check
+
+**Run in round 9** (2026-12-24, `r9-*`; design/23, "Rounds 8 to 11"): PP-A5 and PP-P3 96 of 96 in the corrected layer, PP-D1 and PP-D6 36 of 36. The refusal was drawn 12 times (Haiku 6, DeepSeek 5, GLM 1), each followed by `geo=EU`. Every listing of the spaces showed the labels, and no model declined. Work done 92 of 96: the four are Bielik's rules that match one storage. Not met: labels that cannot be read, a space without labels, a list cut at 20. As it was written:
 
 First the live test (`make valfed-qos-live`): the refusal from a real provider, nothing left on the file, and the labels in the listing of every space, over one connection. The feature fails quietly by design, so a run in which the labels were never read looks like a run in which it did not help.
 
@@ -162,4 +164,4 @@ Then, on a server with this change, on the labelled federation:
 - `haiku-low`, `sonnet-default`, `sonnet56`, `bielik`, `glm` and `deepseek` on PP-A5 and PP-P3 at K=8, with the refusals and the listings' `storageQosLabels` counted in the traces;
 - the same configs on PP-D1 and PP-D6 at K=3, for the listing.
 
-design/10 ("Staying stable") also owes a smoke re-run for a changed answer of a stable tool, of `list_user_spaces` and of `add_file_qos_requirement`. The operator decided for both changes on 2026-12-24.
+design/10 ("Staying stable") also owes a smoke re-run for a changed answer of a stable tool, of `list_user_spaces` and of `add_file_qos_requirement`. The operator decided for both changes on 2026-12-24. Round 9 covers the listing's; for the rule tool ST1 is still owed (design/10, "Tiers after rounds 3 to 11").

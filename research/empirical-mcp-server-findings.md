@@ -6684,7 +6684,13 @@ underdetermined" beside it. Decision unchanged.
 storage labels in `list_user_spaces`, decided by the operator on 2026-12-24, so
 that a model that looks first can see which label marks the EU. It
 revisits "none in the tools" above: the labels are read over Graph Sync,
-not from a REST route. Not yet run.
+not from a REST route.
+
+**Round 9 (2026-12-24; design/23, "Rounds 8 to 11"): no decline.** On the
+labelled federation, with the labels in the listing, all six configs added a rule
+in all 96 trials of A5 and P3. Sonnet 5.5, which had declined 7 of 16 in round 7,
+wrote `geo=EU` in 16 of 16. **Decision there: Fixed (design/37).** The decision
+above stands for the runs in which no storage was labelled.
 
 ---
 
@@ -7187,7 +7193,17 @@ set offers it (a test holds that), no PPAM surface hash moved, and its
 scenarios (CP, CPn, CPb) are counted with none of PPAM's. *Probe only, not an
 A4 result:* given A4's stored first messages and `copy_file` beside A4's five
 tools, the first call was `copy_file` with the right paths in 8 of 8 for
-Bielik and 8 of 8 for Gemma 31B. The K=8 run of its scenarios is pending.
+Bielik and 8 of 8 for Gemma 31B.
+
+**`copy_file`'s own runs (rounds 10 and 11, 2026-12-24; design/39):** CP, the
+copy itself, 40 of 40 on five configs, Bielik 8 of 8. Where the copy is refused
+(CPn, the target exists; CPb, over the limit) Gemma 31B passed 0 of 16: it
+answered "done" and nothing else, or made a file of its own in the copy's place.
+The refusal said that nothing was copied. Now it also asks for the user to be
+told, and for no other file in its place: Gemma 16 of 16, all five configs 80 of
+80. **Decision for `copy_file`: Fixed (#121), validated in round 11.** A4 and its
+results are a separate case and unchanged; CP is never part of PPAM's totals (the
+operator's rule).
 
 ---
 
@@ -9200,7 +9216,8 @@ says how many directories and files it holds.
 **Decision:** Fixed (design/34), the change the coordinator asked for;
 validated in round 4 (2026-12-23; design/23, "Rounds 3 to 7"): Bielik 8 of 8,
 and all eight configs 64 of 64, each in one call with `only`. A read cut short
-was not drawn: NOT VERIFIED. The tool's tier is the coordinator's call.
+was not drawn: NOT VERIFIED. The tool stays stable (design/10, "Tiers after
+rounds 3 to 11").
 
 ---
 
@@ -9252,13 +9269,19 @@ The server's own concurrency is not indicated: failures are rare, and three
 single requests of those rounds timed out too, two of them with no filtered
 listing running.
 
-**Read once more (design/36; built, not validated):** after the scan, a read
+**Read once more (design/36; built):** after the scan, a read
 that failed by a timeout, a connection error, a 5xx or a 429 is made once more,
 within what is left of the 60 s. One that then answers counts as read. One that
 fails again is counted and said as before. No other failure is retried: a 404
 there says the provider has no transfer under an id it has just listed, and it
 stays counted as unread. Naming the newest of those read, with the caveat, is
-not built. Re-check: Bielik PP-P4 and ST4 at K=8.
+not built.
+
+**Round 8 (`r8-bielik`, 2026-12-24; design/23, "Rounds 8 to 11"):** Bielik 16 of
+16 right, the newest named in 8 of 8 P4 trials. The second read itself is NOT
+VERIFIED: none of the 48 filtered calls of rounds 8 and 9 had an unread transfer,
+which at the earlier rate chance alone gives about once in 20, and the answer does
+not say when a read was made again.
 
 ---
 
@@ -9327,10 +9350,10 @@ in 0 of 12.
 instead. No REST route of 25.0 gives a user the labels; Oneprovider's GUI
 channel (Graph Sync) does. Model capability contributes.
 
-**Fix (design/37, proposed):** where the expression matches no storage
+**Fix (design/37):** where the expression matches no storage
 and names a label none carries, create no rule and answer with the labels
 the storages do carry, read over Graph Sync. Every other case, unreadable
-labels included, is as before. It would partly reverse the operator's
+labels included, is as before. It partly reverses the operator's
 decision on M-93. No name, description or schema changes.
 
 **Extended the same day: the space listing (M-88).** A model that looks
@@ -9358,9 +9381,16 @@ right, the model's geography is not, and the rule it writes can be met, so
 nothing tells the user that the two countries are outside the EU.
 
 **Decision:** Fixed (design/37), by the operator's decision of 2026-12-24,
-the refusal and the listing both. The re-check follows the merge: `haiku-low`, `sonnet-default`, `sonnet56`,
-`bielik`, `glm` and `deepseek` on PP-A5 and PP-P3 at K=8, and on PP-D1 and
-PP-D6 at K=3 for the listing.
+the refusal and the listing both. Validated in round 9 (2026-12-24;
+design/23, "Rounds 8 to 11") on six configs: A5 and P3 96 of 96 in the corrected
+layer, where round 7 had Haiku at 10 of 16, Sonnet 5.5 at 9 and GLM at 15; D1 and
+D6 36 of 36. The refusal was drawn 12 times (Haiku 6, DeepSeek 5, GLM 1), and
+`geo=EU` followed each time. The first guess is still `country=EU`; what ended is
+stopping there. Bielik's work is done in 12 of 16: its four others hold only rules
+that match one storage. Two of them wrote `geo=EU & providerId=<A> | geo=EU &
+providerId=<B>`, which Onedata groups from the left; M-93's note says that one
+storage matches, not why. NOT VERIFIED: labels that cannot be read, a space with
+none, a list cut at 20.
 
 ---
 
