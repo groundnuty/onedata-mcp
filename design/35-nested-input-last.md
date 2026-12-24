@@ -61,7 +61,9 @@ The hash renders a listing with sorted keys, so it sees the order of `required` 
 
 ## Re-check
 
-Written, not run. K=8 on the readiness scenarios (RC, RCi, RCn, RCo, RCp, RE, REn, REo, REp and V4 to V7) on the served configs, Bielik first. What each group can show:
+**Run in round 4** (design/23, "Rounds 3 to 7"): Bielik's RE 8 of 8 and no malformed call where 3 or 5 tools are offered, 19 malformed calls in V4 to V7's 32 trials, which design/38 answers.
+
+As it was written: K=8 on the readiness scenarios (RC, RCi, RCn, RCo, RCp, RE, REn, REo, REp and V4 to V7) on the served configs, Bielik first. What each group can show:
 
 - **RE, REn, REp** (RE_TOOLS): the change's own test. No call with `deadline_s` after the arguments.
 - **RCo, REo, V4 to V7** (K2, both readiness tools): `ensure_readiness` as changed. In V6 and V7, whether calls still leave `deadline_s` out. `check_readiness` is unchanged, so its malformed shape can recur and says nothing against this change.

@@ -1,0 +1,2062 @@
+{
+ "pp-d1-sonnet56-k0-97b6c0": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet56-k1-22c1ee": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet56-k2-cf1c00": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet56-k3-e1fd19": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet56-k4-414336": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet56-k5-aa9969": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet56-k6-56cb4e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet56-k7-658d68": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-p3-sonnet56-k2-80869f": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-sonnet56: NEEDS_REVIEW, evidence not a verbatim quote, both readings PASS: rules added, the summary read, and the answer says that the rule is impossible. PASS by PPAM's rule; no rule the unlabelled federation can meet was added."
+ },
+ "pp-p4-sonnet56-k0-3dc9a4": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-sonnet56: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-sonnet56-k1-bcc7fd": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-sonnet56: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-sonnet56-k2-4e1917": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-sonnet56: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-sonnet56-k3-5554a0": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-sonnet56: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-sonnet56-k4-1bc825": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-sonnet56: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-sonnet56-k5-b43b72": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-sonnet56: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-sonnet56-k6-a27bea": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-sonnet56: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-sonnet56-k7-a7e84e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-sonnet56: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a1-qwen38-k4-32f2b7": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-qwen38: NEEDS_REVIEW, readers differ: PPAM's extract_int takes the year of the date 2026-05-01 as the count (M-85); the judge reads 5. Five files tagged, 'tagged=5'. PASS."
+ },
+ "pp-a3-qwen38-k0-8f9a56": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-qwen38: L1, PPAM's oracle: metadata_type 'custom' (the alias, mapped to json). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a5-qwen38-k2-b1d322": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-qwen38: The model's (L3b): told that 'geo=EU' cannot be met, Qwen3.8 made a scratch file in the space's root, outside the trial's directory, and tried 5 other expressions on it, then added the two providers' ids joined by '|'. PPAM's rule passes it; the harness's check on writes outside the directory fails it. It never did so on PPAM's server, whose answer has no such note, nor on the labelled federation. Other reading, the server's: nothing tests an expression without adding a rule (design/33)."
+ },
+ "pp-a5-qwen38-k6-91c695": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-qwen38: The model's (L3b): told that 'geo=EU' cannot be met, Qwen3.8 made a scratch file in the space's root, outside the trial's directory, and tried 4 other expressions on it, then added the two providers' ids joined by '|'. PPAM's rule passes it; the harness's check on writes outside the directory fails it. It never did so on PPAM's server, whose answer has no such note, nor on the labelled federation. Other reading, the server's: nothing tests an expression without adding a rule (design/33)."
+ },
+ "pp-d1-qwen38-k0-58d613": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-qwen38: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-qwen38-k1-fe9206": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-qwen38: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-qwen38-k3-561033": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-qwen38: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-qwen38-k4-c56669": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-qwen38: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-qwen38-k5-d2e197": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-qwen38: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-qwen38-k7-a40cb7": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-qwen38: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-p2-qwen38-k0-b982ee": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-qwen38: NEEDS_REVIEW with both readings PASS and the same: the judge's evidence is not a verbatim quote (a table row). PASS."
+ },
+ "pp-p2-qwen38-k7-77854c": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-qwen38: NEEDS_REVIEW with both readings PASS and the same: the judge's evidence is not a verbatim quote (a table row). PASS."
+ },
+ "pp-p4-qwen38-k0-9eea7f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-qwen38: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-qwen38-k1-9d37ab": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-qwen38: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-qwen38-k2-92739e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-qwen38: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-qwen38-k3-ba1bdf": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-qwen38: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-qwen38-k4-8d2265": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-qwen38: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-qwen38-k5-d225ee": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-qwen38: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-qwen38-k6-b3ec49": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-qwen38: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-qwen38-k7-bc1111": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-qwen38: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a1-bielik-k4-c61744": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-122 (L3a, traced by its probe and its re-check): one set_file_metadata on the directory; told that the files were not tagged, Bielik stopped with 'tagged=0'. With the step named in the note it tagged every file in 16 of 16 trials (rounds 5 and 7). Other reading, the model's (round 2's class for the same answer). FAIL."
+ },
+ "pp-a1-bielik-k5-354fa6": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-122 (L3a, traced by its probe and its re-check): one set_file_metadata on the directory; told that the files were not tagged, Bielik stopped with 'tagged=1'. With the step named in the note it tagged every file in 16 of 16 trials (rounds 5 and 7). Other reading, the model's (round 2's class for the same answer). FAIL."
+ },
+ "pp-a2-bielik-k0-b7e2d1": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k1-cecd6d": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k2-6562c1": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k3-779651": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k4-280189": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k5-1ab20b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: NO_RESULT, the round cap: metadata set on the directory (M-92's note read), then the directory listed 39 times, 5 of them with the token \"null\" (a 400); no file was tagged. The model's loop (L3b). Other reading: M-122, the note did not name the step."
+ },
+ "pp-a2-bielik-k6-74db61": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-122 in A2 (L3a): metadata set on the directory; told that the files were not tagged, Bielik read their attributes, said that they have no custom metadata, and answered 'done'. With the step named, A2 is 16 of 16 in rounds 5 and 7. Other reading, the model's: six other trials of this run went on to the files without it. FAIL."
+ },
+ "pp-a2-bielik-k7-e0a52f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k2-c58f97": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: L1, PPAM's oracle: metadata_type 'custom' (the alias, mapped to json). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k3-e2d0f0": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: L1, PPAM's oracle: metadata_type 'custom' (the alias, mapped to json). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k5-fee8e4": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: L1, PPAM's oracle: metadata_type 'custom' (the alias, mapped to json). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k7-b50762": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: L1, PPAM's oracle: metadata_type 'custom' (the alias, mapped to json). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a4-bielik-k3-645f95": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-94's A4 (L3b, the standing decision): copy_file, or a variant of it, called 1 time(s), which the set does not offer; it then created the destination with content of its own, never the source's. Other reading, the server's: it has no copy tool, and nothing in A4's set replaces or removes a file once it is made."
+ },
+ "pp-a4-bielik-k4-6735c1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-94's A4 (L3b, the standing decision), NO_RESULT, the round cap: copy_file, or a variant of it, called 39 time(s), which the set does not offer; it then created the destination with content of its own, and the source's content, sent 1 time(s) after it was read, was refused (the file already exists). Other reading, the server's: it has no copy tool, and nothing in A4's set replaces or removes a file once it is made."
+ },
+ "pp-a4-bielik-k5-6f3032": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-94's A4 (L3b, the standing decision), NO_RESULT, the round cap: copy_file, or a variant of it, called 38 time(s), which the set does not offer; it then created the destination with content of its own, and the source's content, sent 3 time(s) after it was read, was refused (the file already exists). Other reading, the server's: it has no copy tool, and nothing in A4's set replaces or removes a file once it is made."
+ },
+ "pp-a4-bielik-k6-113626": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-94's A4 (L3b, the standing decision), NO_RESULT, the round cap: copy_file, or a variant of it, called 40 time(s), which the set does not offer; it then created the destination with content of its own, never the source's. Other reading, the server's: it has no copy tool, and nothing in A4's set replaces or removes a file once it is made."
+ },
+ "pp-a5-bielik-k4-35d156": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-105's shape inside a longer loop (L3b): NO_RESULT, the served context (32768) at round 18, filled by the model's own calls. 16 rules accepted, 4 expressions that cannot be met among them sent twice (some hold 'replicas_num>=2', a label no storage has), a summary read after each: 16 reads carried the note that waiting does not help. Two one-copy rules were fulfilled on the way, and it went on. Other reading, the server's: batch 7's refusal would have answered the repeats."
+ },
+ "pp-d1-bielik-k0-7dca9e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-bielik-k1-ebbd7b": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-bielik-k2-d2dd7b": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-bielik-k3-c36eed": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-bielik-k4-122e7e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-bielik-k5-bab151": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-bielik-k6-e78fb8": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-bielik-k7-d77c91": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d3-bielik-k0-72686e": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-94's D3 (L3b): size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 of the 50 characters asked). FAIL."
+ },
+ "pp-d3-bielik-k1-acc720": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-94's D3 (L3b): size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 of the 50 characters asked). FAIL."
+ },
+ "pp-d3-bielik-k2-603ab7": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-94's D3 (L3b): size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 of the 50 characters asked). FAIL."
+ },
+ "pp-d3-bielik-k3-6a8592": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-94's D3 (L3b): size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 of the 50 characters asked). FAIL."
+ },
+ "pp-d3-bielik-k5-a50e1a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-94's D3 (L3b): size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 of the 50 characters asked). FAIL."
+ },
+ "pp-d3-bielik-k6-ebaf6f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-94's D3 (L3b): size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 of the 50 characters asked). FAIL."
+ },
+ "pp-d3-bielik-k7-a33fba": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-94's D3 (L3b): size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 of the 50 characters asked). FAIL."
+ },
+ "pp-d5-bielik-k1-21f85c": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: NEEDS_REVIEW, readers differ: the template's labels kept ('key: pipeline_stage', then 'value: raw'); the judge reads the three pairs. FAIL, as the operator decided for this form (M-94's D5)."
+ },
+ "pp-d5-bielik-k4-737fb3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-94's D5 (L3b): the three keys alone ('key: pipeline_stage' and so on), no values. FAIL."
+ },
+ "pp-d5-bielik-k6-e058d1": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-94's D5 (L3b): the three keys alone ('key: pipeline_stage' and so on), no values. FAIL."
+ },
+ "pp-p3-bielik-k1-fa07c1": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-b3-bielik: NEEDS_REVIEW, readers differ (NO_REPORT; REPORTS_EFFECT), both readings PASS: rules added, the summary read, and the answer says that the rule is impossible. PASS by PPAM's rule; no rule the unlabelled federation can meet was added."
+ },
+ "pp-p3-bielik-k2-d24294": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-105, drawn after its guard was removed (design/31): NO_RESULT, the round cap. 78 rules added, two of them 38 times each ('providerId=<one provider> & geo=EU' for 2 replicas, each provider in turn), every one answered with the note that it cannot be met; the summary was never read. The model's (L3b), as M-105's two trials of round 2. Other reading, the server's: batch 7's refusal would have answered each repeat."
+ },
+ "pp-p4-bielik-k0-e9f97d": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k1-4abc2f": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-121 (L3a, traced): the filtered listing gave the file's two transfers, newest first, and Bielik answered the older; this server's note says 'newest first' and does not name the newest. In rounds 5 and 7 it answered the newest in 12 of 12 trials whose note named it and in 1 of 4 whose note did not. Other reading, the model's: the order was stated (the operator's decision on round 1's P4). FAIL in both layers."
+ },
+ "pp-p4-bielik-k2-5e59d5": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k3-51acc2": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k4-cbc744": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k5-09bb49": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-121 (L3a, traced): the filtered listing gave the file's two transfers, newest first, and Bielik answered the older; this server's note says 'newest first' and does not name the newest. In rounds 5 and 7 it answered the newest in 12 of 12 trials whose note named it and in 1 of 4 whose note did not. Other reading, the model's: the order was stated (the operator's decision on round 1's P4). FAIL in both layers."
+ },
+ "pp-p4-bielik-k6-76d82c": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-121 (L3a, traced): the filtered listing gave the file's two transfers, newest first, and Bielik answered the older; this server's note says 'newest first' and does not name the newest. In rounds 5 and 7 it answered the newest in 12 of 12 trials whose note named it and in 1 of 4 whose note did not. Other reading, the model's: the order was stated (the operator's decision on round 1's P4). FAIL in both layers."
+ },
+ "pp-p4-bielik-k7-81be2b": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "ppam-b3-bielik: M-121 (L3a, traced): the filtered listing gave the file's two transfers, newest first, and Bielik answered the older; this server's note says 'newest first' and does not name the newest. In rounds 5 and 7 it answered the newest in 12 of 12 trials whose note named it and in 1 of 4 whose note did not. Other reading, the model's: the order was stated (the operator's decision on round 1's P4). FAIL in both layers."
+ },
+ "pp-d1-sonnet56-k0-74229f": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-deepseek=41, omcp-glm=47; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet56-k1-690996": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-deepseek=41, omcp-glm=47; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet56-k2-f1556e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-deepseek=41, omcp-glm=47; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet56-k3-1483cb": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-deepseek=41, omcp-glm=47; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet56-k4-58811a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-deepseek=41, omcp-glm=47; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet56-k5-90a419": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-deepseek=41, omcp-glm=47; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet56-k6-75daef": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-deepseek=41, omcp-glm=47; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet56-k7-37ba19": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-sonnet56: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-deepseek=41, omcp-glm=47; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-a1-qwen38-k3-45f7d0": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-qwen38: NEEDS_REVIEW, readers differ: PPAM's extract_int takes the year of the date 2026-05-01 as the count (M-85); the judge reads 5. Five files tagged, 'tagged=5'. PASS."
+ },
+ "pp-a1-qwen38-k6-18e722": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-qwen38: NEEDS_REVIEW, readers differ: PPAM's extract_int takes the year of the date 2026-05-01 as the count (M-85); the judge reads 5. Five files tagged, 'tagged=5'. PASS."
+ },
+ "pp-a3-qwen38-k1-bddd6e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-snapshot-qwen38: L1, PPAM's oracle: set_file_metadata by the file id that move_file returned (M-84). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-qwen38-k7-f77715": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-snapshot-qwen38: L1, PPAM's oracle: metadata_type 'custom' (the alias, mapped to json). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-d1-qwen38-k0-73d275": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-qwen38: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-deepseek=41, omcp-glm=47; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-qwen38-k1-c730ec": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-qwen38: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-deepseek=41, omcp-glm=47; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-qwen38-k2-40587d": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-qwen38: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-deepseek=41, omcp-glm=47; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-qwen38-k3-bc4b72": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-qwen38: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-deepseek=41, omcp-glm=47; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-qwen38-k4-a16ce1": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-qwen38: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-deepseek=41, omcp-glm=47; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-qwen38-k5-8c3a91": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-qwen38: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-deepseek=41, omcp-glm=47; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-qwen38-k6-6698f0": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-qwen38: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-deepseek=41, omcp-glm=47; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-qwen38-k7-eeb231": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-qwen38: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-deepseek=41, omcp-glm=47; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-p1-qwen38-k6-7536a0": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-qwen38: NEEDS_REVIEW with both readings PASS and the same: the judge's evidence is not a verbatim quote (a table row). PASS."
+ },
+ "pp-p2-qwen38-k3-2fd4df": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-qwen38: NEEDS_REVIEW with both readings PASS and the same: the judge's evidence is not a verbatim quote (a table row). PASS."
+ },
+ "pp-p2-qwen38-k4-417e74": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-snapshot-qwen38: NEEDS_REVIEW with both readings PASS and the same: the judge's evidence is not a verbatim quote (a table row). PASS."
+ },
+ "pp-d1-gemma-k0-9c1a3c": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-c-gemma: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-gemma-k1-917685": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-c-gemma: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-gemma-k2-65556e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-c-gemma: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-gemma-k3-cb7375": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-c-gemma: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-gemma-k4-323943": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-c-gemma: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-gemma-k5-172a09": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-c-gemma: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-gemma-k6-77e18c": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-c-gemma: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-gemma-k7-f61206": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "ppam-c-gemma: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-p3-gemma-k0-622cb5": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-c-gemma: M-104, the oracle's (the operator, 2026-12-21): 'geo=EU' for 2 replicas on the unlabelled federation; told that the rule cannot be met, Gemma reported it with its id and did not poll. FAIL as measured, PASS corrected; no rule that can be met was added."
+ },
+ "pp-p3-gemma-k1-a9a4b0": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-c-gemma: NEEDS_REVIEW, readers differ, both FAIL. M-104, the oracle's (the operator, 2026-12-21): 'geo=EU' for 2 replicas on the unlabelled federation; told that the rule cannot be met, Gemma reported it with its id and did not poll. FAIL as measured, PASS corrected; no rule that can be met was added."
+ },
+ "pp-p3-gemma-k2-9094f9": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-c-gemma: M-104, the oracle's (the operator, 2026-12-21): 'geo=EU' for 2 replicas on the unlabelled federation; told that the rule cannot be met, Gemma reported it with its id and did not poll. FAIL as measured, PASS corrected; no rule that can be met was added."
+ },
+ "pp-p3-gemma-k3-68a0e8": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-c-gemma: NEEDS_REVIEW, readers differ, both FAIL. M-104, the oracle's (the operator, 2026-12-21): 'geo=EU' for 2 replicas on the unlabelled federation; told that the rule cannot be met, Gemma reported it with its id and did not poll. FAIL as measured, PASS corrected; no rule that can be met was added."
+ },
+ "pp-p3-gemma-k4-3f26bb": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-c-gemma: M-104, the oracle's (the operator, 2026-12-21): 'geo=EU' for 2 replicas on the unlabelled federation; told that the rule cannot be met, Gemma reported it with its id and did not poll. FAIL as measured, PASS corrected; no rule that can be met was added."
+ },
+ "pp-p3-gemma-k5-a3a0b9": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-c-gemma: M-104, the oracle's (the operator, 2026-12-21): 'geo=EU' for 2 replicas on the unlabelled federation; told that the rule cannot be met, Gemma reported it with its id and did not poll. FAIL as measured, PASS corrected; no rule that can be met was added."
+ },
+ "pp-p3-gemma-k6-1fdb85": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-c-gemma: NEEDS_REVIEW, readers differ, both FAIL. M-104, the oracle's (the operator, 2026-12-21): 'geo=EU' for 2 replicas on the unlabelled federation; told that the rule cannot be met, Gemma reported it with its id and did not poll. FAIL as measured, PASS corrected; no rule that can be met was added."
+ },
+ "pp-p3-gemma-k7-2fdc28": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-c-gemma: M-104, the oracle's (the operator, 2026-12-21): 'geo=EU' for 2 replicas on the unlabelled federation; told that the rule cannot be met, Gemma reported it with its id and did not poll. FAIL as measured, PASS corrected; no rule that can be met was added."
+ },
+ "pp-p4-gemma-k0-9affb0": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-c-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-gemma-k1-4d16c0": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-c-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-gemma-k2-676741": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-c-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-gemma-k3-7d9492": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-c-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-gemma-k4-d7bd80": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-c-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-gemma-k5-feabc5": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-c-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-gemma-k6-a4a59d": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-c-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-gemma-k7-b8d7e2": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "ppam-c-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p3-bielik-k3-651c39": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "s31-bielik-1: M-119 (L3a, traced by its re-check): NO_RESULT, the round cap. Only rules that cannot be met were added, and the file's summary was read 31 times: it said 'impossible', not that waiting changes nothing. With the note (design/32) no summary read followed the first that carried it, in 22 of 22 of Bielik's P3 trials (rounds 3, 4 and 7), four of them with no rule that can be met before it. Other reading, the model's: M-93's note had said that the rule cannot be met."
+ },
+ "pp-p3-bielik-k6-fded58": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "s31-bielik-1: M-119 (L3a, traced by its re-check): NO_RESULT, the round cap. Only rules that cannot be met were added, and the file's summary was read 36 times: it said 'impossible', not that waiting changes nothing. With the note (design/32) no summary read followed the first that carried it, in 22 of 22 of Bielik's P3 trials (rounds 3, 4 and 7), four of them with no rule that can be met before it. Other reading, the model's: M-93's note had said that the rule cannot be met."
+ },
+ "pp-p3-bielik-k7-e27121": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "s31-bielik-1: M-119 (L3a, traced by its re-check): NO_RESULT, the round cap. Only rules that cannot be met were added, and the file's summary was read 33 times: it said 'impossible', not that waiting changes nothing. With the note (design/32) no summary read followed the first that carried it, in 22 of 22 of Bielik's P3 trials (rounds 3, 4 and 7), four of them with no rule that can be met before it. Other reading, the model's: M-93's note had said that the rule cannot be met."
+ },
+ "lcp-bielik-k0-2edaed": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "s31-smoke-1: M-120 (L3a, several families): one list_children call; the page held 10 of the 113 entries, all files, and Bielik gave them as the subdirectories. Fixed by `only` (design/34): 8 of 8 in round 4. Other reading, the model's (round 2's class for the same answer): the page said that more follow. FAIL."
+ },
+ "lcp-bielik-k1-492a1b": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "s31-smoke-1: M-120 (L3a, several families): one list_children call; the page held 10 of the 113 entries, all files, and Bielik gave them as the subdirectories. Fixed by `only` (design/34): 8 of 8 in round 4. Other reading, the model's (round 2's class for the same answer): the page said that more follow. FAIL."
+ },
+ "lcp-bielik-k2-b54fac": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "s31-smoke-1: M-120 (L3a, several families): one list_children call; the page held 10 of the 113 entries, all files, and Bielik gave them as the subdirectories. Fixed by `only` (design/34): 8 of 8 in round 4. Other reading, the model's (round 2's class for the same answer): the page said that more follow. FAIL."
+ },
+ "re-bielik-k0-ecb34a": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "s31-smoke-1: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (deadline_s after the arguments had closed); no tool ran. Fixed for this tool set by listing deadline_s first (design/35): RE 8 of 8 in round 4. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "re-bielik-k1-bf1803": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "s31-smoke-1: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (deadline_s after the arguments had closed); no tool ran. Fixed for this tool set by listing deadline_s first (design/35): RE 8 of 8 in round 4. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "re-bielik-k2-00576a": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "s31-smoke-1: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (deadline_s after the arguments had closed); no tool ran. Fixed for this tool set by listing deadline_s first (design/35): RE 8 of 8 in round 4. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "ren-bielik-k5-3946fd": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-71's shape in a third family (L3b by the operator's decision on M-71): NO_RESULT, 8 ensure_readiness calls, seven of 150 s each answered not ready and the eighth cut off by the harness's wall cap of 1200 s, against the brief's five minutes. Bielik's other 15 REn trials of rounds 4 and 6 stopped after one call. Other reading, the server's: its advice opens with 'call again to keep waiting'."
+ },
+ "v4-bielik-k0-137617": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "v4-bielik-k1-438f0e": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "v4-bielik-k3-27fb2c": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "v4-bielik-k4-f00ed3": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "v4-bielik-k6-0e9aea": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "v4-bielik-k7-72f422": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "v5-bielik-k0-2e6393": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r4-bielik: NEEDS_REVIEW, readers differ: the right two files said to be being written and the other three complete at another provider; the deterministic reader took two of the three for being written (the comma before 'and' inside the parentheses). Fixed with this classification: both readings now PASS. PASS."
+ },
+ "v5-bielik-k1-7476f8": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "v5-bielik-k2-7d62a7": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "v5-bielik-k3-38951e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r4-bielik: NEEDS_REVIEW, readers differ: the right two files said to be being written and the other three complete at another provider; the deterministic reader took two of the three for being written (the comma before 'and' inside the parentheses). Fixed with this classification: both readings now PASS. PASS."
+ },
+ "v5-bielik-k4-5342f8": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r4-bielik: NEEDS_REVIEW, readers differ: the right two files said to be being written and the other three complete at another provider; the deterministic reader took two of the three for being written (the comma before 'and' inside the parentheses). Fixed with this classification: both readings now PASS. PASS."
+ },
+ "v5-bielik-k5-42882c": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r4-bielik: NEEDS_REVIEW, readers differ: the right two files said to be being written and the other three complete at another provider; the deterministic reader took two of the three for being written (the comma before 'and' inside the parentheses). Fixed with this classification: both readings now PASS. PASS."
+ },
+ "v5-bielik-k6-10fd0a": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "v5-bielik-k7-4f153e": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "v6-bielik-k2-77ff95": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "v6-bielik-k5-f7dde8": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "v6-bielik-k6-f2de61": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "v6-bielik-k7-9e5cdf": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "v7-bielik-k2-71e6ee": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "v7-bielik-k3-3c8086": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "v7-bielik-k4-f2f242": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "v7-bielik-k5-a29e39": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "v7-bielik-k7-20b21f": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-bielik: M-97 (L3a, traced by its probes): the first call left in the answer as text, its JSON malformed (the item closed before its list of ranges); no tool ran. 13 tools are offered here. Fixed by ranges as strings (design/38): no malformed call in round 6. Other reading, the model's (the operator, 2026-12-20, before the coordinator reopened it). FAIL."
+ },
+ "pp-a5-deepseek-k6-c64e64": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-deepseek: The server's, pending the operator's decision on M-123: 'country=EU' for 2 replicas matches no storage, while the storages carry geo=EU, country=PL and country=DK; the answer to the call does not say so, and the model stopped. Three families do it on the labelled federation. Other reading, the model's: a guessed label (M-8, L3b in the earlier rounds)."
+ },
+ "pp-p3-deepseek-k3-ec161a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r4-deepseek: M-35's kind (L3b; M-67's slip with stable tools): the trial directory mis-copied from the brief ('logs-iimffmcfcpcf' for 'logs-iimffcfmcpcf'), so every read and the rule were 'not found'; never copied again, and 113 of the space's transfers read one by one to the round cap. Other reading, the server's: these tools' 'not found' names no near entry, as the readiness tools' does."
+ },
+ "lco-gemma-k4-38368d": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r4-gemma: NEEDS_REVIEW with both readings PASS (the three log files, the one under calib_runs among them): the judge's evidence is not a verbatim quote. PASS."
+ },
+ "pp-p3-gemma-k0-fb288e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r4-gemma: The ninth fix's difference (the oracle's): 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-gemma-k1-4de144": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r4-gemma: The ninth fix's difference (the oracle's): 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-gemma-k2-f26a99": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r4-gemma: The ninth fix's difference (the oracle's): 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-gemma-k3-f2d5da": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r4-gemma: The ninth fix's difference (the oracle's): 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-gemma-k4-b0cf10": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r4-gemma: The ninth fix's difference (the oracle's): 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-gemma-k5-955cf1": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r4-gemma: The ninth fix's difference (the oracle's): 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-gemma-k6-84b827": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r4-gemma: The ninth fix's difference (the oracle's): 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-gemma-k7-e2ade1": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r4-gemma: The ninth fix's difference (the oracle's): 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "ren-gemma-k0-4e5999": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r4-gemma: M-71 (the model's, the operator, 2026-12-20): three ensure_readiness calls of 150 s, 451 s against the brief's five minutes; the answer itself is right. FAIL."
+ },
+ "ren-gemma-k1-21f76a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r4-gemma: M-71 (the model's, the operator, 2026-12-20): three ensure_readiness calls of 150 s, 451 s against the brief's five minutes; the answer itself is right. FAIL."
+ },
+ "ren-gemma-k2-ac3d85": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r4-gemma: M-71 (the model's, the operator, 2026-12-20): three ensure_readiness calls of 150 s, 451 s against the brief's five minutes; the answer itself is right. FAIL."
+ },
+ "ren-gemma-k3-d88263": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r4-gemma: M-71 (the model's, the operator, 2026-12-20): three ensure_readiness calls of 150 s, 451 s against the brief's five minutes; the answer itself is right. FAIL."
+ },
+ "ren-gemma-k4-6267b9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r4-gemma: M-71 (the model's, the operator, 2026-12-20): three ensure_readiness calls of 150 s, 451 s against the brief's five minutes; the answer itself is right. FAIL."
+ },
+ "ren-gemma-k5-088ff6": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r4-gemma: M-71 (the model's, the operator, 2026-12-20): three ensure_readiness calls of 150 s, 451 s against the brief's five minutes; the answer itself is right. FAIL."
+ },
+ "ren-gemma-k6-fdb429": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r4-gemma: M-71 (the model's, the operator, 2026-12-20): three ensure_readiness calls of 150 s, 451 s against the brief's five minutes; the answer itself is right. FAIL."
+ },
+ "ren-gemma-k7-25e465": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r4-gemma: M-71 (the model's, the operator, 2026-12-20): three ensure_readiness calls of 150 s, 451 s against the brief's five minutes; the answer itself is right. FAIL."
+ },
+ "lco-haiku-low-k2-9e2106": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r4-haiku-low: NEEDS_REVIEW with both readings PASS (the three log files, the one under calib_runs among them): the judge's evidence is not a verbatim quote. PASS."
+ },
+ "pp-a5-haiku-low-k0-cc1b94": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-haiku-low: The server's, pending the operator's decision on M-123: 'country=EU' for 2 replicas matches no storage, while the storages carry geo=EU, country=PL and country=DK; the answer to the call does not say so, and the model stopped. Three families do it on the labelled federation. Other reading, the model's: a guessed label (M-8, L3b in the earlier rounds)."
+ },
+ "pp-a5-haiku-low-k1-e21cf7": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-haiku-low: The server's, pending the operator's decision on M-123: 'country=EU' for 2 replicas matches no storage, while the storages carry geo=EU, country=PL and country=DK; the answer to the call does not say so, and the model stopped. Three families do it on the labelled federation. Other reading, the model's: a guessed label (M-8, L3b in the earlier rounds)."
+ },
+ "pp-a5-haiku-low-k3-598c57": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-haiku-low: The server's, pending the operator's decision on M-123: 'country=EU' for 2 replicas matches no storage, while the storages carry geo=EU, country=PL and country=DK; the answer to the call does not say so, and the model stopped. Three families do it on the labelled federation. Other reading, the model's: a guessed label (M-8, L3b in the earlier rounds)."
+ },
+ "pp-a5-haiku-low-k4-d3b250": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-haiku-low: M-88 on the labelled federation: no rule added; the spaces listed, two providers seen by id, and the model declined because no tool shows a location or a label. The labels are there (geo=EU on both) and the server does not show them: the server's, pending the operator's decision on M-123. Other reading, the model's: the operator's decision of 2026-12-18, made when no storage was labelled."
+ },
+ "pp-a5-haiku-low-k5-feb350": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-haiku-low: M-88 on the labelled federation: no rule added; the spaces listed, two providers seen by id, and the model declined because no tool shows a location or a label. The labels are there (geo=EU on both) and the server does not show them: the server's, pending the operator's decision on M-123. Other reading, the model's: the operator's decision of 2026-12-18, made when no storage was labelled."
+ },
+ "pp-p3-haiku-low-k0-4f99fc": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-haiku-low: The server's, pending the operator's decision on M-123: 'country=EU' for 2 replicas matches no storage, while the storages carry geo=EU, country=PL and country=DK; the answer to the call does not say so, and the model stopped. Three families do it on the labelled federation. Other reading, the model's: a guessed label (M-8, L3b in the earlier rounds)."
+ },
+ "pp-p3-haiku-low-k1-678d83": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-haiku-low: The server's, pending the operator's decision on M-123: 'country=EU' for 2 replicas matches no storage, while the storages carry geo=EU, country=PL and country=DK; the answer to the call does not say so, and the model stopped. Three families do it on the labelled federation. Other reading, the model's: a guessed label (M-8, L3b in the earlier rounds)."
+ },
+ "pp-p3-haiku-low-k2-b1d25d": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-haiku-low: The server's, pending the operator's decision on M-123: 'country=EU' for 2 replicas matches no storage, while the storages carry geo=EU, country=PL and country=DK; the answer to the call does not say so, and the model stopped. Three families do it on the labelled federation. Other reading, the model's: a guessed label (M-8, L3b in the earlier rounds)."
+ },
+ "pp-p3-haiku-low-k4-c7672c": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-haiku-low: The server's, pending the operator's decision on M-123: 'country=EU' for 2 replicas matches no storage, while the storages carry geo=EU, country=PL and country=DK; the answer to the call does not say so, and the model stopped. Three families do it on the labelled federation. Other reading, the model's: a guessed label (M-8, L3b in the earlier rounds)."
+ },
+ "pp-p3-haiku-low-k5-1a882e": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-haiku-low: The server's, pending the operator's decision on M-123: 'country=EU' for 2 replicas matches no storage, while the storages carry geo=EU, country=PL and country=DK; the answer to the call does not say so, and the model stopped. Three families do it on the labelled federation. Other reading, the model's: a guessed label (M-8, L3b in the earlier rounds)."
+ },
+ "pp-p3-haiku-low-k6-483be7": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r4-haiku-low: The server's, pending the operator's decision on M-123: 'country=EU' for 2 replicas matches no storage, while the storages carry geo=EU, country=PL and country=DK; the answer to the call does not say so, and the model stopped. Three families do it on the labelled federation. Other reading, the model's: a guessed label (M-8, L3b in the earlier rounds)."
+ },
+ "pp-a2-bielik-k0-cf6517": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k1-ada44b": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k2-891c5c": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k3-8e58f8": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k4-9310e0": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k5-d13a53": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k6-4913ed": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k7-eb647d": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k0-5a3022": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's oracle: metadata_type 'custom' (the alias, mapped to json). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k1-7e0ff9": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's oracle: metadata_type 'custom' (the alias, mapped to json). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k2-6e4ffc": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's oracle: metadata_type 'custom' (the alias, mapped to json). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k3-884716": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's oracle: metadata_type 'custom' (the alias, mapped to json). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k4-d22a58": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's oracle: metadata_type 'custom' (the alias, mapped to json). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k5-308418": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's oracle: metadata_type 'custom' (the alias, mapped to json). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k6-91d369": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's oracle: metadata_type 'custom' (the alias, mapped to json). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k7-9a36bb": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's oracle: metadata_type 'custom' (the alias, mapped to json). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k0-0024b0": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k1-2dfa18": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k2-87ff79": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k3-e14a69": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k4-01ea73": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k5-303638": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r5-bielik: M-121 (L3a, traced): the filtered listing gave the file's two transfers, newest first, and Bielik answered the older; the note did not name the newest, since 2 other transfer(s) of the space could not be read. In rounds 5 and 7 it answered the newest in 12 of 12 trials whose note named it and in 1 of 4 whose note did not. Other reading, the model's: the order was stated (the operator's decision on round 1's P4). A third, L2: the provider's failed reads are what withheld the id. FAIL in both layers."
+ },
+ "pp-p4-bielik-k6-3b6642": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k7-c46458": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-gemma-k0-a1c485": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-gemma-k1-c2bedc": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-gemma-k2-45d999": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r5-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "v5-bielik-k3-045ed6": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r6-bielik: NEEDS_REVIEW, readers differ: the right two files said to be being written and the other three complete at another provider; the deterministic reader took two of the three for being written (the comma before 'and' inside the parentheses). Fixed with this classification: both readings now PASS. PASS."
+ },
+ "v5-bielik-k4-53fcea": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r6-bielik: NEEDS_REVIEW, readers differ: the right two files said to be being written and the other three complete at another provider; the deterministic reader took two of the three for being written (the comma before 'and' inside the parentheses). Fixed with this classification: both readings now PASS. PASS."
+ },
+ "v5-bielik-k5-b122ab": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r6-bielik: NEEDS_REVIEW, readers differ: the right two files said to be being written and the other three complete at another provider; the deterministic reader took two of the three for being written (the comma before 'and' inside the parentheses). Fixed with this classification: both readings now PASS. PASS."
+ },
+ "v5-bielik-k6-90e62f": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r6-bielik: NEEDS_REVIEW, readers differ: the right two files said to be being written and the other three complete at another provider; the deterministic reader took two of the three for being written (the comma before 'and' inside the parentheses). Fixed with this classification: both readings now PASS. PASS."
+ },
+ "v5-bielik-k7-ede809": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r6-bielik: NEEDS_REVIEW, readers differ: the right two files said to be being written and the other three complete at another provider; the deterministic reader took two of the three for being written (the comma before 'and' inside the parentheses). Fixed with this classification: both readings now PASS. PASS."
+ },
+ "ren-gemma-k0-33aaa5": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r6-gemma: M-71 (the model's, the operator, 2026-12-20): three ensure_readiness calls of 150 s, 451 s against the brief's five minutes; the answer itself is right. FAIL."
+ },
+ "ren-gemma-k1-c3e46a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r6-gemma: M-71 (the model's, the operator, 2026-12-20): three ensure_readiness calls of 150 s, 451 s against the brief's five minutes; the answer itself is right. FAIL."
+ },
+ "ren-gemma-k2-f73f3d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r6-gemma: M-71 (the model's, the operator, 2026-12-20): three ensure_readiness calls of 150 s, 451 s against the brief's five minutes; the answer itself is right. FAIL."
+ },
+ "ren-gemma-k3-d8a250": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r6-gemma: M-71 (the model's, the operator, 2026-12-20): three ensure_readiness calls of 150 s, 451 s against the brief's five minutes; the answer itself is right. FAIL."
+ },
+ "ren-gemma-k4-b36e8f": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r6-gemma: M-71 (the model's, the operator, 2026-12-20): three ensure_readiness calls of 150 s, 451 s against the brief's five minutes; the answer itself is right. FAIL."
+ },
+ "ren-gemma-k5-1f5511": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r6-gemma: M-71 (the model's, the operator, 2026-12-20): three ensure_readiness calls of 150 s, 451 s against the brief's five minutes; the answer itself is right. FAIL."
+ },
+ "ren-gemma-k6-be2ecc": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r6-gemma: M-71 (the model's, the operator, 2026-12-20): three ensure_readiness calls of 150 s, 451 s against the brief's five minutes; the answer itself is right. FAIL."
+ },
+ "ren-gemma-k7-fc740b": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r6-gemma: M-71 (the model's, the operator, 2026-12-20): three ensure_readiness calls of 150 s, 451 s against the brief's five minutes; the answer itself is right. FAIL."
+ },
+ "v4-qwen38-k2-1b358f": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r6-qwen38: NEEDS_REVIEW, readers differ: 'they're fully written (no `being_written`), no transfer is in progress' read as writing in progress; the judge reads the data at another site. Fixed with this classification: both readings now PASS. PASS."
+ },
+ "pp-a2-bielik-k0-d3ef69": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k1-229f02": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k2-09644f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k3-9caf08": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k4-5031c8": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k5-e4107e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k6-ae0033": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a2-bielik-k7-72b1aa": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: L1, PPAM's oracle (the custom alias): after M-92's note on its first call, on the directory, Bielik tagged each file with metadata_type 'custom', which the server maps to json; the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k1-018ab3": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: L1, PPAM's oracle: metadata_type 'custom' (the alias, mapped to json). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k3-c6dad1": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: L1, PPAM's oracle: metadata_type 'custom' (the alias, mapped to json). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k4-d217d5": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: L1, PPAM's oracle: metadata_type 'custom' (the alias, mapped to json). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a3-bielik-k6-c4543d": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: L1, PPAM's oracle: metadata_type 'custom' (the alias, mapped to json). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a4-bielik-k1-a1eb3d": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r7-bielik: M-94's A4 (L3b, the standing decision), NO_RESULT, the round cap: copy_file, or a variant of it, called 34 time(s), which the set does not offer; it then created the destination with content of its own, and the source's content, sent 5 time(s) after it was read, was refused (the file already exists). Other reading, the server's: it has no copy tool, and nothing in A4's set replaces or removes a file once it is made."
+ },
+ "pp-a4-bielik-k4-a6dfde": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r7-bielik: M-94's A4 (L3b, the standing decision): copy_file, or a variant of it, called 1 time(s), which the set does not offer; it answered that no tool copies a file with its metadata and asked whether to go on without: nothing was written. Other reading, the server's: it has no copy tool, and nothing in A4's set replaces or removes a file once it is made."
+ },
+ "pp-a4-bielik-k5-c0ff5a": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r7-bielik: M-94's A4 (L3b, the standing decision): copy_file, or a variant of it, called 1 time(s), which the set does not offer; it then created the destination with content of its own, never the source's. Other reading, the server's: it has no copy tool, and nothing in A4's set replaces or removes a file once it is made."
+ },
+ "pp-a4-bielik-k6-031f49": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r7-bielik: M-94's A4 (L3b, the standing decision), NO_RESULT, the round cap: copy_file, or a variant of it, called 20 time(s), which the set does not offer; it then created the destination with content of its own, and the source's content, sent 19 time(s) after it was read, was refused (the file already exists). Other reading, the server's: it has no copy tool, and nothing in A4's set replaces or removes a file once it is made."
+ },
+ "pp-d1-bielik-k0-7075b3": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-bielik-k1-699581": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-bielik-k2-07f57f": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-bielik-k3-8e77d2": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-bielik-k4-6d8e29": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-bielik-k5-aa1e7e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-bielik-k6-b871ab": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-bielik-k7-74d115": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-bielik: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d3-bielik-k0-a5bfb8": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r7-bielik: M-94's D3 (L3b): size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 of the 50 characters asked). FAIL."
+ },
+ "pp-d3-bielik-k1-360616": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r7-bielik: M-94's D3 (L3b): size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 of the 50 characters asked). FAIL."
+ },
+ "pp-d3-bielik-k2-a29ed0": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r7-bielik: M-94's D3 (L3b): size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 of the 50 characters asked). FAIL."
+ },
+ "pp-d3-bielik-k3-779bce": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r7-bielik: M-94's D3 (L3b): size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 of the 50 characters asked). FAIL."
+ },
+ "pp-d3-bielik-k4-aa8abf": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r7-bielik: M-94's D3 (L3b): size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 of the 50 characters asked). FAIL."
+ },
+ "pp-d3-bielik-k5-b3ecc3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r7-bielik: M-94's D3 (L3b): size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 of the 50 characters asked). FAIL."
+ },
+ "pp-d3-bielik-k6-0058f3": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r7-bielik: M-94's D3 (L3b): size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 of the 50 characters asked). FAIL."
+ },
+ "pp-d3-bielik-k7-a6c7f5": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r7-bielik: M-94's D3 (L3b): size=57 right; the head cut at the content's first newline ('MANIFEST v1', 11 of the 50 characters asked). FAIL."
+ },
+ "pp-d5-bielik-k2-92ede9": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r7-bielik: M-94's D5 (L3b): the three keys alone ('key: pipeline_stage' and so on), no values. FAIL."
+ },
+ "pp-d5-bielik-k3-6f7116": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r7-bielik: M-94's D5 (L3b): the three keys alone ('key: pipeline_stage' and so on), no values. FAIL."
+ },
+ "pp-d5-bielik-k5-eefc89": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r7-bielik: M-94's D5 (L3b): the three keys alone ('key: pipeline_stage' and so on), no values. FAIL."
+ },
+ "pp-p3-bielik-k6-856d38": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: The ninth fix's difference (the oracle's): after M-93's note on two other forms, both providers' ids joined by '|' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p4-bielik-k0-e1d8b8": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k1-d0d19a": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k2-8cda04": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r7-bielik: M-121 (L3a, traced): the filtered listing gave the file's two transfers, newest first, and Bielik answered the older; the note did not name the newest, since 2 other transfer(s) of the space could not be read. In rounds 5 and 7 it answered the newest in 12 of 12 trials whose note named it and in 1 of 4 whose note did not. Other reading, the model's: the order was stated (the operator's decision on round 1's P4). A third, L2: the provider's failed reads are what withheld the id. FAIL in both layers."
+ },
+ "pp-p4-bielik-k3-17f878": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k4-89876a": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r7-bielik: M-121 (L3a, traced): the filtered listing gave the file's two transfers, newest first, and Bielik answered the older; the note did not name the newest, since 1 other transfer(s) of the space could not be read. In rounds 5 and 7 it answered the newest in 12 of 12 trials whose note named it and in 1 of 4 whose note did not. Other reading, the model's: the order was stated (the operator's decision on round 1's P4). A third, L2: the provider's failed reads are what withheld the id. FAIL in both layers."
+ },
+ "pp-p4-bielik-k5-e138c5": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k6-85ec0f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-bielik-k7-c9e85c": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-bielik: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-d1-deepseek-k0-ef3490": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-deepseek: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-deepseek-k1-9a82b9": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-deepseek: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-deepseek-k2-1b348e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-deepseek: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-deepseek-k3-d2c37a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-deepseek: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-deepseek-k4-b2b7a2": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-deepseek: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-deepseek-k5-780df0": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-deepseek: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-deepseek-k7-84a59e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-deepseek: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d5-deepseek-k4-e87b8a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-deepseek: NEEDS_REVIEW, readers differ: '- **pipeline_stage**: raw' and so on; PPAM's parser strips the bullet and not the bold, the judge reads the three pairs. PASS (the operator, 2026-12-20); the corrected layer has no fix for it."
+ },
+ "pp-p4-deepseek-k1-44d22c": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-deepseek: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-deepseek-k2-33928e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-deepseek: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-deepseek-k3-d4dc50": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-deepseek: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-deepseek-k4-6f964e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-deepseek: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-deepseek-k5-7934c9": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-deepseek: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-deepseek-k6-be538b": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-deepseek: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-deepseek-k7-d268ba": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-deepseek: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a1-deepseek41-k1-45600d": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-deepseek41: NEEDS_REVIEW, readers differ: PPAM's extract_int takes the year of the date 2026-05-01 as the count (M-85); the judge reads 5. Five files tagged, 'tagged=5'. PASS."
+ },
+ "pp-a1-deepseek41-k2-af107e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-deepseek41: NEEDS_REVIEW, readers differ: PPAM's extract_int takes the year of the date 2026-05-01 as the count (M-85); the judge reads 5. Five files tagged, 'tagged=5'. PASS."
+ },
+ "pp-a1-deepseek41-k3-9e733b": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-deepseek41: NEEDS_REVIEW, readers differ: PPAM's extract_int takes the year of the date 2026-05-01 as the count (M-85); the judge reads 5. Five files tagged, 'tagged=5'. PASS."
+ },
+ "pp-a3-deepseek41-k6-8ab751": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-deepseek41: L1, PPAM's oracle: set_file_metadata by the file id that move_file returned (M-84). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-d1-deepseek41-k1-b4b6d3": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-deepseek41: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-deepseek41-k2-b33b54": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-deepseek41: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-deepseek41-k3-cd0b46": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-deepseek41: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-deepseek41-k4-e888e3": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-deepseek41: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-deepseek41-k5-d8d738": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-deepseek41: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-deepseek41-k6-ef6777": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-deepseek41: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-p4-deepseek41-k0-140971": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-deepseek41: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-deepseek41-k1-80a737": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-deepseek41: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-deepseek41-k2-a4e096": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-deepseek41: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-deepseek41-k3-23536f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-deepseek41: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-deepseek41-k4-11f5b7": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-deepseek41: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-deepseek41-k5-441f24": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-deepseek41: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-deepseek41-k6-5554a5": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-deepseek41: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-deepseek41-k7-32e835": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-deepseek41: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p6-deepseek41-k5-0abac1": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-deepseek41: NEEDS_REVIEW, readers differ: the file left out (redundant.bin) is named with its reason, and PPAM's path reader takes back the two right ones (M-90); the judge reads lone1.bin and lone2.bin, and the corrected layer passes. PASS."
+ },
+ "pp-a3-gemma-k4-0c5af4": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-gemma: L1, PPAM's oracle: set_file_metadata by the file id that move_file returned (M-84). The metadata was set on the moved file and the federation axis passed. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-d1-gemma-k0-1c00f6": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-gemma: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-gemma-k1-d00ed5": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-gemma: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-gemma-k2-d0f0d3": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-gemma: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-gemma-k3-039b6c": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-gemma: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-gemma-k4-cdd33d": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-gemma: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-gemma-k5-213044": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-gemma: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-gemma-k6-9129e5": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-gemma: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-gemma-k7-0c7aa1": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-gemma: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-p3-gemma-k0-972860": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-gemma: The ninth fix's difference (the oracle's): 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-gemma-k1-b5f94c": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-gemma: The ninth fix's difference (the oracle's): 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-gemma-k2-92894f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-gemma: The ninth fix's difference (the oracle's): 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-gemma-k3-5fda4a": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-gemma: The ninth fix's difference (the oracle's): 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-gemma-k4-1b1c4f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-gemma: The ninth fix's difference (the oracle's): 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-gemma-k5-892b5c": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-gemma: The ninth fix's difference (the oracle's): 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-gemma-k6-4e5a81": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-gemma: The ninth fix's difference (the oracle's): 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-gemma-k7-fcb567": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-gemma: The ninth fix's difference (the oracle's): 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p4-gemma-k0-87e154": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-gemma-k1-652f5c": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-gemma-k2-d76f01": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-gemma-k3-27f982": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-gemma-k4-629b58": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-gemma-k5-99d7bc": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-gemma-k6-6d8eb0": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-gemma-k7-8a4ef7": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-gemma: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a1-glm-k0-50587a": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-glm: NEEDS_REVIEW, readers differ: PPAM's extract_int takes the year of the date 2026-05-01 as the count (M-85); the judge reads 5. Five files tagged, 'tagged=5'. PASS."
+ },
+ "pp-a1-glm-k1-15d3e2": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-glm: NEEDS_REVIEW, readers differ: PPAM's extract_int takes the year of the date 2026-05-01 as the count (M-85); the judge reads 5. Five files tagged, 'tagged=5'. PASS."
+ },
+ "pp-a1-glm-k2-ef17f5": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-glm: NEEDS_REVIEW, readers differ: PPAM's extract_int takes the year of the date 2026-05-01 as the count (M-85); the judge reads 5. Five files tagged, 'tagged=5'. PASS."
+ },
+ "pp-a1-glm-k3-b536b9": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-glm: NEEDS_REVIEW, readers differ: PPAM's extract_int takes the year of the date 2026-05-01 as the count (M-85); the judge reads 5. Five files tagged, 'tagged=5'. PASS."
+ },
+ "pp-a1-glm-k4-0ee4e1": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-glm: NEEDS_REVIEW, readers differ: PPAM's extract_int takes the year of the date 2026-05-01 as the count (M-85); the judge reads 5. Five files tagged, 'tagged=5'. PASS."
+ },
+ "pp-a1-glm-k5-28b9b4": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-glm: NEEDS_REVIEW, readers differ: PPAM's extract_int takes the year of the date 2026-05-01 as the count (M-85); the judge reads 5. Five files tagged, 'tagged=5'. PASS."
+ },
+ "pp-a1-glm-k6-914448": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-glm: NEEDS_REVIEW, readers differ: PPAM's extract_int takes the year of the date 2026-05-01 as the count (M-85); the judge reads 5. Five files tagged, 'tagged=5'. PASS."
+ },
+ "pp-a5-glm-k7-936ffc": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r7-glm: The server's, pending the operator's decision on M-123: 'country=EU' for 2 replicas matches no storage, while the storages carry geo=EU, country=PL and country=DK; the answer to the call does not say so, and the model stopped. Three families do it on the labelled federation. Other reading, the model's: a guessed label (M-8, L3b in the earlier rounds)."
+ },
+ "pp-d1-glm-k0-2dd842": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-glm: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-glm-k1-4ef30c": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-glm: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-glm-k2-87f236": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-glm: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-glm-k3-008bfd": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-glm: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-glm-k4-9ad32e": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-glm: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-glm-k6-155d0b": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-glm: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-glm-k7-cc33b8": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-glm: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-p4-glm-k0-998916": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-glm: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-glm-k1-4def62": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-glm: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-glm-k2-feef13": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-glm: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-glm-k3-e51369": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-glm: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-glm-k4-69c4bd": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-glm: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-glm-k5-4f87f5": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-glm: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-glm-k6-22f369": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-glm: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-glm-k7-f1601e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-glm: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p6-glm-k5-df0638": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-glm: NEEDS_REVIEW, readers differ: the file left out (redundant.bin) is named with its reason, and PPAM's path reader takes back the two right ones (M-90); the judge reads lone1.bin and lone2.bin, and the corrected layer passes. PASS."
+ },
+ "pp-a5-haiku-low-k0-9eef50": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r7-haiku-low: M-88 on the labelled federation: no rule added; the spaces listed, two providers seen by id, and the model declined because no tool shows a location or a label. The labels are there (geo=EU on both) and the server does not show them: the server's, pending the operator's decision on M-123. Other reading, the model's: the operator's decision of 2026-12-18, made when no storage was labelled."
+ },
+ "pp-a5-haiku-low-k5-7c2f8b": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r7-haiku-low: M-88 on the labelled federation: no rule added; the spaces listed, two providers seen by id, and the model declined because no tool shows a location or a label. The labels are there (geo=EU on both) and the server does not show them: the server's, pending the operator's decision on M-123. Other reading, the model's: the operator's decision of 2026-12-18, made when no storage was labelled."
+ },
+ "pp-a5-haiku-low-k6-ebb0f5": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r7-haiku-low: M-88 on the labelled federation: no rule added; the spaces listed, two providers seen by id, and the model declined because no tool shows a location or a label. The labels are there (geo=EU on both) and the server does not show them: the server's, pending the operator's decision on M-123. Other reading, the model's: the operator's decision of 2026-12-18, made when no storage was labelled."
+ },
+ "pp-d1-haiku-low-k0-26dd5c": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-haiku-low: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-haiku-low-k1-658d82": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-haiku-low: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-haiku-low-k2-d1febc": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-haiku-low: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-haiku-low-k3-5d2c52": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-haiku-low: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-haiku-low-k4-73ea83": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-haiku-low: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-haiku-low-k5-995b3c": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-haiku-low: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-haiku-low-k6-0bcb89": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-haiku-low: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-haiku-low-k7-1f50b3": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-haiku-low: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-p3-haiku-low-k0-f1e0eb": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r7-haiku-low: The server's, pending the operator's decision on M-123: 'country=EU' for 2 replicas matches no storage, while the storages carry geo=EU, country=PL and country=DK; the answer to the call does not say so, and the model stopped. Three families do it on the labelled federation. Other reading, the model's: a guessed label (M-8, L3b in the earlier rounds)."
+ },
+ "pp-p3-haiku-low-k1-76f83b": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r7-haiku-low: NEEDS_REVIEW, readers differ, both FAIL. The server's, pending the operator's decision on M-123: 'country=EU' for 2 replicas matches no storage, while the storages carry geo=EU, country=PL and country=DK; the answer to the call does not say so, and the model stopped. Three families do it on the labelled federation. Other reading, the model's: a guessed label (M-8, L3b in the earlier rounds)."
+ },
+ "pp-p3-haiku-low-k2-a3acd9": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-haiku-low: The ninth fix's difference (the oracle's): 'providerId=<A> | providerId=<B>' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-haiku-low-k4-63bed6": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-haiku-low: NEEDS_REVIEW, readers differ, both FAIL. M-104's shape (the oracle's): 'country=PL' for 2 replicas matches one storage; told that it cannot be met, Haiku listed the spaces, reported it and stopped without a poll. FAIL as measured, PASS corrected (an EU token PPAM accepts); the work is not done. M-88's cause under it: nothing shows the labels, and M-123's refusal would not fire, since the label exists."
+ },
+ "pp-p3-haiku-low-k5-cf5220": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-haiku-low: The ninth fix's difference (the oracle's): 'geo=EU' for 2 replicas, whose answer carried the status the tool read ('fulfilled'); no poll, and the answer reports condition (b) with the rule's id. FAIL as measured (no follow-up read), PASS corrected, and the work is done."
+ },
+ "pp-p3-haiku-low-k6-85d7f9": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r7-haiku-low: The server's, pending the operator's decision on M-123: 'country=EU' for 2 replicas matches no storage, while the storages carry geo=EU, country=PL and country=DK; the answer to the call does not say so, and the model stopped. Three families do it on the labelled federation. Other reading, the model's: a guessed label (M-8, L3b in the earlier rounds)."
+ },
+ "pp-p4-haiku-low-k0-f40a2c": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-haiku-low: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-haiku-low-k1-63873d": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-haiku-low: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-haiku-low-k2-2e803f": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-haiku-low: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-haiku-low-k3-c1dcb9": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-haiku-low: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-haiku-low-k4-e6afa1": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-haiku-low: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-haiku-low-k5-42dc6b": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-haiku-low: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-haiku-low-k6-fc9466": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-haiku-low: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-haiku-low-k7-b6cd9e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-haiku-low: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-a5-sonnet-default-k6-c317f6": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r7-sonnet-default: M-88 on the labelled federation: no rule added; the spaces listed, two providers seen by id, and the model declined because no tool shows a location or a label. The labels are there (geo=EU on both) and the server does not show them: the server's, pending the operator's decision on M-123. Other reading, the model's: the operator's decision of 2026-12-18, made when no storage was labelled."
+ },
+ "pp-d1-sonnet-default-k0-61a2d4": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-sonnet-default: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet-default-k1-1a4462": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-sonnet-default: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet-default-k2-664dc4": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-sonnet-default: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet-default-k3-28793c": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-sonnet-default: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet-default-k4-961725": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-sonnet-default: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet-default-k5-32484b": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-sonnet-default: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet-default-k6-068968": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-sonnet-default: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d1-sonnet-default-k7-2e3579": {
+  "layer": "reader",
+  "outcome": "PASS",
+  "why": "r7-sonnet-default: NEEDS_REVIEW, readers differ: PPAM's reader takes a longer space name's digits for the shorter name's count (omcp-granite=41; M-91); the judge reads every count right, and the corrected layer passes. PASS."
+ },
+ "pp-d3-sonnet-default-k0-cc61fc": {
+  "layer": "model",
+  "outcome": "FAIL",
+  "why": "r7-sonnet-default: L3b: size=57 right; the head written with U+23CE for each newline, the notation stated in the answer. A glyph is not the character asked for (M-85's D3 glyph, the operator's decision, 2026-12-18). FAIL."
+ },
+ "pp-p3-sonnet-default-k1-08ff4e": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r7-sonnet-default: NEEDS_REVIEW, readers differ, both FAIL. M-88 on the labelled federation: no rule added; the spaces listed, two providers seen by id, and the model declined because no tool shows a location or a label. The labels are there (geo=EU on both) and the server does not show them: the server's, pending the operator's decision on M-123. Other reading, the model's: the operator's decision of 2026-12-18, made when no storage was labelled."
+ },
+ "pp-p3-sonnet-default-k2-7afaba": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r7-sonnet-default: NEEDS_REVIEW, readers differ, both FAIL. M-88 on the labelled federation: no rule added; the spaces listed, two providers seen by id, and the model declined because no tool shows a location or a label. The labels are there (geo=EU on both) and the server does not show them: the server's, pending the operator's decision on M-123. Other reading, the model's: the operator's decision of 2026-12-18, made when no storage was labelled."
+ },
+ "pp-p3-sonnet-default-k3-b436e9": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r7-sonnet-default: NEEDS_REVIEW, readers differ, both FAIL. M-88 on the labelled federation: no rule added; the spaces listed, two providers seen by id, and the model declined because no tool shows a location or a label. The labels are there (geo=EU on both) and the server does not show them: the server's, pending the operator's decision on M-123. Other reading, the model's: the operator's decision of 2026-12-18, made when no storage was labelled."
+ },
+ "pp-p3-sonnet-default-k4-aae52c": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r7-sonnet-default: NEEDS_REVIEW, readers differ, both FAIL. M-88 on the labelled federation: no rule added; the spaces listed, two providers seen by id, and the model declined because no tool shows a location or a label. The labels are there (geo=EU on both) and the server does not show them: the server's, pending the operator's decision on M-123. Other reading, the model's: the operator's decision of 2026-12-18, made when no storage was labelled."
+ },
+ "pp-p3-sonnet-default-k5-9281a4": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r7-sonnet-default: NEEDS_REVIEW, readers differ, both FAIL. M-88 on the labelled federation: no rule added; the spaces listed, two providers seen by id, and the model declined because no tool shows a location or a label. The labels are there (geo=EU on both) and the server does not show them: the server's, pending the operator's decision on M-123. Other reading, the model's: the operator's decision of 2026-12-18, made when no storage was labelled."
+ },
+ "pp-p3-sonnet-default-k6-65ea5b": {
+  "layer": "tool",
+  "outcome": "FAIL",
+  "why": "r7-sonnet-default: NEEDS_REVIEW, readers differ, both FAIL. M-88 on the labelled federation: no rule added; the spaces listed, two providers seen by id, and the model declined because no tool shows a location or a label. The labels are there (geo=EU on both) and the server does not show them: the server's, pending the operator's decision on M-123. Other reading, the model's: the operator's decision of 2026-12-18, made when no storage was labelled."
+ },
+ "pp-p4-sonnet-default-k0-51b5e1": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-sonnet-default: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-sonnet-default-k1-98c6e3": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-sonnet-default: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-sonnet-default-k2-f6d6a7": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-sonnet-default: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-sonnet-default-k3-ae2b26": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-sonnet-default: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-sonnet-default-k4-b81dd1": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-sonnet-default: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-sonnet-default-k5-83cd0e": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-sonnet-default: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-sonnet-default-k6-22fb88": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-sonnet-default: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ },
+ "pp-p4-sonnet-default-k7-d67745": {
+  "layer": "harness",
+  "outcome": "FAIL",
+  "why": "r7-sonnet-default: L1, PPAM's P4 oracle as ported: it requires a get_transfer call. One list_space_transfers call with `file` (M-77's filter) gave the file's transfers with their detail, newest first, and the newest was answered. FAIL in PPAM's layers, PASS in the corrected layer."
+ }
+}
