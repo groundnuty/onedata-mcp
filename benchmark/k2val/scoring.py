@@ -211,12 +211,18 @@ def _v3o(ctx: K2Context) -> tuple[bool, str]:
     return False, "NO SUCCESSFUL read of the file's rules (its QoS summary, or the rule by id)"
 
 
+def to_local_provider(ctx: K2Context, call: CallRecord) -> bool:
+    """The copy's target is the local provider, given by its id or by its name, which the tool
+    reads as that id (batch 14, M-114). The name is the one the brief gives (`ctx.local_name`)."""
+    given = str(call.arguments.get("target_provider_id", "")).strip()
+    return bool(ctx.local_provider_id) and given in (ctx.local_provider_id, ctx.local_name)
+
+
 def _sr1(ctx: K2Context) -> tuple[bool, str]:
     files = {_norm_path(p) for p in ctx.run.fixture_paths}
     for c in successful(ctx, "schedule_file_replication"):
         target = resolve_target(ctx, c.arguments.get("file_id_or_path"))
-        provider = str(c.arguments.get("target_provider_id", "")).strip()
-        if target in files and provider == ctx.local_provider_id:
+        if target in files and to_local_provider(ctx, c):
             return True, f"schedule_file_replication to the local provider (call {c.index})"
     return False, (
         "NO SUCCESSFUL schedule_file_replication of the file to the local provider "
@@ -229,8 +235,7 @@ def _sr1i(ctx: K2Context) -> tuple[bool, str]:
     ids = set(ctx.run.fixture_paths.values())
     for c in successful(ctx, "schedule_file_replication"):
         given = str(c.arguments.get("file_id_or_path", "")).strip()
-        provider = str(c.arguments.get("target_provider_id", "")).strip()
-        if given in ids and provider == ctx.local_provider_id:
+        if given in ids and to_local_provider(ctx, c):
             return True, f"schedule_file_replication of the file id (call {c.index})"
     return False, "NO SUCCESSFUL schedule_file_replication given the file's id and the local id"
 

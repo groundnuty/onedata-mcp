@@ -73,13 +73,6 @@ async def test_a_mis_copied_provider_id_gets_the_list_to_recover_from(
 
 
 @pytest.mark.asyncio
-async def test_the_name_branch_is_unchanged(httpx_mock: HTTPXMock) -> None:
-    text = await _refused(httpx_mock, "nordic-marine-dc")
-    assert text.startswith(f"Pass its id '{OWNER_ID}', not its name")
-    assert LISTED in text
-
-
-@pytest.mark.asyncio
 async def test_a_provider_s_id_is_scheduled_as_before(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(method="GET", url=f"{BASE}/spaces/{SPACE_ID}", json=PROVIDERS)
     httpx_mock.add_response(method="POST", url=f"{BASE}/transfers", json={"transferId": "t1"})

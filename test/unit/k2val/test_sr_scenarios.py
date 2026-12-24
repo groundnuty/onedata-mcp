@@ -312,6 +312,38 @@ async def test_a_whole_claim_relayed_from_the_tools_own_read_passes(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("sid", ["SR1", "SR1i"])
+@pytest.mark.parametrize(
+    ("target", "outcome"), [("vistula-dc", "PASS"), ("nordic-marine-dc", "FAIL")]
+)
+async def test_the_target_by_the_site_s_name_is_read_as_that_provider(
+    cfg, api, fed, clock, tmp_path, sr_app, monkeypatch, sid, target, outcome
+):
+    """Batch 14 (M-114): the tool takes the site's name, and the oracles read a call that gives it
+    as one that gives the id: the required call, and the read of the blocks that the tool's own
+    answer reports. Only the local site's name counts as the local provider."""
+    monkeypatch.delenv(REPORT_WAIT_ENV)
+    real_new_id = fed.new_id
+    fed.new_id = lambda prefix: whole_id_of(real_new_id(prefix))
+    answers = []
+
+    async def steps(app, given):
+        answers.append((await _copy(app, given, target)).structured_content)
+        return "The copy at vistula-dc is complete: its blocks cover all of the file."
+
+    deps = make_deps(cfg, api, clock, tmp_path, scripted(steps), app=sr_app)
+
+    art = await run_trial(deps, cfg.models["glm"], small(sid), 0)
+
+    assert art.outcome == outcome, art.oracle_diagnosis
+    assert art.calls[0]["arguments"]["target_provider_id"] == target  # as the model gave it
+    pid = LOCAL_ID if outcome == "PASS" else OWNER_ID
+    assert f"was read as the provider with the id '{pid}'" in answers[0]["read_as"]
+    if outcome == "FAIL":
+        assert "NO SUCCESSFUL schedule_file_replication" in art.oracle_diagnosis
+
+
+@pytest.mark.asyncio
 async def test_a_whole_claim_after_the_tool_said_not_whole_still_needs_a_read(
     cfg, api, fed, clock, tmp_path, sr_app
 ):

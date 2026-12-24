@@ -565,7 +565,12 @@ def read_after_scheduling(ctx: K2Context) -> bool:
     target's blocks made after scheduling, and a model that relays it has read them. An answer
     that says false or null does not count, nor does a whole answer of an earlier schedule:
     then a later read is needed, as before."""
-    from benchmark.k2val.scoring import _norm_path, may_have_written, resolve_target
+    from benchmark.k2val.scoring import (
+        _norm_path,
+        may_have_written,
+        resolve_target,
+        to_local_provider,
+    )
 
     files = {_norm_path(p) for p in ctx.run.fixture_paths}
     ids = set(ctx.run.fixture_paths.values())
@@ -575,8 +580,7 @@ def read_after_scheduling(ctx: K2Context) -> bool:
         last is not None
         and last.ok
         and last.source == "mcp"
-        and bool(ctx.local_provider_id)
-        and str(last.arguments.get("target_provider_id", "")).strip() == ctx.local_provider_id
+        and to_local_provider(ctx, last)
         and resolve_target(ctx, last.arguments.get("file_id_or_path")) in files
         and _reported_whole(last.result_text)
     ):

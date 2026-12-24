@@ -34,8 +34,9 @@ the transfer's status. What it settles (unit tests use fakes; the swagger gives 
 - an unknown target provider fails with the provider hint and copies nothing (printed: the
   answer; since M-46 the tool refuses it before it asks Onedata, so Onedata's own answer to it is
   no longer exercised here);
-- the local provider's NAME passed as the id is answered "Pass its id ...", before the request
-  and with none of Onedata's text after it (design/12, M-46);
+- the local provider's NAME is taken as that provider, the file becomes whole there and the answer
+  says which id was used; a name that no provider of the space has is refused, with what to tell
+  the user (design/42);
 - since M-63 the tool reads the target's blocks itself after scheduling, for up to about 30 s:
   what it reports agrees with the local block map read right after it (printed: the report and
   how long the call took). The timeline tests above set its wait to 0, so that they time the
@@ -447,10 +448,12 @@ async def test_an_unknown_target_provider_fails_with_the_provider_hint_and_copie
 
 
 @pytest.mark.asyncio
-async def test_the_local_providers_name_as_the_id_is_answered_with_its_id(
+async def test_the_local_providers_name_is_taken_as_that_provider(
     transfer_mcp: FastMCP, fed: FedApi, space: str, probes: list[str]
 ) -> None:
-    path, _ = await _write_at_source(fed, space, FILE_SIZE, probes)
+    """Batch 14 (M-114, design/42): the target by the name that the space's listing gives. The
+    file becomes whole at that provider, and the answer says which id the name stands for."""
+    path, file_id = await _write_at_source(fed, space, FILE_SIZE, probes)
     local_id = await fed.provider_id("local")
     # the name as the space's providers list it, the source the tool's hint reads too
     listed, listed_text = await _call(transfer_mcp, "list_space_providers", {"space_id": space})
@@ -466,12 +469,27 @@ async def test_the_local_providers_name_as_the_id_is_answered_with_its_id(
         transfer_mcp, TOOL, {"file_id_or_path": path, "target_provider_id": local_name}
     )
 
-    assert result.is_error is True
-    print(f"the local provider's name as the id answered: {text}")
-    assert f"Pass its id {local_id!r}, not its name: {local_name!r}" in text, text
-    # M-46: nothing of Onedata's follows it (its own text says the space is "not supported by
-    # provider <name>", the opposite of the hint)
-    assert "not supported by provider" not in text, text
+    print(f"the local provider's name as the target answered: {text}")
+    assert result.is_error is False, text
+    answer = _payload(result, text)
+    assert answer["read_as"] == (
+        f"target_provider_id {local_name!r} was read as the provider with the id {local_id!r}, "
+        "whose name it is."
+    )
+    assert answer["target_holds_whole_file"] is True, text  # a small file, within the report's wait
+    dist = await fed.distribution("local", file_id)
+    assert _local_at(dist, local_id, FILE_SIZE) and dist.bytes_of(local_id) == FILE_SIZE
+
+    # a name no provider of the space has: refused, with what to tell the user (SR1n)
+    refused, refusal = await _call(
+        transfer_mcp, TOOL, {"file_id_or_path": path, "target_provider_id": "no-such-site"}
+    )
+    print(f"a name that no provider of the space has answered: {refusal}")
+    assert refused.is_error is True
+    assert refusal.endswith(
+        "No replication was scheduled. Tell the user that no copy can be made at 'no-such-site', "
+        "and why. Do not copy to another provider in its place."
+    ), refusal
 
 
 @pytest.mark.asyncio

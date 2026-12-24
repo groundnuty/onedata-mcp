@@ -102,10 +102,13 @@ def _ppam_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, st
 # `required` list but not of its `properties`; test/unit/test_nested_input_last.py checks both.
 # K2, RC_TOOLS and RE_TOOLS changed when both readiness tools took a date range as one string
 # (M-97, design/38), from 690ee4a1..., 1f5cd733... and 6b0e8de5... respectively.
+# K1, K2 and RC_TOOLS changed when schedule_file_replication took its target by name too (M-114,
+# design/42: that input's text and the description's last sentence), from a5dbe4be..., 95507b32...
+# and 9d09a2c6... respectively.
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     frozenset(K1_TOOLS): (
         "K1",
-        "a5dbe4be0867ebd52c7df4c414e4a36bb8dc445c77ac7ba1c2c0a507d0e9ab49",
+        "d3ae6362c3c71cd390a5a45406c67ef13682303efc5d52001a910a37a7a4d723",
     ),
     # both descriptions together: schedule_file_replication's (master alone: 1d8c7220...) and
     # ensure_readiness's: 84e5c03c... at rd2-k8 (M-57, M-58), a93f0621... at rd3-k8 (M-66 and its
@@ -121,7 +124,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # before `extent` (design/35) 690ee4a1...; since a date range is a string (design/38) as below
     frozenset(K2_TOOLS): (
         "K2",
-        "95507b32b6e68f6795e8afc73c12c384abd2f6bdec52976d11545bfc756eae23",
+        "b7829d8a8bbdef577573e6058799d9e7e13670e1716cd41e5fd7f3104a1319ea",
     ),
     # c030429d... before the fourth batch (design/24: download_file's and create_file's
     # descriptions name the fields they return, M-86, and create_file's names no other tool);
@@ -145,7 +148,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # date range was a string (design/38)
     frozenset(RC_TOOLS): (
         "RC_TOOLS",
-        "9d09a2c60fabfd598d5df97baa8ee6c260d3171b952557bae531069a7f49ed1b",
+        "3cd102855c8de6c7305491fcdc293d0878c5c10715bcd995ff3fd4e6a5e637ef",
     ),
     # M-57, M-58, M-66 (design/18; at rd-k8 4337b0cc..., at rd2-k8 6a611ad2..., the first form
     # of M-66's fix f0b606cd..., at rd3-k8 6b0a76ea...); since time_limit_s (design/22)

@@ -376,8 +376,8 @@ async def test_an_id_of_the_right_length_that_the_encoder_did_not_write_is_never
     [
         ("", "is empty"),
         ("  ", "is empty"),
-        ("/k2val-x/vistula-dc", "is not a provider id"),
-        ("..", "is not a provider id"),
+        ("/k2val-x/vistula-dc", "is not a provider's name or id"),
+        ("..", "is not a provider's name or id"),
     ],
 )
 async def test_a_wrong_form_of_target_is_refused_before_any_request(
@@ -798,7 +798,7 @@ async def test_a_provider_name_given_as_the_id_is_answered_with_its_id_first(
 
     text = await _failure(FILE_ID, "vistula-dc")
 
-    assert text.startswith("Pass its id 'pLocal0123456789abcdef', not its name: 'vistula-dc'")
+    assert text.startswith("Pass its id 'pLocal0123456789abcdef': 'vistula-dc' is the name of")
     hint = text.split(" [", 1)[0]
     assert "no provider with that id" not in hint and "not a valid provider id" not in hint
     assert "not a provider that supports" not in hint and "No file is known" not in hint
@@ -1230,7 +1230,7 @@ async def test_a_provider_name_with_a_path_is_resolved_through_the_space_name(
 
     text = await _failure(PATH, "vistula-dc")
 
-    assert text.startswith("Pass its id 'pLocal0123456789abcdef', not its name")
+    assert text.startswith("Pass its id 'pLocal0123456789abcdef': ")
 
 
 # --- every hint is redacted and bounded as a whole; names are matched raw ---------------------
@@ -1301,7 +1301,7 @@ async def test_a_provider_whose_name_redaction_would_change_is_still_matched_by_
 
     text = await _failure(FILE_ID, HOST)
 
-    assert text.startswith("Pass its id 'pHost0123456789abcdef', not its name: 'oneprovider'")
+    assert text.startswith("Pass its id 'pHost0123456789abcdef': 'oneprovider' is the name of")
     assert HOST not in text
     assert "oneprovider (id 'pHost0123456789abcdef')" in text  # shown redacted
 
@@ -1425,31 +1425,116 @@ def _has_none_of_onedatas_text(text: str) -> None:
         assert fragment not in text, fragment
 
 
+def _read_as(name: str, pid: str) -> str:
+    return (
+        f"target_provider_id '{name}' was read as the provider with the id '{pid}', whose name "
+        "it is."
+    )
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("by_path", [False, True])
-async def test_a_providers_name_is_refused_with_its_id_before_any_request_and_no_onedata_text(
+async def test_a_providers_name_is_sent_as_its_id_and_the_answer_says_which(
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock, by_path: bool
 ) -> None:
+    """Batch 14 (M-114, design/42): a user names a site, and small models asked the user for its
+    id. The name of one provider of the file's space is that provider."""
     _set_env(monkeypatch)
     if by_path:
         _resolves(httpx_mock, FILE_ID)
     _lists_the_providers(httpx_mock)
+    httpx_mock.add_response(method="POST", url=TRANSFERS_URL, json={"transferId": "t1"})
 
-    text = await _refused(PATH if by_path else FILE_ID, "vistula-dc")
-
-    assert text.startswith(
-        f"Pass its id '{LOCAL_ID}', not its name: 'vistula-dc' is the name of a provider that "
-        "supports the space of "
+    result = await transfers.schedule_file_replication(
+        PATH if by_path else FILE_ID, " vistula-dc ", check_providers=True
     )
-    assert f"vistula-dc (id '{LOCAL_ID}')" in text  # the providers are listed, name and id
-    assert f"nordic-marine-dc (id '{OWNER_ID}')" in text
-    assert text.endswith("No replication was scheduled.")
-    _has_none_of_onedatas_text(text)
-    assert HOST not in text
-    assert _scheduled_transfers(httpx_mock) == []  # no transfer was requested
-    # a path is looked up first, then the one listing: nothing else is asked
-    methods = [r.method for r in httpx_mock.get_requests()]
-    assert methods == (["POST", "GET"] if by_path else ["GET"])
+
+    assert result == {
+        "transferId": "t1",
+        "note": transfers.SCHEDULED_NOTE,
+        "read_as": _read_as("vistula-dc", LOCAL_ID),
+    }
+    assert [t["replicatingProviderId"] for t in _scheduled_transfers(httpx_mock)] == [LOCAL_ID]
+    listings = [r for r in httpx_mock.get_requests() if r.method == "GET"]
+    assert len(listings) == 1  # the one listing that the check made before too
+
+
+@pytest.mark.asyncio
+async def test_the_report_reads_the_blocks_of_the_id_the_name_stands_for(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    """The report reads the target's entry by its id: given the name, it would find none and wait
+    out its 30 s. `read_as` comes after the report's fields."""
+    _set_env(monkeypatch)
+    _lists_the_providers(httpx_mock)
+    httpx_mock.add_response(method="POST", url=TRANSFERS_URL, json={"transferId": "t1"})
+    asked: list[tuple[str, str]] = []
+
+    async def report(file_id: str, target: str) -> dict:
+        asked.append((file_id, target))
+        return {"target_holds_whole_file": True, "note": "whole"}
+
+    monkeypatch.setattr(transfers, "report_target", report)
+
+    result = await transfers.schedule_file_replication(
+        FILE_ID, "nordic-marine-dc", check_providers=True, report=True
+    )
+
+    assert asked == [(FILE_ID, OWNER_ID)]
+    assert list(result) == ["transferId", "target_holds_whole_file", "note", "read_as"]
+    assert result["read_as"] == _read_as("nordic-marine-dc", OWNER_ID)
+
+
+@pytest.mark.asyncio
+async def test_a_name_that_two_providers_have_is_refused_with_both_ids(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    """Either could be meant: nothing is guessed, and none is named first as the one to take. Nor
+    is the user to be told that no copy can be made there."""
+    _set_env(monkeypatch)
+    twins = [
+        {"providerId": LOCAL_ID, "providerName": "vistula-dc"},
+        {"providerId": OWNER_ID, "providerName": "vistula-dc"},
+    ]
+    httpx_mock.add_response(
+        method="GET", url=f"{BASE}/spaces/{SPACE_ID}", json={"providers": twins}
+    )
+
+    text = await _refused(FILE_ID, "vistula-dc")
+
+    assert text == (
+        f"Pass the provider's id: 2 providers that support the space of {transfers._shown(FILE_ID)}"
+        " have the name 'vistula-dc'. The providers that support the file's space are: vistula-dc "
+        f"(id '{LOCAL_ID}'), vistula-dc (id '{OWNER_ID}'). No replication was scheduled."
+    )
+    assert _scheduled_transfers(httpx_mock) == []
+
+
+@pytest.mark.asyncio
+async def test_an_id_wins_over_a_name_and_one_provider_listed_twice_is_one(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    _set_env(monkeypatch)
+    listed = [
+        {"providerId": OWNER_ID, "providerName": LOCAL_ID},  # named like the other one's id
+        {"providerId": LOCAL_ID, "providerName": "vistula-dc"},
+        {"providerId": LOCAL_ID, "providerName": "vistula-dc"},
+    ]
+    httpx_mock.add_response(
+        method="GET",
+        url=f"{BASE}/spaces/{SPACE_ID}",
+        json={"providers": listed},
+        is_reusable=True,
+    )
+    httpx_mock.add_response(
+        method="POST", url=TRANSFERS_URL, json={"transferId": "t1"}, is_reusable=True
+    )
+
+    by_id = await transfers.schedule_file_replication(FILE_ID, LOCAL_ID, check_providers=True)
+    by_name = await transfers.schedule_file_replication(FILE_ID, "vistula-dc", check_providers=True)
+
+    assert "read_as" not in by_id and by_name["read_as"] == _read_as("vistula-dc", LOCAL_ID)
+    assert [t["replicatingProviderId"] for t in _scheduled_transfers(httpx_mock)] == [LOCAL_ID] * 2
 
 
 @pytest.mark.asyncio
@@ -1560,11 +1645,11 @@ async def test_the_check_is_off_unless_asked_for(
 
 
 @pytest.mark.asyncio
-async def test_the_name_refusal_is_redacted_and_matched_on_the_raw_name(
+async def test_a_name_is_matched_raw_and_a_nameless_provider_by_no_name(
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
 ) -> None:
-    """A provider named like the configured host is still matched by that name, and shown
-    redacted, as in the hint after Onedata's refusal."""
+    """A provider named like the configured host (which a refusal shows redacted) is still that
+    provider; one with no name, shown as `(no name)`, is not named so."""
     _set_env(monkeypatch)
     httpx_mock.add_response(
         method="GET",
@@ -1576,20 +1661,17 @@ async def test_the_name_refusal_is_redacted_and_matched_on_the_raw_name(
                 {"providerId": "pNameless0123456789ab"},
             ],
         },
+        is_reusable=True,
     )
-    text = await _refused(FILE_ID, HOST)
-    assert text.startswith("Pass its id 'pHost0123456789abcdef', not its name: 'oneprovider'")
-    assert HOST not in text
+    httpx_mock.add_response(method="POST", url=TRANSFERS_URL, json={"transferId": "t1"})
 
-    # a nameless provider is shown as `(no name)`, which is not a name to match
-    httpx_mock.add_response(
-        method="GET",
-        url=f"{BASE}/spaces/{SPACE_ID}",
-        json={"spaceId": SPACE_ID, "providers": [{"providerId": "pNameless0123456789ab"}]},
-    )
+    await transfers.schedule_file_replication(FILE_ID, HOST, check_providers=True)
+    sent = [t["replicatingProviderId"] for t in _scheduled_transfers(httpx_mock)]
+    assert sent == ["pHost0123456789abcdef"]
+
     text = await _refused(FILE_ID, "(no name)")
     assert text.startswith("Cannot replicate to '(no name)': no provider with that id supports")
-    assert "(no name) (id 'pNameless0123456789ab')" in text
+    assert "(no name) (id 'pNameless0123456789ab')" in text and HOST not in text
 
 
 @pytest.mark.asyncio
@@ -1597,14 +1679,14 @@ async def test_a_long_provider_list_keeps_the_refusal_within_the_bound(
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
 ) -> None:
     _set_env(monkeypatch)
-    many = [{"providerId": f"p{i:040d}", "providerName": f"site-{i}" * 20} for i in range(80)]
+    many = [{"providerId": f"p{i:040d}", "providerName": f"site-{i % 40}" * 20} for i in range(80)]
     httpx_mock.add_response(
         method="GET", url=f"{BASE}/spaces/{SPACE_ID}", json={"spaceId": SPACE_ID, "providers": many}
     )
 
     text = await _refused(FILE_ID, "site-3" * 20)
 
-    assert text.startswith(f"Pass its id 'p{3:040d}', not its name")
+    assert text.startswith("Pass the provider's id: 2 providers that support the space of")
     assert len(text) == MAX_ERROR_CHARS and text.endswith("...")
 
 
@@ -1636,7 +1718,8 @@ async def test_the_hint_for_a_providers_name_is_not_followed_by_onedatas_message
         await transfers.schedule_file_replication(FILE_ID, "vistula-dc", check_providers=True)
 
     text = str(excinfo.value)
-    assert text.startswith(f"Pass its id '{LOCAL_ID}', not its name: 'vistula-dc'")
+    assert text.startswith(f"Pass its id '{LOCAL_ID}': 'vistula-dc' is the name of")
+    assert "but the name was not looked up before the request." in text
     assert ONEDATA_SAYS not in text
     _has_none_of_onedatas_text(text)
     assert excinfo.value.response["status_code"] == status  # the status stays on the error

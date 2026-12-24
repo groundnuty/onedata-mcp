@@ -105,7 +105,10 @@ def register_module(mcp: FastMCP) -> None:
             description="File id or path in format /<space_name>/<path_to_file>"
         ),
         target_provider_id: str = Field(
-            description="Provider id to replicate the file TO (data is copied to this provider)"
+            description=(
+                "The provider (site) to copy the file TO: its name, such as the user gave it, or "
+                "its provider id"
+            )
         ),
     ) -> dict[str, Any]:
         """Schedule a replication transfer of a file to a target provider.
@@ -127,7 +130,7 @@ def register_module(mcp: FastMCP) -> None:
         nothing keeps the data at the target afterwards.
 
         The target must be a provider that supports the file's space, given by
-        its provider id, not its name; otherwise the call fails.
+        its name or its provider id; otherwise the call fails and nothing is copied.
         """
         # The target's blocks are read by the tool itself (M-63, design/12): models stopped
         # after scheduling and relayed the instruction to re-check them to the user (M-49).

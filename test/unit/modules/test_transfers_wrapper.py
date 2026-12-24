@@ -8,6 +8,7 @@ a model receives tells it how to fix the call and holds no host, and what a succ
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 
 import pytest
@@ -174,7 +175,10 @@ async def test_the_description_follows_the_surface_rules(transfers_mcp: FastMCP)
     assert "not by the transfer's status" in text
     assert "no data has moved yet" not in text
     assert "nothing keeps the data at the target afterwards" in text  # a copy, not a rule
-    assert "given by its provider id, not its name" in text
+    assert (
+        "given by its name or its provider id; otherwise the call fails and nothing is copied"
+        in (text)
+    )
     others = (ALL_KNOWN | FLAG_GATED) - {TOOL}
     assert [name for name in others if name in text] == []
     assert not re.search(r"\.md\b|design/|https?://|§|\bM-\d", text)
@@ -245,24 +249,43 @@ async def test_the_answer_says_what_the_target_holds_and_names_no_tool(
 
 
 @pytest.mark.asyncio
-async def test_a_providers_name_is_refused_before_any_transfer_and_without_onedatas_text(
+async def test_a_providers_name_is_taken_and_the_answer_says_which_id_it_is(
     transfers_mcp: FastMCP, httpx_mock: HTTPXMock
 ) -> None:
-    """M-46 (design/12): the tool checks the target against the space's providers. Onedata
-    answers a name with a message that says the space is not supported by that "provider",
-    the opposite of the hint, and a model believed it. The refusal is made before any transfer
-    is requested, and the model reads none of Onedata's text."""
+    """Batch 14 (M-114, design/42): the target by its name, as the user gives it. The transfer and
+    the read of the target's blocks are for the id, and the answer ends with it."""
     _the_spaces_are_read_if_asked(httpx_mock)
+    httpx_mock.add_response(method="POST", url=f"{BASE}/transfers", json={"transferId": "t1"})
+    _the_target_reads(httpx_mock, SIZE)
 
-    result, text = await _call(transfers_mcp, FILE_ID, "site-a")
+    by_name, _ = await _call(transfers_mcp, FILE_ID, "site-a")
 
-    assert result.is_error is True
-    assert f"Pass its id '{TARGET}', not its name: 'site-a' is the name of a provider" in text
-    assert f"site-a (id '{TARGET}')" in text and text.endswith("No replication was scheduled.")
-    assert "not supported by provider" not in text and "Onedata" not in text
-    assert HOST not in text
-    assert [r for r in httpx_mock.get_requests() if r.method == "POST"] == []
-    assert not any("/data/" in r.url.path for r in httpx_mock.get_requests())  # nothing read
+    answer = by_name.structured_content
+    assert (answer["transferId"], answer["target_holds_whole_file"]) == ("t1", True)
+    assert list(answer)[-1] == "read_as"
+    assert answer["read_as"] == (
+        f"target_provider_id 'site-a' was read as the provider with the id '{TARGET}', whose name "
+        "it is."
+    )
+    (sent,) = [r for r in httpx_mock.get_requests() if r.method == "POST"]
+    assert json.loads(sent.content)["replicatingProviderId"] == TARGET
+
+
+@pytest.mark.asyncio
+async def test_the_published_words_for_the_target(transfers_mcp: FastMCP) -> None:
+    """The texts probed on 2026-12-24 (design/42): with them Gemma and Qwen3.6 called the tool at
+    once with the name the user gave, 10 of 10, and none did before."""
+    async with Client(transfers_mcp) as client:
+        tool = next(t for t in await client.list_tools() if t.name == TOOL)
+    assert tool.inputSchema["properties"]["target_provider_id"]["description"] == (
+        "The provider (site) to copy the file TO: its name, such as the user gave it, or its "
+        "provider id"
+    )
+    assert tool.description.endswith(
+        "The target must be a provider that supports the file's space, given by\nits name or its "
+        "provider id; otherwise the call fails and nothing is copied."
+    )
+    assert tool.inputSchema["required"] == ["file_id_or_path", "target_provider_id"]
 
 
 @pytest.mark.asyncio
