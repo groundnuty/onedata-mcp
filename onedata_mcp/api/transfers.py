@@ -133,6 +133,7 @@ FILE_TRANSFER_FIELDS = (
     "finishTime",
 )
 _NOT_READ = object()  # a detail read the budget did not let start, or cut
+_MAY_PASS = object()  # a detail read that failed in a way that may pass: made once more (M-121)
 _PAGE_TOKEN_WITH_FILE = (
     "With file, leave page_token out: every call reads from the newest transfers."
 )
@@ -177,6 +178,14 @@ async def _within(deadline: float, awaitable: Any) -> Any:
     return await _wait_for(awaitable, remaining)
 
 
+def _may_pass(error: OnedataApiError) -> bool:
+    """A timeout, a connection error, a 5xx or a 429: the same read may succeed if made again."""
+    status = _error_parts(error)[0]
+    return error.kind in ("timeout", "connection_error") or (
+        status is not None and (status == 429 or status >= 500)
+    )
+
+
 async def transfers_of_file(
     space_id: str,
     file: str,
@@ -218,10 +227,11 @@ async def transfers_of_file(
                 body = await _within(deadline, get_transfer(transfer_id))
             except TimeoutError:
                 return _NOT_READ
-            except OnedataApiError:
-                return None
+            except OnedataApiError as error:
+                return _MAY_PASS if _may_pass(error) else None
         return body if isinstance(body, dict) else None
 
+    failed: list[str] = []  # the reads to make once more
     for state in FILE_SCAN_STATES:
         token: str | None = None
         seen_tokens: set[str] = set()
@@ -263,8 +273,10 @@ async def transfers_of_file(
                     scan.cut = True
                     continue
                 scan.read += 1
-                if body is None:
+                if body is None or body is _MAY_PASS:
                     scan.unread += 1
+                    if body is _MAY_PASS:
+                        failed.append(transfer_id)
                 elif _of_file(body, space_id, file_id, path):
                     scan.found.append((transfer_id, body))
             next_token = page.get("nextPageToken") if isinstance(page, dict) else None
@@ -277,6 +289,15 @@ async def transfers_of_file(
             token = next_token
         if scan.cut:
             break
+
+    # M-121: one unread transfer withholds the newest from the note, so those are read once more,
+    # within what is left of the budget. What fails again, or is cut, stays counted as unread.
+    again = await asyncio.gather(*(detail(t) for t in failed))
+    for transfer_id, body in zip(failed, again, strict=True):
+        if isinstance(body, dict):
+            scan.unread -= 1
+            if _of_file(body, space_id, file_id, path):
+                scan.found.append((transfer_id, body))
 
     found = sorted(scan.found, key=_newest_first)
     listed = found[:limit]

@@ -32,6 +32,7 @@ class Fed:
         self.by_state: dict[str, list[str]] = {"waiting": [], "ongoing": [], "ended": []}
         self.details: dict[str, dict[str, Any]] = {}
         self.unreadable: set[str] = set()
+        self.failing: dict[str, list[OnedataApiError]] = {}  # raised one per read, then it reads
         self.listed: list[tuple[str, int, str | None]] = []
         self.read: list[str] = []
         self.files = {PATH: (FILE, PATH), FILE: (FILE, PATH)}
@@ -77,6 +78,8 @@ class Fed:
         self.read.append(transfer_id)
         if transfer_id in self.unreadable:
             raise OnedataApiError("Onedata API request failed: GET /transfers/x - timeout", {})
+        if self.failing.get(transfer_id):
+            raise self.failing[transfer_id].pop(0)
         return dict(self.details[transfer_id])
 
     async def get_file_attributes(
@@ -664,3 +667,174 @@ def test_one_with_no_time_comes_last() -> None:
     no_time = ("t-0", {"finishTime": 1})
     for items in ([no_time, done], [done, no_time]):
         assert [t for t, _ in sorted(items, key=transfers._newest_first)] == ["t-a", "t-0"]
+
+
+# --- a read that failed in a way that may pass is made once more (M-121) ------------------------
+#
+# The note names the newest only when every transfer of the space was read, and one or two of
+# some hundred reads failing on a busy host withheld it.
+
+
+def _transport(kind: str) -> OnedataApiError:
+    """As `utils.transport_failure` raises it: a kind and no response."""
+    return OnedataApiError(f"Onedata API request failed: GET /transfers/x - {kind}", kind=kind)
+
+
+def _answered(status: int) -> OnedataApiError:
+    """As `utils.request` raises it for a non-2xx answer: a response and no kind."""
+    return OnedataApiError(
+        f"Onedata API request failed: GET /transfers/x (status={status})",
+        response={"status_code": status, "body": {}},
+    )
+
+
+NOT_READ_ONE = "1 of the transfers could not be read, so the list may miss one."
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        _transport("timeout"),
+        _transport("connection_error"),
+        _answered(500),
+        _answered(503),
+        _answered(429),
+    ],
+    ids=["timeout", "connection_error", "500", "503", "429"],
+)
+@pytest.mark.asyncio
+async def test_a_failed_read_that_passes_on_the_retry_takes_its_place(
+    fed: Fed, failure: OnedataApiError
+) -> None:
+    """Read after all the others, it is still first where it is the newest, and named."""
+    fed.add("ongoing", "t-newest", fid=FILE, path=PATH, when=3)
+    fed.add("ended", "t-middle", fid=FILE, path=PATH, when=2)
+    fed.add("ended", "t-oldest", fid=FILE, path=PATH, when=1)
+    fed.failing["t-newest"] = [failure]
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == ["t-newest", "t-middle", "t-oldest"]
+    assert list(answer["detail"]) == answer["transfers"] and answer["count"] == 3
+    assert answer["note"] == first_sentence("t-newest", 3, 3)
+    assert fed.read == ["t-newest", "t-middle", "t-oldest", "t-newest"]  # after the first pass
+
+
+@pytest.mark.asyncio
+async def test_a_read_that_fails_twice_is_counted_unread_as_before(fed: Fed) -> None:
+    fed.add("ended", "t-older", fid=FILE, path=PATH, when=1)
+    fed.add("ended", "t-newer", fid=FILE, path=PATH, when=2)
+    fed.add("ended", "t-unread", when=3)
+    fed.failing["t-unread"] = [_transport("timeout") for _ in range(3)]
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["note"] == f"{first_sentence(None, 2, 3)} {NOT_READ_ONE}"
+    assert fed.read.count("t-unread") == 2  # one retry, no more
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        _answered(400),
+        _answered(403),
+        _answered(404),
+        _transport("tls_error"),
+        _transport("request_error"),
+    ],
+    ids=["400", "403", "404", "tls_error", "request_error"],
+)
+@pytest.mark.asyncio
+async def test_a_failure_that_would_come_again_is_not_retried(
+    fed: Fed, failure: OnedataApiError
+) -> None:
+    fed.add("ended", "t-older", fid=FILE, path=PATH, when=1)
+    fed.add("ended", "t-newer", fid=FILE, path=PATH, when=2)
+    fed.add("ended", "t-unread", when=3)
+    fed.failing["t-unread"] = [failure]
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["note"] == f"{first_sentence(None, 2, 3)} {NOT_READ_ONE}"
+    assert fed.read.count("t-unread") == 1
+
+
+@pytest.mark.asyncio
+async def test_without_failures_each_transfer_is_read_once(fed: Fed) -> None:
+    for i in range(transfers.FILE_SCAN_PAGE + 8):
+        fed.add("ended", f"t-{i}", when=-i)
+
+    await transfers.transfers_of_file(SPACE, PATH)
+
+    assert fed.read == [f"t-{i}" for i in range(transfers.FILE_SCAN_PAGE + 8)]
+
+
+@pytest.mark.asyncio
+async def test_a_budget_spent_before_the_retry_makes_no_request(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = [0.0]
+    monkeypatch.setattr(transfers, "_monotonic", lambda: now[0])
+    monkeypatch.setattr(transfers, "_wait_for", _emulated_wait_for(now, []))
+    real = fed.get_transfer
+
+    async def the_budget_ends_with_the_failure(transfer_id: str, *, copied_id: bool = False):
+        if transfer_id == "t-unread":
+            now[0] = transfers.FILE_SCAN_BUDGET_S
+        return await real(transfer_id)
+
+    monkeypatch.setattr(transfers, "get_transfer", the_budget_ends_with_the_failure)
+    fed.add("ended", "t-asked", fid=FILE, path=PATH, when=1)
+    fed.add("ended", "t-unread", when=2)
+    fed.failing["t-unread"] = [_transport("timeout")]
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert fed.read == ["t-asked", "t-unread"]
+    assert answer["note"] == f"{first_sentence(None, 1, 2)} {NOT_READ_ONE}"  # not a cut read
+
+
+@pytest.mark.asyncio
+async def test_a_retry_cut_by_the_budget_leaves_the_transfer_unread(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The retry is given only what is left of the 60 s, and its late answer is not taken."""
+    now = [0.0]
+    deadlines: list[float] = []
+    monkeypatch.setattr(transfers, "_monotonic", lambda: now[0])
+    monkeypatch.setattr(transfers, "_wait_for", _emulated_wait_for(now, deadlines))
+    real = fed.get_transfer
+
+    async def slow_the_second_time(transfer_id: str, *, copied_id: bool = False):
+        if transfer_id == "t-late" and transfer_id in fed.read:
+            now[0] += 90.0
+        return await real(transfer_id)
+
+    monkeypatch.setattr(transfers, "get_transfer", slow_the_second_time)
+    fed.add("ended", "t-asked", fid=FILE, path=PATH, when=1)
+    fed.add("ended", "t-late", fid=FILE, path=PATH, when=2)
+    fed.failing["t-late"] = [_transport("timeout")]
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert now[0] == max(deadlines) == transfers.FILE_SCAN_BUDGET_S
+    assert fed.read == ["t-asked", "t-late", "t-late"]
+    assert answer["transfers"] == ["t-asked"]
+    assert answer["note"] == f"{first_sentence(None, 1, 2)} {NOT_READ_ONE}"
+
+
+@pytest.mark.asyncio
+async def test_a_read_cut_at_a_bound_still_retries_and_names_no_newest(
+    fed: Fed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(transfers, "MAX_FILE_SCAN", 2)
+    fed.add("ended", "t-newer", fid=FILE, path=PATH, when=3)
+    fed.add("ended", "t-older", fid=FILE, path=PATH, when=2)
+    fed.add("ended", "t-other", when=1)
+    fed.failing["t-newer"] = [_transport("timeout")]
+
+    answer = await transfers.transfers_of_file(SPACE, PATH)
+
+    assert answer["transfers"] == ["t-newer", "t-older"]
+    assert answer["note"] == f"{first_sentence(None, 2, 2)} {stopped(2)}"
+    assert fed.read == ["t-newer", "t-older", "t-newer"]

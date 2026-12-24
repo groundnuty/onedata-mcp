@@ -527,7 +527,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Decision:** Fixed (design/36), on the coordinator's decision; validated in rounds 5 and 7 where the note names the newest (2026-12-23; design/23, "Rounds 3 to 7"). Before: not changed, model capability (the operator, 2026-12-20).
 - **Change:** the filtered note reads "newest first (the newest is `<id>`)" with more than one of the file's transfers, every transfer read and no tie at the top. A listing that repeated its page token is not covered by the condition. No surface change.
 - **Evidence:** M-121; design/36.
-- **Effect for agents:** on next messages from stored conversations, Bielik 16 of 16 right against 7 of 16 (design/36); in trials 12 of 12 where the newest is named, and 1 of 4 where it is not because another transfer could not be read, which leaves a candidate (M-121).
+- **Effect for agents:** on next messages from stored conversations, Bielik 16 of 16 right against 7 of 16 (design/36); in trials 12 of 12 where the newest is named, and 1 of 4 where it is not because another transfer could not be read. Since 2026-12-24 a read that failed in a way that may pass is made once more (M-121): NOT VERIFIED until Bielik PP-P4 and ST4 run at K=8.
 
 #### C-158. Told that a directory's files were not tagged, the model stops
 - **Problem:** asked to tag every file under a directory (PP-A1), Bielik-11B-v3.2 tagged the directory, read that the metadata was not on its files, and stopped, in all 16 trials of rounds 2 and 3; 12 of them passed on the count in the answer.

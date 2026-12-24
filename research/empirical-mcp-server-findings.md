@@ -9224,10 +9224,22 @@ where the note names the newest (rounds 5 and 7, 2026-12-23; design/23,
 other transfers of the space could not be read, and three of the four gave the
 older id: its only P4 failures (`r5-bielik` #5; `r7-bielik` #2, #4).
 
-**Accommodation candidate (not built):** name the newest of those read and
-keep the caveat, or read a failed one once more. To settle it: stored next
-messages with either note, one of them with the true newest among the unread,
-then Bielik P4 at K=8.
+**The unread transfers (2026-12-24):** 13 of the 220 filtered calls of rounds 3
+to 7 had some, mostly one or two. The stored results do not keep their errors.
+11 of the 13 calls ran 2.7 to 6 s longer than calls of the same run that read
+about as many, whether one read failed or nine: consistent with reads held to
+the client's 5 s timeout (inferred; what failed in the other two is not known).
+The server's own concurrency is not indicated: failures are rare, and three
+single requests of those rounds timed out too, two of them with no filtered
+listing running.
+
+**Read once more (design/36; built, not validated):** after the scan, a read
+that failed by a timeout, a connection error, a 5xx or a 429 is made once more,
+within what is left of the 60 s. One that then answers counts as read. One that
+fails again is counted and said as before. No other failure is retried: a 404
+there says the provider has no transfer under an id it has just listed, and it
+stays counted as unread. Naming the newest of those read, with the caveat, is
+not built. Re-check: Bielik PP-P4 and ST4 at K=8.
 
 ---
 
