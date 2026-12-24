@@ -96,7 +96,7 @@ def _sent(httpx_mock: HTTPXMock) -> list[str]:
     "expression",
     [
         "geo=EU OR geo=PL",
-        "geo=EU && replicas=2",
+        "geo=EU && type=ssd",
         f"providerId={LOCAL} AND providerId={OWNER}",
     ],
 )

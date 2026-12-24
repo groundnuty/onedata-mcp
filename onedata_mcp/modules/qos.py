@@ -11,6 +11,7 @@ from onedata_mcp.api.qos import (
     add_qos_requirement,
     get_file_qos_summary,
     get_qos_requirement,
+    refuse_replicas_operand,
     remove_qos_requirement,
 )
 from onedata_mcp.modules.files import _resolve_with_mcp_root
@@ -170,6 +171,7 @@ def register_module(mcp: FastMCP) -> None:
         Replication is asynchronous: poll the file's QoS summary or the
         space's transfers to observe materialisation.
         """
+        refuse_replicas_operand(expression, replicas_num)  # M-124
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
         try:
             return await add_qos_requirement(
