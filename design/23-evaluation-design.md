@@ -1664,8 +1664,8 @@ Of 3081 trials, 2665 passed as scored and 4 ended with the endpoint's `504` (Bie
 | Question | Before | Rounds 3 to 7 | Reading |
 |---|---|---|---|
 | Which subdirectories does a long directory have? (LCp; M-120) | Bielik 0 of 20 | round 4: Bielik 8 of 8; all eight configs 64 of 64, each with one `only` call | **Validated** |
-| Does an `impossible` rule change by waiting? (P3; M-119) | `s31-bielik-1`: 3 of 8 read the summary 31 to 36 times, to the round cap | Bielik, rounds 3, 4 and 7: in the 22 of 24 trials that saw the note, no summary read after it | **Validated** for P3. In A5 it did not end round 3's one long loop (#4: 16 noted reads between new rules) |
-| Which transfer is the newest? (P4; M-121) | Bielik 4 of 8 in rounds 2 and 3 | round 5: 7 of 8; round 7: 6 of 8 | **Validated where the note names it**: 12 of 12. The three misses are among the four trials whose note did not, since one or two other transfers of the space could not be read |
+| Does an `impossible` rule change by waiting? (P3; M-119) | `s31-bielik-1`: 3 of 8 read the summary 31 to 36 times, to the round cap | Bielik, rounds 3, 4 and 7: in the 22 of 24 trials that saw the note, no summary read after it; four of the 22 had added no rule that can be met, the loop's own condition | **Validated** for P3. In A5 it did not end round 3's one long loop (#4: 16 noted reads between new rules) |
+| Which transfer is the newest? (P4; M-121) | Bielik 4 of 8 in rounds 2 and 3 | round 5: 7 of 8; round 7: 6 of 8 | **Validated where the note names it**: 12 of 12. The three misses are among the four trials whose note did not, since one or two other transfers of the space could not be read (the provider's failed reads: L2 is a third reading) |
 | Were the files tagged? (A1, A2; M-122) | Bielik A1: no file tagged in 16 trials of rounds 2 and 3 | rounds 5 and 7: every file in 16 of 16 (A1) and 16 of 16 (A2) | **Validated** |
 | Can a small model write the readiness call? (M-97) | Bielik RE 0 of 3 (`s31`); with `deadline_s` first, round 4: RE 8 of 8, but V4 to V7 malformed in 19 of 32 | round 6, ranges as strings: Bielik 104 of 104 on the thirteen scenarios, no malformed or refused call in the round's 440 trials | **Validated** |
 | Which providers are in the EU? (A5, P3; M-88, M-123) | unlabelled, work done: Sonnet 5.6 2 of 16, Gemma 0 of 16, Qwen3.8 12 of 16, Bielik 8 of 16 | labelled: Gemma, Qwen3.8, Sonnet 5.6 and DeepSeek V4.1 16 of 16 in each run; Haiku 5 and 9, Sonnet 5.5 9, GLM 16 and 15, DeepSeek V4 14 and 16, Bielik 15 and 14 | **The labels do the work; the server does not show them.** 26 failures, pending M-123 |
@@ -1697,7 +1697,7 @@ Corrected / work done, of 144 trials a config (Bielik's round 7: 142 valid). PPA
 
 ### Close-out
 
-**Validated:** M-97's strings, M-119, M-120, M-121 where the newest is named, M-122, and the labels (design/33). Also drawn for the first time: M-63's answer that a copy is not whole yet (Bielik V7, two trials; each went on to check and answered rightly).
+**Validated:** M-97's strings, M-119 (with the sentence M-93's note gained in the same tree; the two are not told apart), M-120, M-121 where the newest is named, M-122, and the labels (design/33). Also drawn for the first time: M-63's answer that a copy is not whole yet (Bielik V7, two trials; each went on to check and answered rightly).
 
 **Stays the model's, and why.**
 - **D3 and D5, Bielik (M-94); D3's glyph, Sonnet 5.5:** the tool's answer was whole and the brief says what is asked; only the final text is wrong.

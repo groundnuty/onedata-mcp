@@ -9125,8 +9125,10 @@ expression (M-118). No request is added and no surface moves.
 
 **Decision:** Fixed (design/32), on the coordinator's decision; validated for
 P3 (design/23, "Rounds 3 to 7"): in rounds 3, 4 and 7 Bielik saw the note in
-22 of 24 trials and read no summary after it in any. Not a cure for a loop of
-new rules: in round 3's A5 #4 it was read 16 times, once after each (M-105).
+22 of 24 trials and read no summary after it in any; four of the 22 had added
+no rule that can be met, as the looping trials had. M-93's added sentence was in
+the same tree and is not told apart. Not a cure for a loop of new rules: in
+round 3's A5 #4 it was read 16 times, once after each (M-105).
 
 ---
 

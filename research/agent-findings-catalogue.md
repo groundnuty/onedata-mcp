@@ -756,7 +756,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** in `s31-bielik-1` PP-P3, Bielik-11B-v3.2 added only rules for 2 copies that could not be met, was told so, and then read the file's QoS summary 31, 36 and 33 times (3 of 8 trials); the summary said `impossible`, not whether that would change.
 - **Reported by:** Validation (`s31-bielik-1`, 2026-12-22).
 - **Root cause class:** result shape; model capability contributes.
-- **Decision:** Fixed (design/32); validated for PP-P3 in rounds 3, 4 and 7 (2026-12-23; design/23, "Rounds 3 to 7"): no summary read after the note in 22 of 22 of Bielik's trials that saw it. Numbered after C-154: renumber on merge.
+- **Decision:** Fixed (design/32); validated for PP-P3 in rounds 3, 4 and 7 (2026-12-23; design/23, "Rounds 3 to 7"): no summary read after the note in 22 of 22 of Bielik's trials that saw it, four of them with no rule that can be met before it. Numbered after C-154: renumber on merge.
 - **Change:** the summary gains a `note` when a listed requirement is `impossible` (how many; too few storages match; waiting does not change it; another requirement is evaluated on its own and leaves this one so); M-93's note adds that each copy needs a different storage, matched by the whole expression. Text only; no surface moved.
 - **Evidence:** M-119; design/32.
 - **Effect for agents:** the polling loop on a status that cannot change is gone from PP-P3; a loop that keeps adding rules is not ended by it (C-141).

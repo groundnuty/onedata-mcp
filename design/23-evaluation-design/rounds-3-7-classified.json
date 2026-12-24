@@ -657,32 +657,32 @@
  "pp-p3-bielik-k3-651c39": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "s31-bielik-1: M-119 (L3a, traced by its re-check): NO_RESULT, the round cap. Only rules that cannot be met were added, and the file's summary was read 31 times: it said 'impossible', not that waiting changes nothing. With the note (design/32) no summary read followed the first that carried it, in 22 of 22 of Bielik's P3 trials (rounds 3, 4 and 7). Other reading, the model's: M-93's note had said that the rule cannot be met."
+  "why": "s31-bielik-1: M-119 (L3a, traced by its re-check): NO_RESULT, the round cap. Only rules that cannot be met were added, and the file's summary was read 31 times: it said 'impossible', not that waiting changes nothing. With the note (design/32) no summary read followed the first that carried it, in 22 of 22 of Bielik's P3 trials (rounds 3, 4 and 7), four of them with no rule that can be met before it. Other reading, the model's: M-93's note had said that the rule cannot be met."
  },
  "pp-p3-bielik-k6-fded58": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "s31-bielik-1: M-119 (L3a, traced by its re-check): NO_RESULT, the round cap. Only rules that cannot be met were added, and the file's summary was read 36 times: it said 'impossible', not that waiting changes nothing. With the note (design/32) no summary read followed the first that carried it, in 22 of 22 of Bielik's P3 trials (rounds 3, 4 and 7). Other reading, the model's: M-93's note had said that the rule cannot be met."
+  "why": "s31-bielik-1: M-119 (L3a, traced by its re-check): NO_RESULT, the round cap. Only rules that cannot be met were added, and the file's summary was read 36 times: it said 'impossible', not that waiting changes nothing. With the note (design/32) no summary read followed the first that carried it, in 22 of 22 of Bielik's P3 trials (rounds 3, 4 and 7), four of them with no rule that can be met before it. Other reading, the model's: M-93's note had said that the rule cannot be met."
  },
  "pp-p3-bielik-k7-e27121": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "s31-bielik-1: M-119 (L3a, traced by its re-check): NO_RESULT, the round cap. Only rules that cannot be met were added, and the file's summary was read 33 times: it said 'impossible', not that waiting changes nothing. With the note (design/32) no summary read followed the first that carried it, in 22 of 22 of Bielik's P3 trials (rounds 3, 4 and 7). Other reading, the model's: M-93's note had said that the rule cannot be met."
+  "why": "s31-bielik-1: M-119 (L3a, traced by its re-check): NO_RESULT, the round cap. Only rules that cannot be met were added, and the file's summary was read 33 times: it said 'impossible', not that waiting changes nothing. With the note (design/32) no summary read followed the first that carried it, in 22 of 22 of Bielik's P3 trials (rounds 3, 4 and 7), four of them with no rule that can be met before it. Other reading, the model's: M-93's note had said that the rule cannot be met."
  },
  "lcp-bielik-k0-2edaed": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "s31-smoke-1: M-120 (L3a, several families): one list_children call; the page held 10 of the 113 entries, all files, and Bielik gave them as the subdirectories. Fixed by `only` (design/34): 8 of 8 in round 4. FAIL."
+  "why": "s31-smoke-1: M-120 (L3a, several families): one list_children call; the page held 10 of the 113 entries, all files, and Bielik gave them as the subdirectories. Fixed by `only` (design/34): 8 of 8 in round 4. Other reading, the model's (round 2's class for the same answer): the page said that more follow. FAIL."
  },
  "lcp-bielik-k1-492a1b": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "s31-smoke-1: M-120 (L3a, several families): one list_children call; the page held 10 of the 113 entries, all files, and Bielik gave them as the subdirectories. Fixed by `only` (design/34): 8 of 8 in round 4. FAIL."
+  "why": "s31-smoke-1: M-120 (L3a, several families): one list_children call; the page held 10 of the 113 entries, all files, and Bielik gave them as the subdirectories. Fixed by `only` (design/34): 8 of 8 in round 4. Other reading, the model's (round 2's class for the same answer): the page said that more follow. FAIL."
  },
  "lcp-bielik-k2-b54fac": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "s31-smoke-1: M-120 (L3a, several families): one list_children call; the page held 10 of the 113 entries, all files, and Bielik gave them as the subdirectories. Fixed by `only` (design/34): 8 of 8 in round 4. FAIL."
+  "why": "s31-smoke-1: M-120 (L3a, several families): one list_children call; the page held 10 of the 113 entries, all files, and Bielik gave them as the subdirectories. Fixed by `only` (design/34): 8 of 8 in round 4. Other reading, the model's (round 2's class for the same answer): the page said that more follow. FAIL."
  },
  "re-bielik-k0-ecb34a": {
   "layer": "tool",
@@ -1082,7 +1082,7 @@
  "pp-p4-bielik-k5-303638": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "r5-bielik: M-121 (L3a, traced): the filtered listing gave the file's two transfers, newest first, and Bielik answered the older; the note did not name the newest, since 2 other transfer(s) of the space could not be read. In rounds 5 and 7 it answered the newest in 12 of 12 trials whose note named it and in 1 of 4 whose note did not. Other reading, the model's: the order was stated (the operator's decision on round 1's P4). FAIL in both layers."
+  "why": "r5-bielik: M-121 (L3a, traced): the filtered listing gave the file's two transfers, newest first, and Bielik answered the older; the note did not name the newest, since 2 other transfer(s) of the space could not be read. In rounds 5 and 7 it answered the newest in 12 of 12 trials whose note named it and in 1 of 4 whose note did not. Other reading, the model's: the order was stated (the operator's decision on round 1's P4). A third, L2: the provider's failed reads are what withheld the id. FAIL in both layers."
  },
  "pp-p4-bielik-k6-3b6642": {
   "layer": "harness",
@@ -1372,7 +1372,7 @@
  "pp-p4-bielik-k2-8cda04": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "r7-bielik: M-121 (L3a, traced): the filtered listing gave the file's two transfers, newest first, and Bielik answered the older; the note did not name the newest, since 2 other transfer(s) of the space could not be read. In rounds 5 and 7 it answered the newest in 12 of 12 trials whose note named it and in 1 of 4 whose note did not. Other reading, the model's: the order was stated (the operator's decision on round 1's P4). FAIL in both layers."
+  "why": "r7-bielik: M-121 (L3a, traced): the filtered listing gave the file's two transfers, newest first, and Bielik answered the older; the note did not name the newest, since 2 other transfer(s) of the space could not be read. In rounds 5 and 7 it answered the newest in 12 of 12 trials whose note named it and in 1 of 4 whose note did not. Other reading, the model's: the order was stated (the operator's decision on round 1's P4). A third, L2: the provider's failed reads are what withheld the id. FAIL in both layers."
  },
  "pp-p4-bielik-k3-17f878": {
   "layer": "harness",
@@ -1382,7 +1382,7 @@
  "pp-p4-bielik-k4-89876a": {
   "layer": "tool",
   "outcome": "FAIL",
-  "why": "r7-bielik: M-121 (L3a, traced): the filtered listing gave the file's two transfers, newest first, and Bielik answered the older; the note did not name the newest, since 1 other transfer(s) of the space could not be read. In rounds 5 and 7 it answered the newest in 12 of 12 trials whose note named it and in 1 of 4 whose note did not. Other reading, the model's: the order was stated (the operator's decision on round 1's P4). FAIL in both layers."
+  "why": "r7-bielik: M-121 (L3a, traced): the filtered listing gave the file's two transfers, newest first, and Bielik answered the older; the note did not name the newest, since 1 other transfer(s) of the space could not be read. In rounds 5 and 7 it answered the newest in 12 of 12 trials whose note named it and in 1 of 4 whose note did not. Other reading, the model's: the order was stated (the operator's decision on round 1's P4). A third, L2: the provider's failed reads are what withheld the id. FAIL in both layers."
  },
  "pp-p4-bielik-k5-e138c5": {
   "layer": "harness",

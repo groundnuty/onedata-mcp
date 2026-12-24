@@ -25,9 +25,9 @@ Steps: [the federation's README](../benchmark/valfed/README.md), "Storage labels
 
 ## Which runs are labelled
 
-**Applied on 2026-12-23 at about 03:22 UTC**, after round 3's last trial (03:21) and before round 4's
-first (03:38), and verified through both providers: `geo=EU` matches 2 storages, `country=PL` and
-`country=DK` 1 each. Rounds 4 to 7 are labelled; round 3, phase C's Gemma run and everything before
+**Applied on 2026-12-23, between 03:21 and 03:30 UTC** (about 03:22 by the coordinator's account), after
+round 3's last trial and before round 4's first (03:38), and verified through both providers:
+`geo=EU` matches 2 storages, `country=PL` and `country=DK` 1 each. Rounds 4 to 7 are labelled; round 3, phase C's Gemma run and everything before
 are not (design/23, "Rounds 3 to 7"). No date is needed to tell the runs apart: each trial record
 says which setup it ran in (`site_labels`), and a record without the field ran without labels.
 
