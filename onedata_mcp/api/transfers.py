@@ -33,10 +33,12 @@ from onedata_mcp.api.files import (
     get_file_attributes,
     get_file_distribution,
 )
+from onedata_mcp.api.names import nearest_name
 from onedata_mcp.api.spaces import resolve_space_id_or_name
 from onedata_mcp.api.waiting import reads_until, wait_from_env
 from onedata_mcp.config import get_oneprovider_config
 from onedata_mcp.utils import (
+    MAX_ERROR_CHARS,
     OnedataApiError,
     OnedataError,
     bound_message,
@@ -1067,6 +1069,33 @@ def _name_given_as_id_hint(
     )
 
 
+# After the refusal of a target that the space does not have (M-31, design/42): what is left to do,
+# which no other target mends. Small models copied to another provider "instead", or answered with
+# the list alone.
+TELL_NO_COPY = (
+    " Tell the user that no copy can be made at {target}, and why. Do not copy to another "
+    "provider in its place."
+)
+_ID_RUN = 12  # characters in a row that two random ids do not share, and a slip in one leaves
+
+
+def _may_be_a_slip(providers: list[tuple[str | None, str]], target: str) -> bool:
+    """The target may be one of these providers, written with a slip: an id that shares a run of
+    `_ID_RUN` characters with one of theirs (a character lost, changed or doubled, the end cut
+    off), or a name in another case, a part of a name or more than it, or one `nearest_name` calls
+    close. The list in the refusal mends those, so the user is not to be told that no copy can be
+    made there."""
+    value = target.casefold()
+    runs = {value[i : i + _ID_RUN] for i in range(len(value) - _ID_RUN + 1)}
+    for name, pid in providers:
+        if any(run in pid.casefold() for run in runs):
+            return True
+        shown = (name or "").casefold()
+        if shown and (shown in value or value in shown or nearest_name(value, [shown])):
+            return True
+    return False
+
+
 async def _refuse_unusable_target(file_arg: str, file_id: str, target: str) -> None:
     """Refuse, before the request, a target that is not the id of a provider supporting the
     file's space (M-46, design/12).
@@ -1075,8 +1104,9 @@ async def _refuse_unusable_target(file_arg: str, file_id: str, target: str) -> N
     is "not supported by provider <name>": a model read that as true and copied to the other
     provider. So a target that is the NAME of a provider of the space is answered with that
     provider's id, and one that is neither a name nor an id of such a provider with the
-    providers listed (name and id). Nothing of Onedata's is in either message, and no transfer
-    is requested. A target that is the id of such a provider passes unchanged.
+    providers listed (name and id), then with what to tell the user (`TELL_NO_COPY`) unless it
+    may be a slip in one of them (`_may_be_a_slip`). Nothing of Onedata's is in either message,
+    and no transfer is requested. A target that is the id of such a provider passes unchanged.
 
     Best-effort, like the check on a QoS rule's `providerId=` operands: when the space cannot
     be told from the file id, or its providers cannot be listed, nothing is refused, and the
@@ -1090,6 +1120,7 @@ async def _refuse_unusable_target(file_arg: str, file_id: str, target: str) -> N
     if not providers or any(pid == target for _, pid in providers):
         return
     shown_file, shown_target = _shown(file_arg), _shown(target)
+    tell = ""
     if (pid := _id_of_name(providers, target)) is not None:
         message = _name_given_as_id_hint(pid, shown_target, shown_file, providers)
     else:
@@ -1097,8 +1128,14 @@ async def _refuse_unusable_target(file_arg: str, file_id: str, target: str) -> N
             f"Cannot replicate to {shown_target}: no provider with that id supports the space of "
             f"{shown_file}, and none of them has that name. {_providers_sentence(providers)}"
         )
+        if not _may_be_a_slip(providers, target):
+            tell = TELL_NO_COPY.format(target=shown_target)
     message += " No replication was scheduled."
-    raise ValueError(bound_message(redact_endpoints(message, get_oneprovider_config())))
+    config = get_oneprovider_config()
+    tell = redact_endpoints(tell, config)
+    # a long list of providers is cut, never what to do
+    bounded = bound_message(redact_endpoints(message, config), MAX_ERROR_CHARS - len(tell))
+    raise ValueError(bounded + tell)
 
 
 def _error_parts(error: OnedataApiError) -> tuple[int | None, str | None, str | None, Any]:
