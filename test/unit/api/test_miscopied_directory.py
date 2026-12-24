@@ -13,10 +13,17 @@ from urllib.parse import unquote
 
 import httpx
 import pytest
+from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
 
 from onedata_mcp.api import files, metadata, qos, transfers
 from onedata_mcp.api.names import miscopied_name, nearest_name
+from onedata_mcp.modules import files as file_tools
+from onedata_mcp.modules import metadata as metadata_tools
+from onedata_mcp.modules import qos as qos_tools
+from onedata_mcp.modules import readiness as readiness_tools
+from onedata_mcp.modules import transfers as transfer_tools
+from onedata_mcp.token_policy import WRITE_TOOL_NAMES
 from test.unit.object_ids import object_id
 
 SPACE = "omcp-x"
@@ -200,23 +207,19 @@ async def test_a_short_path_costs_two_requests(httpx_mock: HTTPXMock) -> None:
 @pytest.mark.parametrize(
     "call",
     [
-        lambda: qos.add_qos_requirement(SLIP, "geo=EU", 2, copied_id=True),
         lambda: files.list_children(SLIP, limit=10, offset=0),
         lambda: files.list_files_recursively(SLIP, limit=10, copied_id=True),
         lambda: files.listing_parent_id(SLIP, copied_id=True),
         lambda: files.download_file_with_meta(SLIP, copied_id=True),
         lambda: files.get_file_metadata(SLIP, ["json"], copied_id=True),
-        lambda: files.set_file_metadata_and_kind(SLIP, "json", "{}", copied_id=True),
         lambda: files.get_file_distribution(SLIP, copied_id=True),
         lambda: transfers.transfers_of_file("5" * 32, SLIP),
-        lambda: transfers._file_id_of(SLIP),
-        lambda: files.copy_file(SLIP, f"/{SPACE}/{RIGHT}/copy.bin"),
         lambda: metadata.query_by_metadata(SPACE, "a=b", path=f"/{WRONG}/p6/"),
         lambda: metadata.query_by_metadata(SPACE, "a=b", path=f"/{SPACE}/{WRONG}/p6/"),
     ],
 )
 @pytest.mark.asyncio
-async def test_every_tool_that_needs_what_exists_says_it(
+async def test_every_read_of_a_path_says_it(
     httpx_mock: HTTPXMock, call: Callable[[], Awaitable[Any]]
 ) -> None:
     _serve(httpx_mock, Fed(FILE))
@@ -226,8 +229,13 @@ async def test_every_tool_that_needs_what_exists_says_it(
 @pytest.mark.parametrize(
     "call",
     [
-        lambda: files.create_file(SLIP, "x"),  # the target of a creation: its parent is missing
-        lambda: files.delete_file(SLIP, copied_id=True),  # a wrong guess here loses a file
+        # each kind of write: a hint must not move it into another directory
+        lambda: files.create_file(SLIP, "x"),
+        lambda: files.set_file_metadata_and_kind(SLIP, "json", "{}", copied_id=True),
+        lambda: qos.add_qos_requirement(SLIP, "geo=EU", 2, copied_id=True),
+        lambda: transfers.schedule_file_replication(SLIP, "b" * 32),
+        lambda: files.copy_file(SLIP, f"/{SPACE}/{RIGHT}/copy.bin"),
+        lambda: files.delete_file(SLIP, copied_id=True),
         # the fixtures and the readiness tools, which have a hint of their own (M-67)
         lambda: files.get_file_id(SLIP),
         lambda: files.get_file_attributes(SLIP),
@@ -235,12 +243,69 @@ async def test_every_tool_that_needs_what_exists_says_it(
     ],
 )
 @pytest.mark.asyncio
-async def test_the_others_answer_as_before_and_ask_nothing_more(
+async def test_writes_and_the_fixtures_answer_as_before_and_ask_nothing_more(
     httpx_mock: HTTPXMock, call: Callable[[], Awaitable[Any]]
 ) -> None:
     fed = _serve(httpx_mock, Fed(FILE))
     assert (await _message(call())).endswith('" not found')
     assert len(fed.requests) == 1
+
+
+# what each input is given below; a tool with an input not named here fails the test
+GIVEN: dict[str, Any] = {
+    **dict.fromkeys(("file_id_or_path", "parent_id_or_path", "src_path", "file"), SLIP),
+    "path": SLIP,
+    "dst_path": f"/{SPACE}/{RIGHT}/other.bin",
+    "space": SPACE,
+    "space_id": SPACE,
+    "extent": [{"dataset": posixpath.dirname(SLIP)}],
+    "deadline_s": 1,
+    "content": "x",
+    "expression": "geo=EU",
+    "metadata": "{}",
+    "metadata_type": "json",
+    "pattern": "x",
+    "predicate": "a=b",
+    "target_provider_id": "b" * 32,
+    "xattrs": {"a": "b"},
+}
+TAKES_A_PATH = {"file_id_or_path", "parent_id_or_path", "src_path", "file", "path", "extent"}
+
+
+@pytest.mark.asyncio
+async def test_a_tool_gives_the_name_exactly_when_it_is_declared_to_only_read(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every registered tool that takes a path, with the same slip: the declarations decide
+    (`readOnlyHint`, and the token policy's write tools), so a new tool is held to its own. The
+    readiness tools have M-67's hint instead, in its own words."""
+
+    async def space(value: str) -> tuple[str, None]:
+        return "5" * 32, None
+
+    monkeypatch.setattr(transfer_tools, "resolve_space_argument", space)
+    _serve(httpx_mock, Fed(FILE))
+    server = FastMCP(name="onedata-mcp-test")
+    file_tools.register_module(server, experimental=True)
+    for module in (metadata_tools, qos_tools, readiness_tools, transfer_tools):
+        module.register_module(server)
+    said, reads, writes = set(), set(), set()
+    async with Client(server) as client:
+        for tool in await client.list_tools():
+            inputs = tool.inputSchema["properties"].keys() & TAKES_A_PATH
+            if not inputs:
+                continue
+            only_reads = bool(tool.annotations and tool.annotations.readOnlyHint)
+            assert not (only_reads and tool.name in WRITE_TOOL_NAMES), tool.name
+            (reads if only_reads else writes).add(tool.name)
+            wanted = {*tool.inputSchema.get("required", ()), *inputs}
+            args = {name: GIVEN[name] for name in wanted}
+            result = await client.call_tool(tool.name, args, raise_on_error=False)
+            if HINT in "".join(c.text for c in result.content if hasattr(c, "text")):
+                said.add(tool.name)
+    assert said == reads - {"check_readiness"}
+    assert {"get_file_qos_summary", "list_space_transfers", "query_by_metadata"} <= said
+    assert WRITE_TOOL_NAMES - {"remove_qos_requirement"} <= writes  # it takes an id, no path
 
 
 @pytest.mark.parametrize(

@@ -722,8 +722,8 @@ async def get_file_id(
     readiness tools, the metadata query); `_file_id_for` sets it for the tools that take either.
 
     `near`: a not-found may name the directory that was miscopied (`_miscopied_directory`). Set
-    for a path a model wrote that must exist, not for the target of a creation, a copy or a move,
-    nor by a caller that expects a not-found."""
+    for a path a model gave a tool that only reads (its `readOnlyHint`): a hint must not move a
+    write into another directory (design/40; a test holds every tool to its annotation)."""
     normalized = path if path.startswith("/") else f"/{path}"
     try:
         response = await request(
@@ -755,7 +755,8 @@ async def _file_id_for(
     MCP tools, whose id a model copied from an earlier answer; the API functions' other callers
     (readiness, metadata queries, the benchmark) pass ids that came from Onedata. `accepts_id`
     false: the caller takes a path (`get_file_id`). A path is a model's own copy too, so with
-    `copied_id` a not-found may name the directory it miscopied, unless `near` is false."""
+    `copied_id` a not-found may name the directory it miscopied; a tool that writes sets `near`
+    false."""
     if file_id_or_path.startswith("/"):
         return await get_file_id(
             file_id_or_path, action, accepts_id=accepts_id, near=near and copied_id
@@ -1555,7 +1556,6 @@ def _looks_like_directory_intent(path: str, content: str) -> bool:
 
 async def delete_file(file_id_or_path: str, *, copied_id: bool = False) -> None:
     config = get_oneprovider_config()
-    # no near name: a wrong guess here loses a file (M-125)
     file_id = await _file_id_for(file_id_or_path, "delete", copied_id=copied_id, near=False)
     # Encoded and guarded: an id with a `?` or `#` would otherwise delete the object named by
     # the part before it (issue #44).
@@ -1624,7 +1624,9 @@ async def set_file_xattrs(file_id_or_path: str, xattrs: dict[str, str] | str) ->
 async def set_file_metadata(
     file_id_or_path: str, metadata_type: str, metadata: str | bytes, *, copied_id: bool = False
 ) -> None:
-    file_id = await _file_id_for(file_id_or_path, "set the metadata of", copied_id=copied_id)
+    file_id = await _file_id_for(
+        file_id_or_path, "set the metadata of", copied_id=copied_id, near=False
+    )
     return await _put_metadata(file_id, metadata_type, metadata)
 
 
@@ -1633,7 +1635,9 @@ async def set_file_metadata_and_kind(
 ) -> tuple[Any, str | None]:
     """`set_file_metadata`, then the `type` of what it was set on, None when unreadable, never an
     error: the write happened (M-92)."""
-    file_id = await _file_id_for(file_id_or_path, "set the metadata of", copied_id=copied_id)
+    file_id = await _file_id_for(
+        file_id_or_path, "set the metadata of", copied_id=copied_id, near=False
+    )
     written = await _put_metadata(file_id, metadata_type, metadata)
     return written, await _kind_of(file_id)
 
@@ -1841,7 +1845,7 @@ async def copy_file(src_path: str, dst_path: str) -> dict[str, Any]:
         raise ValueError(f"{dst} does not name a file: {_COPY_NAME} Nothing was copied.")
     encoded_dst = path_segments(dst_inner, "dst_path", hint=_HOW_TO_NAME_A_FILE_PATH)
 
-    src_id = await get_file_id(src_path, "copy", near=True)
+    src_id = await get_file_id(src_path, "copy")
     source = await get_file_attributes(src_id, attributes=_COPY_READS)
     kind, size, limit = source["type"], source["size"], copy_max_mb()
     if kind != "REG":

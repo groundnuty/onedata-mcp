@@ -515,7 +515,9 @@ async def add_qos_requirement(
         raise ValueError("replicas_num must be >= 1")
 
     config = get_oneprovider_config()
-    file_id = await _file_id_for(file_id_or_path, "add a QoS requirement to", copied_id=copied_id)
+    file_id = await _file_id_for(
+        file_id_or_path, "add a QoS requirement to", copied_id=copied_id, near=False
+    )
     if check_providers:
         await _refuse_unusable_provider_operands(file_id, expression, config)
     # An expression with a label is counted before the rule exists, so that it can be refused;
