@@ -57,25 +57,25 @@ Notes on the studies:
 
 ## The catalogue
 
-Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-120 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
+Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-126 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
 
 Counted here, from the Decision fields:
 
 | Theme | Entries | Fixed since PPAM | Fixed in the PPAM snapshot | Not changed | Open |
 |---|---|---|---|---|---|
-| 1. Resolving names and paths (C-1 to C-7, C-112, C-125, C-145, C-150) | 11 | 6 | 2 | 0 | 3 |
+| 1. Resolving names and paths (C-1 to C-7, C-112, C-125, C-145, C-150, C-161) | 12 | 7 | 2 | 0 | 3 |
 | 2. Ids (C-8 to C-13, C-104, C-105, C-144) | 9 | 6 | 0 | 2 | 1 |
 | 3. Error hints (C-14 to C-19, C-114, C-118, C-137, C-148) | 10 | 10 | 0 | 0 | 0 |
 | 4. Results a model can act on (C-20 to C-28, C-113, C-128, C-130, C-134, C-139, C-157, C-158) | 16 | 10 | 3 | 1 | 2 |
 | 5. Replication and copy completion (C-29 to C-34, C-122) | 7 | 5 | 0 | 2 | 0 |
-| 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141, C-147, C-154, C-155, C-159) | 15 | 9 | 1 | 4 | 1 |
+| 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141, C-147, C-154, C-155, C-159, C-160) | 16 | 10 | 1 | 4 | 1 |
 | 7. Readiness (C-40 to C-47, C-95 to C-99, C-101, C-102, C-107, C-108, C-110, C-115, C-133) | 20 | 15 | 0 | 4 | 1 |
-| 8. Listing and paging (C-48 to C-53, C-106, C-131, C-146, C-156) | 10 | 9 | 0 | 1 | 0 |
+| 8. Listing and paging (C-48 to C-53, C-106, C-131, C-146, C-156, C-162) | 11 | 10 | 0 | 1 | 0 |
 | 9. Tool descriptions and surface (C-54 to C-64, C-117, C-151, C-153) | 14 | 9 | 1 | 2 | 2 |
 | 10. Observability, security and operation (C-65 to C-70) | 6 | 5 | 1 | 0 | 0 |
 | 11. Harness and scoring (C-71 to C-81, C-100, C-103, C-109, C-111, C-116, C-119 to C-121, C-126, C-127, C-132, C-136, C-138, C-142, C-149, C-152) | 27 | 22 | 1 | 3 | 1 |
 | 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94, C-143) | 14 | 4 | 6 | 4 | 0 |
-| **All** | **159** | **110** | **15** | **23** | **11** |
+| **All** | **162** | **113** | **15** | **23** | **11** |
 
 An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)", and "Reverted" (C-33, batch 7) counts as not changed, the server's text being as it was before the change. C-32 is counted as not changed, by the first words of its Decision ("M-33 Not changed", as since 2026-12-19): it splits into M-33 (not changed) and M-49, fixed by M-63 and verified in `sfr3-k8`. Eight Fixed entries carry a remainder or an accepted residual: C-2, C-8, C-10, C-14, C-46 and C-133 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
 
@@ -188,6 +188,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Decision:** Open: model capability (L3b), one family (the coordinator, 2026-12-22). Candidate, recorded and not proposed: a provider's name accepted where its id is asked when it names exactly one provider of the file's space (the server already resolves it to refuse it), reversing the refusal-by-design of C-15 and C-36; measurable on its family only while the model is served.
 - **Evidence:** M-114; design/20, "Results: `gemma-e4b`"; design/21, "Gemma E4B".
 - **Effect for agents:** none yet.
+
+#### C-161. A miscopied directory name, "not found", and the same name again
+- **Problem:** models drop, double or swap a letter of a long directory name, get `Path "..." not found`, and repeat it or blame permissions: in the `ppam-*` and `r3` to `r11` runs 20 trials of seven models, 11 of them FAIL or NO_RESULT.
+- **Reported by:** Validation (`ppam-c-lfm3` and the stored runs, read 2026-12-24).
+- **Root cause class:** *Error hint* (the fact without what is there); the slip is the model's. C-102 is the readiness tools' form.
+- **Decision:** Fixed (design/40); the re-check is not run. Numbered after C-160: renumber on merge.
+- **Change:** after a not-found, at most two lookups and one listing: when exactly one directory is a slip away from a directory on the path's way, the answer names it. Never for the path's last part, a creation, a deletion or a target.
+- **Evidence:** M-125; design/40.
+- **Effect for agents:** on next messages only, the right name in 23 of 24 (LFM3, 9 before) and 23 of 24 (Bielik, DeepSeek, GLM-5.3, 12 before). A similar file named in place of an absent one was read, or given a rule, by LFM3 and GLM-5.3, which is why the last part gets no hint. NOT VERIFIED.
 
 ### 2. Ids
 
@@ -772,6 +781,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** M-123; design/37.
 - **Effect for agents:** on next messages only, Haiku wrote `geo=EU` in 12 of 12, where with the note it added another rule in 0 of 12; Bielik 8 of 8 against 0 of 8 (design/37). In round 9 PP-A5 and PP-P3 passed 96 of 96 on six configs in the corrected layer; the refusal was drawn 12 times and `geo=EU` followed each time.
 
+#### C-160. The tool's own `replicas_num` written inside the expression
+- **Problem:** LFM3-1.7B wrote `replicas_num=2 & geo=EU` as the expression in 14 of its 16 PP-A5 and PP-P3 trials; the refusal called it a label no storage carries, and the model changed the other parts. As `replicas_num>=2` it made a rule that cannot be met. Bielik, GLM-4.7 and Gemma E4B wrote it too.
+- **Reported by:** Validation (`ppam-c-lfm3`, 2026-12-24).
+- **Root cause class:** *Error hint* (a wrong cause named); model capability contributes.
+- **Decision:** Fixed (design/40); the re-check is not run. Numbered after C-159: renumber on merge.
+- **Change:** refused before any request and before every other refusal, with the call without the operand shown where that is certain. No surface change.
+- **Evidence:** M-124; design/40.
+- **Effect for agents:** on next messages only: the operand left out, with two copies, in 22 of 24 (LFM3) where it was 1 of 24; GLM-5.3 8 of 8 against 4; Bielik 3 of 8 against 1. NOT VERIFIED.
+
 ### 7. Readiness
 
 #### C-40. Readiness is judged from blocks, never from a status
@@ -1060,6 +1078,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** `list_children` gains `only` (`"directories"` or `"files"`): the server reads the directory itself, within 10,000 entries and 30 s, and says how much it read; a page that is not the last says how many directories and files it holds.
 - **Evidence:** M-120; design/34.
 - **Effect for agents:** LCp in one call with `only`, 64 of 64 on eight configs (Bielik 0 of 20 before); a read cut short NOT VERIFIED.
+
+#### C-162. A prefix that is the listed directory's own full path
+- **Problem:** LFM3-1.7B and Gemma E4B gave `list_files_recursively` the directory's absolute path again as `prefix`, got an empty list, and reported that there are no files. C-4's second reading left out every prefix with a leading `/`.
+- **Reported by:** Validation (`ppam-c-lfm3`, 2026-12-24; Gemma E4B's in `ppam-b2-gemma-e4b`).
+- **Root cause class:** *Result shape* (an empty list for a prefix that can match nothing).
+- **Decision:** Fixed (design/40); the re-check is not run. Numbered after C-161: renumber on merge.
+- **Change:** such a prefix, closed by a `/` and equal to the directory's whole path, is read as no prefix once the literal reading has named nothing, and `read_as` says so. Every other prefix with a leading `/` stays literal.
+- **Evidence:** M-126; design/40; design/25, section 1.
+- **Effect for agents:** on next messages only, LFM3 gave the three files in 24 of 24, 0 of 24 before. NOT VERIFIED.
 
 ### 9. Tool descriptions and surface
 
@@ -1706,6 +1733,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-121, M-122:** the two result notes (design/36): validated in rounds 5 and 7, M-121 again in round 8. Left: M-121's second read of a failed transfer, whose case has not come up (C-157, C-158).
 - **M-94, a new tool:** `copy_file`, behind the preview flag (design/39; Onedata finding 30), tested on its own scenarios (CP, CPn, CPb), which are counted with none of PPAM's; A4 and its results are unchanged. Live test passed; run in rounds 10 and 11 (120 and 80 trials). Experimental; what it lacks for the default list is in design/10, "Tiers after rounds 3 to 11".
 - **M-123:** the storages' labels in a refusal and in the space listing (design/37), decided by the operator on 2026-12-24, live tests passed, validated in round 9 (C-159, C-124). Owed by design/10: ST1 at K=3 on the smoke set.
+- **M-124, M-125, M-126:** `replicas_num` inside an expression, a miscopied directory on a path, a prefix that is the whole path (design/40): built, the re-check not run (C-160 to C-162).
 - **M-97:** date ranges as strings (design/38) and `ensure_readiness`'s input order (design/35): validated in round 6 (C-133), at K=8 on four configs and in part on four more. The 9 calls refused for a missing `deadline_s` are addressed by neither; round 6 had no refused call. By the letter of design/10 the change of schema demotes both tools; they are kept stable for now, an exception for the operator to grant or refuse (design/10, "Tiers after rounds 3 to 11").
 - **M-74:** `check_readiness`'s "could not be checked" with no cause or next step: an accommodation candidate, the cause a deployment artefact (C-110).
 - **M-67:** a not-found directory or file naming the nearest entry of its directory: made 2026-12-16; NOT VERIFIED after `smoke-readiness-1`, `rd3-k8` and `gemma-backfill-readiness` (no name mis-copied in 446 trials) (C-102).
@@ -1736,7 +1764,7 @@ Study C's findings from its own runs with the readiness tools frozen at `4791e83
 
 ## Sources index
 
-- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-120, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 29).
+- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-126, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 29).
 - **PPAM records:** `research/k8-headline-2026-05-03.md`; `research/k8-model-failures-detail-2026-05-03.md`; `benchmark/tool_allowlist.py` at `08e201b` and on `master`.
 - **Design records:** design/07 (readiness tools), 08 (validation panel), 09 (freeze record), 10 (tool maturity), 11 to 15 (promotion records of `remove_qos_requirement`, `schedule_file_replication`, `get_file_attributes`, `list_children`, `create_directory`), 16 (stable-tool smoke scenarios and runs), 17 and 18 (promotion records of the readiness tools), 19 (the Gemma backfill), 20 (the new models' backfills, the HPC four among them), 21 (PPAM's scenarios on the validation federation, with its hand classifications `design/21-ppam-scenarios-on-valfed/*.json`), 22 and 24 to 28 (the accommodation batches 2 to 8), 23 (the evaluation design and phase B's rounds, with its hand classifications `design/23-evaluation-design/*.json`).
 - **Code and docs on `master`:** `onedata_mcp/tool_maturity.py`, `onedata_mcp/token_policy.py`, `onedata_mcp/modules/files.py`, `onedata_mcp/api/spaces.py`, `README.md`, `IMPLEMENTATION_NOTES.md`.
