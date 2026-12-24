@@ -37,12 +37,12 @@ from test.unit.api.test_qos_labels import (
 ZONE = "https://onezone.example/api/v3/onezone/spaces"
 SITE_LABELS = ["country=DK", "country=PL", "geo=EU"]
 FIELDS = [
-    "tags",
-    "description",
+    "name",
     "spaceId",
     "providers",
+    "tags",
+    "description",
     "organizationName",
-    "name",
     "creationTime",
 ]
 
@@ -256,7 +256,8 @@ async def test_an_unread_space_stays_as_its_note_says(
     _mock(httpx_mock, provider, "sp1", "sp2", unread=("sp2",))
     read, unread = await _listed()
     assert read["storageQosLabels"] == SITE_LABELS
-    assert unread == {"spaceId": "sp2", "name": "name-sp2", "note": spaces.UNREAD_SPACE_NOTE}
+    assert unread == {"name": "name-sp2", "spaceId": "sp2", "note": spaces.UNREAD_SPACE_NOTE}
+    assert list(unread) == ["name", "spaceId", "note"]
 
 
 @pytest.mark.asyncio
@@ -307,7 +308,7 @@ async def test_an_id_that_cannot_stand_in_a_request_is_not_asked(provider: FakeG
 async def test_the_replay_and_the_preflight_read_the_same_spaces(
     httpx_mock: HTTPXMock, provider: FakeGraphSync
 ) -> None:
-    """PPAM's replay reads `providers` before `name` from the text (D1, D6)."""
+    """PPAM's replay reads `name` and `providers` from the text (D1, D6)."""
     _three(provider)
     before = await _as_before(httpx_mock, provider, "sp1", "sp2", "sp3")
     _mock(httpx_mock, provider, "sp1", "sp2", "sp3")

@@ -109,6 +109,7 @@ async def test_list_user_spaces_fetches_ids_and_details_and_maps_fields(
         "name": "Space One",
         "creationTime": 1700000001,
     }
+    assert list(result[0])[:3] == ["name", "spaceId", "providers"]  # M-129
     assert result[1]["spaceId"] == "sp2"
     assert "ignoredField" not in result[0]
 

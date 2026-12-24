@@ -80,9 +80,12 @@ def _results(rec: dict, tool: str) -> list[Any]:
     ]
 
 
-# One space of a `list_user_spaces` result, as the tool serialises it (`providers` before `name`):
-# read from the raw text, so that a result cut at the stored 8 KiB still gives its whole spaces.
-_SPACE_ROW = re.compile(r'"providers":\s*(\{[^{}]*\}|null)[^{}]*?"name":\s*"((?:[^"\\]|\\.)*)"')
+# One space of a `list_user_spaces` result, as the tool serialises it (`name` before `providers`
+# since M-129, after it in the older records): read from the raw text, so that a result cut at the
+# stored 8 KiB still gives its whole spaces.
+_NAME = r'"name":\s*"((?:[^"\\]|\\.)*)"'
+_PROVIDERS = r'"providers":\s*(\{[^{}]*\}|null)'
+_SPACE_ROW = re.compile(f"{_PROVIDERS}[^{{}}]*?{_NAME}|{_NAME}[^{{}}]*?{_PROVIDERS}")
 
 
 def spaces_seen(rec: dict) -> tuple[tuple[tuple[str, int], ...] | None, bool]:
@@ -94,7 +97,8 @@ def spaces_seen(rec: dict) -> tuple[tuple[tuple[str, int], ...] | None, bool]:
         if tc.get("tool_name") != "list_user_spaces" or not tc.get("succeeded") or not text:
             continue
         out = []
-        for providers, name in _SPACE_ROW.findall(text):
+        for old_providers, old_name, new_name, new_providers in _SPACE_ROW.findall(text):
+            providers, name = old_providers or new_providers, old_name or new_name
             count = 0 if providers == "null" else len(re.findall(r'"[^"]*"\s*:', providers))
             out.append((json.loads(f'"{name}"'), count))
         if out:

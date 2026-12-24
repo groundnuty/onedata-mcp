@@ -257,7 +257,7 @@ async def list_user_spaces(
     listed = []
     for space_id, space in zip(space_ids, read, strict=True):
         if space is None:
-            entry = {"spaceId": space_id, "name": names.get(space_id), "note": UNREAD_SPACE_NOTE}
+            entry = {"name": names.get(space_id), "spaceId": space_id, "note": UNREAD_SPACE_NOTE}
         else:
             entry = _space_entry(space)
             if space_id in labels:
@@ -268,13 +268,15 @@ async def list_user_spaces(
 
 def _space_entry(space: dict[str, Any]) -> dict[str, Any]:
     """The fields list_user_spaces gives of a space whose details Onezone gave."""
+    # The name first, then what is asked of it: behind the ids, small models left names of a long
+    # listing out or mixed them with the ids (M-129, design/41).
     return {
-        "tags": space.get("tags"),
-        "description": space.get("description"),
+        "name": space.get("name"),
         "spaceId": space.get("spaceId"),
         "providers": space.get("providers"),
+        "tags": space.get("tags"),
+        "description": space.get("description"),
         "organizationName": space.get("organizationName"),
-        "name": space.get("name"),
         "creationTime": space.get("creationTime"),
     }
 
