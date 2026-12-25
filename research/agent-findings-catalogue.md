@@ -286,7 +286,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Effect for agents:** NOT VERIFIED until `smoke-batch2-1`. Earlier: a copy that lost or gained characters is told so, with its length against its header's; in its one draw the model still took it for a fault in the given id and asked the user for another.
 
 #### C-Y1. A miscopied file id is refused, although it says itself what it was
-- **Problem:** small models drop, double or change a character of the 180-character id, are told so (C-10, C-105), and do not copy it right again (C-11). 12 lost trials of seven models among those still failing.
+- **Problem:** small models drop, double or change a character of the 180-character id, are told so (C-10, C-105), and do not copy it right again (C-11). 12 lost trials of six models among those still failing.
 - **Reported by:** Validation (the triage of every remaining failure, 2026-12-25).
 - **Root cause class:** missing guard (a value the server could read); model capability contributes.
 - **Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not run.

@@ -45,7 +45,7 @@ Every miscopied value in the stored trials, once a trial, against the whole ids 
 
 The triage counted 77, 1, 1 and 56 of 135 with its own list of values and of slips.
 
-- **The wrong one** (Haiku, FAi) differs from every id its trial had seen in its space's id too. No trial of the count had seen it, so the provider would have no such file and the refusal would stay: an inference, since no provider was asked.
+- **The wrong one** (Haiku, FAi) differs from its trial's ids in the space's id too, by one character, and no stored record of any run holds that file or that space. So the provider would show no such file, and the refusal would stay: an inference, no provider was asked.
 - **The checksum alone is not enough.** Of the 78 values with a candidate, 20 had two or three by the checksum, nearly all of the others decoding to characters that no key of Onedata's has. So both keys inside a repaired id must read as one: hex digits, `ch` and four more, and for a space's own directories a word in front. All 261 whole ids of the count do.
 - **Two characters side by side changed at once** are not looked for: no stored copy has it, and it let a second id in for two more values.
 - **Simulated,** 3,000 random ids each: one slip leaves the right id alone in 2,963 and two or more ids in 37, never a wrong one alone. Two separate slips leave a wrong one alone once.
@@ -127,7 +127,7 @@ Asked for the names only, `list_children` gave bare names, files and directories
 ## What moves in the harness
 
 - **Surfaces:** K1, K2, RC_TOOLS, RE_TOOLS and ST7_TOOLS, and PPAM's D1, P1, P3 and P4, by M-Y2. To be computed again after the merge with the batches before it (`make k2val-surfaces PANEL=1`).
-- **A repaired id counts as the id read** (`scoring.successful`, `smoke_evidence`): the readers take it from `read_as`. SR1i also counts a copy by the path that the refusal named.
+- **A repaired id counts as the id read** (`scoring.as_read`, `smoke_evidence`): the readers take it from `read_as`. PPAM's own rules read the arguments as they were sent, and are unchanged. SR1i also counts a copy by the path that the refusal named.
 - **Stored verdicts:** no stored answer holds the new words, and no stored listing went without `space_id`, so none moves.
 
 ## Re-check

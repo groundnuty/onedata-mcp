@@ -9786,7 +9786,7 @@ be whole (M-28, M-52, M-69).
 180-character id, is told so and where to copy it from, and sends the same
 value again, asks the user for the id, or leaves the file out.
 
-**Why this matters:** 12 lost trials of seven models among those still
+**Why this matters:** 12 lost trials of six models among those still
 failing, and M-35's earlier ones. Three rewordings of the refusal did not
 change it.
 
@@ -9808,8 +9808,8 @@ run.
 valid id is one slip away and this provider shows the token the file, a tool
 that reads uses it and says so (`read_as`), and a tool that writes does
 nothing and gives the call. Else the refusal as it was, to the letter. Over
-143 stored values: the right id alone in 76, a wrong one alone in 1 (of a
-space that is not there), two in 1, none in 65. On next messages: read right
+143 stored values: the right id alone in 76, a wrong one alone in 1 (no
+stored record holds that file or its space), two in 1, none in 65. On next messages: read right
 in 16 of 16 (Ministral, Gemma E4B), from 0 of 8; after a refused write
 Ministral copies the right file in 8 of 8, from 0 of 6, Gemma E4B asks whether
 the file named is the one, and Granite gains nothing.
@@ -9826,7 +9826,7 @@ the file named is the one, and Granite gains nothing.
 #2, #6), or for the space of a path (ST7 #1). A path has been read since
 M-76.
 
-**Why this matters:** 7 lost trials, and 150 stored trials of eight models
+**Why this matters:** 7 lost trials, and 221 stored trials of 13 models
 that drew the refusal "Space '…' not found".
 
 **How it was found:** the triage of 2026-12-25.
