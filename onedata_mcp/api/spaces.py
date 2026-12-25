@@ -262,14 +262,17 @@ async def list_user_spaces(
         storage_labels(space_ids) if storage_labels else asyncio.sleep(0, result={}),
     )
     listed = []
-    for space_id, space in zip(space_ids, read, strict=True):
+    for number, (space_id, space) in enumerate(zip(space_ids, read, strict=True), 1):
         if space is None:
             entry = {"name": names.get(space_id), "spaceId": space_id, "note": UNREAD_SPACE_NOTE}
         else:
             entry = _space_entry(space)
             if space_id in labels:
                 entry["storageQosLabels"] = labels[space_id]
-        listed.append(entry)
+        # which of how many, behind the name: Gemma E4B left the last space out of a table of
+        # them all since the name comes first (M-153)
+        place = f"{number} of {len(space_ids)}"
+        listed.append({"name": entry.pop("name"), "entry": place, **entry})
     return listed
 
 
