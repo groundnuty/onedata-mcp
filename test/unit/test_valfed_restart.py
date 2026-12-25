@@ -18,6 +18,14 @@ import pytest
 
 from benchmark.valfed import valfed
 
+
+@pytest.fixture(autouse=True)
+def _the_ca_bundle_stays_in_the_test(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`valfed.check` points SSL_CERT_FILE at its bundle for the rest of the process. Set here
+    first, monkeypatch puts it back: a later test's TLS client would find no such file."""
+    monkeypatch.setenv("SSL_CERT_FILE", "")
+
+
 LOCAL, OWNER = "vistula-dc", "nordic-marine-dc"
 LOCAL_NODE = f"op_worker@node1.{LOCAL}.omcp-val.test"
 OWNER_NODE = f"op_worker@node1.{OWNER}.omcp-val.test"
