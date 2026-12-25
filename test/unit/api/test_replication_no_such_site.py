@@ -39,7 +39,7 @@ async def _refused(httpx_mock: HTTPXMock, target: str, sites: list = SITES) -> s
     )
     with pytest.raises(ValueError) as refused:
         await transfers.schedule_file_replication(FILE_ID, target, check_providers=True)
-    assert [r.method for r in httpx_mock.get_requests()] == ["GET"]  # nothing scheduled
+    assert {r.method for r in httpx_mock.get_requests()} == {"GET"}  # nothing scheduled
     return str(refused.value)
 
 
@@ -84,22 +84,31 @@ async def test_a_site_the_space_does_not_have_says_what_to_tell_the_user(
         "vistula",
         "vistula-dc site",
         "vistulla-dc",
+        LOCAL_ID[:6],  # an id's beginning or end, as a table or a model cuts it short
+        LOCAL_ID[-6:],
+        LOCAL_ID[:8] + "...",
+        LOCAL_ID[:8] + "\u2026" + LOCAL_ID[-4:],
+        "Vistula data centre",  # a word of the name
+        "the marine site",
     ],
 )
 async def test_a_slip_in_a_provider_s_id_or_name_gets_the_list_alone(
     httpx_mock: HTTPXMock, target: str
 ) -> None:
     text = await _refused(httpx_mock, target)
-    assert f"vistula-dc (id '{LOCAL_ID}')" in text
+    assert f"vistula-dc (id '{LOCAL_ID}')" in text and "nordic-marine-dc" in text
     assert text.endswith("No replication was scheduled.") and "Tell the user" not in text
 
 
 @pytest.mark.asyncio
-async def test_names_of_one_pattern_are_not_slips_of_each_other(httpx_mock: HTTPXMock) -> None:
-    """Sites named alike but for a number or a word: the third is not one of the two."""
+async def test_a_site_named_like_the_others_gets_the_list_alone(httpx_mock: HTTPXMock) -> None:
+    """A word in common leaves a doubt, so nothing is said to be impossible (the review's cost: a
+    federation whose sites are all named alike never gets the sentence)."""
     sites = [(LOCAL_ID, "provider-krakow-1"), (OWNER_ID, "provider-krakow-2")]
     text = await _refused(httpx_mock, "provider-krakow-3", sites)
-    assert text.endswith(_tell("provider-krakow-3"))
+    assert text.endswith("No replication was scheduled.")
+    text = await _refused(httpx_mock, "ab-3", [(LOCAL_ID, "ab-1"), (OWNER_ID, "ab-2")])
+    assert text.endswith(_tell("ab-3"))  # short words tell nothing
 
 
 @pytest.mark.asyncio
