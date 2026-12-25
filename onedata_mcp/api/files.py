@@ -1678,6 +1678,9 @@ async def delete_file(file_id_or_path: str, *, copied_id: bool = False) -> None:
     await request(config, "DELETE", f"/data/{_file_id_segment(file_id)}")
 
 
+METADATA_TYPES = ("json", "rdf", "xattrs")
+
+
 def _metadata_type(name: Any) -> Any:
     """A metadata type in any case, `custom` read as `json` (M-117); any other name as given."""
     if not isinstance(name, str):
@@ -1685,7 +1688,17 @@ def _metadata_type(name: Any) -> Any:
     lowered = name.lower()
     if lowered == "custom":
         return "json"
-    return lowered if lowered in {"json", "rdf", "xattrs"} else name
+    return lowered if lowered in METADATA_TYPES else name
+
+
+def _metadata_types(names: list[Any]) -> list[Any]:
+    """The types asked for, each once, in the order asked; `all`, in any case, is every type, as
+    when the input is left out (M-142)."""
+    read: list[Any] = []
+    for name in names:
+        every = isinstance(name, str) and name.lower() == "all"
+        read.extend(METADATA_TYPES if every else [_metadata_type(name)])
+    return list(dict.fromkeys(read))
 
 
 async def get_file_metadata(
@@ -1693,20 +1706,18 @@ async def get_file_metadata(
 ) -> dict[str, Any]:
     config = get_oneprovider_config()
     file_id = await _file_id_for(file_id_or_path, "read the metadata of", copied_id=copied_id)
-    allowed_types = {"json", "rdf", "xattrs"}
+    types = _metadata_types(metadata_types)
 
-    invalid_types = sorted(
-        {str(t) for t in metadata_types if _metadata_type(t) not in allowed_types}
-    )
+    invalid_types = sorted({str(t) for t in types if t not in METADATA_TYPES})
     if invalid_types:
-        supported = ", ".join(sorted(allowed_types))
+        supported = ", ".join(METADATA_TYPES)
         invalid = ", ".join(invalid_types)
         raise ValueError(f"Unsupported metadata type(s): {invalid}. Supported types: {supported}")
 
     file_segment = _file_id_segment(file_id)
     result: dict[str, Any] = {}
     # each type read once, by its own name (`custom` and `JSON` as `json`), in the order asked
-    for metadata_type in dict.fromkeys(_metadata_type(t) for t in metadata_types):
+    for metadata_type in types:
         try:
             additional_headers = (
                 {"Accept": "application/rdf+xml"} if metadata_type == "rdf" else None

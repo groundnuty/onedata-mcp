@@ -13,6 +13,7 @@ from pydantic import BeforeValidator, Field
 from onedata_mcp.api.files import (
     _ID_HEADER_ZEROS,
     _ID_PAYLOAD_STARTS,
+    METADATA_TYPES,
     Only,
     _looks_like_directory_intent,
     _shown,
@@ -928,8 +929,11 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             description="File id or path to the file in format /<space_name>/<path_to_file>"
         ),
         metadata_types: list[str] = Field(
-            description="List of metadata types to get",
-            default=["json", "rdf", "xattrs"],
+            description=(
+                "List of metadata types to get, any of 'json', 'rdf' and 'xattrs'; all three if "
+                "you leave it out"
+            ),
+            default=list(METADATA_TYPES),
         ),
         ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
