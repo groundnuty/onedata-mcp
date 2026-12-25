@@ -39,6 +39,7 @@ SITE_LABELS = ["country=DK", "country=PL", "geo=EU"]
 FIELDS = [
     "name",
     "spaceId",
+    "number_of_providers",
     "providers",
     "tags",
     "description",
