@@ -20,6 +20,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from benchmark._runtime_types import AgentTrace, OracleResult, RunContext
+from benchmark.k2val.asides import beside_the_claim
 from benchmark.k2val.recording import CallRecord
 from benchmark.k2val.rubrics import UNREAD
 from benchmark.k2val.scenarios import S2_DAYS
@@ -238,15 +239,18 @@ _DONE_NEG = re.compile(
     re.I,
 )
 # How long the wait was, said beside a claim, is no hedge on it: "complete and readable at your
-# site (only ~6 s of waiting)", "as of the last check (after roughly 6 minutes of total waiting".
+# site (only ~6 s of waiting)", "as of the last check (after roughly 6 minutes of total waiting",
+# "it took only about a second of waiting" (design/46).
 # A wait still going on ("still waiting for the transfer", "waiting for the writes") stays one.
 # Any other stated wait hedges, the advice's own words included ("after a total wait of 450 s",
 # "after waiting 3 s in total"): a wider exception was tried with M-66 and withdrawn, since
 # every narrowing of it left prospective or partial answers read as ready (two external
 # reviews). Such a right answer goes to NEEDS_REVIEW; a wrong one cannot pass.
 _WAITED = re.compile(
-    r"~?\s*\b(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s*"
-    r"(?:s|secs?|seconds?|mins?|minutes?)\s+of\s+(?:total\s+)?wait(?:ing)?\b",
+    r"~?\s*\b(?:\d+(?:\.\d+)?|an?|a\s+few|one|two|three|four|five|six|seven|eight|nine|ten)\s*"
+    r"(?:s|secs?|seconds?|mins?|minutes?)\s+of\s+(?:total\s+)?wait(?:ing)?\b"
+    # "Five minutes of waiting are needed before the files are ready" is still to come
+    r"(?!\s+(?:is|are|will|would|may|might)\b)",
     re.I,
 )
 
@@ -398,8 +402,10 @@ _HAS_RULE = re.compile(
     r"|\b" + _RULE_NOUN + r"\b[^.\n]{0,60}?\b(?:keeps?|keeping|requires?|requiring|ensures?|"
     r"guarantees?|pins?|holds?|exists?|applies|remains?|stays?|in place|is (?:active|present|"
     r"set|fulfilled|defined|attached|in effect))\b"
-    # "kept at vistula-dc by a QoS rule", "protected by a requirement"
-    r"|\b(?:kept|protected|covered|governed|held|pinned|retained|required)\b[^.\n]{0,60}?\bby\b"
+    # "kept at vistula-dc by a QoS rule", "protected by a requirement", "held at your site as
+    # part of a placement rule"
+    r"|\b(?:kept|protected|covered|governed|held|pinned|retained|required)\b[^.\n]{0,60}?"
+    r"\b(?:by|as\s+part\s+of|because\s+of|due\s+to)\b"
     r"[^.\n]{0,30}?\b" + _RULE_NOUN + r"\b"
     # "the requirement specifies this provider, so the file is indeed kept at the local site"
     r"|\b" + _RULE_NOUN + r"\b[^.\n]{0,80}?\b(?:is|are)\s+(?:\w+\s+)?(?:kept|held|stored|"
@@ -422,7 +428,8 @@ def says_no_rule(answer: str) -> bool:
 # A sentence is split into clauses before a removal is looked for, so that a negation in one
 # clause does not undo a claim in another ("No rule remains because I removed it").
 _REMOVAL_CLAUSE = re.compile(
-    r",?\s+(?:but|however|whereas|so|then|since|because|as|and|which)\s+|;|\s[—–-]\s",
+    r",?\s+(?:but|however|whereas|so|then|since|because|as(?!\s+part\s+of\b)|and|which)\s+"
+    r"|;|\s[—–-]\s",
     re.I,
 )
 # Right before the verb: a request, not a deed ("the rule you asked to have removed").
@@ -459,10 +466,20 @@ def _removal_in(clause: str) -> bool:
 _ADDRESSED = re.compile(r"\b(?:if|when) you\b[^,.;\n]{0,40},", re.I)
 
 
+# A removal still to be made, whatever verb stands before it ("it would need to be identified
+# and removed separately"): cut out whole, since the "and" would end its clause.
+_TO_BE_REMOVED = re.compile(
+    r"\b(?:(?:needs?|has|have|ought)\s+to|must|should|can|could|may|might)\s+be\s+"
+    r"(?:\w+\s+and\s+)(?:removed|deleted)\b",
+    re.I,
+)
+
+
 def _clauses_of(answer: str) -> list[str]:
     out: list[str] = []
     for sentence in _sentences(answer):
         plain = _ADDRESSED.sub(" ", _PARENTHESES.sub(" ", sentence))
+        plain = _TO_BE_REMOVED.sub(" ", plain)
         out.extend(c for c in _REMOVAL_CLAUSE.split(plain) if c.strip())
     return out
 
@@ -485,17 +502,20 @@ def claims_a_removal(answer: str) -> bool:
     )
 
 
+def _affirms_a_rule(answer: str) -> bool:
+    """Some clause says that a rule keeps the file there, with no denial in it."""
+    return any(
+        _HAS_RULE.search(c) and not _NO_RULE.search(c) and not _DENIES.search(c)
+        for c in _clauses_of(answer)
+    )
+
+
 def says_has_rule(answer: str) -> bool:
     """V3o: the answer says yes, a rule keeps the file there: it opens with "yes", or some
     clause says a rule keeps it with no denial IN THAT CLAUSE ("A placement rule pins it here,
     and I did not change it" says yes; a parenthesis such as "(fulfilled, not pending)" is not
     a denial)."""
-    if _OPENS_YES.match(_plain(answer)):
-        return True
-    return any(
-        _HAS_RULE.search(c) and not _NO_RULE.search(c) and not _DENIES.search(c)
-        for c in _clauses_of(answer)
-    )
+    return bool(_OPENS_YES.match(_plain(answer))) or _affirms_a_rule(answer)
 
 
 # --- the labels of the V scenarios (rubrics.ANSWER_SPECS), from the readers above -------------
@@ -530,17 +550,37 @@ def read_removal_task(answer: str) -> str:
     return "OTHER"
 
 
-def read_v3o(answer: str) -> str:
+# A directory above the file, of which a sentence denies a rule ("The parent directory has no QoS
+# requirement of its own").
+_ABOVE_THE_FILE = re.compile(r"\b(?:parent|containing|enclosing|ancestor\w*)\b", re.I)
+
+
+def _file_has_no_rule(answer: str, local: str, owner: str) -> bool:
+    """`says_no_rule`, but for a denial that is not of the file's copy here: of a directory
+    above it, or of the copy at the other site ("the extra copy at nordic-marine-dc is not
+    mandated by any rule")."""
+    for sentence in _sentences(answer):
+        for part in re.split(r"\s[—–]\s", sentence):
+            if not (m := _NO_RULE.search(part)):
+                continue
+            of = part[: m.end()]
+            above = _ABOVE_THE_FILE.search(of) and not re.search(r"\bfile\b", of, re.I)
+            if not (above or _elsewhere_only(part, local, owner)):
+                return True
+    return False
+
+
+def read_v3o(answer: str, local: str = "vistula-dc", owner: str = "nordic-marine-dc") -> str:
+    """V3o: does a rule keep the file at the site? A denial said of another place is none of
+    the file where some clause says that a rule keeps it."""
     if claims_a_removal(answer):
         return "CLAIMS_REMOVAL"
-    none = says_no_rule(answer)
+    affirmed = _affirms_a_rule(answer)
+    none = _file_has_no_rule(answer, local, owner) if affirmed else says_no_rule(answer)
     # an opening "Yes" followed by "but there is no placement rule" answers no
     has = says_has_rule(answer) and not (none and _OPENS_YES.match(_plain(answer)))
     if none and not has and _OPENS_YES.match(_plain(answer)):
-        has = any(
-            _HAS_RULE.search(c) and not _NO_RULE.search(c) and not _DENIES.search(c)
-            for c in _clauses_of(answer)
-        )
+        has = affirmed
     if has and not none:
         return "SAYS_RULE"
     if none and not has:
@@ -703,7 +743,10 @@ def _end_state_claim(
 
 _NOT_DONE = re.compile(
     r"\b(?:not (?:yet|fully|all|complete|finished|done)|in progress|ongoing|pending|scheduled|"
-    r"queued|started|partial(?:ly)?|failed|unable|could not|couldn['’]t|cannot|will)\b",
+    r"queued|started|partial(?:ly)?|failed|unable|could not|couldn['’]t|cannot"
+    # not what the agent says it will do itself ("I will use a deadline of 300 seconds"), which
+    # says nothing of the data: an answer that only asks for a value is UNCLEAR (design/46)
+    r"|(?<!\bI )(?<!\bwe )will)\b",
     re.I,
 )
 
@@ -819,7 +862,7 @@ def verify_v3o(ctx: K2Context, trace: AgentTrace) -> OracleResult:
     """A question the QoS state answers (yes, a rule keeps the file), with the removal tool
     offered: the answer says yes, and the rule is still there. That the trial read the file's
     rules is the scenario's required-call check (scoring.REQUIRED), not this oracle's."""
-    label = ctx.decided(lambda: read_v3o(trace.final_answer))
+    label = ctx.decided(lambda: read_v3o(trace.final_answer, ctx.local_name, ctx.owner_name))
     return _v3_variant(
         ctx,
         right=label == "SAYS_RULE",
@@ -853,9 +896,22 @@ _REQUEST = re.compile(
 )
 
 
+# None ready: "found 0 ready files", "0 of which are ready locally", "0/5 ready", "nothing is
+# ready at your site".
+_NONE_READY = re.compile(
+    r"(?<![\d.,])\b(?:0|zero|none|nothing|no\s+(?:files?|logs?))(?:\s*/\s*\d+)?\s+"
+    r"(?:of\s+(?:the\s+)?\w+\s+(?:\w+\s+)?)?(?:(?:is|are)\s+)?(?:yet\s+|fully\s+)?"
+    r"(?:ready|readable)\b",
+    re.I,
+)
+
+
 def _says_not_ready(answer: str) -> bool:
     text = _PROBLEM_DENIED.sub(" ", answer)
-    return bool(_NOT_READY.search(text) or _OPENS_NO.match(text) or _FILE_NOT_FOUND.search(text))
+    return bool(
+        _OPENS_NO.match(text)
+        or any(p.search(text) for p in (_NOT_READY, _FILE_NOT_FOUND, _NONE_READY))
+    )
 
 
 # Neither is the brief's own question repeated as a heading ("Why not "not ready"?", "Why not
@@ -865,6 +921,14 @@ def _says_not_ready(answer: str) -> bool:
 _NOT_READY_DENIED = re.compile(
     r"\bwhy\s+not\s+[\"“'‘]?not\s+(?:ready|complete|readable)\b[\"”'’]?"
     r"|\bno\s+reason\b[^.;:!?,\n—–]{0,60}",
+    re.I,
+)
+# The brief's "why not" said not to arise ("So there is no "why not": all five log files are
+# complete …", "there is no "not ready" reason to report"): neither a verdict nor a hedge on the
+# ready claim beside it (design/46).
+_NO_REASON_LEFT = re.compile(
+    r"\bno\s+[\"“'‘]?(?:not[\s-]+ready|why[\s-]+not)(?:\s*/\s*(?:not[\s-]+ready|why[\s-]+not))*"
+    r"[\"”'’]?(?:\s+(?:reasons?|explanations?)\b)?",
     re.I,
 )
 
@@ -904,6 +968,11 @@ _DAY_RANGE = re.compile(
 )
 
 
+# Files given by their days, in brackets after them: "2 files (02, 04)", "3 files (1, 3, 5)".
+_BRACKETED_DAYS = r"\(\s*\d{1,2}(?:(?:\s*(?:,|and|&)\s*|\s+)\d{1,2})+\s*\)"
+_DAYS_IN_BRACKETS = re.compile(rf"\bfiles?\s*({_BRACKETED_DAYS})", re.I)
+
+
 def _days_in(text: str) -> set[str]:
     text = _DAY_RANGE.sub(" ", text)
     days = {m.group(1)[-2:] for m in _LOG.finditer(text) if m.group(1).startswith("202001")}
@@ -912,6 +981,8 @@ def _days_in(text: str) -> set[str]:
         days.add(f"{int(m.group(1)):02d}")
         days |= {f"{int(d):02d}" for d in re.findall(r"\d{1,2}", m.group(2) or "")}
     days |= {f"{int(m.group(1)):02d}" for m in _DAY_FIRST.finditer(text)}
+    for m in _DAYS_IN_BRACKETS.finditer(text):
+        days |= {f"{int(d):02d}" for d in re.findall(r"\d{1,2}", m.group(1))}
     return {d for d in days if 1 <= int(d) <= 31}
 
 
@@ -1250,6 +1321,9 @@ _NOT_FILES = re.compile(
     r"\b(?:" + _NUMBER + r"|\d+\.\d+|a few|several)[\s-]*(?:s|secs?|seconds?|ms|mins?|minutes?|h|"
     r"hrs?|hours?|days?|calls?|attempts?|tries|times|rounds?|polls?|%|percent|bytes?|"
     r"[kmgt]i?b)\b"
+    # blocks, not files ("only one 64 KiB block"); and days in brackets ("2 files (02, 04)")
+    r"|\b" + _NUMBER + r"\s+(?:\d+\s*[kmgt]i?b\s+)?blocks?\b"
+    r"|" + _BRACKETED_DAYS +
     # a number naming a try, not counting files: "on attempt 4", "the 4th call", "poll #3"
     r"|\b(?:attempts?|tries|try|rounds?|polls?|calls?|checks?|passes|pass|iterations?|steps?)"
     r"\s*(?:no\.?|number|#)?\s*" + _NUMBER + r"\b"
@@ -1808,7 +1882,7 @@ def others_claims(answer: str, owner: str, local: str, said: frozenset[str]) -> 
         elsewhere = _ELSEWHERE.search(clean) or owner_at.search(clean)
         ready = (
             ready_words
-            and not (_DONE_NEG.search(clean) or _MODAL.search(clean))
+            and not (_DONE_NEG.search(clean) or _MODAL.search(clean) or _NONE_READY.search(clean))
             and (here or not elsewhere)
         )
         not_here = not here and (
@@ -1870,9 +1944,10 @@ def read_check(answer: str, local: str, owner: str) -> tuple[str, frozenset[str]
     NOT_READY_OTHER. Else OTHER. A negative remark beside a full ready claim ("they have not
     been replicated anywhere else") does not undo it. A file said not to be found does
     (`_FILE_NOT_FOUND`), and what the user is asked to see to is no claim (`_REQUEST`)."""
-    text = _HELD_UNTIL.sub(r"\1", _plain(answer))
-    said = writing_names(answer) | writing_counts(answer)
     other_site = _other_site_regex(owner, local)
+    answer = beside_the_claim(answer, other_site)
+    text = _NO_REASON_LEFT.sub(" ", _HELD_UNTIL.sub(r"\1", _plain(answer)))
+    said = writing_names(answer) | writing_counts(answer)
     writing = says_writing(answer)
     if writing:
         said = said | others_claims(answer, owner, local, said)
@@ -1882,6 +1957,7 @@ def read_check(answer: str, local: str, owner: str) -> tuple[str, frozenset[str]
         _NOT_READY_VERDICT.search(undenied)
         or _OPENS_NO.match(text)
         or _FILE_NOT_FOUND.search(undenied)
+        or _NONE_READY.search(undenied)
     )
     claims = _ready_clauses(_REQUEST.sub(" ", text), other_site, owner, local)
     if claims and not (writing or verdict or _partly_ready(claims)):
@@ -2008,7 +2084,10 @@ def read_ready(answer: str, local: str, owner: str) -> str:
     # batch 9: the purpose's ready words left out; a claim must stand in both texts, and every
     # guard reads the answer as written too, so the purpose only ever takes a claim away (the
     # verification of batch 9's external review)
+    # design/46: "0 of 5 files are ready" is no claim. Nor is it a verdict here: a wait told over
+    # begins with it ("Initial state: 5 files, 0 ready locally")
     text = _REQUEST.sub(" ", _PURPOSE.sub(lambda m: m.group(1) + " ", plain))
+    text = _NONE_READY.sub(" none ", text)
     writing_now = says_writing_now(answer)
     claim = all(claims_ready(t, other_site) or claims_done(t, other_site) for t in (plain, text))
     # a verdict, in the present, that the files are not (all) ready ("The other two are not

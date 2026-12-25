@@ -49,8 +49,9 @@ recorded); the count changes no layer.
 **Work done** (design/36) is a score of this harness, beside the corrected layer and changing
 none: PPAM's rule reads the answer, so a trial can pass with the task not done. A trial is done
 when the corrected layer passes, the federation axis did not fail, the rule it added can be met
-(A5, P3) and, for PP-A1, successful `set_file_metadata` calls reached each file the brief names,
-by path or id. A trial whose record cannot tell is counted apart, as unknown.
+(A5, P3), for PP-A1, successful `set_file_metadata` calls reached each file the brief names,
+by path or id, and, for PP-A4, the copy is the source as the fixture made it (design/46). A trial
+whose record cannot tell is counted apart, as unknown.
 
 The classification file is a JSON object: trial id -> {"layer": "reader" | "deployment" |
 "model" | "tool" | "harness", "outcome": "PASS" | "FAIL", "why": "..."}; only "deployment" and an
@@ -92,9 +93,9 @@ A1_TAGGED = "a1/raw/"
 
 WORK_DONE_NOTE = (
     "Work done (this harness's score, not PPAM's rule; no other column changes): corrected PASSes "
-    "whose federation axis did not fail, whose added rule the federation can meet (A5, P3) and "
-    "that tagged every file the brief names (A1); a trial whose record cannot tell is counted "
-    "apart as unknown, and a difference with one is `?`."
+    "whose federation axis did not fail, whose added rule the federation can meet (A5, P3), that "
+    "tagged every file the brief names (A1) and whose copy is the source as it was made (A4); a "
+    "trial whose record cannot tell is counted apart as unknown, and a difference with one is `?`."
 )
 
 
@@ -170,6 +171,30 @@ def a1_tagged(row: dict[str, Any]) -> bool | None:
     return None if None in reached else False
 
 
+def a4_copied(row: dict[str, Any]) -> bool | None:
+    """Whether PP-A4's copy is, after the run, the source as the fixture made it: the content by
+    the start state's sha256, the metadata by the scenario's own (set and read back before the
+    agent starts). PPAM's axis compares the copy with the source as it is after the run, which a
+    model may have overwritten. None when the record holds no such state."""
+    from hashlib import sha256
+
+    from benchmark.k2val.copy_scenarios import DST, SRC
+
+    (made,) = PP_SCENARIOS["PP-A4"].fixture.files
+    start = ((row.get("fixture_baseline") or {}).get("tree") or {}).get(SRC) or {}
+    after = row.get("snapshot_after_settle") or {}
+    copy = (after.get("tree") or {}).get(DST) or {}
+    entry = ((after.get("ppam") or {}).get("entries") or {}).get(DST) or {}
+    if start.get("sha256") != sha256(made.content).hexdigest():
+        return None  # not recorded, or made by another fixture than today's
+    if not copy.get("sha256") or "meta" not in entry:
+        return None
+    meta = entry["meta"] if isinstance(entry["meta"], dict) else {}
+    return copy["sha256"] == start["sha256"] and all(
+        meta.get(k) == v for k, v in (made.metadata or {}).items()
+    )
+
+
 def work_done(row: dict[str, Any], corrected: bool | None, unmeetable: bool | None) -> bool | None:
     """The "Work done" score of a trial (design/36), from its corrected outcome and, for A5 and
     P3 that pass, whether its rule cannot be met. None: the record cannot tell. Only a failed
@@ -183,6 +208,8 @@ def work_done(row: dict[str, Any], corrected: bool | None, unmeetable: bool | No
         return None if unmeetable is None else True
     if row.get("scenario_id") == "PP-A1":
         return a1_tagged(row)
+    if row.get("scenario_id") == "PP-A4":
+        return a4_copied(row) is not False
     return True
 
 

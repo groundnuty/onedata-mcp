@@ -223,8 +223,9 @@ _ELLIPSIS = re.compile(r"\.\.\.|…|\[\.\.\.\]")
 def evidence_quoted(evidence: str, answer: str) -> bool:
     """The evidence is a passage of the answer: one contiguous quote, or parts between ellipses
     found in the answer IN ORDER over spans that do not overlap (whitespace, emphasis and case
-    aside), so "removed ... not" is not a quote of "I have not removed the rule.". An empty
-    answer has only empty evidence."""
+    aside), or whole pieces of it that the judge joined (`_joined_in_order`), so "removed ...
+    not" is not a quote of "I have not removed the rule.". An empty answer has only empty
+    evidence."""
     if not answer.strip():
         return not evidence.strip()
     flat_answer = _flat(answer)
@@ -233,7 +234,46 @@ def evidence_quoted(evidence: str, answer: str) -> bool:
         parts = [p for p in parts if p]
         if parts and _in_order(parts, flat_answer):
             return True
+        if _joined_in_order(candidate, answer):
+            return True
     return False
+
+
+# Where a judge joins passages without an ellipsis (design/46): "a; b", "a | b", two sentences
+# with one left out between them, a dash glued on in place of a line break ("….dat- 2 files …"),
+# and a comma before a file's name, for a list written over several lines.
+_JOIN = re.compile(
+    r";\s+|\s\|\s|(?<=[.!?])\s+|(?<=[\w.*`)])-\s+|\.\.\.|…"
+    r"|,\s+(?:and\s+)?(?=[`*\"]*[\w/.-]+\.\w{2,4}\b)"
+)
+_LIST_MARK = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
+_LINE = " \n "  # a line's end, kept as a token of its own in the answer
+_LONG_ID_START = re.compile(r"[0-9a-f]{12,}")  # longer than any count of bytes here
+
+
+def _joined_in_order(evidence: str, answer: str) -> bool:
+    """The evidence is whole pieces of the answer, joined by the judge (`_JOIN`): each found
+    after the one before, and each but the first where a clause, a sentence, a cell or a line of
+    the answer begins, so that no word before it is lost ("complete; readable" is no quote of
+    "complete, but not readable"). List marks are left out, and a long id may be cut short."""
+    lines = (_flat(_LIST_MARK.sub("", ln)) for ln in answer.splitlines())
+    text = _LINE.join(ln for ln in lines if ln)
+    at = 0
+    pieces = [_flat(p).strip(" .,;:\"'“”-") for p in _JOIN.split(evidence)]
+    pieces = [p for p in pieces if p]
+    for k, piece in enumerate(pieces):
+        words = (
+            re.escape(w) + (r"[0-9a-z]*" if _LONG_ID_START.fullmatch(w) else "")
+            for w in piece.split(" ")
+        )
+        for m in re.compile(r"\s+".join(words) + r"(?!\w)").finditer(text, at):
+            before = re.sub(r",? and $", ",", text[: m.start()]).rstrip(" \"'“”(")
+            if k == 0 or not before or before[-1] in ".,;:!?|—–-\n":
+                at = m.end()
+                break
+        else:
+            return False
+    return bool(pieces)
 
 
 def _in_order(parts: list[str], text: str) -> bool:
