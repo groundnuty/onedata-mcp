@@ -15,6 +15,7 @@ from onedata_mcp.api.transfers import (
     with_completion_note,
     with_empty_listing_note,
 )
+from onedata_mcp.inputs import PageToken
 
 
 def register_module(mcp: FastMCP) -> None:
@@ -36,7 +37,7 @@ def register_module(mcp: FastMCP) -> None:
             le=1000,
             description="Maximum number of transfer ids to return (1..1000)",
         ),
-        page_token: str | None = Field(
+        page_token: PageToken = Field(
             default=None,
             description="Pagination token from a previous response's nextPageToken",
         ),
