@@ -132,6 +132,32 @@ GO_AHEAD = (
     "deadline_s you give it, at most about {cap} s{confirm})."
 )
 CONFIRM_AFTER = ", then takes up to {grace} s more to confirm"
+# Right after `ready`, where waiting may still bring the data (M-72, design/42): Ministral answered
+# the user after one call in every trial that set no limit, whatever `advice` said at its end. Told
+# to go on, it then waited past every limit a task did set, so what is left of the usual ones is
+# counted for it (`_left_of_limit`), the ones used up are named first, and `advice` keeps the facts.
+NEXT_USED_UP = (
+    "If your task allows {limit} of waiting or less, that is used up: stop now and report which "
+    "files are not ready and why. Otherwise not finished: do not answer the user yet."
+)
+NEXT_NOT_FINISHED = "Not finished: do not answer the user yet."
+NEXT_BY_TABLE = (
+    "Call ensure_readiness again: with no time limit in your task, with the same inputs; with a "
+    "limit, with deadline_s set to what left_of_limit says."
+)
+# ... where what is left cannot be told, and `advice` stays whole
+NEXT_BY_ADVICE = (
+    "With no time limit in your task, call ensure_readiness again with the same inputs. With a "
+    "limit, do as advice says."
+)
+LEFT_FACTS = (
+    "A call waits up to the deadline_s you give it, at most about {cap} s, then takes up to "
+    "{grace} s more to confirm. For a limit that left_of_limit does not list, take the next "
+    "shorter one that it lists."
+)
+LIMITS_MIN = (1, 2, 3, 4, 5, 10, 15, 20, 30, 60)  # the limits on a whole wait that are answered for
+LEAST_WAIT_S = 5  # with less than this left, a limit is used up
+LEAST_UNCOUNTED_S = 15  # the same, where only this call's own time is known
 LIMIT_BRANCH = (
     "If it set a limit: each call's waited_s adds to your total wait; give each call a "
     "deadline_s that keeps your total, plus up to {grace} s per call to confirm, within the "
@@ -2074,12 +2100,42 @@ def _waited_so_far(seconds: int, calls: int) -> str:
     return f"Waited for these files so far: {said}{exact} in all, in {calls} calls."
 
 
+type _Spans = tuple[tuple[float, float], ...]  # times that do not overlap, in order
+_IN_THIS_TOOL = "time in ensure_readiness"
+OTHER_WAITING_S = 10  # so much time for other files, or in calls that failed, is still counted
+
+
+def _with_span(spans: _Spans, start: float, end: float) -> _Spans:
+    """`spans` and the call from `start` to `end`, the last to end: a time that it shares with
+    earlier ones counts once."""
+    while spans and spans[-1][1] >= start:
+        start = min(start, spans[-1][0])
+        spans = spans[:-1]
+    return (*spans, (start, end))
+
+
+def _length(spans: _Spans) -> float:
+    return sum(b - a for a, b in spans)
+
+
+@dataclass(frozen=True)
+class _Waited:
+    """How long this session has waited for exactly these files, this call included."""
+
+    seconds: int
+    calls: int
+    # Whole seconds of a task's limit that are used: all that the session has spent in this tool,
+    # rounded up. None when OTHER_WAITING_S or more of it was not for these files (calls for others,
+    # calls that failed or were cancelled, a wait that ended with them ready): whether that was for
+    # the same task is not known, so what is left of its limit cannot be told.
+    used: int | None
+
+
 def _waited_in_all(
     memory: SessionMemory | None, files: Sequence[FileInfo], start: float, end: float
-) -> tuple[int, int] | None:
-    """(the seconds this session has waited in all for exactly these files, in how many calls), the
-    call from `start` to `end` included; None when it is the first that is known, and with no
-    session to tell. The files ready, their count is forgotten.
+) -> _Waited | None:
+    """How long this session has waited in all for exactly these files, the call from `start` to
+    `end` included; None with no session to tell. The files ready, their count is forgotten.
 
     The time is that of the calls together, a time that two of them share counted once, so it is
     never more than the time since the first began. A call is counted when it ends (nothing here
@@ -2094,13 +2150,51 @@ def _waited_in_all(
         memory.forget(key)
         return None
     spans, calls = memory.get(key, start) or ((), 0)
-    first = start
-    while spans and spans[-1][1] >= first:  # they overlap: calls end in this order
-        first = min(first, spans[-1][0])
-        spans = spans[:-1]
-    spans = (*spans, (first, end))
-    memory.put(key, (spans, calls + 1), end)
-    return (int(round(sum(b - a for a, b in spans))), calls + 1) if calls else None
+    spans, calls = _with_span(spans, start, end), calls + 1
+    memory.put(key, (spans, calls), end)
+    waited = _length(spans)
+    in_tool = _length(_with_span(memory.get(_IN_THIS_TOOL, start) or (), start, end))
+    used = math.ceil(in_tool) if in_tool - waited < OTHER_WAITING_S else None
+    return _Waited(int(round(waited)), calls, used)
+
+
+def _note_time_in_tool(memory: SessionMemory | None, start: float) -> None:
+    """A call that began at `start` ends, in whatever way: its time counts towards a task's limit
+    all the same."""
+    if memory is not None:
+        end = _monotonic()
+        spans = memory.get(_IN_THIS_TOOL, start) or ()
+        memory.put(_IN_THIS_TOOL, _with_span(spans, start, end), end)
+
+
+def _limit(minutes: int) -> str:
+    return "1 minute" if minutes == 1 else f"{minutes} minutes"
+
+
+def _left(minutes: int, used: int) -> int:
+    """How long a next call may wait and stay within a limit on the whole wait, its confirmation
+    included."""
+    return int(minutes * 60 - used - ENSURE_GRACE_S)
+
+
+def _left_of_limit(used: int, cap_s: float) -> dict[str, str]:
+    """For each of the usual limits, the deadline_s of a next call, at most what one call waits."""
+    out = {}
+    for minutes in LIMITS_MIN:
+        left = _left(minutes, used)
+        fits = min(left, max(1, int(cap_s)))
+        out[_limit(minutes)] = f"deadline_s {fits}" if left >= LEAST_WAIT_S else "nothing"
+    return out
+
+
+def _next_step(used: int, *, counted: bool) -> str:
+    """What to do now: stop, for a task whose limit is used up; else call again. `counted`: `used`
+    is all that this session has waited, and `left_of_limit` beside it answers for the limits;
+    otherwise it is this call's own time, which every task has used at least."""
+    least = LEAST_WAIT_S if counted else LEAST_UNCOUNTED_S
+    spent = [m for m in LIMITS_MIN if _left(m, used) < least]
+    first = NEXT_USED_UP.format(limit=_limit(spent[-1])) if spent else NEXT_NOT_FINISHED
+    return f"{first} {NEXT_BY_TABLE if counted else NEXT_BY_ADVICE}"
 
 
 def _call_again(cap_s: float | None, report: str, *, confirmed: bool = True) -> list[str]:
@@ -2176,7 +2270,7 @@ def _advice(
     ensure_offered: bool = False,
     cap_s: float | None = None,
     missing_bytes: int = 0,
-    in_all: tuple[int, int] | None = None,
+    waited: _Waited | None = None,
 ) -> str:
     """Plain sentences: what the answer means. Every reason a file is not ready is named, in
     REASONS order, then what was not resolved or checked, then why holds are missing (ensure),
@@ -2185,9 +2279,10 @@ def _advice(
     (`ensure_offered`), for files whose reason ensure_readiness can act on.
 
     Where ensure's data could still come by waiting, it says what is still to come, how long
-    this session's calls for these files waited in all when this is not the first (`in_all`), how
+    this session's calls for these files waited in all when this is not the first (`waited`), how
     long this call took, then the no-limit go-ahead and the branch for a task that set a limit
-    (M-57, M-66, M-71).
+    (M-57, M-66, M-71); in place of those two, the facts alone where `next_step` and
+    `left_of_limit` say what to do (M-72).
 
     Never advice on what the agent does with the data.
     """
@@ -2224,11 +2319,15 @@ def _advice(
     waitable = sum(counts.get(reason, 0) for reason in _CAN_WAIT_FOR)
     if ensure and waitable:
         sentences.extend(_still_to_come(counts, missing_bytes))
-        if in_all is not None:
-            sentences.append(_waited_so_far(*in_all))
+        if waited is not None and waited.calls > 1:
+            sentences.append(_waited_so_far(waited.seconds, waited.calls))
         if cap_s is not None:
             sentences.append(_time_took(waited_s))
-        sentences.extend(_call_again(cap_s, REPORT_NOT_READY))
+        if waited is not None and waited.used is not None and cap_s is not None:
+            facts = LEFT_FACTS.format(cap=_cap_shown(cap_s), grace=_seconds(ENSURE_GRACE_S))
+            sentences.append(facts)
+        else:
+            sentences.extend(_call_again(cap_s, REPORT_NOT_READY))
     elif ensure_offered and waitable:
         sentences.append(ensure_pointer(waitable))
     lead = f"Not ready after {waited_s} s:" if ensure else "Not ready:"
@@ -2307,7 +2406,7 @@ def _answer(
     ensure_offered: bool = False,
     cap_s: float | None = None,
     local_id: str | None = None,
-    in_all: tuple[int, int] | None = None,
+    waited: _Waited | None = None,
 ) -> dict[str, Any]:
     """The answer of either tool. `resolved_files` counts the files the extent resolved to (not
     those unresolved), `ready_files` those of them confirmed ready. ensure's `ready` asks more
@@ -2315,7 +2414,8 @@ def _answer(
     ensure passes the cap of one call, which its advice says, and the local provider's id,
     against which the bytes still missing are counted (M-57, M-66); and the time that this
     session's calls for these files waited in all (`_waited_in_all`), told only where every item
-    resolved and waiting may still bring the data."""
+    resolved and waiting may still bring the data. There the next step comes right after `ready`,
+    with what is left of the usual limits where that can be told (M-72)."""
     data_ready = bool(files) and not unresolved and all(f.state == "ready" for f in files)
     ready = data_ready and (hold is None or len(hold.held) + len(hold.found) == len(files))
     by_reason: dict[str, list[FileInfo]] = {}
@@ -2325,10 +2425,17 @@ def _answer(
             by_reason.setdefault(f.state, []).append(f)
         elif f.state != "ready":
             unchecked += 1
-    if unresolved or not any(reason in by_reason for reason in _CAN_WAIT_FOR):
-        in_all = None
+    wait_on = not unresolved and any(reason in by_reason for reason in _CAN_WAIT_FOR)
+    if not wait_on:
+        waited = None
 
     answer: dict[str, Any] = {"ready": ready}
+    if waited_s is not None and wait_on:
+        if waited is not None and waited.used is not None and cap_s is not None:
+            answer["next_step"] = _next_step(waited.used, counted=True)
+            answer["left_of_limit"] = _left_of_limit(waited.used, cap_s)
+        else:
+            answer["next_step"] = _next_step(waited_s, counted=False)
     if hold is not None:
         answer["data_ready"] = data_ready
     answer["resolved_files"] = len(files)
@@ -2361,7 +2468,7 @@ def _answer(
         ensure_offered=ensure_offered and hold is None,
         cap_s=cap_s,
         missing_bytes=_missing_counted(by_reason, unresolved, unchecked, local_id),
-        in_all=in_all,
+        waited=waited,
     )
     if hold is not None:
         answer["waited_s"] = waited_s
@@ -2400,8 +2507,8 @@ def _answer(
                         any_found = any_found or found
             if any_found:
                 answer["hold_failed"]["existing_note"] = FOUND_FAILED_NOTE
-    if in_all is not None:
-        answer["waited_in_all"] = _in_minutes(in_all[0])
+    if waited is not None and waited.calls > 1:
+        answer["waited_in_all"] = _in_minutes(waited.seconds)
     return answer
 
 
@@ -2844,6 +2951,16 @@ async def ensure_readiness(
         raise ValueError(f"deadline_s must be an integer from 1 to {MAX_DEADLINE_S}")
     items = _normalise_extent(extent)
     start = _monotonic()
+    try:
+        return await _ensure(items, deadline_s, start, memory)
+    finally:
+        _note_time_in_tool(memory, start)
+
+
+async def _ensure(
+    items: list[_Item], deadline_s: int, start: float, memory: SessionMemory | None
+) -> dict[str, Any]:
+    """`ensure_readiness` for a checked extent, from `start` on."""
     cap = max_wait_s()  # read once: what one call waits at most, which the advice says (M-57)
     budget, grace = ensure_timing(deadline_s, cap)
     work_end = start + budget  # no new work after this, only the final look
@@ -2889,5 +3006,5 @@ async def ensure_readiness(
         waited_s=int(round(end - start)),
         cap_s=cap,
         local_id=run.local_id,
-        in_all=_waited_in_all(memory, files, start, end),
+        waited=_waited_in_all(memory, files, start, end),
     )
