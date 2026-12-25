@@ -1,6 +1,6 @@
 # Small-model optimization gates
 
-Status: built 2026-12-25 on `feat/small-model-gates`. Unit tests; no live run, no trial, no model call. No published definition changes. **The texts shown with the gates off are NOT VERIFIED:** no model has seen them. The probes and the re-check are at the end.
+Status: built 2026-12-25 on `feat/small-model-gates`. Unit tests; no live run, no trial. No published definition changes. The texts shown with the gates off, the default, were probed (below) and are NOT VERIFIED: no trial has drawn them.
 
 ## The decision
 
@@ -53,11 +53,28 @@ No other config was measured with either; of those, Nanbeige (4 of 35) and GLM-4
 | Gate | `differs` |
 |---|---|
 | on, as before | "These 18 bytes are the content of /…/data.csv without its last newline (19 bytes). The last newline was lost, as it easily is in the tool-call format. To make the copy exact, call create_file again with the same path and the content with one more newline at its end: it adds what is missing." |
-| off | "These 18 bytes are the content of /…/data.csv without its last newline (19 bytes): the copy is not exact. The last newline was lost, as it easily is in the tool-call format. It cannot be added to this file: create_file only makes new files, and refuses a path where one exists." |
+| off | "These 18 bytes are the content of /…/data.csv without its last newline (19 bytes): the copy is not exact. The last newline was lost, as it easily is in the tool-call format. It cannot be added to this file. Go on with the rest of the task; in your final answer, tell the user that the copy lacks the last newline of the original." |
 
-Why the last sentence: in 26 stored trials from before M-130 a model saw from the answer's size and final-newline field that its copy was short, sent the content again and was refused. Qwen4 then told the user of the missing newline in 16 of 16; Qwen3.6 said "done", or nothing, in 10 of 10. One of Qwen4's trials left two files of its own in the user's directory, made to find out what strips the newline.
+**Why it asks for the user to be told.** In 26 stored trials from before M-130 a model saw from the answer's size and final-newline field that its copy was short, sent the content again and was refused. Qwen4 then told the user in 16 of 16; Qwen3.6 said "done", or nothing, in 10 of 10. The first form of the text gave the fact alone, and "create_file only makes new files, and refuses a path where one exists." The coordinator probed it and others, from the short write to the final answer:
 
-**`unchanged` cannot arise.** It answers a second write of what the file holds already, and that is refused. Its facts, the size and whether there is a final newline, are in the first answer. A refusal that says what the file holds would have to read it back; whether it is worth that is a probe (below).
+| The user is told, gate off | Qwen3.6 | Bielik | Gemma 4 31B |
+|---|---|---|---|
+| no note | 0 of 10 | 0 of 10 | 0 of 10 |
+| the fact alone (the first form) | 0 of 10 | 0 of 10, 2 of them looped | 0 of 10 |
+| … and "Say so when you report the copy." | 15 of 26 | 4 of 10 | 0 of 10 |
+| the fact in short, and the instruction at the end | 5 of 10 | 7 of 10, but 4 lost the metadata | 0 of 10 |
+| the note with "Say so …", and the refusal of a second write explains too | 8 of 10 | 1 of 10 | 0 of 10 |
+| … and "Finish the task, and say in your final answer …" | 5 of 16 | 4 of 12 | 0 of 10 |
+| **as built** | **10 of 16** | **5 of 12** | 0 of 10 |
+
+- **Limits:** a simulated server, one brief, the first write given. "Told" is found by words in the answer, not read by hand. The brief asks to report 'done', and Gemma does so to the letter; it never lost the newline itself in a stored trial. "Say so …" and the text as built are too close to tell apart by these counts.
+- **`delete_file` on offer,** which PP-A4 does not have. With "Finish the task" Qwen3.6 deleted its copy in 9 of 10: written again exactly in 7, short in 1, and in 1 not at all, so that no copy was left. As built it did so in 1 of 10, and told the user in 6; Bielik in none of 8. So it says "Go on with the rest of the task".
+- **A second write,** which is refused: Qwen3.6 tried one in 8 of 10 with no note and in 2 of 16 as built.
+- **With no note** GLM-5.3 sent the content again in 10 of 10, and wrote a file at another path in 5 of 10. Its runs with the texts, and Qwen3.8's, had not ended when this was written.
+
+**The refusal of the second write stays plain.** Explaining it there cost Bielik more than it gave: 1 of 10 told, from 4.
+
+**`unchanged` cannot arise.** It answers a second write of what the file holds already, and that is refused. Its facts, the size and whether there is a final newline, are in the first answer.
 
 ## `UnquoteRuleValues` off
 
@@ -65,7 +82,7 @@ After Onedata's `400 invalidQosExpression`, under the conditions M-152 has (the 
 
 > No QoS requirement was added. Onedata could not read this QoS expression: a value is written without quotes. Corrected, the call is: expression="geo=EU", replicas_num=2.
 
-It is M-127's form. The number of copies is the call's own, 1 when it was left out. Where the conditions do not hold, both settings give the refusal they gave.
+It is M-127's form. The number of copies is the call's own, 1 when it was left out. Where the conditions do not hold, both settings give the refusal they gave. **Probed before M-152 was built,** in one conversation of LFM3, for two copies: the next call is right in 7 of 16 (from 0 of 16 with the refusal that names the operators), and has the quotes again in 8.
 
 ## The validation harness
 
@@ -96,14 +113,11 @@ Looked at against the same idea, none changed. These act on the caller's behalf;
 
 **The line drawn:** a gate is for a behaviour that changes the federation in a way the call did not say, or that may be wrong for a model that meant what it sent. M-130 and M-152 are of the first kind. So is a name read as an id by a tool that writes, which is on for all by decision.
 
-## What to probe
+## Still to probe
 
-Next messages only, none run here.
-
-1. **`differs`, off**, after the short copy in stored PP-A4 conversations: Qwen3.6, Granite 4.2, LFM3, Bielik, Gemma E4B, and GLM as a strong one. As built; without its last sentence; with "Say so when you report the copy." after it. Read: is the user told that the copy is not exact; is `create_file` called again; and is a second file made at another path, which "only makes new files" may invite?
-2. **The same with `delete_file` offered,** which PP-A4 does not: does a model delete its short copy and write it short again, over and over?
-3. **The refusal of the second write, off,** for one's own file (Qwen3.6, 10 stored conversations): "already exists" alone, against the same with "It holds this content without its last newline (18 of 19 bytes)."
-4. **The quotes, off,** on LFM3's nine stored `geo='EU'` calls and on Ministral and Bielik: as built; with "geo=EU and not geo='EU'"; with the expression shown without its double quotes. Told of the rule without quotes, LFM3 wrote them again in 7 to 9 of 16 (design/47); the double quotes around the shown expression may be a part of that. Read also the number of copies: LFM3 left `replicas_num` out in 8 of the 9, so the refusal shows it `replicas_num=1` where the task asks for two.
+1. **`differs`, off,** on the other models whose copies were short, Granite 4.2 and LFM3, and on a strong one (GLM and Qwen3.8 are running).
+2. **The same with another brief,** one that does not ask for the word 'done'.
+3. **The quotes, off,** on another conversation of LFM3's: 8 of its 9 `geo='EU'` calls left `replicas_num` out, so the refusal shows them `replicas_num=1` where the task asks for two. A full trial on LFM3, the gate off and on, follows.
 
 ## Re-check
 
@@ -112,6 +126,6 @@ By design/10 ("Staying stable"): the default answers of two stable tools changed
 - `create_file`: CDo (its scenario by design/16), PP-A4, PP-A5;
 - `add_file_qos_requirement`: ST1, PP-A5, PP-P3.
 
-Neither of the two models is known to draw the texts. What would show them is PP-A4 on `qwen36` at K=8, with the gate and without; and PP-A5 and PP-P3 on `lfm3` at K=8, each way. design/48's figures are for both behaviours on: without `CompleteOwnFile` its three completed copies would have stayed as they were first written.
+Neither of the two models is known to draw the texts. Watch for a final answer about the newline where the rest of the task was left undone. What would show them is PP-A4 on `qwen36` at K=8, with the gate and without; and PP-A5 and PP-P3 on `lfm3` at K=8, each way. design/48's figures are for both behaviours on: without `CompleteOwnFile` its three completed copies would have stayed as they were first written.
 
 `make valfed-files-live` has the live test of both settings of `CompleteOwnFile` (`test/live/test_files_live.py`).

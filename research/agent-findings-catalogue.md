@@ -725,7 +725,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Root cause class:** none in the server: the tool-call format.
 - **Decision:** Fixed, as far as a server can (batch 14, design/42). `differs` drawn twice in the final measurement (2026-12-25, design/48) (Qwen3.6), both copies mended.
 - **Change:** the answer to the write says that the copy lacks the last newline of what the session downloaded, and how to add it; the same short content sent again is answered with what is right in either case. No surface change.
-- **Since 2026-12-25** how to add the newline is said only with the gate `CompleteOwnFile` on (design/49); off, the answer says that the copy is not exact and that the newline cannot be added to the file. NOT VERIFIED.
+- **Since 2026-12-25** how to add the newline is said only with the gate `CompleteOwnFile` on (design/49); off, the answer says that the copy is not exact and asks the model to tell the user: Qwen3.6 did in 10 of 16, Bielik in 5 of 12, Gemma 4 31B in none of 10 (a simulated server), and none of the three when given the fact alone. NOT VERIFIED in a trial.
 - **Evidence:** M-148; M-86; design/42, section 5; design/49.
 - **Effect for agents:** on next messages only: the copy mended by Qwen3.6 in 12 of 16 (from 9), Bielik 6 of 8 (from 0), Granite 4.2 22 of 48 (from 0 of 16), GLM-5.3 8 of 8 (from 4 of 8); none of 28 added a newline to a copy that was right.
 
@@ -976,7 +976,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Root cause class:** missing feature (input coercion).
 - **Decision:** Fixed (batch 18, design/47). Not drawn in the final measurement (2026-12-25, design/48): NOT VERIFIED.
 - **Change:** after Onedata's refusal, when the quotes are all that is wrong and the storages can meet the rule, it is made without them, and the answer says so. No surface change.
-- **Since the same day behind the small-model gate `UnquoteRuleValues`, off by default** (the operator, design/49): off, the rule is refused, with the call without the quotes under the same conditions. NOT VERIFIED either.
+- **Since the same day behind the small-model gate `UnquoteRuleValues`, off by default** (the operator, design/49): off, the rule is refused, with the call without the quotes under the same conditions; LFM3's next call is then right in 7 of 16, from none. No trial has drawn it.
 - **Evidence:** M-152; design/47; design/49.
 - **Effect for agents:** the rule instead of a loop. LFM3 mostly left `replicas_num` out as well, so its rule is for one copy; told so in the answer it goes on to ask for two in 5 of 8, from 1 of 6. Mending one slip hides the next unless the answer says what was made.
 
@@ -2008,7 +2008,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-124, M-125, M-126:** `replicas_num` inside an expression, a miscopied directory on a path, a prefix that is the whole path (design/40): re-checked in round 12. Left: M-125's text, drawn once and not shown to help (C-160 to C-162).
 - **M-127, M-128, M-129:** the corrected call for a rule Onedata cannot read, what is met said first in a file's summary, and the name first in each listed space (batch 13, design/41): built, the re-check owed (C-163 to C-165). Open: a rule whose correction cannot be met either.
 - **M-31, M-71, M-72, M-86, M-114, M-130, M-131, M-148:** batch 14 (design/42): built, the re-check owed (C-33, C-107, C-108, C-122, C-150, C-166, C-167, C-184).
-- **M-130, M-152, the small-model gates** (design/49, 2026-12-25): off by default. Owed: the default texts, which no model has seen, on the smoke pair, and PP-A4 on Qwen3.6 with and without the gate.
+- **M-130, M-152, the small-model gates** (design/49, 2026-12-25): off by default. Owed: the default texts, probed and drawn in no trial, on the smoke pair, and PP-A4 on Qwen3.6 with and without the gate.
 - **M-150 to M-153:** batch 18 (design/47): verified in the final measurement but for M-152, which was not drawn (C-186 to C-189). Open: a label's value under a key that names no place (`type=eu`).
 - **M-154:** the expressions of a file's rules in one list (PR #129), verified (C-190).
 - **M-155:** the name of the site a file's only rule asks for (PR #131), verified on two models (C-191).
