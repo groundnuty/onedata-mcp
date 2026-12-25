@@ -406,9 +406,18 @@ def unmet_note(matching: int, replicas: int) -> str:
 
 
 async def _matching_storages(file_id: str, expression: str, config: OnedataConfig) -> int | None:
-    """How many of the space's storages the expression matches, by Onedata's own
-    `evaluate_qos_expression`; None, never an error, when that cannot be told (M-93). It is a
-    pure evaluation: it gives the same answer before the rule is made as after."""
+    """How many of the space's storages the expression matches (`_storages`); None when that
+    cannot be told (M-93)."""
+    storages = await _storages(file_id, expression, config)
+    return None if storages is None else len(storages)
+
+
+async def _storages(
+    file_id: str, expression: str, config: OnedataConfig
+) -> dict[str, str | None] | None:
+    """The space's storages that the expression matches, id -> name, by Onedata's own
+    `evaluate_qos_expression`; None, never an error, when that cannot be told. It is a pure
+    evaluation: it gives the same answer before the rule is made as after."""
     parts = _file_id_parts(file_id)
     if parts is None:
         return None
@@ -436,7 +445,7 @@ async def _matching_storages(file_id: str, expression: str, config: OnedataConfi
     ids = [s.get("id") if isinstance(s, dict) else None for s in storages]
     if not all(isinstance(i, str) and i for i in ids):
         return None  # a storage without a usable id: the count is not known
-    return len(set(ids))
+    return {storage["id"]: storage.get("name") for storage in storages}
 
 
 # --- labels no storage carries (design/37) -----------------------------------------------------
@@ -714,6 +723,38 @@ async def _refuse_unknown_labels(
     raise ValueError(bound_message(redact_endpoints(message, config)))
 
 
+# A `storageId=<value>` operand, as `_PROVIDER_OPERAND` reads one of `providerId`.
+_STORAGE_OPERAND = re.compile(_PROVIDER_OPERAND.pattern.replace("providerId", "storageId", 1))
+
+
+async def _refuse_unknown_storages(
+    file_id: str, expression: str, replicas: int, config: OnedataConfig
+) -> None:
+    """Refuse, before any rule is created, an expression that cannot be met (the caller's count)
+    and whose `storageId=` holds a value that is the id of no storage of the space (M-151,
+    design/47): Onedata makes such a rule, and it stays impossible. The labels the storages carry
+    are listed, and the call with the one that has the value where `_with_its_label` is certain.
+    Nothing is refused when the space's storages cannot be told."""
+    parts = _file_id_parts(file_id)
+    values = list(dict.fromkeys(value for _, value in _STORAGE_OPERAND.findall(expression)))
+    storages = await _storages(file_id, "anyStorage", config)
+    unknown = [value for value in values if storages and value not in storages]
+    if parts is None or not unknown:
+        return
+    message = _NOT_ADDED + " ".join(
+        f"{_shown(value)} is not the id of a storage of the file's space." for value in unknown
+    )
+    asked = [("storageId", value) for value in unknown]
+    instead = ""
+    if labels := await _space_labels(parts[1], config):
+        shown, more = _shown_labels(labels, asked)
+        if shown:
+            message += f" {_labels_sentence(shown, more)}"
+            instead = await _with_its_label(file_id, expression, replicas, asked, labels, config)
+    bounded = bound_message(redact_endpoints(message, config), MAX_ERROR_CHARS - len(instead))
+    raise ValueError(bounded + instead)
+
+
 # M-99: the tool reads a new rule's status itself, until it is no longer `pending` or the wait
 # ends. A failed read never fails the call: an error would invite a second rule.
 
@@ -850,10 +891,14 @@ async def add_qos_requirement(
     # An expression with a label is counted before the rule exists, so that it can be refused;
     # any other is counted after, as before.
     operands = _label_operands(expression) if state_unmet else []
+    storage_ids = state_unmet and _STORAGE_OPERAND.search(expression) is not None
+    counted_before = bool(operands) or storage_ids
     matching, spent_s = None, 0.0
-    if operands:
+    if counted_before:
         began = _monotonic()
         matching = await _matching_storages(file_id, expression, config)
+        if storage_ids and matching is not None and matching < replicas_num:
+            await _refuse_unknown_storages(file_id, expression, replicas_num, config)
         spent_s = _monotonic() - began
         if matching == 0 and operands:
             await _refuse_unknown_labels(file_id, expression, operands, replicas_num, config)
@@ -879,7 +924,7 @@ async def add_qos_requirement(
     created_at = _monotonic()
     body = response["body"]
     if state_unmet and isinstance(body, dict):
-        if not operands:
+        if not counted_before:
             matching = await _matching_storages(file_id, expression, config)
         if matching is not None and matching < replicas_num:
             # a fact that does not race the requirement's processing; no wait follows (M-99)

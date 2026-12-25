@@ -648,6 +648,78 @@ async def test_a_value_that_two_labels_have_is_not_chosen_between(
     assert "the call is" not in await _answer("storageId=EU", replicas_num=2)
 
 
+# --- a storage's id that is none (M-151, design/47) ---------------------------------------------
+
+
+def _no_storage(*values: str) -> str:
+    each = "is not the id of a storage of the file's space."
+    return NO + " ".join(f"{value!r} {each}" for value in values) + f" {CARRIED}"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "copies", "answer"),
+    [
+        ("storageId=EU", 2, _no_storage("EU") + _with_label("geo=EU")),
+        ("storageId=eu", 2, _no_storage("eu") + _with_label("geo=EU")),
+        ("storageId=EU & geo=EU", 2, _no_storage("EU") + _with_label("geo=EU")),
+        # no call: one copy, no label with the value, too few storages with it
+        ("storageId=EU", 1, _no_storage("EU")),
+        ("storageId=posix", 2, _no_storage("posix")),
+        ("storageId=PL", 2, _no_storage("PL")),
+        (
+            "storageId=EU | storageId=PL",
+            2,
+            _no_storage("EU", "PL") + " geo=EU and country=PL are the labels with those values. "
+            'With them, the call is: expression="geo=EU | country=PL", replicas_num=2.',
+        ),
+        (f"storageId=st-0 & {V} & storageId=x", 1, _no_storage("x")),
+    ],
+)
+async def test_a_value_that_is_no_storage_is_refused_before_the_rule_is_made(
+    labelled: Space, expression: str, copies: int, answer: str
+) -> None:
+    assert await _answer(expression, replicas_num=copies) == answer
+    assert labelled.sent == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "copies", "evaluations"),
+    [
+        ("storageId=st-0", 1, 1),  # counted before the rule, not after it too
+        ("storageId=st-0 | storageId=st-1", 2, 1),
+        ("storageId=st-0", 2, 2),  # it cannot be met: the space's storages are read
+        ("storageId=EU | geo=EU", 2, 1),  # it can be met as it is
+    ],
+)
+async def test_a_storages_id_makes_the_rule_as_before(
+    labelled: Space, expression: str, copies: int, evaluations: int
+) -> None:
+    answer = json.loads(await _answer(expression, replicas_num=copies))
+    assert labelled.sent == [(expression, copies)] and "read_as" not in answer
+    assert ("cannot be met" in answer["note"]) == (evaluations == 2)
+    assert len([a for a in labelled.asked if "evaluate" in a]) == evaluations
+
+
+@pytest.mark.asyncio
+async def test_without_labels_the_refusal_is_the_fact_alone(space: Space) -> None:
+    assert await _answer("storageId=EU", replicas_num=2) == (
+        f"{NO}'EU' is not the id of a storage of the file's space."
+    )
+
+
+@pytest.mark.asyncio
+async def test_storages_that_cannot_be_told_refuse_nothing(
+    labelled: Space, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def nothing(*_: object) -> None:
+        return None
+
+    monkeypatch.setattr(qos, "_storages", nothing)
+    assert '"qosRequirementId":"q1"' in await _answer("storageId=EU", replicas_num=2)
+
+
 # --- with the tool's own input in it too (M-124) ----------------------------------------------
 
 INPUT = NO + "replicas_num is an input of this tool, not part of the expression"
