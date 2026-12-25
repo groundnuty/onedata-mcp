@@ -133,17 +133,18 @@ async def test_st2s_cut_rule_id_is_answered_with_what_it_lacks(
     mcp: FastMCP, httpx_mock: HTTPXMock
 ) -> None:
     """ST2 #1 and #4: Onedata's raw 404 came back, and Ministral answered that the rule does not
-    exist. One request, as before; the hint first, then Onedata's own message."""
+    exist. The hint first, then Onedata's own message; the second request looks for its ending."""
     httpx_mock.add_response(
         method="GET", url=f"{QOS_URL}/{RULE_CUT}", status_code=404, json=NOT_FOUND
     )
+    httpx_mock.add_response(method="GET", url=f"{BASE}/spaces", json=[])  # no ending to try (M-Y3)
 
     text = await _error(mcp, "get_qos_requirement", {"qos_id": RULE_CUT})
 
     assert text.startswith(f"No QoS requirement has the id '{RULE_CUT}'. {FACT_32} {COPY_AGAIN} [")
     assert "The requested resource could not be found." in text
     assert "(status=404)" in text and HOST not in text
-    assert len(httpx_mock.get_requests()) == 1
+    assert len(httpx_mock.get_requests()) == 2
     hint = text.split(" [", 1)[0]
     assert not [w for w in PPAM_WORDS if w in hint.lower()]
     assert [name for name in ALL_KNOWN | FLAG_GATED if name in hint] == []
@@ -203,6 +204,7 @@ async def test_the_surrounding_whitespace_is_stripped_before_the_length_is_state
     httpx_mock.add_response(
         method="GET", url=f"{QOS_URL}/{RULE_CUT}", status_code=404, json=NOT_FOUND
     )
+    httpx_mock.add_response(method="GET", url=f"{BASE}/spaces", json=[])  # no ending to try (M-Y3)
 
     text = await _error(mcp, "get_qos_requirement", {"qos_id": f"  {RULE_CUT}\n"})
 
@@ -219,6 +221,7 @@ async def test_a_removal_of_a_cut_id_states_no_fact_about_it(
     httpx_mock.add_response(
         method="DELETE", url=f"{QOS_URL}/{RULE_CUT}", status_code=404, json=NOT_FOUND
     )
+    httpx_mock.add_response(method="GET", url=f"{BASE}/spaces", json=[])  # no ending to try (M-Y3)
 
     text = await _error(mcp, "remove_qos_requirement", {"qos_id": RULE_CUT})
 

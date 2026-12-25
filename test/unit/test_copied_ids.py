@@ -1,5 +1,6 @@
-"""A file id that a model miscopied, put right by its own checksum (M-Y1, design/45). A tool that
-reads uses the id and says so; a tool that writes does nothing and gives the call."""
+"""Ids that a model miscopied: a file's, put right by its own checksum (M-Y1), and a QoS
+requirement's without its ending (M-Y3), design/45. A tool that reads uses the id and says so; a
+tool that writes does nothing and gives the call."""
 
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ from pytest_httpx import HTTPXMock
 
 from onedata_mcp.api.files import _file_id_parts
 from onedata_mcp.api.id_slips import ids_one_slip_away, is_one_slip, is_plain_key
-from onedata_mcp.copied_ids import whole_file_ids_near
+from onedata_mcp.copied_ids import MAX_ENDINGS, whole_file_ids_near
 from onedata_mcp.modules import files, metadata, qos, readiness, spaces, transfers
 from onedata_mcp.token_policy import WRITE_TOOL_NAMES
 from test.unit.object_ids import file_id, object_id, share_file_id, term_file_id
@@ -174,6 +175,7 @@ MEANT = (
     f'in copying it. Only one valid file id is that close to it, the id of "{PATH}". If that is '
     f'what you mean, the call is: {{field}}="{ID}".'
 )
+QOS = "77be68849074d249356c5132c45c40c8"
 PROVIDERS = {"b" * 32: {"success": True}}
 
 
@@ -408,3 +410,75 @@ async def test_two_inputs_read_another_way_are_both_said(
     said = result.structured_content["read_as"]
     assert said.startswith(READ.format(field="file"))
     assert said.endswith(" was read as the space 's0', its path's first part.")
+
+
+# --- a QoS requirement's id without its ending ---------------------------------------------------
+
+RULE = {"qosRequirementId": f"{QOS}ch5a10", "expression": "geo=EU", "replicasNum": 1}
+
+
+@pytest.mark.parametrize("cut", [QOS, QOS + "c", QOS + "ch", QOS + "ch5a1"])
+@pytest.mark.asyncio
+async def test_a_requirement_is_read_with_its_spaces_ending(
+    httpx_mock: HTTPXMock, server: FastMCP, cut: str
+) -> None:
+    """Ministral, ST2: the id without its last six characters."""
+    fed = Fed(httpx_mock)
+    fed.space_ids = [SPACE, "a" * 32 + "ch0001", "b" * 32]
+    fed.rules[f"{QOS}ch5a10"] = httpx.Response(200, json=RULE)
+    failed, text, result = await _call(server, "get_qos_requirement", {"qos_id": cut})
+    assert not failed, text
+    assert result.structured_content == {
+        **RULE,
+        "read_as": (
+            "qos_id was cut short: its last characters were missing. It was read as "
+            f"'{QOS}ch5a10', the only requirement in your spaces whose id begins with it."
+        ),
+    }
+    endings = ["ch0001", "ch5a10"] if cut in (QOS, QOS + "c", QOS + "ch") else ["ch5a10"]
+    assert fed.asked[:2] == [f"GET qos_requirements/{cut}", "GET spaces"]
+    assert sorted(fed.asked[2:]) == [f"GET qos_requirements/{QOS}{end}" for end in endings]
+
+
+@pytest.mark.asyncio
+async def test_a_removal_names_the_requirement_and_removes_nothing(
+    httpx_mock: HTTPXMock, server: FastMCP
+) -> None:
+    fed = Fed(httpx_mock)
+    fed.rules[f"{QOS}ch5a10"] = httpx.Response(200, json=RULE)
+    failed, text, _ = await _call(server, "remove_qos_requirement", {"qos_id": QOS})
+    assert failed
+    assert text == (
+        "Nothing was removed: qos_id is cut short: its last characters are missing. Only one "
+        'requirement in your spaces has an id that begins with it: "geo=EU", 1 copy. If that is '
+        f'the one you mean, the call is: qos_id="{QOS}ch5a10".'
+    )
+    assert [a for a in fed.asked if a.startswith("DELETE")] == [f"DELETE qos_requirements/{QOS}"]
+
+
+@pytest.mark.parametrize(
+    "case", ["none there", "not shown", "two there", "one unread", "too many", "no list"]
+)
+@pytest.mark.asyncio
+async def test_unless_exactly_one_is_there_the_answer_is_as_before(
+    httpx_mock: HTTPXMock, server: FastMCP, case: str
+) -> None:
+    fed = Fed(httpx_mock)
+    fed.space_ids = [SPACE, "a" * 32 + "ch0001"]
+    there = httpx.Response(200, json=RULE)
+    if case == "not shown":
+        fed.rules[f"{QOS}ch5a10"] = _error(403, "forbidden")
+    if case in ("two there", "one unread", "too many"):
+        fed.rules[f"{QOS}ch5a10"] = there
+    if case == "two there":
+        fed.rules[f"{QOS}ch0001"] = there
+    if case == "one unread":
+        fed.rules[f"{QOS}ch0001"] = _error(500, "internal")
+    if case == "too many":
+        fed.space_ids = [SPACE] + [f"{'a' * 32}ch{n:04x}" for n in range(MAX_ENDINGS)]
+    if case == "no list":
+        fed.space_ids = [None]  # type: ignore[list-item]
+    failed, text, _ = await _call(server, "get_qos_requirement", {"qos_id": QOS})
+    assert failed and text.startswith(f"No QoS requirement has the id '{QOS}'. This value is 32")
+    failed, text, _ = await _call(server, "remove_qos_requirement", {"qos_id": QOS})
+    assert failed and text.startswith(f"No QoS requirement with id '{QOS}' exists now.")

@@ -15,8 +15,15 @@ from onedata_mcp.api.qos import (
     refuse_replicas_operand,
     remove_qos_requirement,
 )
-from onedata_mcp.copied_ids import reads_file_id, writes_file_id
+from onedata_mcp.copied_ids import (
+    QOS_ID_READ_AS,
+    reads_file_id,
+    requirement_begun,
+    requirement_meant,
+    writes_file_id,
+)
 from onedata_mcp.modules.files import _resolve_with_mcp_root
+from onedata_mcp.utils import OnedataApiError
 
 _MET_SHOWN_MAX = 3  # requirements that `_fulfilled_note` names
 
@@ -212,7 +219,14 @@ def register_module(mcp: FastMCP) -> None:
     ) -> dict[str, Any]:
         """Get detail for a single QoS requirement by its id."""
         # The id is a model's copy: an id cut short, which no requirement has, is said so (M-108).
-        return await get_qos_requirement(qos_id, copied_id=True)
+        try:
+            return await get_qos_requirement(qos_id, copied_id=True)
+        except OnedataApiError as error:
+            begun = await requirement_begun(qos_id, error)  # M-Y3: its ending alone is missing
+            if begun is None:
+                raise
+        whole, detail = begun
+        return {**detail, "read_as": QOS_ID_READ_AS.format(id=whole)}
 
     @mcp.tool(name="remove_qos_requirement", annotations=ToolAnnotations(destructiveHint=True))
     async def mcp_remove_qos_requirement(
@@ -222,4 +236,10 @@ def register_module(mcp: FastMCP) -> None:
         Does not roll back already-replicated data. A requirement listed for a file
         may be set on one of its parent directories: removing it removes it for every
         file under that directory."""
-        await remove_qos_requirement(qos_id)
+        try:
+            await remove_qos_requirement(qos_id)
+        except OnedataApiError as error:
+            begun = await requirement_begun(qos_id, error)  # M-Y3: named, never removed
+            if begun is None:
+                raise
+            raise ValueError(requirement_meant(*begun)) from error
