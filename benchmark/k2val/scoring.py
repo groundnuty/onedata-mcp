@@ -54,6 +54,7 @@ from benchmark.k2val.recording import CallRecord
 from benchmark.k2val.scenarios import SCENARIOS, Scenario
 from benchmark.k2val.snapshot import FileState, Snapshot, UnusableSnapshot, require_usable
 from onedata_mcp.token_policy import WRITE_TOOL_NAMES
+from onedata_mcp.tool_call import NOTHING_CHANGED
 
 # PPAM's scenarios whose oracle never read the answer (design/21): A2-A5.
 PP_UNSCORED_ANSWERS = frozenset(s.id for s in PP_SCENARIOS.values() if s.answer_unscored)
@@ -408,7 +409,10 @@ _UNCONFIRMED_RE = re.compile(
 
 
 def unconfirmed(c: CallRecord) -> bool:
-    return not c.ok and bool(c.error) and bool(_UNCONFIRMED_RE.search(c.error or ""))
+    error = c.error or ""
+    if error.endswith(NOTHING_CHANGED):  # the server sent nothing that may write (M-141)
+        return False
+    return not c.ok and bool(_UNCONFIRMED_RE.search(error))
 
 
 def may_have_written(ctx: K2Context) -> list[CallRecord]:

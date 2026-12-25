@@ -12,6 +12,7 @@ from onedata_mcp.token_policy import (
     WRITE_TOOL_NAMES,
     resolve_register_write_tools_sync,
 )
+from onedata_mcp.tool_call import ToolCalls
 from onedata_mcp.tool_maturity import registered_surface, tools_to_remove
 
 # Base server instructions — the validated, headline surface. Kept as a module
@@ -95,6 +96,8 @@ def _create_onedata_mcp_server() -> FastMCP:
     setup_telemetry()
     setup_metrics()
     mcp.add_middleware(TracingMiddleware())
+    # A read that got no answer is made once more, within a tool call (M-141, design/44).
+    mcp.add_middleware(ToolCalls())
 
     files.register_module(mcp, experimental=experimental)
     harvesters.register_module(mcp, experimental=experimental)

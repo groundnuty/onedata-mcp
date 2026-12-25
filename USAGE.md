@@ -82,6 +82,14 @@ It covers this server's own read. FastMCP, which the server is built on, separat
 **working directory** for its own `FASTMCP_*` settings. A launch that wants no file read anywhere also
 starts the server in an empty working directory of its own.
 
+### When Onedata does not answer
+
+Within a tool call, a request that only reads and gets no answer (a time-out after 5 s, a broken
+connection) is made once more, if it failed in the first 15 s of the call. An answer is never asked
+for again, whatever its status, and a request that may write is never repeated. When the second try
+fails too, and the call had sent nothing that may write, the error ends "Nothing was changed; the
+same call can be made again."
+
 ### Keeping node names out of error messages
 
 Transport failures never show a host, address or port: the error says what kind it was

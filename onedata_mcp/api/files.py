@@ -15,6 +15,7 @@ from urllib.parse import quote
 
 import httpx
 
+from onedata_mcp import tool_call
 from onedata_mcp.api.names import miscopied_name
 from onedata_mcp.api.spaces import _space_ids_of_provider_listing, list_user_spaces
 from onedata_mcp.config import get_oneprovider_config
@@ -27,6 +28,7 @@ from onedata_mcp.utils import (
     http_failure_message,
     id_segment,
     path_segments,
+    read_twice_if_unanswered,
     request,
     transport_failure,
 )
@@ -1257,11 +1259,15 @@ async def download_file_with_meta(
     headers.pop("Content-Type", None)
 
     content_path = f"/data/{file_segment}/content"
-    try:
+
+    async def read() -> httpx.Response:
         async with httpx.AsyncClient(
             base_url=config.base_url, headers=headers, verify=config.verify_ssl
         ) as client:
-            response = await client.get(content_path)
+            return await client.get(content_path)
+
+    try:
+        response = await read_twice_if_unanswered("GET", content_path, read)
     except Exception as exc:
         # Same host-free answer as `request()`: no URL, address, port or library text.
         raise transport_failure(exc, config, "GET", content_path) from None
@@ -1879,6 +1885,7 @@ async def move_file(
 
     # Errors name the CDMI path, never `cdmi_url`, which holds the provider's host.
     cdmi_path = cdmi_url.removeprefix(cdmi_base)
+    tool_call.note_request("PUT", cdmi_path)
     try:
         async with httpx.AsyncClient(verify=config.verify_ssl) as client:
             response = await client.put(cdmi_url, headers=headers, json=body)

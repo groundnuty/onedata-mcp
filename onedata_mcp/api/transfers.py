@@ -37,6 +37,7 @@ from onedata_mcp.api.names import nearest_name
 from onedata_mcp.api.spaces import resolve_space_id_or_name
 from onedata_mcp.api.waiting import reads_until, wait_from_env
 from onedata_mcp.config import get_oneprovider_config
+from onedata_mcp.tool_call import own_repeats
 from onedata_mcp.utils import (
     MAX_ERROR_CHARS,
     OnedataApiError,
@@ -226,7 +227,8 @@ async def transfers_of_file(
     async def detail(transfer_id: str) -> Any:
         async with semaphore:
             try:
-                body = await _within(deadline, get_transfer(transfer_id))
+                with own_repeats():  # M-121 below makes them once more, after 5xx and 429 too
+                    body = await _within(deadline, get_transfer(transfer_id))
             except TimeoutError:
                 return _NOT_READ
             except OnedataApiError as error:

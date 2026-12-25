@@ -86,6 +86,7 @@ def build_app() -> FastMCP:
         spaces,
         transfers,
     )
+    from onedata_mcp.tool_call import ToolCalls
 
     modules = {
         "files": files,
@@ -98,6 +99,7 @@ def build_app() -> FastMCP:
     }
     assert tuple(modules) == MODULE_NAMES
     app = FastMCP(name="Onedata MCP Server (k2val)", instructions=base_instructions())
+    app.add_middleware(ToolCalls())  # as main does (M-141); its telemetry is left out
     for name, module in modules.items():
         if name in PREVIEW_MODULES:
             module.register_module(app, experimental=True)
