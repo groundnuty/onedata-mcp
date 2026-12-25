@@ -1,6 +1,6 @@
 # Accommodation batch 15: calls refused although their meaning is clear
 
-Status: built 2026-12-25 on `feat/batch-15`: M-132 to M-138, and M-124 again. Unit tests; no live run, no trial. Probes: next messages only, no tool ran; 285 requests here, 48 of them refused by the server for the form of a replayed id, and the coordinator's own, marked "(c)". The re-check is owed (last section).
+Status: built 2026-12-25 on `feat/batch-15`: M-132 to M-138, and M-124 again. Unit tests; no live run, no trial. Probes: next messages only, no tool ran; 297 requests here, 48 of them refused by the server for the form of a replayed id, and the coordinator's own, marked "(c)". The re-check is owed (last section).
 
 | | Input or tool | Now |
 |---|---|---|
@@ -58,7 +58,7 @@ First message of all, with the new definition (c): ST1 on Gemma E4B adds the rul
 
 > Without it, geo=EU matches 2 storages of the space, and the call is: expression="geo=EU", replicas_num=2.
 
-The first when each such value is exactly the value of one label (text, not a number); when several labels have it they are listed, with no call. The second when each value names nothing: no letter or digit in it, or in angle or curly brackets. In both the rule shown is one that Onedata, asked to evaluate it, matched to at least as many storages as copies. Of the 268 stored refusals 210 would get a call on the labelled federation: 132 the second, 78 the first.
+The first when each such value is exactly the value of one label (text, not a number); when several labels have it they are listed, with no call. The second when each value names nothing: no letter or digit in it, or in angle or curly brackets. In both the rule shown has no more than about 1,000 characters with its sentence, and is one that Onedata, asked to evaluate it, matched to at least as many storages as copies. Of the 268 stored refusals 210 would get a call on the labelled federation: 132 the second, 78 the first.
 
 **Today's text stays** for:
 - one copy (below);
@@ -123,10 +123,10 @@ Users say "placement rule", and only `ensure_readiness` had the words. `get_file
 | V3o, first message reads the rules | today | the first | both |
 |---|---|---|---|
 | Gemma E4B (c) | 2 of 24 | 19 of 24 | 23 of 24 |
-| … the second sentence as built | | | **23 of 24** |
 | Ministral (c) | 23 of 24 | 24 of 24 | 24 of 24 |
 | Bielik (c) | 0 of 12 | | 12 of 12 |
 | Granite 4.2 (c) | 11 of 12 | | 12 of 12 |
+| **as built**: Gemma E4B / Bielik | | | **23 of 24 / 12 of 12** |
 
 design/42 had called Bielik's V3o the model's own. The (c) rows ended "for that, use get_file_qos_summary". design/10's gate 2 wants no tool named that may not be offered beside it, and PP-P1 offers `get_file_distribution` without it; the sentence as built names none and did as well. Questions about where the data is now still go to the distribution: Ministral 16 of 16, Gemma E4B 14 of 16 from 15 (c), and 8 of 8 as built.
 
@@ -134,7 +134,7 @@ design/42 had called Bielik's V3o the model's own. The (c) rows ended "for that,
 
 `"summary"`, before the other fields: "The one requirement on it asks for 1 copy.", "Each of the 2 requirements on it asks for 1 copy.", "The 2 requirements on it ask for 1 to 2 copies each." No field without a requirement, or when one's number could not be read. No total: one copy may serve two requirements. PP-P6 on Gemma E4B left one of the two files out in 6 of 24 and in none of 24 with it; Ministral, Gemma and Bielik are right either way (c).
 
-**The order.** M-128's note stays before it. That note breaks a loop that ran to the end of the context, and did so only as the first field (4 of 4, against 2 of 4 at the end); the count only has to come before the requirements. M-119's note alone stays at the end, so `summary` is first there. The two together were not probed.
+**The order.** M-128's note stays before it. That note breaks a loop that ran to the end of the context, and did so only as the first field (4 of 4, against 2 of 4 at the end); the count only has to come before the requirements. M-119's note alone stays at the end, so `summary` is first there. The two together were not probed. The tool's description, which shows the shape of the result, does not mention `summary`.
 
 ## What moves in the harness
 
@@ -155,4 +155,4 @@ Owed, on the labelled federation:
 
 By design/10 ("Staying stable") each is a change of description wording, an error hint or the shape of a result: the tools' scenarios at K=3 on the smoke pair, `haiku-low` and `bielik`. For the two QoS tools and `get_file_distribution` these are ST1, ST3, ST5, ST6, V1, V3, V3n, V3o, PP-A5, PP-P1, PP-P2, PP-P3, PP-P5 and PP-P6. None goes back to experimental: the text of an input is wording, and no schema changed.
 
-Watch for: rules that cannot be met left on the files; `geo=EU` where a site was named; PP-P1, whose tool now mentions placement rules.
+Watch for: rules that cannot be met left on the files; `geo=EU` where a site was named; PP-P1, whose tool now mentions placement rules; in PP-A2 the same page listed again and again, since a page's own `null` sent back now starts the listing anew.
