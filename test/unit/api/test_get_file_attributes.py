@@ -852,12 +852,13 @@ async def test_the_conditional_copy_hint_reaches_the_model(
 
 @pytest.mark.asyncio
 async def test_a_path_that_names_nothing_keeps_its_answer(httpx_mock: HTTPXMock) -> None:
-    """The conditional sentence is for an id: a path's not-found is unchanged."""
+    """The conditional sentence is for an id: a path's not-found has its own (M-109)."""
     httpx_mock.add_response(
         method="POST", url=lookup_url("/Alpha/nope.dat"), **onedata_error(400, "posix", "enoent")
     )
+    httpx_mock.add_response(method="POST", url=lookup_url("/Alpha"), json={"fileId": "S"})
 
-    with pytest.raises(FileNotFoundError, match=r'Path "/Alpha/nope.dat" not found'):
+    with pytest.raises(FileNotFoundError, match=r'^Path "/Alpha/nope.dat" not found\. Only what'):
         await files.get_file_attributes("/Alpha/nope.dat", copied_id=True)
 
 

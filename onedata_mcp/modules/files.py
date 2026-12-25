@@ -568,7 +568,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             Get the file id for a given path.
             """
             path = await _resolve_with_mcp_root(path, ctx)
-            return await get_file_id(path, near=True)
+            return await get_file_id(path, near=True, existing=True)
 
     @mcp.tool(
         name="get_file_attributes",
