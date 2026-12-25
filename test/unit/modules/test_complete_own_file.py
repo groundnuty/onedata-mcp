@@ -6,6 +6,9 @@ that: the file must be one that this session made at this path, and all that it 
 the beginning of the content sent. Nothing is ever written over, whoever makes the call: one
 connection can serve several callers, and a first form of this, which replaced the content, let one
 of them overwrite another's file and could leave a file empty for good (the external review).
+
+All of it is behind the gate CompleteOwnFile (design/49), which is on in this file but for its last
+section. With the gate off, the default, a second write is refused, whoever wrote the file.
 """
 
 from __future__ import annotations
@@ -25,11 +28,13 @@ from benchmark.k2val.recording import RecordingApp
 from onedata_mcp.api import files as api
 from onedata_mcp.modules import files as files_module
 from onedata_mcp.session_memory import KEPT_S
+from onedata_mcp.small_model_gates import GATES_ENV
 
 ROOT = "/api/v3/oneprovider"
 PATH = "/space/archive/data.csv"
 SHORT, WHOLE = "id,value\n1,42\n2,13", "id,value\n1,42\n2,13\n"  # 18 and 19 bytes, PPAM's A4
 REFUSED = f"File {PATH} already exists"
+GATE = ("CompleteOwnFile",)  # for the panel's in-process host, which gives each model its own
 
 
 COMPLETED = (
@@ -128,6 +133,7 @@ def _env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ONEDATA_ONEPROVIDER_TOKEN", "token")
     monkeypatch.setenv("ONEDATA_ALLOW_INSECURE_TLS", "false")
     monkeypatch.setattr(api, "COPY_SETTLE_S", 0)
+    monkeypatch.setenv(GATES_ENV, "CompleteOwnFile=true")
 
 
 @pytest.fixture
@@ -538,7 +544,7 @@ async def test_a_call_cancelled_during_the_write_can_be_made_again(
     provider: Provider, mcp: FastMCP, landed: int
 ) -> None:
     """A client's own time-out, or the harness's cap on a call. No record is lost with it."""
-    app = RecordingApp(mcp, allowed=frozenset({"create_file"}), call_cap_s=60)
+    app = RecordingApp(mcp, allowed=frozenset({"create_file"}), call_cap_s=60, gates=GATE)
 
     await app.call_tool("create_file", {"path": PATH, "content": SHORT})
     provider.hold = asyncio.Event()
@@ -668,7 +674,7 @@ async def test_the_same_short_content_again_is_answered_with_both_cases(
 async def test_download_file_is_named_only_where_it_is_offered(
     provider: Provider, mcp: FastMCP
 ) -> None:
-    app = RecordingApp(mcp, allowed=frozenset({"create_file"}))
+    app = RecordingApp(mcp, allowed=frozenset({"create_file"}), gates=GATE)
     for _ in range(2):
         answer = await app.call_tool("create_file", {"path": PATH, "content": SHORT})
     assert answer.structured_content["unchanged"] == UNCHANGED.split(" If you copy")[0]
@@ -683,3 +689,80 @@ async def test_no_input_was_added_and_the_description_invites_no_overwriting(mcp
         tool = next(t for t in await client.list_tools() if t.name == "create_file")
     assert set(tool.inputSchema["properties"]) == {"path", "content", "create_parents"}
     assert not re.search(r"replac|overwrit|append", tool.description, re.I)
+
+
+# --- the gate off, the default (design/49) --------------------------------------------------------
+
+DIFFERS_OFF = (
+    f"These 18 bytes are the content of {SOURCE} without its last newline (19 bytes): the copy is "
+    "not exact. The last newline was lost, as it easily is in the tool-call format. It cannot be "
+    "added to this file: create_file only makes new files, and refuses a path where one exists."
+)
+
+
+@pytest.fixture
+def off(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(GATES_ENV)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("extra", [{}, {"create_parents": False}])
+@pytest.mark.parametrize("first", ["", SHORT, WHOLE])
+async def test_off_a_second_write_is_refused_whoever_wrote_the_file(
+    provider: Provider, mcp: FastMCP, off: None, first: str, extra: dict
+) -> None:
+    """In the words from before M-130, whatever is sent; nothing is read back or written."""
+    async with Client(mcp) as client:
+        made = await create(client, first, **extra)
+        data = first.encode()
+        assert made == {
+            "fileId": "f1",
+            "size_bytes": len(data),
+            "ends_with_newline": data.endswith(b"\n"),
+        }
+        for content in (first, WHOLE, WHOLE + "3,14\n", "another"):
+            assert await create(client, content, **extra) == REFUSED
+    assert provider.files[PATH]["data"] == data and provider.made == 1
+    assert not any("/content" in line for line in provider.log)
+
+
+@pytest.mark.asyncio
+async def test_off_a_short_copy_is_told_as_a_fact_and_nothing_is_promised(
+    provider: Provider, mcp: FastMCP, off: None
+) -> None:
+    provider.make(SOURCE, WHOLE.encode())
+    async with Client(mcp) as client:
+        await download(client)
+        first = await create(client, SHORT)
+        assert first == {
+            "differs": DIFFERS_OFF,
+            "fileId": "f2",
+            "size_bytes": 18,
+            "ends_with_newline": False,
+        }
+        assert list(first)[0] == "differs"
+        # what the note says of a second call is what happens
+        assert await create(client, WHOLE) == REFUSED
+        assert await create(client, SHORT) == REFUSED
+        assert "differs" not in await create(client, WHOLE, "/space/archive/whole.csv")
+    assert provider.files[PATH]["data"] == SHORT.encode() and provider.writes == 0
+
+
+@pytest.mark.asyncio
+async def test_the_panel_s_host_gives_each_trial_its_own_gates(
+    provider: Provider, mcp: FastMCP
+) -> None:
+    """Two models' trials side by side in one process, whatever the environment says."""
+    allowed = frozenset({"create_file"})
+    on, none = RecordingApp(mcp, allowed=allowed, gates=GATE), RecordingApp(mcp, allowed=allowed)
+
+    async def second(app: RecordingApp, path: str) -> str:
+        await app.call_tool("create_file", {"path": path, "content": SHORT})
+        try:
+            await app.call_tool("create_file", {"path": path, "content": WHOLE})
+        except Exception as error:  # noqa: BLE001 - the refusal is what is asked for
+            return str(error)
+        return "completed"
+
+    said = await asyncio.gather(second(on, "/space/a/on.csv"), second(none, "/space/a/off.csv"))
+    assert said[0] == "completed" and said[1].endswith("File /space/a/off.csv already exists")

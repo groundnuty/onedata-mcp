@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -19,6 +20,7 @@ from fastmcp.exceptions import ToolError
 from benchmark.llm_adapters.openai_compat import _result_to_text
 from onedata_mcp.api.readiness import CALL_RECORD, RECORDED_TOOLS, new_call_record
 from onedata_mcp.session_memory import SESSION_MEMORY, SessionMemory
+from onedata_mcp.small_model_gates import HOST_GATES
 from onedata_mcp.tool_maturity import OFFERED_TOOLS
 
 # The error of a call cancelled while it ran: "not confirmed" makes it a write that may have
@@ -56,6 +58,7 @@ class RecordingApp:
         allowed: frozenset[str],
         call_cap_s: float = 300.0,
         clock=time.time,
+        gates: Iterable[str] = (),
     ) -> None:
         self._app = app
         self.allowed = allowed
@@ -68,6 +71,10 @@ class RecordingApp:
         # session (`session_memory.py`: the waiting added up, the files written) is this trial's
         # alone. A server in its own process serves one trial, on that trial's own session.
         self._session = SessionMemory()
+        # The small-model gates of the trial's model (design/49): the models of a run share this
+        # process and its environment, so each trial's calls are given their own. A server in its
+        # own process was started with them (`mcp_http`, `server_under_test`).
+        self._gates = frozenset(gates)
 
     async def list_tools(self) -> list[Any]:
         """The scenario's tools only: a model never sees a tool it may not call. The first
@@ -102,6 +109,7 @@ class RecordingApp:
         self.calls.append(record)
         recording = CALL_RECORD.set(audit)
         session = SESSION_MEMORY.set(self._session)
+        gates = HOST_GATES.set(self._gates)
         offered = None
         try:
             # The tools see what the model was offered, not every tool the app registers nor
@@ -131,6 +139,7 @@ class RecordingApp:
         finally:
             CALL_RECORD.reset(recording)
             SESSION_MEMORY.reset(session)
+            HOST_GATES.reset(gates)
             if offered is not None:
                 OFFERED_TOOLS.reset(offered)
             record.audit = audit if audited else (audit or None)
