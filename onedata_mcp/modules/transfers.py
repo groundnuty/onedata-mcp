@@ -7,7 +7,7 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from onedata_mcp.api.files import _require_complete_id
-from onedata_mcp.api.spaces import resolve_space_argument, with_space_read_as
+from onedata_mcp.api.spaces import SPACE_ID_DOC, resolve_space_argument, with_space_read_as
 from onedata_mcp.api.transfers import (
     get_transfer,
     list_space_transfers,
@@ -18,6 +18,12 @@ from onedata_mcp.api.transfers import (
 )
 from onedata_mcp.copied_ids import reads_file_id, writes_file_id
 
+# list_space_transfers with neither a space nor a path to read it from (M-Y2)
+SPACE_NEEDED = (
+    "space_id is needed here: the space's name (the first part of a path /<space_name>/…), its id, "
+    "or a path in it. It may be left out only when file is a path, /<space_name>/<path>."
+)
+
 
 def register_module(mcp: FastMCP) -> None:
     """Register Onedata transfer tools with the MCP server."""
@@ -25,7 +31,9 @@ def register_module(mcp: FastMCP) -> None:
     @mcp.tool(name="list_space_transfers", annotations=ToolAnnotations(readOnlyHint=True))
     @reads_file_id("file")
     async def mcp_list_space_transfers(
-        space_id: str = Field(description="Space id OR human-readable name"),
+        space_id: str | None = Field(
+            default=None, description=f"{SPACE_ID_DOC}. Not needed when `file` is a path"
+        ),
         state: Literal["waiting", "ongoing", "ended"] = Field(
             default="ongoing",
             description=(
@@ -53,9 +61,6 @@ def register_module(mcp: FastMCP) -> None:
     ) -> dict[str, Any]:
         """List transfer ids in a space.
 
-        `space_id` accepts either the hex spaceId or the space name; an
-        internal lookup resolves names.
-
         Without `file`, the response contains transfer ids only; for source /
         destination / bytes / state detail, follow up with get_transfer per id.
 
@@ -70,8 +75,12 @@ def register_module(mcp: FastMCP) -> None:
         """
         if file is not None and not file.startswith("/"):
             _require_complete_id(file)  # before the space's request (M-Y1)
-        # A path is read as its first part, and the answer says so (M-76).
-        resolved, read_as = await resolve_space_argument(space_id)
+        # A path is read as its first part, and the answer says so (M-76); the file's own path
+        # gives the space when none is given, and then nothing was read another way (M-Y2).
+        if not space_id and not (file and file.startswith("/")):
+            raise ValueError(SPACE_NEEDED)
+        resolved, read_as = await resolve_space_argument(space_id or file)
+        read_as = read_as if space_id else None
         if file is not None:
             # The server finds the file's transfers, so no model reads them one by one (M-77).
             found = await transfers_of_file(resolved, file, limit=limit, page_token=page_token)

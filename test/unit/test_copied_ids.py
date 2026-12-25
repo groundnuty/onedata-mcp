@@ -482,3 +482,61 @@ async def test_unless_exactly_one_is_there_the_answer_is_as_before(
     assert failed and text.startswith(f"No QoS requirement has the id '{QOS}'. This value is 32")
     failed, text, _ = await _call(server, "remove_qos_requirement", {"qos_id": QOS})
     assert failed and text.startswith(f"No QoS requirement with id '{QOS}' exists now.")
+
+
+# --- the space of a file's transfers (M-Y2) ------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_files_path_gives_the_space(httpx_mock: HTTPXMock, server: FastMCP) -> None:
+    fed = Fed(httpx_mock)
+    fed.space_ids = [SPACE]
+    route = fed.__call__
+
+    def named(request: httpx.Request) -> httpx.Response:
+        raw = unquote(request.url.raw_path.decode())
+        return (
+            httpx.Response(200, json={"fileId": ID})
+            if "/lookup-file-id/" in raw
+            else route(request)
+        )
+
+    httpx_mock.reset()
+    httpx_mock.add_callback(named, is_reusable=True)
+    with_space = await _call(
+        server, "list_space_transfers", {"space_id": "s0", "file": "/s0/logs-abcdef/log.dat"}
+    )
+    without = await _call(server, "list_space_transfers", {"file": "/s0/logs-abcdef/log.dat"})
+    assert not without[0], without[1]
+    assert without[2].structured_content == with_space[2].structured_content
+    assert "read_as" not in without[2].structured_content
+
+
+@pytest.mark.parametrize("args", [{}, {"file": ID}, {"space_id": ""}, {"state": "ended"}])
+@pytest.mark.asyncio
+async def test_without_a_path_the_space_is_needed(
+    httpx_mock: HTTPXMock, server: FastMCP, args: dict[str, Any]
+) -> None:
+    failed, text, _ = await _call(server, "list_space_transfers", args)
+    assert failed and text == (
+        "space_id is needed here: the space's name (the first part of a path /<space_name>/…), its "
+        "id, or a path in it. It may be left out only when file is a path, /<space_name>/<path>."
+    )
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+async def test_the_space_inputs_say_that_a_path_is_taken(server: FastMCP) -> None:
+    async with Client(server) as client:
+        tools = {t.name: t for t in await client.list_tools()}
+    doc = "The space: its name (the first part of a path /<space_name>/…), its id, or a path in it"
+    providers = tools["list_space_providers"].inputSchema
+    listing = tools["list_space_transfers"].inputSchema
+    assert providers["properties"]["space_id"]["description"] == doc
+    assert providers["required"] == ["space_id"]
+    assert listing["properties"]["space_id"]["description"] == (
+        f"{doc}. Not needed when `file` is a path"
+    )
+    assert "required" not in listing
+    for name in ("list_space_providers", "list_space_transfers"):
+        assert "hex spaceId" not in tools[name].description
