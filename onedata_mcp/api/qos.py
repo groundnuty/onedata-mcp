@@ -298,6 +298,9 @@ async def _with_provider_ids(
         instead = ""
         if not any(unknown.values()):
             instead = await _instead(file_id, text, replicas_num, list(unknown), providers, config)
+            instead = redact_endpoints(instead, config)
+            if len(instead) > _INSTEAD_CHARS:
+                instead = ""
         # a long list of providers is cut, never what to send instead
         bounded = bound_message(redact_endpoints(message, config), MAX_ERROR_CHARS - len(instead))
         raise ValueError(bounded + instead)
@@ -307,6 +310,7 @@ async def _with_provider_ids(
     return text, read_as(text, names) if names else None
 
 
+_INSTEAD_CHARS = 1000  # of the 2000 an error has; a longer call is not shown
 # A value that names nothing, left to be filled in: `*`, `...`, `<id>`, `<any EU provider>`.
 _BLANK = re.compile(r"<.*>|\{.*\}|[^A-Za-z0-9]+")
 

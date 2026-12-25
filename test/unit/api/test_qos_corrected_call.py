@@ -536,6 +536,13 @@ async def test_a_long_list_of_providers_is_cut_and_the_call_is_not(
     assert text.endswith(f'... {EU} With it, the call is: expression="geo=EU", replicas_num=2.')
 
 
+@pytest.mark.asyncio
+async def test_a_long_expression_is_not_repeated(labelled: Space) -> None:
+    long = " | ".join(["geo=EU", *(f"site=place-{i}" for i in range(200))])
+    text = await _answer(f"({long}) & providerId=*", replicas_num=2)
+    assert text == _unknown("*") and len(text) <= qos.MAX_ERROR_CHARS
+
+
 # --- with the tool's own input in it too (M-124) ----------------------------------------------
 
 INPUT = NO + "replicas_num is an input of this tool, not part of the expression"
