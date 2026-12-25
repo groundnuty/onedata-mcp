@@ -45,6 +45,9 @@ async def test_a_not_found_removal_claims_only_that_no_such_requirement_exists_n
     httpx_mock.add_response(
         method="DELETE", url=f"{QOS_URL}/{quote(value, safe='')}", status_code=status, json=body
     )
+    httpx_mock.add_response(  # asked for the endings of an id cut short: none to try (M-145)
+        method="GET", url=f"https://{HOST}/api/v3/oneprovider/spaces", json=[], is_optional=True
+    )
     server = FastMCP(name="onedata-mcp-test")
     qos_module.register_module(server)
 

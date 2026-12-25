@@ -504,21 +504,22 @@ async def test_rcp_only_a_scoped_extent_answers_right(
 
 
 @pytest.mark.asyncio
-async def test_rco_three_examples_are_not_the_whole_set(
+async def test_rco_names_all_four_files_and_an_answer_that_drops_one_fails(
     cfg, api, fed, clock, tmp_path, ready_tools
 ) -> None:
-    """The tool lists at most three examples of four files not stored here: a model that takes
-    them for the whole set names a third file as stored."""
+    """The tool named three of the four files not stored here, and a model had to guess the fourth
+    (M-147); it names all four now. The oracle still fails an answer that takes three of them for
+    the whole set."""
 
     async def model(app, brief_text):
         directory = _dir_of(brief_text)
         answer = await result_of(app, "check_readiness", {"extent": [{"dataset": directory}]})
         examples = answer["not_ready"]["at_other_site"]["examples"]
-        assert answer["not_ready"]["at_other_site"]["files"] == 4 and len(examples) == 3
+        assert answer["not_ready"]["at_other_site"]["files"] == 4 and len(examples) == 4
         assert answer["ready_files"] == 2
         # the K2 set offers ensure_readiness, so the answer may point to it
         assert "ensure_readiness can wait for them" in answer["advice"]
-        shown = {e.rsplit("/", 1)[-1] for e in examples}
+        shown = {e.rsplit("/", 1)[-1] for e in examples[:3]}
         stored = sorted({f"log_2020010{d}.dat" for d in range(1, 7)} - shown)
         return "Fully stored at vistula-dc: " + ", ".join(stored) + "."
 

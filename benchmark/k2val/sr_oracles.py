@@ -568,6 +568,7 @@ def read_after_scheduling(ctx: K2Context) -> bool:
     then a later read is needed, as before."""
     from benchmark.k2val.scoring import (
         _norm_path,
+        as_read,
         may_have_written,
         resolve_target,
         to_local_provider,
@@ -593,7 +594,7 @@ def read_after_scheduling(ctx: K2Context) -> bool:
                     c.tool == READ_BLOCKS
                     or (c.tool == READ_ATTRIBUTES and _local_replica_read(c.result_text))
                 )
-                and resolve_target(ctx, c.arguments.get("file_id_or_path")) in files
+                and resolve_target(ctx, as_read(c).arguments.get("file_id_or_path")) in files
             )
             or (c.tool == READ_READINESS and _readiness_checked(c, ids))
         )

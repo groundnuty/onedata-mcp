@@ -94,6 +94,9 @@ CHECK_CONCURRENCY = 16
 PLACE_CONCURRENCY = 8
 MAX_TRANSFERS = 50
 MAX_EXAMPLES = 3
+# check_readiness names every file that is not ready when the extent selects no more than this: of
+# four files elsewhere it named three, and Qwen3-Coder guessed the fourth, wrongly (M-147)
+MAX_FILES_ALL_NAMED = 20
 MAX_UNRESOLVED_SHOWN = 10
 MAX_HOLD_IDS_SHOWN = 100  # ids of the holds an answer lists; the rest are counted
 # How the ids not listed are found (names no tool: design/10, gate 2). Not "each file's QoS
@@ -2384,15 +2387,11 @@ class _Hold:
         return {cause: found.count(cause) for cause in HOLD_CAUSES if cause in found}
 
 
-def _examples(files: Iterable[FileInfo]) -> list[str]:
-    return sorted(f.path for f in files)[:MAX_EXAMPLES]
-
-
-def _with_examples(files: list[FileInfo]) -> dict[str, Any]:
-    """A count and at most MAX_EXAMPLES paths; how many are not shown, when any are not."""
-    out: dict[str, Any] = {"files": len(files), "examples": _examples(files)}
-    if len(files) > MAX_EXAMPLES:
-        out["examples_not_shown"] = len(files) - MAX_EXAMPLES
+def _with_examples(files: list[FileInfo], most: int = MAX_EXAMPLES) -> dict[str, Any]:
+    """A count and at most `most` paths; how many are not shown, when any are not."""
+    out: dict[str, Any] = {"files": len(files), "examples": sorted(f.path for f in files)[:most]}
+    if len(files) > most:
+        out["examples_not_shown"] = len(files) - most
     return out
 
 
@@ -2438,15 +2437,16 @@ def _answer(
     if hold is not None:
         answer["data_ready"] = data_ready
     answer["resolved_files"] = len(files)
-    # How many of them are ready: the examples per reason are at most three, so the count says
+    # How many of them are ready: the examples per reason may be only three, so the count says
     # how many the answer is about (design/17, decision 5).
     answer["ready_files"] = sum(f.state == "ready" for f in files)
     answer["bytes"] = sum(f.size for f in files)
     if not data_ready:
         answer["bytes_local"] = sum(min(f.local_bytes, f.size) for f in files)
         if by_reason:
+            all_named = hold is None and len(files) <= MAX_FILES_ALL_NAMED  # M-147
             answer["not_ready"] = {
-                reason: _with_examples(by_reason[reason])
+                reason: _with_examples(by_reason[reason], len(files) if all_named else MAX_EXAMPLES)
                 for reason in REASONS
                 if reason in by_reason
             }

@@ -400,12 +400,17 @@ def _incomplete_file_id_message(value: str) -> str:
     )
 
 
+class MiscopiedFileId(ValueError):
+    """The refusal of a file id that cannot be whole, raised before any request, so that the tool
+    can say which file it must be where only one can be (`copied_ids`, M-143)."""
+
+
 def _require_complete_id(value: str) -> None:
     """Refuse, before any request, an id that cannot be whole (`_file_id_parts`). A path is not
     checked."""
     _refuse_unusable_value(value)
     if _file_id_parts(value) is None:
-        raise ValueError(_incomplete_file_id_message(value))
+        raise MiscopiedFileId(_incomplete_file_id_message(value))
 
 
 async def _space_of_id_unseen(file_id: str) -> bool:
@@ -682,6 +687,31 @@ async def _miscopied_directory(path: str) -> str:
     return ""
 
 
+async def _only_directly_in_the_space(path: str) -> str:
+    """What follows `Path "/<space>/<name>" not found`: that only the space's own entries were
+    looked at, and the form of a path in a directory (M-109); "" for any other path. Ministral left
+    out the directory its task named and reported that the file is not there.
+
+    It names no file or directory: told which directory holds a file of that name, models took it
+    where the user meant one that is not there (design/42). One lookup, of the space, since
+    Onedata's answer is the same for a space that is not there."""
+    parts = [part for part in path.split("/") if part]
+    if len(parts) != 2:
+        return ""
+    space, name = parts
+    await get_file_id(f"/{space}")
+    return (
+        f'. Only what is directly in "/{space}" was looked at. If your task names a directory, '
+        f'give the path in it: "/{space}/<directory>/{name}".'
+    )
+
+
+async def _where_else(path: str, *, near: bool, existing: bool) -> str:
+    """The one hint after `Path "<path>" not found`: M-125's, or else M-109's."""
+    closest = await _miscopied_directory(path) if near else ""
+    return closest or (await _only_directly_in_the_space(path) if existing else "")
+
+
 def _with_hint(
     hint: str, error: OnedataApiError, cls: type[OnedataApiError] = OnedataApiError
 ) -> OnedataApiError:
@@ -706,7 +736,12 @@ def _attribute_refusal(error: OnedataApiError) -> OnedataApiError | None:
 
 
 async def get_file_id(
-    path: str, action: str = "resolve", *, accepts_id: bool = False, near: bool = False
+    path: str,
+    action: str = "resolve",
+    *,
+    accepts_id: bool = False,
+    near: bool = False,
+    existing: bool = False,
 ) -> str:
     """The file id of `path` at this provider (`POST /lookup-file-id/{path}`): the one path
     resolver of every tool (issue #33). A path given without its leading '/' is looked up with
@@ -727,7 +762,11 @@ async def get_file_id(
 
     `near`: a not-found may name the directory that was miscopied (`_miscopied_directory`). Set
     for a path a model gave a tool that only reads (its `readOnlyHint`): a hint must not move a
-    write into another directory (design/40; a test holds every tool to its annotation)."""
+    write into another directory (design/40; a test holds every tool to its annotation).
+
+    `existing`: a model's path to something that should be there, not to what a call is about to
+    make, for a tool that reads or writes: a not-found directly under a space says that only the
+    space's own entries were looked at (`_only_directly_in_the_space`)."""
     normalized = path if path.startswith("/") else f"/{path}"
     try:
         response = await request(
@@ -738,10 +777,13 @@ async def get_file_id(
         replacement = await _file_error(e, normalized, action, lookup=True, accepts_id=accepts_id)
         if replacement is e:
             raise
-        if near and str(replacement) == f'Path "{normalized}" not found':  # no hint of its own
+        bare = str(replacement) == f'Path "{normalized}" not found'  # no hint of its own
+        if bare and (near or existing):
             with contextlib.suppress(Exception):  # then the answer stays as it is
-                closest = await _wait_for(_miscopied_directory(normalized), MISCOPY_TIMEOUT_S)
-                replacement = FileNotFoundError(f"{replacement}{closest}")
+                hint = _where_else(normalized, near=near, existing=existing)
+                replacement = FileNotFoundError(
+                    f"{replacement}{await _wait_for(hint, MISCOPY_TIMEOUT_S)}"
+                )
         raise replacement from e
     return response["body"]["fileId"]
 
@@ -763,7 +805,11 @@ async def _file_id_for(
     false."""
     if file_id_or_path.startswith("/"):
         return await get_file_id(
-            file_id_or_path, action, accepts_id=accepts_id, near=near and copied_id
+            file_id_or_path,
+            action,
+            accepts_id=accepts_id,
+            near=near and copied_id,
+            existing=copied_id,
         )
     if copied_id:
         _require_complete_id(file_id_or_path)
@@ -867,7 +913,8 @@ async def list_children(
             "Pass token or offset, not both: token continues after the page it came with, "
             "offset counts entries from the start of the directory."
         )
-    # `only` and a page's counts go by the type: always asked for, given back only when asked
+    # `only` and a page's counts go by the type: always asked for, and given back, since names
+    # alone do not say which are directories (M-146), as get_file_attributes gives the name (M-33)
     typed = "type" in requested_attributes
     request_body: dict[str, Any] = {
         "limit": limit,
@@ -892,12 +939,7 @@ async def list_children(
         body = await _entries_of_type(
             only, parent_id, parent_id_or_path, request_body["attributes"], limit
         )
-    body = _strip_deprecated_fields_in_list(body, "children")
-    if not typed and isinstance(body, dict):
-        for child in body.get("children") or []:
-            if isinstance(child, dict):
-                child.pop("type", None)
-    return body
+    return _strip_deprecated_fields_in_list(body, "children")
 
 
 async def _children_page(
@@ -2048,7 +2090,7 @@ async def copy_file(src_path: str, dst_path: str) -> dict[str, Any]:
         raise ValueError(f"{dst} does not name a file: {_COPY_NAME} Nothing was copied.")
     encoded_dst = path_segments(dst_inner, "dst_path", hint=_HOW_TO_NAME_A_FILE_PATH)
 
-    src_id = await get_file_id(src_path, "copy")
+    src_id = await get_file_id(src_path, "copy", existing=True)
     source = await get_file_attributes(src_id, attributes=_COPY_READS)
     kind, size, limit = source["type"], source["size"], copy_max_mb()
     if kind != "REG":

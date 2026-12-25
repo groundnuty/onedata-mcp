@@ -20,7 +20,7 @@
         sweep sweep-cyfronet sweep-deepseek sweep-claude sweep-all \
         sweep-headline sweep-k8 \
         k2val k2val-smoke k2val-rejudge k2val-scan k2val-jail-probe k2val-jail-smoke \
-        k2val-surfaces k2val-probe k2val-server-preflight k2val-ppam-replay k2val-ppam-report \
+        k2val-surfaces k2val-id-slips k2val-probe k2val-server-preflight k2val-ppam-replay k2val-ppam-report \
         k2val-ppam-queue k2val-ppam-fixture-check \
         k2val-phaseb-queue k2val-phaseb-plan-check k2val-phaseb-check k2val-phaseb-report \
         k2val-phasec-queue k2val-phasec-report \
@@ -102,6 +102,8 @@ help:
 	@echo "                       run by its own .venv (K2VAL_SERVER_PYTHON=<python> overrides; design/21)"
 	@echo "    k2val-surfaces     the surface hash of each of PPAM's offered sets (PANEL=1: and the"
 	@echo "                       panel's own six), as ROOT=<checkout> serves them (offline)"
+	@echo "    k2val-id-slips     how many miscopied file ids of the trials under ROOT=<artefacts> the"
+	@echo "                       server puts right by their own checksum (offline)"
 	@echo "    k2val-probe        a probe of K2VAL_MODELS=<config>'s tool calling (PROBE=weather|array),"
 	@echo "                       through the panel's adapter, against a stub tool server"
 	@echo "    k2val-server-preflight  CALLS THE FEDERATION, no model: K2VAL_SERVER_CHECKOUT's server"
@@ -528,6 +530,11 @@ k2val:
 k2val-probe:
 	uv run python -m benchmark.k2val.probe --config $(K2VAL_CONFIG) --model $(K2VAL_MODELS) \
 	  $(if $(PROBE),--probe $(PROBE))
+
+# Offline, reads only: how many miscopied file ids of the trials under ROOT the server puts right.
+k2val-id-slips:
+	@test -n "$(ROOT)" || { echo "set ROOT=<artefact root>"; exit 2; }
+	uv run python -m benchmark.k2val.id_slips_count $(ROOT)
 
 # The surface hash of each of PPAM's offered sets as a checkout serves them, offline (the
 # values `surfaces.py` records; ROOT defaults to this checkout). PANEL=1 adds the panel's own

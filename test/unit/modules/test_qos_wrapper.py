@@ -90,6 +90,9 @@ async def test_an_unknown_id_tells_the_model_where_the_ids_are(
         status_code=404,
         json={"error": {"id": "notFound", "description": "The resource could not be found."}},
     )
+    httpx_mock.add_response(  # the id has the form of one cut short: no ending to try (M-145)
+        method="GET", url=QOS_URL.replace("qos_requirements", "spaces"), json=[]
+    )
 
     result, text = await _call(qos_mcp, QID)
 

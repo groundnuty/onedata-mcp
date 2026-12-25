@@ -50,6 +50,8 @@ from benchmark.k2val.stable_scenarios import ST7_TOOLS
 # get_file_distribution says that it does not show them (M-135). The sixteenth (design/44) moved
 # A1 (260542f9...), A4 (e34bb3af...) and D5 (8f2409ac...): get_file_metadata's `metadata_types`
 # names the types (M-142).
+# Batch 17 (design/45) moved D1 (36345e70...), P1 (607c5b0c...), P3 (e251cb2e...) and P4
+# (b9b5e428...): the space tools' `space_id` says that a path is taken (M-144).
 _PPAM_HERE: dict[str, str] = {
     "PPAM_A1": "da43a5dff44ab79e72c607f5f538ff4ee9304364e462ed02c37a1a3a50081390",
     "PPAM_A2": "a7122928c9b4ee2345ba9edab1c93350c2b3cdc31b988e289afc28bbbde74e9e",
@@ -57,15 +59,15 @@ _PPAM_HERE: dict[str, str] = {
     "PPAM_A4": "6fafd978a99bc17f2994ee19664ee9a6c9656e8262e5f3d6f5769083a6695116",
     "PPAM_A5": "33ab0d11f52840c7217f8a2cb9b4fb3ce00844cd1c0316766fe6a050fdfcabdf",
     "PPAM_A6": "0dc702313a410b11b3fc7909631d77cc904fef4eb8c022fcb33b6f0b6951b557",
-    "PPAM_D1": "36345e707200ec984b05c35892e6b18119a0b5a9e587be78833e3fe4c5f68e6e",
+    "PPAM_D1": "185b3160d9ca22bf43a37a77b4be5bf9cf0851404024711ff0984fea3a327747",
     "PPAM_D2": "beadd78e1e8b8f3a8685c59a284ac7ed3f2904d5105b270b0d2126a66c23aba8",
     "PPAM_D3": "125bf373af87d8a349ab0a9ade3f355c36f30613fb0e7461eab8a7b1134b70e2",
     "PPAM_D5": "184acbd002c52b063c71913743e9982348a1a71d2e9a0889a6f020f62c48d597",
     "PPAM_D6": "2a398696688bf2421759eeaa870bf17fda957a2b7d167d6af4669e737b903ac9",
-    "PPAM_P1": "607c5b0cacc5e70be9f0474c1632b0f90c000c75e1e17a3a2206bbba2032dddd",
+    "PPAM_P1": "573dcc835bf30910fadc9b91a2cab10d6be0cb307ef4d4a5ce1adcdcd127c250",
     "PPAM_P2": "88e67729300e6cbf916ae683f5b5e4e6c3222d96959815c5ac1b8e9c4f7b27fb",
-    "PPAM_P3": "e251cb2e9c6e35b61e360e7c2ef425dace63709b75f684482d241ed1aba62287",
-    "PPAM_P4": "b9b5e428a24ba19e78a7a1a457931ffb4112a8e45526f9c1f89ff1daeb856b21",
+    "PPAM_P3": "9352e4a91d3feece2c66f460be1f512972297ba06b23aa9c22682aa02d930e00",
+    "PPAM_P4": "eb219a78c24c916467e28488019a00fdaad81f66b0a7e834b1833058d2c0c21e",
     "PPAM_P5": "573d40fc77f221ac02fd21b04c98483a7529c84f2284727c6ed5ebf7985b3899",
     "PPAM_P6": "7737811ca936413315e6228ceb940542b8becdb58533f7bf1da7af94767c1213",
 }
@@ -116,10 +118,13 @@ def _ppam_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, st
 # `metadata_types` named the types (M-142, design/44) and, K2 and RE_TOOLS, ensure_readiness's
 # deadline_s got a default (M-140), from 59145ce0..., dba48c71..., 152fa98e..., a6a30dcb...,
 # 06f0de68... and 6d4effd7... respectively.
+# K1, K2, RC_TOOLS, RE_TOOLS and ST7_TOOLS changed when `space_id` said that a path is taken, and
+# list_space_transfers could do without it (M-144, design/45), from 9686b5cb..., 64d4a252...,
+# 0891fbd7..., 937cbfc8... and 0a14a137... respectively.
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     frozenset(K1_TOOLS): (
         "K1",
-        "9686b5cb46ef3dee6b54156b3c3d9793c2ce1d90e3be5e3bd6f8c464417245bd",
+        "3b3fbcccbc8eb2f97de6312115ec35eeefecc93a7eacc6d6f4fb9bc9e9e69d8a",
     ),
     # both descriptions together: schedule_file_replication's (master alone: 1d8c7220...) and
     # ensure_readiness's: 84e5c03c... at rd2-k8 (M-57, M-58), a93f0621... at rd3-k8 (M-66 and its
@@ -135,7 +140,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # before `extent` (design/35) 690ee4a1...; since a date range is a string (design/38) as below
     frozenset(K2_TOOLS): (
         "K2",
-        "64d4a25248ace92c9447ed51af2c8bb62659046f2a008d23701c5eeff8018e34",
+        "3fc1ff24bc8e9618858dce7aeb5f0266acdac9248b8cba4b3b09684797083a4f",
     ),
     # c030429d... before the fourth batch (design/24: download_file's and create_file's
     # descriptions name the fields they return, M-86, and create_file's names no other tool);
@@ -150,7 +155,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # before its external review reworded the filter's description)
     frozenset(ST7_TOOLS): (
         "ST7_TOOLS",
-        "0a14a137269829a1f736ffe03eebfbeffd8659bfc47778d084fe45d1fc2b362a",
+        "0bb55aa41171e2a21298bb9329e2721cbd6a07076104750ce20e572c5764382b",
     ),
     # the readiness tools' requiring scenarios (design/17, design/18): RC, RCn, RCp, RCi;
     # 99f5acb5... before batch 3 (design/22: add_file_qos_requirement's description, M-81;
@@ -159,7 +164,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # date range was a string (design/38)
     frozenset(RC_TOOLS): (
         "RC_TOOLS",
-        "0891fbd7d6e3ee1a2e7511984a9f9a343fd8d4b45af03983b0d3ae4cce94bf00",
+        "37a5812aeb7f7cff360fd5d5a449dc7d77cb516d5949299c0520794527571641",
     ),
     # M-57, M-58, M-66 (design/18; at rd-k8 4337b0cc..., at rd2-k8 6a611ad2..., the first form
     # of M-66's fix f0b606cd..., at rd3-k8 6b0a76ea...); since time_limit_s (design/22)
@@ -170,7 +175,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # 6b0e8de5...; since a date range is a string (design/38) as below
     frozenset(RE_TOOLS): (
         "RE_TOOLS",
-        "937cbfc84c50a0ffa0b88a822677bfddde928980cceb8d9e28ffee74a0df2e53",
+        "31e6ceb332774799594bb0e4fe6a889f1748207c53da1aa8716033ec6521140d",
     ),
     # copy_file's scenarios (design/39): PPAM_A4's five tools and copy_file, a set of its own
     frozenset(COPY_TOOLS): (

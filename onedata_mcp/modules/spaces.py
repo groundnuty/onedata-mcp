@@ -6,6 +6,7 @@ from pydantic import Field
 
 from onedata_mcp.api.qos import listed_storage_labels
 from onedata_mcp.api.spaces import (
+    SPACE_ID_DOC,
     get_space_providers,
     list_marketplace_spaces,
     list_space_datasets,
@@ -102,12 +103,9 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
 
     @mcp.tool(name="list_space_providers", annotations=ToolAnnotations(readOnlyHint=True))
     async def mcp_list_space_providers(
-        space_id: str = Field(description="Space id OR human-readable name"),
+        space_id: str = Field(description=SPACE_ID_DOC),
     ) -> dict[str, Any]:
         """List providers supporting a space, queried from Oneprovider.
-
-        `space_id` accepts either the hex spaceId or the space name; an
-        internal lookup resolves names.
 
         Returns the canonical (providerId, providerName) pairs as the
         oneprovider sees them.

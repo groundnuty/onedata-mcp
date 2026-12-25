@@ -87,6 +87,13 @@ def _not_found(
     return ValueError(f"{lead}. {SPACE_IS_FIRST_PART} Available names: {names}")
 
 
+# How the tools that call `resolve_space_argument` describe their input (M-144): what it takes, a
+# path included, which the earlier "Space id OR human-readable name" did not say.
+SPACE_ID_DOC = (
+    "The space: its name (the first part of a path /<space_name>/…), its id, or a path in it"
+)
+
+
 async def resolve_space_argument(value: str) -> tuple[str, str | None]:
     """The space a tool's `space_id` names. A path whose first part names a space is read as
     that space, said in the second element; a bare directory name is not searched for (M-76)."""

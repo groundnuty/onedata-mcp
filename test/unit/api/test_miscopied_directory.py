@@ -314,8 +314,6 @@ async def test_a_tool_gives_the_name_exactly_when_it_is_declared_to_only_read(
         # the file itself is not there, whatever is beside it: a model takes the one it is shown
         ((FILE,), f"/{SPACE}/{RIGHT}/p6/single-copy/lone2.bin", 2),
         (("/s/data/measurements.txt",), "/s/data/measurement.txt", 2),
-        (("/s/measurements.txt",), "/s/measurement.txt", 0),
-        (("/s/measurements/x.txt",), "/s/measurement", 0),
         # the last directory of four, below the two looked at
         (("/s/a/b/calibration/x.txt",), "/s/a/b/calibraton/x.txt", 2),
         # a file of a close name is not a directory on the way
@@ -337,6 +335,95 @@ async def test_without_one_close_directory_the_answer_is_as_before(
     message = await _message(files.get_file_attributes(asked, copied_id=True))
     assert message == f'Path "{asked}" not found'
     assert len(fed.requests) == 1 + more
+
+
+# --- directly under a space: the directory left out (M-109) ---------------------------------------
+
+
+def _directly(space: str, name: str) -> str:
+    return (
+        f'Path "/{space}/{name}" not found. Only what is directly in "/{space}" was looked at. If '
+        f'your task names a directory, give the path in it: "/{space}/<directory>/{name}".'
+    )
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda path: files.get_file_attributes(path, copied_id=True),
+        lambda path: qos.get_file_qos_summary(path, copied_id=True),
+        lambda path: files.list_children(path, limit=10, offset=0),
+        # it names no file, so the tools that write say it too
+        lambda path: files.set_file_metadata_and_kind(path, "json", "{}", copied_id=True),
+        lambda path: qos.add_qos_requirement(path, "geo=EU", 2, copied_id=True),
+        lambda path: files.delete_file(path, copied_id=True),
+        lambda path: transfers.schedule_file_replication(path, "b" * 32),
+        lambda path: files.copy_file(path, f"/{SPACE}/{RIGHT}/copy.bin"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_file_asked_for_directly_under_the_space(
+    httpx_mock: HTTPXMock, call: Callable[[str], Awaitable[Any]]
+) -> None:
+    """Ministral, ST3: `/omcp-x/log_20200113.dat` for a file in the directory the task named."""
+    fed = _serve(httpx_mock, Fed(FILE))
+    assert await _message(call(f"/{SPACE}/lone1.bin")) == _directly(SPACE, "lone1.bin")
+    assert fed.requests == [f"lookup /{SPACE}/lone1.bin", f"lookup /{SPACE}"]
+
+
+@pytest.mark.parametrize(
+    ("asked", "answer"),
+    [
+        # a name that is close is still not given, only the form of the path (design/40, rule 3)
+        ("/s/measurement.txt", _directly("s", "measurement.txt")),
+        ("/s/measurement/", _directly("s", "measurement").replace('ment" not', 'ment/" not')),
+        # the space is not there, or the space itself was asked for: as before
+        ("/nospace/x.txt", 'Path "/nospace/x.txt" not found'),
+        ("/nospace", 'Path "/nospace" not found'),
+    ],
+)
+@pytest.mark.asyncio
+async def test_only_two_parts_in_a_space_that_exists(
+    httpx_mock: HTTPXMock, asked: str, answer: str
+) -> None:
+    _serve(httpx_mock, Fed("/s/measurements.txt", "/s/measurements/x.txt"))
+    assert await _message(files.get_file_attributes(asked, copied_id=True)) == answer
+
+
+@pytest.mark.parametrize(
+    ("call", "missing"),
+    [
+        # what a call is about to make, and where it is to be made
+        (lambda: files.create_file("/s/new/a.txt", "x"), "/s/new"),
+        (lambda: files.copy_file("/s/new/a.txt", "/s/b.txt"), "/s/new/a.txt"),
+        # the fixtures, the oracles and the readiness tools
+        (lambda: files.get_file_id("/s/new"), "/s/new"),
+        (lambda: files.get_file_attributes("/s/new"), "/s/new"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_no_hint_for_a_target_or_the_servers_own_lookups(
+    httpx_mock: HTTPXMock, call: Callable[[], Awaitable[Any]], missing: str
+) -> None:
+    fed = _serve(httpx_mock, Fed("/s/there/a.txt"))
+    assert await _message(call()) == f'Path "{missing}" not found'
+    assert fed.requests == [f"lookup {missing}"]
+
+
+@pytest.mark.asyncio
+async def test_a_failed_look_at_the_space_leaves_the_answer_as_it_was(
+    httpx_mock: HTTPXMock,
+) -> None:
+    fed = Fed("/s/there/a.txt")
+
+    def broken(request: httpx.Request) -> Any:
+        if unquote(request.url.raw_path.decode()).endswith("/lookup-file-id//s"):
+            raise httpx.ReadTimeout("slow")
+        return fed(request)
+
+    httpx_mock.add_callback(broken, is_reusable=True)
+    message = await _message(files.get_file_attributes("/s/new.txt", copied_id=True))
+    assert message == 'Path "/s/new.txt" not found'
 
 
 @pytest.mark.asyncio
