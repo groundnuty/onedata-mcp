@@ -135,6 +135,8 @@ CONFIRM_AFTER = ", then takes up to {grace} s more to confirm"
 # the user after one call in every trial that set no limit, whatever `advice` said at its end. Told
 # to go on, it then waited past every limit a task did set, so what is left of the usual ones is
 # counted for it (`_left_of_limit`), the ones used up are named first, and `advice` keeps the facts.
+# Only with a session to count from: without one both models tried passed a four-minute limit in
+# every next message, so the answer is then the one from before, `advice` whole.
 NEXT_USED_UP = (
     "If your task allows {limit} of waiting or less, that is used up: stop now and report which "
     "files are not ready and why. Otherwise not finished: do not answer the user yet."
@@ -144,11 +146,6 @@ NEXT_BY_TABLE = (
     "Call ensure_readiness again: with no time limit in your task, with the same inputs; with a "
     "limit, with deadline_s set to what left_of_limit says."
 )
-# ... where what is left cannot be told, and `advice` stays whole
-NEXT_BY_ADVICE = (
-    "With no time limit in your task, call ensure_readiness again with the same inputs. With a "
-    "limit, do as advice says."
-)
 LEFT_FACTS = (
     "A call waits up to the deadline_s you give it, at most about {cap} s, then takes up to "
     "{grace} s more to confirm. For a limit that left_of_limit does not list, take the next "
@@ -156,7 +153,6 @@ LEFT_FACTS = (
 )
 LIMITS_MIN = (1, 2, 3, 4, 5, 10, 15, 20, 30, 60)  # the limits on a whole wait that are answered for
 LEAST_WAIT_S = 5  # with less than this left, a limit is used up
-LEAST_UNCOUNTED_S = 15  # the same, where only this call's own time is known
 LIMIT_BRANCH = (
     "If it set a limit: each call's waited_s adds to your total wait; give each call a "
     "deadline_s that keeps your total, plus up to {grace} s per call to confirm, within the "
@@ -2186,14 +2182,12 @@ def _left_of_limit(used: int, cap_s: float) -> dict[str, str]:
     return out
 
 
-def _next_step(used: int, *, counted: bool) -> str:
-    """What to do now: stop, for a task whose limit is used up; else call again. `counted`: `used`
-    is all that this session has waited, and `left_of_limit` beside it answers for the limits;
-    otherwise it is this call's own time, which every task has used at least."""
-    least = LEAST_WAIT_S if counted else LEAST_UNCOUNTED_S
-    spent = [m for m in LIMITS_MIN if _left(m, used) < least]
+def _next_step(used: int) -> str:
+    """What to do now that this session has waited `used` seconds in all: stop, for a task whose
+    limit is used up; else call again, as `left_of_limit` beside it says."""
+    spent = [m for m in LIMITS_MIN if _left(m, used) < LEAST_WAIT_S]
     first = NEXT_USED_UP.format(limit=_limit(spent[-1])) if spent else NEXT_NOT_FINISHED
-    return f"{first} {NEXT_BY_TABLE if counted else NEXT_BY_ADVICE}"
+    return f"{first} {NEXT_BY_TABLE}"
 
 
 def _call_again(cap_s: float | None, report: str, *, confirmed: bool = True) -> list[str]:
@@ -2413,8 +2407,8 @@ def _answer(
     ensure passes the cap of one call, which its advice says, and the local provider's id,
     against which the bytes still missing are counted (M-57, M-66); and the time that this
     session's calls for these files waited in all (`_waited`), told only where every item resolved
-    and waiting may still bring the data. There the next step comes right after `ready`, with what
-    is left of the usual limits when there is a session to tell it from (M-72)."""
+    and waiting may still bring the data. There, with a session to count from, the next step comes
+    right after `ready`, with what is left of the usual limits (M-72)."""
     data_ready = bool(files) and not unresolved and all(f.state == "ready" for f in files)
     ready = data_ready and (hold is None or len(hold.held) + len(hold.found) == len(files))
     by_reason: dict[str, list[FileInfo]] = {}
@@ -2429,12 +2423,9 @@ def _answer(
         waited = None
 
     answer: dict[str, Any] = {"ready": ready}
-    if waited_s is not None and wait_on:
-        if waited is not None and cap_s is not None:
-            answer["next_step"] = _next_step(waited.used, counted=True)
-            answer["left_of_limit"] = _left_of_limit(waited.used, cap_s)
-        else:
-            answer["next_step"] = _next_step(waited_s, counted=False)
+    if waited is not None and cap_s is not None:
+        answer["next_step"] = _next_step(waited.used)
+        answer["left_of_limit"] = _left_of_limit(waited.used, cap_s)
     if hold is not None:
         answer["data_ready"] = data_ready
     answer["resolved_files"] = len(files)

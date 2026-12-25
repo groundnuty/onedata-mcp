@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 
 import pytest
+from fastmcp import Client, FastMCP
+from mcp.server.session import ServerSession
 
 from onedata_mcp.api import readiness
 from onedata_mcp.api.readiness import (
@@ -21,6 +23,7 @@ from onedata_mcp.api.readiness import (
     _next_step,
     check_readiness,
 )
+from onedata_mcp.modules import readiness as wrapper
 from onedata_mcp.session_memory import SessionMemory
 from onedata_mcp.tool_maturity import ALL_KNOWN, FLAG_GATED
 from test.unit.api import test_readiness as base
@@ -108,7 +111,7 @@ def test_no_deadline_given_passes_its_limit_with_its_confirmation(cap: float) ->
 def test_the_limits_named_as_used_up_are_those_with_nothing_left() -> None:
     for used in range(0, 3700, 7):
         spent = [m for m, v in _left_of_limit(used, 150.0).items() if v == "nothing"]
-        step = _next_step(used, counted=True)
+        step = _next_step(used)
         named = re.match(r"If your task allows (.+?) of waiting or less", step)
         assert (named[1] if named else None) == (spent[-1] if spent else None)
 
@@ -117,19 +120,32 @@ def test_the_limits_named_as_used_up_are_those_with_nothing_left() -> None:
 
 
 @pytest.mark.asyncio
-async def test_without_a_session_the_step_is_given_and_the_advice_stays_whole(
-    fed: Fed, clock: Clock
-) -> None:
-    """This call's own time is known to be used, whatever came before it."""
+async def test_without_a_session_the_answer_is_the_one_from_before(fed: Fed, clock: Clock) -> None:
+    """What was waited before this call is not known, so neither is what is left of a limit. Told
+    to go on all the same, Ministral and Gemma passed a four-minute limit in every next message: a
+    limit that the user set comes first."""
     fed.add("a.nc", 100, owner="half")
     for _ in range(2):
         answer = await ensure(None)
         assert whole_advice(answer)
-        assert answer["next_step"] == (
-            f"If your task allows 3 minutes of waiting or less, that is used up: {STOP} Otherwise "
-            "not finished: do not answer the user yet. With no time limit in your task, call "
-            "ensure_readiness again with the same inputs. With a limit, do as advice says."
-        )
+        assert list(answer)[:2] == ["ready", "data_ready"] and "next_step" not in answer
+
+
+@pytest.mark.asyncio
+async def test_a_server_without_sessions_answers_as_before_too(
+    fed: Fed, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It makes a session object for every request, and that one has seen this call alone."""
+    fed.add("a.nc", 100, owner="half")
+    mcp = FastMCP(name="onedata-mcp-test")
+    wrapper.register_module(mcp)
+    arguments = {"deadline_s": 20, "extent": extent()}
+    async with Client(mcp) as client:
+        opened = (await client.call_tool("ensure_readiness", arguments)).structured_content
+        monkeypatch.setattr(ServerSession, "client_params", None)  # as stateless HTTP leaves it
+        never = (await client.call_tool("ensure_readiness", arguments)).structured_content
+    assert "next_step" in opened and "left_of_limit" in opened
+    assert "next_step" not in never and "waited_in_all" not in never and whole_advice(never)
 
 
 @pytest.mark.asyncio
@@ -177,7 +193,7 @@ async def test_check_readiness_gives_no_step(fed: Fed, clock: Clock) -> None:
 
 
 def test_the_step_names_no_tool_but_the_one_that_answers() -> None:
-    texts = [_next_step(used, counted=c) for used in (0, 150, 300) for c in (True, False)]
+    texts = [_next_step(used) for used in (0, 150, 300)]
     texts.append(readiness.LEFT_FACTS)
     for name in (ALL_KNOWN | FLAG_GATED) - {"ensure_readiness"}:
         assert not any(name in text for text in texts), name
