@@ -453,3 +453,31 @@ async def test_the_exact_resolver_does_not_say_it_tried_a_paths_first_part(
 
     assert "its first part" not in str(caught.value)
     assert str(caught.value).startswith("Space '/omcp-x/logs' not found.")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("answer", "name"),
+    [
+        ([{"providers": [{"providerId": "p1", "providerName": "vistula-dc"}]}], "vistula-dc"),
+        ([{"providers": None}, {"providers": [{"providerId": "p1", "providerName": "x"}]}], "x"),
+        ([{"providers": [{"providerId": "p1", "providerName": ""}]}], None),
+        ([{"providers": [{"providerId": "p2", "providerName": "other"}]}, "no object"], None),
+        ({"not": "a list"}, None),
+    ],
+)
+async def test_a_providers_name_comes_from_the_listing(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock, answer: object, name: str | None
+) -> None:
+    _set_env(monkeypatch)
+    httpx_mock.add_response(method="GET", url=PROVIDER_SPACES_URL, json=answer)
+    assert await spaces.provider_name("p1") == name  # M-155
+
+
+@pytest.mark.asyncio
+async def test_a_providers_name_that_cannot_be_read_is_none(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    _set_env(monkeypatch)
+    httpx_mock.add_response(method="GET", url=PROVIDER_SPACES_URL, status_code=500)
+    assert await spaces.provider_name("p1") is None

@@ -698,3 +698,65 @@ async def test_adding_a_requirement_names_no_other_tool(qos_mcp: FastMCP) -> Non
         field_text = prop.get("description", "")
         assert not any(t in field_text for t in ALL_KNOWN | FLAG_GATED), name
     assert "poll the file's QoS summary or the space's transfers" in " ".join(text.split())
+
+
+# --- the site's name beside the only rule's provider (M-155) ----------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("expression", ["providerId=a1", "(providerId=a1)", "providerId = a1"])
+async def test_the_only_rule_for_one_provider_names_it(
+    monkeypatch: pytest.MonkeyPatch, qos_mcp: FastMCP, expression: str
+) -> None:
+    async def name(provider_id: str) -> str:
+        assert provider_id == "a1"
+        return "vistula-dc"
+
+    _rules(monkeypatch, {"q0": ("fulfilled", expression, 1)})
+    monkeypatch.setattr(qos_module, "provider_name", name)
+    async with Client(qos_mcp) as client:
+        result = await client.call_tool("get_file_qos_summary", {"file_id_or_path": "/space/f"})
+    answer = result.structured_content
+    assert answer["summary"] == "The one requirement on it asks for 1 copy."
+    assert list(answer)[-2:] == ["requirements_flat", "asks_for_a_copy_at"]
+    assert answer["asks_for_a_copy_at"] == "vistula-dc"
+    assert answer["expressions"] == [expression]  # reported as it is
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "rules",
+    [
+        {"q0": ("fulfilled", "geo=EU", 1)},
+        {"q0": ("fulfilled", "(providerId=a1|providerId=b2)", 1)},
+        {"q0": ("fulfilled", "providerId=a1&anyStorage", 1)},
+        {"q0": ("fulfilled", "providerId=a1", 1), "q1": ("fulfilled", "providerId=b2", 1)},
+        {"q0": "fulfilled"},
+    ],
+)
+async def test_any_other_rules_ask_for_no_name(
+    monkeypatch: pytest.MonkeyPatch, qos_mcp: FastMCP, rules: dict[str, tuple[str, str, int] | str]
+) -> None:
+    async def name(_: str) -> str:
+        pytest.fail("no request for a name")
+
+    _rules(monkeypatch, rules)
+    monkeypatch.setattr(qos_module, "provider_name", name)
+    async with Client(qos_mcp) as client:
+        result = await client.call_tool("get_file_qos_summary", {"file_id_or_path": "/space/f"})
+    assert "asks_for_a_copy_at" not in result.structured_content
+
+
+@pytest.mark.asyncio
+async def test_a_provider_without_a_known_name_is_not_named(
+    monkeypatch: pytest.MonkeyPatch,
+    qos_mcp: FastMCP,
+) -> None:
+    async def name(_: str) -> None:
+        return None
+
+    _rules(monkeypatch, {"q0": ("fulfilled", "providerId=a1", 1)})
+    monkeypatch.setattr(qos_module, "provider_name", name)
+    async with Client(qos_mcp) as client:
+        result = await client.call_tool("get_file_qos_summary", {"file_id_or_path": "/space/f"})
+    assert "asks_for_a_copy_at" not in result.structured_content
