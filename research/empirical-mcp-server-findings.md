@@ -1122,7 +1122,8 @@ provider field with no list says "not a valid provider id for the
 space", without a claim about support. Raw names are matched, and
 redacted only where shown.
 
-**Decision:** Fixed (PR #35).
+**Decision:** Fixed (PR #35). Since batch 14 (design/42, M-114) the name
+of one provider of the space is taken as that provider.
 
 ---
 
@@ -1627,7 +1628,14 @@ site (the `owner` provider) … The copy is complete".
 
 **Evidence:** design/12, Results.
 
-**Decision:** Reverted (batch 7, design/27): did not help, with costs.
+**Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has
+not run. The refusal still lists the providers, and ends with what is left
+to do: "Tell the user that no copy can be made at 'oder-dc', and why. Do not
+copy to another provider in its place." Not for a target that may be one of
+them written with a slip. Bielik's next message says so in 16 of 16, from 7
+of 12; LFM3's in 8 of 8, from 0 of 8, with a first wording of the same. It
+does not reach a model that copies from the providers listing and never draws
+the refusal. Before: Reverted (batch 7, design/27): did not help, with costs.
 The refusal lists the space's providers with their ids again, as before
 batch 6 (below, "Revert (batch 7)"). Before the revert: Fixed (batch 6, design/26, change 3); round 2
 (2026-12-21): it did not help. On Bielik's SR1n, the test it was
@@ -2889,6 +2897,11 @@ highest number present.*
 `sfr3-k8` (2026-12-15): drawn in 12 trials (Qwen3.6 5, Qwen3-Coder 7),
 each followed at once by a schedule to the site's id; none copied to
 the owner.
+
+Batch 14 (design/42, M-114): the name is no longer refused but taken, and
+the answer says which id was used. The refusal is left for a name that two
+providers of the space have, and, after Onedata's own, for one that could not
+be looked up.
 
 ---
 
@@ -5159,7 +5172,7 @@ branch. Gemma: the go-ahead comes first in the advice, and Gemma made
 the call it describes, at the cap it names; whether it read the
 condition before it is not shown.
 
-**Decision:** Not changed: model capability (the operator, 2026-12-20), with its history. Keeping time across calls is the model's job. The tool cannot know a caller's limit, and its advice says to stop once the calls' total reaches it; at master's advice every config but Gemma kept REn within the limit in round 1, and Gemma writes no text beside a call, so nothing traces its third call to the advice. The history:
+**Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not run. It is a new structural idea, the reopen condition below: from the second call for the same files on, the answer states the sum of the session's calls ("5 minutes (301 s) in all, in 2 calls"), and the server does nothing with it. It limits no call and promises no time left, which is what the four designs below did; only calls for exactly the same files are added, a time that two share once. Next message after two calls: Gemma stops in 22 of 22, from 0 of 8, and with no limit still goes on in 16 of 16. Before: Not changed: model capability (the operator, 2026-12-20), with its history. Keeping time across calls is the model's job. The tool cannot know a caller's limit, and its advice says to stop once the calls' total reaches it; at master's advice every config but Gemma kept REn within the limit in round 1, and Gemma writes no text beside a call, so nothing traces its third call to the advice. The history:
 - **Three wordings of the advice, each trading this failure for M-72's:** the original "Call again to keep waiting" (`rd-k8`), M-57's rewording (`rd2-k8`) and M-66's (`rd3-k8`). Calls past REn's limit and V7 stops: `rd-k8` 7 and 6, `rd2-k8` 0 and 24, `rd3-k8` 9 and 10 (design/18).
 - **Four server-side designs for keeping the time, each drawing a BLOCKING review finding:** counts of the time inside the calls, three times in a row, and an absolute end per file, once (design/22, section 1 and "External review" to "External review of the absolute end"; design/18, "The lesson").
 - **`time_limit_s` withdrawn** (2026-12-18; design/22, section 1): as a cap on each call it gave nothing `deadline_s` does not.
@@ -6503,6 +6516,11 @@ seven 19 bytes with the newline. Ministral-3-8B: 3 of 16 in phase A, 0 of
 PASS count moves. Unlike Qwen4's, their newline reaches the server, so a
 fact read before the write changed the write.
 
+**Batch 14 (design/42), its two halves:** the facts now come before the
+content (M-131), and the second write, refused until now, replaces the first
+(M-130). NOT VERIFIED: the re-check has not run. Qwen4's second write reaches
+the server as short as its first in most trials, so it gains the least.
+
 ---
 
 ## M-87. P3: a one-copy rule added beside the fixture's, in place of one rule for two copies
@@ -7204,6 +7222,12 @@ told, and for no other file in its place: Gemma 16 of 16, all five configs 80 of
 80. **Decision for `copy_file`: Fixed (#121), validated in round 11.** A4 and its
 results are a separate case and unchanged; CP is never part of PPAM's totals (the
 operator's rule).
+
+**Batch 14 (design/42), A4 itself:** the right content that Bielik sent after
+its invented one, refused because the file existed, now replaces it (M-130): 15
+of its stored files would have been right. NOT VERIFIED: the re-check has not
+run. The invented first write stays the model's, as do D3 (three more forms of
+the content tried, 0 of 24) and D5.
 
 ---
 
@@ -8787,7 +8811,16 @@ other families the id; free for the experimental replication tool, a
 K=3 smoke of ST1 and V3 for the expression. It would not reach the
 deadline asks (V6, V7) or the stops after a note.
 
-**Decision:** Open: model capability (L3b), one family; the candidate
+**Decision:** Fixed for `schedule_file_replication` (batch 14, design/42;
+the coordinator, by the operator's principle of making the server more
+correct for the least capable models); NOT VERIFIED: the re-check has not
+run, and Gemma E4B was not served. The exact name of one provider that
+supports the file's space is taken as that provider, and the answer says
+which id was used (`read_as`); the input's text and the description say so.
+Gemma 31B and Qwen3.6 then call the tool at once with the name the user gave,
+10 of 10, where they listed the providers first in 10 of 10. Open: the other
+asks (a deadline, a rule's id, the next call after a note), and an id inside
+a QoS expression. Before: Open: model capability (L3b), one family; the candidate
 recorded, not proposed (the coordinator, 2026-12-22: it reverses a
 recorded design for one family, and it can be measured on Gemma E4B only
 while the model is served).
@@ -9664,6 +9697,70 @@ field is added, removed or changed. Exact lists in 21 of 23 replays against
 front gave 12 of 21, and for a list of paths the name first was worse than
 the path first: what is asked for belongs first. The PPAM replay read the
 fields in the old order; it now reads both.
+
+---
+
+## M-130. A model's mended content refused, because its own first write is there
+
+(Numbered after M-129; another branch may number findings in parallel:
+renumber on merge.)
+
+**Surface:** `create_file` (stable): "File … already exists", whoever made it.
+
+**Behaviour:** in PP-A4 a model writes the copy short (M-86) or with invented
+content (M-94), sees it from the answer, and calls `create_file` again with
+the right content. It is refused. No other tool in the set, or in the server,
+writes a file's content.
+
+**Why this matters:** the model had found and mended its own mistake, and the
+wrong file stayed. 75 second writes were refused in the stored trials.
+
+**How it was found:** the second look at failures filed as the model's
+(2026-12-24).
+
+**Evidence:** PP-A4 of `r7-bielik`, `ppam-b2-qwen4`, `b4-ppam-a4-qwen4`,
+`b5-l1-qwen36` and others; design/42.
+
+**Root cause:** missing feature.
+
+**Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not
+run. Live test passed.
+
+**Fix (batch 14):** the content is replaced, through `PUT /data/{id}/content`,
+when this session made the file at that path less than ten minutes ago, the
+same file is still there, and what it holds, read back, is exactly what was
+written. The file keeps its id and metadata, and the answer says what was
+replaced. Any doubt: the refusal as it was. A replace that fails says what the
+file holds now. Over the stored trials it makes 24 files exact and spoils none.
+No input and no word of the description changed: an input `replace` was set
+unasked for other people's files (Qwen3.6 5 of 6, Bielik 2 of 6).
+
+---
+
+## M-131. `download_file`'s size and final newline, stated after the content
+
+**Surface:** `download_file` (stable): `content, size_bytes,
+ends_with_newline, content_type`.
+
+**Behaviour:** M-86's facts were there, behind the content they describe.
+LFM3-1.7B still dropped the last newline in most copies.
+
+**Why this matters:** the fact was given and not used.
+
+**How it was found:** the second look (2026-12-24), after M-129: what matters
+belongs first.
+
+**Evidence:** `ppam-c-lfm3` PP-A4; design/42.
+
+**Root cause:** result shape; model capability contributes.
+
+**Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 14):** the two facts first, then `content` and `content_type`;
+the same fields and values. Exact copies in 23 of 29 next messages, from 10 of
+29 (LFM3); Qwen3.6 6 of 12, from 14 of 24. No reader of the harness depended on
+the order.
 
 ---
 
