@@ -10,7 +10,8 @@ says the hold is a placement rule. Since 2026-12-16 (M-66): the answer says how
 long the call took without telling the caller its `deadline_s` back, leads with
 the no-limit go-ahead and stops only at a time limit the task set; the
 description says `deadline_s` is required and bounds one call (M-67: a name not found names
-the nearest entry of its directory). They implement a *readiness guarantee*: the agent
+the nearest entry of its directory). Since 2026-12-25 (M-140, design/44) it may be
+left out, and is then 150. They implement a *readiness guarantee*: the agent
 declares the data its analysis needs, and the server says whether they are
 ready, makes them ready, and holds them.
 

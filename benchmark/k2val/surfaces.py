@@ -105,6 +105,8 @@ def _ppam_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, st
 # K1, K2 and RC_TOOLS changed when schedule_file_replication took its target by name too (M-114,
 # design/42: that input's text and the description's last sentence), from a5dbe4be..., 95507b32...
 # and 9d09a2c6... respectively.
+# K2 and RE_TOOLS changed when ensure_readiness's deadline_s got a default (M-140, design/44: the
+# input, its text and the description), from b7829d8a... and a6a30dcb... respectively.
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     frozenset(K1_TOOLS): (
         "K1",
@@ -124,7 +126,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # before `extent` (design/35) 690ee4a1...; since a date range is a string (design/38) as below
     frozenset(K2_TOOLS): (
         "K2",
-        "b7829d8a8bbdef577573e6058799d9e7e13670e1716cd41e5fd7f3104a1319ea",
+        "2c89800fad9dead9f9c0cff613e46e6381dfbc0d80d90938544ce1d0fcb7d9b6",
     ),
     # c030429d... before the fourth batch (design/24: download_file's and create_file's
     # descriptions name the fields they return, M-86, and create_file's names no other tool);
@@ -159,7 +161,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # 6b0e8de5...; since a date range is a string (design/38) as below
     frozenset(RE_TOOLS): (
         "RE_TOOLS",
-        "a6a30dcb77cd2614b80a46cde57e9621d7ff299c11e6fdea3a46a45b076b5508",
+        "c261eaab37aa096b35ed3b1cd4934f54a46bbc6dcfb52dc02c62b2d9ce713a23",
     ),
     # copy_file's scenarios (design/39): PPAM_A4's five tools and copy_file, a set of its own
     frozenset(COPY_TOOLS): (

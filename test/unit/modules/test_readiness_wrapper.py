@@ -122,17 +122,17 @@ async def test_m58_ensure_says_its_hold_is_a_placement_rule_and_names_no_tool(
 async def test_m66_ensure_says_deadline_s_bounds_one_call_and_leads_with_the_no_limit_branch(
     readiness_mcp: FastMCP,
 ) -> None:
-    """M-66 and 1.2 of the review of 2026-12-16: the description says deadline_s is required
-    and bounds one call, not a total; then, as the answer says it, the no-limit go-ahead first,
-    with no stop cue before it, and the branch for a task that set a limit after it: the
+    """M-66 and 1.2 of the review of 2026-12-16: the description says deadline_s has a default
+    (M-140) and bounds one call, not a total; then, as the answer says it, the no-limit go-ahead
+    first, with no stop cue before it, and the branch for a task that set a limit after it: the
     waited_s added up, the next deadline_s sized to fit with its confirmation, the stop at the
     limit. Never "the time you have left", "Until then" or a bare "only if"."""
     tools = await _tools(readiness_mcp)
     ensure = tools["ensure_readiness"].description
 
     assert (
-        "`deadline_s` is required and bounds this one call, not a total over several calls"
-        in ensure
+        "`deadline_s` (150 if you leave it out) bounds this one call, not a total over several "
+        "calls: the call waits at most deadline_s" in ensure
     )
     for gone in ("time you have left", "only if", "call it again", "Until then", "until then"):
         assert gone not in ensure, gone
@@ -147,7 +147,7 @@ async def test_m66_ensure_says_deadline_s_bounds_one_call_and_leads_with_the_no_
     assert "stop" not in ensure[ensure.index("it says how long this call took (waited_s)") : go]
     assert len(re.findall(r"\bcall again\b", ensure, re.I)) == 1
     deadline = tools["ensure_readiness"].inputSchema["properties"]["deadline_s"]["description"]
-    assert deadline.startswith("Required.") and "not a total over several calls" in deadline
+    assert "150 if you leave it out" in deadline and "not a total over several calls" in deadline
 
 
 @pytest.mark.asyncio
@@ -180,9 +180,10 @@ async def test_extent_schema_is_small(readiness_mcp: FastMCP) -> None:
 
     assert tools["check_readiness"].inputSchema["required"] == ["extent"]
     ensure_schema = tools["ensure_readiness"].inputSchema
-    assert sorted(ensure_schema["required"]) == ["deadline_s", "extent"]
+    assert ensure_schema["required"] == ["extent"]
     deadline = ensure_schema["properties"]["deadline_s"]
     assert (deadline["type"], deadline["minimum"], deadline["maximum"]) == ("integer", 1, 86400)
+    assert deadline["default"] == 150
 
 
 @pytest.mark.asyncio
@@ -296,6 +297,26 @@ async def test_ensure_rejects_a_bad_deadline(readiness_mcp: FastMCP, deadline_s:
                 "ensure_readiness",
                 {"extent": [{"dataset": "my-dataset"}], "deadline_s": deadline_s},
             )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("given", "used"), [({}, 150), ({"deadline_s": 60}, 60)])
+async def test_a_deadline_left_out_is_the_longest_wait_of_one_call(
+    readiness_mcp: FastMCP, monkeypatch: pytest.MonkeyPatch, given: dict, used: int
+) -> None:
+    """M-140: Gemma E4B, told of no limit, asked the user for a deadline and called nothing, and
+    Qwen3-Coder left it out and was refused (M-61). One given is used as before."""
+    asked: list[int] = []
+
+    async def ensure(_: list, deadline_s: int, **__: object) -> dict:
+        asked.append(deadline_s)
+        return {"ready": True}
+
+    monkeypatch.setattr(module, "api_ensure_readiness", ensure)
+    async with Client(readiness_mcp) as client:
+        await client.call_tool("ensure_readiness", {"extent": [{"dataset": "my-dataset"}], **given})
+    assert asked == [used]
+    assert api.ensure_timing(used)[0] == used  # 150 is the cap itself: a call waits no longer
 
 
 def _mock_one_ready_file(httpx_mock: HTTPXMock) -> None:
