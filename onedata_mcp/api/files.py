@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import hashlib
 import json
 import os
 import posixpath
@@ -17,6 +18,7 @@ import httpx
 from onedata_mcp.api.names import miscopied_name
 from onedata_mcp.api.spaces import _space_ids_of_provider_listing, list_user_spaces
 from onedata_mcp.config import get_oneprovider_config
+from onedata_mcp.session_memory import SessionMemory
 from onedata_mcp.utils import (
     OnedataApiError,
     OnedataError,
@@ -1345,6 +1347,116 @@ async def create_file(path: str, content: str, *, create_parents: bool = False) 
 
         logger.error(f"Error creating file {path}: {e}")
         raise e
+
+
+# --- create_file again, for a file that the same session has just made (M-86, design/42) ---------
+#
+# A model that sees, from the size and the last newline of what it wrote, that its copy is not exact
+# calls create_file again with the whole content, and Onedata refuses: the path exists. No other
+# tool writes content. So the second write replaces the first, through the documented
+# `PUT /data/{id}/content`, which keeps the file, its id and its metadata. Only where nothing but
+# this session's own bytes can be lost: the session made the file at this path with this tool, and
+# the same file still holds exactly those bytes, read back now. Any doubt is today's refusal. An
+# input that allowed replacing was tried first: models set it unasked, for other people's files.
+REPLACE_MAX_BYTES = 1_000_000  # compared and replaced; the longest second write stored has 516
+REPLACE_TIMEOUT_S = 30.0
+
+
+def _as_written(file_id: str, data: bytes) -> tuple[str, int, bytes]:
+    return file_id, len(data), hashlib.sha256(data).digest()
+
+
+def remember_written(memory: SessionMemory | None, path: str, file_id: str, data: bytes) -> None:
+    """This session made the file at `path`, or replaced its content, and `data` is all of it."""
+    if memory is not None and len(data) <= REPLACE_MAX_BYTES:
+        memory.put(("written", path.strip("/")), _as_written(file_id, data), _monotonic())
+
+
+async def replace_own_file(
+    path: str, data: bytes, memory: SessionMemory | None
+) -> tuple[str, int] | None:
+    """Put `data` in place of what this session wrote to the file at `path` (above): the file's id
+    and how many bytes were replaced. None where that is not so or cannot be told: the creation is
+    then refused as it was. An error when the replacing failed, with what the file holds now.
+
+    Between the reading back and the writing, another writer's change can still be lost: Onedata has
+    no write that depends on the content. Nor is a change seen that this provider has not heard of
+    yet. Two calls at once for one path do not both replace: the second finds nothing remembered."""
+    key, now = ("written", path.strip("/")), _monotonic()
+    mine = memory.get(key, now) if memory is not None else None
+    if memory is None or mine is None or len(data) > REPLACE_MAX_BYTES:
+        return None
+    memory.forget(key)
+    file_id, size, _ = mine
+    try:
+        same = await get_file_id(path, "read") == file_id
+        same = same and _as_written(file_id, await download_file(file_id)) == mine
+    except Exception:  # noqa: BLE001 - not read: nothing is known, and nothing is replaced
+        memory.put(key, mine, now)
+        return None
+    if not same:
+        return None
+
+    failed: OnedataApiError | None = None
+    try:
+        await request(
+            get_oneprovider_config(),
+            "PUT",
+            f"/data/{_file_id_segment(file_id)}/content",
+            body=data,
+            additional_headers={"Content-Type": "application/octet-stream"},
+            timeout=REPLACE_TIMEOUT_S,
+        )
+    except OnedataApiError as e:
+        failed = e
+    left = await _content_left(file_id, data)
+    if left == data or (left is None and failed is None):  # Onedata's word, where nothing is read
+        remember_written(memory, path, file_id, data)
+        return file_id, size
+    if left is None:
+        memory.put(key, mine, now)  # it is compared again before any later write
+        found = "What it holds now could not be read: the earlier content, this one or part of it."
+    elif _as_written(file_id, left) == mine:
+        memory.put(key, mine, now)
+        found = f"It still holds what you wrote earlier ({byte_count(size)})."
+    elif data.startswith(left):  # Onedata empties the file first, then writes
+        remember_written(memory, path, file_id, left)
+        found = "It is now empty"
+        if left:
+            found = f"It now holds only the first {len(left)} of this content's {len(data)} bytes"
+        found += (
+            ", and what you wrote earlier is gone. Make the same call again to write the whole "
+            "content."
+        )
+    else:
+        found = (
+            f"It now holds {byte_count(len(left))} that are neither what you wrote earlier nor "
+            "this content."
+        )
+    hint = (
+        f"File {path} already exists: you wrote it earlier, and replacing its content with this "
+        f"one failed. {found}"
+    )
+    raise OnedataApiError(hint) if failed is None else _with_hint(hint, failed)
+
+
+def byte_count(n: int) -> str:
+    return "1 byte" if n == 1 else f"{n} bytes"
+
+
+async def _content_left(file_id: str, expected: bytes) -> bytes | None:
+    """What the file holds after a write, None when it cannot be read. Read once more after a
+    pause when it is not `expected`: a write just made, or one cut short, may not show at once."""
+    left = None
+    for pause in (0, COPY_SETTLE_S):
+        await asyncio.sleep(pause)
+        try:
+            left = await download_file(file_id)
+        except Exception:  # noqa: BLE001 - said as not read
+            left = None
+        if left == expected:
+            break
+    return left
 
 
 _HOW_TO_NAME_A_DIRECTORY = "Give the new directory's full path, /<space_name>/<path_to_directory>."

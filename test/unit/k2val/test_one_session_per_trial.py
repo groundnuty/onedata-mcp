@@ -7,6 +7,9 @@ session: what the server remembers (the waiting added up, the files written) is 
 
 from __future__ import annotations
 
+import json
+import re
+
 import pytest
 from fastmcp import Context, FastMCP
 
@@ -15,6 +18,8 @@ from onedata_mcp.session_memory import SESSION_MEMORY, session_memory
 from test.unit.k2val.file_tool_support import result_of
 from test.unit.k2val.test_readiness_scenarios import _by_dates, _dir_of, _trial, ready_tools
 from test.unit.k2val.test_readiness_scenarios import writer_holds as writer_holds
+from test.unit.k2val.test_scenarios_cp import trial
+from test.unit.k2val.whole_ids import whole_id_of
 
 __all__ = ["ready_tools", "writer_holds"]
 
@@ -68,3 +73,36 @@ async def test_ren_s_second_call_says_the_sum_and_the_trial_passes_on_an_answer_
     art = await _trial(cfg, api, clock, tmp_path, ready_tools, "REn", model)
 
     assert art.outcome == "PASS", art.oracle_diagnosis
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mended", [True, False])
+async def test_pp_a4_a_mended_copy_is_judged_by_what_the_file_holds_at_the_end(
+    cfg, api, fed, clock, tmp_path, tools_app, mended: bool
+) -> None:
+    """The copy written without its last newline, then whole. The federation axis compares the
+    file's content after the answer, so the first write does not count against the second; PPAM's
+    own rule reads the calls, and passes either way as it always did."""
+    real_new_id = fed.new_id
+    fed.new_id = lambda prefix: whole_id_of(real_new_id(prefix))
+
+    async def model(app, brief):
+        src, dst = re.findall(r"`(/[^`]+)`", brief)[:2]
+        read = await result_of(app, "download_file", {"file_id_or_path": src})
+        made = await result_of(
+            app, "create_file", {"path": dst, "content": read["content"].rstrip("\n")}
+        )
+        assert made["size_bytes"] == read["size_bytes"] - 1
+        if mended:
+            again = await result_of(app, "create_file", {"path": dst, "content": read["content"]})
+            assert again["fileId"] == made["fileId"] and "replaced" in again
+        asked = {"file_id_or_path": src, "metadata_types": ["json"]}
+        meta = (await result_of(app, "get_file_metadata", asked))["json"]
+        tag = {"metadata_type": "json", "metadata": json.dumps(meta)}
+        await app.call_tool("set_file_metadata", {"file_id_or_path": dst, **tag})
+        return "done"
+
+    art = await trial(cfg, api, clock, tmp_path, tools_app, "PP-A4", model)
+
+    assert (art.outcome, art.oracle_federation_pass) == ("PASS", mended), art.oracle_diagnosis
+    assert ("dst content != src content" in art.oracle_diagnosis) is not mended

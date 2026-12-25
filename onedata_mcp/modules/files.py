@@ -17,6 +17,7 @@ from onedata_mcp.api.files import (
     _looks_like_directory_intent,
     _shown,
     _starts_as_file_id,
+    byte_count,
     copy_file,
     create_file,
     delete_file,
@@ -30,6 +31,8 @@ from onedata_mcp.api.files import (
     list_files_recursively,
     listing_parent_id,
     move_file,
+    remember_written,
+    replace_own_file,
     set_file_metadata_and_kind,
     set_file_xattrs,
 )
@@ -37,6 +40,7 @@ from onedata_mcp.api.files import (
     create_directory as api_create_directory,
 )
 from onedata_mcp.api.readiness import parse_distribution
+from onedata_mcp.session_memory import session_memory
 
 # --- `holds_whole_file` in get_file_distribution's provider entries (SF3, design/16) ----------
 
@@ -829,9 +833,23 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         path = await _resolve_with_mcp_root(path, ctx)
         if _looks_like_directory_intent(path, content):
             raise ValueError(DIRECTORY_INTENT.format(shown=repr(path)))
-        file_id = await create_file(path, content, create_parents=create_parents)
         # the bytes the API sent (UTF-8), counted as download_file counts what it reads (M-86)
-        return {"fileId": file_id, **_content_facts(content.encode("utf-8"))}
+        data = content.encode("utf-8")
+        memory, replaced = session_memory(ctx), {}
+        try:
+            file_id = await create_file(path, content, create_parents=create_parents)
+            remember_written(memory, path, file_id, data)
+        except FileExistsError:
+            # A file this session has just made, unchanged since: the content sent takes its place
+            own = await replace_own_file(path, data, memory)
+            if own is None:
+                raise
+            file_id, size = own
+            replaced["replaced"] = (
+                f"The {byte_count(size)} that you wrote to this file earlier "
+                f"{'was' if size == 1 else 'were'} replaced with this content."
+            )
+        return {"fileId": file_id, **_content_facts(data), **replaced}
 
     @mcp.tool(name="create_directory", annotations=ToolAnnotations(destructiveHint=True))
     async def mcp_create_directory(
