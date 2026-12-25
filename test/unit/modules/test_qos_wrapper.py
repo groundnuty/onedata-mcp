@@ -455,7 +455,8 @@ async def test_what_is_met_is_said_first_when_others_cannot_be(
         result = await client.call_tool("get_file_qos_summary", {"file_id_or_path": "/space/f"})
     answer = result.structured_content
     assert answer["note"] == f"{first} {then}"  # M-119's note whole, after it
-    assert list(answer) == ["note", "status", "requirements", "requirements_flat"]
+    # before the number of copies too (M-136): the note is what ends the adding, only when first
+    assert list(answer) == ["note", "summary", "status", "requirements", "requirements_flat"]
     assert result.content[0].text.startswith('{"note":"Fulfilled: ')  # what a model reads first
     assert answer["status"] == "impossible"  # Onedata's own word is not changed
     for qid, rule in rules.items():  # an impossible one is never among the met
@@ -490,7 +491,38 @@ async def test_less_than_what_is_impossible_is_not_said_first(
         result = await client.call_tool("get_file_qos_summary", {"file_id_or_path": "/space/f"})
     answer = result.structured_content
     assert answer["note"] == f"1 of the 2 requirements is impossible: {_ONE}"
-    assert list(answer) == ["status", "requirements", "requirements_flat", "note"]
+    copies = ["summary"] if all(isinstance(rule, tuple) for rule in rules.values()) else []
+    assert list(answer) == [*copies, "status", "requirements", "requirements_flat", "note"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("copies", "summary"),
+    [
+        ([1], "The one requirement on it asks for 1 copy."),
+        ([3], "The one requirement on it asks for 3 copies."),
+        ([1, 1], "Each of the 2 requirements on it asks for 1 copy."),
+        ([2, 2, 2], "Each of the 3 requirements on it asks for 2 copies."),
+        ([2, 1], "The 2 requirements on it ask for 1 to 2 copies each."),
+        ([1, 3, 2], "The 3 requirements on it ask for 1 to 3 copies each."),
+        ([], None),
+        ([1, None], None),  # one record was not read: its number is not known
+    ],
+)
+async def test_the_summary_first_says_how_many_copies_the_requirements_ask_for(
+    qos_mcp: FastMCP, monkeypatch: pytest.MonkeyPatch, copies: list[int | None], summary: str | None
+) -> None:
+    """M-136 (design/43), and nothing else in the answer changes."""
+    _rules(
+        monkeypatch,
+        {f"q{i}": ("fulfilled", "geo=EU", n) if n else "fulfilled" for i, n in enumerate(copies)},
+    )
+    async with Client(qos_mcp) as client:
+        result = await client.call_tool("get_file_qos_summary", {"file_id_or_path": "/space/f"})
+    answer = result.structured_content
+    assert answer.get("summary") == summary
+    if summary:
+        assert list(answer) == ["summary", "status", "requirements", "requirements_flat"]
 
 
 @pytest.mark.asyncio

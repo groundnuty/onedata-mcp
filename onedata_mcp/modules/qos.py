@@ -30,6 +30,22 @@ def _no_requirement_meaning(status: Any) -> str:
     )
 
 
+def _copies_asked(requirements: dict[str, dict[str, Any]]) -> dict[str, str]:
+    """`summary`: how many copies the requirements ask for, in a sentence before them (M-136).
+    A model left a file out of "those that need one copy" with the number three levels down.
+    No total: two requirements may be met by the same copy. Nothing when a number is not known."""
+    asked = [rule.get("replicas_num") for rule in requirements.values()]
+    if not asked or not all(isinstance(copies, int) for copies in asked):
+        return {}
+    least, most, count = min(asked), max(asked), len(asked)
+    copies = "1 copy" if most == 1 else f"{most} copies"
+    if count == 1:
+        return {"summary": f"The one requirement on it asks for {copies}."}
+    if least == most:
+        return {"summary": f"Each of the {count} requirements on it asks for {copies}."}
+    return {"summary": f"The {count} requirements on it ask for {least} to {most} copies each."}
+
+
 def _impossible_note(impossible: int, listed: int) -> str:
     """What a summary says of the requirements it lists as `impossible` (M-119). 25.0 keeps one
     impossible until the space's storages change, and the file's own status with it, whatever
@@ -145,14 +161,16 @@ def register_module(mcp: FastMCP) -> None:
                     if "replicas_num" not in base and "replicasNum" in detail:
                         base["replicas_num"] = detail["replicasNum"]
             enriched[qid] = base
-        out = dict(summary)
+        out = {**_copies_asked(enriched), **summary}
         out["requirements"] = enriched
         out["requirements_flat"] = flat
         impossible = sum(1 for status in flat.values() if status == "impossible")
         if impossible:
             note = _impossible_note(impossible, len(flat))
             if met := _fulfilled_note(enriched, impossible):
-                return {"note": f"{met} {note}", **out}  # first: Bielik passed over it at the end
+                # First, before `summary` too: Bielik added a rule that was met again until its
+                # context ended, and at any other place it passed over this (M-128).
+                return {"note": f"{met} {note}", **out}
             out["note"] = note
         return out
 
