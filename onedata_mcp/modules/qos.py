@@ -15,6 +15,7 @@ from onedata_mcp.api.qos import (
     refuse_replicas_operand,
     remove_qos_requirement,
 )
+from onedata_mcp.copied_ids import reads_file_id, writes_file_id
 from onedata_mcp.modules.files import _resolve_with_mcp_root
 
 _MET_SHOWN_MAX = 3  # requirements that `_fulfilled_note` names
@@ -74,6 +75,7 @@ def register_module(mcp: FastMCP) -> None:
     """Register Onedata QoS tools with the MCP server."""
 
     @mcp.tool(name="get_file_qos_summary", annotations=ToolAnnotations(readOnlyHint=True))
+    @reads_file_id("file_id_or_path")
     async def mcp_get_file_qos_summary(
         file_id_or_path: str = Field(
             description="File id or path to the file in format /<space_name>/<path_to_file>"
@@ -156,6 +158,7 @@ def register_module(mcp: FastMCP) -> None:
         return out
 
     @mcp.tool(name="add_file_qos_requirement", annotations=ToolAnnotations(destructiveHint=True))
+    @writes_file_id("file_id_or_path")
     async def mcp_add_file_qos_requirement(
         file_id_or_path: str = Field(
             description="File id or path of the file or directory to attach the requirement to"

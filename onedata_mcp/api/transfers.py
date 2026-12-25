@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from onedata_mcp.api.files import (
+    MiscopiedFileId,
     _file_id_for,
     _file_id_parts,
     _id_space_note,
@@ -924,7 +925,7 @@ def _check_replication_args(file_arg: str, target: str) -> None:
             f"{_PATH_FORM}."
         )
     if not file_arg.startswith("/") and _file_id_parts(file_arg) is None:
-        raise ValueError(_incomplete_file_id_message(file_arg))
+        raise MiscopiedFileId(_incomplete_file_id_message(file_arg))
     if not target:
         raise ValueError(
             "target_provider_id is empty: give the name or the id of a provider that supports the "

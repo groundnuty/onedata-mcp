@@ -398,12 +398,17 @@ def _incomplete_file_id_message(value: str) -> str:
     )
 
 
+class MiscopiedFileId(ValueError):
+    """The refusal of a file id that cannot be whole, raised before any request, so that the tool
+    can say which file it must be where only one can be (`copied_ids`, M-Y1)."""
+
+
 def _require_complete_id(value: str) -> None:
     """Refuse, before any request, an id that cannot be whole (`_file_id_parts`). A path is not
     checked."""
     _refuse_unusable_value(value)
     if _file_id_parts(value) is None:
-        raise ValueError(_incomplete_file_id_message(value))
+        raise MiscopiedFileId(_incomplete_file_id_message(value))
 
 
 async def _space_of_id_unseen(file_id: str) -> bool:

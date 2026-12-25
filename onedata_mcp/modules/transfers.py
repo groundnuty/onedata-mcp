@@ -6,6 +6,7 @@ from fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
+from onedata_mcp.api.files import _require_complete_id
 from onedata_mcp.api.spaces import resolve_space_argument, with_space_read_as
 from onedata_mcp.api.transfers import (
     get_transfer,
@@ -15,12 +16,14 @@ from onedata_mcp.api.transfers import (
     with_completion_note,
     with_empty_listing_note,
 )
+from onedata_mcp.copied_ids import reads_file_id, writes_file_id
 
 
 def register_module(mcp: FastMCP) -> None:
     """Register Onedata transfer tools with the MCP server."""
 
     @mcp.tool(name="list_space_transfers", annotations=ToolAnnotations(readOnlyHint=True))
+    @reads_file_id("file")
     async def mcp_list_space_transfers(
         space_id: str = Field(description="Space id OR human-readable name"),
         state: Literal["waiting", "ongoing", "ended"] = Field(
@@ -65,6 +68,8 @@ def register_module(mcp: FastMCP) -> None:
 
         Note: requires the `space_view_transfers` privilege on the calling token.
         """
+        if file is not None and not file.startswith("/"):
+            _require_complete_id(file)  # before the space's request (M-Y1)
         # A path is read as its first part, and the answer says so (M-76).
         resolved, read_as = await resolve_space_argument(space_id)
         if file is not None:
@@ -100,6 +105,7 @@ def register_module(mcp: FastMCP) -> None:
         name="schedule_file_replication",
         annotations=ToolAnnotations(destructiveHint=True),
     )
+    @writes_file_id("file_id_or_path")
     async def mcp_schedule_file_replication(
         file_id_or_path: str = Field(
             description="File id or path in format /<space_name>/<path_to_file>"
