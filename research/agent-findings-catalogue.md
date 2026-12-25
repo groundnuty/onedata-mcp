@@ -68,14 +68,14 @@ Counted here, from the Decision fields:
 | 3. Error hints (C-14 to C-19, C-114, C-118, C-137, C-148, C-169) | 11 | 11 | 0 | 0 | 0 |
 | 4. Results a model can act on (C-20 to C-28, C-113, C-128, C-130, C-134, C-139, C-157, C-158, C-165, C-175, C-182, C-185) | 20 | 14 | 3 | 1 | 2 |
 | 5. Replication and copy completion (C-29 to C-34, C-122, C-166, C-167, C-184) | 10 | 9 | 0 | 1 | 0 |
-| 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141, C-147, C-154, C-155, C-159, C-160, C-163, C-164, C-168, C-172 to C-174, C-186 to C-188, C-190) | 26 | 20 | 1 | 4 | 1 |
+| 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141, C-147, C-154, C-155, C-159, C-160, C-163, C-164, C-168, C-172 to C-174, C-186 to C-188, C-190, C-191) | 27 | 21 | 1 | 4 | 1 |
 | 7. Readiness (C-40 to C-47, C-95 to C-99, C-101, C-102, C-107, C-108, C-110, C-115, C-133, C-176, C-183) | 22 | 19 | 0 | 2 | 1 |
 | 8. Listing and paging (C-48 to C-53, C-106, C-131, C-146, C-156, C-162, C-170, C-189) | 13 | 12 | 0 | 1 | 0 |
 | 9. Tool descriptions and surface (C-54 to C-64, C-117, C-151, C-153, C-171, C-178) | 16 | 11 | 1 | 2 | 2 |
 | 10. Observability, security and operation (C-65 to C-70, C-177) | 7 | 6 | 1 | 0 | 0 |
 | 11. Harness and scoring (C-71 to C-81, C-100, C-103, C-109, C-111, C-116, C-119 to C-121, C-126, C-127, C-132, C-136, C-138, C-142, C-149, C-152) | 27 | 22 | 1 | 3 | 1 |
 | 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94, C-143) | 14 | 4 | 6 | 4 | 0 |
-| **All** | **190** | **146** | **15** | **20** | **9** |
+| **All** | **191** | **147** | **15** | **20** | **9** |
 
 An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)", and "Reverted" (C-33, batch 7) counts as not changed, the server's text being as it was before the change. C-32 is counted as not changed, by the first words of its Decision ("M-33 Not changed", as since 2026-12-19): it splits into M-33 (not changed) and M-49, fixed by M-63 and verified in `sfr3-k8`. Eight Fixed entries carry a remainder or an accepted residual: C-2, C-8, C-10, C-14, C-46 and C-133 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
 
@@ -163,7 +163,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** "Space id OR human-readable name": Ministral gave a directory's name (ST7, 3 trials), and Gemma E4B asked the user for the space of a path it had (ST4 and ST7, 4). A path has been read since C-112.
 - **Reported by:** Validation (the triage of every remaining failure, 2026-12-25).
 - **Root cause class:** *Tool description*.
-- **Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not run.
+- **Decision:** Fixed (batch 17, design/45). Verified in the final measurement (2026-12-25, design/48): ST7 on Ministral 4 of 4 (5 of 8 before), ST4 on Gemma E4B 4 of 4 (2 of 8 before).
 - **Change:** "The space: its name (the first part of a path /<space_name>/…), its id, or a path in it"; `list_space_transfers` does without it when `file` is a path. Moves K1, K2, RC_TOOLS, RE_TOOLS and ST7_TOOLS, and PPAM's D1, P1, P3 and P4.
 - **Evidence:** M-144; M-76; design/45.
 - **Effect for agents:** on first messages for ST7: Ministral gives the wrong space in none of 8, from 3; Gemma E4B the right one in 8, from 6.
@@ -186,7 +186,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** ST3 names a directory and three file names beside it. Ministral-3-8B asked `get_file_qos_summary` for `/omcp-ministral/log_20200113.dat` and the two others, the names under the space root, in 6 of 8 trials (18 calls), drew three true `Path "…" not found`, and answered that none of the files exists. No other config built such a path in the store.
 - **Reported by:** Validation (phase A of the HPC four, `hpc4-backfill-stable-ministral`, classified 2026-12-21).
 - **Root cause class:** model capability (the path is the model's), with an error-hint candidate.
-- **Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not run. Before: Open, later, after C-144's (one family; the coordinator, 2026-12-21). Candidate: M-67's near entry from the shared path resolution of every path-taking tool, naming the deepest existing ancestor and its nearest entry; a K=3 smoke of ST3 and V1. Assessed in batch 8, not built: the shared resolution computes no nearest entry (one lookup, no ancestor walked, no parent listed), the condition the coordinator set; and Ministral's names are whole, one level too high, which a nearest name would not catch (design/28, section 5).
+- **Decision:** Fixed (batch 17, design/45). Verified in the final measurement (2026-12-25, design/48): drawn in three trials of Ministral, all passed; ST3 4 of 4, from 2 of 8. Before: Open, later, after C-144's (one family; the coordinator, 2026-12-21). Candidate: M-67's near entry from the shared path resolution of every path-taking tool, naming the deepest existing ancestor and its nearest entry; a K=3 smoke of ST3 and V1. Assessed in batch 8, not built: the shared resolution computes no nearest entry (one lookup, no ancestor walked, no parent listed), the condition the coordinator set; and Ministral's names are whole, one level too high, which a nearest name would not catch (design/28, section 5).
 - **Change:** after the not-found of a path with two parts: "Only what is directly in "/<space>" was looked at. If your task names a directory, give the path in it: "/<space>/<directory>/<name>"." It names nothing that exists. No surface change.
 - **Evidence:** design/45; M-109; design/20, "The HPC four: results"; design/28, section 5.
 - **Effect for agents:** on next messages: Ministral takes the right path in 18 of 18 from 0 of 18, Granite 4.2 in 7 of 8 from 2 of 8, Gemma E4B in none.
@@ -289,7 +289,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** small models drop, double or change a character of the 180-character id, are told so (C-10, C-105), and do not copy it right again (C-11). 12 lost trials of six models among those still failing.
 - **Reported by:** Validation (the triage of every remaining failure, 2026-12-25).
 - **Root cause class:** missing guard (a value the server could read); model capability contributes.
-- **Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not run.
+- **Decision:** Fixed (batch 17, design/45). Verified in the final measurement (2026-12-25, design/48): drawn twice (Ministral), both passed.
 - **Change:** the id's own length and checksum give it back: when exactly one valid id is one slip away and this provider shows the token the file, a tool that reads uses it and says so (`read_as`), and a tool that writes does nothing and gives the call. Any other case is refused as before. One more request at most. No surface change.
 - **Evidence:** M-143; M-35; design/45.
 - **Effect for agents:** offline, the right id alone for 76 of 143 stored miscopies. On next messages, read right in 16 of 16 from 0 of 8 (Ministral, Gemma E4B); after a refused write Ministral copies the right file in 8 of 8 from 0 of 6, Gemma E4B asks about the right file, Granite gains nothing.
@@ -417,7 +417,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** `list_children(parent_path=…)`, `replicates_num`, `file_id_or_path` for `file`: the answer was the validator's own text, with an error type and a web address, and did not say what the inputs are. LFM3-1.7B left the input out or sent the name again.
 - **Reported by:** Validation (a count of all stored refusals, 2026-12-25).
 - **Root cause class:** *Error hint*; model capability contributes.
-- **Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not run.
+- **Decision:** Fixed (batch 15, design/43). Drawn once in the final measurement (2026-12-25, design/48) (Granite), and mended.
 - **Change:** one middleware, for every tool: the tool's inputs, the closest one, and the call with it where nothing else is wrong. Never accepted silently. No surface change.
 - **Evidence:** M-133; design/43.
 - **Effect for agents:** none shown. Granite, Ministral and Gemma E4B mend the call either way (20 of 20 and 19 of 20 on Granite's calls); LFM3, the one that did not, was not served.
@@ -601,7 +601,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** `list_user_spaces` gives `providers`, a map from each provider's id to a bare number, the bytes it supports the space with. Asked how many providers support each space (PP-D1), Bielik wrote `2147483648` for every one of the 28 spaces: all 5 first trials of the final measurement, after 8 of 8 right the day before.
 - **Reported by:** Validation (the first trials of the final measurement, stopped for it, 2026-12-25).
 - **Root cause class:** *Result shape*: a number that does not say what it counts. One changed sentence in another tool's input (M-144) was enough to tip the reading.
-- **Decision:** Fixed (PR #128); NOT VERIFIED: the final measurement is to show it.
+- **Decision:** Fixed (PR #128); NOT VERIFIED: the final measurement is to show it. Verified in the final measurement (2026-12-25, design/48): every model with a full pass names the numbers right.
 - **Change:** `number_of_providers` before `providers` in each listed space; none where the details could not be read. No other field changed.
 - **Evidence:** M-149; design/46.
 - **Effect for agents:** on replays of the answer step only: Bielik 32 of 32 right with the field; without it 2 of 8 with batch 17's descriptions, 8 of 8 with those before them. Gemma 4 31B 6 of 6, Qwen3.6 4 of 4.
@@ -610,7 +610,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** `list_user_spaces` gave each space's name after its id and its providers' ids. LFM3-1.7B, asked for a table of all 28, left names out or wrote ids for them.
 - **Reported by:** Validation (`ppam-c-lfm3` PP-D1, 2026-12-24; replays by the coordinator).
 - **Root cause class:** *Result shape*; model capability contributes. One family.
-- **Decision:** Fixed (batch 13, design/41); NOT VERIFIED: the re-check has not run.
+- **Decision:** Fixed (batch 13, design/41). Verified in the final measurement (2026-12-25, design/48): LFM3's PP-D1 8 of 8 on two trees. Its cost on Gemma E4B is M-153.
 - **Change:** `name, spaceId, providers` first, the other fields after them; the same fields and values. No surface change.
 - **Evidence:** M-129; design/41; design/23, "Phase C", "Results".
 - **Effect for agents:** on replayed answers only: exact lists in 21 of 23 against 6 of 21 (LFM3); Bielik and Gemma 4 31B exact either way.
@@ -619,7 +619,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** `holds_whole_file` false is the same for a part and for nothing. Gemma E4B (3 of 8) and Granite (1 of 8) said of an entry of 0 bytes that the file is partly copied there (SR1o); Granite and Bielik worked each site's share out wrongly (ST6, two trials each).
 - **Reported by:** Validation (the triage of every remaining failure, 2026-12-25).
 - **Root cause class:** *Result shape*; model capability contributes.
-- **Decision:** Fixed (batch 16, design/44); NOT VERIFIED: the re-check has not run.
+- **Decision:** Fixed (batch 16, design/44). Verified in the final measurement (2026-12-25, design/48): ST6 on Granite 8 of 8 (6 before), LFM3 4 of 4; SR1o on Gemma E4B 4 of 4 (5 of 8 before).
 - **Change:** the answer begins with `held_now`, each site's holding in words: "the whole file", "nothing", "37.5 % of the file", "not known". No surface change.
 - **Evidence:** M-139; M-98; design/44.
 - **Effect for agents:** on Gemma E4B's next messages only: 68 of 72 clear against 52 of 72; both shares right in 24 of 24 against 10 of 24.
@@ -704,7 +704,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** in PP-A4 a model writes the copy one newline short, sees it from the answer, and sends the whole content. `create_file` refused it: the file exists. No other tool writes content. 75 second writes in the stored trials.
 - **Reported by:** Validation (the second look at failures filed as the model's, 2026-12-24).
 - **Root cause class:** missing feature.
-- **Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not run. Live test passed.
+- **Decision:** Fixed (batch 14, design/42). Live test passed. Verified in the final measurement (2026-12-25, design/48): drawn in three trials (Qwen3.6 two, LFM3 one), each copy exact.
 - **Change:** the missing end is added at its offset when this session made the file at that path less than ten minutes ago and all that it holds is the beginning of the content sent. Nothing is ever replaced: a first form did, and the external review showed two callers of one connection overwriting each other. An input that allows replacing was rejected before it: models set it unasked for other people's files. No surface change.
 - **Evidence:** M-130; M-86; design/42.
 - **Effect for agents:** replayed over the stored trials only: 10 files completed, 9 exactly (Qwen3.6 7, Qwen4 2).
@@ -722,7 +722,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** in the XML-like tool-call format of Qwen and Granite, and by its parser LFM3, a value ends with a newline that belongs to the format, so a content's own last newline arrives only when the model writes two. 113 first writes of the stored PP-A4 trials are exactly one newline short.
 - **Reported by:** Validation (the coordinator's probes of the raw tokens, 2026-12-25).
 - **Root cause class:** none in the server: the tool-call format.
-- **Decision:** Fixed, as far as a server can (batch 14, design/42); NOT VERIFIED: the re-check has not run.
+- **Decision:** Fixed, as far as a server can (batch 14, design/42). `differs` drawn twice in the final measurement (2026-12-25, design/48) (Qwen3.6), both copies mended.
 - **Change:** the answer to the write says that the copy lacks the last newline of what the session downloaded, and how to add it; the same short content sent again is answered with what is right in either case. No surface change.
 - **Evidence:** M-148; M-86; design/42, section 5.
 - **Effect for agents:** on next messages only: the copy mended by Qwen3.6 in 12 of 16 (from 9), Bielik 6 of 8 (from 0), Granite 4.2 22 of 48 (from 0 of 16), GLM-5.3 8 of 8 (from 4 of 8); none of 28 added a newline to a copy that was right.
@@ -918,7 +918,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** `providerId=vistula-dc` was refused with the id to use, 159 calls in 143 trials, and the model sent the same rule with the id. Others asked the user for the id first (C-150).
 - **Reported by:** Validation (the same count).
 - **Root cause class:** missing feature.
-- **Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not run.
+- **Decision:** Fixed (batch 15, design/43). Verified in the final measurement (2026-12-25, design/48): drawn in ten trials of three models, nine passed and one answer open.
 - **Change:** the exact name of one provider that supports the file's space is stored as its id, and the answer says so. The input's text says that a name works. PPAM's own rule for A5 and P3 reads ids only; the corrected layer reads the rule as stored.
 - **Evidence:** M-132; design/43.
 - **Effect for agents:** on next messages only: Bielik and Ministral go on from the rule made in 22 of 22, where they sent it again. First message of ST1 on Gemma E4B: the rule in 13 of 16, from 5.
@@ -927,7 +927,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** asked which files need one copy only, Gemma E4B left one of two out in 6 of 24.
 - **Reported by:** Validation (probes, 2026-12-25).
 - **Root cause class:** *Result shape*; model capability contributes.
-- **Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not run.
+- **Decision:** Fixed (batch 15, design/43). In the final measurement (2026-12-25, design/48) PP-P6 is 8 of 8 on Gemma E4B, 5 of 8 on LFM3, 8 of 8 there on the newest tree.
 - **Change:** a sentence before the other fields says how many copies the requirements ask for. No total.
 - **Evidence:** M-136; design/43.
 - **Effect for agents:** on next messages only: none of 24 wrong.
@@ -936,7 +936,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** a label's value, or `*` or `<id>`, given as a provider. The refusal listed the providers, and small models went on to another rule that cannot be used: 252 stored trials.
 - **Reported by:** Validation (triage, 2026-12-25).
 - **Root cause class:** *Error hint* (a true fact that is not what the caller meant); model capability contributes.
-- **Decision:** Fixed for two copies or more (batch 15, design/43); NOT VERIFIED: the re-check has not run.
+- **Decision:** Fixed for two copies or more (batch 15, design/43). Verified in the final measurement (2026-12-25, design/48): drawn in 34 trials of three models; PP-A5 and PP-P3 of Bielik and Ministral all right in the corrected layer.
 - **Change:** the refusal also shows the rule with the label whose value it is, or without the value that names nothing, when Onedata matches it to storages enough.
 - **Evidence:** M-137; design/43.
 - **Effect for agents:** on next messages only: the right rule from Bielik in 16 of 24, from 0 of 16; Gemma E4B 21 of 40, from 0 of 24; Granite 4.2 16 of 16, from 11. **For one copy at a named site the same sentence led Bielik to another site in 8 of 8**, so it is not given: a server's correction must not widen where data may go.
@@ -945,7 +945,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** Onedata reads `providerId=A & providerId=B`, matches no storage, and the rule stays `impossible` on the file: 89 calls in 86 trials.
 - **Reported by:** Validation (triage, 2026-12-25; left open in C-163's batch).
 - **Root cause class:** missing guard.
-- **Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not run.
+- **Decision:** Fixed (batch 15, design/43). Verified in the final measurement (2026-12-25, design/48): drawn twice (LFM3), both passed.
 - **Change:** refused before the rule is made, with the call for a copy at each (C-163's). No surface change.
 - **Evidence:** M-138; design/43.
 - **Effect for agents:** C-163's probes: LFM3 23 of 24, from 2; by names, Bielik 6 of 6, from 0.
@@ -954,7 +954,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** `country=EU` where the storages carry `geo=EU`. Told that the expression "matches 0 storages", with the labels listed, Gemma E4B said "done" in 10 of 16.
 - **Reported by:** Validation (the final measurement, 2026-12-25).
 - **Root cause class:** *Error hint*; model capability contributes.
-- **Decision:** Fixed for keys that name a place, and two copies or more (batch 18, design/47); NOT VERIFIED: the re-check has not run.
+- **Decision:** Fixed for keys that name a place, and two copies or more (batch 18, design/47). Verified in the final measurement (2026-12-25, design/48): drawn in ten trials of three models, all passed; Gemma E4B's PP-A5 2 to 7 of 8, PP-P3 3 to 8 of 8, with M-151.
 - **Change:** the refusal opens with what is wrong, names the one label with that value, and shows the call. No surface change.
 - **Evidence:** M-150; C-159; design/47.
 - **Effect for agents:** on next messages only: right in 16 of 16 on the keys covered, from 6 of 13. **Of a user who asks for `tier=gold` only, the same text made Gemma E4B (9 of 14) and Ministral (5 of 6) add a rule for `quality=gold`**, and no wording left that to the model safely. A match of values is not a match of meanings, so it is given only where both keys say where.
@@ -963,7 +963,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** Onedata takes any value for `storageId=`; the rule matches no storage and stays impossible. 5 trials of Gemma E4B, all lost.
 - **Reported by:** Validation (the final measurement, 2026-12-25).
 - **Root cause class:** missing guard.
-- **Decision:** Fixed (batch 18, design/47); NOT VERIFIED: the re-check has not run.
+- **Decision:** Fixed (batch 18, design/47). Verified in the final measurement (2026-12-25, design/48): drawn in eight trials of Gemma E4B, all passed.
 - **Change:** refused before the rule is made, when it cannot be met and names no storage of the space, with the labels and the call as in C-186. No surface change.
 - **Evidence:** M-151; design/47.
 - **Effect for agents:** on next messages only: Gemma E4B right in 15 of 16, Ministral and Bielik in 6 of 6, each from 0.
@@ -972,7 +972,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** Onedata cannot read `geo='EU'`. LFM3 sent it again and again, and in about half the cases also when shown the rule without the quotes.
 - **Reported by:** Validation (the final measurement, 2026-12-25).
 - **Root cause class:** missing feature (input coercion).
-- **Decision:** Fixed (batch 18, design/47); NOT VERIFIED: the re-check has not run.
+- **Decision:** Fixed (batch 18, design/47). Not drawn in the final measurement (2026-12-25, design/48): NOT VERIFIED.
 - **Change:** after Onedata's refusal, when the quotes are all that is wrong and the storages can meet the rule, it is made without them, and the answer says so. No surface change.
 - **Evidence:** M-152; design/47.
 - **Effect for agents:** the rule instead of a loop. LFM3 mostly left `replicas_num` out as well, so its rule is for one copy; told so in the answer it goes on to ask for two in 5 of 8, from 1 of 6. Mending one slip hides the next unless the answer says what was made.
@@ -981,10 +981,19 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** `get_file_qos_summary` gives each rule's expression three levels down, between the requirements' own ids. Asked to report the expressions on a file (PP-P5), Ministral wrote every provider's id without its last six characters, in 7 of 8 trials before and 7 of 7 in the final measurement. Such an id is of no use to anybody.
 - **Reported by:** Validation (the triage of every remaining failure and the final measurement, 2026-12-25).
 - **Root cause class:** *Result shape*; model capability contributes. One family.
-- **Decision:** Fixed (PR #129); NOT VERIFIED: the re-check has not run.
+- **Decision:** Fixed (PR #129). Verified in the final measurement (2026-12-25, design/48): Ministral's PP-P5 8 of 8, from 0 of 8.
 - **Change:** `expressions`, one list after `summary`: each requirement's expression, in the map's order; left out when one of them could not be read. No other field changed.
 - **Evidence:** M-154; M-108.
 - **Effect for agents:** on replays of the answer step only: Ministral 12 of 12 with both ids whole, from 0 of 12. No harm seen on Gemma E4B and Gemma 4 31B; on PP-P6 Ministral was right in 6 of 8, 2 reading the rules once more.
+
+#### C-191. The site a rule asks for, given by its id alone
+- **Problem:** `get_file_qos_summary` gives a rule as `providerId=<id>`. Asked whether a placement rule keeps a file "at your site vistula-dc", Gemma E4B read the rule and answered that it could not tell whether that id was the user's site; Ministral said in 2 of 4 that it was another.
+- **Reported by:** Validation (the re-check of our own tasks, 2026-12-25). A candidate since M-33.
+- **Root cause class:** *Result shape*. Two families.
+- **Decision:** Fixed (PR #131). Verified in the final measurement (2026-12-25, design/48): V3o on Ministral 8 of 8, Gemma E4B 6 of 8 with two answers open that name the right site.
+- **Change:** `asks_for_a_copy_at`, the provider's name, last in the answer, when the only requirement is for exactly one provider.
+- **Evidence:** M-155; M-33; design/48.
+- **Effect for agents:** see the decision. In the answer's first sentence the name cost LFM3 files on PP-P6 in replays; at the end it does not (8 of 8 trials).
 
 ### 7. Readiness
 
@@ -1193,7 +1202,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** `ensure_readiness` required `deadline_s`, though a call waits 150 s at most whatever it is given. With no limit in the task Gemma E4B asked the user for one, or called nothing, in 21 of 48 first messages; Qwen3-Coder had left it out and been refused (M-61).
 - **Reported by:** Validation (the triage of every remaining failure, 2026-12-25).
 - **Root cause class:** input schema.
-- **Decision:** Fixed (batch 16, design/44); NOT VERIFIED: the re-check has not run. Whether the change of schema demotes the tool is the operator's to say.
+- **Decision:** Fixed (batch 16, design/44). Whether the change of schema demotes the tool is the operator's to say. Verified in the final measurement (2026-12-25, design/48): V6 on Gemma E4B 4 of 4 (3 of 8 before), none asked for a deadline.
 - **Change:** 150 when left out, said in the input's text and the description. Surfaces K2 and RE_TOOLS.
 - **Evidence:** M-140; M-61; M-66; design/44.
 - **Effect for agents:** on Gemma E4B's first messages only: 45 of 48 call the tool; a limit the task sets is given as before.
@@ -1315,7 +1324,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** C-165 put the name first for LFM3. Gemma E4B then left the last of 28 spaces out of its table in 8 of 8.
 - **Reported by:** Validation (the final measurement, 2026-12-25).
 - **Root cause class:** *Result shape*; model capability contributes.
-- **Decision:** Fixed (batch 18, design/47); NOT VERIFIED: the re-check has not run.
+- **Decision:** Fixed (batch 18, design/47). Verified in the final measurement (2026-12-25, design/48): Gemma E4B's PP-D1 8 of 8, LFM3 8 of 8; one listing, seen by every trial.
 - **Change:** `"entry": "1 of 28"` behind each name.
 - **Evidence:** M-153; C-165; design/47.
 - **Effect for agents:** on next messages only: Gemma E4B names all in 8 of 8; LFM3 in 22 of 24, from 24. An order that helps one small model has to be tried on the others.
@@ -1459,7 +1468,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** asked whether a placement rule keeps a file at the site, Bielik and Gemma E4B read where the data is, and answered from that. `get_file_qos_summary` spoke of a QoS summary only.
 - **Reported by:** Validation (first-message probes, 2026-12-25).
 - **Root cause class:** *Tool text*.
-- **Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not run.
+- **Decision:** Fixed (batch 15, design/43). Verified in the final measurement (2026-12-25, design/48): Gemma E4B and Ministral read the rules in every V3o trial; with M-155 the answers are right too. Bielik, filed as the model's own before, 8 of 8, from 0 of 8, on the newest tree.
 - **Change:** `get_file_qos_summary` returns "the placement rules (QoS requirements)"; `get_file_distribution` says that it does not show them. New surface hashes for the sets with either.
 - **Evidence:** M-135; design/43.
 - **Effect for agents:** on first messages only: Bielik reads the rules in 12 of 12, from 0; Gemma E4B in 23 of 24, from 2. Failures filed as the model's were the definition's.
@@ -1996,8 +2005,9 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-124, M-125, M-126:** `replicas_num` inside an expression, a miscopied directory on a path, a prefix that is the whole path (design/40): re-checked in round 12. Left: M-125's text, drawn once and not shown to help (C-160 to C-162).
 - **M-127, M-128, M-129:** the corrected call for a rule Onedata cannot read, what is met said first in a file's summary, and the name first in each listed space (batch 13, design/41): built, the re-check owed (C-163 to C-165). Open: a rule whose correction cannot be met either.
 - **M-31, M-71, M-72, M-86, M-114, M-130, M-131, M-148:** batch 14 (design/42): built, the re-check owed (C-33, C-107, C-108, C-122, C-150, C-166, C-167, C-184).
-- **M-150 to M-153:** batch 18 (design/47): built, the re-check owed (C-186 to C-189). Open: a label's value under a key that names no place (`type=eu`).
-- **M-154:** the expressions of a file's rules in one list (PR #129): built, the re-check owed (C-190).
+- **M-150 to M-153:** batch 18 (design/47): verified in the final measurement but for M-152, which was not drawn (C-186 to C-189). Open: a label's value under a key that names no place (`type=eu`).
+- **M-154:** the expressions of a file's rules in one list (PR #129), verified (C-190).
+- **M-155:** the name of the site a file's only rule asks for (PR #131), verified on two models (C-191).
 - **M-132 to M-138:** batch 15 (design/43): built, the re-check owed (C-168 to C-174). Open: M-133's gain, shown on no model.
 - **M-139 to M-142:** batch 16 (design/44): built, the re-check owed (C-175 to C-178). For the operator: whether `deadline_s`, required before and optional now, falls under the exception for an added optional input (design/10).
 - **M-109, M-143 to M-147:** batch 17 (design/45): built, the re-check owed (C-145, C-179 to C-183). `list_space_transfers`' `space_id` went from required to optional: whether that demotes the tool is the operator's to say (design/45, "Re-check").
