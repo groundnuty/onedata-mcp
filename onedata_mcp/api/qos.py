@@ -250,9 +250,10 @@ def _by_id(
     return text, list(dict.fromkeys(names)), unknown
 
 
-def read_as(expression: str, names: Sequence[str], *, unquoted: bool = False) -> str:
+def read_as(expression: str, names: Sequence[str], *, unquoted: int = 0) -> str:
     """What the answer says of a rule not stored as it was given: the expression as stored, and
-    what was read so: providers' names (M-132), or quotes around a value (M-152)."""
+    what was read so: providers' names (M-132), or quotes around a value (M-152). `unquoted`: the
+    copies such a rule asks for, said too, since LFM3 leaves them out and then claims two."""
     read = []
     if names:
         many = len(names) > 1
@@ -263,7 +264,8 @@ def read_as(expression: str, names: Sequence[str], *, unquoted: bool = False) ->
         )
     if unquoted:
         read.append("quotes around a value were left out")
-    return f'expression="{expression}": the {", and the ".join(read)}.'
+    copies = f", replicas_num={unquoted}" if unquoted else ""
+    return f'expression="{expression}"{copies}: the {", and the ".join(read)}.'
 
 
 # A value in quotes, up to the end of its operand.
@@ -933,7 +935,7 @@ async def add_qos_requirement(
             # quotes around a value were all that Onedata could not read (M-152)
             rule["expression"], counted_before, matching = plain, True, found
             response = await request(config, "POST", "/qos_requirements", json_body=rule)
-            named = {"read_as": read_as(plain, names, unquoted=True)}
+            named = {"read_as": read_as(plain, names, unquoted=replicas_num)}
         else:
             call = await _corrected_call(file_id, expression, replicas_num, config)
             message = INVALID_EXPRESSION

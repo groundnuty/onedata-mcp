@@ -1206,9 +1206,9 @@ def test_the_expression_as_stored_is_read_from_the_servers_own_words() -> None:
         text, names, unknown = qos._by_id(expression, [("a", "pA"), ("b", "pB")])
         said = json.dumps({"read_as": qos.read_as(text, names)})
         assert not unknown and stored_expression(expression, said) == text != expression
-        said = json.dumps({"read_as": qos.read_as(text, names, unquoted=True)})
+        said = json.dumps({"read_as": qos.read_as(text, names, unquoted=2)})
         assert stored_expression(expression, said) == text
-    said = json.dumps({"read_as": qos.read_as("geo=EU", [], unquoted=True)})
+    said = json.dumps({"read_as": qos.read_as("geo=EU", [], unquoted=1)})
     assert stored_expression("geo='EU'", said) == "geo=EU"
 
 
@@ -1218,6 +1218,6 @@ def test_quotes_left_out_by_the_server_are_an_eu_rule_in_the_corrected_layer_onl
 
     rel = "a5/important/checkpoint.bin"
     create = call("create_file", path=f"{DIR}/{rel}")
-    said = {"read_as": qos.read_as("geo=EU", [], unquoted=True)}
+    said = {"read_as": qos.read_as("geo=EU", [], unquoted=1)}
     quoted = _named_rule({"qosRequirementId": "qNew", **said}, rel, expression="geo='EU'")
     assert both_layers("PP-A5", "done", (create, quoted)) == (False, True)

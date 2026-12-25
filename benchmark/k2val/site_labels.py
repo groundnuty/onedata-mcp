@@ -29,7 +29,10 @@ def probes() -> tuple[str, ...]:
 # `read_as` of `add_file_qos_requirement`'s answer: the tool takes a provider's name in
 # `providerId=` (M-132, design/43) and quotes around a value (M-152, design/47), and says the
 # expression it stored (a test pins the two together).
-_READ_AS = re.compile(r'expression="(.*)": the (?:providers?\'s? names? |quotes around a value )')
+_READ_AS = re.compile(
+    r'expression="(.*)"(?:, replicas_num=\d+)?: '
+    r"the (?:providers?'s? names? |quotes around a value )"
+)
 
 
 def stored_expression(expression: str, answer: str | None) -> str:

@@ -632,6 +632,9 @@ async def test_what_may_be_another_label_keeps_the_list(
 
     monkeypatch.setattr(qos, "_space_labels", labels)
     text = await _answer(expression, replicas_num=copies)
+    if copies == 1 or expression in ("tier=EU", "type=eu", "region=fast", "country=SK"):
+        # no other rule is counted: what it costs is what it did
+        assert len([a for a in labelled.asked if "evaluate" in a]) == 1
     assert text.startswith("No QoS requirement was added: its expression matches 0 storages")
     assert "the label" not in text and "the call is" not in text and labelled.sent == []
 
@@ -737,7 +740,10 @@ async def test_quotes_around_a_value_are_left_out_and_it_is_said(
     labelled: Space, expression: str, copies: int, stored: str
 ) -> None:
     answer = json.loads(await _answer(expression, replicas_num=copies))
-    assert answer["read_as"] == f'expression="{stored}": the quotes around a value were left out.'
+    # with the number of copies, which LFM3 leaves out and then tells the user wrongly
+    assert answer["read_as"] == (
+        f'expression="{stored}", replicas_num={copies}: the quotes around a value were left out.'
+    )
     # only after Onedata refused the rule as it was given
     assert labelled.sent == [(expression, copies), (stored, copies)]
     assert "cannot be met" not in answer["note"]
@@ -747,8 +753,8 @@ async def test_quotes_around_a_value_are_left_out_and_it_is_said(
 async def test_a_name_and_quotes_are_both_said(labelled: Space) -> None:
     answer = json.loads(await _answer(f"{V} | geo='EU'", replicas_num=2))
     assert answer["read_as"] == (
-        f'expression="providerId={A} | geo=EU": the provider\'s name was read as its id, and the '
-        "quotes around a value were left out."
+        f'expression="providerId={A} | geo=EU", replicas_num=2: the provider\'s name was read as '
+        "its id, and the quotes around a value were left out."
     )
 
 
