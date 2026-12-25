@@ -1,6 +1,5 @@
 import asyncio
 import contextlib
-import hashlib
 import json
 import os
 import posixpath
@@ -1349,57 +1348,67 @@ async def create_file(path: str, content: str, *, create_parents: bool = False) 
         raise e
 
 
-# --- create_file again, for a file that the same session has just made (M-86, design/42) ---------
+# --- create_file again, for a file that the same session has just made (M-130, design/42) --------
 #
-# A model that sees, from the size and the last newline of what it wrote, that its copy is not exact
-# calls create_file again with the whole content, and Onedata refuses: the path exists. No other
-# tool writes content. So the second write replaces the first, through the documented
-# `PUT /data/{id}/content`, which keeps the file, its id and its metadata. Only where nothing but
-# this session's own bytes can be lost: the session made the file at this path with this tool, and
-# the same file still holds exactly those bytes, read back now. Any doubt is today's refusal. An
-# input that allowed replacing was probed first: models set it unasked, for other people's files.
-REPLACE_MAX_BYTES = 1_000_000  # compared and replaced; the longest second write stored has 516
-REPLACE_TIMEOUT_S = 30.0
+# A model that sees that its copy lost the last newline calls create_file again with the whole
+# content, and Onedata refuses: the path exists. No other tool writes content. So the missing end is
+# added, and nothing is ever replaced: only a file that this session made at this path with this
+# tool, and only when all that it holds now is the beginning of the content sent. What is added goes
+# behind it, by `PUT /data/{id}/content` with an offset, which does not truncate. So nothing that
+# anybody wrote is lost, whoever made the second call: one connection can serve several callers. A
+# write cut short leaves a beginning again, and the same call adds the rest.
+#
+# An input that allowed replacing was probed first: models set it unasked, for other people's files.
+# Then the whole content was replaced where it was the session's own (the external review): two
+# callers of one connection overwrote each other, and a write cut short left an empty file for good.
+OWN_FILE_MAX_BYTES = 1_000_000  # read back and compared; the longest second write stored has 516
+COMPLETE_TIMEOUT_S = 30.0
+_MADE = "made"  # a kind of the session's memory
+_being_completed: set[str] = set()  # ids of the files that a call is adding to now
 
 
-def _as_written(file_id: str, data: bytes) -> tuple[str, int, bytes]:
-    return file_id, len(data), hashlib.sha256(data).digest()
+def remember_made(memory: SessionMemory | None, path: str, file_id: str) -> None:
+    """This session made the file at `path` with create_file, just now."""
+    if memory is not None:
+        memory.put(_MADE, path.strip("/"), file_id, _monotonic())
 
 
-def remember_written(memory: SessionMemory | None, path: str, file_id: str, data: bytes) -> None:
-    """This session made the file at `path`, or replaced its content, and `data` is all of it."""
-    if memory is not None and len(data) <= REPLACE_MAX_BYTES:
-        memory.put(("written", path.strip("/")), _as_written(file_id, data), _monotonic())
-
-
-async def replace_own_file(
+async def complete_own_file(
     path: str, data: bytes, memory: SessionMemory | None
-) -> tuple[str, int | None] | None:
-    """Put `data` in place of what this session wrote to the file at `path` (above): the file's id
-    and how many bytes were replaced, None when the file holds `data` already (a call repeated:
-    nothing is written). None where that is not so or cannot be told: the creation is then refused
-    as it was. An error when the replacing failed, with what the file holds now.
+) -> tuple[str, int] | None:
+    """Add to the file that this session made at `path` what it lacks of `data` (above): its id and
+    how many bytes it held already, all of them when nothing was missing. None where the file is
+    not the session's own, holds something else, or cannot be told: the creation is then refused as
+    it was. An error when the rest could not be added, with how much the file holds.
 
-    Between the reading back and the writing, another writer's change can still be lost: Onedata has
-    no write that depends on the content. Nor is a change seen that this provider has not heard of
-    yet. Two calls at once for one path do not both replace: the second finds nothing remembered."""
-    key, now = ("written", path.strip("/")), _monotonic()
-    mine = memory.get(key, now) if memory is not None else None
-    if memory is None or mine is None or len(data) > REPLACE_MAX_BYTES:
+    Two calls at once for one file never both write: while one is at work the other is refused, and
+    a later one finds what the first left. The bytes that were read are never written over. What
+    another client appends between that read and the write, or has written at a provider that this
+    one has not heard from yet, is not seen and may be: Onedata has no write that depends on the
+    content. So the file is read again afterwards, and only the whole content is a success."""
+    if memory is None or len(data) > OWN_FILE_MAX_BYTES:
         return None
-    memory.forget(key)
-    file_id, size, _ = mine
+    file_id = memory.get(_MADE, path.strip("/"), _monotonic())
+    if file_id is None or file_id in _being_completed:
+        return None
+    _being_completed.add(file_id)
     try:
-        same = await get_file_id(path, "read") == file_id
-        same = same and _as_written(file_id, await download_file(file_id)) == mine
-    except Exception:  # noqa: BLE001 - not read: nothing is known, and nothing is replaced
-        memory.put(key, mine, now)
+        return await _complete(path, data, file_id)
+    finally:
+        _being_completed.discard(file_id)
+
+
+async def _complete(path: str, data: bytes, file_id: str) -> tuple[str, int] | None:
+    try:
+        if await get_file_id(path, "read") != file_id:
+            return None
+        held = await download_file(file_id)
+    except Exception:  # noqa: BLE001 - not read: nothing is known, and nothing is written
         return None
-    if not same:
+    if held == data:
+        return file_id, len(held)
+    if not data.startswith(held):
         return None
-    if _as_written(file_id, data) == mine:
-        memory.put(key, mine, now)
-        return file_id, None
 
     failed: OnedataApiError | None = None
     try:
@@ -1407,60 +1416,61 @@ async def replace_own_file(
             get_oneprovider_config(),
             "PUT",
             f"/data/{_file_id_segment(file_id)}/content",
-            body=data,
+            params={"offset": len(held)},
+            body=data[len(held) :],
             additional_headers={"Content-Type": "application/octet-stream"},
-            timeout=REPLACE_TIMEOUT_S,
+            timeout=COMPLETE_TIMEOUT_S,
         )
     except OnedataApiError as e:
         failed = e
-    left = await _content_left(file_id, data)
-    if left == data or (left is None and failed is None):  # Onedata's word, where nothing is read
-        remember_written(memory, path, file_id, data)
-        return file_id, size
-    if left is None:
-        memory.put(key, mine, now)  # it is compared again before any later write
-        found = "What it holds now could not be read: the earlier content, this one or part of it."
-    elif _as_written(file_id, left) == mine:
-        memory.put(key, mine, now)
-        found = f"It still holds what you wrote earlier ({byte_count(size)})."
-    elif data.startswith(left):  # Onedata empties the file first, then writes
-        remember_written(memory, path, file_id, left)
-        found = "It is now empty"
-        if left:
-            found = f"It now holds only the first {len(left)} of this content's {len(data)} bytes"
-        found += (
-            ", and what you wrote earlier is gone. Make the same call again to write the whole "
-            "content."
-        )
+    now = await _read_after_write(file_id, data)
+    if now == data:
+        return file_id, len(held)
+    again = "Make the same call again: it adds only what is missing."
+    if now is None:
+        found = f"What it holds now could not be read. {again}"
+    elif data.startswith(now):
+        found = f"It holds the first {len(now)} of this content's {len(data)} bytes. {again}"
     else:
-        found = (
-            f"It now holds {byte_count(len(left))} that are neither what you wrote earlier nor "
-            "this content."
-        )
+        found = f"It now holds {byte_count(len(now))} that are not this content."
     hint = (
-        f"File {path} already exists: you wrote it earlier, and replacing its content with this "
-        f"one failed. {found}"
+        f"File {path} already exists: you made it earlier, and adding the rest of this content to "
+        f"it failed. {found}"
     )
     raise OnedataApiError(hint) if failed is None else _with_hint(hint, failed)
+
+
+async def _read_after_write(file_id: str, expected: bytes) -> bytes | None:
+    """What the file holds after a write, None when it cannot be read. Read once more after a
+    pause when it is not `expected`: a write just made, or one cut short, may not show at once."""
+    now = None
+    for pause in (0, COPY_SETTLE_S):
+        await asyncio.sleep(pause)
+        try:
+            now = await download_file(file_id)
+        except Exception:  # noqa: BLE001 - said as not read
+            now = None
+        if now == expected:
+            break
+    return now
 
 
 def byte_count(n: int) -> str:
     return "1 byte" if n == 1 else f"{n} bytes"
 
 
-async def _content_left(file_id: str, expected: bytes) -> bytes | None:
-    """What the file holds after a write, None when it cannot be read. Read once more after a
-    pause when it is not `expected`: a write just made, or one cut short, may not show at once."""
-    left = None
-    for pause in (0, COPY_SETTLE_S):
-        await asyncio.sleep(pause)
-        try:
-            left = await download_file(file_id)
-        except Exception:  # noqa: BLE001 - said as not read
-            left = None
-        if left == expected:
-            break
-    return left
+def completed_note(held: int, data: bytes) -> str:
+    """What to say when `data` was completed in a file that held its first `held` bytes."""
+    added = len(data) - held
+    if held == 0:
+        return (
+            "The file, which you made earlier, was empty; this content's "
+            f"{byte_count(added)} {'was' if added == 1 else 'were'} added."
+        )
+    return (
+        f"The file held the first {byte_count(held)} of this content, which you wrote earlier; the "
+        f"last {byte_count(added)} {'was' if added == 1 else 'were'} added."
+    )
 
 
 _HOW_TO_NAME_A_DIRECTORY = "Give the new directory's full path, /<space_name>/<path_to_directory>."

@@ -31,8 +31,8 @@ def app() -> FastMCP:
         memory = session_memory(ctx)
         if memory is None:
             return 0
-        calls = (memory.get("calls", 0.0) or 0) + 1
-        memory.put("calls", calls, 0.0)
+        calls = (memory.get("n", "calls", 0.0) or 0) + 1
+        memory.put("n", "calls", calls, 0.0)
         return calls
 
     return mcp
@@ -123,25 +123,25 @@ async def test_what_is_remembered_goes_with_the_session(app: FastMCP) -> None:
     assert len(sm._of_session) <= before
 
 
-def test_a_value_is_kept_for_a_while_after_it_was_last_put() -> None:
+def test_a_value_is_kept_for_a_while_after_it_was_put() -> None:
     memory = SessionMemory()
-    memory.put("a", 1, 100.0)
-    assert memory.get("a", 100.0 + KEPT_S) == 1
-    assert memory.get("a", 100.1 + KEPT_S) is None
-    memory.put("a", 2, 100.0 + KEPT_S)  # put again: kept from then
-    assert memory.get("a", 100.0 + 2 * KEPT_S) == 2
-    memory.forget("a")
-    memory.forget("a")
-    assert memory.get("a", 100.0 + KEPT_S) is None
+    memory.put("k", "a", 1, 100.0)
+    assert memory.get("k", "a", 100.0 + KEPT_S) == 1
+    assert memory.get("k", "a", 100.1 + KEPT_S) is None
+    memory.put("k", "a", 2, 100.0 + KEPT_S)  # put again: kept from then
+    assert memory.get("k", "a", 100.0 + 2 * KEPT_S) == 2
+    assert memory.get("another kind", "a", 100.0) is None
 
 
-def test_the_memory_is_bounded_and_the_oldest_goes_first() -> None:
+def test_each_kind_is_bounded_apart_and_its_oldest_goes_first() -> None:
     memory = SessionMemory()
+    memory.put("made", "file", 1, 0.0)
     for i in range(MAX_KEPT):
-        memory.put(i, i, 0.0)
-    memory.put(0, "again", 1.0)
-    memory.put("one more", 1, 1.0)
-    assert memory.get(1, 1.0) is None and memory.get(0, 1.0) == "again"
-    assert len(memory._kept) == MAX_KEPT
-    memory.put("later", 1, 2.0 + KEPT_S)  # what is past its time goes at the next put
-    assert list(memory._kept) == ["later"]
+        memory.put("read", i, i, 0.0)
+    memory.put("read", 0, "again", 1.0)
+    memory.put("read", "one more", 1, 1.0)
+    assert memory.get("read", 1, 1.0) is None and memory.get("read", 0, 1.0) == "again"
+    assert len(memory._kept["read"]) == MAX_KEPT
+    assert memory.get("made", "file", 1.0) == 1  # however much was read
+    memory.put("read", "later", 1, 2.0 + KEPT_S)  # what is past its time goes at the next put
+    assert list(memory._kept["read"]) == ["later"]

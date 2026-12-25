@@ -1,5 +1,5 @@
-"""What the server remembers of one client session between two calls (design/42): how long
-ensure_readiness has waited for a set of files (M-71), and which files create_file wrote (M-86).
+"""What the server remembers of one client session between two calls (design/42): when
+ensure_readiness was at work and for which files (M-71), and which files create_file made (M-130).
 
 A session is told by its own object, never by an id that a client sends: the MCP session a call came
 in on. There is one per connection over stdio, SSE and streamable HTTP; what is remembered goes with
@@ -16,33 +16,32 @@ from weakref import WeakKeyDictionary
 
 from fastmcp import Context
 
-# How long a thing is remembered after it was last put. The longest pause between two waits for the
-# same data was 157 s in 1,042 stored pairs (a small model on a slow server); ten minutes is almost
-# four times that. A session can outlive its conversation (one stdio server serves a client's next
-# ones too), and what an earlier one did is not to be told, or replaced, as this one's.
+# How long a thing is remembered after it was put. The longest wait before a second write to one's
+# own file was 265 s in the stored trials. A session can outlive its conversation, and one
+# connection can serve several (agents side by side, a proxy), so nothing is remembered for long,
+# and nothing that is done from memory may cost another caller of the session its data.
 KEPT_S = 600.0
-MAX_KEPT = 1000  # things remembered in one session; past it the oldest goes
+MAX_KEPT = 1000  # things of one kind remembered in one session; past it the oldest goes
 
 
 class SessionMemory:
-    """Values by key, each for KEPT_S after it was last put. `at` is the caller's monotonic time."""
+    """Values by kind and key, each for KEPT_S after it was put. Many things of one kind never push
+    out another kind's. `at` is the caller's monotonic time."""
 
     def __init__(self) -> None:
-        self._kept: dict[Hashable, tuple[float, Any]] = {}
+        self._kept: dict[str, dict[Hashable, tuple[float, Any]]] = {}
 
-    def get(self, key: Hashable, at: float) -> Any | None:
-        put_at, value = self._kept.get(key, (at, None))
+    def get(self, kind: str, key: Hashable, at: float) -> Any | None:
+        put_at, value = self._kept.get(kind, {}).get(key, (at, None))
         return value if at - put_at <= KEPT_S else None
 
-    def put(self, key: Hashable, value: Any, at: float) -> None:
-        self._kept.pop(key, None)  # put again, it is the newest
-        self._kept = {k: v for k, v in self._kept.items() if at - v[0] <= KEPT_S}
-        self._kept[key] = (at, value)
-        if len(self._kept) > MAX_KEPT:
-            del self._kept[next(iter(self._kept))]
-
-    def forget(self, key: Hashable) -> None:
-        self._kept.pop(key, None)
+    def put(self, kind: str, key: Hashable, value: Any, at: float) -> None:
+        kept = self._kept.get(kind, {})
+        kept = {k: v for k, v in kept.items() if k != key and at - v[0] <= KEPT_S}
+        kept[key] = (at, value)
+        if len(kept) > MAX_KEPT:
+            del kept[next(iter(kept))]
+        self._kept[kind] = kept
 
 
 # The memory of the session a host calls for, where it calls the tools with no MCP session: the

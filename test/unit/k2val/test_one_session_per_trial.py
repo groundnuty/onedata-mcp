@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 
 import pytest
 from fastmcp import Context, FastMCP
@@ -32,8 +33,8 @@ def app() -> FastMCP:
     @mcp.tool
     async def count(ctx: Context) -> int:
         memory = session_memory(ctx)
-        calls = (memory.get("calls", 0.0) or 0) + 1
-        memory.put("calls", calls, 0.0)
+        calls = (memory.get("n", "calls", 0.0) or 0) + 1
+        memory.put("n", "calls", calls, 0.0)
         return calls
 
     return mcp
@@ -55,11 +56,14 @@ async def test_a_trial_never_sees_what_another_one_did(app: FastMCP) -> None:
 
 @pytest.mark.asyncio
 async def test_ren_s_second_call_says_the_sum_and_the_trial_passes_on_an_answer_that_cites_it(
-    cfg, api, fed, clock, tmp_path, ready_tools, writer_holds
+    cfg, api, fed, clock, tmp_path, ready_tools, writer_holds, monkeypatch
 ) -> None:
+    # The fake clock runs the waits, the real one the caps: both are out of a loaded host's reach.
+    monkeypatch.setattr(readiness, "POLL_INTERVAL_S", 30.0)
+    cfg = replace(cfg, limits=replace(cfg.limits, tool_call_cap_s=600.0, wall_cap_s=3600.0))
+
     async def model(app, brief_text):
-        # short waits: a call has 5 real seconds in these tests, polls on the fake clock included
-        arguments = {"deadline_s": 30, "extent": _by_dates(_dir_of(brief_text))}
+        arguments = {"deadline_s": 60, "extent": _by_dates(_dir_of(brief_text))}
         first, second = [await result_of(app, "ensure_readiness", arguments) for _ in range(2)]
         assert "waited_in_all" not in first
         # the fixture's writers move the same fake clock, so the calls' own times are the measure
@@ -96,7 +100,7 @@ async def test_pp_a4_a_mended_copy_is_judged_by_what_the_file_holds_at_the_end(
         assert made["size_bytes"] == read["size_bytes"] - 1
         if mended:
             again = await result_of(app, "create_file", {"path": dst, "content": read["content"]})
-            assert again["fileId"] == made["fileId"] and "replaced" in again
+            assert again["fileId"] == made["fileId"] and "completed" in again
         asked = {"file_id_or_path": src, "metadata_types": ["json"]}
         meta = (await result_of(app, "get_file_metadata", asked))["json"]
         tag = {"metadata_type": "json", "metadata": json.dumps(meta)}

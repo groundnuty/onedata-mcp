@@ -9,7 +9,6 @@ for; where that cannot be known, none is given.
 
 from __future__ import annotations
 
-import asyncio
 import re
 
 import pytest
@@ -22,7 +21,7 @@ from onedata_mcp.api.readiness import (
     _next_step,
     check_readiness,
 )
-from onedata_mcp.session_memory import KEPT_S, SessionMemory
+from onedata_mcp.session_memory import SessionMemory
 from onedata_mcp.tool_maturity import ALL_KNOWN, FLAG_GATED
 from test.unit.api import test_readiness as base
 from test.unit.api.test_readiness import CALL_AGAIN, Clock, Fed, extent
@@ -134,63 +133,20 @@ async def test_without_a_session_the_step_is_given_and_the_advice_stays_whole(
 
 
 @pytest.mark.asyncio
-async def test_time_spent_on_other_files_leaves_the_limit_untold(
+async def test_what_is_left_follows_the_same_sum_as_the_time_waited(
     fed: Fed, clock: Clock, memory: SessionMemory
 ) -> None:
-    """It may have been the same task's: a table made of these files' time alone would give away
-    what is spent. The sum for these files is told all the same."""
+    """Calls for any of these files, however they ended; a call for others only is not of it."""
     fed.add("a.nc", 100, owner="half")
     fed.add("b.nc", 100, owner="half")
-    assert "left_of_limit" in await ensure(memory, files=["a.nc"])
-    assert whole_advice(await ensure(memory, files=["b.nc"]))
-    again = await ensure(memory, files=["b.nc"])
-    assert whole_advice(again) and again["waited_in_all"] == "5 minutes"
-
-    clock.now += KEPT_S + 1  # and it is forgotten with the rest
-    assert "left_of_limit" in await ensure(memory, files=["b.nc"])
-
-
-@pytest.mark.asyncio
-async def test_a_few_seconds_on_other_files_are_counted_as_used(
-    fed: Fed, clock: Clock, memory: SessionMemory
-) -> None:
-    fed.add("a.nc", 100, owner="half")
-    fed.add("b.nc", 100, owner="half")
-    await ensure(memory, 5, files=["b.nc"])
-    answer = await ensure(memory, files=["a.nc"])
-    assert answer["waited_s"] == 150
-    assert answer["left_of_limit"]["5 minutes"] == "deadline_s 125"
-
-
-@pytest.mark.asyncio
-async def test_a_wait_that_ended_with_the_files_ready_still_counts(
-    fed: Fed, clock: Clock, memory: SessionMemory
-) -> None:
-    f = fed.add("a.nc", 100, owner="half")
-    await ensure(memory)
-    f.blocks[base.OWNER] = f.blocks[base.LOCAL] = [[0, 100]]
-    ready = await ensure(memory)
-    assert "next_step" not in ready and "left_of_limit" not in ready
-    f.size, f.blocks[base.OWNER] = 200, [[0, 150]]  # the owner writes on
-    assert whole_advice(await ensure(memory))
-
-
-@pytest.mark.asyncio
-async def test_a_call_that_failed_or_was_cancelled_still_used_its_time(
-    fed: Fed, clock: Clock, memory: SessionMemory, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A client that gives up a call after its own timeout has waited for it all the same."""
-    fed.add("a.nc", 100, owner="half")
-    real = readiness._reconfirm
-
-    async def cancelled(*args, **kwargs) -> None:
-        raise asyncio.CancelledError
-
-    monkeypatch.setattr(readiness, "_reconfirm", cancelled)
-    with pytest.raises(asyncio.CancelledError):
-        await ensure(memory, 60)
-    monkeypatch.setattr(readiness, "_reconfirm", real)
-    assert whole_advice(await ensure(memory))
+    await ensure(memory, 60, files=["b.nc"])
+    alone = await ensure(memory, 60, files=["a.nc"])
+    assert alone["left_of_limit"]["5 minutes"] == "deadline_s 150"
+    assert alone["left_of_limit"]["3 minutes"] == "deadline_s 100"
+    both = await ensure(memory, 60)
+    assert both["waited_in_all"] == "3 minutes"
+    assert both["left_of_limit"]["5 minutes"] == "deadline_s 100"
+    assert both["next_step"].startswith("If your task allows 3 minutes of waiting or less,")
 
 
 # --- where there is no step to give --------------------------------------------------------------

@@ -594,15 +594,28 @@ async def test_a_failed_copy_leaves_a_file_and_the_tool_says_so(
 # =============================================================================================
 
 
+async def _put_at(file_id: str, data: bytes, offset: int) -> None:
+    await request(
+        get_oneprovider_config(),
+        "PUT",
+        f"/data/{file_id}/content",
+        params={"offset": offset},
+        body=data,
+        additional_headers={"Content-Type": "application/octet-stream"},
+    )
+
+
 @pytest.mark.asyncio
-async def test_a_second_create_file_replaces_the_session_s_own_file_and_nothing_else(
+async def test_a_second_create_file_completes_the_session_s_own_file_and_nothing_else(
     files_mcp: FastMCP, probe: str
 ) -> None:
-    """`PUT /data/{id}/content` with no offset: the same file, its id, metadata and mode kept, and
-    nothing left of a longer earlier content. A read-only file is not replaced, and said to hold
-    what it held; one that somebody changed, and another session's, are refused as before."""
+    """The missing end is written at its offset, which must not truncate: the same file, its id,
+    metadata and mode kept. A read-only file is said to hold what it held, and completed later by
+    the same call. Another content, a file that somebody changed and another session's are refused
+    as before, their bytes intact."""
     path = f"{probe}/new/copy ż.csv"
     short, whole = "id,value\n1,42\n2,13", "id,value\n1,42\n2,13\n"
+    longer = whole + "3,ż\n4,16\n"
 
     async def create(client: Client, content: str) -> tuple[dict | None, str]:
         began = time.monotonic()
@@ -615,8 +628,13 @@ async def test_a_second_create_file_replaces_the_session_s_own_file_and_nothing_
 
     async with Client(files_mcp) as client, Client(files_mcp) as other:
         first, _ = await create(client, short)
-        assert first is not None and "replaced" not in first
+        assert first is not None and "completed" not in first
         file_id = first["fileId"]
+
+        await _put_at(file_id, b"ID", 0)  # what the feature rests on: an offset does not truncate
+        assert await files_api.download_file(path) == b"ID,value\n1,42\n2,13"
+        await _put_at(file_id, b"id", 0)
+
         await files_api.set_file_metadata(file_id, "json", '{"rows": "2"}')
         await files_api.set_file_metadata(file_id, "xattrs", '{"site": "x"}')
         await set_mode(path, "640")
@@ -626,32 +644,26 @@ async def test_a_second_create_file_replaces_the_session_s_own_file_and_nothing_
 
         second, text = await create(client, whole)
         assert second is not None, text
-        assert second["replaced"] == (
-            "The 18 bytes that you wrote to this file earlier were replaced with this content."
+        assert second["completed"] == (
+            "The file held the first 18 bytes of this content, which you wrote earlier; the last "
+            "1 byte was added."
         )
         assert second["fileId"] == file_id == await get_file_id(path)
         assert await files_api.download_file(path) == whole.encode()
         assert await files_api.get_file_metadata(file_id, kinds) == metadata
         assert await files_api.get_file_attributes(file_id, attributes=kept) == attributes
 
-        assert (await create(client, "x"))[0] is not None  # shorter: nothing of the earlier is left
-        assert await files_api.download_file(path) == b"x"
-
-        assert (await create(other, whole))[1].endswith("already exists")  # another session's
+        for content, caller in ((short, client), ("another's\n", client), (longer, other)):
+            assert (await create(caller, content))[1].endswith("already exists")
+        assert await files_api.download_file(path) == whole.encode()
 
         await set_mode(path, "440")
-        refused, text = await create(client, whole)
-        assert refused is None and "It still holds what you wrote earlier (1 byte)." in text, text
-        assert await files_api.download_file(path) == b"x"
+        refused, text = await create(client, longer)
+        assert refused is None and "It holds the first 19 of this content's 29 bytes." in text, text
         await set_mode(path, "640")
-        assert (await create(client, whole))[0] is not None
+        assert (await create(client, longer))[0] is not None
+        assert await files_api.download_file(path) == longer.encode()
 
-        await request(  # somebody else's write
-            get_oneprovider_config(),
-            "PUT",
-            f"/data/{file_id}/content",
-            body=b"theirs\n",
-            additional_headers={"Content-Type": "application/octet-stream"},
-        )
-        assert (await create(client, whole))[1].endswith("already exists")
-        assert await files_api.download_file(path) == b"theirs\n"
+        await _put_at(file_id, b"T", 0)  # somebody else's write
+        assert (await create(client, longer + "5,1\n"))[1].endswith("already exists")
+        assert await files_api.download_file(path) == b"Td" + longer.encode()[2:]
