@@ -10476,3 +10476,35 @@ Ministral 6 of 8 on PP-P6 with 2 reading the rules once more.
 
 **Fix:** `expressions`, after `summary`: each requirement's expression, in
 the map's order. Left out when one of them could not be read.
+
+---
+
+## M-155. The site a rule asks for, given by its id alone
+
+**Surface:** `get_file_qos_summary` (stable): `providerId=<id>` in the
+expression, and no name. `get_file_distribution` names its providers.
+
+**Behaviour:** asked whether a placement rule keeps a file "at your site
+vistula-dc" (V3o), Gemma E4B now reads the rule each time (M-135) and then
+answers that it cannot tell whether that id is the user's site.
+
+**Why this matters:** 4 of 4 of its trials in the re-check, and the
+question is one a user would ask. A candidate since M-33, never built.
+
+**How it was found:** the re-check of our own tasks (2026-12-25).
+
+**Evidence:** `after-own-gemma-e4b` V3o; replays of the answer. Gemma E4B,
+24 each: as it is 13 "cannot tell" and 5 a plain yes; the name in the first
+sentence 0 and 23; as a field after the expressions 0 and 20; as a field
+after the map 0 and 18, the rest naming the site without a yes. LFM3 on
+PP-P6 (files that need one copy), where the same answer is read: as it is
+113 of 128 right, in the first sentence 105 of 128, after the expressions
+55 of 64, after the map 58 of 64.
+
+**Root cause:** result shape.
+
+**Decision:** Fixed; NOT VERIFIED: the re-check follows.
+
+**Fix:** `asks_for_a_copy_at`, the provider's name, after
+`requirements_flat`, when the only requirement is for exactly one provider.
+One `GET /spaces` more in that case; any failure leaves the field out.

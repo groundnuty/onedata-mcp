@@ -15,6 +15,7 @@ from onedata_mcp.api.qos import (
     refuse_replicas_operand,
     remove_qos_requirement,
 )
+from onedata_mcp.api.spaces import provider_name
 from onedata_mcp.copied_ids import (
     QOS_ID_READ_AS,
     reads_file_id,
@@ -36,6 +37,23 @@ def _no_requirement_meaning(status: Any) -> str:
         "No QoS requirement applies to this file (inherited ones included); "
         f"'{shown}' here says nothing about where its data are."
     )
+
+
+# An expression that is one provider and nothing else, in the parentheses Onedata puts around it
+_ONE_PROVIDER = re.compile(r"\(*\s*providerId\s*=\s*([\w-]+)\s*\)*")
+
+
+async def _site_of_the_only_rule(requirements: dict[str, dict[str, Any]]) -> dict[str, str]:
+    """`asks_for_a_copy_at`: the provider's name, where the only requirement is for one provider
+    (M-155). With its id alone Gemma E4B could not tell whether the rule keeps the file at the
+    user's own site. One request, for the names; nothing when there is no such name. It comes after
+    the map: in the first sentence it cost LFM3 files of "those that need one copy"."""
+    if len(requirements) != 1:
+        return {}
+    [rule] = requirements.values()
+    one = _ONE_PROVIDER.fullmatch(str(rule.get("expression")))
+    name = await provider_name(one[1]) if one else None
+    return {"asks_for_a_copy_at": name} if name else {}
 
 
 def _expressions(requirements: dict[str, dict[str, Any]]) -> dict[str, list[str]]:
@@ -183,6 +201,7 @@ def register_module(mcp: FastMCP) -> None:
         out = {**_copies_asked(enriched), **_expressions(enriched), **summary}
         out["requirements"] = enriched
         out["requirements_flat"] = flat
+        out |= await _site_of_the_only_rule(enriched)
         impossible = sum(1 for status in flat.values() if status == "impossible")
         if impossible:
             note = _impossible_note(impossible, len(flat))

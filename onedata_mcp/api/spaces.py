@@ -296,6 +296,24 @@ def _space_entry(space: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+async def provider_name(provider_id: str) -> str | None:
+    """The name of a provider that supports one of the user's spaces, from Oneprovider's own
+    listing (`GET /spaces` gives each space's providers by id and name). None when it cannot be
+    read, or has no such provider or no name for it: a caller only adds the name."""
+    try:
+        response = await request(get_oneprovider_config(), "GET", "/spaces")
+    except Exception:  # noqa: BLE001 - best-effort: the answer is complete without the name
+        return None
+    body = response["body"]
+    for space in body if isinstance(body, list) else ():
+        providers = space.get("providers") if isinstance(space, dict) else None
+        for entry in providers if isinstance(providers, list) else ():
+            if isinstance(entry, dict) and entry.get("providerId") == provider_id:
+                name = entry.get("providerName")
+                return name if isinstance(name, str) and name else None
+    return None
+
+
 async def get_space_details(space_id: str) -> dict[str, Any]:
     config = get_onezone_config()
     response = await request(config, "GET", f"/spaces/{id_segment(space_id, 'space id')}")
