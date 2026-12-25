@@ -1381,6 +1381,8 @@ def smoke_evidence(row: dict) -> set[str]:
     get_transfer of one of its transfers, list_space_providers or list_space_transfers of its
     space (by name, or answering for it / listing one of its transfers, or a path read as it,
     M-76). The report counts these as the supporting scenarios' evidence (design/16)."""
+    from benchmark.k2val.scoring import ids_read
+
     meta = row.get("oracle_context") or {}
     directory = meta.get("directory") or row.get("directory") or ""
     files = (row.get("fixture_baseline") or {}).get("files") or {}
@@ -1399,6 +1401,7 @@ def smoke_evidence(row: dict) -> set[str]:
             continue
         tool, args = c.get("tool"), c.get("arguments") or {}
         body = _json(c.get("result_text"))
+        args = {**args, **ids_read(body)}  # an id read in place of a miscopied one (M-Y1, M-Y3)
         if tool in ("add_file_qos_requirement", "get_file_distribution", "get_file_qos_summary"):
             target = str(args.get("file_id_or_path", "")).strip()
             if (target.startswith("/") and _norm(target) in paths) or target in ids:
@@ -1415,6 +1418,8 @@ def smoke_evidence(row: dict) -> set[str]:
                 out.add(tool)
         elif tool == "list_space_transfers":
             listed = isinstance(body, dict) and set(body.get("transfers") or ()) & transfers
+            of_a_file = not args.get("space_id") and space  # the file's path gives it (M-Y2)
+            listed = listed or (of_a_file and str(args.get("file")).startswith(f"/{space}/"))
             if str(args.get("space_id", "")).strip() == space or listed or _read_as(body, space):
                 out.add(tool)
     return out

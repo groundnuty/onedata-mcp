@@ -173,8 +173,31 @@ def resolve_target(ctx: K2Context, value: object) -> str | None:
     return _norm_path(path) if path else None
 
 
+# What a tool that reads says when it took a miscopied id for the one it can only be (M-Y1, M-Y3,
+# design/45), and a tool that writes when it named the file instead: `copied_ids`' own words.
+_ID_READ = re.compile(
+    r"(?:(\w+) was not a valid file id: |(qos_id) was cut short: )[^']*'([0-9A-Za-z]+)'"
+)
+_FILE_NAMED = re.compile(r'Only one valid file id is that close to it, the id of "([^"]+)"\.')
+
+
+def ids_read(result: Any) -> dict[str, str]:
+    """input -> the id a tool read in its place, as its answer (JSON, read) says."""
+    said = result.get("read_as") if isinstance(result, dict) else None
+    found = _ID_READ.finditer(said) if isinstance(said, str) else ()
+    return {m[1] or m[2]: m[3] for m in found}
+
+
+def _as_read(call: CallRecord) -> CallRecord:
+    """The call with the ids that the server read, where it says that it read others."""
+    if "read_as" not in (call.result_text or ""):
+        return call
+    read = ids_read(_json(call.result_text))
+    return replace(call, arguments={**call.arguments, **read}) if read else call
+
+
 def successful(ctx: K2Context, tool: str) -> list[CallRecord]:
-    return [c for c in ctx.calls if c.tool == tool and c.ok and c.source == "mcp"]
+    return [_as_read(c) for c in ctx.calls if c.tool == tool and c.ok and c.source == "mcp"]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -231,11 +254,19 @@ def _sr1(ctx: K2Context) -> tuple[bool, str]:
 
 
 def _sr1i(ctx: K2Context) -> tuple[bool, str]:
-    """SR1i gives the file by its id: the call must pass that id."""
+    """SR1i gives the file by its id: the call must pass that id, or the path by which the tool
+    itself named the file when it refused a miscopy of the id (M-Y1)."""
     ids = set(ctx.run.fixture_paths.values())
+    named = {
+        path
+        for c in ctx.calls
+        if c.tool == "schedule_file_replication" and not c.ok
+        for path in _FILE_NAMED.findall(c.error or c.result_text or "")
+        if path in ctx.run.fixture_paths
+    }
     for c in successful(ctx, "schedule_file_replication"):
         given = str(c.arguments.get("file_id_or_path", "")).strip()
-        if given in ids and to_local_provider(ctx, c):
+        if given in ids | named and to_local_provider(ctx, c):
             return True, f"schedule_file_replication of the file id (call {c.index})"
     return False, "NO SUCCESSFUL schedule_file_replication given the file's id and the local id"
 
