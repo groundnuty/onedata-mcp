@@ -948,7 +948,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Decision:** Fixed for keys that name a place, and two copies or more (batch 18, design/47); NOT VERIFIED: the re-check has not run.
 - **Change:** the refusal opens with what is wrong, names the one label with that value, and shows the call. No surface change.
 - **Evidence:** M-150; C-159; design/47.
-- **Effect for agents:** on next messages only: right in 20 of 20, from 6 of 16. **Of a user who asks for `tier=gold` only, the same text made Gemma E4B (9 of 14) and Ministral (5 of 6) add a rule for `quality=gold`**, and no wording left that to the model safely. A match of values is not a match of meanings, so it is given only where both keys say where.
+- **Effect for agents:** on next messages only: right in 16 of 16 on the keys covered, from 6 of 13. **Of a user who asks for `tier=gold` only, the same text made Gemma E4B (9 of 14) and Ministral (5 of 6) add a rule for `quality=gold`**, and no wording left that to the model safely. A match of values is not a match of meanings, so it is given only where both keys say where.
 
 #### C-187. `storageId=EU`: a rule that is made and cannot be met
 - **Problem:** Onedata takes any value for `storageId=`; the rule matches no storage and stays impossible. 5 trials of Gemma E4B, all lost.
@@ -966,7 +966,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Decision:** Fixed (batch 18, design/47); NOT VERIFIED: the re-check has not run.
 - **Change:** after Onedata's refusal, when the quotes are all that is wrong and the storages can meet the rule, it is made without them, and the answer says so. No surface change.
 - **Evidence:** M-152; design/47.
-- **Effect for agents:** the rule instead of a loop. For a certain meaning, doing it helps the model that a correction does not reach.
+- **Effect for agents:** the rule instead of a loop. LFM3 mostly left `replicas_num` out as well, so its rule is for one copy; told so in the answer it goes on to ask for two in 5 of 8, from 1 of 6. Mending one slip hides the next unless the answer says what was made.
 
 ### 7. Readiness
 

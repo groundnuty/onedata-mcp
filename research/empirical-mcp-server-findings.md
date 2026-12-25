@@ -10304,7 +10304,7 @@ refusals of this kind, seven configs.
 
 **Fix (batch 18):** the refusal opens with what is wrong ("'country=EU' is not
 a label of a storage …"), names the one label with that value, and shows the
-call. Right next in 20 of 20. Not for one copy, where three models followed it
+call. Right next in 16 of 16 on the keys covered, from 6 of 13. Not for one copy, where three models followed it
 to a site that was not asked for, nor for keys such as `tier`: asked for
 `tier=gold` alone, two models that had answered rightly made a rule for
 `quality=gold`.
@@ -10357,7 +10357,9 @@ run.
 
 **Fix (batch 18):** after Onedata's refusal, when the quotes are all that is
 wrong and the storages can meet the rule, it is made without them and the
-answer says so (`read_as`).
+answer says so (`read_as`), with the number of copies: LFM3 mostly leaves
+`replicas_num` out, gets a rule for one copy, and in 3 of 8 still tells the user
+of two (5 of 6 without the number).
 
 ---
 

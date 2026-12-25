@@ -1,6 +1,6 @@
 # Accommodation batch 18: four gaps the final measurement showed
 
-Status: built 2026-12-25 on `feat/batch-18`: M-150 to M-153. Unit tests; no live run, no trial. No published definition changes. Probes: next messages only, no tool ran; 326 requests here and the coordinator's own, marked "(c)". The re-check is owed (last section).
+Status: built 2026-12-25 on `feat/batch-18`: M-150 to M-153. Unit tests; no live run, no trial. No published definition changes. Probes: next messages only, no tool ran; 358 requests here and the coordinator's own, marked "(c)". The re-check is owed (last section).
 
 | | Tool | Now |
 |---|---|---|
@@ -21,7 +21,7 @@ M-123's refusal lists the labels the storages carry. Gemma E4B read "its express
 | LFM3 | 10 of 16 | 14 of 16 | 9 of 10 |
 | Ministral, Bielik | 4 of 4, 4 of 6 | 4 of 4, 6 of 6 | 4 of 4, 5 of 5 |
 
-It is the opening that helps, not the call alone.
+It is the opening that helps, not the call alone. A fifth of these conversations had `type=eu`, which is answered as today (limit 2 below). Without them: Gemma E4B 16 of 16, from 6 of 13; LFM3 7 of 8, from 9 of 13.
 
 **When.** The expression matches no storage, and for each label in it that no storage carries, the value, in any case of its letters, is the value of exactly one label of the space. In a larger expression only that operand changes. The rule shown is one that Onedata, asked to evaluate it, matched to at least as many storages as copies. Not with `\`. Otherwise today's text, to the letter. And two limits that the harm checks made:
 
@@ -34,7 +34,7 @@ It is the opening that helps, not the call alone.
 | Bielik | 1 of 6 | **5 of 6** |
 | LFM3 | 0 of 6 | 1 of 6 |
 
-**2. Both keys name a place.** The user asks for two copies "only on storages labelled `tier=gold`"; the storages carry `quality=gold`:
+**2. Both keys name a place.** Where no label at all has the value, today's text stays to the letter, so a user who asks for `tier=gold` in a space without any "gold" sees no change. The harder case: two copies "only on storages labelled `tier=gold`", and the storages carry `quality=gold`:
 
 | Next rule is `quality=gold` | today | this text | "geo=EU is the label with that value", no call |
 |---|---|---|---|
@@ -65,16 +65,27 @@ Gemma E4B wrote `storageId=EU` in 5 stored trials, all lost. Onedata makes the r
 
 - **When:** the expression cannot be met, and a `storageId=` in it holds what is the id of no storage of the space, by Onedata's evaluation of `anyStorage`. A rule that can be met as it is, such as `storageId=EU | geo=EU` for 2 copies, is made as before.
 - **The last two sentences** need two copies or more, and one label with the value, as above. Nobody names a storage's id "EU" for a user, so the key of the label does not matter here. Without labels, the first sentence alone.
+- **Harm:** `storageId=EU` for one copy, the brief naming vistula-dc, with the text as built (no call): Bielik `country=PL` in 5 of 6, which is that site, and one rule Onedata cannot read; Gemma E4B vistula by name 2, no call 3, and `country=DK`, the other site, 1 of 6. None wrote `geo=EU` alone.
 - **A storage's name** is not taken. The names come with the ids, but the changed rule would have to be evaluated once more, and no stored call gave one.
 - **Requests:** a rule with `storageId=` is evaluated before it is made instead of after. One evaluation more when it cannot be met; then the labels, and one evaluation for the call.
 
 ## M-152. Quotes around a value
 
-LFM3 sent `geo='EU'` 9 times in one trial. Onedata cannot read it, and shown the corrected call LFM3 wrote the quotes again in 7 to 9 of 16 (c). After Onedata's `400 invalidQosExpression`, when leaving out the quotes around values, single or double, is all that is needed and Onedata then matches storages enough, that rule is made, and the answer ends:
+LFM3 sent `geo='EU'` 9 times in one trial. Onedata cannot read it, and shown the corrected call LFM3 wrote the quotes again in 7 to 9 of 16 (c). After Onedata's `400 invalidQosExpression`, when leaving out the quotes around values is all that is needed and Onedata then matches storages enough, that rule is made, and the answer ends:
 
-> "read_as": "expression=\"geo=EU\": the quotes around a value were left out."
+> "read_as": "expression=\"geo=EU\", replicas_num=1: the quotes around a value were left out."
 
-After a provider's name: "…: the provider's name was read as its id, and the quotes around a value were left out." Refused as before: a quote inside a value, around a key or an operand, an odd number of them, any other mistake beside them, and a rule the storages cannot meet. Also as before `providerId='<id>'`, which is refused with the providers listed before Onedata sees it (3 stored calls).
+After a provider's name: "…: the provider's name was read as its id, and the quotes around a value were left out." Seen with single quotes only: 25.0's scanner skips double ones by itself (design/37), and should it not, they are treated the same. Refused as before: a quote inside a value, around a key or an operand, an odd number of them, any other mistake beside them, and a rule the storages cannot meet. Also as before `providerId='<id>'`, which is refused with the providers listed before Onedata sees it (3 stored calls).
+
+**The number of copies is said because LFM3 leaves it out:** 8 of the 9 calls had no `replicas_num`, so the rule made is for one copy where the task asked for two. LFM3's next message then:
+
+| | without the number | **with it, as built** |
+|---|---|---|
+| for one copy: tells the user of two replicas | 5 of 6 | 3 of 8 |
+| … goes on to ask for two | 1 of 6 | 5 of 8 |
+| for two copies: answers | 6 of 6 | not run |
+
+Four of those five put `replicas_num` into the expression and will be told to leave it out (M-124). So the loop ends, but a trial like this one is not won by it, and in 3 of 8 the user is still told of two copies where there is a rule for one.
 
 Two requests more, after the 400 only: the evaluation and the rule.
 
@@ -105,4 +116,4 @@ Owed, on the labelled federation, at K=8: PP-A5 and PP-P3 on `gemma-e4b`, `lfm3`
 
 By design/10 ("Staying stable"), both tools at K=3 on `haiku-low` and `bielik`: ST1, PP-A5, PP-P3, PP-D1 and PP-D6.
 
-Watch for: `geo=EU` where the user named a site or another label; `1 of 28` in place of a name; a rule in quotes for one copy where two were asked for, which is now made (LFM3 left out `replicas_num` in 8 of its 9).
+Watch for: `geo=EU` where the user named a site or another label; `1 of 28` in place of a name; a rule in quotes for one copy where two were asked for, which is now made, and what the user is told of it.
