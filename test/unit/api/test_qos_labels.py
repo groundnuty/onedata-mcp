@@ -222,6 +222,7 @@ def _evaluated(httpx_mock: HTTPXMock, fake: FakeGraphSync, storages: int = 0) ->
         method="POST",
         url=_rest(fake, f"/spaces/{SPACE_ID}/evaluate_qos_expression"),
         json={"matchingStorageBackends": [{"id": f"st{i}"} for i in range(storages)]},
+        is_reusable=True,  # the label with the value asked for is counted too (M-150)
     )
 
 
@@ -276,7 +277,9 @@ async def test_the_refusal_s_exact_text_and_no_rule(
         "asks for 2 copies. No storage of the space carries country=EU. The labels its storages "
         "carry, as their administrators set them: country=DK, country=PL, geo=EU."
     )
-    assert _requests(httpx_mock) == [EVALUATION]  # no rule: nothing was created
+    # no rule: nothing was created. The rule with geo=EU was counted too (M-150), and here it
+    # matches no storage either, so it is not shown.
+    assert _requests(httpx_mock) == [EVALUATION, EVALUATION]
     # one connection: the handshake with the server's token, then the one read
     assert provider.connections == ["/graph_sync/gui"]
     handshake, read = provider.messages
@@ -398,7 +401,6 @@ async def test_a_space_with_no_labels_refuses_nothing(
         ("country=EU | geo=EU", 2, 2, True),  # ... enough of them: the status
         ("geo=EU", 2, 2, True),
         ("providerId=pNobody", 0, 1, False),
-        ("providerId=pA & storageId=sB", 0, 1, False),
         ("anyStorage", 0, 1, False),
         ("tier<3", 0, 1, False),  # a comparison names no label to look up
         ("latency<=10 & size>=2", 0, 1, False),
@@ -901,7 +903,11 @@ async def test_the_tool_refuses_and_a_later_right_rule_goes_through(
 ) -> None:
     mcp = FastMCP(name="onedata-mcp-test")
     qos_module.register_module(mcp)
-    _evaluated(httpx_mock, provider)
+    httpx_mock.add_response(
+        method="POST",
+        url=_rest(provider, f"/spaces/{SPACE_ID}/evaluate_qos_expression"),
+        json={"matchingStorageBackends": []},
+    )
     _evaluated(httpx_mock, provider, storages=2)
     _created(httpx_mock, provider, status="fulfilled")
     arguments = {"file_id_or_path": FILE_ID, "replicas_num": 2}
@@ -916,13 +922,13 @@ async def test_the_tool_refuses_and_a_later_right_rule_goes_through(
         )
     assert refused.is_error is True
     assert refused.content[0].text == (
-        "Error calling tool 'add_file_qos_requirement': No QoS requirement was added: its "
-        "expression matches 0 storages of the space, and it asks for 2 copies. No storage of the "
-        "space carries country=EU. The labels its storages carry, as their administrators set "
-        "them: country=DK, country=PL, geo=EU."
+        "Error calling tool 'add_file_qos_requirement': No QoS requirement was added. 'country=EU' "
+        "is not a label of a storage of the file's space. The labels its storages carry, as their "
+        "administrators set them: country=DK, country=PL, geo=EU. geo=EU is the label with that "
+        'value. With it, the call is: expression="geo=EU", replicas_num=2.'
     )
     assert added.structured_content["status"] == "fulfilled"
-    assert _requests(httpx_mock)[:3] == [EVALUATION, EVALUATION, CREATION]
+    assert _requests(httpx_mock)[:4] == [EVALUATION, EVALUATION, EVALUATION, CREATION]
     assert len(provider.connections) == 1
 
 

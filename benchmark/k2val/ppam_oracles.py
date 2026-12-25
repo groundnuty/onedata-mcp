@@ -190,7 +190,8 @@ def read_done(answer: str) -> str:
 
 def rules_as_stored(trace: AgentTrace) -> AgentTrace:
     """The trace with the expression of each rule-adding call as the rule was stored, where the
-    tool read a provider's name in it as the id (the thirteenth fix)."""
+    tool read a provider's name in it as the id (the thirteenth fix) or left out the quotes
+    around a value (design/47)."""
 
     def stored(call: ToolCall) -> ToolCall:
         given = (call.arguments or {}).get("expression")
@@ -310,7 +311,7 @@ CORRECTED_FIXES: tuple[tuple[str, str], ...] = (
     ("p3_unmet_note", "P3's follow-up met by the rule-adding tool's note it cannot be met"),
     ("p5_denied_example", "P5's rules not read from the brief's own example where denied"),
     ("bold_paths", "a list item's path in bold read without its asterisks (D2, A6, P6)"),
-    ("provider_names", "A5's and P3's rule read with the ids the tool stored for its names"),
+    ("provider_names", "A5's and P3's rule read as the tool stored it (names, quotes)"),
 )
 
 

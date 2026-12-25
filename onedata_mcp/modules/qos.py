@@ -38,6 +38,16 @@ def _no_requirement_meaning(status: Any) -> str:
     )
 
 
+def _expressions(requirements: dict[str, dict[str, Any]]) -> dict[str, list[str]]:
+    """`expressions`: the requirements' expressions once more, in one list before the map (M-154).
+    Between a requirement's other ids, Ministral cut every provider's id before its ending `ch….`
+    when it reported the rules. Nothing when one is not known: the list would look complete."""
+    listed = [rule.get("expression") for rule in requirements.values()]
+    if not listed or not all(isinstance(expression, str) for expression in listed):
+        return {}
+    return {"expressions": listed}
+
+
 def _copies_asked(requirements: dict[str, dict[str, Any]]) -> dict[str, str]:
     """`summary`: how many copies the requirements ask for, in a sentence before them (M-136).
     A model left a file out of "those that need one copy" with the number three levels down.
@@ -170,7 +180,7 @@ def register_module(mcp: FastMCP) -> None:
                     if "replicas_num" not in base and "replicasNum" in detail:
                         base["replicas_num"] = detail["replicasNum"]
             enriched[qid] = base
-        out = {**_copies_asked(enriched), **summary}
+        out = {**_copies_asked(enriched), **_expressions(enriched), **summary}
         out["requirements"] = enriched
         out["requirements_flat"] = flat
         impossible = sum(1 for status in flat.values() if status == "impossible")

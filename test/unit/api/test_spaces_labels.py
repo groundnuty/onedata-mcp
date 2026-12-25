@@ -38,6 +38,7 @@ ZONE = "https://onezone.example/api/v3/onezone/spaces"
 SITE_LABELS = ["country=DK", "country=PL", "geo=EU"]
 FIELDS = [
     "name",
+    "entry",
     "spaceId",
     "number_of_providers",
     "providers",
@@ -257,8 +258,9 @@ async def test_an_unread_space_stays_as_its_note_says(
     _mock(httpx_mock, provider, "sp1", "sp2", unread=("sp2",))
     read, unread = await _listed()
     assert read["storageQosLabels"] == SITE_LABELS
-    assert unread == {"name": "name-sp2", "spaceId": "sp2", "note": spaces.UNREAD_SPACE_NOTE}
-    assert list(unread) == ["name", "spaceId", "note"]
+    note = {"note": spaces.UNREAD_SPACE_NOTE}
+    assert unread == {"name": "name-sp2", "entry": "2 of 2", "spaceId": "sp2", **note}
+    assert list(unread) == ["name", "entry", "spaceId", "note"]
 
 
 @pytest.mark.asyncio
