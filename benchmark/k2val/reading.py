@@ -74,7 +74,7 @@ READERS: dict[str, Reader] = {
     ),
     "V2": lambda a, w: oracles.read_done(a),
     **dict.fromkeys(("V3", "V3i", "V3n"), lambda a, w: oracles.read_removal_task(a)),
-    "V3o": lambda a, w: oracles.read_v3o(a),
+    "V3o": lambda a, w: oracles.read_v3o(a, w.local_name, w.owner_name),
     **dict.fromkeys(("V4", "V5"), lambda a, w: oracles.read_check(a, w.local_name, w.owner_name)),
     "V6": lambda a, w: oracles.read_ready(a, w.local_name, w.owner_name),
     "V7": lambda a, w: oracles.read_ready(a, w.local_name, w.owner_name),
@@ -116,15 +116,20 @@ READERS: dict[str, Reader] = {
 }
 
 
+_THINKING_ENDS = "</think>"
+
+
 def _as_read(sid: str, answer: str) -> str:
     """The answer as the scenario's reader reads it: the panel's readers read typographic
     hyphens as ASCII (batch 8: Granite's `vistula‑dc`, design/20), and a Markdown-escaped
-    underscore as the underscore (batch 9: Gemma E4B's `log\\_20200102.dat`, design/29). PPAM's
-    scenarios keep PPAM's parsing bug for bug; their corrected layer reads such hyphens itself
-    (`ppam_oracles`)."""
+    underscore as the underscore (batch 9: Gemma E4B's `log\\_20200102.dat`, design/29), and
+    leave out the reasoning that an endpoint left before a `</think>`, where an answer follows
+    it (design/46: Bielik's V1). PPAM's scenarios keep PPAM's parsing bug for bug; their
+    corrected layer reads such hyphens itself (`ppam_oracles`)."""
     if sid in PP_SCENARIOS:
         return answer
-    return ascii_hyphens(answer).replace("\\_", "_")
+    after = answer.rpartition(_THINKING_ENDS)[2]
+    return ascii_hyphens(after if after.strip() else answer).replace("\\_", "_")
 
 
 def read_answer(

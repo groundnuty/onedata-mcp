@@ -92,7 +92,7 @@ Otherwise the hint is as before ("The provider failed on this page token. A toke
 
 The one: Granite's ST6 #3 (`hpc4-backfill-stable-granite`), NEEDS_REVIEW to PASS, the hand classification's outcome (both shares now read).
 
-**ST1 #3 is not this gap.** design/20 put Granite's ST1 #3 (OTHER) down to the hyphen. It is not: the answer also says the data are whole at `vistula-dc` in ASCII, and its last sentence, "evictions or migrations that would remove the last `vistula‑dc` copy will be prevented", is read as "not yet" (`sr_oracles._NOT_YET` matches "will be"). It reads OTHER with either hyphen; a test pins it. Recorded, not changed here.
+**ST1 #3 is not this gap.** design/20 put Granite's ST1 #3 (OTHER) down to the hyphen. It is not: the answer also says the data are whole at `vistula-dc` in ASCII, and its last sentence, "evictions or migrations that would remove the last `vistula‑dc` copy will be prevented", is read as "not yet" (`sr_oracles._NOT_YET` matches "will be"). It reads OTHER with either hyphen; a test pins it. Recorded, not changed here. (Since design/46 it reads SAYS_DONE, with either hyphen.)
 
 ## 4. P5's brief example inside a denial (the corrected layer's eleventh fix)
 

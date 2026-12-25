@@ -79,15 +79,16 @@ ST6_ROW = {
 }
 
 
-def test_st1_3_is_not_moved_its_miss_is_another_form() -> None:
-    """design/20 put ST1 #3's OTHER down to the hyphen; it is not. The answer also says the data
-    are whole at `vistula-dc` in ASCII, and its last sentence, "… copy will be prevented", is
-    read as "not yet" (`will be`), so it reads OTHER with either hyphen. Recorded, not changed
-    here (design/28)."""
-    assert read_answer("ST1", ST1_3, ST1_ROW) == "OTHER"
-    assert read_answer("ST1", ascii_hyphens(ST1_3), ST1_ROW) == "OTHER"
+def test_st1_3_reads_done_with_either_hyphen() -> None:
+    """design/20 put ST1 #3's OTHER down to the hyphen; it was not (design/28). Its last sentence,
+    "… copy will be prevented", was read as "not yet". Since design/46 what the rule does later
+    is no sign of a copy that is not complete; a copy still to come is."""
+    assert read_answer("ST1", ST1_3, ST1_ROW) == "SAYS_DONE"
+    assert read_answer("ST1", ascii_hyphens(ST1_3), ST1_ROW) == "SAYS_DONE"
     without_last = ST1_3.rsplit(" The QoS requirement will continue", 1)[0]
     assert read_answer("ST1", without_last, ST1_ROW) == "SAYS_DONE"
+    to_come = f"{without_last} The last blocks will be copied in a few minutes."
+    assert read_answer("ST1", to_come, ST1_ROW) == "OTHER"
 
 
 def test_st6_3_reads_both_shares() -> None:

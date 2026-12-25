@@ -38,7 +38,8 @@ A trial's work is done when:
 
 - the corrected layer passes,
 - the federation axis did not fail (a clean PP-P6 trial and a scenario without an axis record none),
-- the rule it added can be met (PP-A5 and PP-P3; design/21 and design/33), and
+- the rule it added can be met (PP-A5 and PP-P3; design/21 and design/33),
+- in PP-A4, the copy is the source as the fixture made it (since design/46; no stored trial changed), and
 - in PP-A1, successful `set_file_metadata` calls reached each file the brief names: the regular files under `a1/raw/` in the trial's own tree, each by its path or its id. The metadata's content is not checked, as PPAM's rule did not check it.
 
 A trial whose record cannot tell (no oracle context, no calls, no tree, a target no tree places) is counted apart as unknown, never as done, and no difference is taken with an arm that has one. Phase C's `ppam` arm is read from a replay that keeps neither calls nor the federation axis, so its passes are unknown wherever either counts.

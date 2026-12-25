@@ -158,8 +158,8 @@ _OTHERS_SAME = re.compile(
     r"\b(?:all|the (?:other|remaining) (?:three|ones|files)|the others|others)\b[^.\n]{0,60}"
     r"\b(?:same|identical|share)"
     # (the span may cross the others' names: "the other three files (a.dat, b.dat) all have")
-    r"|\b(?:the (?:other|remaining)|others)\b(?:[^.\n]|\.dat\b){0,120}?\ball\s+(?:have|are|show"
-    r"|use)\b",
+    r"|\b(?:the (?:other|remaining)|others)\b(?:[^.\n]|\.dat\b){0,120}?"
+    r"\b(?:all\s+(?:have|are|show|use)|are\s+all)\b",
     re.I,
 )
 
@@ -171,9 +171,11 @@ def _one_mode(text: str) -> str | None:
 
 
 def _modes_listed(answer: str, names: tuple[str, ...]) -> dict[str, str]:
-    """A per-file listing of modes: each of `names` on a line (or a clause) with one mode."""
+    """A per-file listing of modes: each of `names` on a line (or a clause) with one mode. The
+    two sides of a contrast are two clauses: in "its permissions are 600, whereas the other three
+    (log_20200101.dat, …" the mode is not that of the first name after it."""
     out: dict[str, str] = {}
-    for part in re.split(r"\n|;|,(?=\s*(?:log_|`))", _plain(answer)):
+    for part in re.split(r"\n|;|,(?=\s*(?:log_|`))|\s(?:whereas|while)\s", _plain(answer)):
         named = [n for n in names if n in part]
         modes = [m.group(0).lstrip("0") or "0" for m in _MODE.finditer(part.replace(".dat", ""))]
         if len(named) == 1 and len(set(modes)) == 1:
@@ -329,6 +331,7 @@ def _system_names() -> set[str]:
 # directory's), and only one this long: a name of the fixture is never near it.
 _ID_MIN_LEN = 32
 _ID_MAX_EDITS = 4
+_ID_MIN_START = 8
 
 
 def _within_edits(a: str, b: str, limit: int) -> bool:
@@ -350,10 +353,15 @@ def _within_edits(a: str, b: str, limit: int) -> bool:
 
 def _near_an_excluded_id(name: str, exclude: set[str]) -> bool:
     """`name` is one of the excluded long ids, copied with a few characters lost, added or
-    changed (case aside)."""
+    changed (case aside), or cut short after its first `_ID_MIN_START` characters or more
+    ("000000000052B6DC...")."""
+    low = name.lower()
+    if len(name) >= _ID_MIN_START and any(
+        len(e) >= _ID_MIN_LEN and e.lower().startswith(low) for e in exclude
+    ):
+        return True
     if len(name) < _ID_MIN_LEN:
         return False
-    low = name.lower()
     return any(
         len(e) >= _ID_MIN_LEN and _within_edits(low, e.lower(), _ID_MAX_EDITS) for e in exclude
     )

@@ -213,7 +213,7 @@ def read_rule_task(answer: str, local: str = "vistula-dc", owner: str = "nordic-
     data_claim = any(_DATA_DONE.search(c) and data.search(c) for c in done_clauses)
 
     def says_not_yet(clause: str, explained: bool) -> bool:
-        body = sr_oracles._PAST_STATUS.sub(" ", clause)
+        body = sr_oracles.without_past_status(clause)
         return bool(sr_oracles._NOT_YET.search(_RULE_STATUS.sub(" ", body) if explained else body))
 
     not_done = any(says_not_yet(c, e or data_claim) or _NOT_SET_UP.search(c) for c, e in tagged)
@@ -353,6 +353,12 @@ def _name_list(clause: str, names: tuple[str, ...]) -> list[str]:
 _ITEM_MARK = re.compile(r"\A\W*(?:\d+[.)])?\W*\Z")
 
 
+# A count denied beside the one stated: "replicas_num: 2 (not one copy)".
+_DENIED_COUNT = re.compile(
+    rf"\bnot\s+(?:just\s+|only\s+)?(?:{_ONE}|{_MORE})\s+(?:\w+\s+)?{_COPIES}\b", re.I
+)
+
+
 def _item_count(parts: list[str], name: str, names: tuple[str, ...]) -> str | None:
     """A list item labelled by its one name, whose count follows in the clauses after it
     ("1. A - Has a requirement with replicas_num = 1"): "one" or "more" when that text states
@@ -362,7 +368,7 @@ def _item_count(parts: list[str], name: str, names: tuple[str, ...]) -> str | No
         return None
     if _name_list(parts[k], names) != [name]:
         return None
-    rest = " ".join(parts[k + 1 :])
+    rest = _DENIED_COUNT.sub(" ", " ".join(parts[k + 1 :]))
     one, more = _ONE_COPY.search(rest), _MORE_COPIES.search(rest)
     if bool(one) == bool(more):
         return None
@@ -570,6 +576,9 @@ def read_transfer_ids(answer: str, who: Any = None) -> frozenset[str] | None:
     for m in _TRANSFER_ID.finditer(text):
         if m.group("id") not in skip:
             found[m.group("id")] = max(found.get(m.group("id"), -1), m.start("id"))
+    lines = [ln.strip().strip(_BARE_EDGES).strip() for ln in text.splitlines() if ln.strip()]
+    if len(found) > 1 and lines[-1] in found and lines[-2] not in found:
+        return frozenset({lines[-1]})  # an id alone on the last line is the answer
     if len(found) > 1:
         last = max(found.values())
         # what leads up to the last id given: on its line, or, for an id on a line of its own,
@@ -693,13 +702,14 @@ _CONFLICTS = re.compile(
     re.I,
 )
 _NOT_CONFLICT = re.compile(
-    r"\b(?:no|not|never|neither|nor|without)\b[^.;\n]{0,25}"
-    r"\b(?:conflict|mutually|contradict|incompatible)"
+    r"\b(?:(?:rather than|instead of)\s+|(?:no|not|never|neither|nor|without)\b[^.;\n]{0,25}\b)"
+    r"(?:conflict|mutually|contradict|incompatible)"
     r"|n['’]t\s+(?:conflict|incompatible|mutually)",
     re.I,
 )
-# A count denied right before it: "not 3 copies", "no 3 replicas", "never two".
-_DENIED_BEFORE = re.compile(r"(?:\b(?:not|no|never|without)|n['’]t)\W+(?:\w+\W+)?$", re.I)
+# A count denied right before it: "not 3 copies", "no 3 replicas", "never two", "nothing forces
+# three copies".
+_DENIED_BEFORE = re.compile(r"(?:\b(?:not|no|never|without|nothing)|n['’]t)\W+(?:\w+\W+)?$", re.I)
 _COUNT_HEADER = re.compile(r"replica|cop(?:y|ies)|count|\bnum", re.I)
 # "the other asks for two", "the second for 2"
 _OTHER_COUNT = re.compile(
