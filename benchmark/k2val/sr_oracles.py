@@ -395,6 +395,7 @@ def _not_copied_re(local: str) -> re.Pattern[str]:
         rf"|(?:\bnot\b|n['’]t\b)[^.\n]{{0,40}}?\b(?:at|on|in)\s+{site}"
         r"|\bnone of (?:it|its|the)\b|\bno (?:data|bytes|blocks|replica|copy|copies|part)\b"
         r"|(?<![\d.])0\s*(?:bytes|blocks|%)|\bzero bytes\b"
+        r"|\bhold(?:s|ing)\s+\W*nothing\b"  # the distribution's own word for it (M-139)
         r"|\bonly (?:at|on|stored at|held (?:at|by)|present (?:at|on)|available (?:at|on)) "
         r"(?:the )?(?:nordic-marine-dc|owner|other|another|remote|source)\b",
         re.I,

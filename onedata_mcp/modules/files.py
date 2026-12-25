@@ -115,6 +115,37 @@ def _whole_file_by_provider(result: dict[str, Any]) -> dict[str, bool | None] | 
     return out
 
 
+def _held_now(result: dict[str, Any], whole: dict[str, bool | None]) -> dict[str, str]:
+    """What each provider holds of a regular file, in words, for the top of its distribution
+    (M-139): `whole`'s false says the same of a part and of nothing, and an entry of 0 bytes was
+    read as a part copy. `whole` is `_whole_file_by_provider`'s, whose keys follow the entries.
+
+    The share is of the file's size, from the blocks of all the provider's storages, a block that
+    two of them hold counted once. What `whole` does not know is "not known", never "nothing"."""
+    dist = parse_distribution(result)
+
+    def words(provider_id: str, verdict: bool | None) -> str:
+        held = dist.covered.get(provider_id)
+        if verdict:
+            return "the whole file"
+        if verdict is None or held is None:
+            return "not known"
+        if held == 0:
+            return "nothing"
+        share = round(100 * held / dist.size, 1)
+        if share == 0:
+            return "less than 0.1 % of the file"
+        if share == 100:
+            return "more than 99.9 % of the file, not all of it"
+        return f"{share:g} % of the file"
+
+    per_provider = result["distributionPerProvider"]
+    return {
+        name: words(provider_id, verdict)
+        for provider_id, (name, verdict) in zip(per_provider, whole.items(), strict=True)
+    }
+
+
 # --- the `attributes` input of get_file_attributes and list_children ---------------------------
 
 MAX_ATTRIBUTES = 64  # the swagger names 34 attributes; `xattr.<key>` adds any number
@@ -1020,10 +1051,11 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 if isinstance(info, dict) and pid in pid_to_name:
                     info["providerName"] = pid_to_name[pid]
         _add_holds_whole_file(result)
-        # M-98: which providers hold the whole file, first in the answer, by name
+        # First in the answer, by name: what each provider holds, in words (M-139), and which
+        # hold the whole file (M-98)
         whole = _whole_file_by_provider(result)
         if whole is not None and isinstance(result, dict):
-            return {"holds_whole_file": whole, **result}
+            return {"held_now": _held_now(result, whole), "holds_whole_file": whole, **result}
         return result
 
     @mcp.tool(name="move_file", annotations=ToolAnnotations(destructiveHint=True))
