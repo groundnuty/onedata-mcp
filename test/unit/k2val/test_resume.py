@@ -334,7 +334,7 @@ def start_run(panel, outcomes: dict[int, str], run_id: str = "r1") -> Path:
     """The artefacts of an earlier, interrupted run of glm / V4."""
     run_dir = panel.root / run_id
     for ix, outcome in outcomes.items():
-        write_trial(art("glm", "V4", ix, outcome), run_dir)
+        write_trial(art("glm", "V4", ix, outcome, small_model_gates=()), run_dir)
     return run_dir
 
 
@@ -568,7 +568,8 @@ def sweeping(ix: int, then: BaseException | None = None, seen: list | None = Non
     async def sweep(deps, models, scenarios, k, **kw):
         if seen is not None:
             seen.append(json.loads((deps.run_dir / "run.json").read_text()))
-        write_trial(art("glm", "V4", ix, "PASS", started_at=time.time()), deps.run_dir)
+        ran = {"started_at": time.time(), "small_model_gates": ()}
+        write_trial(art("glm", "V4", ix, "PASS", **ran), deps.run_dir)
         if then is not None:
             raise then
         return []

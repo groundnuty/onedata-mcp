@@ -437,7 +437,10 @@ class ClaudeSdkAdapter:
         denied: list[dict[str, Any]] = []
         session = _Session(expected_mcp_tools=frozenset(f"{TOOL_PREFIX}{t}" for t in allowed_tools))
         server, serving = trial_server(
-            mcp_app, lambda: McpHttpServer(self.cfg.path or "", allowed_tools, scratch)
+            mcp_app,
+            lambda: McpHttpServer(
+                self.cfg.path or "", allowed_tools, scratch, gates=self.conf.gates
+            ),
         )
         t0 = time.perf_counter()
         records: list[CallRecord] = []

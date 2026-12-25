@@ -17,6 +17,8 @@ A tool's **surface** is what a model sees in `tools/list`: its name, description
 
 The preview flag `ONEDATA_MCP_EXPERIMENTAL` is a separate mechanism: it registers opt-in features (extra tools, alternative schemas) that are not ready for the default tool list at all. A preview tool enters the default list as experimental before it can be promoted.
 
+The small-model gates (`ONEDATA_MCP_SMALL_MODEL_GATES`, design/49) are a third: finished behaviours that suit some models and not all, off by default. They change no surface, and a tool's tier is that of its behaviour with every gate off.
+
 ## Gates for promotion
 
 A tool is promoted by a PR that moves it into `STABLE` and adds its validation record. The PR must show all five gates.

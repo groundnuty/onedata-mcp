@@ -883,8 +883,8 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             file_id = await create_file(path, content, create_parents=create_parents)
             remember_made(memory, path, file_id)
         except FileExistsError:
-            # A file this session has just made, holding a beginning of this content: the rest is
-            # added (M-130). Anything else is refused as ever.
+            # With the gate CompleteOwnFile (design/49), a file this session has just made, holding
+            # a beginning of this content: the rest is added (M-130). Else it is refused as ever.
             own = await complete_own_file(path, data, memory)
             if own is None:
                 raise

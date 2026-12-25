@@ -41,7 +41,7 @@ import secrets
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -136,6 +136,7 @@ def serve(argv: list[str]) -> int:
     p.add_argument("--auth-token-file", required=True, help="the trial's bearer token (0600)")
     p.add_argument("--refused-log", required=True, help="one line per refused request")
     p.add_argument("--parent-pid", type=int, default=0)
+    p.add_argument("--gates", default="", help="small-model gates to turn on, comma-separated")
     a = p.parse_args(argv)
     helpers = shim()
     helpers.die_with_parent(a.parent_pid)
@@ -155,6 +156,7 @@ def serve(argv: list[str]) -> int:
     )
     helpers.scrub_output()  # its records, results, errors and output hold no token
     os.environ["ONEDATA_MCP_TOOLS"] = a.tools
+    helpers.set_gates(a.gates)
     os.environ["MCP_TRANSPORT"] = "http"
     os.environ["MCP_HOST"] = HOST
     sock = helpers.bind_loopback()
@@ -165,6 +167,7 @@ def serve(argv: list[str]) -> int:
     wanted = {t for t in a.tools.split(",") if t}
     try:
         main_module, preview, reset = load_served_server(wanted)
+        gates = helpers.served_gates(a.gates)
     except helpers.ShimError as e:
         print(f"mcp_http: {e}", file=sys.stderr)
         return e.code
@@ -192,6 +195,7 @@ def serve(argv: list[str]) -> int:
         "instructions_sha": (
             hashlib.sha256(instructions.encode("utf-8")).hexdigest() if instructions else None
         ),
+        "small_model_gates": gates,
     }
     helpers.write_json_atomic(Path(a.info), info)
     main_module.main()
@@ -256,9 +260,19 @@ class McpHttpServer:
     `refused_requests()` lists the requests refused since then (method, path, whether a header
     was sent; never its value)."""
 
-    def __init__(self, config_path: str | Path, tools: frozenset[str], scratch: Path) -> None:
+    def __init__(
+        self,
+        config_path: str | Path,
+        tools: frozenset[str],
+        scratch: Path,
+        *,
+        gates: Iterable[str] = (),
+    ) -> None:
         self.config_path = str(config_path)
         self.tools = sorted(tools)
+        # the small-model gates of the trial's model (design/49): the server refuses to start with
+        # others on, and publishes the ones it has (`info`)
+        self.gates = sorted(gates)
         self.scratch = scratch
         self.port = 0
         self.auth_token = ""
@@ -294,6 +308,7 @@ class McpHttpServer:
             str(self.refused_path),
             "--parent-pid",
             str(os.getpid()),
+            *(["--gates", ",".join(self.gates)] if self.gates else []),
         ]
 
     def command(self) -> list[str]:

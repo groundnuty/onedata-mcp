@@ -610,8 +610,11 @@ async def test_a_trial_server_given_by_the_runner_is_reused_not_started(tmp_path
 class FakeCheckoutServer:
     started: list[FakeCheckoutServer] = []
 
-    def __init__(self, config_path, tools, scratch, server, *, preview=False, base_dir=None):
+    def __init__(
+        self, config_path, tools, scratch, server, *, preview=False, base_dir=None, gates=()
+    ):
         self.tools = sorted(tools)
+        self.gates = gates
         self.preview = preview
         self.url = "http://127.0.0.1:1/mcp"
         self.auth_token = "t" * 43

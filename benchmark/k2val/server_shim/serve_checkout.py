@@ -2,7 +2,7 @@
 
     <checkout>/.venv/bin/python -I serve_checkout.py --config <k2val.toml> --checkout <checkout> \\
         --tools a,b --record FILE --info FILE --auth-token-file FILE --refused-log FILE \\
-        [--parent-pid N] [--base-dir DIR] [--preview]
+        [--parent-pid N] [--base-dir DIR] [--preview] [--gates A,B]
 
 Run by the checkout's own Python, from a scratch directory, by `server_under_test.CheckoutServer`
 (design/21, "The server under test"). It imports NOTHING from the panel (`benchmark`): the
@@ -32,7 +32,9 @@ What it does, in order:
    started it reaches the server. Then sets every `ONEDATA_*` variable the server reads,
    `ONEDATA_MCP_TOOLS` to the offered set (master prunes its listing to it; the snapshot ignores
    it, so the tools outside the set are removed here), and `ONEDATA_MCP_EXPERIMENTAL=1` only with
-   `--preview` (a tool master registers only under the preview flag, such as `get_file_id`).
+   `--preview` (a tool master registers only under the preview flag, such as `get_file_id`). With
+   `--gates`, `ONEDATA_MCP_SMALL_MODEL_GATES` turns those small-model gates on (design/49); a
+   checkout from before the gates would ignore it, and is refused once imported.
 5. Makes `dotenv.load_dotenv` a no-op, imports the checkout's `onedata_mcp.main`, checks that it
    is the checkout's, and with `--preview` resets the server's instructions to its base text, so
    that the flag adds the tool and nothing else. A checkout that reads the flag but has no base
@@ -81,6 +83,7 @@ MIN_SECRET_LENGTH = 6
 MIN_AUTH_TOKEN_LENGTH = 32
 PR_SET_PDEATHSIG = 1
 PREVIEW_FLAG = "ONEDATA_MCP_EXPERIMENTAL"
+GATES_ENV = "ONEDATA_MCP_SMALL_MODEL_GATES"
 # Exit codes: the harness reports them as harness errors.
 EXIT_ERROR = 1  # anything unexpected (its traceback is printed, masked)
 EXIT_CONFIG = 2
@@ -361,7 +364,34 @@ def disable_dotenv() -> None:
     dotenv.main.load_dotenv = load_dotenv
 
 
-def set_environment(fed: dict[str, str], tools: list[str], preview: bool) -> None:
+def gate_names(gates: str) -> list[str]:
+    return sorted({g for g in gates.split(",") if g})
+
+
+def set_gates(gates: str) -> None:
+    """Turn these small-model gates (comma-separated names) on for the server to be imported."""
+    os.environ[GATES_ENV] = ",".join(f"{g}=true" for g in gate_names(gates))
+
+
+def served_gates(gates: str) -> list[str] | None:
+    """The small-model gates that the imported server says are on; None when it has no gates (a
+    checkout from before them). Refused unless they are the ones asked for: the trial's record
+    names them."""
+    try:
+        from onedata_mcp.small_model_gates import gates_on
+    except ImportError:
+        on = None
+    else:
+        on = sorted(gates_on())
+    if (on or []) != gate_names(gates):
+        raise ShimError(
+            f"asked for the small-model gates {gate_names(gates)}, the server has "
+            + ("no gates" if on is None else f"{on} on")
+        )
+    return on
+
+
+def set_environment(fed: dict[str, str], tools: list[str], preview: bool, gates: str = "") -> None:
     """This process's environment: the allow-listed variables, then the server's own."""
     kept = allowed_env(os.environ)
     os.environ.clear()
@@ -371,6 +401,8 @@ def set_environment(fed: dict[str, str], tools: list[str], preview: bool) -> Non
     os.environ["ONEDATA_MCP_TOOLS"] = ",".join(tools)
     if preview:
         os.environ[PREVIEW_FLAG] = "1"
+    if gates:
+        set_gates(gates)
     os.environ["MCP_TRANSPORT"] = "http"
     os.environ["MCP_HOST"] = HOST
 
@@ -655,6 +687,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--refused-log", default="")
     p.add_argument("--parent-pid", type=int, default=0)
     p.add_argument("--preview", action="store_true")
+    p.add_argument("--gates", default="", help="small-model gates to turn on, comma-separated")
     p.add_argument("--base-dir", default="", help="where a relative token path is read from")
     p.add_argument(
         "--offline-rows",
@@ -709,11 +742,12 @@ def prepare(args: argparse.Namespace):
     scrub_output()
     origin = locate_server(checkout)
     check_dotenv(checkout, given / "onedata_mcp", origin.parent)
-    set_environment(fed, wanted, args.preview)
+    set_environment(fed, wanted, args.preview, args.gates)
     sock = bind_loopback()
     port = sock.getsockname()[1]
     os.environ["MCP_PORT"] = str(port)  # what the checkout's DNS-rebinding guard allows
     main_module, reset = import_server(checkout, args.preview)
+    gates = served_gates(args.gates)
     mcp = main_module.mcp
 
     async def names_and_rows() -> tuple[list[str], list[dict]]:
@@ -740,6 +774,7 @@ def prepare(args: argparse.Namespace):
             hashlib.sha256(instructions.encode("utf-8")).hexdigest() if instructions else None
         ),
         "audit_record": _audit_hooks() is not None,
+        "small_model_gates": gates,
         "port": port,
         "pid": os.getpid(),
     }

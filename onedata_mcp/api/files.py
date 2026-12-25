@@ -20,6 +20,7 @@ from onedata_mcp.api.names import miscopied_name
 from onedata_mcp.api.spaces import _space_ids_of_provider_listing, list_user_spaces
 from onedata_mcp.config import get_oneprovider_config
 from onedata_mcp.session_memory import SessionMemory
+from onedata_mcp.small_model_gates import COMPLETE_OWN_FILE, gate_on
 from onedata_mcp.utils import (
     OnedataApiError,
     OnedataError,
@@ -1410,6 +1411,9 @@ async def create_file(path: str, content: str, *, create_parents: bool = False) 
 # An input that allowed replacing was probed first: models set it unasked, for other people's files.
 # Then the whole content was replaced where it was the session's own (the external review): two
 # callers of one connection overwrote each other, and a write cut short left an empty file for good.
+#
+# All of it only with the small-model gate CompleteOwnFile on (design/49). Off, the default, a path
+# that exists is refused whoever wrote the file, and nothing is ever written to a file that exists.
 OWN_FILE_MAX_BYTES = 1_000_000  # read back and compared; the longest second write stored has 516
 COMPLETE_TIMEOUT_S = 30.0
 _MADE, _READ, _READ_BUT_NEWLINE = "made", "read", "read, but its last newline"  # memory's kinds
@@ -1426,16 +1430,16 @@ async def complete_own_file(
     path: str, data: bytes, memory: SessionMemory | None
 ) -> tuple[str, int] | None:
     """Add to the file that this session made at `path` what it lacks of `data` (above): its id and
-    how many bytes it held already, all of them when nothing was missing. None where the file is
-    not the session's own, holds something else, or cannot be told: the creation is then refused as
-    it was. An error when the rest could not be added, with how much the file holds.
+    how many bytes it held already, all of them when nothing was missing. None where the gate is
+    off, or the file is not the session's own, holds something else, or cannot be told: the creation
+    is then refused as it was. An error when the rest could not be added, with how much it holds.
 
     Two calls at once for one file never both write: while one is at work the other is refused, and
     a later one finds what the first left. The bytes that were read are never written over. What
     another client appends between that read and the write, or has written at a provider that this
     one has not heard from yet, is not seen and may be: Onedata has no write that depends on the
     content. So the file is read again afterwards, and only the whole content is a success."""
-    if memory is None or len(data) > OWN_FILE_MAX_BYTES:
+    if memory is None or len(data) > OWN_FILE_MAX_BYTES or not gate_on(COMPLETE_OWN_FILE):
         return None
     file_id = memory.get(_MADE, path.strip("/"), _monotonic())
     if file_id is None or file_id in _being_completed:
@@ -1543,7 +1547,9 @@ def remember_read(memory: SessionMemory | None, file_id_or_path: str, data: byte
 
 def lost_newline_note(memory: SessionMemory | None, data: bytes) -> str | None:
     """What to say of a content just written that is, but for its last newline, what this session
-    read. None when it is not, or is also exactly what another file holds that was read."""
+    read. None when it is not, or is also exactly what another file holds that was read. How to
+    mend it is said only with the gate CompleteOwnFile on: off, a second call would be refused, and
+    the model is asked to tell the user (told of the fact alone, none did; design/49)."""
     if memory is None or not data:
         return None
     key, now = hashlib.sha256(data).digest(), _monotonic()
@@ -1553,11 +1559,17 @@ def lost_newline_note(memory: SessionMemory | None, data: bytes) -> str | None:
     source, size = read
     these = "This 1 byte is" if len(data) == 1 else f"These {len(data)} bytes are"
     name = source if source.startswith("/") else "the file that you downloaded by its id"
+    fact = f"{these} the content of {name} without its last newline ({byte_count(size)})"
+    lost = "The last newline was lost, as it easily is in the tool-call format."
+    if not gate_on(COMPLETE_OWN_FILE):
+        return (
+            f"{fact}: the copy is not exact. {lost} It cannot be added to this file. Go on with "
+            "the rest of the task; in your final answer, tell the user that the copy lacks the "
+            "last newline of the original."
+        )
     return (
-        f"{these} the content of {name} without its last newline ({byte_count(size)}). The last "
-        "newline was lost, as it easily is in the tool-call format. To make the copy exact, call "
-        "create_file again with the same path and the content with one more newline at its end: it "
-        "adds what is missing."
+        f"{fact}. {lost} To make the copy exact, call create_file again with the same path and the "
+        "content with one more newline at its end: it adds what is missing."
     )
 
 

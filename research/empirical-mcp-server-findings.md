@@ -6582,6 +6582,11 @@ re-check has not run. Next message after a short copy: Qwen3.6 mends it in 12
 of 16, from 9; Bielik in 6 of 8, from none; Granite 4.2 in 22 of 48, from none
 of 16; GLM-5.3 in 8 of 8, from 4.
 
+**The gate (design/49, 2026-12-25).** The second write completes the file only
+with the small-model gate `CompleteOwnFile` on. Off, the default, `differs`
+states the fact, asks for no second call, and asks that the user be told
+(M-148).
+
 ---
 
 ## M-87. P3: a one-copy rule added beside the fixture's, in place of one rule for two copies
@@ -9807,7 +9812,10 @@ others; design/42.
 
 **Decision:** Fixed (batch 14, design/42). Live test passed. Verified in
 the final measurement (2026-12-25, design/48): drawn in three trials
-(Qwen3.6 two, LFM3 one), each copy exact.
+(Qwen3.6 two, LFM3 one), each copy exact. **Since the same day behind the
+small-model gate `CompleteOwnFile`, off by default** (the operator,
+design/49): it suits some models and not all. With the gate off a path that
+exists is refused as before the fix, whoever wrote the file.
 
 **Fix (batch 14):** the missing end is added, by `PUT /data/{id}/content` with
 an offset, which does not truncate: when this session made the file at that
@@ -10348,7 +10356,12 @@ for that newline, and says so (M-86); and to the same short content sent
 again it says what is right in either case, since an original without a
 last newline is copied rightly. A server that added the newline itself
 would be wrong there. `differs` drawn twice in the final measurement
-(2026-12-25, design/48) (Qwen3.6), both copies mended.
+(2026-12-25, design/48) (Qwen3.6), both copies mended. Since the same day
+how to mend the copy is said only with the gate `CompleteOwnFile` on
+(design/49); without it `differs` says that the copy is not exact and asks
+the model to tell the user. Told of the fact alone, none did (0 of 30 on
+Qwen3.6, Bielik and Gemma 4 31B, a simulated server); asked, Qwen3.6 did in
+10 of 16, Bielik in 5 of 12, Gemma in none of 10. NOT VERIFIED in a trial.
 
 ---
 
@@ -10427,7 +10440,11 @@ telling does not help the model that makes the mistake.
 **Root cause:** missing feature (input coercion).
 
 **Decision:** Fixed (batch 18, design/47). Not drawn in the final
-measurement (2026-12-25, design/48): NOT VERIFIED.
+measurement (2026-12-25, design/48): NOT VERIFIED. **Since the same day behind
+the small-model gate `UnquoteRuleValues`, off by default** (the operator,
+design/49). With the gate off the rule is refused; the refusal says that a
+value is written without quotes and shows the call, under the same conditions.
+LFM3's next call is then right in 7 of 16, from none; no trial has drawn it.
 
 **Fix (batch 18):** after Onedata's refusal, when the quotes are all that is
 wrong and the storages can meet the rule, it is made without them and the

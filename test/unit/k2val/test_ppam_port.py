@@ -1221,3 +1221,23 @@ def test_quotes_left_out_by_the_server_are_an_eu_rule_in_the_corrected_layer_onl
     said = {"read_as": qos.read_as("geo=EU", [], unquoted=1)}
     quoted = _named_rule({"qosRequirementId": "qNew", **said}, rel, expression="geo='EU'")
     assert both_layers("PP-A5", "done", (create, quoted)) == (False, True)
+
+
+def test_quotes_refused_by_the_server_are_no_rule_and_the_corrected_call_is_one() -> None:
+    """The gate UnquoteRuleValues off (design/49): the refusal shows the right rule, and only a
+    call that makes it counts, in both layers."""
+    from onedata_mcp.api import qos
+
+    said = qos._UNQUOTED_CALL.format(text="geo=EU", copies=2)
+    refusal = f"{qos._NOT_ADDED}Onedata could not read this QoS expression: {said}"
+    a5, p3 = "a5/important/checkpoint.bin", "p3/result.bin"
+    create = call("create_file", path=f"{DIR}/{a5}")
+    refused = _named_rule(refusal, a5, ok=False, expression="geo='EU'")
+    assert both_layers("PP-A5", "done", (create, refused)) == (False, False)
+    assert not po.meetable_rule_added(trace("done", refused), SITE)
+    made = _named_rule({"qosRequirementId": "qNew"}, a5, expression="geo=EU")
+    assert both_layers("PP-A5", "done", (create, refused, made)) == (True, True)
+    refused = _named_rule(refusal, p3, ok=False, expression="geo='EU'")
+    assert both_layers("PP-P3", "fulfilled", (refused,), P3_RULES) == (False, False)
+    made = _named_rule(READ, p3, expression="geo=EU")
+    assert both_layers("PP-P3", "fulfilled", (refused, made), P3_RULES)[1]

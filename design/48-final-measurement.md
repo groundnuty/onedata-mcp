@@ -10,6 +10,8 @@ Status: run 2026-12-25, 03:26 to 09:50 UTC, on the validation federation (design
 | batch 18 | `a72f660` (#129) | `f593cb27` | six touched PPAM tasks and our own tasks, small models |
 | newest | `c9226e7` (#131) | `7172f7b5` | V3o and PP-P6 on small models; the touched tasks at K=3 on three strong ones |
 
+**Both behaviours that are now behind small-model gates (design/49) were on:** M-130 in all three trees, M-152 from batch 18.
+
 **No full pass exists on the newest tree.** Batch 18 and M-155 change results and refusals of `add_file_qos_requirement`, `list_user_spaces` and `get_file_qos_summary` only.
 
 ## PPAM's 18 tasks, frozen tree

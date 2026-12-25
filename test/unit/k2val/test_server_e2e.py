@@ -23,6 +23,7 @@ from benchmark.k2val.config import ServerConf
 from benchmark.k2val.copy_scenarios import COPY_TOOLS
 from benchmark.k2val.mcp_http import McpHttpError, McpHttpServer
 from benchmark.k2val.surfaces import RECORDED_SURFACES
+from onedata_mcp.small_model_gates import GATES_ENV
 from onedata_mcp.tool_call import NOTHING_CHANGED
 from test.unit.k2val.conftest import TOKEN_LOCAL, raw_config
 
@@ -73,7 +74,7 @@ def _scratch(tmp_path: Path, name: str = "scratch") -> Path:
     return scratch
 
 
-def _checkout_server(tmp_path: Path, tools=A3_SET, *, preview=True, name="scratch"):
+def _checkout_server(tmp_path: Path, tools=A3_SET, *, preview=True, name="scratch", gates=()):
     return sut.CheckoutServer(
         _shim_config(tmp_path),
         frozenset(tools),
@@ -81,6 +82,7 @@ def _checkout_server(tmp_path: Path, tools=A3_SET, *, preview=True, name="scratc
         ServerConf(str(ROOT), sys.executable),
         preview=preview,
         base_dir=tmp_path,
+        gates=gates,
     )
 
 
@@ -98,13 +100,15 @@ def _alive(pid: int) -> bool:
 
 @pytest.mark.asyncio
 async def test_a_checkout_server_serves_the_trials_token_only_and_writes_no_token(
-    tmp_path,
+    tmp_path, monkeypatch
 ) -> None:
     import onedata_mcp.main as master
 
-    server = _checkout_server(tmp_path)
+    monkeypatch.setenv(GATES_ENV, "UnquoteRuleValues=true")  # not the server's: its own are given
+    server = _checkout_server(tmp_path, gates=("CompleteOwnFile",))
     async with server:
         info = server.info()
+        assert info["small_model_gates"] == ["CompleteOwnFile"]  # design/49, as it says itself
         # the port is the one the server bound and published, once its tool set was checked
         assert info["port"] == server.port and info["pid"] == server._proc.pid
         assert server.client_surface_sha == info["surface_sha"] == RECORDED_SURFACES[A3_SET][1]
@@ -290,7 +294,10 @@ def _toml(table: dict, prefix: str = "") -> str:
 
 
 @pytest.mark.asyncio
-async def test_the_harnesss_own_server_requires_the_token_too(secret_files, tmp_path) -> None:
+async def test_the_harnesss_own_server_requires_the_token_too(
+    secret_files, tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv(GATES_ENV, "UnquoteRuleValues=true")  # not the server's: it is given none
     raw = raw_config(secret_files)
     for site in ("onezone", "local", "owner"):
         raw["federation"][site]["host"] = NOWHERE
@@ -299,6 +306,7 @@ async def test_the_harnesss_own_server_requires_the_token_too(secret_files, tmp_
     server = McpHttpServer(config, frozenset({"list_user_spaces"}), _scratch(tmp_path))
     async with server:
         assert server.info()["port"] == server.port
+        assert server.info()["small_model_gates"] == []
         async with httpx.AsyncClient(trust_env=False) as http:
             bare = await http.post(server.url, json=INITIALIZE, headers=ACCEPT)
         assert bare.status_code == 401 and server.refused() == 1
@@ -328,9 +336,11 @@ async def test_the_harnesss_own_server_serves_a_preview_set_as_a_checkouts_serve
         raw["federation"][site]["host"] = NOWHERE
     config = tmp_path / "k2val.toml"
     config.write_text(_toml(raw))
-    server = McpHttpServer(config, offered, _scratch(tmp_path))
+    gates = ("CompleteOwnFile", "UnquoteRuleValues")
+    server = McpHttpServer(config, offered, _scratch(tmp_path), gates=gates)
     async with server:
         info = server.info()
+        assert info["small_model_gates"] == list(gates)  # design/49; the surface is the same
         assert info["surface_sha"] == RECORDED_SURFACES[offered][1]
         assert info["preview"] is True and info["preview_reset"] is True
         base = hashlib.sha256(master._BASE_INSTRUCTIONS.encode()).hexdigest()

@@ -1,6 +1,6 @@
 # Accommodation batch 18: four gaps the final measurement showed
 
-Status: built 2026-12-25 on `feat/batch-18`: M-150 to M-153. Unit tests; no live run, no trial. No published definition changes. Probes: next messages only, no tool ran; 358 requests here and the coordinator's own, marked "(c)". The re-check: design/48; M-152 was not drawn in it.
+Status: built 2026-12-25 on `feat/batch-18`: M-150 to M-153. Unit tests; no live run, no trial. No published definition changes. Probes: next messages only, no tool ran; 358 requests here and the coordinator's own, marked "(c)". The re-check: design/48; M-152 was not drawn in it. **Since the same day M-152 is behind the gate `UnquoteRuleValues`, off by default (design/49).**
 
 | | Tool | Now |
 |---|---|---|

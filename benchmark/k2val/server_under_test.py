@@ -38,7 +38,8 @@ How the server is kept to the trial (the shim's docstring has the server's side)
 
 What an old checkout lacks is degraded explicitly, never filled in: no `ONEDATA_MCP_TOOLS` (the
 shim removes the other tools itself), no `ONEDATA_MCP_DOTENV` switch (a discoverable `.env` is
-refused), no host guard (the shim checks the hosts), and no per-call audit record of the
+refused), no host guard (the shim checks the hosts), no small-model gates (a config that names
+one is refused, and a trial records None for them: `gates_on`), and no per-call audit record of the
 readiness tools (`audit` stays None, which the scorer reads as UNVERIFIED, never as "wrote
 nothing"; none of PPAM's tool sets offers a readiness tool).
 
@@ -68,7 +69,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from benchmark.k2val.config import ConfigError, K2valConfig, ServerConf
+from benchmark.k2val.config import ConfigError, K2valConfig, ModelConf, ServerConf
 from benchmark.k2val.mcp_http import SHIM_PATH, McpHttpServer, new_scratch, shim
 
 SHIM = SHIM_PATH
@@ -196,6 +197,18 @@ def surface_table(
     )
 
 
+def gates_on(conf: ModelConf, server: ServerUnderTest | None) -> tuple[str, ...] | None:
+    """The small-model gates (design/49) that are on in the server of this config's trials: the
+    config's, with which the in-process app is called and which a server in its own process refuses
+    to start without (`serve_checkout.served_gates`). None for a checkout from before the gates,
+    whose behaviour in their place is its commit's."""
+    if server is not None:
+        checkout = server.conf.checkout_path
+        if not (checkout / "onedata_mcp" / "small_model_gates.py").is_file():
+            return None
+    return conf.gates
+
+
 def needs_preview(tools: Iterable[str]) -> bool:
     """A tool the harness's server registers only under the preview flag (`get_file_id` in
     PPAM's A3): the shim then sets the flag and keeps the base instructions."""
@@ -247,8 +260,9 @@ class CheckoutServer(McpHttpServer):
         *,
         preview: bool = False,
         base_dir: Path | None = None,
+        gates: Iterable[str] = (),
     ) -> None:
-        super().__init__(Path(config_path).absolute(), tools, scratch)
+        super().__init__(Path(config_path).absolute(), tools, scratch, gates=gates)
         self.server = server
         self.preview = preview
         self.base_dir = (base_dir or Path.cwd()).absolute()
@@ -539,6 +553,7 @@ def server_record(sut: ServerUnderTest, server: CheckoutServer, info: dict | Non
         "python": info.get("python"),
         "audit_record": info.get("audit_record"),
         "instructions_sha": info.get("instructions_sha"),
+        "small_model_gates": info.get("small_model_gates"),
     }
 
 

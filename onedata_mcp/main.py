@@ -8,6 +8,7 @@ from onedata_mcp.config import get_node_names
 from onedata_mcp.experimental import experimental_enabled
 from onedata_mcp.inputs import InputNames
 from onedata_mcp.modules import files, harvesters, metadata, qos, readiness, spaces, transfers
+from onedata_mcp.small_model_gates import gates_on
 from onedata_mcp.telemetry import TracingMiddleware, setup_metrics, setup_telemetry
 from onedata_mcp.token_policy import (
     WRITE_TOOL_NAMES,
@@ -81,6 +82,8 @@ def _create_onedata_mcp_server() -> FastMCP:
     # Fail at launch, not at the first tool error, on a malformed ONEDATA_MCP_NODE_NAMES
     # (the error names the variable and the format, never the value).
     get_node_names()
+    # Likewise on what ONEDATA_MCP_SMALL_MODEL_GATES cannot hold (design/49).
+    logger.info("Small-model gates on: %s", ", ".join(sorted(gates_on())) or "none")
 
     # Opt-in un-validated candidates (new tools + enriched instructions/docstrings)
     # gated behind ONEDATA_MCP_EXPERIMENTAL. Off by default → validated surface.

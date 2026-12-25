@@ -167,6 +167,9 @@ class K2TrialArtefact(TrialArtefact):
     # Each expression of a successful add_file_qos_requirement -> the sites of the storages
     # Onedata matched it to (None: not read). None: a record from before, or no such reading.
     rule_matches: dict | None = None
+    # The small-model gates (design/49) that were on in the trial's server; empty: none. None: a
+    # server without gates, from before them, whose behaviour in their place was its commit's.
+    small_model_gates: tuple[str, ...] | None = None
 
 
 def artefact_path(run_dir: Path, llm_name: str, scenario_id: str) -> Path:

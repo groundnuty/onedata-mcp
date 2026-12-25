@@ -696,7 +696,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Round 2, the HPC two (2026-12-21):** the act moved: Granite's copies without the newline 14 of 16 in phase A to 1 of 8 on round 2's server, Ministral's 3 of 16 to 0 of 8, each after a read stating `ends_with_newline: true`; their newline reaches the server, unlike Qwen4's.
 - **Round 2 (phase B, design/23, 2026-12-20, first part):** holds: Qwen4 8 of 8 copies short, 8 of 8 answers stating 18 against 19 bytes, no claim of an identical copy; Nanbeige 8 of 8 kept the newline; no misread `fileId`; `smoke-batch4-1`'s CD family 48 of 48.
 - **Change:** made (batch 4). Onedata 25.0's swaggers offer no copy of a file (checked read-only, 2026-12-18), so both sides of the copy state facts the server counts from the bytes: `download_file` adds `ends_with_newline` beside `size_bytes` (which it already gave, and which did not prevent the drop), and `create_file` answers `{fileId, size_bytes, ends_with_newline}` of the bytes it wrote, in place of the id alone. Both descriptions name the fields: PPAM's D3, A4 and A5 sets, FILE_TOOLS and the default list hash anew. The harness reads `create_file`'s id from `fileId` (paired tests). Limits: content that is not UTF-8 cannot be written back byte for byte; A4 cannot redo a short copy; whether Qwen's drops are the model's or its serving stack's is a hypothesis not checked (Nanbeige's and GLM-4.7's partial drops are not a parser's alone). The port's diagnosis is kept as ported.
-- **Batch 14 (design/42):** most of it is the tool-call format's (C-184). `create_file` says when a copy lost its last newline and how to mend it, a second write adds what is missing (C-166), and the facts come before the content (C-167). NOT VERIFIED: the re-check has not run.
+- **Batch 14 (design/42):** most of it is the tool-call format's (C-184). `create_file` says when a copy lost its last newline and how to mend it, a second write adds what is missing (C-166), and the facts come before the content (C-167). NOT VERIFIED: the re-check has not run. Since 2026-12-25 the second write does so only with the gate `CompleteOwnFile` (design/49).
 - **Evidence:** M-86; design/21, "The federation axis"; design/24, section 2. In phase A (design/21, 2026-12-18) Qwen3.6, one of PPAM's own models, dropped the newline in 16 of 16 A4 trials (PPAM's run: 7 of 8), while GLM-5.3 kept it in 16 of 16; Bielik's three A4 PASSes wrote content of its own, and four more on master after its resume (design/21, "Bielik's resume").
 - **Effect for agents:** a model that writes back what it read sees the written size and trailing newline beside the read ones, so a short copy is visible before it answers; NOT VERIFIED until the A4 runs.
 
@@ -706,7 +706,8 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Root cause class:** missing feature.
 - **Decision:** Fixed (batch 14, design/42). Live test passed. Verified in the final measurement (2026-12-25, design/48): drawn in three trials (Qwen3.6 two, LFM3 one), each copy exact.
 - **Change:** the missing end is added at its offset when this session made the file at that path less than ten minutes ago and all that it holds is the beginning of the content sent. Nothing is ever replaced: a first form did, and the external review showed two callers of one connection overwriting each other. An input that allows replacing was rejected before it: models set it unasked for other people's files. No surface change.
-- **Evidence:** M-130; M-86; design/42.
+- **Since 2026-12-25 behind the small-model gate `CompleteOwnFile`, off by default** (the operator, design/49): off, a path that exists is refused as before the change, whoever wrote the file.
+- **Evidence:** M-130; M-86; design/42; design/49.
 - **Effect for agents:** replayed over the stored trials only: 10 files completed, 9 exactly (Qwen3.6 7, Qwen4 2).
 
 #### C-167. `download_file`'s size and final newline, stated after the content
@@ -724,7 +725,8 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Root cause class:** none in the server: the tool-call format.
 - **Decision:** Fixed, as far as a server can (batch 14, design/42). `differs` drawn twice in the final measurement (2026-12-25, design/48) (Qwen3.6), both copies mended.
 - **Change:** the answer to the write says that the copy lacks the last newline of what the session downloaded, and how to add it; the same short content sent again is answered with what is right in either case. No surface change.
-- **Evidence:** M-148; M-86; design/42, section 5.
+- **Since 2026-12-25** how to add the newline is said only with the gate `CompleteOwnFile` on (design/49); off, the answer says that the copy is not exact and asks the model to tell the user: Qwen3.6 did in 10 of 16, Bielik in 5 of 12, Gemma 4 31B in none of 10 (a simulated server), and none of the three when given the fact alone. NOT VERIFIED in a trial.
+- **Evidence:** M-148; M-86; design/42, section 5; design/49.
 - **Effect for agents:** on next messages only: the copy mended by Qwen3.6 in 12 of 16 (from 9), Bielik 6 of 8 (from 0), Granite 4.2 22 of 48 (from 0 of 16), GLM-5.3 8 of 8 (from 4 of 8); none of 28 added a newline to a copy that was right.
 
 ### 6. QoS
@@ -974,7 +976,8 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Root cause class:** missing feature (input coercion).
 - **Decision:** Fixed (batch 18, design/47). Not drawn in the final measurement (2026-12-25, design/48): NOT VERIFIED.
 - **Change:** after Onedata's refusal, when the quotes are all that is wrong and the storages can meet the rule, it is made without them, and the answer says so. No surface change.
-- **Evidence:** M-152; design/47.
+- **Since the same day behind the small-model gate `UnquoteRuleValues`, off by default** (the operator, design/49): off, the rule is refused, with the call without the quotes under the same conditions; LFM3's next call is then right in 7 of 16, from none. No trial has drawn it.
+- **Evidence:** M-152; design/47; design/49.
 - **Effect for agents:** the rule instead of a loop. LFM3 mostly left `replicas_num` out as well, so its rule is for one copy; told so in the answer it goes on to ask for two in 5 of 8, from 1 of 6. Mending one slip hides the next unless the answer says what was made.
 
 #### C-190. A provider's id cut before its ending, three levels down
@@ -2005,6 +2008,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-124, M-125, M-126:** `replicas_num` inside an expression, a miscopied directory on a path, a prefix that is the whole path (design/40): re-checked in round 12. Left: M-125's text, drawn once and not shown to help (C-160 to C-162).
 - **M-127, M-128, M-129:** the corrected call for a rule Onedata cannot read, what is met said first in a file's summary, and the name first in each listed space (batch 13, design/41): built, the re-check owed (C-163 to C-165). Open: a rule whose correction cannot be met either.
 - **M-31, M-71, M-72, M-86, M-114, M-130, M-131, M-148:** batch 14 (design/42): built, the re-check owed (C-33, C-107, C-108, C-122, C-150, C-166, C-167, C-184).
+- **M-130, M-152, the small-model gates** (design/49, 2026-12-25): off by default. Owed: the default texts, probed and drawn in no trial, on the smoke pair, and PP-A4 on Qwen3.6 with and without the gate.
 - **M-150 to M-153:** batch 18 (design/47): verified in the final measurement but for M-152, which was not drawn (C-186 to C-189). Open: a label's value under a key that names no place (`type=eu`).
 - **M-154:** the expressions of a file's rules in one list (PR #129), verified (C-190).
 - **M-155:** the name of the site a file's only rule asks for (PR #131), verified on two models (C-191).

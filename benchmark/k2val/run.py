@@ -28,7 +28,13 @@ import time
 from collections.abc import Mapping
 from pathlib import Path
 
-from benchmark.k2val.artefact import K2TrialArtefact, TrialKey, valid_trial_keys
+from benchmark.k2val.artefact import (
+    K2TrialArtefact,
+    TrialKey,
+    is_valid_outcome,
+    read_trials,
+    valid_trial_keys,
+)
 from benchmark.k2val.config import (
     ConfigError,
     K2valConfig,
@@ -441,7 +447,7 @@ PASS_KEYS = (
 )
 # recorded since run.json is written when a pass starts: an older pass has neither, and one that
 # never finished has `finished_at` null
-LATER_PASS_KEYS = ("finished_at", "gate")
+LATER_PASS_KEYS = ("finished_at", "gate", "small_model_gates")
 
 
 def _pass_entry(meta: dict) -> dict:
@@ -460,6 +466,11 @@ def _merge_meta(prev: dict, new: dict) -> dict:
         out[key] = list(dict.fromkeys([*(prev.get(key) or []), *(new.get(key) or [])]))
     ks = [k for k in (prev.get("k"), new.get("k")) if isinstance(k, int)]
     out["k"] = max(ks) if ks else new.get("k")
+    if "small_model_gates" in new:  # one setting for each config: another is refused
+        out["small_model_gates"] = {
+            **(prev.get("small_model_gates") or {}),
+            **new["small_model_gates"],
+        }
     out["started_at"] = prev.get("started_at", new.get("started_at"))
     out["resumed_at"] = [*(prev.get("resumed_at") or []), new.get("started_at")]
     earlier = prev.get("passes") or [_pass_entry(prev)]
@@ -499,6 +510,49 @@ def refuse_run_id(args: argparse.Namespace, run_dir: Path) -> str | None:
             f"run id {run_dir.name!r} already has artefacts in {run_dir}: pass --resume to "
             "continue it (trials with a valid record are skipped), or a new --run-id"
         )
+    return None
+
+
+Gates = tuple[str, ...] | None
+
+
+def gates_of_pass(models: list[ModelConf], server) -> dict[str, Gates]:
+    """Config -> the small-model gates its trials' server will have on (design/49); None for a
+    checkout from before the gates, where a config that names one is refused."""
+    from benchmark.k2val.server_under_test import gates_on
+
+    on = {m.name: gates_on(m, server) for m in models}
+    if asking := [m.name for m in models if m.gates and on[m.name] is None]:
+        raise ConfigError(
+            f"the server under test has no small-model gates (design/49), and {asking} name some "
+            "in [models.*] gates"
+        )
+    return on
+
+
+def _gates_text(gates: Gates) -> str:
+    if gates is None:
+        return "on a server without small-model gates"
+    return f"with the small-model gates {', '.join(gates)}" if gates else "with no small-model gate"
+
+
+def refuse_other_gates(run_dir: Path, gates: Mapping[str, Gates]) -> str | None:
+    """Why a resume may not go on, or None: a config whose valid records ran under other
+    small-model gates than this pass would serve. One run has one setting for each config, or its
+    trials would not be repetitions of one another."""
+    for row in read_trials(run_dir, all_records=True):
+        name = row.get("llm_name")
+        if name not in gates or not is_valid_outcome(row.get("outcome")):
+            continue
+        ran = row.get("small_model_gates")
+        ran = None if ran is None else tuple(ran)
+        if ran != gates[name]:
+            built_alike = ran is not None and gates[name] is not None
+            return (
+                f"--resume: {name}'s records in {run_dir.name} ran {_gates_text(ran)}, and this "
+                f"pass would run {_gates_text(gates[name])}: start a new --run-id"
+                + (f", or set [models.{name}] gates as they were" if built_alike else "")
+            )
     return None
 
 
@@ -609,6 +663,9 @@ def run_main(argv: list[str]) -> int:
         configure_environment(cfg)
         secrets = read_federation_secrets(cfg.federation)
         cfg, server = resolve_server(cfg, args)  # refused now, not trial after trial
+        gates = gates_of_pass(models, server)
+        if args.resume and (refusal := refuse_other_gates(run_dir, gates)) is not None:
+            raise ConfigError(refusal)
         for conf in models:  # fail now, not after a fixture is built
             if conf.key_file:
                 read_model_key(conf)
@@ -667,6 +724,8 @@ def run_main(argv: list[str]) -> int:
         "in_process_server": in_process_server_record(harness) if server is None else None,
         # with --harness-base: this harness against the round's commit (`harness_change`)
         "harness_change": change,
+        # config -> its small-model gates (design/49), as each of its trials records them
+        "small_model_gates": gates,
     }
     say(
         f"[k2val] run_id={run_id}  artefacts -> {run_dir}  configs={[m.name for m in models]}  "

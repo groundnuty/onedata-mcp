@@ -479,7 +479,10 @@ class CliAdapter:
         prompt = f"{system_prompt}\n\n{user_prompt}"
         t0 = time.perf_counter()
         server, serving = trial_server(
-            mcp_app, lambda: McpHttpServer(self.cfg.path or "", allowed_tools, scratch)
+            mcp_app,
+            lambda: McpHttpServer(
+                self.cfg.path or "", allowed_tools, scratch, gates=self.conf.gates
+            ),
         )
         try:
             async with serving:
