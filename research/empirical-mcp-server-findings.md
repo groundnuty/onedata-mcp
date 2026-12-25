@@ -10445,3 +10445,34 @@ in another tool's input (M-144) was enough to tip it.
 space whose details could not be read, or whose providers are not a map,
 has no such field. 32 of 32 right on Bielik with both listings; Gemma 4
 31B 6 of 6 and Qwen3.6 4 of 4.
+
+---
+
+## M-154. A provider's id cut before its ending, when the rules are reported
+
+**Surface:** `get_file_qos_summary` (stable): the expressions, three levels
+down between the requirements' own ids.
+
+**Behaviour:** asked to report all rule expressions on a file (PP-P5),
+Ministral-3-8B wrote `providerId=970ff16d7521df503114ccdcf6c11c73` for
+`…11c73ch3961`: every provider's id without its last six characters.
+
+**Why this matters:** 7 of its 8 trials before, and 7 of 7 in the final
+measurement; such an id is of no use to anybody. The triage had it among
+the ideas nobody had tried.
+
+**How it was found:** the final measurement (2026-12-25).
+
+**Evidence:** `final-ministral` PP-P5; replays of the answer, 12 each: as
+it is 0 with both ids whole; a sentence on the ending 6, 0 and 0 by its
+place; the providers' names beside each rule 0; the expressions once more
+in one list before the map 12. No harm seen: Gemma E4B 14 of 14 (13
+before) on PP-P5 and 14 of 14 on PP-P6, Gemma 4 31B 6 of 6 on both,
+Ministral 6 of 8 on PP-P6 with 2 reading the rules once more.
+
+**Root cause:** result shape; model capability contributes.
+
+**Decision:** Fixed; NOT VERIFIED: the re-check follows.
+
+**Fix:** `expressions`, after `summary`: each requirement's expression, in
+the map's order. Left out when one of them could not be read.
