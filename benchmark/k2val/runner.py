@@ -58,6 +58,7 @@ from benchmark.k2val.scoring import (
     score_dual,
 )
 from benchmark.k2val.secrets import redact, say
+from benchmark.k2val.server_under_test import gates_on
 from benchmark.k2val.snapshot import Snapshot, UnusableSnapshot, take_snapshot
 from benchmark.k2val.spend import SpendTracker
 from benchmark.k2val.surfaces import RECORDED_SURFACES, surface_problem
@@ -270,6 +271,7 @@ async def run_trial(
             "cost_usd": cost[0],
             "server_under_test": served_record or None,
             "site_labels": deps.labels_by_space.get(conf.space),
+            "small_model_gates": gates_on(conf, deps.server),
         }
         base.update(kw)
         if base.get("error"):
@@ -341,7 +343,7 @@ async def run_trial(
 
         tools = _tools_for(deps, scenario)
         try:
-            app, surfaces, http_server = await _served_app(deps, served, tools, served_record)
+            app, surfaces, http_server = await _served_app(deps, conf, served, tools, served_record)
         except Exception as e:  # noqa: BLE001 - the server under test did not start: no trial
             return await persist(
                 artefact(
@@ -352,7 +354,11 @@ async def run_trial(
                 )
             )
         rec_app = RecordingApp(
-            app, allowed=tools, call_cap_s=cfg.limits.tool_call_cap_s, clock=deps.clock.time
+            app,
+            allowed=tools,
+            call_cap_s=cfg.limits.tool_call_cap_s,
+            clock=deps.clock.time,
+            gates=conf.gates,
         )
         rec_app.http_server = http_server  # type: ignore[attr-defined]  # the Claude/CLI legs'
         # The surface the model gets is the scenario's, exactly (design/10: a tool that answers
@@ -619,6 +625,7 @@ async def run_trial(
 
 async def _served_app(
     deps: RunDeps,
+    conf: ModelConf,
     stack: contextlib.AsyncExitStack,
     tools: frozenset[str],
     record: dict[str, Any],
@@ -627,9 +634,10 @@ async def _served_app(
     trial's loopback server for the Claude and CLI legs or None).
 
     Without a server under test: the in-process app and `deps.surfaces`; the Claude and CLI legs
-    start `mcp_http` themselves. With one: a `CheckoutServer` of the scenario's tools (started
-    here, stopped with `stack`), a client of it for the API legs, and that server's own table;
-    `record` gets what ran (`server_under_test.server_record`)."""
+    start `mcp_http` themselves. With one: a `CheckoutServer` of the scenario's tools and the
+    config's small-model gates (started here, stopped with `stack`), a client of it for the API
+    legs, and that server's own table; `record` gets what ran
+    (`server_under_test.server_record`)."""
     if deps.server is None:
         return deps.app, deps.surfaces, None
     from benchmark.k2val.mcp_http import new_scratch
@@ -644,7 +652,12 @@ async def _served_app(
     scratch = new_scratch("k2val-sut-")
     stack.callback(shutil.rmtree, scratch, True)
     server = CheckoutServer(
-        deps.cfg.path or "", tools, scratch, deps.server.conf, preview=needs_preview(tools)
+        deps.cfg.path or "",
+        tools,
+        scratch,
+        deps.server.conf,
+        preview=needs_preview(tools),
+        gates=conf.gates,
     )
     await stack.enter_async_context(server)
     record.update(server_record(deps.server, server, server.info()))
@@ -922,6 +935,7 @@ def _blank_artefact(
         fixture_error=redact(error) if outcome == "RESET_FAIL" else None,
         federation_gate=gate,
         site_labels=deps.labels_by_space.get(conf.space),
+        small_model_gates=gates_on(conf, deps.server),
     )
     write_trial(art, deps.run_dir)
     return art

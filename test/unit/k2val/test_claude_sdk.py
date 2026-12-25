@@ -73,8 +73,9 @@ class FakeServer:
     recorded: list[CallRecord] = []
     refused_rows: list[dict] = []
 
-    def __init__(self, config_path, tools, scratch) -> None:
+    def __init__(self, config_path, tools, scratch, *, gates=()) -> None:
         self.tools = tools
+        self.gates = gates
         self.scratch = scratch
         self.url = SERVER_URL
         self.auth_token = SERVER_TOKEN

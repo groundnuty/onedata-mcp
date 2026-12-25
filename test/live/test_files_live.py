@@ -45,6 +45,7 @@ from onedata_mcp.api import files as files_api
 from onedata_mcp.api.files import create_file, delete_file, get_file_id, list_children
 from onedata_mcp.config import get_oneprovider_config
 from onedata_mcp.modules import files as files_module
+from onedata_mcp.small_model_gates import GATES_ENV
 from onedata_mcp.utils import OnedataApiError, request
 from test.live.local_federation import enforce_local_federation
 
@@ -590,7 +591,7 @@ async def test_a_failed_copy_leaves_a_file_and_the_tool_says_so(
 
 
 # =============================================================================================
-# create_file again, for the session's own file (design/42)
+# create_file again, for the session's own file (design/42): its gate off, then on (design/49)
 # =============================================================================================
 
 
@@ -607,16 +608,18 @@ async def _put_at(file_id: str, data: bytes, offset: int) -> None:
 
 @pytest.mark.asyncio
 async def test_a_second_create_file_completes_the_session_s_own_file_and_nothing_else(
-    files_mcp: FastMCP, probe: str
+    files_mcp: FastMCP, probe: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The missing end is written at its offset, which must not truncate: the same file, its id,
-    metadata and mode kept. A read-only file is said to hold what it held, and completed later by
-    the same call. Another content, a file that somebody changed and another session's are refused
-    as before, their bytes intact."""
+    """Refused with the gate CompleteOwnFile off, the default. With it on, the missing end is
+    written at its offset, which must not truncate: the same file, its id, metadata and mode kept.
+    A read-only file is said to hold what it held, and completed later by the same call. Another
+    content, a file that somebody changed and another session's are refused as before, their bytes
+    intact."""
     source, path = f"{probe}/source.csv", f"{probe}/new/copy ż.csv"
     short, whole = "id,value\n1,42\n2,13", "id,value\n1,42\n2,13\n"
     longer = whole + "3,ż\n4,16\n"
     await create_file(source, whole)
+    monkeypatch.delenv(GATES_ENV, raising=False)
 
     async def create(client: Client, content: str) -> tuple[dict | None, str]:
         began = time.monotonic()
@@ -633,6 +636,9 @@ async def test_a_second_create_file_completes_the_session_s_own_file_and_nothing
         assert first is not None and "completed" not in first
         assert first["differs"].startswith(f"These 18 bytes are the content of {source} without")
         file_id = first["fileId"]
+        assert (await create(client, whole))[1].endswith("already exists")
+        assert await files_api.download_file(path) == short.encode()
+        monkeypatch.setenv(GATES_ENV, "CompleteOwnFile=true")
 
         await _put_at(file_id, b"ID", 0)  # what the feature rests on: an offset does not truncate
         assert await files_api.download_file(path) == b"ID,value\n1,42\n2,13"

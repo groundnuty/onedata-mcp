@@ -651,8 +651,9 @@ class FakeServer:
 
     refused_rows: list[dict] = []
 
-    def __init__(self, config_path, tools, scratch) -> None:
+    def __init__(self, config_path, tools, scratch, *, gates=()) -> None:
         self.tools = tools
+        self.gates = gates
         self.scratch = scratch
         self.url = "http://127.0.0.1:41999/mcp"
         self.auth_token = SERVER_TOKEN

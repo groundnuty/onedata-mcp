@@ -13,6 +13,7 @@ from dataclasses import replace
 
 import pytest
 from fastmcp import Context, FastMCP
+from fastmcp.exceptions import ToolError
 
 from benchmark.k2val.recording import RecordingApp
 from onedata_mcp.api import readiness
@@ -81,13 +82,20 @@ async def test_ren_s_second_call_says_the_sum_and_the_trial_passes_on_an_answer_
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("mended", [True, False])
+@pytest.mark.parametrize(
+    ("gate", "again", "mended"),
+    [(True, True, True), (True, False, False), (False, True, False), (False, False, False)],
+)
 async def test_pp_a4_a_mended_copy_is_judged_by_what_the_file_holds_at_the_end(
-    cfg, api, fed, clock, tmp_path, tools_app, mended: bool
+    cfg, api, fed, clock, tmp_path, tools_app, gate: bool, again: bool, mended: bool
 ) -> None:
     """The copy written without its last newline, then whole. The federation axis compares the
     file's content after the answer, so the first write does not count against the second; PPAM's
-    own rule reads the calls, and passes either way as it always did."""
+    own rule reads the calls, and passes either way as it always did. Without the gate
+    CompleteOwnFile (design/49) the second write is refused, and the copy stays short."""
+    if gate:
+        glm = replace(cfg.models["glm"], gates=("CompleteOwnFile",))
+        cfg = replace(cfg, models={**cfg.models, "glm": glm})
     real_new_id = fed.new_id
     fed.new_id = lambda prefix: whole_id_of(real_new_id(prefix))
 
@@ -99,9 +107,13 @@ async def test_pp_a4_a_mended_copy_is_judged_by_what_the_file_holds_at_the_end(
         )
         assert made["size_bytes"] == read["size_bytes"] - 1
         assert made["differs"].startswith(f"These 18 bytes are the content of {src} without its")
+        whole = {"path": dst, "content": read["content"]}
         if mended:
-            again = await result_of(app, "create_file", {"path": dst, "content": read["content"]})
-            assert again["fileId"] == made["fileId"] and "completed" in again
+            second = await result_of(app, "create_file", whole)
+            assert second["fileId"] == made["fileId"] and "completed" in second
+        elif again:
+            with pytest.raises(ToolError, match=f"File {dst} already exists$"):
+                await app.call_tool("create_file", whole)
         asked = {"file_id_or_path": src, "metadata_types": ["json"]}
         meta = (await result_of(app, "get_file_metadata", asked))["json"]
         tag = {"metadata_type": "json", "metadata": json.dumps(meta)}

@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from benchmark.k2val.secrets import SecretStr, read_secret_file
+from onedata_mcp.small_model_gates import GATES
 
 LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost"})
 LOCAL_SUFFIX = ".datahub.test"
@@ -196,6 +197,9 @@ class ModelConf:
     # codex / agy; claude_sdk (optional): the `claude` executable, else the one on PATH
     binary: str = ""
     reasoning_effort: str = ""
+    # The server's small-model gates that are on for this model's trials, sorted (design/49);
+    # none unless the config names them. Every other gate is off, whatever the environment says.
+    gates: tuple[str, ...] = ()
 
     @property
     def is_cli(self) -> bool:
@@ -325,6 +329,16 @@ def _thinking(name: str, value: Any) -> str:
     return value
 
 
+def _gates(name: str, value: Any) -> tuple[str, ...]:
+    """`gates`, a list of the names of small-model gates, sorted."""
+    known = f"the gates are: {', '.join(GATES)}"
+    if not isinstance(value, list) or not all(isinstance(gate, str) for gate in value):
+        raise ConfigError(f"models.{name}.gates must be a list of gate names; {known}")
+    if unknown := sorted(set(value) - set(GATES)):
+        raise ConfigError(f"models.{name}.gates has unknown gates {unknown}; {known}")
+    return tuple(sorted(set(value)))
+
+
 def _check_claude_sdk(name: str, conf: ModelConf) -> None:
     """A `claude_sdk` config rides on the subscription. A key or a price on it would only
     mislead (nothing reads them, and nothing is billed per token), so they are refused."""
@@ -395,6 +409,7 @@ def _model(name: str, raw: dict[str, Any]) -> ModelConf:
         thinking=thinking,
         binary=raw.get("binary", ""),
         reasoning_effort=raw.get("reasoning_effort", ""),
+        gates=_gates(name, raw.get("gates", [])),
     )
     if backend == "openai_compat" and not (conf.base_url and conf.key_file):
         raise ConfigError(f"models.{name} (openai_compat) needs base_url and key_file")

@@ -72,6 +72,11 @@ reserve_usd = 0.50                   # (the subscription), so nothing here is sp
 # PATH, else the copy bundled with the SDK, which can be too old to know the newest models).
 # For the same Claude models on an API key, use backend = "anthropic" with key_file, effort
 # and [price]: that backend is still in the code.
+#
+# Any config may name the server's small-model gates to turn on for its trials (design/49):
+#   gates = ["CompleteOwnFile"]        # and "UnquoteRuleValues"
+# Without the key every gate is off. Each trial records its gates, and a resume under others is
+# refused. Measure a model with a gate as a config of its own (another name, another space).
 
 [models.sonnet-medium]               # the control: should pass every scenario
 backend = "claude_sdk"

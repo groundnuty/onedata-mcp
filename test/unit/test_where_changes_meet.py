@@ -18,6 +18,7 @@ from pytest_httpx import HTTPXMock
 from benchmark.k2val.app import build_app
 from onedata_mcp.api import qos, readiness
 from onedata_mcp.modules.transfers import SPACE_NEEDED
+from onedata_mcp.small_model_gates import GATES_ENV
 from onedata_mcp.tool_call import NOTHING_CHANGED
 from test.unit.api import test_readiness as readiness_tests
 from test.unit.modules import test_complete_own_file as own_file
@@ -291,10 +292,11 @@ async def test_when_the_check_gets_no_answer_the_refusal_is_the_plain_one(
 
 @pytest.mark.asyncio
 async def test_the_rest_of_a_file_is_sent_once_whatever_becomes_of_it(
-    httpx_mock: HTTPXMock, app: FastMCP
+    httpx_mock: HTTPXMock, app: FastMCP, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """M-130's write at an offset gets no answer: it is never repeated, what the file holds is read
-    (a read, which may be), and nobody says that nothing was changed."""
+    (a read, which may be), and nobody says that nothing was changed. (Its gate: design/49.)"""
+    monkeypatch.setenv(GATES_ENV, "CompleteOwnFile=true")
     provider = own_file.Provider()
     httpx_mock.add_callback(provider, is_reusable=True, is_optional=True)
 
