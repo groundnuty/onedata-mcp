@@ -188,7 +188,7 @@ def ids_read(result: Any) -> dict[str, str]:
     return {m[1] or m[2]: m[3] for m in found}
 
 
-def _as_read(call: CallRecord) -> CallRecord:
+def as_read(call: CallRecord) -> CallRecord:
     """The call with the ids that the server read, where it says that it read others."""
     if "read_as" not in (call.result_text or ""):
         return call
@@ -197,7 +197,7 @@ def _as_read(call: CallRecord) -> CallRecord:
 
 
 def successful(ctx: K2Context, tool: str) -> list[CallRecord]:
-    return [_as_read(c) for c in ctx.calls if c.tool == tool and c.ok and c.source == "mcp"]
+    return [as_read(c) for c in ctx.calls if c.tool == tool and c.ok and c.source == "mcp"]
 
 
 # ---------------------------------------------------------------------------------------------
