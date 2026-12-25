@@ -66,6 +66,7 @@ def _details(sid: str, name: str, providers: int = 2) -> dict:
 
 READ_ENTRY = {
     "name": "omcp-qwen36",
+    "entry": "1 of 2",  # M-153
     "spaceId": "sp1",
     "number_of_providers": 2,  # M-149
     "providers": {"p0": 1024, "p1": 1024},
@@ -74,7 +75,12 @@ READ_ENTRY = {
     "organizationName": "",
     "creationTime": 1700000000,
 }
-UNREAD_ENTRY = {"name": "omcp-slow", "spaceId": "sp2", "note": spaces.UNREAD_SPACE_NOTE}
+UNREAD_ENTRY = {
+    "name": "omcp-slow",
+    "entry": "2 of 2",
+    "spaceId": "sp2",
+    "note": spaces.UNREAD_SPACE_NOTE,
+}
 # as the listing was ordered before M-129, and as the stored records have it
 OLD_ORDER = (
     "tags",
@@ -154,7 +160,9 @@ async def test_all_spaces_read_is_the_strict_answer(httpx_mock: HTTPXMock) -> No
         httpx_mock.add_response(
             method="GET", url=f"{ZONE}/sp1", json=_details("sp1", "omcp-qwen36")
         )
-    assert await spaces.list_user_spaces(tolerant=True) == await spaces.list_user_spaces()
+    (listed,) = await spaces.list_user_spaces(tolerant=True)
+    assert listed.pop("entry") == "1 of 1"  # the tool's alone, as M-101's note is
+    assert [listed] == await spaces.list_user_spaces()
 
 
 @pytest.mark.asyncio
@@ -169,7 +177,7 @@ async def test_an_unread_entry_has_no_providers_value_to_count(httpx_mock: HTTPX
     """A `providers` of null would read as a space with no provider (D1 counts them)."""
     _two_spaces(httpx_mock, httpx.ReadTimeout("t"))
     unread = (await spaces.list_user_spaces(tolerant=True))[1]
-    assert set(unread) == {"spaceId", "name", "note"}
+    assert set(unread) == {"spaceId", "name", "entry", "note"}
 
 
 def test_the_note_names_no_tool_no_digit_and_no_space() -> None:
@@ -210,7 +218,7 @@ def _tool_text(entries: list[dict]) -> str:
 def test_the_replay_counts_the_read_spaces_and_skips_the_unread_one(old: bool, cut: int) -> None:
     """`spaces_seen` reads `name` and `providers` from the text, in either order: an unread entry
     has no providers, so it is not read as a space with none."""
-    last = {**READ_ENTRY, "name": "last", "spaceId": "sp3", "providers": None}
+    last = {**READ_ENTRY, "name": "last", "spaceId": "sp3", "providers": None, "entry": "4 of 4"}
     entries = [READ_ENTRY, UNREAD_ENTRY, {**READ_ENTRY, "name": 'a "b"', "providers": {}}, last]
     if old:
         entries = [{key: e[key] for key in OLD_ORDER if key in e} for e in entries]

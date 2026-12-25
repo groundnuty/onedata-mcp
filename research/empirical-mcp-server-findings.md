@@ -10281,6 +10281,112 @@ newline itself would be wrong there.
 
 ---
 
+## M-150. A label's value under a key that is not there, and "matches 0 storages" read as done
+
+**Surface:** `add_file_qos_requirement` (stable), M-123's refusal of
+`country=EU` where the storages carry `geo=EU`.
+
+**Behaviour:** Gemma E4B answered "done" or stopped after it in 10 of 16 next
+messages; the labels were listed, `geo=EU` among them.
+
+**Why this matters:** 3 of its 8 PP-A5 trials in the final measurement.
+
+**How it was found:** the final measurement and the coordinator's probes
+(2026-12-25).
+
+**Evidence:** `final-gemma-e4b` PP-A5 #0, #3, #4; design/47. 47 stored
+refusals of this kind, seven configs.
+
+**Root cause:** error hint; model capability contributes.
+
+**Decision:** Fixed for keys that name a place, and two copies or more
+(batch 18, design/47); NOT VERIFIED: the re-check has not run.
+
+**Fix (batch 18):** the refusal opens with what is wrong ("'country=EU' is not
+a label of a storage …"), names the one label with that value, and shows the
+call. Right next in 16 of 16 on the keys covered, from 6 of 13. Not for one copy, where three models followed it
+to a site that was not asked for, nor for keys such as `tier`: asked for
+`tier=gold` alone, two models that had answered rightly made a rule for
+`quality=gold`.
+
+---
+
+## M-151. `storageId=EU`: a rule that is made and cannot be met
+
+**Surface:** `add_file_qos_requirement` (stable), `storageId=<value>`.
+
+**Behaviour:** Onedata takes any value, no storage matches, and the rule stays
+`impossible`. `providerId=` has been checked since SF1; this was not.
+
+**Why this matters:** 5 stored trials of Gemma E4B, all lost.
+
+**How it was found:** the final measurement (2026-12-25).
+
+**Evidence:** `final-gemma-e4b` PP-A5 #1, #5, #6; design/47.
+
+**Root cause:** missing guard.
+
+**Decision:** Fixed (batch 18, design/47); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 18):** a rule that cannot be met and names no storage of the space
+is refused before it is made, with the labels and, as in M-150, the call.
+Right next in 15 of 16, from 0.
+
+---
+
+## M-152. Quotes around a value, which Onedata cannot read
+
+**Surface:** `add_file_qos_requirement` (stable), `geo='EU'`.
+
+**Behaviour:** `400 invalidQosExpression`; the refusal names the operators.
+LFM3 sent the same rule again, and did so in 7 to 9 of 16 when shown the rule
+without quotes.
+
+**Why this matters:** 15 calls in one trial. The meaning is certain, and
+telling does not help the model that makes the mistake.
+
+**How it was found:** the final measurement (2026-12-25).
+
+**Evidence:** `final-lfm3` PP-A5 #1; design/47.
+
+**Root cause:** missing feature (input coercion).
+
+**Decision:** Fixed (batch 18, design/47); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 18):** after Onedata's refusal, when the quotes are all that is
+wrong and the storages can meet the rule, it is made without them and the
+answer says so (`read_as`), with the number of copies: LFM3 mostly leaves
+`replicas_num` out, gets a rule for one copy, and in 3 of 8 still tells the user
+of two (5 of 6 without the number).
+
+---
+
+## M-153. The last of a long list left out, since each entry begins with its name
+
+**Surface:** `list_user_spaces` (stable), M-129's order.
+
+**Behaviour:** Gemma E4B leaves the last of 28 spaces out of PP-D1's table in 8
+of 8; in none with the old order, with 27 spaces, or with the list reversed.
+
+**Why this matters:** the order was changed for one small model and cost
+another.
+
+**How it was found:** the final measurement (2026-12-25).
+
+**Evidence:** `final-gemma-e4b` PP-D1; design/47.
+
+**Root cause:** result shape; model capability contributes.
+
+**Decision:** Fixed (batch 18, design/47); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 18):** `"entry": "1 of 28"` behind each name. Gemma E4B 8 of 8.
+LFM3 22 of 24, from 24: one of the two wrote the entry in place of the name.
+
+---
+
 ## Future findings
 
 This file accretes as the benchmark and the maturity protocol run.
@@ -10339,3 +10445,34 @@ in another tool's input (M-144) was enough to tip it.
 space whose details could not be read, or whose providers are not a map,
 has no such field. 32 of 32 right on Bielik with both listings; Gemma 4
 31B 6 of 6 and Qwen3.6 4 of 4.
+
+---
+
+## M-154. A provider's id cut before its ending, when the rules are reported
+
+**Surface:** `get_file_qos_summary` (stable): the expressions, three levels
+down between the requirements' own ids.
+
+**Behaviour:** asked to report all rule expressions on a file (PP-P5),
+Ministral-3-8B wrote `providerId=970ff16d7521df503114ccdcf6c11c73` for
+`…11c73ch3961`: every provider's id without its last six characters.
+
+**Why this matters:** 7 of its 8 trials before, and 7 of 7 in the final
+measurement; such an id is of no use to anybody. The triage had it among
+the ideas nobody had tried.
+
+**How it was found:** the final measurement (2026-12-25).
+
+**Evidence:** `final-ministral` PP-P5; replays of the answer, 12 each: as
+it is 0 with both ids whole; a sentence on the ending 6, 0 and 0 by its
+place; the providers' names beside each rule 0; the expressions once more
+in one list before the map 12. No harm seen: Gemma E4B 14 of 14 (13
+before) on PP-P5 and 14 of 14 on PP-P6, Gemma 4 31B 6 of 6 on both,
+Ministral 6 of 8 on PP-P6 with 2 reading the rules once more.
+
+**Root cause:** result shape; model capability contributes.
+
+**Decision:** Fixed; NOT VERIFIED: the re-check follows.
+
+**Fix:** `expressions`, after `summary`: each requirement's expression, in
+the map's order. Left out when one of them could not be read.

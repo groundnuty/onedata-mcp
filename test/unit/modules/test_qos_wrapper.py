@@ -459,7 +459,10 @@ async def test_what_is_met_is_said_first_when_others_cannot_be(
     answer = result.structured_content
     assert answer["note"] == f"{first} {then}"  # M-119's note whole, after it
     # before the number of copies too (M-136): the note is what ends the adding, only when first
-    assert list(answer) == ["note", "summary", "status", "requirements", "requirements_flat"]
+    assert list(answer) == [
+        *("note", "summary", "expressions"),
+        *("status", "requirements", "requirements_flat"),
+    ]
     assert result.content[0].text.startswith('{"note":"Fulfilled: ')  # what a model reads first
     assert answer["status"] == "impossible"  # Onedata's own word is not changed
     for qid, rule in rules.items():  # an impossible one is never among the met
@@ -494,7 +497,8 @@ async def test_less_than_what_is_impossible_is_not_said_first(
         result = await client.call_tool("get_file_qos_summary", {"file_id_or_path": "/space/f"})
     answer = result.structured_content
     assert answer["note"] == f"1 of the 2 requirements is impossible: {_ONE}"
-    copies = ["summary"] if all(isinstance(rule, tuple) for rule in rules.values()) else []
+    known = all(isinstance(rule, tuple) for rule in rules.values())
+    copies = ["summary", "expressions"] if known else []
     assert list(answer) == [*copies, "status", "requirements", "requirements_flat", "note"]
 
 
@@ -525,7 +529,11 @@ async def test_the_summary_first_says_how_many_copies_the_requirements_ask_for(
     answer = result.structured_content
     assert answer.get("summary") == summary
     if summary:
-        assert list(answer) == ["summary", "status", "requirements", "requirements_flat"]
+        assert answer["expressions"] == ["geo=EU"] * len(copies)  # M-154
+        assert list(answer) == [
+            *("summary", "expressions"),
+            *("status", "requirements", "requirements_flat"),
+        ]
 
 
 @pytest.mark.asyncio

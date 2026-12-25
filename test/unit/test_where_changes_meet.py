@@ -140,7 +140,10 @@ async def test_a_summary_of_a_miscopied_id_says_what_is_met_first_and_the_id_las
         failed, got = await _call(client, "get_file_qos_summary", file_id_or_path=SLIP)
 
     assert not failed
-    order = ["note", "summary", "status", "requirements", "requirements_flat", "read_as"]
+    order = [
+        *("note", "summary", "expressions"),
+        *("status", "requirements", "requirements_flat", "read_as"),
+    ]
     assert list(got) == order
     assert got["note"].startswith(f"Fulfilled: {Ruled.MET} (geo=EU, 2 copies).")
     assert got["summary"] == "The 2 requirements on it ask for 1 to 2 copies each."

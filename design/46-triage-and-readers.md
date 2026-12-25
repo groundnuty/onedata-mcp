@@ -18,7 +18,7 @@ Every trial of each model's latest valid run per task that failed, passed withou
 
 With two causes, a trial took the first that would have prevented the failure. "Fixed" is a claim about the code, not a run: the re-checks are in the batches' own records.
 
-**Built from it:** batches 14 to 17 (design/42 to 45). M-149, the number of providers in each listed space, came right after, from the first trials of the final measurement.
+**Built from it:** batches 14 to 17 (design/42 to 45). M-149, the number of providers in each listed space, came right after, from the first trials of the final measurement. Batch 18 (design/47) and M-154 followed from the same measurement; M-154, a provider's id cut before its ending, was among the untried ideas.
 
 245 of the 599 were open reviews, 185 of them right answers. The readers of that day already passed 132 of the 185; this change is about the other 53, and about two wrong answers read as right.
 
