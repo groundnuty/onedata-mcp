@@ -57,7 +57,7 @@ Notes on the studies:
 
 ## The catalogue
 
-Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-148 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
+Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-148 and M-150 to M-153 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
 
 Counted here, from the Decision fields:
 
@@ -68,14 +68,14 @@ Counted here, from the Decision fields:
 | 3. Error hints (C-14 to C-19, C-114, C-118, C-137, C-148, C-169) | 11 | 11 | 0 | 0 | 0 |
 | 4. Results a model can act on (C-20 to C-28, C-113, C-128, C-130, C-134, C-139, C-157, C-158, C-165, C-175, C-182) | 19 | 13 | 3 | 1 | 2 |
 | 5. Replication and copy completion (C-29 to C-34, C-122, C-166, C-167, C-184) | 10 | 9 | 0 | 1 | 0 |
-| 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141, C-147, C-154, C-155, C-159, C-160, C-163, C-164, C-168, C-172 to C-174) | 22 | 16 | 1 | 4 | 1 |
+| 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141, C-147, C-154, C-155, C-159, C-160, C-163, C-164, C-168, C-172 to C-174, C-186 to C-188) | 25 | 19 | 1 | 4 | 1 |
 | 7. Readiness (C-40 to C-47, C-95 to C-99, C-101, C-102, C-107, C-108, C-110, C-115, C-133, C-176, C-183) | 22 | 19 | 0 | 2 | 1 |
-| 8. Listing and paging (C-48 to C-53, C-106, C-131, C-146, C-156, C-162, C-170) | 12 | 11 | 0 | 1 | 0 |
+| 8. Listing and paging (C-48 to C-53, C-106, C-131, C-146, C-156, C-162, C-170, C-189) | 13 | 12 | 0 | 1 | 0 |
 | 9. Tool descriptions and surface (C-54 to C-64, C-117, C-151, C-153, C-171, C-178) | 16 | 11 | 1 | 2 | 2 |
 | 10. Observability, security and operation (C-65 to C-70, C-177) | 7 | 6 | 1 | 0 | 0 |
 | 11. Harness and scoring (C-71 to C-81, C-100, C-103, C-109, C-111, C-116, C-119 to C-121, C-126, C-127, C-132, C-136, C-138, C-142, C-149, C-152) | 27 | 22 | 1 | 3 | 1 |
 | 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94, C-143) | 14 | 4 | 6 | 4 | 0 |
-| **All** | **184** | **140** | **15** | **20** | **9** |
+| **All** | **188** | **144** | **15** | **20** | **9** |
 
 An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)", and "Reverted" (C-33, batch 7) counts as not changed, the server's text being as it was before the change. C-32 is counted as not changed, by the first words of its Decision ("M-33 Not changed", as since 2026-12-19): it splits into M-33 (not changed) and M-49, fixed by M-63 and verified in `sfr3-k8`. Eight Fixed entries carry a remainder or an accepted residual: C-2, C-8, C-10, C-14, C-46 and C-133 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
 
@@ -941,6 +941,33 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** M-138; design/43.
 - **Effect for agents:** C-163's probes: LFM3 23 of 24, from 2; by names, Bielik 6 of 6, from 0.
 
+#### C-186. A label's value under a key that is not there
+- **Problem:** `country=EU` where the storages carry `geo=EU`. Told that the expression "matches 0 storages", with the labels listed, Gemma E4B said "done" in 10 of 16.
+- **Reported by:** Validation (the final measurement, 2026-12-25).
+- **Root cause class:** *Error hint*; model capability contributes.
+- **Decision:** Fixed for keys that name a place, and two copies or more (batch 18, design/47); NOT VERIFIED: the re-check has not run.
+- **Change:** the refusal opens with what is wrong, names the one label with that value, and shows the call. No surface change.
+- **Evidence:** M-150; C-159; design/47.
+- **Effect for agents:** on next messages only: right in 20 of 20, from 6 of 16. **Of a user who asks for `tier=gold` only, the same text made Gemma E4B (9 of 14) and Ministral (5 of 6) add a rule for `quality=gold`**, and no wording left that to the model safely. A match of values is not a match of meanings, so it is given only where both keys say where.
+
+#### C-187. `storageId=EU`: a rule that is made and cannot be met
+- **Problem:** Onedata takes any value for `storageId=`; the rule matches no storage and stays impossible. 5 trials of Gemma E4B, all lost.
+- **Reported by:** Validation (the final measurement, 2026-12-25).
+- **Root cause class:** missing guard.
+- **Decision:** Fixed (batch 18, design/47); NOT VERIFIED: the re-check has not run.
+- **Change:** refused before the rule is made, when it cannot be met and names no storage of the space, with the labels and the call as in C-186. No surface change.
+- **Evidence:** M-151; design/47.
+- **Effect for agents:** on next messages only: Gemma E4B right in 15 of 16, Ministral and Bielik in 6 of 6, each from 0.
+
+#### C-188. Quotes around a value in a QoS rule
+- **Problem:** Onedata cannot read `geo='EU'`. LFM3 sent it again and again, and in about half the cases also when shown the rule without the quotes.
+- **Reported by:** Validation (the final measurement, 2026-12-25).
+- **Root cause class:** missing feature (input coercion).
+- **Decision:** Fixed (batch 18, design/47); NOT VERIFIED: the re-check has not run.
+- **Change:** after Onedata's refusal, when the quotes are all that is wrong and the storages can meet the rule, it is made without them, and the answer says so. No surface change.
+- **Evidence:** M-152; design/47.
+- **Effect for agents:** the rule instead of a loop. For a certain meaning, doing it helps the model that a correction does not reach.
+
 ### 7. Readiness
 
 #### C-40. Readiness is judged from blocks, never from a status
@@ -1265,6 +1292,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** `null`, `none` and an empty text are no token, in every listing. No surface change.
 - **Evidence:** M-134; design/43.
 - **Effect for agents:** the listing instead of a refusal. The six trials failed first on metadata set on the directory (C-158).
+
+#### C-189. The last of a long list left out, since each entry begins with its name
+- **Problem:** C-165 put the name first for LFM3. Gemma E4B then left the last of 28 spaces out of its table in 8 of 8.
+- **Reported by:** Validation (the final measurement, 2026-12-25).
+- **Root cause class:** *Result shape*; model capability contributes.
+- **Decision:** Fixed (batch 18, design/47); NOT VERIFIED: the re-check has not run.
+- **Change:** `"entry": "1 of 28"` behind each name.
+- **Evidence:** M-153; C-165; design/47.
+- **Effect for agents:** on next messages only: Gemma E4B names all in 8 of 8; LFM3 in 22 of 24, from 24. An order that helps one small model has to be tried on the others.
 
 ### 9. Tool descriptions and surface
 
@@ -1942,6 +1978,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-124, M-125, M-126:** `replicas_num` inside an expression, a miscopied directory on a path, a prefix that is the whole path (design/40): re-checked in round 12. Left: M-125's text, drawn once and not shown to help (C-160 to C-162).
 - **M-127, M-128, M-129:** the corrected call for a rule Onedata cannot read, what is met said first in a file's summary, and the name first in each listed space (batch 13, design/41): built, the re-check owed (C-163 to C-165). Open: a rule whose correction cannot be met either.
 - **M-31, M-71, M-72, M-86, M-114, M-130, M-131, M-148:** batch 14 (design/42): built, the re-check owed (C-33, C-107, C-108, C-122, C-150, C-166, C-167, C-184).
+- **M-150 to M-153:** batch 18 (design/47): built, the re-check owed (C-186 to C-189). Open: a label's value under a key that names no place (`type=eu`).
 - **M-132 to M-138:** batch 15 (design/43): built, the re-check owed (C-168 to C-174). Open: M-133's gain, shown on no model.
 - **M-139 to M-142:** batch 16 (design/44): built, the re-check owed (C-175 to C-178). For the operator: whether `deadline_s`, required before and optional now, falls under the exception for an added optional input (design/10).
 - **M-109, M-143 to M-147:** batch 17 (design/45): built, the re-check owed (C-145, C-179 to C-183). `list_space_transfers`' `space_id` went from required to optional: whether that demotes the tool is the operator's to say (design/45, "Re-check").
