@@ -43,6 +43,18 @@ For the others a difference mixes the server with its surroundings: the runs of 
 | Gemma 4 E4B | 110, done 103 | 126, done 111 | 124, done 124 | no |
 | Bielik-11B v3.2 | 83, done 65 | 125, done 119, of 142 | 129, done 126 | PPAM's server: no |
 
+**Without the two EU tasks** the comparison is fairer, though 22 against 28 listed spaces and the dates remain. Passed and really done, of 128 (Ministral's last figure and Bielik's middle one: of 127 and 126):
+
+| Model | PPAM's server | Before tonight | Frozen |
+|---|---|---|---|
+| LFM3-1.7B | 117, 111 | 119, 113 | 125, 124 |
+| Granite 4.2 8B | 123, 116 | 123, 122 | 127, 127 |
+| Ministral-3-8B | 110, 108 | 119, 119 | 117, 117 |
+| Gemma 4 E4B | 107, 103 | 115, 111 | 119, 119 |
+| Bielik-11B v3.2 | 76, 65 | 109, 105 | 113, 110 |
+
+**Task by task against the last run on one setup,** two tasks fell. Bielik's A4 went from 4 to 3 of 8, none really done either time. LFM3's P6 went from 8 to 5 of 8, and to 6 on batch 18: every miss is a file whose rule was still `pending` when it was read (0 of 5 right with one, 11 of 11 without). The earlier runs drew no pending rule, on a quieter host. The model takes a rule in progress for no rule; the texts of batches 14 to 18 are not the cause, and this is open.
+
 ## What the measurement found, and batch 18
 
 Two gaps came from our own changes: Gemma E4B left out the last of 28 spaces since each begins with its name (M-129, for LFM3), and Bielik read a provider's bytes as the number of providers after one sentence in another tool changed (M-149, the first start, stopped after five minutes).
@@ -57,7 +69,7 @@ The six tasks that batch 18 touches, K=8, passed of 48:
 
 - **D1's 0 and 8 are one fact each, not eight:** all trials of a run see the same listing in the same order. The same holds for any task whose first answer doesn't change between trials.
 - M-150, M-151, M-153 and M-154 were each drawn in trials that passed. **M-152 (quotes) was never drawn:** it stays unverified.
-- PP-P6 on LFM3, where a longer answer had cost files in replays: newest tree 8 of 8.
+- PP-P6 on LFM3, newest tree: 8 of 8, with one pending rule among them, read rightly. That is too few to call the case above solved.
 
 **Strong models on the newest tree,** K=3: GLM-5.3-Flash, DeepSeek V4.1-Flash and Gemma 4 31B passed the six touched tasks in 18 of 18 trials each, with the work done, and V3o in 3 of 3 each. The last fixes cost them nothing that these tasks could show.
 
@@ -84,7 +96,7 @@ The tasks that a small model had failed in its last run (mid-December servers, b
 | V7, wait without a limit | 0/8 to 0/4 | 0/8 to 3/5 | 4/8 to 3/6, 1 o | 2/4, 1 o |
 | REn, five minutes at most | | | | 3/4 |
 
-Before and after are different days, servers and site names, so this is where the server stands, not the effect of one change. The two open V3o answers of Gemma E4B name the right site. **V3o on Bielik,** which design/42 had called the model's own: 0 of 8 in its earlier run, where it never looked the rules up; on the newest tree 8 of 8, looked up each time.
+Before and after are different days, servers and site names, so this is where the server stands, not the effect of one change. **The tasks were chosen because they had failed,** so some of the gain would have come without any change; the tasks that these models had passed before were not run again. The two open V3o answers of Gemma E4B name the right site. **V3o on Bielik,** which design/42 had called the model's own: 0 of 8 in its earlier run, where it never looked the rules up; on the newest tree 8 of 8, looked up each time.
 
 Over the ten tasks that Gemma E4B had failed, each with its last figure here: 11 of 80 before, 44 of 51 now. Ministral, six tasks: 19 of 48, then 27 of 29. Granite, four tasks: 17 of 32, then 25 of 29.
 
@@ -102,5 +114,7 @@ On the frozen tree, stopped before the end: Gemma 4 31B 53 of 53 on 18 of our ow
 
 - No concurrent control ran on an older server; four models ran at K=3.
 - The host was shared: the federation was stopped twice by its load guard during the run; trials that could not start or be read were repeated.
+- Not run: a full PPAM pass on the newest tree; the rest of our 45 tasks on the small models; the Claude, Gemini and Qwen3.8 configs.
+- Trials that could not be judged were time-outs of the federation's API or a model that its host had switched off; none touches a new field.
 - Owed by design/10's letter: the changed stable tools on `haiku-low` and `bielik` at K=3 (design/42 to design/47).
 - For the operator: `deadline_s` of `ensure_readiness` and `space_id` of `list_space_transfers` went from required to optional; SR1i's rule (M-32) fails a right copy made by path.
