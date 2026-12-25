@@ -4137,6 +4137,9 @@ one; the trial passed. Validated.
 **Round 2 (phase B, design/23):** not exercised; V6 is in no round-2
 run.
 
+**Batch 16 (2026-12-25, design/44):** a call without `deadline_s`, the
+refusal of `rd2-k8`, is taken: it is 150 when left out (M-140).
+
 ---
 
 ## M-62. RCo: the example not shown, guessed
@@ -9761,6 +9764,130 @@ run.
 the same fields and values. Exact copies in 23 of 29 next messages, from 10 of
 29 (LFM3); Qwen3.6 6 of 12, from 14 of 24. No reader of the harness depended on
 the order.
+
+---
+
+## M-139. `get_file_distribution`: "not the whole file" said alike of a part and of nothing
+
+**Surface:** `get_file_distribution` (stable), `holds_whole_file` (M-38,
+M-98).
+
+**Behaviour:** the site's entry has 0 bytes and no blocks, and
+`holds_whole_file` false. Asked whether the file has been copied there (SR1o),
+Gemma E4B (3 of 8) and Granite (1 of 8) said that a part of it has. Asked for
+each site's share of a file (ST6), Granite and Bielik, two trials each,
+divided wrongly: 67 and 33 % of what is stored, or 75 %.
+
+**Why this matters:** the user hears that a copy is under way where there is
+none. The answer held the facts, as sizes and blocks to work out.
+
+**How it was found:** the triage of every remaining failure (2026-12-25).
+
+**Evidence:** `hpc4-backfill-sfr-gemma-e4b` and `-granite` SR1o,
+`hpc4-backfill-stable-granite` and `llmlab3-backfill-stable` ST6; design/44.
+
+**Root cause:** result shape; model capability contributes.
+
+**Decision:** Fixed (batch 16, design/44); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 16):** first in the answer, by the site's name, what it holds in
+words: `"held_now": {"nordic-marine-dc": "the whole file", "vistula-dc":
+"nothing"}`, a part as "37.5 % of the file", and "not known" where it is not.
+Computed from the blocks of all of a provider's storages. Every other field is
+as it was. Gemma E4B then says clearly that nothing is there in 68 of 72, from
+52, and gives both shares in 24 of 24, from 10.
+
+---
+
+## M-140. `ensure_readiness`: a deadline demanded of a user who set none
+
+**Surface:** `ensure_readiness` (stable), the required input `deadline_s`.
+
+**Behaviour:** V6 and V7 set no time limit. Gemma E4B asked the user for a
+deadline, or called nothing at all, in 21 of 48 first messages. A call waits
+150 s at most, whatever it is given.
+
+**Why this matters:** nothing is made ready, over a number that the server
+does not need. The input was said to be required because Qwen3-Coder left it
+out and was refused (M-61, M-66): the same want of a default.
+
+**How it was found:** the triage of every remaining failure (2026-12-25).
+
+**Evidence:** `hpc4-backfill-readiness-gemma-e4b` V6 and V7; design/44.
+
+**Root cause:** input schema.
+
+**Decision:** Fixed (batch 16, design/44); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 16):** left out, `deadline_s` is 150, and the texts say so. Gemma
+E4B calls the tool in 45 of 48; with a limit in the task it gives the limit as
+before, 48 of 48. By the letter of design/10 the change of schema demotes the
+tool, though it breaks no call: the operator's to decide.
+
+---
+
+## M-141. A read that timed out, taken for the end of the task
+
+**Surface:** every tool: a request to Onedata that gets no answer in 5 s.
+
+**Behaviour:** the path's lookup, mostly, times out, and the tool fails with
+"… - timeout (service: oneprovider)". In 23 stored trials the models that made
+the call again passed 10 of 10, the others 6 of 13: they told the user of the
+time-out, or answered without the read (Granite: the file has no metadata).
+
+**Why this matters:** a moment's load at the provider ends a task that a
+second try would have finished.
+
+**How it was found:** the triage of every remaining failure (2026-12-25).
+
+**Evidence:** `ppam-b2-gemma-e4b` PP-D3 #4, PP-P5 #2 and #6, `ppam-b2-granite`
+PP-D5 #1, `b9-gemma-e4b-1` FAn #2; design/44.
+
+**Root cause:** missing guard; Onedata behaviour (slow under load).
+
+**Decision:** Fixed (batch 16, design/44). Unit tests only: no trial can be
+made to show it.
+
+**Fix (batch 16):** within a tool call, a read that gets no answer is made once
+more: `GET` and two lookups by `POST`, never an answer the service gave, never
+a request that may write, and only within the first 15 s of the call. If that
+fails too and nothing that may write was sent, the error ends "Nothing was
+changed; the same call can be made again." Told so, Gemma E4B still did not
+call again (0 of 24, and 1 of 48 with two plainer sentences), so what helps it
+is the server's own second try.
+
+---
+
+## M-142. `get_file_metadata`: the types not named, and `all` refused
+
+**Surface:** `get_file_metadata` (stable), `metadata_types`: "List of metadata
+types to get".
+
+**Behaviour:** Gemma E4B asked for `["all"]` (PP-D5, two trials), was refused
+with the three names, and asked the user which type to read. Asked for all of
+a file's metadata, it sends `all` or `*` in 24 of 24. Only the input's default
+showed the names (M-117: it also sent `custom` and `JSON`, taken since batch
+9).
+
+**Why this matters:** the plainest word for the tool's own default was an
+error.
+
+**How it was found:** the triage of every remaining failure (2026-12-25).
+
+**Evidence:** `b9-gemma-e4b-1` PP-D5 #1, `ppam-master-gemma-e4b` PP-D5 #5;
+design/44.
+
+**Root cause:** input description; missing coercion.
+
+**Decision:** Fixed (batch 16, design/44); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 16):** `all`, in any case, is every type, as when the input is
+left out, and the input's text names the types: Gemma E4B then asks for `json`
+in 48 of 48 where that is wanted, and leaves the input out in 24 of 24 where
+all is.
 
 ---
 

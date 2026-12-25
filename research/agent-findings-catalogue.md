@@ -560,6 +560,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** M-129; design/41; design/23, "Phase C", "Results".
 - **Effect for agents:** on replayed answers only: exact lists in 21 of 23 against 6 of 21 (LFM3); Bielik and Gemma 4 31B exact either way.
 
+#### C-175. A site that holds nothing of a file, read as holding a part
+- **Problem:** `holds_whole_file` false is the same for a part and for nothing. Gemma E4B (3 of 8) and Granite (1 of 8) said of an entry of 0 bytes that the file is partly copied there (SR1o); Granite and Bielik worked each site's share out wrongly (ST6, two trials each).
+- **Reported by:** Validation (the triage of every remaining failure, 2026-12-25).
+- **Root cause class:** *Result shape*; model capability contributes.
+- **Decision:** Fixed (batch 16, design/44); NOT VERIFIED: the re-check has not run.
+- **Change:** the answer begins with `held_now`, each site's holding in words: "the whole file", "nothing", "37.5 % of the file", "not known". No surface change.
+- **Evidence:** M-139; M-98; design/44.
+- **Effect for agents:** on Gemma E4B's next messages only: 68 of 72 clear against 52 of 72; both shares right in 24 of 24 against 10 of 24.
+
 ### 5. Replication and copy completion
 
 #### C-29. No tool could start a replication
@@ -1034,6 +1043,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** M-97; design/20, "Results: the `bielik` backfill"; design/35; design/38.
 - **Effect for agents:** on first calls alone with 13 tools offered (V4's and V6's first messages, 16 each), Bielik 16 and 16 right with strings against 4 and 2 with objects (design/38); in round 6 Bielik passed 104 of 104 readiness trials, with no malformed call on any of eight configs.
 
+#### C-176. A deadline demanded of a user who set none
+- **Problem:** `ensure_readiness` required `deadline_s`, though a call waits 150 s at most whatever it is given. With no limit in the task Gemma E4B asked the user for one, or called nothing, in 21 of 48 first messages; Qwen3-Coder had left it out and been refused (M-61).
+- **Reported by:** Validation (the triage of every remaining failure, 2026-12-25).
+- **Root cause class:** input schema.
+- **Decision:** Fixed (batch 16, design/44); NOT VERIFIED: the re-check has not run. Whether the change of schema demotes the tool is the operator's to say.
+- **Change:** 150 when left out, said in the input's text and the description. Surfaces K2 and RE_TOOLS.
+- **Evidence:** M-140; M-61; M-66; design/44.
+- **Effect for agents:** on Gemma E4B's first messages only: 45 of 48 call the tool; a limit the task sets is given as before.
+
 ### 8. Listing and paging
 
 #### C-48. Paging sent `offset` together with the page token
@@ -1273,6 +1291,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** M-117; design/21, "Gemma E4B"; design/29, section 3.
 - **Effect for agents:** the metadata pair speaks one vocabulary for the types; Gemma E4B's copies carry the source's metadata.
 
+#### C-178. The metadata types not named, and `all` refused
+- **Problem:** `get_file_metadata`'s input said only "List of metadata types to get". Gemma E4B asked for `["all"]`, was refused, and asked the user which type.
+- **Reported by:** Validation (the triage of every remaining failure, 2026-12-25).
+- **Root cause class:** input description; missing coercion.
+- **Decision:** Fixed (batch 16, design/44); NOT VERIFIED: the re-check has not run.
+- **Change:** `all` is every type, as when the input is left out; the text names the three. Nine sets' surfaces.
+- **Evidence:** M-142; M-117; design/44.
+- **Effect for agents:** on Gemma E4B's messages only: the right type in 48 of 48 against 26 of 48 (`custom`, 19 more, was taken too); the input left out in 24 of 24 where all metadata is asked for.
+
 ### 10. Observability, security and operation
 
 #### C-65. No per-call tracing across harness, server and Onedata
@@ -1328,6 +1355,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** MIT, after the Onedata organisation's convention (PR #6).
 - **Evidence:** #2 (comments); PR #6.
 - **Effect for agents:** none.
+
+#### C-177. A read that timed out, taken for the end of the task
+- **Problem:** a lookup that gets no answer in 5 s failed the call. In 23 stored trials the models that called again passed 10 of 10, the others 6 of 13.
+- **Reported by:** Validation (the triage of every remaining failure, 2026-12-25).
+- **Root cause class:** missing guard; Onedata behaviour (slow under load).
+- **Decision:** Fixed (batch 16, design/44). Unit tests only.
+- **Change:** within a tool call, a request that only reads and got no answer is made once more; if that fails too and nothing was written, the error says so. No surface change.
+- **Evidence:** M-141; M-121; design/44.
+- **Effect for agents:** one slow answer no longer ends a task. Told that the call can be made again, Gemma E4B did not (0 of 24): the server's own try is what helps it.
 
 ### 11. Harness and scoring
 
@@ -1787,6 +1823,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-124, M-125, M-126:** `replicas_num` inside an expression, a miscopied directory on a path, a prefix that is the whole path (design/40): re-checked in round 12. Left: M-125's text, drawn once and not shown to help (C-160 to C-162).
 - **M-127, M-128, M-129:** the corrected call for a rule Onedata cannot read, what is met said first in a file's summary, and the name first in each listed space (batch 13, design/41): built, the re-check owed (C-163 to C-165). Open: a rule whose correction cannot be met either.
 - **M-31, M-71, M-114, M-130, M-131:** batch 14 (design/42): built, the re-check owed (C-33, C-107, C-150, C-166, C-167).
+- **M-139 to M-142:** batch 16 (design/44): built, the re-check owed (C-175 to C-178). For the operator: whether `deadline_s`, required before and optional now, falls under the exception for an added optional input (design/10).
 - **The federation gate (`gate.py`), an open harness issue:** in round 12 one process kept reading `connection_error` after the federation had been built anew and answered others; a fresh process went on. The cause is not known (design/23, "Round 12").
 - **M-97:** date ranges as strings (design/38) and `ensure_readiness`'s input order (design/35): validated in round 6 (C-133), at K=8 on four configs and in part on four more. The 9 calls refused for a missing `deadline_s` are addressed by neither; round 6 had no refused call. By the letter of design/10 the change of schema demotes both tools; they are kept stable for now, an exception for the operator to grant or refuse (design/10, "Tiers after rounds 3 to 11").
 - **M-74:** `check_readiness`'s "could not be checked" with no cause or next step: an accommodation candidate, the cause a deployment artefact (C-110).
