@@ -126,7 +126,7 @@ Asked for the names only, `list_children` gave bare names, files and directories
 
 ## What moves in the harness
 
-- **Surfaces:** K1, K2, RC_TOOLS, RE_TOOLS and ST7_TOOLS, and PPAM's D1, P1, P3 and P4, by M-144. To be computed again after the merge with the batches before it (`make k2val-surfaces PANEL=1`).
+- **Surfaces:** K1, K2, RC_TOOLS, RE_TOOLS and ST7_TOOLS, and PPAM's D1, P1, P3 and P4, by M-144. Computed again after the merge with batches 14 to 16.
 - **A repaired id counts as the id read** (`scoring.as_read`, `smoke_evidence`): the readers take it from `read_as`. PPAM's own rules read the arguments as they were sent, and are unchanged. SR1i also counts a copy by the path that the refusal named.
 - **Stored verdicts:** no stored answer holds the new words, and no stored listing went without `space_id`, so none moves.
 
