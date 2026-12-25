@@ -276,11 +276,16 @@ async def list_user_spaces(
 def _space_entry(space: dict[str, Any]) -> dict[str, Any]:
     """The fields list_user_spaces gives of a space whose details Onezone gave."""
     # The name first, then what is asked of it: behind the ids, small models left names of a long
-    # listing out or mixed them with the ids (M-129, design/41).
+    # listing out or mixed them with the ids (M-129, design/41). `providers` gives each provider's
+    # id with the bytes it supports the space with, a bare number that was read as how many there
+    # are: their number is said beside it (M-149).
+    providers = space.get("providers")
+    number = {"number_of_providers": len(providers)} if isinstance(providers, dict) else {}
     return {
         "name": space.get("name"),
         "spaceId": space.get("spaceId"),
-        "providers": space.get("providers"),
+        **number,
+        "providers": providers,
         "tags": space.get("tags"),
         "description": space.get("description"),
         "organizationName": space.get("organizationName"),
