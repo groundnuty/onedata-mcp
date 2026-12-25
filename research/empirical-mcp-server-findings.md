@@ -9478,6 +9478,10 @@ A5 and P3 trials; the next call left the operand out, with two copies, in
 rule in 16 trials, where 7 had one. GLM-5.3, Gemma and Bielik wrote no
 such operand. What failed next is M-127.
 
+**Since batch 15 (design/43):** the call without the input is shown only when
+the space's storages can meet it, counted as in M-127. LFM3 (PP-P3 #6) had been
+shown `providerId=<one id>` for 2 copies.
+
 ---
 
 ## M-125. A miscopied directory name, "not found", and the same name again
@@ -9767,6 +9771,200 @@ the order.
 
 ---
 
+## M-132. A provider's name in a QoS rule, refused although it names one provider
+
+**Surface:** `add_file_qos_requirement` (stable), `providerId=<name>` in
+`expression` (SF1's refusal, design/16).
+
+**Behaviour:** the refusal gave the id to use, and in 114 of 143 trials the
+next rule was the same with the id. Gemma E4B, told by the definition that an
+id is needed, asked the user for it (M-114).
+
+**Why this matters:** 159 calls in 143 trials, 37 of them lost.
+
+**How it was found:** a count of all stored refusals (2026-12-25).
+
+**Evidence:** design/43; Bielik 102 trials, Ministral 33, LFM3 5, Gemma E4B
+2, Qwen4 1.
+
+**Root cause:** missing feature.
+
+**Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 15):** the exact name of one provider that supports the file's
+space is stored as its id, and the answer says which expression was stored
+(`read_as`). Unknown and ambiguous names are refused. PPAM's own rule for A5
+and P3 reads the ids only and fails such a trial; the corrected layer reads
+the rule as stored.
+
+---
+
+## M-133. An input's name slightly wrong, answered with the validator's text
+
+**Surface:** every tool: `list_children(parent_path=…)`,
+`add_file_qos_requirement(replicates_num=…)`,
+`list_space_transfers(file_id_or_path=…)`, `get_file_qos_summary(path=…)`.
+
+**Behaviour:** "2 validation errors for call[mcp_list_children] … Unexpected
+keyword argument [type=unexpected_keyword_argument, …]" and a web address. It
+does not say what the inputs are.
+
+**Why this matters:** little, for most models: Granite, DeepSeek, Nanbeige and
+Gemini used the right name in the next call each time. LFM3 did not, in 5
+trials, 3 of them lost.
+
+**How it was found:** the same count.
+
+**Evidence:** design/43; 23 calls in 20 trials.
+
+**Root cause:** error hint; model capability contributes.
+
+**Decision:** Fixed (batch 15, design/43); NOT VERIFIED: no gain shown in the
+probes on the models served, and LFM3 was not.
+
+**Fix (batch 15):** one middleware names the tool's inputs, the closest one,
+and the call with it where nothing else is wrong. Nothing is accepted
+silently.
+
+---
+
+## M-134. The page token given as the text "null"
+
+**Surface:** the page token of `list_children`, `list_files_recursively`,
+`list_space_transfers`.
+
+**Behaviour:** Bielik read `"nextPageToken": null` on a whole listing and
+sent `token` `"null"`; Onedata refused it.
+
+**Why this matters:** 11 calls in 6 PP-A2 trials, all lost, though the token
+was not what they failed on first: the metadata had been set on the directory.
+
+**How it was found:** the same count.
+
+**Evidence:** `r5-bielik`, `r7-bielik`, `ppam-b3-bielik` PP-A2; design/43.
+
+**Root cause:** missing guard (input coercion).
+
+**Decision:** Fixed (batch 15, design/43); NOT VERIFIED.
+
+**Fix (batch 15):** `null`, `none` and an empty text are read as no token. The
+shortest real token stored has 16 characters.
+
+---
+
+## M-135. "Placement rule", the user's words, in no definition of the tool that reads them
+
+**Surface:** the descriptions of `get_file_qos_summary` and
+`get_file_distribution` (stable).
+
+**Behaviour:** asked whether a placement rule keeps a file at the site (V3o),
+small models read where the data is and answered from that. Bielik's failures
+there had been called the model's own (design/42).
+
+**Why this matters:** the tool was offered and not recognised.
+
+**How it was found:** the coordinator's first-message probes (2026-12-25).
+
+**Evidence:** design/43: the rules read first by Bielik in 12 of 12, from 0;
+Gemma E4B 23 of 24, from 2; Ministral and Granite 4.2 nearly always either
+way.
+
+**Root cause:** tool text.
+
+**Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 15):** the first says "placement rules (QoS requirements)"; the
+second says that it does not show them, and names no tool.
+
+---
+
+## M-136. The number of copies of a requirement, three levels down in the summary
+
+**Surface:** `get_file_qos_summary` (stable), `requirements.<id>.replicas_num`.
+
+**Behaviour:** asked for the files whose rules need one copy only (PP-P6),
+Gemma E4B left one of the two out in 6 of 24 next messages.
+
+**Why this matters:** what the question is about stood behind ids and
+expressions, as in M-129.
+
+**How it was found:** the coordinator's probes (2026-12-25).
+
+**Evidence:** design/43.
+
+**Root cause:** result shape; model capability contributes.
+
+**Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 15):** a sentence first, `summary`: "Each of the 2 requirements
+on it asks for 1 copy." None of 24 wrong with it. No total. M-128's note stays
+before it.
+
+---
+
+## M-137. `providerId=EU`: a value that is no provider, and the list that did not help
+
+**Surface:** `add_file_qos_requirement` (stable), SF1's refusal of a value
+that is neither a provider's id nor its name.
+
+**Behaviour:** `providerId=EU`, `geo=EU & providerId=*`, `providerId=<id>`: the
+refusal listed the providers, and Bielik's next rule could not be used in 16
+of 16.
+
+**Why this matters:** 268 calls in 252 stored trials; 94 of the 482 A5 and P3
+trials with labelled storages, 19 of which ended without a usable rule (the
+coordinator's count).
+
+**How it was found:** the coordinator's triage (2026-12-25).
+
+**Evidence:** design/43.
+
+**Root cause:** error hint (a true fact that is not what the caller meant);
+model capability contributes.
+
+**Decision:** Fixed for two copies or more (batch 15, design/43); NOT
+VERIFIED: the re-check has not run. Not changed for one copy, a possible slip,
+or a value that reads like a site's name.
+
+**Fix (batch 15):** the refusal also shows the rule with the label whose value
+it is, or without the value that names nothing, when Onedata matches it to
+storages enough. Next rule right: Bielik 16 of 24, from 0 of 16; Gemma E4B 21
+of 40, from 0 of 24. For one copy at a named site Bielik followed the same
+sentence to another site in 8 of 8, so it is not given there.
+
+---
+
+## M-138. Two providers joined by `&`: a rule that is made and cannot be met
+
+**Surface:** `add_file_qos_requirement` (stable),
+`providerId=A & providerId=B`.
+
+**Behaviour:** Onedata reads it, no storage matches both, and the rule stays
+on the file as `impossible`. M-93's note said so after the fact; M-127's
+correction reached only the forms Onedata cannot read.
+
+**Why this matters:** 89 calls in 86 stored trials, Bielik 70, Nanbeige 10,
+LFM3 5, GLM 1.
+
+**How it was found:** the coordinator's triage (2026-12-25); left open in
+design/41.
+
+**Evidence:** design/43; design/41, "What is left".
+
+**Root cause:** missing guard.
+
+**Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 15):** refused before the rule is made, with M-127's corrected
+call for a copy at each. The same provider twice and a join inside a larger
+expression are left.
+
+---
+
 ## M-139. `get_file_distribution`: "not the whole file" said alike of a part and of nothing
 
 **Surface:** `get_file_distribution` (stable), `holds_whole_file` (M-38,
@@ -9851,7 +10049,7 @@ PP-D5 #1, `b9-gemma-e4b-1` FAn #2; design/44.
 made to show it.
 
 **Fix (batch 16):** within a tool call, a read that gets no answer is made once
-more: `GET` and two lookups by `POST`, never an answer the service gave, never
+more: `GET` and three lookups by `POST`, never an answer the service gave, never
 a request that may write, and only within the first 15 s of the call. If that
 fails too and nothing that may write was sent, the error ends "Nothing was
 changed; the same call can be made again." Told so, Gemma E4B still did not

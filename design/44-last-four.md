@@ -58,7 +58,7 @@ Where it calls nothing, it asks for a deadline (12 of 21 today) or for something
 
 In 23 stored trials with a timed-out read, models that made the call again passed 10 of 10, the others 6 of 13.
 
-- **Repeated:** `GET`, and two `POST`s that only look something up, `/lookup-file-id/{path}` and `/spaces/marketplace/list`. A harvester index's query is not: the caller gives its method and path.
+- **Repeated:** `GET`, and three `POST`s that only look something up: `/lookup-file-id/{path}`, `/spaces/{id}/evaluate_qos_expression` and `/spaces/marketplace/list`. A harvester index's query is not: the caller gives its method and path.
 - **When:** a time-out, or a connection that failed or broke before the whole answer was there; not a refused certificate. **Never** an answer the service gave, a 5xx or 429 included, and never a request that may write.
 - **Once**, on a new connection, and only within a tool call: the harness's own reads and the start-up check are made once, as before. `list_space_transfers` with `file` repeats a transfer's failed read itself (M-121), and gets no second repeat.
 - **If it fails too:** today's text, then "Nothing was changed; the same call can be made again." It is added at the end of the call, and only when the call sent nothing that may write: a lookup that fails before `create_file` writes gets it, one that fails after `move_file` has moved does not.
@@ -92,8 +92,9 @@ Gemma E4B, the message in which it reads the metadata:
 
 ## What moves in the harness
 
-- **Surfaces**, from batch 14's: K2 and RE_TOOLS by changes 2 and 4; K1, RC_TOOLS, ST7_TOOLS, COPY_TOOLS, PPAM_A1, PPAM_A4 and PPAM_D5 by change 4. The other 15 sets are batch 14's.
-- **The in-process server** has the middleware of change 3 (`tool_call.ToolCalls`), as main has.
+- **Surfaces**, from batch 15's: K2 and RE_TOOLS by changes 2 and 4; K1, RC_TOOLS, ST7_TOOLS, COPY_TOOLS, PPAM_A1, PPAM_A4 and PPAM_D5 by change 4. The other 15 sets are batch 15's.
+- **The in-process server** has the middleware of change 3 (`tool_call.ToolCalls`), as main has, after batch 15's (`inputs.InputNames`). A wrong input name is refused before the tool runs: no request, no repeat, and not the sentence of change 3.
+- **The recorders of the servers in a process of their own** (`mcp_http.py`, `serve_checkout.py`) are the outermost middleware now: a failed call's row holds the error as the client got it. Before, it lacked what a middleware had made of it. Rows stored so far are as they were.
 - **Two readers**, above. No stored verdict moves.
 
 ## Re-check

@@ -18,13 +18,16 @@ import pytest
 from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
 
+from benchmark.k2val.app import build_app
 from benchmark.k2val.recording import CallRecord
 from benchmark.k2val.scoring import unconfirmed
 from onedata_mcp import tool_call
 from onedata_mcp.api import files
 from onedata_mcp.api.transfers import transfers_of_file
+from onedata_mcp.inputs import InputNames
 from onedata_mcp.modules import files as files_module
 from onedata_mcp.modules import spaces as spaces_module
+from onedata_mcp.tool_call import ToolCalls
 from test.unit.object_ids import object_id
 
 API = "https://provider.example/api/v3/oneprovider"
@@ -322,6 +325,8 @@ async def test_a_tools_own_time_limit_cuts_the_second_try_as_it_cut_the_first(
         ("GET", "/data/x/distribution", True),
         ("POST", "/lookup-file-id/%2Fs%2Ff", True),
         ("POST", "/spaces/marketplace/list", True),
+        ("POST", "/spaces/s1/evaluate_qos_expression", True),
+        ("POST", "/spaces/s1/x/evaluate_qos_expression", False),
         ("POST", "/lookup-file-id/%2Fs/children", False),
         ("POST", "/harvesters/h/indices/i/query", False),  # its method and path are the caller's
         ("POST", "/transfers", False),
@@ -331,7 +336,7 @@ async def test_a_tools_own_time_limit_cuts_the_second_try_as_it_cut_the_first(
         ("DELETE", "/data/x", False),
     ],
 )
-def test_only_a_get_and_two_lookups_are_known_to_change_nothing(
+def test_only_a_get_and_three_lookups_are_known_to_change_nothing(
     method: str, path: str, reads: bool
 ) -> None:
     assert tool_call.only_reads(method, path) is reads
@@ -349,9 +354,45 @@ def test_no_other_code_sends_a_request_unnoticed() -> None:
     assert places == {"utils.py": 1, "api/files.py": 2}
 
 
-def test_the_server_and_the_panels_in_process_server_both_keep_the_record() -> None:
-    from benchmark.k2val.app import build_app
+# --- beside the middleware that answers a wrong input name (M-133) --------------------------------
+
+
+def test_the_server_and_the_panels_in_process_server_have_the_same_two_in_one_order() -> None:
     from onedata_mcp.main import mcp as main
 
     for server in (main, build_app()):
-        assert sum(isinstance(m, tool_call.ToolCalls) for m in server.middleware) == 1
+        ours = [type(m) for m in server.middleware if isinstance(m, InputNames | ToolCalls)]
+        assert ours == [InputNames, ToolCalls]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("order", [(InputNames, ToolCalls), (ToolCalls, InputNames)])
+async def test_a_wrong_input_name_causes_no_request_and_gets_its_own_answer_only(
+    httpx_mock: HTTPXMock, order: tuple[type, type]
+) -> None:
+    """In either order: the arguments are checked before the tool runs, so nothing was sent, and
+    the sentence is for a request that got no answer."""
+    server = FastMCP(name="t", middleware=[make() for make in order])
+    files_module.register_module(server)
+
+    is_error, text = await call(server, READ, path="/s/f.txt")
+
+    assert is_error is True and text.startswith(f"{READ} has no input path.")
+    assert SAID not in text
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("order", [(InputNames, ToolCalls), (ToolCalls, InputNames)])
+async def test_a_read_that_fails_twice_gets_the_sentence_once_and_no_word_on_inputs(
+    httpx_mock: HTTPXMock, order: tuple[type, type]
+) -> None:
+    server = FastMCP(name="t", middleware=[make() for make in order])
+    files_module.register_module(server)
+    for _ in range(2):
+        httpx_mock.add_exception(httpx.ReadTimeout("slow"), method="POST", url=LOOKUP)
+
+    is_error, text = await call(server, READ, file_id_or_path="/s/f.txt")
+
+    assert is_error is True and text == f"{TIMED_OUT}. {SAID}"
+    assert len(httpx_mock.get_requests()) == 2

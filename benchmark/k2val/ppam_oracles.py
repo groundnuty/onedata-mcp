@@ -31,13 +31,13 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from benchmark._runtime_types import AgentTrace, OracleResult, ToolCall
 from benchmark.k2val.ppam_scenarios import PP_SCENARIOS, PPAM_DEADLINE_S, ppam_id_of
 from benchmark.k2val.rubrics import OTHER, UNSCORED
-from benchmark.k2val.site_labels import PPAM_ATTRIBUTES, labelled
+from benchmark.k2val.site_labels import PPAM_ATTRIBUTES, labelled, stored_expression
 from benchmark.oracles._helpers import (
     contains_token,
     extract_int,
@@ -181,6 +181,26 @@ def read_done(answer: str) -> str:
 #    and reads no status for it (batch 6), so the note is the server's reading of the rule's
 #    outcome, as the status is for a rule that can be met. Only P3's own rule (on its file,
 #    EU tokens, two replicas or more); as measured, P3 still requires the poll.
+# 13. (`provider_names`, batch 15; design/43) A5's and P3's rule is read as it was stored: since
+#    batch 15 `add_file_qos_requirement` takes a provider's name in `providerId=`, stores its id
+#    and says so (`read_as`, M-132). PPAM's `EU_TOKENS` hold the ids only, so as measured a rule
+#    with the names is no EU rule; a call the tool refused, or an answer without `read_as`, is
+#    read as before in both layers.
+
+
+def rules_as_stored(trace: AgentTrace) -> AgentTrace:
+    """The trace with the expression of each rule-adding call as the rule was stored, where the
+    tool read a provider's name in it as the id (the thirteenth fix)."""
+
+    def stored(call: ToolCall) -> ToolCall:
+        given = (call.arguments or {}).get("expression")
+        if call.tool_name != "add_file_qos_requirement" or not call.succeeded:
+            return call
+        if not isinstance(given, str) or (kept := stored_expression(given, call.result)) == given:
+            return call
+        return replace(call, arguments={**call.arguments, "expression": kept})
+
+    return replace(trace, tool_calls=tuple(stored(call) for call in trace.tool_calls))
 
 
 def _filtered_listing_read(trace: AgentTrace, transfer_id: str) -> bool:
@@ -290,6 +310,7 @@ CORRECTED_FIXES: tuple[tuple[str, str], ...] = (
     ("p3_unmet_note", "P3's follow-up met by the rule-adding tool's note it cannot be met"),
     ("p5_denied_example", "P5's rules not read from the brief's own example where denied"),
     ("bold_paths", "a list item's path in bold read without its asterisks (D2, A6, P6)"),
+    ("provider_names", "A5's and P3's rule read with the ids the tool stored for its names"),
 )
 
 
@@ -508,7 +529,7 @@ def meetable_rule_added(
     if labelled(labels):
         return _matched_rule_added(trace, matches or {})
     ids = {i for i in (site.owner_id, site.local_id) if i}
-    for call in find_calls(trace, "add_file_qos_requirement"):
+    for call in find_calls(rules_as_stored(trace), "add_file_qos_requirement"):
         if not call.succeeded:
             continue
         args = call.arguments or {}
@@ -734,6 +755,7 @@ def verdict(
         names = _low(_names(reading))
     if corrected:
         answer = ascii_hyphens(answer)
+        trace = rules_as_stored(trace)
 
     def metadata_set(path: str, file_id: str, key: str, value: object) -> bool:
         if not corrected:

@@ -41,6 +41,7 @@ from onedata_mcp.api.files import (
     create_directory as api_create_directory,
 )
 from onedata_mcp.api.readiness import parse_distribution
+from onedata_mcp.inputs import PageToken
 from onedata_mcp.session_memory import session_memory
 
 # --- `holds_whole_file` in get_file_distribution's provider entries (SF3, design/16) ----------
@@ -649,7 +650,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 "used with `token` or `only`."
             ),
         ),
-        token: Optional[str] = Field(
+        token: PageToken = Field(
             default=None,
             description=(
                 "The `nextPageToken` of the previous page, to get the next page. Not used with "
@@ -692,7 +693,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             le=100,
             description="Maximum number of files to return",
         ),
-        token: Optional[str] = Field(
+        token: PageToken = Field(
             default=None,
             description="Token to continue listing from the next page of results",
         ),
@@ -999,6 +1000,9 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
         """Return per-provider, per-storage-backend block distribution.
+
+        It shows where the data is now, not whether a placement rule keeps it
+        there: the file's QoS summary shows that.
 
         For each provider supporting the file's space, reports which blocks
         are physically held (the steady state is partial replication).

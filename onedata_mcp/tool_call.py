@@ -21,7 +21,9 @@ from fastmcp.server.middleware import Middleware
 
 # The POSTs that only look something up. Any other method but GET, and any other POST, may write.
 # Not here: a harvester index's query, whose own method and path the caller gives.
-_READS_BY_POST = re.compile(r"/lookup-file-id/[^/]+|/spaces/marketplace/list")
+_READS_BY_POST = re.compile(
+    r"/lookup-file-id/[^/]+|/spaces/[^/]+/evaluate_qos_expression|/spaces/marketplace/list"
+)
 
 # A read is repeated only when it failed within this time of the call's start. A try takes 5 s to
 # time out, at most 10 (5 to connect, 5 for the answer), so every repeat is over within 20 s of the

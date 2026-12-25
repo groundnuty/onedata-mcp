@@ -3,8 +3,8 @@
 
 Onedata takes `providerId=local`, a provider's NAME, and creates a rule that no storage matches:
 it stays "impossible" for good. `add_qos_requirement(check_providers=True)`, which the MCP tool
-turns on, refuses such a value before the rule is created, and says which id to use. The ids and
-names are synthetic.
+turns on, sends the exact name of one provider as its id and says so (M-132, design/43), and
+refuses any other value before the rule is created. The ids and names are synthetic.
 """
 
 from __future__ import annotations
@@ -68,22 +68,90 @@ async def _add(expression: str, file_id: str = FILE_ID, **kw: object) -> dict:
 
 
 @pytest.mark.asyncio
-async def test_a_providers_name_is_refused_with_its_id_and_no_rule_is_created(
+async def test_a_providers_name_is_sent_as_its_id_and_the_answer_says_so(
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
 ) -> None:
     _set_env(monkeypatch)
     _space_lists(httpx_mock)
+    _rule_is_created(httpx_mock)
+
+    result = await _add("providerId=provider-a", replicas_num=2)
+
+    assert result == {
+        "qosRequirementId": "q1",
+        "read_as": f'expression="providerId={LOCAL_ID}": the provider\'s name was read as its id.',
+    }
+    assert _posts(httpx_mock) == [
+        {"expression": f"providerId={LOCAL_ID}", "replicasNum": 2, "fileId": FILE_ID}
+    ]
+    # the same two requests as for an id
+    assert [r.method for r in httpx_mock.get_requests()] == ["GET", "POST"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "sent"),
+    [
+        ("providerId=provider-a | providerId=provider-b", "providerId=<a> | providerId=<b>"),
+        ("(providerId = provider-a|providerId=<b>)", "(providerId = <a>|providerId=<b>)"),
+        # only the value of a `providerId=` operand is read, and nothing else changes
+        ("providerId=provider-a & site=provider-a", "providerId=<a> & site=provider-a"),
+        ("geo=EU \\ providerId=provider-b", "geo=EU \\ providerId=<b>"),
+        # a name with spaces, whole; and one whose first word is another provider's name
+        ("providerId=Lab One | geo=EU", "providerId=<one> | geo=EU"),
+        ("providerId=Lab", "providerId=<lab>"),
+    ],
+)
+async def test_only_the_names_change(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock, expression: str, sent: str
+) -> None:
+    ids = {"<a>": LOCAL_ID, "<b>": OWNER_ID, "<one>": "pOne", "<lab>": "pLab"}
+    for mark, pid in ids.items():
+        expression, sent = expression.replace(mark, pid), sent.replace(mark, pid)
+    more = [
+        {"providerId": "pOne", "providerName": "Lab One"},
+        {"providerId": "pLab", "providerName": "Lab"},
+    ]
+    _set_env(monkeypatch)
+    _space_lists(httpx_mock, [*PROVIDERS, *more])
+    _rule_is_created(httpx_mock)
+
+    result = await _add(expression)
+
+    assert [post["expression"] for post in _posts(httpx_mock)] == [sent]
+    assert result["read_as"].startswith(f'expression="{sent}": the provider')
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", ["Provider-A", "provider", "provider-a2", "Lab Two", "Lab One x"])
+async def test_a_name_that_is_not_exactly_one_is_not_guessed(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock, name: str
+) -> None:
+    _set_env(monkeypatch)
+    _space_lists(httpx_mock, [*PROVIDERS, {"providerId": "pOne", "providerName": "Lab One"}])
+
+    with pytest.raises(ValueError, match=f"'{name}' is neither the id nor the name"):
+        await _add(f"providerId={name}")
+
+    assert _posts(httpx_mock) == []
+
+
+@pytest.mark.asyncio
+async def test_a_name_that_two_providers_have_is_refused_with_both_ids(
+    monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock
+) -> None:
+    _set_env(monkeypatch)
+    _space_lists(httpx_mock, [{**PROVIDERS[0]}, {**PROVIDERS[1], "providerName": "provider-a"}])
 
     with pytest.raises(ValueError) as excinfo:
         await _add("providerId=provider-a")
 
-    text = str(excinfo.value)
-    assert "No QoS requirement was added" in text
-    assert "'provider-a' is a provider's name; providerId= takes its id: providerId=<id>" in text
-    assert f"here providerId={LOCAL_ID}" in text
-    assert f"provider-b (id '{OWNER_ID}')" in text  # the providers are listed
-    assert _posts(httpx_mock) == []  # refused before the rule was created
-    assert "oneprovider.example" not in text and "get_file" not in text  # no host, no tool
+    assert str(excinfo.value) == (
+        "No QoS requirement was added. 'provider-a' is the name of 2 providers that support the "
+        "file's space: give the id of the one that is meant, providerId=<id>. The providers that "
+        f"support the file's space are: provider-a (id '{LOCAL_ID}'), provider-a (id '{OWNER_ID}')."
+    )
+    assert _posts(httpx_mock) == []
 
 
 @pytest.mark.asyncio
@@ -132,20 +200,21 @@ async def test_a_compound_expression_is_checked_per_operand_and_others_are_left_
     await _add(expression)
     assert _posts(httpx_mock) == [{"expression": expression, "replicasNum": 1, "fileId": FILE_ID}]
 
-    # one id and one name: only the name is a problem, and it is the one reported
+    # an id, a name and neither: only the last is a problem, and the name is not sent alone
     with pytest.raises(ValueError) as excinfo:
-        await _add(f"providerId={OWNER_ID} | providerId=provider-a")
+        await _add(f"providerId={OWNER_ID} | providerId=provider-a | providerId=provider-z")
     text = str(excinfo.value)
-    assert "'provider-a' is a provider's name" in text
-    assert "is a provider's name" in text and text.count(" is a provider's name") == 1
+    assert "'provider-z' is neither the id nor the name" in text
+    assert text.count(" is neither ") == 1
+    assert len(_posts(httpx_mock)) == 1
     assert f"'{OWNER_ID}' is" not in text  # the valid id is not blamed
     assert len(_posts(httpx_mock)) == 1  # the refused one created nothing
 
-    # a name and an unknown value: both are reported, in one refusal
+    # two unknown values: both are reported, in one refusal
     with pytest.raises(ValueError) as excinfo:
-        await _add("providerId=provider-b & providerId=provider-z")
+        await _add("providerId=provider-y & providerId=provider-z")
     text = str(excinfo.value)
-    assert "'provider-b' is a provider's name" in text
+    assert "'provider-y' is neither the id nor the name" in text
     assert "'provider-z' is neither the id nor the name" in text
 
 
@@ -242,7 +311,7 @@ async def test_a_path_is_resolved_first_and_its_space_is_the_one_checked(
     )
     _space_lists(httpx_mock)
 
-    with pytest.raises(ValueError, match="is a provider's name"):
-        await _add("providerId=provider-b", file_id="/space-x/log.dat")
+    with pytest.raises(ValueError, match="'provider-c' is neither the id nor the name"):
+        await _add("providerId=provider-c", file_id="/space-x/log.dat")
 
     assert _posts(httpx_mock) == []

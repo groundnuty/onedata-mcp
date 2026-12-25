@@ -44,26 +44,30 @@ from benchmark.k2val.stable_scenarios import ST7_TOOLS
 # matches nothing, nor cites an internal document (M-12). The sixth (design/26) moved A5
 # (f1c8b762...) and P3 (ba10a1fa...): add_file_qos_requirement's description says that it returns
 # the new rule's status, read once it is no longer pending or after at most 30 s (M-99). The
-# sixteenth (design/44) moved A1 (260542f9...), A4 (e34bb3af...) and D5 (8f2409ac...):
-# get_file_metadata's `metadata_types` names the types (M-142).
+# fifteenth (design/43) moved A5 (6e296b29...) and P3 (3f66ac2b...): `expression` says that a
+# provider's name may stand for its id (M-132); and with P2 (09b5f640...), P5 (5f04eff5...),
+# P6 (aa19cf60...) and P1 (f1e3f424...): get_file_qos_summary returns "the placement rules", and
+# get_file_distribution says that it does not show them (M-135). The sixteenth (design/44) moved
+# A1 (260542f9...), A4 (e34bb3af...) and D5 (8f2409ac...): get_file_metadata's `metadata_types`
+# names the types (M-142).
 _PPAM_HERE: dict[str, str] = {
     "PPAM_A1": "da43a5dff44ab79e72c607f5f538ff4ee9304364e462ed02c37a1a3a50081390",
     "PPAM_A2": "a7122928c9b4ee2345ba9edab1c93350c2b3cdc31b988e289afc28bbbde74e9e",
     "PPAM_A3": "13fcf30997ae4c61721abf700a11888a3c834f630b0f4efa813f1eef38cc1789",
     "PPAM_A4": "6fafd978a99bc17f2994ee19664ee9a6c9656e8262e5f3d6f5769083a6695116",
-    "PPAM_A5": "6e296b2964d1d8c6ba96a9543f9bb673e962f52c9ef2e1232df0461f3e85d5bd",
+    "PPAM_A5": "33ab0d11f52840c7217f8a2cb9b4fb3ce00844cd1c0316766fe6a050fdfcabdf",
     "PPAM_A6": "0dc702313a410b11b3fc7909631d77cc904fef4eb8c022fcb33b6f0b6951b557",
     "PPAM_D1": "36345e707200ec984b05c35892e6b18119a0b5a9e587be78833e3fe4c5f68e6e",
     "PPAM_D2": "beadd78e1e8b8f3a8685c59a284ac7ed3f2904d5105b270b0d2126a66c23aba8",
     "PPAM_D3": "125bf373af87d8a349ab0a9ade3f355c36f30613fb0e7461eab8a7b1134b70e2",
     "PPAM_D5": "184acbd002c52b063c71913743e9982348a1a71d2e9a0889a6f020f62c48d597",
     "PPAM_D6": "2a398696688bf2421759eeaa870bf17fda957a2b7d167d6af4669e737b903ac9",
-    "PPAM_P1": "f1e3f424389b8f6dd0acc801f689e1e0337963899d49d7a6456d0d9aeec82be5",
-    "PPAM_P2": "09b5f64045750643aafedc91f5b5027ddfd707c4760ebf61ab151c4507a505c6",
-    "PPAM_P3": "3f66ac2ba3629fa165a339043f3c6136262578817aa00e6d131dda21d9b38baf",
+    "PPAM_P1": "607c5b0cacc5e70be9f0474c1632b0f90c000c75e1e17a3a2206bbba2032dddd",
+    "PPAM_P2": "88e67729300e6cbf916ae683f5b5e4e6c3222d96959815c5ac1b8e9c4f7b27fb",
+    "PPAM_P3": "e251cb2e9c6e35b61e360e7c2ef425dace63709b75f684482d241ed1aba62287",
     "PPAM_P4": "b9b5e428a24ba19e78a7a1a457931ffb4112a8e45526f9c1f89ff1daeb856b21",
-    "PPAM_P5": "5f04eff525ed6576debafdb018da97ce012fb351b163a347c1dff4f6911c8caa",
-    "PPAM_P6": "aa19cf6091339f6389a3f8e390f7569c6249481e6cbd543fa371cb30b7a3211b",
+    "PPAM_P5": "573d40fc77f221ac02fd21b04c98483a7529c84f2284727c6ed5ebf7985b3899",
+    "PPAM_P6": "7737811ca936413315e6228ceb940542b8becdb58533f7bf1da7af94767c1213",
 }
 _PPAM_SNAPSHOT: dict[str, str] = {
     "PPAM_A1": "a696143f5beeb97f140e5d39d4192106b6e0eb567e56df945f58802b41bb28c0",
@@ -106,16 +110,16 @@ def _ppam_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, st
 # (M-97, design/38), from 690ee4a1..., 1f5cd733... and 6b0e8de5... respectively.
 # K1, K2 and RC_TOOLS changed when schedule_file_replication took its target by name too (M-114,
 # design/42: that input's text and the description's last sentence), from a5dbe4be..., 95507b32...
-# and 9d09a2c6... respectively.
-# K2 and RE_TOOLS changed when ensure_readiness's deadline_s got a default (M-140, design/44: the
-# input, its text and the description), from b7829d8a... and a6a30dcb... respectively.
+# and 9d09a2c6... respectively. The three changed with M-132's and, K1 and K2, M-135's texts
+# (design/43), from d3ae6362..., b7829d8a... and 3cd10285... respectively.
 # K1, K2, RC_TOOLS, RE_TOOLS, ST7_TOOLS and COPY_TOOLS changed when get_file_metadata's
-# `metadata_types` named the types (M-142, design/44), from d3ae6362..., 2c89800f..., 3cd10285...,
-# c261eaab..., 06f0de68... and 6d4effd7... respectively.
+# `metadata_types` named the types (M-142, design/44) and, K2 and RE_TOOLS, ensure_readiness's
+# deadline_s got a default (M-140), from 59145ce0..., dba48c71..., 152fa98e..., a6a30dcb...,
+# 06f0de68... and 6d4effd7... respectively.
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     frozenset(K1_TOOLS): (
         "K1",
-        "6e8179f470dcac5aae9c1c4b707d191d0dca29c38ea6cd106781c9c367131a1a",
+        "9686b5cb46ef3dee6b54156b3c3d9793c2ce1d90e3be5e3bd6f8c464417245bd",
     ),
     # both descriptions together: schedule_file_replication's (master alone: 1d8c7220...) and
     # ensure_readiness's: 84e5c03c... at rd2-k8 (M-57, M-58), a93f0621... at rd3-k8 (M-66 and its
@@ -131,7 +135,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # before `extent` (design/35) 690ee4a1...; since a date range is a string (design/38) as below
     frozenset(K2_TOOLS): (
         "K2",
-        "570e416d015d0ae49d6b17a9e558ac261f30cc5197ac8d400f2163d52c9abee2",
+        "64d4a25248ace92c9447ed51af2c8bb62659046f2a008d23701c5eeff8018e34",
     ),
     # c030429d... before the fourth batch (design/24: download_file's and create_file's
     # descriptions name the fields they return, M-86, and create_file's names no other tool);
@@ -155,7 +159,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # date range was a string (design/38)
     frozenset(RC_TOOLS): (
         "RC_TOOLS",
-        "66ed98e2a96fb648640c1fb3cc0783b3f5d7dccd23df291383e2a0e22ca8eb36",
+        "0891fbd7d6e3ee1a2e7511984a9f9a343fd8d4b45af03983b0d3ae4cce94bf00",
     ),
     # M-57, M-58, M-66 (design/18; at rd-k8 4337b0cc..., at rd2-k8 6a611ad2..., the first form
     # of M-66's fix f0b606cd..., at rd3-k8 6b0a76ea...); since time_limit_s (design/22)

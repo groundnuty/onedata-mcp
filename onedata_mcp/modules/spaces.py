@@ -13,6 +13,7 @@ from onedata_mcp.api.spaces import (
     resolve_space_argument,
     with_space_read_as,
 )
+from onedata_mcp.inputs import PageToken
 
 
 def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
@@ -78,7 +79,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 ),
             ),
             limit: int = Field(default=20, ge=1, le=50),
-            token: str | None = Field(
+            token: PageToken = Field(
                 default=None,
                 description="Pagination token from previous response",
             ),
