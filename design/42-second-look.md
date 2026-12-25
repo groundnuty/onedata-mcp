@@ -1,6 +1,6 @@
 # Accommodation batch 14: a second look at the model's own failures
 
-Status: built 2026-12-25 on `feat/batch-14`: M-31, M-71, M-72, M-86, M-114, M-130, M-131 and M-148. Unit tests; two live tests passed on 25.0 (an offset write does not truncate; a copy to a provider given by its name); no trial. An external review of the first form found real defects; what was changed by it is under "The review". The re-check is owed (last section).
+Status: built 2026-12-25 on `feat/batch-14`: M-31, M-71, M-72, M-86, M-114, M-130, M-131 and M-148. Unit tests; two live tests passed on 25.0 (an offset write does not truncate; a copy to a provider given by its name); no trial. An external review of the first form found real defects; what was changed by it is under "The review". The re-check is owed (last section). **Since 2026-12-25 changes 4 and 5's way to mend a copy are behind the gate `CompleteOwnFile`, off by default (design/49).**
 
 Failures filed as the model's were read again, asking what the server's answer had to do with each.
 

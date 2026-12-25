@@ -98,6 +98,21 @@ ONEDATA_MCP_MATURITY=stable uv run onedata-mcp
 
 Off by default; with it off, the tool list is exactly the one above. A preview tool can join the default list through the promotion protocol in [`design/10-tool-maturity.md`](design/10-tool-maturity.md).
 
+## Small-model gates
+
+A few finished behaviours help some models, mostly small ones, and do not suit all: a tool then does something other than what was literally sent, and says so in its answer. Each is a named gate, off by default, in the way of the kubelet's feature gates. They are separate from the preview features, which are not finished, and from the maturity tiers, and they change no tool's definition.
+
+| Gate | What it changes | What it is for | Default |
+|---|---|---|---|
+| `CompleteOwnFile` | a second `create_file` for a file that the same session has just written adds the end that is missing; off, a path that exists is refused | models whose tool-call format loses a text's last newline, or that make a file empty first | off |
+| `UnquoteRuleValues` | `add_file_qos_requirement` makes a rule such as `geo='EU'`, which Onedata cannot read, without the quotes; off, it is refused with the corrected call | a model that writes the quotes again when told not to | off |
+
+```bash
+ONEDATA_MCP_SMALL_MODEL_GATES=CompleteOwnFile=true,UnquoteRuleValues=true uv run onedata-mcp
+```
+
+The log says at start which gates are on. An unknown name, or a value other than `true` or `false`, stops the server. Which gates to turn on for which model, and on what evidence: [`design/49-small-model-gates.md`](design/49-small-model-gates.md#which-gates-for-which-model).
+
 ## Requirements
 
 - Python 3.12 or newer

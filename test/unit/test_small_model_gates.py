@@ -38,6 +38,14 @@ def test_every_gate_is_off_by_default_and_says_what_it_changes_and_why() -> None
     assert gates.gates_on() == frozenset()
 
 
+@pytest.mark.parametrize("record", ["README.md", "design/49-small-model-gates.md"])
+def test_the_readme_and_the_record_have_every_gate(record: str) -> None:
+    text = (ROOT / record).read_text(encoding="utf-8")
+    assert gates.GATES_ENV in text
+    for name in gates.GATES:
+        assert f"| `{name}` |" in text
+
+
 # --- the variable ---------------------------------------------------------------------------------
 
 

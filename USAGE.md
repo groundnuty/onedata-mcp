@@ -58,6 +58,7 @@ cp .env.example .env
 | `ONEDATA_ALLOW_INSECURE_TLS`   | Set to `true` only if your federation uses self-signed TLS (development only). |
 | `ONEDATA_MCP_NODE_NAMES`       | JSON object of real node name -> declared name (see below). Unset by default.  |
 | `ONEDATA_MCP_DOTENV`           | Set to `0` in the process environment to read no `.env` file (see below).      |
+| `ONEDATA_MCP_SMALL_MODEL_GATES` | Small-model gates to turn on, e.g. `CompleteOwnFile=true,UnquoteRuleValues=true` (README, "Small-model gates"). All off by default. |
 | `ONEDATA_MCP_REPLICATION_WAIT_S` | Seconds `schedule_file_replication` may read the target's blocks after scheduling (default and maximum 30; `0` reads once). |
 | `ONEDATA_MCP_QOS_WAIT_S`       | Seconds `add_file_qos_requirement` may read a new requirement's status after adding it (default and maximum 30; `0` reads once). |
 | `FASTMCP_LOG_LEVEL`            | Server log level (default `INFO`; `DEBUG` for verbose).                        |
