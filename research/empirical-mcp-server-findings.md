@@ -2057,7 +2057,8 @@ M-52. The model side stays not changed.
 an id that cannot be whole before any request, say it may be
 mis-copied, and offer the path form. In progress; free (the three
 tools are experimental). Beyond that, none: the tool cannot know the
-id the model meant to copy.
+id the model meant to copy. (Corrected 2026-12-25, M-Y1: in more than
+half of the stored miscopies it can, by the id's own checksum.)
 
 `sfr3-k8` (2026-12-15): DeepSeek SR1i #4 used one broken copy of the
 brief's id (one digit changed) in six calls, quoting it as "the file
@@ -8390,6 +8391,16 @@ answer alone, with no ancestor walked and no parent listed). M-67's
 `nearest_name` would not fit either: Ministral's names are whole, put one
 level too high, not slips of a letter or two.
 
+**Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not run.** The
+answer names nothing that exists, only what was looked at and the form of a
+path in a directory: "Only what is directly in "/omcp-x" was looked at. If
+your task names a directory, give the path in it:
+"/omcp-x/<directory>/log_20200113.dat"." Next messages: Ministral takes the
+right path in 18 of 18, from 0 of 18; Granite 4.2 in 7 of 8, from 2 of 8;
+Gemma E4B in none, as before; a file that is not there is still said not to
+be. Tools that write give it too; a path about to be made does not get it.
+One more request, the lookup of the space.
+
 ---
 
 ## M-110. Page tokens cut at their 72nd character
@@ -9761,6 +9772,144 @@ run.
 the same fields and values. Exact copies in 23 of 29 next messages, from 10 of
 29 (LFM3); Qwen3.6 6 of 12, from 14 of 24. No reader of the harness depended on
 the order.
+
+---
+
+## M-Y1. A miscopied file id is refused, although it says itself what it was
+
+(Placeholders M-Y1 to M-Y5: the numbers are given on merge.)
+
+**Surface:** every tool that takes a file id: the refusal of one that cannot
+be whole (M-28, M-52, M-69).
+
+**Behaviour:** a small model drops, doubles or changes a character of the
+180-character id, is told so and where to copy it from, and sends the same
+value again, asks the user for the id, or leaves the file out.
+
+**Why this matters:** 12 lost trials of seven models among those still
+failing, and M-35's earlier ones. Three rewordings of the refusal did not
+change it.
+
+**How it was found:** the triage of every remaining failure (2026-12-25).
+
+**Evidence:** `hpc4-backfill-files-ministral` LCi #0 to #3, #6 and FAi #0,
+`hpc4-backfill-sfr-ministral` SR1i #5, `gemma-backfill-files` FAi #7,
+`llmlab3-backfill-files` FAi #4, `hpc4-backfill-files-gemma-e4b` FAi #3,
+`sfr3-k8-qwencoder-deepseek` DeepSeek SR1i #4, `newmodels-backfill-files`
+Nanbeige LCi #4; design/45.
+
+**Root cause:** model capability (the copy); the server refused what it could
+have read.
+
+**Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 17):** the id carries its length and a CRC-16. When exactly one
+valid id is one slip away and this provider shows the token the file, a tool
+that reads uses it and says so (`read_as`), and a tool that writes does
+nothing and gives the call. Else the refusal as it was, to the letter. Over
+143 stored values: the right id alone in 76, a wrong one alone in 1 (of a
+space that is not there), two in 1, none in 65. On next messages: read right
+in 16 of 16 (Ministral, Gemma E4B), from 0 of 8; after a refused write
+Ministral copies the right file in 8 of 8, from 0 of 6, Gemma E4B asks whether
+the file named is the one, and Granite gains nothing.
+
+---
+
+## M-Y2. `space_id` takes a path, and its description does not say so
+
+**Surface:** `list_space_providers` and `list_space_transfers` (stable):
+"Space id OR human-readable name".
+
+**Behaviour:** Ministral gave a directory's name as the space (ST7 #2, #3,
+#7). Gemma E4B had the file's path and asked the user for its space (ST4 #1,
+#2, #6), or for the space of a path (ST7 #1). A path has been read since
+M-76.
+
+**Why this matters:** 7 lost trials, and 150 stored trials of eight models
+that drew the refusal "Space '…' not found".
+
+**How it was found:** the triage of 2026-12-25.
+
+**Evidence:** `hpc4-backfill-stable-ministral` ST7,
+`hpc4-backfill-stable-gemma-e4b` ST4 and ST7; design/45.
+
+**Root cause:** description.
+
+**Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 17):** "The space: its name (the first part of a path
+/<space_name>/…), its id, or a path in it", and `list_space_transfers` does
+without it when `file` is a path. First messages for ST7: Ministral gives the
+wrong space in none of 8, from 3; Gemma E4B the right one in 8, from 6. Moves
+nine surfaces.
+
+---
+
+## M-Y3. A requirement's id without its ending, which its space's id has
+
+**Surface:** `get_qos_requirement` and `remove_qos_requirement` (stable), after
+Onedata's not-found (M-108).
+
+**Behaviour:** Ministral copied the id without its last six characters, was
+told what it lacks, and asked the user for the id (`b8-ministral-1` ST2 #0,
+#1, #5).
+
+**How it was found:** the triage of 2026-12-25.
+
+**Evidence:** the above; design/45. In all 1,159 stored rules that show both,
+the rule's ending is its space's.
+
+**Root cause:** model capability (the copy); the server could have completed
+it.
+
+**Decision:** Fixed (batch 17, design/45); NOT VERIFIED: not probed, and the
+re-check has not run.
+
+**Fix (batch 17):** the endings of the user's spaces are tried. When exactly
+one requirement exists, `get_qos_requirement` reads it and says so;
+`remove_qos_requirement` removes nothing and names it.
+
+---
+
+## M-Y4. `list_children` reads each entry's type and drops it
+
+**Surface:** `list_children` (stable) with `attributes` that leave `type` out.
+
+**Behaviour:** Gemma E4B asked for the names only, got five of them, files and
+directories alike, and guessed two of the three subdirectories
+(`b9-gemma-e4b-1` LCi #4). The type had been read, for `only` and the counts.
+
+**How it was found:** the triage of 2026-12-25.
+
+**Root cause:** result shape.
+
+**Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 17):** the type stays in each entry, as `get_file_attributes`
+always gives the name (M-33).
+
+---
+
+## M-Y5. `check_readiness` names three of four files
+
+**Surface:** `check_readiness` (stable), `not_ready`: at most three
+`examples` a reason, and `examples_not_shown`.
+
+**Behaviour:** of six files four were elsewhere. Three were named, and
+Qwen3-Coder guessed the fourth, wrongly (`rd-k8-qwencoder-deepseek` RCo #2).
+
+**How it was found:** the triage of 2026-12-25.
+
+**Root cause:** result shape.
+
+**Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 17):** when the extent selects at most 20 files, every file that
+is not ready is named. `ensure_readiness` is unchanged.
 
 ---
 
