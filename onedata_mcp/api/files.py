@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import hashlib
 import json
 import os
 import posixpath
@@ -1363,7 +1364,7 @@ async def create_file(path: str, content: str, *, create_parents: bool = False) 
 # callers of one connection overwrote each other, and a write cut short left an empty file for good.
 OWN_FILE_MAX_BYTES = 1_000_000  # read back and compared; the longest second write stored has 516
 COMPLETE_TIMEOUT_S = 30.0
-_MADE = "made"  # a kind of the session's memory
+_MADE, _READ, _READ_BUT_NEWLINE = "made", "read", "read, but its last newline"  # memory's kinds
 _being_completed: set[str] = set()  # ids of the files that a call is adding to now
 
 
@@ -1470,6 +1471,64 @@ def completed_note(held: int, data: bytes) -> str:
     return (
         f"The file held the first {byte_count(held)} of this content, which you wrote earlier; the "
         f"last {byte_count(added)} {'was' if added == 1 else 'were'} added."
+    )
+
+
+# --- a copy that lost its last newline (M-86, M-132, design/42) ---
+#
+# In the XML-like tool-call formats of several models a value is followed by a newline that belongs
+# to the format, so a content's own last newline arrives only when the model writes two. The server
+# cannot see that; it can see that what it is given to write is what it gave to read, but for that
+# newline. It keeps the size and the hash of what was read, never the content.
+
+
+def remember_read(memory: SessionMemory | None, file_id_or_path: str, data: bytes) -> None:
+    """download_file gave this session `data`, the content of `file_id_or_path`."""
+    if memory is None or len(data) > OWN_FILE_MAX_BYTES:
+        return
+    now = _monotonic()
+    memory.put(_READ, hashlib.sha256(data).digest(), True, now)
+    if data.endswith(b"\n"):
+        short = hashlib.sha256(data[:-1]).digest()
+        memory.put(_READ_BUT_NEWLINE, short, (file_id_or_path, len(data)), now)
+
+
+def lost_newline_note(memory: SessionMemory | None, data: bytes) -> str | None:
+    """What to say of a content just written that is, but for its last newline, what this session
+    read. None when it is not, or is also exactly what another file holds that was read."""
+    if memory is None or not data:
+        return None
+    key, now = hashlib.sha256(data).digest(), _monotonic()
+    read = memory.get(_READ_BUT_NEWLINE, key, now)
+    if read is None or memory.get(_READ, key, now):
+        return None
+    source, size = read
+    these = "This 1 byte is" if len(data) == 1 else f"These {len(data)} bytes are"
+    name = source if source.startswith("/") else "the file that you downloaded by its id"
+    return (
+        f"{these} the content of {name} without its last newline ({byte_count(size)}). The last "
+        "newline was lost, as it easily is in the tool-call format. To make the copy exact, call "
+        "create_file again with the same path and the content with one more newline at its end: it "
+        "adds what is missing."
+    )
+
+
+def unchanged_note(data: bytes, *, download_offered: bool) -> str:
+    """What to say when a content with no last newline is sent again and the file holds it already.
+    Whether that is right only the original tells; told without the condition, a model added a
+    newline to copies that were right."""
+    one = len(data) == 1
+    note = (
+        f"The file already holds exactly {'this' if one else 'these'} {byte_count(len(data))}, so "
+        f"nothing was written. {'It has' if one else 'They have'} no newline at the end."
+    )
+    if not download_offered:  # a tool is named only where it is offered (design/10, gate 2)
+        return note
+    return (
+        f"{note} If you copy a file: download_file says of the original whether ends_with_newline "
+        "is true or false. If false, this copy is right as it is. If true, the last newline was "
+        "lost, as it easily is in the tool-call format: send the content with one more newline at "
+        "its end."
     )
 
 

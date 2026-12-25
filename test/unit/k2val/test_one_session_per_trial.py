@@ -98,6 +98,7 @@ async def test_pp_a4_a_mended_copy_is_judged_by_what_the_file_holds_at_the_end(
             app, "create_file", {"path": dst, "content": read["content"].rstrip("\n")}
         )
         assert made["size_bytes"] == read["size_bytes"] - 1
+        assert made["differs"].startswith(f"These 18 bytes are the content of {src} without its")
         if mended:
             again = await result_of(app, "create_file", {"path": dst, "content": read["content"]})
             assert again["fileId"] == made["fileId"] and "completed" in again

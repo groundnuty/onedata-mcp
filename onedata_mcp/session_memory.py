@@ -1,5 +1,6 @@
 """What the server remembers of one client session between two calls (design/42): when
-ensure_readiness was at work and for which files (M-71), and which files create_file made (M-130).
+ensure_readiness was at work and for which files (M-71), which files create_file made (M-130), and
+which contents download_file gave (M-86), by their size and hash alone.
 
 A session is told by its own object, never by an id that a client sends: the MCP session a call came
 in on. There is one per connection over stdio, SSE and streamable HTTP; what is remembered goes with

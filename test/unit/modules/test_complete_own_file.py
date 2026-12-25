@@ -357,7 +357,7 @@ async def test_the_file_is_the_session_s_for_ten_minutes_whatever_is_repeated(
     async with Client(mcp) as client:
         first = await create(client, SHORT)
         clock.now += KEPT_S / 2
-        assert await create(client, SHORT) == first
+        assert await create(client, SHORT) == {"unchanged": UNCHANGED, **first}
         clock.now += KEPT_S / 2
         assert "completed" in await create(client, WHOLE)
         clock.now += 1
@@ -568,6 +568,110 @@ async def test_a_file_that_cannot_be_read_back_is_refused_and_may_be_completed_l
         assert provider.writes == 0
         provider.on_read = lambda f: None
         assert "completed" in await create(client, WHOLE)
+
+
+# --- a copy that lost its last newline (M-86, M-132) ---------------------------------------------
+
+SOURCE = "/space/source/data.csv"
+DIFFERS = (
+    f"These 18 bytes are the content of {SOURCE} without its last newline (19 bytes). The last "
+    "newline was lost, as it easily is in the tool-call format. To make the copy exact, call "
+    "create_file again with the same path and the content with one more newline at its end: it "
+    "adds what is missing."
+)
+UNCHANGED = (
+    "The file already holds exactly these 18 bytes, so nothing was written. They have no newline "
+    "at the end. If you copy a file: download_file says of the original whether ends_with_newline "
+    "is true or false. If false, this copy is right as it is. If true, the last newline was lost, "
+    "as it easily is in the tool-call format: send the content with one more newline at its end."
+)
+
+
+async def download(client: Client, path: str = SOURCE) -> None:
+    await client.call_tool("download_file", {"file_id_or_path": path})
+
+
+@pytest.mark.asyncio
+async def test_a_copy_short_of_its_last_newline_is_told_first_and_mended(
+    provider: Provider, mcp: FastMCP
+) -> None:
+    provider.make(SOURCE, WHOLE.encode())
+    async with Client(mcp) as client:
+        await download(client)
+        first = await create(client, SHORT)
+        again = await create(client, SHORT)
+        mended = await create(client, WHOLE)
+    assert first == {
+        "differs": DIFFERS,
+        "fileId": "f2",
+        "size_bytes": 18,
+        "ends_with_newline": False,
+    }
+    assert list(first)[0] == "differs"
+    assert again == first  # sent short again: the same, not `unchanged`
+    assert "differs" not in mended and mended["completed"] == COMPLETED
+
+
+@pytest.mark.asyncio
+async def test_the_note_is_for_a_copy_of_this_session_s_download_only(
+    provider: Provider, mcp: FastMCP, clock: Clock
+) -> None:
+    provider.make(SOURCE, WHOLE.encode())
+    async with Client(mcp) as one, Client(mcp) as two:
+        await download(one)
+        assert "differs" not in await create(two, SHORT, "/space/archive/two.csv")
+        assert "differs" not in await create(one, SHORT + " ", "/space/archive/other.csv")
+        assert "differs" not in await create(one, WHOLE, "/space/archive/whole.csv")
+        clock.now += KEPT_S + 1
+        assert "differs" not in await create(one, SHORT, "/space/archive/late.csv")
+
+
+@pytest.mark.asyncio
+async def test_no_note_where_another_file_read_holds_exactly_that(
+    provider: Provider, mcp: FastMCP
+) -> None:
+    """Which of the two was meant is not known, and one of them has been copied exactly."""
+    provider.make(SOURCE, WHOLE.encode())
+    provider.make("/space/source/no-newline.csv", SHORT.encode())
+    async with Client(mcp) as client:
+        await download(client)
+        await download(client, "/space/source/no-newline.csv")
+        assert "differs" not in await create(client, SHORT)
+
+
+@pytest.mark.asyncio
+async def test_a_source_downloaded_by_its_id_is_not_named_by_it() -> None:
+    from onedata_mcp.session_memory import SessionMemory
+
+    memory = SessionMemory()
+    api.remember_read(memory, "0000abcd", b"x\n")
+    assert api.lost_newline_note(memory, b"x").startswith(
+        "This 1 byte is the content of the file that you downloaded by its id without its last "
+        "newline (2 bytes)."
+    )
+    assert api.lost_newline_note(memory, b"") is None and api.lost_newline_note(None, b"x") is None
+
+
+@pytest.mark.asyncio
+async def test_the_same_short_content_again_is_answered_with_both_cases(
+    provider: Provider, mcp: FastMCP
+) -> None:
+    """Where the original is not known to the server: only the model can tell which case it is. A
+    note without the condition made Granite add a newline to copies that were right."""
+    async with Client(mcp) as client:
+        first = await create(client, SHORT)
+        again = await create(client, SHORT)
+    assert again == {"unchanged": UNCHANGED, **first} and list(again)[0] == "unchanged"
+
+
+@pytest.mark.asyncio
+async def test_download_file_is_named_only_where_it_is_offered(
+    provider: Provider, mcp: FastMCP
+) -> None:
+    app = RecordingApp(mcp, allowed=frozenset({"create_file"}))
+    for _ in range(2):
+        answer = await app.call_tool("create_file", {"path": PATH, "content": SHORT})
+    assert answer.structured_content["unchanged"] == UNCHANGED.split(" If you copy")[0]
 
 
 # --- the tool's surface is the same ---------------------------------------------------------------

@@ -613,9 +613,10 @@ async def test_a_second_create_file_completes_the_session_s_own_file_and_nothing
     metadata and mode kept. A read-only file is said to hold what it held, and completed later by
     the same call. Another content, a file that somebody changed and another session's are refused
     as before, their bytes intact."""
-    path = f"{probe}/new/copy ż.csv"
+    source, path = f"{probe}/source.csv", f"{probe}/new/copy ż.csv"
     short, whole = "id,value\n1,42\n2,13", "id,value\n1,42\n2,13\n"
     longer = whole + "3,ż\n4,16\n"
+    await create_file(source, whole)
 
     async def create(client: Client, content: str) -> tuple[dict | None, str]:
         began = time.monotonic()
@@ -627,8 +628,10 @@ async def test_a_second_create_file_completes_the_session_s_own_file_and_nothing
         return (None if result.is_error else result.structured_content), text
 
     async with Client(files_mcp) as client, Client(files_mcp) as other:
+        await client.call_tool("download_file", {"file_id_or_path": source})
         first, _ = await create(client, short)
         assert first is not None and "completed" not in first
+        assert first["differs"].startswith(f"These 18 bytes are the content of {source} without")
         file_id = first["fileId"]
 
         await _put_at(file_id, b"ID", 0)  # what the feature rests on: an offset does not truncate
