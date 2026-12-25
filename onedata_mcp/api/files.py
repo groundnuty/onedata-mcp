@@ -911,7 +911,8 @@ async def list_children(
             "Pass token or offset, not both: token continues after the page it came with, "
             "offset counts entries from the start of the directory."
         )
-    # `only` and a page's counts go by the type: always asked for, given back only when asked
+    # `only` and a page's counts go by the type: always asked for, and given back, since names
+    # alone do not say which are directories (M-Y4), as get_file_attributes gives the name (M-33)
     typed = "type" in requested_attributes
     request_body: dict[str, Any] = {
         "limit": limit,
@@ -936,12 +937,7 @@ async def list_children(
         body = await _entries_of_type(
             only, parent_id, parent_id_or_path, request_body["attributes"], limit
         )
-    body = _strip_deprecated_fields_in_list(body, "children")
-    if not typed and isinstance(body, dict):
-        for child in body.get("children") or []:
-            if isinstance(child, dict):
-                child.pop("type", None)
-    return body
+    return _strip_deprecated_fields_in_list(body, "children")
 
 
 async def _children_page(
