@@ -250,19 +250,38 @@ def _by_id(
     return text, list(dict.fromkeys(names)), unknown
 
 
-def read_as(expression: str, names: Sequence[str]) -> str:
-    """What the answer says of a rule given by providers' names: the expression as stored."""
-    read = "provider's name was read as its id"
-    if len(names) > 1:
-        read = "providers' names were read as their ids"
-    return f'expression="{expression}": the {read}.'
+def read_as(expression: str, names: Sequence[str], *, unquoted: bool = False) -> str:
+    """What the answer says of a rule not stored as it was given: the expression as stored, and
+    what was read so: providers' names (M-132), or quotes around a value (M-152)."""
+    read = []
+    if names:
+        many = len(names) > 1
+        read.append(
+            "providers' names were read as their ids"
+            if many
+            else "provider's name was read as its id"
+        )
+    if unquoted:
+        read.append("quotes around a value were left out")
+    return f'expression="{expression}": the {", and the ".join(read)}.'
+
+
+# A value in quotes, up to the end of its operand.
+_QUOTED_VALUE = re.compile(r"""(=\s*)(['"])([^'"&|\\()=]*[^'"&|\\()=\s])\2(?=\s*(?:[&|\\)]|$))""")
+
+
+def _without_quotes(expression: str) -> str | None:
+    """The expression with the quotes around its values left out; None when it has none, or has
+    a quote anywhere else."""
+    text = _QUOTED_VALUE.sub(r"\1\3", expression)
+    return None if text == expression or re.search(r"['\"]", text) else text
 
 
 async def _with_provider_ids(
     file_id: str, expression: str, replicas_num: int, config: OnedataConfig
-) -> tuple[str, str | None]:
-    """The expression to send, and what to say of the names in it (None for no name); or a
-    refusal before any rule is created (SF1, design/16; M-132, design/43).
+) -> tuple[str, list[str]]:
+    """The expression to send, and the names in it that were read as ids; or a refusal before any
+    rule is created (SF1, design/16; M-132, design/43).
 
     Onedata accepts `providerId=local`, a provider's NAME, and creates a rule that no storage
     matches: it stays "impossible" for good, and the model blames the site. So the exact name of
@@ -283,7 +302,7 @@ async def _with_provider_ids(
     parts = _file_id_parts(file_id) if _PROVIDER_OPERAND.search(expression) else None
     providers = await _providers_of_space(parts[1]) if parts else None
     if not providers:
-        return expression, None
+        return expression, []
     text, names, unknown = _by_id(expression, providers)
     if unknown:
         problems = [
@@ -307,7 +326,7 @@ async def _with_provider_ids(
     if _joined_providers(text):
         call = await _corrected_call(file_id, text, replicas_num, config)
         raise ValueError(bound_message(f"{_NOT_ADDED}{call or _NONE_OF_TWO}"))
-    return text, read_as(text, names) if names else None
+    return text, names
 
 
 _INSTEAD_CHARS = 1000  # of the 2000 an error has; a longer call is not shown
@@ -884,12 +903,12 @@ async def add_qos_requirement(
     if holds_replicas:  # M-124: not sent, whatever it is
         call = await _corrected_call(file_id, expression, replicas_num, config)
         raise ValueError(bound_message(f"{_NOT_ADDED}{call}") if call else _LEAVE_IT_OUT)
-    named: dict[str, str] = {}
+    names: list[str] = []
     if check_providers:
-        expression, read = await _with_provider_ids(file_id, expression, replicas_num, config)
-        named = {"read_as": read} if read else {}
-    # An expression with a label is counted before the rule exists, so that it can be refused;
-    # any other is counted after, as before.
+        expression, names = await _with_provider_ids(file_id, expression, replicas_num, config)
+    named = {"read_as": read_as(expression, names)} if names else {}
+    # An expression with a label or a storage's id is counted before the rule exists, so that it
+    # can be refused; any other is counted after, as before.
     operands = _label_operands(expression) if state_unmet else []
     storage_ids = state_unmet and _STORAGE_OPERAND.search(expression) is not None
     counted_before = bool(operands) or storage_ids
@@ -902,25 +921,25 @@ async def add_qos_requirement(
         spent_s = _monotonic() - began
         if matching == 0 and operands:
             await _refuse_unknown_labels(file_id, expression, operands, replicas_num, config)
+    rule = {"expression": expression, "replicasNum": replicas_num, "fileId": file_id}
     try:
-        response = await request(
-            config,
-            "POST",
-            "/qos_requirements",
-            json_body={
-                "expression": expression,
-                "replicasNum": replicas_num,
-                "fileId": file_id,
-            },
-        )
+        response = await request(config, "POST", "/qos_requirements", json_body=rule)
     except OnedataApiError as error:
         if not state_unmet or error.error_id != "invalidQosExpression":
             raise
-        call = await _corrected_call(file_id, expression, replicas_num, config)
-        message = INVALID_EXPRESSION
-        if call:
-            message = f"{_NOT_ADDED}Onedata could not read this QoS expression: {call}"
-        raise OnedataApiError(bound_message(message), response=error.response) from error
+        plain = _without_quotes(expression)
+        found = await _matching_storages(file_id, plain, config) if plain else None
+        if plain and found is not None and found >= replicas_num:
+            # quotes around a value were all that Onedata could not read (M-152)
+            rule["expression"], counted_before, matching = plain, True, found
+            response = await request(config, "POST", "/qos_requirements", json_body=rule)
+            named = {"read_as": read_as(plain, names, unquoted=True)}
+        else:
+            call = await _corrected_call(file_id, expression, replicas_num, config)
+            message = INVALID_EXPRESSION
+            if call:
+                message = f"{_NOT_ADDED}Onedata could not read this QoS expression: {call}"
+            raise OnedataApiError(bound_message(message), response=error.response) from error
     created_at = _monotonic()
     body = response["body"]
     if state_unmet and isinstance(body, dict):

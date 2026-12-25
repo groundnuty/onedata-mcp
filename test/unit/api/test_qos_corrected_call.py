@@ -720,6 +720,62 @@ async def test_storages_that_cannot_be_told_refuse_nothing(
     assert '"qosRequirementId":"q1"' in await _answer("storageId=EU", replicas_num=2)
 
 
+# --- quotes around a value (M-152, design/47) ---------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "copies", "stored"),
+    [
+        ("geo='EU'", 2, "geo=EU"),
+        ('geo="EU"', 1, "geo=EU"),
+        ("(country='PL' | country= \"DK\")", 2, "(country=PL | country= DK)"),
+        ("geo='EU' & anyStorage", 2, "geo=EU & anyStorage"),
+    ],
+)
+async def test_quotes_around_a_value_are_left_out_and_it_is_said(
+    labelled: Space, expression: str, copies: int, stored: str
+) -> None:
+    answer = json.loads(await _answer(expression, replicas_num=copies))
+    assert answer["read_as"] == f'expression="{stored}": the quotes around a value were left out.'
+    # only after Onedata refused the rule as it was given
+    assert labelled.sent == [(expression, copies), (stored, copies)]
+    assert "cannot be met" not in answer["note"]
+
+
+@pytest.mark.asyncio
+async def test_a_name_and_quotes_are_both_said(labelled: Space) -> None:
+    answer = json.loads(await _answer(f"{V} | geo='EU'", replicas_num=2))
+    assert answer["read_as"] == (
+        f'expression="providerId={A} | geo=EU": the provider\'s name was read as its id, and the '
+        "quotes around a value were left out."
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "copies"),
+    [
+        ("geo='EU", 1),  # an odd number of them
+        ("geo='EU\"", 1),
+        ("geo='E'U'", 1),  # inside a value
+        ("geo=E'U'", 1),
+        ("'geo'='EU'", 1),  # around a key
+        ("'geo=EU'", 1),  # around an operand
+        ("geo=''", 1),
+        ("geo='EU'", 3),  # the storages could not meet it
+        ("country='SK'", 1),
+        ("geo='EU' AND country='PL'", 1),  # not the only change needed
+        ("providerCount>='2' & geo='EU'", 2),
+    ],
+)
+async def test_any_other_quote_is_refused_as_before(
+    labelled: Space, expression: str, copies: int
+) -> None:
+    assert await _answer(expression, replicas_num=copies) == TODAY
+    assert labelled.sent == [(expression, copies)]
+
+
 # --- with the tool's own input in it too (M-124) ----------------------------------------------
 
 INPUT = NO + "replicas_num is an input of this tool, not part of the expression"

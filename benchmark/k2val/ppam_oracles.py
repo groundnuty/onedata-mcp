@@ -190,7 +190,8 @@ def read_done(answer: str) -> str:
 
 def rules_as_stored(trace: AgentTrace) -> AgentTrace:
     """The trace with the expression of each rule-adding call as the rule was stored, where the
-    tool read a provider's name in it as the id (the thirteenth fix)."""
+    tool read a provider's name in it as the id (the thirteenth fix) or left out the quotes
+    around a value (design/47)."""
 
     def stored(call: ToolCall) -> ToolCall:
         given = (call.arguments or {}).get("expression")

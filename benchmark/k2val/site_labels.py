@@ -26,15 +26,15 @@ def probes() -> tuple[str, ...]:
     return tuple(dict.fromkeys([*valfed.label_expressions(), *PPAM_ATTRIBUTES]))
 
 
-# `read_as` of `add_file_qos_requirement`'s answer: since batch 15 the tool takes a provider's name
-# in `providerId=` and says the expression it stored, with the ids (M-132, design/43; a test pins
-# the two together).
-_READ_AS = re.compile(r'expression="(.*)": the providers?\'s? names? (?:was|were) read as ')
+# `read_as` of `add_file_qos_requirement`'s answer: the tool takes a provider's name in
+# `providerId=` (M-132, design/43) and quotes around a value (M-152, design/47), and says the
+# expression it stored (a test pins the two together).
+_READ_AS = re.compile(r'expression="(.*)": the (?:providers?\'s? names? |quotes around a value )')
 
 
 def stored_expression(expression: str, answer: str | None) -> str:
-    """The expression a rule was stored with: the one its call's answer gives when the tool read
-    a provider's name in it as the id, else the call's own."""
+    """The expression a rule was stored with: the one its call's answer gives when the tool did
+    not store it as it was given, else the call's own."""
     try:
         body = json.loads(answer or "")
     except ValueError:
