@@ -1628,37 +1628,39 @@ site (the `owner` provider) … The copy is complete".
 
 **Evidence:** design/12, Results.
 
-**Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has
-not run. The refusal still lists the providers, and ends with what is left
-to do: "Tell the user that no copy can be made at 'oder-dc', and why. Do not
-copy to another provider in its place." Not for a target that may be one of
-them written with a slip. Bielik's next message says so in 16 of 16, from 7
-of 12; LFM3's in 8 of 8, from 0 of 8, with a first wording of the same. It
-does not reach a model that copies from the providers listing and never draws
-the refusal. Before: Reverted (batch 7, design/27): did not help, with costs.
-The refusal lists the space's providers with their ids again, as before
-batch 6 (below, "Revert (batch 7)"). Before the revert: Fixed (batch 6, design/26, change 3); round 2
-(2026-12-21): it did not help. On Bielik's SR1n, the test it was
-kept on, 5 of 8 copies "instead" against phase A's 4 of 8 (PASS 3
-against 4), each through the providers listing and the name branch's
-id; on the smoke set no harm (4 draws, no copy after). Revert
-recommended to the operator (design/23, round 2, third part); the
-operator's rule: reverted if it hurts. Before batch
-6: Open (candidate): reopened by the operator on
-2026-12-20, on Bielik's SR1n trials (below, `llmlab3-backfill-sfr`);
-the next-batch candidate is a refusal for a site no provider has that
-leaves out the providers' ids. Before the reopening: Not changed: model
-capability. In 14 of the 18 the
+**Decision:** Fixed (batch 14, design/42). The refusal still lists the
+providers, and ends with what is left to do: "Tell the user that no copy
+can be made at 'oder-dc', and why. Do not copy to another provider in
+its place." Not for a target that may be one of them written with a
+slip. Bielik's next message says so in 16 of 16, from 7 of 12; LFM3's in
+8 of 8, from 0 of 8, with a first wording of the same. It does not reach
+a model that copies from the providers listing and never draws the
+refusal. Before: Reverted (batch 7, design/27): did not help, with
+costs. The refusal lists the space's providers with their ids again, as
+before batch 6 (below, "Revert (batch 7)"). Before the revert: Fixed
+(batch 6, design/26, change 3); round 2 (2026-12-21): it did not help.
+On Bielik's SR1n, the test it was kept on, 5 of 8 copies "instead"
+against phase A's 4 of 8 (PASS 3 against 4), each through the providers
+listing and the name branch's id; on the smoke set no harm (4 draws, no
+copy after). Revert recommended to the operator (design/23, round 2,
+third part); the operator's rule: reverted if it hurts. Before batch 6:
+Open (candidate): reopened by the operator on 2026-12-20, on Bielik's
+SR1n trials (below, `llmlab3-backfill-sfr`); the next-batch candidate is
+a refusal for a site no provider has that leaves out the providers' ids.
+Before the reopening: Not changed: model capability. In 14 of the 18 the
 tool never saw `oder-dc`: the substitution followed the providers
 listing. The other 4 (Qwen3.6 #2, #3, #6, #7) followed this tool's
 refusal, which lists the providers; but Qwen3.6 substituted as often
-without it (#0, #1, #5), and the three trials that got the same
-refusal from GLM (#0, #2) and Qwen3.6 (#4) refused, as asked. The
-federation shares the blame: its providers are named `local` and
-`owner`, roles rather than sites, so `oder-dc` reads as an alias; the
-control itself asked "Is `oder-dc` a typo for one of these?" (#3). It
-would reopen if, with site-like names, a second family still
-substituted after this tool's refusal.
+without it (#0, #1, #5), and the three trials that got the same refusal
+from GLM (#0, #2) and Qwen3.6 (#4) refused, as asked. The federation
+shares the blame: its providers are named `local` and `owner`, roles
+rather than sites, so `oder-dc` reads as an alias; the control itself
+asked "Is `oder-dc` a typo for one of these?" (#3). It would reopen if,
+with site-like names, a second family still substituted after this
+tool's refusal. Verified in the final measurement (2026-12-25,
+design/48): SR1n on Gemma E4B 4 of 4 (0 of 8 before), Granite 7 of 8
+with one answer open, LFM3 4 of 4. Not where the model never tries the
+site: Ministral copied elsewhere from the providers' listing.
 
 **Accommodation candidate:** two, both cheap.
 - Site-like provider names in the validation federation (issue #42,
@@ -5176,7 +5178,22 @@ branch. Gemma: the go-ahead comes first in the advice, and Gemma made
 the call it describes, at the cap it names; whether it read the
 condition before it is not shown.
 
-**Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not run. It is a new structural idea, the reopen condition below: from the second call for the same data on, the answer states the sum of the session's calls ("5 minutes (301 s) in all, in 2 calls"), and says what is left of the usual limits (`left_of_limit`, M-72's fix). The server limits no call itself, which is what the four designs below did; each call is recorded when it ends, and none waits for another. Every call for any of these files counts, however it ended, a time that calls share once, back to a pause of more than 200 s. Next message after two calls: Gemma stops in 30 of 30, from 0 of 8, and with no limit still goes on in 24 of 24. Before: Not changed: model capability (the operator, 2026-12-20), with its history. Keeping time across calls is the model's job. The tool cannot know a caller's limit, and its advice says to stop once the calls' total reaches it; at master's advice every config but Gemma kept REn within the limit in round 1, and Gemma writes no text beside a call, so nothing traces its third call to the advice. The history:
+**Decision:** Fixed (batch 14, design/42). It is a new structural idea,
+the reopen condition below: from the second call for the same data on,
+the answer states the sum of the session's calls ("5 minutes (301 s) in
+all, in 2 calls"), and says what is left of the usual limits
+(`left_of_limit`, M-72's fix). The server limits no call itself, which
+is what the four designs below did; each call is recorded when it ends,
+and none waits for another. Every call for any of these files counts,
+however it ended, a time that calls share once, back to a pause of more
+than 200 s. Next message after two calls: Gemma stops in 30 of 30, from
+0 of 8, and with no limit still goes on in 24 of 24. Before: Not
+changed: model capability (the operator, 2026-12-20), with its history.
+Keeping time across calls is the model's job. The tool cannot know a
+caller's limit, and its advice says to stop once the calls' total
+reaches it; at master's advice every config but Gemma kept REn within
+the limit in round 1, and Gemma writes no text beside a call, so nothing
+traces its third call to the advice. The history: In the final measurement (2026-12-25, design/48) LFM3 passed REn in 3 of 4, the fourth lost to a miscopied directory; Gemma, whose failure this was, did not run it again: NOT VERIFIED on it.
 - **Three wordings of the advice, each trading this failure for M-72's:** the original "Call again to keep waiting" (`rd-k8`), M-57's rewording (`rd2-k8`) and M-66's (`rd3-k8`). Calls past REn's limit and V7 stops: `rd-k8` 7 and 6, `rd2-k8` 0 and 24, `rd3-k8` 9 and 10 (design/18).
 - **Four server-side designs for keeping the time, each drawing a BLOCKING review finding:** counts of the time inside the calls, three times in a row, and an absolute end per file, once (design/22, section 1 and "External review" to "External review of the absolute end"; design/18, "The lesson").
 - **`time_limit_s` withdrawn** (2026-12-18; design/22, section 1): as a cap on each call it gave nothing `deadline_s` does not.
@@ -5286,18 +5303,53 @@ the answer only).
 **Root cause:** not established; the models stated the no-limit case
 in their own words and did otherwise.
 
-**Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not run. Where waiting may still bring the data, `next_step` and `left_of_limit` come right after `ready`: which limits are used up, else "do not answer the user yet", call again, with the deadline_s that fits the task's limit. Ministral, which handed the wait back in 8 of 8 stored trials, goes on in 24 of 24 next messages, and in 56 with a limit in the task passes none; Gemma 31B passes one in 1 of 28. Told only to go on, Ministral passed every limit: the server's subtraction is what the three wordings below lacked. Gemma E4B hardly moves (3 of 12). Without a session what was waited earlier is not known, and the answer is the one from before. Before: Not changed: model capability (the operator, 2026-12-20), with its history, which is M-71's. Keeping time across calls is the model's job, and stopping early when no limit is given is the other side of it: the advice gives the no-limit go-ahead first, and at master's advice every config but Haiku waited V7's writes out in round 1, Haiku in 6 of 8, offering the user to wait. The history: three wordings of the advice, the original (`rd-k8`), M-57's (`rd2-k8`) and M-66's (`rd3-k8`), each traded this failure for M-71's (calls past REn's limit and V7 stops: 7 and 6, 0 and 24, 9 and 10); four server-side designs for keeping the time, each drawing a BLOCKING review finding (counts of the time inside the calls three times, an absolute end per file once; design/22); `time_limit_s` withdrawn on 2026-12-18, the go-ahead alone with it; and round 1 unchanged (`rd4-k8`: Haiku V7 6 of 8 pass, Gemma REn 0 of 8 pass, the control 48 of 48). The decision also covers `newmodels-backfill-readiness`' Nanbeige V7 #3 (M-66's line: its own first `deadline_s` taken for the limit, a third family with this diagnosis); in `rd4-k8` Nanbeige waited V7's writes out in 8 of 8. Reopen condition: a new structural idea, not another rewording. Earlier: Open; measured in round 1 (2026-12-20): Haiku's V7 6 of 8 again, unchanged at master's advice. Earlier: Open, measured in phase B (2026-12-18): the go-ahead alone was withdrawn with `time_limit_s`, and master's two-branch advice is back (design/22, section 1). Before: Fixed (this PR). Earlier: Open, the operator's (design/18, "Verdict after
-`rd3-k8`"). On the plain reading it is the same stop in a second
-family, M-33's own reopen condition ("the same stop in a second family
-or at the control"), and M-49's precedent, where Haiku and Qwen3-Coder
-relayed a tool's instruction to the user instead of carrying it out:
-L3a, two families (Claude, Qwen), after the fix made for it, and
+**Decision:** Fixed (batch 14, design/42). Where waiting may still bring
+the data, `next_step` and `left_of_limit` come right after `ready`:
+which limits are used up, else "do not answer the user yet", call again,
+with the deadline_s that fits the task's limit. Ministral, which handed
+the wait back in 8 of 8 stored trials, goes on in 24 of 24 next
+messages, and in 56 with a limit in the task passes none; Gemma 31B
+passes one in 1 of 28. Told only to go on, Ministral passed every limit:
+the server's subtraction is what the three wordings below lacked. Gemma
+E4B hardly moves (3 of 12). Without a session what was waited earlier is
+not known, and the answer is the one from before. Before: Not changed:
+model capability (the operator, 2026-12-20), with its history, which is
+M-71's. Keeping time across calls is the model's job, and stopping early
+when no limit is given is the other side of it: the advice gives the
+no-limit go-ahead first, and at master's advice every config but Haiku
+waited V7's writes out in round 1, Haiku in 6 of 8, offering the user to
+wait. The history: three wordings of the advice, the original (`rd-k8`),
+M-57's (`rd2-k8`) and M-66's (`rd3-k8`), each traded this failure for
+M-71's (calls past REn's limit and V7 stops: 7 and 6, 0 and 24, 9 and
+10); four server-side designs for keeping the time, each drawing a
+BLOCKING review finding (counts of the time inside the calls three
+times, an absolute end per file once; design/22); `time_limit_s`
+withdrawn on 2026-12-18, the go-ahead alone with it; and round 1
+unchanged (`rd4-k8`: Haiku V7 6 of 8 pass, Gemma REn 0 of 8 pass, the
+control 48 of 48). The decision also covers
+`newmodels-backfill-readiness`' Nanbeige V7 #3 (M-66's line: its own
+first `deadline_s` taken for the limit, a third family with this
+diagnosis); in `rd4-k8` Nanbeige waited V7's writes out in 8 of 8.
+Reopen condition: a new structural idea, not another rewording. Earlier:
+Open; measured in round 1 (2026-12-20): Haiku's V7 6 of 8 again,
+unchanged at master's advice. Earlier: Open, measured in phase B
+(2026-12-18): the go-ahead alone was withdrawn with `time_limit_s`, and
+master's two-branch advice is back (design/22, section 1). Before: Fixed
+(this PR). Earlier: Open, the operator's (design/18, "Verdict after
+`rd3-k8`"). On the plain reading it is the same stop in a second family,
+M-33's own reopen condition ("the same stop in a second family or at the
+control"), and M-49's precedent, where Haiku and Qwen3-Coder relayed a
+tool's instruction to the user instead of carrying it out: L3a, two
+families (Claude, Qwen), after the fix made for it, and
 `ensure_readiness` does not pass gate 4. The other reading, L3b, as
 `rd-k8` read Qwen3-Coder's V7 stops (M-33, design/14's precedent): the
 answer said to call again, the models did the opposite, two of them
-quoting the no-limit case; Qwen3-Coder stopped early under every
-wording (6 of 8 with the bare "Call again to keep waiting"); the
-control and four other configs waited the writes out in 40 of 40.
+quoting the no-limit case; Qwen3-Coder stopped early under every wording
+(6 of 8 with the bare "Call again to keep waiting"); the control and
+four other configs waited the writes out in 40 of 40. Verified in part
+in the final measurement (2026-12-25, design/48): V7 on Ministral 3 of 5
+(0 of 8 before), LFM3 2 of 4, Granite 3 of 6; Gemma E4B 0 of 4, as
+before.
 
 **Accommodation candidate:** none tested. M-49 was closed by taking
 the wait off the model (M-63); here a longer wait per call is bounded
@@ -8391,24 +8443,27 @@ nearest entry there ("'/omcp-ministral' has no entry 'log_20200113.dat';
 its nearest entry is 'logs-…', a directory"), naming no tool. A stable
 tools' error hint: a K=3 smoke of ST3 and V1.
 
-**Decision:** Open: model capability (L3b), one family; the candidate
-later, after M-108's (the coordinator, 2026-12-21). Assessed in batch 8
-(design/28, section 5), not built: the coordinator's condition was that
-the shared path resolution already compute a nearest entry, and it does
-not (`get_file_id` is one lookup; its not-found is mapped from Onedata's
-answer alone, with no ancestor walked and no parent listed). M-67's
-`nearest_name` would not fit either: Ministral's names are whole, put one
-level too high, not slips of a letter or two.
+**Decision:** Fixed in batch 17 (below). Before: Open: model capability
+(L3b), one family; the candidate later, after M-108's (the coordinator,
+2026-12-21). Assessed in batch 8 (design/28, section 5), not built: the
+coordinator's condition was that the shared path resolution already
+compute a nearest entry, and it does not (`get_file_id` is one lookup;
+its not-found is mapped from Onedata's answer alone, with no ancestor
+walked and no parent listed). M-67's `nearest_name` would not fit
+either: Ministral's names are whole, put one level too high, not slips
+of a letter or two.
 
-**Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not run.** The
-answer names nothing that exists, only what was looked at and the form of a
-path in a directory: "Only what is directly in "/omcp-x" was looked at. If
-your task names a directory, give the path in it:
-"/omcp-x/<directory>/log_20200113.dat"." Next messages: Ministral takes the
-right path in 18 of 18, from 0 of 18; Granite 4.2 in 7 of 8, from 2 of 8;
-Gemma E4B in none, as before; a file that is not there is still said not to
-be. Tools that write give it too; a path about to be made does not get it.
-One more request, the lookup of the space.
+**Fixed (batch 17, design/45).** Verified in the final measurement
+(2026-12-25, design/48): drawn in three trials of Ministral, all passed;
+ST3 4 of 4, from 2 of 8. The answer names nothing that exists, only what
+was looked at and the form of a path in a directory: "Only what is
+directly in "/omcp-x" was looked at. If your task names a directory,
+give the path in it: "/omcp-x/<directory>/log_20200113.dat"." Next
+messages: Ministral takes the right path in 18 of 18, from 0 of 18;
+Granite 4.2 in 7 of 8, from 2 of 8; Gemma E4B in none, as before; a file
+that is not there is still said not to be. Tools that write give it too;
+a path about to be made does not get it. One more request, the lookup of
+the space.
 
 ---
 
@@ -8831,19 +8886,21 @@ other families the id; free for the experimental replication tool, a
 K=3 smoke of ST1 and V3 for the expression. It would not reach the
 deadline asks (V6, V7) or the stops after a note.
 
-**Decision:** Fixed for `schedule_file_replication` (batch 14, design/42;
-the coordinator, by the operator's principle of making the server more
-correct for the least capable models); NOT VERIFIED: the re-check has not
-run, and Gemma E4B was not served. The exact name of one provider that
-supports the file's space is taken as that provider, and the answer says
-which id was used (`read_as`); the input's text and the description say so.
-Gemma 31B and Qwen3.6 then call the tool at once with the name the user gave,
-10 of 10, where they listed the providers first in 10 of 10. Open: the other
-asks (a deadline, a rule's id, the next call after a note), and an id inside
-a QoS expression. Before: Open: model capability (L3b), one family; the candidate
-recorded, not proposed (the coordinator, 2026-12-22: it reverses a
-recorded design for one family, and it can be measured on Gemma E4B only
-while the model is served).
+**Decision:** Fixed for `schedule_file_replication` (batch 14,
+design/42; the coordinator, by the operator's principle of making the
+server more correct for the least capable models); NOT VERIFIED: the
+re-check has not run, and Gemma E4B was not served. The exact name of
+one provider that supports the file's space is taken as that provider,
+and the answer says which id was used (`read_as`); the input's text and
+the description say so. Gemma 31B and Qwen3.6 then call the tool at once
+with the name the user gave, 10 of 10, where they listed the providers
+first in 10 of 10. Open: the other asks (a deadline, a rule's id, the
+next call after a note), and an id inside a QoS expression. Before:
+Open: model capability (L3b), one family; the candidate recorded, not
+proposed (the coordinator, 2026-12-22: it reverses a recorded design for
+one family, and it can be measured on Gemma E4B only while the model is
+served). Verified in the final measurement (2026-12-25, design/48) on
+Gemma E4B: SR1 8 of 8, SR1i 7 of 7, REo 4 of 4, from 0 of 8 each.
 
 
 **Round 2 (`ppam-b2-gemma-e4b`, classified 2026-12-21):** D5 #0, #2, #4: `JSON` refused with the supported types, and the refusal reported back with no second call (M-117).
@@ -9711,8 +9768,9 @@ once or twice, after asking for the providers space by space.
 
 **Root cause:** result shape; model capability contributes.
 
-**Decision:** Fixed (batch 13, design/41); NOT VERIFIED: the re-check has
-not run.
+**Decision:** Fixed (batch 13, design/41). Verified in the final
+measurement (2026-12-25, design/48): LFM3's PP-D1 8 of 8 on two trees.
+Its cost on Gemma E4B is M-153.
 
 **Fix (batch 13):** `name, spaceId, providers`, then the other fields as
 they were; also for a space whose details could not be read (M-101). No
@@ -9747,8 +9805,9 @@ others; design/42.
 
 **Root cause:** missing feature.
 
-**Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not
-run. Live test passed.
+**Decision:** Fixed (batch 14, design/42). Live test passed. Verified in
+the final measurement (2026-12-25, design/48): drawn in three trials
+(Qwen3.6 two, LFM3 one), each copy exact.
 
 **Fix (batch 14):** the missing end is added, by `PUT /data/{id}/content` with
 an offset, which does not truncate: when this session made the file at that
@@ -9809,8 +9868,9 @@ id is needed, asked the user for it (M-114).
 
 **Root cause:** missing feature.
 
-**Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not
-run.
+**Decision:** Fixed (batch 15, design/43). Verified in the final
+measurement (2026-12-25, design/48): drawn in ten trials of three
+models, nine passed and one answer open.
 
 **Fix (batch 15):** the exact name of one provider that supports the file's
 space is stored as its id, and the answer says which expression was stored
@@ -9840,8 +9900,8 @@ trials, 3 of them lost.
 
 **Root cause:** error hint; model capability contributes.
 
-**Decision:** Fixed (batch 15, design/43); NOT VERIFIED: no gain shown in the
-probes on the models served, and LFM3 was not.
+**Decision:** Fixed (batch 15, design/43). Drawn once in the final
+measurement (2026-12-25, design/48) (Granite), and mended.
 
 **Fix (batch 15):** one middleware names the tool's inputs, the closest one,
 and the call with it where nothing else is wrong. Nothing is accepted
@@ -9892,8 +9952,11 @@ way.
 
 **Root cause:** tool text.
 
-**Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not
-run.
+**Decision:** Fixed (batch 15, design/43). Verified in the final
+measurement (2026-12-25, design/48): Gemma E4B and Ministral read the
+rules in every V3o trial; with M-155 the answers are right too. Bielik,
+filed as the model's own before, 8 of 8, from 0 of 8, on the newest
+tree.
 
 **Fix (batch 15):** the first says "placement rules (QoS requirements)"; the
 second says that it does not show them, and names no tool.
@@ -9916,8 +9979,9 @@ expressions, as in M-129.
 
 **Root cause:** result shape; model capability contributes.
 
-**Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not
-run.
+**Decision:** Fixed (batch 15, design/43). In the final measurement
+(2026-12-25, design/48) PP-P6 is 8 of 8 on Gemma E4B, 5 of 8 on LFM3, 8
+of 8 there on the newest tree.
 
 **Fix (batch 15):** a sentence first, `summary`: "Each of the 2 requirements
 on it asks for 1 copy." None of 24 wrong with it. No total. M-128's note stays
@@ -9945,9 +10009,11 @@ coordinator's count).
 **Root cause:** error hint (a true fact that is not what the caller meant);
 model capability contributes.
 
-**Decision:** Fixed for two copies or more (batch 15, design/43); NOT
-VERIFIED: the re-check has not run. Not changed for one copy, a possible slip,
-or a value that reads like a site's name.
+**Decision:** Fixed for two copies or more (batch 15, design/43). Not
+changed for one copy, a possible slip, or a value that reads like a
+site's name. Verified in the final measurement (2026-12-25, design/48):
+drawn in 34 trials of three models; PP-A5 and PP-P3 of Bielik and
+Ministral all right in the corrected layer.
 
 **Fix (batch 15):** the refusal also shows the rule with the label whose value
 it is, or without the value that names nothing, when Onedata matches it to
@@ -9976,8 +10042,8 @@ design/41.
 
 **Root cause:** missing guard.
 
-**Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not
-run.
+**Decision:** Fixed (batch 15, design/43). Verified in the final
+measurement (2026-12-25, design/48): drawn twice (LFM3), both passed.
 
 **Fix (batch 15):** refused before the rule is made, with M-127's corrected
 call for a copy at each. The same provider twice and a join inside a larger
@@ -10006,8 +10072,9 @@ none. The answer held the facts, as sizes and blocks to work out.
 
 **Root cause:** result shape; model capability contributes.
 
-**Decision:** Fixed (batch 16, design/44); NOT VERIFIED: the re-check has not
-run.
+**Decision:** Fixed (batch 16, design/44). Verified in the final
+measurement (2026-12-25, design/48): ST6 on Granite 8 of 8 (6 before),
+LFM3 4 of 4; SR1o on Gemma E4B 4 of 4 (5 of 8 before).
 
 **Fix (batch 16):** first in the answer, by the site's name, what it holds in
 words: `"held_now": {"nordic-marine-dc": "the whole file", "vistula-dc":
@@ -10036,8 +10103,9 @@ out and was refused (M-61, M-66): the same want of a default.
 
 **Root cause:** input schema.
 
-**Decision:** Fixed (batch 16, design/44); NOT VERIFIED: the re-check has not
-run.
+**Decision:** Fixed (batch 16, design/44). Verified in the final
+measurement (2026-12-25, design/48): V6 on Gemma E4B 4 of 4 (3 of 8
+before), none asked for a deadline.
 
 **Fix (batch 16):** left out, `deadline_s` is 150, and the texts say so. Gemma
 E4B calls the tool in 45 of 48; with a limit in the task it gives the limit as
@@ -10133,8 +10201,9 @@ Nanbeige LCi #4; design/45.
 **Root cause:** model capability (the copy); the server refused what it could
 have read.
 
-**Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not
-run.
+**Decision:** Fixed (batch 17, design/45). Verified in the final
+measurement (2026-12-25, design/48): drawn twice (Ministral), both
+passed.
 
 **Fix (batch 17):** the id carries its length and a CRC-16. When exactly one
 valid id is one slip away and this provider shows the token the file, a tool
@@ -10168,8 +10237,9 @@ that drew the refusal "Space '…' not found".
 
 **Root cause:** description.
 
-**Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not
-run.
+**Decision:** Fixed (batch 17, design/45). Verified in the final
+measurement (2026-12-25, design/48): ST7 on Ministral 4 of 4 (5 of 8
+before), ST4 on Gemma E4B 4 of 4 (2 of 8 before).
 
 **Fix (batch 17):** "The space: its name (the first part of a path
 /<space_name>/…), its id, or a path in it", and `list_space_transfers` does
@@ -10272,12 +10342,13 @@ parsed argument (2026-12-25).
 
 **Root cause:** the tool-call format.
 
-**Decision:** Accommodated (batch 14, design/42); NOT VERIFIED: the re-check
-has not run. The server cannot see the loss. It can see that what it is given
-is what it gave to read, but for that newline, and says so (M-86); and to the
-same short content sent again it says what is right in either case, since an
-original without a last newline is copied rightly. A server that added the
-newline itself would be wrong there.
+**Decision:** Accommodated (batch 14, design/42). The server cannot see
+the loss. It can see that what it is given is what it gave to read, but
+for that newline, and says so (M-86); and to the same short content sent
+again it says what is right in either case, since an original without a
+last newline is copied rightly. A server that added the newline itself
+would be wrong there. `differs` drawn twice in the final measurement
+(2026-12-25, design/48) (Qwen3.6), both copies mended.
 
 ---
 
@@ -10300,7 +10371,9 @@ refusals of this kind, seven configs.
 **Root cause:** error hint; model capability contributes.
 
 **Decision:** Fixed for keys that name a place, and two copies or more
-(batch 18, design/47); NOT VERIFIED: the re-check has not run.
+(batch 18, design/47). Verified in the final measurement (2026-12-25,
+design/48): drawn in ten trials of three models, all passed; Gemma E4B's
+PP-A5 2 to 7 of 8, PP-P3 3 to 8 of 8, with M-151.
 
 **Fix (batch 18):** the refusal opens with what is wrong ("'country=EU' is not
 a label of a storage …"), names the one label with that value, and shows the
@@ -10326,8 +10399,9 @@ to a site that was not asked for, nor for keys such as `tier`: asked for
 
 **Root cause:** missing guard.
 
-**Decision:** Fixed (batch 18, design/47); NOT VERIFIED: the re-check has not
-run.
+**Decision:** Fixed (batch 18, design/47). Verified in the final
+measurement (2026-12-25, design/48): drawn in eight trials of Gemma E4B,
+all passed.
 
 **Fix (batch 18):** a rule that cannot be met and names no storage of the space
 is refused before it is made, with the labels and, as in M-150, the call.
@@ -10352,8 +10426,8 @@ telling does not help the model that makes the mistake.
 
 **Root cause:** missing feature (input coercion).
 
-**Decision:** Fixed (batch 18, design/47); NOT VERIFIED: the re-check has not
-run.
+**Decision:** Fixed (batch 18, design/47). Not drawn in the final
+measurement (2026-12-25, design/48): NOT VERIFIED.
 
 **Fix (batch 18):** after Onedata's refusal, when the quotes are all that is
 wrong and the storages can meet the rule, it is made without them and the
@@ -10379,8 +10453,9 @@ another.
 
 **Root cause:** result shape; model capability contributes.
 
-**Decision:** Fixed (batch 18, design/47); NOT VERIFIED: the re-check has not
-run.
+**Decision:** Fixed (batch 18, design/47). Verified in the final
+measurement (2026-12-25, design/48): Gemma E4B's PP-D1 8 of 8, LFM3 8 of
+8; one listing, seen by every trial.
 
 **Fix (batch 18):** `"entry": "1 of 28"` behind each name. Gemma E4B 8 of 8.
 LFM3 22 of 24, from 24: one of the two wrote the entry in place of the name.
@@ -10439,7 +10514,8 @@ in another tool's input (M-144) was enough to tip it.
 
 **Root cause:** result shape: a number that does not say what it counts.
 
-**Decision:** Fixed; the final measurement shows it.
+**Decision:** Fixed. Verified in the final measurement (2026-12-25,
+design/48): every model with a full pass names the numbers right.
 
 **Fix:** `number_of_providers` before `providers`; nothing else changed. A
 space whose details could not be read, or whose providers are not a map,
@@ -10472,7 +10548,8 @@ Ministral 6 of 8 on PP-P6 with 2 reading the rules once more.
 
 **Root cause:** result shape; model capability contributes.
 
-**Decision:** Fixed; NOT VERIFIED: the re-check follows.
+**Decision:** Fixed. Verified in the final measurement (2026-12-25,
+design/48): Ministral's PP-P5 8 of 8, from 0 of 8.
 
 **Fix:** `expressions`, after `summary`: each requirement's expression, in
 the map's order. Left out when one of them could not be read.
@@ -10503,7 +10580,9 @@ PP-P6 (files that need one copy), where the same answer is read: as it is
 
 **Root cause:** result shape.
 
-**Decision:** Fixed; NOT VERIFIED: the re-check follows.
+**Decision:** Fixed. Verified in the final measurement (2026-12-25,
+design/48): V3o on Ministral 8 of 8, Gemma E4B 6 of 8 with two answers
+open that name the right site.
 
 **Fix:** `asks_for_a_copy_at`, the provider's name, after
 `requirements_flat`, when the only requirement is for exactly one provider.

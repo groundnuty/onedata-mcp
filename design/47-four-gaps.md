@@ -1,6 +1,6 @@
 # Accommodation batch 18: four gaps the final measurement showed
 
-Status: built 2026-12-25 on `feat/batch-18`: M-150 to M-153. Unit tests; no live run, no trial. No published definition changes. Probes: next messages only, no tool ran; 358 requests here and the coordinator's own, marked "(c)". The re-check is owed (last section).
+Status: built 2026-12-25 on `feat/batch-18`: M-150 to M-153. Unit tests; no live run, no trial. No published definition changes. Probes: next messages only, no tool ran; 358 requests here and the coordinator's own, marked "(c)". The re-check: design/48; M-152 was not drawn in it.
 
 | | Tool | Now |
 |---|---|---|
@@ -112,7 +112,7 @@ A field is added to the result; none is removed or changed. The API function's o
 
 ## Re-check
 
-Owed, on the labelled federation, at K=8: PP-A5 and PP-P3 on `gemma-e4b`, `lfm3`, `ministral` and `bielik`; PP-D1 and PP-D6 on `gemma-e4b` and `lfm3`, at K=3 on `ministral`, `bielik` and `gemma`.
+Run on 2026-12-25 but for the smoke pair (design/48). It was owed, on the labelled federation, at K=8: PP-A5 and PP-P3 on `gemma-e4b`, `lfm3`, `ministral` and `bielik`; PP-D1 and PP-D6 on `gemma-e4b` and `lfm3`, at K=3 on `ministral`, `bielik` and `gemma`.
 
 By design/10 ("Staying stable"), both tools at K=3 on `haiku-low` and `bielik`: ST1, PP-A5, PP-P3, PP-D1 and PP-D6.
 
