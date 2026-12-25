@@ -71,9 +71,13 @@ class Space:
                 found = both()
                 assert tokens.pop(0) == ")"
                 return found
+            if token == "anyStorage":
+                return set(range(len(self.storages)))
             if not re.fullmatch(r"[\w.]([\w. -]*[\w.])?\s*=\s*[\w.]([\w. -]*[\w.])?", token):
                 raise ValueError(token)
             key, _, value = (part.strip() for part in token.partition("="))
+            if key == "storageId":
+                return {i for i in range(len(self.storages)) if value == f"st-{i}"}
             return {
                 i
                 for i, (provider, labels) in enumerate(self.storages)
@@ -541,6 +545,107 @@ async def test_a_long_expression_is_not_repeated(labelled: Space) -> None:
     long = " | ".join(["geo=EU", *(f"site=place-{i}" for i in range(200))])
     text = await _answer(f"({long}) & providerId=*", replicas_num=2)
     assert text == _unknown("*") and len(text) <= qos.MAX_ERROR_CHARS
+
+
+# --- a label's value under a key that is not there (M-150, design/47) ---------------------------
+
+SET = "The labels its storages carry, as their administrators set them: country=DK, country=PL, "
+CARRIED = f"{SET}geo=EU, tier=1."
+
+
+def _not_labels(*operands: str) -> str:
+    each = "is not a label of a storage of the file's space."
+    return NO + " ".join(f"'{operand}' {each}" for operand in operands) + f" {CARRIED}"
+
+
+def _with_label(expression: str, copies: int = 2) -> str:
+    return (
+        " geo=EU is the label with that value. With it, the call is: "
+        f'expression="{expression}", replicas_num={copies}.'
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "asked", "shown"),
+    [
+        # as Gemma E4B, LFM3, GLM-4.7 and DeepSeek wrote them
+        ("country=EU", "country=EU", "geo=EU"),
+        ("region=EU", "region=EU", "geo=EU"),
+        ("providerCountry=EU", "providerCountry=EU", "geo=EU"),
+        ("provider_region = eu", "provider_region=eu", "geo=EU"),
+        # in a larger expression, only that operand changes
+        ("country=EU & anyStorage", "country=EU", "geo=EU & anyStorage"),
+        ("(country=EU) | country=DK", "country=EU", "(geo=EU) | country=DK"),
+        ("geo=EU & country=EU", "country=EU", "geo=EU"),
+    ],
+)
+async def test_a_labels_value_under_another_place_is_shown_with_its_label(
+    labelled: Space, expression: str, asked: str, shown: str
+) -> None:
+    if labelled.matching(expression):  # met already: it is made as it is
+        assert '"qosRequirementId"' in await _answer(expression, replicas_num=2)
+        return
+    text = await _answer(expression, replicas_num=2)
+    assert text == _not_labels(asked) + _with_label(shown)
+    assert labelled.sent == [] and labelled.asked.count("LABELS") == 1
+
+
+@pytest.mark.asyncio
+async def test_two_values_under_other_places(labelled: Space) -> None:
+    text = await _answer("region=PL | region=DK", replicas_num=2)
+    assert text == _not_labels("region=PL", "region=DK") + (
+        " country=PL and country=DK are the labels with those values. With them, the call is: "
+        'expression="country=PL | country=DK", replicas_num=2.'
+    )
+    text = await _answer("region=EU | zone=eu", replicas_num=2)
+    assert text == _not_labels("region=EU", "zone=eu") + (
+        " geo=EU is the label with those values. With it, the call is: "
+        'expression="geo=EU", replicas_num=2.'
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "copies"),
+    [
+        # one copy: models put it at a site that was not meant
+        ("country=EU", 1),
+        # the label is no place, or the key given is none: a user may have meant that label only
+        ("tier=EU", 2),
+        ("type=eu", 2),
+        ("region=fast", 2),
+        # no label has the value, or the storages could not meet it
+        ("country=SK", 2),
+        ("region=PL", 2),
+        ("country=EU", 3),
+        ("country=EU & region=SK", 2),
+        # an exclusion
+        ("country=SK \\ region=EU", 2),
+    ],
+)
+async def test_what_may_be_another_label_keeps_the_list(
+    labelled: Space, monkeypatch: pytest.MonkeyPatch, expression: str, copies: int
+) -> None:
+    async def labels(*_: object) -> dict[str, list]:
+        return {**LABELS, "speed": ["fast"]}
+
+    monkeypatch.setattr(qos, "_space_labels", labels)
+    text = await _answer(expression, replicas_num=copies)
+    assert text.startswith("No QoS requirement was added: its expression matches 0 storages")
+    assert "the label" not in text and "the call is" not in text and labelled.sent == []
+
+
+@pytest.mark.asyncio
+async def test_a_value_that_two_labels_have_is_not_chosen_between(
+    labelled: Space, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def labels(*_: object) -> dict[str, list]:
+        return {"geo": ["EU"], "zone": ["eu"]}
+
+    monkeypatch.setattr(qos, "_space_labels", labels)
+    assert "the call is" not in await _answer("country=EU", replicas_num=2)
+    assert "the call is" not in await _answer("storageId=EU", replicas_num=2)
 
 
 # --- with the tool's own input in it too (M-124) ----------------------------------------------

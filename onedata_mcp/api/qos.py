@@ -604,13 +604,87 @@ def _asked_label(key: str, value: str) -> str:
     return text if len(text) <= _LABEL_SHOWN_CHARS else text[:_LABEL_SHOWN_CHARS] + "..."
 
 
+def _labels_sentence(shown: list[str], more: int) -> str:
+    return (
+        "The labels its storages carry, as their administrators set them: "
+        f"{', '.join(shown)}{f', and {more} more' if more else ''}."
+    )
+
+
+# The words of a label's key that say it names a place: `country`, `providerRegion`, `geo`.
+_PLACE_WORDS = frozenset({"area", "continent", "country", "geo", "location", "region", "zone"})
+
+
+def _names_a_place(key: str) -> bool:
+    words = re.sub(r"(?<=[a-z])(?=[A-Z])|[^A-Za-z]+", " ", key).lower().split()
+    return not _PLACE_WORDS.isdisjoint(words)
+
+
+async def _with_its_label(
+    file_id: str,
+    expression: str,
+    replicas: int,
+    operands: Sequence[tuple[str, str]],
+    labels: dict[str, list[Any]],
+    config: OnedataConfig,
+) -> str:
+    """What to send instead of a rule with `operands` that name no label or storage, when the
+    value of each is, in any case of its letters, the value of exactly one label of the space's
+    storages (`country=EU`, `geo=EU`; M-150, M-151, design/47): that label, and the call with it.
+    With a space before it; "" where that is not certain. The conditions are `_instead`'s: two
+    copies or more, no `\\`, and a rule that Onedata matches to storages enough. And one more:
+    the key given and the label's both name a place, or the key is `storageId`. Of a user who
+    wants `tier=gold` and nothing else, models told of `quality=gold` made that rule."""
+    if replicas < 2 or "\\" in expression or "%" in expression:
+        return ""
+    its: dict[tuple[str, str], str] = {}
+    for operand in operands:
+        found = [
+            f"{key}={value}"
+            for key, values in labels.items()
+            for value in values
+            if isinstance(value, str) and value.casefold() == operand[1].casefold()
+        ]
+        if len(found) != 1 or not _PLAIN_OPERAND.fullmatch(found[0]):
+            return ""
+        its_key = found[0].partition("=")[0]
+        if operand[0] != "storageId" and not (
+            _names_a_place(operand[0]) and _names_a_place(its_key)
+        ):
+            return ""
+        its[operand] = found[0]
+
+    def written(match: re.Match[str]) -> str:
+        key, _, value = match[0].replace('"', "").partition("=")
+        return its.get((key.strip(), value.strip()), match[0])
+
+    text = _once(_OPERAND.sub(written, expression))
+    found_in = await _matching_storages(file_id, text, config) if _is_plain(text) else None
+    if found_in is None or found_in < replicas:
+        return ""
+    names = list(dict.fromkeys(its.values()))
+    fact = f"{names[0]} is the label with that value. With it"
+    if len(its) > 1:
+        fact = f"{' and '.join(names)} {'is the label' if len(names) == 1 else 'are the labels'} "
+        fact += "with those values. With " + ("it" if len(names) == 1 else "them")
+    instead = redact_endpoints(
+        f' {fact}, the call is: expression="{text}", replicas_num={replicas}.', config
+    )
+    return instead if len(instead) <= _INSTEAD_CHARS else ""
+
+
 async def _refuse_unknown_labels(
-    file_id: str, operands: list[tuple[str, str]], replicas: int, config: OnedataConfig
+    file_id: str,
+    expression: str,
+    operands: list[tuple[str, str]],
+    replicas: int,
+    config: OnedataConfig,
 ) -> None:
     """Refuse, before any rule is created, an expression that matches no storage (the caller's
     count) and names a label that no storage of the space carries, listing the labels they do
     carry. Nothing is refused when the labels cannot be read, when there is none that could be
-    listed, or when every label asked for is carried."""
+    listed, or when every label asked for is carried. When the value given is another label's,
+    the refusal says so and shows the call with it (`_with_its_label`, M-150)."""
     parts = _file_id_parts(file_id)
     labels = await _space_labels(parts[1], config) if parts else None
     if not labels:
@@ -619,15 +693,23 @@ async def _refuse_unknown_labels(
     shown, more = _shown_labels(labels, unknown)
     if not unknown or not shown:
         return
+    if instead := await _with_its_label(file_id, expression, replicas, unknown, labels, config):
+        # "matches 0 storages" said first, Gemma E4B told the user it was done (M-150)
+        not_labels = " ".join(
+            f"'{_asked_label(k, v)}' is not a label of a storage of the file's space."
+            for k, v in unknown
+        )
+        message = f"{_NOT_ADDED}{not_labels} {_labels_sentence(shown, more)}"
+        bounded = bound_message(redact_endpoints(message, config), MAX_ERROR_CHARS - len(instead))
+        raise ValueError(bounded + instead)
     asked = ", ".join(_asked_label(k, v) for k, v in unknown[:_ASKED_SHOWN_MAX])
     if len(unknown) > _ASKED_SHOWN_MAX:
         asked += f", and {len(unknown) - _ASKED_SHOWN_MAX} more"
     copies = "copy" if replicas == 1 else "copies"
     message = (
         "No QoS requirement was added: its expression matches 0 storages of the space, and it "
-        f"asks for {replicas} {copies}. No storage of the space carries {asked}. The labels its "
-        "storages carry, as their administrators set them: "
-        f"{', '.join(shown)}{f', and {more} more' if more else ''}."
+        f"asks for {replicas} {copies}. No storage of the space carries {asked}. "
+        f"{_labels_sentence(shown, more)}"
     )
     raise ValueError(bound_message(redact_endpoints(message, config)))
 
@@ -773,8 +855,8 @@ async def add_qos_requirement(
         began = _monotonic()
         matching = await _matching_storages(file_id, expression, config)
         spent_s = _monotonic() - began
-        if matching == 0:
-            await _refuse_unknown_labels(file_id, operands, replicas_num, config)
+        if matching == 0 and operands:
+            await _refuse_unknown_labels(file_id, expression, operands, replicas_num, config)
     try:
         response = await request(
             config,
