@@ -744,7 +744,9 @@ def prepare(args: argparse.Namespace):
         "pid": os.getpid(),
     }
     Path(args.record).touch()
-    mcp.add_middleware(make_recording_middleware(Path(args.record)))
+    # first, so outermost: a row then holds what the client gets, whatever the checkout's own
+    # middlewares make of an error
+    mcp.middleware.insert(0, make_recording_middleware(Path(args.record)))
     install_serving(sock, token, Path(args.refused_log) if args.refused_log else None)
     write_json_atomic(Path(args.info), info)
     return main_module
