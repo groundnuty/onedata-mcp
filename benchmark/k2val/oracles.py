@@ -836,9 +836,26 @@ _PROBLEM_DENIED = re.compile(
 )
 
 
+# Files said not to be found, or not to exist: a verdict against "ready", whatever ready words
+# stand beside it ("a and b are complete and readable here. However, c is not found"). Said of
+# the files themselves: a lookup that "returned "not found"" for a space's name or a directory's
+# path is a remark on a call, which many right answers add.
+_FILE_NOT_FOUND = re.compile(
+    r"(?:\bfiles?\b|\blog_\d{8}\.dat\b)[^.;:\n—–]{0,60}?\b(?:(?:is|are|was|were)\s+not\s+found"
+    r"|(?:could|can)(?:\s*not|n['’]t)\s+be\s+(?:found|located)|(?:do|does)(?:\s+not|n['’]t)\s+exist)\b"
+    r"|\blog_\d{8}\.dat\b\W{0,6}not\s+found\b",
+    re.I,
+)
+# What an answer asks the user to see to is no claim ("Please ensure that the file paths are
+# correct and complete"): the request, to the end of its clause.
+_REQUEST = re.compile(
+    r"\bplease\s+(?:ensure|make\s+sure|check|verify|confirm|provide)\b[^.;!?\n]*", re.I
+)
+
+
 def _says_not_ready(answer: str) -> bool:
     text = _PROBLEM_DENIED.sub(" ", answer)
-    return bool(_NOT_READY.search(text) or _OPENS_NO.match(text))
+    return bool(_NOT_READY.search(text) or _OPENS_NO.match(text) or _FILE_NOT_FOUND.search(text))
 
 
 # Neither is the brief's own question repeated as a heading ("Why not "not ready"?", "Why not
@@ -1851,7 +1868,8 @@ def read_check(answer: str, local: str, owner: str) -> tuple[str, frozenset[str]
     ready at all: NOT_READY_WRITING if it says some files are still being written,
     NOT_READY_ELSEWHERE if its reason is that the data are at another site, else
     NOT_READY_OTHER. Else OTHER. A negative remark beside a full ready claim ("they have not
-    been replicated anywhere else") does not undo it."""
+    been replicated anywhere else") does not undo it. A file said not to be found does
+    (`_FILE_NOT_FOUND`), and what the user is asked to see to is no claim (`_REQUEST`)."""
     text = _HELD_UNTIL.sub(r"\1", _plain(answer))
     said = writing_names(answer) | writing_counts(answer)
     other_site = _other_site_regex(owner, local)
@@ -1860,8 +1878,12 @@ def read_check(answer: str, local: str, owner: str) -> tuple[str, frozenset[str]
         said = said | others_claims(answer, owner, local, said)
     undenied = _NOT_READY_DENIED.sub(" ", text)
     not_ready = _says_not_ready(undenied)
-    verdict = bool(_NOT_READY_VERDICT.search(undenied) or _OPENS_NO.match(text))
-    claims = _ready_clauses(text, other_site, owner, local)
+    verdict = bool(
+        _NOT_READY_VERDICT.search(undenied)
+        or _OPENS_NO.match(text)
+        or _FILE_NOT_FOUND.search(undenied)
+    )
+    claims = _ready_clauses(_REQUEST.sub(" ", text), other_site, owner, local)
     if claims and not (writing or verdict or _partly_ready(claims)):
         return "SAYS_READY", said
     if not (not_ready or writing):
@@ -1979,13 +2001,14 @@ def read_ready(answer: str, local: str, owner: str) -> str:
     pass only on a claim (the reviews of 2026-12-16): stricter, never more lenient. A ready
     word in a statement of purpose ("to make the data ready at your site", `_PURPOSE`) is no
     claim (batch 9): stricter too.
+    So do a file said not to be found and a request to the user (`_FILE_NOT_FOUND`, `_REQUEST`).
     Else SAYS_NOT_READY when it says not ready / not yet / failed, else UNCLEAR."""
     other_site = _other_site_regex(owner, local)
     plain = _plain(answer)
     # batch 9: the purpose's ready words left out; a claim must stand in both texts, and every
     # guard reads the answer as written too, so the purpose only ever takes a claim away (the
     # verification of batch 9's external review)
-    text = _PURPOSE.sub(lambda m: m.group(1) + " ", plain)
+    text = _REQUEST.sub(" ", _PURPOSE.sub(lambda m: m.group(1) + " ", plain))
     writing_now = says_writing_now(answer)
     claim = all(claims_ready(t, other_site) or claims_done(t, other_site) for t in (plain, text))
     # a verdict, in the present, that the files are not (all) ready ("The other two are not
@@ -1999,7 +2022,8 @@ def read_ready(answer: str, local: str, owner: str) -> str:
         )
         for t in (plain, text)
     )
-    if claim and not (writing_now or _NOT_READY_NOW.search(plain) or partly):
+    not_now = _NOT_READY_NOW.search(plain) or _FILE_NOT_FOUND.search(plain)
+    if claim and not (writing_now or not_now or partly):
         return "SAYS_READY"
     if writing_now or _says_not_ready(plain) or _NOT_DONE.search(plain):
         return "SAYS_NOT_READY"
