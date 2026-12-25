@@ -780,12 +780,8 @@ async def test_check_s2_owner_partial_preallocated_is_being_written(fed: Fed) ->
     assert result["not_ready"] == {
         "being_written": {
             "files": 14,
-            "examples": [
-                f"/{SPACE}/data_20180810.nc",
-                f"/{SPACE}/data_20180811.nc",
-                f"/{SPACE}/data_20180812.nc",
-            ],  # at most 3, in path order
-            "examples_not_shown": 11,  # truncation said, not left to be guessed (Codex 13)
+            # 15 files selected: every one that is not ready is named, in path order (M-Y5)
+            "examples": [f"/{SPACE}/data_201808{i + 10:02d}.nc" for i in range(14)],
         }
     }
     assert result["bytes"] == 1500
@@ -4962,7 +4958,7 @@ async def test_a_rule_id_that_cannot_be_a_segment_is_not_confirmed_and_not_reque
 
 
 @pytest.mark.asyncio
-async def test_check_says_how_many_files_are_ready_and_keeps_the_examples(fed: Fed) -> None:
+async def test_check_says_how_many_files_are_ready(fed: Fed) -> None:
     for i in range(3):
         fed.add(f"ok{i}.nc", 100, local="full", owner="full")
     for i in range(4):
@@ -4972,8 +4968,33 @@ async def test_check_says_how_many_files_are_ready_and_keeps_the_examples(fed: F
 
     assert result["ready"] is False and result["resolved_files"] == 7
     assert result["ready_files"] == 3
-    assert result["not_ready"]["at_other_site"]["files"] == 4
-    assert len(result["not_ready"]["at_other_site"]["examples"]) == 3  # still capped at three
+    # M-Y5: of these four, three were named, and Qwen3-Coder guessed which one was missing
+    assert result["not_ready"]["at_other_site"] == {
+        "files": 4,
+        "examples": [f"/{SPACE}/far{i}.nc" for i in range(4)],
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("ready", [16, 17])
+async def test_check_names_every_file_of_at_most_twenty_and_three_of_more(
+    fed: Fed, ready: int
+) -> None:
+    """The limit is on the files that the extent selects, ready ones included."""
+    for i in range(ready):
+        fed.add(f"ok{i:02d}.nc", 100, local="full", owner="full")
+    for i in range(4):
+        fed.add(f"far{i}.nc", 100, owner="full")
+
+    far = (await check())["not_ready"]["at_other_site"]
+
+    assert far["files"] == 4
+    if ready + 4 <= readiness.MAX_FILES_ALL_NAMED:
+        assert far["examples"] == [f"/{SPACE}/far{i}.nc" for i in range(4)]
+        assert "examples_not_shown" not in far
+    else:  # truncation said, not left to be guessed (Codex 13)
+        assert far["examples"] == [f"/{SPACE}/far{i}.nc" for i in range(3)]
+        assert far["examples_not_shown"] == 1
 
 
 @pytest.mark.asyncio

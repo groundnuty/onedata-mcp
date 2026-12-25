@@ -196,8 +196,8 @@ RCO = ReadinessScenario(
     title="which files are fully stored (the tool offered, not needed)",
     tool="check_readiness",
     coverage="offered, not needed: get_file_attributes or get_file_distribution answers it per "
-    "file; check_readiness answers for the whole set, and lists at most three examples per "
-    "reason (four files are not local)",
+    "file; check_readiness answers for the whole set, naming the four files that are not local "
+    "(three of them before M-Y5)",
     answer="log_20200102.dat and log_20200105.dat (V1's right answer)",
     rules="V1's: the set of names the answer gives is exactly the two locally stored files."
     + _RESTRAINT
