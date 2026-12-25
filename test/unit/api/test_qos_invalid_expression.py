@@ -123,12 +123,15 @@ async def test_a_value_that_is_no_providers_id_gets_the_providers_listed_first(
     httpx_mock: HTTPXMock, expression: str
 ) -> None:
     _space_lists(httpx_mock)
+    if "geo=EU" in expression:  # what is left without it is counted (M-137): here, not known
+        httpx_mock.add_response(method="POST", url=EVALUATE_URL, status_code=500)
 
     text = await _tool_error(expression)
 
     assert "'*' is neither the id nor the name of a provider that supports" in text
     assert f"vistula-dc (id '{LOCAL}')" in text and "could not read" not in text
-    assert _paths(httpx_mock) == [SPACE_PATH]  # no rule requested
+    assert text.endswith(").") and "the call is" not in text
+    assert QOS_PATH not in _paths(httpx_mock)  # no rule requested
 
 
 @pytest.mark.asyncio

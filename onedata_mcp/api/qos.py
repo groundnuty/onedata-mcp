@@ -31,10 +31,16 @@ from onedata_mcp.api.files import (
     _file_id_parts,
     _file_id_segment,
 )
-from onedata_mcp.api.transfers import _ids_of_name, _providers_of_space, _providers_sentence
+from onedata_mcp.api.transfers import (
+    _ids_of_name,
+    _may_be_a_slip,
+    _providers_of_space,
+    _providers_sentence,
+)
 from onedata_mcp.api.waiting import reads_until, wait_from_env
 from onedata_mcp.config import OnedataConfig, get_oneprovider_config
 from onedata_mcp.utils import (
+    MAX_ERROR_CHARS,
     OnedataApiError,
     bound_message,
     cut_key_fact,
@@ -220,13 +226,14 @@ _PROVIDER_OPERAND = re.compile(
 
 def _by_id(
     expression: str, providers: Sequence[tuple[str | None, str]]
-) -> tuple[str, list[str], list[str]]:
+) -> tuple[str, list[str], dict[str, int]]:
     """The expression with each `providerId=<name>` written with that provider's id, when the
-    name is exactly one provider's (M-132); the names read so; and what is wrong with the values
-    that are neither such a name nor an id. Nothing else in the expression is touched."""
+    name is exactly one provider's (M-132); the names read so; and the values that are neither
+    such a name nor an id, with how many providers have each as their name (none, or several).
+    Nothing else in the expression is touched."""
     ids = {pid for _, pid in providers}
     names: list[str] = []
-    problems: list[str] = []
+    unknown: dict[str, int] = {}
 
     def written(operand: re.Match[str]) -> str:
         key, value = operand.groups()
@@ -236,17 +243,11 @@ def _by_id(
         if len(found) == 1:
             names.append(value)
             return key + found[0]
-        problems.append(
-            f"{_shown(value)} is the name of {len(found)} providers that support the file's "
-            "space: give the id of the one that is meant, providerId=<id>."
-            if found
-            else f"{_shown(value)} is neither the id nor the name of a provider that supports "
-            "the file's space."
-        )
+        unknown[value] = len(found)
         return operand[0]
 
     text = _PROVIDER_OPERAND.sub(written, expression)
-    return text, list(dict.fromkeys(names)), list(dict.fromkeys(problems))
+    return text, list(dict.fromkeys(names)), unknown
 
 
 def read_as(expression: str, names: Sequence[str]) -> str:
@@ -267,8 +268,9 @@ async def _with_provider_ids(
     matches: it stays "impossible" for good, and the model blames the site. So the exact name of
     one provider that supports the file's space is sent as its id (it was refused with the id
     before, and the same rule came back with the id in it). A value that is neither a name nor an
-    id of such a provider is refused with the providers listed, and so is a name that two of them
-    have. Ids pass unchanged, and no other operand is looked at.
+    id of such a provider is refused with the providers listed, and with what can be sent instead
+    where that is certain (`_instead`); so is a name that two of them have. Ids pass unchanged,
+    and no other operand is looked at.
 
     An expression that only joins two providers by `&` is refused too (M-138): no storage matches
     both, and the rule would stay on the file. The refusal shows the call for a copy at each where
@@ -282,14 +284,108 @@ async def _with_provider_ids(
     providers = await _providers_of_space(parts[1]) if parts else None
     if not providers:
         return expression, None
-    text, names, problems = _by_id(expression, providers)
-    if problems:
+    text, names, unknown = _by_id(expression, providers)
+    if unknown:
+        problems = [
+            f"{_shown(value)} is the name of {named} providers that support the file's space: give "
+            "the id of the one that is meant, providerId=<id>."
+            if named
+            else f"{_shown(value)} is neither the id nor the name of a provider that supports the "
+            "file's space."
+            for value, named in unknown.items()
+        ]
         message = f"{_NOT_ADDED}{' '.join(problems)} {_providers_sentence(providers)}"
-        raise ValueError(bound_message(redact_endpoints(message, config)))
+        instead = ""
+        if not any(unknown.values()):
+            instead = await _instead(file_id, text, replicas_num, list(unknown), providers, config)
+        # a long list of providers is cut, never what to send instead
+        bounded = bound_message(redact_endpoints(message, config), MAX_ERROR_CHARS - len(instead))
+        raise ValueError(bounded + instead)
     if _joined_providers(text):
         call = await _corrected_call(file_id, text, replicas_num, config)
         raise ValueError(bound_message(f"{_NOT_ADDED}{call or _NONE_OF_TWO}"))
     return text, read_as(text, names) if names else None
+
+
+# A value that names nothing, left to be filled in: `*`, `...`, `<id>`, `<any EU provider>`.
+_BLANK = re.compile(r"<.*>|\{.*\}|[^A-Za-z0-9]+")
+
+
+def _left_without(expression: str, values: Sequence[str]) -> str:
+    """The expression without its `providerId=` operands of these values, each taken out with the
+    operator that joins it. It still holds a NUL where nothing else is left."""
+    text = _PROVIDER_OPERAND.sub(lambda m: "\0" if m[2] in values else m[0], expression)
+    before = ""
+    while text != before:
+        before = text
+        text = re.sub(r"\s*[&|]\s*\0|\0\s*[&|]\s*", "", text)
+        text = re.sub(r"\(\s*\0\s*\)", "\0", text)
+    return text.strip()
+
+
+def _once(expression: str) -> str:
+    """An operand joined to itself, `geo=EU & geo=EU`, written once."""
+    for sign in "&|":
+        operands = [operand.strip() for operand in expression.split(sign)]
+        once = list(dict.fromkeys(operands))
+        if len(once) < len(operands) and all(map(_PLAIN_OPERAND.fullmatch, once)):
+            return f" {sign} ".join(once)
+    return expression
+
+
+async def _instead(
+    file_id: str,
+    expression: str,
+    replicas_num: int,
+    unknown: Sequence[str],
+    providers: Sequence[tuple[str | None, str]],
+    config: OnedataConfig,
+) -> str:
+    """What to send instead of a rule whose `providerId=` values are no providers (M-137,
+    design/43), with a space before it; "" where that is not certain. Two cases:
+
+    - each value is the value of one label that storages of the space carry (`providerId=EU`,
+      `geo=EU`): the rule with that label. When several labels have it, they are listed;
+    - each value names nothing (`geo=EU & providerId=*`): the rule without them.
+
+    Only for two copies or more: with one, the rule could put the file at a site that was not
+    meant. Not for a value that may be a provider's id or name with a slip, which the list of
+    providers mends, nor for one that reads like a name: the user may have meant a site that does
+    not support the space. Not with `\\`: the operand may have kept a site out. As in M-127, the
+    rule shown is one that Onedata, asked to evaluate it, matched to storages enough."""
+    parts, corrected = _file_id_parts(file_id), _corrected(expression, replicas_num)
+    if parts is None or corrected is None or corrected[1] < 2 or "\\" in expression:
+        return ""
+    if any(_may_be_a_slip(list(providers), value) for value in unknown):
+        return ""
+    text, copies, _ = corrected
+    if all(map(_BLANK.fullmatch, unknown)):
+        text = _left_without(text, unknown)
+        found = await _matching_storages(file_id, text, config) if _is_plain(text) else None
+        lead = f"Without {'it' if len(unknown) == 1 else 'them'}, {text} matches {found} storages "
+        lead += "of the space, and the call is:"
+    else:
+        labels = await _space_labels(parts[1], config) or {}
+        having = {
+            value: [f"{k}={value}" for k in labels if value in labels[k]] for value in unknown
+        }
+        having = {v: [x for x in h if _PLAIN_OPERAND.fullmatch(x)] for v, h in having.items()}
+        if not all(having.values()):
+            return ""
+        facts = " ".join(
+            f"{value} is the value of {'a label' if len(found_in) == 1 else 'labels'} that "
+            f"storages of this space carry: {', '.join(sorted(found_in))}."
+            for value, found_in in having.items()
+        )
+        if any(len(found_in) > 1 for found_in in having.values()):
+            return f" {facts}"
+        text = _PROVIDER_OPERAND.sub(lambda m: having[m[2]][0] if m[2] in having else m[0], text)
+        text = _once(text)
+        found = await _matching_storages(file_id, text, config) if _is_plain(text) else None
+        lead = f"{facts} With {'it' if len(unknown) == 1 else 'them'}, the call is:"
+    if found is None or found < copies:
+        return ""
+    return f' {lead} expression="{text}", replicas_num={copies}.'
 
 
 def unmet_note(matching: int, replicas: int) -> str:

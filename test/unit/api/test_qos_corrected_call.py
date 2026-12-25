@@ -375,6 +375,167 @@ async def test_a_rule_by_name_asks_onedata_no_more_than_one_by_id(
     assert by_name == by_id
 
 
+# --- a value that is no provider (M-137, design/43) --------------------------------------------
+
+LABELS: dict[str, list] = {"geo": ["EU"], "country": ["PL", "DK"], "tier": [1]}
+THESE = (
+    f"The providers that support the file's space are: vistula-dc (id '{A}'), "
+    f"nordic-marine-dc (id '{B}')."
+)
+
+
+@pytest.fixture
+def labelled(space: Space, monkeypatch: pytest.MonkeyPatch) -> Space:
+    space.storages = ((A, {"geo=EU", "country=PL"}), (B, {"geo=EU", "country=DK"}))
+
+    async def labels(*_: object) -> dict[str, list]:
+        space.asked.append("LABELS")
+        return LABELS
+
+    monkeypatch.setattr(qos, "_space_labels", labels)
+    return space
+
+
+def _unknown(*values: str) -> str:
+    each = "is neither the id nor the name of a provider that supports the file's space."
+    return NO + " ".join(f"{value!r} {each}" for value in values) + " " + THESE
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "values", "without", "shown"),
+    [
+        ("geo=EU & providerId=*", ["*"], "it", "geo=EU"),
+        ("providerId=* AND geo=EU", ["*"], "it", "geo=EU"),
+        ("geo=EU & providerId=...", ["..."], "it", "geo=EU"),
+        ("geo=EU & providerId=<any EU provider>", ["<any EU provider>"], "it", "geo=EU"),
+        ("geo=EU & providerId=<id1> & providerId=<id2>", ["<id1>", "<id2>"], "them", "geo=EU"),
+        ("geo=EU & providerId=<id1> | providerId=<id2>", ["<id1>", "<id2>"], "them", "geo=EU"),
+        ("(providerId=* | providerId=...) & geo=EU", ["*", "..."], "them", "geo=EU"),
+        ("providerId=* & (country=PL | geo=EU)", ["*"], "it", "(country=PL | geo=EU)"),
+    ],
+)
+async def test_a_value_that_names_nothing_is_left_out_of_the_call_shown(
+    labelled: Space, expression: str, values: list[str], without: str, shown: str
+) -> None:
+    assert await _answer(expression, replicas_num=2) == (
+        f"{_unknown(*values)} Without {without}, {shown} matches 2 storages of the space, and the "
+        f'call is: expression="{shown}", replicas_num=2.'
+    )
+    # after the refusal: one evaluation, no labels, and nothing is sent
+    assert labelled.asked == [
+        "GET /spaces/<space>",
+        "POST /spaces/<space>/evaluate_qos_expression",
+    ]
+
+
+EU = "EU is the value of a label that storages of this space carry: geo=EU."
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "shown"),
+    [
+        ("providerId=EU", "geo=EU"),
+        ("providerId=EU & geo=EU", "geo=EU"),
+        ("(providerId = EU)", "(geo=EU)"),
+        ("country=PL | country=DE | providerId=EU", "country=PL | country=DE | geo=EU"),
+        (f"{V} | providerId=EU", f"providerId={A} | geo=EU"),
+    ],
+)
+async def test_a_value_that_is_one_labels_is_shown_with_its_label(
+    labelled: Space, expression: str, shown: str
+) -> None:
+    assert await _answer(expression, replicas_num=2) == (
+        f'{_unknown("EU")} {EU} With it, the call is: expression="{shown}", replicas_num=2.'
+    )
+    assert labelled.sent == [] and labelled.asked.count("LABELS") == 1
+
+
+@pytest.mark.asyncio
+async def test_two_values_that_are_labels(labelled: Space) -> None:
+    text = await _answer("providerId=PL | providerId=DK", replicas_num=2)
+    assert text == (
+        f"{_unknown('PL', 'DK')} PL is the value of a label that storages of this space carry: "
+        "country=PL. DK is the value of a label that storages of this space carry: country=DK. "
+        'With them, the call is: expression="country=PL | country=DK", replicas_num=2.'
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_value_that_several_labels_carry_is_listed_with_them_and_no_call(
+    labelled: Space, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def labels(*_: object) -> dict[str, list]:
+        return {"region": ["EU"], "geo": ["EU"]}
+
+    monkeypatch.setattr(qos, "_space_labels", labels)
+    assert await _answer("providerId=EU", replicas_num=2) == (
+        f"{_unknown('EU')} EU is the value of labels that storages of this space carry: geo=EU, "
+        "region=EU."
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "copies", "value"),
+    [
+        # one copy: the rule could put it at a site that was not meant
+        ("providerId=EU", 1, "EU"),
+        ("geo=EU & providerId=*", 1, "*"),
+        # a provider's name or id with a slip: the list mends it
+        ("geo=EU & providerId=vistula", 2, "vistula"),
+        ("geo=EU & providerId=Vistula-DC", 2, "Vistula-DC"),
+        (f"geo=EU & providerId={A[:-3]}", 2, A[:-3]),
+        # it reads like a site's name, and the user may have meant one that is not there
+        ("geo=EU & providerId=oder-dc", 2, "oder-dc"),
+        # the storages could not meet it, or nothing is left
+        ("country=EU & providerId=*", 2, "*"),
+        ("providerId=PL", 2, "PL"),
+        ("providerId=EU", 3, "EU"),
+        ("providerId=*", 2, "*"),
+        # not the label's value: another case, a number
+        ("providerId=eu", 2, "eu"),
+        ("providerId=1", 2, "1"),
+        # an exclusion: leaving it out could put a copy where the user wants none
+        ("geo=EU \\ providerId=*", 2, "*"),
+        ("geo=EU \\ providerId=PL", 2, "PL"),
+    ],
+)
+async def test_what_is_not_certain_keeps_the_list_of_providers_alone(
+    labelled: Space, expression: str, copies: int, value: str
+) -> None:
+    assert await _answer(expression, replicas_num=copies) == _unknown(value)
+    assert labelled.sent == []
+
+
+@pytest.mark.asyncio
+async def test_the_call_is_not_shown_when_the_labels_or_the_count_cannot_be_read(
+    labelled: Space, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def nothing(*_: object) -> None:
+        return None
+
+    monkeypatch.setattr(qos, "_matching_storages", nothing)
+    assert await _answer("geo=EU & providerId=*", replicas_num=2) == _unknown("*")
+    assert await _answer("providerId=EU", replicas_num=2) == _unknown("EU")
+    monkeypatch.setattr(qos, "_space_labels", nothing)
+    assert await _answer("providerId=EU", replicas_num=2) == _unknown("EU")
+
+
+@pytest.mark.asyncio
+async def test_a_long_list_of_providers_is_cut_and_the_call_is_not(
+    labelled: Space, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def many(_: str) -> list[tuple[str | None, str]]:
+        return [(f"site-{i}", f"{i:032x}") for i in range(60)]
+
+    monkeypatch.setattr(qos, "_providers_of_space", many)
+    text = await _answer("providerId=EU", replicas_num=2)
+    assert len(text) <= qos.MAX_ERROR_CHARS
+    assert text.endswith(f'... {EU} With it, the call is: expression="geo=EU", replicas_num=2.')
+
+
 # --- with the tool's own input in it too (M-124) ----------------------------------------------
 
 INPUT = NO + "replicas_num is an input of this tool, not part of the expression"

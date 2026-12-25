@@ -1203,6 +1203,6 @@ def test_the_expression_as_stored_is_read_from_the_servers_own_words() -> None:
     from onedata_mcp.api import qos
 
     for expression in ("providerId=a", "providerId=a | providerId=b", "geo=EU \\ providerId=b"):
-        text, names, problems = qos._by_id(expression, [("a", "pA"), ("b", "pB")])
+        text, names, unknown = qos._by_id(expression, [("a", "pA"), ("b", "pB")])
         said = json.dumps({"read_as": qos.read_as(text, names)})
-        assert not problems and stored_expression(expression, said) == text != expression
+        assert not unknown and stored_expression(expression, said) == text != expression
