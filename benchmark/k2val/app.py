@@ -77,6 +77,7 @@ def base_instructions() -> str:
 
 
 def build_app() -> FastMCP:
+    from onedata_mcp.inputs import InputNames
     from onedata_mcp.modules import (  # imported late: after configure_environment
         files,
         harvesters,
@@ -98,6 +99,7 @@ def build_app() -> FastMCP:
     }
     assert tuple(modules) == MODULE_NAMES
     app = FastMCP(name="Onedata MCP Server (k2val)", instructions=base_instructions())
+    app.add_middleware(InputNames())  # as main does (M-133); its telemetry is left out
     for name, module in modules.items():
         if name in PREVIEW_MODULES:
             module.register_module(app, experimental=True)

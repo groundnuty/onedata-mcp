@@ -6,6 +6,7 @@ from fastmcp import FastMCP
 
 from onedata_mcp.config import get_node_names
 from onedata_mcp.experimental import experimental_enabled
+from onedata_mcp.inputs import InputNames
 from onedata_mcp.modules import files, harvesters, metadata, qos, readiness, spaces, transfers
 from onedata_mcp.telemetry import TracingMiddleware, setup_metrics, setup_telemetry
 from onedata_mcp.token_policy import (
@@ -95,6 +96,8 @@ def _create_onedata_mcp_server() -> FastMCP:
     setup_telemetry()
     setup_metrics()
     mcp.add_middleware(TracingMiddleware())
+    # An input the tool does not have is answered with the ones it has (M-133, design/43).
+    mcp.add_middleware(InputNames())
 
     files.register_module(mcp, experimental=experimental)
     harvesters.register_module(mcp, experimental=experimental)
