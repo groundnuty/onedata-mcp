@@ -144,19 +144,16 @@ def refuse_replicas_operand(expression: str, replicas_num: int) -> None:
     reads it as a label, which no storage carries. For the MCP tool, before any request, and
     before every other refusal, which models took to be about the rest of the expression.
 
-    The call without it is shown when that is certain: one number of copies, and what is left is
-    a plain expression. What needs the space's providers to be corrected as well is left to
-    `add_qos_requirement`, which refuses it too."""
+    Here only when there is no certain call without it: more than one number of copies, or what is
+    left is no plain expression. The rest is left to `add_qos_requirement`, which refuses it too,
+    and shows the call when the space's storages can meet it (design/43)."""
     if not _REPLICAS_OPERAND.search(expression):
         return
     corrected = _corrected(expression, replicas_num)
-    left, copies, _ = corrected or ("", 0, [])
+    left = corrected[0] if corrected else ""
     keyed = _OPERAND.sub(lambda m: "x=x" if _BARE_OPERAND.fullmatch(m[0]) else m[0], left)
     if not _is_plain(keyed):
         raise ValueError(_LEAVE_IT_OUT)
-    if _is_plain(left) and not _joined_providers(left):
-        shown = f'Without it, the call is: expression="{left}", replicas_num={copies}.'
-        raise ValueError(bound_message(f"{_NOT_ADDED}{_REPLICAS_IS_AN_INPUT}. {shown}"))
 
 
 async def _corrected_call(
@@ -169,7 +166,8 @@ async def _corrected_call(
     if corrected is None or parts is None:
         return None
     text, copies, wrong = corrected
-    if _REPLICAS_OPERAND.search(expression):
+    holds_replicas = _REPLICAS_OPERAND.search(expression) is not None
+    if holds_replicas:
         wrong.insert(0, _REPLICAS_IS_AN_INPUT)
     bare = [operand for operand in _OPERAND.findall(text) if _BARE_OPERAND.fullmatch(operand)]
     named_ones = [value for _, value in _PROVIDER_OPERAND.findall(text)]
@@ -192,6 +190,8 @@ async def _corrected_call(
     if not (wrong or joined) or not _is_plain(text):
         return None
     shown = "Corrected, the call is:"
+    if holds_replicas and not bare and not joined:
+        wrong, shown = [_REPLICAS_IS_AN_INPUT], "Without it, the call is:"
     if joined:
         if copies not in (1, len(joined)):
             return None
@@ -650,10 +650,16 @@ async def add_qos_requirement(
         raise ValueError("replicas_num must be >= 1")
 
     config = get_oneprovider_config()
-    file_id = await _file_id_for(
-        file_id_or_path, "add a QoS requirement to", copied_id=copied_id, near=False
-    )
-    if state_unmet and _REPLICAS_OPERAND.search(expression):  # M-124: not sent, whatever it is
+    holds_replicas = state_unmet and _REPLICAS_OPERAND.search(expression) is not None
+    try:
+        file_id = await _file_id_for(
+            file_id_or_path, "add a QoS requirement to", copied_id=copied_id, near=False
+        )
+    except (OnedataApiError, ValueError):
+        if holds_replicas:  # said before what is wrong with the path, as M-124 asks
+            raise ValueError(_LEAVE_IT_OUT) from None
+        raise
+    if holds_replicas:  # M-124: not sent, whatever it is
         call = await _corrected_call(file_id, expression, replicas_num, config)
         raise ValueError(bound_message(f"{_NOT_ADDED}{call}") if call else _LEAVE_IT_OUT)
     named: dict[str, str] = {}
