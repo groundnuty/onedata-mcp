@@ -18,7 +18,8 @@ from onedata_mcp.api.files import (
     _looks_like_directory_intent,
     _shown,
     _starts_as_file_id,
-    byte_count,
+    complete_own_file,
+    completed_note,
     copy_file,
     create_file,
     delete_file,
@@ -31,11 +32,13 @@ from onedata_mcp.api.files import (
     list_children,
     list_files_recursively,
     listing_parent_id,
+    lost_newline_note,
     move_file,
-    remember_written,
-    replace_own_file,
+    remember_made,
+    remember_read,
     set_file_metadata_and_kind,
     set_file_xattrs,
+    unchanged_note,
 )
 from onedata_mcp.api.files import (
     create_directory as api_create_directory,
@@ -43,6 +46,7 @@ from onedata_mcp.api.files import (
 from onedata_mcp.api.readiness import parse_distribution
 from onedata_mcp.inputs import PageToken
 from onedata_mcp.session_memory import session_memory
+from onedata_mcp.tool_maturity import is_offered
 
 # --- `holds_whole_file` in get_file_distribution's provider entries (SF3, design/16) ----------
 
@@ -786,6 +790,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
         raw, content_type = await download_file_with_meta(file_id_or_path, copied_id=True)
         content = raw.decode("utf-8", errors="replace")
+        remember_read(session_memory(ctx), file_id_or_path, raw)
         # The facts first: a small model then copies the last newline more often (M-86, design/42)
         return {**_content_facts(raw), "content": content, "content_type": content_type}
 
@@ -868,22 +873,27 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             raise ValueError(DIRECTORY_INTENT.format(shown=repr(path)))
         # the bytes the API sent (UTF-8), counted as download_file counts what it reads (M-86)
         data = content.encode("utf-8")
-        memory, replaced = session_memory(ctx), {}
+        memory, held = session_memory(ctx), None
         try:
             file_id = await create_file(path, content, create_parents=create_parents)
-            remember_written(memory, path, file_id, data)
+            remember_made(memory, path, file_id)
         except FileExistsError:
-            # A file this session has just made, unchanged since: the content sent takes its place
-            own = await replace_own_file(path, data, memory)
+            # A file this session has just made, holding a beginning of this content: the rest is
+            # added (M-130). Anything else is refused as ever.
+            own = await complete_own_file(path, data, memory)
             if own is None:
                 raise
-            file_id, size = own
-            if size is not None:
-                replaced["replaced"] = (
-                    f"The {byte_count(size)} that you wrote to this file earlier "
-                    f"{'was' if size == 1 else 'were'} replaced with this content."
-                )
-        return {"fileId": file_id, **_content_facts(data), **replaced}
+            file_id, held = own
+        # First of all, that a copy lost its last newline (M-86): most models mend it then
+        first, last = {}, {}
+        if note := lost_newline_note(memory, data):
+            first["differs"] = note
+        elif held == len(data) and data and not data.endswith(b"\n"):
+            offered = await is_offered(mcp, "download_file")
+            first["unchanged"] = unchanged_note(data, download_offered=offered)
+        if held is not None and held < len(data):
+            last["completed"] = completed_note(held, data)
+        return {**first, "fileId": file_id, **_content_facts(data), **last}
 
     @mcp.tool(name="create_directory", annotations=ToolAnnotations(destructiveHint=True))
     async def mcp_create_directory(

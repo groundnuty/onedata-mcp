@@ -1,12 +1,12 @@
-"""How long a session's calls of ensure_readiness waited for the same files in all (M-71,
-design/42).
+"""How long a session's calls of ensure_readiness waited in all (M-71, design/42).
 
 A task may limit its whole waiting, and one call waits at most 150 s, so the model has to add up.
 Gemma waited 451 s of 300 in all 32 stored trials; told the sum, "5 minutes (301 s)", it stopped.
-The server states the sum from the second call on. It limits nothing and advises nothing by it:
-the four designs that did were each broken by calls that overlap on some of their files (design/22).
-So the cases here are what may be added: exactly the same files, calls that overlap once, and
-nothing from another session, from before a long pause, or from before the files were ready.
+The server states the sum from the second call on, and limits nothing by it. It counts every call of
+the session for any of these files, as a user's "no more than five minutes in all" would: also one
+that asked for more files or fewer, that failed or that the client gave up (the review: counting
+only calls for exactly the same files told less than was waited). A time that calls share counts
+once, another session's calls and other files' never, nor what lies before a long pause.
 """
 
 from __future__ import annotations
@@ -18,9 +18,16 @@ import pytest
 from fastmcp import Client, FastMCP
 
 from onedata_mcp.api import readiness
-from onedata_mcp.api.readiness import FileInfo, _in_minutes, _waited_in_all
+from onedata_mcp.api.readiness import (
+    WAIT_KEPT_S,
+    FileInfo,
+    _in_minutes,
+    _note_call,
+    _waited,
+    _waited_so_far,
+)
 from onedata_mcp.modules import readiness as wrapper
-from onedata_mcp.session_memory import KEPT_S, SessionMemory
+from onedata_mcp.session_memory import SessionMemory
 from test.unit.api import test_readiness as base
 from test.unit.api.test_readiness import CALL_AGAIN, SPACE, Clock, Fed, extent
 
@@ -38,9 +45,14 @@ async def ensure(memory: SessionMemory | None, deadline_s: int = 150, **item) ->
     return await readiness.ensure_readiness(extent(**item), deadline_s, memory=memory)
 
 
-# a not-ready answer's fields, as they were before and as a first call's still are
-FIELDS = ["ready", "data_ready", "resolved_files", "ready_files", "bytes", "bytes_local"]
-FIELDS += ["not_ready", "unresolved", "advice", "waited_s", "held"]
+# a first not-ready answer's fields: `next_step` and `left_of_limit` are test_next_step.py's
+FIELDS = ["ready", "next_step", "left_of_limit", "data_ready", "resolved_files", "ready_files"]
+FIELDS += ["bytes", "bytes_local", "not_ready", "unresolved", "advice", "waited_s", "held"]
+FACTS = (
+    "This call took 150 s. A call waits up to the deadline_s you give it, at most about 150 s, "
+    "then takes up to 20 s more to confirm. For a limit that left_of_limit does not list, take the "
+    "next shorter one that it lists."
+)
 
 
 def says_nothing(result: dict) -> bool:
@@ -63,8 +75,7 @@ async def test_the_second_call_for_the_same_files_says_how_long_was_waited_in_al
     assert list(first) == FIELDS
     assert second["advice"] == (
         "Not ready after 150 s: 1 file is still being written at its owner. "
-        "Waited for these files so far: 5 minutes (300 s) in all, in 2 calls. "
-        "This call took 150 s. " + CALL_AGAIN
+        "Waited for these files so far: 5 minutes (300 s) in all, in 2 calls. " + FACTS
     )
     assert second["waited_in_all"] == "5 minutes" and list(second) == [*FIELDS, "waited_in_all"]
     assert third["waited_in_all"] == "7.5 minutes"
@@ -101,7 +112,12 @@ def test_a_time_near_a_half_minute_is_given_in_minutes(seconds: int, said: str) 
 async def test_without_a_session_the_answers_are_as_before(fed: Fed, clock: Clock) -> None:
     fed.add("a.nc", 100, owner="half")
     for _ in range(3):
-        assert says_nothing(await ensure(None))
+        answer = await ensure(None)
+        assert says_nothing(answer)
+        assert answer["advice"] == (
+            "Not ready after 150 s: 1 file is still being written at its owner. "
+            "This call took 150 s. " + CALL_AGAIN
+        )
 
 
 @pytest.mark.asyncio
@@ -134,7 +150,7 @@ async def test_the_mcp_tool_counts_for_each_client_apart(
     assert list(schema["properties"]) == ["deadline_s", "extent"]  # nothing new is published
 
 
-# --- the same files -------------------------------------------------------------------------------
+# --- whose calls count ----------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
@@ -151,18 +167,23 @@ async def test_the_files_count_as_resolved_not_as_written(
 
 
 @pytest.mark.asyncio
-async def test_some_of_the_files_are_not_the_same_files(
+async def test_a_call_for_more_files_or_fewer_counts_and_one_for_others_does_not(
     fed: Fed, clock: Clock, memory: SessionMemory
 ) -> None:
-    """A set that shares files with another is counted apart, and so is one that grew."""
-    fed.add("a.nc", 100, owner="half")
-    fed.add("b.nc", 100, owner="half")
+    """A model drops the files that are ready, or finds that the dataset grew: it is the same
+    wait."""
+    for name in ("a.nc", "b.nc"):
+        fed.add(name, 100, owner="half")
 
-    assert says_nothing(await ensure(memory))
-    assert says_nothing(await ensure(memory, files=["a.nc"]))
-    assert "in 2 calls" in (await ensure(memory, files=["a.nc"]))["advice"]
+    await ensure(memory)
+    fewer = await ensure(memory, files=["a.nc"])
+    assert "Waited for these files so far: 5 minutes (300 s) in all, in 2 calls." in fewer["advice"]
+    other = await ensure(memory, files=["b.nc"])
+    assert "5 minutes (300 s) in all, in 2 calls." in other["advice"]  # not the call for a.nc alone
     fed.add("c.nc", 100, owner="half")
-    assert says_nothing(await ensure(memory))
+    assert says_nothing(await ensure(memory, files=["c.nc"]))
+    assert "10 minutes (600 s) in all, in 4 calls" not in other["advice"]
+    assert "in 5 calls" in (await ensure(memory))["advice"]  # any of the three
 
 
 @pytest.mark.asyncio
@@ -190,10 +211,32 @@ async def test_nothing_is_said_where_waiting_cannot_bring_the_data(
 
 
 @pytest.mark.asyncio
-async def test_a_call_that_failed_is_not_counted(
+@pytest.mark.parametrize("error", [asyncio.CancelledError, RuntimeError])
+async def test_a_call_that_the_client_gave_up_or_that_failed_counts(
+    fed: Fed, clock: Clock, memory: SessionMemory, monkeypatch: pytest.MonkeyPatch, error: type
+) -> None:
+    """A client whose own time-out is shorter than the wait gives up one call after another."""
+    fed.add("a.nc", 100, owner="half")
+    real = readiness._sleep
+
+    async def gives_up(seconds: float) -> None:
+        await real(seconds)
+        if clock.now >= began + 60:
+            raise error
+
+    monkeypatch.setattr(readiness, "_sleep", gives_up)
+    for _ in range(3):
+        began = clock.now
+        with pytest.raises(error):
+            await ensure(memory)
+    monkeypatch.setattr(readiness, "_sleep", real)
+    assert "5.5 minutes (330 s) in all, in 4 calls." in (await ensure(memory))["advice"]
+
+
+@pytest.mark.asyncio
+async def test_a_call_refused_before_it_knew_its_files_counts_nowhere(
     fed: Fed, clock: Clock, memory: SessionMemory
 ) -> None:
-    """The number of calls says how many are."""
     fed.add("a.nc", 100, owner="half")
     await ensure(memory)
     with pytest.raises(ValueError):
@@ -201,35 +244,54 @@ async def test_a_call_that_failed_is_not_counted(
     assert "300 s) in all, in 2 calls." in (await ensure(memory))["advice"]
 
 
-# --- until when -----------------------------------------------------------------------------------
-
-
 @pytest.mark.asyncio
-async def test_the_files_ready_the_count_is_forgotten(
+async def test_a_call_that_ended_with_its_files_ready_waited_too(
     fed: Fed, clock: Clock, memory: SessionMemory
 ) -> None:
+    """Nothing is said of the waiting in a ready answer; should the data then be written on, all of
+    it was waited."""
     f = fed.add("a.nc", 100, owner="half")
     await ensure(memory)
     f.blocks[base.OWNER] = f.blocks[base.LOCAL] = [[0, 100]]
     ready = await ensure(memory)
-    assert ready["data_ready"] is True and says_nothing(ready)
+    assert ready["data_ready"] is True and says_nothing(ready) and "next_step" not in ready
 
     f.size, f.blocks[base.OWNER] = 200, [[0, 150]]  # the owner writes on
-    assert says_nothing(await ensure(memory))
-    assert "in 2 calls" in (await ensure(memory))["advice"]
+    assert "in 3 calls" in (await ensure(memory))["advice"]
+
+
+# --- until when -----------------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("pause", "told"), [(KEPT_S, True), (KEPT_S + 1, False)])
-async def test_the_pause_is_from_one_call_s_end_to_the_next_one_s_start(
+@pytest.mark.parametrize(("pause", "told"), [(WAIT_KEPT_S, True), (WAIT_KEPT_S + 1, False)])
+async def test_a_task_that_comes_later_does_not_inherit_the_waiting(
     fed: Fed, clock: Clock, memory: SessionMemory, pause: float, told: bool
 ) -> None:
-    """The pause itself is no waiting: it is never added."""
+    """The pause is from one call's end to the next one's start, and is no waiting itself."""
     fed.add("a.nc", 100, owner="half")
     await ensure(memory)
+    await ensure(memory)
     clock.now += pause
-    second = await ensure(memory)
-    assert ("(300 s) in all, in 2 calls" in second["advice"]) is told
+    third = await ensure(memory)
+    assert ("(450 s) in all, in 3 calls" in third["advice"]) is told
+    assert third["left_of_limit"]["5 minutes"] == ("nothing" if told else "deadline_s 130")
+
+
+@pytest.mark.asyncio
+async def test_a_long_wait_is_counted_from_its_first_call_on(
+    fed: Fed, clock: Clock, memory: SessionMemory
+) -> None:
+    """The pause counts between two calls, not since the first: an unbroken wait stays whole. And a
+    call for other files does not bridge a pause."""
+    fed.add("a.nc", 100, owner="half")
+    fed.add("b.nc", 100, owner="half")
+    for _ in range(6):
+        last = await ensure(memory, files=["a.nc"])
+        clock.now += 60
+    assert "15 minutes (900 s) in all, in 6 calls." in last["advice"]
+    await ensure(memory, files=["b.nc"])
+    assert says_nothing(await ensure(memory, files=["a.nc"]))
 
 
 # --- calls that overlap ---------------------------------------------------------------------------
@@ -240,6 +302,16 @@ def files(*ids: str, state: str = "being_written") -> list[FileInfo]:
     for f in out:
         f.state = state
     return out
+
+
+def call(
+    memory: SessionMemory, clock: Clock, given: list[FileInfo], start: float, end: float
+) -> readiness._Waited | None:
+    """What a call from `start` to `end` is told, and its record when it ends."""
+    clock.now = end
+    told = _waited(memory, given, start, end)
+    _note_call(memory, given, start)
+    return told
 
 
 @pytest.mark.parametrize(
@@ -255,14 +327,14 @@ def files(*ids: str, state: str = "being_written") -> list[FileInfo]:
     ],
 )
 def test_overlapping_calls_count_once_and_never_more_than_the_time_since_the_first(
-    memory: SessionMemory, calls: list[tuple[float, float]], seconds: int
+    memory: SessionMemory, clock: Clock, calls: list[tuple[float, float]], seconds: int
 ) -> None:
     assert all(a[1] <= b[1] for a, b in pairwise(calls))  # in the order they end
-    told = [_waited_in_all(memory, files("a", "b"), s, e) for s, e in calls]
-    assert told[0] is None and told[-1] == (seconds, len(calls))
-    began = min(s for s, _ in calls)
-    for (_, end), said in zip(calls, told, strict=True):
-        assert said is None or said[0] <= end - began
+    told = [call(memory, clock, files("a", "b"), s, e) for s, e in calls]
+    assert [t.calls for t in told] == list(range(1, len(calls) + 1))
+    assert told[-1].seconds == seconds
+    for n, said in enumerate(told, 1):
+        assert said.seconds <= calls[n - 1][1] - min(s for s, _ in calls[:n])
 
 
 @pytest.mark.asyncio
@@ -284,16 +356,17 @@ async def test_two_calls_at_once_and_one_after_them(
     assert "in 3 calls" in after["advice"]
 
 
-def test_a_call_that_overlaps_one_which_found_the_files_ready_starts_a_new_count(
-    memory: SessionMemory,
+def test_the_order_of_the_files_does_not_matter_and_none_is_no_set(
+    memory: SessionMemory, clock: Clock
 ) -> None:
-    assert _waited_in_all(memory, files("a"), 0, 100) is None
-    assert _waited_in_all(memory, files("a", state="ready"), 100, 150) is None
-    assert _waited_in_all(memory, files("a"), 110, 160) is None
-    assert _waited_in_all(memory, files("a"), 160, 210) == (100, 2)
+    call(memory, clock, files("a", "b"), 0, 10)
+    again = call(memory, clock, files("b", "a"), 10, 20)
+    assert _waited_so_far(again.seconds, again.calls).endswith("20 s in all, in 2 calls.")
+    assert call(memory, clock, [], 20, 30) is None
+    assert len({id(c.files) for c in memory.get(readiness._CALLS, None, 20)}) == 1  # one set kept
 
 
-def test_the_order_of_the_files_does_not_matter_and_none_is_no_set(memory: SessionMemory) -> None:
-    _waited_in_all(memory, files("a", "b"), 0, 10)
-    assert _waited_in_all(memory, files("b", "a"), 10, 20) == (20, 2)
-    assert _waited_in_all(memory, [], 0, 10) is _waited_in_all(memory, [], 10, 20) is None
+def test_the_calls_remembered_are_bounded(memory: SessionMemory, clock: Clock) -> None:
+    for n in range(readiness.MAX_CALLS + 5):
+        told = call(memory, clock, files("a"), n, n + 1)
+    assert told.calls == readiness.MAX_CALLS + 1

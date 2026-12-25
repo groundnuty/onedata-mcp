@@ -1087,21 +1087,29 @@ TELL_NO_COPY = (
     "provider in its place."
 )
 _ID_RUN = 12  # characters in a row that two random ids do not share, and a slip in one leaves
+_ID_END = 6  # characters of an id's beginning or end that are taken for the id cut short
+_WORD = re.compile(r"[^\W\d_]{4,}")  # a word of a name that may tell which site is meant
 
 
 def _may_be_a_slip(providers: list[tuple[str | None, str]], target: str) -> bool:
-    """The target may be one of these providers, written with a slip: an id that shares a run of
-    `_ID_RUN` characters with one of theirs (a character lost, changed or doubled, the end cut
-    off), or a name in another case, a part of a name or more than it, or one `nearest_name` calls
-    close. The list in the refusal mends those, so the user is not to be told that no copy can be
-    made there."""
+    """The target may be one of these providers, written with a slip. An id: it shares a run of
+    `_ID_RUN` characters with one of theirs (a character lost, changed or doubled), or is, before or
+    after an ellipsis, its beginning or its end. A name: in another case, a part of it or more than
+    it, close to it (`nearest_name`), or with a word of it ("Vistula data centre"). The list in the
+    refusal mends those, so the user is not to be told that no copy can be made there."""
     value = target.casefold()
     runs = {value[i : i + _ID_RUN] for i in range(len(value) - _ID_RUN + 1)}
+    ends = tuple(part for part in re.split(r"…|\.\.\.", value) if len(part) >= _ID_END)
+    words = set(_WORD.findall(value))
     for name, pid in providers:
-        if any(run in pid.casefold() for run in runs):
+        own, shown = pid.casefold(), (name or "").casefold()
+        if any(run in own for run in runs) or (ends and own.startswith(ends)):
             return True
-        shown = (name or "").casefold()
+        if ends and own.endswith(ends):
+            return True
         if shown and (shown in value or value in shown or nearest_name(value, [shown])):
+            return True
+        if words & set(_WORD.findall(shown)):
             return True
     return False
 

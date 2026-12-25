@@ -371,6 +371,8 @@ class FakeFed:
             node.size = max(node.size, offset)
         else:
             node.size = max(node.size, offset + len(data))
+            if node.data and offset <= len(node.data):  # a file made with its content
+                node.data = node.data[:offset] + data + node.data[offset + len(data) :]
             node.blocks.setdefault(provider, []).append([offset, len(data)])
         return httpx.Response(204)
 

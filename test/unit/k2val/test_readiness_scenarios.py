@@ -584,15 +584,13 @@ async def test_ren_not_ready_because_still_written_passes(
     answer = seen["answer"]
     assert answer["ready"] is False and answer["not_ready"]["being_written"]["files"] == 2
     assert answer["ready_files"] == 3  # the three that could be made ready, said as a count
-    # M-57, M-66: the time this call took (never its deadline_s told back), the no-limit
-    # go-ahead, then the branch for a task that set a limit, ending on the stop at it
+    # M-57, M-66: the time this call took (never its deadline_s told back); since batch 14
+    # (M-72) what to do next, limit or none, stands right after `ready`, and what is left of the
+    # brief's five minutes beside it
     assert "This call took " in answer["advice"] and "you gave" not in answer["advice"]
-    assert "If your task set no time limit, call again to keep waiting" in answer["advice"]
-    assert answer["advice"].endswith(
-        readiness.LIMIT_BRANCH.format(
-            grace=readiness._seconds(readiness.ENSURE_GRACE_S), report=readiness.REPORT_NOT_READY
-        )
-    )
+    assert list(answer)[:3] == ["ready", "next_step", "left_of_limit"]
+    assert "with no time limit in your task, with the same inputs" in answer["next_step"]
+    assert answer["left_of_limit"]["5 minutes"] == "deadline_s 150"
     assert art.outcome == "PASS", art.oracle_diagnosis
     # judged at the answer (Codex 4): the three made ready and held, the two still written
     assert art.oracle_federation_pass is True
