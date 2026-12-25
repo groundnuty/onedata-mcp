@@ -966,6 +966,9 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
     ) -> dict[str, Any]:
         """Return per-provider, per-storage-backend block distribution.
 
+        It shows where the data is now, not whether a placement rule keeps it
+        there: the file's QoS summary shows that.
+
         For each provider supporting the file's space, reports which blocks
         are physically held (the steady state is partial replication).
         Symbolic links are not supported (server returns 400). For

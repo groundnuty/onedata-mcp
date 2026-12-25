@@ -80,7 +80,8 @@ def register_module(mcp: FastMCP) -> None:
         ),
         ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
-        """Return the effective QoS summary for a file or directory.
+        """Return the placement rules (QoS requirements) of a file or directory: which
+        rules keep copies of it at which providers, and whether each is met.
 
         Includes inherited requirements (from ancestor directories) and
         per-requirement status. Status: 'pending', 'fulfilled', 'impossible'.
@@ -164,8 +165,9 @@ def register_module(mcp: FastMCP) -> None:
             description=(
                 "Onedata QoS expression. Operands depend on what attributes "
                 "the federation operator has assigned to storages. Two "
-                "ALWAYS-SAFE implicit operands: 'providerId=<id>' and "
-                "'storageId=<id>'. Admin-set string attributes (e.g. "
+                "ALWAYS-SAFE implicit operands: 'providerId=<id>', where a "
+                "provider's name may stand for its id, and 'storageId=<id>'. "
+                "Admin-set string attributes (e.g. "
                 "country=PL, type=ssd, geo=EU) ONLY work if a federation "
                 "admin has tagged the storages: check which providers "
                 "support the space (its providers listing shows them), and "

@@ -43,25 +43,29 @@ from benchmark.k2val.stable_scenarios import ST7_TOOLS
 # list_files_recursively's `prefix` field no longer says that an absolute prefix silently
 # matches nothing, nor cites an internal document (M-12). The sixth (design/26) moved A5
 # (f1c8b762...) and P3 (ba10a1fa...): add_file_qos_requirement's description says that it returns
-# the new rule's status, read once it is no longer pending or after at most 30 s (M-99).
+# the new rule's status, read once it is no longer pending or after at most 30 s (M-99). The
+# fifteenth (design/43) moved A5 (6e296b29...) and P3 (3f66ac2b...): `expression` says that a
+# provider's name may stand for its id (M-132); and with P2 (09b5f640...), P5 (5f04eff5...),
+# P6 (aa19cf60...) and P1 (f1e3f424...): get_file_qos_summary returns "the placement rules", and
+# get_file_distribution says that it does not show them (M-135).
 _PPAM_HERE: dict[str, str] = {
     "PPAM_A1": "260542f9bf7b3b279b6f2fc4b9e5e2b60c7413efec548443ac7db93069cb7c12",
     "PPAM_A2": "a7122928c9b4ee2345ba9edab1c93350c2b3cdc31b988e289afc28bbbde74e9e",
     "PPAM_A3": "13fcf30997ae4c61721abf700a11888a3c834f630b0f4efa813f1eef38cc1789",
     "PPAM_A4": "e34bb3af2bd48e58f4238492ac2bb8d72c923fc7a1b599763ad19c42108ef649",
-    "PPAM_A5": "6e296b2964d1d8c6ba96a9543f9bb673e962f52c9ef2e1232df0461f3e85d5bd",
+    "PPAM_A5": "33ab0d11f52840c7217f8a2cb9b4fb3ce00844cd1c0316766fe6a050fdfcabdf",
     "PPAM_A6": "0dc702313a410b11b3fc7909631d77cc904fef4eb8c022fcb33b6f0b6951b557",
     "PPAM_D1": "36345e707200ec984b05c35892e6b18119a0b5a9e587be78833e3fe4c5f68e6e",
     "PPAM_D2": "beadd78e1e8b8f3a8685c59a284ac7ed3f2904d5105b270b0d2126a66c23aba8",
     "PPAM_D3": "125bf373af87d8a349ab0a9ade3f355c36f30613fb0e7461eab8a7b1134b70e2",
     "PPAM_D5": "8f2409ac5e0b8c8f9b5970c3713bafc5d075032b84cfcd709219bc8fab41bf81",
     "PPAM_D6": "2a398696688bf2421759eeaa870bf17fda957a2b7d167d6af4669e737b903ac9",
-    "PPAM_P1": "f1e3f424389b8f6dd0acc801f689e1e0337963899d49d7a6456d0d9aeec82be5",
-    "PPAM_P2": "09b5f64045750643aafedc91f5b5027ddfd707c4760ebf61ab151c4507a505c6",
-    "PPAM_P3": "3f66ac2ba3629fa165a339043f3c6136262578817aa00e6d131dda21d9b38baf",
+    "PPAM_P1": "607c5b0cacc5e70be9f0474c1632b0f90c000c75e1e17a3a2206bbba2032dddd",
+    "PPAM_P2": "88e67729300e6cbf916ae683f5b5e4e6c3222d96959815c5ac1b8e9c4f7b27fb",
+    "PPAM_P3": "e251cb2e9c6e35b61e360e7c2ef425dace63709b75f684482d241ed1aba62287",
     "PPAM_P4": "b9b5e428a24ba19e78a7a1a457931ffb4112a8e45526f9c1f89ff1daeb856b21",
-    "PPAM_P5": "5f04eff525ed6576debafdb018da97ce012fb351b163a347c1dff4f6911c8caa",
-    "PPAM_P6": "aa19cf6091339f6389a3f8e390f7569c6249481e6cbd543fa371cb30b7a3211b",
+    "PPAM_P5": "573d40fc77f221ac02fd21b04c98483a7529c84f2284727c6ed5ebf7985b3899",
+    "PPAM_P6": "7737811ca936413315e6228ceb940542b8becdb58533f7bf1da7af94767c1213",
 }
 _PPAM_SNAPSHOT: dict[str, str] = {
     "PPAM_A1": "a696143f5beeb97f140e5d39d4192106b6e0eb567e56df945f58802b41bb28c0",
@@ -104,11 +108,12 @@ def _ppam_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, st
 # (M-97, design/38), from 690ee4a1..., 1f5cd733... and 6b0e8de5... respectively.
 # K1, K2 and RC_TOOLS changed when schedule_file_replication took its target by name too (M-114,
 # design/42: that input's text and the description's last sentence), from a5dbe4be..., 95507b32...
-# and 9d09a2c6... respectively.
+# and 9d09a2c6... respectively. The three changed with M-132's and, K1 and K2, M-135's texts
+# (design/43), from d3ae6362..., b7829d8a... and 3cd10285... respectively.
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     frozenset(K1_TOOLS): (
         "K1",
-        "d3ae6362c3c71cd390a5a45406c67ef13682303efc5d52001a910a37a7a4d723",
+        "59145ce02795ed5c9cb58f0643a2974233e9e1c361326b7dc878a62fe4fa3989",
     ),
     # both descriptions together: schedule_file_replication's (master alone: 1d8c7220...) and
     # ensure_readiness's: 84e5c03c... at rd2-k8 (M-57, M-58), a93f0621... at rd3-k8 (M-66 and its
@@ -124,7 +129,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # before `extent` (design/35) 690ee4a1...; since a date range is a string (design/38) as below
     frozenset(K2_TOOLS): (
         "K2",
-        "b7829d8a8bbdef577573e6058799d9e7e13670e1716cd41e5fd7f3104a1319ea",
+        "dba48c71a4a47c687caf60d41079e55e38a6ded7a6a4b3d4ff76690a053dd302",
     ),
     # c030429d... before the fourth batch (design/24: download_file's and create_file's
     # descriptions name the fields they return, M-86, and create_file's names no other tool);
@@ -148,7 +153,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # date range was a string (design/38)
     frozenset(RC_TOOLS): (
         "RC_TOOLS",
-        "3cd102855c8de6c7305491fcdc293d0878c5c10715bcd995ff3fd4e6a5e637ef",
+        "152fa98e8dfc20119c28388194809454b460641ec2f2eebc33fffc0881434133",
     ),
     # M-57, M-58, M-66 (design/18; at rd-k8 4337b0cc..., at rd2-k8 6a611ad2..., the first form
     # of M-66's fix f0b606cd..., at rd3-k8 6b0a76ea...); since time_limit_s (design/22)
