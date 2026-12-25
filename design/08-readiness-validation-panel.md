@@ -703,7 +703,8 @@ Every final answer is read twice (design/10, gate 4).
   the judge's evidence, and the outcome, diagnosis and flags each reading would give (`answer_reading.outcome_if`,
   `by_reading`) are kept, and it is classified by hand; no record is complete while one remains. The quote check
   is strict: one contiguous passage, or parts between ellipses found in the answer in order, over spans that do
-  not overlap ("removed ... not" is not a quote of "I have not removed the rule."). A
+  not overlap ("removed ... not" is not a quote of "I have not removed the rule."), or, since design/46, whole
+  pieces of the answer that the judge joined, in order, each beginning where a clause or a line of it begins. A
   judge failure (a timeout, a rate limit, a verdict that is not the schema's JSON after one retry, or no judge) is
   NEEDS_REVIEW with `judge_error`, never a silent fallback to the deterministic reading.
 - **Offline.** `make k2val-rejudge RID=<run id>` reads a run's stored answers again (every scored trial, an empty

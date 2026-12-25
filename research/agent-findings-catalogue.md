@@ -57,7 +57,7 @@ Notes on the studies:
 
 ## The catalogue
 
-Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-148 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
+Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-149 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
 
 Counted here, from the Decision fields:
 
@@ -66,7 +66,7 @@ Counted here, from the Decision fields:
 | 1. Resolving names and paths (C-1 to C-7, C-112, C-125, C-145, C-150, C-161, C-180) | 13 | 10 | 2 | 0 | 1 |
 | 2. Ids (C-8 to C-13, C-104, C-105, C-144, C-179, C-181) | 11 | 8 | 0 | 2 | 1 |
 | 3. Error hints (C-14 to C-19, C-114, C-118, C-137, C-148, C-169) | 11 | 11 | 0 | 0 | 0 |
-| 4. Results a model can act on (C-20 to C-28, C-113, C-128, C-130, C-134, C-139, C-157, C-158, C-165, C-175, C-182) | 19 | 13 | 3 | 1 | 2 |
+| 4. Results a model can act on (C-20 to C-28, C-113, C-128, C-130, C-134, C-139, C-157, C-158, C-165, C-175, C-182, C-185) | 20 | 14 | 3 | 1 | 2 |
 | 5. Replication and copy completion (C-29 to C-34, C-122, C-166, C-167, C-184) | 10 | 9 | 0 | 1 | 0 |
 | 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141, C-147, C-154, C-155, C-159, C-160, C-163, C-164, C-168, C-172 to C-174) | 22 | 16 | 1 | 4 | 1 |
 | 7. Readiness (C-40 to C-47, C-95 to C-99, C-101, C-102, C-107, C-108, C-110, C-115, C-133, C-176, C-183) | 22 | 19 | 0 | 2 | 1 |
@@ -75,7 +75,7 @@ Counted here, from the Decision fields:
 | 10. Observability, security and operation (C-65 to C-70, C-177) | 7 | 6 | 1 | 0 | 0 |
 | 11. Harness and scoring (C-71 to C-81, C-100, C-103, C-109, C-111, C-116, C-119 to C-121, C-126, C-127, C-132, C-136, C-138, C-142, C-149, C-152) | 27 | 22 | 1 | 3 | 1 |
 | 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94, C-143) | 14 | 4 | 6 | 4 | 0 |
-| **All** | **184** | **140** | **15** | **20** | **9** |
+| **All** | **185** | **141** | **15** | **20** | **9** |
 
 An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)", and "Reverted" (C-33, batch 7) counts as not changed, the server's text being as it was before the change. C-32 is counted as not changed, by the first words of its Decision ("M-33 Not changed", as since 2026-12-19): it splits into M-33 (not changed) and M-49, fixed by M-63 and verified in `sfr3-k8`. Eight Fixed entries carry a remainder or an accepted residual: C-2, C-8, C-10, C-14, C-46 and C-133 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
 
@@ -596,6 +596,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** the type stays in each entry. No surface change.
 - **Evidence:** M-146; design/45.
 - **Effect for agents:** none measured.
+
+#### C-185. The size a provider supports a space with, read as the number of providers
+- **Problem:** `list_user_spaces` gives `providers`, a map from each provider's id to a bare number, the bytes it supports the space with. Asked how many providers support each space (PP-D1), Bielik wrote `2147483648` for every one of the 28 spaces: all 5 first trials of the final measurement, after 8 of 8 right the day before.
+- **Reported by:** Validation (the first trials of the final measurement, stopped for it, 2026-12-25).
+- **Root cause class:** *Result shape*: a number that does not say what it counts. One changed sentence in another tool's input (M-144) was enough to tip the reading.
+- **Decision:** Fixed (PR #128); NOT VERIFIED: the final measurement is to show it.
+- **Change:** `number_of_providers` before `providers` in each listed space; none where the details could not be read. No other field changed.
+- **Evidence:** M-149; design/46.
+- **Effect for agents:** on replays of the answer step only: Bielik 32 of 32 right with the field; without it 2 of 8 with batch 17's descriptions, 8 of 8 with those before them. Gemma 4 31B 6 of 6, Qwen3.6 4 of 4.
 
 #### C-165. A space's name after three long ids, and names lost in a long table
 - **Problem:** `list_user_spaces` gave each space's name after its id and its providers' ids. LFM3-1.7B, asked for a table of all 28, left names out or wrote ids for them.
@@ -1945,6 +1954,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-132 to M-138:** batch 15 (design/43): built, the re-check owed (C-168 to C-174). Open: M-133's gain, shown on no model.
 - **M-139 to M-142:** batch 16 (design/44): built, the re-check owed (C-175 to C-178). For the operator: whether `deadline_s`, required before and optional now, falls under the exception for an added optional input (design/10).
 - **M-109, M-143 to M-147:** batch 17 (design/45): built, the re-check owed (C-145, C-179 to C-183). `list_space_transfers`' `space_id` went from required to optional: whether that demotes the tool is the operator's to say (design/45, "Re-check").
+- **M-149:** the number of providers in each listed space (PR #128): built after batch 17, to be shown by the final measurement (C-185).
 - **The federation gate (`gate.py`), an open harness issue:** in round 12 one process kept reading `connection_error` after the federation had been built anew and answered others; a fresh process went on. The cause is not known (design/23, "Round 12").
 - **M-97:** date ranges as strings (design/38) and `ensure_readiness`'s input order (design/35): validated in round 6 (C-133), at K=8 on four configs and in part on four more. The 9 calls refused for a missing `deadline_s` are addressed by neither; round 6 had no refused call. By the letter of design/10 the change of schema demotes both tools; they are kept stable for now, an exception for the operator to grant or refuse (design/10, "Tiers after rounds 3 to 11").
 - **M-74:** `check_readiness`'s "could not be checked" with no cause or next step: an accommodation candidate, the cause a deployment artefact (C-110).
@@ -1976,9 +1986,9 @@ Study C's findings from its own runs with the readiness tools frozen at `4791e83
 
 ## Sources index
 
-- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-148, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 30).
+- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-149, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 30).
 - **PPAM records:** `research/k8-headline-2026-05-03.md`; `research/k8-model-failures-detail-2026-05-03.md`; `benchmark/tool_allowlist.py` at `08e201b` and on `master`.
-- **Design records:** design/07 (readiness tools), 08 (validation panel), 09 (freeze record), 10 (tool maturity), 11 to 15 (promotion records of `remove_qos_requirement`, `schedule_file_replication`, `get_file_attributes`, `list_children`, `create_directory`), 16 (stable-tool smoke scenarios and runs), 17 and 18 (promotion records of the readiness tools), 19 (the Gemma backfill), 20 (the new models' backfills, the HPC four among them), 21 (PPAM's scenarios on the validation federation, with its hand classifications `design/21-ppam-scenarios-on-valfed/*.json`), 22 and 24 to 28 (the accommodation batches 2 to 8), 29 to 45 (batches 9 to 17, 42 to 45 being 14 to 17), 23 (the evaluation design and phase B's rounds, with its hand classifications `design/23-evaluation-design/*.json`).
+- **Design records:** design/07 (readiness tools), 08 (validation panel), 09 (freeze record), 10 (tool maturity), 11 to 15 (promotion records of `remove_qos_requirement`, `schedule_file_replication`, `get_file_attributes`, `list_children`, `create_directory`), 16 (stable-tool smoke scenarios and runs), 17 and 18 (promotion records of the readiness tools), 19 (the Gemma backfill), 20 (the new models' backfills, the HPC four among them), 21 (PPAM's scenarios on the validation federation, with its hand classifications `design/21-ppam-scenarios-on-valfed/*.json`), 22 and 24 to 28 (the accommodation batches 2 to 8), 29 to 45 (batches 9 to 17, 42 to 45 being 14 to 17), 46 (the triage of 2026-12-25 and the readers after it), 23 (the evaluation design and phase B's rounds, with its hand classifications `design/23-evaluation-design/*.json`).
 - **Code and docs on `master`:** `onedata_mcp/tool_maturity.py`, `onedata_mcp/token_policy.py`, `onedata_mcp/modules/files.py`, `onedata_mcp/api/spaces.py`, `README.md`, `IMPLEMENTATION_NOTES.md`.
 - **History:** `git log --first-parent origin/master` since `08e201b`; `git diff --stat 08e201b origin/master -- onedata_mcp`; the commits `8c9b10c`, `018c079`, `2f0feee`, `5ce688c`, `8388f4c`, `378db5f`, `1e6b9cd`, `a77989b` and `36f3ad0` (branch `feat/16-panel-extension`).
 - **Pinned commits** (kept reachable from `master`): `8388f4c`, `1e6b9cd`, `4791e83`.
