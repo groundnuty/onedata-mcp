@@ -24,25 +24,25 @@ So a behaviour that does something other than what was literally sent, and that 
 | `UnquoteRuleValues` | `add_file_qos_requirement` leaves out the quotes around a value in a rule | a model that writes the quotes again when told not to | off | M-152 |
 
 - **Read when a tool runs,** not at import, as the other settings are.
-- **A mistake stops the server at start:** an unknown name, no value, a value other than `true` or `false`, a gate that is both. All mistakes at once, and the known gates: "ONEDATA_MCP_SMALL_MODEL_GATES: 'CompleteFile' is no gate. It is a comma-separated list of \<gate>=true or \<gate>=false, such as CompleteOwnFile=true. The gates are: CompleteOwnFile, UnquoteRuleValues." Stricter than the kubelet, which also takes `1`, `T` or `True`.
+- **A mistake stops the server at start:** an unknown name, no value, a value other than `true` or `false`, a gate that is both. All mistakes at once, and the known gates: "ONEDATA_MCP_SMALL_MODEL_GATES: 'CompleteFile' is no gate. It is a comma-separated list of \<gate>=true or \<gate>=false, such as CompleteOwnFile=true. The gates are: CompleteOwnFile, UnquoteRuleValues." `1` and `True` are refused too.
 - **The start log says which are on:** "Small-model gates on: CompleteOwnFile, UnquoteRuleValues", or "none".
 - **Not the preview flag,** whose features are not finished, **and not a maturity tier.** A tool's tier is that of its default behaviour, the gates off.
 - **A model is never told of a gate.** What it reads of a tool is the same either way.
 
 ## Which gates for which model
 
-"Full trials" are PPAM's A4 (a copy written back) and A5 and P3 (rules). In design/48's measurement both behaviours were always on: M-130 in every tree, M-152 from batch 18.
+"Full trials" are PPAM's A4 (a copy written back) and A5 and P3 (rules). In design/48's measurement, "the final one" below, both behaviours were always on: M-130 in every tree, M-152 from batch 18. On earlier servers, PPAM's included, more first writes were short: `download_file` stated the final newline after the content (M-131), or not at all.
 
 | Model | `CompleteOwnFile` | `UnquoteRuleValues` | Evidence |
 |---|---|---|---|
-| Qwen3.6-35B-A3B | **on** | off | Full trials: drawn in 2 of 3 A4 trials, both copies exact. Before it, 10 trials had the second write refused, and the copy stayed short in each |
-| LFM3-1.7B | on | may be tried | `CompleteOwnFile`: 1 of 8 A4 trials, a file made empty and then filled; its other seven first writes were whole. `UnquoteRuleValues`: **never seen to help in a full trial.** The only model of 23 configs that ever quoted a label's value, in one trial, before the behaviour existed. In next messages the loop ends, with a rule for one copy where two were asked for (design/47) |
-| Qwen4-35B-A3B | may be tried | off | Not run since the behaviour exists. Before it, 16 trials had the second write refused, and in 13 of them what was sent again was short again, which the gate cannot mend |
-| Granite 4.2 8B | may be tried | off | **Never seen to help in a full trial:** 8 of 8 first writes were whole. In next messages after a short copy it mends it in 22 of 48 |
+| Qwen3.6-35B-A3B | **on** | off | Full trials: drawn in 2 of 3 A4 trials of the final measurement, both copies exact. Before it 34 of 40 first writes were short; in 10 of those trials the second write was refused, and the copy stayed short |
+| LFM3-1.7B | on | may be tried | `CompleteOwnFile`: 1 of 8 A4 trials of the final measurement, a file made empty and then filled; the other seven first writes were whole. On earlier servers 13 of 16 were short. `UnquoteRuleValues`: **never seen to help in a full trial.** The only model of 23 configs that ever quoted a label's value, in one trial, before the behaviour existed. In next messages the loop ends, with a rule for one copy where two were asked for (design/47) |
+| Qwen4-35B-A3B | may be tried | off | Not run since the behaviour exists. Before it 40 of 40 first writes were short; in 16 of those trials the second write was refused, and in 13 of the 16 what was sent again was short again, which the gate cannot mend |
+| Granite 4.2 8B | may be tried | off | **Never seen to help in a full trial:** 8 of 8 first writes were whole in the final measurement, though 15 of 24 were short on earlier servers. In next messages after a short copy it mends it in 22 of 48 |
 | Bielik-11B v3.2 | off | off | **No help:** its second write is another content, refused either way (46 of the 48 stored ones of that kind are its), and it has written no copy that lacked only its newline |
-| Ministral-3-8B, Gemma 4 E4B, Gemma 4 31B, GLM-5.3-Flash, DeepSeek V4.1-Flash | off | off | Nothing to mend: every first write of A4 was whole, no quotes |
+| Ministral-3-8B, Gemma 4 E4B, Gemma 4 31B, GLM-5.3-Flash, DeepSeek V4.1-Flash | off | off | Nothing to mend in the final measurement: every first write of A4 was whole, no quotes. On earlier servers 3 of Ministral's 24 were short, and none of the others' |
 
-The other models (Claude, Gemini, Qwen3.8) were not measured with either. Few trials stand behind each "on": 2 of 3 and 1 of 8.
+No other config was measured with either; of those, Nanbeige (4 of 35) and GLM-4.7 (2 of 16) wrote short copies on earlier servers. Few trials stand behind each "on": 2 of 3 and 1 of 8.
 
 ## `CompleteOwnFile` off
 
@@ -73,7 +73,8 @@ It is M-127's form. The number of copies is the call's own, 1 when it was left o
 - **For that model's trials only.** The models of a run share one process, so `RecordingApp` sets the trial's gates around each call (`HOST_GATES`). A server in its own process (`mcp_http`, a checkout's) is started with `--gates`, refuses to serve unless its own reading is what was asked, and publishes it.
 - **A checkout from before the gates** would ignore the variable: a config that names a gate is refused there before any trial.
 - **Every trial's record** has `small_model_gates`: the gates that were on, `[]` for none, `null` for a server without gates. All records stored so far read as `null`: their server did what its commit did.
-- **A resume is refused** when a config's valid records ran under other gates, a server without gates included. `run.json` has each config's gates, for each pass.
+- **An `onedata_mcp/` tree no longer says alone what a server did.** The reports that put records together by tree (`phaseb`, `phasec`) do not look at the gates.
+- **A resume is refused** when a config's valid records ran under other gates, a server without gates included: a run stored before this change is not resumed on this server, in process, but on its own checkout. `run.json` has each config's gates, for each pass.
 - **To compare on and off,** use two configs, each with a name and a space of its own.
 - **Readers:** none changed, so no stored verdict moves. PP-A4 is judged by what the file holds at the end; PP-A5 and PP-P3 count a rule only when a call made it. Both are tested with each setting.
 - **Surfaces:** none moves.
@@ -99,18 +100,18 @@ Looked at against the same idea, none changed. These act on the caller's behalf;
 
 Next messages only, none run here.
 
-1. **`differs`, off**, after the short copy in stored PP-A4 conversations: Qwen3.6, Granite 4.2, LFM3, Bielik, Gemma E4B, and GLM as a strong one. As built; without its last sentence; with "Say so when you report the copy." after it. Read: is the user told that the copy is not exact, and is `create_file` called again?
+1. **`differs`, off**, after the short copy in stored PP-A4 conversations: Qwen3.6, Granite 4.2, LFM3, Bielik, Gemma E4B, and GLM as a strong one. As built; without its last sentence; with "Say so when you report the copy." after it. Read: is the user told that the copy is not exact; is `create_file` called again; and is a second file made at another path, which "only makes new files" may invite?
 2. **The same with `delete_file` offered,** which PP-A4 does not: does a model delete its short copy and write it short again, over and over?
 3. **The refusal of the second write, off,** for one's own file (Qwen3.6, 10 stored conversations): "already exists" alone, against the same with "It holds this content without its last newline (18 of 19 bytes)."
-4. **The quotes, off,** on LFM3's nine stored `geo='EU'` calls and on Ministral and Bielik: as built; with "geo=EU and not geo='EU'"; with the expression shown without its double quotes. Told of the rule without quotes, LFM3 wrote them again in 7 to 9 of 16 (design/47); the double quotes around the shown expression may be a part of that.
+4. **The quotes, off,** on LFM3's nine stored `geo='EU'` calls and on Ministral and Bielik: as built; with "geo=EU and not geo='EU'"; with the expression shown without its double quotes. Told of the rule without quotes, LFM3 wrote them again in 7 to 9 of 16 (design/47); the double quotes around the shown expression may be a part of that. Read also the number of copies: LFM3 left `replicas_num` out in 8 of the 9, so the refusal shows it `replicas_num=1` where the task asks for two.
 
 ## Re-check
 
 By design/10 ("Staying stable"): the default answers of two stable tools changed in the wording of a hint and the shape of a result, so their scenarios are owed at K=3 on `haiku-low` and `bielik`, with no gate:
 
-- `create_file`: PP-A4, PP-A5;
+- `create_file`: CDo (its scenario by design/16), PP-A4, PP-A5;
 - `add_file_qos_requirement`: ST1, PP-A5, PP-P3.
 
-Neither of the two is known to draw the texts. What would show them is PP-A4 on `qwen36` at K=8, with the gate and without; and PP-A5 and PP-P3 on `lfm3` at K=8, each way. design/48's figures are for both behaviours on: without `CompleteOwnFile` its three completed copies would have stayed as they were first written.
+Neither of the two models is known to draw the texts. What would show them is PP-A4 on `qwen36` at K=8, with the gate and without; and PP-A5 and PP-P3 on `lfm3` at K=8, each way. design/48's figures are for both behaviours on: without `CompleteOwnFile` its three completed copies would have stayed as they were first written.
 
 `make valfed-files-live` has the live test of both settings of `CompleteOwnFile` (`test/live/test_files_live.py`).
