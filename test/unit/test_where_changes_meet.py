@@ -95,6 +95,20 @@ async def test_the_default_deadline_never_passes_a_lower_cap(
     assert got["left_of_limit"]["10 minutes"] == "deadline_s 60"
 
 
+@pytest.mark.asyncio
+async def test_without_a_session_a_call_with_no_deadline_gets_the_whole_advice(
+    fed: readiness_tests.Fed, clock: readiness_tests.Clock, app: FastMCP
+) -> None:
+    """Nothing earlier is known there, so no deadline is given for a limit: the model adds up."""
+    fed.add("a.nc", 100, owner="half")
+    data = {"extent": [{"dataset": readiness_tests.SPACE}]}
+    got = (await app.call_tool("ensure_readiness", data)).structured_content
+
+    assert got["waited_s"] == 150
+    assert "next_step" not in got and "left_of_limit" not in got
+    assert got["advice"].endswith(readiness_tests.CALL_AGAIN)
+
+
 # --- answers with several additions ---------------------------------------------------------------
 
 
