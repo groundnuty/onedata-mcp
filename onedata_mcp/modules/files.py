@@ -845,10 +845,11 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             if own is None:
                 raise
             file_id, size = own
-            replaced["replaced"] = (
-                f"The {byte_count(size)} that you wrote to this file earlier "
-                f"{'was' if size == 1 else 'were'} replaced with this content."
-            )
+            if size is not None:
+                replaced["replaced"] = (
+                    f"The {byte_count(size)} that you wrote to this file earlier "
+                    f"{'was' if size == 1 else 'were'} replaced with this content."
+                )
         return {"fileId": file_id, **_content_facts(data), **replaced}
 
     @mcp.tool(name="create_directory", annotations=ToolAnnotations(destructiveHint=True))

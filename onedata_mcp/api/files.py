@@ -1357,7 +1357,7 @@ async def create_file(path: str, content: str, *, create_parents: bool = False) 
 # `PUT /data/{id}/content`, which keeps the file, its id and its metadata. Only where nothing but
 # this session's own bytes can be lost: the session made the file at this path with this tool, and
 # the same file still holds exactly those bytes, read back now. Any doubt is today's refusal. An
-# input that allowed replacing was tried first: models set it unasked, for other people's files.
+# input that allowed replacing was probed first: models set it unasked, for other people's files.
 REPLACE_MAX_BYTES = 1_000_000  # compared and replaced; the longest second write stored has 516
 REPLACE_TIMEOUT_S = 30.0
 
@@ -1374,10 +1374,11 @@ def remember_written(memory: SessionMemory | None, path: str, file_id: str, data
 
 async def replace_own_file(
     path: str, data: bytes, memory: SessionMemory | None
-) -> tuple[str, int] | None:
+) -> tuple[str, int | None] | None:
     """Put `data` in place of what this session wrote to the file at `path` (above): the file's id
-    and how many bytes were replaced. None where that is not so or cannot be told: the creation is
-    then refused as it was. An error when the replacing failed, with what the file holds now.
+    and how many bytes were replaced, None when the file holds `data` already (a call repeated:
+    nothing is written). None where that is not so or cannot be told: the creation is then refused
+    as it was. An error when the replacing failed, with what the file holds now.
 
     Between the reading back and the writing, another writer's change can still be lost: Onedata has
     no write that depends on the content. Nor is a change seen that this provider has not heard of
@@ -1396,6 +1397,9 @@ async def replace_own_file(
         return None
     if not same:
         return None
+    if _as_written(file_id, data) == mine:
+        memory.put(key, mine, now)
+        return file_id, None
 
     failed: OnedataApiError | None = None
     try:

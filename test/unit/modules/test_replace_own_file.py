@@ -174,6 +174,21 @@ async def test_the_mended_content_replaces_what_the_session_wrote(
 
 
 @pytest.mark.asyncio
+async def test_the_same_call_again_is_answered_and_nothing_is_written(
+    provider: Provider, mcp: FastMCP
+) -> None:
+    """18 of the 75 second writes stored repeat the first. Onedata empties a file before it writes,
+    so a content that is there already is not put at risk; and nothing is said to be replaced."""
+    async with Client(mcp) as client:
+        first = await create(client, WHOLE)
+        assert await create(client, WHOLE) == first
+        assert provider.replaced == 0
+        assert "replaced" in await create(client, SHORT)
+        provider.files[PATH]["data"] = WHOLE.encode()  # somebody else wrote it: not the session's
+        assert await create(client, WHOLE) == REFUSED
+
+
+@pytest.mark.asyncio
 async def test_the_file_keeps_its_id_and_the_metadata_set_on_it_in_between(
     provider: Provider, mcp: FastMCP
 ) -> None:

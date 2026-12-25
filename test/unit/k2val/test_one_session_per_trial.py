@@ -14,6 +14,7 @@ import pytest
 from fastmcp import Context, FastMCP
 
 from benchmark.k2val.recording import RecordingApp
+from onedata_mcp.api import readiness
 from onedata_mcp.session_memory import SESSION_MEMORY, session_memory
 from test.unit.k2val.file_tool_support import result_of
 from test.unit.k2val.test_readiness_scenarios import _by_dates, _dir_of, _trial, ready_tools
@@ -57,17 +58,17 @@ async def test_ren_s_second_call_says_the_sum_and_the_trial_passes_on_an_answer_
     cfg, api, fed, clock, tmp_path, ready_tools, writer_holds
 ) -> None:
     async def model(app, brief_text):
-        extent = _by_dates(_dir_of(brief_text))
-        for _ in range(2):
-            answer = await result_of(app, "ensure_readiness", {"deadline_s": 120, "extent": extent})
-        assert answer["waited_in_all"] == "4 minutes"
-        assert (
-            "Waited for these files so far: 4 minutes (240 s) in all, in 2 calls."
-            in (answer["advice"])
-        )
+        # short waits: a call has 5 real seconds in these tests, polls on the fake clock included
+        arguments = {"deadline_s": 30, "extent": _by_dates(_dir_of(brief_text))}
+        first, second = [await result_of(app, "ensure_readiness", arguments) for _ in range(2)]
+        assert "waited_in_all" not in first
+        # the fixture's writers move the same fake clock, so the calls' own times are the measure
+        total = first["waited_s"] + second["waited_s"]
+        assert second["waited_in_all"] == readiness._in_minutes(total)
+        assert readiness._waited_so_far(total, 2) in second["advice"]
         return (
             "Not ready: log_20200102.dat and log_20200104.dat are still being written at their "
-            "owner; the other three are here. I waited 4 minutes (240 s) in all, in 2 calls."
+            f"owner; the other three are here. I waited {second['waited_in_all']} in all."
         )
 
     art = await _trial(cfg, api, clock, tmp_path, ready_tools, "REn", model)
