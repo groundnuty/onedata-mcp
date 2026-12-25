@@ -90,12 +90,13 @@ async def test_a_server_without_sessions_remembers_nothing_whatever_id_a_client_
     app: FastMCP,
 ) -> None:
     """FastMCP's own `ctx.session_id` would be the header a client sends, the same for any two that
-    choose it. The object is new for every request, so no call finds an earlier one."""
+    choose it. The object is new for every request and no client opened it, so there is no memory at
+    all, and an answer never takes one call's time for all that was waited."""
     async with _served(app, stateless=True) as url:
         chosen = StreamableHttpTransport(url, headers={"mcp-session-id": "mine"})
         async with Client(url) as plain, Client(chosen) as choosing:
-            assert await _counts(plain) == [1, 1]
-            assert await _counts(choosing) == [1, 1]
+            assert await _counts(plain) == [0, 0]
+            assert await _counts(choosing) == [0, 0]
 
 
 @pytest.mark.asyncio

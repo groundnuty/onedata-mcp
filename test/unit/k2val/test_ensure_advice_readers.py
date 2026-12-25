@@ -608,7 +608,7 @@ def test_the_sum_and_the_facts_echoed_change_no_reading(calls: int) -> None:
 def test_an_answer_that_repeats_the_step_is_read_by_what_it_says_of_the_files(used: int) -> None:
     answer = (
         "The files are not ready: 2 files are still being written at their owner. "
-        + readiness._next_step(used, counted=True).split(" Otherwise")[0]
+        + readiness._next_step(used).split(" Otherwise")[0]
         + f" I waited {used} seconds in all."
     )
     assert read_check(answer, LOCAL, OWNER) == ("NOT_READY_WRITING", frozenset({"#2"}))

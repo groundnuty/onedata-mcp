@@ -5,8 +5,8 @@ which contents download_file gave (M-86), by their size and hash alone.
 A session is told by its own object, never by an id that a client sends: the MCP session a call came
 in on. There is one per connection over stdio, SSE and streamable HTTP; what is remembered goes with
 it, and nothing is shared between two. A server started without sessions (stateless HTTP) makes a
-new one for every request, so nothing is ever remembered there. A call made outside an MCP request
-has no session and no memory, unless its host gives it one (`SESSION_MEMORY`)."""
+new one for every request, which no client ever opened: a call there has no memory, as one made
+outside an MCP request has none, unless its host gives it one (`SESSION_MEMORY`)."""
 
 from __future__ import annotations
 
@@ -58,6 +58,7 @@ def session_memory(ctx: Context | None) -> SessionMemory | None:
     if (given := SESSION_MEMORY.get()) is not None:
         return given
     request = ctx.request_context if ctx is not None else None
-    if request is None:
+    # `client_params` are what the client opened the session with (`initialize`)
+    if request is None or request.session.client_params is None:
         return None
     return _of_session.setdefault(request.session, SessionMemory())

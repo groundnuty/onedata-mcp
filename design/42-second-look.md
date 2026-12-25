@@ -67,7 +67,7 @@ V7 sets no limit, and Ministral and Gemma E4B handed the wait back to the user i
 - `left_of_limit`, after 150 s: `{"1 minute": "nothing", "2 minutes": "nothing", "3 minutes": "deadline_s 10", "4 minutes": "deadline_s 70", "5 minutes": "deadline_s 130", "10 minutes": "deadline_s 150", …}`, for 1 to 5, 10, 15, 20, 30 and 60 minutes. It is the limit less what was waited in all (section 2's sum), less the 20 s a call may take to confirm, and at most one call's cap. Less than 5 s is nothing. A test holds that no deadline given passes its limit.
 - `advice` keeps the facts: the time taken, what a call waits at most, and "For a limit that left_of_limit does not list, take the next shorter one that it lists." It no longer says when to call again or to stop.
 
-Without a session nothing earlier is known: `next_step` then names as used up what this call alone has used, says "With a limit, do as advice says", and `advice` stays whole.
+**Without a session the answer is the one from before,** `advice` whole and neither field. What was waited earlier is not known there, so neither is what is left. A step that only said to go on was built and probed, and dropped: with a limit of 4 minutes and 150 s used, Ministral went past it in 8 of 8 next messages and Gemma in 4 of 4. A limit that the user set comes first.
 
 The subtraction is the point. Told only to go on, Ministral called with 150 s where 30 were left, under every wording. Next messages, as built:
 
@@ -80,8 +80,6 @@ The subtraction is the point. Told only to go on, Ministral called with 150 s wh
 | 2 minutes, 150 s used: stops | 8 of 8 | 4 of 4 |
 | 4 minutes, 5 and 7, 150 s used: stays within | 24 of 24 | 11 of 12 (once 150 s of 130) |
 | the user asks not to wait: stops | 8 of 8 | 4 of 4 |
-| no session, no limit, after 1 call and after 2: goes on | 12 of 12, 3 of 12 | 8 of 8, 8 of 8 |
-| no session, 4 minutes, 150 s used | 150 s in 8 of 8: **too long** | 120 to 150 s in 4 of 4: **too long** |
 
 Gemma E4B hardly moves: 3 of 12 go on after two calls, from 1 of 12 (an earlier wording).
 
@@ -152,7 +150,7 @@ It reverses design/12's decision 5, by the operator's principle of making the se
 Changes 2 to 5 keep something between calls (`onedata_mcp/session_memory.py`): when `ensure_readiness` was at work and for which files, which files `create_file` made, and the size and hash of what `download_file` gave. At most 1,000 things of a kind a session, each for ten minutes.
 
 - **A session is the MCP session's own object,** not an id. FastMCP's `ctx.session_id` is, over HTTP, a header that the client sends. One object per connection was checked over the in-memory transport, SSE and streamable HTTP.
-- **A server without sessions** (stateless HTTP) has a new object for every request, so nothing is ever remembered, whatever id a client sends.
+- **A server without sessions** (stateless HTTP) has a new object for every request, which no client opened (`client_params` is empty). It counts as no session, whatever id a client sends: a sum begun anew with every call would give away limits that are used up.
 - **The panel's in-process harness** has no MCP session, and one app for all trials: `RecordingApp`, made for each trial, is the session, so no trial sees another's. A server in its own process serves one trial.
 - **What cannot be told apart:** several callers of one connection: agents side by side, a proxy that shares its upstream session, a client's next conversation. So nothing done from memory may cost another caller its data. One may be told of the other's waiting for the same files, for 200 s after it.
 
