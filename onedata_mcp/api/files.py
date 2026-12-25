@@ -1548,7 +1548,8 @@ def remember_read(memory: SessionMemory | None, file_id_or_path: str, data: byte
 def lost_newline_note(memory: SessionMemory | None, data: bytes) -> str | None:
     """What to say of a content just written that is, but for its last newline, what this session
     read. None when it is not, or is also exactly what another file holds that was read. How to
-    mend it is said only with the gate CompleteOwnFile on: off, a second call would be refused."""
+    mend it is said only with the gate CompleteOwnFile on: off, a second call would be refused, and
+    the model is asked to tell the user (told of the fact alone, none did; design/49)."""
     if memory is None or not data:
         return None
     key, now = hashlib.sha256(data).digest(), _monotonic()
@@ -1562,8 +1563,9 @@ def lost_newline_note(memory: SessionMemory | None, data: bytes) -> str | None:
     lost = "The last newline was lost, as it easily is in the tool-call format."
     if not gate_on(COMPLETE_OWN_FILE):
         return (
-            f"{fact}: the copy is not exact. {lost} It cannot be added to this file: create_file "
-            "only makes new files, and refuses a path where one exists."
+            f"{fact}: the copy is not exact. {lost} It cannot be added to this file. Go on with "
+            "the rest of the task; in your final answer, tell the user that the copy lacks the "
+            "last newline of the original."
         )
     return (
         f"{fact}. {lost} To make the copy exact, call create_file again with the same path and the "

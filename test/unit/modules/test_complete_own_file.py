@@ -696,7 +696,8 @@ async def test_no_input_was_added_and_the_description_invites_no_overwriting(mcp
 DIFFERS_OFF = (
     f"These 18 bytes are the content of {SOURCE} without its last newline (19 bytes): the copy is "
     "not exact. The last newline was lost, as it easily is in the tool-call format. It cannot be "
-    "added to this file: create_file only makes new files, and refuses a path where one exists."
+    "added to this file. Go on with the rest of the task; in your final answer, tell the user that "
+    "the copy lacks the last newline of the original."
 )
 
 
@@ -727,9 +728,10 @@ async def test_off_a_second_write_is_refused_whoever_wrote_the_file(
 
 
 @pytest.mark.asyncio
-async def test_off_a_short_copy_is_told_as_a_fact_and_nothing_is_promised(
+async def test_off_a_short_copy_is_told_and_the_model_asked_to_tell_the_user(
     provider: Provider, mcp: FastMCP, off: None
 ) -> None:
+    """Told of the fact alone, no model passed it on. It asks for no call that would be refused."""
     provider.make(SOURCE, WHOLE.encode())
     async with Client(mcp) as client:
         await download(client)
@@ -741,10 +743,11 @@ async def test_off_a_short_copy_is_told_as_a_fact_and_nothing_is_promised(
             "ends_with_newline": False,
         }
         assert list(first)[0] == "differs"
-        # what the note says of a second call is what happens
+        # the newline cannot be added to the file, as the note says, and the refusal stays plain
         assert await create(client, WHOLE) == REFUSED
         assert await create(client, SHORT) == REFUSED
         assert "differs" not in await create(client, WHOLE, "/space/archive/whole.csv")
+    assert not re.search(r"again|same path|create_file|delete", DIFFERS_OFF)
     assert provider.files[PATH]["data"] == SHORT.encode() and provider.writes == 0
 
 
