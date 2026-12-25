@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from typing import Annotated, Any
 
-from fastmcp import FastMCP
+from fastmcp import Context, FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
@@ -12,11 +12,13 @@ from onedata_mcp.api.readiness import (
     MAX_DEADLINE_S,
     MAX_EXTENT_ITEMS,
     MAX_FILES_PER_ITEM,
+    MAX_WAIT_DEFAULT_S,
     check_extent_item,
     date_range,
 )
 from onedata_mcp.api.readiness import check_readiness as api_check_readiness
 from onedata_mcp.api.readiness import ensure_readiness as api_ensure_readiness
+from onedata_mcp.session_memory import session_memory
 from onedata_mcp.tool_maturity import is_offered
 
 # How both tools take the data. Each description says it in full: either tool may be offered
@@ -40,8 +42,8 @@ CHECK_DESCRIPTION = (
 
 # The hold is said to be a placement rule first, in the words a task uses for one (M-58: a model
 # told to set up no placement rule chose this tool from its name and description). `deadline_s`
-# is said to be required and to bound one call, not a total (M-66: a model with no time limit
-# took its first deadline_s for a budget; M-61: one left it out). What to do when the answer is
+# is said to have a default (M-140) and to bound one call, not a total (M-66: a model with no time
+# limit took its first deadline_s for a budget). What to do when the answer is
 # not ready is said as in the answer itself, in two branches, the no-limit go-ahead first: with
 # no time limit, call again; with one, size each deadline_s to keep the total (the calls'
 # waited_s added up, each call's confirmation included) within it, and stop and report at it
@@ -50,9 +52,9 @@ ENSURE_DESCRIPTION = (
     "Make the data your analysis needs ready at your provider, and keep them there with a "
     "placement rule. "
     + EXTENT_SENTENCE
-    + " `deadline_s` is required and bounds this one call, not a total over several calls: the "
-    "call waits at most deadline_s, and never more than about 2.5 minutes, then takes up to "
-    "20 s more to confirm what it found. The system chooses where to copy from and waits for "
+    + " `deadline_s` (150 if you leave it out) bounds this one call, not a total over several "
+    "calls: the call waits at most deadline_s, and never more than about 2.5 minutes, then takes "
+    "up to 20 s more to confirm what it found. The system chooses where to copy from and waits for "
     "unfinished writes and transfers. Each file is held by a QoS requirement, which is a "
     "placement rule: it keeps the file at your provider until that requirement is removed by "
     "its id, and the answer lists the ids. So a call sets up a placement rule on every file the "
@@ -186,14 +188,20 @@ def register_module(mcp: FastMCP) -> None:
     )
     async def mcp_ensure_readiness(
         # Before `extent`: the nested input goes last. A small model writes a call's arguments in
-        # this order and closed a bracket too many after `extent` (M-97, design/35).
+        # this order and closed a bracket too many after `extent` (M-97, design/35). By keyword,
+        # since an input with a default may not come before one without.
+        *,
+        # Left out, it is the most that a call waits anyway. A small model whose user had set no
+        # limit asked for one and called nothing (M-140); it had been required because another left
+        # it out and was refused (M-61).
         deadline_s: int = Field(
+            default=MAX_WAIT_DEFAULT_S,
             ge=1,
             le=MAX_DEADLINE_S,
             description=(
-                "Required. How many seconds this one call may wait: at most about 150, then up "
-                "to 20 more to confirm its answer. It bounds this call only, not a total over "
-                "several calls"
+                f"How many seconds this one call may wait, {MAX_WAIT_DEFAULT_S} if you leave it "
+                "out: at most about 150, then up to 20 more to confirm its answer. It bounds this "
+                "call only, not a total over several calls"
             ),
         ),
         extent: Extent = Field(
@@ -201,5 +209,7 @@ def register_module(mcp: FastMCP) -> None:
             min_length=1,
             max_length=MAX_EXTENT_ITEMS,
         ),
+        ctx: Context | None = None,
     ) -> dict[str, Any]:
-        return await api_ensure_readiness(_as_dicts(extent), deadline_s)
+        # A later answer for the same files says how long the calls waited in all (M-71)
+        return await api_ensure_readiness(_as_dicts(extent), deadline_s, memory=session_memory(ctx))

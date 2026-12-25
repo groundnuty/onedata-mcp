@@ -1,7 +1,7 @@
 """The trial's MCP server end to end: the real server process on loopback and a real client over
 HTTP, for a checkout's server (`server_under_test.CheckoutServer`, the shim run by this checkout's
 Python) and for the harness's own (`mcp_http.McpHttpServer`). No federation: the config points
-at a closed local port, and no call reaches it (a call with a missing argument fails before)."""
+at a closed local port, so a call fails before its request or because of it."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ from benchmark.k2val.config import ServerConf
 from benchmark.k2val.copy_scenarios import COPY_TOOLS
 from benchmark.k2val.mcp_http import McpHttpError, McpHttpServer
 from benchmark.k2val.surfaces import RECORDED_SURFACES
+from onedata_mcp.tool_call import NOTHING_CHANGED
 from test.unit.k2val.conftest import TOKEN_LOCAL, raw_config
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -42,6 +43,12 @@ INITIALIZE = {
 }
 
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="loopback servers, Linux")
+
+
+async def _refusal(app: sut.RemoteApp, tool: str, arguments: dict) -> str:
+    with pytest.raises(ToolError) as refused:
+        await app.call_tool(tool, arguments)
+    return str(refused.value)
 
 
 def _token_file(tmp_path: Path) -> Path:
@@ -115,12 +122,18 @@ async def test_a_checkout_server_serves_the_trials_token_only_and_writes_no_toke
         assert server.refused() == 2
         async with sut.RemoteApp(server.url, auth=server.auth_token) as app:
             assert sorted(t.name for t in await app.list_tools()) == sorted(A3_SET)
-            with pytest.raises(ToolError):
-                await app.call_tool("get_file_id", {})  # no path: fails before any request
+            told = [
+                await _refusal(app, "get_file_id", arguments)
+                for arguments in ({}, {"file_path": "/s/f"}, {"path": "/s/f"})
+            ]
         assert server.refused() == 2  # the client with the token was never refused
     assert _ended(server)
-    (call,) = server.records()
-    assert call.tool == "get_file_id" and not call.ok and call.error
+    calls = server.records()
+    assert [(c.tool, c.ok) for c in calls] == [("get_file_id", False)] * 3
+    # each row holds the error as the client got it, whichever middleware worded it
+    assert [c.error for c in calls] == told
+    assert "get_file_id has no input file_path" in told[1]
+    assert told[2].endswith(f"connection_error (service: oneprovider). {NOTHING_CHANGED}")
     written = server.record_path.read_text() + (server.scratch / "mcp-server.log").read_text()
     assert SECRET not in written and server.auth_token not in written
 
@@ -291,7 +304,10 @@ async def test_the_harnesss_own_server_requires_the_token_too(secret_files, tmp_
         assert bare.status_code == 401 and server.refused() == 1
         async with sut.RemoteApp(server.url, auth=server.auth_token) as app:
             assert [t.name for t in await app.list_tools()] == ["list_user_spaces"]
+            told = await _refusal(app, "list_user_spaces", {})
     assert _ended(server)
+    (call,) = server.records()
+    assert call.error == told and told.endswith(NOTHING_CHANGED)
     written = server.record_path.read_text() + (server.scratch / "mcp-server.log").read_text()
     assert TOKEN_LOCAL not in written and server.auth_token not in written
 

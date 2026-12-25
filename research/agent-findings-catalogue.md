@@ -57,25 +57,25 @@ Notes on the studies:
 
 ## The catalogue
 
-Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-129 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
+Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-148 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
 
 Counted here, from the Decision fields:
 
 | Theme | Entries | Fixed since PPAM | Fixed in the PPAM snapshot | Not changed | Open |
 |---|---|---|---|---|---|
-| 1. Resolving names and paths (C-1 to C-7, C-112, C-125, C-145, C-150, C-161) | 12 | 7 | 2 | 0 | 3 |
-| 2. Ids (C-8 to C-13, C-104, C-105, C-144) | 9 | 6 | 0 | 2 | 1 |
-| 3. Error hints (C-14 to C-19, C-114, C-118, C-137, C-148) | 10 | 10 | 0 | 0 | 0 |
-| 4. Results a model can act on (C-20 to C-28, C-113, C-128, C-130, C-134, C-139, C-157, C-158, C-165) | 17 | 11 | 3 | 1 | 2 |
-| 5. Replication and copy completion (C-29 to C-34, C-122) | 7 | 5 | 0 | 2 | 0 |
-| 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141, C-147, C-154, C-155, C-159, C-160, C-163, C-164) | 18 | 12 | 1 | 4 | 1 |
-| 7. Readiness (C-40 to C-47, C-95 to C-99, C-101, C-102, C-107, C-108, C-110, C-115, C-133) | 20 | 15 | 0 | 4 | 1 |
-| 8. Listing and paging (C-48 to C-53, C-106, C-131, C-146, C-156, C-162) | 11 | 10 | 0 | 1 | 0 |
-| 9. Tool descriptions and surface (C-54 to C-64, C-117, C-151, C-153) | 14 | 9 | 1 | 2 | 2 |
-| 10. Observability, security and operation (C-65 to C-70) | 6 | 5 | 1 | 0 | 0 |
+| 1. Resolving names and paths (C-1 to C-7, C-112, C-125, C-145, C-150, C-161, C-180) | 13 | 10 | 2 | 0 | 1 |
+| 2. Ids (C-8 to C-13, C-104, C-105, C-144, C-179, C-181) | 11 | 8 | 0 | 2 | 1 |
+| 3. Error hints (C-14 to C-19, C-114, C-118, C-137, C-148, C-169) | 11 | 11 | 0 | 0 | 0 |
+| 4. Results a model can act on (C-20 to C-28, C-113, C-128, C-130, C-134, C-139, C-157, C-158, C-165, C-175, C-182) | 19 | 13 | 3 | 1 | 2 |
+| 5. Replication and copy completion (C-29 to C-34, C-122, C-166, C-167, C-184) | 10 | 9 | 0 | 1 | 0 |
+| 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141, C-147, C-154, C-155, C-159, C-160, C-163, C-164, C-168, C-172 to C-174) | 22 | 16 | 1 | 4 | 1 |
+| 7. Readiness (C-40 to C-47, C-95 to C-99, C-101, C-102, C-107, C-108, C-110, C-115, C-133, C-176, C-183) | 22 | 19 | 0 | 2 | 1 |
+| 8. Listing and paging (C-48 to C-53, C-106, C-131, C-146, C-156, C-162, C-170) | 12 | 11 | 0 | 1 | 0 |
+| 9. Tool descriptions and surface (C-54 to C-64, C-117, C-151, C-153, C-171, C-178) | 16 | 11 | 1 | 2 | 2 |
+| 10. Observability, security and operation (C-65 to C-70, C-177) | 7 | 6 | 1 | 0 | 0 |
 | 11. Harness and scoring (C-71 to C-81, C-100, C-103, C-109, C-111, C-116, C-119 to C-121, C-126, C-127, C-132, C-136, C-138, C-142, C-149, C-152) | 27 | 22 | 1 | 3 | 1 |
 | 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94, C-143) | 14 | 4 | 6 | 4 | 0 |
-| **All** | **165** | **116** | **15** | **23** | **11** |
+| **All** | **184** | **140** | **15** | **20** | **9** |
 
 An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)", and "Reverted" (C-33, batch 7) counts as not changed, the server's text being as it was before the change. C-32 is counted as not changed, by the first words of its Decision ("M-33 Not changed", as since 2026-12-19): it splits into M-33 (not changed) and M-49, fixed by M-63 and verified in `sfr3-k8`. Eight Fixed entries carry a remainder or an accepted residual: C-2, C-8, C-10, C-14, C-46 and C-133 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
 
@@ -159,6 +159,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** M-76; design/20, "Accommodation candidates" 2. On the pinned server without the fix, `llmlab3-backfill-stable` (design/20, "Results: the `bielik` backfill"): Bielik-11B-v3.2, a third family, passed the brief's directory path as the space in all 8 ST7 trials and stopped at the refusal in 7, the first trials failed at it, counted L3a; batch 3's reading would have taken each such path as the space.
 - **Effect for agents:** a path given where a space is asked works, and says how it was read; a directory name gets a refusal that says where the space is.
 
+#### C-180. `space_id` takes a path, and its description does not say so
+- **Problem:** "Space id OR human-readable name": Ministral gave a directory's name (ST7, 3 trials), and Gemma E4B asked the user for the space of a path it had (ST4 and ST7, 4). A path has been read since C-112.
+- **Reported by:** Validation (the triage of every remaining failure, 2026-12-25).
+- **Root cause class:** *Tool description*.
+- **Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not run.
+- **Change:** "The space: its name (the first part of a path /<space_name>/…), its id, or a path in it"; `list_space_transfers` does without it when `file` is a path. Moves K1, K2, RC_TOOLS, RE_TOOLS and ST7_TOOLS, and PPAM's D1, P1, P3 and P4.
+- **Evidence:** M-144; M-76; design/45.
+- **Effect for agents:** on first messages for ST7: Ministral gives the wrong space in none of 8, from 3; Gemma E4B the right one in 8, from 6.
+
 #### C-125. `query_by_metadata`: a path that already starts with the space is joined to it again
 - **Problem:** the tool takes `space` and a `path` "under the space", and gives its matches as absolute paths. Given the brief's path `/omcp-bielik/<dir>/a6/` with the space, it answered `Path "/omcp-bielik/omcp-bielik/<dir>/a6/" not found`. Bielik-11B-v3.2 repeated that identical call to the round cap in all 16 of its PP-A6 trials (phase A); Qwen3.6 and DeepSeek-V4.1 made the same first call once each and recovered; in PPAM's run GLM-4.7 (4 trials) and DeepSeek-V4-pro (1) recovered and Devstral (2) did not.
 - **Reported by:** Validation (phase A of the PPAM re-run, classified 2026-12-18); PPAM 2026, run `20260503T002305_k8`, A6.
@@ -177,17 +186,19 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** ST3 names a directory and three file names beside it. Ministral-3-8B asked `get_file_qos_summary` for `/omcp-ministral/log_20200113.dat` and the two others, the names under the space root, in 6 of 8 trials (18 calls), drew three true `Path "…" not found`, and answered that none of the files exists. No other config built such a path in the store.
 - **Reported by:** Validation (phase A of the HPC four, `hpc4-backfill-stable-ministral`, classified 2026-12-21).
 - **Root cause class:** model capability (the path is the model's), with an error-hint candidate.
-- **Decision:** Open, later, after C-144's (one family; the coordinator, 2026-12-21). Candidate: M-67's near entry from the shared path resolution of every path-taking tool, naming the deepest existing ancestor and its nearest entry; a K=3 smoke of ST3 and V1. Assessed in batch 8, not built: the shared resolution computes no nearest entry (one lookup, no ancestor walked, no parent listed), the condition the coordinator set; and Ministral's names are whole, one level too high, which a nearest name would not catch (design/28, section 5).
-- **Evidence:** M-109; design/20, "The HPC four: results"; design/28, section 5.
-- **Effect for agents:** none yet.
+- **Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not run. Before: Open, later, after C-144's (one family; the coordinator, 2026-12-21). Candidate: M-67's near entry from the shared path resolution of every path-taking tool, naming the deepest existing ancestor and its nearest entry; a K=3 smoke of ST3 and V1. Assessed in batch 8, not built: the shared resolution computes no nearest entry (one lookup, no ancestor walked, no parent listed), the condition the coordinator set; and Ministral's names are whole, one level too high, which a nearest name would not catch (design/28, section 5).
+- **Change:** after the not-found of a path with two parts: "Only what is directly in "/<space>" was looked at. If your task names a directory, give the path in it: "/<space>/<directory>/<name>"." It names nothing that exists. No surface change.
+- **Evidence:** design/45; M-109; design/20, "The HPC four: results"; design/28, section 5.
+- **Effect for agents:** on next messages: Ministral takes the right path in 18 of 18 from 0 of 18, Granite 4.2 in 7 of 8 from 2 of 8, Gemma E4B in none.
 
 #### C-150. The turn handed back to the user: a value a tool gives, or the next call, asked for instead of made
 - **Problem:** Gemma-4-E4B-it ended 50 phase-A trials with a question to the user and no call at all: a provider's id in 40 (SR1, SR1i, SR1n, REo, ST1), though `list_space_providers` was offered and the descriptions say the target is given by its id; a deadline in 6 (V6, V7); the space, the site or the rule's id in 3; leave to go on in 1. In 17 more it did so after a refusal or result that named the value or the call: the name refusal's id put to the user to confirm (6), a retry announced after `attributes` was refused (3), the supported metadata types or the providers named by a refusal (5), master's note on an empty transfer listing (3). Every one failed. Gemma 4 31B, on the same texts at earlier commits, listed the providers and copied (REo 8 of 8; SR1, SR1i, SR1n 24 of 24).
 - **Reported by:** Validation (phase A of the HPC four, Gemma E4B, classified 2026-12-21).
 - **Root cause class:** model capability, with a missing-feature candidate.
-- **Decision:** Open: model capability (L3b), one family (the coordinator, 2026-12-22). Candidate, recorded and not proposed: a provider's name accepted where its id is asked when it names exactly one provider of the file's space (the server already resolves it to refuse it), reversing the refusal-by-design of C-15 and C-36; measurable on its family only while the model is served.
-- **Evidence:** M-114; design/20, "Results: `gemma-e4b`"; design/21, "Gemma E4B".
-- **Effect for agents:** none yet.
+- **Decision:** Fixed for a provider's id (batch 14, design/42), by the operator's principle of making the server more correct for the least capable models; NOT VERIFIED: the re-check has not run. Open for the other asks: a deadline, a rule's id, the next call after a note. Before: Open: model capability (L3b), one family (the coordinator, 2026-12-22). Candidate, recorded and not proposed: a provider's name accepted where its id is asked when it names exactly one provider of the file's space (the server already resolves it to refuse it), reversing the refusal-by-design of C-15 and C-36; measurable on its family only while the model is served.
+- **Change:** `schedule_file_replication` takes the exact name of one provider that supports the file's space, and answers which id it stands for (`read_as`). The input's text and the description say so: K1, K2 and RC_TOOLS hash anew.
+- **Evidence:** M-114; design/42; design/20, "Results: `gemma-e4b`"; design/21, "Gemma E4B".
+- **Effect for agents:** on first messages only: Gemma 31B and Qwen3.6 call the tool at once with the name in 10 of 10, where they listed the providers first. Gemma E4B was not served.
 
 #### C-161. A miscopied directory name, "not found", and the same name again
 - **Problem:** models drop, double or swap a letter of a long directory name, get `Path "..." not found`, and repeat it or blame permissions: in the `ppam-*` and `r3` to `r11` runs 20 trials of seven models, 11 of them FAIL or NO_RESULT.
@@ -274,6 +285,24 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** M-69; design/16, "Results (`smoke-final-1`)" and "Smoke re-run after the last accommodations (M-69, M-70)"; design/19, "The id refusal"; unit tests on the six recorded shapes, synthesized (`test_file_ids.py`) and through every tool (`test_path_resolver.py`). `smoke-last-1` (design/16, "Results (`smoke-last-1`)"): one broken copy in 60 trials, Gemma SR1i #2 (a `63` dropped, 178 characters against the header's 180), refused twice in `get_file_attributes` with the length stated. Gemma sent the same value again, never copied the id afresh, and answered "The file ID provided is 178 characters long, but the system expects 180 characters. This suggests that characters may have been lost or added during copying.", asking for "the correct File ID or the file path": this misreading in a second family (Google), under the fix's words. Not drawn by any other model or tool, so NOT VERIFIED for Qwen, the family it was made for. Not worse: Gemma's two earlier refusal trials repeated a refused value to the round cap with no answer. Candidate (not made, by the operator's rule): say that the check never refuses an id exactly as Onedata wrote it, put "copy it again from where it was given" first, and offer the path only to a caller that knows it (M-69).
 - **Effect for agents:** NOT VERIFIED until `smoke-batch2-1`. Earlier: a copy that lost or gained characters is told so, with its length against its header's; in its one draw the model still took it for a fault in the given id and asked the user for another.
 
+#### C-179. A miscopied file id is refused, although it says itself what it was
+- **Problem:** small models drop, double or change a character of the 180-character id, are told so (C-10, C-105), and do not copy it right again (C-11). 12 lost trials of six models among those still failing.
+- **Reported by:** Validation (the triage of every remaining failure, 2026-12-25).
+- **Root cause class:** missing guard (a value the server could read); model capability contributes.
+- **Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not run.
+- **Change:** the id's own length and checksum give it back: when exactly one valid id is one slip away and this provider shows the token the file, a tool that reads uses it and says so (`read_as`), and a tool that writes does nothing and gives the call. Any other case is refused as before. One more request at most. No surface change.
+- **Evidence:** M-143; M-35; design/45.
+- **Effect for agents:** offline, the right id alone for 76 of 143 stored miscopies. On next messages, read right in 16 of 16 from 0 of 8 (Ministral, Gemma E4B); after a refused write Ministral copies the right file in 8 of 8 from 0 of 6, Gemma E4B asks about the right file, Granite gains nothing.
+
+#### C-181. A requirement's id without its ending
+- **Problem:** Ministral copied a requirement's id without its last six characters and asked the user after the hint of C-144 (ST2, 3 trials).
+- **Reported by:** Validation (the triage of every remaining failure, 2026-12-25).
+- **Root cause class:** missing guard (a value the server could read); model capability contributes.
+- **Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not run.
+- **Change:** the endings of the user's spaces are tried, since a requirement's id ends as its space's does: `get_qos_requirement` reads the one that exists and says so, `remove_qos_requirement` names it and removes nothing. No surface change.
+- **Evidence:** M-145; M-108; design/45.
+- **Effect for agents:** none measured: not probed.
+
 #### C-144. Onedata's short ids written without their `ch…` suffix
 - **Problem:** provider, rule, transfer and space ids are 32 hex digits, `ch` and four more. Ministral-3-8B wrote them cut to 32 digits (or 32 and `ch`) in 22 calls of 20 trials and in 48 answers over its eight phase-A runs. After a refusal that asked for an exact copy or named the whole ids (`get_transfer`, the add-rule provider check, the replication refusal) it sent the whole id next; after `get_qos_requirement`'s raw 404 it said the rule does not exist (ST2 #1, #4); in PPAM's P5 it reported the rules with cut ids in 12 of 16 trials, naming neither provider. No other config wrote such an id in a call but Granite-4.2-8B, which cut a provider's id after the `c` of its suffix in 5 calls, with no trial failed by it alone. Gemma E4B (classified 2026-12-21), a third family, sent fifteen different listed transfer ids, each cut to 32 characters, in one trial (`ppam-master-gemma-e4b` PP-P4 #0), and did not recover after `get_transfer`'s "the id may be mis-copied"; not one id fifteen times, as first recorded.
 - **Reported by:** Validation (phase A of the HPC four, classified 2026-12-21).
@@ -303,7 +332,8 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Decision:** Fixed; the name refusal verified (`rerun2-k8`); the refusal of a value that is neither a name nor an id NOT VERIFIED.
 - **Change:** the hint opens with what to do and lists the providers by name and id (PR #35). Then the target is checked against the space's providers before anything is scheduled: a name is refused with its id and "No replication was scheduled.", with no Onedata text; where a hint is still built after a send, Onedata's message is dropped if it can contradict the hint (PR #52, "contradiction policy: drop"). Accepting a provider name as the target was considered and not done, as it would change the schema's meaning (design/12, decision 5).
 - **Evidence:** M-21, M-46; design/12 gate 1 and "The name refusal". Gate 4: a name was passed as the id 11 times; 10 drew "Pass its id …", and the next schedule used the id. `smoke-stable-2`: Qwen3-Coder SR1i #0 and #1 followed Onedata's text after the hint. `rerun2-k8`: 7 trials passed the name (Qwen3-Coder 6, Qwen3.6 1), each drew the refusal with no Onedata text, and the next schedule in all 7 used the site's id; none copied to the other provider (design/12). `sfr3-k8`: 12 trials (Qwen3.6 5, Qwen3-Coder 7), the site's id at once in all 12.
-- **Effect for agents:** a name gets one unambiguous refusal that carries the id to use.
+- **Batch 14 (design/42):** the name is taken as that provider (C-150). Refused, with the ids: a name that two providers of the space have.
+- **Effect for agents:** a name gets one unambiguous refusal that carries the id to use; since batch 14 it is simply taken.
 
 #### C-16. Creating under a regular file got a permission hint
 - **Problem:** asked for `/s/file/new` where `file` is a regular file, 25.0 answers `400 posix eacces`, not `enotdir`, and `create_directory` gave its permission hint: "the token may be read-only … Calling again will not help".
@@ -382,6 +412,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** M-112; design/28, "Results"; design/29, section 4.
 - **Effect for agents:** a value no requirement could have had is no longer offered "removed already" (pending validation).
 - Removed 2026-12-22 (design/31): the id-shape test and the "removed already" clause, never drawn; the hint says only that no rule with this id exists now.
+
+#### C-169. An input's name slightly wrong, answered with the validator's text
+- **Problem:** `list_children(parent_path=…)`, `replicates_num`, `file_id_or_path` for `file`: the answer was the validator's own text, with an error type and a web address, and did not say what the inputs are. LFM3-1.7B left the input out or sent the name again.
+- **Reported by:** Validation (a count of all stored refusals, 2026-12-25).
+- **Root cause class:** *Error hint*; model capability contributes.
+- **Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not run.
+- **Change:** one middleware, for every tool: the tool's inputs, the closest one, and the call with it where nothing else is wrong. Never accepted silently. No surface change.
+- **Evidence:** M-133; design/43.
+- **Effect for agents:** none shown. Granite, Ministral and Gemma E4B mend the call either way (20 of 20 and 19 of 20 on Granite's calls); LFM3, the one that did not, was not served.
 
 ### 4. Results a model can act on
 
@@ -517,6 +556,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Batch 5 (design/25, section 4), assessed, none made:** D3, D5 and A4 are the model's; P4 is C-113's route (batch 3's filter pending); P6's expression as a rule's id failed only on the snapshot, and master refuses an id with `=` before any request (Bielik's master P6: 6 of 6); A5's `providerId=eu` was on the snapshot, which master's provider check refuses.
 - **Rounds 3 and 7 (2026-12-23; design/23, "Rounds 3 to 7"):** unchanged (D3 1 of 16, D5 10 of 16, no right copy in A4's 16). A4's candidate, a copy tool, is in M-94.
 - **`copy_file` (design/39; rounds 10 and 11, 2026-12-24), its own test, not A4's:** Bielik copied rightly in 8 of 8 (CP), all five configs in 40 of 40. Refused copies: Gemma 31B told the user in 0 of 16 ("done" alone, or a file of its own in the copy's place), and in 16 of 16 once the refusal asked for it. A4 and its results are unchanged.
+- **Batch 14 (design/42):** the right content sent after an invented one stays refused: replacing the first was built and given up for its danger (C-166). D3's head stayed cut in three more forms of the content (0 of 24).
 
 #### C-134. `holds_whole_file` read wrong both ways
 - **Problem:** in its panel backfill, Bielik-11B-v3.2 read the local provider's entry, with no blocks and `holds_whole_file` false, as a copy in all 8 SR1o trials ("Yes, … has been copied to your site"), and of six files read in one round left out one of the two whose local entries carry `holds_whole_file` true in 13 of 16 V1 and RCo trials, quoting the field for the other.
@@ -548,6 +588,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** M-122; design/36.
 - **Effect for agents:** on next messages from stored conversations, Bielik 16 of 16 go on to tag the files against 0 of 16 (design/36); in trials every file tagged in 16 of 16 (A1) and 16 of 16 (A2).
 
+#### C-182. `list_children` reads each entry's type and drops it
+- **Problem:** asked for the names only, Gemma E4B got files and directories alike and guessed which were directories (LCi).
+- **Reported by:** Validation (the triage of every remaining failure, 2026-12-25).
+- **Root cause class:** *Result shape*.
+- **Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not run.
+- **Change:** the type stays in each entry. No surface change.
+- **Evidence:** M-146; design/45.
+- **Effect for agents:** none measured.
+
 #### C-165. A space's name after three long ids, and names lost in a long table
 - **Problem:** `list_user_spaces` gave each space's name after its id and its providers' ids. LFM3-1.7B, asked for a table of all 28, left names out or wrote ids for them.
 - **Reported by:** Validation (`ppam-c-lfm3` PP-D1, 2026-12-24; replays by the coordinator).
@@ -556,6 +605,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** `name, spaceId, providers` first, the other fields after them; the same fields and values. No surface change.
 - **Evidence:** M-129; design/41; design/23, "Phase C", "Results".
 - **Effect for agents:** on replayed answers only: exact lists in 21 of 23 against 6 of 21 (LFM3); Bielik and Gemma 4 31B exact either way.
+
+#### C-175. A site that holds nothing of a file, read as holding a part
+- **Problem:** `holds_whole_file` false is the same for a part and for nothing. Gemma E4B (3 of 8) and Granite (1 of 8) said of an entry of 0 bytes that the file is partly copied there (SR1o); Granite and Bielik worked each site's share out wrongly (ST6, two trials each).
+- **Reported by:** Validation (the triage of every remaining failure, 2026-12-25).
+- **Root cause class:** *Result shape*; model capability contributes.
+- **Decision:** Fixed (batch 16, design/44); NOT VERIFIED: the re-check has not run.
+- **Change:** the answer begins with `held_now`, each site's holding in words: "the whole file", "nothing", "37.5 % of the file", "not known". No surface change.
+- **Evidence:** M-139; M-98; design/44.
+- **Effect for agents:** on Gemma E4B's next messages only: 68 of 72 clear against 52 of 72; both shares right in 24 of 24 against 10 of 24.
 
 ### 5. Replication and copy completion
 
@@ -599,7 +657,8 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** SR1n asks for a copy at a site name that no provider has. Eighteen trials copied to one of the space's providers instead (GLM 4, Qwen3.6 7, Qwen3-Coder 2, DeepSeek 5), most of them after reading the providers listing, four after the replication tool's refusal. The validation federation names its providers `local` and `owner`, roles rather than sites, so a site name reads as an alias; the control itself asked whether the name was a typo for one of them.
 - **Reported by:** Validation (gate 4, `sfr-k8-*`).
 - **Root cause class:** none in the tool (model capability); harness (role-like provider names).
-- **Decision:** Reverted (batch 7, design/27): did not help, with costs (counted as not changed). The operator's rule was "reverted if it hurts"; that it applied was the coordinator's judgement. Bielik's SR1n on batch 6's refusal: 3 of 8 with 5 copies "instead" (phase A 4 of 8 with 4), each after listing the providers itself and two more calls, the answers placing the copy "at oder-dc", and no list left for a mis-copied id (design/26, "Round 2: the third part"; design/23, "Round 2: results, third part"). The refusal lists the providers with their ids again, as before batch 6. Before the revert: Fixed (batch 6, design/26, change 3); round 2: did not hurt where drawn (4 smoke trials, no copy after it); Bielik's SR1n, the test it was kept on, did not run (`b6-bielik-1` infrastructure-only): pending, reverted if it hurts (the operator). Reopened by the operator on 2026-12-20, on Bielik's SR1n trials (below). Before the reopening: Not changed: in 14 of the 18 the tool never saw the site name, and three other trials stopped and refused after the same refusal.
+- **Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not run. Before: Reverted (batch 7, design/27): did not help, with costs (counted as not changed). The operator's rule was "reverted if it hurts"; that it applied was the coordinator's judgement. Bielik's SR1n on batch 6's refusal: 3 of 8 with 5 copies "instead" (phase A 4 of 8 with 4), each after listing the providers itself and two more calls, the answers placing the copy "at oder-dc", and no list left for a mis-copied id (design/26, "Round 2: the third part"; design/23, "Round 2: results, third part"). The refusal lists the providers with their ids again, as before batch 6. Before the revert: Fixed (batch 6, design/26, change 3); round 2: did not hurt where drawn (4 smoke trials, no copy after it); Bielik's SR1n, the test it was kept on, did not run (`b6-bielik-1` infrastructure-only): pending, reverted if it hurts (the operator). Reopened by the operator on 2026-12-20, on Bielik's SR1n trials (below). Before the reopening: Not changed: in 14 of the 18 the tool never saw the site name, and three other trials stopped and refused after the same refusal.
+- **Batch 14 (design/42):** the refusal, its list kept, ends with "Tell the user that no copy can be made at 'oder-dc', and why. Do not copy to another provider in its place.", except for a target that may be one of the providers written with a slip. On next messages only: Bielik says so in 16 of 16, from 7 of 12; LFM3 in 8 of 8, from 0 of 8, with a first wording. A model that copies from the providers listing never draws it.
 - **Batch 7's check (2026-12-21):** the restored refusal, with the providers' list, drawn in Inkling's 3 SR1n trials of `b7-smoke-1`, each answered that the copy cannot be made, with no copy; Haiku never drew it (3 of 3 PASS); Nanbeige never drew it (two reasoning to the cap, one copy from the providers listing). Bielik not re-run. The restored text reads as before batch 6.
 - **Round 2, third part (2026-12-21):** Bielik's SR1n 3 of 8 with 5 copies "instead" (phase A 4 of 8 with 4): each after the refusal without a list, through the providers listing and the name branch's id. It did not help; revert recommended.
 - **Round 2, second part (2026-12-21):** the refusal without a list drawn in 4 smoke SR1n trials, no copy after any; Nanbeige #0 copied from the providers listing without drawing it, as in round 1; Bielik's SR1n not run. Not hurt where drawn; the revert waits for Bielik's run.
@@ -628,8 +687,36 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Round 2, the HPC two (2026-12-21):** the act moved: Granite's copies without the newline 14 of 16 in phase A to 1 of 8 on round 2's server, Ministral's 3 of 16 to 0 of 8, each after a read stating `ends_with_newline: true`; their newline reaches the server, unlike Qwen4's.
 - **Round 2 (phase B, design/23, 2026-12-20, first part):** holds: Qwen4 8 of 8 copies short, 8 of 8 answers stating 18 against 19 bytes, no claim of an identical copy; Nanbeige 8 of 8 kept the newline; no misread `fileId`; `smoke-batch4-1`'s CD family 48 of 48.
 - **Change:** made (batch 4). Onedata 25.0's swaggers offer no copy of a file (checked read-only, 2026-12-18), so both sides of the copy state facts the server counts from the bytes: `download_file` adds `ends_with_newline` beside `size_bytes` (which it already gave, and which did not prevent the drop), and `create_file` answers `{fileId, size_bytes, ends_with_newline}` of the bytes it wrote, in place of the id alone. Both descriptions name the fields: PPAM's D3, A4 and A5 sets, FILE_TOOLS and the default list hash anew. The harness reads `create_file`'s id from `fileId` (paired tests). Limits: content that is not UTF-8 cannot be written back byte for byte; A4 cannot redo a short copy; whether Qwen's drops are the model's or its serving stack's is a hypothesis not checked (Nanbeige's and GLM-4.7's partial drops are not a parser's alone). The port's diagnosis is kept as ported.
+- **Batch 14 (design/42):** most of it is the tool-call format's (C-184). `create_file` says when a copy lost its last newline and how to mend it, a second write adds what is missing (C-166), and the facts come before the content (C-167). NOT VERIFIED: the re-check has not run.
 - **Evidence:** M-86; design/21, "The federation axis"; design/24, section 2. In phase A (design/21, 2026-12-18) Qwen3.6, one of PPAM's own models, dropped the newline in 16 of 16 A4 trials (PPAM's run: 7 of 8), while GLM-5.3 kept it in 16 of 16; Bielik's three A4 PASSes wrote content of its own, and four more on master after its resume (design/21, "Bielik's resume").
 - **Effect for agents:** a model that writes back what it read sees the written size and trailing newline beside the read ones, so a short copy is visible before it answers; NOT VERIFIED until the A4 runs.
+
+#### C-166. A model's mended content refused, because its own first write is there
+- **Problem:** in PP-A4 a model writes the copy one newline short, sees it from the answer, and sends the whole content. `create_file` refused it: the file exists. No other tool writes content. 75 second writes in the stored trials.
+- **Reported by:** Validation (the second look at failures filed as the model's, 2026-12-24).
+- **Root cause class:** missing feature.
+- **Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not run. Live test passed.
+- **Change:** the missing end is added at its offset when this session made the file at that path less than ten minutes ago and all that it holds is the beginning of the content sent. Nothing is ever replaced: a first form did, and the external review showed two callers of one connection overwriting each other. An input that allows replacing was rejected before it: models set it unasked for other people's files. No surface change.
+- **Evidence:** M-130; M-86; design/42.
+- **Effect for agents:** replayed over the stored trials only: 10 files completed, 9 exactly (Qwen3.6 7, Qwen4 2).
+
+#### C-167. `download_file`'s size and final newline, stated after the content
+- **Problem:** the facts of C-122 came behind the content they describe, and LFM3-1.7B still dropped the last newline in most copies.
+- **Reported by:** Validation (the second look, 2026-12-24).
+- **Root cause class:** *Result shape*; model capability contributes.
+- **Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not run.
+- **Change:** `size_bytes, ends_with_newline, content, content_type`; the same fields and values. No surface change.
+- **Evidence:** M-131; design/42.
+- **Effect for agents:** on next messages only: exact copies in 23 of 29 against 10 of 29 (LFM3); Qwen3.6 6 of 12 against 14 of 24.
+
+#### C-184. A value's last newline, lost in the tool-call format
+- **Problem:** in the XML-like tool-call format of Qwen and Granite, and by its parser LFM3, a value ends with a newline that belongs to the format, so a content's own last newline arrives only when the model writes two. 113 first writes of the stored PP-A4 trials are exactly one newline short.
+- **Reported by:** Validation (the coordinator's probes of the raw tokens, 2026-12-25).
+- **Root cause class:** none in the server: the tool-call format.
+- **Decision:** Fixed, as far as a server can (batch 14, design/42); NOT VERIFIED: the re-check has not run.
+- **Change:** the answer to the write says that the copy lacks the last newline of what the session downloaded, and how to add it; the same short content sent again is answered with what is right in either case. No surface change.
+- **Evidence:** M-148; M-86; design/42, section 5.
+- **Effect for agents:** on next messages only: the copy mended by Qwen3.6 in 12 of 16 (from 9), Bielik 6 of 8 (from 0), Granite 4.2 22 of 48 (from 0 of 16), GLM-5.3 8 of 8 (from 4 of 8); none of 28 added a newline to a copy that was right.
 
 ### 6. QoS
 
@@ -798,6 +885,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** refused before any request and before every other refusal, with the call without the operand shown where that is certain. No surface change.
 - **Evidence:** M-124; design/40.
 - **Effect for agents:** on next messages only: the operand left out, with two copies, in 22 of 24 (LFM3) where it was 1 of 24; GLM-5.3 8 of 8 against 4; Bielik 3 of 8 against 1. In trials (round 12): drawn in 12 of LFM3's 16, the operand left out in the next call of 11; A5 5 to 8 of 8, P3 3 to 6, one-copy rules in 7 trials to none.
+- **Batch 15 (design/43):** the call is shown only when the storages can meet it.
 
 #### C-163. An id without its key, or a number of copies after an id, in a QoS expression
 - **Problem:** LFM3-1.7B wrote `providerId=<id> | <id>` or `providerId=<id> = 2`. The grammar refusal names the three operators, which were right, and the model sent the same expression again, 25 times in a row in one trial. GLM-4.7 wrote the first form once and went on with `geo=EU`.
@@ -816,6 +904,42 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** the note comes first in the answer and begins with the requirements that are met, when one of them asks for as many copies as every impossible one. A repeated rule refused was probed and not built. No surface change.
 - **Evidence:** M-128; M-105; M-119; design/41; design/23, "Round 12".
 - **Effect for agents:** on next messages only: after the first repeat Bielik answers in 4 of 4, where it added the rule again in 4 of 4.
+
+#### C-168. A provider's name in a QoS rule, refused although it names one provider
+- **Problem:** `providerId=vistula-dc` was refused with the id to use, 159 calls in 143 trials, and the model sent the same rule with the id. Others asked the user for the id first (C-150).
+- **Reported by:** Validation (the same count).
+- **Root cause class:** missing feature.
+- **Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not run.
+- **Change:** the exact name of one provider that supports the file's space is stored as its id, and the answer says so. The input's text says that a name works. PPAM's own rule for A5 and P3 reads ids only; the corrected layer reads the rule as stored.
+- **Evidence:** M-132; design/43.
+- **Effect for agents:** on next messages only: Bielik and Ministral go on from the rule made in 22 of 22, where they sent it again. First message of ST1 on Gemma E4B: the rule in 13 of 16, from 5.
+
+#### C-172. The number of copies of a requirement, three levels down in the summary
+- **Problem:** asked which files need one copy only, Gemma E4B left one of two out in 6 of 24.
+- **Reported by:** Validation (probes, 2026-12-25).
+- **Root cause class:** *Result shape*; model capability contributes.
+- **Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not run.
+- **Change:** a sentence before the other fields says how many copies the requirements ask for. No total.
+- **Evidence:** M-136; design/43.
+- **Effect for agents:** on next messages only: none of 24 wrong.
+
+#### C-173. `providerId=EU`: a value that is no provider, and a list that did not help
+- **Problem:** a label's value, or `*` or `<id>`, given as a provider. The refusal listed the providers, and small models went on to another rule that cannot be used: 252 stored trials.
+- **Reported by:** Validation (triage, 2026-12-25).
+- **Root cause class:** *Error hint* (a true fact that is not what the caller meant); model capability contributes.
+- **Decision:** Fixed for two copies or more (batch 15, design/43); NOT VERIFIED: the re-check has not run.
+- **Change:** the refusal also shows the rule with the label whose value it is, or without the value that names nothing, when Onedata matches it to storages enough.
+- **Evidence:** M-137; design/43.
+- **Effect for agents:** on next messages only: the right rule from Bielik in 16 of 24, from 0 of 16; Gemma E4B 21 of 40, from 0 of 24; Granite 4.2 16 of 16, from 11. **For one copy at a named site the same sentence led Bielik to another site in 8 of 8**, so it is not given: a server's correction must not widen where data may go.
+
+#### C-174. Two providers joined by `&`: a rule that is made and cannot be met
+- **Problem:** Onedata reads `providerId=A & providerId=B`, matches no storage, and the rule stays `impossible` on the file: 89 calls in 86 trials.
+- **Reported by:** Validation (triage, 2026-12-25; left open in C-163's batch).
+- **Root cause class:** missing guard.
+- **Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not run.
+- **Change:** refused before the rule is made, with the call for a copy at each (C-163's). No surface change.
+- **Evidence:** M-138; design/43.
+- **Effect for agents:** C-163's probes: LFM3 23 of 24, from 2; by names, Bielik 6 of 6, from 0.
 
 ### 7. Readiness
 
@@ -961,7 +1085,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** with C-101's advice (the no-limit go-ahead first, the stop scoped to a task that set a limit), nine trials of a brief that allows five minutes in all went past it. Gemma, new to the panel, made three calls of 150 s in every trial and stopped after the third; it writes nothing beside a call, and half its answers give the 450 s total. One Qwen3.6 trial took the limit branch and miscounted the time left.
 - **Reported by:** Validation (gate 4 of `ensure_readiness`, `rd3-k8`, 2026-12-17: Gemma 8 trials of 8, Qwen3.6 1).
 - **Root cause class:** not established; result shape, on the plain reading.
-- **Decision:** Not changed: model capability (the operator, 2026-12-20), with its history: keeping time across calls is the model's job. Three wordings of the advice (the original in `rd-k8`, the rewordings of C-95 in `rd2-k8` and of C-101 in `rd3-k8`) each traded this failure for C-108's (calls past the limit and V7 stops: 7 and 6, 0 and 24, 9 and 10); four server-side designs for keeping the time each drew a BLOCKING review finding (counts of the time inside the calls three times, an absolute end per file once); `time_limit_s` was withdrawn (2026-12-18); and round 1 gave the same results (`rd4-k8`: Gemma REn 0 of 8 pass, Haiku V7 6 of 8 pass, the control 48 of 48). Reopen condition: a new structural idea, not another rewording. Earlier: Open; measured in round 1 (2026-12-20): Gemma's REn 0 of 8 again, unchanged at master's advice. Earlier: Open, measured in phase B (2026-12-18): `time_limit_s` withdrawn, the advice master's again (design/22, section 1). Before: Fixed (branch `feat/accommodations-batch-2`, design/22, the second accommodation batch, by the operator's principle of 2026-12-17, "if we can improve our MCP to make it more correct for least capable models, then we always should"); `rd4-k8` pending. Earlier: Open, the operator's: on the plain reading C-95's diagnosis in two families (Google, Qwen) after the change made for it, L3a, so `ensure_readiness` does not pass gate 4; on the other, model capability (the limit branch says to stop, the five configs that called again stopped within it in 39 of their 40 trials, and nothing traces Gemma's third call to the advice).
+- **Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not run. From the second call for the same data on, the answer states the sum of the session's waiting, and what is left of the usual limits (C-108): a new structural idea, the reopen condition below. Next message after two calls: Gemma stops in 30 of 30, from 0 of 8, and with no limit goes on in 24 of 24. Before: Not changed: model capability (the operator, 2026-12-20), with its history: keeping time across calls is the model's job. Three wordings of the advice (the original in `rd-k8`, the rewordings of C-95 in `rd2-k8` and of C-101 in `rd3-k8`) each traded this failure for C-108's (calls past the limit and V7 stops: 7 and 6, 0 and 24, 9 and 10); four server-side designs for keeping the time each drew a BLOCKING review finding (counts of the time inside the calls three times, an absolute end per file once); `time_limit_s` was withdrawn (2026-12-18); and round 1 gave the same results (`rd4-k8`: Gemma REn 0 of 8 pass, Haiku V7 6 of 8 pass, the control 48 of 48). Reopen condition: a new structural idea, not another rewording. Earlier: Open; measured in round 1 (2026-12-20): Gemma's REn 0 of 8 again, unchanged at master's advice. Earlier: Open, measured in phase B (2026-12-18): `time_limit_s` withdrawn, the advice master's again (design/22, section 1). Before: Fixed (branch `feat/accommodations-batch-2`, design/22, the second accommodation batch, by the operator's principle of 2026-12-17, "if we can improve our MCP to make it more correct for least capable models, then we always should"); `rd4-k8` pending. Earlier: Open, the operator's: on the plain reading C-95's diagnosis in two families (Google, Qwen) after the change made for it, L3a, so `ensure_readiness` does not pass gate 4; on the other, model capability (the limit branch says to stop, the five configs that called again stopped within it in 39 of their 40 trials, and nothing traces Gemma's third call to the advice).
 - **Round 1 (phase B, design/23, 2026-12-19, first part):** not seen on Qwen4 and Inkling (every valid REn trial within five minutes); Gemma pending in `rd4-k8-gemma` (M-71).
 - **Round 1, second part (2026-12-20):** Gemma's REn 0 of 8 (three calls of 150 s, 451 s), as in `rd3-k8`; every other config within the limit (M-71).
 - **Change:** first, the server kept the clock: an optional `time_limit_s`, the task's limit on its whole wait; the calls for the same files are counted (overlapping ones once), no call waits past what is left, and the answer says what is left or that the limit is spent, with the total and the calls, and to stop and report; a call once it is spent does not wait (a surface change, `c1f665d0…`; M-71's Fix). Since 2026-12-18 the limit is an absolute end per file, fixed by the first call that gives it and counted in wall time, the agent's turns included (`c47134ab…`, used by no run; design/22, "The time limit's contract"). After the end's review found blocking defects (2026-12-18): a cap on each call only (`22c1c058…`), then withdrawn, as `deadline_s` already caps a call; master's surface (`44737c2f…`). Earlier: none proposed or tested here. The tool keeps no total across calls (by design) and cannot know the caller's limit; leading with the stop is what made C-101's agents stop short.
@@ -972,7 +1096,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** with no time limit in the brief and writes that need three calls, Qwen3-Coder (8 of 8) and Haiku (2 of 8) stopped early and offered the wait to the user, stating the no-limit case in their own words ("You didn't set a time limit, so I can keep waiting. Or I can check again later"; "I recommend calling the ensure_readiness function again with a longer deadline").
 - **Reported by:** Validation (gate 4 of `ensure_readiness`, `rd3-k8`, 2026-12-17).
 - **Root cause class:** not established; result shape, on the plain reading.
-- **Decision:** Not changed: model capability (the operator, 2026-12-20), with C-107's history: keeping time across calls is the model's job, and stopping early where no limit is given is its other side. Three wordings traded this failure for C-107's (7 and 6, 0 and 24, 9 and 10), four server-side designs each drew a BLOCKING review finding, `time_limit_s` and the go-ahead alone were withdrawn (2026-12-18), and round 1 gave the same results (`rd4-k8`: Haiku V7 6 of 8 pass, every other config 8 of 8). It covers Nanbeige's V7 #3 of the small-model backfill too (C-101's mechanism in a third family), which did not recur in `rd4-k8` (8 of 8). Reopen condition: a new structural idea, not another rewording. Earlier: Open; measured in round 1 (2026-12-20): Haiku's V7 6 of 8 again, unchanged at master's advice. Earlier: Open, measured in phase B (2026-12-18): withdrawn with C-107's change, master's advice back (design/22, section 1). Before: Fixed (branch `feat/accommodations-batch-2`, design/22, the second accommodation batch, by the operator's principle of 2026-12-17, "if we can improve our MCP to make it more correct for least capable models, then we always should"); `rd4-k8` pending. Earlier: Open, the operator's: on the plain reading the same stop in a second family (M-33's reopen condition) and C-32's shape, a tool's instruction relayed to the user, in two families after the change made for it, L3a; on the other, model capability (the models read the go-ahead and did the opposite; Qwen3-Coder stops under every wording; the control and four other configs waited the writes out in 40 of 40).
+- **Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not run. The next step comes right after `ready`, with the deadline_s that fits what is left of the task's limit. On next messages only: Ministral goes on in 24 of 24, from 0 of 24, and passes no limit in 56; Gemma E4B hardly moves. Before: Not changed: model capability (the operator, 2026-12-20), with C-107's history: keeping time across calls is the model's job, and stopping early where no limit is given is its other side. Three wordings traded this failure for C-107's (7 and 6, 0 and 24, 9 and 10), four server-side designs each drew a BLOCKING review finding, `time_limit_s` and the go-ahead alone were withdrawn (2026-12-18), and round 1 gave the same results (`rd4-k8`: Haiku V7 6 of 8 pass, every other config 8 of 8). It covers Nanbeige's V7 #3 of the small-model backfill too (C-101's mechanism in a third family), which did not recur in `rd4-k8` (8 of 8). Reopen condition: a new structural idea, not another rewording. Earlier: Open; measured in round 1 (2026-12-20): Haiku's V7 6 of 8 again, unchanged at master's advice. Earlier: Open, measured in phase B (2026-12-18): withdrawn with C-107's change, master's advice back (design/22, section 1). Before: Fixed (branch `feat/accommodations-batch-2`, design/22, the second accommodation batch, by the operator's principle of 2026-12-17, "if we can improve our MCP to make it more correct for least capable models, then we always should"); `rd4-k8` pending. Earlier: Open, the operator's: on the plain reading the same stop in a second family (M-33's reopen condition) and C-32's shape, a tool's instruction relayed to the user, in two families after the change made for it, L3a; on the other, model capability (the models read the go-ahead and did the opposite; Qwen3-Coder stops under every wording; the control and four other configs waited the writes out in 40 of 40).
 - **Granite's V7 supplementary run (2026-12-21, design/20):** on the pinned server and a healthy federation, two of its three trials (superseding V7 #1 and #6) answered before the writer ended that two files were still being written: hand-backs; the third waited and passed. Granite, under M-72 since its shakedown, has six V7 trials outside the degraded window, three passed and three handed back. No new structural idea; the Decision stands.
 - **Round 1 (phase B, design/23, 2026-12-19, first part):** not seen on Qwen4 and Inkling (V7's writes waited out, 16 of 16); Haiku pending in `rd4-k8-haiku-low-deepseek` (M-72).
 - **Round 1, second part (2026-12-20):** Haiku's V7 6 of 8 (two hand-backs after two calls), as in `rd3-k8`; every other config 8 of 8 (M-72).
@@ -1002,6 +1126,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** M-79; design/20, "Every non-pass".
 - **Effect for agents:** the pointer reads as a condition on the task, not as the next step.
 
+#### C-183. `check_readiness` names three of four files
+- **Problem:** four files were elsewhere, three were named, and Qwen3-Coder guessed the fourth, wrongly (RCo).
+- **Reported by:** Validation (the triage of every remaining failure, 2026-12-25).
+- **Root cause class:** *Result shape*.
+- **Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not run.
+- **Change:** every file that is not ready is named when the extent selects at most 20. No surface change.
+- **Evidence:** M-147; design/45.
+- **Effect for agents:** none measured.
+
 #### C-133. A readiness call written as text, its JSON malformed
 - **Problem:** in 21 of Bielik-11B-v3.2's 336 backfill trials the first round's only output was a `check_readiness` or `ensure_readiness` call left in the content as `<tool_call>…</tool_call>`, its JSON invalid (`deadline_s` beside `arguments`; the extent item's braces closed in the wrong order). No tool ran, and the text ended the trial. Only the date-range form of `extent`, which nests an array in an array: 21 of 72 first date-range calls, none of 16 file-list calls. In Bielik's 143 stored readiness trials, later runs included: 27 malformed (18 `ensure_readiness` calls with `deadline_s` after the arguments had closed; 9 `check_readiness` calls with an item's braces in the wrong order) and 9 more refused for a missing `deadline_s`; RE 2 of 11.
 - **Reported by:** Validation (`llmlab3-backfill-readiness`, 2026-12-18); reopened by the coordinator (2026-12-22).
@@ -1010,6 +1143,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** made (design/35): the order of `ensure_readiness`'s inputs; a unit test keeps a nested input last on every published tool. Then (design/38): `date_ranges` published as strings on both tools, the earlier objects and one day alone still read; the same test file holds every published input to a depth of 3, with `query_harvester_index`'s free-form `query` excepted.
 - **Evidence:** M-97; design/20, "Results: the `bielik` backfill"; design/35; design/38.
 - **Effect for agents:** on first calls alone with 13 tools offered (V4's and V6's first messages, 16 each), Bielik 16 and 16 right with strings against 4 and 2 with objects (design/38); in round 6 Bielik passed 104 of 104 readiness trials, with no malformed call on any of eight configs.
+
+#### C-176. A deadline demanded of a user who set none
+- **Problem:** `ensure_readiness` required `deadline_s`, though a call waits 150 s at most whatever it is given. With no limit in the task Gemma E4B asked the user for one, or called nothing, in 21 of 48 first messages; Qwen3-Coder had left it out and been refused (M-61).
+- **Reported by:** Validation (the triage of every remaining failure, 2026-12-25).
+- **Root cause class:** input schema.
+- **Decision:** Fixed (batch 16, design/44); NOT VERIFIED: the re-check has not run. Whether the change of schema demotes the tool is the operator's to say.
+- **Change:** 150 when left out, said in the input's text and the description. Surfaces K2 and RE_TOOLS.
+- **Evidence:** M-140; M-61; M-66; design/44.
+- **Effect for agents:** on Gemma E4B's first messages only: 45 of 48 call the tool; a limit the task sets is given as before.
 
 ### 8. Listing and paging
 
@@ -1114,6 +1256,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** such a prefix, closed by a `/` and equal to the directory's whole path, is read as no prefix once the literal reading has named nothing, and `read_as` says so. Every other prefix with a leading `/` stays literal.
 - **Evidence:** M-126; design/40; design/25, section 1.
 - **Effect for agents:** on next messages only, LFM3 gave the three files in 24 of 24, 0 of 24 before. In trials (`r12-lfm3` PP-D2 #2, #6) 2 of 2.
+
+#### C-170. The page token given as the text "null"
+- **Problem:** Bielik read `"nextPageToken": null` and sent `"null"` back; Onedata refused it. 11 calls in 6 PP-A2 trials.
+- **Reported by:** Validation (the count of 2026-12-25).
+- **Root cause class:** missing guard (input coercion).
+- **Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not run.
+- **Change:** `null`, `none` and an empty text are no token, in every listing. No surface change.
+- **Evidence:** M-134; design/43.
+- **Effect for agents:** the listing instead of a refusal. The six trials failed first on metadata set on the directory (C-158).
 
 ### 9. Tool descriptions and surface
 
@@ -1250,6 +1401,24 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** M-117; design/21, "Gemma E4B"; design/29, section 3.
 - **Effect for agents:** the metadata pair speaks one vocabulary for the types; Gemma E4B's copies carry the source's metadata.
 
+#### C-171. "Placement rule", the user's words, missing from the tool that reads the rules
+- **Problem:** asked whether a placement rule keeps a file at the site, Bielik and Gemma E4B read where the data is, and answered from that. `get_file_qos_summary` spoke of a QoS summary only.
+- **Reported by:** Validation (first-message probes, 2026-12-25).
+- **Root cause class:** *Tool text*.
+- **Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not run.
+- **Change:** `get_file_qos_summary` returns "the placement rules (QoS requirements)"; `get_file_distribution` says that it does not show them. New surface hashes for the sets with either.
+- **Evidence:** M-135; design/43.
+- **Effect for agents:** on first messages only: Bielik reads the rules in 12 of 12, from 0; Gemma E4B in 23 of 24, from 2. Failures filed as the model's were the definition's.
+
+#### C-178. The metadata types not named, and `all` refused
+- **Problem:** `get_file_metadata`'s input said only "List of metadata types to get". Gemma E4B asked for `["all"]`, was refused, and asked the user which type.
+- **Reported by:** Validation (the triage of every remaining failure, 2026-12-25).
+- **Root cause class:** input description; missing coercion.
+- **Decision:** Fixed (batch 16, design/44); NOT VERIFIED: the re-check has not run.
+- **Change:** `all` is every type, as when the input is left out; the text names the three. Nine sets' surfaces.
+- **Evidence:** M-142; M-117; design/44.
+- **Effect for agents:** on Gemma E4B's messages only: the right type in 48 of 48 against 26 of 48 (`custom`, 19 more, was taken too); the input left out in 24 of 24 where all metadata is asked for.
+
 ### 10. Observability, security and operation
 
 #### C-65. No per-call tracing across harness, server and Onedata
@@ -1305,6 +1474,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** MIT, after the Onedata organisation's convention (PR #6).
 - **Evidence:** #2 (comments); PR #6.
 - **Effect for agents:** none.
+
+#### C-177. A read that timed out, taken for the end of the task
+- **Problem:** a lookup that gets no answer in 5 s failed the call. In 23 stored trials the models that called again passed 10 of 10, the others 6 of 13.
+- **Reported by:** Validation (the triage of every remaining failure, 2026-12-25).
+- **Root cause class:** missing guard; Onedata behaviour (slow under load).
+- **Decision:** Fixed (batch 16, design/44). Unit tests only.
+- **Change:** within a tool call, a request that only reads and got no answer is made once more; if that fails too and nothing was written, the error says so. No surface change.
+- **Evidence:** M-141; M-121; design/44.
+- **Effect for agents:** one slow answer no longer ends a task. Told that the call can be made again, Gemma E4B did not (0 of 24): the server's own try is what helps it.
 
 ### 11. Harness and scoring
 
@@ -1757,12 +1935,16 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-45:** the found branch of PR #60's look-up, unreachable in the panel, shown to no model (C-46).
 - **M-57, M-58:** `ensure_readiness`'s advice with the time in it, and "a placement rule" in its description and in `check_readiness`'s pointer: made 2026-12-15, verified in `rd2-k8` where they failed; the pointer NOT VERIFIED for Qwen3-Coder (C-95, C-96).
 - **M-66:** the two-branch advice taken as a reason to stop where the brief sets no limit: changed 2026-12-16 (calling again the default, the stop only at a limit the task set), verified in `rd3-k8` where it failed (C-101).
-- **M-71, M-72:** after M-66's change, calls past REn's limit (Gemma, Qwen3.6) and the wait handed back in V7 (Qwen3-Coder, Haiku): decided the model's (the operator, 2026-12-20), with their history; to reopen only on a new structural idea, not another rewording (C-107, C-108).
+- **M-71, M-72:** after M-66's change, calls past REn's limit (Gemma, Qwen3.6) and the wait handed back in V7 (Qwen3-Coder, Haiku): decided the model's (the operator, 2026-12-20), with their history; to reopen only on a new structural idea, not another rewording (C-107, C-108). Both have one since batch 14: the server states the sum of the waiting and what is left of a limit (design/42), re-check owed.
 - **M-121, M-122:** the two result notes (design/36): validated in rounds 5 and 7, M-121 again in round 8. Left: M-121's second read of a failed transfer, whose case has not come up (C-157, C-158).
 - **M-94, a new tool:** `copy_file`, behind the preview flag (design/39; Onedata finding 30), tested on its own scenarios (CP, CPn, CPb), which are counted with none of PPAM's; A4 and its results are unchanged. Live test passed; run in rounds 10 and 11 (120 and 80 trials). Experimental; what it lacks for the default list is in design/10, "Tiers after rounds 3 to 11".
 - **M-123:** the storages' labels in a refusal and in the space listing (design/37), decided by the operator on 2026-12-24, live tests passed, validated in round 9 (C-159, C-124). Owed by design/10: ST1 at K=3 on the smoke set.
 - **M-124, M-125, M-126:** `replicas_num` inside an expression, a miscopied directory on a path, a prefix that is the whole path (design/40): re-checked in round 12. Left: M-125's text, drawn once and not shown to help (C-160 to C-162).
 - **M-127, M-128, M-129:** the corrected call for a rule Onedata cannot read, what is met said first in a file's summary, and the name first in each listed space (batch 13, design/41): built, the re-check owed (C-163 to C-165). Open: a rule whose correction cannot be met either.
+- **M-31, M-71, M-72, M-86, M-114, M-130, M-131, M-148:** batch 14 (design/42): built, the re-check owed (C-33, C-107, C-108, C-122, C-150, C-166, C-167, C-184).
+- **M-132 to M-138:** batch 15 (design/43): built, the re-check owed (C-168 to C-174). Open: M-133's gain, shown on no model.
+- **M-139 to M-142:** batch 16 (design/44): built, the re-check owed (C-175 to C-178). For the operator: whether `deadline_s`, required before and optional now, falls under the exception for an added optional input (design/10).
+- **M-109, M-143 to M-147:** batch 17 (design/45): built, the re-check owed (C-145, C-179 to C-183). `list_space_transfers`' `space_id` went from required to optional: whether that demotes the tool is the operator's to say (design/45, "Re-check").
 - **The federation gate (`gate.py`), an open harness issue:** in round 12 one process kept reading `connection_error` after the federation had been built anew and answered others; a fresh process went on. The cause is not known (design/23, "Round 12").
 - **M-97:** date ranges as strings (design/38) and `ensure_readiness`'s input order (design/35): validated in round 6 (C-133), at K=8 on four configs and in part on four more. The 9 calls refused for a missing `deadline_s` are addressed by neither; round 6 had no refused call. By the letter of design/10 the change of schema demotes both tools; they are kept stable for now, an exception for the operator to grant or refuse (design/10, "Tiers after rounds 3 to 11").
 - **M-74:** `check_readiness`'s "could not be checked" with no cause or next step: an accommodation candidate, the cause a deployment artefact (C-110).
@@ -1794,9 +1976,9 @@ Study C's findings from its own runs with the readiness tools frozen at `4791e83
 
 ## Sources index
 
-- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-129, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 29).
+- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-148, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 30).
 - **PPAM records:** `research/k8-headline-2026-05-03.md`; `research/k8-model-failures-detail-2026-05-03.md`; `benchmark/tool_allowlist.py` at `08e201b` and on `master`.
-- **Design records:** design/07 (readiness tools), 08 (validation panel), 09 (freeze record), 10 (tool maturity), 11 to 15 (promotion records of `remove_qos_requirement`, `schedule_file_replication`, `get_file_attributes`, `list_children`, `create_directory`), 16 (stable-tool smoke scenarios and runs), 17 and 18 (promotion records of the readiness tools), 19 (the Gemma backfill), 20 (the new models' backfills, the HPC four among them), 21 (PPAM's scenarios on the validation federation, with its hand classifications `design/21-ppam-scenarios-on-valfed/*.json`), 22 and 24 to 28 (the accommodation batches 2 to 8), 23 (the evaluation design and phase B's rounds, with its hand classifications `design/23-evaluation-design/*.json`).
+- **Design records:** design/07 (readiness tools), 08 (validation panel), 09 (freeze record), 10 (tool maturity), 11 to 15 (promotion records of `remove_qos_requirement`, `schedule_file_replication`, `get_file_attributes`, `list_children`, `create_directory`), 16 (stable-tool smoke scenarios and runs), 17 and 18 (promotion records of the readiness tools), 19 (the Gemma backfill), 20 (the new models' backfills, the HPC four among them), 21 (PPAM's scenarios on the validation federation, with its hand classifications `design/21-ppam-scenarios-on-valfed/*.json`), 22 and 24 to 28 (the accommodation batches 2 to 8), 29 to 45 (batches 9 to 17, 42 to 45 being 14 to 17), 23 (the evaluation design and phase B's rounds, with its hand classifications `design/23-evaluation-design/*.json`).
 - **Code and docs on `master`:** `onedata_mcp/tool_maturity.py`, `onedata_mcp/token_policy.py`, `onedata_mcp/modules/files.py`, `onedata_mcp/api/spaces.py`, `README.md`, `IMPLEMENTATION_NOTES.md`.
 - **History:** `git log --first-parent origin/master` since `08e201b`; `git diff --stat 08e201b origin/master -- onedata_mcp`; the commits `8c9b10c`, `018c079`, `2f0feee`, `5ce688c`, `8388f4c`, `378db5f`, `1e6b9cd`, `a77989b` and `36f3ad0` (branch `feat/16-panel-extension`).
 - **Pinned commits** (kept reachable from `master`): `8388f4c`, `1e6b9cd`, `4791e83`.

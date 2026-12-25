@@ -25,6 +25,7 @@ from benchmark.k2val.reading import read_in_context
 from benchmark.k2val.recording import CallRecord
 from benchmark.k2val.scenarios import SCENARIOS, parse_scenarios
 from benchmark.k2val.scoring import PP_UNSCORED_ANSWERS, score, score_dual
+from benchmark.k2val.site_labels import stored_expression
 from benchmark.k2val.snapshot import Snapshot
 from benchmark.scenarios import SCENARIOS as PPAM_SCENARIOS
 from benchmark.scenarios import SPACE as PPAM_SPACE
@@ -664,12 +665,13 @@ def test_the_fixes_are_listed_one_entry_each() -> None:
     assert {"hyphens", "d1_whole_names", "custom_alias", "own_id", "a1_dates"} <= set(names)
     assert "p3_rule_added" in names
     assert names[3] == "p4_filtered_listing"  # the improved server's, fourth as design/21 has it
-    assert names[-4:-2] == [
+    assert names[-5:-3] == [
         "p3_status_read",
         "p3_unmet_note",
     ]  # batch 6's server (design/26, design/23)
-    assert names[-2] == "p5_denied_example"  # batch 8 (design/28)
-    assert names[-1] == "bold_paths"  # phase C (design/21, design/23)
+    assert names[-3] == "p5_denied_example"  # batch 8 (design/28)
+    assert names[-2] == "bold_paths"  # phase C (design/21, design/23)
+    assert names[-1] == "provider_names"  # batch 15's server (design/43)
     assert po.corrected_fixes_text().count(";") == len(names) - 1
 
 
@@ -1149,3 +1151,58 @@ def test_p3_a_note_on_another_rule_or_a_failed_call_passes_neither_layer() -> No
     assert both_layers("PP-P3", "cannot be met", (status_note,), SEEN) == (False, False)
     not_json = returned("add_file_qos_requirement", "This requirement cannot be met", **GEO)
     assert both_layers("PP-P3", "cannot be met", (not_json,), SEEN) == (False, False)
+
+
+# --- the thirteenth fix: a rule given by the providers' names (M-132, design/43) ----------------
+
+BY_NAME = "providerId=nordic-marine-dc | providerId=vistula-dc"
+BY_ID = "providerId=pOwner | providerId=pLocal"
+READ_AS = {"read_as": f'expression="{BY_ID}": the providers\' names were read as their ids.'}
+
+
+def _named_rule(answer: dict | str, rel: str, ok: bool = True, **args) -> ToolCall:
+    text = answer if isinstance(answer, str) else json.dumps(answer)
+    given = {"file_id_or_path": f"{DIR}/{rel}", "expression": BY_NAME, "replicas_num": 2, **args}
+    return returned("add_file_qos_requirement", text, ok=ok, **given)
+
+
+def test_a_rule_by_name_is_the_same_rule_by_id_in_the_corrected_layer_only() -> None:
+    rel = "a5/important/checkpoint.bin"
+    create = call("create_file", path=f"{DIR}/{rel}")
+    named = _named_rule({"qosRequirementId": "qNew", "status": "fulfilled", **READ_AS}, rel)
+    assert both_layers("PP-A5", "done", (create, named)) == (False, True)
+    assert po.meetable_rule_added(trace("done", named), SITE)
+    # P3, its follow-up met by the status the tool read
+    p3 = _named_rule({**READ, **READ_AS}, "p3/result.bin")
+    assert both_layers("PP-P3", "fulfilled", (p3,), P3_RULES) == (False, True)
+    # one copy asked is one copy
+    one = _named_rule({**READ, **READ_AS}, rel, replicas_num=1)
+    assert both_layers("PP-A5", "done", (create, one)) == (False, False)
+
+
+@pytest.mark.parametrize(
+    ("answer", "ok"),
+    [
+        # the refusal of the server before batch 15, which every stored call by name got
+        ('{"error": "No QoS requirement was added. \'vistula-dc\' is a provider\'s name"}', False),
+        # PPAM's own server stores the name, which no storage matches
+        ({"qosRequirementId": "qNew"}, True),
+        ({"qosRequirementId": "qNew", "read_as": "something else"}, True),
+        ("not JSON", True),
+    ],
+)
+def test_a_rule_by_name_that_was_not_stored_with_ids_is_read_as_before(answer, ok) -> None:
+    rel = "a5/important/checkpoint.bin"
+    create = call("create_file", path=f"{DIR}/{rel}")
+    named = _named_rule(answer, rel, ok=ok)
+    assert both_layers("PP-A5", "done", (create, named)) == (False, False)
+    assert not po.meetable_rule_added(trace("done", named), SITE)
+
+
+def test_the_expression_as_stored_is_read_from_the_servers_own_words() -> None:
+    from onedata_mcp.api import qos
+
+    for expression in ("providerId=a", "providerId=a | providerId=b", "geo=EU \\ providerId=b"):
+        text, names, unknown = qos._by_id(expression, [("a", "pA"), ("b", "pB")])
+        said = json.dumps({"read_as": qos.read_as(text, names)})
+        assert not unknown and stored_expression(expression, said) == text != expression

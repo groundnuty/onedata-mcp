@@ -147,8 +147,9 @@ async def test_fewer_matching_storages_than_copies_is_said(
 async def test_two_providers_joined_by_and_match_nothing_and_it_is_said(
     httpx_mock: HTTPXMock,
 ) -> None:
-    """Bielik's master rule: `providerId=A & providerId=B`, two copies. Onedata's evaluation
-    finds no storage at both providers; the server states what Onedata counted."""
+    """Two providers joined by `&` inside a larger expression, two copies. Onedata's evaluation
+    finds no storage at both providers; the server states what Onedata counted. The two alone,
+    Bielik's rule on master, are refused since batch 15 (M-138, test_qos_corrected_call.py)."""
     httpx_mock.add_response(
         method="GET",
         url=f"{BASE}/spaces/{SPACE_ID}",
@@ -156,7 +157,7 @@ async def test_two_providers_joined_by_and_match_nothing_and_it_is_said(
     )
     _created(httpx_mock)
     _evaluated(httpx_mock, json=_storages())
-    expression = f"providerId={LOCAL_ID} & providerId={OWNER_ID}"
+    expression = f"providerId={LOCAL_ID} & providerId={OWNER_ID} & anyStorage"
     result = await _add(expression, 2, check_providers=True)
     assert result["note"] == qos.unmet_note(0, 2)
 

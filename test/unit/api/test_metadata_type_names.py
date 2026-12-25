@@ -7,6 +7,9 @@ rdf, xattrs", though the setter takes `custom`; store-wide two more such refusal
 `custom` and Gemma 4 31B's `JSON`. The getter now reads `custom` as `json` and each type in any
 case, reads a type asked twice once, and keys the result by the type's own name; any other name
 is refused as before. The setter is unchanged: no record sends it a type in upper case.
+
+M-142 (batch 16, design/44): `all` is every type, the default's three, and the input's text names
+them. Gemma E4B asked the getter for `["all"]`, was refused, and asked the user which type.
 """
 
 from __future__ import annotations
@@ -62,6 +65,9 @@ def metadata_gets(httpx_mock: HTTPXMock) -> list[str]:
         (["Custom"], ["json"]),
         (["custom", "json"], ["json"]),  # one type, read once
         (["XATTRS", "json"], ["xattrs", "json"]),  # in the order asked
+        (["all"], ["json", "rdf", "xattrs"]),  # Gemma E4B's D5 (M-142)
+        (["All"], ["json", "rdf", "xattrs"]),
+        (["xattrs", "all"], ["xattrs", "json", "rdf"]),
     ],
 )
 async def test_the_getter_reads_the_setters_alias_and_any_case(
@@ -98,8 +104,8 @@ async def test_rdf_in_upper_case_is_read_as_rdf_with_its_accept_header(
 @pytest.mark.parametrize(
     ("asked", "named"),
     [
-        (["all"], "all"),
-        (["ALL"], "ALL"),
+        (["everything"], "everything"),
+        (["all", "yaml"], "yaml"),
         (["json", "yaml"], "yaml"),
         (["custom ", "rdf"], "custom "),
     ],
@@ -137,13 +143,16 @@ async def test_the_setter_is_unchanged_an_upper_case_type_is_refused_there(
 
 
 @pytest.mark.asyncio
-async def test_the_getters_schema_and_description_are_unchanged(mcp: FastMCP) -> None:
+async def test_the_getters_schema_names_the_types_and_no_alias(mcp: FastMCP) -> None:
     async with Client(mcp) as client:
         tools = {t.name: t for t in await client.list_tools()}
     getter = tools["get_file_metadata"]
     assert getter.inputSchema["properties"]["metadata_types"] == {
         "default": ["json", "rdf", "xattrs"],
-        "description": "List of metadata types to get",
+        "description": (
+            "List of metadata types to get, any of 'json', 'rdf' and 'xattrs'; all three if you "
+            "leave it out"
+        ),
         "items": {"type": "string"},
         "type": "array",
     }

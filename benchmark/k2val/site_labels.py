@@ -10,6 +10,8 @@ A record without `site_labels` is from before them: it ran without labels.
 
 from __future__ import annotations
 
+import json
+import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -22,6 +24,24 @@ PPAM_ATTRIBUTES = ("country=PL", "country=SK", "country=AT", "country=DE", "geo=
 def probes() -> tuple[str, ...]:
     """Every `key=value` a pass asks the federation about."""
     return tuple(dict.fromkeys([*valfed.label_expressions(), *PPAM_ATTRIBUTES]))
+
+
+# `read_as` of `add_file_qos_requirement`'s answer: since batch 15 the tool takes a provider's name
+# in `providerId=` and says the expression it stored, with the ids (M-132, design/43; a test pins
+# the two together).
+_READ_AS = re.compile(r'expression="(.*)": the providers?\'s? names? (?:was|were) read as ')
+
+
+def stored_expression(expression: str, answer: str | None) -> str:
+    """The expression a rule was stored with: the one its call's answer gives when the tool read
+    a provider's name in it as the id, else the call's own."""
+    try:
+        body = json.loads(answer or "")
+    except ValueError:
+        return expression
+    read = body.get("read_as") if isinstance(body, dict) else None
+    found = _READ_AS.match(read) if isinstance(read, str) else None
+    return found[1] if found else expression
 
 
 async def _matching(fed: Any, space_id: str, expression: str, names: Mapping) -> list[str]:
@@ -40,7 +60,8 @@ async def read_rule_matches(
     fed: Any, space_id: str, calls: Iterable[Any], names: Mapping
 ) -> dict[str, list[str] | None]:
     """For the expression of each successful `add_file_qos_requirement` among the calls, the
-    sites of the storages it matches in the space, or None when the federation did not say."""
+    sites of the storages it matches in the space (as the rule was stored: `stored_expression`),
+    or None when the federation did not say."""
     out: dict[str, list[str] | None] = {}
     for call in calls:
         expression = (call.arguments or {}).get("expression")
@@ -49,7 +70,8 @@ async def read_rule_matches(
         if not isinstance(expression, str) or expression in out:
             continue
         try:
-            out[expression] = await _matching(fed, space_id, expression, names)
+            stored = stored_expression(expression, call.result_text)
+            out[expression] = await _matching(fed, space_id, stored, names)
         except Exception:  # noqa: BLE001 - unread is said as such; the trial stands
             out[expression] = None
     return out

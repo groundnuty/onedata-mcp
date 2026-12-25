@@ -1,10 +1,12 @@
 """add_file_qos_requirement with the tool's own `replicas_num` inside the expression (M-124,
-design/40): refused before any request, named first and alone, never as a label."""
+design/40): never sent, named first and alone, never as a label. The call without it is shown
+when Onedata has counted storages enough for its copies (design/43)."""
 
 from __future__ import annotations
 
 import json
 
+import httpx
 import pytest
 from fastmcp import Client, FastMCP
 from pytest_httpx import HTTPXMock
@@ -47,6 +49,27 @@ async def _tool_error(expression: str, target: str = FILE_ID, **args: int) -> st
     return text.removeprefix("Error calling tool 'add_file_qos_requirement': ")
 
 
+def _onedata(httpx_mock: HTTPXMock, storages: int | None = 2) -> list[str]:
+    """Onedata's answers about the space: two providers, and how many storages any expression
+    matches (None: it does not say). The expressions it was asked to evaluate are returned."""
+    evaluated: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            pairs = [("a1", "site-a"), ("b2", "site-b")]
+            named = [{"providerId": pid, "providerName": name} for pid, name in pairs]
+            return httpx.Response(200, json={"providers": named})
+        assert request.url.path.endswith("/evaluate_qos_expression")
+        evaluated.append(json.loads(request.content)["expression"])
+        if storages is None:
+            return httpx.Response(500)
+        found = [{"id": f"st{i}"} for i in range(storages)]
+        return httpx.Response(200, json={"matchingStorageBackends": found})
+
+    httpx_mock.add_callback(answer, is_reusable=True, is_optional=True)
+    return evaluated
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("expression", "without"),
@@ -76,9 +99,21 @@ async def _tool_error(expression: str, target: str = FILE_ID, **args: int) -> st
 async def test_the_call_is_shown_without_the_input(
     httpx_mock: HTTPXMock, expression: str, without: str
 ) -> None:
+    evaluated = _onedata(httpx_mock)
     assert await _tool_error(expression, replicas_num=2) == _call(without)
     assert await _tool_error(expression) == _call(without)  # the number only in the expression
-    assert httpx_mock.get_requests() == []
+    assert evaluated == [without, without]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("storages", [0, 1, None])
+async def test_a_call_that_cannot_be_met_is_not_shown(
+    httpx_mock: HTTPXMock, storages: int | None
+) -> None:
+    """LFM3 was shown `providerId=<one id>` for 2 copies, and sent it: it stayed impossible."""
+    _onedata(httpx_mock, storages)
+    for expression in ("providerId=a1 & replicas_num=2", "replicas_num=2 && country=EU"):
+        assert await _tool_error(expression) == LEAVE_OUT
 
 
 @pytest.mark.asyncio
@@ -117,10 +152,10 @@ async def test_two_different_numbers_of_copies_are_not_chosen_between(
 
 
 @pytest.mark.asyncio
-async def test_it_comes_before_the_path_is_looked_up(httpx_mock: HTTPXMock) -> None:
+async def test_it_comes_before_what_is_wrong_with_the_path(httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_response(status_code=400, json={"error": {"id": "posix"}}, is_reusable=True)
     answer = await _tool_error("replicas_num=2 & geo=EU", target="/space/no/such.txt")
-    assert answer == _call("geo=EU")
-    assert httpx_mock.get_requests() == []
+    assert answer == LEAVE_OUT  # with no file there is no space whose storages could be counted
 
 
 @pytest.mark.parametrize(

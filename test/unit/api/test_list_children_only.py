@@ -230,14 +230,14 @@ async def test_without_limit_only_returns_a_hundred_and_a_page_ten(
 
 
 @pytest.mark.asyncio
-async def test_the_type_is_asked_for_and_given_back_only_when_asked(
+async def test_the_type_is_asked_for_and_given_back_when_left_out(
     httpx_mock: HTTPXMock,
 ) -> None:
     directory = Directory(httpx_mock, [*regs(2), *dirs("a")])
 
     out = await only("directories", attributes=["name"])
 
-    assert out["children"] == [{"name": "a"}]
+    assert out["children"] == [{"name": "a", "type": "DIR"}]
     assert directory.sent[0]["attributes"] == ["name", "type"]
 
 
@@ -435,15 +435,21 @@ async def test_the_counts_take_one_and_name_symbolic_links(httpx_mock: HTTPXMock
 
 
 @pytest.mark.asyncio
-async def test_the_counts_do_not_need_the_type_among_the_attributes(
+async def test_a_page_of_names_alone_says_which_are_directories(
     httpx_mock: HTTPXMock,
 ) -> None:
+    """M-146: Gemma E4B asked for the names only, got five of them, files and directories alike,
+    and guessed two of the three subdirectories. The type is read in any case."""
     directory = Directory(httpx_mock, [*dirs("a", "b"), *regs(10)])
 
     out = await files.list_children(DIR, attributes=["name"], limit=3, offset=0)
 
     assert out["more"].endswith(" This page holds 2 directories and 1 file.")
-    assert out["children"] == [{"name": "a"}, {"name": "b"}, {"name": "acq_0000.dat"}]
+    assert out["children"] == [
+        {"name": "a", "type": "DIR"},
+        {"name": "b", "type": "DIR"},
+        {"name": "acq_0000.dat", "type": "REG"},
+    ]
     assert directory.sent == [{"limit": 3, "offset": 0, "attributes": ["name", "type"]}]
 
 

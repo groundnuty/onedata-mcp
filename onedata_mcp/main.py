@@ -6,12 +6,14 @@ from fastmcp import FastMCP
 
 from onedata_mcp.config import get_node_names
 from onedata_mcp.experimental import experimental_enabled
+from onedata_mcp.inputs import InputNames
 from onedata_mcp.modules import files, harvesters, metadata, qos, readiness, spaces, transfers
 from onedata_mcp.telemetry import TracingMiddleware, setup_metrics, setup_telemetry
 from onedata_mcp.token_policy import (
     WRITE_TOOL_NAMES,
     resolve_register_write_tools_sync,
 )
+from onedata_mcp.tool_call import ToolCalls
 from onedata_mcp.tool_maturity import registered_surface, tools_to_remove
 
 # Base server instructions — the validated, headline surface. Kept as a module
@@ -95,6 +97,10 @@ def _create_onedata_mcp_server() -> FastMCP:
     setup_telemetry()
     setup_metrics()
     mcp.add_middleware(TracingMiddleware())
+    # An input the tool does not have is answered with the ones it has (M-133, design/43).
+    mcp.add_middleware(InputNames())
+    # A read that got no answer is made once more, within a tool call (M-141, design/44).
+    mcp.add_middleware(ToolCalls())
 
     files.register_module(mcp, experimental=experimental)
     harvesters.register_module(mcp, experimental=experimental)

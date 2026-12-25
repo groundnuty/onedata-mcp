@@ -173,7 +173,7 @@ async def test_the_tool_answers_the_verdicts_first_and_the_entries_as_before(
     async with Client(files_mcp) as client:
         result = await client.call_tool("get_file_distribution", {"file_id_or_path": "/s/f"})
     answer = json.loads(result.content[0].text)
-    assert list(answer)[0] == "holds_whole_file"
+    assert list(answer)[:2] == ["held_now", "holds_whole_file"]  # the words, then the verdicts
     assert answer["holds_whole_file"] == {"nordic-marine-dc": True, "vistula-dc": False}
     # the entries are as they were: Onedata's fields, the name, the per-entry verdict
     assert answer["distributionPerProvider"] == _marked(SR1O)["distributionPerProvider"]

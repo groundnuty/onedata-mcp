@@ -8,13 +8,13 @@ import os
 import re
 import ssl
 import time
-from collections.abc import Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, unquote, urlparse
 
 import httpx
 
-from onedata_mcp import telemetry
+from onedata_mcp import telemetry, tool_call
 
 if TYPE_CHECKING:
     from .config import OnedataConfig
@@ -191,12 +191,31 @@ def transport_failure(
         exc,
         exc_info=exc,
     )
-    return OnedataApiError(
-        f"{label}: {method} {shown_path(path, config)} - {kind} (service: {config.service})",
-        response=None,
-        kind=kind,
-        service=config.service,
-    )
+    message = f"{label}: {method} {shown_path(path, config)} - {kind} (service: {config.service})"
+    if kind in ("timeout", "connection_error"):
+        tool_call.note_unanswered(message)
+    return OnedataApiError(message, response=None, kind=kind, service=config.service)
+
+
+# What httpx raises when a request times out, or its connection fails or breaks, before the whole
+# answer is there. Its other errors (a bad URL, an answer it cannot decode) come back every time.
+_NO_ANSWER = (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError)
+
+
+async def read_twice_if_unanswered(
+    method: str, path: str, send: Callable[[], Awaitable[httpx.Response]]
+) -> httpx.Response:
+    """`send()`, and once more when a read got no answer (M-141): a time-out or a broken connection,
+    never an answer the service gave, whatever it says, and never a request that may write.
+    `send` opens its own connection each time."""
+    tool_call.note_request(method, path)
+    try:
+        return await send()
+    except _NO_ANSWER as exc:
+        if transport_error_kind(exc) == "tls_error" or not tool_call.may_repeat(method, path):
+            raise
+        logger.info("No answer (%s): %s made once more", transport_error_kind(exc), method)
+    return await send()
 
 
 # What the structured JSON body of a non-2xx answer may not show. Onedata's own error
@@ -597,8 +616,10 @@ async def request(
                 span.set_attribute("url.path", path)
                 telemetry.inject_traceparent(headers)
             try:
-                response = await _send(
-                    config, method, path, headers, params, json_body, body, timeout
+                response = await read_twice_if_unanswered(
+                    method,
+                    path,
+                    lambda: _send(config, method, path, headers, params, json_body, body, timeout),
                 )
             except Exception as exc:
                 transport_error = transport_failure(exc, config, method, path)

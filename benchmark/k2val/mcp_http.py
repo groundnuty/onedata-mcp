@@ -178,7 +178,9 @@ def serve(argv: list[str]) -> int:
         return 3
     from benchmark.k2val.surfaces import surface_sha
 
-    mcp.add_middleware(make_recording_middleware(Path(a.record)))
+    # First, so outermost: a row then holds what the client gets, the other middlewares' words for
+    # an error included (M-133, M-141).
+    mcp.middleware.insert(0, make_recording_middleware(Path(a.record)))
     helpers.install_serving(sock, token, Path(a.refused_log))
     instructions = mcp.instructions
     info = {

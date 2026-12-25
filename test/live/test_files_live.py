@@ -587,3 +587,86 @@ async def test_a_failed_copy_leaves_a_file_and_the_tool_says_so(
     print(f"a copy that 25.0 refuses half-way: {text}")
     assert result.is_error and "eacces" in text and "was left at" in text
     assert "Nothing was there before this call" in text and await get_file_id(dst)
+
+
+# =============================================================================================
+# create_file again, for the session's own file (design/42)
+# =============================================================================================
+
+
+async def _put_at(file_id: str, data: bytes, offset: int) -> None:
+    await request(
+        get_oneprovider_config(),
+        "PUT",
+        f"/data/{file_id}/content",
+        params={"offset": offset},
+        body=data,
+        additional_headers={"Content-Type": "application/octet-stream"},
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_second_create_file_completes_the_session_s_own_file_and_nothing_else(
+    files_mcp: FastMCP, probe: str
+) -> None:
+    """The missing end is written at its offset, which must not truncate: the same file, its id,
+    metadata and mode kept. A read-only file is said to hold what it held, and completed later by
+    the same call. Another content, a file that somebody changed and another session's are refused
+    as before, their bytes intact."""
+    source, path = f"{probe}/source.csv", f"{probe}/new/copy ż.csv"
+    short, whole = "id,value\n1,42\n2,13", "id,value\n1,42\n2,13\n"
+    longer = whole + "3,ż\n4,16\n"
+    await create_file(source, whole)
+
+    async def create(client: Client, content: str) -> tuple[dict | None, str]:
+        began = time.monotonic()
+        result = await client.call_tool(
+            "create_file", {"path": path, "content": content}, raise_on_error=False
+        )
+        text = result.content[0].text
+        print(f"create_file of {len(content)} characters, {time.monotonic() - began:.2f} s: {text}")
+        return (None if result.is_error else result.structured_content), text
+
+    async with Client(files_mcp) as client, Client(files_mcp) as other:
+        await client.call_tool("download_file", {"file_id_or_path": source})
+        first, _ = await create(client, short)
+        assert first is not None and "completed" not in first
+        assert first["differs"].startswith(f"These 18 bytes are the content of {source} without")
+        file_id = first["fileId"]
+
+        await _put_at(file_id, b"ID", 0)  # what the feature rests on: an offset does not truncate
+        assert await files_api.download_file(path) == b"ID,value\n1,42\n2,13"
+        await _put_at(file_id, b"id", 0)
+
+        await files_api.set_file_metadata(file_id, "json", '{"rows": "2"}')
+        await files_api.set_file_metadata(file_id, "xattrs", '{"site": "x"}')
+        await set_mode(path, "640")
+        kinds, kept = ["json", "xattrs"], ["fileId", "posixPermissions", "creationTime"]
+        metadata = await files_api.get_file_metadata(file_id, kinds)
+        attributes = await files_api.get_file_attributes(file_id, attributes=kept)
+
+        second, text = await create(client, whole)
+        assert second is not None, text
+        assert second["completed"] == (
+            "The file held the first 18 bytes of this content, which you wrote earlier; the last "
+            "1 byte was added."
+        )
+        assert second["fileId"] == file_id == await get_file_id(path)
+        assert await files_api.download_file(path) == whole.encode()
+        assert await files_api.get_file_metadata(file_id, kinds) == metadata
+        assert await files_api.get_file_attributes(file_id, attributes=kept) == attributes
+
+        for content, caller in ((short, client), ("another's\n", client), (longer, other)):
+            assert (await create(caller, content))[1].endswith("already exists")
+        assert await files_api.download_file(path) == whole.encode()
+
+        await set_mode(path, "440")
+        refused, text = await create(client, longer)
+        assert refused is None and "It holds the first 19 of this content's 29 bytes." in text, text
+        await set_mode(path, "640")
+        assert (await create(client, longer))[0] is not None
+        assert await files_api.download_file(path) == longer.encode()
+
+        await _put_at(file_id, b"T", 0)  # somebody else's write
+        assert (await create(client, longer + "5,1\n"))[1].endswith("already exists")
+        assert await files_api.download_file(path) == b"Td" + longer.encode()[2:]

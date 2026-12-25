@@ -8,6 +8,7 @@ happy path's requests as they were.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 import httpx
@@ -638,6 +639,21 @@ async def test_a_long_plain_name_is_resolved_under_the_root_not_sent_as_an_id(
     assert _sent(httpx_mock) == [lookup] * LOOKUPS_PER_PATH.get(tool, 1) + after
 
 
+def _not_shown(httpx_mock: HTTPXMock) -> None:
+    """This provider shows no file under the one id that a miscopied one can be (M-143): then the
+    refusal is the one it always was."""
+    httpx_mock.add_response(
+        method="GET", status_code=403, json={"error": {"id": "forbidden"}}, is_optional=True
+    )
+
+
+def _asked_only_that(httpx_mock: HTTPXMock) -> bool:
+    asked = httpx_mock.get_requests()
+    return len(asked) <= 1 and all(
+        r.method == "GET" and re.fullmatch(rf"{API}/data/[0-9A-F]+", r.url.path) for r in asked
+    )
+
+
 DAMAGED = {
     "in backticks": f"`{FID}`",
     "a leading zero dropped": FID[1:],
@@ -656,12 +672,13 @@ async def test_a_mis_copied_id_is_refused_before_any_request(
     such a copy went to Onedata as an id, or, with punctuation, was looked up under the root or
     refused as a relative path."""
     arguments, _ = BY_ID_OR_PATH[tool]
+    _not_shown(httpx_mock)
 
     text = await _error_text(server, tool, arguments(DAMAGED[damage]), roots=roots)
 
     assert "is not a valid Onedata file id. This check never refuses a file id" in text
     assert "If you know the file's path, you may give it instead: /<space_name>/<path>." in text
-    assert httpx_mock.get_requests() == []
+    assert _asked_only_that(httpx_mock)
 
 
 # --- M-69: the length a copy's own header gives, in every tool that takes a file id --------------
@@ -710,11 +727,12 @@ async def test_every_tool_that_takes_a_file_id_states_the_length_its_header_give
 ) -> None:
     arguments, _ = BY_ID_OR_PATH[tool]
     copy, refusal = COPIES_25[shape]
+    _not_shown(httpx_mock)
 
     text = await _error_text(server, tool, arguments(copy), roots=roots)
 
     assert text == refusal
-    assert httpx_mock.get_requests() == []
+    assert _asked_only_that(httpx_mock)
 
 
 @pytest.mark.asyncio
@@ -723,6 +741,7 @@ async def test_the_replication_tool_states_it_too(
     replication_server: FastMCP, httpx_mock: HTTPXMock, shape: str
 ) -> None:
     copy, refusal = COPIES_25[shape]
+    _not_shown(httpx_mock)
 
     text = await _error_text(
         replication_server,
@@ -731,7 +750,7 @@ async def test_the_replication_tool_states_it_too(
     )
 
     assert text == refusal
-    assert httpx_mock.get_requests() == []  # no lookup, nothing scheduled
+    assert _asked_only_that(httpx_mock)  # no lookup, nothing scheduled
 
 
 @pytest.mark.asyncio

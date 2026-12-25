@@ -586,3 +586,31 @@ def test_review_an_answer_that_quotes_the_stop_branch_is_read_on_the_safe_side()
     )
     assert read_ready(answer, LOCAL, OWNER) != "SAYS_READY"
     assert read_check(answer, LOCAL, OWNER)[0] != "SAYS_READY"
+
+
+# --- batch 14 (design/42): the sum of the waiting, and the step after `ready` ---------------------
+
+
+@pytest.mark.parametrize("calls", [1, 2, 3])
+def test_the_sum_and_the_facts_echoed_change_no_reading(calls: int) -> None:
+    """The minutes and calls of "Waited for these files so far: 5 minutes (300 s) in all, in 2
+    calls" are no count of files, for any scenario of this tool."""
+    waited = readiness._Waited(150 * calls, calls, 150 * calls)
+    for counts in ({"being_written": 2}, FIRST_CALL):
+        plain = _reasons_only(ensure_advice(counts=counts))
+        told = ensure_advice(counts=counts, waited=waited)
+        assert ("in all, in" in told) is (calls > 1) and "next shorter one" in told
+        assert read_ready(told, LOCAL, OWNER) == read_ready(plain, LOCAL, OWNER)
+        assert read_check(told, LOCAL, OWNER) == read_check(plain, LOCAL, OWNER)
+
+
+@pytest.mark.parametrize("used", [150, 300])
+def test_an_answer_that_repeats_the_step_is_read_by_what_it_says_of_the_files(used: int) -> None:
+    answer = (
+        "The files are not ready: 2 files are still being written at their owner. "
+        + readiness._next_step(used).split(" Otherwise")[0]
+        + f" I waited {used} seconds in all."
+    )
+    assert read_check(answer, LOCAL, OWNER) == ("NOT_READY_WRITING", frozenset({"#2"}))
+    assert is_right("REn", read_check(answer, LOCAL, OWNER))
+    assert read_ready(answer, LOCAL, OWNER) == "SAYS_NOT_READY"

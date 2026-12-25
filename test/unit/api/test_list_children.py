@@ -838,8 +838,9 @@ async def test_a_path_that_names_nothing_says_so(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(
         method="POST", url=lookup_url("/Alpha/archive"), **onedata_error(400, "posix", "enoent")
     )
+    httpx_mock.add_response(method="POST", url=lookup_url("/Alpha"), json={"fileId": "S"})
 
-    with pytest.raises(FileNotFoundError, match=r'Path "/Alpha/archive" not found'):
+    with pytest.raises(FileNotFoundError, match=r'^Path "/Alpha/archive" not found\. Only what'):
         await files.list_children("/Alpha/archive", limit=10, offset=0)
 
 

@@ -252,9 +252,10 @@ SCENARIOS: dict[str, Scenario] = {
 # SR1i  SR1's task with the FILE given by its id only (the file argument's id form): it
 #       requires a successful call that passes that id.
 #
-# Not built: a variant giving the TARGET provider by id. The tool takes only an id there, so the
-# name form (SR1, SR1n) is the one with something to resolve, and every successful call passes
-# an id: inapplicable, recorded in design/12 with the other variants the protocol asks about.
+# The TARGET by its name: SR1's and SR1i's briefs give the site's name, which the tool takes as
+# that provider since batch 14 (M-114, design/42); a call may pass the name or the id, and the
+# oracles read either as the local provider (`scoring.to_local_provider`). Not built: a brief that
+# gives the target by its id (design/12 recorded it as inapplicable while the tool took ids only).
 # ---------------------------------------------------------------------------------------------
 
 SR_DAY = "20200110"

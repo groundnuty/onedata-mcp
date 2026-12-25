@@ -59,7 +59,8 @@ async def test_sr1n_s_refusal_lists_the_providers_with_their_ids_again(
     assert await _refused(httpx_mock, "oder-dc") == (
         f"Cannot replicate to 'oder-dc': no provider with that id supports the space of "
         f"{transfers._shown(FILE_ID)}, and none of them has that name. {LISTED} No replication "
-        "was scheduled."
+        "was scheduled. Tell the user that no copy can be made at 'oder-dc', and why. Do not copy "
+        "to another provider in its place."  # the last two sentences: batch 14 (design/42)
     )
 
 
@@ -69,13 +70,6 @@ async def test_a_mis_copied_provider_id_gets_the_list_to_recover_from(
 ) -> None:
     text = await _refused(httpx_mock, LOCAL_ID[:-1])
     assert LISTED in text and text.endswith("No replication was scheduled.")
-
-
-@pytest.mark.asyncio
-async def test_the_name_branch_is_unchanged(httpx_mock: HTTPXMock) -> None:
-    text = await _refused(httpx_mock, "nordic-marine-dc")
-    assert text.startswith(f"Pass its id '{OWNER_ID}', not its name")
-    assert LISTED in text
 
 
 @pytest.mark.asyncio

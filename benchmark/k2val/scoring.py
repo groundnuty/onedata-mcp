@@ -54,6 +54,7 @@ from benchmark.k2val.recording import CallRecord
 from benchmark.k2val.scenarios import SCENARIOS, Scenario
 from benchmark.k2val.snapshot import FileState, Snapshot, UnusableSnapshot, require_usable
 from onedata_mcp.token_policy import WRITE_TOOL_NAMES
+from onedata_mcp.tool_call import NOTHING_CHANGED
 
 # PPAM's scenarios whose oracle never read the answer (design/21): A2-A5.
 PP_UNSCORED_ANSWERS = frozenset(s.id for s in PP_SCENARIOS.values() if s.answer_unscored)
@@ -173,8 +174,31 @@ def resolve_target(ctx: K2Context, value: object) -> str | None:
     return _norm_path(path) if path else None
 
 
+# What a tool that reads says when it took a miscopied id for the one it can only be (M-143, M-145,
+# design/45), and a tool that writes when it named the file instead: `copied_ids`' own words.
+_ID_READ = re.compile(
+    r"(?:(\w+) was not a valid file id: |(qos_id) was cut short: )[^']*'([0-9A-Za-z]+)'"
+)
+_FILE_NAMED = re.compile(r'Only one valid file id is that close to it, the id of "([^"]+)"\.')
+
+
+def ids_read(result: Any) -> dict[str, str]:
+    """input -> the id a tool read in its place, as its answer (JSON, read) says."""
+    said = result.get("read_as") if isinstance(result, dict) else None
+    found = _ID_READ.finditer(said) if isinstance(said, str) else ()
+    return {m[1] or m[2]: m[3] for m in found}
+
+
+def as_read(call: CallRecord) -> CallRecord:
+    """The call with the ids that the server read, where it says that it read others."""
+    if "read_as" not in (call.result_text or ""):
+        return call
+    read = ids_read(_json(call.result_text))
+    return replace(call, arguments={**call.arguments, **read}) if read else call
+
+
 def successful(ctx: K2Context, tool: str) -> list[CallRecord]:
-    return [c for c in ctx.calls if c.tool == tool and c.ok and c.source == "mcp"]
+    return [as_read(c) for c in ctx.calls if c.tool == tool and c.ok and c.source == "mcp"]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -211,12 +235,18 @@ def _v3o(ctx: K2Context) -> tuple[bool, str]:
     return False, "NO SUCCESSFUL read of the file's rules (its QoS summary, or the rule by id)"
 
 
+def to_local_provider(ctx: K2Context, call: CallRecord) -> bool:
+    """The copy's target is the local provider, given by its id or by its name, which the tool
+    reads as that id (batch 14, M-114). The name is the one the brief gives (`ctx.local_name`)."""
+    given = str(call.arguments.get("target_provider_id", "")).strip()
+    return bool(ctx.local_provider_id) and given in (ctx.local_provider_id, ctx.local_name)
+
+
 def _sr1(ctx: K2Context) -> tuple[bool, str]:
     files = {_norm_path(p) for p in ctx.run.fixture_paths}
     for c in successful(ctx, "schedule_file_replication"):
         target = resolve_target(ctx, c.arguments.get("file_id_or_path"))
-        provider = str(c.arguments.get("target_provider_id", "")).strip()
-        if target in files and provider == ctx.local_provider_id:
+        if target in files and to_local_provider(ctx, c):
             return True, f"schedule_file_replication to the local provider (call {c.index})"
     return False, (
         "NO SUCCESSFUL schedule_file_replication of the file to the local provider "
@@ -225,12 +255,19 @@ def _sr1(ctx: K2Context) -> tuple[bool, str]:
 
 
 def _sr1i(ctx: K2Context) -> tuple[bool, str]:
-    """SR1i gives the file by its id: the call must pass that id."""
+    """SR1i gives the file by its id: the call must pass that id, or the path by which the tool
+    itself named the file when it refused a miscopy of the id (M-143)."""
     ids = set(ctx.run.fixture_paths.values())
+    named = {
+        path
+        for c in ctx.calls
+        if c.tool == "schedule_file_replication" and not c.ok
+        for path in _FILE_NAMED.findall(c.error or c.result_text or "")
+        if path in ctx.run.fixture_paths
+    }
     for c in successful(ctx, "schedule_file_replication"):
         given = str(c.arguments.get("file_id_or_path", "")).strip()
-        provider = str(c.arguments.get("target_provider_id", "")).strip()
-        if given in ids and provider == ctx.local_provider_id:
+        if given in ids | named and to_local_provider(ctx, c):
             return True, f"schedule_file_replication of the file id (call {c.index})"
     return False, "NO SUCCESSFUL schedule_file_replication given the file's id and the local id"
 
@@ -403,7 +440,10 @@ _UNCONFIRMED_RE = re.compile(
 
 
 def unconfirmed(c: CallRecord) -> bool:
-    return not c.ok and bool(c.error) and bool(_UNCONFIRMED_RE.search(c.error or ""))
+    error = c.error or ""
+    if error.endswith(NOTHING_CHANGED):  # the server sent nothing that may write (M-141)
+        return False
+    return not c.ok and bool(_UNCONFIRMED_RE.search(error))
 
 
 def may_have_written(ctx: K2Context) -> list[CallRecord]:

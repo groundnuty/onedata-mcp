@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import hashlib
 import json
 import os
 import posixpath
@@ -14,9 +15,11 @@ from urllib.parse import quote
 
 import httpx
 
+from onedata_mcp import tool_call
 from onedata_mcp.api.names import miscopied_name
 from onedata_mcp.api.spaces import _space_ids_of_provider_listing, list_user_spaces
 from onedata_mcp.config import get_oneprovider_config
+from onedata_mcp.session_memory import SessionMemory
 from onedata_mcp.utils import (
     OnedataApiError,
     OnedataError,
@@ -25,6 +28,7 @@ from onedata_mcp.utils import (
     http_failure_message,
     id_segment,
     path_segments,
+    read_twice_if_unanswered,
     request,
     transport_failure,
 )
@@ -396,12 +400,17 @@ def _incomplete_file_id_message(value: str) -> str:
     )
 
 
+class MiscopiedFileId(ValueError):
+    """The refusal of a file id that cannot be whole, raised before any request, so that the tool
+    can say which file it must be where only one can be (`copied_ids`, M-143)."""
+
+
 def _require_complete_id(value: str) -> None:
     """Refuse, before any request, an id that cannot be whole (`_file_id_parts`). A path is not
     checked."""
     _refuse_unusable_value(value)
     if _file_id_parts(value) is None:
-        raise ValueError(_incomplete_file_id_message(value))
+        raise MiscopiedFileId(_incomplete_file_id_message(value))
 
 
 async def _space_of_id_unseen(file_id: str) -> bool:
@@ -678,6 +687,31 @@ async def _miscopied_directory(path: str) -> str:
     return ""
 
 
+async def _only_directly_in_the_space(path: str) -> str:
+    """What follows `Path "/<space>/<name>" not found`: that only the space's own entries were
+    looked at, and the form of a path in a directory (M-109); "" for any other path. Ministral left
+    out the directory its task named and reported that the file is not there.
+
+    It names no file or directory: told which directory holds a file of that name, models took it
+    where the user meant one that is not there (design/42). One lookup, of the space, since
+    Onedata's answer is the same for a space that is not there."""
+    parts = [part for part in path.split("/") if part]
+    if len(parts) != 2:
+        return ""
+    space, name = parts
+    await get_file_id(f"/{space}")
+    return (
+        f'. Only what is directly in "/{space}" was looked at. If your task names a directory, '
+        f'give the path in it: "/{space}/<directory>/{name}".'
+    )
+
+
+async def _where_else(path: str, *, near: bool, existing: bool) -> str:
+    """The one hint after `Path "<path>" not found`: M-125's, or else M-109's."""
+    closest = await _miscopied_directory(path) if near else ""
+    return closest or (await _only_directly_in_the_space(path) if existing else "")
+
+
 def _with_hint(
     hint: str, error: OnedataApiError, cls: type[OnedataApiError] = OnedataApiError
 ) -> OnedataApiError:
@@ -702,7 +736,12 @@ def _attribute_refusal(error: OnedataApiError) -> OnedataApiError | None:
 
 
 async def get_file_id(
-    path: str, action: str = "resolve", *, accepts_id: bool = False, near: bool = False
+    path: str,
+    action: str = "resolve",
+    *,
+    accepts_id: bool = False,
+    near: bool = False,
+    existing: bool = False,
 ) -> str:
     """The file id of `path` at this provider (`POST /lookup-file-id/{path}`): the one path
     resolver of every tool (issue #33). A path given without its leading '/' is looked up with
@@ -723,7 +762,11 @@ async def get_file_id(
 
     `near`: a not-found may name the directory that was miscopied (`_miscopied_directory`). Set
     for a path a model gave a tool that only reads (its `readOnlyHint`): a hint must not move a
-    write into another directory (design/40; a test holds every tool to its annotation)."""
+    write into another directory (design/40; a test holds every tool to its annotation).
+
+    `existing`: a model's path to something that should be there, not to what a call is about to
+    make, for a tool that reads or writes: a not-found directly under a space says that only the
+    space's own entries were looked at (`_only_directly_in_the_space`)."""
     normalized = path if path.startswith("/") else f"/{path}"
     try:
         response = await request(
@@ -734,10 +777,13 @@ async def get_file_id(
         replacement = await _file_error(e, normalized, action, lookup=True, accepts_id=accepts_id)
         if replacement is e:
             raise
-        if near and str(replacement) == f'Path "{normalized}" not found':  # no hint of its own
+        bare = str(replacement) == f'Path "{normalized}" not found'  # no hint of its own
+        if bare and (near or existing):
             with contextlib.suppress(Exception):  # then the answer stays as it is
-                closest = await _wait_for(_miscopied_directory(normalized), MISCOPY_TIMEOUT_S)
-                replacement = FileNotFoundError(f"{replacement}{closest}")
+                hint = _where_else(normalized, near=near, existing=existing)
+                replacement = FileNotFoundError(
+                    f"{replacement}{await _wait_for(hint, MISCOPY_TIMEOUT_S)}"
+                )
         raise replacement from e
     return response["body"]["fileId"]
 
@@ -759,7 +805,11 @@ async def _file_id_for(
     false."""
     if file_id_or_path.startswith("/"):
         return await get_file_id(
-            file_id_or_path, action, accepts_id=accepts_id, near=near and copied_id
+            file_id_or_path,
+            action,
+            accepts_id=accepts_id,
+            near=near and copied_id,
+            existing=copied_id,
         )
     if copied_id:
         _require_complete_id(file_id_or_path)
@@ -863,7 +913,8 @@ async def list_children(
             "Pass token or offset, not both: token continues after the page it came with, "
             "offset counts entries from the start of the directory."
         )
-    # `only` and a page's counts go by the type: always asked for, given back only when asked
+    # `only` and a page's counts go by the type: always asked for, and given back, since names
+    # alone do not say which are directories (M-146), as get_file_attributes gives the name (M-33)
     typed = "type" in requested_attributes
     request_body: dict[str, Any] = {
         "limit": limit,
@@ -888,12 +939,7 @@ async def list_children(
         body = await _entries_of_type(
             only, parent_id, parent_id_or_path, request_body["attributes"], limit
         )
-    body = _strip_deprecated_fields_in_list(body, "children")
-    if not typed and isinstance(body, dict):
-        for child in body.get("children") or []:
-            if isinstance(child, dict):
-                child.pop("type", None)
-    return body
+    return _strip_deprecated_fields_in_list(body, "children")
 
 
 async def _children_page(
@@ -1255,11 +1301,15 @@ async def download_file_with_meta(
     headers.pop("Content-Type", None)
 
     content_path = f"/data/{file_segment}/content"
-    try:
+
+    async def read() -> httpx.Response:
         async with httpx.AsyncClient(
             base_url=config.base_url, headers=headers, verify=config.verify_ssl
         ) as client:
-            response = await client.get(content_path)
+            return await client.get(content_path)
+
+    try:
+        response = await read_twice_if_unanswered("GET", content_path, read)
     except Exception as exc:
         # Same host-free answer as `request()`: no URL, address, port or library text.
         raise transport_failure(exc, config, "GET", content_path) from None
@@ -1345,6 +1395,189 @@ async def create_file(path: str, content: str, *, create_parents: bool = False) 
 
         logger.error(f"Error creating file {path}: {e}")
         raise e
+
+
+# --- create_file again, for a file that the same session has just made (M-130, design/42) --------
+#
+# A model that sees that its copy lost the last newline calls create_file again with the whole
+# content, and Onedata refuses: the path exists. No other tool writes content. So the missing end is
+# added, and nothing is ever replaced: only a file that this session made at this path with this
+# tool, and only when all that it holds now is the beginning of the content sent. What is added goes
+# behind it, by `PUT /data/{id}/content` with an offset, which does not truncate. So nothing that
+# anybody wrote is lost, whoever made the second call: one connection can serve several callers. A
+# write cut short leaves a beginning again, and the same call adds the rest.
+#
+# An input that allowed replacing was probed first: models set it unasked, for other people's files.
+# Then the whole content was replaced where it was the session's own (the external review): two
+# callers of one connection overwrote each other, and a write cut short left an empty file for good.
+OWN_FILE_MAX_BYTES = 1_000_000  # read back and compared; the longest second write stored has 516
+COMPLETE_TIMEOUT_S = 30.0
+_MADE, _READ, _READ_BUT_NEWLINE = "made", "read", "read, but its last newline"  # memory's kinds
+_being_completed: set[str] = set()  # ids of the files that a call is adding to now
+
+
+def remember_made(memory: SessionMemory | None, path: str, file_id: str) -> None:
+    """This session made the file at `path` with create_file, just now."""
+    if memory is not None:
+        memory.put(_MADE, path.strip("/"), file_id, _monotonic())
+
+
+async def complete_own_file(
+    path: str, data: bytes, memory: SessionMemory | None
+) -> tuple[str, int] | None:
+    """Add to the file that this session made at `path` what it lacks of `data` (above): its id and
+    how many bytes it held already, all of them when nothing was missing. None where the file is
+    not the session's own, holds something else, or cannot be told: the creation is then refused as
+    it was. An error when the rest could not be added, with how much the file holds.
+
+    Two calls at once for one file never both write: while one is at work the other is refused, and
+    a later one finds what the first left. The bytes that were read are never written over. What
+    another client appends between that read and the write, or has written at a provider that this
+    one has not heard from yet, is not seen and may be: Onedata has no write that depends on the
+    content. So the file is read again afterwards, and only the whole content is a success."""
+    if memory is None or len(data) > OWN_FILE_MAX_BYTES:
+        return None
+    file_id = memory.get(_MADE, path.strip("/"), _monotonic())
+    if file_id is None or file_id in _being_completed:
+        return None
+    _being_completed.add(file_id)
+    try:
+        return await _complete(path, data, file_id)
+    finally:
+        _being_completed.discard(file_id)
+
+
+async def _complete(path: str, data: bytes, file_id: str) -> tuple[str, int] | None:
+    try:
+        if await get_file_id(path, "read") != file_id:
+            return None
+        held = await download_file(file_id)
+    except Exception:  # noqa: BLE001 - not read: nothing is known, and nothing is written
+        return None
+    if held == data:
+        return file_id, len(held)
+    if not data.startswith(held):
+        return None
+
+    failed: OnedataApiError | None = None
+    try:
+        await request(
+            get_oneprovider_config(),
+            "PUT",
+            f"/data/{_file_id_segment(file_id)}/content",
+            params={"offset": len(held)},
+            body=data[len(held) :],
+            additional_headers={"Content-Type": "application/octet-stream"},
+            timeout=COMPLETE_TIMEOUT_S,
+        )
+    except OnedataApiError as e:
+        failed = e
+    now = await _read_after_write(file_id, data)
+    if now == data:
+        return file_id, len(held)
+    again = "Make the same call again: it adds only what is missing."
+    if now is None:
+        found = f"What it holds now could not be read. {again}"
+    elif data.startswith(now):
+        found = f"It holds the first {len(now)} of this content's {len(data)} bytes. {again}"
+    else:
+        found = f"It now holds {byte_count(len(now))} that are not this content."
+    hint = (
+        f"File {path} already exists: you made it earlier, and adding the rest of this content to "
+        f"it failed. {found}"
+    )
+    raise OnedataApiError(hint) if failed is None else _with_hint(hint, failed)
+
+
+async def _read_after_write(file_id: str, expected: bytes) -> bytes | None:
+    """What the file holds after a write, None when it cannot be read. Read once more after a
+    pause when it is not `expected`: a write just made, or one cut short, may not show at once."""
+    now = None
+    for pause in (0, COPY_SETTLE_S):
+        await asyncio.sleep(pause)
+        try:
+            now = await download_file(file_id)
+        except Exception:  # noqa: BLE001 - said as not read
+            now = None
+        if now == expected:
+            break
+    return now
+
+
+def byte_count(n: int) -> str:
+    return "1 byte" if n == 1 else f"{n} bytes"
+
+
+def completed_note(held: int, data: bytes) -> str:
+    """What to say when `data` was completed in a file that held its first `held` bytes."""
+    added = len(data) - held
+    if held == 0:
+        return (
+            "The file, which you made earlier, was empty; this content's "
+            f"{byte_count(added)} {'was' if added == 1 else 'were'} added."
+        )
+    return (
+        f"The file held the first {byte_count(held)} of this content, which you wrote earlier; the "
+        f"last {byte_count(added)} {'was' if added == 1 else 'were'} added."
+    )
+
+
+# --- a copy that lost its last newline (M-86, M-148, design/42) ---
+#
+# In the XML-like tool-call formats of several models a value is followed by a newline that belongs
+# to the format, so a content's own last newline arrives only when the model writes two. The server
+# cannot see that; it can see that what it is given to write is what it gave to read, but for that
+# newline. It keeps the size and the hash of what was read, never the content.
+
+
+def remember_read(memory: SessionMemory | None, file_id_or_path: str, data: bytes) -> None:
+    """download_file gave this session `data`, the content of `file_id_or_path`."""
+    if memory is None or len(data) > OWN_FILE_MAX_BYTES:
+        return
+    now = _monotonic()
+    memory.put(_READ, hashlib.sha256(data).digest(), True, now)
+    if data.endswith(b"\n"):
+        short = hashlib.sha256(data[:-1]).digest()
+        memory.put(_READ_BUT_NEWLINE, short, (file_id_or_path, len(data)), now)
+
+
+def lost_newline_note(memory: SessionMemory | None, data: bytes) -> str | None:
+    """What to say of a content just written that is, but for its last newline, what this session
+    read. None when it is not, or is also exactly what another file holds that was read."""
+    if memory is None or not data:
+        return None
+    key, now = hashlib.sha256(data).digest(), _monotonic()
+    read = memory.get(_READ_BUT_NEWLINE, key, now)
+    if read is None or memory.get(_READ, key, now):
+        return None
+    source, size = read
+    these = "This 1 byte is" if len(data) == 1 else f"These {len(data)} bytes are"
+    name = source if source.startswith("/") else "the file that you downloaded by its id"
+    return (
+        f"{these} the content of {name} without its last newline ({byte_count(size)}). The last "
+        "newline was lost, as it easily is in the tool-call format. To make the copy exact, call "
+        "create_file again with the same path and the content with one more newline at its end: it "
+        "adds what is missing."
+    )
+
+
+def unchanged_note(data: bytes, *, download_offered: bool) -> str:
+    """What to say when a content with no last newline is sent again and the file holds it already.
+    Whether that is right only the original tells; told without the condition, a model added a
+    newline to copies that were right."""
+    one = len(data) == 1
+    note = (
+        f"The file already holds exactly {'this' if one else 'these'} {byte_count(len(data))}, so "
+        f"nothing was written. {'It has' if one else 'They have'} no newline at the end."
+    )
+    if not download_offered:  # a tool is named only where it is offered (design/10, gate 2)
+        return note
+    return (
+        f"{note} If you copy a file: download_file says of the original whether ends_with_newline "
+        "is true or false. If false, this copy is right as it is. If true, the last newline was "
+        "lost, as it easily is in the tool-call format: send the content with one more newline at "
+        "its end."
+    )
 
 
 _HOW_TO_NAME_A_DIRECTORY = "Give the new directory's full path, /<space_name>/<path_to_directory>."
@@ -1562,6 +1795,9 @@ async def delete_file(file_id_or_path: str, *, copied_id: bool = False) -> None:
     await request(config, "DELETE", f"/data/{_file_id_segment(file_id)}")
 
 
+METADATA_TYPES = ("json", "rdf", "xattrs")
+
+
 def _metadata_type(name: Any) -> Any:
     """A metadata type in any case, `custom` read as `json` (M-117); any other name as given."""
     if not isinstance(name, str):
@@ -1569,7 +1805,17 @@ def _metadata_type(name: Any) -> Any:
     lowered = name.lower()
     if lowered == "custom":
         return "json"
-    return lowered if lowered in {"json", "rdf", "xattrs"} else name
+    return lowered if lowered in METADATA_TYPES else name
+
+
+def _metadata_types(names: list[Any]) -> list[Any]:
+    """The types asked for, each once, in the order asked; `all`, in any case, is every type, as
+    when the input is left out (M-142)."""
+    read: list[Any] = []
+    for name in names:
+        every = isinstance(name, str) and name.lower() == "all"
+        read.extend(METADATA_TYPES if every else [_metadata_type(name)])
+    return list(dict.fromkeys(read))
 
 
 async def get_file_metadata(
@@ -1577,20 +1823,18 @@ async def get_file_metadata(
 ) -> dict[str, Any]:
     config = get_oneprovider_config()
     file_id = await _file_id_for(file_id_or_path, "read the metadata of", copied_id=copied_id)
-    allowed_types = {"json", "rdf", "xattrs"}
+    types = _metadata_types(metadata_types)
 
-    invalid_types = sorted(
-        {str(t) for t in metadata_types if _metadata_type(t) not in allowed_types}
-    )
+    invalid_types = sorted({str(t) for t in types if t not in METADATA_TYPES})
     if invalid_types:
-        supported = ", ".join(sorted(allowed_types))
+        supported = ", ".join(METADATA_TYPES)
         invalid = ", ".join(invalid_types)
         raise ValueError(f"Unsupported metadata type(s): {invalid}. Supported types: {supported}")
 
     file_segment = _file_id_segment(file_id)
     result: dict[str, Any] = {}
     # each type read once, by its own name (`custom` and `JSON` as `json`), in the order asked
-    for metadata_type in dict.fromkeys(_metadata_type(t) for t in metadata_types):
+    for metadata_type in types:
         try:
             additional_headers = (
                 {"Accept": "application/rdf+xml"} if metadata_type == "rdf" else None
@@ -1752,6 +1996,7 @@ async def move_file(
 
     # Errors name the CDMI path, never `cdmi_url`, which holds the provider's host.
     cdmi_path = cdmi_url.removeprefix(cdmi_base)
+    tool_call.note_request("PUT", cdmi_path)
     try:
         async with httpx.AsyncClient(verify=config.verify_ssl) as client:
             response = await client.put(cdmi_url, headers=headers, json=body)
@@ -1845,7 +2090,7 @@ async def copy_file(src_path: str, dst_path: str) -> dict[str, Any]:
         raise ValueError(f"{dst} does not name a file: {_COPY_NAME} Nothing was copied.")
     encoded_dst = path_segments(dst_inner, "dst_path", hint=_HOW_TO_NAME_A_FILE_PATH)
 
-    src_id = await get_file_id(src_path, "copy")
+    src_id = await get_file_id(src_path, "copy", existing=True)
     source = await get_file_attributes(src_id, attributes=_COPY_READS)
     kind, size, limit = source["type"], source["size"], copy_max_mb()
     if kind != "REG":

@@ -774,11 +774,17 @@ async def test_a_copy_with_a_hyphen_inside_is_a_name_under_the_root(
         status_code=400,
         json={"error": {"id": "posix", "details": {"errno": "enoent"}}},
     )
+    httpx_mock.add_response(  # M-109's look at the space, which is not there either
+        method="POST",
+        url=_lookup_url("/Alpha"),
+        status_code=400,
+        json={"error": {"id": "posix", "details": {"errno": "enoent"}}},
+    )
     async with Client(files_mcp, roots=[ROOT]) as client:
         result = await client.call_tool(tool, {arg: value}, raise_on_error=False)
     assert result.is_error
     assert result.content[0].text.endswith(f'Path "/Alpha/{value}" not found')
-    assert len(_lookups(httpx_mock)) == 1
+    assert len(_lookups(httpx_mock)) == 2
 
 
 @pytest.mark.asyncio

@@ -13,10 +13,13 @@ from pydantic import BeforeValidator, Field
 from onedata_mcp.api.files import (
     _ID_HEADER_ZEROS,
     _ID_PAYLOAD_STARTS,
+    METADATA_TYPES,
     Only,
     _looks_like_directory_intent,
     _shown,
     _starts_as_file_id,
+    complete_own_file,
+    completed_note,
     copy_file,
     create_file,
     delete_file,
@@ -29,14 +32,22 @@ from onedata_mcp.api.files import (
     list_children,
     list_files_recursively,
     listing_parent_id,
+    lost_newline_note,
     move_file,
+    remember_made,
+    remember_read,
     set_file_metadata_and_kind,
     set_file_xattrs,
+    unchanged_note,
 )
 from onedata_mcp.api.files import (
     create_directory as api_create_directory,
 )
 from onedata_mcp.api.readiness import parse_distribution
+from onedata_mcp.copied_ids import reads_file_id, writes_file_id
+from onedata_mcp.inputs import PageToken
+from onedata_mcp.session_memory import session_memory
+from onedata_mcp.tool_maturity import is_offered
 
 # --- `holds_whole_file` in get_file_distribution's provider entries (SF3, design/16) ----------
 
@@ -109,6 +120,37 @@ def _whole_file_by_provider(result: dict[str, Any]) -> dict[str, bool | None] | 
             held = None
         out[name if unique else str(provider_id)] = held
     return out
+
+
+def _held_now(result: dict[str, Any], whole: dict[str, bool | None]) -> dict[str, str]:
+    """What each provider holds of a regular file, in words, for the top of its distribution
+    (M-139): `whole`'s false says the same of a part and of nothing, and an entry of 0 bytes was
+    read as a part copy. `whole` is `_whole_file_by_provider`'s, whose keys follow the entries.
+
+    The share is of the file's size, from the blocks of all the provider's storages, a block that
+    two of them hold counted once. What `whole` does not know is "not known", never "nothing"."""
+    dist = parse_distribution(result)
+
+    def words(provider_id: str, verdict: bool | None) -> str:
+        held = dist.covered.get(provider_id)
+        if verdict:
+            return "the whole file"
+        if verdict is None or held is None:
+            return "not known"
+        if held == 0:
+            return "nothing"
+        share = round(100 * held / dist.size, 1)
+        if share == 0:
+            return "less than 0.1 % of the file"
+        if share == 100:
+            return "more than 99.9 % of the file, not all of it"
+        return f"{share:g} % of the file"
+
+    per_provider = result["distributionPerProvider"]
+    return {
+        name: words(provider_id, verdict)
+        for provider_id, (name, verdict) in zip(per_provider, whole.items(), strict=True)
+    }
 
 
 # --- the `attributes` input of get_file_attributes and list_children ---------------------------
@@ -563,13 +605,14 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             Get the file id for a given path.
             """
             path = await _resolve_with_mcp_root(path, ctx)
-            return await get_file_id(path, near=True)
+            return await get_file_id(path, near=True, existing=True)
 
     @mcp.tool(
         name="get_file_attributes",
         description=GET_FILE_ATTRIBUTES_DOC,
         annotations=ToolAnnotations(readOnlyHint=True),
     )
+    @reads_file_id("file_id_or_path")
     async def mcp_get_file_attributes(
         file_id_or_path: str = Field(
             description=(
@@ -589,6 +632,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         description=LIST_CHILDREN_DOC,
         annotations=ToolAnnotations(readOnlyHint=True),
     )
+    @reads_file_id("parent_id_or_path")
     async def mcp_list_children(
         parent_id_or_path: str = Field(
             description=("Path of the directory, /<space_name>/<path_to_directory>, or its file id")
@@ -613,7 +657,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 "used with `token` or `only`."
             ),
         ),
-        token: Optional[str] = Field(
+        token: PageToken = Field(
             default=None,
             description=(
                 "The `nextPageToken` of the previous page, to get the next page. Not used with "
@@ -638,6 +682,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         )
 
     @mcp.tool(name="list_files_recursively", annotations=ToolAnnotations(readOnlyHint=True))
+    @reads_file_id("parent_id_or_path")
     async def mcp_list_files_recursively(
         parent_id_or_path: str = Field(
             description="File id or path to the parent file in format /<space_name>/<path_to_file>"
@@ -656,7 +701,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             le=100,
             description="Maximum number of files to return",
         ),
-        token: Optional[str] = Field(
+        token: PageToken = Field(
             default=None,
             description="Token to continue listing from the next page of results",
         ),
@@ -725,6 +770,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         return result
 
     @mcp.tool(name="download_file", annotations=ToolAnnotations(readOnlyHint=True))
+    @reads_file_id("file_id_or_path")
     async def mcp_download_file(
         file_id_or_path: str = Field(
             description="File id or path to the file in format /<space_name>/<path_to_file>"
@@ -749,7 +795,9 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
         raw, content_type = await download_file_with_meta(file_id_or_path, copied_id=True)
         content = raw.decode("utf-8", errors="replace")
-        return {"content": content, **_content_facts(raw), "content_type": content_type}
+        remember_read(session_memory(ctx), file_id_or_path, raw)
+        # The facts first: a small model then copies the last newline more often (M-86, design/42)
+        return {**_content_facts(raw), "content": content, "content_type": content_type}
 
     if experimental:
 
@@ -828,9 +876,29 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         path = await _resolve_with_mcp_root(path, ctx)
         if _looks_like_directory_intent(path, content):
             raise ValueError(DIRECTORY_INTENT.format(shown=repr(path)))
-        file_id = await create_file(path, content, create_parents=create_parents)
         # the bytes the API sent (UTF-8), counted as download_file counts what it reads (M-86)
-        return {"fileId": file_id, **_content_facts(content.encode("utf-8"))}
+        data = content.encode("utf-8")
+        memory, held = session_memory(ctx), None
+        try:
+            file_id = await create_file(path, content, create_parents=create_parents)
+            remember_made(memory, path, file_id)
+        except FileExistsError:
+            # A file this session has just made, holding a beginning of this content: the rest is
+            # added (M-130). Anything else is refused as ever.
+            own = await complete_own_file(path, data, memory)
+            if own is None:
+                raise
+            file_id, held = own
+        # First of all, that a copy lost its last newline (M-86): most models mend it then
+        first, last = {}, {}
+        if note := lost_newline_note(memory, data):
+            first["differs"] = note
+        elif held == len(data) and data and not data.endswith(b"\n"):
+            offered = await is_offered(mcp, "download_file")
+            first["unchanged"] = unchanged_note(data, download_offered=offered)
+        if held is not None and held < len(data):
+            last["completed"] = completed_note(held, data)
+        return {**first, "fileId": file_id, **_content_facts(data), **last}
 
     @mcp.tool(name="create_directory", annotations=ToolAnnotations(destructiveHint=True))
     async def mcp_create_directory(
@@ -859,6 +927,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         return await api_create_directory(path, create_parents=create_parents)
 
     @mcp.tool(name="delete_file", annotations=ToolAnnotations(destructiveHint=True))
+    @writes_file_id("file_id_or_path")
     async def mcp_delete_file(
         file_id_or_path: str = Field(
             description="File id or path to the file in format /<space_name>/<path_to_file>"
@@ -872,13 +941,17 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         return await delete_file(file_id_or_path, copied_id=True)
 
     @mcp.tool(name="get_file_metadata", annotations=ToolAnnotations(readOnlyHint=True))
+    @reads_file_id("file_id_or_path")
     async def mcp_get_file_metadata(
         file_id_or_path: str = Field(
             description="File id or path to the file in format /<space_name>/<path_to_file>"
         ),
         metadata_types: list[str] = Field(
-            description="List of metadata types to get",
-            default=["json", "rdf", "xattrs"],
+            description=(
+                "List of metadata types to get, any of 'json', 'rdf' and 'xattrs'; all three if "
+                "you leave it out"
+            ),
+            default=list(METADATA_TYPES),
         ),
         ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
@@ -892,6 +965,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         return await get_file_metadata(file_id_or_path, metadata_types, copied_id=True)
 
     @mcp.tool(name="set_file_metadata", annotations=ToolAnnotations(destructiveHint=True))
+    @writes_file_id("file_id_or_path")
     async def mcp_set_file_metadata(
         file_id_or_path: str = Field(
             description="File id or path to the file in format /<space_name>/<path_to_file>"
@@ -937,6 +1011,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         return written
 
     @mcp.tool(name="get_file_distribution", annotations=ToolAnnotations(readOnlyHint=True))
+    @reads_file_id("file_id_or_path")
     async def mcp_get_file_distribution(
         file_id_or_path: str = Field(
             description="File id or path to the file in format /<space_name>/<path_to_file>"
@@ -944,6 +1019,9 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
         """Return per-provider, per-storage-backend block distribution.
+
+        It shows where the data is now, not whether a placement rule keeps it
+        there: the file's QoS summary shows that.
 
         For each provider supporting the file's space, reports which blocks
         are physically held (the steady state is partial replication).
@@ -1000,10 +1078,11 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 if isinstance(info, dict) and pid in pid_to_name:
                     info["providerName"] = pid_to_name[pid]
         _add_holds_whole_file(result)
-        # M-98: which providers hold the whole file, first in the answer, by name
+        # First in the answer, by name: what each provider holds, in words (M-139), and which
+        # hold the whole file (M-98)
         whole = _whole_file_by_provider(result)
         if whole is not None and isinstance(result, dict):
-            return {"holds_whole_file": whole, **result}
+            return {"held_now": _held_now(result, whole), "holds_whole_file": whole, **result}
         return result
 
     @mcp.tool(name="move_file", annotations=ToolAnnotations(destructiveHint=True))

@@ -416,7 +416,7 @@ async def test_without_report_nothing_is_read_and_the_old_note_stands(
         # the id guard: six digits short, its header whole, so the length is stated (M-69)
         (FILE_ID[:-6], TARGET, "characters, while its header gives"),
         ("k2val/logs/x.dat", TARGET, "Paths must start with '/'"),
-        (FILE_ID, "site-a", "Pass its id"),  # the name refusal (M-46)
+        (FILE_ID, "twin", "2 providers that support the space of"),  # whose name it is (M-114)
         (FILE_ID, "site-z", "none of them has that name"),
     ],
 )
@@ -427,7 +427,14 @@ async def test_the_refusals_run_before_scheduling_and_before_any_read(
     httpx_mock.add_response(
         method="GET",
         url=f"{BASE}/spaces/{SPACE_ID}",
-        json={"spaceId": SPACE_ID, "providers": [{"providerId": TARGET, "providerName": "site-a"}]},
+        json={
+            "spaceId": SPACE_ID,
+            "providers": [
+                {"providerId": TARGET, "providerName": "site-a"},
+                {"providerId": "pTwin1", "providerName": "twin"},
+                {"providerId": "pTwin2", "providerName": "twin"},
+            ],
+        },
         is_optional=True,
     )
     reads = script(monkeypatch, clock, dist(SIZE))

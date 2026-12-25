@@ -15,7 +15,15 @@ from onedata_mcp.api.qos import (
     refuse_replicas_operand,
     remove_qos_requirement,
 )
+from onedata_mcp.copied_ids import (
+    QOS_ID_READ_AS,
+    reads_file_id,
+    requirement_begun,
+    requirement_meant,
+    writes_file_id,
+)
 from onedata_mcp.modules.files import _resolve_with_mcp_root
+from onedata_mcp.utils import OnedataApiError
 
 _MET_SHOWN_MAX = 3  # requirements that `_fulfilled_note` names
 
@@ -28,6 +36,22 @@ def _no_requirement_meaning(status: Any) -> str:
         "No QoS requirement applies to this file (inherited ones included); "
         f"'{shown}' here says nothing about where its data are."
     )
+
+
+def _copies_asked(requirements: dict[str, dict[str, Any]]) -> dict[str, str]:
+    """`summary`: how many copies the requirements ask for, in a sentence before them (M-136).
+    A model left a file out of "those that need one copy" with the number three levels down.
+    No total: two requirements may be met by the same copy. Nothing when a number is not known."""
+    asked = [rule.get("replicas_num") for rule in requirements.values()]
+    if not asked or not all(isinstance(copies, int) for copies in asked):
+        return {}
+    least, most, count = min(asked), max(asked), len(asked)
+    copies = "1 copy" if most == 1 else f"{most} copies"
+    if count == 1:
+        return {"summary": f"The one requirement on it asks for {copies}."}
+    if least == most:
+        return {"summary": f"Each of the {count} requirements on it asks for {copies}."}
+    return {"summary": f"The {count} requirements on it ask for {least} to {most} copies each."}
 
 
 def _impossible_note(impossible: int, listed: int) -> str:
@@ -74,13 +98,15 @@ def register_module(mcp: FastMCP) -> None:
     """Register Onedata QoS tools with the MCP server."""
 
     @mcp.tool(name="get_file_qos_summary", annotations=ToolAnnotations(readOnlyHint=True))
+    @reads_file_id("file_id_or_path")
     async def mcp_get_file_qos_summary(
         file_id_or_path: str = Field(
             description="File id or path to the file in format /<space_name>/<path_to_file>"
         ),
         ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
-        """Return the effective QoS summary for a file or directory.
+        """Return the placement rules (QoS requirements) of a file or directory: which
+        rules keep copies of it at which providers, and whether each is met.
 
         Includes inherited requirements (from ancestor directories) and
         per-requirement status. Status: 'pending', 'fulfilled', 'impossible'.
@@ -144,18 +170,21 @@ def register_module(mcp: FastMCP) -> None:
                     if "replicas_num" not in base and "replicasNum" in detail:
                         base["replicas_num"] = detail["replicasNum"]
             enriched[qid] = base
-        out = dict(summary)
+        out = {**_copies_asked(enriched), **summary}
         out["requirements"] = enriched
         out["requirements_flat"] = flat
         impossible = sum(1 for status in flat.values() if status == "impossible")
         if impossible:
             note = _impossible_note(impossible, len(flat))
             if met := _fulfilled_note(enriched, impossible):
-                return {"note": f"{met} {note}", **out}  # first: Bielik passed over it at the end
+                # First, before `summary` too: Bielik added a rule that was met again until its
+                # context ended, and at any other place it passed over this (M-128).
+                return {"note": f"{met} {note}", **out}
             out["note"] = note
         return out
 
     @mcp.tool(name="add_file_qos_requirement", annotations=ToolAnnotations(destructiveHint=True))
+    @writes_file_id("file_id_or_path")
     async def mcp_add_file_qos_requirement(
         file_id_or_path: str = Field(
             description="File id or path of the file or directory to attach the requirement to"
@@ -164,8 +193,9 @@ def register_module(mcp: FastMCP) -> None:
             description=(
                 "Onedata QoS expression. Operands depend on what attributes "
                 "the federation operator has assigned to storages. Two "
-                "ALWAYS-SAFE implicit operands: 'providerId=<id>' and "
-                "'storageId=<id>'. Admin-set string attributes (e.g. "
+                "ALWAYS-SAFE implicit operands: 'providerId=<id>', where a "
+                "provider's name may stand for its id, and 'storageId=<id>'. "
+                "Admin-set string attributes (e.g. "
                 "country=PL, type=ssd, geo=EU) ONLY work if a federation "
                 "admin has tagged the storages: check which providers "
                 "support the space (its providers listing shows them), and "
@@ -209,7 +239,14 @@ def register_module(mcp: FastMCP) -> None:
     ) -> dict[str, Any]:
         """Get detail for a single QoS requirement by its id."""
         # The id is a model's copy: an id cut short, which no requirement has, is said so (M-108).
-        return await get_qos_requirement(qos_id, copied_id=True)
+        try:
+            return await get_qos_requirement(qos_id, copied_id=True)
+        except OnedataApiError as error:
+            begun = await requirement_begun(qos_id, error)  # M-145: its ending alone is missing
+            if begun is None:
+                raise
+        whole, detail = begun
+        return {**detail, "read_as": QOS_ID_READ_AS.format(id=whole)}
 
     @mcp.tool(name="remove_qos_requirement", annotations=ToolAnnotations(destructiveHint=True))
     async def mcp_remove_qos_requirement(
@@ -219,4 +256,10 @@ def register_module(mcp: FastMCP) -> None:
         Does not roll back already-replicated data. A requirement listed for a file
         may be set on one of its parent directories: removing it removes it for every
         file under that directory."""
-        await remove_qos_requirement(qos_id)
+        try:
+            await remove_qos_requirement(qos_id)
+        except OnedataApiError as error:
+            begun = await requirement_begun(qos_id, error)  # M-145: named, never removed
+            if begun is None:
+                raise
+            raise ValueError(requirement_meant(*begun)) from error

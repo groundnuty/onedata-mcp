@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from onedata_mcp.api.files import (
+    MiscopiedFileId,
     _file_id_for,
     _file_id_parts,
     _id_space_note,
@@ -33,10 +34,13 @@ from onedata_mcp.api.files import (
     get_file_attributes,
     get_file_distribution,
 )
+from onedata_mcp.api.names import nearest_name
 from onedata_mcp.api.spaces import resolve_space_id_or_name
 from onedata_mcp.api.waiting import reads_until, wait_from_env
 from onedata_mcp.config import get_oneprovider_config
+from onedata_mcp.tool_call import own_repeats
 from onedata_mcp.utils import (
+    MAX_ERROR_CHARS,
     OnedataApiError,
     OnedataError,
     bound_message,
@@ -224,7 +228,8 @@ async def transfers_of_file(
     async def detail(transfer_id: str) -> Any:
         async with semaphore:
             try:
-                body = await _within(deadline, get_transfer(transfer_id))
+                with own_repeats():  # M-121 below makes them once more, after 5xx and 429 too
+                    body = await _within(deadline, get_transfer(transfer_id))
             except TimeoutError:
                 return _NOT_READ
             except OnedataApiError as error:
@@ -640,21 +645,22 @@ async def create_transfer(
 # when the key names the file field. A 404 that names neither field, for a file given as an id,
 # points at both arguments (the file may be the unknown one, or the target); for a path, which
 # has already resolved to a file by then, it points at the target. A target that is the NAME of
-# one of the space's providers (matched on the name as Onedata gives it) is answered with that
-# provider's id, first. Every hint is for a 4xx status only: a 5xx with a body that mentions a
-# missing item or a permission says the provider failed, not what the failure was about, and is
-# passed on unchanged. Every hint is redacted and bounded as a whole. Onedata does not refuse a
-# second replication of a file that is already being copied: no status in the swagger says so,
-# and nothing here pretends otherwise.
+# one of the space's providers (matched on the name as Onedata gives it), and was not taken as it
+# before the request, is answered with that provider's id, first. Every hint is for a 4xx status
+# only: a 5xx with a body that mentions a missing item or a permission says the provider failed,
+# not what the failure was about, and is passed on unchanged. Every hint is redacted and bounded
+# as a whole. Onedata does not refuse a second replication of a file that is already being copied:
+# no status in the swagger says so, and nothing here pretends otherwise.
 #
-# Before the request, a target is checked against the providers of the file's space
-# (`_refuse_unusable_target`, M-46 and design/12): a provider's NAME is refused with its id, and a
-# value that is neither a name nor an id of one of them with the providers listed, both without
-# a word of Onedata's. That is so for the MCP tool only (`check_providers`): when the listing
-# cannot be read the request goes as it would have without the check, and the mapping above
-# stays the fallback. The hint that tells a name from an id stands alone, with none of Onedata's
-# text after it: Onedata reads a name as an id and says the space is "not supported by provider
-# <name>", which contradicts the hint, and a model believed it (`_StandsAlone`).
+# Before the request, a target is looked up among the providers of the file's space
+# (`_target_provider`, M-46 and design/12): the NAME of exactly one of them is taken as its id, and
+# the answer says so (M-114, design/42; it was refused with the id before); a name that two of them
+# have, and a value that is neither a name nor an id of one of them, are refused with the providers
+# listed, without a word of Onedata's. That is so for the MCP tool only (`check_providers`): when
+# the listing cannot be read the request goes as it would have without the check, and the mapping
+# above stays the fallback. The hint that tells a name from an id stands alone, with none of
+# Onedata's text after it: Onedata reads a name as an id and says the space is "not supported by
+# provider <name>", which contradicts the hint, and a model believed it (`_StandsAlone`).
 #
 # A file given as an id is the one a model copied out of an earlier answer, and a bad copy (a
 # dropped, changed, doubled or spliced character) is answered with a 403 or `spaceNotSupportedBy`
@@ -901,7 +907,7 @@ def _check_replication_args(file_arg: str, target: str) -> None:
     least: `/log.dat` is missing its space. `.` and `..` name nothing. A file that is not a
     path must be a whole file id (`_file_id_parts`): a truncated, extended or non-hex value
     cannot be one. A provider id is opaque, so nothing stricter is checked here: whether it is
-    one of the file's space's providers is `_refuse_unusable_target`'s to say, once the file's
+    one of the file's space's providers is `_target_provider`'s to say, once the file's
     space is known.
     """
     if not file_arg:
@@ -921,15 +927,16 @@ def _check_replication_args(file_arg: str, target: str) -> None:
             f"{_PATH_FORM}."
         )
     if not file_arg.startswith("/") and _file_id_parts(file_arg) is None:
-        raise ValueError(_incomplete_file_id_message(file_arg))
+        raise MiscopiedFileId(_incomplete_file_id_message(file_arg))
     if not target:
         raise ValueError(
-            "target_provider_id is empty: give the id of a provider that supports the file's space."
+            "target_provider_id is empty: give the name or the id of a provider that supports the "
+            "file's space."
         )
     if "/" in target or target in {".", ".."}:
         raise ValueError(
-            f"target_provider_id {_shown(target)} is not a provider id: give the id of a provider "
-            "that supports the file's space."
+            f"target_provider_id {_shown(target)} is not a provider's name or id: give the name or "
+            "the id of a provider that supports the file's space."
         )
 
 
@@ -1023,23 +1030,22 @@ def _providers_sentence(providers: list[tuple[str | None, str]] | None) -> str:
     return f"The providers that support the file's space are: {listed}."
 
 
-def _id_of_name(providers: list[tuple[str | None, str]] | None, target: str) -> str | None:
-    """The id of the space's provider whose NAME the target is, if it is one. The raw name is
+def _ids_of_name(providers: list[tuple[str | None, str]] | None, target: str) -> list[str]:
+    """The ids of the space's providers whose NAME the target is, exactly. The raw name is
     compared: a name that redaction would change, or a provider with no name, matches only
     itself."""
-    return next((pid for name, pid in providers or () if name is not None and name == target), None)
+    return list(dict.fromkeys(pid for name, pid in providers or () if name == target))
 
 
 class _StandsAlone(str):
     """A hint that is the whole message: Onedata's own text is not put after it.
 
-    For a hint that Onedata's message can contradict. A provider's name given as the id is
-    answered "Pass its id ..., not its name: ... is the name of a provider that supports the
-    space"; Onedata, which reads the name as an id, says the space is "not supported by provider
-    <name>". A model took the second for the fact and copied to the other provider (M-46,
-    design/12). No other hint here has that problem: each either agrees with what Onedata says
-    or says it does not know which argument is meant, so those keep the message after the
-    hint."""
+    For a hint that Onedata's message can contradict. A provider's name that reached Onedata is
+    answered "Pass its id ...: ... is the name of a provider that supports the space"; Onedata,
+    which reads the name as an id, says the space is "not supported by provider <name>". A model
+    took the second for the fact and copied to the other provider (M-46, design/12). No other hint
+    here has that problem: each either agrees with what Onedata says or says it does not know
+    which argument is meant, so those keep the message after the hint."""
 
 
 def _hinted(hint: str, error: OnedataApiError) -> OnedataApiError:
@@ -1052,53 +1058,112 @@ def _hinted(hint: str, error: OnedataApiError) -> OnedataApiError:
     return OnedataApiError(message, response=error.response)
 
 
-def _name_given_as_id_hint(
-    pid: str,
+def _name_hint(
+    pids: list[str],
     shown_target: str,
     shown_file: str,
     providers: list[tuple[str | None, str]] | None,
 ) -> str:
-    """The answer to a target that is a provider's NAME: what to pass, then which providers
-    there are. Used before the request and after Onedata's refusal, so that the two cannot
-    drift apart."""
-    return (
-        f"Pass its id {pid!r}, not its name: {shown_target} is the name of a provider that "
-        f"supports the space of {shown_file}. {_providers_sentence(providers)}"
-    )
+    """The answer to a target that is a provider's NAME and was not taken as one: more than one
+    provider has it, or the providers could not be listed before the request. What to pass,
+    then which providers there are."""
+    if len(pids) > 1:
+        lead = (
+            f"Pass the provider's id: {len(pids)} providers that support the space of {shown_file} "
+            f"have the name {shown_target}."
+        )
+    else:
+        lead = (
+            f"Pass its id {pids[0]!r}: {shown_target} is the name of a provider that supports the "
+            f"space of {shown_file}, but the name was not looked up before the request."
+        )
+    return f"{lead} {_providers_sentence(providers)}"
 
 
-async def _refuse_unusable_target(file_arg: str, file_id: str, target: str) -> None:
-    """Refuse, before the request, a target that is not the id of a provider supporting the
-    file's space (M-46, design/12).
+# After the refusal of a target that the space does not have (M-31, design/42): what is left to do,
+# which no other target mends. Small models copied to another provider "instead", or answered with
+# the list alone.
+TELL_NO_COPY = (
+    " Tell the user that no copy can be made at {target}, and why. Do not copy to another "
+    "provider in its place."
+)
+_ID_RUN = 12  # characters in a row that two random ids do not share, and a slip in one leaves
+_ID_END = 6  # characters of an id's beginning or end that are taken for the id cut short
+_WORD = re.compile(r"[^\W\d_]{4,}")  # a word of a name that may tell which site is meant
 
-    Onedata answers a provider's NAME with `spaceNotSupportedBy`, whose message says the space
-    is "not supported by provider <name>": a model read that as true and copied to the other
-    provider. So a target that is the NAME of a provider of the space is answered with that
-    provider's id, and one that is neither a name nor an id of such a provider with the
-    providers listed (name and id). Nothing of Onedata's is in either message, and no transfer
-    is requested. A target that is the id of such a provider passes unchanged.
+
+def _may_be_a_slip(providers: list[tuple[str | None, str]], target: str) -> bool:
+    """The target may be one of these providers, written with a slip. An id: it shares a run of
+    `_ID_RUN` characters with one of theirs (a character lost, changed or doubled), or is, before or
+    after an ellipsis, its beginning or its end. A name: in another case, a part of it or more than
+    it, close to it (`nearest_name`), or with a word of it ("Vistula data centre"). The list in the
+    refusal mends those, so the user is not to be told that no copy can be made there."""
+    value = target.casefold()
+    runs = {value[i : i + _ID_RUN] for i in range(len(value) - _ID_RUN + 1)}
+    ends = tuple(part for part in re.split(r"…|\.\.\.", value) if len(part) >= _ID_END)
+    words = set(_WORD.findall(value))
+    for name, pid in providers:
+        own, shown = pid.casefold(), (name or "").casefold()
+        if any(run in own for run in runs) or (ends and own.startswith(ends)):
+            return True
+        if ends and own.endswith(ends):
+            return True
+        if shown and (shown in value or value in shown or nearest_name(value, [shown])):
+            return True
+        if words & set(_WORD.findall(shown)):
+            return True
+    return False
+
+
+async def _target_provider(file_arg: str, file_id: str, target: str) -> tuple[str, str | None]:
+    """(the provider id to send, what to say of a target given by name), or a refusal before the
+    request (M-46, design/12; M-114, design/42).
+
+    Onedata takes an id only, and answers a provider's NAME with `spaceNotSupportedBy`, whose
+    message says the space is "not supported by provider <name>": a model read that as true and
+    copied to the other provider. So the target is looked up among the providers of the file's
+    space. The id of one of them passes unchanged; the exact name of one of them is its id, and
+    the answer says which id that is (the user gives a name, and small models asked the user for
+    the id). A name that two of them have is
+    refused, since either could be meant, and so is a value that is neither a name nor an id,
+    with the providers listed (name and id), then with what to tell the user (`TELL_NO_COPY`)
+    unless it may be a slip in one of them (`_may_be_a_slip`). Nothing of Onedata's is in either
+    message, and no transfer is requested.
 
     Best-effort, like the check on a QoS rule's `providerId=` operands: when the space cannot
-    be told from the file id, or its providers cannot be listed, nothing is refused, and the
-    request goes as it would have without the check (the error mapping below stays the
+    be told from the file id, or its providers cannot be listed, nothing is looked up or refused,
+    and the request goes as it would have without the check (the error mapping below stays the
     fallback). The one added request is the space's `GET /spaces/{sid}`.
     """
     parts = _file_id_parts(file_id)
     if parts is None:
-        return
+        return target, None
     providers = await _providers_of_space(parts[1])
     if not providers or any(pid == target for _, pid in providers):
-        return
+        return target, None
+    named = _ids_of_name(providers, target)
+    if len(named) == 1:
+        return named[0], (
+            f"target_provider_id {target!r} was read as the provider with the id {named[0]!r}, "
+            "whose name it is."
+        )
     shown_file, shown_target = _shown(file_arg), _shown(target)
-    if (pid := _id_of_name(providers, target)) is not None:
-        message = _name_given_as_id_hint(pid, shown_target, shown_file, providers)
+    tell = ""
+    if named:
+        message = _name_hint(named, shown_target, shown_file, providers)
     else:
         message = (
             f"Cannot replicate to {shown_target}: no provider with that id supports the space of "
             f"{shown_file}, and none of them has that name. {_providers_sentence(providers)}"
         )
+        if not _may_be_a_slip(providers, target):
+            tell = TELL_NO_COPY.format(target=shown_target)
     message += " No replication was scheduled."
-    raise ValueError(bound_message(redact_endpoints(message, get_oneprovider_config())))
+    config = get_oneprovider_config()
+    tell = redact_endpoints(tell, config)
+    # a long list of providers is cut, never what to do
+    bounded = bound_message(redact_endpoints(message, config), MAX_ERROR_CHARS - len(tell))
+    raise ValueError(bounded + tell)
 
 
 def _error_parts(error: OnedataApiError) -> tuple[int | None, str | None, str | None, Any]:
@@ -1131,7 +1196,7 @@ async def _file_id_of(file_arg: str) -> str:
     Before this (the polish round), the tool had its own lookup (`_lookup_path`), with its own
     hints for a 403, a 4xx `spaceNotSupportedBy` and a 5xx `enoent` (design/12, gate 1)."""
     try:
-        return await _file_id_for(file_arg, _LOOKUP_ACTION)
+        return await _file_id_for(file_arg, _LOOKUP_ACTION, copied_id=True, near=False)
     except OnedataError as error:
         if not isinstance(error.__cause__, OnedataApiError):  # nothing was added to it
             raise
@@ -1174,8 +1239,8 @@ def _unsupported_space_lead(
     `transfer_middleware_plugin:validate_file_transfer_creation/3`), and names the provider
     that failed. So a `providerId` equal to the target is the target, and any other is this
     provider: a target that supports the space would not change the answer then. The target is
-    said to be no provider's id, not a provider without support: a provider's name given as the
-    id reaches here when the providers could not be listed (M-46). Without a provider in the
+    said to be no provider's id, not a provider without support: a provider's name reaches here
+    when the providers could not be listed (M-46). Without a provider in the
     details, a path (which this provider resolved) points at the target, and an id at either."""
     pid, sid = _unsupported_by(error)
     space = f"space {_shown(sid)}" if sid else "the file's space"
@@ -1241,7 +1306,7 @@ async def _replication_error_hint(
     - a target that is the name of one of the space's providers: "Pass its id ...", whatever
       Onedata said about it, unless Onedata names the file field, and alone: Onedata's own
       message, which says the space is not supported by that "provider", contradicts it. (Only
-      reached when `_refuse_unusable_target` could not list the providers before the request.)
+      reached when `_target_provider` could not list the providers before the request.)
     - Onedata says the space is not supported: first which provider lacks support for which
       space, from the error's details (`_unsupported_space_lead`: the target, or this provider);
       for a file given as an id, then what to do if it is another file's id (a 403 for an id
@@ -1266,12 +1331,12 @@ async def _replication_error_hint(
     provider_blamed = error_id == "spaceNotSupportedBy" or key in _PROVIDER_FIELDS
     if not (provider_blamed or file_blamed or not_found or status == 400):
         return None
-    # The providers, to recognise a target that is a provider's name, which is wrong whatever
-    # else is; not fetched when Onedata names the file field.
+    # The providers, to recognise a target that is a provider's name, which Onedata takes for an
+    # id whatever else is wrong; not fetched when Onedata names the file field.
     providers = None if key in _FILE_FIELDS else await _space_providers(file_arg, file_id, error)
-    if (pid := _id_of_name(providers, target)) is not None:
+    if named := _ids_of_name(providers, target):
         # Alone: Onedata's "space is not supported by provider <name>" would contradict it.
-        return _StandsAlone(_name_given_as_id_hint(pid, shown_target, shown_file, providers))
+        return _StandsAlone(_name_hint(named, shown_target, shown_file, providers))
     if error_id == "spaceNotSupportedBy":
         lead = _unsupported_space_lead(error, shown_file, shown_target, target, from_path)
         # Without the provider in the details, whether the id's space is one this provider
@@ -1338,8 +1403,8 @@ async def schedule_file_replication(
     in the JSON body, and a path is percent-encoded whole into the lookup
     (``/lookup-file-id/<path>``). A value that cannot name a file or a provider is
     refused before any request, and so is, with `check_providers`, a target that is
-    not the id of a provider of the file's space; a failure the caller can act on
-    (unknown file, a target that does not support the space or is a name, no
+    neither the id nor the name of one provider of the file's space; a failure the
+    caller can act on (unknown file, a target that does not support the space, no
     permission, the path lookup included) is raised with what to do about it,
     followed by Onedata's own message (except after the hint for a provider's
     name, which Onedata's message contradicts). Both arguments are stripped of
@@ -1349,10 +1414,10 @@ async def schedule_file_replication(
         file_id_or_path: ``/<space>/<path>`` or an opaque file id.
         target_provider_id: provider the data is copied TO
             (``replicatingProviderId``).
-        check_providers: refuse a target that is not the id of a provider supporting the
-            file's space, before any transfer is scheduled (`_refuse_unusable_target`). Off by
-            default: the MCP tool turns it on. The argument checks and the error hints apply
-            either way.
+        check_providers: look the target up among the providers supporting the file's space: the
+            name of one of them is sent as its id, and a target that is none of them is refused
+            before any transfer is scheduled (`_target_provider`). Off by default: the MCP tool
+            turns it on. The argument checks and the error hints apply either way.
         report: after the transfer is scheduled, read the target's blocks of the file until
             they cover it, for at most `report_wait_s()` (30 s, or less by the env), and return
             what the target holds (`report_target`, M-63). Off by default: the MCP tool turns
@@ -1363,13 +1428,15 @@ async def schedule_file_replication(
     says that scheduling is not copying, and that the target's blocks, re-checked until they
     cover the file, show when the copy is complete. With it, ``{"transferId": "<id>",
     "target_holds_whole_file": true | false | null, "bytes_at_target", "file_size",
-    "checked_after_s", "note"}``, the note saying what the target's blocks showed.
+    "checked_after_s", "note"}``, the note saying what the target's blocks showed. A target
+    given by its name adds ``"read_as"``, which says the id it was read as.
     """
     file_arg, target = file_id_or_path.strip(), target_provider_id.strip()
     _check_replication_args(file_arg, target)
     file_id = await _file_id_of(file_arg)  # the shared resolver for a path (issue #33)
+    read_as = None
     if check_providers:
-        await _refuse_unusable_target(file_arg, file_id, target)
+        target, read_as = await _target_provider(file_arg, file_id, target)
     try:
         scheduled = await create_transfer(file_id, "replication", replicating_provider_id=target)
     except OnedataApiError as error:
@@ -1379,6 +1446,5 @@ async def schedule_file_replication(
         raise _hinted(hint, error) from error
     if not isinstance(scheduled, dict):
         return scheduled
-    if report:
-        return {**scheduled, **await report_target(file_id, target)}
-    return {**scheduled, "note": SCHEDULED_NOTE}
+    answer = await report_target(file_id, target) if report else {"note": SCHEDULED_NOTE}
+    return {**scheduled, **answer, **({"read_as": read_as} if read_as else {})}

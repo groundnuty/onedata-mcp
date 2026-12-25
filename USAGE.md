@@ -82,6 +82,14 @@ It covers this server's own read. FastMCP, which the server is built on, separat
 **working directory** for its own `FASTMCP_*` settings. A launch that wants no file read anywhere also
 starts the server in an empty working directory of its own.
 
+### When Onedata does not answer
+
+Within a tool call, a request that only reads and gets no answer (a time-out after 5 s, a broken
+connection) is made once more, if it failed in the first 15 s of the call. An answer is never asked
+for again, whatever its status, and a request that may write is never repeated. When the second try
+fails too, and the call had sent nothing that may write, the error ends "Nothing was changed; the
+same call can be made again."
+
 ### Keeping node names out of error messages
 
 Transport failures never show a host, address or port: the error says what kind it was
@@ -297,7 +305,7 @@ The full curated surface (`HEADLINE` allowlist used in the PPAM 2026 paper):
 | `list_user_spaces`         | Discover all Onedata spaces available to the agent.     |
 | `list_files_recursively`   | Recursive listing of a subtree, paginated.              |
 | `download_file`            | Read a file's content, with its `size_bytes` and `ends_with_newline`. |
-| `create_file`              | Create a file (with optional `create_parents`); returns `{fileId, size_bytes, ends_with_newline}` of the content written (the bare file id before design/24). |
+| `create_file`              | Create a file (with optional `create_parents`); returns `{fileId, size_bytes, ends_with_newline}` of the content written (the bare file id before design/24). An existing path is refused, and nothing is ever replaced. A file that the same client session made at it with this tool less than ten minutes ago is completed when it holds the beginning of the content sent, and the answer says so in `completed` (design/42). |
 | `move_file`                | Atomic intra-space move (rename or directory-move).     |
 | `delete_file`              | Delete a file or directory.                             |
 

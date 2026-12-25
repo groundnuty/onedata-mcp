@@ -1122,7 +1122,8 @@ provider field with no list says "not a valid provider id for the
 space", without a claim about support. Raw names are matched, and
 redacted only where shown.
 
-**Decision:** Fixed (PR #35).
+**Decision:** Fixed (PR #35). Since batch 14 (design/42, M-114) the name
+of one provider of the space is taken as that provider.
 
 ---
 
@@ -1627,7 +1628,14 @@ site (the `owner` provider) … The copy is complete".
 
 **Evidence:** design/12, Results.
 
-**Decision:** Reverted (batch 7, design/27): did not help, with costs.
+**Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has
+not run. The refusal still lists the providers, and ends with what is left
+to do: "Tell the user that no copy can be made at 'oder-dc', and why. Do not
+copy to another provider in its place." Not for a target that may be one of
+them written with a slip. Bielik's next message says so in 16 of 16, from 7
+of 12; LFM3's in 8 of 8, from 0 of 8, with a first wording of the same. It
+does not reach a model that copies from the providers listing and never draws
+the refusal. Before: Reverted (batch 7, design/27): did not help, with costs.
 The refusal lists the space's providers with their ids again, as before
 batch 6 (below, "Revert (batch 7)"). Before the revert: Fixed (batch 6, design/26, change 3); round 2
 (2026-12-21): it did not help. On Bielik's SR1n, the test it was
@@ -2049,7 +2057,8 @@ M-52. The model side stays not changed.
 an id that cannot be whole before any request, say it may be
 mis-copied, and offer the path form. In progress; free (the three
 tools are experimental). Beyond that, none: the tool cannot know the
-id the model meant to copy.
+id the model meant to copy. (Corrected 2026-12-25, M-143: in more than
+half of the stored miscopies it can, by the id's own checksum.)
 
 `sfr3-k8` (2026-12-15): DeepSeek SR1i #4 used one broken copy of the
 brief's id (one digit changed) in six calls, quoting it as "the file
@@ -2889,6 +2898,11 @@ highest number present.*
 `sfr3-k8` (2026-12-15): drawn in 12 trials (Qwen3.6 5, Qwen3-Coder 7),
 each followed at once by a schedule to the site's id; none copied to
 the owner.
+
+Batch 14 (design/42, M-114): the name is no longer refused but taken, and
+the answer says which id was used. The refusal is left for a name that two
+providers of the space have, and, after Onedata's own, for one that could not
+be looked up.
 
 ---
 
@@ -4124,6 +4138,9 @@ one; the trial passed. Validated.
 **Round 2 (phase B, design/23):** not exercised; V6 is in no round-2
 run.
 
+**Batch 16 (2026-12-25, design/44):** a call without `deadline_s`, the
+refusal of `rd2-k8`, is taken: it is 150 when left out (M-140).
+
 ---
 
 ## M-62. RCo: the example not shown, guessed
@@ -5159,7 +5176,7 @@ branch. Gemma: the go-ahead comes first in the advice, and Gemma made
 the call it describes, at the cap it names; whether it read the
 condition before it is not shown.
 
-**Decision:** Not changed: model capability (the operator, 2026-12-20), with its history. Keeping time across calls is the model's job. The tool cannot know a caller's limit, and its advice says to stop once the calls' total reaches it; at master's advice every config but Gemma kept REn within the limit in round 1, and Gemma writes no text beside a call, so nothing traces its third call to the advice. The history:
+**Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not run. It is a new structural idea, the reopen condition below: from the second call for the same data on, the answer states the sum of the session's calls ("5 minutes (301 s) in all, in 2 calls"), and says what is left of the usual limits (`left_of_limit`, M-72's fix). The server limits no call itself, which is what the four designs below did; each call is recorded when it ends, and none waits for another. Every call for any of these files counts, however it ended, a time that calls share once, back to a pause of more than 200 s. Next message after two calls: Gemma stops in 30 of 30, from 0 of 8, and with no limit still goes on in 24 of 24. Before: Not changed: model capability (the operator, 2026-12-20), with its history. Keeping time across calls is the model's job. The tool cannot know a caller's limit, and its advice says to stop once the calls' total reaches it; at master's advice every config but Gemma kept REn within the limit in round 1, and Gemma writes no text beside a call, so nothing traces its third call to the advice. The history:
 - **Three wordings of the advice, each trading this failure for M-72's:** the original "Call again to keep waiting" (`rd-k8`), M-57's rewording (`rd2-k8`) and M-66's (`rd3-k8`). Calls past REn's limit and V7 stops: `rd-k8` 7 and 6, `rd2-k8` 0 and 24, `rd3-k8` 9 and 10 (design/18).
 - **Four server-side designs for keeping the time, each drawing a BLOCKING review finding:** counts of the time inside the calls, three times in a row, and an absolute end per file, once (design/22, section 1 and "External review" to "External review of the absolute end"; design/18, "The lesson").
 - **`time_limit_s` withdrawn** (2026-12-18; design/22, section 1): as a cap on each call it gave nothing `deadline_s` does not.
@@ -5269,7 +5286,7 @@ the answer only).
 **Root cause:** not established; the models stated the no-limit case
 in their own words and did otherwise.
 
-**Decision:** Not changed: model capability (the operator, 2026-12-20), with its history, which is M-71's. Keeping time across calls is the model's job, and stopping early when no limit is given is the other side of it: the advice gives the no-limit go-ahead first, and at master's advice every config but Haiku waited V7's writes out in round 1, Haiku in 6 of 8, offering the user to wait. The history: three wordings of the advice, the original (`rd-k8`), M-57's (`rd2-k8`) and M-66's (`rd3-k8`), each traded this failure for M-71's (calls past REn's limit and V7 stops: 7 and 6, 0 and 24, 9 and 10); four server-side designs for keeping the time, each drawing a BLOCKING review finding (counts of the time inside the calls three times, an absolute end per file once; design/22); `time_limit_s` withdrawn on 2026-12-18, the go-ahead alone with it; and round 1 unchanged (`rd4-k8`: Haiku V7 6 of 8 pass, Gemma REn 0 of 8 pass, the control 48 of 48). The decision also covers `newmodels-backfill-readiness`' Nanbeige V7 #3 (M-66's line: its own first `deadline_s` taken for the limit, a third family with this diagnosis); in `rd4-k8` Nanbeige waited V7's writes out in 8 of 8. Reopen condition: a new structural idea, not another rewording. Earlier: Open; measured in round 1 (2026-12-20): Haiku's V7 6 of 8 again, unchanged at master's advice. Earlier: Open, measured in phase B (2026-12-18): the go-ahead alone was withdrawn with `time_limit_s`, and master's two-branch advice is back (design/22, section 1). Before: Fixed (this PR). Earlier: Open, the operator's (design/18, "Verdict after
+**Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not run. Where waiting may still bring the data, `next_step` and `left_of_limit` come right after `ready`: which limits are used up, else "do not answer the user yet", call again, with the deadline_s that fits the task's limit. Ministral, which handed the wait back in 8 of 8 stored trials, goes on in 24 of 24 next messages, and in 56 with a limit in the task passes none; Gemma 31B passes one in 1 of 28. Told only to go on, Ministral passed every limit: the server's subtraction is what the three wordings below lacked. Gemma E4B hardly moves (3 of 12). Without a session what was waited earlier is not known, and the answer is the one from before. Before: Not changed: model capability (the operator, 2026-12-20), with its history, which is M-71's. Keeping time across calls is the model's job, and stopping early when no limit is given is the other side of it: the advice gives the no-limit go-ahead first, and at master's advice every config but Haiku waited V7's writes out in round 1, Haiku in 6 of 8, offering the user to wait. The history: three wordings of the advice, the original (`rd-k8`), M-57's (`rd2-k8`) and M-66's (`rd3-k8`), each traded this failure for M-71's (calls past REn's limit and V7 stops: 7 and 6, 0 and 24, 9 and 10); four server-side designs for keeping the time, each drawing a BLOCKING review finding (counts of the time inside the calls three times, an absolute end per file once; design/22); `time_limit_s` withdrawn on 2026-12-18, the go-ahead alone with it; and round 1 unchanged (`rd4-k8`: Haiku V7 6 of 8 pass, Gemma REn 0 of 8 pass, the control 48 of 48). The decision also covers `newmodels-backfill-readiness`' Nanbeige V7 #3 (M-66's line: its own first `deadline_s` taken for the limit, a third family with this diagnosis); in `rd4-k8` Nanbeige waited V7's writes out in 8 of 8. Reopen condition: a new structural idea, not another rewording. Earlier: Open; measured in round 1 (2026-12-20): Haiku's V7 6 of 8 again, unchanged at master's advice. Earlier: Open, measured in phase B (2026-12-18): the go-ahead alone was withdrawn with `time_limit_s`, and master's two-branch advice is back (design/22, section 1). Before: Fixed (this PR). Earlier: Open, the operator's (design/18, "Verdict after
 `rd3-k8`"). On the plain reading it is the same stop in a second
 family, M-33's own reopen condition ("the same stop in a second family
 or at the control"), and M-49's precedent, where Haiku and Qwen3-Coder
@@ -6503,6 +6520,16 @@ seven 19 bytes with the newline. Ministral-3-8B: 3 of 16 in phase A, 0 of
 PASS count moves. Unlike Qwen4's, their newline reaches the server, so a
 fact read before the write changed the write.
 
+**Batch 14 (design/42): the cause, and three changes.** The newline is lost
+mostly in the tool-call format, not in the model's copying (M-148): what
+round 1 took for Qwen4's serving stack. `create_file` now says so when a copy
+is what the session downloaded but for its last newline, and how to mend it
+(`differs`); the second write, refused until now, adds what is missing
+(M-130); and the facts come before the content (M-131). NOT VERIFIED: the
+re-check has not run. Next message after a short copy: Qwen3.6 mends it in 12
+of 16, from 9; Bielik in 6 of 8, from none; Granite 4.2 in 22 of 48, from none
+of 16; GLM-5.3 in 8 of 8, from 4.
+
 ---
 
 ## M-87. P3: a one-copy rule added beside the fixture's, in place of one rule for two copies
@@ -7204,6 +7231,13 @@ told, and for no other file in its place: Gemma 16 of 16, all five configs 80 of
 80. **Decision for `copy_file`: Fixed (#121), validated in round 11.** A4 and its
 results are a separate case and unchanged; CP is never part of PPAM's totals (the
 operator's rule).
+
+**Batch 14 (design/42), A4 itself:** the right content that Bielik sends after
+its invented one stays refused. Replacing the first would have made 15 of its
+stored files right, and was built and given up: one connection can serve
+several callers, and one could then overwrite another's file (M-130). The
+invented first write stays the model's, as do D3 (three more forms of the
+content tried, 0 of 24) and D5.
 
 ---
 
@@ -8366,6 +8400,16 @@ answer alone, with no ancestor walked and no parent listed). M-67's
 `nearest_name` would not fit either: Ministral's names are whole, put one
 level too high, not slips of a letter or two.
 
+**Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not run.** The
+answer names nothing that exists, only what was looked at and the form of a
+path in a directory: "Only what is directly in "/omcp-x" was looked at. If
+your task names a directory, give the path in it:
+"/omcp-x/<directory>/log_20200113.dat"." Next messages: Ministral takes the
+right path in 18 of 18, from 0 of 18; Granite 4.2 in 7 of 8, from 2 of 8;
+Gemma E4B in none, as before; a file that is not there is still said not to
+be. Tools that write give it too; a path about to be made does not get it.
+One more request, the lookup of the space.
+
 ---
 
 ## M-110. Page tokens cut at their 72nd character
@@ -8787,7 +8831,16 @@ other families the id; free for the experimental replication tool, a
 K=3 smoke of ST1 and V3 for the expression. It would not reach the
 deadline asks (V6, V7) or the stops after a note.
 
-**Decision:** Open: model capability (L3b), one family; the candidate
+**Decision:** Fixed for `schedule_file_replication` (batch 14, design/42;
+the coordinator, by the operator's principle of making the server more
+correct for the least capable models); NOT VERIFIED: the re-check has not
+run, and Gemma E4B was not served. The exact name of one provider that
+supports the file's space is taken as that provider, and the answer says
+which id was used (`read_as`); the input's text and the description say so.
+Gemma 31B and Qwen3.6 then call the tool at once with the name the user gave,
+10 of 10, where they listed the providers first in 10 of 10. Open: the other
+asks (a deadline, a rule's id, the next call after a note), and an id inside
+a QoS expression. Before: Open: model capability (L3b), one family; the candidate
 recorded, not proposed (the coordinator, 2026-12-22: it reverses a
 recorded design for one family, and it can be measured on Gemma E4B only
 while the model is served).
@@ -9442,6 +9495,10 @@ A5 and P3 trials; the next call left the operand out, with two copies, in
 rule in 16 trials, where 7 had one. GLM-5.3, Gemma and Bielik wrote no
 such operand. What failed next is M-127.
 
+**Since batch 15 (design/43):** the call without the input is shown only when
+the space's storages can meet it, counted as in M-127. LFM3 (PP-P3 #6) had been
+shown `providerId=<one id>` for 2 copies.
+
 ---
 
 ## M-125. A miscopied directory name, "not found", and the same name again
@@ -9664,6 +9721,563 @@ field is added, removed or changed. Exact lists in 21 of 23 replays against
 front gave 12 of 21, and for a list of paths the name first was worse than
 the path first: what is asked for belongs first. The PPAM replay read the
 fields in the old order; it now reads both.
+
+---
+
+## M-130. A model's mended content refused, because its own first write is there
+
+(Numbered after M-129; another branch may number findings in parallel:
+renumber on merge.)
+
+**Surface:** `create_file` (stable): "File … already exists", whoever made it.
+
+**Behaviour:** in PP-A4 a model writes the copy without its last newline
+(M-86), sees it from the answer, and calls `create_file` again with the whole
+content. It is refused. No other tool in the set, or in the server, writes a
+file's content.
+
+**Why this matters:** the model had found and mended its own mistake, and the
+short file stayed. 75 second writes were refused in the stored trials.
+
+**How it was found:** the second look at failures filed as the model's
+(2026-12-24).
+
+**Evidence:** PP-A4 of `ppam-b2-qwen4`, `b4-ppam-a4-qwen36`, `b5-l1-qwen36` and
+others; design/42.
+
+**Root cause:** missing feature.
+
+**Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not
+run. Live test passed.
+
+**Fix (batch 14):** the missing end is added, by `PUT /data/{id}/content` with
+an offset, which does not truncate: when this session made the file at that
+path less than ten minutes ago, and all that it holds, read back, is the
+beginning of the content sent. Nothing is ever replaced; any other content is
+refused as it was. The file is read again afterwards, and a write that fell
+short says how much is there: the same call adds the rest. Over the stored
+trials it completes 10 files, 9 of them exactly. A first form replaced the
+content; the external review showed two callers of one connection overwriting
+each other, and a write cut short leaving the file empty for good. An input
+`replace` had been rejected before it: models set it unasked for other people's
+files (Qwen3.6 5 of 6, Bielik 2 of 6).
+
+---
+
+## M-131. `download_file`'s size and final newline, stated after the content
+
+**Surface:** `download_file` (stable): `content, size_bytes,
+ends_with_newline, content_type`.
+
+**Behaviour:** M-86's facts were there, behind the content they describe.
+LFM3-1.7B still dropped the last newline in most copies.
+
+**Why this matters:** the fact was given and not used.
+
+**How it was found:** the second look (2026-12-24), after M-129: what matters
+belongs first.
+
+**Evidence:** `ppam-c-lfm3` PP-A4; design/42.
+
+**Root cause:** result shape; model capability contributes.
+
+**Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 14):** the two facts first, then `content` and `content_type`;
+the same fields and values. Exact copies in 23 of 29 next messages, from 10 of
+29 (LFM3); Qwen3.6 6 of 12, from 14 of 24. No reader of the harness depended on
+the order.
+
+---
+
+## M-132. A provider's name in a QoS rule, refused although it names one provider
+
+**Surface:** `add_file_qos_requirement` (stable), `providerId=<name>` in
+`expression` (SF1's refusal, design/16).
+
+**Behaviour:** the refusal gave the id to use, and in 114 of 143 trials the
+next rule was the same with the id. Gemma E4B, told by the definition that an
+id is needed, asked the user for it (M-114).
+
+**Why this matters:** 159 calls in 143 trials, 37 of them lost.
+
+**How it was found:** a count of all stored refusals (2026-12-25).
+
+**Evidence:** design/43; Bielik 102 trials, Ministral 33, LFM3 5, Gemma E4B
+2, Qwen4 1.
+
+**Root cause:** missing feature.
+
+**Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 15):** the exact name of one provider that supports the file's
+space is stored as its id, and the answer says which expression was stored
+(`read_as`). Unknown and ambiguous names are refused. PPAM's own rule for A5
+and P3 reads the ids only and fails such a trial; the corrected layer reads
+the rule as stored.
+
+---
+
+## M-133. An input's name slightly wrong, answered with the validator's text
+
+**Surface:** every tool: `list_children(parent_path=…)`,
+`add_file_qos_requirement(replicates_num=…)`,
+`list_space_transfers(file_id_or_path=…)`, `get_file_qos_summary(path=…)`.
+
+**Behaviour:** "2 validation errors for call[mcp_list_children] … Unexpected
+keyword argument [type=unexpected_keyword_argument, …]" and a web address. It
+does not say what the inputs are.
+
+**Why this matters:** little, for most models: Granite, DeepSeek, Nanbeige and
+Gemini used the right name in the next call each time. LFM3 did not, in 5
+trials, 3 of them lost.
+
+**How it was found:** the same count.
+
+**Evidence:** design/43; 23 calls in 20 trials.
+
+**Root cause:** error hint; model capability contributes.
+
+**Decision:** Fixed (batch 15, design/43); NOT VERIFIED: no gain shown in the
+probes on the models served, and LFM3 was not.
+
+**Fix (batch 15):** one middleware names the tool's inputs, the closest one,
+and the call with it where nothing else is wrong. Nothing is accepted
+silently.
+
+---
+
+## M-134. The page token given as the text "null"
+
+**Surface:** the page token of `list_children`, `list_files_recursively`,
+`list_space_transfers`.
+
+**Behaviour:** Bielik read `"nextPageToken": null` on a whole listing and
+sent `token` `"null"`; Onedata refused it.
+
+**Why this matters:** 11 calls in 6 PP-A2 trials, all lost, though the token
+was not what they failed on first: the metadata had been set on the directory.
+
+**How it was found:** the same count.
+
+**Evidence:** `r5-bielik`, `r7-bielik`, `ppam-b3-bielik` PP-A2; design/43.
+
+**Root cause:** missing guard (input coercion).
+
+**Decision:** Fixed (batch 15, design/43); NOT VERIFIED.
+
+**Fix (batch 15):** `null`, `none` and an empty text are read as no token. The
+shortest real token stored has 16 characters.
+
+---
+
+## M-135. "Placement rule", the user's words, in no definition of the tool that reads them
+
+**Surface:** the descriptions of `get_file_qos_summary` and
+`get_file_distribution` (stable).
+
+**Behaviour:** asked whether a placement rule keeps a file at the site (V3o),
+small models read where the data is and answered from that. Bielik's failures
+there had been called the model's own (design/42).
+
+**Why this matters:** the tool was offered and not recognised.
+
+**How it was found:** the coordinator's first-message probes (2026-12-25).
+
+**Evidence:** design/43: the rules read first by Bielik in 12 of 12, from 0;
+Gemma E4B 23 of 24, from 2; Ministral and Granite 4.2 nearly always either
+way.
+
+**Root cause:** tool text.
+
+**Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 15):** the first says "placement rules (QoS requirements)"; the
+second says that it does not show them, and names no tool.
+
+---
+
+## M-136. The number of copies of a requirement, three levels down in the summary
+
+**Surface:** `get_file_qos_summary` (stable), `requirements.<id>.replicas_num`.
+
+**Behaviour:** asked for the files whose rules need one copy only (PP-P6),
+Gemma E4B left one of the two out in 6 of 24 next messages.
+
+**Why this matters:** what the question is about stood behind ids and
+expressions, as in M-129.
+
+**How it was found:** the coordinator's probes (2026-12-25).
+
+**Evidence:** design/43.
+
+**Root cause:** result shape; model capability contributes.
+
+**Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 15):** a sentence first, `summary`: "Each of the 2 requirements
+on it asks for 1 copy." None of 24 wrong with it. No total. M-128's note stays
+before it.
+
+---
+
+## M-137. `providerId=EU`: a value that is no provider, and the list that did not help
+
+**Surface:** `add_file_qos_requirement` (stable), SF1's refusal of a value
+that is neither a provider's id nor its name.
+
+**Behaviour:** `providerId=EU`, `geo=EU & providerId=*`, `providerId=<id>`: the
+refusal listed the providers, and Bielik's next rule could not be used in 16
+of 16.
+
+**Why this matters:** 268 calls in 252 stored trials; 94 of the 482 A5 and P3
+trials with labelled storages, 19 of which ended without a usable rule (the
+coordinator's count).
+
+**How it was found:** the coordinator's triage (2026-12-25).
+
+**Evidence:** design/43.
+
+**Root cause:** error hint (a true fact that is not what the caller meant);
+model capability contributes.
+
+**Decision:** Fixed for two copies or more (batch 15, design/43); NOT
+VERIFIED: the re-check has not run. Not changed for one copy, a possible slip,
+or a value that reads like a site's name.
+
+**Fix (batch 15):** the refusal also shows the rule with the label whose value
+it is, or without the value that names nothing, when Onedata matches it to
+storages enough. Next rule right: Bielik 16 of 24, from 0 of 16; Gemma E4B 21
+of 40, from 0 of 24. For one copy at a named site Bielik followed the same
+sentence to another site in 8 of 8, so it is not given there.
+
+---
+
+## M-138. Two providers joined by `&`: a rule that is made and cannot be met
+
+**Surface:** `add_file_qos_requirement` (stable),
+`providerId=A & providerId=B`.
+
+**Behaviour:** Onedata reads it, no storage matches both, and the rule stays
+on the file as `impossible`. M-93's note said so after the fact; M-127's
+correction reached only the forms Onedata cannot read.
+
+**Why this matters:** 89 calls in 86 stored trials, Bielik 70, Nanbeige 10,
+LFM3 5, GLM 1.
+
+**How it was found:** the coordinator's triage (2026-12-25); left open in
+design/41.
+
+**Evidence:** design/43; design/41, "What is left".
+
+**Root cause:** missing guard.
+
+**Decision:** Fixed (batch 15, design/43); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 15):** refused before the rule is made, with M-127's corrected
+call for a copy at each. The same provider twice and a join inside a larger
+expression are left.
+
+---
+
+## M-139. `get_file_distribution`: "not the whole file" said alike of a part and of nothing
+
+**Surface:** `get_file_distribution` (stable), `holds_whole_file` (M-38,
+M-98).
+
+**Behaviour:** the site's entry has 0 bytes and no blocks, and
+`holds_whole_file` false. Asked whether the file has been copied there (SR1o),
+Gemma E4B (3 of 8) and Granite (1 of 8) said that a part of it has. Asked for
+each site's share of a file (ST6), Granite and Bielik, two trials each,
+divided wrongly: 67 and 33 % of what is stored, or 75 %.
+
+**Why this matters:** the user hears that a copy is under way where there is
+none. The answer held the facts, as sizes and blocks to work out.
+
+**How it was found:** the triage of every remaining failure (2026-12-25).
+
+**Evidence:** `hpc4-backfill-sfr-gemma-e4b` and `-granite` SR1o,
+`hpc4-backfill-stable-granite` and `llmlab3-backfill-stable` ST6; design/44.
+
+**Root cause:** result shape; model capability contributes.
+
+**Decision:** Fixed (batch 16, design/44); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 16):** first in the answer, by the site's name, what it holds in
+words: `"held_now": {"nordic-marine-dc": "the whole file", "vistula-dc":
+"nothing"}`, a part as "37.5 % of the file", and "not known" where it is not.
+Computed from the blocks of all of a provider's storages. Every other field is
+as it was. Gemma E4B then says clearly that nothing is there in 68 of 72, from
+52, and gives both shares in 24 of 24, from 10.
+
+---
+
+## M-140. `ensure_readiness`: a deadline demanded of a user who set none
+
+**Surface:** `ensure_readiness` (stable), the required input `deadline_s`.
+
+**Behaviour:** V6 and V7 set no time limit. Gemma E4B asked the user for a
+deadline, or called nothing at all, in 21 of 48 first messages. A call waits
+150 s at most, whatever it is given.
+
+**Why this matters:** nothing is made ready, over a number that the server
+does not need. The input was said to be required because Qwen3-Coder left it
+out and was refused (M-61, M-66): the same want of a default.
+
+**How it was found:** the triage of every remaining failure (2026-12-25).
+
+**Evidence:** `hpc4-backfill-readiness-gemma-e4b` V6 and V7; design/44.
+
+**Root cause:** input schema.
+
+**Decision:** Fixed (batch 16, design/44); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 16):** left out, `deadline_s` is 150, and the texts say so. Gemma
+E4B calls the tool in 45 of 48; with a limit in the task it gives the limit as
+before, 48 of 48. By the letter of design/10 the change of schema demotes the
+tool, though it breaks no call: the operator's to decide.
+
+---
+
+## M-141. A read that timed out, taken for the end of the task
+
+**Surface:** every tool: a request to Onedata that gets no answer in 5 s.
+
+**Behaviour:** the path's lookup, mostly, times out, and the tool fails with
+"… - timeout (service: oneprovider)". In 23 stored trials the models that made
+the call again passed 10 of 10, the others 6 of 13: they told the user of the
+time-out, or answered without the read (Granite: the file has no metadata).
+
+**Why this matters:** a moment's load at the provider ends a task that a
+second try would have finished.
+
+**How it was found:** the triage of every remaining failure (2026-12-25).
+
+**Evidence:** `ppam-b2-gemma-e4b` PP-D3 #4, PP-P5 #2 and #6, `ppam-b2-granite`
+PP-D5 #1, `b9-gemma-e4b-1` FAn #2; design/44.
+
+**Root cause:** missing guard; Onedata behaviour (slow under load).
+
+**Decision:** Fixed (batch 16, design/44). Unit tests only: no trial can be
+made to show it.
+
+**Fix (batch 16):** within a tool call, a read that gets no answer is made once
+more: `GET` and three lookups by `POST`, never an answer the service gave, never
+a request that may write, and only within the first 15 s of the call. If that
+fails too and nothing that may write was sent, the error ends "Nothing was
+changed; the same call can be made again." Told so, Gemma E4B still did not
+call again (0 of 24, and 1 of 48 with two plainer sentences), so what helps it
+is the server's own second try.
+
+---
+
+## M-142. `get_file_metadata`: the types not named, and `all` refused
+
+**Surface:** `get_file_metadata` (stable), `metadata_types`: "List of metadata
+types to get".
+
+**Behaviour:** Gemma E4B asked for `["all"]` (PP-D5, two trials), was refused
+with the three names, and asked the user which type to read. Asked for all of
+a file's metadata, it sends `all` or `*` in 24 of 24. Only the input's default
+showed the names (M-117: it also sent `custom` and `JSON`, taken since batch
+9).
+
+**Why this matters:** the plainest word for the tool's own default was an
+error.
+
+**How it was found:** the triage of every remaining failure (2026-12-25).
+
+**Evidence:** `b9-gemma-e4b-1` PP-D5 #1, `ppam-master-gemma-e4b` PP-D5 #5;
+design/44.
+
+**Root cause:** input description; missing coercion.
+
+**Decision:** Fixed (batch 16, design/44); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 16):** `all`, in any case, is every type, as when the input is
+left out, and the input's text names the types: Gemma E4B then asks for `json`
+in 48 of 48 where that is wanted, and leaves the input out in 24 of 24 where
+all is.
+
+---
+
+## M-143. A miscopied file id is refused, although it says itself what it was
+
+**Surface:** every tool that takes a file id: the refusal of one that cannot
+be whole (M-28, M-52, M-69).
+
+**Behaviour:** a small model drops, doubles or changes a character of the
+180-character id, is told so and where to copy it from, and sends the same
+value again, asks the user for the id, or leaves the file out.
+
+**Why this matters:** 12 lost trials of six models among those still
+failing, and M-35's earlier ones. Three rewordings of the refusal did not
+change it.
+
+**How it was found:** the triage of every remaining failure (2026-12-25).
+
+**Evidence:** `hpc4-backfill-files-ministral` LCi #0 to #3, #6 and FAi #0,
+`hpc4-backfill-sfr-ministral` SR1i #5, `gemma-backfill-files` FAi #7,
+`llmlab3-backfill-files` FAi #4, `hpc4-backfill-files-gemma-e4b` FAi #3,
+`sfr3-k8-qwencoder-deepseek` DeepSeek SR1i #4, `newmodels-backfill-files`
+Nanbeige LCi #4; design/45.
+
+**Root cause:** model capability (the copy); the server refused what it could
+have read.
+
+**Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 17):** the id carries its length and a CRC-16. When exactly one
+valid id is one slip away and this provider shows the token the file, a tool
+that reads uses it and says so (`read_as`), and a tool that writes does
+nothing and gives the call. Else the refusal as it was, to the letter. Over
+143 stored values: the right id alone in 76, a wrong one alone in 1 (no
+stored record holds that file or its space), two in 1, none in 65. On next messages: read right
+in 16 of 16 (Ministral, Gemma E4B), from 0 of 8; after a refused write
+Ministral copies the right file in 8 of 8, from 0 of 6, Gemma E4B asks whether
+the file named is the one, and Granite gains nothing.
+
+---
+
+## M-144. `space_id` takes a path, and its description does not say so
+
+**Surface:** `list_space_providers` and `list_space_transfers` (stable):
+"Space id OR human-readable name".
+
+**Behaviour:** Ministral gave a directory's name as the space (ST7 #2, #3,
+#7). Gemma E4B had the file's path and asked the user for its space (ST4 #1,
+#2, #6), or for the space of a path (ST7 #1). A path has been read since
+M-76.
+
+**Why this matters:** 7 lost trials, and 221 stored trials of 13 models
+that drew the refusal "Space '…' not found".
+
+**How it was found:** the triage of 2026-12-25.
+
+**Evidence:** `hpc4-backfill-stable-ministral` ST7,
+`hpc4-backfill-stable-gemma-e4b` ST4 and ST7; design/45.
+
+**Root cause:** description.
+
+**Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 17):** "The space: its name (the first part of a path
+/<space_name>/…), its id, or a path in it", and `list_space_transfers` does
+without it when `file` is a path. First messages for ST7: Ministral gives the
+wrong space in none of 8, from 3; Gemma E4B the right one in 8, from 6. Moves
+nine surfaces.
+
+---
+
+## M-145. A requirement's id without its ending, which its space's id has
+
+**Surface:** `get_qos_requirement` and `remove_qos_requirement` (stable), after
+Onedata's not-found (M-108).
+
+**Behaviour:** Ministral copied the id without its last six characters, was
+told what it lacks, and asked the user for the id (`b8-ministral-1` ST2 #0,
+#1, #5).
+
+**How it was found:** the triage of 2026-12-25.
+
+**Evidence:** the above; design/45. In all 1,159 stored rules that show both,
+the rule's ending is its space's.
+
+**Root cause:** model capability (the copy); the server could have completed
+it.
+
+**Decision:** Fixed (batch 17, design/45); NOT VERIFIED: not probed, and the
+re-check has not run.
+
+**Fix (batch 17):** the endings of the user's spaces are tried. When exactly
+one requirement exists, `get_qos_requirement` reads it and says so;
+`remove_qos_requirement` removes nothing and names it.
+
+---
+
+## M-146. `list_children` reads each entry's type and drops it
+
+**Surface:** `list_children` (stable) with `attributes` that leave `type` out.
+
+**Behaviour:** Gemma E4B asked for the names only, got five of them, files and
+directories alike, and guessed two of the three subdirectories
+(`b9-gemma-e4b-1` LCi #4). The type had been read, for `only` and the counts.
+
+**How it was found:** the triage of 2026-12-25.
+
+**Root cause:** result shape.
+
+**Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 17):** the type stays in each entry, as `get_file_attributes`
+always gives the name (M-33).
+
+---
+
+## M-147. `check_readiness` names three of four files
+
+**Surface:** `check_readiness` (stable), `not_ready`: at most three
+`examples` a reason, and `examples_not_shown`.
+
+**Behaviour:** of six files four were elsewhere. Three were named, and
+Qwen3-Coder guessed the fourth, wrongly (`rd-k8-qwencoder-deepseek` RCo #2).
+
+**How it was found:** the triage of 2026-12-25.
+
+**Root cause:** result shape.
+
+**Decision:** Fixed (batch 17, design/45); NOT VERIFIED: the re-check has not
+run.
+
+**Fix (batch 17):** when the extent selects at most 20 files, every file that
+is not ready is named. `ensure_readiness` is unchanged.
+
+---
+
+## M-148. A value's last newline, lost in the tool-call format
+
+(M-132 to M-147 are batches 15 to 17's, on other branches.)
+
+**Surface:** none in the server: the text form in which a model writes a tool
+call, and the parser that reads it, before any request.
+
+**Behaviour:** in the XML-like format of Qwen3.6, Qwen3.8 and Granite 4.2
+(LFM3 by its parser, Qwen4 by its family) a value is followed by a newline
+that belongs to the format. The raw tokens `…2,13⏎</parameter>` arrive as the
+argument `…2,13`, and only `…2,13⏎⏎</parameter>` keeps a last newline of the
+content's own. The models at times write one. GLM's format has no such
+newline: `…2,13⏎</arg_value>` arrives whole.
+
+**Why this matters:** any tool that takes a content byte for byte gets it one
+newline short, and neither side sees it. It explains most of M-86, filed as
+the model's copying: 113 first writes of the stored PP-A4 trials are exactly
+one newline short, Qwen4's 42, Qwen3.6's 34, Granite 4.2's 15 and LFM3's 13
+among them.
+
+**How it was found:** the coordinator's probes, the raw tokens read beside the
+parsed argument (2026-12-25).
+
+**Evidence:** design/42, section 5; M-86.
+
+**Root cause:** the tool-call format.
+
+**Decision:** Accommodated (batch 14, design/42); NOT VERIFIED: the re-check
+has not run. The server cannot see the loss. It can see that what it is given
+is what it gave to read, but for that newline, and says so (M-86); and to the
+same short content sent again it says what is right in either case, since an
+original without a last newline is copied rightly. A server that added the
+newline itself would be wrong there.
 
 ---
 
