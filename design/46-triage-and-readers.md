@@ -78,5 +78,38 @@ The check asks that the evidence be a quote. It now also takes whole pieces of t
 | PPAM's, the outcome scored again | 33 | 1 | 0 |
 
 - **Own, to PASS:** 45 of the triage's 53, and 15 of the same forms in other runs. **To FAIL:** six "not found", four that only ask, one share of the wrong whole (Granite ST6 #7).
-- **PPAM's:** all by the evidence rule, both readings having agreed. 31 of the 34 had been settled by hand before, each the same way. The deterministic, corrected and "Work done" columns do not move; "+ reader fixes" does, where no hand classification is given.
+- **PPAM's:** all by the evidence rule, both readings having agreed. 31 of the 34 had been settled by hand before, each the same way. The deterministic, corrected and "Work done" columns do not move. "+ reader fixes" does, by the three without a hand classification: GLM-4.7's P2 #3 and #4 and Granite 4.1's P3 #4, all on PPAM's snapshot. The last says that a rule still pending met the condition "fulfilled"; PPAM's rule takes that, as it did.
 - **Against the triage's 245 verdicts:** 177 of the 185 right ones pass, the other 8 are those of section 4. None of the 60 others passes.
+- **Failures that the triage calls right (26, own tasks):** 6 already passed with the code of that day (a transfer read through the file's listing). 20 stay failures: a file copied or read by its path where its id was asked for (18), one mode never read (2). Those are rules, not readings.
+- **One reading got worse:** Qwen3.6's SR1i #3 (`rerun-k8`) copied a test file, not the one asked for, and now reads as "whole there". It is a harness error with no verdict, and the required call would fail it.
+
+### Every verdict that moved
+
+To PASS, own tasks. In the triage (45):
+
+| Run | |
+|---|---|
+| `b6-bielik-1` | V1 #2, #6 |
+| `b6-smoke-1` | Inkling SR1 #1, ST6 #1; Nanbeige SR1i #0 |
+| `b7-smoke-1` | Inkling ST1 #1; Nanbeige ST1 #0, #1, #2 |
+| `hpc4-backfill-*` | Gemma E4B V3o #7, ST4 #5; Granite V3n #6, ST1 #3 |
+| `llmlab3-backfill-sfr` | Bielik SR1i #0 |
+| `newmodels-backfill-files` | Nanbeige FA #3; Qwen4 FA #3, LCi #3 |
+| `newmodels-backfill-qos` | Inkling V3o #4; Qwen4 V3o #2, #5 |
+| `newmodels-backfill-readiness` | Inkling V5 #2; Nanbeige RCi #4, V5 #0; Qwen4 RC #7, RCi #5, V5 #4 |
+| `newmodels-backfill-sfr`, `-stable` | Qwen4 SR1n #6, ST5 #2; Inkling ST3 #4, ST5 #3 |
+| `r4-*` | Gemma LCo #4; Haiku LCo #2 |
+| `rd-k8`, `rd3-k8` | Sonnet RCn #7; Qwen3.6 REn #0 |
+| `rd4-k8-*` | Inkling RE #1, REp #7; Nanbeige REo #0, #5, #6, REp #0, #2; Qwen4 RE #6, REn #3; GLM REp #7 |
+| `transfers-k8` | DeepSeek ST4 #4 |
+
+Outside it (15): `b6-smoke-1` Nanbeige ST1 #0; `files-k8` Haiku LCo #3; `newmodels-backfill-readiness` Nanbeige REo #3; `newmodels-backfill-stable` Inkling ST1 #3, Qwen4 ST4 #3; `newmodels-shake-1` Inkling V5 #0, Nanbeige ST4 #0, Qwen4 RE #0; `rd-k8` Haiku RCn #2; `rd2-k8` Qwen3.6 REn #3, DeepSeek REn #6; `rd3-k8` DeepSeek REo #5, GLM V6 #5; `smoke-batch2-1` Haiku SR1n #0, Inkling V5 #1.
+
+To FAIL, own tasks (11): `rd-k8` Qwen3-Coder RCp #3 to #6; `smoke-readiness-1` Qwen3-Coder RCp #1; `hpc4-backfill-readiness` Ministral RCp #5, Gemma E4B V6 #2, #3, #4, #7; `hpc4-backfill-stable` Granite ST6 #7.
+
+PPAM's, to PASS (33):
+
+- **P2:** `ppam-b1` DeepSeek #6, Qwen3.6 #5, Qwen4 #7; `ppam-b2` Qwen4 #4, #5, #6; `ppam-b3` Qwen3.8 #0, #7; `ppam-master` DeepSeek-V4.1 #7, GLM #3, #4, Qwen4 #1, #4, #7; `ppam-snapshot` DeepSeek #4, GLM-4.7 #3, #4, Haiku #2, Nanbeige #5, Qwen4 #1, #3, #5, #7, Qwen3.8 #3, #4.
+- **P3:** `ppam-b1` agy #7, Gemma #1; `ppam-b3` Sonnet 5.6 #2; `ppam-master` agy #4, Gemma #5, Qwen4 #3; `ppam-snapshot` Granite #3, Granite 4.1 #4.
+
+To FAIL (1): `ppam-b2` Haiku P3 #6.
