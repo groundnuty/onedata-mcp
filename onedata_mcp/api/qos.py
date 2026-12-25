@@ -39,6 +39,7 @@ from onedata_mcp.api.transfers import (
 )
 from onedata_mcp.api.waiting import reads_until, wait_from_env
 from onedata_mcp.config import OnedataConfig, get_oneprovider_config
+from onedata_mcp.small_model_gates import UNQUOTE_RULE_VALUES, gate_on
 from onedata_mcp.utils import (
     MAX_ERROR_CHARS,
     OnedataApiError,
@@ -270,6 +271,13 @@ def read_as(expression: str, names: Sequence[str], *, unquoted: int = 0) -> str:
 
 # A value in quotes, up to the end of its operand.
 _QUOTED_VALUE = re.compile(r"""(=\s*)(['"])([^'"&|\\()=]*[^'"&|\\()=\s])\2(?=\s*(?:[&|\\)]|$))""")
+
+
+# What the refusal says of such a rule where the gate UnquoteRuleValues is off (design/49).
+_UNQUOTED_CALL = (
+    "a value is written without quotes. Corrected, the call is: "
+    'expression="{text}", replicas_num={copies}.'
+)
 
 
 def _without_quotes(expression: str) -> str | None:
@@ -878,7 +886,9 @@ async def add_qos_requirement(
             creates none and raises ValueError: the expression matches no storage and names a
             label that no storage of the space carries (`_refuse_unknown_labels`, design/37). It
             also has a rule that Onedata cannot read, or that holds `replicas_num`, refused with
-            the corrected call where there is a certain one (`_corrected_call`, M-127).
+            the corrected call where there is a certain one (`_corrected_call`, M-127). With the
+            small-model gate UnquoteRuleValues on, a rule that Onedata cannot read only for the
+            quotes around its values is made without them (M-152).
         report_status: add the rule's `status`, `checked_after_s` and `note`
             (`status_after_creation`), unless `state_unmet` found it cannot be met (M-99, MCP
             tool only).
@@ -931,13 +941,17 @@ async def add_qos_requirement(
             raise
         plain = _without_quotes(expression)
         found = await _matching_storages(file_id, plain, config) if plain else None
-        if plain and found is not None and found >= replicas_num:
-            # quotes around a value were all that Onedata could not read (M-152)
+        # quotes around a value were all that Onedata could not read (M-152)
+        only_quotes = plain and found is not None and found >= replicas_num
+        if only_quotes and gate_on(UNQUOTE_RULE_VALUES):
             rule["expression"], counted_before, matching = plain, True, found
             response = await request(config, "POST", "/qos_requirements", json_body=rule)
             named = {"read_as": read_as(plain, names, unquoted=replicas_num)}
         else:
-            call = await _corrected_call(file_id, expression, replicas_num, config)
+            if only_quotes:
+                call = _UNQUOTED_CALL.format(text=plain, copies=replicas_num)
+            else:
+                call = await _corrected_call(file_id, expression, replicas_num, config)
             message = INVALID_EXPRESSION
             if call:
                 message = f"{_NOT_ADDED}Onedata could not read this QoS expression: {call}"

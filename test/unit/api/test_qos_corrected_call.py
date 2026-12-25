@@ -14,6 +14,7 @@ from pytest_httpx import HTTPXMock
 
 from onedata_mcp.api import qos
 from onedata_mcp.modules import qos as qos_module
+from onedata_mcp.small_model_gates import GATES_ENV
 from test.unit.object_ids import object_id
 
 BASE = "https://provider.example/api/v3/oneprovider"
@@ -51,6 +52,7 @@ def _env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ONEDATA_ONEPROVIDER_HOST", "https://provider.example")
     monkeypatch.setenv("ONEDATA_ONEPROVIDER_TOKEN", "token")
     monkeypatch.setenv("ONEDATA_ALLOW_INSECURE_TLS", "false")
+    monkeypatch.delenv(GATES_ENV, raising=False)
 
 
 class Space:
@@ -724,20 +726,28 @@ async def test_storages_that_cannot_be_told_refuse_nothing(
 
 
 # --- quotes around a value (M-152, design/47) ---------------------------------------------------
+#
+# With the gate UnquoteRuleValues the rule is made without them; off, the default, it is refused,
+# and the call without them shown, under the same conditions (design/49).
+
+QUOTES = "a value is written without quotes"
+QUOTED = [
+    ("geo='EU'", 2, "geo=EU"),
+    ('geo="EU"', 1, "geo=EU"),
+    ("(country='PL' | country= \"DK\")", 2, "(country=PL | country= DK)"),
+    ("geo='EU' & anyStorage", 2, "geo=EU & anyStorage"),
+]
+
+
+@pytest.fixture
+def unquotes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(GATES_ENV, "UnquoteRuleValues=true")
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("expression", "copies", "stored"),
-    [
-        ("geo='EU'", 2, "geo=EU"),
-        ('geo="EU"', 1, "geo=EU"),
-        ("(country='PL' | country= \"DK\")", 2, "(country=PL | country= DK)"),
-        ("geo='EU' & anyStorage", 2, "geo=EU & anyStorage"),
-    ],
-)
+@pytest.mark.parametrize(("expression", "copies", "stored"), QUOTED)
 async def test_quotes_around_a_value_are_left_out_and_it_is_said(
-    labelled: Space, expression: str, copies: int, stored: str
+    labelled: Space, unquotes: None, expression: str, copies: int, stored: str
 ) -> None:
     answer = json.loads(await _answer(expression, replicas_num=copies))
     # with the number of copies, which LFM3 leaves out and then tells the user wrongly
@@ -750,7 +760,35 @@ async def test_quotes_around_a_value_are_left_out_and_it_is_said(
 
 
 @pytest.mark.asyncio
-async def test_a_name_and_quotes_are_both_said(labelled: Space) -> None:
+@pytest.mark.parametrize(("expression", "copies", "stored"), QUOTED)
+async def test_off_the_rule_is_not_made_and_the_call_without_quotes_is_shown(
+    labelled: Space, expression: str, copies: int, stored: str
+) -> None:
+    assert await _answer(expression, replicas_num=copies) == (
+        f"{UNREAD}{QUOTES}.{_call(stored, copies)}"
+    )
+    assert labelled.sent == [(expression, copies)]  # as it was given, once; nothing after it
+
+
+@pytest.mark.asyncio
+async def test_off_a_name_is_read_and_the_call_shown_has_its_id(labelled: Space) -> None:
+    assert await _answer(f"{V} | geo='EU'", replicas_num=2) == (
+        f"{UNREAD}{QUOTES}.{_call(f'providerId={A} | geo=EU')}"
+    )
+    assert labelled.sent == [(f"providerId={A} | geo='EU'", 2)]
+
+
+@pytest.mark.asyncio
+async def test_off_the_call_shown_is_one_that_is_made(labelled: Space) -> None:
+    refused = await _answer("geo='EU'", replicas_num=2)
+    expression, copies = re.search(r'expression="(.+)", replicas_num=(\d+)\.$', refused).groups()
+    answer = json.loads(await _answer(expression, replicas_num=int(copies)))
+    assert answer["qosRequirementId"] and "read_as" not in answer
+    assert "cannot be met" not in answer["note"]
+
+
+@pytest.mark.asyncio
+async def test_a_name_and_quotes_are_both_said(labelled: Space, unquotes: None) -> None:
     answer = json.loads(await _answer(f"{V} | geo='EU'", replicas_num=2))
     assert answer["read_as"] == (
         f'expression="providerId={A} | geo=EU", replicas_num=2: the provider\'s name was read as '
@@ -775,9 +813,11 @@ async def test_a_name_and_quotes_are_both_said(labelled: Space) -> None:
         ("providerCount>='2' & geo='EU'", 2),
     ],
 )
+@pytest.mark.parametrize("gate", ["", "UnquoteRuleValues=true"])
 async def test_any_other_quote_is_refused_as_before(
-    labelled: Space, expression: str, copies: int
+    labelled: Space, monkeypatch: pytest.MonkeyPatch, expression: str, copies: int, gate: str
 ) -> None:
+    monkeypatch.setenv(GATES_ENV, gate)
     assert await _answer(expression, replicas_num=copies) == TODAY
     assert labelled.sent == [(expression, copies)]
 
