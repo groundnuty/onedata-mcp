@@ -283,7 +283,9 @@ async def test_the_requests_come_only_after_the_refusal(
         ("tier=hot or cold", 1),
         ("rack=a-1", 1),
         # readable, though the storages cannot meet it: said by M-93's note, as before
-        (f"providerId={A} & providerId={B}", 2),
+        (f"providerId={A} & geo=PL", 2),
+        (f"providerId={A} & providerId={A}", 2),
+        (f"(providerId={A} & providerId={B}) | geo=EU", 2),
     ],
 )
 async def test_a_rule_onedata_reads_is_never_refused_or_checked(
@@ -330,6 +332,10 @@ V, N = "providerId=vistula-dc", "providerId=nordic-marine-dc"
         (f"{V} & providerId={B}", 2, NO + _at_each().strip(), False),
         # one more copy than providers: no certain call
         (f"{V} & {N}", 3, NO + BOTH.strip(), False),
+        # by their ids: the rule was made, could not be met, and stayed (M-138)
+        (f"providerId={A} & providerId={B}", 2, NO + _at_each().strip(), False),
+        (f"(providerId={A})&(providerId={B})", 1, NO + _at_each().strip(), False),
+        (f"providerId={A} & providerId={B}", 3, NO + BOTH.strip(), False),
     ],
 )
 async def test_names_go_with_the_other_corrections(

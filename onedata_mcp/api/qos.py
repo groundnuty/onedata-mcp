@@ -270,8 +270,9 @@ async def _with_provider_ids(
     id of such a provider is refused with the providers listed, and so is a name that two of them
     have. Ids pass unchanged, and no other operand is looked at.
 
-    Two providers given by name and joined by `&` stay refused: no storage matches both. The
-    refusal shows the call for a copy at each where `_corrected_call` is certain of it.
+    An expression that only joins two providers by `&` is refused too (M-138): no storage matches
+    both, and the rule would stay on the file. The refusal shows the call for a copy at each where
+    `_corrected_call` is certain of it.
 
     Best-effort: with no `providerId=` operand there is no request at all, and when the space
     cannot be told from the file id (the id does not decode) or its providers cannot be listed,
@@ -285,12 +286,10 @@ async def _with_provider_ids(
     if problems:
         message = f"{_NOT_ADDED}{' '.join(problems)} {_providers_sentence(providers)}"
         raise ValueError(bound_message(redact_endpoints(message, config)))
-    if not names:
-        return expression, None
     if _joined_providers(text):
         call = await _corrected_call(file_id, text, replicas_num, config)
         raise ValueError(bound_message(f"{_NOT_ADDED}{call or _NONE_OF_TWO}"))
-    return text, read_as(text, names)
+    return text, read_as(text, names) if names else None
 
 
 def unmet_note(matching: int, replicas: int) -> str:
