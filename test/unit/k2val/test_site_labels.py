@@ -354,3 +354,28 @@ def test_phase_c_states_each_arms_labels(tmp_path, corrected_from_the_record) ->
     assert f"- {title['c-snapshot']}: none (8 records)" in report
     assert f"- {title['c']}: none (4 records) / {SAID} (4 records)" in report
     assert f"MIXED LABELS: none (4 records) / {SAID} (4 records)" in report
+
+
+@pytest.mark.asyncio
+async def test_a_rule_by_name_is_matched_as_it_was_stored() -> None:
+    """M-132 (design/43): Onedata matches a provider's name to no storage, and the tool stored its
+    id; the record keeps the model's own expression as the key."""
+    asked: list[str] = []
+
+    class Fed:
+        async def evaluate_qos(self, _role, _space_id, expression):
+            asked.append(expression)
+            return [{"id": "st1", "providerId": LOCAL_ID}]
+
+    read = f'expression="providerId={LOCAL_ID}": the provider\'s name was read as its id.'
+    calls = [
+        SimpleNamespace(
+            tool="add_file_qos_requirement",
+            ok=True,
+            arguments={"expression": f"providerId={LOCAL}"},
+            result_text=json.dumps({"qosRequirementId": "q", "read_as": read}),
+        )
+    ]
+    matches = await site_labels.read_rule_matches(Fed(), "space", calls, NAMES)
+    assert matches == {f"providerId={LOCAL}": [LOCAL]}
+    assert asked == [f"providerId={LOCAL_ID}"]

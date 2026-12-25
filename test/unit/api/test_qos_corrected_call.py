@@ -28,7 +28,7 @@ OPERATORS = (
     "the operators are the single characters & (both), | (either) and \\ (except), not words"
 )
 KEY = "a provider's id is written with its key, providerId=<id>"
-NAME = "a provider is written providerId=<id>, with its id and not its name"
+NAME = "a provider is written with its key, providerId=<id>"
 NUMBER = "the number of copies is replicas_num, not part of the expression"
 BOTH = " No storage belongs to two providers, so none matches both."
 EITHER = f"providerId={A} | providerId={B}"
@@ -308,6 +308,65 @@ async def test_a_correction_onedata_does_not_confirm_is_not_shown(
 
     monkeypatch.setattr(qos, "_matching_storages", unread)
     assert await _answer(f"providerId={A} OR providerId={B}", replicas_num=2) == TODAY
+
+
+# --- providers given by name, with the key (M-132, design/43) -----------------------------------
+
+V, N = "providerId=vistula-dc", "providerId=nordic-marine-dc"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "copies", "answer", "refused_by_onedata"),
+    [
+        # what Onedata cannot read is corrected as with ids
+        (f"{V} OR {N}", 2, UNREAD + OPERATORS + "." + _call(EITHER), True),
+        (f"{V} | nordic-marine-dc", 2, UNREAD + NAME + "." + _call(EITHER), True),
+        (f"{V} | {N} = 2", 1, UNREAD + NUMBER + "." + _call(EITHER), True),
+        (f"{V} AND {N}", 2, UNREAD + OPERATORS + "." + _at_each(), True),
+        # two joined by `&` can be read and never met: not sent
+        (f"{V} & {N}", 2, NO + _at_each().strip(), False),
+        (f"{V} & {N}", 1, NO + _at_each().strip(), False),
+        (f"{V} & providerId={B}", 2, NO + _at_each().strip(), False),
+        # one more copy than providers: no certain call
+        (f"{V} & {N}", 3, NO + BOTH.strip(), False),
+    ],
+)
+async def test_names_go_with_the_other_corrections(
+    space: Space, expression: str, copies: int, answer: str, refused_by_onedata: bool
+) -> None:
+    assert await _answer(expression, replicas_num=copies) == answer
+    assert len(space.sent) == refused_by_onedata
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "answer"),
+    [
+        (f"{V} & {N} & replicas_num>=2", _at_each()),
+        (f"replicas_num=2 && ({V} || nordic-marine-dc)", _call(f"({EITHER})")),
+    ],
+)
+async def test_names_beside_the_tools_own_input(space: Space, expression: str, answer: str) -> None:
+    text = await _answer(expression)
+    assert text.startswith(INPUT) and text.endswith(answer)
+    assert space.sent == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("copies", [1, 2])
+async def test_a_rule_by_name_asks_onedata_no_more_than_one_by_id(
+    space: Space, copies: int
+) -> None:
+    by_name = json.loads(await _answer(f"{V} | {N}", replicas_num=copies))
+    asked = list(space.asked)
+    space.asked.clear()
+    by_id = json.loads(await _answer(EITHER, replicas_num=copies))
+    assert space.asked == asked and space.sent == [(EITHER, copies)] * 2
+    assert by_name.pop("read_as") == (
+        f'expression="{EITHER}": the providers\' names were read as their ids.'
+    )
+    assert by_name == by_id
 
 
 # --- with the tool's own input in it too (M-124) ----------------------------------------------

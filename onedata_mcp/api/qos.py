@@ -31,7 +31,7 @@ from onedata_mcp.api.files import (
     _file_id_parts,
     _file_id_segment,
 )
-from onedata_mcp.api.transfers import _providers_of_space, _providers_sentence
+from onedata_mcp.api.transfers import _ids_of_name, _providers_of_space, _providers_sentence
 from onedata_mcp.api.waiting import reads_until, wait_from_env
 from onedata_mcp.config import OnedataConfig, get_oneprovider_config
 from onedata_mcp.utils import (
@@ -81,6 +81,8 @@ _OPERAND = re.compile(r"[^\s&|\\()](?:[^&|\\()]*[^\s&|\\()])?")
 _BARE_OPERAND = re.compile(r"(?!anyStorage$)[\w.-]+")
 _ONE_PROVIDER = re.compile(r"[\s(]*(providerId\s*=\s*[\w.-]+)[\s)]*")
 _NOT_ADDED = "No QoS requirement was added. "
+_NONE_OF_TWO = "No storage belongs to two providers, so none matches both."
+_WHOLE_ID = re.compile(r"[0-9a-f]{32}(?:ch[0-9a-f]{4})?")
 _REPLICAS_IS_AN_INPUT = "replicas_num is an input of this tool, not part of the expression"
 _LEAVE_IT_OUT = (
     f"{_NOT_ADDED}{_REPLICAS_IS_AN_INPUT}: leave it out of the expression and give the number of "
@@ -162,7 +164,7 @@ async def _corrected_call(
 ) -> str | None:
     """What is wrong with a rule that cannot be sent, and the call without it (M-127); None when
     it is not certain. Onedata, asked to evaluate the rule shown, could read it and matched it to
-    storages enough for its copies. It names no provider the caller did not."""
+    storages enough for its copies. It names no provider the caller did not, each by its id."""
     corrected, parts = _corrected(expression, replicas_num), _file_id_parts(file_id)
     if corrected is None or parts is None:
         return None
@@ -170,8 +172,10 @@ async def _corrected_call(
     if _REPLICAS_OPERAND.search(expression):
         wrong.insert(0, _REPLICAS_IS_AN_INPUT)
     bare = [operand for operand in _OPERAND.findall(text) if _BARE_OPERAND.fullmatch(operand)]
-    if bare:
+    named_ones = [value for _, value in _PROVIDER_OPERAND.findall(text)]
+    if bare or not all(map(_WHOLE_ID.fullmatch, named_ones)):
         providers = await _providers_of_space(parts[1]) or []
+        text = _by_id(text, providers)[0]
         ids = {pid for _, pid in providers}
         names = [name for name, _ in providers]
         named = {name: pid for name, pid in providers if name and names.count(name) == 1}
@@ -180,84 +184,113 @@ async def _corrected_call(
         text = _OPERAND.sub(
             lambda m: f"providerId={named.get(m[0], m[0])}" if m[0] in bare else m[0], text
         )
-        if ids & set(bare):
-            wrong.append("a provider's id is written with its key, providerId=<id>")
         if set(named) & set(bare):
-            wrong.append("a provider is written providerId=<id>, with its id and not its name")
-    if not wrong or not _is_plain(text):
+            wrong.append("a provider is written with its key, providerId=<id>")
+        elif bare:
+            wrong.append("a provider's id is written with its key, providerId=<id>")
+    joined = _joined_providers(text)
+    if not (wrong or joined) or not _is_plain(text):
         return None
     shown = "Corrected, the call is:"
-    joined = _joined_providers(text)
     if joined:
         if copies not in (1, len(joined)):
             return None
         text, copies = " | ".join(joined), len(joined)
         shown = (
-            "No storage belongs to two providers, so none matches both. For a copy at each of "
-            f"the {'two' if copies == 2 else copies}, the call is:"
+            f"{_NONE_OF_TWO} For a copy at each of the {'two' if copies == 2 else copies}, the "
+            "call is:"
         )
     matching = await _matching_storages(file_id, text, config)
     # joined: as many storages as providers, so that each copy is at another provider
     if matching is None or matching < copies or (joined and matching != copies):
         return None
-    return f'{", and ".join(wrong)}. {shown} expression="{text}", replicas_num={copies}.'
+    mistakes = f"{', and '.join(wrong)}. " if wrong else ""
+    return f'{mistakes}{shown} expression="{text}", replicas_num={copies}.'
 
 
 # A `providerId=<value>` operand of a QoS expression: the key as a whole word (not the tail of
 # another attribute's name), a single `=` (`==` is Onedata's to refuse), and a value that runs to
-# the next operator, bracket, `=` or space.
-_PROVIDER_OPERAND = re.compile(r"(?<![A-Za-z0-9_.-])providerId\s*=(?!=)\s*([^\s&|\\()=]+)")
+# the next operator, bracket, `=`, or word AND or OR. A name may hold spaces; a word before `=` is
+# the next operand's key.
+_PROVIDER_OPERAND = re.compile(
+    r"(?<![A-Za-z0-9_.-])(providerId\s*=(?!=)\s*)"
+    r"([^\s&|\\()=]+(?:\s+(?!(?i:and|or)\b|[^\s&|\\()=]+\s*=)[^\s&|\\()=]+)*)"
+)
 
 
-async def _refuse_unusable_provider_operands(
-    file_id: str, expression: str, config: OnedataConfig
-) -> None:
-    """Refuse, before any rule is created, a `providerId=<value>` operand whose value is not the
-    id of a provider supporting the file's space (SF1, design/16).
+def _by_id(
+    expression: str, providers: Sequence[tuple[str | None, str]]
+) -> tuple[str, list[str], list[str]]:
+    """The expression with each `providerId=<name>` written with that provider's id, when the
+    name is exactly one provider's (M-132); the names read so; and what is wrong with the values
+    that are neither such a name nor an id. Nothing else in the expression is touched."""
+    ids = {pid for _, pid in providers}
+    names: list[str] = []
+    problems: list[str] = []
+
+    def written(operand: re.Match[str]) -> str:
+        key, value = operand.groups()
+        if value.split()[0] in ids:
+            return operand[0]
+        found = _ids_of_name(list(providers), value)
+        if len(found) == 1:
+            names.append(value)
+            return key + found[0]
+        problems.append(
+            f"{_shown(value)} is the name of {len(found)} providers that support the file's "
+            "space: give the id of the one that is meant, providerId=<id>."
+            if found
+            else f"{_shown(value)} is neither the id nor the name of a provider that supports "
+            "the file's space."
+        )
+        return operand[0]
+
+    text = _PROVIDER_OPERAND.sub(written, expression)
+    return text, list(dict.fromkeys(names)), list(dict.fromkeys(problems))
+
+
+def read_as(expression: str, names: Sequence[str]) -> str:
+    """What the answer says of a rule given by providers' names: the expression as stored."""
+    read = "provider's name was read as its id"
+    if len(names) > 1:
+        read = "providers' names were read as their ids"
+    return f'expression="{expression}": the {read}.'
+
+
+async def _with_provider_ids(
+    file_id: str, expression: str, replicas_num: int, config: OnedataConfig
+) -> tuple[str, str | None]:
+    """The expression to send, and what to say of the names in it (None for no name); or a
+    refusal before any rule is created (SF1, design/16; M-132, design/43).
 
     Onedata accepts `providerId=local`, a provider's NAME, and creates a rule that no storage
-    matches: it stays "impossible" for good, and the model blames the site. A value that is the
-    NAME of a provider of the space is answered with that provider's id; one that is neither a
-    name nor an id of such a provider, with the providers listed. Ids pass unchanged, and no
-    other operand is looked at.
+    matches: it stays "impossible" for good, and the model blames the site. So the exact name of
+    one provider that supports the file's space is sent as its id (it was refused with the id
+    before, and the same rule came back with the id in it). A value that is neither a name nor an
+    id of such a provider is refused with the providers listed, and so is a name that two of them
+    have. Ids pass unchanged, and no other operand is looked at.
+
+    Two providers given by name and joined by `&` stay refused: no storage matches both. The
+    refusal shows the call for a copy at each where `_corrected_call` is certain of it.
 
     Best-effort: with no `providerId=` operand there is no request at all, and when the space
     cannot be told from the file id (the id does not decode) or its providers cannot be listed,
-    nothing is refused and the rule is created as before.
+    nothing is read or refused and the rule is created as before.
     """
-    operands = list(dict.fromkeys(_PROVIDER_OPERAND.findall(expression)))
-    if not operands:
-        return
-    parts = _file_id_parts(file_id)
-    if parts is None:
-        return
-    providers = await _providers_of_space(parts[1])
+    parts = _file_id_parts(file_id) if _PROVIDER_OPERAND.search(expression) else None
+    providers = await _providers_of_space(parts[1]) if parts else None
     if not providers:
-        return
-    ids = {pid for _, pid in providers}
-    problems: list[str] = []
-    for value in operands:
-        if value in ids:
-            continue
-        named = next((pid for name, pid in providers if name is not None and name == value), None)
-        if named is not None:
-            problems.append(
-                f"{_shown(value)} is a provider's name; providerId= takes its id: "
-                f"providerId=<id>, here providerId={named}."
-            )
-        else:
-            problems.append(
-                f"{_shown(value)} is neither the id nor the name of a provider that supports "
-                "the file's space."
-            )
+        return expression, None
+    text, names, problems = _by_id(expression, providers)
     if problems:
-        message = (
-            "No QoS requirement was added. "
-            + " ".join(problems)
-            + " "
-            + _providers_sentence(providers)
-        )
+        message = f"{_NOT_ADDED}{' '.join(problems)} {_providers_sentence(providers)}"
         raise ValueError(bound_message(redact_endpoints(message, config)))
+    if not names:
+        return expression, None
+    if _joined_providers(text):
+        call = await _corrected_call(file_id, text, replicas_num, config)
+        raise ValueError(bound_message(f"{_NOT_ADDED}{call or _NONE_OF_TWO}"))
+    return text, read_as(text, names)
 
 
 def unmet_note(matching: int, replicas: int) -> str:
@@ -590,10 +623,11 @@ async def add_qos_requirement(
             Operators: '&' (AND), '|' (OR), '\\' (exclusion).
             Reference: https://onedata.org/#/home/documentation/doc/using_onedata/qos.html
         replicas_num: target replica count. Must be >= 1.
-        check_providers: refuse a `providerId=<value>` operand whose value is not the id of a
-            provider supporting the file's space (`_refuse_unusable_provider_operands`). Off by
-            default: the MCP tool turns it on, the readiness tools and the fixtures pass ids
-            they got from Onedata and need no extra request.
+        check_providers: send a `providerId=<name>` operand with that provider's id, and say so
+            in the answer (`read_as`), and refuse one whose value is no provider supporting the
+            file's space (`_with_provider_ids`). Off by default: the MCP tool turns it on, the
+            readiness tools and the fixtures pass ids they got from Onedata and need no extra
+            request.
         copied_id: refuse first an id that Onedata's encoder could not have written
             (`files._require_complete_id`); set by the MCP tool, whose id a model copied.
         state_unmet: add `note` (`unmet_note`) when fewer storages match the expression than
@@ -622,8 +656,10 @@ async def add_qos_requirement(
     if state_unmet and _REPLICAS_OPERAND.search(expression):  # M-124: not sent, whatever it is
         call = await _corrected_call(file_id, expression, replicas_num, config)
         raise ValueError(bound_message(f"{_NOT_ADDED}{call}") if call else _LEAVE_IT_OUT)
+    named: dict[str, str] = {}
     if check_providers:
-        await _refuse_unusable_provider_operands(file_id, expression, config)
+        expression, read = await _with_provider_ids(file_id, expression, replicas_num, config)
+        named = {"read_as": read} if read else {}
     # An expression with a label is counted before the rule exists, so that it can be refused;
     # any other is counted after, as before.
     operands = _label_operands(expression) if state_unmet else []
@@ -660,11 +696,11 @@ async def add_qos_requirement(
             matching = await _matching_storages(file_id, expression, config)
         if matching is not None and matching < replicas_num:
             # a fact that does not race the requirement's processing; no wait follows (M-99)
-            return {**body, "note": unmet_note(matching, replicas_num)}
+            return {**body, "note": unmet_note(matching, replicas_num), **named}
     qos_id = body.get("qosRequirementId") if isinstance(body, dict) else None
     if report_status and isinstance(qos_id, str) and qos_id:
-        return {**body, **await status_after_creation(qos_id, created_at, spent_s)}
-    return body
+        return {**body, **await status_after_creation(qos_id, created_at, spent_s), **named}
+    return {**body, **named} if isinstance(body, dict) else body
 
 
 async def get_qos_requirement(qos_id: str, *, copied_id: bool = False) -> dict[str, Any]:
