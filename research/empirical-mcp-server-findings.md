@@ -6517,7 +6517,7 @@ PASS count moves. Unlike Qwen4's, their newline reaches the server, so a
 fact read before the write changed the write.
 
 **Batch 14 (design/42): the cause, and three changes.** The newline is lost
-mostly in the tool-call format, not in the model's copying (M-132): what
+mostly in the tool-call format, not in the model's copying (M-148): what
 round 1 took for Qwen4's serving stack. `create_file` now says so when a copy
 is what the session downloaded but for its last newline, and how to mend it
 (`differs`); the second write, refused until now, adds what is missing
@@ -9773,7 +9773,9 @@ the order.
 
 ---
 
-## M-132. A value's last newline, lost in the tool-call format
+## M-148. A value's last newline, lost in the tool-call format
+
+(M-132 to M-147 are batches 15 to 17's, on other branches.)
 
 **Surface:** none in the server: the text form in which a model writes a tool
 call, and the parser that reads it, before any request.

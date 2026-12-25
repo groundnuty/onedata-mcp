@@ -570,7 +570,7 @@ async def test_a_file_that_cannot_be_read_back_is_refused_and_may_be_completed_l
         assert "completed" in await create(client, WHOLE)
 
 
-# --- a copy that lost its last newline (M-86, M-132) ---------------------------------------------
+# --- a copy that lost its last newline (M-86, M-148) ---------------------------------------------
 
 SOURCE = "/space/source/data.csv"
 DIFFERS = (

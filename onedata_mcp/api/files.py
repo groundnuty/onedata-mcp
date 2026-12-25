@@ -1474,7 +1474,7 @@ def completed_note(held: int, data: bytes) -> str:
     )
 
 
-# --- a copy that lost its last newline (M-86, M-132, design/42) ---
+# --- a copy that lost its last newline (M-86, M-148, design/42) ---
 #
 # In the XML-like tool-call formats of several models a value is followed by a newline that belongs
 # to the format, so a content's own last newline arrives only when the model writes two. The server

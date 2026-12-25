@@ -1,6 +1,6 @@
 # Accommodation batch 14: a second look at the model's own failures
 
-Status: built 2026-12-25 on `feat/batch-14`: M-31, M-71, M-72, M-86, M-114, M-130, M-131 and M-132. Unit tests; two live tests passed on 25.0 (an offset write does not truncate; a copy to a provider given by its name); no trial. An external review of the first form found real defects; what was changed by it is under "The review". The re-check is owed (last section).
+Status: built 2026-12-25 on `feat/batch-14`: M-31, M-71, M-72, M-86, M-114, M-130, M-131 and M-148. Unit tests; two live tests passed on 25.0 (an offset write does not truncate; a copy to a provider given by its name); no trial. An external review of the first form found real defects; what was changed by it is under "The review". The re-check is owed (last section).
 
 Failures filed as the model's were read again, asking what the server's answer had to do with each.
 
@@ -10,7 +10,7 @@ Failures filed as the model's were read again, asking what the server's answer h
 | 2 | `ensure_readiness` | from the second call for the same data on, how long was waited in all (M-71) |
 | 3 | `ensure_readiness` | the next step right after `ready`, with what is left of a time limit (M-72, M-71) |
 | 4 | `create_file` | a second write completes a file that the same session has just made (M-130) |
-| 5 | `create_file` | it says when the copy lost its last newline (M-86, M-132) |
+| 5 | `create_file` | it says when the copy lost its last newline (M-86, M-148) |
 | 6 | `schedule_file_replication` | the target by the provider's name too (M-114, M-21, M-46) |
 | 7 | `download_file` | the size and the final newline before the content (M-131, M-86) |
 
@@ -111,7 +111,7 @@ Two calls at once for one file never both write. What another client appends bet
 
 ## 5. The last newline
 
-**Most of M-86's loss is the tool-call format's (M-132).** Read from the raw tokens beside the parsed argument: in the XML-like format of Qwen3.6, Qwen3.8 and Granite 4.2 (LFM3 by its parser, Qwen4 by its family) a value ends with a newline that belongs to the format. `…2,13⏎</parameter>` arrives as `…2,13`; only `…2,13⏎⏎</parameter>` keeps the content's own. The models at times write one. GLM's format has none, and `…2,13⏎</arg_value>` arrives whole. So neither the server nor, mostly, the model's copying loses it.
+**Most of M-86's loss is the tool-call format's (M-148).** Read from the raw tokens beside the parsed argument: in the XML-like format of Qwen3.6, Qwen3.8 and Granite 4.2 (LFM3 by its parser, Qwen4 by its family) a value ends with a newline that belongs to the format. `…2,13⏎</parameter>` arrives as `…2,13`; only `…2,13⏎⏎</parameter>` keeps the content's own. The models at times write one. GLM's format has none, and `…2,13⏎</arg_value>` arrives whole. So neither the server nor, mostly, the model's copying loses it.
 
 **(a) On the write,** when the content is what this session downloaded but for one final newline, the answer begins with `"differs": "These 18 bytes are the content of /…/data.csv without its last newline (19 bytes). The last newline was lost, as it easily is in the tool-call format. To make the copy exact, call create_file again with the same path and the content with one more newline at its end: it adds what is missing."` The server keeps the size and the hash of a download, never the content, for ten minutes. Silent where another file that was read holds exactly these bytes.
 
