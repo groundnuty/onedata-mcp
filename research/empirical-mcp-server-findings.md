@@ -5172,7 +5172,7 @@ branch. Gemma: the go-ahead comes first in the advice, and Gemma made
 the call it describes, at the cap it names; whether it read the
 condition before it is not shown.
 
-**Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not run. It is a new structural idea, the reopen condition below: from the second call for the same files on, the answer states the sum of the session's calls ("5 minutes (301 s) in all, in 2 calls"), and the server does nothing with it. It limits no call and promises no time left, which is what the four designs below did; only calls for exactly the same files are added, a time that two share once. Next message after two calls: Gemma stops in 22 of 22, from 0 of 8, and with no limit still goes on in 16 of 16. Before: Not changed: model capability (the operator, 2026-12-20), with its history. Keeping time across calls is the model's job. The tool cannot know a caller's limit, and its advice says to stop once the calls' total reaches it; at master's advice every config but Gemma kept REn within the limit in round 1, and Gemma writes no text beside a call, so nothing traces its third call to the advice. The history:
+**Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not run. It is a new structural idea, the reopen condition below: from the second call for the same data on, the answer states the sum of the session's calls ("5 minutes (301 s) in all, in 2 calls"), and says what is left of the usual limits (`left_of_limit`, M-72's fix). The server limits no call itself, which is what the four designs below did; each call is recorded when it ends, and none waits for another. Every call for any of these files counts, however it ended, a time that calls share once, back to a pause of more than 200 s. Next message after two calls: Gemma stops in 30 of 30, from 0 of 8, and with no limit still goes on in 24 of 24. Before: Not changed: model capability (the operator, 2026-12-20), with its history. Keeping time across calls is the model's job. The tool cannot know a caller's limit, and its advice says to stop once the calls' total reaches it; at master's advice every config but Gemma kept REn within the limit in round 1, and Gemma writes no text beside a call, so nothing traces its third call to the advice. The history:
 - **Three wordings of the advice, each trading this failure for M-72's:** the original "Call again to keep waiting" (`rd-k8`), M-57's rewording (`rd2-k8`) and M-66's (`rd3-k8`). Calls past REn's limit and V7 stops: `rd-k8` 7 and 6, `rd2-k8` 0 and 24, `rd3-k8` 9 and 10 (design/18).
 - **Four server-side designs for keeping the time, each drawing a BLOCKING review finding:** counts of the time inside the calls, three times in a row, and an absolute end per file, once (design/22, section 1 and "External review" to "External review of the absolute end"; design/18, "The lesson").
 - **`time_limit_s` withdrawn** (2026-12-18; design/22, section 1): as a cap on each call it gave nothing `deadline_s` does not.
@@ -5282,7 +5282,7 @@ the answer only).
 **Root cause:** not established; the models stated the no-limit case
 in their own words and did otherwise.
 
-**Decision:** Not changed: model capability (the operator, 2026-12-20), with its history, which is M-71's. Keeping time across calls is the model's job, and stopping early when no limit is given is the other side of it: the advice gives the no-limit go-ahead first, and at master's advice every config but Haiku waited V7's writes out in round 1, Haiku in 6 of 8, offering the user to wait. The history: three wordings of the advice, the original (`rd-k8`), M-57's (`rd2-k8`) and M-66's (`rd3-k8`), each traded this failure for M-71's (calls past REn's limit and V7 stops: 7 and 6, 0 and 24, 9 and 10); four server-side designs for keeping the time, each drawing a BLOCKING review finding (counts of the time inside the calls three times, an absolute end per file once; design/22); `time_limit_s` withdrawn on 2026-12-18, the go-ahead alone with it; and round 1 unchanged (`rd4-k8`: Haiku V7 6 of 8 pass, Gemma REn 0 of 8 pass, the control 48 of 48). The decision also covers `newmodels-backfill-readiness`' Nanbeige V7 #3 (M-66's line: its own first `deadline_s` taken for the limit, a third family with this diagnosis); in `rd4-k8` Nanbeige waited V7's writes out in 8 of 8. Reopen condition: a new structural idea, not another rewording. Earlier: Open; measured in round 1 (2026-12-20): Haiku's V7 6 of 8 again, unchanged at master's advice. Earlier: Open, measured in phase B (2026-12-18): the go-ahead alone was withdrawn with `time_limit_s`, and master's two-branch advice is back (design/22, section 1). Before: Fixed (this PR). Earlier: Open, the operator's (design/18, "Verdict after
+**Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not run. Where waiting may still bring the data, `next_step` and `left_of_limit` come right after `ready`: which limits are used up, else "do not answer the user yet", call again, with the deadline_s that fits the task's limit. Ministral, which handed the wait back in 8 of 8 stored trials, goes on in 24 of 24 next messages, and in 56 with a limit in the task passes none; Gemma 31B passes one in 1 of 28. Told only to go on, Ministral passed every limit: the server's subtraction is what the three wordings below lacked. Gemma E4B hardly moves (3 of 12). Without a session nothing earlier is known, and a limit can still be passed. Before: Not changed: model capability (the operator, 2026-12-20), with its history, which is M-71's. Keeping time across calls is the model's job, and stopping early when no limit is given is the other side of it: the advice gives the no-limit go-ahead first, and at master's advice every config but Haiku waited V7's writes out in round 1, Haiku in 6 of 8, offering the user to wait. The history: three wordings of the advice, the original (`rd-k8`), M-57's (`rd2-k8`) and M-66's (`rd3-k8`), each traded this failure for M-71's (calls past REn's limit and V7 stops: 7 and 6, 0 and 24, 9 and 10); four server-side designs for keeping the time, each drawing a BLOCKING review finding (counts of the time inside the calls three times, an absolute end per file once; design/22); `time_limit_s` withdrawn on 2026-12-18, the go-ahead alone with it; and round 1 unchanged (`rd4-k8`: Haiku V7 6 of 8 pass, Gemma REn 0 of 8 pass, the control 48 of 48). The decision also covers `newmodels-backfill-readiness`' Nanbeige V7 #3 (M-66's line: its own first `deadline_s` taken for the limit, a third family with this diagnosis); in `rd4-k8` Nanbeige waited V7's writes out in 8 of 8. Reopen condition: a new structural idea, not another rewording. Earlier: Open; measured in round 1 (2026-12-20): Haiku's V7 6 of 8 again, unchanged at master's advice. Earlier: Open, measured in phase B (2026-12-18): the go-ahead alone was withdrawn with `time_limit_s`, and master's two-branch advice is back (design/22, section 1). Before: Fixed (this PR). Earlier: Open, the operator's (design/18, "Verdict after
 `rd3-k8`"). On the plain reading it is the same stop in a second
 family, M-33's own reopen condition ("the same stop in a second family
 or at the control"), and M-49's precedent, where Haiku and Qwen3-Coder
@@ -6516,10 +6516,15 @@ seven 19 bytes with the newline. Ministral-3-8B: 3 of 16 in phase A, 0 of
 PASS count moves. Unlike Qwen4's, their newline reaches the server, so a
 fact read before the write changed the write.
 
-**Batch 14 (design/42), its two halves:** the facts now come before the
-content (M-131), and the second write, refused until now, replaces the first
-(M-130). NOT VERIFIED: the re-check has not run. Qwen4's second write reaches
-the server as short as its first in most trials, so it gains the least.
+**Batch 14 (design/42): the cause, and three changes.** The newline is lost
+mostly in the tool-call format, not in the model's copying (M-132): what
+round 1 took for Qwen4's serving stack. `create_file` now says so when a copy
+is what the session downloaded but for its last newline, and how to mend it
+(`differs`); the second write, refused until now, adds what is missing
+(M-130); and the facts come before the content (M-131). NOT VERIFIED: the
+re-check has not run. Next message after a short copy: Qwen3.6 mends it in 12
+of 16, from 9; Bielik in 6 of 8, from none; Granite 4.2 in 22 of 48, from none
+of 16; GLM-5.3 in 8 of 8, from 4.
 
 ---
 
@@ -7223,11 +7228,12 @@ told, and for no other file in its place: Gemma 16 of 16, all five configs 80 of
 results are a separate case and unchanged; CP is never part of PPAM's totals (the
 operator's rule).
 
-**Batch 14 (design/42), A4 itself:** the right content that Bielik sent after
-its invented one, refused because the file existed, now replaces it (M-130): 15
-of its stored files would have been right. NOT VERIFIED: the re-check has not
-run. The invented first write stays the model's, as do D3 (three more forms of
-the content tried, 0 of 24) and D5.
+**Batch 14 (design/42), A4 itself:** the right content that Bielik sends after
+its invented one stays refused. Replacing the first would have made 15 of its
+stored files right, and was built and given up: one connection can serve
+several callers, and one could then overwrite another's file (M-130). The
+invented first write stays the model's, as do D3 (three more forms of the
+content tried, 0 of 24) and D5.
 
 ---
 
@@ -9707,33 +9713,36 @@ renumber on merge.)
 
 **Surface:** `create_file` (stable): "File … already exists", whoever made it.
 
-**Behaviour:** in PP-A4 a model writes the copy short (M-86) or with invented
-content (M-94), sees it from the answer, and calls `create_file` again with
-the right content. It is refused. No other tool in the set, or in the server,
-writes a file's content.
+**Behaviour:** in PP-A4 a model writes the copy without its last newline
+(M-86), sees it from the answer, and calls `create_file` again with the whole
+content. It is refused. No other tool in the set, or in the server, writes a
+file's content.
 
 **Why this matters:** the model had found and mended its own mistake, and the
-wrong file stayed. 75 second writes were refused in the stored trials.
+short file stayed. 75 second writes were refused in the stored trials.
 
 **How it was found:** the second look at failures filed as the model's
 (2026-12-24).
 
-**Evidence:** PP-A4 of `r7-bielik`, `ppam-b2-qwen4`, `b4-ppam-a4-qwen4`,
-`b5-l1-qwen36` and others; design/42.
+**Evidence:** PP-A4 of `ppam-b2-qwen4`, `b4-ppam-a4-qwen36`, `b5-l1-qwen36` and
+others; design/42.
 
 **Root cause:** missing feature.
 
 **Decision:** Fixed (batch 14, design/42); NOT VERIFIED: the re-check has not
 run. Live test passed.
 
-**Fix (batch 14):** the content is replaced, through `PUT /data/{id}/content`,
-when this session made the file at that path less than ten minutes ago, the
-same file is still there, and what it holds, read back, is exactly what was
-written. The file keeps its id and metadata, and the answer says what was
-replaced. Any doubt: the refusal as it was. A replace that fails says what the
-file holds now. Over the stored trials it makes 24 files exact and spoils none.
-No input and no word of the description changed: an input `replace` was set
-unasked for other people's files (Qwen3.6 5 of 6, Bielik 2 of 6).
+**Fix (batch 14):** the missing end is added, by `PUT /data/{id}/content` with
+an offset, which does not truncate: when this session made the file at that
+path less than ten minutes ago, and all that it holds, read back, is the
+beginning of the content sent. Nothing is ever replaced; any other content is
+refused as it was. The file is read again afterwards, and a write that fell
+short says how much is there: the same call adds the rest. Over the stored
+trials it completes 10 files, 9 of them exactly. A first form replaced the
+content; the external review showed two callers of one connection overwriting
+each other, and a write cut short leaving the file empty for good. An input
+`replace` had been rejected before it: models set it unasked for other people's
+files (Qwen3.6 5 of 6, Bielik 2 of 6).
 
 ---
 
@@ -9761,6 +9770,40 @@ run.
 the same fields and values. Exact copies in 23 of 29 next messages, from 10 of
 29 (LFM3); Qwen3.6 6 of 12, from 14 of 24. No reader of the harness depended on
 the order.
+
+---
+
+## M-132. A value's last newline, lost in the tool-call format
+
+**Surface:** none in the server: the text form in which a model writes a tool
+call, and the parser that reads it, before any request.
+
+**Behaviour:** in the XML-like format of Qwen3.6, Qwen3.8 and Granite 4.2
+(LFM3 by its parser, Qwen4 by its family) a value is followed by a newline
+that belongs to the format. The raw tokens `…2,13⏎</parameter>` arrive as the
+argument `…2,13`, and only `…2,13⏎⏎</parameter>` keeps a last newline of the
+content's own. The models at times write one. GLM's format has no such
+newline: `…2,13⏎</arg_value>` arrives whole.
+
+**Why this matters:** any tool that takes a content byte for byte gets it one
+newline short, and neither side sees it. It explains most of M-86, filed as
+the model's copying: 113 first writes of the stored PP-A4 trials are exactly
+one newline short, Qwen4's 42, Qwen3.6's 34, Granite 4.2's 15 and LFM3's 13
+among them.
+
+**How it was found:** the coordinator's probes, the raw tokens read beside the
+parsed argument (2026-12-25).
+
+**Evidence:** design/42, section 5; M-86.
+
+**Root cause:** the tool-call format.
+
+**Decision:** Accommodated (batch 14, design/42); NOT VERIFIED: the re-check
+has not run. The server cannot see the loss. It can see that what it is given
+is what it gave to read, but for that newline, and says so (M-86); and to the
+same short content sent again it says what is right in either case, since an
+original without a last newline is copied rightly. A server that added the
+newline itself would be wrong there.
 
 ---
 
