@@ -67,6 +67,7 @@ def _details(sid: str, name: str, providers: int = 2) -> dict:
 READ_ENTRY = {
     "name": "omcp-qwen36",
     "spaceId": "sp1",
+    "number_of_providers": 2,  # M-149
     "providers": {"p0": 1024, "p1": 1024},
     "tags": [],
     "description": "",

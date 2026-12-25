@@ -108,10 +108,27 @@ async def test_list_user_spaces_fetches_ids_and_details_and_maps_fields(
         "organizationName": "Org1",
         "name": "Space One",
         "creationTime": 1700000001,
+        "number_of_providers": 1,
     }
-    assert list(result[0])[:3] == ["name", "spaceId", "providers"]  # M-129
+    # M-129: the name first; M-149: how many providers, before their ids with the bytes of each
+    assert list(result[0])[:4] == ["name", "spaceId", "number_of_providers", "providers"]
     assert result[1]["spaceId"] == "sp2"
     assert "ignoredField" not in result[0]
+
+
+@pytest.mark.parametrize(
+    ("providers", "number"), [({}, 0), ({"p1": 2147483648, "p2": 2147483648}, 2)]
+)
+def test_a_listed_space_says_how_many_providers_it_has(providers: dict, number: int) -> None:
+    entry = spaces._space_entry({"name": "s", "spaceId": "i", "providers": providers})
+    assert entry["number_of_providers"] == number  # the bytes were read as the number (M-149)
+    assert entry["providers"] == providers
+
+
+@pytest.mark.parametrize("providers", [None, ["p1", "p2"]])
+def test_providers_that_are_no_map_are_not_counted(providers: object) -> None:
+    entry = spaces._space_entry({"name": "s", "spaceId": "i", "providers": providers})
+    assert "number_of_providers" not in entry
 
 
 @pytest.mark.asyncio

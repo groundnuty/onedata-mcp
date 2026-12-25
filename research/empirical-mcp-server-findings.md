@@ -10307,3 +10307,35 @@ Since 2026-11, gate 5 of the protocol (design/10) requires that each
 finding of a promotion be added here, fixed or not, with its
 Decision. The promotion record keeps the detail; this file keeps the
 lesson.
+
+---
+
+## M-149. The size a provider supports a space with, read as the number of providers
+
+**Surface:** `list_user_spaces` (stable): `providers`, a map from each
+provider's id to a bare number, the bytes it supports the space with.
+
+**Behaviour:** asked how many providers support each space (PP-D1), Bielik
+wrote `2147483648` for every one of the 28 spaces.
+
+**Why this matters:** a wrong answer given with confidence. All 5 first
+trials of the final measurement failed on it, after 8 of 8 right the day
+before on the same task.
+
+**How it was found:** the first trials of the final measurement
+(2026-12-25), stopped for it.
+
+**Evidence:** replays of the answer step, 8 each. The new listing with the
+descriptions of batch 17: 2 right, 6 with the size. The same listing with
+the descriptions before them: 8 right. The listing of round 13 with either:
+8 right. So the listing's own words left it open, and one changed sentence
+in another tool's input (M-144) was enough to tip it.
+
+**Root cause:** result shape: a number that does not say what it counts.
+
+**Decision:** Fixed; the final measurement shows it.
+
+**Fix:** `number_of_providers` before `providers`; nothing else changed. A
+space whose details could not be read, or whose providers are not a map,
+has no such field. 32 of 32 right on Bielik with both listings; Gemma 4
+31B 6 of 6 and Qwen3.6 4 of 4.
