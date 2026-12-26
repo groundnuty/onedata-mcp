@@ -60,11 +60,13 @@ from benchmark.k2val.stable_scenarios import ST7_TOOLS
 # descriptions no longer cite an internal document, and move_file's names no other tool (M-180);
 # and A5 (4340c49d...) and P3 (9352e4a9...): `expression` says where the labels are listed (M-181).
 # design/54 moved every set, by the tools' hints alone (M-162).
+# design/61 moved A1 (074d0d32...), A2 (8ad12201...), A3 (130dba25...) and A4 (f1cb2ec1...):
+# set_file_metadata merges JSON, with the optional input `replace` (M-183).
 _PPAM_HERE: dict[str, str] = {
-    "PPAM_A1": "074d0d323ee1498282b3eede9608ce7281caf12513d71412820a08ccc9b45929",
-    "PPAM_A2": "8ad1220191c4707761ee867eda3e7744d777e79bbbf50f3e90ca19005208a366",
-    "PPAM_A3": "130dba2572192393044bb997d4a7d6fe7a36bf77804f164295f90aac734f2c51",
-    "PPAM_A4": "f1cb2ec1b2d719864ebfb271adc7a528d5957053922efa09fa3cb020f5997aed",
+    "PPAM_A1": "7a0112c11793f50df43609bc8567e72f664e29b52303afd64b00bd26967bc1db",
+    "PPAM_A2": "058d20ef65fb4754b42b87983ec89b9d6b05787ad40e5a7a3e2474d478dec465",
+    "PPAM_A3": "9f57e2ebf79478e78a727c614f53608883854e971bca0ef0f79b36f0bb491a70",
+    "PPAM_A4": "9a415bff32dd0fcf965ac8da4907fa34754d2391fe875069e5ab591a516bf1d7",
     "PPAM_A5": "6854e929d3c653be6e7b34d2bf72f311c7bcdf6180e450ab69129d249424095c",
     "PPAM_A6": "8dab3989421ab3dc4c9457ead297eff21d4cc74ff96ec98ae2035396ea26c9aa",
     "PPAM_D1": "b52d01e632f26461f59e08d4cbe5220efe98a06a66256eda6c8728feb4a5b7ef",
@@ -194,10 +196,11 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     ),
     # copy_file's scenarios (design/39): PPAM_A4's five tools and copy_file, a set of its own;
     # f4441c8e... before `first_characters` and `ends_with_newline` (M-159, M-160, design/51);
-    # 0e0281b8... before design/60 (M-180)
+    # 0e0281b8... before design/60 (M-180); 7a74747c... before design/54 (M-162);
+    # a6c97bbc... before design/61 (M-183)
     frozenset(COPY_TOOLS): (
         "COPY_TOOLS",
-        "a6c97bbc998b3c4cd9938506832040a9a4bf49db16b3ee4c647fb41cc506bc86",
+        "7fb8297328ed890b09e163c00bbaf07694c07e4ed66f49f24ba8f1d8a1221730",
     ),
     # PPAM's offered sets as this code serves them (design/21; above)
     **_ppam_table(_PPAM_HERE),

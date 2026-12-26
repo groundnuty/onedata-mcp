@@ -272,6 +272,7 @@ async def test_a_write_is_never_made_twice_nor_said_to_have_changed_nothing(
     mcp: FastMCP, httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Where its answer was lost, and what is there cannot be read."""
+    httpx_mock.add_response(method="GET", json={"a": 1})  # what the file had, for the merge
     httpx_mock.add_exception(httpx.ReadTimeout("slow"), method="PUT")
     monkeypatch.setattr(lost_writes, "LOOK_S", 0)
 
@@ -281,7 +282,7 @@ async def test_a_write_is_never_made_twice_nor_said_to_have_changed_nothing(
 
     assert is_error is True and text.endswith("- timeout (service: oneprovider)]")
     assert "Nothing was changed" not in text
-    assert len(httpx_mock.get_requests()) == 1
+    assert [r.method for r in httpx_mock.get_requests()] == ["GET", "PUT"]
 
 
 @pytest.mark.asyncio

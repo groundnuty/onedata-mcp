@@ -41,6 +41,7 @@ from onedata_mcp.api.files import (
     remember_written,
     set_file_metadata_and_kind,
     set_file_xattrs,
+    set_json_metadata,
     unchanged_note,
 )
 from onedata_mcp.api.files import (
@@ -530,6 +531,26 @@ EMPTY_METADATA = (
     "Nothing was changed: metadata is empty. Give what is to be set, such as '{\"a\": 1}'."
 )
 READ_METADATA = " To read the file's metadata, call get_file_metadata(file_id_or_path={shown})."
+
+
+# M-183: published as it was tried on models.
+Replace = Annotated[
+    bool | None,
+    BeforeValidator(no_value),
+    WithJsonSchema(
+        {
+            "type": "boolean",
+            "description": (
+                "(Optional) true: all JSON metadata of the file is replaced with what you give; "
+                "its other keys are removed."
+            ),
+        }
+    ),
+]
+XATTRS_STAY = (
+    "Nothing was changed: replace is for JSON metadata. Xattrs that you do not give stay as they "
+    "are."
+)
 
 
 # M-160: some tool-call formats never let a content's last newline through, so the caller can say
@@ -1072,20 +1093,16 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         metadata: MetadataText = Field(
             description="Metadata content to set",
         ),
+        replace: Replace = LEFT_OUT,
         ctx: Optional[Context] = None,
     ) -> None:
+        """Set metadata for a given file id or path by metadata type. JSON is
+        merged into what the file has: keys that you do not give stay as they
+        are, and a key given as null is removed. Xattrs that you do not give
+        stay as they are. RDF is replaced as a whole.
         """
-        Set metadata for a given file id or path by metadata type.
-
-        ## Validation
-
-        `metadata_type` accepts one of {'json', 'rdf', 'xattrs'} or the
-        alias 'custom' (mapped to 'json'). Any other value raises
-        ValueError immediately — Onedata's REST returns an opaque 404
-        for invalid types, which makes the failure look like a missing
-        file.
-        """
-        # M-4
+        # M-4: Onedata's REST answers another type with an opaque 404, which looks like a missing
+        # file
         valid = ("json", "rdf", "xattrs")
         normalized = "json" if metadata_type == "custom" else metadata_type
         if normalized not in valid:
@@ -1100,13 +1117,21 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             raise ValueError(f"{EMPTY_METADATA}{read}")
         if normalized == "rdf" and metadata.lstrip()[:1] in ("{", "["):
             raise ValueError("Nothing was changed: RDF metadata is RDF/XML, and this is JSON.")
+        if normalized == "xattrs" and replace:
+            raise ValueError(XATTRS_STAY)
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
-        written, kind = await set_file_metadata_and_kind(
-            file_id_or_path, normalized, metadata, copied_id=True, look=True
-        )
+        if normalized == "json":
+            written, kind = await set_json_metadata(
+                file_id_or_path, metadata, replace=bool(replace), copied_id=True, look=True
+            )
+        else:
+            written, kind = await set_file_metadata_and_kind(
+                file_id_or_path, normalized, metadata, copied_id=True, look=True
+            )
         # M-92: on a directory, say whose metadata was set
         if isinstance(written, dict) and kind == "DIR":
-            return {**written, "note": DIRECTORY_METADATA_NOTE}
+            note = f"{DIRECTORY_METADATA_NOTE} {written.get('note', '')}".rstrip()
+            return {**written, "note": note}
         return written
 
     @mcp.tool(name="get_file_distribution", annotations=READS)

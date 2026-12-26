@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 import httpx
 
-from onedata_mcp.api import lost_writes
+from onedata_mcp.api import lost_writes, merge_patch
 from onedata_mcp.api.names import miscopied_name
 from onedata_mcp.api.spaces import _space_ids_of_provider_listing, list_user_spaces
 from onedata_mcp.config import get_oneprovider_config
@@ -2191,6 +2191,50 @@ async def set_file_metadata_and_kind(
     )
     written = await _put_metadata(file_id, metadata_type, metadata, look=look)
     return written, await _kind_of(file_id)
+
+
+async def set_json_metadata(
+    file_id_or_path: str,
+    metadata: str,
+    *,
+    replace: bool = False,
+    copied_id: bool = False,
+    look: bool = False,
+) -> tuple[Any, str | None]:
+    """Merge JSON metadata into what the file has (`merge_patch`), or with `replace` set it in its
+    place, and say what became of each key; then the target's `type`, as
+    `set_file_metadata_and_kind` gives it (M-183).
+
+    The file's metadata is read first, and the whole is then written in one request, so that every
+    key is set or none is. Onedata has no conditional write of metadata: a key that somebody else
+    sets between the two is lost. What is not a JSON object cannot be merged; where the file has
+    other metadata it is refused, unless `replace` asks for it. A text that is no JSON is sent, for
+    Onedata to refuse."""
+    file_id = await _file_id_for(
+        file_id_or_path, "set the metadata of", copied_id=copied_id, near=False
+    )
+    try:
+        given = json.loads(metadata)
+    except ValueError:
+        return await _put_metadata(file_id, "json", metadata, look=look), None
+    try:
+        old = (await get_file_metadata(file_id, ["json"]))["json"]
+    except OnedataApiError:
+        if not replace:
+            raise
+        old = None  # not known, and nothing of it is to be kept
+    if isinstance(given, dict) and (replace or old is None or isinstance(old, dict)):
+        old = old if isinstance(old, dict) else {}
+        now = given if replace else merge_patch.merged(old, given)
+        await _put_metadata(file_id, "json", json.dumps(now, ensure_ascii=False), look=look)
+        return merge_patch.answer(old, given, now), await _kind_of(file_id)
+    if not replace and old not in (None, {}):
+        what = "what the file has" if isinstance(given, dict) else "what you gave"
+        raise ValueError(
+            f"Nothing was changed: {what} is not a JSON object, so it cannot be merged. To replace "
+            "all JSON metadata of the file, make the same call with replace=true."
+        )
+    return await _put_metadata(file_id, "json", metadata, look=look), await _kind_of(file_id)
 
 
 async def _metadata_after_lost_answer(

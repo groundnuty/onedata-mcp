@@ -321,7 +321,7 @@ The full curated surface (`HEADLINE` allowlist used in the PPAM 2026 paper):
 | Tool                       | What it does                                            |
 |----------------------------|---------------------------------------------------------|
 | `get_file_metadata`        | Read JSON / RDF / xattrs custom metadata for a file.    |
-| `set_file_metadata`        | Replace JSON / RDF / xattrs custom metadata.            |
+| `set_file_metadata`        | Set JSON metadata and xattrs key by key; `replace` for all JSON; RDF as a whole. |
 | `query_by_metadata`        | Bounded recursive predicate search (no harvester needed). |
 
 ### Provider topology (R3)

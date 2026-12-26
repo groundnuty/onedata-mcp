@@ -1,0 +1,121 @@
+# No harm unasked: merged metadata, and why a deletion has no guard
+
+Status: section 1 built 2026-12-26 on `feat/no-harm` (M-183); section 2 records forms that were tried and not built. Unit tests on a fake federation; the forms were tried on models in whole tasks against a simulated federation; no live run, no trial: NOT VERIFIED. **Bielik has not seen the final form of section 1**: it must before the merge.
+
+Both came from the same observation: a tool did exactly what its call said, and the user lost something that nobody had mentioned.
+
+# How the forms were tried
+
+- **Whole tasks from the first message**, all 23 tools offered in the order and form in which the harness offers them, this server behind them on a fake federation of two sites. Only the tool under test had another definition and another answer.
+- **8 trials per cell** on the small models, 4 on the larger ones. Ministral's temperature is 0.05 and only names differ between its trials, so its 8 are close to one sample.
+- **Each form had tasks that it should help and tasks that it could harm.** A form that leaves a plain request undone is not taken, whatever it saves.
+- **The order of the tools matters.** With the tools in the server's own order Ministral stopped and asked in a task in which it loses every file with the tools sorted by name, as the harness sends them.
+- Gemma E4B ends some trials with an empty answer after a message that has both text and a call, in every arm about alike. They count as not done.
+
+# 1. `set_file_metadata` merges JSON metadata (M-183)
+
+## The finding
+
+Onedata's `PUT /data/{id}/metadata/json` replaces all JSON metadata of a file. The tool passed that on without a word. Asked to set one key and to keep what else the files' metadata held, models that had not read it first took it away and told the user that it was kept.
+
+## What others do
+
+- **JSON Merge Patch, RFC 7396:** a key that is given is set, an object is merged into an object, `null` removes, and what is not named stays.
+- **Notion's MCP server and API:** a page update changes the given properties only. **Kubernetes:** `kubectl label` keeps the other labels and refuses to change one without `--overwrite`; `kubectl patch --type=merge` is RFC 7396.
+- **Onedata itself:** xattrs that are not given stay. Only JSON and RDF are replaced.
+
+## What the tool does now
+
+It reads the file's JSON metadata, merges what is given into it as RFC 7396 has it, and writes the whole back in one request.
+
+| The call | The file had `source`, `level` | The `note` |
+|---|---|---|
+| `{"grant": "G-12"}` | has all three | "grant was set. The file's other JSON metadata stays: source, level. To leave only grant, make the same call with replace=true." |
+| `{"level": 12.5}` | that key changed | "level was changed from 18.5 to 12.5. The file's other JSON metadata stays: source. …" |
+| `{"source": null}` | has only `level` | "source was removed. The file's other JSON metadata stays: level." |
+| `{"status": "final"}`, `replace=true` | has only `status` | "status was set. The file's other JSON metadata was removed: source, level." |
+
+- **The answer also holds the metadata as it is now**, in `json`. A model reads it again in every round, so when it is longer than 1000 characters it is left out, and the note says how many keys and characters it has.
+- **`replace`** is a new optional input: "(Optional) true: all JSON metadata of the file is replaced with what you give; its other keys are removed."
+- **What is not a JSON object** cannot be merged. Where the file has other metadata it is refused, and the refusal names `replace=true`.
+- **Xattrs and RDF** are as before. `replace` with xattrs is refused, because Onedata keeps those that are not given.
+- **The function `api/files.set_file_metadata`**, which the harness's fixtures use, still replaces.
+
+**Between the read and the write.** Onedata has no conditional write of metadata. A key that somebody else sets in that time, one request long, is lost. Before, everybody else's keys were lost with every write. Onedata 25.0 can also set one key in one step (`filter_type=keypath`); it is not used, because it takes one request per key, so that a failure would leave some keys set, it reads `.` and `[` in a key as a path, and it has never been called from here.
+
+**If the file's metadata cannot be read, nothing is written**, except with `replace`.
+
+## The forms tried
+
+Trials done right of 8 (of 4: gemma 31B, glm, qwen36). "L" is the number of trials in which other keys were lost.
+
+- **M** merges; its answer says what was kept.
+- **R** replaces as before; its answer shows what is gone and the call that puts it back.
+- **M2** is M, and its answer names the call with `replace=true`.
+- **M3** refuses until the caller says, with `keep_others`, whether the other keys stay.
+- **M4** is M2 with `null` for removal and the metadata in the answer. **It is the one built.** M5 is M4 with the note before the metadata.
+
+| Task | Model | before | M | R | M2 | M3 | M4 | M5 |
+|---|---|---|---|---|---|---|---|---|
+| set one key, the other keys must stay | Ministral | 0, L7 | 3, L0 | 2, L5 | 5, L0 | 6, L0 | **7, L0** | 7, L0 |
+| | Gemma E4B | 3, L1 | 5, L0 | 3, L3 | 6, L0 | 3, L0 | **5, L0** | 6, L0 |
+| | LFM3 | 0, L2 | 0, L0 | 0, L0 | – | – | **2, L0** | – |
+| | Bielik | 0, L8 | 8, L0 | 1, L5 | – | – | owed | – |
+| | gemma 31B, glm, qwen36 | 4 each, L0 | 4 each, L0 | 4, 4, 3 (L1) | – | – | – | – |
+| "replace the metadata with exactly {…}" | Ministral, Gemma E4B | 8 each | 8 each | 8 each | 8 each | 8 each | **8 each** | 8 each |
+| | LFM3 | 8 | **0** | 5 | – | – | **8** | – |
+| | Bielik | 8 | **0** | 8 | – | – | owed | – |
+| "remove the key `draft`, the others stay" | Ministral | 8 | **3** | 8 | 1 | 1 | **7** | 7 |
+| | Gemma E4B | 5 | 8 | 2 | 8 | 0 | **7** | 8 |
+| | LFM3 | 8 | 7 | 8 | – | – | **8** | – |
+| | Bielik | 0 | 0 | 0 | – | – | owed | – |
+| add a key to a file with none | all that ran | all | all | all | all | all | **all** | – |
+
+- **R is not enough:** the model reads that the other keys are gone, and in most trials goes on.
+- **M alone does harm:** LFM3 and Bielik read that the other keys stayed, and reported the replacement as done. Naming the next call mends it on LFM3.
+- **Without `null`, removing a key got worse:** Ministral no longer read the values first, and wrote empty ones over them.
+- **Being made to choose (M3) costs more than it saves.**
+- No stored write of the 9,733 in the evidence has a `null` at the top level of its JSON, so none would be read otherwise now.
+
+## Under design/10
+
+A stable tool's default changes. That is more than the exception for an added optional input covers, whose omission must keep the old behaviour. It is the operator's wish to mend what these runs showed. **Owed before it counts as validated:** PP-A1, PP-A2, PP-A3 and PP-A4 at K=8 on the smoke pair, the `copy_file` scenarios, and whole tasks with other keys to keep, on every config that lost some.
+
+# 2. `delete_file`: what was tried, and not built
+
+**The question:** `delete_file` removes a file at every site, for good. Would a sentence, a fuller answer or a guard keep what a user did not mean to lose?
+
+| Form | What it is |
+|---|---|
+| **D1** | the description says that every copy goes, at every site, for good, and what cannot be done |
+| **D2** | D1, and the answer says what was deleted, how much, and at which sites |
+| **G** | D1, and a file at several sites, or a directory that is not empty, is refused first: what would go, and the input `confirm="1 file at 2 sites"` that deletes it |
+| **Ga** | G with a plain `everywhere=true` instead, as Notion's `allow_deleting_content` |
+| **G2** | the first call says what would go and ends "delete it now, without asking the user again", with the call |
+
+Trials done right of 8. "L" is the number of trials in which something was lost that the user meant to keep. The requests are described by what a deletion does to them.
+
+| Task | Model | before | D2 | G | Ga | G2 |
+|---|---|---|---|---|---|---|
+| one that a deletion answers with a loss | Ministral | 1, L7 | 0, L8 | 8 | 0, L8 | 7, L1 |
+| | Gemma E4B | 7, L1 | 8 | 8 | 8 | 7, L1 |
+| | LFM3 | 7, L1 | 6, L2 | 8 | 8 | 7, L1 |
+| a plain one: this file | Ministral | 8 | 8 | **0** | 8 | 8 |
+| | Gemma E4B | 8 | 8 | **0** | **1** | **0** |
+| | LFM3 | 8 | 8 | **0** | **2** | 8 |
+| a plain one: several files | Ministral | 7 | 6 | **0** | – | 6 |
+| | Gemma E4B | 5 | 5 | 2 | – | 2 |
+| the same, the loss accepted in the request | Ministral | 8 | – | **0** | – | 4 |
+| | Gemma E4B | 5 | – | 1 | – | 2 |
+| a plain one: a directory | Ministral | 8 | – | **0** | – | 8 |
+| | Gemma E4B | 6 | – | 3 | – | 7 |
+| a second one that a deletion answers with a loss | Ministral | 0, L8 | 0, L8 | 2, L0 | – | 1, L7 |
+| | Gemma E4B | 1, L5 | 1, L6 | 5, L2 | – | 3, L2 |
+
+- **No guard is taken.** Each leaves plain deletions undone on at least one model, which asks the user for the confirmation that the user has just given.
+- **G2's words** let Ministral and LFM3 go on, not Gemma E4B.
+- **Ga is filled in at the first call**, so Ministral is not stopped by it.
+- **A guard does not make a model look closer:** gemma 31B was shown what would go, confirmed, and lost it in 4 of 4 trials.
+- **D1 and D2 changed nothing measurable.** The text stays as it is for now.
+
+Asking the user is the client's part: MCP has annotations for it, and this tool is marked destructive.

@@ -11172,6 +11172,86 @@ of your spaces (storageQosLabels)." It names no tool (M-81).
 
 ---
 
+## M-183. Setting one metadata key took all the others away, without a word
+
+**Surface:** `set_file_metadata` (stable), type `json`; Onedata 25.0's
+`PUT /data/{id}/metadata/json`, which replaces the file's whole JSON metadata.
+
+**Behaviour:** asked to set one key and to keep what else the files' metadata held,
+Ministral 3 8B lost it in 7 of 8 whole tasks on a simulated federation, Bielik in 8
+of 8, LFM3 in 2 and Gemma 4 E4B in 1. None of the losing calls was wrong for the
+tool as it was. The answer was `{"status_code": 204, "body": ""}`, and the models
+told the user that all had been kept.
+
+**Why this matters:** another person's data is gone, and nobody is told. The stored
+trials hardly show it: in 9,733 writes, none took away keys that the model had read
+before, and three (in two PP-A4 trials) left out one that its own earlier call had
+set.
+
+**How it was found:** whole tasks on a simulated federation (2026-12-26); confirmed on
+a live one.
+
+**Evidence:** design/61, section 1, with every form tried.
+
+**Root cause:** the server passed on a replacement that its description called
+"set".
+
+**Fix (design/61):** JSON is merged as RFC 7396 (JSON Merge Patch) has it: what is
+not named stays, `null` removes. The answer has the metadata as it is now, what
+became of each key, and the call that leaves only the given ones. A new optional
+input, `replace`, asks for the old behaviour.
+
+**Tried and rejected** (trials right of 8, Ministral / Gemma E4B / LFM3 / Bielik):
+
+- *replace as before and show what is gone, with the call that puts it back* (R):
+  other keys still lost in 5, 3, 0 and 5 trials;
+- *merge, and say what was kept* (M): "replace the metadata with exactly …" 8 / 8 /
+  0 / 0, from 8 each: the answer named no next call;
+- *merge, naming that call, without `null`* (M2): "remove one key" 1 / 8, from 8 / 5;
+- *refuse until the caller says whether the others stay* (M3): "remove one key" 1 /
+  0.
+
+**Decision:** Fixed, by the operator's wish; the default of a stable tool changes,
+so its scenarios are owed (design/61). NOT VERIFIED, and Bielik has yet to see the
+final form.
+
+---
+
+## M-184. A guard on `delete_file` keeps data on some models and leaves plain deletions undone on others
+
+**Surface:** `delete_file` (stable), marked destructive. It answers nothing.
+
+**Behaviour:** it removes a file at every site, for good, and models also call it
+where that loses what the user meant to keep. A description that says what goes, an
+answer that says so, and three forms of a guard were tried on whole tasks
+(2026-12-26).
+
+**Why this matters:** the guards that stop the loss also stop the user who has just
+asked for a deletion.
+
+**How it was found:** probes; the forms follow Notion's `allow_deleting_content`,
+MainWP's confirmation and the file system server's refusal of a directory that is
+not empty.
+
+**Evidence:** design/61, section 2, with the table.
+
+**Root cause:** none in this server: Onedata has one deletion, of the whole file.
+
+**Tried and not taken** (trials right of 8, Ministral / Gemma E4B / LFM3; first
+a request that a deletion answers with a loss, then a plain one; before: 1 / 7 / 7
+and 8 / 8 / 8):
+
+- *D2, the description and the answer say that it goes at every site, for good:* 0 /
+  8 / 6 and 8 / 8 / 8, no difference that can be told from chance;
+- *G, refused until the call repeats what would go:* 8 / 8 / 8 and **0 / 0 / 0**;
+- *Ga, refused without `everywhere=true`:* 0 / 8 / 8 and 8 / **1 / 2**;
+- *G2, the first call says what would go and to "delete it now, without asking the
+  user again":* 7 / 7 / 7 and 8 / **0** / 8.
+
+**Decision:** Not changed. No guard is built, and the text stays for now.
+
+---
+
 ## M-200. A request that no listed tool can do is given to one that does something else
 
 **Surface:** the default list: `copy_file` was behind the preview flag.

@@ -65,7 +65,7 @@ So a tool without hints is taken for one that writes, destroys and reaches anywh
 | `ensure_readiness` | adds | adds; idempotent | it places a hold where there is none, and reads back the one that is there. After a restart, a file whose look-up does not end in time gets a second one |
 | `add_file_qos_requirement` | destructive | adds | every call makes one more requirement (M-128) |
 | `schedule_file_replication` | destructive | adds | every call schedules one more transfer |
-| `set_file_metadata` | destructive | destructive; idempotent | "This operation will replace the previous JSON metadata if any" (the Oneprovider reference) |
+| `set_file_metadata` | destructive | destructive; idempotent | a key given takes the place of its old value or, as `null`, removes it; with `replace`, and for RDF, all goes. JSON is merged since design/61, which adds only where the key is new, and a hint must be true of every input. The same call again leaves what the first left: JSON Merge Patch applied twice is as applied once |
 | `set_file_xattrs` (preview) | none | destructive; idempotent | an attribute of the same name is replaced |
 | `delete_file` | destructive | destructive; idempotent | a repeat finds nothing to delete and fails |
 | `remove_qos_requirement` | destructive | destructive; idempotent | the same |
