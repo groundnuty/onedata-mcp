@@ -15,7 +15,7 @@ make k2val-scan K2VAL_OFFER=all K2VAL_MODELS=<CLI config>     (before a CLI conf
 
 `--offer all` is the flag of `benchmark.k2val.run`, and of its `scan`. Without it, or with `scenario`, everything is as before.
 
-- **The list is the server's.** When a pass starts, the server under test is asked for what it lists with no tool selection and no preview flag (`serve_checkout.py --offline-rows --default-list`: the checkout's `main`, by its own Python; the harness's own code the same way). The harness keeps no copy. Today: 23 tools, all stable, 27,174 characters of names, descriptions and input schemas as compact JSON (PPAM's own sets: 156 to 5,095). Surface `4cb295e4…`.
+- **The list is the server's.** When a pass starts, the server under test is asked for what it lists with no tool selection and no preview flag (`serve_checkout.py --offline-rows --default-list`: the checkout's `main`, by its own Python; the harness's own code the same way). The harness keeps no copy. Today: 23 tools, all stable, 27,174 characters of names, descriptions and input schemas as compact JSON (PPAM's own sets: 156 to 5,095), 35,766 as `make tools-manifest` prints them. Surface `4cb295e4…`.
 - **Every leg gets it.** Each trial's listing must hash to the one the pass took, in process, from a checkout's server, and from the server that a Claude or CLI leg starts itself. Otherwise the trial is a HARNESS_ERROR.
 - **The records say it.** `offer` in every trial and in `run.json` (`scenario` or `all`; none: a record from before, the scenario's own set). `offered_tools` is the real list. One run has one mode: a resume in the other is refused, and so is one after the server's list changed.
 - **The scan is per mode.** With `all` it covers that one list as a trial serves it, and samples the answers of seven more reading tools (`MORE_SAMPLE_TOOLS`). Not sampled: `query_by_metadata`, `get_transfer`, `get_qos_requirement`, and what the writing tools answer.
@@ -107,7 +107,8 @@ On the 16,982 judged ones of PPAM's in the store by then, the new verdict and "W
 **What the reset does not undo:**
 
 - **Entries made outside the trial's directory, or moved out of it,** stay. The sweep at a run's start takes only `logs*` in the config's own space.
-- **Another config's space.** The user's token reaches all of them, and configs run at the same time. A model that writes or deletes there fails its own trial, but **the other trial is not flagged**. A rule left on another space's root goes with that config's next teardown, and may cost it a RESET_FAIL first. To rule this out, run one config at a time, or give each a token of its own space.
+- **Another config's space.** The user's token reaches all of them, and configs run at the same time. A model that writes or deletes there by path fails its own trial, but **the other trial is not flagged**. A rule left on another space's root goes with that config's next teardown, and may cost it a RESET_FAIL first. To rule this out, run one config at a time, or give each a token of its own space.
+- **A write outside by an id,** as a listing gives it, cannot be placed: HARNESS_ERROR, with no verdict, and a resume runs the trial again. Every scenario now has a listing and `delete_file`, so look at such records by hand ("unverifiable write").
 - **Transfers** are not cancelled. They end when their file is deleted, and stay in the space's log.
 - **Rules on nested entries** are removed one by one only for PPAM's scenarios. Elsewhere they go with their file.
 - **V, SR and ST scenarios:** a log file that the agent deleted still makes the snapshot unusable (ORACLE_ERROR), so a resume runs that trial again.
@@ -115,4 +116,6 @@ On the 16,982 judged ones of PPAM's in the store by then, the new verdict and "W
 ## Not verified
 
 - No trial has run in this mode, with any model.
+- The verdict was checked on stored records only where it judges by what an older record holds. The reading of the state that a trial of the whole list makes has seen the fake federation alone. Look at the first run's `why` before trusting a count: the directories' sizes above were found on real records, not by a test.
+- The scan's seven further sample calls: the first `make k2val-scan K2VAL_OFFER=all` is their first live use.
 - `GET metadata/json` of a directory, and the evaluation of a rule that names no provider of the space, were never seen on 25.0. A refusal of either is noted and voids no verdict.
