@@ -227,10 +227,17 @@ async def test_attribute_errors_as_the_model_reads_them(files_mcp: FastMCP, prob
     # structured not-found ('Path "..." not found'); a bare 404 gives the possible causes.
     assert result.is_error is True and ("not found" in text or "answered 404" in text)
 
-    # A truncated copy of a real id (a model drops characters from the 180 it copies): refused
-    # here, before any request, as one that cannot be whole.
+    # A copy of a real id that lost its last two characters: read as the one id it can be, by the
+    # checksum in its header (M-143), and the answer says so.
     real_id = await get_file_id(f"{probe}/seed.txt")
-    truncated = real_id[:-2]
+    result, text = await _call(files_mcp, "get_file_attributes", {"file_id_or_path": real_id[:-2]})
+    print(f"id without its last two characters answered: {text}")
+    assert result.is_error is False, text
+    assert "was not a valid file id" in text and '"name":"seed.txt"' in text
+
+    # One that lost more than that (a model drops characters from the 180 it copies): refused
+    # here, before any request, as one that cannot be whole.
+    truncated = real_id[:-20]
     result, text = await _call(files_mcp, "get_file_attributes", {"file_id_or_path": truncated})
     print(f"truncated id answered: {text}")
     assert result.is_error is True
@@ -251,16 +258,14 @@ async def test_attribute_errors_as_the_model_reads_them(files_mcp: FastMCP, prob
     assert result.is_error is True
     assert "is a file id, not a name" in text, text
 
-    # A whole id that names nothing: one digit of its uuid changed. The shape check cannot see
-    # it, so Onedata answers; the answer is printed.
+    # One digit of its uuid changed: the checksum leaves one id it can be (M-143), and the answer
+    # says that the value was read as that one.
     index = 27  # 16 header digits, 10 for "guid#": the first uuid byte is digits 26-27
     changed = real_id[:index] + ("5" if real_id[index] != "5" else "6") + real_id[index + 1 :]
     result, text = await _call(files_mcp, "get_file_attributes", {"file_id_or_path": changed})
-    print(f"well-formed id that names nothing answered: {text}")
-    # TODO(first live run): pin 25.0's status and error id, printed above (a structured
-    # not-found, badValueIdentifier, or spaceNotSupportedBy for an id it cannot decode).
-    assert result.is_error is True
-    assert "Give a path, /<space_name>/<path>, or a file id." in text or "space" in text.lower()
+    print(f"id with one digit changed answered: {text}")
+    assert result.is_error is False, text
+    assert "was not a valid file id" in text and '"name":"seed.txt"' in text
 
     result, text = await _call(
         files_mcp,
