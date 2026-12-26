@@ -1,6 +1,6 @@
 # copy_file: a copy Onedata makes itself
 
-Status: built 2026-12-24 on branch `feat/copy-file`: code, unit tests, two live tests, three scenarios. Experimental, behind the preview flag. Its scenarios ran in rounds 10 and 11, on 2026-12-24.
+Status: on the default list, and `STABLE`, since 2026-12-26 by the operator's decision, its K=8 run owed (design/10, "copy_file joins the default list"); "Experimental" below is from before. Built 2026-12-24 on branch `feat/copy-file`: code, unit tests, two live tests, three scenarios. Then experimental, behind the preview flag. Its scenarios ran in rounds 10 and 11, on 2026-12-24.
 
 ## Why
 

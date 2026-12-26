@@ -326,9 +326,9 @@ async def test_the_harnesss_own_server_serves_a_preview_set_as_a_checkouts_serve
     secret_files, tmp_path, offered: frozenset[str]
 ) -> None:
     """The Claude and CLI legs' server (`mcp_http`) serves a set with a preview tool, PPAM's A3
-    (`get_file_id`) and copy_file's (design/39), under the preview flag and with main's base
-    instructions, as the shim does for the same tree. Phase B round 1's A3 trials of those legs
-    would have met a server that refused it."""
+    (`get_file_id`), under the preview flag and with main's base instructions, as the shim does
+    for the same tree. Phase B round 1's A3 trials of those legs would have met a server that
+    refused it. copy_file's set (design/39) needs no flag since 2026-12-26."""
     import onedata_mcp.main as master
 
     raw = raw_config(secret_files)
@@ -342,7 +342,8 @@ async def test_the_harnesss_own_server_serves_a_preview_set_as_a_checkouts_serve
         info = server.info()
         assert info["small_model_gates"] == list(gates)  # design/49; the surface is the same
         assert info["surface_sha"] == RECORDED_SURFACES[offered][1]
-        assert info["preview"] is True and info["preview_reset"] is True
+        flagged = offered == A3_SET
+        assert (info["preview"], info["preview_reset"]) == (flagged, True if flagged else None)
         base = hashlib.sha256(master._BASE_INSTRUCTIONS.encode()).hexdigest()
         assert info["instructions_sha"] == base
         async with sut.RemoteApp(server.url, auth=server.auth_token) as app:

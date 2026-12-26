@@ -91,8 +91,8 @@ async def test_write_tool_names_match_the_hints(
     monkeypatch: pytest.MonkeyPatch, flag: str | None
 ) -> None:
     """WRITE_TOOL_NAMES == the tools whose hints do not say that they only read. Checked with the
-    preview flag off and on, because the flag registers more tools: copy_file is there only with
-    it, and so is set_file_xattrs, which main hides by its name."""
+    preview flag off and on, because the flag registers more tools: set_file_xattrs is there only
+    with it, and main hides that one by its name."""
     if flag is None:
         monkeypatch.delenv("ONEDATA_MCP_EXPERIMENTAL", raising=False)
     else:
@@ -104,10 +104,7 @@ async def test_write_tool_names_match_the_hints(
 
     tools = await main._create_onedata_mcp_server().list_tools()
     writes = {t.name for t in tools if not (t.annotations and t.annotations.readOnlyHint)}
-    if flag:
-        assert writes == token_policy.WRITE_TOOL_NAMES | {"set_file_xattrs"}
-    else:
-        assert writes == token_policy.WRITE_TOOL_NAMES - {"copy_file"}
+    assert writes == token_policy.WRITE_TOOL_NAMES | ({"set_file_xattrs"} if flag else set())
 
 
 @pytest.mark.asyncio

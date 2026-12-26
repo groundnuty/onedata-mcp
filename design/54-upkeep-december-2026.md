@@ -61,7 +61,7 @@ So a tool without hints is taken for one that writes, destroys and reaches anywh
 | the 13 other default tools that read, and 6 preview ones | reads | reads | `query_harvester_index` among them: Onezone lets a query reach `_search` and `_mapping` only (read in its source) |
 | `create_file` | destructive | adds; idempotent | an existing path is refused, whoever wrote it. With the gate `CompleteOwnFile` it adds the missing end to a file that this session made, and replaces no byte; a whole file is not written again |
 | `create_directory` | destructive | adds; idempotent | an existing path is refused |
-| `copy_file` (preview) | destructive | adds; idempotent | an existing target is refused; the source stays |
+| `copy_file` (preview then; on the default list since, design/10) | destructive | adds; idempotent | an existing target is refused; the source stays |
 | `ensure_readiness` | adds | adds; idempotent | it places a hold where there is none, and reads back the one that is there. After a restart, a file whose look-up does not end in time gets a second one |
 | `add_file_qos_requirement` | destructive | adds | every call makes one more requirement (M-128) |
 | `schedule_file_replication` | destructive | adds | every call schedules one more transfer |

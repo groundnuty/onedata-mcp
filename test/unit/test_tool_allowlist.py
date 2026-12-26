@@ -29,9 +29,12 @@ from benchmark.tool_allowlist import (
 # ablation surface (ABLATION_FULL). The benchmark module stays as it is.
 READINESS_TOOLS = frozenset({"check_readiness", "ensure_readiness"})
 
+# On the default list since 2026-12-26 (design/10), for the same reason.
+LATER_TOOLS = frozenset({"copy_file"})
+
 # Preview tools the flag-on surface adds that the PPAM benchmark never classified, for the
 # same reason.
-PREVIEW_ONLY_TOOLS = frozenset({"list_space_datasets", "set_file_xattrs", "copy_file"})
+PREVIEW_ONLY_TOOLS = frozenset({"list_space_datasets", "set_file_xattrs"})
 
 
 async def _flag_on_surface(monkeypatch: pytest.MonkeyPatch) -> set[str]:
@@ -74,7 +77,7 @@ async def test_every_classified_tool_is_actually_exposed_by_the_server(
 async def test_no_server_tool_is_unclassified(monkeypatch: pytest.MonkeyPatch) -> None:
     server_tools = await _flag_on_surface(monkeypatch)
     classified = HEADLINE | ABLATION_EXTRAS | EXCLUDED_HARVESTER
-    unclassified = server_tools - classified - READINESS_TOOLS - PREVIEW_ONLY_TOOLS
+    unclassified = server_tools - classified - READINESS_TOOLS - LATER_TOOLS - PREVIEW_ONLY_TOOLS
     assert not unclassified, (
         f"Server exposes tools not classified in the allowlist: {sorted(unclassified)}. "
         "Add each to HEADLINE, ABLATION_EXTRAS, or EXCLUDED_HARVESTER."
