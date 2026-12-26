@@ -804,7 +804,6 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         This wrapper rewrites each entry's `path` to be absolute
         (e.g. '/space/a2/inbox/msg00.txt') for consistency with every
         other tool in the surface and with how briefs phrase paths.
-        See research/empirical-mcp-server-findings.md M-6.
 
         Only applied when `parent_id_or_path` was passed as a path
         (starts with '/'). When called with a fileId, the relative
@@ -860,8 +859,6 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         ``content`` is the file content decoded as UTF-8 (with replacement
         on invalid sequences). ``content_type`` is the upstream
         ``Content-Type`` if known by the server, otherwise ``None``.
-
-        See research/empirical-mcp-server-findings.md M-10.
         """
         first = number_of_characters(first_characters, file_id_or_path)
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
@@ -955,8 +952,6 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         Calling ``create_file(path="archive", content="")`` creates a
         regular EMPTY FILE at ``archive`` — every subsequent
         ``archive/<child>`` op then fails with ``enotdir``.
-
-        See research/empirical-mcp-server-findings.md M-11.
         """
         path = await _resolve_with_mcp_root(path, ctx)
         if _looks_like_directory_intent(path, content):
@@ -1088,8 +1083,9 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         alias 'custom' (mapped to 'json'). Any other value raises
         ValueError immediately — Onedata's REST returns an opaque 404
         for invalid types, which makes the failure look like a missing
-        file. See research/empirical-mcp-server-findings.md M-4.
+        file.
         """
+        # M-4
         valid = ("json", "rdf", "xattrs")
         normalized = "json" if metadata_type == "custom" else metadata_type
         if normalized not in valid:
@@ -1205,9 +1201,8 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
 
         Implementation uses CDMI (PUT /cdmi/{dst_space}/{dst_path} with
         body {"move": "<src_space>/<src_path>"}) — same protocol the
-        Onedata Python client wraps. **Intra-space only.** Cross-space
-        moves return a clear ValueError directing the agent to compose
-        download_file + create_file + delete_file (loses atomicity).
+        Onedata Python client wraps. **Intra-space only:** a move to
+        another space is refused.
 
         Returns the fileId of the moved entity at the destination.
         """

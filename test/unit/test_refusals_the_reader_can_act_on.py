@@ -260,3 +260,31 @@ def test_a_rule_whose_status_is_not_known_is_not_added_again() -> None:
     assert qos.status_note(None, None) == (
         "It was added, so do not add it again. Its status could not be read afterwards."
     )
+
+
+# --- the published definitions (M-180, M-181) -----------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_no_definition_sends_its_reader_to_a_document_it_does_not_have(app: FastMCP) -> None:
+    for tool in await app.list_tools():
+        published = json.dumps([tool.description, tool.parameters], ensure_ascii=False)
+        for elsewhere in ("research/", "design/", ".md", "federation's docs", "delete_file inst"):
+            assert elsewhere not in published, (tool.name, elsewhere)
+
+
+@pytest.mark.asyncio
+async def test_the_rules_expression_says_where_the_labels_are_and_names_no_tool(
+    app: FastMCP,
+) -> None:
+    tools = {tool.name: tool for tool in await app.list_tools()}
+    said = tools["add_file_qos_requirement"].parameters["properties"]["expression"]["description"]
+    assert "are in the listing of your spaces (storageQosLabels)" in said
+    assert not [name for name in tools if name in said]
+
+
+@pytest.mark.asyncio
+async def test_a_move_names_no_way_around_its_space(app: FastMCP) -> None:
+    description = (await app.get_tool("move_file")).description
+    assert "a move to\nanother space is refused" in description
+    assert "download_file" not in description and "delete_file" not in description

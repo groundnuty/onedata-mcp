@@ -54,24 +54,28 @@ from benchmark.k2val.stable_scenarios import ST7_TOOLS
 # (b9b5e428...): the space tools' `space_id` says that a path is taken (M-144).
 # design/51 moved D3 (125bf373...), A4 (6fafd978...) and A5 (33ab0d11...): the optional inputs
 # `first_characters` of download_file (M-159) and `ends_with_newline` of create_file (M-160).
+# design/60 moved A1 (da43a5df...), A2 (a7122928...), A3 (13fcf309..., the snapshot's own), A4
+# (b86436f2...), D2 (beadd78e...), D3 (319b08bb...), P2 (88e67729...) and P6 (7737811c...): four
+# descriptions no longer cite an internal document, and move_file's names no other tool (M-180);
+# and A5 (4340c49d...) and P3 (9352e4a9...): `expression` says where the labels are listed (M-181).
 _PPAM_HERE: dict[str, str] = {
-    "PPAM_A1": "da43a5dff44ab79e72c607f5f538ff4ee9304364e462ed02c37a1a3a50081390",
-    "PPAM_A2": "a7122928c9b4ee2345ba9edab1c93350c2b3cdc31b988e289afc28bbbde74e9e",
-    "PPAM_A3": "13fcf30997ae4c61721abf700a11888a3c834f630b0f4efa813f1eef38cc1789",
-    "PPAM_A4": "b86436f20a66fca542af3ebf61529014cae7e11f21777ac4cb004232a40d0103",
-    "PPAM_A5": "4340c49dbc81b096a4e38150f2559094b1a47710b7f9e4388ebe912af942f8ff",
+    "PPAM_A1": "f3d7bc9272381df52dfaa1e9347f52e49be7761210cc3813ada06e3454d4b3b2",
+    "PPAM_A2": "ea0890a9d4b945d87104411e8cc8bf8ab47fbc5f1f39f72bee9230e43e59643a",
+    "PPAM_A3": "6131d74a9ea5ada93b4641c5c4c1cd151617cef49213c49e02f80cc086fc7dbb",
+    "PPAM_A4": "ef4a8c9adee42a7da8937d975d5d9c94d4240b1b1f5680bd7bc9a68591bddf28",
+    "PPAM_A5": "04805733d0d2008b6b1e64910910366adb1a998f247e903f4a8575072506347b",
     "PPAM_A6": "0dc702313a410b11b3fc7909631d77cc904fef4eb8c022fcb33b6f0b6951b557",
     "PPAM_D1": "185b3160d9ca22bf43a37a77b4be5bf9cf0851404024711ff0984fea3a327747",
-    "PPAM_D2": "beadd78e1e8b8f3a8685c59a284ac7ed3f2904d5105b270b0d2126a66c23aba8",
-    "PPAM_D3": "319b08bb33d91f24bb162a052023f5a9b8553c0d63ce3fb243138df3b703addf",
+    "PPAM_D2": "94c7431de4cd3ccab1c75b922d5d0876c2d7b3f778daf960eb48b02fc3d2c247",
+    "PPAM_D3": "d4eca76d57aa7a9d2c8358e88cc8a72d72ab6c940ab71a8cc333f398ec5d7bea",
     "PPAM_D5": "184acbd002c52b063c71913743e9982348a1a71d2e9a0889a6f020f62c48d597",
     "PPAM_D6": "2a398696688bf2421759eeaa870bf17fda957a2b7d167d6af4669e737b903ac9",
     "PPAM_P1": "573dcc835bf30910fadc9b91a2cab10d6be0cb307ef4d4a5ce1adcdcd127c250",
-    "PPAM_P2": "88e67729300e6cbf916ae683f5b5e4e6c3222d96959815c5ac1b8e9c4f7b27fb",
-    "PPAM_P3": "9352e4a91d3feece2c66f460be1f512972297ba06b23aa9c22682aa02d930e00",
+    "PPAM_P2": "ee2d5c73f4388d26c521a1aeffb2d636cf725f86b9b36c78ccbd583bdd13f0cc",
+    "PPAM_P3": "2cf1542ac4317c4fc16731bb819a50ffb3202186c05f59d7cd163ae15611276f",
     "PPAM_P4": "eb219a78c24c916467e28488019a00fdaad81f66b0a7e834b1833058d2c0c21e",
     "PPAM_P5": "573d40fc77f221ac02fd21b04c98483a7529c84f2284727c6ed5ebf7985b3899",
-    "PPAM_P6": "7737811ca936413315e6228ceb940542b8becdb58533f7bf1da7af94767c1213",
+    "PPAM_P6": "8725ec1a3b208f809419e42ce472d374c2908100ebe96b6196d2a0c815780acb",
 }
 _PPAM_SNAPSHOT: dict[str, str] = {
     "PPAM_A1": "a696143f5beeb97f140e5d39d4192106b6e0eb567e56df945f58802b41bb28c0",
@@ -124,9 +128,11 @@ def _ppam_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, st
 # list_space_transfers could do without it (M-144, design/45), from 9686b5cb..., 64d4a252...,
 # 0891fbd7..., 937cbfc8... and 0a14a137... respectively.
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
+    # 3b3fbccc... before design/60 (add_file_qos_requirement's `expression`, M-181), which moved K2
+    # (3fc1ff24...) and RC_TOOLS (37a5812a...) too
     frozenset(K1_TOOLS): (
         "K1",
-        "3b3fbcccbc8eb2f97de6312115ec35eeefecc93a7eacc6d6f4fb9bc9e9e69d8a",
+        "58b21772f73e2ba7c05f30826bf5333add33f3e3e694aebcb30a13d5effeaed7",
     ),
     # both descriptions together: schedule_file_replication's (master alone: 1d8c7220...) and
     # ensure_readiness's: 84e5c03c... at rd2-k8 (M-57, M-58), a93f0621... at rd3-k8 (M-66 and its
@@ -142,16 +148,17 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # before `extent` (design/35) 690ee4a1...; since a date range is a string (design/38) as below
     frozenset(K2_TOOLS): (
         "K2",
-        "3fc1ff24bc8e9618858dce7aeb5f0266acdac9248b8cba4b3b09684797083a4f",
+        "6ded11aa83458279fa3349a6465e39770295df54050c32b67d6d025e9862fbe6",
     ),
     # c030429d... before the fourth batch (design/24: download_file's and create_file's
     # descriptions name the fields they return, M-86, and create_file's names no other tool);
     # 69695035... before the fifth (design/25: list_files_recursively's `prefix` field, M-12);
     # 38b59e1c... before list_children's `only` (M-120, design/34); 114163cd... before
-    # `first_characters` and `ends_with_newline` (M-159, M-160, design/51)
+    # `first_characters` and `ends_with_newline` (M-159, M-160, design/51); 6107bc63... before
+    # design/60 (three descriptions cite no internal document, M-180)
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
-        "6107bc635d0c96c99695829b63a07faac863a26ace6c5bdbd7c71d10562bc681",
+        "e8bcf30e93a57d0f9ad9e35b076c32ada9966f9042b18489c913b490ed8f71e2",
     ),
     # the stable tools' smoke scenario ST7 (design/16): no tool but the listing names a provider;
     # 76995017... before batch 3 (design/22: list_space_transfers' `file`, M-77; db970ed5...
@@ -167,7 +174,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # date range was a string (design/38)
     frozenset(RC_TOOLS): (
         "RC_TOOLS",
-        "37a5812aeb7f7cff360fd5d5a449dc7d77cb516d5949299c0520794527571641",
+        "afa0deb7e2ddceecacaab673cb90ff7155c76f94c49c86f737e16add6ff3d34e",
     ),
     # M-57, M-58, M-66 (design/18; at rd-k8 4337b0cc..., at rd2-k8 6a611ad2..., the first form
     # of M-66's fix f0b606cd..., at rd3-k8 6b0a76ea...); since time_limit_s (design/22)
@@ -181,10 +188,11 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
         "31e6ceb332774799594bb0e4fe6a889f1748207c53da1aa8716033ec6521140d",
     ),
     # copy_file's scenarios (design/39): PPAM_A4's five tools and copy_file, a set of its own;
-    # f4441c8e... before `first_characters` and `ends_with_newline` (M-159, M-160, design/51)
+    # f4441c8e... before `first_characters` and `ends_with_newline` (M-159, M-160, design/51);
+    # 0e0281b8... before design/60 (M-180)
     frozenset(COPY_TOOLS): (
         "COPY_TOOLS",
-        "0e0281b8fc383d929ae38d374b3dcaa0b809bd9423bea9470b018859ad4fe1a8",
+        "7a74747cb2c2353e3ee72038d4b382e59f75ad3a9447372fa26f7c229c3178b4",
     ),
     # PPAM's offered sets as this code serves them (design/21; above)
     **_ppam_table(_PPAM_HERE),
