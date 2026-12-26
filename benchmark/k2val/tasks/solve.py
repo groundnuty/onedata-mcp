@@ -119,6 +119,7 @@ def solve_main(argv: list[str]) -> int:
     from benchmark.k2val.app import build_app, configure_environment
     from benchmark.k2val.config import load_config, read_federation_secrets
     from benchmark.k2val.federation import FedApi
+    from benchmark.k2val.fixtures import FixtureBuilder
     from benchmark.k2val.gate import run_gate, validation_federation_problem
     from benchmark.k2val.offer import with_offer, with_own_sets
     from benchmark.k2val.run import gate_options, resolve_server, with_server_args
@@ -185,7 +186,13 @@ def solve_main(argv: list[str]) -> int:
             if private and p.problem:
                 say(f"{p.task} {p.script}: {p.problem}")  # in the run's console.log
 
-        proofs = asyncio.run(prove(deps, conf, scenarios, range(a.k), on_proof=shown))
+        async def go() -> list[Proof]:
+            # as at the start of a run: a check that was stopped may have left a directory
+            for left in await FixtureBuilder(fed, conf.space, REAL_CLOCK).sweep_space():
+                say(f"[k2val solve] NOTE sweep of {conf.space}: {left}")
+            return await prove(deps, conf, scenarios, range(a.k), on_proof=shown)
+
+        proofs = asyncio.run(go())
     bad = sum(1 for p in proofs if p.problem)
     say(f"[k2val solve] {len(proofs) - bad} of {len(proofs)} as they must be")
     return 1 if bad else 0

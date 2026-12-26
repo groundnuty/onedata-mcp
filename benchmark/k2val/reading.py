@@ -156,7 +156,7 @@ def read_in_context(sid: str, answer: str, ctx: Any) -> Reading:
         dir_id=ctx.dir_id,
         space=ctx.run.space_name,
         ppam=ctx.ppam,
-        task=ctx.task,
+        task=getattr(ctx, "task", None),
     )
     return READERS[sid](_as_read(sid, answer), who)
 
