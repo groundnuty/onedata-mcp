@@ -57,7 +57,7 @@ Notes on the studies:
 
 ## The catalogue
 
-Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-159 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
+Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-160 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
 
 Counted here, from the Decision fields:
 
@@ -67,7 +67,7 @@ Counted here, from the Decision fields:
 | 2. Ids (C-8 to C-13, C-104, C-105, C-144, C-179, C-181) | 11 | 8 | 0 | 2 | 1 |
 | 3. Error hints (C-14 to C-19, C-114, C-118, C-137, C-148, C-169) | 11 | 11 | 0 | 0 | 0 |
 | 4. Results a model can act on (C-20 to C-28, C-113, C-128, C-130, C-134, C-139, C-157, C-158, C-165, C-175, C-182, C-185, C-195) | 21 | 15 | 3 | 1 | 2 |
-| 5. Replication and copy completion (C-29 to C-34, C-122, C-166, C-167, C-184) | 10 | 9 | 0 | 1 | 0 |
+| 5. Replication and copy completion (C-29 to C-34, C-122, C-166, C-167, C-184, C-196) | 11 | 10 | 0 | 1 | 0 |
 | 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141, C-147, C-154, C-155, C-159, C-160, C-163, C-164, C-168, C-172 to C-174, C-186 to C-188, C-190 to C-193) | 29 | 23 | 1 | 4 | 1 |
 | 7. Readiness (C-40 to C-47, C-95 to C-99, C-101, C-102, C-107, C-108, C-110, C-115, C-133, C-176, C-183) | 22 | 19 | 0 | 2 | 1 |
 | 8. Listing and paging (C-48 to C-53, C-106, C-131, C-146, C-156, C-162, C-170, C-189, C-194) | 14 | 13 | 0 | 1 | 0 |
@@ -75,7 +75,7 @@ Counted here, from the Decision fields:
 | 10. Observability, security and operation (C-65 to C-70, C-177) | 7 | 6 | 1 | 0 | 0 |
 | 11. Harness and scoring (C-71 to C-81, C-100, C-103, C-109, C-111, C-116, C-119 to C-121, C-126, C-127, C-132, C-136, C-138, C-142, C-149, C-152) | 27 | 22 | 1 | 3 | 1 |
 | 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94, C-143) | 14 | 4 | 6 | 4 | 0 |
-| **All** | **195** | **151** | **15** | **20** | **9** |
+| **All** | **196** | **152** | **15** | **20** | **9** |
 
 An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)", and "Reverted" (C-33, batch 7) counts as not changed, the server's text being as it was before the change. C-32 is counted as not changed, by the first words of its Decision ("M-33 Not changed", as since 2026-12-19): it splits into M-33 (not changed) and M-49, fixed by M-63 and verified in `sfr3-k8`. Eight Fixed entries carry a remainder or an accepted residual: C-2, C-8, C-10, C-14, C-46 and C-133 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
 
@@ -705,7 +705,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Round 2, the HPC two (2026-12-21):** the act moved: Granite's copies without the newline 14 of 16 in phase A to 1 of 8 on round 2's server, Ministral's 3 of 16 to 0 of 8, each after a read stating `ends_with_newline: true`; their newline reaches the server, unlike Qwen4's.
 - **Round 2 (phase B, design/23, 2026-12-20, first part):** holds: Qwen4 8 of 8 copies short, 8 of 8 answers stating 18 against 19 bytes, no claim of an identical copy; Nanbeige 8 of 8 kept the newline; no misread `fileId`; `smoke-batch4-1`'s CD family 48 of 48.
 - **Change:** made (batch 4). Onedata 25.0's swaggers offer no copy of a file (checked read-only, 2026-12-18), so both sides of the copy state facts the server counts from the bytes: `download_file` adds `ends_with_newline` beside `size_bytes` (which it already gave, and which did not prevent the drop), and `create_file` answers `{fileId, size_bytes, ends_with_newline}` of the bytes it wrote, in place of the id alone. Both descriptions name the fields: PPAM's D3, A4 and A5 sets, FILE_TOOLS and the default list hash anew. The harness reads `create_file`'s id from `fileId` (paired tests). Limits: content that is not UTF-8 cannot be written back byte for byte; A4 cannot redo a short copy; whether Qwen's drops are the model's or its serving stack's is a hypothesis not checked (Nanbeige's and GLM-4.7's partial drops are not a parser's alone). The port's diagnosis is kept as ported.
-- **Batch 14 (design/42):** most of it is the tool-call format's (C-184). `create_file` says when a copy lost its last newline and how to mend it, a second write adds what is missing (C-166), and the facts come before the content (C-167). NOT VERIFIED: the re-check has not run. Since 2026-12-25 the second write does so only with the gate `CompleteOwnFile` (design/49).
+- **Batch 14 (design/42):** most of it is the tool-call format's (C-184). `create_file` says when a copy lost its last newline and how to mend it, a second write adds what is missing (C-166), and the facts come before the content (C-167). NOT VERIFIED: the re-check has not run. Since 2026-12-25 the second write does so only with the gate `CompleteOwnFile` (design/49). Since 2026-12-26 the first write can say that the newline is to be there: C-196.
 - **Evidence:** M-86; design/21, "The federation axis"; design/24, section 2. In phase A (design/21, 2026-12-18) Qwen3.6, one of PPAM's own models, dropped the newline in 16 of 16 A4 trials (PPAM's run: 7 of 8), while GLM-5.3 kept it in 16 of 16; Bielik's three A4 PASSes wrote content of its own, and four more on master after its resume (design/21, "Bielik's resume").
 - **Effect for agents:** a model that writes back what it read sees the written size and trailing newline beside the read ones, so a short copy is visible before it answers; NOT VERIFIED until the A4 runs.
 
@@ -737,6 +737,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Since 2026-12-25** how to add the newline is said only with the gate `CompleteOwnFile` on (design/49); off, the answer says that the copy is not exact and asks the model to tell the user: Qwen3.6 did in 10 of 16, Bielik in 5 of 12, Gemma 4 31B in none of 10 (a simulated server), and none of the three when given the fact alone. NOT VERIFIED in a trial.
 - **Evidence:** M-148; M-86; design/42, section 5; design/49.
 - **Effect for agents:** on next messages only: the copy mended by Qwen3.6 in 12 of 16 (from 9), Bielik 6 of 8 (from 0), Granite 4.2 22 of 48 (from 0 of 16), GLM-5.3 8 of 8 (from 4 of 8); none of 28 added a newline to a copy that was right.
+
+#### C-196. A copy's last newline, asked for again from a model that cannot send it
+- **Problem:** Qwen4's tool-call format loses a content's last newline every time. With the gate `CompleteOwnFile` on, `create_file` asked for "the content with one more newline at its end", and it was lost again: 1 of 8 PP-A4 copies exact after 4 to 11 writes each, against 0 of 8 with the gate off.
+- **Reported by:** Validation (the closing table, 2026-12-26).
+- **Root cause class:** *Missing feature*, and an *error hint* that asks for what cannot arrive.
+- **Decision:** Fixed (M-160, design/51); NOT VERIFIED: the input was probed only, and the gate's new texts were shown to no model.
+- **Change:** an optional input of `create_file`, `ends_with_newline`: with `true` the server adds the newline that the content came without, and says so. With the gate on the note asks for the same call with it, once, and then for the user to be told. The published definition changes; without the input, the gate off, nothing else does.
+- **Evidence:** M-160; M-148, M-130, M-86; C-122, C-166, C-184; design/51; design/49.
+- **Effect for agents:** on a simulated server, 10 each: Qwen4 exact in 10, from none, in one write; Qwen3.6 8 either way; GLM-5.3 and Gemma 4 31B 10 either way.
 
 ### 6. QoS
 
@@ -2051,6 +2060,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-156, M-157:** `replicas_num` in the expression where no call could be shown, and a provider in quotes (design/50, 2026-12-26): built. Owed: PP-A5 and PP-P3 on LFM3, and the smoke pair (C-192, C-193). Open: quotes and the words `AND` or `OR` in one rule, where the refusal names the operators only.
 - **M-158:** each listed entry with its `path` or its `name` (2026-12-26): built; the smoke pair at K=3 on the scenarios of `list_files_recursively` and `list_children`, 42 of 42 (2026-12-26). No trial has drawn it yet (C-194).
 - **M-159:** `download_file`'s `first_characters` (design/51, 2026-12-26): built. Owed by design/10, as for any added optional input: PP-D3 and PP-A4 at K=8 on every config served in the next round; and the live test of a file read in part (C-195).
+- **M-160:** `create_file`'s `ends_with_newline` (design/51, 2026-12-26): built. Owed: CDo, PP-A4 and PP-A5 at K=8 on every config served in the next round, and a trial that draws the gate's new texts (C-196).
 - **M-132 to M-138:** batch 15 (design/43): built, the re-check owed (C-168 to C-174). Open: M-133's gain, shown on no model.
 - **M-139 to M-142:** batch 16 (design/44): built, the re-check owed (C-175 to C-178). For the operator: whether `deadline_s`, required before and optional now, falls under the exception for an added optional input (design/10).
 - **M-109, M-143 to M-147:** batch 17 (design/45): built, the re-check owed (C-145, C-179 to C-183). `list_space_transfers`' `space_id` went from required to optional: whether that demotes the tool is the operator's to say (design/45, "Re-check").
@@ -2086,7 +2096,7 @@ Study C's findings from its own runs with the readiness tools frozen at `4791e83
 
 ## Sources index
 
-- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-159, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 30).
+- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-160, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 30).
 - **PPAM records:** `research/k8-headline-2026-05-03.md`; `research/k8-model-failures-detail-2026-05-03.md`; `benchmark/tool_allowlist.py` at `08e201b` and on `master`.
 - **Design records:** design/07 (readiness tools), 08 (validation panel), 09 (freeze record), 10 (tool maturity), 11 to 15 (promotion records of `remove_qos_requirement`, `schedule_file_replication`, `get_file_attributes`, `list_children`, `create_directory`), 16 (stable-tool smoke scenarios and runs), 17 and 18 (promotion records of the readiness tools), 19 (the Gemma backfill), 20 (the new models' backfills, the HPC four among them), 21 (PPAM's scenarios on the validation federation, with its hand classifications `design/21-ppam-scenarios-on-valfed/*.json`), 22 and 24 to 28 (the accommodation batches 2 to 8), 29 to 45 (batches 9 to 17, 42 to 45 being 14 to 17), 46 (the triage of 2026-12-25 and the readers after it), 47 (batch 18), 23 (the evaluation design and phase B's rounds, with its hand classifications `design/23-evaluation-design/*.json`).
 - **Code and docs on `master`:** `onedata_mcp/tool_maturity.py`, `onedata_mcp/token_policy.py`, `onedata_mcp/modules/files.py`, `onedata_mcp/api/spaces.py`, `README.md`, `IMPLEMENTATION_NOTES.md`.

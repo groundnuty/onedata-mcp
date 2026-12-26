@@ -12,12 +12,11 @@ import codecs
 import re
 from typing import Annotated, Any
 
-from pydantic import Field, TypeAdapter, WithJsonSchema
+from pydantic import TypeAdapter, WithJsonSchema
 
 from onedata_mcp.inputs import call_shown, no_value
 
-# Published as it was tried on models: an integer that may be left out, with no null, default or
-# bound (a default from a factory is not published). Every value is taken, so that one that is no
+# Published as it was tried on models, with no bound. Every value is taken, so that one that is no
 # such number is refused in this server's words, not the validator's.
 FirstCharacters = Annotated[
     Any,
@@ -31,7 +30,6 @@ FirstCharacters = Annotated[
         }
     ),
 ]
-LEFT_OUT: Any = Field(default_factory=lambda: None)
 
 _INTEGER = TypeAdapter(int)  # reads "50" and 50.0 as every other number of this server is read
 _A_NUMBER_IN_IT = re.compile(r"\s*-?(\d{1,9})\s*[A-Za-z]*\s*")  # -50, "50 characters"

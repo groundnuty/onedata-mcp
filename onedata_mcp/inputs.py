@@ -16,7 +16,7 @@ from typing import Annotated, Any
 from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import Middleware
 from jsonschema import Draft202012Validator
-from pydantic import BeforeValidator, ValidationError
+from pydantic import BeforeValidator, Field, ValidationError
 
 from onedata_mcp.utils import bound_message
 
@@ -31,6 +31,10 @@ def no_value(value: Any) -> Any:
 
 # A listing's page token. The validator adds nothing to the published schema.
 PageToken = Annotated[str | None, BeforeValidator(no_value)]
+
+# The default of an optional input that is published with neither a default nor null, as it was
+# tried on models (M-159, M-160): one from a factory is not published.
+LEFT_OUT: Any = Field(default_factory=lambda: None)
 
 _ALIKE = 0.8  # `replicates_num` and `replicas_num`: 0.92; `space_name` and `space_id`: 0.67
 _CALL_SHOWN_CHARS = 600  # a longer call (a file's content) is not repeated

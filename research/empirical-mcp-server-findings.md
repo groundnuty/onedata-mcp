@@ -9819,7 +9819,8 @@ the final measurement (2026-12-25, design/48): drawn in three trials
 (Qwen3.6 two, LFM3 one), each copy exact. **Since the same day behind the
 small-model gate `CompleteOwnFile`, off by default** (the operator,
 design/49): it suits some models and not all. With the gate off a path that
-exists is refused as before the fix, whoever wrote the file.
+exists is refused as before the fix, whoever wrote the file. Qwen4, with the gate
+on, was not helped: M-160.
 
 **Fix (batch 14):** the missing end is added, by `PUT /data/{id}/content` with
 an offset, which does not truncate: when this session made the file at that
@@ -10366,6 +10367,8 @@ how to mend the copy is said only with the gate `CompleteOwnFile` on
 the model to tell the user. Told of the fact alone, none did (0 of 30 on
 Qwen3.6, Bielik and Gemma 4 31B, a simulated server); asked, Qwen3.6 did in
 10 of 16, Bielik in 5 of 12, Gemma in none of 10. NOT VERIFIED in a trial.
+Since 2026-12-26 the caller can say that the content ends with a newline, and the
+server adds it (M-160).
 
 ---
 
@@ -10744,3 +10747,39 @@ content that is not text is said to be none. The session remembers a read
 optional input: the tool stays stable, and design/10 asks for PP-D3 and PP-A4 at
 K=8 on every config served then, in the next round. The live test of a file read
 in part is to be run.
+
+---
+
+## M-160. A copy's last newline, asked for again from a model that cannot send it
+
+**Surface:** `create_file` (stable): `differs` with the gate `CompleteOwnFile`
+on, "the content with one more newline at its end".
+
+**Behaviour:** Qwen4-35B-A3B's tool-call format loses a content's last newline
+every time (M-148). Told of it, the model sends the content again, and it is lost
+again.
+
+**Why this matters:** all 8 of its PP-A4 copies in the closing table lack the
+newline. With the gate that was to mend this, 1 of 8 is exact, after 4 to 11
+writes in each trial; the longest took 109,000 input tokens.
+
+**How it was found:** the closing table's runs with the gates on (2026-12-26).
+
+**Evidence:** `table-qwen4`, `table-qwen4-gates` PP-A4; the whole task on a
+simulated server, 10 each, exact copies without and with the input: Qwen4 0 and
+10, all in one write; Qwen3.6 8 and 8; GLM-5.3 and Gemma 4 31B 10 and 10; Bielik
+0 and 0, whose content is made up before it reads.
+
+**Root cause:** missing feature, for what the tool-call format does; and an error
+hint that asks for what cannot arrive.
+
+**Fix (design/51):** the optional input `ends_with_newline`: with `true` the
+server adds the newline that the content came without, and says so in `note`. It
+is what the call says, so no gate is needed. With the gate on, `differs` asks for
+the same call with the input, once; when the same content comes again it asks for
+the user to be told.
+
+**Decision:** Fixed. NOT VERIFIED: the input was probed only, and no model, in the
+probe either, has been shown the gate's new texts. An added optional input: the
+tool stays stable, and design/10 asks for CDo, PP-A4 and PP-A5 at K=8 on every
+config served then, in the next round.

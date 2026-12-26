@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 from fastmcp import Context, FastMCP
 from mcp.shared.exceptions import McpError
 from mcp.types import ToolAnnotations
-from pydantic import BeforeValidator, Field
+from pydantic import BeforeValidator, Field, WithJsonSchema
 
 from onedata_mcp.api.files import (
     _ID_HEADER_ZEROS,
@@ -47,13 +47,12 @@ from onedata_mcp.api.files import (
 from onedata_mcp.api.readiness import parse_distribution
 from onedata_mcp.copied_ids import reads_file_id, writes_file_id
 from onedata_mcp.first_characters import (
-    LEFT_OUT,
     FirstCharacters,
     bytes_needed,
     number_of_characters,
     start_of_text,
 )
-from onedata_mcp.inputs import PageToken
+from onedata_mcp.inputs import LEFT_OUT, PageToken, no_value
 from onedata_mcp.session_memory import session_memory
 from onedata_mcp.tool_maturity import is_offered
 
@@ -514,6 +513,39 @@ def _content_facts(raw: bytes) -> dict[str, Any]:
     return {"size_bytes": len(raw), "ends_with_newline": raw.endswith(b"\n")}
 
 
+# M-160: some tool-call formats never let a content's last newline through, so the caller can say
+# that there is one. Published as it was tried on models.
+EndsWithNewline = Annotated[
+    bool | None,
+    BeforeValidator(no_value),
+    WithJsonSchema(
+        {
+            "type": "boolean",
+            "description": (
+                "(Optional) true: the file must end with a newline. The server adds it if the "
+                "content came without it, as the last newline is easily lost in a tool call. For a "
+                "copy: as download_file gives it."
+            ),
+        }
+    ),
+]
+NEWLINE_ADDED = (
+    "The content came without its last newline; it was added, as ends_with_newline asked."
+)
+EMPTY_CONTENT = "The content is empty, so no newline was added."
+
+
+def _lacking_newline(content: str) -> str:
+    """What makes `content` end with a newline: CRLF where every line break in it is one, else LF,
+    which also makes whole a CRLF that lost its second half. Nothing for an empty content: a file
+    made empty is to be filled, and must stay a beginning of what is sent then."""
+    if not content or content.endswith("\n"):
+        return ""
+    breaks = content.count("\n")
+    crlf = 0 < breaks == content.count("\r\n") and not content.endswith("\r")
+    return "\r\n" if crlf else "\n"
+
+
 def _root_uri_to_path(root_uri: str) -> str | None:
     parsed = urlparse(root_uri)
     if parsed.scheme == "onedata":
@@ -883,6 +915,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 "the call to fail when a parent directory is missing."
             ),
         ),
+        ends_with_newline: EndsWithNewline = LEFT_OUT,
         ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
         """
@@ -906,11 +939,13 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         path = await _resolve_with_mcp_root(path, ctx)
         if _looks_like_directory_intent(path, content):
             raise ValueError(DIRECTORY_INTENT.format(shown=repr(path)))
+        added = _lacking_newline(content) if ends_with_newline else ""
+        written = content + added
         # the bytes the API sent (UTF-8), counted as download_file counts what it reads (M-86)
-        data = content.encode("utf-8")
+        data = written.encode("utf-8")
         memory, held = session_memory(ctx), None
         try:
-            file_id = await create_file(path, content, create_parents=create_parents)
+            file_id = await create_file(path, written, create_parents=create_parents)
             remember_made(memory, path, file_id)
         except FileExistsError:
             # With the gate CompleteOwnFile (design/49), a file this session has just made, holding
@@ -921,13 +956,18 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             file_id, held = own
         # First of all, that a copy lost its last newline (M-86): most models mend it then
         first, last = {}, {}
-        if note := lost_newline_note(memory, data):
+        if note := lost_newline_note(memory, data, again=held == len(data)):
             first["differs"] = note
         elif held == len(data) and data and not data.endswith(b"\n"):
             offered = await is_offered(mcp, "download_file")
             first["unchanged"] = unchanged_note(data, download_offered=offered)
-        if held is not None and held < len(data):
+        # where only the newline was missing that the server adds, the note below says it
+        if held is not None and held < len(data) - len(added):
             last["completed"] = completed_note(held, data)
+        if added:
+            last["note"] = NEWLINE_ADDED
+        elif ends_with_newline and not content:
+            last["note"] = EMPTY_CONTENT
         return {**first, "fileId": file_id, **_content_facts(data), **last}
 
     @mcp.tool(name="create_directory", annotations=ToolAnnotations(destructiveHint=True))

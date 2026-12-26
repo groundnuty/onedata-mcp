@@ -715,3 +715,22 @@ async def test_the_first_characters_of_a_file_read_in_part(files_mcp: FastMCP, p
         }
         assert (await first(large, 20_001))["note"].startswith("The text has only 20000 characters")
         assert (await first(small, 10))["note"].startswith("The text has exactly 10 characters")
+
+
+@pytest.mark.asyncio
+async def test_create_file_adds_the_last_newline_that_is_asked_for(
+    files_mcp: FastMCP, probe: str
+) -> None:
+    """M-160 (design/51): the same bytes on both of its request paths, and nothing for `false`."""
+    async with Client(files_mcp) as client:
+        for name, extra, held in (
+            ("asked.csv", {"ends_with_newline": True}, "1,ż\n2,13\n"),
+            ("child.csv", {"ends_with_newline": True, "create_parents": False}, "1,ż\n2,13\n"),
+            ("not.csv", {"ends_with_newline": False}, "1,ż\n2,13"),
+        ):
+            arguments = {"path": f"{probe}/{name}", "content": "1,ż\n2,13", **extra}
+            answer = (await client.call_tool("create_file", arguments)).data
+            print(answer)
+            assert await files_api.download_file(answer["fileId"]) == held.encode()
+            assert answer["size_bytes"] == len(held.encode())
+            assert ("note" in answer) is held.endswith("\n") is answer["ends_with_newline"]
