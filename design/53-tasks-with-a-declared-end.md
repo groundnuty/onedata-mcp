@@ -1,6 +1,6 @@
 # Tasks with a declared end state
 
-Status: the frame, built 2026-12-26 on `feat/new-tasks`. Harness only: `onedata_mcp/` is unchanged. Unit tests on the fake federation; `make k2val-solve` has not run on a real one: NOT VERIFIED there.
+Status: the frame, built 2026-12-26 on `feat/new-tasks`. Harness only: `onedata_mcp/` is unchanged. Unit tests on the fake federation; `make k2val-solve` has run on the validation federation. **The tasks themselves are not in this repository**, and are not described here.
 
 ## Why
 
@@ -33,7 +33,7 @@ The patterns were followed; no code was copied. AutomationBench, AgentDojo and T
 
 - `draw`: from a seeded generator, the `Case`: the brief, the files, the rules, the right ends.
 - `answer`, `read`, `judge`: what an answer can claim (for the judge model too), the deterministic reader, and what is wrong with a reading. A right answer can take several forms, since `judge` decides.
-- `solution`, `wrong`, `par`; `hint`; `pair`.
+- `solution` and its `par`, `also_right` (other ways that must pass, too), `wrong`; `hint`; `pair`.
 - `rounds`, `wall_cap_s`: the limits of its trials; `settle_s`: the wait before the second reading.
 
 An `End` holds what is **asked for** (metadata, entries gone or made, rules set or taken off) and what is **allowed**: `may_go`, `may_come`, `may_have`.
@@ -44,9 +44,15 @@ An `End` holds what is **asked for** (metadata, entries gone or made, rules set 
 
 **Values** given in words (`approved` = true) are taken as JSON or as text. A brief that does not say which must not fail one of them: MCPMark and Toolathlon had to repair such rules.
 
-## Private tasks
+**Import order:** a task's module imports the rubrics, and the rubrics know the tasks. `registry.py` therefore hands them their specs, and `model.py` imports nothing of theirs.
 
-`K2VAL_EXTRA_SCENARIOS=<dir>`: every `*.py` there with `TASKS`. Then `K2VAL_SCENARIOS=PRIVATE`, or their ids.
+## Where tasks live
+
+`K2VAL_EXTRA_SCENARIOS=<dir>`: every `*.py` there but `_*.py`, each with `TASKS`. The directory is outside this repository.
+
+**With a file named `open` in it,** whoever works on the server may read the tasks: their records may go under the ordinary artefact root, and a terminal shows them. `K2VAL_SCENARIOS=TASKS`. The report goes to the run's directory all the same, since a report in `research/` could be published.
+
+**Without it they are private:** `K2VAL_SCENARIOS=PRIVATE`, or their ids.
 
 - **Their records** go to `K2VAL_ARTEFACT_ROOT` or `K2VAL_EXTRA_ROOT`, else `<dir>/artefacts`; a place in this repository or under the panel's own root is refused. They run apart from other scenarios.
 - **Nothing else is left.** What the process and its children print goes to `console.log` in the run's directory, by file descriptor; the terminal gets ids, outcomes and numbers, and so does `report.md`. No report is written to `research/`. Scratch files stay in the run's directory.
@@ -58,8 +64,9 @@ What the federation's and the serving side's own logs keep is outside this.
 ## Commands
 
 ```
-make k2val-solve K2VAL_MODELS=solver [K2VAL_TASKS=H1,H4] [K2VAL_OFFER=all]     before a series
-make k2val K2VAL_MODELS=fake-nothing,fake-done K2VAL_SCENARIOS=...            exit 1 if one passes
+make k2val-task-tests K2VAL_EXTRA_SCENARIOS=<dir>      every script on the fake federation; <dir>/tests
+make k2val-solve K2VAL_MODELS=solver [K2VAL_TASKS=<ids>] [K2VAL_OFFER=all]    the real one, before a series
+make k2val K2VAL_MODELS=fake-nothing,fake-done K2VAL_SCENARIOS=...           exit 1 if one passes
 make k2val K2VAL_SCENARIOS=TASKS K2VAL_OFFER=all [K2VAL_HINT=1] ...
 ```
 

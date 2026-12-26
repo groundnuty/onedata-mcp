@@ -16,6 +16,23 @@ from test.unit.k2val.test_runner import make_deps
 EXAMPLES = Path(__file__).parent / "extra_example"
 
 
+def one_tls_context(monkeypatch) -> None:
+    """Every request of the server makes a client, and every client a TLS context (some 15 ms and
+    a megabyte). A task's trial makes thousands of requests: here they share one."""
+    import httpx._transports.default as transport
+
+    made: dict[str, object] = {}
+    real = transport.create_ssl_context
+
+    def shared(*args, **kwargs):
+        key = repr((args, sorted(kwargs.items())))
+        if key not in made:
+            made[key] = real(*args, **kwargs)
+        return made[key]
+
+    monkeypatch.setattr(transport, "create_ssl_context", shared)
+
+
 def add_task(monkeypatch, task):
     """The task in every registry, for one test (a run loads it at import)."""
     monkeypatch.setitem(registry.TASKS, task.id, task)

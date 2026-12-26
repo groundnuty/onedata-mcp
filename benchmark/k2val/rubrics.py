@@ -637,10 +637,9 @@ _LABEL_NAMES_INSTRUCTIONS = (
 )
 
 
-# The tasks with a declared end state (design/53), open and private: each brings its own spec.
-from benchmark.k2val.tasks.registry import TASKS as _TASKS  # noqa: E402
-
-ANSWER_SPECS.update({t.id: t.answer for t in _TASKS.values()})
+# The tasks with a declared end state (design/53) each bring their own spec. Their modules import
+# this one, so their registry adds the specs here when it has loaded them.
+import benchmark.k2val.tasks.registry  # noqa: E402, F401
 
 
 def answer_json(answer: str) -> str:

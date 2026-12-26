@@ -296,6 +296,12 @@ def test_the_directory_is_loaded_as_private_tasks(monkeypatch, tmp_path) -> None
     monkeypatch.setenv(registry.DEBUG_ENV, "1")
     with pytest.raises(ValueError, match="the brief"):
         load_extra(tmp_path)
+    # a directory marked open: its tasks may be shown, and their report still stays out of research/
+    import shutil
+
+    shutil.copytree(EXAMPLES, tmp_path / "o")
+    (tmp_path / "o" / registry.OPEN_MARK).touch()
+    assert [(t.extra, t.private) for t in load_extra(tmp_path / "o")] == [(True, False)]
     with pytest.raises(ExtraTasksError, match="names no directory"):
         load_extra(tmp_path / "none")
     with pytest.raises(ExtraTasksError, match="the id X1"):
@@ -310,15 +316,22 @@ def test_a_process_with_the_variable_knows_them_everywhere() -> None:
         "from benchmark.k2val import reading, oracles\n"
         "from benchmark.k2val.tasks.registry import split_problem\n"
         "assert parse_scenarios('PRIVATE') == ['X1'] and SCENARIOS['X1'].task.private\n"
-        "assert 'X1' not in parse_scenarios('TASKS') and 'X1' in reading.READERS\n"
+        "assert parse_scenarios('TASKS') == [] and 'X1' in reading.READERS\n"
         "assert 'X1' in oracles.ORACLES and split_problem(['X1', 'V1'])\n"
         "assert split_problem(['X1']) is None is split_problem(['V1'])\n"
     )
     env = {**os.environ, "K2VAL_EXTRA_SCENARIOS": str(EXAMPLES)}
-    out = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, cwd=REPO, env=env
-    )
-    assert out.returncode == 0, out.stderr[-800:]
+    # whichever module is imported first: a task's module imports the rubrics, which know the tasks
+    for first in ("tasks.registry", "tasks.model", "rubrics", "judge", "scoring"):
+        check = f"import benchmark.k2val.{first}\n" + (
+            code
+            if first == "tasks.registry"
+            else "from benchmark.k2val.rubrics import ANSWER_SPECS\nassert 'X1' in ANSWER_SPECS\n"
+        )
+        out = subprocess.run(
+            [sys.executable, "-c", check], capture_output=True, text=True, cwd=REPO, env=env
+        )
+        assert out.returncode == 0, f"{first}: {out.stderr[-800:]}"
 
 
 def test_their_records_have_a_root_of_their_own(monkeypatch, tmp_path) -> None:
@@ -431,6 +444,26 @@ def test_a_private_run_says_ids_and_outcomes_and_leaves_nothing_elsewhere(
     }
     assert holds and all(p.is_relative_to(own / "c1") for p in holds)
     assert panel.go("--scenarios", "X1,V1", "--k", "1", "--run-id", "c2") == 2  # they run apart
+
+
+def test_the_report_of_an_open_directorys_tasks_goes_to_the_run(
+    panel,  # noqa: F811
+    monkeypatch,
+    tmp_path,
+) -> None:
+    from benchmark.k2val import runner
+    from benchmark.k2val.artefact import write_trial
+    from test.unit.k2val.test_report import art
+
+    add_task(monkeypatch, replace(load_extra(EXAMPLES)[0], private=False))
+
+    async def sweep(deps, models, scenarios, k, *, on_trial=None, **kw):
+        write_trial(art("glm", "X1", 0, "FAIL", final_answer=SECRET), deps.run_dir)
+
+    monkeypatch.setattr(runner, "run_sweep", sweep)
+    assert panel.go("--scenarios", "X1", "--k", "1", "--run-id", "o1") == 0  # the ordinary root
+    assert "| X1 |" in (panel.root / "o1" / "report.md").read_text()
+    assert not list((tmp_path / "research").glob("*"))
 
 
 def test_the_claude_cli_keeps_no_session_of_a_private_task(monkeypatch, tmp_path) -> None:

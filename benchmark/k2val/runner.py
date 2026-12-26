@@ -262,7 +262,8 @@ async def run_trial(
     dir_name = trial_dir_name(trial_id)
     directory = f"/{conf.space}/{dir_name}"
     local_name, owner_name = cfg.federation.local.name, cfg.federation.owner.name
-    scenario = scenario.for_trial(trial_ix, hint=cfg.hint)  # a task's values are the trial's own
+    # a task's values are the trial's own
+    scenario = scenario.for_trial(trial_ix, hint=cfg.hint, directory=directory)
     brief = scenario.render_brief(
         directory=directory, local=local_name, owner=owner_name, space=conf.space
     )

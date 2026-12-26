@@ -68,10 +68,8 @@ class ScriptedAdapter:
             if given.task is None:
                 error = "this scenario has no scripted solution"
             else:
-                name = given.script
-                run = given.task.solution if name == SOLUTION else given.task.wrong[name].script
                 try:
-                    answer = await run(use, given.where)
+                    answer = await given.task.script(given.script)(use, given.where)
                 except ToolRefused as e:
                     error = f"the script's call was refused: {e}"
         return TrialDispatch(

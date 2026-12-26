@@ -79,7 +79,7 @@ class Scenario:
         if self.restraint and self.settle != "quiet":
             raise ValueError(f"{self.id}: a restraint scenario waits out its window (quiet)")
 
-    def for_trial(self, trial_ix: int, *, hint: bool = False) -> Scenario:
+    def for_trial(self, trial_ix: int, *, hint: bool = False, directory: str = "") -> Scenario:
         """The scenario as trial `trial_ix` meets it: a task's values are drawn for it; any other
         scenario is the same in every trial. `hint`: the brief ends with the task's hint."""
         if self.task is None:
@@ -88,7 +88,7 @@ class Scenario:
             return self
         from benchmark.k2val.tasks.fixture import fixture_spec
 
-        case = self.task.case(trial_ix)
+        case = self.task.case(trial_ix).at(directory)
         brief = case.brief
         if hint:
             if not self.task.hint:
@@ -450,8 +450,8 @@ SCENARIOS.update(
 
 
 # --- tasks with a declared end state (design/53) -------------------------------------------------
-# In tasks/: the open ones, and private ones from the directory K2VAL_EXTRA_SCENARIOS names. No
-# tool is required of them, and none is excluded. The brief and fixture here are the first trial's.
+# From the directory K2VAL_EXTRA_SCENARIOS names (tasks/registry.py). No tool is required of them,
+# and none is excluded. The brief and fixture here are the first trial's.
 from benchmark.k2val.tasks.fixture import fixture_spec as _task_fixture  # noqa: E402
 from benchmark.k2val.tasks.registry import TASKS, collect  # noqa: E402
 
@@ -497,8 +497,8 @@ TOOL_UNDER_TEST: dict[str, str] = {
 
 def parse_scenarios(text: str) -> list[str]:
     """`V1..V7`, `V2,V5`, `V1..V3,V7` -> ordered, unique scenario ids. `PPAM`: the 18 PP-*
-    scenarios (design/21), in PPAM's order. `TASKS`: the open tasks (design/53); `PRIVATE`: those
-    of the directory K2VAL_EXTRA_SCENARIOS names."""
+    scenarios (design/21), in PPAM's order. `TASKS`: the tasks of the directory that
+    K2VAL_EXTRA_SCENARIOS names, when it is marked open; `PRIVATE`: when it is not (design/53)."""
     out: list[str] = []
     for part in (p.strip() for p in text.split(",") if p.strip()):
         m = re.fullmatch(r"V(\d+)\.\.V(\d+)", part)

@@ -482,8 +482,9 @@ K2VAL_K ?= 3
 # server under test lists by default. A run has one mode; a CLI leg's scan is per mode.
 K2VAL_OFFER ?=
 # The tasks with a declared end state (design/53): K2VAL_HINT=1, each brief ends with its task's
-# hint; K2VAL_EXTRA_SCENARIOS=<dir>, private tasks from modules in that directory, whose records
-# go to K2VAL_ARTEFACT_ROOT or K2VAL_EXTRA_ROOT, outside this repository (tasks/registry.py).
+# hint; K2VAL_EXTRA_SCENARIOS=<dir>, the tasks: modules in a directory outside this repository.
+# Without a file `open` in it they are private: their records then go to K2VAL_ARTEFACT_ROOT or
+# K2VAL_EXTRA_ROOT, outside this repository and the panel's own root (tasks/registry.py).
 K2VAL_HINT ?=
 export K2VAL_EXTRA_SCENARIOS K2VAL_EXTRA_ROOT
 K2VAL_RID ?=
@@ -681,17 +682,26 @@ k2val-ppam-fixture-check:
 
 # CALLS THE FEDERATION, no model: the scripted right solution of each task (design/53) must pass
 # in its par calls, and each scripted wrong end must be refused. Before every series.
-# K2VAL_TASKS=TASKS (the open ones, the default), PRIVATE, or H1,H4; K2VAL_SOLVE_K=<n> trials.
-.PHONY: k2val-solve
+# K2VAL_EXTRA_SCENARIOS=<dir of tasks>; K2VAL_TASKS=TASKS (all of a directory marked open, the
+# default), PRIVATE, or ids; K2VAL_SOLVE_K=<n> trials; K2VAL_FEDERATION_GATE, K2VAL_MAX_LOAD5.
+.PHONY: k2val-solve k2val-task-tests
 k2val-solve:
 	@test -n "$(K2VAL_MODELS)" || { echo "set K2VAL_MODELS=<a config with backend = \"fake\", api_id = \"solution\">"; exit 2; }
 	uv run python -m benchmark.k2val.run solve --config $(K2VAL_CONFIG) \
 	  --models $(K2VAL_MODELS) --scenarios $(or $(K2VAL_TASKS),TASKS) --k $(or $(K2VAL_SOLVE_K),1) \
+	  $(if $(filter 1,$(K2VAL_FEDERATION_GATE)),--federation-gate) \
+	  $(if $(K2VAL_MAX_LOAD5),--max-load5 $(K2VAL_MAX_LOAD5)) \
 	  $(if $(K2VAL_OFFER),--offer $(K2VAL_OFFER)) \
 	  $(if $(K2VAL_RID),--run-id $(K2VAL_RID)) \
 	  $(if $(K2VAL_ARTEFACT_ROOT),--artefact-root $(K2VAL_ARTEFACT_ROOT)) \
 	  $(if $(K2VAL_SERVER_CHECKOUT),--server-checkout $(K2VAL_SERVER_CHECKOUT)) \
 	  $(if $(K2VAL_SERVER_PYTHON),--server-python $(K2VAL_SERVER_PYTHON))
+
+# The same on the fake federation: every script of the tasks in K2VAL_EXTRA_SCENARIOS, the agents
+# that do nothing, the values, and the directory's own tests/ when it has any.
+k2val-task-tests:
+	uv run pytest test/unit/k2val/test_loaded_tasks.py -q
+	$(if $(wildcard $(K2VAL_EXTRA_SCENARIOS)/tests),uv run pytest $(K2VAL_EXTRA_SCENARIOS)/tests -q -c pyproject.toml --rootdir . -p no:cacheprovider)
 
 .PHONY: k2val-scan
 # The record goes under K2VAL_ARTEFACT_ROOT when it is set: a run with that root looks for it

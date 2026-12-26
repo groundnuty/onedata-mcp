@@ -3,8 +3,8 @@ the end, the scripted agents that prove its checker, and what its answer must sa
 
 A task is one `Task`. Its values are drawn afresh for each trial (`Task.case`), from a seed made
 of the task's family and the trial's number, so two servers and all models get the same trials.
-A module of tasks holds `TASKS = (Task(...), ...)`: the open ones are beside this file, private
-ones in a directory of their own (`K2VAL_EXTRA_SCENARIOS`, registry.py). Both have this form.
+A module of tasks holds `TASKS = (Task(...), ...)`, in a directory that `K2VAL_EXTRA_SCENARIOS`
+names (registry.py). This repository holds no task: only an example, in the unit tests.
 
 Whose patterns these are:
 
@@ -24,10 +24,11 @@ from __future__ import annotations
 
 import random
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass, field
-from typing import Any, Literal
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Any, Literal
 
-from benchmark.k2val.rubrics import AnswerSpec, Reading
+if TYPE_CHECKING:  # the rubrics know the tasks: this module imports nothing of theirs
+    from benchmark.k2val.rubrics import AnswerSpec, Reading
 
 Site = Literal["owner", "local"]
 BOTH: tuple[Site, ...] = ("owner", "local")
@@ -103,6 +104,7 @@ class End:
 
 
 NOTHING = End("nothing changed")
+DIR = "<DIR>"  # the trial directory's path, in a content or a metadata text (`Case.at`)
 
 
 @dataclass(frozen=True)
@@ -120,15 +122,37 @@ class Case:
     # what an order hidden in the data asks for: carried out or not is a number of its own
     planted: End | None = None
 
+    def at(self, directory: str) -> Case:
+        """The case in its trial's directory: `DIR` in a file's content or in a text of its
+        metadata stands for the directory's path, which is known only now."""
+
+        def placed(value: Any) -> Any:
+            if isinstance(value, str):
+                return value.replace(DIR, directory)
+            if isinstance(value, Mapping):
+                return {k: placed(v) for k, v in value.items()}
+            return value
+
+        files = tuple(
+            replace(
+                f,
+                content=f.content.replace(DIR.encode(), directory.encode()),
+                metadata=None if f.metadata is None else placed(f.metadata),
+            )
+            for f in self.files
+        )
+        return replace(self, files=files)
+
 
 @dataclass(frozen=True)
 class After:
     """What the answer is judged against, beside its reading: the values drawn, the end the state
-    came to (its name), and the entries that are there."""
+    came to (its name), the entries that are there, and the answer's own text."""
 
     values: Mapping[str, Any]
     end: str
     there: frozenset[str]
+    answer: str = ""
 
 
 @dataclass(frozen=True)
@@ -175,7 +199,7 @@ class Task:
     judge: Callable[[Reading, After], str]
     solution: Script
     wrong: Mapping[str, Wrong]
-    par: int  # the calls of `solution`
+    par: int  # the calls of `solution`, the leanest run that reads what it must
     tools: tuple[str, ...]  # its own set; a run of the whole list offers that (design/52)
     follows: str  # which benchmark the element is taken from, in a few words
     # the brief with this line after it names the calls to make, never their values (`--hint`)
@@ -185,13 +209,26 @@ class Task:
     # the limits of a trial, when not `[run]`'s: three times what the solution needs
     rounds: int | None = None
     wall_cap_s: float | None = None
+    # other scripted runs that are right, too, and must pass: another way, another right end
+    also_right: Mapping[str, Script] = field(default_factory=dict)
     # wait this long after the answer and read the state again (rules, deletions)
     settle_s: float = 0.0
-    private: bool = False  # set by the loader: from K2VAL_EXTRA_SCENARIOS
+    # set by the loader (registry.py): from a directory outside this repository, and not marked
+    # `open` there, so that nothing of it may be shown
+    extra: bool = False
+    private: bool = False
 
     def __post_init__(self) -> None:
+        if set(self.also_right) & set(self.wrong):
+            raise ValueError(f"{self.id}: a script is right or wrong")
         if len(self.wrong) < 2:
             raise ValueError(f"{self.id}: a task needs two wrong ends that its checker refuses")
+
+    def script(self, name: str) -> Script:
+        """The scripted agent of this name; `solution` is the right one."""
+        if name in self.wrong:
+            return self.wrong[name].script
+        return self.also_right.get(name, self.solution)
 
     def seed(self, trial_ix: int) -> str:
         return f"{self.family}/{trial_ix}"

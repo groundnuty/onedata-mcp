@@ -877,6 +877,11 @@ def run_main(argv: list[str]) -> int:
         path = run_dir / "report.md"
         path.write_text(private_report(run_dir, run_id), encoding="utf-8")
         say(f"[k2val] report -> {path}")
+    elif not args.no_report and any(s.task is not None for s in scenarios):
+        # tasks from a directory of their own: their briefs' values never go to research/
+        path = run_dir / "report.md"
+        path.write_text(build_report(run_dir, cfg, run_id=run_id, meta=meta), encoding="utf-8")
+        say(f"[k2val] report -> {path}")
     elif not args.no_report:
         text = build_report(run_dir, cfg, run_id=run_id, meta=meta)
         say(f"[k2val] report -> {write_report(text, cfg.research_dir, run_id)}")

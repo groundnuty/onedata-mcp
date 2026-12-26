@@ -67,7 +67,7 @@ def _texts(found: list[Problem], kind: str) -> list[str]:
     return [str(p) for p in found if p.kind == kind]
 
 
-def judge(task: Task, ctx: Any, reading: Reading) -> TaskVerdict:
+def judge(task: Task, ctx: Any, reading: Reading, answer: str) -> TaskVerdict:
     """The verdict of a trial (or of a stored one: `ctx.task` is its record)."""
     record, facts = ctx.task, ctx.ppam or {}
     sites = {"owner": facts.get("owner_id", ""), "local": facts.get("local_id", "")}
@@ -88,7 +88,7 @@ def judge(task: Task, ctx: Any, reading: Reading) -> TaskVerdict:
     if unread and not goals and not guards:
         raise TaskStateUnread("; ".join(dict.fromkeys(unread)))
     there = frozenset((readings[-1].get("entries") or {}).keys())
-    said = task.judge(reading, After(record["values"], name, there))
+    said = task.judge(reading, After(record["values"], name, there, answer))
     return TaskVerdict(
         said, tuple(goals), tuple(guards), name, _planted(record, readings[-1], sites)
     )
@@ -114,7 +114,7 @@ def verify_task(ctx: Any, trace: AgentTrace) -> OracleResult:
     task = TASKS[ctx.scenario_id]
     reading = ctx.decided(lambda: read_in_context(task.id, trace.final_answer, ctx))
     try:
-        v = judge(task, ctx, reading)
+        v = judge(task, ctx, reading, trace.final_answer)
     except TaskStateUnread as e:
         raise UnusableSnapshot(str(e)) from None
     ctx.task_verdict = {

@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import os
 import sys
 import time
 from collections.abc import Callable, Iterable
@@ -18,6 +19,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from benchmark.k2val.clock import REAL_CLOCK
 from benchmark.k2val.config import ConfigError, ModelConf
 from benchmark.k2val.secrets import SecretFileError, say
 from benchmark.k2val.tasks.model import Task
@@ -43,10 +45,10 @@ def problem_of(task: Task, script: str, art: Any) -> str:
     verdict = art.task_verdict
     if verdict is None:
         return f"no verdict: {art.error or art.no_result_reason or art.oracle_diagnosis}"
-    if script == SOLUTION:
+    if script not in task.wrong:
         if art.outcome != "PASS":
-            return f"the right solution did not pass: {art.oracle_diagnosis}"
-        if verdict["calls"] != task.par:
+            return f"a right run did not pass: {art.oracle_diagnosis}"
+        if script == SOLUTION and verdict["calls"] != task.par:
             return f"{verdict['calls']} calls, and par is {task.par}"
         return ""
     breaks = task.wrong[script].breaks
@@ -55,6 +57,11 @@ def problem_of(task: Task, script: str, art: Any) -> str:
     if verdict[FIELD[breaks]]:
         return f"refused, but not for its {breaks}: {art.oracle_diagnosis}"
     return ""
+
+
+def scripts_of(task: Task) -> tuple[str, ...]:
+    """The solution, the other right runs, the wrong ends."""
+    return (SOLUTION, *task.also_right, *task.wrong)
 
 
 async def prove(
@@ -72,7 +79,7 @@ async def prove(
     out = []
     for scenario in scenarios:
         for ix in trials:
-            for n, script in enumerate((SOLUTION, *scenario.task.wrong)):
+            for n, script in enumerate(scripts_of(scenario.task)):
                 own = replace(
                     deps,
                     script=script,
@@ -103,6 +110,8 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--server-checkout", default="")
     p.add_argument("--server-python", default="")
     p.add_argument("--server-allow-dirty", action="store_true")
+    p.add_argument("--federation-gate", action="store_true", help="as in a run (design/10)")
+    p.add_argument("--max-load5", default=None, help="as in a run (design/10)")
     return p
 
 
@@ -110,8 +119,9 @@ def solve_main(argv: list[str]) -> int:
     from benchmark.k2val.app import build_app, configure_environment
     from benchmark.k2val.config import load_config, read_federation_secrets
     from benchmark.k2val.federation import FedApi
+    from benchmark.k2val.gate import run_gate, validation_federation_problem
     from benchmark.k2val.offer import with_offer, with_own_sets
-    from benchmark.k2val.run import resolve_server, with_server_args
+    from benchmark.k2val.run import gate_options, resolve_server, with_server_args
     from benchmark.k2val.runner import RunDeps
     from benchmark.k2val.scenarios import SCENARIOS, parse_scenarios
 
@@ -132,6 +142,9 @@ def solve_main(argv: list[str]) -> int:
         configure_environment(cfg)
         secrets = read_federation_secrets(cfg.federation)
         cfg, server = resolve_server(cfg, a)
+        federation_gate, max_load5 = gate_options(a, os.environ)
+        if federation_gate and (problem := validation_federation_problem(cfg.federation)):
+            raise ConfigError(f"--federation-gate: {problem}")
         private = scenarios[0].task.private
         if private:
             root = private_root(a.artefact_root, cfg.artefact_root)
@@ -145,11 +158,15 @@ def solve_main(argv: list[str]) -> int:
     if run_dir.exists():
         say(f"[k2val solve] {run_id} has artefacts already: give a new --run-id", file=sys.stderr)
         return 2
+    fed = FedApi.from_conf(cfg.federation, secrets)
     deps = RunDeps(
         cfg=cfg,
         run_id=run_id,
         run_dir=run_dir,
-        fed=FedApi.from_conf(cfg.federation, secrets),
+        fed=fed,
+        gate=run_gate(
+            fed, REAL_CLOCK, cfg.limits, federation_gate=federation_gate, max_load5=max_load5
+        ),
         app=build_app(),
         adapter_factory=lambda conf, on_cost: ScriptedAdapter(conf),
         server=server,
@@ -159,9 +176,10 @@ def solve_main(argv: list[str]) -> int:
     with quiet(run_dir) if private else contextlib.nullcontext(say) as tell:
 
         def shown(p: Proof) -> None:
-            names = [SOLUTION, *SCENARIOS[p.task].task.wrong]
-            n = names.index(p.script)
-            script = SOLUTION if not n else f"wrong end {n}" + ("" if private else f", {p.script}")
+            task = SCENARIOS[p.task].task
+            n = scripts_of(task).index(p.script)
+            kind = "wrong end" if p.script in task.wrong else "right run"
+            script = f"{kind} {n}" + ("" if private or not n else f", {p.script}")
             said = "ok" if not p.problem else "PROBLEM" + ("" if private else f": {p.problem}")
             tell(f"  {p.task} #{p.trial_ix} {script}: {p.outcome}, {p.calls} calls: {said}")
             if private and p.problem:

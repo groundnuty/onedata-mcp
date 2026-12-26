@@ -1,9 +1,13 @@
-"""The tasks of a run: the open ones beside this file, and private ones from a directory that
-`K2VAL_EXTRA_SCENARIOS` names (design/53).
+"""The tasks of a run, from the directory that `K2VAL_EXTRA_SCENARIOS` names (design/53).
 
-Private tasks are held out from whoever changes the server. This repository says only that such a
-directory can be given: each `*.py` in it (but `_*.py`) is a module with `TASKS`, as `model.py`
-describes. What is said of a private task, on a terminal or in a report, is its id and the
+New tasks are held out: from the public, and some from whoever changes the server. This repository
+says only that such a directory can be given: each `*.py` in it (but `_*.py`) is a module with
+`TASKS`, as `model.py` describes.
+
+A directory that holds a file named `open` may be read by whoever works on the server: its records
+may go under the ordinary artefact root, and a terminal shows them. Its report goes to the run's
+directory all the same, never to `research/`. Without that file its tasks are private: what is said
+of a private task, on a terminal or in a report, is its id and the
 numbers; its records go under an artefact root of its own (`private_root`). An error in such a
 module names the file and the kind of error, not its text, which may quote the task
 (`K2VAL_EXTRA_DEBUG=1` raises it whole, for whoever writes the module).
@@ -24,6 +28,7 @@ from benchmark.k2val.tasks.model import Task
 EXTRA_ENV = "K2VAL_EXTRA_SCENARIOS"
 EXTRA_ROOT_ENV = "K2VAL_EXTRA_ROOT"
 DEBUG_ENV = "K2VAL_EXTRA_DEBUG"
+OPEN_MARK = "open"  # a file of this name in the directory: its tasks are not private
 _ID = re.compile(r"[A-Za-z][A-Za-z0-9]{0,11}")
 
 
@@ -47,7 +52,7 @@ def _module_tasks(path: Path, n: int) -> tuple[Task, ...]:
         raise ExtraTasksError(
             f"{path.name}: {type(e).__name__} ({DEBUG_ENV}=1 shows it whole)"
         ) from None
-    return tuple(replace(t, private=True) for t in tasks)
+    return tasks
 
 
 def load_extra(directory: str | Path) -> tuple[Task, ...]:
@@ -59,7 +64,8 @@ def load_extra(directory: str | Path) -> tuple[Task, ...]:
     tasks = tuple(t for n, p in enumerate(paths) for t in _module_tasks(p, n))
     if not tasks:
         raise ExtraTasksError(f"the directory of {EXTRA_ENV} holds no task")
-    return tasks
+    is_open = (folder / OPEN_MARK).is_file()
+    return tuple(replace(t, extra=True, private=not is_open) for t in tasks)
 
 
 def collect(tasks: Iterable[Task], taken: Iterable[str] = ()) -> dict[str, Task]:
@@ -74,18 +80,16 @@ def collect(tasks: Iterable[Task], taken: Iterable[str] = ()) -> dict[str, Task]
     return out
 
 
-def _open_tasks() -> tuple[Task, ...]:
-    from benchmark.k2val.tasks import open_tasks
-
-    return open_tasks.TASKS
-
-
 def load() -> dict[str, Task]:
     extra = os.environ.get(EXTRA_ENV, "").strip()
-    return collect((*_open_tasks(), *(load_extra(extra) if extra else ())))
+    return collect(load_extra(extra) if extra else ())
 
 
 TASKS: dict[str, Task] = load()
+
+from benchmark.k2val.rubrics import ANSWER_SPECS  # noqa: E402 - see the end of rubrics.py
+
+ANSWER_SPECS.update({t.id: t.answer for t in TASKS.values()})
 
 
 def private_ids() -> frozenset[str]:

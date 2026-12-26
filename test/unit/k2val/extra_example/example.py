@@ -1,5 +1,5 @@
 """An example of a module of tasks, as a directory named by K2VAL_EXTRA_SCENARIOS holds them
-(design/53). The tests load it as private tasks; copy it to start one."""
+(design/53). Copy it to start one. The directory is not marked `open`, so its task is private."""
 
 from __future__ import annotations
 
