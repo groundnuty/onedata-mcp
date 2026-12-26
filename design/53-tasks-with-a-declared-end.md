@@ -42,6 +42,8 @@ An `End` holds what is **asked for** (metadata, entries gone or made, rules set 
 
 **Read back:** each entry's content (up to 256 KB), JSON metadata, own rules with the storages they match, the sites that hold it whole, and new transfers. **Not read:** RDF metadata and extended attributes, permissions.
 
+**The two readers of the answer** settle a trial as for every scenario, but that one which fails under each of the two readings is a FAIL and not sent to a person: its state is wrong, or there is no answer at all. Both readings stay in the record, and `answer_right` is null where they differ on it.
+
 **Found by the first run of `k2val-solve` on the federation:** the owner's site answers 404 to a file that the agent has just made at the other. So the sites are compared for the files of the start only.
 
 **Values** given in words (`approved` = true) are taken as JSON or as text. A brief that does not say which must not fail one of them: MCPMark and Toolathlon had to repair such rules.

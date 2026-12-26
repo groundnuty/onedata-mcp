@@ -573,3 +573,44 @@ def test_the_record_holds_what_the_verdict_stands_on(x1) -> None:
     case = x1.task.case(0)
     json.dumps([e.to_json() for e in case.ends])  # plain JSON
     assert x1.task.seed(3) == "X1/3"
+
+
+# --- the two readers -------------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("script", "answer", "judge_says", "outcome", "answer_right"),
+    [
+        # the state fails the trial, whatever the answer is read as
+        ("loses the reader", None, "SAYS_NOT_CLOSED", "FAIL", None),
+        # the state is right, and the two differ on the answer: a person decides
+        ("solution", None, "SAYS_NOT_CLOSED", "NEEDS_REVIEW", True),
+        # no answer at all: both read it alike, and the judge's evidence can quote nothing
+        ("solution", "", "OTHER", "FAIL", False),
+    ],
+)
+async def test_what_fails_by_either_reading_needs_no_review(
+    cfg, api, clock, tmp_path, tools_app, x1, script, answer, judge_says, outcome, answer_right
+) -> None:
+    from benchmark._runtime_types import AgentTrace
+    from benchmark.k2val.judge import JudgeVerdict
+    from benchmark.k2val.scoring import context_from_artefact, score_dual
+
+    deps = replace(
+        solve_deps(cfg, api, clock, tmp_path, tools_app, [x1]),
+        script=script,
+    )
+    await run_trial(deps, fake_conf(), x1, 0)
+    (row,) = read_trials(deps.run_dir)
+    said = row["final_answer"] if answer is None else answer
+    verdict = JudgeVerdict(
+        scenario_id="X1", value=judge_says, evidence="q", evidence_quoted=bool(said)
+    )
+    ctx = context_from_artefact(row)
+    scored = score_dual(x1, ctx, AgentTrace(final_answer=said), verdict)
+    assert scored.outcome == outcome
+    assert ctx.task_verdict["answer_right"] is answer_right
+    if outcome == "FAIL":
+        assert scored.answer_reading["decided_by"] == "fails_by_either_reading"
+        assert scored.answer_reading["judge"] == judge_says  # both readings are kept

@@ -830,7 +830,8 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
     Otherwise the trial is
     NEEDS_REVIEW, and the outcome, diagnosis and flags each reading would give are kept for the
     hand classification: a different label, a difference that changes the outcome, an unquoted
-    evidence, or a judge failure."""
+    evidence, or a judge failure. A task with a declared end state (design/53) that fails under
+    each of the two readings is a FAIL, whatever they differ in."""
     from benchmark.k2val.reading import read_in_context
     from benchmark.k2val.rubrics import (
         ANSWER_SPECS,
@@ -928,6 +929,22 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
         ctx.flags.extend(det_ctx.flags)
         ctx.reading = det
         scored.flags.append("readers_differ_in_names")
+        scored.answer_reading = reading
+        return scored
+    if (
+        scenario.task is not None
+        and outcome_if["deterministic"] == outcome_if.get("judge") == "FAIL"
+    ):
+        # A task (design/53) fails under either reading: its state is wrong, or the answer is by
+        # both, or there is no answer at all. FAIL stands, and the record keeps both readings;
+        # whether the answer was right is left open where they differ on it. Never a PASS.
+        reading.update(decided={"outcome": "FAIL"}, decided_by="fails_by_either_reading")
+        ctx.flags.extend(det_ctx.flags)
+        ctx.reading = det
+        by_judge = judge_ctx.task_verdict or {}
+        if ctx.task_verdict and by_judge.get("answer_right") != ctx.task_verdict["answer_right"]:
+            ctx.task_verdict = {**ctx.task_verdict, "answer_right": None}
+        scored.flags.append("evidence_not_quoted" if agree else "readers_disagree")
         scored.answer_reading = reading
         return scored
     if error is None:
