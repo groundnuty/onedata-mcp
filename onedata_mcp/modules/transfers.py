@@ -5,7 +5,7 @@ from typing import Any, Literal
 from fastmcp import FastMCP
 from pydantic import Field
 
-from onedata_mcp.api.files import _require_complete_id
+from onedata_mcp.api.files import _require_complete_id, get_file_attributes
 from onedata_mcp.api.spaces import SPACE_ID_DOC, resolve_space_argument, with_space_read_as
 from onedata_mcp.api.transfers import (
     get_transfer,
@@ -24,6 +24,26 @@ SPACE_NEEDED = (
     "space_id is needed here: the space's name (the first part of a path /<space_name>/…), its id, "
     "or a path in it. It may be left out only when file is a path, /<space_name>/<path>."
 )
+
+# M-193: a file's own path given as space_id. Read as its space, the answer was "No transfer in
+# this space is ongoing now", and the file's transfers, all ended, were reported missing.
+FILE_READ_AS = (
+    "space_id {given!r} names a file, so it was read as file: its transfers, in every state."
+)
+
+
+async def _file_named(space_id: str) -> str | None:
+    """The path of the regular file that `space_id` names, when it is a path in a space and one is
+    there; None for a space, a directory, or what cannot be told, which is read as its space."""
+    parts = [part for part in space_id.split("/") if part]
+    if len(parts) < 2:
+        return None
+    path = "/" + "/".join(parts)
+    try:
+        found = await get_file_attributes(path, attributes=["type"])
+    except Exception:  # noqa: BLE001 - not there, or not read: the space's reading is left
+        return None
+    return path if isinstance(found, dict) and found.get("type") == "REG" else None
 
 
 def register_module(mcp: FastMCP) -> None:
@@ -82,6 +102,9 @@ def register_module(mcp: FastMCP) -> None:
             raise ValueError(SPACE_NEEDED)
         resolved, read_as = await resolve_space_argument(space_id or file)
         read_as = read_as if space_id else None
+        # not on a later page: its token is from a listing of the space
+        if file is None and read_as and not page_token and (named := await _file_named(space_id)):
+            file, read_as = named, FILE_READ_AS.format(given=space_id)
         if file is not None:
             # The server finds the file's transfers, so no model reads them one by one (M-77).
             found = await transfers_of_file(resolved, file, limit=limit, page_token=page_token)

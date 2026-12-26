@@ -126,6 +126,7 @@ def _read_as(*_given: str) -> str:
 
 def test_read_as_names_no_path() -> None:
     assert "/" not in metadata.READ_AS
+    assert "/" not in metadata.PATH_SEARCHED
     assert metadata.READ_AS == (
         "The path starts with the space's name and names nothing under the space, so it was "
         "read as an absolute path."
@@ -188,6 +189,80 @@ async def test_the_space_given_with_slashes_is_still_compared_by_its_name(
 
     assert _paths(result) == RIGHT
     assert "read_as" in result
+
+
+# --- a whole path in both inputs (M-190, design/62) ----------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "space", [BRIEF, BRIEF.rstrip("/"), f"{SPACE}/logs-x/a6", f"/{SPACE}/logs-x"]
+)
+async def test_a_whole_path_in_both_inputs_searches_the_one_in_path(
+    httpx_mock: HTTPXMock, space: str
+) -> None:
+    """With all 23 tools on offer Bielik gave the brief's path as `space` and as `path`. The two
+    were joined, and `Path "/…/inbox/omcp-bielik/…/inbox/" not found` was drawn 40 times running."""
+    fed = Fed({f"/{SPACE}/logs-x/a6": A6_FILES, f"/{SPACE}/logs-x": {}})
+    httpx_mock.add_callback(fed, is_reusable=True)
+
+    result = await metadata.query_by_metadata(space, "pipeline_stage=raw", path=BRIEF)
+
+    assert _paths(result) == RIGHT
+    assert result["read_as"] == metadata.PATH_SEARCHED
+    # the literal reading first, as for a space given by its name
+    assert fed.looked_up == [f"/{space.strip('/')}{BRIEF}", BRIEF]
+
+
+@pytest.mark.asyncio
+async def test_a_path_in_another_directory_of_the_space_is_the_one_searched(
+    httpx_mock: HTTPXMock,
+) -> None:
+    fed = Fed(
+        {f"/{SPACE}/logs-x/a6": A6_FILES, f"/{SPACE}/other": {"x": {"pipeline_stage": "raw"}}}
+    )
+    httpx_mock.add_callback(fed, is_reusable=True)
+
+    result = await metadata.query_by_metadata(f"/{SPACE}/other", "pipeline_stage=raw", path=BRIEF)
+
+    assert _paths(result) == RIGHT
+    assert result["read_as"] == metadata.PATH_SEARCHED
+
+
+@pytest.mark.asyncio
+async def test_a_path_under_a_space_given_as_a_path_is_joined_as_before(
+    httpx_mock: HTTPXMock,
+) -> None:
+    fed = Fed({f"/{SPACE}/logs-x/a6": A6_FILES})
+    httpx_mock.add_callback(fed, is_reusable=True)
+
+    result = await metadata.query_by_metadata(f"{SPACE}/logs-x", "pipeline_stage=raw", path="a6/")
+
+    assert _paths(result) == RIGHT
+    assert "read_as" not in result
+    assert fed.looked_up == [f"/{SPACE}/logs-x/a6/"]
+
+
+@pytest.mark.asyncio
+async def test_a_whole_path_in_both_that_is_not_there_is_named_once(httpx_mock: HTTPXMock) -> None:
+    fed = Fed({f"/{SPACE}": {}})
+    httpx_mock.add_callback(fed, is_reusable=True)
+    gone = f"/{SPACE}/logs-y/a6"
+
+    with pytest.raises(FileNotFoundError, match=f'^Path "{gone}" not found'):
+        await metadata.query_by_metadata(gone, "k=v", path=gone)
+
+
+@pytest.mark.asyncio
+async def test_another_space_in_path_is_not_searched_for_a_space_given_as_a_path(
+    httpx_mock: HTTPXMock,
+) -> None:
+    fed = Fed({"/omcp-other/a6": A6_FILES, f"/{SPACE}/logs-x": {}})
+    httpx_mock.add_callback(fed, is_reusable=True)
+
+    with pytest.raises(FileNotFoundError, match=f'"/{SPACE}/logs-x/omcp-other/a6" not found'):
+        await metadata.query_by_metadata(f"/{SPACE}/logs-x", "k=v", path="/omcp-other/a6")
+    assert "/omcp-other/a6" not in fed.looked_up
 
 
 # --- the literal reading wins whenever it names something ---------------------------------------
