@@ -25,7 +25,8 @@ import time
 from collections.abc import Sequence
 from typing import Any
 
-from onedata_mcp.api import graph_sync
+from onedata_mcp import tool_call
+from onedata_mcp.api import graph_sync, lost_writes
 from onedata_mcp.api.files import (
     _file_id_for,
     _file_id_parts,
@@ -96,6 +97,15 @@ _LEAVE_IT_OUT = (
     f"{_NOT_ADDED}{_REPLICAS_IS_AN_INPUT}: leave it out of the expression and give the number of "
     "copies as replicas_num."
 )
+# A key put before a whole label: `storageId=geo=EU`, `label="geo=EU"` (M-170). A whole operand.
+_KEY_BEFORE_LABEL = re.compile(
+    r"""((?:^|[&|\\(]|\b(?:and|or)\b)\s*)([\w.-]+)\s*=\s*(["']?)([\w.]+)\s*=\s*([\w.-]+)\3"""
+    r"(?=\s*(?:[&|\\)]|\b(?:and|or)\b|$))",
+    re.IGNORECASE,
+)
+# Said before the mistake, without asking Onedata: an operand holds one `=`. With these words Gemma
+# E4B sent the corrected call in 12 of 12 next messages, without them in none (M-170).
+_UNREADABLE = "Onedata cannot read this QoS expression: "
 # For Onedata's `400 invalidQosExpression` (M-111), when no corrected call can be shown. Its own
 # message quotes a single token, which models copied into their next expression, so it is not
 # passed on (M-118, design/30).
@@ -156,16 +166,47 @@ def refuse_replicas_operand(expression: str) -> None:
         raise ValueError(_LEAVE_IT_OUT)
 
 
+async def _without_key_before(
+    file_id: str, expression: str, config: OnedataConfig
+) -> tuple[str, list[str]]:
+    """The expression with each key that stands before a whole label left out (`_KEY_BEFORE_LABEL`),
+    and those keys. Only where some storage of the space carries the label, and not where the key
+    in front is a label's own (`country=geo=EU`): which of the two is meant is then not certain."""
+    parts = _file_id_parts(file_id) if _KEY_BEFORE_LABEL.search(expression) else None
+    labels = await _space_labels(parts[1], config) if parts else None
+    if not labels:
+        return expression, []
+    keys: list[str] = []
+
+    def written(operand: re.Match[str]) -> str:
+        before, key, _, name, value = operand.groups()
+        if key in labels or not _carried(labels, name, value):
+            return operand[0]
+        keys.append(f"{key}=")
+        return f"{before}{name}={value}"
+
+    text = _KEY_BEFORE_LABEL.sub(written, expression)
+    return text, list(dict.fromkeys(keys))
+
+
 async def _corrected_call(
-    file_id: str, expression: str, replicas_num: int, config: OnedataConfig
+    file_id: str,
+    expression: str,
+    replicas_num: int,
+    config: OnedataConfig,
+    *,
+    keys: Sequence[str] = (),
 ) -> str | None:
     """What is wrong with a rule that cannot be sent, and the call without it (M-127); None when
     it is not certain. Onedata, asked to evaluate the rule shown, could read it and matched it to
-    storages enough for its copies. It names no provider the caller did not, each by its id."""
+    storages enough for its copies. It names no provider the caller did not, each by its id. `keys`:
+    what `_without_key_before` has already left out of it."""
     corrected, parts = _corrected(expression, replicas_num), _file_id_parts(file_id)
     if corrected is None or parts is None:
         return None
     text, copies, wrong = corrected
+    if keys:
+        wrong.append(f"a label is written by itself, without {' or '.join(keys)} before it")
     holds_replicas = _REPLICAS_OPERAND.search(expression) is not None
     if holds_replicas:
         wrong.insert(0, _REPLICAS_IS_AN_INPUT)
@@ -190,7 +231,7 @@ async def _corrected_call(
     if not (wrong or joined) or not _is_plain(text):
         return None
     shown = "Corrected, the call is:"
-    if holds_replicas and not bare and not joined:
+    if holds_replicas and not (bare or joined or keys):
         wrong, shown = [_REPLICAS_IS_AN_INPUT], "Without it, the call is:"
     if joined:
         if copies not in (1, len(joined)):
@@ -913,7 +954,7 @@ def status_wait_s() -> float:
 def status_note(status: str | None, at: float | None) -> str:
     """What the answer says of the status read: a fact, naming no tool and no step (M-99)."""
     if status is None or at is None:
-        return "Its status could not be read after it was added."
+        return "It was added, so do not add it again. Its status could not be read afterwards."
     if status == PENDING:
         return f"Its status, read {at} s after it was added, is still pending."
     return f"Its status, read {at} s after it was added, is {status}."
@@ -950,6 +991,81 @@ async def status_after_creation(
     return {"status": status, "checked_after_s": at, "note": status_note(status, at)}
 
 
+# --- a rule whose answer was lost (M-173, design/60) --------------------------------------------
+
+
+def _as_compared(expression: Any) -> str:
+    """An expression without spaces, brackets and quotes. 25.0 gives a stored one back as it read
+    it, in brackets of its own and without quotes or spaces (Onedata finding 27); the operands and
+    operators stay in the order they were sent in."""
+    return re.sub(r"[\s()'\"]+", "", str(expression))
+
+
+async def _rules_like(rule: dict[str, Any], config: OnedataConfig) -> Any:
+    """The ids of the requirements set on the rule's own file with its expression and copies;
+    NOT_MADE when every requirement of the file was read and none is one."""
+    segment = _file_id_segment(rule["fileId"])
+    summary = await request(config, "GET", f"/data/{segment}/qos/summary")
+    ids = list(summary["body"]["requirements"])
+    found = await asyncio.gather(*map(get_qos_requirement, ids), return_exceptions=True)
+    same = [
+        qos_id
+        for qos_id, record in zip(ids, found, strict=True)
+        if isinstance(record, dict)
+        and str(record.get("fileId")).lower() == rule["fileId"].lower()  # not an inherited one
+        and record.get("replicasNum") == rule["replicasNum"]
+        and _as_compared(record.get("expression")) == _as_compared(rule["expression"])
+    ]
+    if not same and any(not isinstance(record, dict) for record in found):
+        return lost_writes.UNKNOWN
+    return same or lost_writes.NOT_MADE
+
+
+async def _add(rule: dict[str, Any], config: OnedataConfig, file: str | None) -> Any:
+    """Onedata's answer to `POST /qos_requirements`. Given `file`, the file as the caller named it,
+    a lost answer is looked for (`lost_writes`): Onedata takes an identical rule a second time, so
+    a call made again would leave two. A rule has no time of its making, so one that is there may
+    be an older one; reading the file's rules before each new one was tried, and removed for the
+    request it costs every call (M-105, design/31)."""
+    patience = lost_writes.patience(file is not None)
+    try:
+        response = await request(config, "POST", "/qos_requirements", json_body=rule, **patience)
+        return response["body"]
+    except OnedataApiError as error:
+        if file is None or not lost_writes.answer_lost(error):
+            raise
+        lost = error
+    copies = "1 copy" if rule["replicasNum"] == 1 else f"{rule['replicasNum']} copies"
+    then = (
+        "Do not add it again: a second call could add a second one. Tell the user that it may have "
+        "been added."
+    )
+    if await tool_call.offers("get_file_qos_summary"):
+        then = (
+            "Do not add it again yet. Call get_file_qos_summary(file_id_or_path="
+            f"{lost_writes.quoted(file)}): if it lists {bound_message(rule['expression'], 300)} "
+            f"for {copies}, the requirement was added; if not, make this call once more. If that "
+            "fails too, tell the user that the requirement may have been added."
+        )
+    adding = lost_writes.Write(
+        nothing="No QoS requirement was added",
+        seen="the file had no such requirement",
+        what="the QoS requirement was added",
+        then=then,
+    )
+    found = await lost_writes.settle(lost, adding, lambda: _rules_like(rule, config))
+    seen = "the requirement is on the file, so do not add it again. "
+    if len(found) == 1:
+        seen += "If the file already had an identical one, it may be that one."
+    else:
+        seen += (
+            f"There are {len(found)} identical ones: {', '.join(found)}. One of them may be this "
+            "call's."
+        )
+    lost_writes.made(lost, seen)
+    return {"qosRequirementId": found[0]}
+
+
 async def add_qos_requirement(
     file_id_or_path: str,
     expression: str,
@@ -959,6 +1075,7 @@ async def add_qos_requirement(
     copied_id: bool = False,
     state_unmet: bool = False,
     report_status: bool = False,
+    look: bool = False,
 ) -> dict[str, Any]:
     """Add a new QoS requirement on a file or directory.
 
@@ -994,6 +1111,8 @@ async def add_qos_requirement(
         report_status: add the rule's `status`, `checked_after_s` and `note`
             (`status_after_creation`), unless `state_unmet` found it cannot be met (M-99, MCP
             tool only).
+        look: when the answer to the creation is lost, look whether the rule is there (`_add`,
+            M-173, MCP tool only).
 
     Response: {"qosRequirementId": "<id>"} + Location header.
 
@@ -1014,6 +1133,11 @@ async def add_qos_requirement(
         if holds_replicas:  # said before what is wrong with the path, as M-124 asks
             raise ValueError(_LEAVE_IT_OUT) from None
         raise
+    if state_unmet:  # M-170: first, or `providerId=geo=EU` is refused for a provider named geo
+        plain, keys = await _without_key_before(file_id, expression, config)
+        call = keys and await _corrected_call(file_id, plain, replicas_num, config, keys=keys)
+        if call:
+            raise ValueError(bound_message(f"{_NOT_ADDED}{_UNREADABLE}{call}"))
     if holds_replicas:  # M-124: not sent, whatever it is
         raise ValueError(await _input_in_the_rule(file_id, expression, replicas_num, config))
     names: list[str] = []
@@ -1035,8 +1159,11 @@ async def add_qos_requirement(
         if matching == 0 and operands:
             await _refuse_unknown_labels(file_id, expression, operands, replicas_num, config)
     rule = {"expression": expression, "replicasNum": replicas_num, "fileId": file_id}
+    file = file_id_or_path if look else None
+    # Taken before it is sent, so that a lost answer and the look for it come off the wait below
+    created_at = _monotonic()
     try:
-        response = await request(config, "POST", "/qos_requirements", json_body=rule)
+        body = await _add(rule, config, file)
     except OnedataApiError as error:
         if not state_unmet or error.error_id != "invalidQosExpression":
             raise
@@ -1046,7 +1173,8 @@ async def add_qos_requirement(
         only_quotes = plain and found is not None and found >= replicas_num
         if only_quotes and gate_on(UNQUOTE_RULE_VALUES):
             rule["expression"], counted_before, matching = plain, True, found
-            response = await request(config, "POST", "/qos_requirements", json_body=rule)
+            created_at = _monotonic()
+            body = await _add(rule, config, file)
             named = {"read_as": read_as(plain, names, unquoted=replicas_num)}
         else:
             if only_quotes:
@@ -1057,8 +1185,6 @@ async def add_qos_requirement(
             if call:
                 message = f"{_NOT_ADDED}Onedata could not read this QoS expression: {call}"
             raise OnedataApiError(bound_message(message), response=error.response) from error
-    created_at = _monotonic()
-    body = response["body"]
     if state_unmet and isinstance(body, dict):
         if not counted_before:
             matching = await _matching_storages(file_id, expression, config)
@@ -1097,9 +1223,11 @@ async def get_qos_requirement(qos_id: str, *, copied_id: bool = False) -> dict[s
             config, "GET", f"/qos_requirements/{id_segment(qos_id, 'QoS requirement id')}"
         )
     except OnedataApiError as error:
-        fact = cut_key_fact(qos_id) if copied_id else None
-        if fact and _status_of(error) == 404 and error.error_id == "notFound":
-            hint = f"No QoS requirement has the id {_shown(qos_id)}. {fact} {_COPY_QOS_ID_AGAIN}"
+        if copied_id and _status_of(error) == 404 and error.error_id == "notFound":
+            hint = f"No QoS requirement has the id {_shown(qos_id)} now. {_WHERE_IDS_ARE}"
+            if fact := cut_key_fact(qos_id):
+                hint = f"No QoS requirement has the id {_shown(qos_id)}. {fact}"
+                hint += f" {_COPY_QOS_ID_AGAIN}"
             message = bound_message(redact_endpoints(f"{hint} [{error}]", config))
             raise OnedataApiError(message, response=error.response) from error
         raise
@@ -1116,6 +1244,8 @@ _COPY_QOS_ID_AGAIN = "Copy the id exactly as it was given to you or as an earlie
 _WHERE_IDS_ARE = (
     "A file's current QoS requirement ids are the keys of `requirements` in its QoS summary."
 )
+# After a removal that is not confirmed. "Check the provider" stood here: no caller can (M-176).
+_STILL_LISTED = "While this id is among them, the requirement is still there."
 _SHOWN_ID_MAX = 80
 
 
@@ -1197,40 +1327,71 @@ def _remove_error_hint(error: OnedataApiError, qos_id: str) -> str | None:
         # none, so the removal did not happen as far as anything here can tell.
         return (
             f"Onedata answered {status}, not 204: this tool does not follow a redirect, so the "
-            f"removal is not confirmed and QoS requirement {shown} may still exist. Check the "
-            f"provider. {_WHERE_IDS_ARE}"
+            f"removal is not confirmed and QoS requirement {shown} may still exist. "
+            f"{_WHERE_IDS_ARE} {_STILL_LISTED}"
         )
     if status == 403 or (client_error and forbidden):
         return (
             f"Not allowed to remove QoS requirement {shown}: the token may lack the privilege to "
             "manage QoS in the space this requirement belongs to (space_manage_qos), or be "
-            "read-only. Calling again with this id will not help. A requirement in a space where "
-            "the token has that privilege is not affected."
+            "read-only. Calling again with this id will not help: tell the user that the privilege "
+            "is missing. An administrator of the space can give it. A requirement in a space where "
+            "the token has it is not affected."
         )
     if client_error and not_found:
         return f"No QoS requirement with id {shown} exists now. {_WHERE_IDS_ARE}"
     if status == 404:
         return (
-            "Onedata answered 404 without saying the requirement is missing; check the id and "
-            f"the provider. {_WHERE_IDS_ARE}"
+            "Onedata answered 404 without saying the requirement is missing, so the removal is not "
+            f"confirmed. Check the id. {_WHERE_IDS_ARE} {_STILL_LISTED}"
         )
     if status == 400:
         return (
             "Onedata answered 400 without saying the requirement is missing; check that "
-            f"{shown} is a QoS requirement id (a file id is not one) and the provider. "
-            f"{_WHERE_IDS_ARE}"
+            f"{shown} is a QoS requirement id (a file id is not one). {_WHERE_IDS_ARE}"
         )
     if status is not None and status >= 500 and not_found:
         return (
             f"Onedata answered {status} and mentioned a missing item; that does not show that "
-            "the requirement is gone, so the removal is not confirmed. Check the id and the "
-            f"provider. {_WHERE_IDS_ARE}"
+            f"the requirement is gone, so the removal is not confirmed. {_WHERE_IDS_ARE} "
+            f"{_STILL_LISTED}"
         )
     return None
 
 
-async def remove_qos_requirement(qos_id: str) -> None:
-    """Remove a QoS requirement. Returns None on success (HTTP 204).
+async def _removal_after_lost_answer(
+    error: OnedataApiError, qos_id: str, send: lost_writes.Step
+) -> dict[str, Any] | None:
+    """None when the requirement is gone, the answer when the removal was made once more; else the
+    error that says what was found."""
+
+    async def gone() -> Any:
+        try:
+            await get_qos_requirement(qos_id)
+        except OnedataApiError as e:
+            if _status_of(e) in (400, 404) and (e.error_id == "notFound" or e.errno == "enoent"):
+                return True
+            raise
+        return lost_writes.NOT_MADE
+
+    shown = _shown(qos_id)
+    removing = lost_writes.Write(
+        nothing="Nothing was removed",
+        seen=f"QoS requirement {shown} was there",
+        what=f"QoS requirement {shown} was removed",
+        then='Make the same call once more: "No QoS requirement with id … exists now" then means '
+        "that it is gone.",
+    )
+    found = await lost_writes.settle(error, removing, gone, send)
+    if isinstance(found, lost_writes.Repeated):
+        return found.answer
+    lost_writes.made(error, f"QoS requirement {shown} does not exist now: it is removed.")
+    return None
+
+
+async def remove_qos_requirement(qos_id: str, *, look: bool = False) -> None:
+    """Remove a QoS requirement. Returns None on success (HTTP 204). `look`: after a lost answer,
+    look whether it is gone (the MCP tool's).
 
     The id is stripped of surrounding whitespace and percent-encoded into the path: unencoded,
     a `?` or `#` in it would cut the path short and remove the requirement named by the part
@@ -1243,14 +1404,23 @@ async def remove_qos_requirement(qos_id: str) -> None:
     qos_id = _clean_qos_id(qos_id)
     config = get_oneprovider_config()
     path = f"/qos_requirements/{id_segment(qos_id, 'QoS requirement id')}"
+
+    async def send() -> dict[str, Any]:
+        return await request(config, "DELETE", path, **lost_writes.patience(look))
+
     try:
-        response = await request(config, "DELETE", path)
+        response = await send()
     except OnedataApiError as error:
-        hint = _remove_error_hint(error, qos_id)
-        if hint is None:
-            raise
-        message = bound_message(redact_endpoints(f"{hint} [{error}]", config))
-        raise OnedataApiError(message, response=error.response) from error
+        if look and lost_writes.answer_lost(error):
+            response = await _removal_after_lost_answer(error, qos_id, send)
+            if response is None:
+                return
+        else:
+            hint = _remove_error_hint(error, qos_id)
+            if hint is None:
+                raise
+            message = bound_message(redact_endpoints(f"{hint} [{error}]", config))
+            raise OnedataApiError(message, response=error.response) from error
     status = response["status_code"]
     if status != 204:
         # 204 is the one documented success. Any other 2xx, a 202 (accepted) above all, does not
@@ -1265,8 +1435,8 @@ async def remove_qos_requirement(qos_id: str) -> None:
         )
         message = (
             f"Onedata answered {status}{' (accepted)' if status == 202 else ''}, not 204: "
-            f"{accepted}, so QoS requirement {_shown(qos_id)} may still exist. Check the "
-            f"provider. {_WHERE_IDS_ARE} [{failure}]"
+            f"{accepted}, so QoS requirement {_shown(qos_id)} may still exist. {_WHERE_IDS_ARE} "
+            f"{_STILL_LISTED} [{failure}]"
         )
         raise OnedataApiError(
             bound_message(redact_endpoints(message, config)),

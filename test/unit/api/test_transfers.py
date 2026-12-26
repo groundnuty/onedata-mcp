@@ -669,8 +669,8 @@ async def test_a_5xx_with_enoent_on_the_path_lookup_is_not_called_not_found(
     text = str(excinfo.value)
     assert text.startswith(
         "This provider answered 500 and mentioned a missing item: the provider failed, and path "
-        "'/k2val-x/logs/nope.dat' may also not exist. That does not show which; check the path "
-        "or id, the space and the provider, and try again. ["
+        "'/k2val-x/logs/nope.dat' may also not exist. Check the path or id, and make the same call "
+        "once more. If it fails again, tell the user that the provider failed. ["
     )
     assert "not found" not in text.split(" [", 1)[0]
     assert "(status=500)" in text
@@ -696,7 +696,8 @@ async def test_a_5xx_with_enoent_on_the_path_lookup_is_not_called_not_found(
             None,
             "This provider answered 404 for path '/k2val-x/logs/nope.dat' without saying why: it "
             "may not exist, its space may not be supported by this provider, or the token may "
-            "not see it. Check the path or id, the space and the token's access.",
+            "not see it. Check the path or id. If it is right, tell the user that this provider "
+            "does not find it, or does not show it to this token.",
         ),
     ],
     ids=["enotdir", "a bare 404"],
@@ -1168,7 +1169,7 @@ async def test_a_permission_error_of_the_path_lookup_gets_the_resolvers_permissi
     hint, onedata = text.split(" [", 1)
     assert hint == (
         f"Not allowed to schedule a replication of path '{PATH}': the token has no access to "
-        "it. Calling again will not help."
+        "it. Calling again will not help: tell the user that this access is missing."
     )
     assert onedata.startswith("Onedata API request failed: POST /lookup-file-id/")
     assert len(httpx_mock.get_requests()) == 1  # no transfer was posted
@@ -1470,7 +1471,7 @@ async def test_the_report_reads_the_blocks_of_the_id_the_name_stands_for(
     httpx_mock.add_response(method="POST", url=TRANSFERS_URL, json={"transferId": "t1"})
     asked: list[tuple[str, str]] = []
 
-    async def report(file_id: str, target: str) -> dict:
+    async def report(file_id: str, target: str, start: float | None) -> dict:
         asked.append((file_id, target))
         return {"target_holds_whole_file": True, "note": "whole"}
 

@@ -19,7 +19,7 @@ from benchmark.k2val.app import build_app
 from onedata_mcp.api import qos, readiness
 from onedata_mcp.modules.transfers import SPACE_NEEDED
 from onedata_mcp.small_model_gates import GATES_ENV
-from onedata_mcp.tool_call import NOTHING_CHANGED
+from onedata_mcp.tool_call import NOTHING as NOTHING_CHANGED
 from test.unit.api import test_readiness as readiness_tests
 from test.unit.modules import test_complete_own_file as own_file
 from test.unit.test_copied_ids import ID, MEANT, PATH, READ, SLIP, Fed

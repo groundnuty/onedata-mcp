@@ -53,9 +53,12 @@ class OnedataError(RuntimeError):
         *,
         kind: str | None = None,
         service: str | None = None,
+        sent: bool = True,
     ) -> None:
         super().__init__(message)
         self.response = response
+        # False when the request never left this server: what it was to change is as it was.
+        self.sent = sent
         # Set on a transport failure: the stable error kind (see
         # `transport_error_kind`) and the declared name of the service.
         self.kind = kind
@@ -194,25 +197,33 @@ def transport_failure(
     message = f"{label}: {method} {shown_path(path, config)} - {kind} (service: {config.service})"
     if kind in ("timeout", "connection_error"):
         tool_call.note_unanswered(message)
-    return OnedataApiError(message, response=None, kind=kind, service=config.service)
+    sent = not isinstance(exc, _NEVER_SENT)
+    if not sent:
+        tool_call.note_never_sent(method, path)
+    return OnedataApiError(message, response=None, kind=kind, service=config.service, sent=sent)
 
 
 # What httpx raises when a request times out, or its connection fails or breaks, before the whole
 # answer is there. Its other errors (a bad URL, an answer it cannot decode) come back every time.
 _NO_ANSWER = (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError)
+# What it raises when no connection to the service was made, so nothing of the request was sent. Not
+# here: anything that leaves a doubt, as a proxy's error does. Such a write may have been made.
+_NEVER_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
 
 
 async def read_twice_if_unanswered(
     method: str, path: str, send: Callable[[], Awaitable[httpx.Response]]
 ) -> httpx.Response:
     """`send()`, and once more when a read got no answer (M-141): a time-out or a broken connection,
-    never an answer the service gave, whatever it says, and never a request that may write.
-    `send` opens its own connection each time."""
+    never an answer the service gave, whatever it says. A request that may write is sent once more
+    only when it never left (design/60). `send` opens its own connection each time."""
     tool_call.note_request(method, path)
     try:
         return await send()
     except _NO_ANSWER as exc:
-        if transport_error_kind(exc) == "tls_error" or not tool_call.may_repeat(method, path):
+        sent = not isinstance(exc, _NEVER_SENT)
+        again = tool_call.may_repeat(method, path, sent=sent)
+        if transport_error_kind(exc) == "tls_error" or not again:
             raise
         logger.info("No answer (%s): %s made once more", transport_error_kind(exc), method)
     return await send()
@@ -558,7 +569,7 @@ async def _send(
     params: dict[str, Any] | None,
     json_body: dict[str, Any] | None,
     body: bytes | None,
-    timeout: float,
+    timeout: float | httpx.Timeout,
 ) -> httpx.Response:
     async with httpx.AsyncClient(
         base_url=config.base_url, headers=headers, verify=config.verify_ssl, timeout=timeout
@@ -583,7 +594,7 @@ async def request(
     json_body: dict[str, Any] | None = None,
     body: bytes | None = None,
     additional_headers: dict[str, str] | None = None,
-    timeout: float = 5.0,  # httpx's own default
+    timeout: float | httpx.Timeout = 5.0,  # httpx's own default
 ) -> Any:
     method = method.upper()
     headers = dict(config.auth_headers)

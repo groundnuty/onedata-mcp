@@ -254,7 +254,7 @@ async def test_set_file_xattrs_delegates_to_metadata_xattrs(
 
     calls: list[tuple] = []
 
-    async def fake(fid: str, mtype: str, meta: str) -> None:
+    async def fake(fid: str, mtype: str, meta: str, *, look: bool) -> None:
         calls.append((fid, mtype, meta))
 
     monkeypatch.setattr(api_files, "set_file_metadata", fake)

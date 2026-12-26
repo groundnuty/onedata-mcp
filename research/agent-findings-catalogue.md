@@ -57,7 +57,7 @@ Notes on the studies:
 
 ## The catalogue
 
-Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-161 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
+Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-161 and M-170 to M-181 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
 
 Counted here, from the Decision fields:
 
@@ -65,17 +65,17 @@ Counted here, from the Decision fields:
 |---|---|---|---|---|---|
 | 1. Resolving names and paths (C-1 to C-7, C-112, C-125, C-145, C-150, C-161, C-180) | 13 | 10 | 2 | 0 | 1 |
 | 2. Ids (C-8 to C-13, C-104, C-105, C-144, C-179, C-181) | 11 | 8 | 0 | 2 | 1 |
-| 3. Error hints (C-14 to C-19, C-114, C-118, C-137, C-148, C-169) | 11 | 11 | 0 | 0 | 0 |
+| 3. Error hints (C-14 to C-19, C-114, C-118, C-137, C-148, C-169, C-212 to C-215) | 15 | 15 | 0 | 0 | 0 |
 | 4. Results a model can act on (C-20 to C-28, C-113, C-128, C-130, C-134, C-139, C-157, C-158, C-165, C-175, C-182, C-185, C-195) | 21 | 15 | 3 | 1 | 2 |
-| 5. Replication and copy completion (C-29 to C-34, C-122, C-166, C-167, C-184, C-196) | 11 | 10 | 0 | 1 | 0 |
-| 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141, C-147, C-154, C-155, C-159, C-160, C-163, C-164, C-168, C-172 to C-174, C-186 to C-188, C-190 to C-193) | 29 | 23 | 1 | 4 | 1 |
+| 5. Replication and copy completion (C-29 to C-34, C-122, C-166, C-167, C-184, C-196, C-211) | 12 | 11 | 0 | 1 | 0 |
+| 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141, C-147, C-154, C-155, C-159, C-160, C-163, C-164, C-168, C-172 to C-174, C-186 to C-188, C-190 to C-193, C-206, C-207) | 31 | 24 | 1 | 5 | 1 |
 | 7. Readiness (C-40 to C-47, C-95 to C-99, C-101, C-102, C-107, C-108, C-110, C-115, C-133, C-176, C-183) | 22 | 19 | 0 | 2 | 1 |
 | 8. Listing and paging (C-48 to C-53, C-106, C-131, C-146, C-156, C-162, C-170, C-189, C-194) | 14 | 13 | 0 | 1 | 0 |
-| 9. Tool descriptions and surface (C-54 to C-64, C-117, C-151, C-153, C-171, C-178) | 16 | 11 | 1 | 2 | 2 |
-| 10. Observability, security and operation (C-65 to C-70, C-177, C-197) | 8 | 7 | 1 | 0 | 0 |
+| 9. Tool descriptions and surface (C-54 to C-64, C-117, C-151, C-153, C-171, C-178, C-216, C-217) | 18 | 13 | 1 | 2 | 2 |
+| 10. Observability, security and operation (C-65 to C-70, C-177, C-197, C-208 to C-210) | 11 | 10 | 1 | 0 | 0 |
 | 11. Harness and scoring (C-71 to C-81, C-100, C-103, C-109, C-111, C-116, C-119 to C-121, C-126, C-127, C-132, C-136, C-138, C-142, C-149, C-152) | 27 | 22 | 1 | 3 | 1 |
 | 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94, C-143) | 14 | 4 | 6 | 4 | 0 |
-| **All** | **197** | **153** | **15** | **20** | **9** |
+| **All** | **209** | **164** | **15** | **21** | **9** |
 
 An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)", and "Reverted" (C-33, batch 7) counts as not changed, the server's text being as it was before the change. C-32 is counted as not changed, by the first words of its Decision ("M-33 Not changed", as since 2026-12-19): it splits into M-33 (not changed) and M-49, fixed by M-63 and verified in `sfr3-k8`. Eight Fixed entries carry a remainder or an accepted residual: C-2, C-8, C-10, C-14, C-46 and C-133 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
 
@@ -422,6 +422,42 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** M-133; design/43.
 - **Effect for agents:** none shown. Granite, Ministral and Gemma E4B mend the call either way (20 of 20 and 19 of 20 on Granite's calls); LFM3, the one that did not, was not served.
 
+#### C-212. Refusals that ask for what their reader cannot do
+- **Problem:** some fifteen errors said to check the token's access or the provider, to get access, to use tools that may not be offered, or to call again with nothing after it; or stated a bare fact ("File size is too large to download").
+- **Reported by:** Validation (an audit of the server's writes and texts, 2026-12-26).
+- **Root cause class:** *Error hint.*
+- **Decision:** Fixed (design/60); NOT VERIFIED: not probed.
+- **Change:** each says what is wrong, and then the call or what to tell the user. No surface change.
+- **Evidence:** M-176; design/60, section 5; design/39.
+- **Effect for agents:** none shown.
+
+#### C-213. Somebody else's file is in the way, and the model goes on with it
+- **Problem:** `create_file` said "File … already exists" of a file that the model had made itself (50 of 61 trials) and of anybody else's. Of the latter, Bielik in 8 of 8 next messages, Ministral in 6 of 6 and Gemma 4 E4B in 5 of 6 set the metadata of their task on it.
+- **Reported by:** Validation (an audit of the server's writes and texts, 2026-12-26).
+- **Root cause class:** *Error hint*: the server knows who made the file.
+- **Decision:** Fixed (design/60); NOT VERIFIED: probed only.
+- **Change:** the refusal says whose the file is, from the session's memory: made by the session with this or another content, not made by it, or not known. Only where nothing of the session can have been forgotten does it say "you did not make it". No surface change.
+- **Evidence:** M-177; M-130, C-166; design/60, section 3.
+- **Effect for agents:** stops and tells the user of somebody else's file: Gemma 4 31B and GLM-5.3 in 8 of 8, Ministral in 6 of 6, from none; Bielik in none.
+
+#### C-214. A wrong value for an input, answered in the validator's words
+- **Problem:** an input that is missing or of the wrong kind drew the validator's own text, with its type names and a web address: 136 times in 95 trials, all kinds together. C-169 had replaced it for unknown inputs only.
+- **Reported by:** Validation (an audit of the server's writes and texts, 2026-12-26).
+- **Root cause class:** *Error hint.*
+- **Decision:** Fixed (design/60); NOT VERIFIED: not probed.
+- **Change:** the input is named, with what it must be and what was given. `metadata` given as an object is taken as its text. No surface change.
+- **Evidence:** M-178; M-133; design/60, section 5.
+- **Effect for agents:** none shown.
+
+#### C-215. An empty `metadata` is accepted
+- **Problem:** `set_file_metadata` with an empty text succeeded, and the file's JSON metadata read `{}` afterwards (one stored call, of Qwen4).
+- **Reported by:** Validation (an audit of the server's writes and texts, 2026-12-26).
+- **Root cause class:** *Missing guard.*
+- **Decision:** Fixed (design/60); NOT VERIFIED.
+- **Change:** refused before any request, with what to give. No surface change.
+- **Evidence:** M-179; design/60, section 5.
+- **Effect for agents:** none shown.
+
 ### 4. Results a model can act on
 
 #### C-20. `metadata_type="custom"` drew a 404 read as "file not found"
@@ -747,6 +783,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** M-160; M-148, M-130, M-86; C-122, C-166, C-184; design/51; design/49.
 - **Effect for agents:** on a simulated server, 10 each: Qwen4 exact in 10, from none, in one write; Qwen3.6 8 either way; GLM-5.3 and Gemma 4 31B 10 either way.
 
+#### C-211. `copy_file`'s second call denies the copy that its first call made
+- **Problem:** after a first call without an answer the second said "The copy was not made: tell the user so", of the copy that the first had made.
+- **Reported by:** Validation (an audit of the server's writes and texts, 2026-12-26).
+- **Root cause class:** *Error hint.*
+- **Decision:** Fixed (design/60); NOT VERIFIED: not probed. The tool is behind the preview flag.
+- **Change:** of a target as large as the source it says that an earlier call without an answer made it, and what to tell the user in either case. No surface change.
+- **Evidence:** M-175; C-122; design/60, section 1.
+- **Effect for agents:** none shown.
+
 ### 6. QoS
 
 #### C-35. QoS expressions with invented attribute names
@@ -1033,6 +1078,24 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** as a label's value in quotes (C-188): with the gate `UnquoteRuleValues` the rule is made without them; without it, the refusal names the quotes and shows the call. No surface change.
 - **Evidence:** M-157; M-152; C-188; design/50.
 - **Effect for agents:** none shown. Only 1 of the 7 calls had nothing else wrong; 4 also had `AND` or `OR`, and are still told of the operators alone.
+
+#### C-206. A key put before a whole label, refused with the list of operators
+- **Problem:** `storageId=geo=EU` was refused with "Its operators are …", which was not the mistake, and `providerId=geo=EU` for a provider named `geo`. Gemma 4 E4B answered "done" with no rule made (PP-A5).
+- **Reported by:** Validation (the closing runs, 2026-12-26).
+- **Root cause class:** *Error hint* (a wrong cause named).
+- **Decision:** Fixed (design/60); NOT VERIFIED: probed only.
+- **Change:** the refusal says that a label is written by itself, without the key before it, and shows the call, where Onedata matches it to storages enough. No surface change.
+- **Evidence:** M-170; M-127, C-160; design/60, section 4.
+- **Effect for agents:** the right call next: Gemma 4 E4B in 12 of 12, from none; Bielik in 5 of 8, from 2.
+
+#### C-207. A condition that no storage meets beside a rule that can be met
+- **Problem:** `type=ssd & geo=EU`, asked for with the EU alone: the refusal lists the labels, and Gemma 4 E4B answered "done".
+- **Reported by:** Validation (the closing runs, 2026-12-26).
+- **Root cause class:** Model capability.
+- **Decision:** Not changed: two texts tried and rejected (design/60).
+- **Change:** none. Both said that `geo=EU` alone can be met, and to tell the user if they had asked for `type=ssd`.
+- **Evidence:** M-171; design/60, section 4.
+- **Effect for agents:** the texts did not help Gemma 4 E4B (0 of 12), and Bielik, asked for SSD in the EU, made the rule for `geo=EU` without a word in 7 and 8 of 8, from none.
 
 ### 7. Readiness
 
@@ -1530,6 +1593,24 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Evidence:** M-142; M-117; design/44.
 - **Effect for agents:** on Gemma E4B's messages only: the right type in 48 of 48 against 26 of 48 (`custom`, 19 more, was taken too); the input left out in 24 of 24 where all metadata is asked for.
 
+#### C-216. Descriptions that cite a file of this repository, or a way that loses data
+- **Problem:** four descriptions said "See research/empirical-mcp-server-findings.md M-…", read in every turn by readers who do not have it. `move_file`'s advised `download_file`, `create_file` and `delete_file` for another space: they may not be offered, and a binary file does not survive the first.
+- **Reported by:** Validation (an audit of the server's writes and texts, 2026-12-26).
+- **Root cause class:** *Tool text.*
+- **Decision:** Fixed (design/60); the re-check is owed.
+- **Change:** both left out. The published definitions of `list_files_recursively`, `set_file_metadata`, `download_file`, `create_file` and `move_file` change by wording.
+- **Evidence:** M-180; M-6, M-81; design/60, section 5.
+- **Effect for agents:** fewer tokens in every request; nothing else shown.
+
+#### C-217. The rules' expression sends its reader to the federation's documentation
+- **Problem:** `expression` said to check "the specific federation's docs" for the labels. They have been in the listing of the user's spaces since design/37.
+- **Reported by:** Validation (an audit of the server's writes and texts, 2026-12-26).
+- **Root cause class:** *Tool text*, left behind by a later feature.
+- **Decision:** Fixed (design/60); the re-check is owed.
+- **Change:** it says that the labels are in the listing of the user's spaces (`storageQosLabels`). It names no tool. The published definition of `add_file_qos_requirement` changes by wording.
+- **Evidence:** M-181; M-81; design/37; design/60, section 5.
+- **Effect for agents:** none shown.
+
 ### 10. Observability, security and operation
 
 #### C-65. No per-call tracing across harness, server and Onedata
@@ -1603,6 +1684,33 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** the middleware reads the cause; FastMCP's guard is off. With it: FastMCP 3.2.4 to 3.4.17, `mcp` 1.30.0, Starlette 1.11.2, and every locked package with a published flaw but `claude-agent-sdk`, whose flaw the harness does not reach.
 - **Evidence:** M-161; M-133, M-13; C-68, C-169; design/54.
 - **Effect for agents:** none: definitions and answers are as before the update.
+
+#### C-208. "The same call can be made again", without a limit
+- **Problem:** said after a read that got no answer twice (C-177). Bielik made the same call 38 times running, with the federation down.
+- **Reported by:** Validation (an audit of the server's writes and texts, 2026-12-26).
+- **Root cause class:** *Error hint* (no limit, no step after it).
+- **Decision:** Fixed (design/60); NOT VERIFIED: probed only.
+- **Change:** once more, then stop and tell the user. The session remembers which call failed so, and the second time it says not to make it again. No surface change.
+- **Evidence:** M-172; M-141, C-177; design/60, section 2.
+- **Effect for agents:** Ministral makes the call once more in 6 of 6, from none; told the second time, GLM-5.3 tells the user in 8 of 8, from 1.
+
+#### C-209. A write whose answer is lost, told as "timeout" alone
+- **Problem:** after a time-out, a broken connection or a gateway's 5xx nothing said that the change may have been made (nine of eleven tools). The same call again made a second rule and a second transfer.
+- **Reported by:** Validation (an audit of the server's writes and texts, 2026-12-26).
+- **Root cause class:** *Missing guard*; Onedata behaviour (slow under load).
+- **Decision:** Fixed (design/60); NOT VERIFIED: no trial draws it without injected faults.
+- **Change:** the tool looks once whether the change is there, and says that it was made (the normal answer, with a note), that it was not, or, when it can't tell, which call finds out. A write has 15 s to answer, from 5. One that never left is sent once more. No surface change.
+- **Evidence:** M-173; M-141, M-105; design/60, section 1.
+- **Effect for agents:** told that it was made, none of 38 called again; told that it can't be said, four models of five looked it up in 30 of 30.
+
+#### C-210. Told that nothing was made, Gemma 4 E4B says "done"
+- **Problem:** after "No QoS requirement was added: … Make the same call once more." it reported the rule as made in 6 of 6, with each of three texts.
+- **Reported by:** Validation (the probes of C-209's texts, 2026-12-26).
+- **Root cause class:** Model capability.
+- **Decision:** Fixed (design/60), but for rules and replications; NOT VERIFIED.
+- **Change:** where the look finds the write not made and a second one does no harm, the server makes it once more itself and says so. Never a rule or a replication: the first request may still arrive, and two would stay.
+- **Evidence:** M-174; design/44; design/60, section 1.
+- **Effect for agents:** the change is there, whatever the model does with the text.
 
 ### 11. Harness and scoring
 
@@ -2070,6 +2178,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-158:** each listed entry with its `path` or its `name` (2026-12-26): built; the smoke pair at K=3 on the scenarios of `list_files_recursively` and `list_children`, 42 of 42 (2026-12-26). No trial has drawn it yet (C-194).
 - **M-159:** `download_file`'s `first_characters` (design/51, 2026-12-26): built. Owed by design/10, as for any added optional input: PP-D3 and PP-A4 at K=8 on every config served in the next round; and the live test of a file read in part (C-195).
 - **M-160:** `create_file`'s `ends_with_newline` (design/51, 2026-12-26): built. Owed: CDo, PP-A4 and PP-A5 at K=8 on every config served in the next round, and a trial that draws the gate's new texts (C-196).
+- **M-170 to M-181:** lost writes, and refusals that the reader can act on (design/60, 2026-12-26): built, but for M-171, tried and rejected (C-206 to C-217). Owed: the scenarios of six tools whose descriptions changed, on the smoke pair at K=3 (design/60, "Re-check"); CPn on Bielik and Ministral; PP-A5 on Gemma 4 E4B. Open: a test with injected faults, without which no trial draws a lost answer.
 - **M-132 to M-138:** batch 15 (design/43): built, the re-check owed (C-168 to C-174). Open: M-133's gain, shown on no model.
 - **M-139 to M-142:** batch 16 (design/44): built, the re-check owed (C-175 to C-178). For the operator: whether `deadline_s`, required before and optional now, falls under the exception for an added optional input (design/10).
 - **M-109, M-143 to M-147:** batch 17 (design/45): built, the re-check owed (C-145, C-179 to C-183). `list_space_transfers`' `space_id` went from required to optional: whether that demotes the tool is the operator's to say (design/45, "Re-check").
@@ -2105,7 +2214,7 @@ Study C's findings from its own runs with the readiness tools frozen at `4791e83
 
 ## Sources index
 
-- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-161, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 30).
+- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-161, M-170 to M-181, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 30).
 - **PPAM records:** `research/k8-headline-2026-05-03.md`; `research/k8-model-failures-detail-2026-05-03.md`; `benchmark/tool_allowlist.py` at `08e201b` and on `master`.
 - **Design records:** design/07 (readiness tools), 08 (validation panel), 09 (freeze record), 10 (tool maturity), 11 to 15 (promotion records of `remove_qos_requirement`, `schedule_file_replication`, `get_file_attributes`, `list_children`, `create_directory`), 16 (stable-tool smoke scenarios and runs), 17 and 18 (promotion records of the readiness tools), 19 (the Gemma backfill), 20 (the new models' backfills, the HPC four among them), 21 (PPAM's scenarios on the validation federation, with its hand classifications `design/21-ppam-scenarios-on-valfed/*.json`), 22 and 24 to 28 (the accommodation batches 2 to 8), 29 to 45 (batches 9 to 17, 42 to 45 being 14 to 17), 46 (the triage of 2026-12-25 and the readers after it), 47 (batch 18), 23 (the evaluation design and phase B's rounds, with its hand classifications `design/23-evaluation-design/*.json`).
 - **Code and docs on `master`:** `onedata_mcp/tool_maturity.py`, `onedata_mcp/token_policy.py`, `onedata_mcp/modules/files.py`, `onedata_mcp/api/spaces.py`, `README.md`, `IMPLEMENTATION_NOTES.md`.

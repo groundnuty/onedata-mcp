@@ -151,12 +151,15 @@ def mcp() -> FastMCP:
 
 
 async def create(client: Client, content: str, path: str = PATH, **extra: object):
-    """The tool's answer, or its error's text."""
+    """The tool's answer, or its error's text. Of a refusal because the path exists only that is
+    kept: whose file it is said to be is `test_file_in_the_way.py`'s."""
     result = await client.call_tool(
         "create_file", {"path": path, "content": content, **extra}, raise_on_error=False
     )
     if result.is_error:
-        return result.content[0].text.removeprefix("Error calling tool 'create_file': ")
+        text = result.content[0].text.removeprefix("Error calling tool 'create_file': ")
+        exists = f"File {path} already exists"
+        return exists if text.startswith(f"{exists},") else text
     return result.structured_content
 
 
@@ -784,7 +787,7 @@ async def test_the_panel_s_host_gives_each_trial_its_own_gates(
         return "completed"
 
     said = await asyncio.gather(second(on, "/space/a/on.csv"), second(none, "/space/a/off.csv"))
-    assert said[0] == "completed" and said[1].endswith("File /space/a/off.csv already exists")
+    assert said[0] == "completed" and "File /space/a/off.csv already exists, " in said[1]
 
 
 # --- the caller says that the file ends with a newline, and the server adds it (M-160) ------------

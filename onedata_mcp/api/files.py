@@ -8,14 +8,14 @@ import re
 import time
 from asyncio.log import logger
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import replace
 from typing import Any, Literal
 from urllib.parse import quote
 
 import httpx
 
-from onedata_mcp import tool_call
+from onedata_mcp.api import lost_writes
 from onedata_mcp.api.names import miscopied_name
 from onedata_mcp.api.spaces import _space_ids_of_provider_listing, list_user_spaces
 from onedata_mcp.config import get_oneprovider_config
@@ -490,16 +490,16 @@ def _unconfirmed_hint(
     (when creating) that nothing was created. `accepts_id` false (a caller that takes a path or a
     space only): the advice does not mention an id."""
     status = _status(error)
-    if creating:
+    if creating:  # not from the MCP tools, which look for themselves (`lost_writes`)
         return (
             f"This provider answered {status} and mentioned a missing item: the provider "
             f"failed, and a parent of {target} may also not exist. It is not known whether "
             "anything was created; check what exists at the path before calling again."
         )
     return (
-        f"This provider answered {status} and mentioned a missing item: the provider failed, "
-        f"and {target} may also not exist. That does not show which; check the "
-        f"{'path or id' if accepts_id else 'path'}, the space and the provider, and try again."
+        f"This provider answered {status} and mentioned a missing item: the provider failed, and "
+        f"{target} may also not exist. Check the {'path or id' if accepts_id else 'path'}, and "
+        "make the same call once more. If it fails again, tell the user that the provider failed."
     )
 
 
@@ -537,8 +537,9 @@ def _bare_404_hint(target: str, what: str, *, accepts_id: bool = True) -> str:
     checked = "path or id" if accepts_id else "path"
     return (
         f"This provider answered 404 for {target} without saying why: {what}, its space may not "
-        f"be supported by this provider, or the token may not see it. Check the {checked}, the "
-        "space and the token's access."
+        f"be supported by this provider, or the token may not see it. Check the {checked}. If it "
+        "is right, tell the user that this provider does not find it, or does not show it to this "
+        "token."
     )
 
 
@@ -609,7 +610,7 @@ async def _file_error(
     elif _is_forbidden(error):
         hint = (
             f"Not allowed to {action} {target}: the token has no access to it. Calling again "
-            "will not help."
+            "will not help: tell the user that this access is missing."
         )
     elif _is_client_error(error) and error.error_id == "spaceNotSupportedBy" and copied:
         hint = (
@@ -1026,9 +1027,7 @@ async def _entries_of_type(
         except OnedataApiError as e:
             if not read:
                 raise
-            raise _with_hint(
-                f"Reading the directory failed after {read} entries; call again.", e
-            ) from e
+            raise _with_hint(f"Reading the directory failed after {read} entries.", e) from e
         children = page.get("children") if isinstance(page, dict) else None
         if not isinstance(children, list):
             break
@@ -1297,6 +1296,7 @@ async def read_start_of_file(
     return response.content, _size_told(response) or len(response.content)
 
 
+DOWNLOAD_MAX_BYTES = 5 * 1024 * 1024
 _FROM_THE_START = re.compile(r"bytes 0-(\d+)/(\d+)")
 
 
@@ -1320,12 +1320,18 @@ async def _content(
 
     file_attributes = await get_file_attributes(file_id_or_path, copied_id=copied_id)
     if file_attributes["type"] == "DIR":
-        raise ValueError("Cannot download content of a directory")
-
-    if file_attributes["size"] > 5 * 1024 * 1024:
-        size_in_mb = file_attributes["size"] / 1024 / 1024
         raise ValueError(
-            f"File size is too large to download (max 5MB), actual: {size_in_mb:.2f}MB"
+            f"{_shown(file_id_or_path)} is a directory, and this tool reads one file. Give the "
+            "path of a file in it."
+        )
+
+    if file_attributes["size"] > DOWNLOAD_MAX_BYTES:
+        # Without the last two sentences: copy_file's bare refusal had models write a stand-in for
+        # the file (design/39).
+        raise ValueError(
+            f"{_shown(file_id_or_path)} is {file_attributes['size']} bytes, over this tool's limit "
+            f"of {DOWNLOAD_MAX_BYTES}, so its content was not read. Tell the user so. Do not write "
+            "another file in its place."
         )
 
     headers = dict(config.auth_headers)
@@ -1376,9 +1382,79 @@ async def grep_file_content(
     return "\n".join(line for line in content_str.splitlines() if pattern in line)
 
 
-async def create_file(path: str, content: str, *, create_parents: bool = False) -> str:
+def _file_exists(path: str) -> str:
+    return f"File {path} already exists, so nothing was written; this tool never overwrites."
+
+
+# --- what is there after a lost answer (M-173, M-174, design/60) ---------------------------------
+
+
+async def _id_at(path: str) -> str | None:
+    """The file id of what is at `path`; None when this provider says that nothing is."""
+    try:
+        return await get_file_id(path)
+    except FileNotFoundError:
+        return None
+
+
+async def _entry_with_content(path: str, data: bytes) -> Any:
+    """What is at `path`: its id, type and size, and the content of a regular file that may hold
+    `data`, None when it is not read (too large, or not as many bytes). None when nothing is."""
+    file_id = await _id_at(path)
+    if file_id is None:
+        return None
+    there = await get_file_attributes(file_id, attributes=["type", "size"])
+    size, held = there["size"], None
+    if there["type"] == "REG" and size == len(data) <= OWN_FILE_MAX_BYTES:
+        held = await download_file(file_id)
+    return file_id, there["type"], size, held
+
+
+async def _file_after_lost_answer(
+    error: OnedataApiError, path: str, data: bytes, send: lost_writes.Step
+) -> str:
+    """The new file's id, as an answered creation gives it, when the file is there with this
+    content or was made now; else the error that says what was found."""
+    shown = _shown(path)
+    creating = lost_writes.Write(
+        nothing="No file was created",
+        seen=f"nothing was at {shown}",
+        what="the file was created",
+        then="Make the same call once more: this tool never overwrites. If it then says that the "
+        "file already exists, this call most likely made it.",
+    )
+
+    async def there() -> Any:
+        if not path.startswith("/"):  # `<directory id>/<name>`, which no lookup takes
+            return lost_writes.UNKNOWN
+        return await _entry_with_content(path, data) or lost_writes.NOT_MADE
+
+    found = await lost_writes.settle(error, creating, there, send)
+    if isinstance(found, lost_writes.Repeated):
+        return found.answer
+    file_id, kind, size, held = found
+    if kind == "REG" and size == len(data) and held in (None, data):
+        same = "exactly this content" if held is not None else "as many bytes as this content"
+        lost_writes.made(error, f"the file is there, with {same}. Do not create it again.")
+        return file_id
+    what = _KINDS_SHOWN.get(kind, kind) if kind != "REG" else f"a file of {byte_count(size)}"
+    raise lost_writes.told(
+        error,
+        f"The file was not created as asked: {lost_writes.why(error)}, and the server found "
+        f"{what} at {shown} that does not hold this content ({byte_count(len(data))}). It was "
+        "there before, or this call was cut short. This tool never overwrites: tell the user what "
+        "is there.",
+    ) from error
+
+
+async def create_file(
+    path: str, content: str, *, create_parents: bool = False, look: bool = False
+) -> str:
+    """Create a regular file; its id. A path that exists is a FileExistsError. `look`: after a lost
+    answer, look whether the file is there (the MCP tool's)."""
     config = get_oneprovider_config()
     normalized = path.strip("/")
+    params: dict[str, Any]
 
     if create_parents:
         if "/" not in normalized:
@@ -1391,48 +1467,40 @@ async def create_file(path: str, content: str, *, create_parents: bool = False) 
         # Refused before the lookup below: the HTTP client resolves `a/../b` to `b`.
         encoded_path = path_segments(relative_path, "path", hint=_HOW_TO_NAME_A_FILE_PATH)
         root_id = await get_file_id(f"/{space_name}", "create a file in")
-        root_segment = _file_id_segment(root_id)
-        try:
-            response = await request(
-                config,
-                "PUT",
-                f"/data/{root_segment}/path/{encoded_path}",
-                params={"create_parents": True},
-                body=content.encode("utf-8"),
-                additional_headers={"Content-Type": "application/octet-stream"},
+        method, where = "PUT", f"/data/{_file_id_segment(root_id)}/path/{encoded_path}"
+        params = {"create_parents": True}
+    else:
+        if "/" not in path:  # neither a path nor `<directory id>/<name>`: nothing to split
+            raise ValueError(
+                f"Paths must start with '/': use /<space_name>/<path_to_file> (got {_shown(path)})."
             )
-        except OnedataApiError as e:
-            if e.errno == "eexist":
-                raise FileExistsError(f"File {path} already exists") from e
-            logger.error(f"Error creating file {path}: {e}")
-            raise e
-        return response["body"]["fileId"]
+        parent_path, file_name = path.rsplit("/", 1)
+        parent_id = await _file_id_for(parent_path, "create a file in", accepts_id=False)
+        method, where = "POST", f"/data/{_file_id_segment(parent_id)}/children"
+        params = {"name": file_name, "type": "REG"}
+    data = content.encode("utf-8")
 
-    if "/" not in path:  # neither a path nor `<directory id>/<name>`: nothing to split
-        raise ValueError(
-            f"Paths must start with '/': use /<space_name>/<path_to_file> (got {_shown(path)})."
-        )
-    parent_path, file_name = path.rsplit("/", 1)
-
-    parent_id = await _file_id_for(parent_path, "create a file in", accepts_id=False)
-    parent_segment = _file_id_segment(parent_id)
-
-    try:
+    async def send() -> str:
         response = await request(
             config,
-            "POST",
-            f"/data/{parent_segment}/children",
-            params={"name": file_name, "type": "REG"},
-            body=content.encode("utf-8"),
+            method,
+            where,
+            params=params,
+            body=data,
             additional_headers={"Content-Type": "application/octet-stream"},
+            **lost_writes.patience(look),
         )
         return response["body"]["fileId"]
+
+    try:
+        return await send()
     except OnedataApiError as e:
         if e.errno == "eexist":
-            raise FileExistsError(f"File {path} already exists") from e
-
+            raise FileExistsError(_file_exists(path)) from e
+        if look and lost_writes.answer_lost(e):
+            return await _file_after_lost_answer(e, path, data, send)
         logger.error(f"Error creating file {path}: {e}")
-        raise e
+        raise
 
 
 # --- create_file again, for a file that the same session has just made (M-130, design/42) --------
@@ -1454,6 +1522,8 @@ async def create_file(path: str, content: str, *, create_parents: bool = False) 
 OWN_FILE_MAX_BYTES = 1_000_000  # read back and compared; the longest second write stored has 516
 COMPLETE_TIMEOUT_S = 30.0
 _MADE, _READ, _READ_BUT_NEWLINE = "made", "read", "read, but its last newline"  # memory's kinds
+_WRITTEN = "written"  # by a made file's id, the hash of the content written
+_AIMED = "aimed at"  # a path, or the id of what is there, that a call was to make, copy or move to
 _being_completed: set[str] = set()  # ids of the files that a call is adding to now
 
 
@@ -1461,6 +1531,84 @@ def remember_made(memory: SessionMemory | None, path: str, file_id: str) -> None
     """This session made the file at `path` with create_file, just now."""
     if memory is not None:
         memory.put(_MADE, path.strip("/"), file_id, _monotonic())
+
+
+def remember_written(memory: SessionMemory | None, file_id: str, data: bytes) -> None:
+    """A file that this session made holds `data` since its last create_file."""
+    if memory is not None:
+        memory.put(_WRITTEN, file_id, hashlib.sha256(data).digest(), _monotonic())
+
+
+# --- create_file on a path that exists (M-177, design/60) ----------------------------------------
+#
+# Told only that the file exists, models went on with somebody else's file: they set the metadata of
+# their task on it. Told that it is not theirs and to leave it, most stop and tell the user. So who
+# made it has to be known: the session remembers what it made, and what its calls aimed at whatever
+# came of them, since a call without an answer may have made it, and copy_file and move_file put
+# files at paths too.
+
+
+@contextlib.contextmanager
+def aims_at(memory: SessionMemory | None, path: str) -> Iterator[Callable[[str], None]]:
+    """For a call that puts something at `path`: it is remembered, unless the call was refused
+    before it sent anything or because something is there already. Gives a function that also
+    remembers the id of what was put there."""
+
+    def remember(key: str) -> None:
+        if memory is not None:
+            memory.put(_AIMED, key, True, _monotonic())
+
+    try:
+        yield remember
+    except (FileExistsError, ValueError):
+        raise
+    except BaseException:  # a cancelled call too
+        remember(path.strip("/"))
+        raise
+    remember(path.strip("/"))
+
+
+async def file_exists_message(memory: SessionMemory | None, path: str, data: bytes) -> str:
+    """create_file's refusal of a path that exists, by who made the file there: this session, with
+    this or another content; not this session, where nothing of it can have been forgotten
+    (`SessionMemory.whole`); or not known."""
+    exists, now, file_id = _file_exists(path), _monotonic(), None
+    with contextlib.suppress(Exception):  # then what is known of the path alone is told
+        file_id = await _id_at(path)
+    if memory is not None and file_id and memory.get(_MADE, path.strip("/"), now) == file_id:
+        if memory.get(_WRITTEN, file_id, now) == hashlib.sha256(data).digest():
+            return f"{exists} You made it earlier with this tool, with exactly this content. Go on."
+        return (
+            f"{exists} You made it earlier with this tool, with other content, and it stays as it "
+            "is. If it is not what was asked for, tell the user what differs."
+        )
+    if memory is not None and file_id and memory.get(_AIMED, file_id, now):  # a copy, or moved
+        return (
+            f"{exists} An earlier call of yours put it there. If it is not what was asked for, "
+            "tell the user what differs."
+        )
+    parts = path.strip("/").split("/")
+    above = ["/".join(parts[:n]) for n in range(1, len(parts) + 1)]
+    if memory is not None and any(memory.get(_AIMED, key, now) for key in above):
+        there = None
+        with contextlib.suppress(Exception):
+            there = await _entry_with_content(path, data)
+        if there and there[3] == data:
+            return (
+                f"{exists} It holds exactly this content: an earlier call of yours most likely "
+                "made it. Go on."
+            )
+    elif memory is not None and file_id and memory.whole(now):
+        return (
+            f"File {path} already exists, and you did not make it: nothing was written. Leave that "
+            "file as it is, its metadata too. The task cannot go on: tell the user that this file "
+            "is in the way."
+        )
+    return (
+        f"File {path} already exists, and this server has no record that you made it: nothing was "
+        "written. If you did not make it, leave that file as it is, its metadata too: the task "
+        "cannot go on, so tell the user that this file is in the way."
+    )
 
 
 async def complete_own_file(
@@ -1769,7 +1917,7 @@ async def _create_directory_error(
     elif _is_forbidden(error):
         hint = (
             f"Not allowed to create {shown}: the token may be read-only or have no write "
-            "access in this space. Calling again will not help."
+            "access in this space. Calling again will not help: tell the user so."
         )
     elif _is_client_error(error) and error.error_id == "spaceNotSupportedBy":
         hint = (
@@ -1798,14 +1946,49 @@ async def _create_directory_error(
     return _with_hint(hint, error)
 
 
-async def create_directory(path: str, *, create_parents: bool = True) -> dict[str, Any]:
+async def _directory_after_lost_answer(
+    error: OnedataApiError, path: str, send: lost_writes.Step
+) -> dict[str, Any]:
+    """create_directory's answer when the directory is there or was made now; else the error that
+    says what was found."""
+    shown = _shown(path)
+    creating = lost_writes.Write(
+        nothing="No directory was created",
+        seen=f"nothing was at {shown}",
+        what="the directory was created",
+        then='Make the same call once more. "Already exists as a directory" then means that it is '
+        "there.",
+    )
+
+    async def there() -> Any:
+        file_id = await _id_at(path)
+        if file_id is None:
+            return lost_writes.NOT_MADE
+        return file_id, (await get_file_attributes(file_id, attributes=["type"]))["type"]
+
+    found = await lost_writes.settle(error, creating, there, send)
+    if isinstance(found, lost_writes.Repeated):
+        return {"fileId": found.answer["body"]["fileId"], "path": path}
+    file_id, kind = found
+    if kind != "DIR":
+        raise lost_writes.told(
+            error, f"{shown} already exists as {_EXISTING.get(kind, kind)}."
+        ) from error
+    lost_writes.made(error, "the directory is there. Do not create it again.")
+    return {"fileId": file_id, "path": path}
+
+
+async def create_directory(
+    path: str, *, create_parents: bool = True, look: bool = False
+) -> dict[str, Any]:
     """Create a directory at `/<space>/<path>`; returns `{fileId, path}`.
 
     `PUT /data/{space root id}/path/{relative}?type=DIR&create_parents=..` (swagger
     `create_file_at_path`). Every component of the relative path is percent-encoded, so a `?`
     or `#` in a name is a character of the name. A path that cannot name a new directory is
     refused before any request; a failure says what this provider established
-    (`_create_directory_error`)."""
+    (`_create_directory_error`). `look`: after a lost answer, look whether the directory is there
+    (the MCP tools')."""
     space_name, relative = _directory_path(path)
     config = get_oneprovider_config()
     try:
@@ -1815,14 +1998,17 @@ async def create_directory(path: str, *, create_parents: bool = True) -> dict[st
             f"No space named {_shown(space_name)} is visible at this provider, so nothing was "
             f"created.{await _visible_spaces()}"
         ) from None
+    where = f"/data/{_file_id_segment(root_id)}/path/{path_segments(relative, 'path')}"
+
+    async def send() -> dict[str, Any]:
+        params = {"type": "DIR", "create_parents": create_parents}
+        return await request(config, "PUT", where, params=params, **lost_writes.patience(look))
+
     try:
-        response = await request(
-            config,
-            "PUT",
-            f"/data/{_file_id_segment(root_id)}/path/{path_segments(relative, 'path')}",
-            params={"type": "DIR", "create_parents": create_parents},
-        )
+        response = await send()
     except OnedataApiError as e:
+        if look and lost_writes.answer_lost(e):
+            return await _directory_after_lost_answer(e, path, send)
         logger.debug(f"Error creating directory {path}: {e}")
         replacement = await _create_directory_error(e, path, create_parents)
         if replacement is e:
@@ -1855,12 +2041,53 @@ def _looks_like_directory_intent(path: str, content: str) -> bool:
     return "." not in basename
 
 
-async def delete_file(file_id_or_path: str, *, copied_id: bool = False) -> None:
+async def _deletion_after_lost_answer(
+    error: OnedataApiError, file_id_or_path: str, file_id: str, send: lost_writes.Step
+) -> None:
+    """Nothing, as for a deletion that was answered, when nothing is there any more or it was
+    deleted now; else the error that says what was found."""
+    shown = _shown(file_id_or_path)
+    deleting = lost_writes.Write(
+        nothing="Nothing was deleted",
+        seen=f"{shown} was there",
+        what=f"{shown} was deleted",
+        then='Make the same call once more: "not found" then means that it is gone.',
+    )
+
+    async def gone() -> Any:
+        if file_id_or_path.startswith("/"):
+            return await _id_at(file_id_or_path) is None or lost_writes.NOT_MADE
+        try:
+            await get_file_attributes(file_id, attributes=["type"])
+        except OnedataApiError as e:
+            if _is_not_found(e):
+                return True
+            raise
+        return lost_writes.NOT_MADE
+
+    found = await lost_writes.settle(error, deleting, gone, send)
+    if not isinstance(found, lost_writes.Repeated):
+        lost_writes.made(error, f"nothing is at {shown} now: it is deleted.")
+
+
+async def delete_file(file_id_or_path: str, *, copied_id: bool = False, look: bool = False) -> None:
+    """Delete a file or directory. `look`: after a lost answer, look whether it is gone (the MCP
+    tool's)."""
     config = get_oneprovider_config()
     file_id = await _file_id_for(file_id_or_path, "delete", copied_id=copied_id, near=False)
     # Encoded and guarded: an id with a `?` or `#` would otherwise delete the object named by
     # the part before it (issue #44).
-    await request(config, "DELETE", f"/data/{_file_id_segment(file_id)}")
+    path = f"/data/{_file_id_segment(file_id)}"
+
+    async def send() -> None:
+        await request(config, "DELETE", path, **lost_writes.patience(look))
+
+    try:
+        await send()
+    except OnedataApiError as e:
+        if not (look and lost_writes.answer_lost(e)):
+            raise
+        await _deletion_after_lost_answer(e, file_id_or_path, file_id, send)
 
 
 METADATA_TYPES = ("json", "rdf", "xattrs")
@@ -1923,38 +2150,81 @@ async def get_file_metadata(
     return result
 
 
-async def set_file_xattrs(file_id_or_path: str, xattrs: dict[str, str] | str) -> None:
+async def set_file_xattrs(
+    file_id_or_path: str, xattrs: dict[str, str] | str, *, look: bool = False
+) -> None:
     """Merge extended attributes (string values only); omitted keys unchanged.
 
     Convenience wrapper over ``set_file_metadata(..., "xattrs", ...)``. Accepts a
     dict or a JSON-object string (some models pass the payload pre-serialized).
     """
     payload = json.dumps(xattrs) if isinstance(xattrs, dict) else xattrs
-    await set_file_metadata(file_id_or_path, "xattrs", payload)
+    await set_file_metadata(file_id_or_path, "xattrs", payload, look=look)
 
 
 async def set_file_metadata(
-    file_id_or_path: str, metadata_type: str, metadata: str | bytes, *, copied_id: bool = False
+    file_id_or_path: str,
+    metadata_type: str,
+    metadata: str | bytes,
+    *,
+    copied_id: bool = False,
+    look: bool = False,
 ) -> None:
     file_id = await _file_id_for(
         file_id_or_path, "set the metadata of", copied_id=copied_id, near=False
     )
-    return await _put_metadata(file_id, metadata_type, metadata)
+    return await _put_metadata(file_id, metadata_type, metadata, look=look)
 
 
 async def set_file_metadata_and_kind(
-    file_id_or_path: str, metadata_type: str, metadata: str | bytes, *, copied_id: bool = False
+    file_id_or_path: str,
+    metadata_type: str,
+    metadata: str | bytes,
+    *,
+    copied_id: bool = False,
+    look: bool = False,
 ) -> tuple[Any, str | None]:
     """`set_file_metadata`, then the `type` of what it was set on, None when unreadable, never an
     error: the write happened (M-92)."""
     file_id = await _file_id_for(
         file_id_or_path, "set the metadata of", copied_id=copied_id, near=False
     )
-    written = await _put_metadata(file_id, metadata_type, metadata)
+    written = await _put_metadata(file_id, metadata_type, metadata, look=look)
     return written, await _kind_of(file_id)
 
 
-async def _put_metadata(file_id: str, metadata_type: str, metadata: str | bytes) -> Any:
+async def _metadata_after_lost_answer(
+    error: OnedataApiError, file_id: str, metadata_type: str, sent: bytes, send: lost_writes.Step
+) -> Any:
+    """The answer to setting metadata when the file has it or it was set now; else the error that
+    says what was found."""
+    setting = lost_writes.Write(
+        nothing="No metadata was set",
+        seen="the file did not have it",
+        what="the metadata was set",
+        then="Make the same call once more: it sets the same values. If it fails again, tell the "
+        "user that the metadata may not be set.",
+    )
+
+    async def is_set() -> Any:
+        has = (await get_file_metadata(file_id, [metadata_type]))[metadata_type]
+        if metadata_type == "rdf":
+            return str(has).strip() == sent.decode().strip() or lost_writes.NOT_MADE
+        value = json.loads(sent)
+        if metadata_type == "xattrs" and isinstance(has, dict):  # beside others it may have
+            has = {key: has[key] for key in value if key in has}
+        return has == value or lost_writes.NOT_MADE
+
+    found = await lost_writes.settle(error, setting, is_set, send)
+    if isinstance(found, lost_writes.Repeated):
+        return found.answer
+    lost_writes.made(error, "the metadata is set.")
+    return {"status_code": 204, "body": ""}  # as `request` gives Onedata's own
+
+
+async def _put_metadata(
+    file_id: str, metadata_type: str, metadata: str | bytes, *, look: bool = False
+) -> Any:
     config = get_oneprovider_config()
     file_segment = _file_id_segment(file_id)
     type_segment = id_segment(metadata_type, "metadata type")
@@ -1963,13 +2233,24 @@ async def _put_metadata(file_id: str, metadata_type: str, metadata: str | bytes)
         if metadata_type == "rdf"
         else {"Content-Type": "application/json"}
     )
-    return await request(
-        config,
-        "PUT",
-        f"/data/{file_segment}/metadata/{type_segment}",
-        body=metadata if isinstance(metadata, bytes) else metadata.encode("utf-8"),
-        additional_headers=additional_headers,
-    )
+    body = metadata if isinstance(metadata, bytes) else metadata.encode("utf-8")
+
+    async def send() -> Any:
+        return await request(
+            config,
+            "PUT",
+            f"/data/{file_segment}/metadata/{type_segment}",
+            body=body,
+            additional_headers=additional_headers,
+            **lost_writes.patience(look),
+        )
+
+    try:
+        return await send()
+    except OnedataApiError as e:
+        if not (look and lost_writes.answer_lost(e)):
+            raise
+        return await _metadata_after_lost_answer(e, file_id, metadata_type, body, send)
 
 
 async def get_file_distribution(file_id_or_path: str, *, copied_id: bool = False) -> dict[str, Any]:
@@ -2005,9 +2286,70 @@ async def get_file_distribution(file_id_or_path: str, *, copied_id: bool = False
     return response["body"]
 
 
+async def _move_after_lost_answer(
+    error: OnedataApiError, src_path: str, dst_path: str, send: lost_writes.Step
+) -> str | None:
+    """The moved entity's id, when something is at `dst_path` and nothing at `src_path` any more;
+    None when it was moved now, and its id is still to be read; else the error that says what was
+    found."""
+    src, dst = _shown(src_path), _shown(dst_path)
+    moving = lost_writes.Write(
+        nothing="Nothing was moved",
+        seen=f"{src} was still there and nothing was at {dst}",
+        what=f"{src} was moved",
+        then="Make the same call once more. If it then says that nothing is at src_path, this call "
+        "moved it.",
+    )
+
+    async def both() -> Any:
+        src_id, dst_id = await _id_at(src_path), await _id_at(dst_path)
+        return lost_writes.NOT_MADE if src_id and not dst_id else (src_id, dst_id)
+
+    found = await lost_writes.settle(error, moving, both, send)
+    if isinstance(found, lost_writes.Repeated):
+        return None
+    src_id, dst_id = found
+    if dst_id and not src_id:
+        lost_writes.made(error, f"it is at {dst} now, and nothing is at {src}. It was moved.")
+        return dst_id
+    seen = "something is at both paths" if src_id else "nothing is at either path"
+    raise lost_writes.told(
+        error,
+        f"It is not known whether anything was moved: {lost_writes.why(error)}, and {seen}, {src} "
+        f"and {dst}. Tell the user so.",
+    ) from error
+
+
+async def _move_error(error: OnedataApiError, src_path: str, dst_path: str) -> OnedataApiError:
+    """A refused move, with what is missing where Onedata says that something is (`enoent`, for the
+    source or the directory it is to go to). A move made twice is refused so: its first answer may
+    have been lost."""
+    if not _is_not_found(error):
+        return error
+    src, dst = _shown(src_path), _shown(dst_path)
+    parent = dst_path.rstrip("/").rsplit("/", 1)[0]
+    try:
+        if await _id_at(src_path) is None:
+            hint = f"Nothing was moved: nothing is at {src}."
+            if await _id_at(dst_path) is not None:
+                hint += (
+                    f" Something is at {dst}: if an earlier call of yours to move it there got no "
+                    "answer, that call moved it."
+                )
+        elif await _id_at(parent) is None:
+            hint = f"Nothing was moved: the directory {_shown(parent)} does not exist."
+        else:
+            return error
+    except OnedataError:  # then Onedata's own words
+        return error
+    return _with_hint(hint, error)
+
+
 async def move_file(
     src_path: str,
     dst_path: str,
+    *,
+    look: bool = False,
 ) -> str:
     """Atomically move/rename a file or directory within a single space.
 
@@ -2027,6 +2369,8 @@ async def move_file(
         dst_path: destination logical path in the form '/<space>/<path>'.
                   src_space MUST equal dst_space — Onedata 25.0 CDMI move
                   rejects cross-space operations.
+        look: after a lost answer, look whether it was moved, and after Onedata's "not found",
+              what is missing (the MCP tool's).
 
     Returns: fileId of the moved entity at the destination.
 
@@ -2038,10 +2382,9 @@ async def move_file(
     dst_space, dst_inner = _parse_space_path(dst_path, "dst_path")
     if src_space != dst_space:
         raise ValueError(
-            f"Cross-space moves are not supported by Onedata 25.0 CDMI: "
-            f"src_space={src_space!r}, dst_space={dst_space!r}. "
-            f"Use download_file + create_file + delete_file instead, "
-            f"accepting the loss of atomicity."
+            "Nothing was moved: a file or directory can be moved only within its space, "
+            f"{src_space!r}, and dst_path is in the space {dst_space!r}. Tell the user so. Do not "
+            "copy and delete it instead unless the user asks for that."
         )
 
     config = get_oneprovider_config()
@@ -2064,25 +2407,39 @@ async def move_file(
 
     # Errors name the CDMI path, never `cdmi_url`, which holds the provider's host.
     cdmi_path = cdmi_url.removeprefix(cdmi_base)
-    tool_call.note_request("PUT", cdmi_path)
-    try:
-        async with httpx.AsyncClient(verify=config.verify_ssl) as client:
-            response = await client.put(cdmi_url, headers=headers, json=body)
-    except Exception as exc:
-        raise transport_failure(exc, config, "PUT", cdmi_path, label="CDMI move failed") from None
 
-    if not 200 <= response.status_code < 300:  # a redirect is not a completed move
-        raise OnedataApiError(
-            http_failure_message(
-                config,
-                "PUT",
-                cdmi_path,
-                response.status_code,
-                decode_response_body(response),
-                label="CDMI move failed",
-            ),
-            response={"status_code": response.status_code, "body": response.text},
-        )
+    async def send() -> None:
+        async def put() -> httpx.Response:
+            async with httpx.AsyncClient(
+                verify=config.verify_ssl, **lost_writes.patience(look)
+            ) as client:
+                return await client.put(cdmi_url, headers=headers, json=body)
+
+        try:
+            response = await read_twice_if_unanswered("PUT", cdmi_path, put)
+        except Exception as exc:
+            raise transport_failure(
+                exc, config, "PUT", cdmi_path, label="CDMI move failed"
+            ) from None
+        status = response.status_code
+        if not 200 <= status < 300:  # a redirect is not a completed move
+            answer = decode_response_body(response)
+            raise OnedataApiError(
+                http_failure_message(
+                    config, "PUT", cdmi_path, status, answer, label="CDMI move failed"
+                ),
+                response={"status_code": status, "body": answer},
+            )
+
+    try:
+        await send()
+    except OnedataApiError as e:
+        if not look:
+            raise
+        if not lost_writes.answer_lost(e):
+            raise (await _move_error(e, src_path, dst_path)) from None
+        if moved := await _move_after_lost_answer(e, src_path, dst_path, send):
+            return moved
 
     # CDMI move returns no fileId; fetch it via the standard lookup. The move was accepted
     # (2xx), so a failed lookup gets its own message (`_moved_but`), never the lookup's hint.
@@ -2174,12 +2531,14 @@ async def copy_file(src_path: str, dst_path: str) -> dict[str, Any]:
             "file in its place."
         )
     if there := await _entry_at(dst_path):
+        if there["type"] == "REG" and there["size"] == size:
+            raise FileExistsError(_perhaps_copied(dst, src, size))
         raise FileExistsError(_not_overwritten(dst, there["type"]))
     parent, made = dst_path.rsplit("/", 1)[0], ""
     try:
         await get_file_id(parent, "copy a file into")
     except FileNotFoundError:
-        await create_directory(parent)
+        await create_directory(parent, look=True)
         made = f" The directory {_shown(parent)} was created by this call."
 
     config = get_oneprovider_config()
@@ -2244,6 +2603,17 @@ def _not_overwritten(dst: str, kind: str | None = None) -> str:
     what = f" as {_KINDS_SHOWN.get(kind, kind)}" if kind else ""
     why = _COPY_NAME if kind == "DIR" else f"This tool never overwrites. {_TELL}"
     return f"{dst} already exists{what}, so nothing was copied. {why}"
+
+
+def _perhaps_copied(dst: str, src: str, size: int) -> str:
+    """A target that is as large as the source: a second call after one that was cut off finds its
+    own copy, and was told that no copy was made (M-175)."""
+    return (
+        f"{dst} already exists as a regular file of {byte_count(size)}, as many as {src} has, so "
+        "nothing was copied now. This tool never overwrites. If an earlier copy_file call of yours "
+        "for these paths failed or got no answer, it made this file: tell the user that the copy "
+        "is there. If not, tell the user that a file was there already."
+    )
 
 
 async def _copy_error(error: OnedataApiError, dst_path: str, size: int, made: str) -> Exception:

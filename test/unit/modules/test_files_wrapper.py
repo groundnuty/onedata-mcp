@@ -235,7 +235,9 @@ async def test_create_file_rejects_empty_content_no_extension(
     assert files_module.DIRECTORY_INTENT.format(shown="'/space/archive'") in joined
     for tool in tools:  # FastMCP's frame names the tool called ("Error calling tool ..."), not ours
         assert tool not in files_module.DIRECTORY_INTENT, tool
-        assert tool == "create_file" or tool not in joined, tool
+        # since design/60 it names the tool that makes directories, where that is offered, as here
+        assert tool in ("create_file", "create_directory") or tool not in joined, tool
+    assert joined.endswith(files_module.DIRECTORY_INSTEAD)
     assert "Nothing was created" in joined
     assert "regular file, not a directory" in joined
     assert "enotdir" in joined

@@ -151,16 +151,18 @@ async def test_a_long_call_is_not_repeated() -> None:
 @pytest.mark.parametrize(
     ("tool", "arguments", "holds"),
     [
-        ("list_children", {}, "Missing required argument"),
-        ("list_children", {"parent_id_or_path": PATH, "limit": 0}, "greater than or equal to 1"),
-        ("get_file_attributes", {"file_id_or_path": PATH, "attributes": "[1]"}, "must be a list"),
+        ("list_children", {}, "parent_id_or_path is missing."),
+        (
+            "list_children",
+            {"parent_id_or_path": PATH, "limit": 0},
+            "limit must be greater than or equal to 1; got 0.",
+        ),
+        ("get_file_attributes", {"file_id_or_path": PATH, "attributes": "[1]"}, "attributes must"),
     ],
 )
-async def test_any_other_refusal_of_the_validator_stays(
-    tool: str, arguments: dict, holds: str
-) -> None:
+async def test_any_other_wrong_input_is_named_too(tool: str, arguments: dict, holds: str) -> None:
     text = await _refusal(tool, arguments)
-    assert "validation error" in text and holds in text
+    assert text.startswith(holds) and "validation error" not in text
 
 
 @pytest.mark.asyncio

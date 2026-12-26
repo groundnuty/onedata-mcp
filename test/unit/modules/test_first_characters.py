@@ -389,7 +389,7 @@ async def test_a_file_that_shrank_is_whole(provider: Provider, mcp: FastMCP) -> 
 async def test_the_limit_of_5_mb_stays(provider: Provider, mcp: FastMCP) -> None:
     provider.stated_size = 6 * 1024 * 1024
     async with Client(mcp) as client:
-        with pytest.raises(ToolError, match=r"too large to download \(max 5MB\), actual: 6.00MB"):
+        with pytest.raises(ToolError, match="6291456 bytes, over this tool's limit of 5242880"):
             await _read(client, 50)
     assert provider.reads == []
 

@@ -212,7 +212,7 @@ async def test_a_status_read_that_fails_every_time_says_so_and_never_raises(
         "qosRequirementId": QID,
         "status": None,
         "checked_after_s": None,
-        "note": "Its status could not be read after it was added.",
+        "note": "It was added, so do not add it again. Its status could not be read afterwards.",
     }
     assert clock.now - 1000.0 <= qos.STATUS_WAIT_CAP_S
 

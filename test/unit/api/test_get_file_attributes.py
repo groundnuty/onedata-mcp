@@ -340,7 +340,7 @@ async def test_no_access_says_a_retry_will_not_help(httpx_mock: HTTPXMock, error
 
     assert str(caught.value).startswith(
         "Not allowed to read the attributes of path '/Alpha/a.dat': the token has no access to "
-        "it. Calling again will not help."
+        "it. Calling again will not help: tell the user that this access is missing."
     )
 
 
@@ -410,7 +410,7 @@ async def test_a_bare_404_gives_the_possible_causes_not_one(
 
     text = str(caught.value)
     assert text.startswith(f"This provider answered 404 for {shown} without saying why")
-    assert "space may not be supported by this provider" in text and "token's access" in text
+    assert "space may not be supported by this provider" in text and "to this token" in text
     assert "reports nothing" not in text and "not found" not in text.split("[")[0]
     assert "status=404" in text  # the underlying error is kept
 
@@ -679,7 +679,7 @@ async def test_the_callers_that_pass_ids_from_onedata_keep_their_handling(
 
     assert str(caught.value).startswith(
         f"Not allowed to read the attributes of file id '{FID}': the token has no access to it. "
-        "Calling again will not help."
+        "Calling again will not help: tell the user that this access is missing."
     )
     assert "mis-copied" not in str(caught.value)
 
@@ -763,7 +763,7 @@ async def test_the_refusals_of_a_path_keep_their_hints_through_the_tool_too(
 
     assert (
         "Not allowed to read the attributes of path '/Alpha/a.dat': the token has no access to "
-        "it. Calling again will not help."
+        "it. Calling again will not help: tell the user that this access is missing."
     ) in text
     assert "mis-copied" not in text
 

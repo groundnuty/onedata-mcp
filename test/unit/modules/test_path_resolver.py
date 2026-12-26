@@ -485,7 +485,8 @@ async def test_a_bare_404_of_the_lookup_gives_the_possible_causes_not_one(
     assert text.startswith(
         f"This provider answered 404 for path '{looked_up}' without saying why: it may "
         "not exist, its space may not be supported by this provider, or the token may not see "
-        f"it. Check the {checked}, the space and the token's access. ["
+        f"it. Check the {checked}. If it is right, tell the user that this provider does not find "
+        "it, or does not show it to this token. ["
     ), text
     assert "status=404" in text  # Onedata's own message follows the hint
 
@@ -530,7 +531,7 @@ async def test_a_lookup_refused_for_access_gets_the_access_hint(
 
     assert text.startswith(
         f"Not allowed to {action} path '{looked_up}': the token has no access to it. "
-        "Calling again will not help. ["
+        "Calling again will not help: tell the user that this access is missing. ["
     ), text
     assert f"status={refusal.status_code}" in text
 
@@ -550,8 +551,8 @@ async def test_a_5xx_naming_a_missing_item_is_the_providers_failure_not_a_missin
 
     assert text.startswith(
         f"This provider answered {status} and mentioned a missing item: the provider failed, and "
-        f"path '{looked_up}' may also not exist. That does not show which; check the {checked}, "
-        "the space and the provider, and try again. ["
+        f"path '{looked_up}' may also not exist. Check the {checked}, and make the same call "
+        "once more. If it fails again, tell the user that the provider failed. ["
     ), text
     assert f"status={status}" in text
 
@@ -1276,7 +1277,8 @@ async def test_a_bare_404_for_a_caller_that_takes_no_id_says_check_the_path(
     assert text.startswith(
         f"This provider answered 404 for path '{looked_up}' without saying why: it may not "
         "exist, its space may not be supported by this provider, or the token may not see it. "
-        "Check the path, the space and the token's access. ["
+        "Check the path. If it is right, tell the user that this provider does not find it, or "
+        "does not show it to this token. ["
     ), text
 
 
@@ -1294,8 +1296,8 @@ async def test_a_5xx_naming_a_missing_item_for_a_caller_that_takes_no_id(
 
     assert text.startswith(
         f"This provider answered {status} and mentioned a missing item: the provider failed, and "
-        f"path '{looked_up}' may also not exist. That does not show which; check the path, the "
-        "space and the provider, and try again. ["
+        f"path '{looked_up}' may also not exist. Check the path, and make the same call once "
+        "more. If it fails again, tell the user that the provider failed. ["
     ), text
 
 

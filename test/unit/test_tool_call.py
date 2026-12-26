@@ -3,7 +3,9 @@
 In 23 stored trials with a timed-out read, the models that made the call again passed 10 of 10, the
 others 6 of 13: they told the user of the time-out, or answered without the read. Only a request
 that changes nothing is repeated, once, and only when no answer came. When the second try fails too
-and the call had sent nothing that may write, the error ends by saying so.
+and the call had sent nothing that may write, the error ends by saying so, and what to do: the same
+call once more, and after that no more (M-172, design/60). What becomes of a write whose answer is
+lost is in `test_lost_writes.py`.
 """
 
 from __future__ import annotations
@@ -22,7 +24,7 @@ from benchmark.k2val.app import build_app
 from benchmark.k2val.recording import CallRecord
 from benchmark.k2val.scoring import unconfirmed
 from onedata_mcp import tool_call
-from onedata_mcp.api import files
+from onedata_mcp.api import files, lost_writes
 from onedata_mcp.api.transfers import transfers_of_file
 from onedata_mcp.inputs import InputNames
 from onedata_mcp.modules import files as files_module
@@ -36,7 +38,14 @@ ZONE = "https://onezone.example/api/v3/onezone"
 SPACE = "0cb444f249735948f20eaf93a2dfe54bch3e33"
 FILE = object_id(f"guid#f1#{SPACE}".encode())
 LOOKUP = f"{API}/lookup-file-id/%2Fs%2Ff.txt"
-SAID = "Nothing was changed; the same call can be made again."
+SAID = (
+    "Nothing was changed. Make the same call once more. If it fails again, stop and tell the user "
+    "that the provider does not answer."
+)
+STOP = (
+    "Nothing was changed. This call has failed before: do not make it again. Tell the user that "
+    "the provider does not answer."
+)
 READ = "get_file_metadata"
 TIMED_OUT = (
     f"Error calling tool '{READ}': Onedata API request failed: "
@@ -155,6 +164,49 @@ async def test_a_second_failure_is_told_as_before_and_that_nothing_changed(
 
 
 @pytest.mark.asyncio
+async def test_the_same_call_failing_again_is_told_to_stop(
+    mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    """Bielik made one call 38 times running: each time it was told that it could."""
+    httpx_mock.add_exception(httpx.ReadTimeout("slow"), method="POST", url=LOOKUP, is_reusable=True)
+    other = f"{API}/lookup-file-id/%2Fs%2Fg.txt"
+    httpx_mock.add_exception(httpx.ReadTimeout("slow"), method="POST", url=other, is_reusable=True)
+    asked = {"file_id_or_path": "/s/f.txt", "metadata_types": ["json"]}
+    ends = []
+    async with Client(mcp) as client:
+        for arguments in (asked, asked, asked, {**asked, "file_id_or_path": "/s/g.txt"}):
+            result = await client.call_tool(READ, arguments, raise_on_error=False)
+            ends.append(result.content[0].text.partition("(service: oneprovider). ")[2])
+        assert ends == [SAID, STOP, STOP, SAID]  # another call has not failed yet
+
+        httpx_mock.reset()
+        found(httpx_mock)
+        metadata(httpx_mock)
+        await client.call_tool(READ, asked)
+        httpx_mock.add_exception(
+            httpx.ReadTimeout("slow"), method="POST", url=LOOKUP, is_reusable=True
+        )
+        result = await client.call_tool(READ, asked, raise_on_error=False)
+    assert result.content[0].text.endswith(SAID)  # it has worked since
+
+
+@pytest.mark.asyncio
+async def test_another_session_has_not_failed_yet(mcp: FastMCP, httpx_mock: HTTPXMock) -> None:
+    httpx_mock.add_exception(httpx.ReadTimeout("slow"), method="POST", url=LOOKUP, is_reusable=True)
+    for _ in range(2):
+        _, text = await call(mcp, READ, file_id_or_path="/s/f.txt")
+        assert text.endswith(SAID)
+
+
+def test_what_says_that_nothing_was_changed() -> None:
+    before = "Nothing was changed; the same call can be made again."  # in stored records
+    for end in (SAID, STOP, before):
+        assert tool_call.changed_nothing(f"{TIMED_OUT}. {end}")
+    assert not tool_call.changed_nothing(TIMED_OUT)
+    assert not tool_call.changed_nothing(f"{SAID} [{TIMED_OUT}]")
+
+
+@pytest.mark.asyncio
 async def test_a_write_not_yet_sent_when_its_lookup_fails_changed_nothing(
     mcp: FastMCP, httpx_mock: HTTPXMock
 ) -> None:
@@ -217,15 +269,18 @@ async def test_a_certificate_that_is_refused_is_refused_again(
 
 @pytest.mark.asyncio
 async def test_a_write_is_never_made_twice_nor_said_to_have_changed_nothing(
-    mcp: FastMCP, httpx_mock: HTTPXMock
+    mcp: FastMCP, httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Where its answer was lost, and what is there cannot be read."""
     httpx_mock.add_exception(httpx.ReadTimeout("slow"), method="PUT")
+    monkeypatch.setattr(lost_writes, "LOOK_S", 0)
 
     is_error, text = await call(
         mcp, "set_file_metadata", file_id_or_path=FILE, metadata_type="json", metadata="{}"
     )
 
-    assert is_error is True and text.endswith("- timeout (service: oneprovider)")
+    assert is_error is True and text.endswith("- timeout (service: oneprovider)]")
+    assert "Nothing was changed" not in text
     assert len(httpx_mock.get_requests()) == 1
 
 

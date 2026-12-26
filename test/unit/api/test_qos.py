@@ -379,7 +379,8 @@ async def test_remove_qos_requirement_a_404_that_does_not_say_missing_keeps_the_
         await qos.remove_qos_requirement(qid)
 
     shown = str(excinfo.value)
-    assert shown.startswith(GENERIC_404 + "; check the id and the provider.")
+    assert shown.startswith(GENERIC_404 + ", so the removal is not confirmed. Check the id. ")
+    assert "While this id is among them, the requirement is still there." in shown
     assert WHERE in shown
     assert SPECIFIC not in shown and "removed already" not in shown
     assert "<html>" not in shown  # a non-JSON page is never shown (it may name a node)
