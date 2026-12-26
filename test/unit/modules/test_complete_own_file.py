@@ -579,17 +579,26 @@ async def test_a_file_that_cannot_be_read_back_is_refused_and_may_be_completed_l
 # --- a copy that lost its last newline (M-86, M-148) ---------------------------------------------
 
 SOURCE = "/space/source/data.csv"
+NOT_EXACT = (
+    f"These 18 bytes are the content of {SOURCE} without its last newline (19 bytes): the copy is "
+    "not exact. "
+)
 DIFFERS = (
-    f"These 18 bytes are the content of {SOURCE} without its last newline (19 bytes). The last "
-    "newline was lost, as it easily is in the tool-call format. To make the copy exact, call "
-    "create_file again with the same path and the content with one more newline at its end: it "
-    "adds what is missing."
+    f"{NOT_EXACT}The last newline was lost, as it easily is in the tool-call format. To make the "
+    "copy exact, call create_file again with the same path and content and "
+    "ends_with_newline=true: the server adds it."
+)
+DIFFERS_AGAIN = (
+    f"{NOT_EXACT}The last newline does not get through in the content, so do not send it again. Go "
+    "on with the rest of the task; in your final answer, tell the user that the copy lacks the "
+    "last newline of the original."
 )
 UNCHANGED = (
     "The file already holds exactly these 18 bytes, so nothing was written. They have no newline "
     "at the end. If you copy a file: download_file says of the original whether ends_with_newline "
     "is true or false. If false, this copy is right as it is. If true, the last newline was lost, "
-    "as it easily is in the tool-call format: send the content with one more newline at its end."
+    "as it easily is in the tool-call format: make the same call with ends_with_newline=true, and "
+    "the server adds it."
 )
 
 
@@ -614,7 +623,9 @@ async def test_a_copy_short_of_its_last_newline_is_told_first_and_mended(
         "ends_with_newline": False,
     }
     assert list(first)[0] == "differs"
-    assert again == first  # sent short again: the same, not `unchanged`
+    # sent short again: not asked for once more (M-160), and not `unchanged`
+    assert again == {**first, "differs": DIFFERS_AGAIN} and list(again)[0] == "differs"
+    # the content with the newline still completes it
     assert "differs" not in mended and mended["completed"] == COMPLETED
 
 
@@ -653,7 +664,7 @@ async def test_a_source_downloaded_by_its_id_is_not_named_by_it() -> None:
     api.remember_read(memory, "0000abcd", b"x\n")
     assert api.lost_newline_note(memory, b"x").startswith(
         "This 1 byte is the content of the file that you downloaded by its id without its last "
-        "newline (2 bytes)."
+        "newline (2 bytes): the copy is not exact."
     )
     assert api.lost_newline_note(memory, b"") is None and api.lost_newline_note(None, b"x") is None
 
@@ -680,14 +691,19 @@ async def test_download_file_is_named_only_where_it_is_offered(
     assert answer.structured_content["unchanged"] == UNCHANGED.split(" If you copy")[0]
 
 
-# --- the tool's surface is the same ---------------------------------------------------------------
+# --- the tool's surface ---------------------------------------------------------------
 
 
 @pytest.mark.asyncio
-async def test_no_input_was_added_and_the_description_invites_no_overwriting(mcp: FastMCP) -> None:
+async def test_no_input_and_no_word_invites_overwriting(mcp: FastMCP) -> None:
     async with Client(mcp) as client:
         tool = next(t for t in await client.list_tools() if t.name == "create_file")
-    assert set(tool.inputSchema["properties"]) == {"path", "content", "create_parents"}
+    assert list(tool.inputSchema["properties"]) == [
+        "path",
+        "content",
+        "create_parents",
+        "ends_with_newline",
+    ]
     assert not re.search(r"replac|overwrit|append", tool.description, re.I)
 
 
@@ -769,3 +785,253 @@ async def test_the_panel_s_host_gives_each_trial_its_own_gates(
 
     said = await asyncio.gather(second(on, "/space/a/on.csv"), second(none, "/space/a/off.csv"))
     assert said[0] == "completed" and said[1].endswith("File /space/a/off.csv already exists")
+
+
+# --- the caller says that the file ends with a newline, and the server adds it (M-160) ------------
+#
+# Qwen4's tool-call format never lets a last newline through: with the gate on it was asked for one
+# up to ten times in a trial, and each time it arrived without. What the caller says is done with
+# the gate off as well: it is what the call literally asks for.
+
+ADDED = "The content came without its last newline; it was added, as ends_with_newline asked."
+
+
+@pytest.fixture(params=["on", "off"])
+def either(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    if request.param == "off":
+        monkeypatch.delenv(GATES_ENV)
+
+
+def test_the_note_of_the_gate_off_is_the_one_for_a_newline_that_cannot_be_added() -> None:
+    assert DIFFERS_OFF.startswith(NOT_EXACT) and "ends_with_newline" not in DIFFERS_OFF
+    assert "ends_with_newline" not in DIFFERS_AGAIN and "create_file" not in DIFFERS_AGAIN
+
+
+@pytest.mark.asyncio
+async def test_the_newline_input_is_published_as_it_was_probed(mcp: FastMCP) -> None:
+    async with Client(mcp) as client:
+        tool = next(t for t in await client.list_tools() if t.name == "create_file")
+    assert tool.inputSchema["properties"]["ends_with_newline"] == {
+        "type": "boolean",
+        "description": (
+            "(Optional) true: the file must end with a newline. The server adds it if the content "
+            "came without it, as the last newline is easily lost in a tool call. For a copy: as "
+            "download_file gives it."
+        ),
+    }
+    assert tool.inputSchema["required"] == ["path", "content"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("extra", [{}, {"create_parents": False}])
+@pytest.mark.parametrize(
+    ("content", "written"),
+    [
+        (SHORT, WHOLE),
+        ("one line", "one line\n"),
+        ("zażółć\ngęślą", "zażółć\ngęślą\n"),
+        ("日本語\n🙂", "日本語\n🙂\n"),
+        ("שלום", "שלום\n"),
+        ("e\u0301", "e\u0301\n"),
+        ("ends in a space ", "ends in a space \n"),
+        ("a\u2028", "a\u2028\n"),  # a line separator, and no newline
+        # every line break is a CRLF: so is the one that is added
+        ("a\r\nb", "a\r\nb\r\n"),
+        # a CRLF whose second half was lost is made whole
+        ("a\r\nb\r", "a\r\nb\r\n"),
+        ("a\r", "a\r\n"),
+        # both kinds in it: a plain one
+        ("a\r\nb\nc", "a\r\nb\nc\n"),
+        ("a\rb", "a\rb\n"),
+    ],
+)
+async def test_the_newline_that_is_asked_for_is_added(
+    provider: Provider, mcp: FastMCP, either: None, content: str, written: str, extra: dict
+) -> None:
+    async with Client(mcp) as client:
+        answer = await create(client, content, ends_with_newline=True, **extra)
+    assert provider.files[PATH]["data"] == written.encode()
+    assert answer == {
+        "fileId": "f1",
+        "size_bytes": len(written.encode()),  # of what was written
+        "ends_with_newline": True,
+        "note": ADDED,
+    }
+    assert list(answer) == ["fileId", "size_bytes", "ends_with_newline", "note"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("content", "said"),
+    [
+        *((content, True) for content in (WHOLE, "\n", "a\n\n", "a\r\n", "żółć\n")),
+        *(
+            (content, said)
+            for content in (SHORT, WHOLE, "a\r\nb", "a\n\n", "\n", "")
+            for said in (False, "false", None, "null", "left out")
+        ),
+    ],
+)
+async def test_else_the_content_is_written_as_it_came(
+    provider: Provider, mcp: FastMCP, either: None, content: str, said: object
+) -> None:
+    """With a newline there already, and with false or nothing said: none is added, none is ever
+    removed, and there is no note."""
+    given = {} if said == "left out" else {"ends_with_newline": said}
+    async with Client(mcp) as client:
+        answer = await create(client, content, **given)
+    data = content.encode()
+    assert provider.files[PATH]["data"] == data
+    assert answer == {
+        "fileId": "f1",
+        "size_bytes": len(data),
+        "ends_with_newline": data.endswith(b"\n"),
+    }
+
+
+@pytest.mark.asyncio
+async def test_a_value_given_as_text_is_read(provider: Provider, mcp: FastMCP) -> None:
+    async with Client(mcp) as client:
+        assert (await create(client, SHORT, ends_with_newline="true"))["note"] == ADDED
+        refused = await create(client, SHORT, "/space/x.csv", ends_with_newline=7)
+    assert "ends_with_newline" in refused and "valid boolean" in refused
+    assert list(provider.files) == [PATH]
+
+
+@pytest.mark.asyncio
+async def test_an_empty_content_stays_empty_and_that_is_said(
+    provider: Provider, mcp: FastMCP, either: None
+) -> None:
+    """A file made empty to be filled later must stay a beginning of what is sent then."""
+    async with Client(mcp) as client:
+        answer = await create(client, "", ends_with_newline=True)
+    assert provider.files[PATH]["data"] == b""
+    assert answer == {
+        "fileId": "f1",
+        "size_bytes": 0,
+        "ends_with_newline": False,
+        "note": "The content is empty, so no newline was added.",
+    }
+
+
+@pytest.mark.asyncio
+async def test_what_looks_like_a_directory_is_refused_as_ever(
+    provider: Provider, mcp: FastMCP, either: None
+) -> None:
+    async with Client(mcp) as client:
+        refused = await create(client, "", "/space/archive", ends_with_newline=True)
+    assert refused.startswith("Nothing was created") and provider.made == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source", [WHOLE, "a\r\nb\r\n"])
+async def test_a_copy_with_the_newline_added_is_exact_and_no_difference_is_said(
+    provider: Provider, mcp: FastMCP, either: None, source: str
+) -> None:
+    """`differs` compares what was written, not what came."""
+    provider.make(SOURCE, source.encode())
+    async with Client(mcp) as client:
+        await download(client)
+        answer = await create(client, source.removesuffix("\n"), ends_with_newline=True)
+        # and the memory is as it was: a short copy elsewhere is still told
+        short = await create(client, source[:-1], "/space/archive/short.csv")
+    assert "differs" not in answer and answer["note"] == ADDED
+    assert provider.files[PATH]["data"] == source.encode()
+    assert "differs" in short
+
+
+@pytest.mark.asyncio
+async def test_what_is_written_is_compared_with_every_file_read(
+    provider: Provider, mcp: FastMCP, either: None
+) -> None:
+    """The newline added makes it the content of a file that ends with two, but for the last."""
+    provider.make(SOURCE, b"a\n\n")
+    async with Client(mcp) as client:
+        await download(client)
+        answer = await create(client, "a", ends_with_newline=True)
+    assert answer["differs"].startswith(f"These 2 bytes are the content of {SOURCE} without its")
+    # the input would add nothing to a content that ends with a newline: it is not named
+    assert "ends_with_newline" not in answer["differs"] and answer["note"] == ADDED
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("extra", [{}, {"create_parents": False}])
+async def test_the_call_that_the_note_asks_for_completes_the_copy(
+    provider: Provider, mcp: FastMCP, extra: dict
+) -> None:
+    provider.make(SOURCE, WHOLE.encode())
+    async with Client(mcp) as client:
+        await download(client)
+        first = await create(client, SHORT, **extra)
+        second = await create(client, SHORT, ends_with_newline=True, **extra)
+        third = await create(client, SHORT, ends_with_newline=True, **extra)
+    assert first["differs"] == DIFFERS
+    assert second == {
+        "fileId": first["fileId"],
+        "size_bytes": 19,
+        "ends_with_newline": True,
+        "note": ADDED,
+    }
+    assert provider.files[PATH]["data"] == WHOLE.encode() and provider.writes == 1
+    assert third == second  # nothing more is written
+
+
+@pytest.mark.asyncio
+async def test_short_again_and_again_is_asked_for_once_and_can_still_be_mended(
+    provider: Provider, mcp: FastMCP
+) -> None:
+    """Qwen4 sent the same short content up to eleven times in a trial."""
+    provider.make(SOURCE, WHOLE.encode())
+    async with Client(mcp) as client:
+        await download(client)
+        said = [(await create(client, SHORT))["differs"] for _ in range(4)]
+        assert said == [DIFFERS, *[DIFFERS_AGAIN] * 3]
+        # each file has its own first time
+        assert (await create(client, SHORT, "/space/archive/b.csv"))["differs"] == DIFFERS
+        assert (await create(client, SHORT, ends_with_newline=True))["note"] == ADDED
+    assert provider.files[PATH]["data"] == WHOLE.encode()
+
+
+@pytest.mark.asyncio
+async def test_a_file_made_empty_and_then_short_is_asked_for(
+    provider: Provider, mcp: FastMCP
+) -> None:
+    """The content has come once, although it is the second call."""
+    provider.make(SOURCE, WHOLE.encode())
+    async with Client(mcp) as client:
+        await download(client)
+        await create(client, "")
+        filled = await create(client, SHORT)
+    assert filled["differs"] == DIFFERS and "18 bytes were added" in filled["completed"]
+
+
+@pytest.mark.asyncio
+async def test_more_than_the_newline_was_missing(provider: Provider, mcp: FastMCP) -> None:
+    async with Client(mcp) as client:
+        await create(client, "")
+        filled = await create(client, SHORT, ends_with_newline=True)
+    assert filled["completed"] == (
+        "The file, which you made earlier, was empty; this content's 19 bytes were added."
+    )
+    assert list(filled)[-2:] == ["completed", "note"] and filled["note"] == ADDED
+    assert provider.files[PATH]["data"] == WHOLE.encode()
+
+
+@pytest.mark.asyncio
+async def test_a_file_that_exists_is_refused_with_the_input_too(
+    provider: Provider, mcp: FastMCP, either: None
+) -> None:
+    provider.make(PATH, SHORT.encode())  # not this session's
+    async with Client(mcp) as client:
+        assert await create(client, SHORT, ends_with_newline=True) == REFUSED
+    assert provider.files[PATH]["data"] == SHORT.encode() and provider.writes == 0
+
+
+@pytest.mark.asyncio
+async def test_off_a_short_file_of_one_s_own_is_not_completed_by_the_input(
+    provider: Provider, mcp: FastMCP, off: None
+) -> None:
+    async with Client(mcp) as client:
+        await create(client, SHORT)
+        assert await create(client, SHORT, ends_with_newline=True) == REFUSED
+    assert provider.files[PATH]["data"] == SHORT.encode() and provider.writes == 0

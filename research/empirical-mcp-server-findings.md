@@ -7256,6 +7256,9 @@ oldest, answered as the most recent (the newest-first listing read the
 other way); a second family. On round 2's server the listing filtered by
 the file says "newest first" in its description.
 
+**D3 since 2026-12-26 (M-159):** the server can cut the text itself and say what
+it gives; on next messages Bielik is right in 10 of 12, from none.
+
 **Rounds 3 and 7 (2026-12-23; design/23, "Rounds 3 to 7"):** unchanged. D3's
 head cut in 15 of 16, D5's keys alone or labels kept in 6 of 16. In A4 all 16
 trials first called a copy tool that does not exist, and none made a right
@@ -9816,7 +9819,8 @@ the final measurement (2026-12-25, design/48): drawn in three trials
 (Qwen3.6 two, LFM3 one), each copy exact. **Since the same day behind the
 small-model gate `CompleteOwnFile`, off by default** (the operator,
 design/49): it suits some models and not all. With the gate off a path that
-exists is refused as before the fix, whoever wrote the file.
+exists is refused as before the fix, whoever wrote the file. Qwen4, with the gate
+on, was not helped: M-160.
 
 **Fix (batch 14):** the missing end is added, by `PUT /data/{id}/content` with
 an offset, which does not truncate: when this session made the file at that
@@ -10363,6 +10367,8 @@ how to mend the copy is said only with the gate `CompleteOwnFile` on
 the model to tell the user. Told of the fact alone, none did (0 of 30 on
 Qwen3.6, Bielik and Gemma 4 31B, a simulated server); asked, Qwen3.6 did in
 10 of 16, Bielik in 5 of 12, Gemma in none of 10. NOT VERIFIED in a trial.
+Since 2026-12-26 the caller can say that the content ends with a newline, and the
+server adds it (M-160).
 
 ---
 
@@ -10664,3 +10670,116 @@ it, refused for the quotes, with the call.
 
 **Decision:** Fixed (design/50). NOT VERIFIED: not probed, and no trial has
 drawn it.
+
+---
+
+## M-158. A listing asked for sizes and times, and no entry says which file it is
+
+**Surface:** `list_files_recursively` and `list_children` (both stable),
+`attributes`.
+
+**Behaviour:** the entries held the attributes asked for and no others. Asked
+for `size` and `mtime`, they had no `path` and no `name`: a list of sizes and
+times. Onedata answers with what it is asked for.
+
+**Why this matters:** no entry can be acted on. GLM-4.7-Flash gave a task up
+over it: "the listing returned only metadata (size, mtime) without file names or
+IDs".
+
+**How it was found:** that trial, and a count over the stored trials
+(2026-12-26): 34 listings with entries, in 20 trials, had neither `path` nor
+`name`, 32 of them recursive. Of the 20 trials 17 passed, one is stored as
+needing review and two failed. The failure above is down to this; the other
+trial had set the metadata on the directory before it listed.
+
+**Evidence:** `table-glm47` PP-A2 #2; `ppam-b3-bielik` PP-A2 #6.
+
+**Root cause:** result shape: what says which entry is which came only when the
+caller asked for it.
+
+**Fix:** as `get_file_attributes` adds the name (M-33). The recursive listing's
+tool asks for `path` beside what was asked, and the path has the form it has
+without `attributes` (relative for a directory given by id). `list_children`
+asks for `name`, beside `type` (M-146). The recursive listing's API function
+keeps the caller's list, for readiness and the metadata query. No definition
+changed.
+
+**Decision:** Fixed. NOT VERIFIED: no trial has drawn it. Both tools are stable
+and the shape of their results changed, so design/10 asks for their scenarios
+on the smoke pair at K=3: done on 2026-12-26 (Haiku 5.5 at low effort and Bielik; LC, LCn, LCo,
+LCp, LCi, PP-A2 and PP-D2), 42 of 42 passed. Neither model left out the path or the name there.
+
+---
+
+## M-159. The first 50 characters of a file, left to the model to count
+
+**Surface:** `download_file` (stable): the content whole, and no way to ask for
+its start.
+
+**Behaviour:** PPAM's D3 asks for the size of a file and the first 50 characters
+of its content, which has 57 in 3 lines. Bielik gives the first line. Granite
+4.2 8B counts in its reasoning until its 16,000 tokens are gone. Gemma 4 31B
+gave more than 50 in 5 of 12 replays.
+
+**Why this matters:** counting characters is what a language model does worst
+and a server at no cost. In the closing table Bielik has 0 of 8 on D3 and
+Granite 2 of 8 without an answer. In the store 73 of the 867 D3 trials that
+ran have the wrong start, 66 of them Bielik's, of its 67.
+
+**How it was found:** the failures left in the closing table (2026-12-26). It
+was filed as the model's in M-94.
+
+**Evidence:** `table-bielik`, `table-granite` PP-D3; a simulated server, from the
+task's first message, 12 each, right answers: as it is Bielik 0, Gemma 7; with
+the input 1 and 12; with the content on one line besides 0 and 12; with the
+input and the note 10 and 12. Both used the input in 12 of 12. Other forms of
+the whole content did not help (M-94, C-130).
+
+**Root cause:** missing feature. Model capability contributes.
+
+**Fix (design/51):** the optional input `first_characters`. The answer is the
+size of the whole file, exactly that many characters, and a note: "content is
+exactly the first 50 characters of the text, in 3 lines. Give all of it." A
+content that is not text is said to be none. The session remembers a read
+(M-86) only when the whole file was given. Without the input nothing changes.
+
+**Decision:** Fixed. NOT VERIFIED: probed only, no trial has offered it. An added
+optional input: the tool stays stable, and design/10 asks for PP-D3 and PP-A4 at
+K=8 on every config served then, in the next round. The live test of a file read
+in part is to be run.
+
+---
+
+## M-160. A copy's last newline, asked for again from a model that cannot send it
+
+**Surface:** `create_file` (stable): `differs` with the gate `CompleteOwnFile`
+on, "the content with one more newline at its end".
+
+**Behaviour:** Qwen4-35B-A3B's tool-call format loses a content's last newline
+every time (M-148). Told of it, the model sends the content again, and it is lost
+again.
+
+**Why this matters:** all 8 of its PP-A4 copies in the closing table lack the
+newline. With the gate that was to mend this, 1 of 8 is exact, after 4 to 11
+writes in each trial; the longest took 109,000 input tokens.
+
+**How it was found:** the closing table's runs with the gates on (2026-12-26).
+
+**Evidence:** `table-qwen4`, `table-qwen4-gates` PP-A4; the whole task on a
+simulated server, 10 each, exact copies without and with the input: Qwen4 0 and
+10, all in one write; Qwen3.6 8 and 8; GLM-5.3 and Gemma 4 31B 10 and 10; Bielik
+0 and 0, whose content is made up before it reads.
+
+**Root cause:** missing feature, for what the tool-call format does; and an error
+hint that asks for what cannot arrive.
+
+**Fix (design/51):** the optional input `ends_with_newline`: with `true` the
+server adds the newline that the content came without, and says so in `note`. It
+is what the call says, so no gate is needed. With the gate on, `differs` asks for
+the same call with the input, once; when the same content comes again it asks for
+the user to be told.
+
+**Decision:** Fixed. NOT VERIFIED: the input was probed only, and no model, in the
+probe either, has been shown the gate's new texts. An added optional input: the
+tool stays stable, and design/10 asks for CDo, PP-A4 and PP-A5 at K=8 on every
+config served then, in the next round.

@@ -227,10 +227,17 @@ async def test_attribute_errors_as_the_model_reads_them(files_mcp: FastMCP, prob
     # structured not-found ('Path "..." not found'); a bare 404 gives the possible causes.
     assert result.is_error is True and ("not found" in text or "answered 404" in text)
 
-    # A truncated copy of a real id (a model drops characters from the 180 it copies): refused
-    # here, before any request, as one that cannot be whole.
+    # A copy of a real id that lost its last two characters: read as the one id it can be, by the
+    # checksum in its header (M-143), and the answer says so.
     real_id = await get_file_id(f"{probe}/seed.txt")
-    truncated = real_id[:-2]
+    result, text = await _call(files_mcp, "get_file_attributes", {"file_id_or_path": real_id[:-2]})
+    print(f"id without its last two characters answered: {text}")
+    assert result.is_error is False, text
+    assert "was not a valid file id" in text and '"name":"seed.txt"' in text
+
+    # One that lost more than that (a model drops characters from the 180 it copies): refused
+    # here, before any request, as one that cannot be whole.
+    truncated = real_id[:-20]
     result, text = await _call(files_mcp, "get_file_attributes", {"file_id_or_path": truncated})
     print(f"truncated id answered: {text}")
     assert result.is_error is True
@@ -251,16 +258,14 @@ async def test_attribute_errors_as_the_model_reads_them(files_mcp: FastMCP, prob
     assert result.is_error is True
     assert "is a file id, not a name" in text, text
 
-    # A whole id that names nothing: one digit of its uuid changed. The shape check cannot see
-    # it, so Onedata answers; the answer is printed.
+    # One digit of its uuid changed: the checksum leaves one id it can be (M-143), and the answer
+    # says that the value was read as that one.
     index = 27  # 16 header digits, 10 for "guid#": the first uuid byte is digits 26-27
     changed = real_id[:index] + ("5" if real_id[index] != "5" else "6") + real_id[index + 1 :]
     result, text = await _call(files_mcp, "get_file_attributes", {"file_id_or_path": changed})
-    print(f"well-formed id that names nothing answered: {text}")
-    # TODO(first live run): pin 25.0's status and error id, printed above (a structured
-    # not-found, badValueIdentifier, or spaceNotSupportedBy for an id it cannot decode).
-    assert result.is_error is True
-    assert "Give a path, /<space_name>/<path>, or a file id." in text or "space" in text.lower()
+    print(f"id with one digit changed answered: {text}")
+    assert result.is_error is False, text
+    assert "was not a valid file id" in text and '"name":"seed.txt"' in text
 
     result, text = await _call(
         files_mcp,
@@ -377,7 +382,7 @@ async def test_a_directory_longer_than_one_page_is_listed_with_the_token(
         found = _payload(result, text)
         print(f"only {kind}: {found['note']}")
         assert sorted(c["name"] for c in found["children"]) == expected
-        assert all(set(c) == {"name"} for c in found["children"])
+        assert all(set(c) == {"name", "type"} for c in found["children"])
         assert (found["count"], found["entriesRead"]) == (len(expected), 14)
         assert found["allEntriesRead"] is True
 
@@ -676,3 +681,56 @@ async def test_a_second_create_file_completes_the_session_s_own_file_and_nothing
         await _put_at(file_id, b"T", 0)  # somebody else's write
         assert (await create(client, longer + "5,1\n"))[1].endswith("already exists")
         assert await files_api.download_file(path) == b"Td" + longer.encode()[2:]
+
+
+# =============================================================================================
+# download_file's first_characters (M-159, design/51)
+# =============================================================================================
+
+
+@pytest.mark.asyncio
+async def test_the_first_characters_of_a_file_read_in_part(files_mcp: FastMCP, probe: str) -> None:
+    """The provider heeds `Range` and tells the whole size with the part, which is what a file of
+    more than 8 KiB rests on; a small one is read whole."""
+    small, large = f"{probe}/small.txt", f"{probe}/large.txt"
+    text = "żółć\n1,42\n" * 2000  # 10 characters and 14 bytes a time
+    await create_file(small, "żółć\n1,42\n")
+    await create_file(large, text)
+
+    part, size = await files_api.read_start_of_file(large, 8192)
+    print(f"asked for 8192 bytes of {len(text.encode())}, got {len(part)}, told of {size}")
+    assert (part, size) == (text.encode()[:8192], 28_000)
+
+    async with Client(files_mcp) as client:
+
+        async def first(path: str, n: int) -> dict:
+            arguments = {"file_id_or_path": path, "first_characters": n}
+            return (await client.call_tool("download_file", arguments)).data
+
+        assert await first(large, 13) == {
+            "size_bytes": 28_000,
+            "content": "żółć\n1,42\nżół",
+            "note": "content is exactly the first 13 characters of the text, in 3 lines. Give all "
+            "of it.",
+        }
+        assert (await first(large, 20_001))["note"].startswith("The text has only 20000 characters")
+        assert (await first(small, 10))["note"].startswith("The text has exactly 10 characters")
+
+
+@pytest.mark.asyncio
+async def test_create_file_adds_the_last_newline_that_is_asked_for(
+    files_mcp: FastMCP, probe: str
+) -> None:
+    """M-160 (design/51): the same bytes on both of its request paths, and nothing for `false`."""
+    async with Client(files_mcp) as client:
+        for name, extra, held in (
+            ("asked.csv", {"ends_with_newline": True}, "1,ż\n2,13\n"),
+            ("child.csv", {"ends_with_newline": True, "create_parents": False}, "1,ż\n2,13\n"),
+            ("not.csv", {"ends_with_newline": False}, "1,ż\n2,13"),
+        ):
+            arguments = {"path": f"{probe}/{name}", "content": "1,ż\n2,13", **extra}
+            answer = (await client.call_tool("create_file", arguments)).data
+            print(answer)
+            assert await files_api.download_file(answer["fileId"]) == held.encode()
+            assert answer["size_bytes"] == len(held.encode())
+            assert ("note" in answer) is held.endswith("\n") is answer["ends_with_newline"]

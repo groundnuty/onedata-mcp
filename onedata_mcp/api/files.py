@@ -915,11 +915,12 @@ async def list_children(
             "offset counts entries from the start of the directory."
         )
     # `only` and a page's counts go by the type: always asked for, and given back, since names
-    # alone do not say which are directories (M-146), as get_file_attributes gives the name (M-33)
-    typed = "type" in requested_attributes
+    # alone do not say which are directories (M-146), as get_file_attributes gives the name (M-33).
+    # So is the name: without it an entry does not say which one it is (M-158)
+    added = [key for key in ("type", "name") if key not in requested_attributes]
     request_body: dict[str, Any] = {
         "limit": limit,
-        "attributes": [*requested_attributes, *([] if typed else ["type"])],
+        "attributes": [*requested_attributes, *added],
     }
     if token is not None:
         request_body["token"] = token
@@ -1283,6 +1284,36 @@ async def download_file_with_meta(
     the attributes read gets it too, so its errors for an id read the id as the copy check did
     (M-50): never "not a file id" for an id the check let through.
     """
+    response = await _content(file_id_or_path, copied_id=copied_id)
+    return response.content, response.headers.get("Content-Type")
+
+
+async def read_start_of_file(
+    file_id_or_path: str, first_bytes: int, *, copied_id: bool = False
+) -> tuple[bytes, int]:
+    """The first `first_bytes` bytes of a file, or more, and how many it has in all (M-159). A file
+    with no more than that is read whole. The refusals are download_file's, its 5 MB among them."""
+    response = await _content(file_id_or_path, copied_id=copied_id, first_bytes=first_bytes)
+    return response.content, _size_told(response) or len(response.content)
+
+
+_FROM_THE_START = re.compile(r"bytes 0-(\d+)/(\d+)")
+
+
+def _size_told(response: httpx.Response) -> int | None:
+    """The size of the whole file as an answer with its first bytes tells it, None where the answer
+    is not such a part, or does not tell."""
+    told = _FROM_THE_START.fullmatch(response.headers.get("Content-Range", ""))
+    if response.status_code != 206 or told is None or int(told[1]) + 1 != len(response.content):
+        return None
+    return int(told[2])
+
+
+async def _content(
+    file_id_or_path: str, *, copied_id: bool, first_bytes: int | None = None
+) -> httpx.Response:
+    """The answer with a file's content, or, given `first_bytes`, with that many bytes from its
+    start where it is larger. A provider may send the whole file all the same."""
     config = get_oneprovider_config()
     file_id = await _file_id_for(file_id_or_path, "download", copied_id=copied_id)
     file_segment = _file_id_segment(file_id)  # before the attributes request below
@@ -1303,14 +1334,22 @@ async def download_file_with_meta(
 
     content_path = f"/data/{file_segment}/content"
 
-    async def read() -> httpx.Response:
+    async def read(part: dict[str, str]) -> httpx.Response:
         async with httpx.AsyncClient(
-            base_url=config.base_url, headers=headers, verify=config.verify_ssl
+            base_url=config.base_url, headers={**headers, **part}, verify=config.verify_ssl
         ) as client:
             return await client.get(content_path)
 
+    in_part = first_bytes is not None and file_attributes["size"] > first_bytes
     try:
-        response = await read_twice_if_unanswered("GET", content_path, read)
+        part = {"Range": f"bytes=0-{first_bytes - 1}"} if in_part else {}
+        response = await read_twice_if_unanswered("GET", content_path, lambda: read(part))
+        # no such part (the file has shrunk), or one that does not say of how much: all of it
+        if in_part and (
+            response.status_code == 416
+            or (response.status_code == 206 and _size_told(response) is None)
+        ):
+            response = await read_twice_if_unanswered("GET", content_path, lambda: read({}))
     except Exception as exc:
         # Same host-free answer as `request()`: no URL, address, port or library text.
         raise transport_failure(exc, config, "GET", content_path) from None
@@ -1322,9 +1361,7 @@ async def download_file_with_meta(
             ),
             response={"status_code": response.status_code, "body": response.text},
         )
-
-    content_type = response.headers.get("Content-Type")
-    return response.content, content_type
+    return response
 
 
 async def grep_file_content(
@@ -1545,11 +1582,21 @@ def remember_read(memory: SessionMemory | None, file_id_or_path: str, data: byte
         memory.put(_READ_BUT_NEWLINE, short, (file_id_or_path, len(data)), now)
 
 
-def lost_newline_note(memory: SessionMemory | None, data: bytes) -> str | None:
+_TELL_THE_USER = (
+    "Go on with the rest of the task; in your final answer, tell the user that the copy lacks the "
+    "last newline of the original."
+)
+
+
+def lost_newline_note(
+    memory: SessionMemory | None, data: bytes, *, again: bool = False
+) -> str | None:
     """What to say of a content just written that is, but for its last newline, what this session
     read. None when it is not, or is also exactly what another file holds that was read. How to
     mend it is said only with the gate CompleteOwnFile on: off, a second call would be refused, and
-    the model is asked to tell the user (told of the fact alone, none did; design/49)."""
+    the model is asked to tell the user (told of the fact alone, none did; design/49). With the
+    gate on it is said once: when the same content comes `again`, the newline does not get through
+    (M-160)."""
     if memory is None or not data:
         return None
     key, now = hashlib.sha256(data).digest(), _monotonic()
@@ -1559,17 +1606,26 @@ def lost_newline_note(memory: SessionMemory | None, data: bytes) -> str | None:
     source, size = read
     these = "This 1 byte is" if len(data) == 1 else f"These {len(data)} bytes are"
     name = source if source.startswith("/") else "the file that you downloaded by its id"
-    fact = f"{these} the content of {name} without its last newline ({byte_count(size)})"
+    fact = (
+        f"{these} the content of {name} without its last newline ({byte_count(size)}): the copy is "
+        "not exact."
+    )
     lost = "The last newline was lost, as it easily is in the tool-call format."
     if not gate_on(COMPLETE_OWN_FILE):
+        return f"{fact} {lost} It cannot be added to this file. {_TELL_THE_USER}"
+    if again:
         return (
-            f"{fact}: the copy is not exact. {lost} It cannot be added to this file. Go on with "
-            "the rest of the task; in your final answer, tell the user that the copy lacks the "
-            "last newline of the original."
+            f"{fact} The last newline does not get through in the content, so do not send it "
+            f"again. {_TELL_THE_USER}"
         )
+    # `ends_with_newline` adds nothing to a content that ends with one (its original has two)
+    how = (
+        "the content with one more newline at its end: it adds what is missing."
+        if data.endswith(b"\n")
+        else "content and ends_with_newline=true: the server adds it."
+    )
     return (
-        f"{fact}. {lost} To make the copy exact, call create_file again with the same path and the "
-        "content with one more newline at its end: it adds what is missing."
+        f"{fact} {lost} To make the copy exact, call create_file again with the same path and {how}"
     )
 
 
@@ -1587,8 +1643,8 @@ def unchanged_note(data: bytes, *, download_offered: bool) -> str:
     return (
         f"{note} If you copy a file: download_file says of the original whether ends_with_newline "
         "is true or false. If false, this copy is right as it is. If true, the last newline was "
-        "lost, as it easily is in the tool-call format: send the content with one more newline at "
-        "its end."
+        "lost, as it easily is in the tool-call format: make the same call with "
+        "ends_with_newline=true, and the server adds it."
     )
 
 

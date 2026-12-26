@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 from fastmcp import Context, FastMCP
 from mcp.shared.exceptions import McpError
 from mcp.types import ToolAnnotations
-from pydantic import BeforeValidator, Field
+from pydantic import BeforeValidator, Field, WithJsonSchema
 
 from onedata_mcp.api.files import (
     _ID_HEADER_ZEROS,
@@ -34,6 +34,7 @@ from onedata_mcp.api.files import (
     listing_parent_id,
     lost_newline_note,
     move_file,
+    read_start_of_file,
     remember_made,
     remember_read,
     set_file_metadata_and_kind,
@@ -45,7 +46,13 @@ from onedata_mcp.api.files import (
 )
 from onedata_mcp.api.readiness import parse_distribution
 from onedata_mcp.copied_ids import reads_file_id, writes_file_id
-from onedata_mcp.inputs import PageToken
+from onedata_mcp.first_characters import (
+    FirstCharacters,
+    bytes_needed,
+    number_of_characters,
+    start_of_text,
+)
+from onedata_mcp.inputs import LEFT_OUT, PageToken, no_value
 from onedata_mcp.session_memory import session_memory
 from onedata_mcp.tool_maturity import is_offered
 
@@ -383,6 +390,18 @@ def _with_name(attributes: list[str] | None) -> list[str] | None:
     return [*attributes, "name"]
 
 
+def _with_path(attributes: list[str] | None) -> list[str] | None:
+    """`attributes` with `path` among them, for list_files_recursively's entries (M-158).
+
+    Asked for `size` and `mtime` only, its entries held those two and did not say which file each
+    was: GLM-4.7-Flash gave a task up over it. As `_with_name`: no attributes (or an empty list)
+    means the default set, which has the path, and the API function's other callers keep the
+    attributes they ask for."""
+    if not attributes or "path" in attributes:
+        return attributes
+    return [*attributes, "path"]
+
+
 GET_FILE_ATTRIBUTES_DOC = (
     "Get the attributes of a file or directory, given by path or file id.\n\n"
     "Returns an object that maps each requested attribute name to its value. Without "
@@ -492,6 +511,39 @@ def _content_facts(raw: bytes) -> dict[str, Any]:
     """The size in bytes and whether the last byte is a newline, as download_file states of what
     it read and create_file of what it wrote (M-86)."""
     return {"size_bytes": len(raw), "ends_with_newline": raw.endswith(b"\n")}
+
+
+# M-160: some tool-call formats never let a content's last newline through, so the caller can say
+# that there is one. Published as it was tried on models.
+EndsWithNewline = Annotated[
+    bool | None,
+    BeforeValidator(no_value),
+    WithJsonSchema(
+        {
+            "type": "boolean",
+            "description": (
+                "(Optional) true: the file must end with a newline. The server adds it if the "
+                "content came without it, as the last newline is easily lost in a tool call. For a "
+                "copy: as download_file gives it."
+            ),
+        }
+    ),
+]
+NEWLINE_ADDED = (
+    "The content came without its last newline; it was added, as ends_with_newline asked."
+)
+EMPTY_CONTENT = "The content is empty, so no newline was added."
+
+
+def _lacking_newline(content: str) -> str:
+    """What makes `content` end with a newline: CRLF where every line break in it is one, else LF,
+    which also makes whole a CRLF that lost its second half. Nothing for an empty content: a file
+    made empty is to be filled, and must stay a beginning of what is sent then."""
+    if not content or content.endswith("\n"):
+        return ""
+    breaks = content.count("\n")
+    crlf = 0 < breaks == content.count("\r\n") and not content.endswith("\r")
+    return "\r\n" if crlf else "\n"
 
 
 def _root_uri_to_path(root_uri: str) -> str | None:
@@ -747,7 +799,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         result, read_as = await _listed_by_prefix(
             parent_id_or_path,
             prefix,
-            attributes=attributes,
+            attributes=_with_path(attributes),
             limit=limit,
             token=token,
             start_after=start_after,
@@ -775,6 +827,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         file_id_or_path: str = Field(
             description="File id or path to the file in format /<space_name>/<path_to_file>"
         ),
+        first_characters: FirstCharacters = LEFT_OUT,
         ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
         """
@@ -791,8 +844,17 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
 
         See research/empirical-mcp-server-findings.md M-10.
         """
-        # M-10, M-86: the size and the final newline, counted from the bytes
+        first = number_of_characters(first_characters, file_id_or_path)
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
+        if first is not None:  # M-159: the server cuts the text and says what it gives
+            raw, size = await read_start_of_file(
+                file_id_or_path, bytes_needed(first), copied_id=True
+            )
+            answer, all_given = start_of_text(raw, size, first)
+            if all_given:  # a cut is no reading of the file: a copy is compared with whole ones
+                remember_read(session_memory(ctx), file_id_or_path, raw)
+            return answer
+        # M-10, M-86: the size and the final newline, counted from the bytes
         raw, content_type = await download_file_with_meta(file_id_or_path, copied_id=True)
         content = raw.decode("utf-8", errors="replace")
         remember_read(session_memory(ctx), file_id_or_path, raw)
@@ -853,6 +915,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 "the call to fail when a parent directory is missing."
             ),
         ),
+        ends_with_newline: EndsWithNewline = LEFT_OUT,
         ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
         """
@@ -876,11 +939,13 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         path = await _resolve_with_mcp_root(path, ctx)
         if _looks_like_directory_intent(path, content):
             raise ValueError(DIRECTORY_INTENT.format(shown=repr(path)))
+        added = _lacking_newline(content) if ends_with_newline else ""
+        written = content + added
         # the bytes the API sent (UTF-8), counted as download_file counts what it reads (M-86)
-        data = content.encode("utf-8")
+        data = written.encode("utf-8")
         memory, held = session_memory(ctx), None
         try:
-            file_id = await create_file(path, content, create_parents=create_parents)
+            file_id = await create_file(path, written, create_parents=create_parents)
             remember_made(memory, path, file_id)
         except FileExistsError:
             # With the gate CompleteOwnFile (design/49), a file this session has just made, holding
@@ -891,13 +956,18 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             file_id, held = own
         # First of all, that a copy lost its last newline (M-86): most models mend it then
         first, last = {}, {}
-        if note := lost_newline_note(memory, data):
+        if note := lost_newline_note(memory, data, again=held == len(data)):
             first["differs"] = note
         elif held == len(data) and data and not data.endswith(b"\n"):
             offered = await is_offered(mcp, "download_file")
             first["unchanged"] = unchanged_note(data, download_offered=offered)
-        if held is not None and held < len(data):
+        # where only the newline was missing that the server adds, the note below says it
+        if held is not None and held < len(data) - len(added):
             last["completed"] = completed_note(held, data)
+        if added:
+            last["note"] = NEWLINE_ADDED
+        elif ends_with_newline and not content:
+            last["note"] = EMPTY_CONTENT
         return {**first, "fileId": file_id, **_content_facts(data), **last}
 
     @mcp.tool(name="create_directory", annotations=ToolAnnotations(destructiveHint=True))
