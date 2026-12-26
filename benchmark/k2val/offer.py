@@ -84,8 +84,10 @@ def surface_table_for(
 ) -> Mapping[frozenset[str], tuple[str, str]] | None:
     """What a trial's listing is checked against: the recorded surfaces, or the listing this
     pass took from the server. None (unit tests with a fake app): no check."""
-    if cfg.default_list is None or recorded is None:
-        return recorded
+    if recorded is None:
+        return None
+    if cfg.default_list is None:
+        return {**recorded, **cfg.own_sets} if cfg.own_sets else recorded
     listed = cfg.default_list
     return {listed.tools: ("server's default list", listed.surface_sha)}
 
@@ -119,6 +121,33 @@ def take_default_list(cfg: K2valConfig) -> DefaultList:
             f"--offer all: the guard on writes outside a trial has no rule for {unguarded}"
         )
     return DefaultList(names, sha, tuple(rows))
+
+
+def with_own_sets(cfg: K2valConfig, scenarios: Iterable[Scenario]) -> K2valConfig:
+    """The config with the surfaces of the tasks' own tool sets (design/53), as the server lists
+    these tools now: they have no recorded hash, and a private task's never will. A tool's
+    definition is the same in every set, so one listing gives them all."""
+    from benchmark.k2val.mcp_http import shim
+
+    tasks = [s for s in scenarios if s.task is not None]
+    if cfg.default_list is not None or not tasks:
+        return cfg
+    listed = take_default_list(cfg)
+    sets: dict[frozenset[str], tuple[str, str]] = {}
+    for scenario in tasks:
+        tools = tools_for(cfg, scenario)
+        if lacking := sorted(tools - listed.tools):
+            raise ConfigError(f"{scenario.id}: the server does not list {lacking} by default")
+        rows = [row for row in listed.rows if row["name"] in tools]
+        sets.setdefault(tools, (f"{scenario.id}'s own set", shim().rows_sha(rows)))
+    return replace(cfg, own_sets=sets)
+
+
+def held_surface(cfg: K2valConfig, tools: frozenset[str]) -> str:
+    """The hash that a leg's own server is held to, where no recorded one is known to it."""
+    if cfg.default_list is not None:
+        return cfg.default_list.surface_sha
+    return cfg.own_sets.get(tools, ("", ""))[1]
 
 
 def _writes(row: Mapping[str, Any]) -> bool:

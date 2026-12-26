@@ -104,6 +104,9 @@ class Snapshot:
         if self.tree_error:
             out.append(f"tree: {self.tree_error}")
         out.extend(f"ppam: {e}" for e in (self.ppam or {}).get("errors") or ())
+        # a task's verdict stands on this reading (design/53); PPAM's scenarios keep theirs apart
+        if (self.state or {}).get("task"):
+            out.extend(f"state: {e}" for e in self.state.get("errors") or ())
         return out
 
     def to_json(self) -> dict:
@@ -208,7 +211,7 @@ async def take_snapshot(fed: FedApi, fixture: BuiltFixture, clock: Clock) -> Sna
     if (
         getattr(fixture, "state_watch", None) is not None
     ):  # a run of the whole default list (design/52)
-        from benchmark.k2val.ppam_state import read_whole
+        from benchmark.k2val.tasks.state import read_whole
 
         snap.state = await read_whole(fed, fixture)
     return snap
@@ -230,12 +233,16 @@ async def _take_tree(fed: FedApi, fixture: BuiltFixture, snap: Snapshot) -> None
     works. A failed listing or read is recorded as `tree_error` (the oracle then refuses to
     judge), never as an empty tree."""
     known = {e["fileId"] for e in (fixture.baseline_tree or {}).values()}
+    # a task's own files are read by `read_whole`, at a site that holds them: reading one here
+    # would copy it back to a site that it was taken off
+    watched = getattr(fixture, "state_watch", None) or {}
+    elsewhere = known if watched.get("task") else set()
     try:
         tree = await fed.tree("local", fixture.dir_id)
         for entry in tree.values():
             size = entry.get("size")
             small = entry.get("type") == "REG" and isinstance(size, int) and 0 < size <= SMALL_FILE
-            if not small:
+            if not small or entry["fileId"] in elsewhere:
                 continue
             # Every small file's bytes are read: a fixture file must keep its known bytes
             # (`sha256`), and a file the agent made must hold what was asked (`content`).

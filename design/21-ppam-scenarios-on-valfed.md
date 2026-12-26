@@ -263,6 +263,10 @@ Added by the operator on 2026-12-18, after the small models' runs ("Results: the
 - **A1's count past years and dates** (`a1_count`; M-85). The count is read from the brief's own form, `tagged=<N>`, where the answer gives it; otherwise by PPAM's `extract_int` after "tagged", with every year, date and time masked first.
 - **P3's rule, added** (`p3_rule_added`; M-85). P3's requirement counts only a rule-adding call with EU tokens and at least two replicas that succeeded, and, where the federation's rules on the file were read, a rule there that the fixture did not make. A trial that added no rule fails.
 
+Added on 2026-12-26 (design/53):
+
+- **A5's rule, added** (`a5_rule_added`). A5's requirement counts as P3's does: only a call that succeeded, and, where the rules on the file were read, a rule there. Six stored trials move from PASS to FAIL in this layer, and none in another; "Work done" had them as not done: `closing-gemma-e4b` #6 and #7, `ppam-c-glm47` #2, `ppam-snapshot-glm47` #4 and #6, `ppam-snapshot-sonnet56-low` #1. In five the file has no rule. In `ppam-c-glm47` #2 it has two, for one copy at each site: PPAM asks for one rule for two.
+
 Added by the operator on 2026-12-18 after phase A ("Results: phase A"), with paired tests:
 
 - **P6's files from the answer's last list** (`p6_last_list`, `last_list_paths`; M-90). P6's path set is also read from the answer's last list that holds a path (a run of consecutive bullet or numbered lines, read by PPAM's `extract_paths`), so that a first list giving every file's replica count, or a summary line with "excluded", does not decide the answer. It only adds a way to pass: an answer that PPAM's reading passes still passes.

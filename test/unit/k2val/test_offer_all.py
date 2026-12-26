@@ -80,6 +80,7 @@ def test_a_checkouts_list_is_asked_of_the_checkout(cfg, monkeypatch, tmp_path) -
     ("row", "said"),
     [
         ({"name": "set_file_xattrs", "annotations": {"destructiveHint": True}}, "preview tools"),
+        ({"name": "take_a_copy_off", "annotations": {"destructiveHint": True}}, "no rule for"),
         ({"name": "get_file_id", "annotations": {"readOnlyHint": True}}, "preview tools"),
         ({"name": "wipe_space", "annotations": {"destructiveHint": True}}, "no rule for"),
         ({"name": "nudge", "annotations": {"readOnlyHint": False}}, "no rule for"),
@@ -91,6 +92,17 @@ def test_a_list_with_a_preview_tool_or_an_unguarded_writer_is_refused(
     monkeypatch.setattr(sut, "offline_rows", lambda *a, **k: ([row], "sha"))
     with pytest.raises(ConfigError, match=said):
         offer.with_offer(cfg, ALL)
+
+
+def test_another_checkouts_standard_list_may_hold_what_is_a_preview_tool_here(
+    cfg, monkeypatch, tmp_path
+) -> None:
+    row = {"name": "get_file_id", "annotations": {"readOnlyHint": True}}  # PPAM's snapshot has it
+    monkeypatch.setattr(sut, "offline_rows", lambda *a, **k: ([row], "sha"))
+    monkeypatch.setattr(sut, "validate", lambda conf: None)
+    monkeypatch.setattr(sut, "checkout_facts", lambda conf: SimpleNamespace(own=False))
+    served = replace(cfg, server=ServerConf(str(tmp_path), "/usr/bin/python3"))
+    assert offer.take_default_list(served).tools == {"get_file_id"}
 
 
 def test_the_guard_places_the_writes_of_every_writing_tool_of_the_list(listed) -> None:

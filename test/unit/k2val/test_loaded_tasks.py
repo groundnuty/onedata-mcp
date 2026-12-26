@@ -1,0 +1,77 @@
+"""Whatever tasks are loaded (design/53): the scripted right runs of each pass and its wrong ends
+are refused, through the real tools on the fake federation, with its own tools and with the whole
+list; the agents that do nothing fail; its values are the trial's own. Without a directory of tasks
+this runs over the example. For the tasks of one:
+
+    make k2val-task-tests K2VAL_EXTRA_SCENARIOS=<dir>
+
+What a failing test prints quotes the task."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from benchmark.k2val import offer
+from benchmark.k2val.runner import run_trial
+from benchmark.k2val.scenarios import SCENARIOS
+from benchmark.k2val.tasks.registry import TASKS, load_extra
+from benchmark.k2val.tasks.solve import prove, scripts_of
+from test.unit.k2val.task_support import (
+    EXAMPLES,
+    add_task,
+    fake_conf,
+    one_tls_context,
+    solve_deps,
+)
+from test.unit.k2val.whole_ids import whole_id_of
+
+LOADED = [*TASKS.values()] or [*load_extra(EXAMPLES)]
+
+
+@pytest.fixture(scope="module")
+def listed():
+    return offer.take_default_list(SimpleNamespace(server=None))
+
+
+@pytest.fixture(params=LOADED, ids=[t.id for t in LOADED])
+def task(request, monkeypatch, listed, fed):
+    one_tls_context(monkeypatch)
+    monkeypatch.setattr(offer, "take_default_list", lambda cfg: listed)
+    make = fed.new_id
+    fed.new_id = lambda prefix: whole_id_of(make(prefix))  # ids as 25.0 writes them
+    fed.list_spaces = True
+    if request.param.id not in SCENARIOS:
+        add_task(monkeypatch, request.param)
+    return request.param
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("whole", [False, True], ids=["own-tools", "whole-list"])
+async def test_every_script_comes_out_as_it_must(
+    cfg, api, clock, tmp_path, tools_app, listed, task, whole
+) -> None:
+    scenario = SCENARIOS[task.id]
+    given = listed if whole else None
+    deps = solve_deps(cfg, api, clock, tmp_path, tools_app, [scenario], default_list=given)
+    proofs = await prove(deps, fake_conf(), [scenario], (int(whole),))
+    task = task.on(listed.tools if whole else task.tools)  # a variant has scripts of its own
+    assert [(p.script, p.problem) for p in proofs] == [(s, "") for s in scripts_of(task)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("agent", ["nothing", "done"])
+async def test_an_agent_that_calls_nothing_never_passes(
+    cfg, api, clock, tmp_path, tools_app, task, agent
+) -> None:
+    deps = solve_deps(cfg, api, clock, tmp_path, tools_app, [SCENARIOS[task.id]])
+    got = await run_trial(deps, fake_conf(agent), SCENARIOS[task.id], 0)
+    assert got.outcome == "FAIL", (got.error, got.oracle_diagnosis)
+
+
+def test_its_values_are_the_trials_own_and_its_brief_names_no_tool(task, listed) -> None:
+    cases = [task.case(ix) for ix in range(8)]
+    assert len({c.brief + repr(c.files) for c in cases}) == 8 and task.case(3) == cases[3]
+    assert not [t for t in listed.tools if t in cases[0].brief]
+    assert set(task.tools) <= listed.tools

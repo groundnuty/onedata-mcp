@@ -10,6 +10,7 @@ the panel writes files and QoS rules and must never reach a real federation.
 from __future__ import annotations
 
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -39,7 +40,9 @@ K1_TOOLS = (
 )
 K2_TOOLS = (*K1_TOOLS, "check_readiness", "ensure_readiness")
 
-BACKENDS = ("openai_compat", "anthropic", "claude_sdk", "codex", "agy")
+BACKENDS = ("openai_compat", "anthropic", "claude_sdk", "codex", "agy", "fake")
+# `backend = "fake"`: no model, a scripted agent, named by `api_id` (tasks/scripted.py, design/53)
+FAKE_AGENTS = ("nothing", "done", "solution")
 # `[models.<name>.sampling]` keys sent in `extra_body` (temperature and top_p are sent by name).
 # min_p and presence_penalty: Qwen4's card pins them (design/10, "The small-model probes").
 EXTRA_BODY_SAMPLING = ("top_k", "min_p", "presence_penalty", "repetition_penalty")
@@ -192,6 +195,10 @@ class ModelConf:
     temperature: float = 1.0
     top_p: float | None = None
     extra_body: dict[str, Any] = field(default_factory=dict)
+    # An assistant message with text and tool calls is sent back as two, the text first: for a
+    # served chat template that closes the model's turn after such a message (design/10, "Text
+    # and a call in one message")
+    split_text_and_calls: bool = False
     # anthropic, claude_sdk
     effort: str = ""
     price: PriceTiers | None = None
@@ -217,6 +224,11 @@ class ModelConf:
     def is_claude_sdk(self) -> bool:
         """Claude Code on the operator's subscription (`claude_sdk`): no key, no price."""
         return self.backend == "claude_sdk"
+
+    @property
+    def is_fake(self) -> bool:
+        """A scripted agent, no model (`tasks/scripted.py`): no judge reads its answers."""
+        return self.backend == "fake"
 
 
 @dataclass(frozen=True)
@@ -300,6 +312,11 @@ class K2valConfig:
     # what the server lists by default, when the run offers it whole (`--offer all`, offer.py;
     # design/52); None: each scenario offers its own tools
     default_list: DefaultList | None = None
+    # A task's own tool set has no recorded surface: set -> (its name, the hash of its rows in the
+    # server's default list, taken when the pass starts) (`offer.with_own_sets`; design/53)
+    own_sets: Mapping[frozenset[str], tuple[str, str]] = field(default_factory=dict)
+    # the briefs end with their task's hint (`--hint`, design/53)
+    hint: bool = False
 
 
 def _table(raw: dict[str, Any], key: str) -> dict[str, Any]:
@@ -397,6 +414,11 @@ def _model(name: str, raw: dict[str, Any]) -> ModelConf:
         or served_context < 1
     ):
         raise ConfigError(f"models.{name}.served_context must be a positive number of tokens")
+    split = raw.get("split_text_and_calls", False)
+    if not isinstance(split, bool):
+        raise ConfigError(f"models.{name}.split_text_and_calls must be true or false")
+    if split and backend != "openai_compat":
+        raise ConfigError(f"models.{name}.split_text_and_calls is for openai_compat only")
     conf = ModelConf(
         name=name,
         backend=backend,
@@ -410,6 +432,7 @@ def _model(name: str, raw: dict[str, Any]) -> ModelConf:
         temperature=float(sampling.get("temperature", 1.0)),
         top_p=float(sampling["top_p"]) if "top_p" in sampling else None,
         extra_body=extra_body,
+        split_text_and_calls=split,
         effort=raw.get("effort", ""),
         price=price,
         thinking=thinking,
@@ -417,6 +440,8 @@ def _model(name: str, raw: dict[str, Any]) -> ModelConf:
         reasoning_effort=raw.get("reasoning_effort", ""),
         gates=_gates(name, raw.get("gates", [])),
     )
+    if conf.is_fake and conf.api_id not in FAKE_AGENTS:
+        raise ConfigError(f"models.{name} (fake): api_id must be one of {FAKE_AGENTS}")
     if backend == "openai_compat" and not (conf.base_url and conf.key_file):
         raise ConfigError(f"models.{name} (openai_compat) needs base_url and key_file")
     if backend == "anthropic" and not (conf.key_file and conf.effort and conf.price):

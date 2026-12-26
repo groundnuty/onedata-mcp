@@ -29,6 +29,8 @@ from benchmark.k2val import (
 from benchmark.k2val.ppam_scenarios import PP_SCENARIOS
 from benchmark.k2val.rubrics import ANSWER_SPECS, Reading, ascii_hyphens
 from benchmark.k2val.scenarios import SCENARIOS, V1_DAYS
+from benchmark.k2val.tasks import verdict as task_verdict
+from benchmark.k2val.tasks.registry import TASKS
 
 # The sites of an artefact that records none (it predates `oracle_context`): those of design/08's
 # federation, which the first panel runs used, and since #42 the validation federation's. A
@@ -61,6 +63,7 @@ def _who(row: dict[str, Any] | None, local: str | None) -> SimpleNamespace:
         # PPAM's ported scenarios (design/21): the trial's space and the fixture's facts
         space=meta.get("space") or row.get("space") or "",
         ppam=meta.get("ppam"),
+        task=row.get("task"),
     )
 
 
@@ -113,6 +116,8 @@ READERS: dict[str, Reader] = {
         pid: (lambda a, w, p=pid: ppam_oracles.read(p, a, ppam_oracles.site_of_who(w)))
         for pid in PP_SCENARIOS
     },
+    # tasks with a declared end state (design/53)
+    **{sid: (lambda a, w, s=sid: task_verdict.read(s, a, w)) for sid in TASKS},
 }
 
 
@@ -151,6 +156,7 @@ def read_in_context(sid: str, answer: str, ctx: Any) -> Reading:
         dir_id=ctx.dir_id,
         space=ctx.run.space_name,
         ppam=ctx.ppam,
+        task=getattr(ctx, "task", None),
     )
     return READERS[sid](_as_read(sid, answer), who)
 
@@ -176,6 +182,7 @@ _RIGHT: dict[str, Reading] = {
     # PPAM's: most depend on the trial (its directory, spaces, transfer): None
     **ppam_oracles.PP_RIGHT,
     **{s.id: s.expect for s in copy_scenarios.COPY_SCENARIOS.values()},
+    **dict.fromkeys(TASKS),  # by the trial's own values
 }
 
 

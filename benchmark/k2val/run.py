@@ -50,9 +50,11 @@ from benchmark.k2val.offer import (
     refuse_scenarios,
     run_record,
     with_offer,
+    with_own_sets,
 )
 from benchmark.k2val.scenarios import SCENARIOS, parse_scenarios
 from benchmark.k2val.secrets import SecretFileError, redact, say
+from benchmark.k2val.tasks.registry import ExtraTasksError, private_root, split_problem
 
 DEFAULT_CONFIG = "benchmark/k2val/k2val.toml"
 ALL_SCENARIOS = "V1..V7"
@@ -75,6 +77,12 @@ def _run_parser() -> argparse.ArgumentParser:
         default=SCENARIO,
         help="the tools each scenario offers (design/52): `scenario`, its own set (the default), "
         "or `all`, what the server under test lists by default. A run has one mode",
+    )
+    p.add_argument(
+        "--hint",
+        action="store_true",
+        help="each brief ends with its task's hint: the calls to make, not their values "
+        "(design/53). For tasks that carry one; a run is with hints or without",
     )
     p.add_argument(
         "--run-id",
@@ -254,7 +262,7 @@ async def _tools_snapshot(
     pass's snapshot goes beside them."""
     import hashlib
 
-    offered = sorted(set(cfg.tools_k1) | set(cfg.tools_k2))
+    offered = sorted(set(cfg.tools_k1).union(cfg.tools_k2, *cfg.own_sets))
     source = _snapshot_source(server, harness)
     snapshot: dict = {"source": source}
     rows: dict[str, dict] | None
@@ -467,7 +475,7 @@ PASS_KEYS = (
 )
 # recorded since run.json is written when a pass starts: an older pass has neither, and one that
 # never finished has `finished_at` null
-LATER_PASS_KEYS = ("finished_at", "gate", "small_model_gates", "offer")
+LATER_PASS_KEYS = ("finished_at", "gate", "small_model_gates", "offer", "hint")
 
 
 def _pass_entry(meta: dict) -> dict:
@@ -490,6 +498,11 @@ def _merge_meta(prev: dict, new: dict) -> dict:
         out["small_model_gates"] = {
             **(prev.get("small_model_gates") or {}),
             **new["small_model_gates"],
+        }
+    if "split_text_and_calls" in new:  # as the gates
+        out["split_text_and_calls"] = {
+            **(prev.get("split_text_and_calls") or {}),
+            **new["split_text_and_calls"],
         }
     out["started_at"] = prev.get("started_at", new.get("started_at"))
     out["resumed_at"] = [*(prev.get("resumed_at") or []), new.get("started_at")]
@@ -550,6 +563,24 @@ def gates_of_pass(models: list[ModelConf], server) -> dict[str, Gates]:
     return on
 
 
+def refuse_other_split(run_dir: Path, models: list[ModelConf]) -> str | None:
+    """Why a resume may not go on, or None: a config whose valid records sent text and tool calls
+    of one message the other way (`split_text_and_calls`; a record without it: as one message)."""
+    now = {m.name: m.split_text_and_calls for m in models}
+    for row in read_trials(run_dir, all_records=True):
+        name = row.get("llm_name")
+        if name not in now or not is_valid_outcome(row.get("outcome")):
+            continue
+        if (ran := bool(row.get("split_text_and_calls"))) != now[name]:
+            return (
+                f"--resume: {name}'s records in {run_dir.name} ran with split_text_and_calls "
+                f"{'on' if ran else 'off'}, and this pass would run with it "
+                f"{'on' if now[name] else 'off'}: start a new --run-id, or set [models.{name}] "
+                "split_text_and_calls as it was"
+            )
+    return None
+
+
 def _gates_text(gates: Gates) -> str:
     if gates is None:
         return "on a server without small-model gates"
@@ -574,6 +605,27 @@ def refuse_other_gates(run_dir: Path, gates: Mapping[str, Gates]) -> str | None:
                 + (f", or set [models.{name}] gates as they were" if built_alike else "")
             )
     return None
+
+
+def with_hints(cfg: K2valConfig, scenarios: list, on: bool) -> K2valConfig:
+    from dataclasses import replace
+
+    if on and (bare := [s.id for s in scenarios if s.task is None or not s.task.hint]):
+        raise ConfigError(f"--hint: {bare} carry no hint")
+    return replace(cfg, hint=on)
+
+
+def refuse_other_hints(run_dir: Path, meta: Mapping, cfg: K2valConfig) -> str | None:
+    """Why a resume may not go on, or None: the run's briefs had hints and this pass's would not,
+    or the other way round. A record that does not say is from before the hints."""
+    rows = read_trials(run_dir, all_records=True)
+    ran = {bool(r.get("hint")) for r in rows if is_valid_outcome(r.get("outcome"))}
+    if meta:
+        ran.add(bool(meta.get("hint")))
+    if ran <= {cfg.hint}:
+        return None
+    had = "with" if not cfg.hint else "without"
+    return f"--resume: {run_dir.name} ran {had} hints (--hint): start a new --run-id"
 
 
 def resume_plan(
@@ -623,7 +675,15 @@ def run_main(argv: list[str]) -> int:
         cfg = with_offer(cfg, args.offer)  # asks the server for its list: before a leg is cleared
         if (refusal := refuse_scenarios(cfg, scenarios)) is not None:
             raise ConfigError(refusal)
-    except (ConfigError, ValueError, OSError) as e:
+        cfg = with_own_sets(with_hints(cfg, scenarios, args.hint), scenarios)
+        if problem := split_problem(s.id for s in scenarios):
+            raise ConfigError(problem)
+        private = any(s.task is not None and s.task.private for s in scenarios)
+        if private:  # their records, answers and verdicts go under a root of their own
+            root = private_root(args.artefact_root, cfg.artefact_root)
+        else:
+            root = Path(args.artefact_root) if args.artefact_root else cfg.artefact_root
+    except (ConfigError, ExtraTasksError, ValueError, OSError) as e:
         say(f"[k2val] {e}", file=sys.stderr)
         return 2
     if federation_gate:
@@ -641,10 +701,12 @@ def run_main(argv: list[str]) -> int:
 
     models: list[ModelConf] = []
     skipped: list[str] = []
-    root = Path(args.artefact_root) if args.artefact_root else cfg.artefact_root
     run_id = args.run_id or time.strftime("%Y%m%dT%H%M%S", time.gmtime())
     run_dir = root / run_id
     if (refusal := refuse_run_id(args, run_dir)) is not None:
+        say(f"[k2val] {refusal}", file=sys.stderr)
+        return 2
+    if args.resume and (refusal := refuse_other_hints(run_dir, _read_meta(run_dir), cfg)):
         say(f"[k2val] {refusal}", file=sys.stderr)
         return 2
     if args.resume and (refusal := refuse_other_offer(run_dir, _read_meta(run_dir), cfg)):
@@ -692,6 +754,8 @@ def run_main(argv: list[str]) -> int:
         gates = gates_of_pass(models, server)
         if args.resume and (refusal := refuse_other_gates(run_dir, gates)) is not None:
             raise ConfigError(refusal)
+        if args.resume and (refusal := refuse_other_split(run_dir, models)) is not None:
+            raise ConfigError(refusal)
         for conf in models:  # fail now, not after a fixture is built
             if conf.key_file:
                 read_model_key(conf)
@@ -709,6 +773,10 @@ def run_main(argv: list[str]) -> int:
     api_factory = make_api_adapter_factory(cfg, spend)
 
     def adapter_factory(conf, on_cost):
+        if conf.is_fake:  # no model
+            from benchmark.k2val.tasks.scripted import ScriptedAdapter
+
+            return ScriptedAdapter(conf)
         if conf.is_cli:
             return cli_agents.make_cli_adapter(cfg, conf, run_dir, secrets)
         if conf.is_claude_sdk:  # the subscription: no key to read, nothing to cost
@@ -740,6 +808,7 @@ def run_main(argv: list[str]) -> int:
         "scenarios": [s.id for s in scenarios],
         # which tools they offered (design/52); a run.json without it: each scenario's own set
         "offer": run_record(cfg),
+        "hint": cfg.hint,
         "skipped": skipped,
         "started_at": time.time(),
         "finished_at": None,  # until the pass ends: a killed one stays so
@@ -752,6 +821,8 @@ def run_main(argv: list[str]) -> int:
         "in_process_server": in_process_server_record(harness) if server is None else None,
         # with --harness-base: this harness against the round's commit (`harness_change`)
         "harness_change": change,
+        # config -> whether text and tool calls of one message were sent as two (design/10)
+        "split_text_and_calls": {m.name: m.split_text_and_calls for m in models},
         # config -> its small-model gates (design/49), as each of its trials records them
         "small_model_gates": gates,
     }
@@ -760,6 +831,7 @@ def run_main(argv: list[str]) -> int:
         f"scenarios={[s.id for s in scenarios]}  K={args.k}"
         + (f"  server={server.facts.commit[:12]}" if server is not None else "")
         + (f"  offer=all ({len(cfg.default_list.tools)} tools)" if cfg.default_list else "")
+        + ("  with hints" if cfg.hint else "")
     )
     done: set[TrialKey] = set()
     if args.resume:
@@ -769,7 +841,15 @@ def run_main(argv: list[str]) -> int:
             f"valid record and are skipped; {planned - len(done)} will run"
         )
 
+    passed_fakes: list[str] = []
+    tell = say
+
     def on_trial(a: K2TrialArtefact) -> None:
+        if a.llm_backend == "fake" and a.outcome == "PASS" and a.llm_model_id != "solution":
+            passed_fakes.append(f"{a.scenario_id} #{a.trial_ix} ({a.llm_model_id})")
+        if private:  # by its id and the outcome only
+            tell(f"  [{a.llm_name} / {a.scenario_id} / trial {a.trial_ix}] {a.outcome}")
+            return
         say(
             f"  [{a.llm_name} / {a.scenario_id} / trial {a.trial_ix}] {a.outcome}  "
             f"({a.wall_clock_seconds:.0f}s, rounds={a.rounds_used}, in={a.usage_in_tokens}, "
@@ -798,17 +878,41 @@ def run_main(argv: list[str]) -> int:
 
     save_meta()
     t0 = time.time()
-    asyncio.run(go())
+    if private:
+        from benchmark.k2val.tasks.private import quiet
+        from benchmark.k2val.tasks.report import private_report
+
+        with quiet(run_dir) as tell:  # what is printed goes to the run's directory
+            asyncio.run(go())
+            for note in deps.notes:
+                say(f"[k2val] NOTE {note}")
+    else:
+        asyncio.run(go())
     meta["finished_at"] = time.time()
     meta["spend"] = spend.summary() if spend else None
     meta = save_meta()
-    for note in deps.notes:
+    for note in deps.notes if not private else ():
         say(f"[k2val] NOTE {note}")
     say(f"[k2val] DONE in {time.time() - t0:.0f}s")
-    if not args.no_report:
+    if passed_fakes:
+        say(
+            "[k2val] AN AGENT THAT CALLS NOTHING PASSED: "
+            f"{', '.join(passed_fakes)}: these checkers ask for nothing",
+            file=sys.stderr,
+        )
+    if private and not args.no_report:
+        path = run_dir / "report.md"
+        path.write_text(private_report(run_dir, run_id), encoding="utf-8")
+        say(f"[k2val] report -> {path}")
+    elif not args.no_report and any(s.task is not None for s in scenarios):
+        # tasks from a directory of their own: their briefs' values never go to research/
+        path = run_dir / "report.md"
+        path.write_text(build_report(run_dir, cfg, run_id=run_id, meta=meta), encoding="utf-8")
+        say(f"[k2val] report -> {path}")
+    elif not args.no_report:
         text = build_report(run_dir, cfg, run_id=run_id, meta=meta)
         say(f"[k2val] report -> {write_report(text, cfg.research_dir, run_id)}")
-    return 0
+    return 1 if passed_fakes else 0
 
 
 def change_main(argv: list[str]) -> int:
@@ -865,6 +969,11 @@ def rejudge_main(argv: list[str]) -> int:
     say(f"[k2val] rejudge: {len(trials)} trials from {[str(d) for d in dirs]} -> {out}")
 
     def progress(t, v) -> None:
+        from benchmark.k2val.tasks.private import is_private
+
+        if is_private(v.scenario_id):
+            say(f"  {v.scenario_id}: read" + ("  judge_error" if v.error else ""))
+            return
         say(f"  {t.key}: {v.value!r}" + (f"  judge_error={v.error}" if v.error else ""))
 
     from benchmark.k2val import judge as judge_module
@@ -896,6 +1005,10 @@ def main(argv: list[str] | None = None) -> int:
         return change_main(argv[1:])
     if argv[:1] == ["rejudge"]:
         return rejudge_main(argv[1:])
+    if argv[:1] == ["solve"]:
+        from benchmark.k2val.tasks.solve import solve_main
+
+        return solve_main(argv[1:])
     if argv[:1] == ["jail-smoke"]:
         from benchmark.k2val.jail_smoke import smoke_main
 

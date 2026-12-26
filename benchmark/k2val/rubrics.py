@@ -637,6 +637,11 @@ _LABEL_NAMES_INSTRUCTIONS = (
 )
 
 
+# The tasks with a declared end state (design/53) each bring their own spec. Their modules import
+# this one, so their registry adds the specs here when it has loaded them.
+import benchmark.k2val.tasks.registry  # noqa: E402, F401
+
+
 def answer_json(answer: str) -> str:
     return json.dumps(answer, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
 

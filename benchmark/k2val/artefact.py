@@ -167,6 +167,10 @@ class K2TrialArtefact(TrialArtefact):
     # Each expression of a successful add_file_qos_requirement -> the sites of the storages
     # Onedata matched it to (None: not read). None: a record from before, or no such reading.
     rule_matches: dict | None = None
+    # Whether an assistant message with text and tool calls was sent back as two, the text first
+    # (`ModelConf.split_text_and_calls`; the messages here are as the model gave them). None: a
+    # record from before the option, which means it was not.
+    split_text_and_calls: bool | None = None
     # The small-model gates (design/49) that were on in the trial's server; empty: none. None: a
     # server without gates, from before them, whose behaviour in their place was its commit's.
     small_model_gates: tuple[str, ...] | None = None
@@ -182,6 +186,15 @@ class K2TrialArtefact(TrialArtefact):
     # With "all", a PPAM scenario: the verdict by the answer and the federation's state alone
     # (ppam_state.py), beside `outcome`, which stays PPAM's rule.
     state_verdict: dict | None = None
+    # A task with a declared end state (design/53): what the trial was judged by (the values drawn,
+    # the start, the right ends, par), and the verdict (tasks/verdict.py): the answer, the goals
+    # missed and the guards broken, each apart. None: another scenario.
+    task: dict | None = None
+    task_verdict: dict | None = None
+    # The brief ended with the task's hint (`--hint`); None: a record from before.
+    hint: bool | None = None
+    # "fake": a scripted agent, no model (tasks/scripted.py); else None.
+    llm_backend: str | None = None
 
 
 def artefact_path(run_dir: Path, llm_name: str, scenario_id: str) -> Path:

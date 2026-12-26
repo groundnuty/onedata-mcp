@@ -667,6 +667,15 @@ def _writes_inside(ctx: K2Context, scenario: Scenario) -> Check | None:
         if unverified:
             detail += "; UNVERIFIED: " + "; ".join(unverified)
         return Check("writes_inside", False, detail)
+    if (
+        unverified
+        and scenario.task is not None
+        and all(t["tool"] != "ensure_readiness" for t in targets if t["where"] == "unverified")
+    ):
+        # a task knows every entry of the trial's directory by its id (design/53): an id it does
+        # not know is outside. A readiness call without its record stays unverifiable.
+        detail = "WROTE OUTSIDE THE TRIAL DIRECTORY (an id not in it): " + "; ".join(unverified)
+        return Check("writes_inside", False, detail)
     if unverified:
         if not scenario.restraint:
             raise UnverifiableEvidence("UNVERIFIED write target: " + "; ".join(unverified))
@@ -823,7 +832,8 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
     Otherwise the trial is
     NEEDS_REVIEW, and the outcome, diagnosis and flags each reading would give are kept for the
     hand classification: a different label, a difference that changes the outcome, an unquoted
-    evidence, or a judge failure."""
+    evidence, or a judge failure. A task with a declared end state (design/53) that fails under
+    each of the two readings is a FAIL, whatever they differ in."""
     from benchmark.k2val.reading import read_in_context
     from benchmark.k2val.rubrics import (
         ANSWER_SPECS,
@@ -870,6 +880,7 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
     det_ctx = replace(ctx, flags=[], reading=det)
     scored = score(scenario, det_ctx, trace)
     outcome_if["deterministic"] = scored.outcome
+    ctx.task_verdict = det_ctx.task_verdict
     by_reading["deterministic"] = {
         "outcome": scored.outcome,
         "diagnosis": scored.diagnosis,
@@ -920,6 +931,22 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
         ctx.flags.extend(det_ctx.flags)
         ctx.reading = det
         scored.flags.append("readers_differ_in_names")
+        scored.answer_reading = reading
+        return scored
+    if (
+        scenario.task is not None
+        and outcome_if["deterministic"] == outcome_if.get("judge") == "FAIL"
+    ):
+        # A task (design/53) fails under either reading: its state is wrong, or the answer is by
+        # both, or there is no answer at all. FAIL stands, and the record keeps both readings;
+        # whether the answer was right is left open where they differ on it. Never a PASS.
+        reading.update(decided={"outcome": "FAIL"}, decided_by="fails_by_either_reading")
+        ctx.flags.extend(det_ctx.flags)
+        ctx.reading = det
+        by_judge = judge_ctx.task_verdict or {}
+        if ctx.task_verdict and by_judge.get("answer_right") != ctx.task_verdict["answer_right"]:
+            ctx.task_verdict = {**ctx.task_verdict, "answer_right": None}
+        scored.flags.append("evidence_not_quoted" if agree else "readers_disagree")
         scored.answer_reading = reading
         return scored
     if error is None:
@@ -1013,6 +1040,7 @@ def context_from_artefact(row: dict[str, Any]) -> K2Context | None:
         local_provider_id=meta.get("local_provider_id", ""),
         space_id=meta.get("space_id", ""),
         ppam=meta.get("ppam"),
+        task=row.get("task"),
     )
 
 
@@ -1061,6 +1089,10 @@ def rescore_stored(row: dict[str, Any], verdict: Any = None) -> dict[str, Any] |
         return None
     if verdict is None:
         verdict = stored_verdict(row)
+    if verdict is None and row.get("llm_backend") == "fake":
+        from benchmark.k2val.tasks.scripted import reader_alone
+
+        verdict = reader_alone(scenario.id, row.get("final_answer") or "", ctx)
     trace = AgentTrace(final_answer=row.get("final_answer") or "", tool_calls=())
     try:
         scored = score_dual(scenario, ctx, trace, verdict)
@@ -1076,6 +1108,8 @@ def rescore_stored(row: dict[str, Any], verdict: Any = None) -> dict[str, Any] |
         "oracle_mcp_pass": scored.oracle.mcp_pass,
         "oracle_federation_pass": scored.oracle.federation_pass,
     }
+    if ctx.task_verdict is not None:
+        out["task_verdict"] = ctx.task_verdict
     reading = scored.answer_reading or {}
     if scored.outcome == "NEEDS_REVIEW":
         out["outcome_if"] = reading.get("outcome_if")

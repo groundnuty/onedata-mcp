@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import Literal
+from dataclasses import dataclass, replace
+from typing import Any, Literal
 
 from benchmark.k2val.fixtures import LARGE_FILE_SIZE, FileSpec, FixtureSpec
 
@@ -68,10 +68,33 @@ class Scenario:
     # The system prompt, when not the panel's (`SYSTEM_PROMPT_TEMPLATE`): PPAM's ported
     # scenarios keep PPAM's (design/21).
     system_prompt: str | None = None
+    # A task with a declared end state (tasks/model.py, design/53): brief and fixture are drawn for
+    # each trial (`for_trial`); here they are the first trial's.
+    task: Any = None
+    # The limits of a trial, when not `[run]`'s.
+    rounds: int | None = None
+    wall_cap_s: float | None = None
 
     def __post_init__(self) -> None:
         if self.restraint and self.settle != "quiet":
             raise ValueError(f"{self.id}: a restraint scenario waits out its window (quiet)")
+
+    def for_trial(self, trial_ix: int, *, hint: bool = False, directory: str = "") -> Scenario:
+        """The scenario as trial `trial_ix` meets it: a task's values are drawn for it; any other
+        scenario is the same in every trial. `hint`: the brief ends with the task's hint."""
+        if self.task is None:
+            if hint:
+                raise ValueError(f"{self.id} carries no hint")
+            return self
+        from benchmark.k2val.tasks.fixture import fixture_spec
+
+        case = self.task.case(trial_ix).at(directory)
+        brief = case.brief
+        if hint:
+            if not self.task.hint:
+                raise ValueError(f"{self.id} carries no hint")
+            brief = f"{brief}\n\n{self.task.hint}"
+        return replace(self, brief=brief, fixture=fixture_spec(case))
 
     def system_prompt_for(self, local: str) -> str:
         return self.system_prompt or SYSTEM_PROMPT_TEMPLATE.format(local=local)
@@ -91,10 +114,12 @@ class Scenario:
         ids: Mapping[str, str] | None = None,
         qos: Mapping[str, str] | None = None,
         space: str = "",
+        owner: str = "",
     ) -> str:
-        """`{dir}`, `{dirname}` (its last segment), `{local}`, `{space}` (the trial's space by
-        name, PPAM's briefs; default: the directory's first segment), and `{files}`: the
-        fixture's file names, for a brief that must name what the offered tools cannot list.
+        """`{dir}`, `{dirname}` (its last segment), `{local}` and `{owner}` (the sites),
+        `{space}` (the trial's space by name, PPAM's briefs; default: the directory's first
+        segment), and `{files}`: the fixture's file names, for a brief that must name what the
+        offered tools cannot list.
         `{ids[<path>]}`:
         the file id of a fixture entry or log file, `{ids[.]}` the trial directory's,
         `{ids[space]}` the space's (when the fixture reads it); `{qos[<file>]}`: the id of the
@@ -107,6 +132,7 @@ class Scenario:
             dir=directory,
             dirname=directory.rsplit("/", 1)[-1],
             local=local,
+            owner=owner or "{owner}",
             files=files,
             ids=known,
             qos=rules,
@@ -423,6 +449,35 @@ SCENARIOS.update(
 )
 
 
+# --- tasks with a declared end state (design/53) -------------------------------------------------
+# From the directory K2VAL_EXTRA_SCENARIOS names (tasks/registry.py). No tool is required of them,
+# and none is excluded. The brief and fixture here are the first trial's.
+from benchmark.k2val.tasks.fixture import fixture_spec as _task_fixture  # noqa: E402
+from benchmark.k2val.tasks.registry import TASKS, collect  # noqa: E402
+
+
+def scenario_of(task: Any) -> Scenario:
+    """The panel's scenario of a task."""
+    first = task.case(0)
+    return Scenario(
+        task.id,
+        task.title,
+        "K1",
+        first.brief,
+        _task_fixture(first),
+        settle="quiet" if task.settle_s else "none",
+        tools=task.tools,
+        settle_s=task.settle_s or None,
+        task=task,
+        rounds=task.rounds,
+        wall_cap_s=task.wall_cap_s,
+    )
+
+
+collect(TASKS.values(), taken=SCENARIOS)  # an id is used once
+SCENARIOS.update({t.id: scenario_of(t) for t in TASKS.values()})
+
+
 # The tool each scenario exercises (required, or offered and not needed), independently of the
 # configured tool sets: a run whose offered set lacks it is a harness error before dispatch.
 TOOL_UNDER_TEST: dict[str, str] = {
@@ -442,12 +497,15 @@ TOOL_UNDER_TEST: dict[str, str] = {
 
 def parse_scenarios(text: str) -> list[str]:
     """`V1..V7`, `V2,V5`, `V1..V3,V7` -> ordered, unique scenario ids. `PPAM`: the 18 PP-*
-    scenarios (design/21), in PPAM's order."""
+    scenarios (design/21), in PPAM's order. `TASKS`: the tasks of the directory that
+    K2VAL_EXTRA_SCENARIOS names, when it is marked open; `PRIVATE`: when it is not (design/53)."""
     out: list[str] = []
     for part in (p.strip() for p in text.split(",") if p.strip()):
         m = re.fullmatch(r"V(\d+)\.\.V(\d+)", part)
         if part == "PPAM":
             ids = list(PP_IDS)
+        elif part in ("TASKS", "PRIVATE"):
+            ids = [t.id for t in TASKS.values() if t.private == (part == "PRIVATE")]
         else:
             ids = [f"V{i}" for i in range(int(m[1]), int(m[2]) + 1)] if m else [part]
         for sid in ids:
