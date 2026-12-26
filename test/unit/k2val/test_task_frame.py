@@ -48,7 +48,7 @@ def x1(monkeypatch):
     return add_task(monkeypatch, replace(load_extra(EXAMPLES)[0], private=False))
 
 
-# --- the scripted solution and the wrong ends -----------------------------------------------------
+# --- the scripted solution and the wrong ends ----------------------------------------------------
 
 
 @pytest.mark.asyncio
@@ -103,7 +103,7 @@ async def test_an_agent_that_calls_nothing_fails(
     assert got.llm_backend == "fake" and got.task_verdict["calls"] == 0
 
 
-# --- the values -----------------------------------------------------------------------------------
+# --- the values ----------------------------------------------------------------------------------
 
 
 def test_the_values_are_the_trials_own_and_the_same_for_every_run(x1) -> None:
@@ -122,7 +122,7 @@ def test_the_hint_is_a_line_after_the_brief(x1) -> None:
         SCENARIOS["V1"].for_trial(0, hint=True)
 
 
-# --- the checker ----------------------------------------------------------------------------------
+# --- the checker ---------------------------------------------------------------------------------
 
 SITES = {"owner": "pO", "local": "pL"}
 START = {
@@ -320,7 +320,7 @@ async def test_a_write_by_an_id_outside_the_directory_fails(
     assert "OUTSIDE" in got.oracle_diagnosis
 
 
-# --- private tasks --------------------------------------------------------------------------------
+# --- private tasks -------------------------------------------------------------------------------
 
 
 def test_the_directory_is_loaded_as_private_tasks(monkeypatch, tmp_path) -> None:
@@ -551,7 +551,7 @@ def test_a_session_folder_that_is_left_is_removed(monkeypatch, tmp_path) -> None
     assert private.forget_session(cwd) is False
 
 
-# --- the report -----------------------------------------------------------------------------------
+# --- the report ----------------------------------------------------------------------------------
 
 
 def test_a_pair_counts_only_when_both_twins_pass(monkeypatch) -> None:
@@ -575,7 +575,7 @@ def test_the_record_holds_what_the_verdict_stands_on(x1) -> None:
     assert x1.task.seed(3) == "X1/3"
 
 
-# --- the two readers -------------------------------------------------------------------------------
+# --- the two readers -----------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
