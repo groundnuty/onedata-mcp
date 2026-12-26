@@ -165,8 +165,6 @@ async def test_the_whole_id_is_read_as_before(mcp: FastMCP, httpx_mock: HTTPXMoc
 @pytest.mark.parametrize(
     ("value", "status", "body"),
     [
-        # a whole-length id with one digit changed: not this shape, Onedata's answer as before
-        (RULE[:5] + ("0" if RULE[5] != "0" else "1") + RULE[6:], 404, NOT_FOUND),
         # the cut shape, but no structured not-found: nothing is claimed
         (RULE_CUT, 403, {"error": {"id": "forbidden", "description": "Not allowed."}}),
         (RULE_CUT, 404, {"unexpected": True}),
@@ -182,6 +180,22 @@ async def test_any_other_answer_passes_on_as_onedata_gave_it(
 
     assert text.startswith("Onedata API request failed: GET /qos_requirements/")
     assert "38-character" not in text and "Copy the id" not in text
+
+
+@pytest.mark.asyncio
+async def test_a_whole_id_of_no_rule_says_where_the_ids_are(
+    mcp: FastMCP, httpx_mock: HTTPXMock
+) -> None:
+    """One digit changed, or a rule that is gone: nothing about the value says which (design/60)."""
+    value = RULE[:5] + ("0" if RULE[5] != "0" else "1") + RULE[6:]
+    httpx_mock.add_response(url=f"{QOS_URL}/{value}", status_code=404, json=NOT_FOUND)
+
+    text = await _error(mcp, "get_qos_requirement", {"qos_id": value})
+
+    assert text.startswith(
+        f"No QoS requirement has the id '{value}' now. A file's current QoS requirement ids are "
+        "the keys of `requirements` in its QoS summary. [Onedata API request failed: GET "
+    )
 
 
 @pytest.mark.asyncio

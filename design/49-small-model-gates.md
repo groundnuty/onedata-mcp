@@ -46,7 +46,7 @@ No other config was measured with either; of those, Nanbeige (4 of 35) and GLM-4
 
 ## `CompleteOwnFile` off
 
-**A second `create_file` for a path that exists is refused, whoever wrote the file,** in the words from before M-130: "File … already exists". Nothing is read back, and nothing is ever written to a file that exists. So a file made empty first stays empty, as one of LFM3's would have.
+**A second `create_file` for a path that exists is refused, whoever wrote the file,** in the words from before M-130: "File … already exists". (Since 2026-12-26 the refusal says who made the file: M-177, design/60.) Nothing is read back, and nothing is ever written to a file that exists. So a file made empty first stays empty, as one of LFM3's would have.
 
 **The note on a copy that lost its last newline** keeps the fact and drops the instruction, which would now be refused:
 

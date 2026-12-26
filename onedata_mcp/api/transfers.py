@@ -25,6 +25,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from onedata_mcp import tool_call
+from onedata_mcp.api import lost_writes
 from onedata_mcp.api.files import (
     MiscopiedFileId,
     _file_id_for,
@@ -210,7 +212,8 @@ async def transfers_of_file(
         )
     except TimeoutError:
         raise OnedataError(
-            f"{_shown(file)} could not be looked up within {FILE_SCAN_BUDGET_S:.0f} s; call again."
+            f"{_shown(file)} could not be looked up within {FILE_SCAN_BUDGET_S:.0f} s. "
+            f"{tool_call.next_step()}"
         ) from None
     file_id = attributes.get("fileId")
     path = attributes.get("path")
@@ -593,8 +596,10 @@ async def create_transfer(
     *,
     replicating_provider_id: str | None = None,
     evicting_provider_id: str | None = None,
+    look: bool = False,
 ) -> dict[str, Any]:
-    """Schedule a transfer directly. Returns immediately with the transferId.
+    """Schedule a transfer directly. Returns immediately with the transferId. With `look`, the
+    request is given longer to answer (`lost_writes.patience`).
 
     Endpoint: POST /api/v3/oneprovider/transfers (operationId: create_transfer)
 
@@ -630,7 +635,8 @@ async def create_transfer(
         body["evictingProviderId"] = evicting_provider_id
 
     config = get_oneprovider_config()
-    response = await request(config, "POST", "/transfers", json_body=body)
+    patience = lost_writes.patience(look)
+    response = await request(config, "POST", "/transfers", json_body=body, **patience)
     return response["body"]
 
 
@@ -847,16 +853,17 @@ def _report(kind: str, held: int | None, size: int | None, at: float | None) -> 
     }
 
 
-async def report_target(file_id: str, target: str) -> dict[str, Any]:
+async def report_target(file_id: str, target: str, start: float | None = None) -> dict[str, Any]:
     """Read the target's blocks of the file until they cover it or the wait ends (`reads_until`),
-    and say what the target holds (`_report`'s fields).
+    and say what the target holds (`_report`'s fields). The wait counts from `start`, now unless
+    given.
 
     It stops early when the target covers the file, and at a directory or a file whose size is
     not reported, which waiting does not change. A read that fails, cannot be parsed or does not
     count (`_target_holdings`) is skipped. At the end: the last read that counted, if no skipped
     read followed it; a partial read followed only by skipped ones is given with its count and
     time and a null verdict; and if no read counted, that the blocks could not be read (M-63)."""
-    start = _monotonic()
+    start = _monotonic() if start is None else start
     last: tuple[int | None, int | None, float] | None = None  # the last partial read
     skipped_since = False  # reads after `last` were skipped
     async for body, at in reads_until(
@@ -1288,7 +1295,8 @@ def _permission_hint(
         return (
             f"Not allowed to schedule a replication of {shown_file}: the token may not schedule "
             "replications in this space (the space privilege space_schedule_replication), may "
-            "not read the file, or is read-only. Calling again will not help."
+            "not read the file, or is read-only. Calling again will not help: tell the user so. An "
+            "administrator of the space can give the privilege."
         )
     return None
 
@@ -1385,12 +1393,95 @@ async def _replication_error_hint(
     )
 
 
+# --- a replication whose answer was lost (M-173, design/60) -------------------------------------
+
+LOOK_TRANSFERS = 20  # read of each state: 25.0 lists the newest first
+# A transfer's times are the provider's, and the time it was asked for is this server's. One
+# scheduled up to this long before is taken for the one just asked for.
+CLOCKS_APART_S = 60
+
+_wall = time.time
+
+
+async def _transfer_since(space_id: str, file_id: str, target: str, since: float) -> Any:
+    """The id of the newest replication of the file to the target that was scheduled `since` then,
+    or has not ended; NOT_MADE when there is none among the transfers it can be among. The states
+    are read in the order a transfer passes them, so one that moves on is not missed."""
+    found: list[tuple[str, dict[str, Any]]] = []
+    unsure = False
+    for state in FILE_SCAN_STATES:
+        page = await list_space_transfers(space_id, state=state, limit=LOOK_TRANSFERS)
+        ids = page["transfers"]
+        bodies = await asyncio.gather(*map(get_transfer, ids), return_exceptions=True)
+        read = [
+            (tid, body) for tid, body in zip(ids, bodies, strict=True) if isinstance(body, dict)
+        ]
+        recent = [body for _, body in read if (_when(body) or since) >= since]
+        # one unread, or a page of nothing but new ones and more behind it: it may be there
+        unsure |= len(read) < len(ids) or (
+            bool(page.get("nextPageToken")) and len(recent) == len(read)
+        )
+        found += [
+            (tid, body)
+            for tid, body in read
+            if body.get("type") == "replication"
+            and _same_id(body.get("fileId"), file_id)
+            and body.get("replicatingProviderId") == target
+            and (state != "ended" or (_when(body) or since) >= since)
+        ]
+    if found:
+        return min(found, key=_newest_first)[0]
+    return lost_writes.UNKNOWN if unsure else lost_writes.NOT_MADE
+
+
+async def _scheduled_all_the_same(
+    lost: OnedataApiError, file_arg: str, file_id: str, target: str, given: str, since: float
+) -> dict[str, Any]:
+    """What `POST /transfers` would have answered, when its answer was lost and the transfer is
+    there; else the error that says what was found (`lost_writes`). Onedata takes a second
+    replication of the same file, so a call made again would start one."""
+    parts = _file_id_parts(file_id)
+
+    async def there() -> Any:
+        if parts is None:  # the space, whose transfers are to be read, is not known
+            return lost_writes.UNKNOWN
+        return await _transfer_since(parts[1], file_id, target, since)
+
+    to = given if given == target else f"{given} ({target})"
+    then = (
+        "Do not schedule it again: a second call could start a second one. Tell the user that it "
+        "may have been scheduled."
+    )
+    if await tool_call.offers("list_space_transfers"):
+        space = "" if file_arg.startswith("/") or not parts else f'space_id="{parts[1]}", '
+        then = (
+            f"Do not schedule it again yet. Call list_space_transfers({space}file="
+            f"{lost_writes.quoted(file_arg)}): if it lists a transfer to {to} with a scheduleTime "
+            f"of {since:.0f} or later, the replication was scheduled; if not, make this call once "
+            "more. If that fails too, tell the user that the replication may have been scheduled."
+        )
+    scheduling = lost_writes.Write(
+        nothing="No replication was scheduled",
+        seen=f"there was no new transfer of the file to {to}",
+        what="the replication was scheduled",
+        then=then,
+    )
+    found = await lost_writes.settle(lost, scheduling, there)
+    lost_writes.made(
+        lost,
+        f"a transfer of the file to {to} is there, so do not schedule it again. If there was one "
+        "shortly before this call, it may be that one.",
+    )
+    return {"transferId": found}
+
+
 async def schedule_file_replication(
     file_id_or_path: str,
     target_provider_id: str,
     *,
     check_providers: bool = False,
     report: bool = False,
+    look: bool = False,
 ) -> dict[str, Any]:
     """Schedule a replication transfer of a file to a target provider.
 
@@ -1423,6 +1514,8 @@ async def schedule_file_replication(
             what the target holds (`report_target`, M-63). Off by default: the MCP tool turns
             it on. Every check and refusal above runs before the transfer is scheduled, so
             before this read, either way.
+        look: when the answer to the request is lost, look whether the transfer is there
+            (`_scheduled_all_the_same`, M-173). Off by default: the MCP tool turns it on.
 
     Returns: without `report`, ``{"transferId": "<id>", "note": SCHEDULED_NOTE}``: the note
     says that scheduling is not copying, and that the target's blocks, re-checked until they
@@ -1437,14 +1530,25 @@ async def schedule_file_replication(
     read_as = None
     if check_providers:
         target, read_as = await _target_provider(file_arg, file_id, target)
+    since, start = _wall() - CLOCKS_APART_S, None
+    asked_at = _monotonic()
     try:
-        scheduled = await create_transfer(file_id, "replication", replicating_provider_id=target)
+        scheduled = await create_transfer(
+            file_id, "replication", replicating_provider_id=target, look=look
+        )
     except OnedataApiError as error:
-        hint = await _replication_error_hint(error, file_arg, file_id, target)
-        if hint is None:
-            raise
-        raise _hinted(hint, error) from error
+        if look and lost_writes.answer_lost(error):
+            given = target_provider_id.strip()
+            scheduled = await _scheduled_all_the_same(
+                error, file_arg, file_id, target, given, since
+            )
+            start = asked_at  # the lost answer and the look come off the wait of the report
+        else:
+            hint = await _replication_error_hint(error, file_arg, file_id, target)
+            if hint is None:
+                raise
+            raise _hinted(hint, error) from error
     if not isinstance(scheduled, dict):
         return scheduled
-    answer = await report_target(file_id, target) if report else {"note": SCHEDULED_NOTE}
+    answer = await report_target(file_id, target, start) if report else {"note": SCHEDULED_NOTE}
     return {**scheduled, **answer, **({"read_as": read_as} if read_as else {})}

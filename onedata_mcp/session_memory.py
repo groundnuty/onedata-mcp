@@ -31,6 +31,18 @@ class SessionMemory:
 
     def __init__(self) -> None:
         self._kept: dict[str, dict[Hashable, tuple[float, Any]]] = {}
+        self._began: float | None = None
+        self._full = False  # something was dropped to make room
+
+    def begin(self, at: float) -> None:
+        """A tool is called in the session, for the first time or again (`tool_call.ToolCalls`)."""
+        if self._began is None:
+            self._began = at
+
+    def whole(self, at: float) -> bool:
+        """Whether nothing of the session can have been forgotten: what is not remembered then was
+        not done in it."""
+        return self._began is not None and at - self._began <= KEPT_S and not self._full
 
     def get(self, kind: str, key: Hashable, at: float) -> Any | None:
         put_at, value = self._kept.get(kind, {}).get(key, (at, None))
@@ -42,6 +54,7 @@ class SessionMemory:
         kept[key] = (at, value)
         if len(kept) > MAX_KEPT:
             del kept[next(iter(kept))]
+            self._full = True
         self._kept[kind] = kept
 
 

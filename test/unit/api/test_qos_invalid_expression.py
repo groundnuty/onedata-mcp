@@ -140,7 +140,6 @@ async def test_a_value_that_is_no_providers_id_gets_the_providers_listed_first(
     [
         (400, {"error": {"id": "badValueIdentifier", "details": {"key": "fileId"}}}),
         (403, {"error": {"id": "forbidden", "description": "Not allowed."}}),
-        (500, {"error": {"id": "internalServerError"}}),
     ],
 )
 async def test_another_refusal_passes_on_as_onedata_gave_it(

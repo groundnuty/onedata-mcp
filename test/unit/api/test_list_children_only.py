@@ -363,7 +363,7 @@ async def test_a_failing_page_in_the_middle_is_an_error_that_says_how_far_it_rea
     is_error, text = await call(mcp, {"parent_id_or_path": DIR, "only": "directories"})
 
     assert is_error is True
-    assert "Reading the directory failed after 10 entries; call again." in text
+    assert "Reading the directory failed after 10 entries. [" in text
     assert "internalServerError" in text
     # the token was the server's own: nothing about sending one back
     assert "page token" not in text and "nextPageToken" not in text

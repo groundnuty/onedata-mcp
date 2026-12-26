@@ -24,7 +24,7 @@ from benchmark.k2val.copy_scenarios import COPY_TOOLS
 from benchmark.k2val.mcp_http import McpHttpError, McpHttpServer
 from benchmark.k2val.surfaces import RECORDED_SURFACES
 from onedata_mcp.small_model_gates import GATES_ENV
-from onedata_mcp.tool_call import NOTHING_CHANGED
+from onedata_mcp.tool_call import NOTHING, ONCE_MORE
 from test.unit.k2val.conftest import TOKEN_LOCAL, raw_config
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -137,7 +137,7 @@ async def test_a_checkout_server_serves_the_trials_token_only_and_writes_no_toke
     # each row holds the error as the client got it, whichever middleware worded it
     assert [c.error for c in calls] == told
     assert "get_file_id has no input file_path" in told[1]
-    assert told[2].endswith(f"connection_error (service: oneprovider). {NOTHING_CHANGED}")
+    assert told[2].endswith(f"connection_error (service: oneprovider). {NOTHING}{ONCE_MORE}")
     written = server.record_path.read_text() + (server.scratch / "mcp-server.log").read_text()
     assert SECRET not in written and server.auth_token not in written
 
@@ -315,7 +315,7 @@ async def test_the_harnesss_own_server_requires_the_token_too(
             told = await _refusal(app, "list_user_spaces", {})
     assert _ended(server)
     (call,) = server.records()
-    assert call.error == told and told.endswith(NOTHING_CHANGED)
+    assert call.error == told and told.endswith(NOTHING + ONCE_MORE)
     written = server.record_path.read_text() + (server.scratch / "mcp-server.log").read_text()
     assert TOKEN_LOCAL not in written and server.auth_token not in written
 

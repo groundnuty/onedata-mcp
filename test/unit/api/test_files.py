@@ -349,7 +349,7 @@ async def test_download_file_rejects_large_files(
         json={"type": "REG", "size": 6 * 1024 * 1024},
     )
 
-    with pytest.raises(ValueError, match="too large"):
+    with pytest.raises(ValueError, match="6291456 bytes, over this tool's limit of 5242880"):
         await files.download_file("/space/big")
 
 
@@ -700,7 +700,7 @@ async def test_move_file_rejects_cross_space_move(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _set_env(monkeypatch)
-    with pytest.raises(ValueError, match="Cross-space moves"):
+    with pytest.raises(ValueError, match="can be moved only within its space"):
         await files.move_file("/space_a/foo.txt", "/space_b/foo.txt")
 
 

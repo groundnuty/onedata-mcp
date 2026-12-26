@@ -87,9 +87,15 @@ starts the server in an empty working directory of its own.
 
 Within a tool call, a request that only reads and gets no answer (a time-out after 5 s, a broken
 connection) is made once more, if it failed in the first 15 s of the call. An answer is never asked
-for again, whatever its status, and a request that may write is never repeated. When the second try
-fails too, and the call had sent nothing that may write, the error ends "Nothing was changed; the
-same call can be made again."
+for again, whatever its status. When the second try fails too, and the call had sent nothing that may
+write, the error ends "Nothing was changed. Make the same call once more. If it fails again, stop and
+tell the user that the provider does not answer."
+
+A request that writes is sent once more only when it never left, because no connection was made. When
+it left and its answer was lost (nothing after 15 s, a broken connection, a 5xx), the tool looks
+whether the change was made, and the answer says so. If it was not, the server makes it once more,
+but never a QoS requirement or a replication: the first request may still arrive, and Onedata would
+keep both ([design/60](design/60-lost-writes.md)).
 
 ### Keeping node names out of error messages
 

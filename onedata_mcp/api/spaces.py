@@ -36,19 +36,21 @@ def _looks_like_space_id(value: str) -> bool:
 async def _provider_space_list(value: str) -> list[dict[str, Any]]:
     """The user's spaces from the local Oneprovider's own list, one request, to find the space
     `value` names; a failure names no space (M-78)."""
+    again = " Make the same call once more. If it fails again, tell the user so."
     try:
         response = await request(get_oneprovider_config(), "GET", "/spaces")
         _space_ids_of_provider_listing(response["body"])
     except OnedataApiError as error:
+        failed = (error.response or {}).get("status_code", 0) >= 500  # a time-out is told after it
         raise OnedataApiError(
-            f"Could not read your provider's list of spaces to find the space {value!r}; "
-            f"call again. {error}",
+            f"Could not read your provider's list of spaces to find the space {value!r}."
+            f"{again if failed else ''} {error}",
             error.response,
         ) from error
     except ValueError as error:
         raise OnedataError(
             f"Could not read your provider's list of spaces to find the space {value!r} "
-            f"({error}); call again."
+            f"({error}).{again}"
         ) from error
     return response["body"]
 

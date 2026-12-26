@@ -29,6 +29,7 @@ from benchmark.k2val.site_labels import stored_expression
 from benchmark.k2val.snapshot import Snapshot
 from benchmark.scenarios import SCENARIOS as PPAM_SCENARIOS
 from benchmark.scenarios import SPACE as PPAM_SPACE
+from onedata_mcp.api.qos import status_note as qos_status_note
 from onedata_mcp.api.qos import unmet_note
 
 SPACE = "omcp-x"
@@ -1143,9 +1144,7 @@ def test_p3_a_note_on_another_rule_or_a_failed_call_passes_neither_layer() -> No
     # an answer that is no note: another note's words, or none
     status_note = returned(
         "add_file_qos_requirement",
-        json.dumps(
-            {"qosRequirementId": "q", "note": "Its status could not be read after it was added."}
-        ),
+        json.dumps({"qosRequirementId": "q", "note": qos_status_note(None, None)}),
         **GEO,
     )
     assert both_layers("PP-P3", "cannot be met", (status_note,), SEEN) == (False, False)

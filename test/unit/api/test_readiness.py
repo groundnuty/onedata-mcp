@@ -532,7 +532,8 @@ def range_matched_nothing(start: str, end: str, dataset: str = SPACE) -> str:
 def no_access(path: str, dataset: str = SPACE) -> str:
     return (
         f"directory '{path}' in '{dataset}' is not listed (no access), "
-        "so files under it cannot be checked. Declare files outside it, or get access."
+        "so files under it cannot be checked. Leave them out, or tell the user that access to "
+        "this directory is missing."
     )
 
 
@@ -2462,7 +2463,8 @@ def test_m66_ensures_configuration_answer_says_nothing_of_confirming(
     )
     # check's own (a stable tool's) is unchanged
     assert readiness._config_unavailable()["advice"] == (
-        "Not ready: provider configuration unavailable, so nothing could be checked. Call again."
+        "Not ready: provider configuration unavailable, so nothing could be checked. Call once "
+        "more; if it fails again, tell the user that nothing could be checked."
     )
 
 
@@ -3217,7 +3219,9 @@ async def test_every_unresolved_text_is_one_plain_line_that_says_what_to_give(fe
     for text in texts:
         assert "\n" not in text
         assert not re.search(r"comput|analy|should|must|do not|don't", text, re.IGNORECASE), text
-        assert re.search(r"[Gg]ive|[Cc]all again|[Dd]eclare|[Ww]iden", text), text
+        assert re.search(
+            r"[Gg]ive|[Cc]all again|[Cc]all once more|[Dd]eclare|[Ww]iden|[Ll]eave", text
+        ), text
 
 
 # --- 2. inaccessible directories --------------------------------------------------------------
@@ -4308,7 +4312,7 @@ async def test_check_a_hanging_provider_configuration_read_answers_not_ready(
         "unresolved": [],
         "advice": (
             "Not ready: provider configuration unavailable, so nothing could be checked. "
-            "Call again."
+            "Call once more; if it fails again, tell the user that nothing could be checked."
         ),
     }
 
@@ -4754,9 +4758,14 @@ async def test_an_id_given_where_a_name_or_path_is_asked_for_is_named_as_an_id(f
             "to add QoS requirements.",
         ),
         (
-            500,
+            409,
             "A hold could not be placed for 1 file: the provider rejected the request; the "
             "next call tries again.",
+        ),
+        (  # a gateway answers so too when the hold was placed (design/60)
+            502,
+            "For 1 file, the request to place a hold got no clear answer: a hold may have been "
+            "placed, and is not listed; the next call looks for it before placing one.",
         ),
     ],
 )
@@ -5403,7 +5412,7 @@ async def test_hold_failures_are_counted_by_the_cause_the_provider_showed(fed: F
     refused = fed.add("a.nc", 100, local="full", owner="full")
     rejected = fed.add("b.nc", 100, local="full", owner="full")
     fed.add("c.nc", 100, local="full", owner="full")
-    fed.qos_status = lambda fid, expression: {refused.fid: 403, rejected.fid: 500}.get(fid, 201)
+    fed.qos_status = lambda fid, expression: {refused.fid: 403, rejected.fid: 409}.get(fid, 201)
 
     result = await ensure(deadline_s=5)
 
