@@ -3,7 +3,6 @@
 from typing import Any, Literal
 
 from fastmcp import FastMCP
-from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from onedata_mcp.api.files import _require_complete_id
@@ -18,6 +17,7 @@ from onedata_mcp.api.transfers import (
 )
 from onedata_mcp.copied_ids import reads_file_id, writes_file_id
 from onedata_mcp.inputs import PageToken
+from onedata_mcp.tool_hints import ADDS_AGAIN, READS
 
 # list_space_transfers with neither a space nor a path to read it from (M-144)
 SPACE_NEEDED = (
@@ -29,7 +29,7 @@ SPACE_NEEDED = (
 def register_module(mcp: FastMCP) -> None:
     """Register Onedata transfer tools with the MCP server."""
 
-    @mcp.tool(name="list_space_transfers", annotations=ToolAnnotations(readOnlyHint=True))
+    @mcp.tool(name="list_space_transfers", annotations=READS)
     @reads_file_id("file")
     async def mcp_list_space_transfers(
         space_id: str | None = Field(
@@ -93,7 +93,7 @@ def register_module(mcp: FastMCP) -> None:
         noted = with_empty_listing_note(listed, state=state, page_token=page_token)
         return with_space_read_as(noted, read_as)
 
-    @mcp.tool(name="get_transfer", annotations=ToolAnnotations(readOnlyHint=True))
+    @mcp.tool(name="get_transfer", annotations=READS)
     async def mcp_get_transfer(
         transfer_id: str = Field(description="Transfer id"),
     ) -> dict[str, Any]:
@@ -113,7 +113,7 @@ def register_module(mcp: FastMCP) -> None:
 
     @mcp.tool(
         name="schedule_file_replication",
-        annotations=ToolAnnotations(destructiveHint=True),
+        annotations=ADDS_AGAIN,
     )
     @writes_file_id("file_id_or_path")
     async def mcp_schedule_file_replication(

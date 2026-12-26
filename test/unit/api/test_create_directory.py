@@ -650,7 +650,7 @@ async def test_the_description_follows_the_surface_rules(mcp: FastMCP) -> None:
     others = (ALL_KNOWN | FLAG_GATED) - {"create_directory"}
     assert [name for name in others if re.search(rf"\b{name}\b", text)] == []
     assert not re.search(r"\.md\b|design/|research/|https?://|§|\bM-\d|FileExistsError|PUT ", text)
-    assert tool.annotations.destructiveHint is True
+    assert tool.annotations.destructiveHint is False  # an existing path is refused (M-162)
     assert "create_directory" in WRITE_TOOL_NAMES
     assert set(tool.inputSchema["properties"]) == {"path", "create_parents"}  # no list to cap
 

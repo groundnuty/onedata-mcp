@@ -1,7 +1,6 @@
 from typing import Any
 
 from fastmcp import FastMCP
-from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from onedata_mcp.api.qos import listed_storage_labels
@@ -15,6 +14,7 @@ from onedata_mcp.api.spaces import (
     with_space_read_as,
 )
 from onedata_mcp.inputs import PageToken
+from onedata_mcp.tool_hints import READS
 
 
 def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
@@ -30,7 +30,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
 
         @mcp.tool(
             name="list_space_datasets",
-            annotations=ToolAnnotations(readOnlyHint=True),
+            annotations=READS,
         )
         async def mcp_list_space_datasets(
             space_id_or_name: str = Field(
@@ -54,7 +54,9 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 offset=offset,
             )
 
-    @mcp.tool(name="list_user_spaces", description="List spaces available to the user")
+    @mcp.tool(
+        name="list_user_spaces", description="List spaces available to the user", annotations=READS
+    )
     async def mcp_list_user_spaces() -> list[dict]:
         """
         Get all onedata spaces
@@ -71,6 +73,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         @mcp.tool(
             name="list_marketplace_spaces",
             description="List marketplace spaces with details",
+            annotations=READS,
         )
         async def mcp_list_marketplace_spaces(
             tags: list[str] | None = Field(
@@ -101,7 +104,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 offset=offset,
             )
 
-    @mcp.tool(name="list_space_providers", annotations=ToolAnnotations(readOnlyHint=True))
+    @mcp.tool(name="list_space_providers", annotations=READS)
     async def mcp_list_space_providers(
         space_id: str = Field(description=SPACE_ID_DOC),
     ) -> dict[str, Any]:

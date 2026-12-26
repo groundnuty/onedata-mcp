@@ -4,7 +4,6 @@ from collections.abc import Mapping
 from typing import Annotated, Any
 
 from fastmcp import Context, FastMCP
-from mcp.types import ToolAnnotations
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from onedata_mcp.api.readiness import (
@@ -19,6 +18,7 @@ from onedata_mcp.api.readiness import (
 from onedata_mcp.api.readiness import check_readiness as api_check_readiness
 from onedata_mcp.api.readiness import ensure_readiness as api_ensure_readiness
 from onedata_mcp.session_memory import session_memory
+from onedata_mcp.tool_hints import ADDS_ONCE, READS
 from onedata_mcp.tool_maturity import is_offered
 
 # How both tools take the data. Each description says it in full: either tool may be offered
@@ -167,7 +167,7 @@ def register_module(mcp: FastMCP) -> None:
     @mcp.tool(
         name="check_readiness",
         description=CHECK_DESCRIPTION,
-        annotations=ToolAnnotations(readOnlyHint=True),
+        annotations=READS,
     )
     async def mcp_check_readiness(
         extent: Extent = Field(
@@ -184,7 +184,7 @@ def register_module(mcp: FastMCP) -> None:
     @mcp.tool(
         name="ensure_readiness",
         description=ENSURE_DESCRIPTION,
-        annotations=ToolAnnotations(destructiveHint=False),
+        annotations=ADDS_ONCE,
     )
     async def mcp_ensure_readiness(
         # Before `extent`: the nested input goes last. A small model writes a call's arguments in

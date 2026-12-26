@@ -134,7 +134,9 @@ async def test_it_is_a_write_tool_annotated_as_such_with_no_list_input(
     async with Client(transfers_mcp) as client:
         tool = next(t for t in await client.list_tools() if t.name == TOOL)
     assert tool.annotations is not None
-    assert tool.annotations.destructiveHint is True and not tool.annotations.readOnlyHint
+    # it only adds a copy, once more with every call (M-162)
+    assert tool.annotations.destructiveHint is False and not tool.annotations.idempotentHint
+    assert not tool.annotations.readOnlyHint
     assert TOOL in WRITE_TOOL_NAMES
     props = tool.inputSchema["properties"]
     assert sorted(props) == ["file_id_or_path", "target_provider_id"]

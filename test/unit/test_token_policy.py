@@ -87,16 +87,12 @@ async def test_fails_open_when_examine_raises(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("flag", [None, "1"], ids=["flag-off", "flag-on"])
-async def test_write_tool_names_match_the_destructive_annotations(
+async def test_write_tool_names_match_the_hints(
     monkeypatch: pytest.MonkeyPatch, flag: str | None
 ) -> None:
-    """WRITE_TOOL_NAMES, less copy_file with the preview flag off, == the destructive-annotated
-    tools + ensure_readiness.
-
-    ensure_readiness places QoS rules but is annotated destructiveHint=False (documented
-    in token_policy.py), so it is the one write tool without the annotation. Checked with
-    the preview flag off and on, because the flag registers more tools.
-    """
+    """WRITE_TOOL_NAMES == the tools whose hints do not say that they only read. Checked with the
+    preview flag off and on, because the flag registers more tools: copy_file is there only with
+    it, and so is set_file_xattrs, which main hides by its name."""
     if flag is None:
         monkeypatch.delenv("ONEDATA_MCP_EXPERIMENTAL", raising=False)
     else:
@@ -107,12 +103,11 @@ async def test_write_tool_names_match_the_destructive_annotations(
     from onedata_mcp import main
 
     tools = await main._create_onedata_mcp_server().list_tools()
-    destructive = {
-        t.name for t in tools if t.annotations is not None and t.annotations.destructiveHint is True
-    }
-    gated = set() if flag else {"copy_file"}
-    assert destructive | {"ensure_readiness"} == token_policy.WRITE_TOOL_NAMES - gated
-    assert "ensure_readiness" not in destructive
+    writes = {t.name for t in tools if not (t.annotations and t.annotations.readOnlyHint)}
+    if flag:
+        assert writes == token_policy.WRITE_TOOL_NAMES | {"set_file_xattrs"}
+    else:
+        assert writes == token_policy.WRITE_TOOL_NAMES - {"copy_file"}
 
 
 @pytest.mark.asyncio

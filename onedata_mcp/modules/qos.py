@@ -5,7 +5,6 @@ import re
 from typing import Any, Optional
 
 from fastmcp import Context, FastMCP
-from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from onedata_mcp.api.qos import (
@@ -24,6 +23,7 @@ from onedata_mcp.copied_ids import (
     writes_file_id,
 )
 from onedata_mcp.modules.files import _resolve_with_mcp_root
+from onedata_mcp.tool_hints import ADDS_AGAIN, READS, REPLACES_OR_REMOVES
 from onedata_mcp.utils import OnedataApiError
 
 _MET_SHOWN_MAX = 3  # requirements that `_fulfilled_note` names
@@ -125,7 +125,7 @@ def _fulfilled_note(requirements: dict[str, dict[str, Any]], impossible: int) ->
 def register_module(mcp: FastMCP) -> None:
     """Register Onedata QoS tools with the MCP server."""
 
-    @mcp.tool(name="get_file_qos_summary", annotations=ToolAnnotations(readOnlyHint=True))
+    @mcp.tool(name="get_file_qos_summary", annotations=READS)
     @reads_file_id("file_id_or_path")
     async def mcp_get_file_qos_summary(
         file_id_or_path: str = Field(
@@ -212,7 +212,7 @@ def register_module(mcp: FastMCP) -> None:
             out["note"] = note
         return out
 
-    @mcp.tool(name="add_file_qos_requirement", annotations=ToolAnnotations(destructiveHint=True))
+    @mcp.tool(name="add_file_qos_requirement", annotations=ADDS_AGAIN)
     @writes_file_id("file_id_or_path")
     async def mcp_add_file_qos_requirement(
         file_id_or_path: str = Field(
@@ -266,7 +266,7 @@ def register_module(mcp: FastMCP) -> None:
             look=True,  # M-173: after a lost answer, the server looks whether the rule is there
         )
 
-    @mcp.tool(name="get_qos_requirement", annotations=ToolAnnotations(readOnlyHint=True))
+    @mcp.tool(name="get_qos_requirement", annotations=READS)
     async def mcp_get_qos_requirement(
         qos_id: str = Field(description="QoS requirement id"),
     ) -> dict[str, Any]:
@@ -281,7 +281,7 @@ def register_module(mcp: FastMCP) -> None:
         whole, detail = begun
         return {**detail, "read_as": QOS_ID_READ_AS.format(id=whole)}
 
-    @mcp.tool(name="remove_qos_requirement", annotations=ToolAnnotations(destructiveHint=True))
+    @mcp.tool(name="remove_qos_requirement", annotations=REPLACES_OR_REMOVES)
     async def mcp_remove_qos_requirement(
         qos_id: str = Field(description="QoS requirement id"),
     ) -> None:

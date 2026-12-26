@@ -382,7 +382,7 @@ async def test_the_surface() -> None:
         tool = next(t for t in await client.list_tools() if t.name == "copy_file")
     assert "copy_file" in FLAG_GATED
     assert (maturity_of("copy_file"), origin_of("copy_file")) == ("experimental", "ours")
-    assert tool.annotations.destructiveHint is True
+    assert tool.annotations.destructiveHint is False  # nothing is overwritten (M-162)
     text = f"{tool.description} " + " ".join(
         p["description"] for p in tool.inputSchema["properties"].values()
     )

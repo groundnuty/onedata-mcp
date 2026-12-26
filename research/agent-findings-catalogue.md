@@ -57,7 +57,7 @@ Notes on the studies:
 
 ## The catalogue
 
-Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-161 and M-170 to M-181 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
+Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-162 and M-170 to M-181 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
 
 Counted here, from the Decision fields:
 
@@ -71,11 +71,11 @@ Counted here, from the Decision fields:
 | 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141, C-147, C-154, C-155, C-159, C-160, C-163, C-164, C-168, C-172 to C-174, C-186 to C-188, C-190 to C-193, C-206, C-207) | 31 | 24 | 1 | 5 | 1 |
 | 7. Readiness (C-40 to C-47, C-95 to C-99, C-101, C-102, C-107, C-108, C-110, C-115, C-133, C-176, C-183) | 22 | 19 | 0 | 2 | 1 |
 | 8. Listing and paging (C-48 to C-53, C-106, C-131, C-146, C-156, C-162, C-170, C-189, C-194) | 14 | 13 | 0 | 1 | 0 |
-| 9. Tool descriptions and surface (C-54 to C-64, C-117, C-151, C-153, C-171, C-178, C-216, C-217) | 18 | 13 | 1 | 2 | 2 |
+| 9. Tool descriptions and surface (C-54 to C-64, C-117, C-151, C-153, C-171, C-178, C-198, C-216, C-217) | 19 | 14 | 1 | 2 | 2 |
 | 10. Observability, security and operation (C-65 to C-70, C-177, C-197, C-208 to C-210) | 11 | 10 | 1 | 0 | 0 |
 | 11. Harness and scoring (C-71 to C-81, C-100, C-103, C-109, C-111, C-116, C-119 to C-121, C-126, C-127, C-132, C-136, C-138, C-142, C-149, C-152) | 27 | 22 | 1 | 3 | 1 |
 | 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94, C-143) | 14 | 4 | 6 | 4 | 0 |
-| **All** | **209** | **164** | **15** | **21** | **9** |
+| **All** | **210** | **165** | **15** | **21** | **9** |
 
 An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)", and "Reverted" (C-33, batch 7) counts as not changed, the server's text being as it was before the change. C-32 is counted as not changed, by the first words of its Decision ("M-33 Not changed", as since 2026-12-19): it splits into M-33 (not changed) and M-49, fixed by M-63 and verified in `sfr3-k8`. Eight Fixed entries carry a remainder or an accepted residual: C-2, C-8, C-10, C-14, C-46 and C-133 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
 
@@ -1538,10 +1538,10 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** `schedule_file_replication` only adds a replica, so by the MCP definition its `destructiveHint` would be false; it is true, as on the stable `add_file_qos_requirement`.
 - **Reported by:** Validation (design/12, decision 1).
 - **Root cause class:** tool text (annotations).
-- **Decision:** Not changed: annotations are surface, and clients may then run the tool without asking (the operator's call). The newer `ensure_readiness` is annotated `destructiveHint: false`.
-- **Change:** none.
-- **Evidence:** design/12 "Decisions for the operator"; design/18 "The tool".
-- **Effect for agents:** clients that ask before destructive calls keep asking.
+- **Decision:** Fixed (M-162, design/54; the operator, 2026-12-26, without demoting the tools). Before: Not changed: annotations are surface, and clients may then run the tool without asking (the operator's call).
+- **Change:** `destructiveHint: false` for all six tools that only add.
+- **Evidence:** design/12 "Decisions for the operator"; design/18 "The tool"; design/54.
+- **Effect for agents:** none in what they read. A client that asks before destructive calls may no longer ask before these.
 
 #### C-117. `add_file_qos_requirement`'s description names tools a scenario may not offer
 - **Problem:** the description says to "poll get_file_qos_summary or list_space_transfers"; RC, RCp and RCi offer the tool without them, and Inkling called them 7 times in 4 trials (refused as not offered; every trial passed). The rule of C-54 (a tool's text names only tools that are offered) on a stable tool. Its `expression` field, since `378db5f`, says "use list_space_providers"; PPAM's A5 and P3 offer the tool without that one (the snapshot's text named `list_user_spaces`, which they offer). In the PPAM re-run Inkling called it in 14 trials on master and none on the snapshot, and in A5 #5 gave the refusal as the reason for an `impossible` rule; Qwen4 in P3 listed the spaces in 0 of 8 trials on master and wrote `geo=EU` in all 8, its reasoning tying that to the missing tool, against listing them and naming both providers' ids in 8 of 8 on the snapshot.
@@ -1592,6 +1592,15 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** `all` is every type, as when the input is left out; the text names the three. Nine sets' surfaces.
 - **Evidence:** M-142; M-117; design/44.
 - **Effect for agents:** on Gemma E4B's messages only: the right type in 48 of 48 against 26 of 48 (`custom`, 19 more, was taken too); the input left out in 24 of 24 where all metadata is asked for.
+
+#### C-198. A tool without hints, taken for one that writes and destroys
+- **Problem:** `list_user_spaces` had no annotations, so by the specification's defaults a client had to take it for a tool that writes, destroys and reaches an open world. No tool said that its world is closed, or that the same call may be repeated.
+- **Reported by:** Validation (a review of server design, 2026-12-26).
+- **Root cause class:** *Tool text* (annotations).
+- **Decision:** Fixed (M-162, design/54; the operator, 2026-12-26, without demoting a tool).
+- **Change:** every tool publishes the hints of its kind, held by a test.
+- **Evidence:** M-162; C-64; design/54.
+- **Effect for agents:** none in what they read: the panel's adapters pass no hints on. Clients act on them: Claude Code may now run the listing beside other reads, and Codex in its mode `auto` runs the tools that only add without asking.
 
 #### C-216. Descriptions that cite a file of this repository, or a way that loses data
 - **Problem:** four descriptions said "See research/empirical-mcp-server-findings.md M-…", read in every turn by readers who do not have it. `move_file`'s advised `download_file`, `create_file` and `delete_file` for another space: they may not be offered, and a binary file does not survive the first.
@@ -2214,7 +2223,7 @@ Study C's findings from its own runs with the readiness tools frozen at `4791e83
 
 ## Sources index
 
-- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-161, M-170 to M-181, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 30).
+- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-162, M-170 to M-181, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 30).
 - **PPAM records:** `research/k8-headline-2026-05-03.md`; `research/k8-model-failures-detail-2026-05-03.md`; `benchmark/tool_allowlist.py` at `08e201b` and on `master`.
 - **Design records:** design/07 (readiness tools), 08 (validation panel), 09 (freeze record), 10 (tool maturity), 11 to 15 (promotion records of `remove_qos_requirement`, `schedule_file_replication`, `get_file_attributes`, `list_children`, `create_directory`), 16 (stable-tool smoke scenarios and runs), 17 and 18 (promotion records of the readiness tools), 19 (the Gemma backfill), 20 (the new models' backfills, the HPC four among them), 21 (PPAM's scenarios on the validation federation, with its hand classifications `design/21-ppam-scenarios-on-valfed/*.json`), 22 and 24 to 28 (the accommodation batches 2 to 8), 29 to 45 (batches 9 to 17, 42 to 45 being 14 to 17), 46 (the triage of 2026-12-25 and the readers after it), 47 (batch 18), 23 (the evaluation design and phase B's rounds, with its hand classifications `design/23-evaluation-design/*.json`).
 - **Code and docs on `master`:** `onedata_mcp/tool_maturity.py`, `onedata_mcp/token_policy.py`, `onedata_mcp/modules/files.py`, `onedata_mcp/api/spaces.py`, `README.md`, `IMPLEMENTATION_NOTES.md`.
