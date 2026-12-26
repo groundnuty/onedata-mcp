@@ -2040,7 +2040,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-154:** the expressions of a file's rules in one list (PR #129), verified (C-190).
 - **M-155:** the name of the site a file's only rule asks for (PR #131), verified on two models (C-191).
 - **M-156, M-157:** `replicas_num` in the expression where no call could be shown, and a provider in quotes (design/50, 2026-12-26): built. Owed: PP-A5 and PP-P3 on LFM3, and the smoke pair (C-192, C-193). Open: quotes and the words `AND` or `OR` in one rule, where the refusal names the operators only.
-- **M-158:** each listed entry with its `path` or its `name` (2026-12-26): built. Owed by design/10: the scenarios of `list_files_recursively` and `list_children` on the smoke pair at K=3 (C-194).
+- **M-158:** each listed entry with its `path` or its `name` (2026-12-26): built; the smoke pair at K=3 on the scenarios of `list_files_recursively` and `list_children`, 42 of 42 (2026-12-26). No trial has drawn it yet (C-194).
 - **M-132 to M-138:** batch 15 (design/43): built, the re-check owed (C-168 to C-174). Open: M-133's gain, shown on no model.
 - **M-139 to M-142:** batch 16 (design/44): built, the re-check owed (C-175 to C-178). For the operator: whether `deadline_s`, required before and optional now, falls under the exception for an added optional input (design/10).
 - **M-109, M-143 to M-147:** batch 17 (design/45): built, the re-check owed (C-145, C-179 to C-183). `list_space_transfers`' `space_id` went from required to optional: whether that demotes the tool is the operator's to say (design/45, "Re-check").

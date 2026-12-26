@@ -10700,4 +10700,5 @@ changed.
 
 **Decision:** Fixed. NOT VERIFIED: no trial has drawn it. Both tools are stable
 and the shape of their results changed, so design/10 asks for their scenarios
-on the smoke pair at K=3: owed.
+on the smoke pair at K=3: done on 2026-12-26 (Haiku 5.5 at low effort and Bielik; LC, LCn, LCo,
+LCp, LCi, PP-A2 and PP-D2), 42 of 42 passed. Neither model left out the path or the name there.
