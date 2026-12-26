@@ -16,6 +16,7 @@ from difflib import SequenceMatcher
 from typing import Annotated, Any
 
 from fastmcp.exceptions import ToolError
+from fastmcp.exceptions import ValidationError as ArgumentsRefused
 from fastmcp.server.middleware import Middleware
 from jsonschema import Draft202012Validator
 from pydantic import BeforeValidator, Field, ValidationError
@@ -181,11 +182,14 @@ class InputNames(Middleware):
     async def on_call_tool(self, context: Any, call_next: Any) -> Any:
         try:
             return await call_next(context)
-        except ValidationError as error:
+        except ArgumentsRefused as refused:
+            error = refused.__cause__  # the validator's own, since FastMCP 3.4 (M-161)
             call = context.message
             tool = await context.fastmcp_context.fastmcp.get_tool(call.name)
-            message = tool and unknown_input_message(
-                call.name, tool.parameters, call.arguments or {}, error
+            message = (
+                tool
+                and isinstance(error, ValidationError)
+                and unknown_input_message(call.name, tool.parameters, call.arguments or {}, error)
             )
             if not message:
                 raise

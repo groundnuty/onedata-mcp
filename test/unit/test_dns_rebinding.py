@@ -13,8 +13,10 @@ from __future__ import annotations
 
 from typing import Any
 
+import httpx
 import pytest
 
+from onedata_mcp import main
 from onedata_mcp._dns_rebinding import DnsRebindingProtection
 
 
@@ -242,3 +244,58 @@ async def test_lifespan_scope_passes_through() -> None:
     cap = _Capture()
     await mw({"type": "lifespan"}, _noop_receive, cap)
     assert inner.called is True
+
+
+# ---------------------------------------------------------------------------
+# As the server is launched: one guard, this one (M-161)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("opt_out", "host", "origin", "status"),
+    [
+        ("1", "evil.example", None, 403),
+        ("1", "127.0.0.1:3037", "http://evil.example", 403),
+        ("1", "127.0.0.1:3037", None, 200),
+        ("0", "proxy.example", None, 200),  # FastMCP's own guard answered 421
+        ("0", "127.0.0.1:3037", "http://proxy.example", 200),
+    ],
+)
+async def test_the_launched_server_has_this_guard_alone(
+    monkeypatch: pytest.MonkeyPatch, opt_out: str, host: str, origin: str | None, status: int
+) -> None:
+    """`main` with MCP_TRANSPORT=http: the app that FastMCP would serve, asked over ASGI."""
+    launched: dict[str, Any] = {}
+    monkeypatch.setenv("MCP_TRANSPORT", "http")
+    monkeypatch.setenv("MCP_PORT", "3037")
+    monkeypatch.setenv("MCP_DNS_REBINDING_PROTECTION", opt_out)
+    monkeypatch.delenv("MCP_HOST", raising=False)
+    monkeypatch.setattr(main.mcp, "run", lambda **given: launched.update(given))
+    main.main()
+
+    assert launched.pop("transport") == "http"
+    # left out, `run` would put a guard of its own before this one (`http_app` below does not)
+    assert launched["host_origin_protection"] is False
+    bound = (launched.pop("host"), launched.pop("port"))
+    app = main.mcp.http_app(**launched)
+    initialize = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-11-25",
+            "capabilities": {},
+            "clientInfo": {"name": "test", "version": "0"},
+        },
+    }
+    headers = {"Host": host, "Accept": "application/json, text/event-stream"}
+    if origin is not None:
+        headers["Origin"] = origin
+    transport = httpx.ASGITransport(app=app, client=bound)
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:3037") as client,
+    ):
+        answer = await client.post("/mcp", json=initialize, headers=headers)
+    assert answer.status_code == status

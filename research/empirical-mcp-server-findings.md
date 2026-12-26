@@ -10786,6 +10786,39 @@ config served then, in the next round.
 
 ---
 
+## M-161. A library update that took back an answer, and put a second guard before ours
+
+**Surface:** every tool's answer to an input it does not have (M-133); the HTTP
+server's check of `Host` and `Origin` (M-13).
+
+**Behaviour:** with FastMCP 3.4.17 in place of 3.2.4, `get_transfer` called with an
+input `nope` answered "1 validation error for call[mcp_get_transfer] … Unexpected
+keyword argument … https://errors.pydantic.dev/…" instead of naming its inputs. Over
+HTTP a foreign `Host` got 421 instead of 403, also with
+`MCP_DNS_REBINDING_PROTECTION=0`, where it had been let through.
+
+**Why this matters:** both are texts and settings that were made on purpose, and
+nothing says that they are gone: the definitions, and so the surface hashes, stay the
+same.
+
+**How it was found:** a comparison of what a client reads before and after the
+update: definitions, 20 answers and refusals, and requests with a foreign `Host`.
+The unit tests found both too: 15 failed for the first, one of the harness's for the
+second.
+
+**Evidence:** design/54, section 1.
+
+**Root cause:** FastMCP 3.4 raises its own `ValidationError`, with the validator's as
+the cause, and since 3.4.14 `run()` puts a guard of its own in front on a loopback
+address.
+
+**Fix:** `InputNames` reads the cause; `main` starts the server with FastMCP's guard
+off, so that this server's own is the only one. Tests hold both, the second through
+the arguments that `main` gives to `run`.
+
+**Decision:** Fixed. No surface and no answer differs from the one before the update,
+so no trial is owed.
+
 ## M-170. A key put before a whole label, refused with the list of operators
 
 **Surface:** `add_file_qos_requirement` (stable): `storageId=geo=EU`.
