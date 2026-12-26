@@ -154,11 +154,11 @@ BY_ID_OR_PATH: dict[str, tuple[Any, list[tuple[str, str]]]] = {
         lambda v: {"file_id_or_path": v},
         [("GET", "/data/FID/qos/summary")],
     ),
-    "add_file_qos_requirement": (  # then its expression evaluated in the space (M-93, design/25)
+    "add_file_qos_requirement": (  # its expression first evaluated in the space (M-93, M-182)
         lambda v: {"file_id_or_path": v, "expression": "anyStorage"},
         [
-            ("POST", "/qos_requirements"),
             ("POST", "/spaces/s0/evaluate_qos_expression"),
+            ("POST", "/qos_requirements"),
             ("GET", "/qos_requirements/q1"),  # its status, read by the tool (M-99, design/26)
         ],
     ),

@@ -633,13 +633,11 @@ async def test_a_rule_is_known_in_the_form_onedata_gives_it_back(
 
 
 @pytest.mark.asyncio
-async def test_a_rule_that_cannot_be_met_keeps_its_note(fed: Fed, app: FastMCP) -> None:
-    fed.faults = [(MADE, LOST["timeout"]())]
+async def test_a_rule_that_cannot_be_met_is_never_sent(fed: Fed, app: FastMCP) -> None:
     async with Client(app) as client:
-        _, text = await _add(client, replicas_num=3)
-    note = json.loads(text)["note"]
-    assert note.startswith("The provider did not answer, so the server looked: ")
-    assert qos.unmet_note(2, 3) in note
+        is_error, text = await _add(client, replicas_num=3)
+    assert is_error and "No QoS requirement was added: its expression matches 2 storages" in text
+    assert not fed.rules
 
 
 async def _replicate(client: Client, file: str = FILE) -> tuple[bool, str]:

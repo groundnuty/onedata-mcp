@@ -1,8 +1,8 @@
 """A rule that matches no storage and names a label no storage carries is refused, with the labels
 the storages do carry (design/37).
 
-Haiku wrote `country=EU` on a labelled federation, read "matches 0 storages" and stopped. In
-every other case the rule is created as before, with M-93's note when it cannot be met. No REST
+Haiku wrote `country=EU` on a labelled federation, read "matches 0 storages" and stopped. Since
+M-182 (design/61) every other rule that cannot be met is refused too, with the same labels. No REST
 route gives a user the labels, so the server reads them over Graph Sync: here from a fake
 endpoint in this process, on the same origin as the (mocked) REST API.
 """
@@ -260,6 +260,21 @@ async def _refusal(expression: str, replicas: int = 2) -> str:
     return str(error.value)
 
 
+LABELS = "country=DK, country=PL, geo=EU"  # of the fake space, as listed
+
+
+def _unmet(matching: str, copies: str = "2 copies", labels: str | None = LABELS) -> str:
+    """The refusal of a rule that cannot be met and whose labels, if any, all exist (M-182)."""
+    said = (
+        f"No QoS requirement was added: its expression matches {matching} of the space, and it "
+        f"asks for {copies}. Each copy needs a different storage, and a storage counts only if it "
+        "matches the whole expression."
+    )
+    if labels is None:
+        return said
+    return f"{said} The labels its storages carry, as their administrators set them: {labels}."
+
+
 def _labels_in(message: str) -> str:
     return message.split("as their administrators set them: ")[1]
 
@@ -350,14 +365,11 @@ async def test_a_number_written_another_way_is_the_same_label(
 ) -> None:
     provider.parameters = _parameters(("tier", 2), ("tier", 1.5), ("tier", "gold"))
     _evaluated(httpx_mock, provider)
-    _created(httpx_mock, provider)
-    assert await _add(f"{expression} & tier={expression[5:]}") == {
-        "qosRequirementId": "q1",
-        "note": qos.unmet_note(0, 2),
-    }
+    said = await _refusal(f"{expression} & tier={expression[5:]}")
+    assert said == _unmet("0 storages", labels="tier=1.5, tier=2, tier=gold")
 
 
-# --- every other case is today's ----------------------------------------------------------------
+# --- every other rule that cannot be met (M-182) --------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -368,13 +380,12 @@ async def test_a_number_written_another_way_is_the_same_label(
     ],
 )
 @pytest.mark.asyncio
-async def test_labels_that_all_exist_create_the_rule_with_the_note(
+async def test_labels_that_all_exist_are_refused_with_the_count_and_the_labels(
     httpx_mock: HTTPXMock, provider: FakeGraphSync, expression: str
 ) -> None:
     _evaluated(httpx_mock, provider)
-    _created(httpx_mock, provider)
-    assert await _add(expression) == {"qosRequirementId": "q1", "note": qos.unmet_note(0, 2)}
-    assert _requests(httpx_mock) == [EVALUATION, CREATION]  # counted once, before the rule
+    assert await _refusal(expression) == _unmet("0 storages")
+    assert _requests(httpx_mock) == [EVALUATION]  # counted once, and no rule
     assert len(provider.connections) == 1
 
 
@@ -384,49 +395,71 @@ async def test_labels_that_all_exist_create_the_rule_with_the_note(
     ids=["nothing", "only Onedata's two keys", "a key with no value"],
 )
 @pytest.mark.asyncio
-async def test_a_space_with_no_labels_refuses_nothing(
+async def test_a_space_with_no_labels_is_refused_without_them(
     httpx_mock: HTTPXMock, provider: FakeGraphSync, parameters: dict
 ) -> None:
     provider.parameters = parameters
     _evaluated(httpx_mock, provider)
-    _created(httpx_mock, provider)
-    assert await _add("country=EU") == {"qosRequirementId": "q1", "note": qos.unmet_note(0, 2)}
+    assert await _refusal("country=EU") == _unmet("0 storages", labels=None)
     assert len(provider.connections) == 1
 
 
 @pytest.mark.parametrize(
-    ("expression", "storages", "replicas", "evaluated_first"),
+    ("expression", "replicas", "matching", "copies"),
     [
-        ("country=EU | geo=EU", 1, 2, True),  # an unknown label, and storages match: the note
-        ("country=EU | geo=EU", 2, 2, True),  # ... enough of them: the status
-        ("geo=EU", 2, 2, True),
-        ("providerId=pNobody", 0, 1, False),
-        ("anyStorage", 0, 1, False),
-        ("tier<3", 0, 1, False),  # a comparison names no label to look up
-        ("latency<=10 & size>=2", 0, 1, False),
+        ("geo=EU", 3, 2, "3 copies"),
+        ("providerId=pNobody", 1, 0, "1 copy"),
+        ("anyStorage", 1, 0, "1 copy"),
+        ("tier<3", 1, 0, "1 copy"),  # a comparison names no label to look up
+        ("latency<=10 & size>=2", 1, 0, "1 copy"),
     ],
 )
 @pytest.mark.asyncio
-async def test_no_connection_without_a_miss(
+async def test_any_expression_that_cannot_be_met_is_refused_with_the_labels(
     httpx_mock: HTTPXMock,
     provider: FakeGraphSync,
     expression: str,
-    storages: int,
     replicas: int,
-    evaluated_first: bool,
+    matching: int,
+    copies: str,
 ) -> None:
-    met = storages >= replicas
-    _evaluated(httpx_mock, provider, storages)
-    _created(httpx_mock, provider, status="fulfilled" if met else None)
-    result = await _add(expression, replicas, report_status=True)
-    if met:
-        assert result["status"] == "fulfilled" and "cannot be met" not in result["note"]
-    else:
-        assert result == {"qosRequirementId": "q1", "note": qos.unmet_note(storages, replicas)}
-    assert provider.connections == []
-    # one evaluation, as before: before the rule where it names a label, else after it
-    order = [EVALUATION, CREATION] if evaluated_first else [CREATION, EVALUATION]
-    assert _requests(httpx_mock)[:2] == order
+    _evaluated(httpx_mock, provider, matching)
+    assert await _refusal(expression, replicas) == _unmet(f"{matching} storages", copies)
+    assert _requests(httpx_mock) == [EVALUATION] and len(provider.connections) == 1
+
+
+@pytest.mark.asyncio
+async def test_an_unknown_label_beside_one_storage_that_matches_is_corrected_too(
+    httpx_mock: HTTPXMock, provider: FakeGraphSync
+) -> None:
+    """M-150's correction, which only a count of 0 had: `region=EU` is `geo=EU`."""
+    _evaluated(httpx_mock, provider, 1)
+    _evaluated(httpx_mock, provider, 2)  # the rule with that label
+    assert await _refusal("country=PL | region=EU") == (
+        "No QoS requirement was added. 'region=EU' is not a label of a storage of the file's "
+        f"space. The labels its storages carry, as their administrators set them: {LABELS}. "
+        "geo=EU is the label with that value. With it, the call is: "
+        'expression="country=PL | geo=EU", replicas_num=2.'
+    )
+    # no label with that value: the count, not "0 storages"
+    _evaluated(httpx_mock, provider, 1)
+    assert await _refusal("country=PL | disk=nvme") == (
+        "No QoS requirement was added: its expression matches 1 storage of the space, and it asks "
+        "for 2 copies. No storage of the space carries disk=nvme. The labels its storages carry, "
+        f"as their administrators set them: {LABELS}."
+    )
+
+
+@pytest.mark.parametrize("expression", ["country=EU | geo=EU", "geo=EU", "anyStorage"])
+@pytest.mark.asyncio
+async def test_no_connection_for_a_rule_that_can_be_met(
+    httpx_mock: HTTPXMock, provider: FakeGraphSync, expression: str
+) -> None:
+    _evaluated(httpx_mock, provider, 2)
+    _created(httpx_mock, provider, status="fulfilled")
+    result = await _add(expression, report_status=True)
+    assert result["status"] == "fulfilled" and provider.connections == []
+    assert _requests(httpx_mock)[:2] == [EVALUATION, CREATION]
     assert _requests(httpx_mock).count(EVALUATION) == 1
 
 
@@ -498,11 +531,11 @@ async def test_the_count_before_the_rule_still_comes_off_the_status_wait(
 # --- every failure means "labels not known" -----------------------------------------------------
 
 
-async def _is_todays(httpx_mock: HTTPXMock, fake: FakeGraphSync) -> None:
+async def _refused_without_labels(httpx_mock: HTTPXMock, fake: FakeGraphSync) -> None:
+    """The count is Onedata's own, whatever becomes of the labels."""
     _evaluated(httpx_mock, fake)
-    _created(httpx_mock, fake)
-    assert await _add("country=EU") == {"qosRequirementId": "q1", "note": qos.unmet_note(0, 2)}
-    assert _requests(httpx_mock) == [EVALUATION, CREATION]
+    assert await _refusal("country=EU") == _unmet("0 storages", labels=None)
+    assert _requests(httpx_mock) == [EVALUATION]
 
 
 @pytest.mark.parametrize(
@@ -510,11 +543,11 @@ async def _is_todays(httpx_mock: HTTPXMock, fake: FakeGraphSync) -> None:
     ["404", "html", "html-frame", "unauthorized", "badVersion", "forbidden", "echo-close"],
 )
 @pytest.mark.asyncio
-async def test_an_answer_that_is_no_resource_refuses_nothing(
+async def test_an_answer_that_is_no_resource_gives_no_labels(
     httpx_mock: HTTPXMock, provider: FakeGraphSync, mode: str
 ) -> None:
     provider.mode = mode
-    await _is_todays(httpx_mock, provider)
+    await _refused_without_labels(httpx_mock, provider)
     assert len(provider.connections) == 1
     if mode in ("unauthorized", "badVersion"):
         # nothing is sent after a refused handshake
@@ -536,15 +569,15 @@ async def test_an_answer_that_is_no_resource_refuses_nothing(
     ],
 )
 @pytest.mark.asyncio
-async def test_another_shape_refuses_nothing(
+async def test_another_shape_gives_no_labels(
     httpx_mock: HTTPXMock, provider: FakeGraphSync, resource: Any
 ) -> None:
     provider.resource = resource
-    await _is_todays(httpx_mock, provider)
+    await _refused_without_labels(httpx_mock, provider)
 
 
 @pytest.mark.asyncio
-async def test_a_closed_port_refuses_nothing(
+async def test_a_closed_port_gives_no_labels(
     httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     server = await asyncio.start_server(lambda r, w: None, "127.0.0.1", 0)
@@ -554,7 +587,7 @@ async def test_a_closed_port_refuses_nothing(
     fake = FakeGraphSync()
     fake.port = port
     _configure(monkeypatch, fake.url)
-    await _is_todays(httpx_mock, fake)
+    await _refused_without_labels(httpx_mock, fake)
 
 
 @pytest.mark.asyncio
@@ -564,7 +597,7 @@ async def test_a_hang_is_cut(
     monkeypatch.setattr(qos, "LABELS_READ_TIMEOUT_S", 0.3)
     provider.mode = "hang"
     began = time.monotonic()
-    await _is_todays(httpx_mock, provider)
+    await _refused_without_labels(httpx_mock, provider)
     assert time.monotonic() - began < 4.0
 
 
@@ -592,7 +625,7 @@ async def test_a_peer_that_goes_silent_holds_the_call_no_longer_than_the_bound(
     _configure(monkeypatch, fake.url)
     try:
         began = time.monotonic()
-        await _is_todays(httpx_mock, fake)
+        await _refused_without_labels(httpx_mock, fake)
         assert time.monotonic() - began < 4.0
     finally:
         release.set()
@@ -640,7 +673,7 @@ async def test_a_redirect_is_not_followed(httpx_mock: HTTPXMock, provider: FakeG
     async with _serving(FakeGraphSync()) as elsewhere:
         provider.mode = "redirect"
         provider.redirect_to = f"ws://127.0.0.1:{elsewhere.port}/graph_sync/gui"
-        await _is_todays(httpx_mock, provider)
+        await _refused_without_labels(httpx_mock, provider)
     assert len(provider.connections) == 1
     assert elsewhere.connections == [] and elsewhere.messages == []
 
@@ -715,7 +748,7 @@ async def test_with_no_label_that_can_be_shown_nothing_is_refused(
     httpx_mock: HTTPXMock, provider: FakeGraphSync
 ) -> None:
     provider.parameters = _parameters(("note", "a\nb"))
-    await _is_todays(httpx_mock, provider)
+    await _refused_without_labels(httpx_mock, provider)
 
 
 @pytest.mark.asyncio
@@ -761,11 +794,7 @@ async def test_a_debug_root_logger_shows_no_token(
     # as a logging configuration that names the logger would
     caplog.set_level(logging.DEBUG, logger="onedata_mcp.graph_sync.websockets")
     _evaluated(httpx_mock, provider)
-    if mode == "ok":
-        assert TOKEN not in await _refusal("country=EU")
-    else:
-        _created(httpx_mock, provider)
-        await _add("country=EU")
+    assert TOKEN not in await _refusal("country=EU")
     assert TOKEN not in _everything_logged(caplog)
     assert not [r for r in caplog.records if r.name.startswith("websockets")]
     if mode != "ok":
@@ -935,7 +964,12 @@ async def test_the_tool_refuses_and_a_later_right_rule_goes_through(
 DIRECTORY = "/omcp-x/logs-abcdefghijkl"
 RELS = {"PP-A5": "a5/important/checkpoint.bin", "PP-P3": "p3/result.bin"}
 ANSWER = "The rule was added; a transfer started."
-NOTED = {"qosRequirementId": "qNew", "note": qos.unmet_note(0, 2)}
+# What the tool answered for a rule it had made and that could not be met, until M-182
+NOTED = {
+    "qosRequirementId": "qNew",
+    "note": f"{po.UNMET_NOTE_OPENING} its expression matches 0 storages of the space, and it asks "
+    "for 2 copies.",
+}
 READ = {"qosRequirementId": "qNew", "status": "fulfilled"}
 
 
@@ -1000,7 +1034,7 @@ def test_p3_reads_the_later_rule_s_status_or_note_after_a_refused_one(answered: 
 
 
 def test_a_refused_ppam_token_and_no_later_rule_reads_as_design_37_says() -> None:
-    """Today's accepted `country=SK` rule with its note, against the refusal of the same."""
+    """The accepted `country=SK` rule with its note, against the refusal of the same."""
     a5_rule = {"expression": "country=SK", "replicasNum": 2, "status": "impossible"}
     fixture_rule = {"expression": "providerId=pOwner", "replicasNum": 1, "status": "fulfilled"}
     for answered, held in ((NOTED, True), (None, False)):

@@ -288,13 +288,10 @@ async def test_the_requests_come_only_after_the_refusal(
         ("site=Stratford and Avon", 1),
         ("tier=hot or cold", 1),
         ("rack=a-1", 1),
-        # readable, though the storages cannot meet it: said by M-93's note, as before
-        (f"providerId={A} & geo=PL", 2),
-        (f"providerId={A} & providerId={A}", 2),
         (f"(providerId={A} & providerId={B}) | geo=EU", 2),
     ],
 )
-async def test_a_rule_onedata_reads_is_never_refused_or_checked(
+async def test_a_rule_onedata_reads_and_can_meet_is_never_refused_or_checked(
     space: Space, expression: str, copies: int
 ) -> None:
     space.storages = (
@@ -304,7 +301,22 @@ async def test_a_rule_onedata_reads_is_never_refused_or_checked(
     assert '"qosRequirementId":"q1"' in (await _answer(expression, replicas_num=copies))
     assert space.sent == [(expression, copies)]
     evaluated = [request for request in space.asked if "evaluate" in request]
-    assert len(evaluated) == 1  # M-93's own count, once
+    assert len(evaluated) == 1  # the count of its storages, once
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "matching"),
+    [(f"providerId={A} & geo=PL", "0 storages"), (f"providerId={A} & providerId={A}", "1 storage")],
+)
+async def test_a_rule_onedata_reads_and_cannot_meet_is_not_sent(
+    space: Space, expression: str, matching: str
+) -> None:
+    """M-182. No corrected call: which operand was not meant cannot be told."""
+    space.storages = ((A, {"geo=EU"}), (B, {"geo=EU"}))
+    text = await _answer(expression, replicas_num=2)
+    assert text.startswith(f"No QoS requirement was added: its expression matches {matching} of")
+    assert "the call is" not in text and space.sent == []
 
 
 @pytest.mark.asyncio
@@ -578,6 +590,7 @@ def _with_label(expression: str, copies: int = 2) -> str:
         ("provider_region = eu", "provider_region=eu", "geo=EU"),
         # in a larger expression, only that operand changes
         ("country=EU & anyStorage", "country=EU", "geo=EU & anyStorage"),
+        # one storage matches it already, of the two that are asked for (M-182)
         ("(country=EU) | country=DK", "country=EU", "(geo=EU) | country=DK"),
         ("geo=EU & country=EU", "country=EU", "geo=EU"),
     ],
@@ -585,9 +598,6 @@ def _with_label(expression: str, copies: int = 2) -> str:
 async def test_a_labels_value_under_another_place_is_shown_with_its_label(
     labelled: Space, expression: str, asked: str, shown: str
 ) -> None:
-    if labelled.matching(expression):  # met already: it is made as it is
-        assert '"qosRequirementId"' in await _answer(expression, replicas_num=2)
-        return
     text = await _answer(expression, replicas_num=2)
     assert text == _not_labels(asked) + _with_label(shown)
     assert labelled.sent == [] and labelled.asked.count("LABELS") == 1
@@ -694,7 +704,6 @@ async def test_a_value_that_is_no_storage_is_refused_before_the_rule_is_made(
     [
         ("storageId=st-0", 1, 1),  # counted before the rule, not after it too
         ("storageId=st-0 | storageId=st-1", 2, 1),
-        ("storageId=st-0", 2, 2),  # it cannot be met: the space's storages are read
         ("storageId=EU | geo=EU", 2, 1),  # it can be met as it is
     ],
 )
@@ -703,7 +712,6 @@ async def test_a_storages_id_makes_the_rule_as_before(
 ) -> None:
     answer = json.loads(await _answer(expression, replicas_num=copies))
     assert labelled.sent == [(expression, copies)] and "read_as" not in answer
-    assert ("cannot be met" in answer["note"]) == (evaluations == 2)
     assert len([a for a in labelled.asked if "evaluate" in a]) == evaluations
 
 

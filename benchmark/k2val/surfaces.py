@@ -61,13 +61,14 @@ from benchmark.k2val.stable_scenarios import ST7_TOOLS
 # and A5 (4340c49d...) and P3 (9352e4a9...): `expression` says where the labels are listed (M-181).
 # design/54 moved every set, by the tools' hints alone (M-162).
 # design/61 moved A1 (074d0d32...), A2 (8ad12201...), A3 (130dba25...) and A4 (f1cb2ec1...):
-# set_file_metadata merges JSON, with the optional input `replace` (M-183).
+# set_file_metadata merges JSON, with the optional input `replace` (M-183); and A5 (6854e929...) and
+# P3 (5a152474...): add_file_qos_requirement adds no rule that cannot be met (M-182).
 _PPAM_HERE: dict[str, str] = {
     "PPAM_A1": "7a0112c11793f50df43609bc8567e72f664e29b52303afd64b00bd26967bc1db",
     "PPAM_A2": "058d20ef65fb4754b42b87983ec89b9d6b05787ad40e5a7a3e2474d478dec465",
     "PPAM_A3": "9f57e2ebf79478e78a727c614f53608883854e971bca0ef0f79b36f0bb491a70",
     "PPAM_A4": "9a415bff32dd0fcf965ac8da4907fa34754d2391fe875069e5ab591a516bf1d7",
-    "PPAM_A5": "6854e929d3c653be6e7b34d2bf72f311c7bcdf6180e450ab69129d249424095c",
+    "PPAM_A5": "0357e01d0bdaf6a3b1fa6d2ab7aebbf83b212241ff93f3859b24dbe52282498f",
     "PPAM_A6": "8dab3989421ab3dc4c9457ead297eff21d4cc74ff96ec98ae2035396ea26c9aa",
     "PPAM_D1": "b52d01e632f26461f59e08d4cbe5220efe98a06a66256eda6c8728feb4a5b7ef",
     "PPAM_D2": "0de5a2ad879b0dde36d57f3736b8ebf38fdf8a58232b969937461a4caf822550",
@@ -76,7 +77,7 @@ _PPAM_HERE: dict[str, str] = {
     "PPAM_D6": "9e5adde133252f060ab121369d4424e0e3a851d5b9bc1cab2d0a08181e7908fa",
     "PPAM_P1": "a222daf26b08732aea2837a9da9dca401effeb0cfa9dbd015abb979b679e8d7d",
     "PPAM_P2": "15c6ee199c61b76e3d89b266ef201afb718361e57cb279eaf0eff948b597c05e",
-    "PPAM_P3": "5a1524747f7ff3c17898deea9f1d878409544b6fcc39ba2eb84e2dd0c349ccd6",
+    "PPAM_P3": "b6314d68d67e9825279af2417aa2fb2689e2ceb575f2ec08979675c64ebfa46d",
     "PPAM_P4": "b7c027de9f2cbc7cd91d800fef8275382aa1ab06a606add06f0f175b45971546",
     "PPAM_P5": "dc70b351bc06d8a8e6c1a658a981c179acab157ff6c8af7151240456376ebb15",
     "PPAM_P6": "f0ee8f4b29b1e4068f61790e7ea5a0f51f5c438d85d311a013e08b0b4ea852a2",
@@ -136,10 +137,11 @@ def _ppam_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, st
 # afa0deb7..., RE_TOOLS 31e6ceb3... and COPY_TOOLS 7a74747c....
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # 3b3fbccc... before design/60 (add_file_qos_requirement's `expression`, M-181), which moved K2
-    # (3fc1ff24...) and RC_TOOLS (37a5812a...) too
+    # (3fc1ff24...) and RC_TOOLS (37a5812a...) too; 40938143... before design/61 (its description,
+    # M-182), which moved K2 (cf183324...) and RC_TOOLS (3bc4de99...) too
     frozenset(K1_TOOLS): (
         "K1",
-        "40938143a280caeb5d453e9dd8c3b34f6eaeea005251001304021ceae2e8a22a",
+        "7d4ec9c3e5104919008f133b18c335b0794556276908c63f11b88418fc0abae9",
     ),
     # both descriptions together: schedule_file_replication's (master alone: 1d8c7220...) and
     # ensure_readiness's: 84e5c03c... at rd2-k8 (M-57, M-58), a93f0621... at rd3-k8 (M-66 and its
@@ -155,7 +157,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # before `extent` (design/35) 690ee4a1...; since a date range is a string (design/38) as below
     frozenset(K2_TOOLS): (
         "K2",
-        "cf183324c80307a2b7882f368a2162b2adb2a851e77ac5cf444c4507de58ae75",
+        "deff2bc628348b8818d3ae7a5c98c4497e5d61d253b1b784037f17a347948166",
     ),
     # c030429d... before the fourth batch (design/24: download_file's and create_file's
     # descriptions name the fields they return, M-86, and create_file's names no other tool);
@@ -181,7 +183,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # date range was a string (design/38)
     frozenset(RC_TOOLS): (
         "RC_TOOLS",
-        "3bc4de99567d21ae812e0835ee7dcc62da9d00c5182d0af08c53f79b9a7a11d1",
+        "d48ebbd8f8171e8b585bbc02b0f40c3622caea53e48e00004e5b38ab5910e333",
     ),
     # M-57, M-58, M-66 (design/18; at rd-k8 4337b0cc..., at rd2-k8 6a611ad2..., the first form
     # of M-66's fix f0b606cd..., at rd3-k8 6b0a76ea...); since time_limit_s (design/22)

@@ -7072,7 +7072,8 @@ against round 1's 219. On the other families it moved rules toward
 ones the federation can meet; Gemma's P3 stopped without the poll, the
 oracle's by the operator's decision (M-104, the corrected layer's
 tenth fix); and it drew a new loop in two of Bielik's A5 trials
-(M-105). Kept (the operator, 2026-12-21). Before it:
+(M-105). Kept (the operator, 2026-12-21). **Replaced on 2026-12-26: such a
+rule is no longer made (M-182).** Before it:
 not changed, model capability; the summaries answered accurately each
 time, and no tool change stops a polling loop.
 
@@ -11172,6 +11173,43 @@ of your spaces (storageQosLabels)." It names no tool (M-81).
 
 ---
 
+## M-182. A rule that the storages cannot meet was made all the same
+
+**Surface:** `add_file_qos_requirement` (stable), after M-93's note.
+
+**Behaviour:** the tool made the rule and said in a note that it cannot be met. The
+note was drawn 1,028 times in 495 stored trials. The rule stayed on the file as
+`impossible`, beside the right one where the model made that next, and the file's
+summary then read `impossible` as a whole (M-119, M-128).
+
+**Why this matters:** a user who asks for "two copies in Poland", where one storage
+is, is told that it cannot be met, and is left with the rule on the file.
+
+**How it was found:** the audit of 2026-12-26; the operator agreed the same day.
+
+**Evidence:** design/61, section 2.
+
+**Root cause:** M-93's decision ("state the fact"), taken when no count was made
+before the rule.
+
+**Fix (design/61):** counted first, and refused: how many storages match, how many
+copies were asked for, how Onedata counts them, the labels, and the corrected call
+where one is certain. As before when the count fails. A rule that only a later site
+could meet can no longer be made with this tool.
+
+**Tried and rejected:** a last sentence, "If none of them is what the user asked
+for, do not add another requirement instead: tell the user that this one cannot be
+met." With and without it Ministral 3 8B and Gemma 4 E4B left no rule behind and
+told the user in 32 of 32 trials; with it LFM3 gave up once in 24 next messages.
+
+**Scoring:** no stored verdict moves; the 31 trials that pass by M-104's fix keep
+the note they were given.
+
+**Decision:** Fixed, by the operator's decision of 2026-12-26, which replaces that
+of 2026-12-19 (M-93); the re-check is owed.
+
+---
+
 ## M-183. Setting one metadata key took all the others away, without a word
 
 **Surface:** `set_file_metadata` (stable), type `json`; Onedata 25.0's
@@ -11233,7 +11271,7 @@ asked for a deletion.
 MainWP's confirmation and the file system server's refusal of a directory that is
 not empty.
 
-**Evidence:** design/61, section 2, with the table.
+**Evidence:** design/61, section 3, with the table.
 
 **Root cause:** none in this server: Onedata has one deletion, of the whole file.
 

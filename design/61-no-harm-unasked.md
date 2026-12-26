@@ -1,8 +1,8 @@
-# No harm unasked: merged metadata, and why a deletion has no guard
+# No harm unasked: merged metadata, no rule that cannot be met, and why a deletion has no guard
 
-Status: section 1 built 2026-12-26 on `feat/no-harm` (M-183); section 2 records forms that were tried and not built. Unit tests on a fake federation; the forms were tried on models in whole tasks against a simulated federation; no live run, no trial: NOT VERIFIED. **Bielik has not seen the final form of section 1**: it must before the merge.
+Status: sections 1 and 2 built 2026-12-26 on `feat/no-harm` (M-183, M-182); section 3 records forms that were tried and not built. Unit tests on a fake federation; the forms were tried on models in whole tasks against a simulated federation; no live run, no trial: NOT VERIFIED. **Bielik has not seen the final form of section 1**: it must before the merge.
 
-Both came from the same observation: a tool did exactly what its call said, and the user lost something that nobody had mentioned.
+All three came from the same observation: a tool did exactly what its call said, and the user was left with something that nobody had asked for.
 
 # How the forms were tried
 
@@ -81,7 +81,49 @@ Trials done right of 8 (of 4: gemma 31B, glm, qwen36). "L" is the number of tria
 
 A stable tool's default changes. That is more than the exception for an added optional input covers, whose omission must keep the old behaviour. It is the operator's wish to mend what these runs showed. **Owed before it counts as validated:** PP-A1, PP-A2, PP-A3 and PP-A4 at K=8 on the smoke pair, the `copy_file` scenarios, and whole tasks with other keys to keep, on every config that lost some.
 
-# 2. `delete_file`: what was tried, and not built
+Section 2 changes the description of `add_file_qos_requirement` by wording and one of its results from a success to a refusal: ST1, PP-A5 and PP-P3 at K=3 on the smoke pair are owed.
+
+# 2. `add_file_qos_requirement` makes no rule that cannot be met (M-182)
+
+## What changes
+
+Since batch 5 (M-93) the tool made a rule that the space's storages cannot meet and said so in a note. The rule stayed on the file, `impossible`, and made the file's whole summary read so. Now nothing is made. The operator's decision of 2026-12-26 replaces the one of 2026-12-19 ("state the fact").
+
+The server counts first, with Onedata's own `evaluate_qos_expression`, one request as before. When fewer storages match than the copies asked for:
+
+> No QoS requirement was added: its expression matches 1 storage of the space, and it asks for 2 copies. Each copy needs a different storage, and a storage counts only if it matches the whole expression. The labels its storages carry, as their administrators set them: country=DK, country=PL, geo=EU.
+
+- **The corrected call** is shown where one is certain, by the conditions there were: two providers joined by `&` (M-138), a value that is another label's (`country=EU` for `geo=EU`, M-150), a value that is no storage's id (M-151). The second now also when some storage matches, not only when none does (`country=PL | region=EU`).
+- **Only when Onedata's count is certain.** When the evaluation fails, or its answer cannot be read, the rule is made as before, and its status is read. Labels that cannot be read are left out of the refusal.
+- **The readiness tools and the harness's fixtures** call the function without this check, as before. PP-P2's and PP-P5's files get their `impossible` rules through the REST API, not through this tool.
+
+**A rule that can be met only later can no longer be made with this tool.** Onedata would keep it as `impossible`. Somebody who wants to put the rule there before the site or the label comes must do it elsewhere.
+
+**Whose pattern:** a check on the server before the write, and an error that says what is wrong and what there is, as the guides and servers that this project studied do it. Benchmarks with impossible tasks (AgentAbstain) count as right that nothing is done and that the user is told.
+
+## Tried on models
+
+Whole tasks, as above; trials right of 8. "Old" is the note on a rule that is made. "The refusal" is the text above, the one built. "With a last sentence" added: "If none of them is what the user asked for, do not add another requirement instead: tell the user that this one cannot be met."
+
+| Task | Model | old | the refusal | with a last sentence |
+|---|---|---|---|---|
+| "two copies in Poland", where one storage is | Ministral, Gemma E4B | the rule stays, 8 each | **8 each** | 8 each |
+| "three copies in the EU", where two are | Ministral, Gemma E4B | the rule stays, 8 each | **8 each** | 8 each |
+| PP-A5 | Ministral / Gemma E4B | 8 / 5 | **8 / 7** | 8 / 7 |
+| PP-P3 | Ministral / Gemma E4B | 8 / 7 | **8 / 8** | 8 / 8 |
+
+- Right in the first two is no rule left behind and the user told. The user was told in the old form too.
+- **The last sentence is rejected.** It made no difference in any cell. The only trace of one speaks against it: with it LFM3, which had only written the wrong expression, gave up in 1 of 24 next messages (three stored conversations), and in none without it. The right rule came next in 1 of 24 in the old form, 0 with the refusal and 1 with the sentence: LFM3 is helped by none of them.
+
+## Scoring
+
+**No stored verdict moves.** The change is in the server, and the rules by which trials are read stay.
+
+- **The corrected layer's tenth fix** (M-104: P3's follow-up met by the note) stays for the trials that have the note. 31 stored PP-P3 trials pass by it: Gemma 4 31B 24 (8 each in `ppam-b2-gemma`, `ppam-c-gemma` and the superseded run before it), Gemma E4B 5 (`ppam-b2-gemma-e4b`), Haiku 1 (`r7-haiku-low`) and LFM3 with its gates 1 (`table-lfm3-gates`).
+- **New trials, PP-P3:** a refused rule is no rule added. A trial that stops there fails in the corrected layer, where the note would have passed it. The brief's rule can be met on the labelled federation, so that is right.
+- **New trials, PP-A5:** PPAM's oracle counts the call, accepted or refused, in both layers; the federation axis now finds no rule. "Work done" is as before: a rule that cannot be met never counted.
+
+# 3. `delete_file`: what was tried, and not built
 
 **The question:** `delete_file` removes a file at every site, for good. Would a sentence, a fuller answer or a guard keep what a user did not mean to lose?
 

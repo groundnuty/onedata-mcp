@@ -342,7 +342,7 @@ The full curated surface (`HEADLINE` allowlist used in the PPAM 2026 paper):
 |---------------------------------|---------------------------------------------------------------------|
 | `get_file_qos_summary`          | Active requirements + statuses + inheritance for a file or dir.    |
 | `get_qos_requirement`           | Single rule's expression, replicas count, status.                  |
-| `add_file_qos_requirement`      | Declare a placement policy; returns the rule's ID and its status, read once it is no longer pending or after at most 30 s (not read for a rule the space's storages cannot meet). |
+| `add_file_qos_requirement`      | Declare a placement policy; returns the rule's ID and its status, read once it is no longer pending or after at most 30 s (a rule the space's storages cannot meet is refused, and none is made). |
 
 ### Transfers (R6)
 

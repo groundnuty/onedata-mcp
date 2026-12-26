@@ -243,9 +243,9 @@ def register_module(mcp: FastMCP) -> None:
         ),
         ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
-        """Add a new QoS requirement; returns its ID and, unless the answer
-        says it cannot be met, its status as read once it is no longer
-        pending or after at most 30 s.
+        """Add a new QoS requirement; returns its ID and its status as read
+        once it is no longer pending or after at most 30 s. One that the
+        space's storages cannot meet is not added.
 
         Replication is asynchronous: poll the file's QoS summary or the
         space's transfers to observe materialisation.
@@ -261,7 +261,7 @@ def register_module(mcp: FastMCP) -> None:
             replicas_num=replicas_num,
             check_providers=True,
             copied_id=True,
-            state_unmet=True,  # M-93: a rule the space's storages cannot meet is said so
+            state_unmet=True,  # M-182: a rule the space's storages cannot meet is not made
             report_status=True,  # M-99: the server reads the new rule's status, not the model
             look=True,  # M-173: after a lost answer, the server looks whether the rule is there
         )
