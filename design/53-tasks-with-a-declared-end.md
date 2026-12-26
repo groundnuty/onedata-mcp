@@ -34,7 +34,7 @@ The patterns were followed; no code was copied. AutomationBench, AgentDojo and T
 - `draw`: from a seeded generator, the `Case`: the brief, the files, the rules, the right ends.
 - `answer`, `read`, `judge`: what an answer can claim (for the judge model too), the deterministic reader, and what is wrong with a reading. A right answer can take several forms, since `judge` decides.
 - `solution` and its `par`, `also_right` (other ways that must pass, too), `wrong`; `hint`; `pair`.
-- `rounds`, `wall_cap_s`: the limits of its trials; `settle_s`: the wait before the second reading.
+- `rounds`, `wall_cap_s`: the limits of its trials; `settle_s`: the wait before the second reading; `rest_s`: the wait between the fixture and the agent, for copies that must not be brand new.
 
 - `with_tool`: what the task is on a server that offers a certain tool. A task that cannot be done without it can be done with it, and a longer way has a shorter one: the right ends, the solution, the wrong ends and par are then others. The tools offered in the trial decide, and the record says which variant it was.
 

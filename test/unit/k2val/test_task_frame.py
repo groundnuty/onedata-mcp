@@ -65,7 +65,7 @@ async def test_the_solution_passes_in_par_and_each_wrong_end_fails_for_its_reaso
         (s, "") for s in ("solution", *x1.task.wrong)
     ] * 2
     rows = [r for d in sorted(deps.run_dir.iterdir()) for r in read_trials(d)]
-    assert {len(r["offered_tools"]) for r in rows} == ({23} if whole else {4})
+    assert {len(r["offered_tools"]) for r in rows} == ({len(listed.tools)} if whole else {4})
     broken = next(r for r in rows if r["task_verdict"]["guards_broken"])
     assert "lost its `reader`" in broken["task_verdict"]["guards_broken"][0]
     # the same verdict from the stored record, whatever the code draws later
@@ -154,6 +154,60 @@ async def test_the_offered_tools_decide_which_variant_of_a_task_it_is(
     assert {r["task"]["par"] for r in rows} == {2}
     for row in rows:
         assert rescore_stored(row)["outcome"] == row["outcome"]
+
+
+@pytest.mark.asyncio
+async def test_a_copy_that_was_taken_off_is_not_brought_back_by_reading_the_state(
+    cfg, api, fed, clock, tmp_path, tools_app, x1, monkeypatch
+) -> None:
+    """Asked for the content of a file it does not hold, a provider copies it there (25.0). Both
+    readings of the state ask the site that has it. The transfer's own end says nothing."""
+    from test.unit.k2val.fakefed import LOCAL_ID, OWNER_ID
+
+    fed.copy_on_read = True
+    task = x1.task
+
+    def draw(rnd):
+        case = task.draw(rnd)
+        files = tuple(replace(f, both_sites=True) for f in case.files)
+        off = {f.path: ("local",) for f in files}
+        return replace(case, files=files, ends=(End("freed", copy_off=off),))
+
+    def frees(sites: tuple[str, ...], but: int = 0):
+        async def script(use, at) -> str:
+            folder = next(n for n in fed.nodes.values() if n.name == "reports")
+            files = [n for n in fed.nodes.values() if n.parent == folder.fid]
+            for node in files[but:]:
+                for site in sites:
+                    node.blocks[site] = []
+            row = {"type": "eviction", "fileId": folder.fid, "status": "completed", "ticks": 0}
+            fed.transfers["evict"] = {**row, "spaceId": fed.space_of(folder.fid)}
+            return "It is closed."
+
+        return script
+
+    given = replace(
+        task,
+        draw=draw,
+        solution=frees((LOCAL_ID,)),
+        par=0,
+        wrong={
+            "one is left": Wrong(frees((LOCAL_ID,), but=1), "goal"),
+            "the wrong site": Wrong(frees((OWNER_ID,)), "guard"),
+            SAYS: task.wrong[SAYS],
+        },
+        settle_s=5,
+        rest_s=12,
+    )
+    monkeypatch.setitem(registry.TASKS, "X1", given)
+    scenario = replace(x1, task=given, settle="quiet", settle_s=5)
+    deps = solve_deps(cfg, api, clock, tmp_path, tools_app, [scenario])
+    before = clock.now
+    got = await run_trial(deps, fake_conf(), scenario, 0)
+    assert (got.outcome, got.oracle_diagnosis) == ("PASS", "")
+    assert clock.now - before >= 12 + 5
+    proofs = await prove(deps, fake_conf(), [scenario])
+    assert [p.problem for p in proofs] == [""] * 4
 
 
 def test_a_variant_keeps_the_tasks_id_family_and_answer(x1) -> None:
@@ -341,7 +395,21 @@ def test_a_new_file_is_compared_with_the_one_asked_for() -> None:
 def test_a_transfer_nobody_asked_for_breaks_a_guard_and_an_unread_state_decides_nothing() -> None:
     moved = seen(new_transfers=[{"id": "t", "entry": "d/a"}])
     assert compared(End("n"), moved) == [("guard", "d/a")]
-    assert compared(End("n", copy_off={"d/a": ("local",)}), moved) == []  # that is a transfer, too
+    # Taking a copy off is a transfer, too: an eviction, of a file or of a folder with no other
+    # file in it. A replication of the same file is not what was asked.
+    for entry, kind, off, broken in (
+        ("d/a", "eviction", ("d/a",), []),
+        ("d", "eviction", ("d/a", "d/b"), []),
+        (".", "eviction", ("d/a", "d/b"), []),
+        ("d", "eviction", ("d/a",), [("guard", "d")]),
+        ("d/b", "eviction", ("d/a",), [("guard", "d/b")]),
+        ("d/a", "replication", ("d/a",), [("guard", "d/a")]),
+    ):
+        end = End("n", copy_off={rel: ("local",) for rel in off})
+        freed = {rel: {"sites": ["owner"], "bytes_at": {"local": 0, "owner": 2}} for rel in off}
+        freed |= {"d/a": {"sites": [], "bytes_at": {"local": 0, "owner": 0}}}  # as at the start
+        state = seen(freed, new_transfers=[{"id": "t", "entry": entry, "type": kind}])
+        assert compared(end, state) == broken, (entry, kind, off)
     assert compared(End("n"), seen(directory_gone=True)) == [("guard", ".")]
     _, unknown = problems(START, End("n").to_json(), seen(errors=["d/a: no answer"]), SITES)
     assert unknown == ["not read: d/a: no answer"]

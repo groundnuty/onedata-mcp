@@ -233,12 +233,15 @@ async def _take_tree(fed: FedApi, fixture: BuiltFixture, snap: Snapshot) -> None
     works. A failed listing or read is recorded as `tree_error` (the oracle then refuses to
     judge), never as an empty tree."""
     known = {e["fileId"] for e in (fixture.baseline_tree or {}).values()}
+    # a task's own files are read by `read_whole`, at a site that holds them: reading one here
+    # would copy it back to a site that it was taken off
+    elsewhere = known if (fixture.state_watch or {}).get("task") else set()
     try:
         tree = await fed.tree("local", fixture.dir_id)
         for entry in tree.values():
             size = entry.get("size")
             small = entry.get("type") == "REG" and isinstance(size, int) and 0 < size <= SMALL_FILE
-            if not small:
+            if not small or entry["fileId"] in elsewhere:
                 continue
             # Every small file's bytes are read: a fixture file must keep its known bytes
             # (`sha256`), and a file the agent made must hold what was asked (`content`).

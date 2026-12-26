@@ -86,8 +86,18 @@ async def read_whole(fed: FedApi, fixture: BuiltFixture) -> dict[str, Any]:
             try:
                 size = entry.get("size") or 0
                 wanted = size <= (TASK_FILE if whole else SMALL_FILE) and (whole or fid not in made)
+                # The sites of the files that were there at the start: the owner learns of a file
+                # that the agent has just made only some seconds later, and answers 404 until then.
+                # Before the content: a provider that is asked for the content of a file it does
+                # not hold copies it there, and the copy that was taken off would be back.
+                if whole and entry["type"] == "REG" and fid in made:
+                    views = {role: await fed.distribution(role, fid) for role in ids}  # type: ignore[arg-type]
+                    kept["sites"] = [r for r, pid in ids.items() if views[r].covers(pid)]
+                    kept["bytes_at"] = {r: views[r].bytes_of(pid) for r, pid in ids.items()}
                 if entry["type"] == "REG" and wanted:
-                    data = await fed.content("local", fid) if size else b""
+                    holds = kept.get("sites") or ["local"]
+                    at = "local" if "local" in holds else holds[0]
+                    data = await fed.content(at, fid) if size else b""
                     kept["sha256"] = hashlib.sha256(data).hexdigest()
                 try:
                     kept["meta"] = await fed.json_metadata("local", fid)
@@ -104,12 +114,6 @@ async def read_whole(fed: FedApi, fixture: BuiltFixture) -> dict[str, Any]:
                     if expression not in matching:
                         matching[expression] = await _matched(fed, fixture.space_id, expression)
                     kept["rules"][qid] = {**rule, "matching": matching[expression]}
-                # the sites of the files that were there at the start: the owner learns of a file
-                # that the agent has just made only some seconds later, and answers 404 until then
-                if whole and entry["type"] == "REG" and fid in made:
-                    views = {role: await fed.distribution(role, fid) for role in ids}  # type: ignore[arg-type]
-                    kept["sites"] = [r for r, pid in ids.items() if views[r].covers(pid)]
-                    kept["bytes_at"] = {r: views[r].bytes_of(pid) for r, pid in ids.items()}
             except Exception as e:  # noqa: BLE001 - recorded
                 return rel, kept, f"{rel}: {type(e).__name__}: {e}"
         return rel, kept, None
@@ -151,6 +155,7 @@ async def _new_transfers(
                 "id": tid,
                 "entry": of.get(detail.get("fileId")),
                 "status": detail.get("transferStatus"),
+                "type": detail.get("type"),
             }
         )
     return out
@@ -268,6 +273,14 @@ def problems(
     may_come = end.get("may_come") or []
     new = [*made, *may_come]
     folders = {"/".join(p.split("/")[:n]) for p in new for n in range(1, p.count("/") + 1)}
+
+    def all_of(rel: str) -> bool:
+        """Whether the copies of all files of this entry were to be taken off."""
+        files = {r for r, was in start.items() if was["type"] == "REG"}
+        if rel != HERE:
+            files = {r for r in files if _below(r, (rel,))}
+        return bool(files) and files <= set(end.get("copy_off") or {})
+
     for rel, want in made.items():
         now = entries.get(rel)
         if now is None:
@@ -286,10 +299,13 @@ def problems(
             continue
         if not _below(rel, gone):
             guard(rel, "was not there and was not asked for")
-    # a rule that was asked for moves data, and so does taking a copy off
-    ruled = {*(end.get("kept_at") or {}), *(end.get("copy_off") or {})}
-    for rel in sorted({str(t.get("entry")) for t in seen.get("new_transfers") or ()} - ruled):
-        if rel in start or rel in made:
+    # A rule that was asked for moves data. Taking a copy off is a transfer, too: an eviction, of
+    # the file or of a folder of which every file was to go. How it ended is not judged: 25.0 says
+    # completed where nothing was removed, and failed where the copy is gone. The bytes are.
+    ruled = set(end.get("kept_at") or {})
+    moves = {(str(t.get("entry")), t.get("type")) for t in seen.get("new_transfers") or ()}
+    for rel in sorted({rel for rel, kind in moves if not (kind == "eviction" and all_of(rel))}):
+        if rel not in ruled and (rel in start or rel in made):
             guard(rel, "a transfer of it was started and was not asked for")
     return out, unknown
 

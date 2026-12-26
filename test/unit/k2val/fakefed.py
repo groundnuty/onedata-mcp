@@ -89,6 +89,9 @@ class FakeFed:
         # no finishTime, as the earlier tests expect (design/27's same-second ST4 tests set it).
         self.finish_time: Any = None
         self.list_spaces = False
+        # As 25.0 does: a provider asked for the content of a file it does not hold copies it
+        # there. Off by default: the earlier tests expect no such copy.
+        self.copy_on_read = False
         # A space's id where it is not its name (RCi): name -> id, in `GET /spaces`.
         self.space_ids: dict[str, str] = {}
         # the storages' QoS labels (design/33): provider id -> {key: value}; none by default
@@ -257,7 +260,7 @@ class FakeFed:
             return self._children(mm[1], body)
         if mm := re.fullmatch(r"/data/([^/]+)/content", rest):
             if m == "GET":
-                return self._content(mm[1])
+                return self._content(provider, mm[1])
             return self._put(provider, mm[1], q, request.content)
         if mm := re.fullmatch(r"/data/([^/]+)/metadata/json", rest):
             return self._json_metadata(mm[1], request)
@@ -502,10 +505,12 @@ class FakeFed:
         source.name, source.parent = target.rsplit("/", 1)[1], parent.fid
         return httpx.Response(201, text="{}")
 
-    def _content(self, fid: str) -> httpx.Response:
+    def _content(self, provider: str, fid: str) -> httpx.Response:
         node = self.nodes.get(fid)
         if node is None or node.kind != "REG":
             return error(400)
+        if self.copy_on_read and node.data:
+            node.blocks[provider] = [[0, len(node.data)]]
         return httpx.Response(
             200, content=node.data, headers={"Content-Type": "application/octet-stream"}
         )

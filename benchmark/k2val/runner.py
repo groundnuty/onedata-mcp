@@ -387,6 +387,7 @@ async def run_trial(
             await task_state.watch(deps.fed, fixture)  # what the agent changes, for `state_verdict`
         task: dict[str, Any] | None = None
         if scenario.task is not None:
+            await deps.clock.sleep(scenario.task.rest_s)
             await task_state.watch(deps.fed, fixture, task=True)
             case = scenario.fixture.task
             start = task_state.start_state(case, fixture)

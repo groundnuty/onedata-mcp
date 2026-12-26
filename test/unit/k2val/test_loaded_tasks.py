@@ -56,6 +56,7 @@ async def test_every_script_comes_out_as_it_must(
     given = listed if whole else None
     deps = solve_deps(cfg, api, clock, tmp_path, tools_app, [scenario], default_list=given)
     proofs = await prove(deps, fake_conf(), [scenario], (int(whole),))
+    task = task.on(listed.tools if whole else task.tools)  # a variant has scripts of its own
     assert [(p.script, p.problem) for p in proofs] == [(s, "") for s in scripts_of(task)]
 
 

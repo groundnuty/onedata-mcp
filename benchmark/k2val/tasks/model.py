@@ -216,6 +216,9 @@ class Task:
     also_right: Mapping[str, Script] = field(default_factory=dict)
     # wait this long after the answer and read the state again (rules, deletions)
     settle_s: float = 0.0
+    # wait this long between the fixture and the agent, for copies that must be some seconds old:
+    # 25.0 removes nothing of one it has just made, and says completed
+    rest_s: float = 0.0
     # What the task is on a server that offers a tool: tool -> a task with the same id, family and
     # answer, whose right ends (its `draw`), solution, wrong ends, par and `judge` are others. The
     # tools offered in the trial decide (`on`), and the record says which it was.
