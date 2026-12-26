@@ -23,6 +23,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hashlib
+import json
 import shutil
 import time
 import traceback
@@ -32,7 +33,8 @@ from pathlib import Path
 from typing import Any
 
 from benchmark._runtime_types import AgentTrace, RunContext, ToolCall
-from benchmark.k2val import site_labels
+from benchmark._trial_artefact import to_json_dict
+from benchmark.k2val import ppam_state, site_labels
 from benchmark.k2val.artefact import (
     CONTEXT_FLAG,
     EMPTY_REPLY_FLAG,
@@ -48,6 +50,7 @@ from benchmark.k2val.federation import FedApi
 from benchmark.k2val.fixtures import BuiltFixture, FixtureBuilder, FixtureSpec
 from benchmark.k2val.gate import FederationGate, FederationWaitTimeout, run_gate
 from benchmark.k2val.legs import AdapterFactory
+from benchmark.k2val.offer import mode_of, preview_for, surface_table_for, tools_for
 from benchmark.k2val.oracles import K2Context, k2_violations, settled
 from benchmark.k2val.recording import CallRecord, RecordingApp
 from benchmark.k2val.scenarios import TOOL_UNDER_TEST, Scenario
@@ -163,8 +166,21 @@ class RunDeps:
 
 
 def _tools_for(deps: RunDeps, scenario: Scenario) -> frozenset[str]:
-    # a scenario's own set (the file-tool scenarios, PPAM's), else its tier's
-    return scenario.offered(deps.cfg.tools_k1, deps.cfg.tools_k2)
+    # the server's whole default list (`--offer all`), else a scenario's own set (the file-tool
+    # scenarios, PPAM's), else its tier's
+    return tools_for(deps.cfg, scenario)
+
+
+def _offer_record(deps: RunDeps, scenario: Scenario) -> dict[str, Any]:
+    """The run's mode, and with the whole default list how it differs from what the scenario
+    allows: tools it never offers that were there, and tools of its own set that were not."""
+    record: dict[str, Any] = {"offer": mode_of(deps.cfg)}
+    if deps.cfg.default_list is not None:
+        tools = deps.cfg.default_list.tools
+        own = scenario.offered(deps.cfg.tools_k1, deps.cfg.tools_k2)
+        record["excluded_tools_offered"] = tuple(sorted(set(scenario.excluded_tools) & tools))
+        record["own_tools_not_offered"] = tuple(sorted(own - tools))
+    return record
 
 
 async def _site_names(deps: RunDeps) -> dict[str, str]:
@@ -272,6 +288,7 @@ async def run_trial(
             "server_under_test": served_record or None,
             "site_labels": deps.labels_by_space.get(conf.space),
             "small_model_gates": gates_on(conf, deps.server),
+            **_offer_record(deps, scenario),
         }
         base.update(kw)
         if base.get("error"):
@@ -341,6 +358,9 @@ async def run_trial(
             space=conf.space,
         )
 
+        if cfg.default_list is not None and fixture.ppam_spec is not None:
+            await ppam_state.watch(deps.fed, fixture)  # what the agent changes, for `state_verdict`
+
         tools = _tools_for(deps, scenario)
         try:
             app, surfaces, http_server = await _served_app(deps, conf, served, tools, served_record)
@@ -361,12 +381,18 @@ async def run_trial(
             gates=conf.gates,
         )
         rec_app.http_server = http_server  # type: ignore[attr-defined]  # the Claude/CLI legs'
+        surfaces = surface_table_for(cfg, surfaces)
+        if cfg.default_list is not None and surfaces is not None:
+            # a server that such a leg starts itself must list what the pass took
+            rec_app.surface_sha = cfg.default_list.surface_sha  # type: ignore[attr-defined]
         # The surface the model gets is the scenario's, exactly (design/10: a tool that answers
         # the task without the one under promotion must not be there).
         listing = await rec_app.list_tools()
         offered = sorted(t.name for t in listing)
         surface_sha: str | None = None
-        problem = _surface_problem(scenario, tools, offered)
+        problem = _surface_problem(
+            scenario, tools, offered, whole_list=cfg.default_list is not None
+        )
         if problem is None and surfaces is not None:
             # names are not enough: the descriptions and schemas must be the recorded ones
             surface_sha, problem = surface_problem(listing, frozenset(offered), surfaces)
@@ -592,7 +618,9 @@ async def run_trial(
             )
         common["writer"] = writer_record
         return await persist(
-            artefact(
+            _with_state_verdict(
+                cfg,
+                artefact,
                 scored.outcome,
                 oracle_mcp_pass=scored.oracle.mcp_pass,
                 oracle_federation_pass=scored.oracle.federation_pass,
@@ -645,7 +673,6 @@ async def _served_app(
         CALL_MARGIN_S,
         CheckoutServer,
         RemoteApp,
-        needs_preview,
         server_record,
     )
 
@@ -656,7 +683,7 @@ async def _served_app(
         tools,
         scratch,
         deps.server.conf,
-        preview=needs_preview(tools),
+        preview=preview_for(deps.cfg, tools),
         gates=conf.gates,
     )
     await stack.enter_async_context(server)
@@ -669,6 +696,20 @@ async def _served_app(
         )
     )
     return app, deps.server.table, server
+
+
+def _with_state_verdict(cfg: K2valConfig, artefact: Any, outcome: str, **kw: Any) -> Any:
+    """The scored trial and, in a run of the whole default list, its verdict by the answer and
+    the state alone, taken from the record as it is stored (`ppam_state.of_record`)."""
+    art = artefact(outcome, **kw)
+    if cfg.default_list is None:
+        return art
+    try:
+        verdict = ppam_state.of_record(json.loads(json.dumps(to_json_dict(art), default=str)))
+    except Exception as e:  # noqa: BLE001 - the trial's own verdict stands
+        why = f"no verdict: {type(e).__name__}: {e}"
+        verdict = ppam_state.StateVerdict(None, None, (why,))
+    return art if verdict is None else replace(art, state_verdict=verdict.to_json())
 
 
 def _attach_audits(rec_app: RecordingApp, server: Any, conf: ModelConf) -> None:
@@ -747,6 +788,7 @@ def _federation_restarted(art: K2TrialArtefact, why: str) -> K2TrialArtefact:
         "answer_reading": None,
         "k2_violations": (),
         "oracle_context": None,
+        "state_verdict": None,
     }
     if is_valid_outcome(art.outcome):  # an infrastructure outcome keeps its own error
         error = redact(f"federation restarted during the trial: {why}")
@@ -779,8 +821,12 @@ async def _judge(deps: RunDeps, scenario: Scenario, brief: str, local: str, answ
         return JudgeVerdict(scenario_id=scenario.id, error=f"{type(e).__name__}: {e}"[:500])
 
 
-def _surface_problem(scenario: Scenario, tools: frozenset[str], offered: list[str]) -> str | None:
-    """Why the surface the model would see is not the scenario's, or None."""
+def _surface_problem(
+    scenario: Scenario, tools: frozenset[str], offered: list[str], *, whole_list: bool = False
+) -> str | None:
+    """Why the surface the model would see is not the scenario's, or None. `whole_list`: the
+    server's default list is offered, so the tools the scenario never offers with its own set are
+    there, as they are for a real client (recorded: `_offer_record`)."""
     problems = []
     under_test = TOOL_UNDER_TEST.get(scenario.id)
     if under_test is not None and (under_test not in tools or under_test not in offered):
@@ -789,7 +835,8 @@ def _surface_problem(scenario: Scenario, tools: frozenset[str], offered: list[st
         problems.append(f"the app does not offer {missing}")
     if extra := sorted(set(offered) - tools):
         problems.append(f"the model would also see {extra}")
-    if excluded := sorted(set(scenario.excluded_tools) & (tools | set(offered))):
+    excluded = sorted(set(scenario.excluded_tools) & (tools | set(offered)))
+    if excluded and not whole_list:
         problems.append(f"{scenario.id} must not be offered {excluded}")
     return "; ".join(problems) or None
 
@@ -936,6 +983,7 @@ def _blank_artefact(
         federation_gate=gate,
         site_labels=deps.labels_by_space.get(conf.space),
         small_model_gates=gates_on(conf, deps.server),
+        **_offer_record(deps, scenario),
     )
     write_trial(art, deps.run_dir)
     return art

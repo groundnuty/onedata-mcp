@@ -695,6 +695,12 @@ def _parser() -> argparse.ArgumentParser:
         help="print the offered set's rows as JSON and exit: no federation, no network "
         "(dummy provider, no zone), as scripts/tools_manifest.py does",
     )
+    p.add_argument(
+        "--default-list",
+        action="store_true",
+        help="with --offline-rows: what the server lists by default (no tool selection, no "
+        "preview flag), not an offered set; --tools is then empty",
+    )
     return p
 
 
@@ -716,6 +722,13 @@ def offline_rows(args: argparse.Namespace) -> list[dict]:
         "ONEDATA_ONEPROVIDER_TOKEN": "dummy-token",
         "ONEDATA_ALLOW_INSECURE_TLS": "false",
     }
+    if args.default_list:
+        if wanted or args.preview:
+            raise ShimError("--default-list takes no --tools and no --preview")
+        set_environment(dummy, [], False)
+        del os.environ["ONEDATA_MCP_TOOLS"]  # no selection: the server's own list
+        main_module, _ = import_server(checkout, False)
+        return asyncio.run(listing_rows(main_module.mcp))
     set_environment(dummy, wanted, args.preview)
     main_module, _ = import_server(checkout, args.preview)
 

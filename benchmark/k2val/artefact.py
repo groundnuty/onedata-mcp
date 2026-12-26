@@ -170,6 +170,18 @@ class K2TrialArtefact(TrialArtefact):
     # The small-model gates (design/49) that were on in the trial's server; empty: none. None: a
     # server without gates, from before them, whose behaviour in their place was its commit's.
     small_model_gates: tuple[str, ...] | None = None
+    # Which tools the run offered (offer.py, design/52): "scenario", each scenario's own set, or
+    # "all", the server's whole default list. None: a record from before, which means the
+    # scenario's own set. `offered_tools` holds the list itself.
+    offer: str | None = None
+    # With "all": the offered tools that this scenario never offers with its own set
+    # (`Scenario.excluded_tools`: one of them answers it without the tool it exercises), and the
+    # tools of its own set that the default list does not have (a preview tool).
+    excluded_tools_offered: tuple[str, ...] = ()
+    own_tools_not_offered: tuple[str, ...] = ()
+    # With "all", a PPAM scenario: the verdict by the answer and the federation's state alone
+    # (ppam_state.py), beside `outcome`, which stays PPAM's rule.
+    state_verdict: dict | None = None
 
 
 def artefact_path(run_dir: Path, llm_name: str, scenario_id: str) -> Path:

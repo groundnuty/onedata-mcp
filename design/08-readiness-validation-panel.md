@@ -135,6 +135,8 @@ default.
       kind, commit and dirty flag, and so does the fingerprint, so a scan holds for its server only: the scans of
       master and of PPAM's snapshot sit side by side, and a run's CLI leg is gated on the latest scan made for its own
       server. The run applies `--server-checkout` before it gates the CLI legs.
+    - **The tools offered.** A run with `K2VAL_OFFER=all` (design/52) needs a scan made with it: that scan covers the
+      server's whole default list, and does not clear a run of the scenarios' own sets, nor the other way round.
     - **The sampled answers** come from the same server, for the sample tools it offers (`list_user_spaces`,
       `list_space_providers`, `get_file_distribution`, `check_readiness`), each called with the argument its own
       schema names.

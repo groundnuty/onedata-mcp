@@ -137,6 +137,9 @@ def serve(argv: list[str]) -> int:
     p.add_argument("--refused-log", required=True, help="one line per refused request")
     p.add_argument("--parent-pid", type=int, default=0)
     p.add_argument("--gates", default="", help="small-model gates to turn on, comma-separated")
+    p.add_argument(
+        "--surface-sha", default="", help="the listing must hash to this (else: as recorded)"
+    )
     a = p.parse_args(argv)
     helpers = shim()
     helpers.die_with_parent(a.parent_pid)
@@ -176,7 +179,7 @@ def serve(argv: list[str]) -> int:
     # The surface the model will see must be the scenario's set exactly: a server that would
     # expose another tool (or miss one) refuses to start, and the trial is a harness error.
     listing = asyncio.run(mcp.list_tools())
-    if problem := served_surface_problem(listing, wanted):
+    if problem := served_surface_problem(listing, wanted, a.surface_sha):
         print(f"mcp_http: {problem}", file=sys.stderr)
         return 3
     from benchmark.k2val.surfaces import surface_sha
@@ -222,14 +225,18 @@ def load_served_server(wanted: set[str]):
     return main_module, preview, helpers.reset_instructions(main_module, REPO_ROOT, preview)
 
 
-def served_surface_problem(listing: list, wanted: set[str]) -> str | None:
+def served_surface_problem(listing: list, wanted: set[str], expected: str = "") -> str | None:
     """Why the listing a server would serve is not the scenario's: other names, or, for a set
     with a recorded hash, other descriptions or schemas (the runner checks the in-process
-    listing before dispatch; this checks the one the Claude and CLI legs are served)."""
+    listing before dispatch; this checks the one the Claude and CLI legs are served).
+    `expected`: the hash to hold it to instead, the default list's (`--offer all`)."""
     if problem := surface_mismatch(wanted, {t.name for t in listing}):
         return problem
     from benchmark.k2val.surfaces import RECORDED_SURFACES, surface_problem
 
+    if expected:
+        table = {frozenset(wanted): ("server's default list", expected)}
+        return surface_problem(listing, frozenset(wanted), table)[1]
     if frozenset(wanted) in RECORDED_SURFACES:
         return surface_problem(listing, frozenset(wanted), RECORDED_SURFACES)[1]
     return None
@@ -267,8 +274,11 @@ class McpHttpServer:
         scratch: Path,
         *,
         gates: Iterable[str] = (),
+        surface_sha: str = "",
     ) -> None:
         self.config_path = str(config_path)
+        # the hash its listing must have, when the set has no recorded one (`--offer all`)
+        self.surface_sha = surface_sha
         self.tools = sorted(tools)
         # the small-model gates of the trial's model (design/49): the server refuses to start with
         # others on, and publishes the ones it has (`info`)
@@ -312,7 +322,8 @@ class McpHttpServer:
         ]
 
     def command(self) -> list[str]:
-        return [sys.executable, "-m", "benchmark.k2val.mcp_http", *self.server_args()]
+        held_to = ["--surface-sha", self.surface_sha] if self.surface_sha else []
+        return [sys.executable, "-m", "benchmark.k2val.mcp_http", *self.server_args(), *held_to]
 
     @staticmethod
     def child_env() -> dict[str, str]:
@@ -533,6 +544,14 @@ def trial_server(mcp_app: object, make: Callable[[], Any]) -> tuple[Any, Any]:
         return shared, contextlib.nullcontext(shared)
     server = make()
     return server, server
+
+
+def held_to(mcp_app: object) -> dict[str, str]:
+    """The listing a leg's own server must have, when the run offers the server's whole default
+    list (`RecordingApp.surface_sha`, set by the runner; design/52); else nothing: its set's
+    recorded hash decides (`served_surface_problem`)."""
+    sha = getattr(mcp_app, "surface_sha", "")
+    return {"surface_sha": sha} if sha else {}
 
 
 def new_scratch(prefix: str = "k2val-cli-") -> Path:

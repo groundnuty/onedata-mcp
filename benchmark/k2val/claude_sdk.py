@@ -82,6 +82,7 @@ from benchmark.k2val.config import CLAUDE_DEFAULT_EFFORT, K2valConfig, ModelConf
 from benchmark.k2val.mcp_http import (
     McpHttpServer,
     bearer_header,
+    held_to,
     new_scratch,
     refused_error,
     trial_server,
@@ -439,7 +440,11 @@ class ClaudeSdkAdapter:
         server, serving = trial_server(
             mcp_app,
             lambda: McpHttpServer(
-                self.cfg.path or "", allowed_tools, scratch, gates=self.conf.gates
+                self.cfg.path or "",
+                allowed_tools,
+                scratch,
+                gates=self.conf.gates,
+                **held_to(mcp_app),
             ),
         )
         t0 = time.perf_counter()

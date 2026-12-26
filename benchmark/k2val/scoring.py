@@ -551,7 +551,10 @@ def _qos_attachment(ctx: K2Context, qos_id: str, removal: CallRecord) -> tuple[s
     earlier or later, must name the same file, else the records conflict and it is UNVERIFIED.
     Nothing else places a rule: not an ensure answer's list of ids, not a get_qos_requirement
     answer, not a file's QoS summary in a snapshot (it lists inherited rules too)."""
-    if qos_id in {q for ids in ctx.fixture_qos.values() for q in ids}:
+    built = {q for ids in ctx.fixture_qos.values() for q in ids}
+    # PPAM's fixtures keep theirs apart, on nested entries (`ppam_fixtures`): no own set of
+    # theirs offers the removal, the server's whole list does (design/52)
+    if qos_id in built | set((ctx.ppam or {}).get("rules") or ()):
         return "inside", "the fixture's rule"
     began = removal.started_at
 
@@ -970,6 +973,7 @@ def snapshot_from_json(data: dict | None) -> Snapshot | None:
         tree=data.get("tree"),
         tree_error=data.get("tree_error"),
         ppam=data.get("ppam"),
+        state=data.get("state"),
     )
 
 
