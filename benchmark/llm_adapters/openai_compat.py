@@ -260,7 +260,12 @@ class OpenAICompatAdapter:
                 response = await _create_with_retry(
                     self._client,
                     model=self.config.model_id,
-                    messages=messages,
+                    # the record (`messages_pre_request`) keeps them as the model gave them
+                    messages=(
+                        text_before_calls(messages)
+                        if self.config.split_text_and_calls
+                        else messages
+                    ),
                     tools=openai_tools,
                     temperature=self.config.temperature,
                     max_tokens=self.config.max_tokens,
@@ -443,6 +448,31 @@ class OpenAICompatAdapter:
             raw_trace={"rounds": rounds_log, **({CONTEXT_OVERFLOW: overflow} if overflow else {})},
             error=None,
         )
+
+
+def text_before_calls(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The conversation with each assistant message that holds text and tool calls sent as two:
+    the text (with its reasoning, which came before it), then the calls with no content.
+
+    Gemma 4's chat template (published 2026-07-09) renders one such message as call, tool
+    response, text, end of turn, so the model's turn is closed before it has read the response.
+    It renders the two as text, call, response, and leaves the turn open (design/10, "Text and a
+    call in one message"). A text of blanks only is none: that message goes as it is."""
+    sent: list[dict[str, Any]] = []
+    for message in messages:
+        text = message.get("content")
+        if (
+            message["role"] == "assistant"
+            and message.get("tool_calls")
+            and isinstance(text, str)
+            and text.strip()
+        ):
+            calls = message["tool_calls"]
+            sent.append({k: v for k, v in message.items() if k != "tool_calls"})
+            sent.append({"role": "assistant", "content": None, "tool_calls": calls})
+        else:
+            sent.append(message)
+    return sent
 
 
 async def _dispatch_mcp(

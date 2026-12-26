@@ -40,6 +40,10 @@ class LLMConfig:
     # The served context (vLLM's max_model_len), when the config states it. A `length` finish
     # below max_tokens is read as the context's limit only when prompt + completion equals it.
     served_context: int | None = None
+    # Send an assistant message that holds text AND tool calls as two, the text first. For a
+    # served chat template that puts such a text behind the tool's answer and closes the turn
+    # (`openai_compat.text_before_calls`). Off: the message goes back as the model gave it.
+    split_text_and_calls: bool = False
 
 
 @dataclass(frozen=True)

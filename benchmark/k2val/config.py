@@ -195,6 +195,10 @@ class ModelConf:
     temperature: float = 1.0
     top_p: float | None = None
     extra_body: dict[str, Any] = field(default_factory=dict)
+    # An assistant message with text and tool calls is sent back as two, the text first: for a
+    # served chat template that closes the model's turn after such a message (design/10, "Text
+    # and a call in one message")
+    split_text_and_calls: bool = False
     # anthropic, claude_sdk
     effort: str = ""
     price: PriceTiers | None = None
@@ -410,6 +414,11 @@ def _model(name: str, raw: dict[str, Any]) -> ModelConf:
         or served_context < 1
     ):
         raise ConfigError(f"models.{name}.served_context must be a positive number of tokens")
+    split = raw.get("split_text_and_calls", False)
+    if not isinstance(split, bool):
+        raise ConfigError(f"models.{name}.split_text_and_calls must be true or false")
+    if split and backend != "openai_compat":
+        raise ConfigError(f"models.{name}.split_text_and_calls is for openai_compat only")
     conf = ModelConf(
         name=name,
         backend=backend,
@@ -423,6 +432,7 @@ def _model(name: str, raw: dict[str, Any]) -> ModelConf:
         temperature=float(sampling.get("temperature", 1.0)),
         top_p=float(sampling["top_p"]) if "top_p" in sampling else None,
         extra_body=extra_body,
+        split_text_and_calls=split,
         effort=raw.get("effort", ""),
         price=price,
         thinking=thinking,

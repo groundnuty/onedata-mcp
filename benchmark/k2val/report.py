@@ -198,6 +198,11 @@ def build_report(run_dir: Path, cfg: K2valConfig, *, run_id: str, meta: dict | N
     if any(on is not None for on in gates.values()):
         named = [f"{m}: {', '.join(on)}" for m, on in gates.items() if on]
         w(f"- Small-model gates on: {'; '.join(named) or 'none'}")
+    if split := [m for m, on in (meta.get("split_text_and_calls") or {}).items() if on]:
+        w(
+            "- Sent as two messages, the text first, where the model gave text and tool calls in "
+            f"one (`split_text_and_calls`, design/10): {', '.join(split)}"
+        )
     spend = meta.get("spend") or {}
     if spend:
         w(

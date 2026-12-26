@@ -499,6 +499,11 @@ def _merge_meta(prev: dict, new: dict) -> dict:
             **(prev.get("small_model_gates") or {}),
             **new["small_model_gates"],
         }
+    if "split_text_and_calls" in new:  # as the gates
+        out["split_text_and_calls"] = {
+            **(prev.get("split_text_and_calls") or {}),
+            **new["split_text_and_calls"],
+        }
     out["started_at"] = prev.get("started_at", new.get("started_at"))
     out["resumed_at"] = [*(prev.get("resumed_at") or []), new.get("started_at")]
     earlier = prev.get("passes") or [_pass_entry(prev)]
@@ -556,6 +561,24 @@ def gates_of_pass(models: list[ModelConf], server) -> dict[str, Gates]:
             "in [models.*] gates"
         )
     return on
+
+
+def refuse_other_split(run_dir: Path, models: list[ModelConf]) -> str | None:
+    """Why a resume may not go on, or None: a config whose valid records sent text and tool calls
+    of one message the other way (`split_text_and_calls`; a record without it: as one message)."""
+    now = {m.name: m.split_text_and_calls for m in models}
+    for row in read_trials(run_dir, all_records=True):
+        name = row.get("llm_name")
+        if name not in now or not is_valid_outcome(row.get("outcome")):
+            continue
+        if (ran := bool(row.get("split_text_and_calls"))) != now[name]:
+            return (
+                f"--resume: {name}'s records in {run_dir.name} ran with split_text_and_calls "
+                f"{'on' if ran else 'off'}, and this pass would run with it "
+                f"{'on' if now[name] else 'off'}: start a new --run-id, or set [models.{name}] "
+                "split_text_and_calls as it was"
+            )
+    return None
 
 
 def _gates_text(gates: Gates) -> str:
@@ -731,6 +754,8 @@ def run_main(argv: list[str]) -> int:
         gates = gates_of_pass(models, server)
         if args.resume and (refusal := refuse_other_gates(run_dir, gates)) is not None:
             raise ConfigError(refusal)
+        if args.resume and (refusal := refuse_other_split(run_dir, models)) is not None:
+            raise ConfigError(refusal)
         for conf in models:  # fail now, not after a fixture is built
             if conf.key_file:
                 read_model_key(conf)
@@ -796,6 +821,8 @@ def run_main(argv: list[str]) -> int:
         "in_process_server": in_process_server_record(harness) if server is None else None,
         # with --harness-base: this harness against the round's commit (`harness_change`)
         "harness_change": change,
+        # config -> whether text and tool calls of one message were sent as two (design/10)
+        "split_text_and_calls": {m.name: m.split_text_and_calls for m in models},
         # config -> its small-model gates (design/49), as each of its trials records them
         "small_model_gates": gates,
     }

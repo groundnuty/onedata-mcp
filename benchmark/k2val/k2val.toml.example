@@ -337,6 +337,9 @@ temperature = 0.05
 # `gemma` keeps PPAM's 4096 (that cap is the PPAM benchmark's own, for a 32K server): so the two
 # differ in size and in max_tokens. The model's context is 128K; the served one is not known, so
 # served_context is unset.
+# split_text_and_calls = true (any openai_compat config; off by default) sends an assistant message
+# that holds text and tool calls back as two, the text first. Gemma 4's chat template needs it: it
+# closes the model's turn after such a message (design/10, "Text and a call in one message").
 [models.gemma-e4b]
 backend = "openai_compat"
 api_id = "google/gemma-4-E4B-it"
