@@ -377,7 +377,7 @@ async def test_a_directory_longer_than_one_page_is_listed_with_the_token(
         found = _payload(result, text)
         print(f"only {kind}: {found['note']}")
         assert sorted(c["name"] for c in found["children"]) == expected
-        assert all(set(c) == {"name"} for c in found["children"])
+        assert all(set(c) == {"name", "type"} for c in found["children"])
         assert (found["count"], found["entriesRead"]) == (len(expected), 14)
         assert found["allEntriesRead"] is True
 
