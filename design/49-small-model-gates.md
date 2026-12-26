@@ -21,7 +21,7 @@ So a behaviour that does something other than what was literally sent, and that 
 | Gate | What it changes | What it is for | Default | Finding |
 |---|---|---|---|---|
 | `CompleteOwnFile` | a second `create_file` adds the missing end to a file the same session wrote | a tool-call format that loses a content's last newline; a file made empty first | off | M-130 |
-| `UnquoteRuleValues` | `add_file_qos_requirement` leaves out the quotes around a value in a rule | a model that writes the quotes again when told not to | off | M-152 |
+| `UnquoteRuleValues` | `add_file_qos_requirement` leaves out the quotes around a label's value, or a provider's id or name, in a rule | a model that writes the quotes again when told not to | off | M-152, M-157 |
 
 - **Read when a tool runs,** not at import, as the other settings are.
 - **A mistake stops the server at start:** an unknown name, no value, a value other than `true` or `false`, a gate that is both. All mistakes at once, and the known gates: "ONEDATA_MCP_SMALL_MODEL_GATES: 'CompleteFile' is no gate. It is a comma-separated list of \<gate>=true or \<gate>=false, such as CompleteOwnFile=true. The gates are: CompleteOwnFile, UnquoteRuleValues." `1` and `True` are refused too.
@@ -36,7 +36,7 @@ So a behaviour that does something other than what was literally sent, and that 
 | Model | `CompleteOwnFile` | `UnquoteRuleValues` | Evidence |
 |---|---|---|---|
 | Qwen3.6-35B-A3B | **on** | off | Full trials: drawn in 2 of 3 A4 trials of the final measurement, both copies exact. Before it 34 of 40 first writes were short; in 10 of those trials the second write was refused, and the copy stayed short |
-| LFM3-1.7B | on | may be tried | `CompleteOwnFile`: 1 of 8 A4 trials of the final measurement, a file made empty and then filled; the other seven first writes were whole. On earlier servers 13 of 16 were short. `UnquoteRuleValues`: **never seen to help in a full trial.** The only model of 23 configs that ever quoted a label's value, in one trial, before the behaviour existed. In next messages the loop ends, with a rule for one copy where two were asked for (design/47) |
+| LFM3-1.7B | on | may be tried | `CompleteOwnFile`: 1 of 8 A4 trials of the final measurement, a file made empty and then filled; the other seven first writes were whole. On earlier servers 13 of 16 were short. `UnquoteRuleValues`: **never seen to help in a full trial.** The only model of 23 configs that ever quoted a label's value, in one trial, before the behaviour existed; it quoted a provider's id or name in five, once with nothing else wrong (M-157, design/50). In next messages the loop ends, with a rule for one copy where two were asked for (design/47) |
 | Qwen4-35B-A3B | may be tried | off | Not run since the behaviour exists. Before it 40 of 40 first writes were short; in 16 of those trials the second write was refused, and in 13 of the 16 what was sent again was short again, which the gate cannot mend |
 | Granite 4.2 8B | may be tried | off | **Never seen to help in a full trial:** 8 of 8 first writes were whole in the final measurement, though 15 of 24 were short on earlier servers. In next messages after a short copy it mends it in 22 of 48 |
 | Bielik-11B v3.2 | off | off | **No help:** its second write is another content, refused either way (46 of the 48 stored ones of that kind are its), and it has written no copy that lacked only its newline |
@@ -82,7 +82,7 @@ After Onedata's `400 invalidQosExpression`, under the conditions M-152 has (the 
 
 > No QoS requirement was added. Onedata could not read this QoS expression: a value is written without quotes. Corrected, the call is: expression="geo=EU", replicas_num=2.
 
-It is M-127's form. The number of copies is the call's own, 1 when it was left out. Where the conditions do not hold, both settings give the refusal they gave. **Probed before M-152 was built,** in one conversation of LFM3, for two copies: the next call is right in 7 of 16 (from 0 of 16 with the refusal that names the operators), and has the quotes again in 8.
+It is M-127's form. The number of copies is the call's own, 1 when it was left out. Where the conditions do not hold, both settings give the refusal they gave. **Since 2026-12-26 the same holds for a provider's id or name in quotes** (M-157, design/50), which was refused before as no provider. **Probed before M-152 was built,** in one conversation of LFM3, for two copies: the next call is right in 7 of 16 (from 0 of 16 with the refusal that names the operators), and has the quotes again in 8.
 
 ## The validation harness
 

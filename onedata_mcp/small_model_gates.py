@@ -46,7 +46,8 @@ GATES: dict[str, Gate] = {
         Gate(
             UNQUOTE_RULE_VALUES,
             default=False,
-            changes="add_file_qos_requirement leaves out the quotes around a value in a rule",
+            changes="add_file_qos_requirement leaves out the quotes around a label's value, or a "
+            "provider's id or name, in a rule",
             finding="M-152",
         ),
     )

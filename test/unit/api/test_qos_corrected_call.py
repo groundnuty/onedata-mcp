@@ -822,6 +822,129 @@ async def test_any_other_quote_is_refused_as_before(
     assert labelled.sent == [(expression, copies)]
 
 
+# --- a provider's id or name in quotes (M-157, design/50) ----------------------------------------
+#
+# As a label's value: it was refused as "neither the id nor the name of a provider", which is false.
+
+QUOTED_PROVIDERS = [
+    (f"providerId='{A}'", 1, f"providerId='{A}'", f"providerId={A}", 0),
+    ("providerId='vistula-dc'", 1, f"providerId='{A}'", f"providerId={A}", 1),
+    (
+        "(providerId='vistula-dc' | providerId = 'nordic-marine-dc')",
+        2,
+        f"(providerId='{A}' | providerId = '{B}')",
+        f"(providerId={A} | providerId = {B})",
+        2,
+    ),
+    (
+        f"(providerId='{A}' | providerId='{B}') & geo='EU'",
+        2,
+        f"(providerId='{A}' | providerId='{B}') & geo='EU'",
+        f"(providerId={A} | providerId={B}) & geo=EU",
+        0,
+    ),
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("expression", "copies", "sent", "stored", "names"), QUOTED_PROVIDERS)
+async def test_quotes_around_a_provider_are_left_out_and_it_is_said(
+    labelled: Space,
+    unquotes: None,
+    expression: str,
+    copies: int,
+    sent: str,
+    stored: str,
+    names: int,
+) -> None:
+    answer = json.loads(await _answer(expression, replicas_num=copies))
+    said = ["", "provider's name was read as its id, and the "][min(names, 1)]
+    said = said if names < 2 else "providers' names were read as their ids, and the "
+    assert answer["read_as"] == (
+        f'expression="{stored}", replicas_num={copies}: the {said}quotes around a value were '
+        "left out."
+    )
+    assert labelled.sent == [(sent, copies), (stored, copies)]
+    assert "cannot be met" not in answer["note"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("expression", "copies", "sent", "stored", "names"), QUOTED_PROVIDERS)
+async def test_off_a_provider_in_quotes_is_refused_for_its_quotes_with_the_call(
+    labelled: Space, expression: str, copies: int, sent: str, stored: str, names: int
+) -> None:
+    assert await _answer(expression, replicas_num=copies) == (
+        f"{UNREAD}{QUOTES}.{_call(stored, copies)}"
+    )
+    assert labelled.sent == [(sent, copies)]  # what Onedata refused; no rule after it
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("gate", ["", "UnquoteRuleValues=true"])
+@pytest.mark.parametrize(
+    ("expression", "copies", "answer"),
+    [
+        # no provider: the refusal of the value without its quotes, with its call where there is one
+        ("providerId='EU'", 2, "EU"),
+        ("providerId=\"EU\" & geo='EU'", 2, "EU"),
+        ("providerId='EU'", 1, None),
+        ("providerId='oder-dc'", 2, None),
+        (f"providerId='{OTHER}'", 1, None),
+    ],
+)
+async def test_a_quoted_value_that_is_no_provider_is_refused_without_its_quotes(
+    labelled: Space,
+    monkeypatch: pytest.MonkeyPatch,
+    gate: str,
+    expression: str,
+    copies: int,
+    answer: str | None,
+) -> None:
+    monkeypatch.setenv(GATES_ENV, gate)
+    text = await _answer(expression, replicas_num=copies)
+    if answer:
+        call = 'the call is: expression="geo=EU", replicas_num=2.'
+        assert text == f"{_unknown('EU')} {EU} With it, {call}"
+    else:
+        assert text == _unknown(re.search("'(.+)'", expression)[1])
+    assert labelled.sent == []
+    # the same words as for the value written without quotes
+    assert text == await _answer(re.sub("['\"]", "", expression), replicas_num=copies)
+
+
+@pytest.mark.asyncio
+async def test_two_quoted_providers_joined_by_and_are_refused_as_without_quotes(
+    labelled: Space,
+) -> None:
+    text = await _answer(f"providerId='{A}' & providerId='{B}'", replicas_num=2)
+    assert text == f"{NO.strip()}{_at_each()}" and labelled.sent == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("gate", ["", "UnquoteRuleValues=true"])
+@pytest.mark.parametrize(
+    ("expression", "copies"),
+    [
+        # as LFM3 wrote them: the words are wrong too, and the operators are named, as with labels
+        (f"(providerId='{A}' OR providerId='{B}') AND geo=EU", 2),
+        ("(providerId='vistula-dc' OR providerId='nordic-marine-dc') AND geo=EU", 2),
+        (f"providerId='{A}' AND providerId='{B}'", 2),
+        (f"providerId='{A}'", 2),  # the storages could not meet it
+    ],
+)
+async def test_a_quoted_provider_that_is_not_all_that_is_wrong(
+    labelled: Space, monkeypatch: pytest.MonkeyPatch, gate: str, expression: str, copies: int
+) -> None:
+    monkeypatch.setenv(GATES_ENV, gate)
+    assert await _answer(expression, replicas_num=copies) == TODAY
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", [f"'{A}", f"{A}'", f"'{A}\"", f"''{A}''", "'vistula-dc", "''"])
+async def test_an_odd_quote_is_no_provider_as_before(labelled: Space, value: str) -> None:
+    assert await _answer(f"providerId={value}", replicas_num=1) == _unknown(value)
+
+
 # --- with the tool's own input in it too (M-124) ----------------------------------------------
 
 INPUT = NO + "replicas_num is an input of this tool, not part of the expression"
@@ -860,3 +983,275 @@ async def test_the_apis_other_callers_ask_nothing_more(space: Space) -> None:
         await qos.add_qos_requirement(FILE_ID, f"providerId={A} OR providerId={B}", 2)
     assert str(caught.value).startswith("Onedata API request failed")
     assert space.asked == ["POST /qos_requirements"]
+
+
+# --- the tool's own input in it, and no call by M-127 (M-156, design/50) --------------------------
+
+HELD = (
+    "The labels the storages of the file's space carry are: country=DK, country=PL, geo=EU, tier=1."
+)
+
+
+def _held(expression: str | None = None, copies: int = 2, *, more: str = "") -> str:
+    call = f' Corrected, the call is: expression="{expression}", replicas_num={copies}.'
+    return f"{INPUT}{more}. {HELD}{call if expression else ''}"
+
+
+def _nothing_left(copies: int = 2) -> str:
+    return (
+        f"{INPUT}. The expression names the storages for the copies, by a label. {HELD} The call "
+        f'is: expression="<the label your task asks for>", replicas_num={copies}.'
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "rule"),
+    [
+        # as LFM3 wrote them
+        ("providerId=EU AND replicas_num>=2", "geo=EU"),
+        ("providerId=EU & replicas_num=2", "geo=EU"),
+        ("replicas_num>=2 && providerId=EU", "geo=EU"),
+        ("replicas_num>=2 & providerCountry=EU", "geo=EU"),
+        ("replicas_num=2 && region=EU", "geo=EU"),
+        ("replicas_num=2 && country=EU", "geo=EU"),
+        # in a larger one, only what no storage carries changes
+        ("(country=PL | region=DK) & replicas_num=2", "(country=PL | country=DK)"),
+        ("providerId=EU & geo=EU & replicas_num=2", "geo=EU"),
+        (f"({V} | storageId=eu) & replicas_num=2", f"(providerId={A} | geo=EU)"),
+        ("replicas_num=2 & storageId=EU", "geo=EU"),
+        ("(replicas_num=2) & providerId='EU'", "geo=EU"),
+    ],
+)
+async def test_the_label_with_the_value_beside_the_input_is_shown(
+    labelled: Space, expression: str, rule: str
+) -> None:
+    more = f", and {QUOTES}" if "'" in expression else ""
+    assert await _answer(expression, replicas_num=2) == _held(rule, more=more)
+    # the number only in the expression
+    assert await _answer(expression) == _held(rule, more=more)
+    assert labelled.sent == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "copies", "rule"),
+    [
+        # as LFM3 wrote them
+        ("geo=EU|replicas_num=2", 2, "geo=EU"),
+        (f"{EITHER}|replicas_num=2".replace(" ", ""), 2, EITHER.replace(" ", "")),
+        # joined by a comma, or in brackets of its own
+        ("geo=EU, replicas_num=2", 2, "geo=EU"),
+        ("replicas_num=2, geo=EU", 2, "geo=EU"),
+        ("geo=EU & (replicas_num>=2)", 2, "geo=EU"),
+        (f"{V} | {N} | replicas_num=2", 2, EITHER),
+        # one copy, as asked: a rule as it stands, nothing in it read as a label
+        (f"providerId={A} | replicas_num=1", 1, f"providerId={A}"),
+        # it can be met as it is, though one label in it is none
+        ("geo=EU | country=EU | replicas_num=2", 2, "geo=EU | country=EU"),
+        ("geo=EU \\ country=SK | replicas_num=2", 2, "geo=EU \\ country=SK"),
+    ],
+)
+async def test_a_rule_beside_the_input_that_can_be_met_is_shown_as_it_stands(
+    labelled: Space, expression: str, copies: int, rule: str
+) -> None:
+    assert await _answer(expression) == _held(rule, copies)
+    assert labelled.sent == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "rule"),
+    [
+        # as LFM3 wrote them, the providers' ids in quotes too
+        (f"replicas_num=2 && (providerId='{A}' || providerId='{B}')", f"({EITHER})"),
+        (
+            f"(replicas_num=2 && providerId='{A}') || (replicas_num=2 && providerId='{B}')",
+            f"(providerId={A}) | (providerId={B})",
+        ),
+        ("geo='EU' & replicas_num=2", "geo=EU"),
+        ("providerId='vistula-dc' | providerId='nordic-marine-dc' | replicas_num=2", EITHER),
+    ],
+)
+async def test_quotes_beside_the_input_are_left_out_of_the_call_and_named(
+    labelled: Space, expression: str, rule: str
+) -> None:
+    assert await _answer(expression) == _held(rule, more=f", and {QUOTES}")
+    assert labelled.sent == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "replicas_num>=2",
+        "replicas_num=2",
+        "(replicas_num == 2)",
+        "replicas_num>=2 AND",
+        '"replicasNum=2"',
+    ],
+)
+async def test_with_nothing_beside_the_input_no_label_is_chosen(
+    labelled: Space, expression: str
+) -> None:
+    assert await _answer(expression, replicas_num=2) == _nothing_left()
+    assert await _answer(expression) == _nothing_left()
+    assert labelled.sent == [] and labelled.asked == ["LABELS", "LABELS"]
+
+
+@pytest.mark.asyncio
+async def test_the_texts_as_they_were_probed(
+    labelled: Space, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def labels(*_: object) -> dict[str, list]:
+        return {"geo": ["EU"], "country": ["PL", "DK"]}
+
+    monkeypatch.setattr(qos, "_space_labels", labels)
+    assert await _answer("providerId=EU AND replicas_num>=2", replicas_num=2) == (
+        "No QoS requirement was added. replicas_num is an input of this tool, not part of the "
+        "expression. The labels the storages of the file's space carry are: country=DK, "
+        'country=PL, geo=EU. Corrected, the call is: expression="geo=EU", replicas_num=2.'
+    )
+    assert await _answer("replicas_num>=2") == (
+        "No QoS requirement was added. replicas_num is an input of this tool, not part of the "
+        "expression. The expression names the storages for the copies, by a label. The labels the "
+        "storages of the file's space carry are: country=DK, country=PL, geo=EU. The call is: "
+        'expression="<the label your task asks for>", replicas_num=2.'
+    )
+
+
+@pytest.mark.asyncio
+async def test_the_number_shown_is_the_callers(labelled: Space) -> None:
+    assert await _answer("replicas_num>=1") == _nothing_left(1)
+    assert await _answer("replicas_num=3") == _nothing_left(3)
+    assert await _answer("replicas_num=3", replicas_num=3) == _nothing_left(3)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expression", "copies"),
+    [
+        # no label has the value, two have it, or the keys need not mean the same
+        ("providerId=SK & replicas_num=2", 2),
+        ("providerId=EU_PROVIDERS|storageId=checkpoint.bin&replicas_num=2", 2),  # LFM3's
+        ("type=eu & replicas_num=2", 2),
+        ("tier=EU & replicas_num=2", 2),
+        # the storages could not meet it
+        ("providerId=PL & replicas_num=2", 2),
+        ("country=EU & replicas_num=3", 3),
+        (f"providerId={A} & replicas_num=2", 2),
+        # one copy: it could be put at a site that was not meant
+        ("providerId=EU & replicas_num=1", 1),
+        ("country=EU & replicas_num=1", 1),
+        # it may be a provider's name with a slip
+        ("providerId=vistula & replicas_num=2", 2),
+        # an exclusion
+        ("country=SK \\ region=EU & replicas_num=2", 2),
+        ("replicas_num=2 \\ country=EU", 2),
+        # what is left is no rule
+        (f"providerId={A}|{B}, replicas_num=2", 1),  # LFM3's
+        ("replicas_num=2 & (geo=EU", 2),
+        ("replicas_num >= 2 & providerId in (eu1,eu2)", 2),
+        ("geo=EU replicas_num=2", 2),
+        # the number of copies is not certain
+        ("replicas_num=2 & geo=EU", 3),
+        ("replicas_num>2 & geo=EU", 2),
+        ("replicas_num<=2", 1),
+        ("replicas_num=0", 1),
+        ("replicas_num=2 | replicas_num=3", 1),
+    ],
+)
+async def test_what_is_not_certain_beside_the_input_gets_the_labels_alone(
+    labelled: Space, expression: str, copies: int
+) -> None:
+    assert await _answer(expression, replicas_num=copies) == _held()
+    assert labelled.sent == []
+
+
+@pytest.mark.asyncio
+async def test_a_value_beside_the_input_that_two_labels_have_is_not_chosen_between(
+    labelled: Space, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def labels(*_: object) -> dict[str, list]:
+        return {"geo": ["EU"], "zone": ["eu"]}
+
+    monkeypatch.setattr(qos, "_space_labels", labels)
+    for expression in ("country=EU & replicas_num=2", "providerId=EU & replicas_num=2"):
+        text = await _answer(expression)
+        assert text.endswith("carry are: geo=EU, zone=eu.") and "the call is" not in text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("known", [None, {}, {"geo": ["a,b"]}])
+async def test_labels_that_cannot_be_read_or_listed_leave_the_sentence_as_it_was(
+    labelled: Space, monkeypatch: pytest.MonkeyPatch, known: dict[str, list] | None
+) -> None:
+    async def labels(*_: object) -> dict[str, list] | None:
+        return known
+
+    monkeypatch.setattr(qos, "_space_labels", labels)
+    for expression in (
+        "replicas_num>=2",
+        "providerId=EU & replicas_num=2",
+        "geo=EU|replicas_num=2",
+    ):
+        assert await _answer(expression) == LEAVE_OUT
+
+
+@pytest.mark.asyncio
+async def test_providers_that_cannot_be_listed_leave_the_labels_alone(
+    labelled: Space, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def nothing(_: str) -> None:
+        return None
+
+    monkeypatch.setattr(qos, "_providers_of_space", nothing)
+    assert await _answer("providerId=EU & replicas_num=2") == _held()
+
+
+@pytest.mark.asyncio
+async def test_where_m127_shows_the_call_it_stays(labelled: Space) -> None:
+    for expression in ("replicas_num>=2 && geo=EU", "geo=EU & replicas_num=2"):
+        assert await _answer(expression) == (
+            f'{INPUT}. Without it, the call is: expression="geo=EU", replicas_num=2.'
+        )
+    assert "LABELS" not in labelled.asked
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "providerId=EU AND replicas_num>=2",
+        "geo=EU|replicas_num=2",
+        f"replicas_num=2 && (providerId='{A}' || providerId='{B}')",
+        "replicas_num=2 && country=EU",
+    ],
+)
+async def test_the_call_shown_beside_the_input_is_one_that_is_made(
+    labelled: Space, expression: str
+) -> None:
+    shown = re.search(r'expression="(.+)", replicas_num=(\d+)\.$', await _answer(expression))
+    answer = json.loads(await _answer(shown[1], replicas_num=int(shown[2])))
+    assert answer["qosRequirementId"] and "read_as" not in answer
+    assert "cannot be met" not in answer["note"]
+
+
+@pytest.mark.asyncio
+async def test_many_labels_are_cut_and_the_call_is_not(
+    labelled: Space, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def labels(*_: object) -> dict[str, list]:
+        return {"geo": ["EU"], "area": [f"{i:03}-{'x' * 50}" for i in range(200)]}
+
+    monkeypatch.setattr(qos, "_space_labels", labels)
+    text = await _answer("providerId=EU & replicas_num=2")
+    assert len(text) <= qos.MAX_ERROR_CHARS and "geo=EU, " in text.partition("Corrected")[0]
+    assert ", and 181 more. Corrected, the call is" in text
+    assert text.endswith('Corrected, the call is: expression="geo=EU", replicas_num=2.')
+
+
+@pytest.mark.asyncio
+async def test_a_long_rule_beside_the_input_is_not_repeated(labelled: Space) -> None:
+    long = " | ".join(["geo=EU", *(f"site=place-{i}" for i in range(200))])
+    assert await _answer(f"{long} | replicas_num=2") == _held()

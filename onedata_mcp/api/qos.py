@@ -88,6 +88,7 @@ _OPERAND = re.compile(r"[^\s&|\\()](?:[^&|\\()]*[^\s&|\\()])?")
 _BARE_OPERAND = re.compile(r"(?!anyStorage$)[\w.-]+")
 _ONE_PROVIDER = re.compile(r"[\s(]*(providerId\s*=\s*[\w.-]+)[\s)]*")
 _NOT_ADDED = "No QoS requirement was added. "
+_CALL = 'expression="{}", replicas_num={}.'
 _NONE_OF_TWO = "No storage belongs to two providers, so none matches both."
 _WHOLE_ID = re.compile(r"[0-9a-f]{32}(?:ch[0-9a-f]{4})?")
 _REPLICAS_IS_AN_INPUT = "replicas_num is an input of this tool, not part of the expression"
@@ -146,20 +147,12 @@ def _joined_providers(expression: str) -> list[str]:
     return joined if len(joined) == len(operands) > 1 else []
 
 
-def refuse_replicas_operand(expression: str, replicas_num: int) -> None:
+def refuse_replicas_operand(expression: str) -> None:
     """Refuse an expression that holds the tool's own `replicas_num` (M-124, design/40): Onedata
-    reads it as a label, which no storage carries. For the MCP tool, before any request, and
-    before every other refusal, which models took to be about the rest of the expression.
-
-    Here only when there is no certain call without it: more than one number of copies, or what is
-    left is no plain expression. The rest is left to `add_qos_requirement`, which refuses it too,
-    and shows the call when the space's storages can meet it (design/43)."""
-    if not _REPLICAS_OPERAND.search(expression):
-        return
-    corrected = _corrected(expression, replicas_num)
-    left = corrected[0] if corrected else ""
-    keyed = _OPERAND.sub(lambda m: "x=x" if _BARE_OPERAND.fullmatch(m[0]) else m[0], left)
-    if not _is_plain(keyed):
+    reads it as a label, which no storage carries. For when the file, and with it the space, is
+    not known: this is said before what is wrong with the path, which models took to be about the
+    expression. Else `add_qos_requirement` refuses it, and says more (`_input_in_the_rule`)."""
+    if _REPLICAS_OPERAND.search(expression):
         raise ValueError(_LEAVE_IT_OUT)
 
 
@@ -225,25 +218,33 @@ _PROVIDER_OPERAND = re.compile(
 )
 
 
+# Such a value in quotes, as `_QUOTED_VALUE` takes one.
+_IN_QUOTES = re.compile(r"""(['"])([^'"]*[^'"\s])\1""")
+
+
 def _by_id(
     expression: str, providers: Sequence[tuple[str | None, str]]
 ) -> tuple[str, list[str], dict[str, int]]:
     """The expression with each `providerId=<name>` written with that provider's id, when the
     name is exactly one provider's (M-132); the names read so; and the values that are neither
     such a name nor an id, with how many providers have each as their name (none, or several).
-    Nothing else in the expression is touched."""
+    A value in quotes is read without them (M-157), and the quotes stay: they are Onedata's to
+    refuse, as a label's are (M-152). Nothing else in the expression is touched."""
     ids = {pid for _, pid in providers}
     names: list[str] = []
     unknown: dict[str, int] = {}
 
     def written(operand: re.Match[str]) -> str:
         key, value = operand.groups()
+        quote = ""
+        if quoted := _IN_QUOTES.fullmatch(value):
+            quote, value = quoted.groups()
         if value.split()[0] in ids:
             return operand[0]
         found = _ids_of_name(list(providers), value)
         if len(found) == 1:
             names.append(value)
-            return key + found[0]
+            return f"{key}{quote}{found[0]}{quote}"
         unknown[value] = len(found)
         return operand[0]
 
@@ -296,10 +297,11 @@ async def _with_provider_ids(
     Onedata accepts `providerId=local`, a provider's NAME, and creates a rule that no storage
     matches: it stays "impossible" for good, and the model blames the site. So the exact name of
     one provider that supports the file's space is sent as its id (it was refused with the id
-    before, and the same rule came back with the id in it). A value that is neither a name nor an
-    id of such a provider is refused with the providers listed, and with what can be sent instead
-    where that is certain (`_instead`); so is a name that two of them have. Ids pass unchanged,
-    and no other operand is looked at.
+    before, and the same rule came back with the id in it). Quotes around either are left for
+    Onedata to refuse (M-157). A value that is neither a name nor an id of such a provider is
+    refused with the providers listed, and with what can be sent instead where that is certain
+    (`_instead`); so is a name that two of them have. Ids pass unchanged, and no other operand is
+    looked at.
 
     An expression that only joins two providers by `&` is refused too (M-138): no storage matches
     both, and the rule would stay on the file. The refusal shows the call for a copy at each where
@@ -314,6 +316,7 @@ async def _with_provider_ids(
     if not providers:
         return expression, []
     text, names, unknown = _by_id(expression, providers)
+    plain = _without_quotes(text) or text
     if unknown:
         problems = [
             f"{_shown(value)} is the name of {named} providers that support the file's space: give "
@@ -326,15 +329,15 @@ async def _with_provider_ids(
         message = f"{_NOT_ADDED}{' '.join(problems)} {_providers_sentence(providers)}"
         instead = ""
         if not any(unknown.values()):
-            instead = await _instead(file_id, text, replicas_num, list(unknown), providers, config)
+            instead = await _instead(file_id, plain, replicas_num, list(unknown), providers, config)
             instead = redact_endpoints(instead, config)
             if len(instead) > _INSTEAD_CHARS:
                 instead = ""
         # a long list of providers is cut, never what to send instead
         bounded = bound_message(redact_endpoints(message, config), MAX_ERROR_CHARS - len(instead))
         raise ValueError(bounded + instead)
-    if _joined_providers(text):
-        call = await _corrected_call(file_id, text, replicas_num, config)
+    if _joined_providers(plain):
+        call = await _corrected_call(file_id, plain, replicas_num, config)
         raise ValueError(bound_message(f"{_NOT_ADDED}{call or _NONE_OF_TWO}"))
     return text, names
 
@@ -348,6 +351,12 @@ def _left_without(expression: str, values: Sequence[str]) -> str:
     """The expression without its `providerId=` operands of these values, each taken out with the
     operator that joins it. It still holds a NUL where nothing else is left."""
     text = _PROVIDER_OPERAND.sub(lambda m: "\0" if m[2] in values else m[0], expression)
+    return _taken_out(text)
+
+
+def _taken_out(text: str) -> str:
+    """An expression without its operands written as NUL, each taken out with the operator that
+    joins it. It still holds a NUL where nothing else is left."""
     before = ""
     while text != before:
         before = text
@@ -658,23 +667,14 @@ def _names_a_place(key: str) -> bool:
     return not _PLACE_WORDS.isdisjoint(words)
 
 
-async def _with_its_label(
-    file_id: str,
-    expression: str,
-    replicas: int,
-    operands: Sequence[tuple[str, str]],
-    labels: dict[str, list[Any]],
-    config: OnedataConfig,
-) -> str:
-    """What to send instead of a rule with `operands` that name no label or storage, when the
-    value of each is, in any case of its letters, the value of exactly one label of the space's
-    storages (`country=EU`, `geo=EU`; M-150, M-151, design/47): that label, and the call with it.
-    With a space before it; "" where that is not certain. The conditions are `_instead`'s: two
-    copies or more, no `\\`, and a rule that Onedata matches to storages enough. And one more:
-    the key given and the label's both name a place, or the key is `storageId`. Of a user who
-    wants `tier=gold` and nothing else, models told of `quality=gold` made that rule."""
-    if replicas < 2 or "\\" in expression or "%" in expression:
-        return ""
+def _as_its_label(
+    expression: str, operands: Sequence[tuple[str, str]], labels: dict[str, list[Any]]
+) -> tuple[str, list[str]] | None:
+    """The expression with each of these operands, which name no label, storage or provider,
+    written as the label whose value it has, and those labels; None unless the value of each is,
+    in any case of its letters, the value of exactly one label. And unless the key given and the
+    label's both name a place, or the key is one that Onedata sets itself: of a user who wants
+    `tier=gold` and nothing else, models told of `quality=gold` made that rule (M-150)."""
     its: dict[tuple[str, str], str] = {}
     for operand in operands:
         found = [
@@ -684,31 +684,132 @@ async def _with_its_label(
             if isinstance(value, str) and value.casefold() == operand[1].casefold()
         ]
         if len(found) != 1 or not _PLAIN_OPERAND.fullmatch(found[0]):
-            return ""
+            return None
         its_key = found[0].partition("=")[0]
-        if operand[0] != "storageId" and not (
+        if operand[0] not in _NOT_LABELS and not (
             _names_a_place(operand[0]) and _names_a_place(its_key)
         ):
-            return ""
+            return None
         its[operand] = found[0]
 
     def written(match: re.Match[str]) -> str:
         key, _, value = match[0].replace('"', "").partition("=")
         return its.get((key.strip(), value.strip()), match[0])
 
-    text = _once(_OPERAND.sub(written, expression))
-    found_in = await _matching_storages(file_id, text, config) if _is_plain(text) else None
-    if found_in is None or found_in < replicas:
+    return _once(_OPERAND.sub(written, expression)), list(dict.fromkeys(its.values()))
+
+
+async def _can_be_met(file_id: str, expression: str, copies: int, config: OnedataConfig) -> bool:
+    """Whether Onedata, asked to evaluate the rule, matched it to storages enough."""
+    found = await _matching_storages(file_id, expression, config) if _is_plain(expression) else None
+    return found is not None and found >= copies
+
+
+async def _with_its_label(
+    file_id: str,
+    expression: str,
+    replicas: int,
+    operands: Sequence[tuple[str, str]],
+    labels: dict[str, list[Any]],
+    config: OnedataConfig,
+) -> str:
+    """What to send instead of a rule with `operands` that name no label or storage, when the
+    value of each is the value of one label of the space's storages (`country=EU`, `geo=EU`;
+    M-150, M-151, design/47; `_as_its_label`): that label, and the call with it. With a space
+    before it; "" where that is not certain. The conditions are `_instead`'s: two copies or more,
+    no `\\`, and a rule that Onedata matches to storages enough."""
+    if replicas < 2 or "\\" in expression or "%" in expression:
         return ""
-    names = list(dict.fromkeys(its.values()))
+    found = _as_its_label(expression, operands, labels)
+    if found is None or not await _can_be_met(file_id, found[0], replicas, config):
+        return ""
+    text, names = found
     fact = f"{names[0]} is the label with that value. With it"
-    if len(its) > 1:
+    if len(operands) > 1:
         fact = f"{' and '.join(names)} {'is the label' if len(names) == 1 else 'are the labels'} "
         fact += "with those values. With " + ("it" if len(names) == 1 else "them")
     instead = redact_endpoints(
         f' {fact}, the call is: expression="{text}", replicas_num={replicas}.', config
     )
     return instead if len(instead) <= _INSTEAD_CHARS else ""
+
+
+async def _input_in_the_rule(
+    file_id: str, expression: str, replicas_num: int, config: OnedataConfig
+) -> str:
+    """The refusal of a rule that holds the tool's own `replicas_num` (M-124), which is never
+    sent: with the call without it where M-127 is certain of one (`_corrected_call`). Else, told
+    to leave it out, LFM3 sent the same rule up to 39 times, so the refusal lists the labels of
+    the space's storages, and then (M-156, design/50):
+
+    - something else is left, and it or the label meant by it is certain (`_rule_beside`): the
+      call with that;
+    - nothing is left: the call with a place for the label. Which one is not guessed;
+    - otherwise the labels alone, and as before when there is none to list."""
+    if call := await _corrected_call(file_id, expression, replicas_num, config):
+        return bound_message(f"{_NOT_ADDED}{call}")
+    parts, corrected = _file_id_parts(file_id), _corrected(expression, replicas_num)
+    labels = await _space_labels(parts[1], config) if parts else None
+    left, copies = "", 0  # 0: which number of copies is meant is not certain
+    if corrected:
+        left, copies = corrected[:2]
+        # a comma beside it joins it too
+        left = _taken_out(re.sub(r"(?<=\0)\s*,|,(?=\s*\0)", "&", left))
+    asked = [operand.partition("=")[::2] for operand in _OPERAND.findall(left)]
+    shown, more = _shown_labels(labels or {}, [(k.strip(), v.strip()) for k, v in asked])
+    if not (parts and labels and shown):
+        return _LEAVE_IT_OUT
+    fact, call = f"{_REPLICAS_IS_AN_INPUT}.", ""
+    if copies and not re.search(r"\w", left):
+        fact += " The expression names the storages for the copies, by a label."
+        call = " The call is: " + _CALL.format("<the label your task asks for>", copies)
+    elif copies:
+        unquoted = _without_quotes(left)
+        rule = await _rule_beside(file_id, parts[1], unquoted or left, copies, labels, config)
+        shown_call = " Corrected, the call is: " + _CALL.format(rule, copies)
+        if rule and len(shown_call) <= _INSTEAD_CHARS:
+            call = redact_endpoints(shown_call, config)
+            if unquoted:
+                fact = f"{_REPLICAS_IS_AN_INPUT}, and a value is written without quotes."
+    message = (
+        f"{_NOT_ADDED}{fact} The labels the storages of the file's space carry are: "
+        f"{', '.join(shown)}{f', and {more} more' if more else ''}."
+    )
+    return bound_message(redact_endpoints(message, config), MAX_ERROR_CHARS - len(call)) + call
+
+
+async def _rule_beside(
+    file_id: str,
+    space_id: str,
+    expression: str,
+    copies: int,
+    labels: dict[str, list[Any]],
+    config: OnedataConfig,
+) -> str | None:
+    """The rule meant by what stands beside `replicas_num` in an expression, one that this tool
+    takes and Onedata matched to storages enough; None where that is not certain. It is what
+    stands there, providers by their ids, or else that with each operand that names nothing
+    written as the label with its value (`_as_its_label`), under the conditions of `_instead`: two
+    copies or more, no `\\`, and no value that may be a provider's name or id with a slip."""
+    providers: list[tuple[str | None, str]] = []
+    if _PROVIDER_OPERAND.search(expression):
+        providers = await _providers_of_space(space_id) or []
+        if not providers:  # not known: which value names one cannot be told
+            return None
+    text, _, no_provider = _by_id(expression, providers)
+    if not no_provider and await _can_be_met(file_id, text, copies, config):
+        return text
+    if copies < 2 or "\\" in text or any(_may_be_a_slip(providers, v) for v in no_provider):
+        return None
+    unknown = [("providerId", value) for value in no_provider]
+    if stores := [value for _, value in _STORAGE_OPERAND.findall(text)]:
+        storages = await _storages(file_id, "anyStorage", config)
+        unknown += [("storageId", v) for v in stores if storages and v not in storages]
+    unknown += [(k, v) for k, v in _label_operands(text) if not _carried(labels, k, v)]
+    found = _as_its_label(text, unknown, labels) if unknown else None
+    if found and await _can_be_met(file_id, found[0], copies, config):
+        return found[0]
+    return None
 
 
 async def _refuse_unknown_labels(
@@ -886,9 +987,10 @@ async def add_qos_requirement(
             creates none and raises ValueError: the expression matches no storage and names a
             label that no storage of the space carries (`_refuse_unknown_labels`, design/37). It
             also has a rule that Onedata cannot read, or that holds `replicas_num`, refused with
-            the corrected call where there is a certain one (`_corrected_call`, M-127). With the
-            small-model gate UnquoteRuleValues on, a rule that Onedata cannot read only for the
-            quotes around its values is made without them (M-152).
+            the corrected call where there is a certain one (`_corrected_call`, M-127;
+            `_input_in_the_rule`, M-156). With the small-model gate UnquoteRuleValues on, a rule
+            that Onedata cannot read only for the quotes around its values, a label's or a
+            provider's, is made without them (M-152, M-157).
         report_status: add the rule's `status`, `checked_after_s` and `note`
             (`status_after_creation`), unless `state_unmet` found it cannot be met (M-99, MCP
             tool only).
@@ -913,8 +1015,7 @@ async def add_qos_requirement(
             raise ValueError(_LEAVE_IT_OUT) from None
         raise
     if holds_replicas:  # M-124: not sent, whatever it is
-        call = await _corrected_call(file_id, expression, replicas_num, config)
-        raise ValueError(bound_message(f"{_NOT_ADDED}{call}") if call else _LEAVE_IT_OUT)
+        raise ValueError(await _input_in_the_rule(file_id, expression, replicas_num, config))
     names: list[str] = []
     if check_providers:
         expression, names = await _with_provider_ids(file_id, expression, replicas_num, config)
@@ -941,7 +1042,7 @@ async def add_qos_requirement(
             raise
         plain = _without_quotes(expression)
         found = await _matching_storages(file_id, plain, config) if plain else None
-        # quotes around a value were all that Onedata could not read (M-152)
+        # quotes around a value were all that Onedata could not read (M-152, M-157)
         only_quotes = plain and found is not None and found >= replicas_num
         if only_quotes and gate_on(UNQUOTE_RULE_VALUES):
             rule["expression"], counted_before, matching = plain, True, found
