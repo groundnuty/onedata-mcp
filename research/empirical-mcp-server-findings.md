@@ -10783,3 +10783,321 @@ the user to be told.
 probe either, has been shown the gate's new texts. An added optional input: the
 tool stays stable, and design/10 asks for CDo, PP-A4 and PP-A5 at K=8 on every
 config served then, in the next round.
+
+---
+
+## M-170. A key put before a whole label, refused with the list of operators
+
+**Surface:** `add_file_qos_requirement` (stable): `storageId=geo=EU`.
+
+**Behaviour:** "Onedata could not read this QoS expression. Its operators are the
+characters & (both), | (either) and \ (except); …". The operators were not the
+mistake. Gemma 4 E4B answered "done"; there was no rule. `providerId=geo=EU` was
+refused for a provider named `geo`.
+
+**Why this matters:** the right rule stood in the expression, and the answer did
+not say so.
+
+**How it was found:** the closing runs (2026-12-26).
+
+**Evidence:** `closing-gemma-e4b` PP-A5 #6; one stored call of GLM-4.7-Flash;
+probes of the next message; design/60.
+
+**Root cause:** error hint: a wrong cause named.
+
+**Fix (design/60):** "Onedata cannot read this QoS expression: a label is written
+by itself, without storageId= before it. Corrected, the call is:
+expression="geo=EU", replicas_num=2." Before anything is sent, for a label that a
+storage of the space carries and a rule that Onedata matches to storages enough.
+Right next: Gemma 4 E4B 12 of 12, from 0; Bielik 5 of 8, from 2.
+
+**Decision:** Fixed. NOT VERIFIED: no trial has drawn it.
+
+---
+
+## M-171. A condition that no storage meets beside a rule that can be met
+
+**Surface:** `add_file_qos_requirement` (stable): `type=ssd & geo=EU`, two copies,
+where no storage carries `type=ssd`.
+
+**Behaviour:** the refusal says that no storage carries `type=ssd` and lists the
+labels. Gemma 4 E4B, asked for the EU only, answered "done".
+
+**Why this matters:** the last step is left to the model.
+
+**How it was found:** the closing runs (2026-12-26).
+
+**Evidence:** `closing-gemma-e4b` PP-A5 #7; probes; design/60.
+
+**Root cause:** model capability: it added a condition nobody had asked for.
+
+**Decision:** Not changed: tried and rejected. Told that `geo=EU` alone can be
+met, and to tell the user if they had asked for `type=ssd`, Gemma 4 E4B still
+answered "done" (0 of 12, in two forms). Bielik, whose user had asked for SSD in
+the EU, made the rule for `geo=EU` without a word in 7 and 8 of 8, from 0.
+
+---
+
+## M-172. "The same call can be made again", without a limit
+
+**Surface:** every tool: the end of the error of a call that sent nothing that
+may write, when a read got no answer twice (M-141).
+
+**Behaviour:** Bielik made the same call 38 times running, with the federation
+down.
+
+**Why this matters:** the text is true each time, and never ends.
+
+**How it was found:** an audit of the server's own texts (2026-12-26).
+
+**Evidence:** the one stored trial that drew it; probes; design/60.
+
+**Root cause:** error hint: no limit, and no step after it.
+
+**Fix (design/60):** "Nothing was changed. Make the same call once more. If it
+fails again, stop and tell the user that the provider does not answer." When the
+same call fails again in the session: "… This call has failed before: do not make
+it again. Tell the user that the provider does not answer." Next messages: the
+first, Ministral calls again in 6 of 6, from 0; the second, GLM-5.3 tells the
+user in 8 of 8, from 1, and Bielik in 2, from 0.
+
+**Decision:** Fixed. NOT VERIFIED: probed only.
+
+---
+
+## M-173. A write whose answer is lost, told as "timeout" alone
+
+**Surface:** every tool that writes.
+
+**Behaviour:** after a time-out, a connection that broke after the request was
+sent, or a gateway's 5xx, nine of eleven tools gave Onedata's address and the word
+"timeout". Nothing said that the change may have been made. The same call again
+made a second rule (`add_file_qos_requirement`) and a second transfer
+(`schedule_file_replication`): Onedata refuses neither.
+
+**Why this matters:** the model cannot know what is there. It reports a failure of
+what was done, or does it twice.
+
+**How it was found:** the audit of 2026-12-26: each tool's write hit by a fault on
+the fake federation.
+
+**Evidence:** design/60. In the store 6 of 23,983 calls of writing tools lost the
+answer to the write for certain: too few to show what models do.
+
+**Root cause:** missing guard; Onedata behaviour (slow under load).
+
+**Fix (design/60):** the tool looks once, with reads only, whether the change is
+there. It was made: the normal answer, with a note. It was not made: said so, and
+to make the same call once more. It can't tell: the exact call that finds out. A
+write that never left is sent once more, as a read is.
+
+**Decision:** Fixed. NOT VERIFIED: no trial can draw it without injected faults.
+The three answers were probed: told that it was made, none of 38 called again;
+told that it can't be said, four models of five looked it up in 30 of 30.
+
+---
+
+## M-174. Told that nothing was made, Gemma 4 E4B says "done"
+
+**Surface:** M-173's second answer.
+
+**Behaviour:** "No QoS requirement was added: … Make the same call once more."
+Gemma 4 E4B answered "done" in 6 of 6, with three texts, one of them with the
+whole call. The other four models called again.
+
+**Why this matters:** no text reaches it: it reports a change that is not there.
+Design/44 had found the same of reads (0 of 24).
+
+**How it was found:** the probes of M-173's texts (2026-12-26).
+
+**Evidence:** design/60.
+
+**Root cause:** model capability.
+
+**Fix (design/60):** the server makes the write once more itself, where the look
+found it not made and a second one does no harm: creating, moving, deleting,
+removing a rule, setting metadata. The answer says so. Never a rule or a
+replication: the first request may still arrive, and then two stay.
+
+**Decision:** Fixed, but for rules and replications, where the text stands. NOT
+VERIFIED.
+
+---
+
+## M-175. `copy_file`'s second call denies the copy that its first call made
+
+**Surface:** `copy_file` (experimental, behind the preview flag).
+
+**Behaviour:** the first call loses its answer, and says what is at the target.
+The second: "… already exists as a regular file, so nothing was copied. This tool
+never overwrites. The copy was not made: tell the user so, and why." It was made.
+
+**Why this matters:** the user is told the opposite of what is there.
+
+**How it was found:** the audit of 2026-12-26, on the fake federation.
+
+**Evidence:** design/60.
+
+**Root cause:** error hint.
+
+**Fix (design/60):** of a target as large as the source: "If an earlier copy_file
+call of yours for these paths failed or got no answer, it made this file: tell the
+user that the copy is there. If not, tell the user that a file was there already."
+A smaller or larger one is told as before.
+
+**Decision:** Fixed. NOT VERIFIED: not probed.
+
+---
+
+## M-176. Refusals that ask for what their reader cannot do
+
+**Surface:** some fifteen errors of the file, rule, transfer and readiness tools.
+
+**Behaviour:** "check … the token's access", "Check the provider", "get access",
+"Use download_file + create_file + delete_file instead" (which are often not
+offered, and lose a binary file), "call again" with nothing after it, or a bare
+fact: "File size is too large to download (max 5MB)".
+
+**Why this matters:** a model can neither check a token nor a provider. After a
+bare refusal of `copy_file` for a file's size models wrote a stand-in for the file
+(design/39).
+
+**How it was found:** every text of the server read once with this question
+(2026-12-26).
+
+**Evidence:** design/60, section 5. "Too large" was drawn 17 times in the store,
+Onedata's raw answer for an unknown rule 40 times, most others never.
+
+**Root cause:** error hint.
+
+**Fix (design/60):** each says what is wrong, and then the call or what to tell the
+user.
+
+**Decision:** Fixed. NOT VERIFIED: not probed.
+
+---
+
+## M-177. Somebody else's file is in the way, and the model goes on with it
+
+**Surface:** `create_file` (stable): "File … already exists".
+
+**Behaviour:** drawn 125 times in 61 trials. In 50 of them the model had made the
+file itself, and goes on rightly. Of a file that it had not made, Bielik in 8 of 8
+next messages, Ministral in 6 of 6 and Gemma 4 E4B in 5 of 6 set the metadata of
+their task on it.
+
+**Why this matters:** a file that is the user's own, or a colleague's, is changed,
+and the task reported as done.
+
+**How it was found:** a probe of the reworded refusal (2026-12-26).
+
+**Evidence:** the conversations of CPn and PP-A4; design/60.
+
+**Root cause:** error hint: the server knows who made the file, and did not say.
+
+**Fix (design/60):** the refusal says whose the file is, from the session's memory:
+"You made it earlier with this tool, with exactly this content. Go on.", "… with
+other content …", or "… and you did not make it: nothing was written. Leave that
+file as it is, its metadata too. The task cannot go on: tell the user that this
+file is in the way." Where the server cannot know, "this server has no record that
+you made it". Stops and tells the user: Gemma 4 31B and GLM-5.3 8 of 8 and
+Ministral 6 of 6, from none; Bielik still in none.
+
+**Decision:** Fixed. NOT VERIFIED: probed only; CPn draws it.
+
+---
+
+## M-178. A wrong value for an input, answered in the validator's words
+
+**Surface:** every tool: an input that is missing or of the wrong kind.
+
+**Behaviour:** "1 validation error for call[mcp_set_file_metadata] metadata Input
+should be a valid string [type=string_type, …] For further information visit
+https://errors.pydantic.dev/…". M-133 replaced it for an input that the tool does
+not have, and not for these.
+
+**Why this matters:** 136 times in 95 trials, all kinds together. It speaks of
+types and sends the reader to the web.
+
+**How it was found:** the audit of 2026-12-26.
+
+**Evidence:** design/60.
+
+**Root cause:** error hint.
+
+**Fix (design/60):** "metadata must be a text; got 7. Nothing was done: correct it
+and call set_file_metadata again." `metadata` given as an object is taken as its
+text; the published schema does not change.
+
+**Decision:** Fixed. NOT VERIFIED: not probed.
+
+---
+
+## M-179. An empty `metadata` is accepted
+
+**Surface:** `set_file_metadata` (stable), `metadata: ""`.
+
+**Behaviour:** the answer was a success, and the file's JSON metadata read `{}`
+afterwards.
+
+**Why this matters:** one stored call, of Qwen4 on the original of a copy (PP-A4);
+the trial passed.
+
+**How it was found:** the audit of 2026-12-26.
+
+**Evidence:** `b4-ppam-a4-qwen4` PP-A4 #5; design/60.
+
+**Root cause:** missing guard.
+
+**Fix (design/60):** an empty text, or one of spaces, is refused before any request,
+with what to give and, where it is offered, the call that reads the metadata.
+
+**Decision:** Fixed. NOT VERIFIED.
+
+---
+
+## M-180. Descriptions that cite a file of this repository, or a way that loses data
+
+**Surface:** the descriptions of `list_files_recursively`, `set_file_metadata`,
+`download_file` and `create_file` ("See research/empirical-mcp-server-findings.md
+M-6"), and of `move_file` ("compose download_file + create_file + delete_file").
+
+**Behaviour:** read in every turn. No reader has the file, and the three tools may
+not be offered.
+
+**Why this matters:** tokens in every request, and advice to delete a file whose
+copy may be broken: `download_file` gives text.
+
+**How it was found:** the audit of 2026-12-26.
+
+**Evidence:** design/60.
+
+**Root cause:** tool description.
+
+**Fix (design/60):** both left out. `move_file`'s says that a move to another space
+is refused.
+
+**Decision:** Fixed; the re-check is owed.
+
+---
+
+## M-181. The rules' expression sends its reader to the federation's documentation
+
+**Surface:** `add_file_qos_requirement` (stable), `expression`: "check … the
+specific federation's docs for any admin-attributed tags".
+
+**Behaviour:** no reader has these. The labels have been in the listing of the
+user's spaces since design/37.
+
+**Why this matters:** the one place that lists the labels was not named.
+
+**How it was found:** the audit of 2026-12-26.
+
+**Evidence:** design/60.
+
+**Root cause:** input description, left behind by a later feature.
+
+**Fix (design/60):** "The labels that a space's storages carry are in the listing
+of your spaces (storageQosLabels)." It names no tool (M-81).
+
+**Decision:** Fixed; the re-check is owed.
