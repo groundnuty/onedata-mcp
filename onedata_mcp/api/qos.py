@@ -96,6 +96,15 @@ _LEAVE_IT_OUT = (
     f"{_NOT_ADDED}{_REPLICAS_IS_AN_INPUT}: leave it out of the expression and give the number of "
     "copies as replicas_num."
 )
+# A key put before a whole label: `storageId=geo=EU`, `label="geo=EU"` (M-170). A whole operand.
+_KEY_BEFORE_LABEL = re.compile(
+    r"""((?:^|[&|\\(]|\b(?:and|or)\b)\s*)([\w.-]+)\s*=\s*(["']?)([\w.]+)\s*=\s*([\w.-]+)\3"""
+    r"(?=\s*(?:[&|\\)]|\b(?:and|or)\b|$))",
+    re.IGNORECASE,
+)
+# Said before the mistake, without asking Onedata: an operand holds one `=`. With these words Gemma
+# E4B sent the corrected call in 12 of 12 next messages, without them in none (M-170).
+_UNREADABLE = "Onedata cannot read this QoS expression: "
 # For Onedata's `400 invalidQosExpression` (M-111), when no corrected call can be shown. Its own
 # message quotes a single token, which models copied into their next expression, so it is not
 # passed on (M-118, design/30).
@@ -156,16 +165,47 @@ def refuse_replicas_operand(expression: str) -> None:
         raise ValueError(_LEAVE_IT_OUT)
 
 
+async def _without_key_before(
+    file_id: str, expression: str, config: OnedataConfig
+) -> tuple[str, list[str]]:
+    """The expression with each key that stands before a whole label left out (`_KEY_BEFORE_LABEL`),
+    and those keys. Only where some storage of the space carries the label, and not where the key
+    in front is a label's own (`country=geo=EU`): which of the two is meant is then not certain."""
+    parts = _file_id_parts(file_id) if _KEY_BEFORE_LABEL.search(expression) else None
+    labels = await _space_labels(parts[1], config) if parts else None
+    if not labels:
+        return expression, []
+    keys: list[str] = []
+
+    def written(operand: re.Match[str]) -> str:
+        before, key, _, name, value = operand.groups()
+        if key in labels or not _carried(labels, name, value):
+            return operand[0]
+        keys.append(f"{key}=")
+        return f"{before}{name}={value}"
+
+    text = _KEY_BEFORE_LABEL.sub(written, expression)
+    return text, list(dict.fromkeys(keys))
+
+
 async def _corrected_call(
-    file_id: str, expression: str, replicas_num: int, config: OnedataConfig
+    file_id: str,
+    expression: str,
+    replicas_num: int,
+    config: OnedataConfig,
+    *,
+    keys: Sequence[str] = (),
 ) -> str | None:
     """What is wrong with a rule that cannot be sent, and the call without it (M-127); None when
     it is not certain. Onedata, asked to evaluate the rule shown, could read it and matched it to
-    storages enough for its copies. It names no provider the caller did not, each by its id."""
+    storages enough for its copies. It names no provider the caller did not, each by its id. `keys`:
+    what `_without_key_before` has already left out of it."""
     corrected, parts = _corrected(expression, replicas_num), _file_id_parts(file_id)
     if corrected is None or parts is None:
         return None
     text, copies, wrong = corrected
+    if keys:
+        wrong.append(f"a label is written by itself, without {' or '.join(keys)} before it")
     holds_replicas = _REPLICAS_OPERAND.search(expression) is not None
     if holds_replicas:
         wrong.insert(0, _REPLICAS_IS_AN_INPUT)
@@ -190,7 +230,7 @@ async def _corrected_call(
     if not (wrong or joined) or not _is_plain(text):
         return None
     shown = "Corrected, the call is:"
-    if holds_replicas and not bare and not joined:
+    if holds_replicas and not (bare or joined or keys):
         wrong, shown = [_REPLICAS_IS_AN_INPUT], "Without it, the call is:"
     if joined:
         if copies not in (1, len(joined)):
@@ -1014,6 +1054,11 @@ async def add_qos_requirement(
         if holds_replicas:  # said before what is wrong with the path, as M-124 asks
             raise ValueError(_LEAVE_IT_OUT) from None
         raise
+    if state_unmet:  # M-170: first, or `providerId=geo=EU` is refused for a provider named geo
+        plain, keys = await _without_key_before(file_id, expression, config)
+        call = keys and await _corrected_call(file_id, plain, replicas_num, config, keys=keys)
+        if call:
+            raise ValueError(bound_message(f"{_NOT_ADDED}{_UNREADABLE}{call}"))
     if holds_replicas:  # M-124: not sent, whatever it is
         raise ValueError(await _input_in_the_rule(file_id, expression, replicas_num, config))
     names: list[str] = []
