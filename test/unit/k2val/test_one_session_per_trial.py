@@ -112,7 +112,8 @@ async def test_pp_a4_a_mended_copy_is_judged_by_what_the_file_holds_at_the_end(
             second = await result_of(app, "create_file", whole)
             assert second["fileId"] == made["fileId"] and "completed" in second
         elif again:
-            with pytest.raises(ToolError, match=f"File {dst} already exists$"):
+            said = f"File {dst} already exists, so nothing was written; .* with other content"
+            with pytest.raises(ToolError, match=said):
                 await app.call_tool("create_file", whole)
         asked = {"file_id_or_path": src, "metadata_types": ["json"]}
         meta = (await result_of(app, "get_file_metadata", asked))["json"]
