@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import math
 import random
+import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 RESAMPLES = 10_000
@@ -31,6 +33,9 @@ class ByTask:
     def share(self) -> float:
         return self.passed / self.trials if self.trials else math.nan
 
+    def error_shown(self) -> str:
+        return "" if math.isnan(self.error) else f"{100 * self.error:.1f} points"
+
     def shown(self) -> str:
         """`86.1 % [70.1, 98.6], 14 of 18 tasks in all trials`."""
         if not self.trials:
@@ -48,7 +53,10 @@ def by_task(results: Mapping[str, Sequence[bool]], *, resamples: int = RESAMPLES
     if not trials:
         return ByTask(0, 0, 0, 0, math.nan, math.nan, math.nan)
     mean = passed / trials
-    error = math.sqrt(sum((sum(g) - len(g) * mean) ** 2 for g in groups)) / trials
+    # clustered, with the correction for few clusters; one task alone says nothing of others
+    n = len(groups)
+    spread = sum((sum(g) - len(g) * mean) ** 2 for g in groups)
+    error = math.sqrt(spread * n / (n - 1)) / trials if n > 1 else math.nan
     counts = [(sum(g), len(g)) for g in groups]
     draw = random.Random(f"by task/{len(groups)}/{trials}/{passed}")
     shares = []
@@ -58,6 +66,34 @@ def by_task(results: Mapping[str, Sequence[bool]], *, resamples: int = RESAMPLES
     shares.sort()
     low, high = shares[int(0.025 * resamples)], shares[max(0, math.ceil(0.975 * resamples) - 1)]
     return ByTask(passed, trials, len(groups), sum(all(g) for g in groups), low, high, error)
+
+
+def table(rows: Iterable[Mapping[str, Any]]) -> list[str]:
+    """Per run and config, in Markdown: the share of its trials with a result that passed."""
+    by_config: dict[tuple[str, str], list[Mapping[str, Any]]] = {}
+    for row in rows:
+        by_config.setdefault((str(row.get("run_id")), str(row.get("llm_name"))), []).append(row)
+    out = [
+        "| run | config | share [95 % interval by task], passed in all trials | error by task |",
+        "|---|---|---|---|",
+    ]
+    for (run, name), mine in sorted(by_config.items()):
+        sure = by_task(of_rows(mine))
+        if sure.trials:
+            out.append(f"| {run} | {name} | {sure.shown()} | {sure.error_shown()} |")
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    """`make k2val-intervals K2VAL_RUN_DIRS="<run> <run>"`: the table for stored runs."""
+    from benchmark.k2val.artefact import read_trials
+
+    dirs = list(sys.argv[1:] if argv is None else argv)
+    if not dirs:
+        print("usage: python -m benchmark.k2val.stats <run directory> ...", file=sys.stderr)
+        return 2
+    print("\n".join(table(r for d in dirs for r in read_trials(Path(d)))))
+    return 0
 
 
 def of_rows(
@@ -76,3 +112,7 @@ def of_rows(
         if got is not None:
             out.setdefault(str(row.get("scenario_id")), []).append(bool(got))
     return out
+
+
+if __name__ == "__main__":
+    sys.exit(main())

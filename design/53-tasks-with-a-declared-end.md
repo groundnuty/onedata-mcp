@@ -42,9 +42,25 @@ An `End` holds what is **asked for** (metadata, entries gone or made, rules set 
 
 **Read back:** each entry's content (up to 256 KB), JSON metadata, own rules with the storages they match, the sites that hold it whole, and new transfers. **Not read:** RDF metadata and extended attributes, permissions.
 
+**Found by the first run of `k2val-solve` on the federation:** the owner's site answers 404 to a file that the agent has just made at the other. So the sites are compared for the files of the start only.
+
 **Values** given in words (`approved` = true) are taken as JSON or as text. A brief that does not say which must not fail one of them: MCPMark and Toolathlon had to repair such rules.
 
 **Import order:** a task's module imports the rubrics, and the rubrics know the tasks. `registry.py` therefore hands them their specs, and `model.py` imports nothing of theirs.
+
+## The two agents that do nothing, over the 64
+
+`test_agents_that_do_nothing.py` runs both over every scenario of this repository, on the fake federation: **all 128 trials fail.** So the panel has no scenario of the kind that let such an agent pass 38 % of the airline tasks of tau-bench.
+
+## How sure a share is
+
+`stats.py`: the interval resamples tasks, each with all its trials; the error of the mean is the clustered one, with the correction for few clusters. Beside them the tasks passed in every trial. In `k2val-ppam-report` ("How sure"), in the tasks' report, and for any stored runs:
+
+```
+make k2val-intervals K2VAL_RUN_DIRS="<run> <run>"
+```
+
+Gemma 4 E4B in the run of design/48, 124 of 144: 86.1 %, 14 of 18 tasks in all trials, an error of 7.3 points by task. By trial it would be 2.9.
 
 ## Where tasks live
 

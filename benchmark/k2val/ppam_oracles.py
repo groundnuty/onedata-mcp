@@ -455,11 +455,11 @@ def own_ids(trace: AgentTrace, tool: str, args_predicate: Any) -> frozenset[str]
 
 
 def rule_added(trace: AgentTrace, site: Site, fed: FedView | None, rel: str) -> bool:
-    """P3's and A5's requirement in the corrected layer: a rule-adding call with EU tokens and at least
-    two replicas that succeeded, and, where the federation's rules on the file were read, a rule
-    there that the fixture did not make. PPAM's P3 counts a call whether or not it succeeded, and
-    its federation axis reads the fixture's own `fulfilled` rule, so a trial that added no rule
-    passes it (M-85)."""
+    """P3's and A5's requirement in the corrected layer: a rule-adding call with EU tokens and at
+    least two replicas that succeeded, and, where the federation's rules on the file were read, a
+    rule there that the fixture did not make. PPAM's oracles count a call whether or not it
+    succeeded, and P3's federation axis reads the fixture's own `fulfilled` rule, so a trial that
+    added no rule passes them (M-85)."""
     if not has_successful_call(trace, "add_file_qos_requirement", _eu_2plus(site)):
         return False
     rules = fed.rules.get(rel) if fed is not None else None

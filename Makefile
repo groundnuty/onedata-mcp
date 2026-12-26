@@ -703,6 +703,13 @@ k2val-task-tests:
 	uv run pytest test/unit/k2val/test_loaded_tasks.py -q
 	$(if $(wildcard $(K2VAL_EXTRA_SCENARIOS)/tests),uv run pytest $(K2VAL_EXTRA_SCENARIOS)/tests -q -c pyproject.toml --rootdir . -p no:cacheprovider)
 
+# Stored runs (K2VAL_RUN_DIRS="<run> <run>"): each config's share with its interval by task, and the
+# tasks it passed in all trials (design/53).
+.PHONY: k2val-intervals
+k2val-intervals:
+	@test -n "$(K2VAL_RUN_DIRS)" || { echo "set K2VAL_RUN_DIRS=\"<run directory> ...\""; exit 2; }
+	uv run python -m benchmark.k2val.stats $(K2VAL_RUN_DIRS)
+
 .PHONY: k2val-scan
 # The record goes under K2VAL_ARTEFACT_ROOT when it is set: a run with that root looks for it
 # there (`<root>/scans/<config>/`) before it starts a CLI leg. A scan holds for one server: give

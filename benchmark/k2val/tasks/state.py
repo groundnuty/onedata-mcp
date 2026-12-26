@@ -55,7 +55,7 @@ async def read_whole(fed: FedApi, fixture: BuiltFixture) -> dict[str, Any]:
     sha256 (PPAM's scenarios: a small new file's), its JSON metadata and the rules set on it (not
     those it inherits), each with the providers of the storages its expression matches; and the
     transfers begun since `watch`, by the entry they move. For a task also the sites that hold a
-    file whole (`sites`). Failed readings are in `errors`."""
+    file of the start whole (`sites`). Failed readings are in `errors`."""
     seen = fixture.state_watch or {}
     whole = bool(seen.get("task"))
     errors: list[str] = [seen["error"]] if seen.get("error") else []
@@ -103,7 +103,9 @@ async def read_whole(fed: FedApi, fixture: BuiltFixture) -> dict[str, Any]:
                     if expression not in matching:
                         matching[expression] = await _matched(fed, fixture.space_id, expression)
                     kept["rules"][qid] = {**rule, "matching": matching[expression]}
-                if whole and entry["type"] == "REG":
+                # the sites of the files that were there at the start: the owner learns of a file
+                # that the agent has just made only some seconds later, and answers 404 until then
+                if whole and entry["type"] == "REG" and fid in made:
                     kept["sites"] = [
                         role
                         for role, pid in ids.items()

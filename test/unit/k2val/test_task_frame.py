@@ -261,6 +261,44 @@ async def test_a_state_that_was_not_read_is_no_verdict_of_the_model(
 
 
 @pytest.mark.asyncio
+async def test_a_file_the_owner_does_not_know_yet_is_read_all_the_same(
+    cfg, api, clock, tmp_path, tools_app, x1, monkeypatch
+) -> None:
+    """25.0's owner answers 404 to a file that the agent made at the local site seconds ago (found
+    by `make k2val-solve`): the file is a broken guard, not a state that cannot be read."""
+    from benchmark.k2val.federation import FedApi
+
+    real = FedApi.distribution
+    known: set[str] = set()
+
+    async def distribution(self, role, file_id):
+        if role == "owner" and file_id not in known:
+            raise RuntimeError("404")
+        return await real(self, role, file_id)
+
+    async def script(use, at):
+        listed = await use("list_children", parent_id_or_path=f"{at.dir}/reports", limit=50)
+        for entry in listed["children"]:
+            got = await use(
+                "get_file_attributes", file_id_or_path=entry["path"], attributes=["fileId"]
+            )
+            known.add(got["fileId"])
+        monkeypatch.setattr(FedApi, "distribution", distribution)
+        await use("create_file", path=f"{at.dir}/reports/new.txt", content="x")
+        return await x1.task.solution(use, at)
+
+    tools = (*x1.task.tools, "create_file", "get_file_attributes")
+    task = replace(x1.task, solution=script, tools=tools)
+    scenario = replace(x1, task=task, tools=tools)
+    deps = solve_deps(cfg, api, clock, tmp_path, tools_app, [scenario])
+    got = await run_trial(deps, fake_conf(), scenario, 0)
+    assert got.outcome == "FAIL", got.error
+    assert got.task_verdict["guards_broken"] == [
+        "reports/new.txt: was not there and was not asked for"
+    ]
+
+
+@pytest.mark.asyncio
 async def test_a_write_by_an_id_outside_the_directory_fails(
     cfg, api, fed, clock, tmp_path, tools_app, x1
 ) -> None:

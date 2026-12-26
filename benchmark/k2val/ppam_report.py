@@ -74,6 +74,7 @@ from typing import Any
 
 from benchmark.k2val.artefact import read_trials
 from benchmark.k2val.ppam_scenarios import PP_IDS, PP_SCENARIOS
+from benchmark.k2val.stats import by_task, of_rows
 
 LEAK_MARKS = (
     "<tool_call>",
@@ -321,6 +322,7 @@ def build(run_dirs: list[Path], classified: dict[str, dict]) -> str:
         done = f"{n_done}" + (f" ({untold} unknown)" if untold else "")
         out.append(f"| {key} | {n_det} | {n_cor} | {n_dep} | {n_unread} | {said} | {done} |")
     out += ["", WORK_DONE_NOTE]
+    out += _how_sure(by_run)
     changed = [
         (r, layer)
         for v in by_run.values()
@@ -358,6 +360,42 @@ def build(run_dirs: list[Path], classified: dict[str, dict]) -> str:
             f"- {r.get('trial_id')}: {r.get('llm_name')} {r['scenario_id']}" for r in open_review
         ]
     return "\n".join(out) + "\n"
+
+
+def _how_sure(by_run: dict[str, list[tuple[dict, dict]]]) -> list[str]:
+    """Each run's share with its interval by task, and the tasks passed in every trial (stats.py):
+    18 tasks seen K times are 18 facts, not 18 times K."""
+    from benchmark.k2val.ppam_state import of_record
+
+    ways = {
+        "deterministic": lambda r, layer: layer["deterministic"],
+        "corrected": lambda r, layer: None if layer["corrected_unread"] else layer["corrected"],
+        "Work done": lambda r, layer: None if layer["done_unknown"] else layer["done"],
+        "by answer and state": lambda r, layer: (v := of_record(r)) and v.passed,
+    }
+    out = [
+        "",
+        "## How sure (design/53)",
+        "",
+        "Share [95 % interval, tasks resampled with all their trials], tasks passed in all trials; "
+        "the error of the mean counted by task. A trial with no verdict is left out.",
+        "",
+        "| run / config | " + " | ".join(ways) + " | error by task, corrected |",
+        "|---|" + "---|" * (len(ways) + 1),
+    ]
+    for key in sorted(by_run):
+        layer_of = {id(r): layer for r, layer in by_run[key]}
+        rows = [r for r, _ in by_run[key]]
+        sure = {
+            name: by_task(of_rows(rows, lambda r, way=way, of=layer_of: way(r, of[id(r)])))
+            for name, way in ways.items()
+        }
+        out.append(
+            f"| {key} | "
+            + " | ".join(s.shown().replace(" tasks in all trials", "") for s in sure.values())
+            + f" | {sure['corrected'].error_shown()} |"
+        )
+    return out
 
 
 def _by_state(by_run: dict[str, list[tuple[dict, dict]]]) -> list[str]:
