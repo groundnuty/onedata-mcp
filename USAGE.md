@@ -305,7 +305,7 @@ The full curated surface (`HEADLINE` allowlist used in the PPAM 2026 paper):
 |----------------------------|---------------------------------------------------------|
 | `list_user_spaces`         | Discover all Onedata spaces available to the agent.     |
 | `list_files_recursively`   | Recursive listing of a subtree, paginated.              |
-| `download_file`            | Read a file's content, with its `size_bytes` and `ends_with_newline`. |
+| `download_file`            | Read a file's content, with its `size_bytes` and `ends_with_newline`. With `first_characters`, only that many characters from the start of a text, counted by the server. |
 | `create_file`              | Create a file (with optional `create_parents`); returns `{fileId, size_bytes, ends_with_newline}` of the content written (the bare file id before design/24). An existing path is refused, and nothing is ever replaced. A file that the same client session made at it with this tool less than ten minutes ago is completed when it holds the beginning of the content sent, and the answer says so in `completed` (design/42). |
 | `move_file`                | Atomic intra-space move (rename or directory-move).     |
 | `delete_file`              | Delete a file or directory.                             |

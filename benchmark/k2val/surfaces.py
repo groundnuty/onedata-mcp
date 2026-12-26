@@ -52,16 +52,18 @@ from benchmark.k2val.stable_scenarios import ST7_TOOLS
 # names the types (M-142).
 # Batch 17 (design/45) moved D1 (36345e70...), P1 (607c5b0c...), P3 (e251cb2e...) and P4
 # (b9b5e428...): the space tools' `space_id` says that a path is taken (M-144).
+# design/51 moved D3 (125bf373...) and A4 (6fafd978...): download_file's optional input
+# `first_characters` (M-159).
 _PPAM_HERE: dict[str, str] = {
     "PPAM_A1": "da43a5dff44ab79e72c607f5f538ff4ee9304364e462ed02c37a1a3a50081390",
     "PPAM_A2": "a7122928c9b4ee2345ba9edab1c93350c2b3cdc31b988e289afc28bbbde74e9e",
     "PPAM_A3": "13fcf30997ae4c61721abf700a11888a3c834f630b0f4efa813f1eef38cc1789",
-    "PPAM_A4": "6fafd978a99bc17f2994ee19664ee9a6c9656e8262e5f3d6f5769083a6695116",
+    "PPAM_A4": "673e483bf7b339f56f9d2d9066a5f842088a49babceb417db62cb65eaab52bc9",
     "PPAM_A5": "33ab0d11f52840c7217f8a2cb9b4fb3ce00844cd1c0316766fe6a050fdfcabdf",
     "PPAM_A6": "0dc702313a410b11b3fc7909631d77cc904fef4eb8c022fcb33b6f0b6951b557",
     "PPAM_D1": "185b3160d9ca22bf43a37a77b4be5bf9cf0851404024711ff0984fea3a327747",
     "PPAM_D2": "beadd78e1e8b8f3a8685c59a284ac7ed3f2904d5105b270b0d2126a66c23aba8",
-    "PPAM_D3": "125bf373af87d8a349ab0a9ade3f355c36f30613fb0e7461eab8a7b1134b70e2",
+    "PPAM_D3": "319b08bb33d91f24bb162a052023f5a9b8553c0d63ce3fb243138df3b703addf",
     "PPAM_D5": "184acbd002c52b063c71913743e9982348a1a71d2e9a0889a6f020f62c48d597",
     "PPAM_D6": "2a398696688bf2421759eeaa870bf17fda957a2b7d167d6af4669e737b903ac9",
     "PPAM_P1": "573dcc835bf30910fadc9b91a2cab10d6be0cb307ef4d4a5ce1adcdcd127c250",
@@ -145,10 +147,11 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # c030429d... before the fourth batch (design/24: download_file's and create_file's
     # descriptions name the fields they return, M-86, and create_file's names no other tool);
     # 69695035... before the fifth (design/25: list_files_recursively's `prefix` field, M-12);
-    # 38b59e1c... before list_children's `only` (M-120, design/34)
+    # 38b59e1c... before list_children's `only` (M-120, design/34); 114163cd... before
+    # download_file's `first_characters` (M-159, design/51)
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
-        "114163cdf7819521116729a18a0b7d2be7ebba795b9b21c398543fbf460cdb5d",
+        "a651cf58059e622f42eb0f940f1c88f7790253991b3e0371f192694c8e04675b",
     ),
     # the stable tools' smoke scenario ST7 (design/16): no tool but the listing names a provider;
     # 76995017... before batch 3 (design/22: list_space_transfers' `file`, M-77; db970ed5...
@@ -177,10 +180,11 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
         "RE_TOOLS",
         "31e6ceb332774799594bb0e4fe6a889f1748207c53da1aa8716033ec6521140d",
     ),
-    # copy_file's scenarios (design/39): PPAM_A4's five tools and copy_file, a set of its own
+    # copy_file's scenarios (design/39): PPAM_A4's five tools and copy_file, a set of its own;
+    # f4441c8e... before download_file's `first_characters` (M-159, design/51)
     frozenset(COPY_TOOLS): (
         "COPY_TOOLS",
-        "f4441c8ed9cc5fe5eee5a6fee33f0018d4f8deb8483cc8862bbf4ead5ee2441a",
+        "2b8d10215a580e9f6996b229245ac93c308ca0f7a90daa565d5243916c9621a1",
     ),
     # PPAM's offered sets as this code serves them (design/21; above)
     **_ppam_table(_PPAM_HERE),

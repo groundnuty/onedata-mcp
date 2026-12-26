@@ -1284,6 +1284,36 @@ async def download_file_with_meta(
     the attributes read gets it too, so its errors for an id read the id as the copy check did
     (M-50): never "not a file id" for an id the check let through.
     """
+    response = await _content(file_id_or_path, copied_id=copied_id)
+    return response.content, response.headers.get("Content-Type")
+
+
+async def read_start_of_file(
+    file_id_or_path: str, first_bytes: int, *, copied_id: bool = False
+) -> tuple[bytes, int]:
+    """The first `first_bytes` bytes of a file, or more, and how many it has in all (M-159). A file
+    with no more than that is read whole. The refusals are download_file's, its 5 MB among them."""
+    response = await _content(file_id_or_path, copied_id=copied_id, first_bytes=first_bytes)
+    return response.content, _size_told(response) or len(response.content)
+
+
+_FROM_THE_START = re.compile(r"bytes 0-(\d+)/(\d+)")
+
+
+def _size_told(response: httpx.Response) -> int | None:
+    """The size of the whole file as an answer with its first bytes tells it, None where the answer
+    is not such a part, or does not tell."""
+    told = _FROM_THE_START.fullmatch(response.headers.get("Content-Range", ""))
+    if response.status_code != 206 or told is None or int(told[1]) + 1 != len(response.content):
+        return None
+    return int(told[2])
+
+
+async def _content(
+    file_id_or_path: str, *, copied_id: bool, first_bytes: int | None = None
+) -> httpx.Response:
+    """The answer with a file's content, or, given `first_bytes`, with that many bytes from its
+    start where it is larger. A provider may send the whole file all the same."""
     config = get_oneprovider_config()
     file_id = await _file_id_for(file_id_or_path, "download", copied_id=copied_id)
     file_segment = _file_id_segment(file_id)  # before the attributes request below
@@ -1304,14 +1334,22 @@ async def download_file_with_meta(
 
     content_path = f"/data/{file_segment}/content"
 
-    async def read() -> httpx.Response:
+    async def read(part: dict[str, str]) -> httpx.Response:
         async with httpx.AsyncClient(
-            base_url=config.base_url, headers=headers, verify=config.verify_ssl
+            base_url=config.base_url, headers={**headers, **part}, verify=config.verify_ssl
         ) as client:
             return await client.get(content_path)
 
+    in_part = first_bytes is not None and file_attributes["size"] > first_bytes
     try:
-        response = await read_twice_if_unanswered("GET", content_path, read)
+        part = {"Range": f"bytes=0-{first_bytes - 1}"} if in_part else {}
+        response = await read_twice_if_unanswered("GET", content_path, lambda: read(part))
+        # no such part (the file has shrunk), or one that does not say of how much: all of it
+        if in_part and (
+            response.status_code == 416
+            or (response.status_code == 206 and _size_told(response) is None)
+        ):
+            response = await read_twice_if_unanswered("GET", content_path, lambda: read({}))
     except Exception as exc:
         # Same host-free answer as `request()`: no URL, address, port or library text.
         raise transport_failure(exc, config, "GET", content_path) from None
@@ -1323,9 +1361,7 @@ async def download_file_with_meta(
             ),
             response={"status_code": response.status_code, "body": response.text},
         )
-
-    content_type = response.headers.get("Content-Type")
-    return response.content, content_type
+    return response
 
 
 async def grep_file_content(

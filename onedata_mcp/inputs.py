@@ -21,15 +21,16 @@ from pydantic import BeforeValidator, ValidationError
 from onedata_mcp.utils import bound_message
 
 
-def _no_token(value: Any) -> Any:
-    """A real token is an opaque text, 16 characters or more in every stored answer."""
+def no_value(value: Any) -> Any:
+    """None for `null`, `None` or nothing given as a text. A real token is an opaque text, 16
+    characters or more in every stored answer."""
     return (
         None if isinstance(value, str) and value.strip().lower() in ("", "null", "none") else value
     )
 
 
 # A listing's page token. The validator adds nothing to the published schema.
-PageToken = Annotated[str | None, BeforeValidator(_no_token)]
+PageToken = Annotated[str | None, BeforeValidator(no_value)]
 
 _ALIKE = 0.8  # `replicates_num` and `replicas_num`: 0.92; `space_name` and `space_id`: 0.67
 _CALL_SHOWN_CHARS = 600  # a longer call (a file's content) is not repeated
@@ -68,6 +69,12 @@ def _as_taken(value: Any, schema: Mapping[str, Any], parameters: Mapping[str, An
     return read if read is not _NO_VALUE and valid(read) else _NO_VALUE
 
 
+def call_shown(arguments: Mapping[str, Any]) -> str | None:
+    """The call as a refusal shows it, None when it is too long to repeat."""
+    call = ", ".join(f"{name}={json.dumps(v, ensure_ascii=False)}" for name, v in arguments.items())
+    return call if len(call) <= _CALL_SHOWN_CHARS else None
+
+
 def unknown_input_message(
     tool: str, parameters: Mapping[str, Any], arguments: Mapping[str, Any], error: ValidationError
 ) -> str | None:
@@ -101,8 +108,8 @@ def unknown_input_message(
         **{closest if name == unknown[0] else name: v for name, v in arguments.items()},
         closest: value,
     }
-    call = ", ".join(f"{name}={json.dumps(v, ensure_ascii=False)}" for name, v in renamed.items())
-    return message + (f" Corrected, the call is: {call}." if len(call) <= _CALL_SHOWN_CHARS else "")
+    call = call_shown(renamed)
+    return message + (f" Corrected, the call is: {call}." if call else "")
 
 
 class InputNames(Middleware):

@@ -681,3 +681,37 @@ async def test_a_second_create_file_completes_the_session_s_own_file_and_nothing
         await _put_at(file_id, b"T", 0)  # somebody else's write
         assert (await create(client, longer + "5,1\n"))[1].endswith("already exists")
         assert await files_api.download_file(path) == b"Td" + longer.encode()[2:]
+
+
+# =============================================================================================
+# download_file's first_characters (M-159, design/51)
+# =============================================================================================
+
+
+@pytest.mark.asyncio
+async def test_the_first_characters_of_a_file_read_in_part(files_mcp: FastMCP, probe: str) -> None:
+    """The provider heeds `Range` and tells the whole size with the part, which is what a file of
+    more than 8 KiB rests on; a small one is read whole."""
+    small, large = f"{probe}/small.txt", f"{probe}/large.txt"
+    text = "żółć\n1,42\n" * 2000  # 10 characters and 14 bytes a time
+    await create_file(small, "żółć\n1,42\n")
+    await create_file(large, text)
+
+    part, size = await files_api.read_start_of_file(large, 8192)
+    print(f"asked for 8192 bytes of {len(text.encode())}, got {len(part)}, told of {size}")
+    assert (part, size) == (text.encode()[:8192], 28_000)
+
+    async with Client(files_mcp) as client:
+
+        async def first(path: str, n: int) -> dict:
+            arguments = {"file_id_or_path": path, "first_characters": n}
+            return (await client.call_tool("download_file", arguments)).data
+
+        assert await first(large, 13) == {
+            "size_bytes": 28_000,
+            "content": "żółć\n1,42\nżół",
+            "note": "content is exactly the first 13 characters of the text, in 3 lines. Give all "
+            "of it.",
+        }
+        assert (await first(large, 20_001))["note"].startswith("The text has only 20000 characters")
+        assert (await first(small, 10))["note"].startswith("The text has exactly 10 characters")

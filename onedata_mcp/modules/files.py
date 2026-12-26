@@ -34,6 +34,7 @@ from onedata_mcp.api.files import (
     listing_parent_id,
     lost_newline_note,
     move_file,
+    read_start_of_file,
     remember_made,
     remember_read,
     set_file_metadata_and_kind,
@@ -45,6 +46,13 @@ from onedata_mcp.api.files import (
 )
 from onedata_mcp.api.readiness import parse_distribution
 from onedata_mcp.copied_ids import reads_file_id, writes_file_id
+from onedata_mcp.first_characters import (
+    LEFT_OUT,
+    FirstCharacters,
+    bytes_needed,
+    number_of_characters,
+    start_of_text,
+)
 from onedata_mcp.inputs import PageToken
 from onedata_mcp.session_memory import session_memory
 from onedata_mcp.tool_maturity import is_offered
@@ -787,6 +795,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         file_id_or_path: str = Field(
             description="File id or path to the file in format /<space_name>/<path_to_file>"
         ),
+        first_characters: FirstCharacters = LEFT_OUT,
         ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
         """
@@ -803,8 +812,17 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
 
         See research/empirical-mcp-server-findings.md M-10.
         """
-        # M-10, M-86: the size and the final newline, counted from the bytes
+        first = number_of_characters(first_characters, file_id_or_path)
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
+        if first is not None:  # M-159: the server cuts the text and says what it gives
+            raw, size = await read_start_of_file(
+                file_id_or_path, bytes_needed(first), copied_id=True
+            )
+            answer, all_given = start_of_text(raw, size, first)
+            if all_given:  # a cut is no reading of the file: a copy is compared with whole ones
+                remember_read(session_memory(ctx), file_id_or_path, raw)
+            return answer
+        # M-10, M-86: the size and the final newline, counted from the bytes
         raw, content_type = await download_file_with_meta(file_id_or_path, copied_id=True)
         content = raw.decode("utf-8", errors="replace")
         remember_read(session_memory(ctx), file_id_or_path, raw)
