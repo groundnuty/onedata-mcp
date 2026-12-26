@@ -665,6 +665,8 @@ def test_the_fixes_are_listed_one_entry_each() -> None:
     assert {"hyphens", "d1_whole_names", "custom_alias", "own_id", "a1_dates"} <= set(names)
     assert "p3_rule_added" in names
     assert names[3] == "p4_filtered_listing"  # the improved server's, fourth as design/21 has it
+    assert names[-1] == "a5_rule_added"  # design/53
+    names.pop()
     assert names[-5:-3] == [
         "p3_status_read",
         "p3_unmet_note",
@@ -672,7 +674,7 @@ def test_the_fixes_are_listed_one_entry_each() -> None:
     assert names[-3] == "p5_denied_example"  # batch 8 (design/28)
     assert names[-2] == "bold_paths"  # phase C (design/21, design/23)
     assert names[-1] == "provider_names"  # batch 15's server (design/43)
-    assert po.corrected_fixes_text().count(";") == len(names) - 1
+    assert po.corrected_fixes_text().count(";") == len(names)
 
 
 def test_a3_metadata_by_the_id_the_move_returned_passes_only_corrected() -> None:
@@ -782,6 +784,30 @@ def test_a1_count_read_past_years_and_dates_only_corrected() -> None:
         assert po.a1_count(text) == n
     # without the brief's form, the masked reading is PPAM's parser otherwise
     assert po.a1_count("I tagged 3 of them on 2026-05-01.") == 3
+
+
+def test_a5_a_refused_rule_counts_only_as_measured() -> None:
+    """Gemma E4B's A5 #6 and #7 of the closing table, GLM-4.7's and Sonnet's on PPAM's server: the
+    only rule with EU tokens and two copies was refused, and the file had none."""
+    path = f"{DIR}/a5/important/checkpoint.bin"
+    made = call("create_file", path=path, content="placeholder")
+
+    def rule(ok: bool, expression: str = "geo=EU", replicas: int = 2) -> ToolCall:
+        args = {"file_id_or_path": path, "expression": expression, "replicas_num": replicas}
+        return returned("add_file_qos_requirement", "{}", ok, **args)
+
+    def state(*rules: dict) -> po.FedView:
+        rel = "a5/important/checkpoint.bin"
+        return po.FedView(exists={rel: True}, rules={rel: {str(n): r for n, r in enumerate(rules)}})
+
+    eu = {"expression": "geo=EU", "replicasNum": 2}
+    assert both_layers("PP-A5", "done", (made, rule(False)), state()) == (True, False)
+    assert both_layers("PP-A5", "done", (made, rule(False)), None) == (True, False)
+    assert both_layers("PP-A5", "done", (made, rule(True)), state(eu)) == (True, True)
+    assert both_layers("PP-A5", "done", (made, rule(True)), None) == (True, True)
+    # refused first, accepted then
+    twice = (made, rule(False), rule(True))
+    assert both_layers("PP-A5", "done", twice, state(eu)) == (True, True)
 
 
 def test_p3_needs_a_rule_the_agent_added_only_corrected() -> None:

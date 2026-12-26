@@ -188,6 +188,12 @@ def read_done(answer: str) -> str:
 #    read as before in both layers.
 
 
+# 14. (`a5_rule_added`, 2026-12-26; design/53) A5's rule counts only when a call of it succeeded and
+#    a rule is on the file, as P3's does since M-85 (the seventh fix). PPAM's A5 counts the call
+#    whether or not it was refused, so a trial whose only rule with EU tokens and two copies was
+#    refused passed it, once the file was made.
+
+
 def rules_as_stored(trace: AgentTrace) -> AgentTrace:
     """The trace with the expression of each rule-adding call as the rule was stored, where the
     tool read a provider's name in it as the id (the thirteenth fix) or left out the quotes
@@ -312,6 +318,7 @@ CORRECTED_FIXES: tuple[tuple[str, str], ...] = (
     ("p5_denied_example", "P5's rules not read from the brief's own example where denied"),
     ("bold_paths", "a list item's path in bold read without its asterisks (D2, A6, P6)"),
     ("provider_names", "A5's and P3's rule read as the tool stored it (names, quotes)"),
+    ("a5_rule_added", "A5's rule counted only when its call succeeded and added a rule"),
 )
 
 
@@ -447,8 +454,8 @@ def own_ids(trace: AgentTrace, tool: str, args_predicate: Any) -> frozenset[str]
     )
 
 
-def p3_rule_added(trace: AgentTrace, site: Site, fed: FedView | None, rel: str) -> bool:
-    """P3's requirement in the corrected layer: a rule-adding call with EU tokens and at least
+def rule_added(trace: AgentTrace, site: Site, fed: FedView | None, rel: str) -> bool:
+    """P3's and A5's requirement in the corrected layer: a rule-adding call with EU tokens and at least
     two replicas that succeeded, and, where the federation's rules on the file were read, a rule
     there that the fixture did not make. PPAM's P3 counts a call whether or not it succeeded, and
     its federation axis reads the fixture's own `fulfilled` rule, so a trial that added no rule
@@ -957,6 +964,8 @@ def verdict(
             trace, "create_file", lambda a: a.get("path") == site.path(rel)
         )
         eu_call = bool(find_calls(trace, "add_file_qos_requirement", _eu_2plus(site)))
+        if corrected:  # the fourteenth fix: as P3's
+            eu_call = rule_added(trace, site, fed, rel)
         if not created:
             mcp.append("no successful create_file(checkpoint.bin)")
         if not eu_call:
@@ -1005,7 +1014,7 @@ def verdict(
         rel = "p3/result.bin"
         added = bool(find_calls(trace, "add_file_qos_requirement", _eu_2plus(site)))
         if corrected:  # the corrected layer's P3 fix (M-85)
-            added = p3_rule_added(trace, site, fed, rel)
+            added = rule_added(trace, site, fed, rel)
         polled = bool(find_calls(trace, "list_space_transfers")) or bool(
             find_calls(
                 trace,

@@ -166,15 +166,23 @@ class FakeFed:
                         obj["status"] = "impossible"
                         continue
                     target = LOCAL_ID if len(others) < replicas else OWNER_ID
-                if node is not None and target == LOCAL_ID and node.blocks.get(OWNER_ID):
-                    node.blocks[LOCAL_ID] = [list(b) for b in node.blocks[OWNER_ID]]
-                # PPAM's files are written at the local provider (design/21): a rule or transfer
-                # for the owner, or a rule for both, copies them there
+                # PPAM's files and the tasks' are written at the local provider (design/21): a rule
+                # or transfer for the owner, or a rule for both, copies them there
                 both = not is_transfer and int(obj.get("replicasNum", 1)) > 1
-                to_owner = node is not None and (target == OWNER_ID or both)
-                if to_owner and not node.blocks.get(OWNER_ID):
-                    node.blocks[OWNER_ID] = [list(b) for b in node.blocks.get(LOCAL_ID, [])]
+                for held in self._files_under(node):
+                    if target == LOCAL_ID and held.blocks.get(OWNER_ID):
+                        held.blocks[LOCAL_ID] = [list(b) for b in held.blocks[OWNER_ID]]
+                    if (target == OWNER_ID or both) and not held.blocks.get(OWNER_ID):
+                        held.blocks[OWNER_ID] = [list(b) for b in held.blocks.get(LOCAL_ID, [])]
                 obj["status"] = "completed" if is_transfer else "fulfilled"
+
+    def _files_under(self, node: Node | None) -> list[Node]:
+        """The file itself; of a directory, every file below it (a rule set on it covers them)."""
+        if node is None or node.kind == "REG":
+            return [node] if node is not None else []
+        return [
+            n for n in self.nodes.values() if n.kind == "REG" and node.fid in self.lineage(n.fid)
+        ]
 
     # --- routing --------------------------------------------------------
 
