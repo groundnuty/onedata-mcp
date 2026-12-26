@@ -263,6 +263,7 @@ def register_module(mcp: FastMCP) -> None:
             copied_id=True,
             state_unmet=True,  # M-93: a rule the space's storages cannot meet is said so
             report_status=True,  # M-99: the server reads the new rule's status, not the model
+            look=True,  # M-173: after a lost answer, the server looks whether the rule is there
         )
 
     @mcp.tool(name="get_qos_requirement", annotations=ToolAnnotations(readOnlyHint=True))
@@ -289,7 +290,7 @@ def register_module(mcp: FastMCP) -> None:
         may be set on one of its parent directories: removing it removes it for every
         file under that directory."""
         try:
-            await remove_qos_requirement(qos_id)
+            await remove_qos_requirement(qos_id, look=True)
         except OnedataApiError as error:
             begun = await requirement_begun(qos_id, error)  # M-145: named, never removed
             if begun is None:

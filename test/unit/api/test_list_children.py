@@ -742,7 +742,7 @@ async def test_the_refusals_of_a_path_keep_their_hints_and_read_no_spaces(
         await files.list_children("/Alpha/d", limit=10, offset=0)
     assert str(caught.value).startswith(
         "Not allowed to list path '/Alpha/d': the token has no access to it. Calling again "
-        "will not help."
+        "will not help: tell the user that this access is missing."
     )
 
     httpx_mock.add_response(method="POST", url=lookup_url("/Beta/d"), json={"fileId": DIR})

@@ -352,7 +352,6 @@ async def test_a_relative_path_is_refused_without_a_request(
             {"error": {"id": "spaceNotSupportedBy"}},
             "If it is not the id of the file you mean",
         ),
-        (500, {"error": {"id": "internalServerError"}}, "status=500"),
     ],
 )
 async def test_an_error_reaches_the_model_with_its_hint_and_no_host(

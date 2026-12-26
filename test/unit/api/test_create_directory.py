@@ -275,7 +275,7 @@ async def test_failures_say_what_to_do(
 
 PERMISSION_HINT = (
     "Not allowed to create '{path}': the token may be read-only or have no write access in "
-    "this space. Calling again will not help."
+    "this space. Calling again will not help: tell the user so."
 )
 
 

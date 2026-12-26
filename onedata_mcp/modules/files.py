@@ -18,12 +18,14 @@ from onedata_mcp.api.files import (
     _looks_like_directory_intent,
     _shown,
     _starts_as_file_id,
+    aims_at,
     complete_own_file,
     completed_note,
     copy_file,
     create_file,
     delete_file,
     download_file_with_meta,
+    file_exists_message,
     get_file_attributes,
     get_file_distribution,
     get_file_id,
@@ -37,6 +39,7 @@ from onedata_mcp.api.files import (
     read_start_of_file,
     remember_made,
     remember_read,
+    remember_written,
     set_file_metadata_and_kind,
     set_file_xattrs,
     unchanged_note,
@@ -499,18 +502,34 @@ DIRECTORY_METADATA_NOTE = (
 )
 
 
-# M-11: create_file's refusal of what looks like a directory; it names no tool (M-81).
+# M-11: create_file's refusal of what looks like a directory. The sentence after it names a tool, so
+# it is added only where that is offered (M-81).
 DIRECTORY_INTENT = (
     "Nothing was created: {shown} with empty content and no file extension looks like a "
     "directory, but this creates a regular file, not a directory, and every later operation "
-    "under that path would fail with enotdir."
+    "under that path would fail with enotdir. An empty file needs a name with an extension."
 )
+DIRECTORY_INSTEAD = " To make a directory, call create_directory with this path."
 
 
 def _content_facts(raw: bytes) -> dict[str, Any]:
     """The size in bytes and whether the last byte is a newline, as download_file states of what
     it read and create_file of what it wrote (M-86)."""
     return {"size_bytes": len(raw), "ends_with_newline": raw.endswith(b"\n")}
+
+
+def _object_as_text(value: Any) -> Any:
+    """An object or a list as its JSON text."""
+    return json.dumps(value, ensure_ascii=False) if isinstance(value, dict | list) else value
+
+
+# M-178: the metadata given as the object it is, not as its text, is taken all the same. The
+# published schema stays a text.
+MetadataText = Annotated[str, BeforeValidator(_object_as_text)]
+EMPTY_METADATA = (
+    "Nothing was changed: metadata is empty. Give what is to be set, such as '{\"a\": 1}'."
+)
+READ_METADATA = " To read the file's metadata, call get_file_metadata(file_id_or_path={shown})."
 
 
 # M-160: some tool-call formats never let a content's last newline through, so the caller can say
@@ -644,7 +663,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             ),
         ) -> None:
             """Merge file extended attributes without replacing JSON/RDF metadata."""
-            return await set_file_xattrs(file_id_or_path, xattrs)
+            return await set_file_xattrs(file_id_or_path, xattrs, look=True)
 
         @mcp.tool(name="get_file_id", annotations=ToolAnnotations(readOnlyHint=True))
         async def mcp_get_file_id(
@@ -899,7 +918,10 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             the source. `not_copied` is there only when something is missing."""
             src_path = await _resolve_with_mcp_root(src_path, ctx)
             dst_path = await _resolve_with_mcp_root(dst_path, ctx)
-            return await copy_file(src_path, dst_path)
+            with aims_at(session_memory(ctx), dst_path) as remember:
+                copied = await copy_file(src_path, dst_path)
+                remember(copied["fileId"])
+            return copied
 
     @mcp.tool(name="create_file", annotations=ToolAnnotations(destructiveHint=True))
     async def mcp_create_file(
@@ -938,22 +960,26 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         """
         path = await _resolve_with_mcp_root(path, ctx)
         if _looks_like_directory_intent(path, content):
-            raise ValueError(DIRECTORY_INTENT.format(shown=repr(path)))
+            instead = DIRECTORY_INSTEAD if await is_offered(mcp, "create_directory") else ""
+            raise ValueError(f"{DIRECTORY_INTENT.format(shown=repr(path))}{instead}")
         added = _lacking_newline(content) if ends_with_newline else ""
         written = content + added
         # the bytes the API sent (UTF-8), counted as download_file counts what it reads (M-86)
         data = written.encode("utf-8")
         memory, held = session_memory(ctx), None
         try:
-            file_id = await create_file(path, written, create_parents=create_parents)
+            with aims_at(memory, path):
+                file_id = await create_file(path, written, create_parents=create_parents, look=True)
             remember_made(memory, path, file_id)
-        except FileExistsError:
+        except FileExistsError as refused:
             # With the gate CompleteOwnFile (design/49), a file this session has just made, holding
             # a beginning of this content: the rest is added (M-130). Else it is refused as ever.
             own = await complete_own_file(path, data, memory)
             if own is None:
-                raise
+                message = await file_exists_message(memory, path, data)
+                raise FileExistsError(message) from refused
             file_id, held = own
+        remember_written(memory, file_id, data)
         # First of all, that a copy lost its last newline (M-86): most models mend it then
         first, last = {}, {}
         if note := lost_newline_note(memory, data, again=held == len(data)):
@@ -994,7 +1020,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         path = await _resolve_with_mcp_root(
             path, ctx, form=DIRECTORY_FORM, no_roots_form=DIRECTORY_FORM
         )
-        return await api_create_directory(path, create_parents=create_parents)
+        return await api_create_directory(path, create_parents=create_parents, look=True)
 
     @mcp.tool(name="delete_file", annotations=ToolAnnotations(destructiveHint=True))
     @writes_file_id("file_id_or_path")
@@ -1008,7 +1034,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         Delete a given file or directory (recursively) by id or path.
         """
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
-        return await delete_file(file_id_or_path, copied_id=True)
+        return await delete_file(file_id_or_path, copied_id=True, look=True)
 
     @mcp.tool(name="get_file_metadata", annotations=ToolAnnotations(readOnlyHint=True))
     @reads_file_id("file_id_or_path")
@@ -1048,7 +1074,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 "rejected at tool-call time with a clear list of valid values."
             ),
         ),
-        metadata: str = Field(
+        metadata: MetadataText = Field(
             description="Metadata content to set",
         ),
         ctx: Optional[Context] = None,
@@ -1071,9 +1097,16 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 f"metadata_type must be one of {valid} (or alias 'custom' "
                 f"→ 'json'). Got: {metadata_type!r}"
             )
+        if not metadata.strip():  # M-179: Onedata takes it, and the file is left with none
+            shown = json.dumps(file_id_or_path, ensure_ascii=False)
+            offered = await is_offered(mcp, "get_file_metadata")
+            read = READ_METADATA.format(shown=shown) if offered else ""
+            raise ValueError(f"{EMPTY_METADATA}{read}")
+        if normalized == "rdf" and metadata.lstrip()[:1] in ("{", "["):
+            raise ValueError("Nothing was changed: RDF metadata is RDF/XML, and this is JSON.")
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
         written, kind = await set_file_metadata_and_kind(
-            file_id_or_path, normalized, metadata, copied_id=True
+            file_id_or_path, normalized, metadata, copied_id=True, look=True
         )
         # M-92: on a directory, say whose metadata was set
         if isinstance(written, dict) and kind == "DIR":
@@ -1180,4 +1213,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         """
         src_path = await _resolve_with_mcp_root(src_path, ctx)
         dst_path = await _resolve_with_mcp_root(dst_path, ctx)
-        return await move_file(src_path, dst_path)
+        with aims_at(session_memory(ctx), dst_path) as remember:
+            moved = await move_file(src_path, dst_path, look=True)
+            remember(moved)
+        return moved

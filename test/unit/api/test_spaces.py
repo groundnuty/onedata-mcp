@@ -387,7 +387,7 @@ async def test_a_failed_listing_says_so_and_names_no_space(
 
     text = str(caught.value)
     assert text.startswith(
-        "Could not read your provider's list of spaces to find the space 'omcp-qwen4'; call again."
+        "Could not read your provider's list of spaces to find the space 'omcp-qwen4'. Onedata API"
     )
     assert "sp-" not in text
 
