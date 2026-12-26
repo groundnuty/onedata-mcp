@@ -376,7 +376,12 @@ async def test_over_http_on_loopback_with_the_dns_rebinding_guard(tmp_path) -> N
     guard = [Middleware(DnsRebindingProtection, host="127.0.0.1", port=port)]
     task = asyncio.create_task(
         app.run_async(
-            transport="http", host="127.0.0.1", port=port, middleware=guard, show_banner=False
+            transport="http",
+            host="127.0.0.1",
+            port=port,
+            middleware=guard,
+            show_banner=False,
+            host_origin_protection=False,  # as main starts it: this guard alone (M-161)
         )
     )
     try:

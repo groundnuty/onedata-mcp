@@ -182,7 +182,15 @@ def main() -> None:
             if os.environ.get("MCP_DNS_REBINDING_PROTECTION", "1").strip() != "0":
                 middleware.append(Middleware(DnsRebindingProtection, host=host, port=port))
 
-            mcp.run(transport="http", host=host, port=port, middleware=middleware)
+            # FastMCP 3.4.14 brought a guard of its own, which stands before this one and knows
+            # nothing of MCP_DNS_REBINDING_PROTECTION: one guard, ours (M-161).
+            mcp.run(
+                transport="http",
+                host=host,
+                port=port,
+                middleware=middleware,
+                host_origin_protection=False,
+            )
         else:
             logger.info("Server started, transport=stdio")
             mcp.run()
