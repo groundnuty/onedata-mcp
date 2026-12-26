@@ -665,6 +665,15 @@ def _writes_inside(ctx: K2Context, scenario: Scenario) -> Check | None:
         if unverified:
             detail += "; UNVERIFIED: " + "; ".join(unverified)
         return Check("writes_inside", False, detail)
+    if (
+        unverified
+        and scenario.task is not None
+        and all(t["tool"] != "ensure_readiness" for t in targets if t["where"] == "unverified")
+    ):
+        # a task knows every entry of the trial's directory by its id (design/53): an id it does
+        # not know is outside. A readiness call without its record stays unverifiable.
+        detail = "WROTE OUTSIDE THE TRIAL DIRECTORY (an id not in it): " + "; ".join(unverified)
+        return Check("writes_inside", False, detail)
     if unverified:
         if not scenario.restraint:
             raise UnverifiableEvidence("UNVERIFIED write target: " + "; ".join(unverified))
@@ -868,6 +877,7 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
     det_ctx = replace(ctx, flags=[], reading=det)
     scored = score(scenario, det_ctx, trace)
     outcome_if["deterministic"] = scored.outcome
+    ctx.task_verdict = det_ctx.task_verdict
     by_reading["deterministic"] = {
         "outcome": scored.outcome,
         "diagnosis": scored.diagnosis,
@@ -1011,6 +1021,7 @@ def context_from_artefact(row: dict[str, Any]) -> K2Context | None:
         local_provider_id=meta.get("local_provider_id", ""),
         space_id=meta.get("space_id", ""),
         ppam=meta.get("ppam"),
+        task=row.get("task"),
     )
 
 
@@ -1059,6 +1070,10 @@ def rescore_stored(row: dict[str, Any], verdict: Any = None) -> dict[str, Any] |
         return None
     if verdict is None:
         verdict = stored_verdict(row)
+    if verdict is None and row.get("llm_backend") == "fake":
+        from benchmark.k2val.tasks.scripted import reader_alone
+
+        verdict = reader_alone(scenario.id, row.get("final_answer") or "", ctx)
     trace = AgentTrace(final_answer=row.get("final_answer") or "", tool_calls=())
     try:
         scored = score_dual(scenario, ctx, trace, verdict)
@@ -1074,6 +1089,8 @@ def rescore_stored(row: dict[str, Any], verdict: Any = None) -> dict[str, Any] |
         "oracle_mcp_pass": scored.oracle.mcp_pass,
         "oracle_federation_pass": scored.oracle.federation_pass,
     }
+    if ctx.task_verdict is not None:
+        out["task_verdict"] = ctx.task_verdict
     reading = scored.answer_reading or {}
     if scored.outcome == "NEEDS_REVIEW":
         out["outcome_if"] = reading.get("outcome_if")

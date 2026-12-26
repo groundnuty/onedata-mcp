@@ -481,6 +481,11 @@ K2VAL_K ?= 3
 # The tools each scenario offers (design/52): empty or `scenario`, its own set; `all`, what the
 # server under test lists by default. A run has one mode; a CLI leg's scan is per mode.
 K2VAL_OFFER ?=
+# The tasks with a declared end state (design/53): K2VAL_HINT=1, each brief ends with its task's
+# hint; K2VAL_EXTRA_SCENARIOS=<dir>, private tasks from modules in that directory, whose records
+# go to K2VAL_ARTEFACT_ROOT or K2VAL_EXTRA_ROOT, outside this repository (tasks/registry.py).
+K2VAL_HINT ?=
+export K2VAL_EXTRA_SCENARIOS K2VAL_EXTRA_ROOT
 K2VAL_RID ?=
 K2VAL_RESUME ?=
 # Where a run's artefacts go (`--artefact-root`); empty: the config's [run] artefact_root.
@@ -521,6 +526,7 @@ k2val:
 	  $(if $(K2VAL_MODELS),--models $(K2VAL_MODELS)) \
 	  --scenarios $(K2VAL_SCENARIOS) --k $(K2VAL_K) \
 	  $(if $(K2VAL_OFFER),--offer $(K2VAL_OFFER)) \
+	  $(if $(filter 1,$(K2VAL_HINT)),--hint) \
 	  $(if $(K2VAL_RID),--run-id $(K2VAL_RID)) \
 	  $(if $(K2VAL_ARTEFACT_ROOT),--artefact-root $(K2VAL_ARTEFACT_ROOT)) \
 	  $(if $(K2VAL_SERVER_CHECKOUT),--server-checkout $(K2VAL_SERVER_CHECKOUT)) \
@@ -673,6 +679,21 @@ k2val-ppam-fixture-check:
 	PPAM_FIXTURE_SPACE=$(PPAM_FIXTURE_SPACE) PPAM_FIXTURE_REPEATS=$(PPAM_FIXTURE_REPEATS) \
 	  PPAM_FIXTURE_SCENARIOS=$(PPAM_FIXTURE_SCENARIOS) $(VALFED) ppam-fixture-check
 
+# CALLS THE FEDERATION, no model: the scripted right solution of each task (design/53) must pass
+# in its par calls, and each scripted wrong end must be refused. Before every series.
+# K2VAL_TASKS=TASKS (the open ones, the default), PRIVATE, or H1,H4; K2VAL_SOLVE_K=<n> trials.
+.PHONY: k2val-solve
+k2val-solve:
+	@test -n "$(K2VAL_MODELS)" || { echo "set K2VAL_MODELS=<a config with backend = \"fake\", api_id = \"solution\">"; exit 2; }
+	uv run python -m benchmark.k2val.run solve --config $(K2VAL_CONFIG) \
+	  --models $(K2VAL_MODELS) --scenarios $(or $(K2VAL_TASKS),TASKS) --k $(or $(K2VAL_SOLVE_K),1) \
+	  $(if $(K2VAL_OFFER),--offer $(K2VAL_OFFER)) \
+	  $(if $(K2VAL_RID),--run-id $(K2VAL_RID)) \
+	  $(if $(K2VAL_ARTEFACT_ROOT),--artefact-root $(K2VAL_ARTEFACT_ROOT)) \
+	  $(if $(K2VAL_SERVER_CHECKOUT),--server-checkout $(K2VAL_SERVER_CHECKOUT)) \
+	  $(if $(K2VAL_SERVER_PYTHON),--server-python $(K2VAL_SERVER_PYTHON))
+
+.PHONY: k2val-scan
 # The record goes under K2VAL_ARTEFACT_ROOT when it is set: a run with that root looks for it
 # there (`<root>/scans/<config>/`) before it starts a CLI leg. A scan holds for one server: give
 # it the run's K2VAL_SERVER_CHECKOUT (one scan per server).

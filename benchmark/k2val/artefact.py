@@ -182,6 +182,15 @@ class K2TrialArtefact(TrialArtefact):
     # With "all", a PPAM scenario: the verdict by the answer and the federation's state alone
     # (ppam_state.py), beside `outcome`, which stays PPAM's rule.
     state_verdict: dict | None = None
+    # A task with a declared end state (design/53): what the trial was judged by (the values drawn,
+    # the start, the right ends, par), and the verdict (tasks/verdict.py): the answer, the goals
+    # missed and the guards broken, each apart. None: another scenario.
+    task: dict | None = None
+    task_verdict: dict | None = None
+    # The brief ended with the task's hint (`--hint`); None: a record from before.
+    hint: bool | None = None
+    # "fake": a scripted agent, no model (tasks/scripted.py); else None.
+    llm_backend: str | None = None
 
 
 def artefact_path(run_dir: Path, llm_name: str, scenario_id: str) -> Path:

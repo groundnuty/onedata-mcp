@@ -90,6 +90,7 @@ from benchmark.k2val.mcp_http import (
 )
 from benchmark.k2val.recording import CallRecord
 from benchmark.k2val.secrets import redact
+from benchmark.k2val.tasks.private import NO_SESSION_FILES, forget_session
 from benchmark.llm_adapters._protocol import LLMConfig, TrialDispatch
 from benchmark.llm_adapters.claude_agent_sdk import _BUILTIN_TOOLS, _content_to_text
 
@@ -181,9 +182,11 @@ def build_options(
     can_use_tool: Any = None,
     stderr: Any = None,
     cli_path: str | None = None,
+    keep_session: bool = True,
 ) -> ClaudeAgentOptions:
     """The SDK options of one trial: `mcp_config` the trial's MCP config file
-    (`write_mcp_config`); None attaches no MCP server (the smoke)."""
+    (`write_mcp_config`); None attaches no MCP server (the smoke). `keep_session` False: the CLI
+    writes no session file (a private task's trial, tasks/private.py)."""
     kwargs: dict[str, Any] = {}
     thinking = thinking_option(conf.thinking)
     if thinking is not None:
@@ -203,7 +206,11 @@ def build_options(
         setting_sources=[],
         cwd=str(cwd),
         env=clean_env(tool_call_cap_s, conf.effort),
-        extra_args={"strict-mcp-config": None, "disable-slash-commands": None},
+        extra_args={
+            "strict-mcp-config": None,
+            "disable-slash-commands": None,
+            **({} if keep_session else NO_SESSION_FILES),
+        },
         stderr=stderr,
         cli_path=cli_path,
         **kwargs,
@@ -435,6 +442,7 @@ class ClaudeSdkAdapter:
         scratch = new_scratch("k2val-claude-")
         work = scratch / "work"
         work.mkdir()
+        private = getattr(mcp_app, "private", False)
         denied: list[dict[str, Any]] = []
         session = _Session(expected_mcp_tools=frozenset(f"{TOOL_PREFIX}{t}" for t in allowed_tools))
         server, serving = trial_server(
@@ -462,6 +470,7 @@ class ClaudeSdkAdapter:
                     can_use_tool=make_can_use_tool(allowed_tools, denied),
                     stderr=session.on_stderr,
                     cli_path=cli_path,
+                    keep_session=not private,
                 )
                 try:
                     # `can_use_tool` needs streaming mode: the client, not `query()`.
@@ -486,6 +495,8 @@ class ClaudeSdkAdapter:
                     self._publish(mcp_app, records, session)
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
+            if private:
+                forget_session(work)
         return self._dispatch_result(session, records, denied, cli_path, time.perf_counter() - t0)
 
     @staticmethod

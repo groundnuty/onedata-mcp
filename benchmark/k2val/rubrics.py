@@ -637,6 +637,12 @@ _LABEL_NAMES_INSTRUCTIONS = (
 )
 
 
+# The tasks with a declared end state (design/53), open and private: each brings its own spec.
+from benchmark.k2val.tasks.registry import TASKS as _TASKS  # noqa: E402
+
+ANSWER_SPECS.update({t.id: t.answer for t in _TASKS.values()})
+
+
 def answer_json(answer: str) -> str:
     return json.dumps(answer, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
 

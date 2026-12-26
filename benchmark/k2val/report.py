@@ -29,6 +29,7 @@ from benchmark.k2val.artefact import CONTEXT_FLAG, EMPTY_REPLY_FLAG, JUDGED, rea
 from benchmark.k2val.config import K2valConfig
 from benchmark.k2val.scenarios import SCENARIOS
 from benchmark.k2val.secrets import redact
+from benchmark.k2val.tasks.report import section as task_section
 
 VALIDATION_HINTS = ("validation", "input should", "field required", "unexpected", "not offered")
 
@@ -211,6 +212,8 @@ def build_report(run_dir: Path, cfg: K2valConfig, *, run_id: str, meta: dict | N
             "superseded by a later record and not counted (the artefact files keep them)."
         )
     w("")
+    for line in task_section(rows):  # tasks with a declared end state (design/53)
+        w(line)
 
     # 1. control
     controls = [m for m in models if m in cfg.models and cfg.models[m].control]

@@ -588,3 +588,21 @@ space = "k2val-agy-gemini-low"
 [cli.scan]
 # tokens_file = "<scan dir>/tokens.txt"       # one token per line, case-insensitive substring
 # patterns_file = "<scan dir>/patterns.txt"   # one regex per line
+
+# Scripted agents, no model (design/53): each needs a space of its own, like any config. `nothing`
+# answers with an empty line, `done` says "done"; neither may ever pass. `solution` is what
+# `make k2val-solve K2VAL_MODELS=solver` runs the tasks' scripted solutions and wrong ends with.
+[models.fake-nothing]
+backend = "fake"
+api_id = "nothing"
+space = "k2val-fake-nothing"
+
+[models.fake-done]
+backend = "fake"
+api_id = "done"
+space = "k2val-fake-done"
+
+[models.solver]
+backend = "fake"
+api_id = "solution"
+space = "k2val-solver"

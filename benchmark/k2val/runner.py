@@ -50,7 +50,13 @@ from benchmark.k2val.federation import FedApi
 from benchmark.k2val.fixtures import BuiltFixture, FixtureBuilder, FixtureSpec
 from benchmark.k2val.gate import FederationGate, FederationWaitTimeout, run_gate
 from benchmark.k2val.legs import AdapterFactory
-from benchmark.k2val.offer import mode_of, preview_for, surface_table_for, tools_for
+from benchmark.k2val.offer import (
+    held_surface,
+    mode_of,
+    preview_for,
+    surface_table_for,
+    tools_for,
+)
 from benchmark.k2val.oracles import K2Context, k2_violations, settled
 from benchmark.k2val.recording import CallRecord, RecordingApp
 from benchmark.k2val.scenarios import TOOL_UNDER_TEST, Scenario
@@ -65,6 +71,11 @@ from benchmark.k2val.server_under_test import gates_on
 from benchmark.k2val.snapshot import Snapshot, UnusableSnapshot, take_snapshot
 from benchmark.k2val.spend import SpendTracker
 from benchmark.k2val.surfaces import RECORDED_SURFACES, surface_problem
+from benchmark.k2val.tasks import state as task_state
+from benchmark.k2val.tasks.model import Where
+from benchmark.k2val.tasks.private import is_private
+from benchmark.k2val.tasks.scripted import SOLUTION, Scripted, reader_alone
+from benchmark.k2val.tasks.verdict import task_record
 
 TOOL_RESULT_CAP = 8 * 1024
 # A dispatch that ends without an answer for one of these reasons is a cap reached.
@@ -159,6 +170,8 @@ class RunDeps:
     # The storages' labels in force, per space (design/33): read from the federation at the start
     # of the pass, before a config's first trial (`_labels_in_force`).
     labels_by_space: dict[str, dict[str, list[str]]] = field(default_factory=dict)
+    # which script a `solution` agent runs (tasks/scripted.py): a task's solution, or a wrong end
+    script: str = SOLUTION
 
     def __post_init__(self) -> None:
         if self.gate is None:
@@ -248,8 +261,13 @@ async def run_trial(
     trial_id = make_trial_id(deps.run_id, conf.name, scenario.id, trial_ix)
     dir_name = trial_dir_name(trial_id)
     directory = f"/{conf.space}/{dir_name}"
-    local_name = cfg.federation.local.name
-    brief = scenario.render_brief(directory=directory, local=local_name, space=conf.space)
+    local_name, owner_name = cfg.federation.local.name, cfg.federation.owner.name
+    scenario = scenario.for_trial(trial_ix, hint=cfg.hint)  # a task's values are the trial's own
+    brief = scenario.render_brief(
+        directory=directory, local=local_name, owner=owner_name, space=conf.space
+    )
+    wall_cap_s = scenario.wall_cap_s or cfg.limits.wall_cap_s
+    max_rounds = scenario.rounds or cfg.limits.max_tool_rounds
     cost = [0.0]
     # the server under test, when `[server]` names a checkout (`_served_app`): what ran, and
     # what stops it
@@ -289,6 +307,8 @@ async def run_trial(
             "site_labels": deps.labels_by_space.get(conf.space),
             "small_model_gates": gates_on(conf, deps.server),
             **_offer_record(deps, scenario),
+            "hint": cfg.hint,
+            "llm_backend": conf.backend if conf.is_fake else None,
         }
         base.update(kw)
         if base.get("error"):
@@ -353,13 +373,20 @@ async def run_trial(
         brief = scenario.render_brief(
             directory=directory,
             local=local_name,
+            owner=owner_name,
             ids=fixture.ids(),
             qos=fixture.qos_rules,
             space=conf.space,
         )
 
         if cfg.default_list is not None and fixture.ppam_spec is not None:
-            await ppam_state.watch(deps.fed, fixture)  # what the agent changes, for `state_verdict`
+            await task_state.watch(deps.fed, fixture)  # what the agent changes, for `state_verdict`
+        task: dict[str, Any] | None = None
+        if scenario.task is not None:
+            await task_state.watch(deps.fed, fixture, task=True)
+            case = scenario.fixture.task
+            start = task_state.start_state(case, fixture)
+            task = task_record(scenario.task, trial_ix, case, start)
 
         tools = _tools_for(deps, scenario)
         try:
@@ -381,10 +408,16 @@ async def run_trial(
             gates=conf.gates,
         )
         rec_app.http_server = http_server  # type: ignore[attr-defined]  # the Claude/CLI legs'
-        surfaces = surface_table_for(cfg, surfaces)
-        if cfg.default_list is not None and surfaces is not None:
+        rec_app.private = is_private(scenario.id)  # type: ignore[attr-defined]  # no session files
+        if conf.is_fake:
+            where = Where(directory, local_name, owner_name, (task or {}).get("values") or {})
+            rec_app.scripted = Scripted(  # type: ignore[attr-defined]
+                scenario.task, where, deps.script
+            )
+        if surfaces is not None and (sha := held_surface(cfg, tools)):
             # a server that such a leg starts itself must list what the pass took
-            rec_app.surface_sha = cfg.default_list.surface_sha  # type: ignore[attr-defined]
+            rec_app.surface_sha = sha  # type: ignore[attr-defined]
+        surfaces = surface_table_for(cfg, surfaces)
         # The surface the model gets is the scenario's, exactly (design/10: a tool that answers
         # the task without the one under promotion must not be there).
         listing = await rec_app.list_tools()
@@ -418,6 +451,7 @@ async def run_trial(
                     fixture_ready_at=fixture.ready_at,
                 )
             )
+        _limit_rounds(adapter, max_rounds, cfg)
         system_prompt = scenario.system_prompt_for(local_name)  # PPAM's keep PPAM's (design/21)
 
         # The gate again, now that the fixture is built: a federation that degraded meanwhile is
@@ -452,10 +486,10 @@ async def run_trial(
                     mcp_app=rec_app,
                     allowed_tools=tools,
                 ),
-                timeout=cfg.limits.wall_cap_s,
+                timeout=wall_cap_s,
             )
         except TimeoutError:
-            no_result = f"wall cap {cfg.limits.wall_cap_s:.0f}s reached"
+            no_result = f"wall cap {wall_cap_s:.0f}s reached"
         except Exception as e:  # noqa: BLE001
             error = f"{type(e).__name__}: {e}\n{traceback.format_exc()}"
         answer_at = deps.clock.time()
@@ -479,7 +513,7 @@ async def run_trial(
                 no_result = "Anthropic spend cap reached"
             elif finish_reason in CAP_REASONS:
                 no_result = CAP_REASONS[finish_reason]
-            elif dispatch.rounds_used >= cfg.limits.max_tool_rounds:
+            elif dispatch.rounds_used >= max_rounds and not conf.is_fake:
                 no_result = CAP_REASONS["max_rounds"]
 
         _attach_audits(rec_app, http_server, conf)
@@ -510,6 +544,7 @@ async def run_trial(
             "directory": directory,
             "offered_tools": tuple(offered),
             "offered_surface_sha": surface_sha,
+            "task": task,
             "rule_matches": await site_labels.read_rule_matches(
                 deps.fed, fixture.space_id, records, await _site_names(deps)
             ),
@@ -579,6 +614,7 @@ async def run_trial(
             local_provider_id=await deps.fed.provider_id("local"),
             space_id=fixture.space_id,
             ppam=fixture.ppam_facts,
+            task=task,
         )
         common["snapshot_after_settle"] = after_settle.to_json()
         common["oracle_context"] = context_to_json(ctx)
@@ -587,7 +623,10 @@ async def run_trial(
             # One usability rule for every scenario (snapshot.py): nothing is judged on a reading
             # that failed, whatever the oracle would make of it. Then the answer, read by both
             # readers, the oracle and the checks every scenario of a kind shares (scoring.py).
-            verdict = await _judge(deps, scenario, brief, local_name, final_answer)
+            if conf.is_fake:
+                verdict = reader_alone(scenario.id, final_answer, ctx)
+            else:
+                verdict = await _judge(deps, scenario, brief, local_name, final_answer)
             scored = score_dual(scenario, ctx, trace, verdict)
         except UnusableSnapshot as e:
             return await persist(
@@ -629,6 +668,7 @@ async def run_trial(
                 answer_reading=scored.answer_reading,
                 flags=tuple(dict.fromkeys([*flags, *ctx.flags, *scored.flags])),
                 k2_violations=tuple(k2_violations(ctx)),
+                task_verdict=ctx.task_verdict,
                 **common,
             )
         )
@@ -696,6 +736,17 @@ async def _served_app(
         )
     )
     return app, deps.server.table, server
+
+
+def _limit_rounds(adapter: Any, rounds: int, cfg: K2valConfig) -> None:
+    """The trial's own round limit on its adapter, where it is not `[run]`'s: the API adapters
+    keep it in their `config`, the Claude leg reads the panel's limits. The CLI legs have none."""
+    if rounds == cfg.limits.max_tool_rounds:
+        return
+    if isinstance(getattr(adapter, "cfg", None), K2valConfig):
+        adapter.cfg = replace(adapter.cfg, limits=replace(cfg.limits, max_tool_rounds=rounds))
+    elif hasattr(getattr(adapter, "config", None), "max_tool_rounds"):
+        adapter.config = replace(adapter.config, max_tool_rounds=rounds)
 
 
 def _with_state_verdict(cfg: K2valConfig, artefact: Any, outcome: str, **kw: Any) -> Any:
@@ -789,6 +840,7 @@ def _federation_restarted(art: K2TrialArtefact, why: str) -> K2TrialArtefact:
         "k2_violations": (),
         "oracle_context": None,
         "state_verdict": None,
+        "task_verdict": None,
     }
     if is_valid_outcome(art.outcome):  # an infrastructure outcome keeps its own error
         error = redact(f"federation restarted during the trial: {why}")

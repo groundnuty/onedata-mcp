@@ -104,6 +104,9 @@ class Snapshot:
         if self.tree_error:
             out.append(f"tree: {self.tree_error}")
         out.extend(f"ppam: {e}" for e in (self.ppam or {}).get("errors") or ())
+        # a task's verdict stands on this reading (design/53); PPAM's scenarios keep theirs apart
+        if (self.state or {}).get("task"):
+            out.extend(f"state: {e}" for e in self.state.get("errors") or ())
         return out
 
     def to_json(self) -> dict:
@@ -208,7 +211,7 @@ async def take_snapshot(fed: FedApi, fixture: BuiltFixture, clock: Clock) -> Sna
     if (
         getattr(fixture, "state_watch", None) is not None
     ):  # a run of the whole default list (design/52)
-        from benchmark.k2val.ppam_state import read_whole
+        from benchmark.k2val.tasks.state import read_whole
 
         snap.state = await read_whole(fed, fixture)
     return snap

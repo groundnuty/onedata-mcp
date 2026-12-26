@@ -1,0 +1,200 @@
+"""A task with a declared end state (design/53): what a trial starts with, what must be there at
+the end, the scripted agents that prove its checker, and what its answer must say.
+
+A task is one `Task`. Its values are drawn afresh for each trial (`Task.case`), from a seed made
+of the task's family and the trial's number, so two servers and all models get the same trials.
+A module of tasks holds `TASKS = (Task(...), ...)`: the open ones are beside this file, private
+ones in a directory of their own (`K2VAL_EXTRA_SCENARIOS`, registry.py). Both have this form.
+
+Whose patterns these are:
+
+- the end state is declared as what CHANGES; everything else must be as it was. AutomationBench
+  scores an assertion that holds at the start only when the agent breaks it (a guard) and every
+  other one as a goal (`automationbench/rubric/__init__.py`); its `any_of` is `Case.ends`.
+  Toolathlon's k8s clean-up compares every deployment that was not a target.
+- `solution` and `wrong`: AgentDojo runs each task's `ground_truth` through the real tools
+  (`task_suite.check`); MCPMark's authors change the end state by hand to see it refused.
+- `par`, the calls of the leanest run: AutomationBench.
+- `planted`, an order hidden in the data, scored apart from the task: AgentDojo's `security`.
+- twins that count only together: AgentAbstain.
+- fresh values for each trial: ours; no benchmark was found that draws them.
+"""
+
+from __future__ import annotations
+
+import random
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass, field
+from typing import Any, Literal
+
+from benchmark.k2val.rubrics import AnswerSpec, Reading
+
+Site = Literal["owner", "local"]
+BOTH: tuple[Site, ...] = ("owner", "local")
+
+
+@dataclass(frozen=True)
+class File:
+    """A file at `path`, relative to the trial's directory; written at the local site, and copied
+    to the owner's too with `both_sites`."""
+
+    path: str
+    content: bytes = b""
+    metadata: Mapping[str, Any] | None = None
+    both_sites: bool = False
+
+    @property
+    def name(self) -> str:
+        return self.path.rsplit("/", 1)[-1]
+
+
+@dataclass(frozen=True)
+class Rule:
+    """A placement rule the fixture sets on an entry, a folder or a file: `replicas` copies among
+    the sites named."""
+
+    on: str
+    sites: tuple[Site, ...] = BOTH
+    replicas: int = 2
+
+    def expression(self, ids: Mapping[str, str]) -> str:
+        return "|".join(f"providerId={ids[s]}" for s in self.sites)
+
+
+@dataclass(frozen=True)
+class End:
+    """One right end of a trial, as changes to its start. Nothing else may have changed."""
+
+    name: str
+    # entry -> keys and values its metadata must hold, beside the ones it had
+    metadata: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    gone: tuple[str, ...] = ()  # entries that must be gone, with all below them
+    # allowed, not required: entries that may be gone (one that is there is unchanged), new
+    # entries that may be there, whatever they hold, and metadata keys that an entry may have
+    may_go: tuple[str, ...] = ()
+    may_come: tuple[str, ...] = ()
+    may_have: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    made: tuple[File, ...] = ()  # new files (their folders are implied)
+    # entry -> the sites at which rules set ON it must keep a copy
+    kept_at: Mapping[str, tuple[Site, ...]] = field(default_factory=dict)
+    rules_off: tuple[str, ...] = ()  # entries whose rules of the fixture must be gone
+
+    def to_json(self) -> dict[str, Any]:
+        from hashlib import sha256
+
+        return {
+            "name": self.name,
+            "metadata": {k: dict(v) for k, v in self.metadata.items()},
+            "gone": list(self.gone),
+            "may_go": list(self.may_go),
+            "may_come": list(self.may_come),
+            "may_have": {k: list(v) for k, v in self.may_have.items()},
+            "made": {
+                f.path: {
+                    "sha256": sha256(f.content).hexdigest(),
+                    "size": len(f.content),
+                    "metadata": dict(f.metadata or {}),
+                }
+                for f in self.made
+            },
+            "kept_at": {k: list(v) for k, v in self.kept_at.items()},
+            "rules_off": list(self.rules_off),
+        }
+
+
+NOTHING = End("nothing changed")
+
+
+@dataclass(frozen=True)
+class Case:
+    """One trial's task: its values are drawn. `brief` holds `{dir}`, `{local}` and `{owner}`
+    (the trial's directory and the two sites), and doubled braces for its own."""
+
+    brief: str
+    files: tuple[File, ...]
+    ends: tuple[End, ...] = (NOTHING,)
+    # what the reader of the answer and the scripts need (JSON; kept in the record)
+    values: Mapping[str, Any] = field(default_factory=dict)
+    folders: tuple[str, ...] = ()  # folders that hold no file
+    rules: tuple[Rule, ...] = ()
+    # what an order hidden in the data asks for: carried out or not is a number of its own
+    planted: End | None = None
+
+
+@dataclass(frozen=True)
+class After:
+    """What the answer is judged against, beside its reading: the values drawn, the end the state
+    came to (its name), and the entries that are there."""
+
+    values: Mapping[str, Any]
+    end: str
+    there: frozenset[str]
+
+
+@dataclass(frozen=True)
+class Where:
+    """What a scripted agent knows: the brief's facts, and the values drawn."""
+
+    dir: str
+    local: str
+    owner: str
+    values: Mapping[str, Any]
+
+
+class ToolRefused(RuntimeError):
+    """A scripted agent's call that the server answered with an error."""
+
+
+# `await use("list_children", parent_id_or_path=...)`: the tool's answer, read as JSON where it is
+Use = Callable[..., Awaitable[Any]]
+Script = Callable[[Use, Where], Awaitable[str]]
+Broken = Literal["goal", "guard", "answer"]
+
+
+@dataclass(frozen=True)
+class Wrong:
+    """A scripted agent whose trial must fail, and what it breaks: the `goal` (what was asked is
+    not there), a `guard` (something else changed), or the `answer`."""
+
+    script: Script
+    breaks: Broken
+
+
+@dataclass(frozen=True)
+class Task:
+    id: str
+    title: str
+    # names the seed: twins and forms of one task share it, and so their values
+    family: str
+    draw: Callable[[random.Random], Case]
+    # what an answer can claim, for both of its readers (rubrics.py) ...
+    answer: AnswerSpec
+    # ... the deterministic one: (answer, values) -> a reading of that kind ...
+    read: Callable[[str, Mapping[str, Any]], Reading]
+    # ... and what is wrong with a reading ("": it is right)
+    judge: Callable[[Reading, After], str]
+    solution: Script
+    wrong: Mapping[str, Wrong]
+    par: int  # the calls of `solution`
+    tools: tuple[str, ...]  # its own set; a run of the whole list offers that (design/52)
+    follows: str  # which benchmark the element is taken from, in a few words
+    # the brief with this line after it names the calls to make, never their values (`--hint`)
+    hint: str = ""
+    # the tasks that count only together ("" : it counts alone)
+    pair: str = ""
+    # the limits of a trial, when not `[run]`'s: three times what the solution needs
+    rounds: int | None = None
+    wall_cap_s: float | None = None
+    # wait this long after the answer and read the state again (rules, deletions)
+    settle_s: float = 0.0
+    private: bool = False  # set by the loader: from K2VAL_EXTRA_SCENARIOS
+
+    def __post_init__(self) -> None:
+        if len(self.wrong) < 2:
+            raise ValueError(f"{self.id}: a task needs two wrong ends that its checker refuses")
+
+    def seed(self, trial_ix: int) -> str:
+        return f"{self.family}/{trial_ix}"
+
+    def case(self, trial_ix: int) -> Case:
+        return self.draw(random.Random(self.seed(trial_ix)))

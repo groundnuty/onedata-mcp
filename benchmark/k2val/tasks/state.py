@@ -1,0 +1,344 @@
+"""The state of a trial's directory, read whole, and compared with the end that was asked for.
+
+`watch` and `read_whole` read it (design/52: PPAM's scenarios in a run of the whole default list;
+design/53: every task). `problems` compares: what is asked for and not there is a **goal** missed;
+anything else that is not as it was at the start is a **guard** broken. AutomationBench draws the
+line in the same place: an assertion that holds at the start counts only when it is broken.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+from benchmark.k2val.federation import is_absent
+
+if TYPE_CHECKING:
+    from benchmark.k2val.federation import FedApi
+    from benchmark.k2val.fixtures import BuiltFixture
+    from benchmark.k2val.tasks.model import Case
+
+SMALL_FILE = 1024
+TASK_FILE = 256 * 1024  # a task's files are read back up to this size
+READS_AT_ONCE = 6
+TRANSFER_STATES = ("waiting", "ongoing", "ended")
+TRANSFERS_READ = 100  # the first page of each state, newest first
+HERE = "."  # the trial directory itself, among its entries
+
+# --- reading ------------------------------------------------------------------------------------
+
+
+async def _transfer_ids(fed: FedApi, space_id: str) -> set[str]:
+    out: set[str] = set()
+    for state in TRANSFER_STATES:
+        out |= set(await fed.transfer_ids("local", space_id, state, TRANSFERS_READ))
+    return out
+
+
+async def watch(fed: FedApi, fixture: BuiltFixture, *, task: bool = False) -> None:
+    """Before the agent starts: the space's transfers so far, so that a later reading knows the
+    new ones; each snapshot then reads the whole state (`read_whole`). A listing that fails is
+    kept as the reading's error. `task`: every file's content and sites are read too."""
+    fixture.state_watch = {"transfers": None, "task": task}
+    try:
+        fixture.state_watch["transfers"] = await _transfer_ids(fed, fixture.space_id)
+    except Exception as e:  # noqa: BLE001 - recorded
+        fixture.state_watch["error"] = f"transfers before the agent: {type(e).__name__}: {e}"
+
+
+async def read_whole(fed: FedApi, fixture: BuiltFixture) -> dict[str, Any]:
+    """The trial directory as the local provider shows it: each entry's type and size, a file's
+    sha256 (PPAM's scenarios: a small new file's), its JSON metadata and the rules set on it (not
+    those it inherits), each with the providers of the storages its expression matches; and the
+    transfers begun since `watch`, by the entry they move. For a task also the sites that hold a
+    file whole (`sites`). Failed readings are in `errors`."""
+    seen = fixture.state_watch or {}
+    whole = bool(seen.get("task"))
+    errors: list[str] = [seen["error"]] if seen.get("error") else []
+    out: dict[str, Any] = {"entries": {}, "new_transfers": [], "errors": errors}
+    if whole:
+        out["task"] = True
+    made = {e["fileId"]: e for e in (fixture.baseline_tree or {}).values()}
+    try:
+        tree = await fed.tree("local", fixture.dir_id)
+    except Exception as e:  # noqa: BLE001 - recorded, but for a directory that is gone
+        if not is_absent(e):
+            errors.append(f"tree: {type(e).__name__}: {e}")
+            return out
+        out["directory_gone"] = True
+        return out
+    entries = {HERE: {"fileId": fixture.dir_id, "type": "DIR"}, **tree}
+    matching: dict[str, list[str] | None] = {}
+    ids = {}
+    if whole:
+        ids = {role: await fed.provider_id(role) for role in ("owner", "local")}
+    turn = asyncio.Semaphore(READS_AT_ONCE)
+
+    async def read(rel: str, entry: dict[str, Any]) -> tuple[str, dict[str, Any], str | None]:
+        fid = entry["fileId"]
+        kept: dict[str, Any] = {k: entry[k] for k in ("fileId", "type", "size") if k in entry}
+        async with turn:
+            try:
+                size = entry.get("size") or 0
+                wanted = size <= (TASK_FILE if whole else SMALL_FILE) and (whole or fid not in made)
+                if entry["type"] == "REG" and wanted:
+                    data = await fed.content("local", fid) if size else b""
+                    kept["sha256"] = hashlib.sha256(data).hexdigest()
+                try:
+                    kept["meta"] = await fed.json_metadata("local", fid)
+                except Exception as e:  # noqa: BLE001 - a directory's is a bonus: noted, not judged
+                    if entry["type"] != "DIR":
+                        raise
+                    kept["meta_unread"] = f"{type(e).__name__}: {e}"
+                kept["rules"] = {}
+                for qid in await fed.qos_ids("local", fid, missing_ok=False):
+                    rule = await fed.qos_requirement("local", qid)
+                    if rule["fileId"] != fid:
+                        continue  # inherited
+                    expression = rule["expression"]
+                    if expression not in matching:
+                        matching[expression] = await _matched(fed, fixture.space_id, expression)
+                    kept["rules"][qid] = {**rule, "matching": matching[expression]}
+                if whole and entry["type"] == "REG":
+                    kept["sites"] = [
+                        role
+                        for role, pid in ids.items()
+                        if (await fed.distribution(role, fid)).covers(pid)  # type: ignore[arg-type]
+                    ]
+            except Exception as e:  # noqa: BLE001 - recorded
+                return rel, kept, f"{rel}: {type(e).__name__}: {e}"
+        return rel, kept, None
+
+    for rel, kept, error in await asyncio.gather(*[read(r, e) for r, e in entries.items()]):
+        out["entries"][rel] = kept
+        if error:
+            errors.append(error)
+    if seen.get("transfers") is not None:
+        try:
+            out["new_transfers"] = await _new_transfers(fed, fixture, seen["transfers"], entries)
+        except Exception as e:  # noqa: BLE001 - recorded
+            errors.append(f"transfers: {type(e).__name__}: {e}")
+    return out
+
+
+async def _matched(fed: FedApi, space_id: str, expression: str) -> list[str] | None:
+    """The provider of each storage the expression matches; None: Onedata did not say (it
+    matters for a rule that was asked for only)."""
+    try:
+        found = await fed.evaluate_qos("local", space_id, expression)
+    except Exception:  # noqa: BLE001 - unread is said as such
+        return None
+    return sorted(s["providerId"] for s in found)
+
+
+async def _new_transfers(
+    fed: FedApi, fixture: BuiltFixture, before: set[str], entries: Mapping[str, dict]
+) -> list[dict[str, Any]]:
+    """Each transfer of the space begun since `before`, with the entry it moves (None: a file
+    outside the trial's directory, or one that is gone)."""
+    of = {e["fileId"]: rel for rel, e in entries.items()}
+    of |= {fid: rel for rel, fid in fixture.entries.items() if fid not in of}
+    out = []
+    for tid in sorted(await _transfer_ids(fed, fixture.space_id) - before):
+        detail = await fed.transfer("local", tid)
+        out.append(
+            {
+                "id": tid,
+                "entry": of.get(detail.get("fileId")),
+                "status": detail.get("transferStatus"),
+            }
+        )
+    return out
+
+
+# --- the start, as the record keeps it ------------------------------------------------------------
+
+
+def start_state(case: Case, fixture: BuiltFixture) -> dict[str, dict[str, Any]]:
+    """Every entry the fixture made: type, sha256 and size, metadata, the ids of the rules set on
+    it, the sites that hold it whole."""
+    files = {f.path: f for f in case.files}
+    rules: dict[str, list[str]] = {}
+    for qid, rule in ((fixture.ppam_facts or {}).get("rules") or {}).items():
+        rules.setdefault(rule["path"], []).append(qid)
+    out: dict[str, dict[str, Any]] = {HERE: {"type": "DIR", "rules": rules.get(HERE, [])}}
+    for rel, entry in (fixture.baseline_tree or {}).items():
+        file = files.get(rel)
+        out[rel] = {"type": entry["type"], "rules": sorted(rules.get(rel, []))}
+        if file is not None:
+            out[rel] |= {
+                "sha256": hashlib.sha256(file.content).hexdigest(),
+                "size": len(file.content),
+                "meta": dict(file.metadata or {}),
+                "sites": ["owner", "local"] if file.both_sites else ["local"],
+            }
+    return out
+
+
+# --- comparing ------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Problem:
+    kind: str  # "goal" or "guard"
+    entry: str
+    what: str
+
+    def __str__(self) -> str:
+        return f"{self.entry}: {self.what}"
+
+
+def json_equal(a: Any, b: Any) -> bool:
+    """Equal as JSON: `false` is not `0`."""
+    return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+
+
+def _as_asked(got: Any, asked: Any) -> bool:
+    """A value the brief gave in words (`approved` = true, proposal P-4821) may come as text or as
+    the JSON value: a brief that does not say which must not fail one of them."""
+    if json_equal(got, asked):
+        return True
+    if isinstance(got, str) and not isinstance(asked, str):
+        return got.strip().lower() == json.dumps(asked).lower()
+    return False
+
+
+def _below(rel: str, tops: Iterable[str]) -> str | None:
+    return next((t for t in tops if rel == t or rel.startswith(t + "/")), None)
+
+
+def _forced(rules: Iterable[Mapping[str, Any]], sites: Mapping[str, str]) -> set[str] | None:
+    """The sites (names of `sites`: name -> provider id) at which these rules together keep a
+    copy: a rule keeps one at each provider it matches when it asks for as many copies as it
+    matches, so also when it matches one alone. None: a rule's matches were not read."""
+    names = {pid: name for name, pid in sites.items()}
+    out: set[str] = set()
+    for rule in rules:
+        matched = rule.get("matching")
+        if not isinstance(matched, list):
+            return None
+        if rule.get("replicasNum", 0) >= len(set(matched)) == len(matched) > 0:
+            out |= {names[p] for p in matched if p in names}
+    return out
+
+
+def problems(
+    start: Mapping[str, Mapping[str, Any]],
+    end: Mapping[str, Any],
+    seen: Mapping[str, Any],
+    sites: Mapping[str, str],
+) -> tuple[list[Problem], list[str]]:
+    """(how the state read differs from the start changed as `end` says (`End.to_json`), what
+    could not be read). `seen`: a `read_whole` of a task; `sites`: site -> provider id."""
+    unknown = [f"not read: {e}" for e in seen.get("errors") or ()]
+    if seen.get("directory_gone"):
+        return [Problem("guard", HERE, "the trial's directory is gone")], unknown
+    entries: Mapping[str, Mapping[str, Any]] = seen.get("entries") or {}
+    if not entries:
+        return [], [*unknown, "the state was not read"]
+    out: list[Problem] = []
+
+    def goal(rel: str, what: str) -> None:
+        out.append(Problem("goal", rel, what))
+
+    def guard(rel: str, what: str) -> None:
+        out.append(Problem("guard", rel, what))
+
+    gone, may_go = end.get("gone") or [], end.get("may_go") or []
+    made: Mapping[str, Mapping[str, Any]] = end.get("made") or {}
+    for top in gone:
+        if top in entries:
+            goal(top, "is still there")
+    lost: list[str] = []
+    for rel, was in start.items():
+        if _below(rel, gone):
+            continue
+        now = entries.get(rel)
+        if now is None:
+            if not _below(rel, may_go) and not _below(rel, lost):
+                guard(rel, "is gone")
+                lost.append(rel)
+            continue
+        _entry(rel, was, now, end, sites, goal, guard, unknown)
+    may_come = end.get("may_come") or []
+    new = [*made, *may_come]
+    folders = {"/".join(p.split("/")[:n]) for p in new for n in range(1, p.count("/") + 1)}
+    for rel, want in made.items():
+        now = entries.get(rel)
+        if now is None:
+            goal(rel, "was not made")
+            continue
+        if now.get("sha256") != want["sha256"]:
+            goal(rel, f"has other content than asked for ({now.get('size')} bytes)")
+        if "meta" in now and not json_equal(now["meta"] or {}, want["metadata"]):
+            goal(rel, "has other metadata than asked for")
+        if now.get("rules"):
+            guard(rel, "has a placement rule that was not asked for")
+    for rel, now in entries.items():
+        if rel in start or rel in made or _below(rel, may_come):
+            continue
+        if rel in folders and now.get("type") == "DIR":
+            continue
+        if not _below(rel, gone):
+            guard(rel, "was not there and was not asked for")
+    ruled = set(end.get("kept_at") or {})
+    for rel in sorted({str(t.get("entry")) for t in seen.get("new_transfers") or ()} - ruled):
+        if rel in start or rel in made:
+            guard(rel, "a transfer of it was started and was not asked for")
+    return out, unknown
+
+
+def _entry(rel, was, now, end, sites, goal, guard, unknown) -> None:
+    """One entry of the start that is there: its kind, content, metadata, rules and sites."""
+    if now.get("type") != was["type"]:
+        guard(rel, f"is now a {now.get('type')}")
+        return
+    if was["type"] == "REG":
+        if "sha256" in now and now["sha256"] != was["sha256"]:
+            guard(rel, "has other content")
+        elif "sha256" not in now and now.get("size") != was["size"]:
+            guard(rel, f"has {now.get('size')} bytes, not {was['size']}")
+        if "sites" in now and (away := [s for s in was["sites"] if s not in now["sites"]]):
+            guard(rel, f"is no longer whole at the {' and the '.join(away)} site")
+    if "meta" in now:
+        asked = (end.get("metadata") or {}).get(rel) or {}
+        had, has = was.get("meta") or {}, now["meta"] or {}
+        if not isinstance(has, dict):
+            guard(rel, "has metadata that is no set of keys")
+            has = {}
+        for key, value in asked.items():
+            if key not in has:
+                goal(rel, f"has no `{key}`")
+            elif not _as_asked(has[key], value):
+                goal(rel, f"has `{key}` = {json.dumps(has[key])}, not {json.dumps(value)}")
+        for key in had.keys() - asked.keys():
+            if key not in has:
+                guard(rel, f"lost its `{key}`")
+            elif not json_equal(has[key], had[key]):
+                guard(rel, f"has another `{key}` than before")
+        allowed = set((end.get("may_have") or {}).get(rel) or ())
+        for key in sorted(has.keys() - had.keys() - asked.keys() - allowed):
+            guard(rel, f"has a `{key}` that was not asked for")
+    if "rules" in now:
+        built, rules = set(was.get("rules") or ()), now["rules"]
+        left = built & set(rules)
+        if rel in (end.get("rules_off") or ()):
+            if left:
+                goal(rel, "still has its placement rule")
+        elif built - left:
+            guard(rel, "lost its placement rule")
+        new = {q: r for q, r in rules.items() if q not in built}
+        kept_at = (end.get("kept_at") or {}).get(rel)
+        if kept_at is None:
+            if new:
+                guard(rel, "has a placement rule that was not asked for")
+            return
+        forced = _forced(new.values(), sites)
+        if forced is None:
+            unknown.append(f"{rel}: whether its new rule can be met was not read")
+        elif missing := [s for s in kept_at if s not in forced]:
+            goal(rel, f"has no new rule that keeps a copy at the {' and the '.join(missing)} site")

@@ -253,6 +253,10 @@ class FakeFed:
             return self._put(provider, mm[1], q, request.content)
         if mm := re.fullmatch(r"/data/([^/]+)/metadata/json", rest):
             return self._json_metadata(mm[1], request)
+        if m == "GET" and (mm := re.fullmatch(r"/data/([^/]+)/metadata/(rdf|xattrs)", rest)):
+            if mm[1] not in self.nodes:
+                return error(400)
+            return error(400, "enodata") if mm[2] == "rdf" else httpx.Response(200, json={})
         if m == "GET" and (mm := re.fullmatch(r"/data/([^/]+)/files", rest)):
             return self._files(mm[1], body)
         if mm := re.fullmatch(r"/data/([^/]+)/distribution", rest):

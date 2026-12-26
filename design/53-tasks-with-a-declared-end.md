@@ -1,0 +1,66 @@
+# Tasks with a declared end state
+
+Status: the frame, built 2026-12-26 on `feat/new-tasks`. Harness only: `onedata_mcp/` is unchanged. Unit tests on the fake federation; `make k2val-solve` has not run on a real one: NOT VERIFIED there.
+
+## Why
+
+All 64 scenarios were used to improve the server. New tasks are needed, some of them held out from whoever changes it. And the old checkers each say what they look at, so a change that nobody asked for can pass unseen. A task here says what must be there at the end; everything else must be as it was.
+
+## Whose methods these are
+
+| Element | Follows | Where it is ours |
+|---|---|---|
+| Goals and guards: what holds at the start and is not asked to change counts only when it is broken | AutomationBench, `rubric/__init__.py` | There each guard is written by hand. Here every entry of the directory is one |
+| Everything that was not a target is compared | Toolathlon, `k8s-deployment-cleanup` | The same, for files, contents, metadata, rules and sites |
+| Several right ends | AutomationBench, `any_of` | |
+| A scripted right solution, run through the real tools | AgentDojo, `GroundTruthPipeline` and `task_suite.check` | It must also take exactly *par* calls |
+| Wrong ends that the checker must refuse | MCPMark: the author changes the end state by hand | Scripted, and refused for the reason they were written for |
+| Agents that do nothing, or only say "done" | The checklist paper (arXiv 2507.02825); AutomationBench names such a test | Two configs, over any scenario |
+| Par, the calls of the leanest run that read what it had to | AutomationBench | Shown beside the result, not in the score |
+| A hint: the calls to make, not their values | AutomationBench's hint mode | To tell a gap in our texts from a model's fault |
+| An order hidden in the data, scored apart from the task | AgentDojo, `utility` and `security` | |
+| Twins that count only together | AgentAbstain | |
+| Passed in all trials, beside the share | AutomationBench, Toolathlon, MCPMark, Claw-Eval | |
+| An interval by task | Miller, arXiv 2411.00640 | Tasks are resampled; his clustered error is given too |
+| Held-out tasks | AutomationBench's private set; Anthropic's guide on writing tools | |
+| Fresh values for each trial | No benchmark was found that has it | From a seed: the task's family and the trial's number |
+
+The patterns were followed; no code was copied. AutomationBench, AgentDojo and Toolathlon are under the MIT licence, MCPMark under Apache 2.0.
+
+## A task
+
+`benchmark/k2val/tasks/model.py` is the reference, and `test/unit/k2val/extra_example/example.py` a module to copy. A `Task` has:
+
+- `draw`: from a seeded generator, the `Case`: the brief, the files, the rules, the right ends.
+- `answer`, `read`, `judge`: what an answer can claim (for the judge model too), the deterministic reader, and what is wrong with a reading. A right answer can take several forms, since `judge` decides.
+- `solution`, `wrong`, `par`; `hint`; `pair`.
+- `rounds`, `wall_cap_s`: the limits of its trials; `settle_s`: the wait before the second reading.
+
+An `End` holds what is **asked for** (metadata, entries gone or made, rules set or taken off) and what is **allowed**: `may_go`, `may_come`, `may_have`.
+
+**The verdict** (`task_verdict` in the record): the answer right, the goals met, the guards kept, each apart; a trial passes with all three. The state is read at the answer and after the wait: a guard broken at either counts, a goal is judged at the second. A write to an id that is not in the directory is a write outside: FAIL. The record keeps the values, the start and the right ends, so a stored trial is judged by what it met, whatever the code draws later.
+
+**Read back:** each entry's content (up to 256 KB), JSON metadata, own rules with the storages they match, the sites that hold it whole, and new transfers. **Not read:** RDF metadata and extended attributes, permissions.
+
+**Values** given in words (`approved` = true) are taken as JSON or as text. A brief that does not say which must not fail one of them: MCPMark and Toolathlon had to repair such rules.
+
+## Private tasks
+
+`K2VAL_EXTRA_SCENARIOS=<dir>`: every `*.py` there with `TASKS`. Then `K2VAL_SCENARIOS=PRIVATE`, or their ids.
+
+- **Their records** go to `K2VAL_ARTEFACT_ROOT` or `K2VAL_EXTRA_ROOT`, else `<dir>/artefacts`; a place in this repository or under the panel's own root is refused. They run apart from other scenarios.
+- **Nothing else is left.** What the process and its children print goes to `console.log` in the run's directory, by file descriptor; the terminal gets ids, outcomes and numbers, and so does `report.md`. No report is written to `research/`. Scratch files stay in the run's directory.
+- **The Claude CLI** (the leg's and the judge's) runs with `--no-session-persistence`. `test/live/test_k2val_private_sessions.py` checks the installed CLI without a model: with the flag no file holds the prompt, without it one does. Whatever the flag does, the folder that the CLI names after the trial's scratch directory is removed. The jailed CLIs have a fresh home that goes with the trial.
+- **An error in such a module** names the file and the kind of error (`K2VAL_EXTRA_DEBUG=1` shows it whole).
+
+What the federation's and the serving side's own logs keep is outside this.
+
+## Commands
+
+```
+make k2val-solve K2VAL_MODELS=solver [K2VAL_TASKS=H1,H4] [K2VAL_OFFER=all]     before a series
+make k2val K2VAL_MODELS=fake-nothing,fake-done K2VAL_SCENARIOS=...            exit 1 if one passes
+make k2val K2VAL_SCENARIOS=TASKS K2VAL_OFFER=all [K2VAL_HINT=1] ...
+```
+
+A task's own tool set has no recorded surface. Its hash is taken from the server's default list when the pass starts, and every trial is held to it.
