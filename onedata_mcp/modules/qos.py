@@ -250,8 +250,11 @@ def register_module(mcp: FastMCP) -> None:
         Replication is asynchronous: poll the file's QoS summary or the
         space's transfers to observe materialisation.
         """
-        refuse_replicas_operand(expression, replicas_num)  # M-124
-        file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
+        try:
+            file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
+        except ValueError:
+            refuse_replicas_operand(expression)  # M-124: said before what is wrong with the path
+            raise
         return await add_qos_requirement(
             file_id_or_path,
             expression,

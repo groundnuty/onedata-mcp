@@ -105,7 +105,7 @@ A few finished behaviours help some models, mostly small ones, and do not suit a
 | Gate | What it changes | What it is for | Default |
 |---|---|---|---|
 | `CompleteOwnFile` | a second `create_file` for a file that the same session has just written adds the end that is missing; off, a path that exists is refused | models whose tool-call format loses a text's last newline, or that make a file empty first | off |
-| `UnquoteRuleValues` | `add_file_qos_requirement` makes a rule such as `geo='EU'`, which Onedata cannot read, without the quotes; off, it is refused with the corrected call | a model that writes the quotes again when told not to | off |
+| `UnquoteRuleValues` | `add_file_qos_requirement` makes a rule with quotes around a label's value or a provider's id or name, such as `geo='EU'` or `providerId='<id>'`, which Onedata cannot read, without the quotes; off, it is refused with the corrected call | a model that writes the quotes again when told not to | off |
 
 ```bash
 ONEDATA_MCP_SMALL_MODEL_GATES=CompleteOwnFile=true,UnquoteRuleValues=true uv run onedata-mcp

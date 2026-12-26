@@ -1,6 +1,7 @@
 """add_file_qos_requirement with the tool's own `replicas_num` inside the expression (M-124,
 design/40): never sent, named first and alone, never as a label. The call without it is shown
-when Onedata has counted storages enough for its copies (design/43)."""
+when Onedata has counted storages enough for its copies (design/43). The space's labels cannot be
+read here; with them the refusal says more (M-156, test_qos_corrected_call.py)."""
 
 from __future__ import annotations
 
@@ -33,6 +34,11 @@ def _env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ONEDATA_ONEPROVIDER_HOST", "https://provider.example")
     monkeypatch.setenv("ONEDATA_ONEPROVIDER_TOKEN", "token")
     monkeypatch.setenv("ONEDATA_ALLOW_INSECURE_TLS", "false")
+
+    async def no_labels(*_: object) -> None:
+        return None
+
+    monkeypatch.setattr(qos, "_space_labels", no_labels)
 
 
 async def _tool_error(expression: str, target: str = FILE_ID, **args: int) -> str:
@@ -140,8 +146,9 @@ async def test_a_call_that_cannot_be_met_is_not_shown(
 async def test_no_call_is_shown_when_it_would_not_be_a_right_one(
     httpx_mock: HTTPXMock, expression: str
 ) -> None:
+    evaluated = _onedata(httpx_mock)
     assert await _tool_error(expression, replicas_num=2) == LEAVE_OUT
-    assert httpx_mock.get_requests() == []
+    assert evaluated == []
 
 
 @pytest.mark.asyncio
@@ -158,6 +165,14 @@ async def test_it_comes_before_what_is_wrong_with_the_path(httpx_mock: HTTPXMock
     assert answer == LEAVE_OUT  # with no file there is no space whose storages could be counted
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("expression", ["replicas_num=2 & geo=EU", "replicas_num>=2"])
+async def test_it_comes_before_a_path_that_is_none(httpx_mock: HTTPXMock, expression: str) -> None:
+    """A relative path, from a client without roots, is refused before the file is looked up."""
+    assert await _tool_error(expression, target="logs/a.txt") == LEAVE_OUT
+    assert (await _tool_error("geo=EU", target="logs/a.txt")).startswith("Paths must start")
+
+
 @pytest.mark.parametrize(
     "expression",
     [
@@ -171,7 +186,7 @@ async def test_it_comes_before_what_is_wrong_with_the_path(httpx_mock: HTTPXMock
     ],
 )
 def test_any_other_operand_is_none_of_its_business(expression: str) -> None:
-    qos.refuse_replicas_operand(expression, 2)
+    qos.refuse_replicas_operand(expression)
 
 
 @pytest.mark.asyncio

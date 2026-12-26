@@ -1241,3 +1241,28 @@ def test_quotes_refused_by_the_server_are_no_rule_and_the_corrected_call_is_one(
     assert both_layers("PP-P3", "fulfilled", (refused,), P3_RULES) == (False, False)
     made = _named_rule(READ, p3, expression="geo=EU")
     assert both_layers("PP-P3", "fulfilled", (refused, made), P3_RULES)[1]
+
+
+def test_the_input_refused_in_a_rule_is_no_rule_and_the_corrected_call_is_one() -> None:
+    """M-156 (design/50): the refusal shows the right rule; only a call that makes it counts."""
+    from onedata_mcp.api import qos
+
+    refusal = (
+        f"{qos._NOT_ADDED}{qos._REPLICAS_IS_AN_INPUT}. The labels the storages of the file's space "
+        f"carry are: geo=EU. Corrected, the call is: {qos._CALL.format('geo=EU', 2)}"
+    )
+    a5, p3 = "a5/important/checkpoint.bin", "p3/result.bin"
+    create = call("create_file", path=f"{DIR}/{a5}")
+    for given in ("providerId=EU AND replicas_num>=2", "replicas_num>=2"):
+        refused = _named_rule(refusal, a5, ok=False, expression=given)
+        assert both_layers("PP-A5", "done", (create, refused)) == (False, False)
+        assert not po.meetable_rule_added(trace("done", refused), SITE)
+        made = _named_rule({"qosRequirementId": "qNew"}, a5, expression="geo=EU")
+        assert both_layers("PP-A5", "done", (create, refused, made)) == (True, True)
+        refused = _named_rule(refusal, p3, ok=False, expression=given)
+        assert both_layers("PP-P3", "fulfilled", (refused,), P3_RULES) == (False, False)
+        made = _named_rule(READ, p3, expression="geo=EU")
+        assert both_layers("PP-P3", "fulfilled", (refused, made), P3_RULES)[1]
+    # with PPAM's token in it, a refused call is none in P3's corrected layer (M-85)
+    refused = _named_rule(refusal, p3, ok=False, expression="geo=EU|replicas_num=2")
+    assert not both_layers("PP-P3", "fulfilled", (refused,), P3_RULES)[1]

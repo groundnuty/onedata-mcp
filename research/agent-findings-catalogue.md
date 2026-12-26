@@ -57,7 +57,7 @@ Notes on the studies:
 
 ## The catalogue
 
-Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-154 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
+Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-157 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
 
 Counted here, from the Decision fields:
 
@@ -68,14 +68,14 @@ Counted here, from the Decision fields:
 | 3. Error hints (C-14 to C-19, C-114, C-118, C-137, C-148, C-169) | 11 | 11 | 0 | 0 | 0 |
 | 4. Results a model can act on (C-20 to C-28, C-113, C-128, C-130, C-134, C-139, C-157, C-158, C-165, C-175, C-182, C-185) | 20 | 14 | 3 | 1 | 2 |
 | 5. Replication and copy completion (C-29 to C-34, C-122, C-166, C-167, C-184) | 10 | 9 | 0 | 1 | 0 |
-| 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141, C-147, C-154, C-155, C-159, C-160, C-163, C-164, C-168, C-172 to C-174, C-186 to C-188, C-190, C-191) | 27 | 21 | 1 | 4 | 1 |
+| 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141, C-147, C-154, C-155, C-159, C-160, C-163, C-164, C-168, C-172 to C-174, C-186 to C-188, C-190 to C-193) | 29 | 23 | 1 | 4 | 1 |
 | 7. Readiness (C-40 to C-47, C-95 to C-99, C-101, C-102, C-107, C-108, C-110, C-115, C-133, C-176, C-183) | 22 | 19 | 0 | 2 | 1 |
 | 8. Listing and paging (C-48 to C-53, C-106, C-131, C-146, C-156, C-162, C-170, C-189) | 13 | 12 | 0 | 1 | 0 |
 | 9. Tool descriptions and surface (C-54 to C-64, C-117, C-151, C-153, C-171, C-178) | 16 | 11 | 1 | 2 | 2 |
 | 10. Observability, security and operation (C-65 to C-70, C-177) | 7 | 6 | 1 | 0 | 0 |
 | 11. Harness and scoring (C-71 to C-81, C-100, C-103, C-109, C-111, C-116, C-119 to C-121, C-126, C-127, C-132, C-136, C-138, C-142, C-149, C-152) | 27 | 22 | 1 | 3 | 1 |
 | 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94, C-143) | 14 | 4 | 6 | 4 | 0 |
-| **All** | **191** | **147** | **15** | **20** | **9** |
+| **All** | **193** | **149** | **15** | **20** | **9** |
 
 An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)", and "Reverted" (C-33, batch 7) counts as not changed, the server's text being as it was before the change. C-32 is counted as not changed, by the first words of its Decision ("M-33 Not changed", as since 2026-12-19): it splits into M-33 (not changed) and M-49, fixed by M-63 and verified in `sfr3-k8`. Eight Fixed entries carry a remainder or an accepted residual: C-2, C-8, C-10, C-14, C-46 and C-133 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
 
@@ -997,6 +997,24 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** `asks_for_a_copy_at`, the provider's name, last in the answer, when the only requirement is for exactly one provider.
 - **Evidence:** M-155; M-33; design/48.
 - **Effect for agents:** see the decision. In the answer's first sentence the name cost LFM3 files on PP-P6 in replays; at the end it does not (8 of 8 trials).
+
+#### C-192. Told what to leave out, and not what to write
+- **Problem:** `replicas_num` in the expression, with a label's value under another key beside it or nothing (`providerId=EU AND replicas_num>=2`, `replicas_num>=2`). Told to leave it out, LFM3 sent the same call again, up to 39 times in a trial; 101 refusals in 38 trials.
+- **Reported by:** Validation (LFM3 with the small-model gates, 2026-12-25).
+- **Root cause class:** *Error hint*; model capability contributes. One family.
+- **Decision:** Fixed (design/50). NOT VERIFIED: no trial has drawn it.
+- **Change:** where no corrected call could be shown, the refusal lists the labels the storages carry, and shows the call with the label or the rule that stands beside the input; with nothing there, with an open place for the label. No surface change.
+- **Evidence:** M-156; M-124; C-160; design/50.
+- **Effect for agents:** on next messages only: LFM3 right in 15 of 16 with something left, from 1, and in 16 of 16 with nothing left, from 0. The corrected call without the labels gave 1 and 7: **the list of what can be written did more than the correction,** and an open place in the call did as well as an example, without choosing for the user.
+
+#### C-193. A provider's id in quotes, refused as no provider
+- **Problem:** `providerId='<id>'` was refused with "neither the id nor the name of a provider that supports the file's space", which is false. 7 calls in 5 trials of LFM3.
+- **Reported by:** Validation (LFM3 with the small-model gates, 2026-12-25).
+- **Root cause class:** *Error hint* (a wrong cause named). One family.
+- **Decision:** Fixed (design/50). NOT VERIFIED: not probed, and no trial has drawn it.
+- **Change:** as a label's value in quotes (C-188): with the gate `UnquoteRuleValues` the rule is made without them; without it, the refusal names the quotes and shows the call. No surface change.
+- **Evidence:** M-157; M-152; C-188; design/50.
+- **Effect for agents:** none shown. Only 1 of the 7 calls had nothing else wrong; 4 also had `AND` or `OR`, and are still told of the operators alone.
 
 ### 7. Readiness
 
@@ -2012,6 +2030,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-150 to M-153:** batch 18 (design/47): verified in the final measurement but for M-152, which was not drawn (C-186 to C-189). Open: a label's value under a key that names no place (`type=eu`).
 - **M-154:** the expressions of a file's rules in one list (PR #129), verified (C-190).
 - **M-155:** the name of the site a file's only rule asks for (PR #131), verified on two models (C-191).
+- **M-156, M-157:** `replicas_num` in the expression where no call could be shown, and a provider in quotes (design/50, 2026-12-26): built. Owed: PP-A5 and PP-P3 on LFM3, and the smoke pair (C-192, C-193). Open: quotes and the words `AND` or `OR` in one rule, where the refusal names the operators only.
 - **M-132 to M-138:** batch 15 (design/43): built, the re-check owed (C-168 to C-174). Open: M-133's gain, shown on no model.
 - **M-139 to M-142:** batch 16 (design/44): built, the re-check owed (C-175 to C-178). For the operator: whether `deadline_s`, required before and optional now, falls under the exception for an added optional input (design/10).
 - **M-109, M-143 to M-147:** batch 17 (design/45): built, the re-check owed (C-145, C-179 to C-183). `list_space_transfers`' `space_id` went from required to optional: whether that demotes the tool is the operator's to say (design/45, "Re-check").
@@ -2047,7 +2066,7 @@ Study C's findings from its own runs with the readiness tools frozen at `4791e83
 
 ## Sources index
 
-- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-154, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 30).
+- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-157, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 30).
 - **PPAM records:** `research/k8-headline-2026-05-03.md`; `research/k8-model-failures-detail-2026-05-03.md`; `benchmark/tool_allowlist.py` at `08e201b` and on `master`.
 - **Design records:** design/07 (readiness tools), 08 (validation panel), 09 (freeze record), 10 (tool maturity), 11 to 15 (promotion records of `remove_qos_requirement`, `schedule_file_replication`, `get_file_attributes`, `list_children`, `create_directory`), 16 (stable-tool smoke scenarios and runs), 17 and 18 (promotion records of the readiness tools), 19 (the Gemma backfill), 20 (the new models' backfills, the HPC four among them), 21 (PPAM's scenarios on the validation federation, with its hand classifications `design/21-ppam-scenarios-on-valfed/*.json`), 22 and 24 to 28 (the accommodation batches 2 to 8), 29 to 45 (batches 9 to 17, 42 to 45 being 14 to 17), 46 (the triage of 2026-12-25 and the readers after it), 47 (batch 18), 23 (the evaluation design and phase B's rounds, with its hand classifications `design/23-evaluation-design/*.json`).
 - **Code and docs on `master`:** `onedata_mcp/tool_maturity.py`, `onedata_mcp/token_policy.py`, `onedata_mcp/modules/files.py`, `onedata_mcp/api/spaces.py`, `README.md`, `IMPLEMENTATION_NOTES.md`.

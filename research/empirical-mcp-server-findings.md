@@ -9559,7 +9559,8 @@ such operand. What failed next is M-127.
 
 **Since batch 15 (design/43):** the call without the input is shown only when
 the space's storages can meet it, counted as in M-127. LFM3 (PP-P3 #6) had been
-shown `providerId=<one id>` for 2 copies.
+shown `providerId=<one id>` for 2 copies. **Since design/50** the refusal
+without such a call lists the labels, after the path is resolved (M-156).
 
 ---
 
@@ -10604,3 +10605,62 @@ open that name the right site.
 **Fix:** `asks_for_a_copy_at`, the provider's name, after
 `requirements_flat`, when the only requirement is for exactly one provider.
 One `GET /spaces` more in that case; any failure leaves the field out.
+
+---
+
+## M-156. Told to leave `replicas_num` out of the expression, and the same call again
+
+**Surface:** `add_file_qos_requirement` (stable), M-124's refusal where no
+corrected call could be shown.
+
+**Behaviour:** "leave it out of the expression and give the number of copies as
+replicas_num". LFM3 sent the same call again, up to 39 times in a trial: it
+did not know what to write in its place.
+
+**Why this matters:** 101 refusals in 38 of its PP-A5 and PP-P3 trials (136 in
+63 with those that show a call). No other model in the store has drawn it.
+
+**How it was found:** LFM3's trials with the small-model gates on
+(2026-12-25).
+
+**Evidence:** `table-lfm3-gates` PP-A5, PP-P3; `final-lfm3`; design/50.
+
+**Root cause:** error hint: what is wrong, and not what is right. Model
+capability contributes.
+
+**Fix (design/50):** the refusal lists the labels of the space's storages, and
+shows the call: with the label whose value stands beside the input
+(`providerId=EU AND replicas_num>=2`), with the rule that stands there, or,
+with nothing there, with an open place for the label, which is not guessed.
+Next messages of LFM3, 16 each: 15 right with something left, from 1; 16 with
+nothing left, from 0; the same calls without the labels 1 and 7.
+
+**Decision:** Fixed (design/50). NOT VERIFIED: no trial has drawn it.
+
+---
+
+## M-157. A provider's id in quotes, refused as no provider
+
+**Surface:** `add_file_qos_requirement` (stable), `providerId='<id>'`.
+
+**Behaviour:** "'…' is neither the id nor the name of a provider that supports
+the file's space". It is one; only the quotes are wrong.
+
+**Why this matters:** a false statement about a right id or name. 7 calls in 5
+trials of LFM3; in 6 of them the operators were words, or `replicas_num` was
+in the rule, too.
+
+**How it was found:** the same trials as M-156 (2026-12-25).
+
+**Evidence:** `table-lfm3-gates` PP-A5 #6, `r12-lfm3` PP-A5 #1, `after-lfm3`
+PP-P3 #4, `ppam-c-lfm3` PP-A5 #2, #7; design/50.
+
+**Root cause:** error hint: a wrong cause named.
+
+**Fix (design/50):** the value is read without its quotes to see whether it is
+a provider, and the rule is then treated as one with a label's value in
+quotes (M-152): made without them with the gate `UnquoteRuleValues`; without
+it, refused for the quotes, with the call.
+
+**Decision:** Fixed (design/50). NOT VERIFIED: not probed, and no trial has
+drawn it.

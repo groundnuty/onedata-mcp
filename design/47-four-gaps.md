@@ -75,7 +75,7 @@ LFM3 sent `geo='EU'` 9 times in one trial. Onedata cannot read it, and shown the
 
 > "read_as": "expression=\"geo=EU\", replicas_num=1: the quotes around a value were left out."
 
-After a provider's name: "…: the provider's name was read as its id, and the quotes around a value were left out." Seen with single quotes only: 25.0's scanner skips double ones by itself (design/37), and should it not, they are treated the same. Refused as before: a quote inside a value, around a key or an operand, an odd number of them, any other mistake beside them, and a rule the storages cannot meet. Also as before `providerId='<id>'`, which is refused with the providers listed before Onedata sees it (3 stored calls).
+After a provider's name: "…: the provider's name was read as its id, and the quotes around a value were left out." Seen with single quotes only: 25.0's scanner skips double ones by itself (design/37), and should it not, they are treated the same. Refused as before: a quote inside a value, around a key or an operand, an odd number of them, any other mistake beside them, and a rule the storages cannot meet. Also as before `providerId='<id>'`, which is refused with the providers listed before Onedata sees it (3 stored calls); since M-157 (design/50) it is treated as a label's value is.
 
 **The number of copies is said because LFM3 leaves it out:** 8 of the 9 calls had no `replicas_num`, so the rule made is for one copy where the task asked for two. LFM3's next message then:
 
