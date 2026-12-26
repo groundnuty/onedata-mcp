@@ -30,6 +30,7 @@ WRITES: Mapping[str, dict[str, bool]] = {
     "set_file_xattrs": REPLACES_OR_REMOVES,
     "delete_file": REPLACES_OR_REMOVES,
     "remove_qos_requirement": REPLACES_OR_REMOVES,
+    "free_storage_at_site": REPLACES_OR_REMOVES,
     "move_file": MOVES,
 }
 

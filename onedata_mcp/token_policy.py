@@ -39,6 +39,7 @@ WRITE_TOOL_NAMES = frozenset(
         "remove_qos_requirement",
         # transfers
         "schedule_file_replication",
+        "free_storage_at_site",  # registered only with the preview flag
         # readiness (places QoS rules)
         "ensure_readiness",
     }

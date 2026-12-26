@@ -71,6 +71,7 @@ WRITE_TARGET_ARGS = {
     "copy_file": ("dst_path",),  # its source is only read
     "add_file_qos_requirement": ("file_id_or_path",),
     "schedule_file_replication": ("file_id_or_path",),
+    "free_storage_at_site": ("file_id_or_path",),
 }
 SPECIAL_WRITE_TOOLS = ("ensure_readiness", "remove_qos_requirement")
 # The tools that make an entry and return its id, with the argument that says where.

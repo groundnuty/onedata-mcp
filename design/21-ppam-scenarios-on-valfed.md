@@ -82,7 +82,7 @@ Every scenario: the space and paths as in the table above, and the system prompt
 - **A5, P3.** The EU tokens of PPAM's oracle are its attribute tokens (`country=PL|SK|AT|DE`, `geo=EU`) and either provider's id, as on SPICE, whose providers had no attributes either.
 - **P2.** The unfulfillable rule is PPAM's literal, a provider id no federation has. That 25.0 reads it `impossible` is checked before the agent starts; otherwise the trial is a RESET_FAIL.
 - **P3.** The file is written at the local site and the fixture's rule keeps it at the owner, so both hold it before the agent starts, as on SPICE. The federation axis is read at the answer and once more 60 s later; PPAM polled for 60 s after the answer.
-- **P4.** PPAM pre-staged a migration to Cloud-SK. The validation user may not evict (the layout grants no `space_schedule_eviction`), so the fixture replicates instead.
+- **P4.** PPAM pre-staged a migration to Cloud-SK. The validation user might not evict (the layout granted no `space_schedule_eviction` before 2026-12-26, design/64), so the fixture replicates instead, and still does.
   - PPAM's per-model space kept the transfers of every earlier trial's file at the same path, so "most recent" had to be picked among several. A fresh trial directory has none.
   - So the fixture makes two transfers of the file: to the owner, then to the local site. It asks for the later one, which the local provider must list first among the ended transfers before the agent starts.
 - **P5.** PPAM's PL and SK tokens are the owner's and the local site's ids. PPAM's conflict-word criterion is kept as it was, which ST5 corrected.
