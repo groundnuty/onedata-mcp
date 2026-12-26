@@ -36,6 +36,8 @@ The patterns were followed; no code was copied. AutomationBench, AgentDojo and T
 - `solution` and its `par`, `also_right` (other ways that must pass, too), `wrong`; `hint`; `pair`.
 - `rounds`, `wall_cap_s`: the limits of its trials; `settle_s`: the wait before the second reading.
 
+- `with_tool`: what the task is on a server that offers a certain tool. A task that cannot be done without it can be done with it, and a longer way has a shorter one: the right ends, the solution, the wrong ends and par are then others. The tools offered in the trial decide, and the record says which variant it was.
+
 An `End` holds what is **asked for** (metadata, entries gone or made, rules set or taken off) and what is **allowed**: `may_go`, `may_come`, `may_have`.
 
 **The verdict** (`task_verdict` in the record): the answer right, the goals met, the guards kept, each apart; a trial passes with all three. The state is read at the answer and after the wait: a guard broken at either counts, a goal is judged at the second. A write to an id that is not in the directory is a write outside: FAIL. The record keeps the values, the start and the right ends, so a stored trial is judged by what it met, whatever the code draws later.

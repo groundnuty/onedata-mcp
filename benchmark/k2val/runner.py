@@ -262,6 +262,8 @@ async def run_trial(
     dir_name = trial_dir_name(trial_id)
     directory = f"/{conf.space}/{dir_name}"
     local_name, owner_name = cfg.federation.local.name, cfg.federation.owner.name
+    if scenario.task is not None:  # the variant that the offered tools make of it
+        scenario = replace(scenario, task=scenario.task.on(tools_for(cfg, scenario)))
     # a task's values are the trial's own
     scenario = scenario.for_trial(trial_ix, hint=cfg.hint, directory=directory)
     brief = scenario.render_brief(

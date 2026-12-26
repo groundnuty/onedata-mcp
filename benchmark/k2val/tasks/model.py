@@ -23,7 +23,7 @@ Whose patterns these are:
 from __future__ import annotations
 
 import random
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -79,6 +79,8 @@ class End:
     # entry -> the sites at which rules set ON it must keep a copy
     kept_at: Mapping[str, tuple[Site, ...]] = field(default_factory=dict)
     rules_off: tuple[str, ...] = ()  # entries whose rules of the fixture must be gone
+    # entry -> the sites that must hold nothing of it any more (it stays whole at the others)
+    copy_off: Mapping[str, tuple[Site, ...]] = field(default_factory=dict)
 
     def to_json(self) -> dict[str, Any]:
         from hashlib import sha256
@@ -100,6 +102,7 @@ class End:
             },
             "kept_at": {k: list(v) for k, v in self.kept_at.items()},
             "rules_off": list(self.rules_off),
+            "copy_off": {k: list(v) for k, v in self.copy_off.items()},
         }
 
 
@@ -213,6 +216,11 @@ class Task:
     also_right: Mapping[str, Script] = field(default_factory=dict)
     # wait this long after the answer and read the state again (rules, deletions)
     settle_s: float = 0.0
+    # What the task is on a server that offers a tool: tool -> a task with the same id, family and
+    # answer, whose right ends (its `draw`), solution, wrong ends, par and `judge` are others. The
+    # tools offered in the trial decide (`on`), and the record says which it was.
+    with_tool: Mapping[str, Task] = field(default_factory=dict)
+    given: str = ""  # set by `on`: the tool that made it this variant
     # set by the loader (registry.py): from a directory outside this repository, and not marked
     # `open` there, so that nothing of it may be shown
     extra: bool = False
@@ -223,6 +231,22 @@ class Task:
             raise ValueError(f"{self.id}: a script is right or wrong")
         if len(self.wrong) < 2:
             raise ValueError(f"{self.id}: a task needs two wrong ends that its checker refuses")
+        for other in self.with_tool.values():
+            if (other.id, other.family, other.answer) != (self.id, self.family, self.answer):
+                raise ValueError(f"{self.id}: a variant keeps the id, the family and the answer")
+
+    def on(self, offered: Iterable[str]) -> Task:
+        """The task as these offered tools make it: the first of `with_tool` that is offered."""
+        there = set(offered)
+        return self.variant(next((tool for tool in self.with_tool if tool in there), ""))
+
+    def variant(self, tool: str | None) -> Task:
+        """The variant of a tool (a record's `with_tool`); none: the task itself."""
+        if not tool or tool not in self.with_tool:
+            return self
+        return replace(
+            self.with_tool[tool], given=tool, extra=self.extra, private=self.private, pair=self.pair
+        )
 
     def script(self, name: str) -> Script:
         """The scripted agent of this name; `solution` is the right one."""

@@ -95,8 +95,8 @@ def surface_table_for(
 def take_default_list(cfg: K2valConfig) -> DefaultList:
     """The default list of the server this config's trials reach, asked of the server itself. A
     writing tool that the guard has no rule for (`scoring.write_targets`) is refused: a write
-    outside the trial's directory would not be seen. So is a preview tool, which the server's
-    own code lists only with the flag on."""
+    outside the trial's directory would not be seen. So is a tool that this code registers only
+    with the preview flag, in the list of this code's own server."""
     from benchmark.k2val import server_under_test as sut
     from benchmark.k2val.scoring import SPECIAL_WRITE_TOOLS, WRITE_TARGET_ARGS
     from onedata_mcp.token_policy import WRITE_TOOL_NAMES
@@ -113,7 +113,9 @@ def take_default_list(cfg: K2valConfig) -> DefaultList:
     names = frozenset(row["name"] for row in rows)
     if not names:
         raise ConfigError("--offer all: the server lists no tool")
-    if preview := sorted(names & (FLAG_GATED if own else {"copy_file"})):
+    # another checkout's list is what its own code gives without the flag: a tool that is a preview
+    # here may be a standard one there
+    if own and (preview := sorted(names & FLAG_GATED)):
         raise ConfigError(f"--offer all: the server's default list holds preview tools: {preview}")
     guarded = {*WRITE_TARGET_ARGS, *SPECIAL_WRITE_TOOLS} & WRITE_TOOL_NAMES
     if unguarded := sorted({row["name"] for row in rows if _writes(row)} - guarded):

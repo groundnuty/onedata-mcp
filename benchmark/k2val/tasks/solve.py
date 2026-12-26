@@ -74,10 +74,13 @@ async def prove(
 ) -> list[Proof]:
     """Every script of every task, one after the other in the config's space. `deps`: a run's
     (`RunDeps`), whose adapters are scripted ones."""
+    from benchmark.k2val.offer import tools_for
     from benchmark.k2val.runner import run_trial
 
     out = []
     for scenario in scenarios:
+        # the variant that the offered tools make of it
+        scenario = replace(scenario, task=scenario.task.on(tools_for(deps.cfg, scenario)))
         for ix in trials:
             for n, script in enumerate(scripts_of(scenario.task)):
                 own = replace(
@@ -121,7 +124,7 @@ def solve_main(argv: list[str]) -> int:
     from benchmark.k2val.federation import FedApi
     from benchmark.k2val.fixtures import FixtureBuilder
     from benchmark.k2val.gate import run_gate, validation_federation_problem
-    from benchmark.k2val.offer import with_offer, with_own_sets
+    from benchmark.k2val.offer import tools_for, with_offer, with_own_sets
     from benchmark.k2val.run import gate_options, resolve_server, with_server_args
     from benchmark.k2val.runner import RunDeps
     from benchmark.k2val.scenarios import SCENARIOS, parse_scenarios
@@ -177,7 +180,8 @@ def solve_main(argv: list[str]) -> int:
     with quiet(run_dir) if private else contextlib.nullcontext(say) as tell:
 
         def shown(p: Proof) -> None:
-            task = SCENARIOS[p.task].task
+            given = SCENARIOS[p.task]
+            task = given.task.on(tools_for(cfg, given))
             n = scripts_of(task).index(p.script)
             kind = "wrong end" if p.script in task.wrong else "right run"
             script = f"{kind} {n}" + ("" if private or not n else f", {p.script}")

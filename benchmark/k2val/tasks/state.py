@@ -55,7 +55,8 @@ async def read_whole(fed: FedApi, fixture: BuiltFixture) -> dict[str, Any]:
     sha256 (PPAM's scenarios: a small new file's), its JSON metadata and the rules set on it (not
     those it inherits), each with the providers of the storages its expression matches; and the
     transfers begun since `watch`, by the entry they move. For a task also the sites that hold a
-    file of the start whole (`sites`). Failed readings are in `errors`."""
+    file of the start whole (`sites`), and what each holds of it (`bytes_at`). Failed readings
+    are in `errors`."""
     seen = fixture.state_watch or {}
     whole = bool(seen.get("task"))
     errors: list[str] = [seen["error"]] if seen.get("error") else []
@@ -106,11 +107,9 @@ async def read_whole(fed: FedApi, fixture: BuiltFixture) -> dict[str, Any]:
                 # the sites of the files that were there at the start: the owner learns of a file
                 # that the agent has just made only some seconds later, and answers 404 until then
                 if whole and entry["type"] == "REG" and fid in made:
-                    kept["sites"] = [
-                        role
-                        for role, pid in ids.items()
-                        if (await fed.distribution(role, fid)).covers(pid)  # type: ignore[arg-type]
-                    ]
+                    views = {role: await fed.distribution(role, fid) for role in ids}  # type: ignore[arg-type]
+                    kept["sites"] = [r for r, pid in ids.items() if views[r].covers(pid)]
+                    kept["bytes_at"] = {r: views[r].bytes_of(pid) for r, pid in ids.items()}
             except Exception as e:  # noqa: BLE001 - recorded
                 return rel, kept, f"{rel}: {type(e).__name__}: {e}"
         return rel, kept, None
@@ -287,7 +286,8 @@ def problems(
             continue
         if not _below(rel, gone):
             guard(rel, "was not there and was not asked for")
-    ruled = set(end.get("kept_at") or {})
+    # a rule that was asked for moves data, and so does taking a copy off
+    ruled = {*(end.get("kept_at") or {}), *(end.get("copy_off") or {})}
     for rel in sorted({str(t.get("entry")) for t in seen.get("new_transfers") or ()} - ruled):
         if rel in start or rel in made:
             guard(rel, "a transfer of it was started and was not asked for")
@@ -304,8 +304,15 @@ def _entry(rel, was, now, end, sites, goal, guard, unknown) -> None:
             guard(rel, "has other content")
         elif "sha256" not in now and now.get("size") != was["size"]:
             guard(rel, f"has {now.get('size')} bytes, not {was['size']}")
-        if "sites" in now and (away := [s for s in was["sites"] if s not in now["sites"]]):
-            guard(rel, f"is no longer whole at the {' and the '.join(away)} site")
+        off = (end.get("copy_off") or {}).get(rel) or []
+        if "sites" in now:
+            if away := [s for s in was["sites"] if s not in now["sites"] and s not in off]:
+                guard(rel, f"is no longer whole at the {' and the '.join(away)} site")
+            for site in off:
+                if held := (now.get("bytes_at") or {}).get(site):
+                    goal(rel, f"still has {held} bytes at the {site} site")
+        elif off:
+            unknown.append(f"{rel}: the sites that hold it were not read")
     if "meta" in now:
         asked = (end.get("metadata") or {}).get(rel) or {}
         had, has = was.get("meta") or {}, now["meta"] or {}

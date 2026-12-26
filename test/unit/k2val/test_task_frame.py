@@ -18,7 +18,7 @@ from benchmark.k2val.artefact import read_trials
 from benchmark.k2val.runner import run_trial
 from benchmark.k2val.scoring import rescore_stored
 from benchmark.k2val.tasks import private, registry
-from benchmark.k2val.tasks.model import End, File
+from benchmark.k2val.tasks.model import End, File, Wrong
 from benchmark.k2val.tasks.registry import ExtraTasksError, load_extra
 from benchmark.k2val.tasks.report import private_report, section, units
 from benchmark.k2val.tasks.solve import problem_of, prove
@@ -28,6 +28,7 @@ from test.unit.k2val.test_resume import panel  # noqa: F401 - a fixture
 from test.unit.k2val.whole_ids import whole_id_of
 
 REPO = Path(__file__).resolve().parents[3]
+SAYS = "says so and does nothing"  # the example's
 
 
 @pytest.fixture(scope="module")
@@ -101,6 +102,68 @@ async def test_an_agent_that_calls_nothing_fails(
     got = await run_trial(deps, fake_conf(agent), x1, 0)
     assert got.outcome == "FAIL" and got.task_verdict["goal_met"] is False
     assert got.llm_backend == "fake" and got.task_verdict["calls"] == 0
+
+
+# --- a server that offers another tool ------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("whole", [False, True])
+async def test_the_offered_tools_decide_which_variant_of_a_task_it_is(
+    cfg, api, clock, tmp_path, tools_app, x1, listed, whole, monkeypatch
+) -> None:
+    """With `move_file` offered (the whole list, not the task's own set) the right end is another:
+    the report stays as it is and is moved. The old solution is then wrong, and the new one is
+    wrong where the tool is not offered. The record says which it was, also for a later score."""
+    task = x1.task
+
+    def draw(rnd):
+        case = task.draw(rnd)
+        number = case.values["number"]
+        moved = replace(case.files[0], path=f"closed/{number}.txt")
+        return replace(case, ends=(End("moved", gone=(case.values["report"],), made=(moved,)),))
+
+    async def move(use, at):
+        name = f"{at.values['number']}.txt"
+        await use(
+            "move_file", src_path=f"{at.dir}/reports/{name}", dst_path=f"{at.dir}/closed/{name}"
+        )
+        return "It is closed."
+
+    async def folder_first(use, at):
+        await use("create_directory", path=f"{at.dir}/closed")
+        return await move(use, at)
+
+    other = replace(
+        task,
+        draw=draw,
+        solution=folder_first,
+        par=2,
+        wrong={"closes it as before": Wrong(task.solution, "goal"), "says so": task.wrong[SAYS]},
+    )
+    task = replace(task, with_tool={"move_file": other})
+    scenario = replace(x1, task=task)
+    monkeypatch.setitem(registry.TASKS, "X1", task)
+    deps = solve_deps(
+        cfg, api, clock, tmp_path, tools_app, [scenario], default_list=listed if whole else None
+    )
+    proofs = await prove(deps, fake_conf(), [scenario])
+    assert [p.problem for p in proofs] == [""] * (3 if whole else 4)
+    rows = [r for d in sorted(deps.run_dir.iterdir()) for r in read_trials(d)]
+    assert {r["task"]["with_tool"] for r in rows} == {"move_file" if whole else None}
+    assert {r["task"]["par"] for r in rows} == {2}
+    for row in rows:
+        assert rescore_stored(row)["outcome"] == row["outcome"]
+
+
+def test_a_variant_keeps_the_tasks_id_family_and_answer(x1) -> None:
+    task = x1.task
+    with pytest.raises(ValueError, match="keeps the id"):
+        replace(task, with_tool={"move_file": replace(task, family="other")})
+    private_task = replace(task, private=True, with_tool={"move_file": replace(task, par=9)})
+    given = private_task.on({"move_file", "x"})
+    assert (given.par, given.given, given.private) == (9, "move_file", True)
+    assert private_task.on({"x"}) is private_task is private_task.variant(None)
 
 
 # --- the values ----------------------------------------------------------------------------------
@@ -231,6 +294,27 @@ def rule(matching: list[str], replicas: int) -> dict:
         (End("n", rules_off=("d",)), {}, [("goal", "d")]),
         (End("n", rules_off=("d",)), {"d": {"rules": {}}}, []),
         (End("n", kept_at={"d/a": ("owner", "local")}), {}, [("goal", "d/a")]),
+        # a copy taken off one site: nothing of it is left there, and it is whole at the other
+        (
+            End("n", copy_off={"d/b": ("local",)}),
+            {"d/b": {"bytes_at": {"local": 2, "owner": 2}}},
+            [("goal", "d/b")],
+        ),
+        (
+            End("n", copy_off={"d/b": ("local",)}),
+            {"d/b": {"sites": ["owner"], "bytes_at": {"local": 1, "owner": 2}}},  # in part
+            [("goal", "d/b")],
+        ),
+        (
+            End("n", copy_off={"d/b": ("local",)}),
+            {"d/b": {"sites": ["owner"], "bytes_at": {"local": 0, "owner": 2}}},
+            [],
+        ),
+        (
+            End("n", copy_off={"d/b": ("local",)}),
+            {"d/b": {"sites": ["local"], "bytes_at": {"local": 2, "owner": 0}}},  # the wrong one
+            [("guard", "d/b"), ("goal", "d/b")],
+        ),
         (End("n", kept_at={"d/a": ("owner", "local")}), {"d/a": rule(["pL", "pO"], 2)}, []),
         (
             End("n", kept_at={"d/a": ("owner", "local")}),
@@ -257,6 +341,7 @@ def test_a_new_file_is_compared_with_the_one_asked_for() -> None:
 def test_a_transfer_nobody_asked_for_breaks_a_guard_and_an_unread_state_decides_nothing() -> None:
     moved = seen(new_transfers=[{"id": "t", "entry": "d/a"}])
     assert compared(End("n"), moved) == [("guard", "d/a")]
+    assert compared(End("n", copy_off={"d/a": ("local",)}), moved) == []  # that is a transfer, too
     assert compared(End("n"), seen(directory_gone=True)) == [("guard", ".")]
     _, unknown = problems(START, End("n").to_json(), seen(errors=["d/a: no answer"]), SITES)
     assert unknown == ["not read: d/a: no answer"]

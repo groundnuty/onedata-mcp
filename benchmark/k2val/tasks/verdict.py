@@ -29,6 +29,8 @@ def task_record(task: Task, trial_ix: int, case: Case, start: Mapping[str, Any])
     """What a stored trial is judged by, whatever the task's code draws later."""
     return {
         "seed": task.seed(trial_ix),
+        # the offered tool that made it another variant of the task (`Task.with_tool`), or null
+        "with_tool": task.given or None,
         "values": dict(case.values),
         "start": dict(start),
         "ends": [e.to_json() for e in case.ends],
@@ -111,7 +113,7 @@ def verify_task(ctx: Any, trace: AgentTrace) -> OracleResult:
     from benchmark.k2val.reading import read_in_context
     from benchmark.k2val.snapshot import UnusableSnapshot
 
-    task = TASKS[ctx.scenario_id]
+    task = TASKS[ctx.scenario_id].variant((ctx.task or {}).get("with_tool"))
     reading = ctx.decided(lambda: read_in_context(task.id, trace.final_answer, ctx))
     try:
         v = judge(task, ctx, reading, trace.final_answer)
@@ -144,4 +146,4 @@ def read(sid: str, answer: str, who: Any) -> Reading:
     record = getattr(who, "task", None)
     if not record:
         return None
-    return TASKS[sid].read(answer, record["values"])
+    return TASKS[sid].variant(record.get("with_tool")).read(answer, record["values"])
