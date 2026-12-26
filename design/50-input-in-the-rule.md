@@ -60,6 +60,7 @@ The four would need both slips corrected in one refusal, which M-152 decided aga
 ## Limits
 
 - **Next messages of one model, one kind of task:** all from PP-A5 and PP-P3, where `geo=EU` for two copies is right, and "nothing left" from three conversations. No other model has drawn the refusal.
+- **The server is stricter than the probe** in 2 of the 16 "something left" conversations: `providerId=EU_PROVIDERS|storageId=checkpoint.bin&replicas_num=2`, right in the probe with `geo=EU` shown, and `providerId=<id>|<id>, replicas_num=2`, the one that was not right. Both now get the labels alone.
 - **Not probed:** the labels alone; a rule that can be met as it stands; the two slips together; one copy, where the open place asks for a label although the task may name a site; M-157's texts.
 - **More labels than 20** are cut as in M-123's refusal, those that share a key or a value with the expression first.
 
