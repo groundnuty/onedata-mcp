@@ -258,6 +258,7 @@ GIVEN: dict[str, Any] = {
     "metadata": "{}",
     "metadata_type": "json",
     "pattern": "x",
+    "site": "vistula-dc",
     "target_provider_id": "b" * 32,
     "xattrs": {"a": "b"},
 }
@@ -317,6 +318,7 @@ async def test_every_tool_that_takes_a_file_id_reads_it_or_names_it_as_it_is_dec
         "delete_file",
         "add_file_qos_requirement",
         "schedule_file_replication",
+        "free_storage_at_site",
     }
 
 

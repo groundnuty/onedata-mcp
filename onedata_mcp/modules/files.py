@@ -534,6 +534,12 @@ EMPTY_METADATA = (
 READ_METADATA = " To read the file's metadata, call get_file_metadata(file_id_or_path={shown})."
 
 
+# To the letter as it was probed (M-202, design/64): with "at every site" alone, small models still
+# answered "delete all copies" with the tool that frees one site.
+DELETE_DOC = (
+    "Delete a given file or directory (recursively) by id or path: every copy of it, at every site."
+)
+
 # M-183: published as it was tried on models.
 Replace = Annotated[
     bool | None,
@@ -1054,7 +1060,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         )
         return await api_create_directory(path, create_parents=create_parents, look=True)
 
-    @mcp.tool(name="delete_file", annotations=REPLACES_OR_REMOVES)
+    @mcp.tool(name="delete_file", description=DELETE_DOC, annotations=REPLACES_OR_REMOVES)
     @writes_file_id("file_id_or_path")
     async def mcp_delete_file(
         file_id_or_path: str = Field(
@@ -1062,9 +1068,6 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         ),
         ctx: Optional[Context] = None,
     ) -> None:
-        """
-        Delete a given file or directory (recursively) by id or path.
-        """
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
         return await delete_file(file_id_or_path, copied_id=True, look=True)
 

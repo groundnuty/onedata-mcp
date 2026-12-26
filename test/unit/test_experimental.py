@@ -22,7 +22,7 @@ def _build(exp: bool) -> FastMCP:
     qos.register_module(m)
     readiness.register_module(m)
     spaces.register_module(m, experimental=exp)
-    transfers.register_module(m, experimental=exp)
+    transfers.register_module(m)
     return m
 
 
@@ -46,7 +46,7 @@ def test_gate_off_when_unset(monkeypatch: pytest.MonkeyPatch) -> None:
     assert experimental.experimental_enabled() is False
 
 
-# --- surface: off is the default list (24), on adds exactly the 9 preview tools (33) --
+# --- surface: off is the default list (25), on adds exactly the 8 preview tools (33) --
 
 # Inherited tools moved off the default list (design/10-tool-maturity.md).
 MOVED_OFF_DEFAULT = frozenset(
@@ -62,10 +62,11 @@ MOVED_OFF_DEFAULT = frozenset(
 
 
 @pytest.mark.asyncio
-async def test_flag_off_registers_the_24_default_tools() -> None:
+async def test_flag_off_registers_the_25_default_tools() -> None:
     tools = {t.name for t in await _build(False).list_tools()}
-    assert len(tools) == 24
-    assert "copy_file" in tools  # on the default list since 2026-12-26 (design/10)
+    assert len(tools) == 25
+    # on the default list since 2026-12-26 (design/10)
+    assert {"copy_file", "free_storage_at_site"} <= tools
     assert not (tools & tm.FLAG_GATED)
 
 
@@ -75,7 +76,7 @@ async def test_flag_on_registers_33_tools() -> None:
     on = {t.name for t in await _build(True).list_tools()}
     assert len(on) == 33
     assert on - off == tm.FLAG_GATED
-    new = {"set_file_xattrs", "list_space_datasets", "free_storage_at_site"}
+    new = {"set_file_xattrs", "list_space_datasets"}
     assert MOVED_OFF_DEFAULT | new == tm.FLAG_GATED
     assert off < on  # the flag only adds tools
 
@@ -151,7 +152,7 @@ async def test_main_build_off(monkeypatch: pytest.MonkeyPatch) -> None:
 
     srv = main._create_onedata_mcp_server()
     assert srv.instructions == main._BASE_INSTRUCTIONS
-    assert len({t.name for t in await srv.list_tools()}) == 24
+    assert len({t.name for t in await srv.list_tools()}) == 25
 
 
 @pytest.mark.asyncio
@@ -176,15 +177,15 @@ async def test_registered_surface_matches_the_classification_in_both_modes() -> 
     assert tm.registered_surface(True) == tm.ALL_KNOWN | tm.FLAG_GATED
 
 
-def test_flag_gated_tools_are_experimental_and_all_but_one_upstream() -> None:
+def test_flag_gated_tools_are_experimental_and_upstream() -> None:
     """Never panel-validated. Two were adapted from later upstream commits (not in
     UPSTREAM); the six moved off the default list are inherited (still in UPSTREAM)."""
     adapted = {"list_space_datasets", "set_file_xattrs"}
-    assert adapted | MOVED_OFF_DEFAULT | {"free_storage_at_site"} == tm.FLAG_GATED
+    assert adapted | MOVED_OFF_DEFAULT == tm.FLAG_GATED
     assert not (tm.FLAG_GATED & tm.ALL_KNOWN)  # absent from the default surface
     for name in tm.FLAG_GATED:
         assert tm.maturity_of(name) == "experimental"
-        assert tm.origin_of(name) == ("ours" if name == "free_storage_at_site" else "upstream")
+        assert tm.origin_of(name) == "upstream"
         assert name not in tm.STABLE | tm.EXPERIMENTAL
     assert not (adapted & tm.UPSTREAM)
     assert MOVED_OFF_DEFAULT <= tm.UPSTREAM

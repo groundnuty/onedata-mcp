@@ -147,7 +147,7 @@ def fed() -> FedApi:
 @pytest.fixture
 def transfer_mcp() -> FastMCP:
     mcp = FastMCP(name="onedata-mcp-live-transfer")
-    transfers_module.register_module(mcp, experimental=True)
+    transfers_module.register_module(mcp)
     spaces_module.register_module(mcp)
     return mcp
 

@@ -222,7 +222,7 @@ def app() -> FastMCP:
     app.add_middleware(ToolCalls())
     file_tools.register_module(app)
     qos_tools.register_module(app)
-    transfer_tools.register_module(app, experimental=True)
+    transfer_tools.register_module(app)
     return app
 
 
@@ -269,7 +269,7 @@ async def test_the_answer_names_no_tool_that_is_not_offered(
     fed.file("a.dat")
     alone = FastMCP(name="alone")
     alone.add_middleware(ToolCalls())
-    transfer_tools.register_module(alone, experimental=True)
+    transfer_tools.register_module(alone)
     _, answer = await _free(alone)
     assert answer["note"].endswith(f"{READING}.")
 
@@ -601,12 +601,9 @@ async def test_an_answer_lost_twice_says_so(fed: Fed, app: FastMCP) -> None:
 
 @pytest.mark.asyncio
 async def test_the_surface(app: FastMCP) -> None:
-    """The text that was probed, to the letter (design/64); behind the preview flag; it names no
-    other tool."""
-    plain = FastMCP(name="plain")
-    transfer_tools.register_module(plain)
-    assert TOOL not in {t.name for t in await plain.list_tools()}
-    assert TOOL in FLAG_GATED and (maturity_of(TOOL), origin_of(TOOL)) == ("experimental", "ours")
+    """The text that was probed, to the letter (design/64); on the default list since 2026-12-26;
+    it names no other tool."""
+    assert TOOL in ALL_KNOWN and (maturity_of(TOOL), origin_of(TOOL)) == ("stable", "ours")
     async with Client(app) as client:
         tool = next(t for t in await client.list_tools() if t.name == TOOL)
     assert tool.description == (
@@ -621,3 +618,17 @@ async def test_the_surface(app: FastMCP) -> None:
     assert not [n for n in (ALL_KNOWN | FLAG_GATED) - {TOOL} if re.search(rf"\b{n}\b", texts)]
     hints = tool.annotations
     assert (hints.destructiveHint, hints.idempotentHint, hints.openWorldHint) == (True, True, False)
+
+
+@pytest.mark.asyncio
+async def test_delete_file_says_that_it_acts_at_every_site() -> None:
+    """To the letter as it was probed (M-202): this tool must not be on a list without it. With
+    "at every site" alone, or without, small models gave "delete all copies" to this one."""
+    app = FastMCP(name="files")
+    file_tools.register_module(app)
+    async with Client(app) as client:
+        tool = next(t for t in await client.list_tools() if t.name == "delete_file")
+    assert tool.description == (
+        "Delete a given file or directory (recursively) by id or path: every copy of it, at every "
+        "site."
+    )

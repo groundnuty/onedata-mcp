@@ -290,7 +290,7 @@ async def test_a_tool_gives_the_name_exactly_when_it_is_declared_to_only_read(
     file_tools.register_module(server, experimental=True)
     for module in (metadata_tools, qos_tools, readiness_tools):
         module.register_module(server)
-    transfer_tools.register_module(server, experimental=True)
+    transfer_tools.register_module(server)
     said, reads, writes = set(), set(), set()
     async with Client(server) as client:
         for tool in await client.list_tools():

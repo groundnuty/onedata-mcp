@@ -30,11 +30,11 @@ from benchmark.tool_allowlist import (
 READINESS_TOOLS = frozenset({"check_readiness", "ensure_readiness"})
 
 # On the default list since 2026-12-26 (design/10), for the same reason.
-LATER_TOOLS = frozenset({"copy_file"})
+LATER_TOOLS = frozenset({"copy_file", "free_storage_at_site"})
 
 # Preview tools the flag-on surface adds that the PPAM benchmark never classified, for the
 # same reason.
-PREVIEW_ONLY_TOOLS = frozenset({"list_space_datasets", "set_file_xattrs", "free_storage_at_site"})
+PREVIEW_ONLY_TOOLS = frozenset({"list_space_datasets", "set_file_xattrs"})
 
 
 async def _flag_on_surface(monkeypatch: pytest.MonkeyPatch) -> set[str]:

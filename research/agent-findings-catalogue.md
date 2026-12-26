@@ -57,7 +57,7 @@ Notes on the studies:
 
 ## The catalogue
 
-Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-162, M-170 to M-185 and M-190 to M-202 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
+Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-162, M-170 to M-185 and M-190 to M-203 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
 
 Counted here, from the Decision fields:
 
@@ -71,11 +71,11 @@ Counted here, from the Decision fields:
 | 6. QoS (C-35 to C-39, C-123, C-124, C-129, C-135, C-140, C-141, C-147, C-154, C-155, C-159, C-160, C-163, C-164, C-168, C-172 to C-174, C-186 to C-188, C-190 to C-193, C-206, C-207, C-218, C-233) | 33 | 26 | 1 | 5 | 1 |
 | 7. Readiness (C-40 to C-47, C-95 to C-99, C-101, C-102, C-107, C-108, C-110, C-115, C-133, C-176, C-183) | 22 | 19 | 0 | 2 | 1 |
 | 8. Listing and paging (C-48 to C-53, C-106, C-131, C-146, C-156, C-162, C-170, C-189, C-194, C-235) | 15 | 14 | 0 | 1 | 0 |
-| 9. Tool descriptions and surface (C-54 to C-64, C-117, C-151, C-153, C-171, C-178, C-198, C-216, C-217, C-220, C-236, C-238, C-229, C-232, C-234) | 25 | 17 | 1 | 4 | 3 |
+| 9. Tool descriptions and surface (C-54 to C-64, C-117, C-151, C-153, C-171, C-178, C-198, C-216, C-217, C-220, C-236, C-238, C-229, C-232, C-234, C-239) | 26 | 18 | 1 | 5 | 2 |
 | 10. Observability, security and operation (C-65 to C-70, C-177, C-197, C-208 to C-210, C-231) | 12 | 10 | 1 | 0 | 1 |
 | 11. Harness and scoring (C-71 to C-81, C-100, C-103, C-109, C-111, C-116, C-119 to C-121, C-126, C-127, C-132, C-136, C-138, C-142, C-149, C-152) | 27 | 22 | 1 | 3 | 1 |
 | 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94, C-143) | 14 | 4 | 6 | 4 | 0 |
-| **All** | **227** | **176** | **15** | **23** | **13** |
+| **All** | **228** | **177** | **15** | **24** | **12** |
 
 An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)", and "Reverted" (C-33, batch 7) counts as not changed, the server's text being as it was before the change. C-32 is counted as not changed, by the first words of its Decision ("M-33 Not changed", as since 2026-12-19): it splits into M-33 (not changed) and M-49, fixed by M-63 and verified in `sfr3-k8`. Eight Fixed entries carry a remainder or an accepted residual: C-2, C-8, C-10, C-14, C-46 and C-133 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
 
@@ -853,7 +853,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Decision:** Fixed; no model was shown it on the real federation.
 - **Change:** `free_storage_at_site` judges by the blocks at the site, asks again while nothing happens, and says what is left and why.
 - **Evidence:** M-201; Onedata finding 31; design/64.
-- **Effect for agents:** none on the default list: the tool is behind the preview flag.
+- **Effect for agents:** none shown by a trial yet.
 
 ### 6. QoS
 
@@ -1721,19 +1721,27 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** with the whole default list on offer, four small models copied a file with its metadata rightly in 4 of 16 trials, since the list had no tool for it; others moved the original or wrote over its metadata. Nor had it one that takes a file's copy off one site.
 - **Reported by:** Validation (the first round with the whole list, 2026-12-26).
 - **Root cause class:** missing tool.
-- **Decision:** Fixed for the copy, by the operator's decision; the K=8 run is owed.
-- **Change:** `copy_file` is on the default list. `free_storage_at_site` (design/64) is behind the preview flag.
-- **Evidence:** M-200; design/10, "copy_file joins the default list"; design/52.
+- **Decision:** Fixed, by the operator's decision for each tool; the K=8 runs are owed.
+- **Change:** `copy_file` and `free_storage_at_site` (design/64) are on the default list.
+- **Evidence:** M-200; design/10, "copy_file joins the default list" and the section after it; design/52.
 - **Effect for agents:** none shown yet.
 
 #### C-238. A new tool for one site's copy draws "delete every copy"
 - **Problem:** asked to delete files everywhere, Ministral 3 8B did so in 16 of 16 trials without `free_storage_at_site` and in 22 of 33 with it, over four forms of its text and name: it freed one site and stopped.
 - **Reported by:** Validation (a probe with every tool on offer, 2026-12-26).
 - **Root cause class:** *Tool text*: neither description said what sets the two tools apart.
-- **Decision:** Open until `delete_file`'s description says that it acts at every site; with that, 29 of 32 over four forms of its text and name.
-- **Change:** the new tool's text says what it is not for; no "copy" in its name.
+- **Decision:** Fixed (design/64); the panel's run is owed.
+- **Change:** the new tool's text says what it is not for; no "copy" in its name. `delete_file`'s description says "every copy of it, at every site".
 - **Evidence:** M-202; design/64, "The harm".
-- **Effect for agents:** none on the default list: the tool is behind the preview flag.
+- **Effect for agents:** on a simulated server the new tool was used for a deletion in 0 of 48 trials of two small models, from 18, and in 0 of 48 again with all 25 tools as they ship.
+
+#### C-239. An input that hands on what the user said works in one wording
+- **Problem:** with an optional input of `delete_file` for a condition that the user states, checked by the server, the outcome was right in 7 and 8 of 8 trials of two small models on the request it was made for, from none, and in 4 of 10 each in five other wordings. One model filled in the example from the input's own description, which the test's files happened to fit.
+- **Reported by:** Validation (probes, 2026-12-26).
+- **Root cause class:** none: a form that was not built.
+- **Decision:** Not changed: tried and left.
+- **Evidence:** M-203; design/61, section 3.
+- **Effect for agents:** none.
 
 #### C-229. `ends_with_newline` for a file that is no copy
 - **Problem:** given as `true` for a new file three times in the stored trials, each time wrong; by LFM3 with all 23 tools in 5 of 21 simulated ones. PPAM's check passed the extra byte.
@@ -2338,7 +2346,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-158:** each listed entry with its `path` or its `name` (2026-12-26): built; the smoke pair at K=3 on the scenarios of `list_files_recursively` and `list_children`, 42 of 42 (2026-12-26). No trial has drawn it yet (C-194).
 - **M-159:** `download_file`'s `first_characters` (design/51, 2026-12-26): built. Owed by design/10, as for any added optional input: PP-D3 and PP-A4 at K=8 on every config served in the next round; and the live test of a file read in part (C-195).
 - **M-160:** `create_file`'s `ends_with_newline` (design/51, 2026-12-26): built. Owed: CDo, PP-A4 and PP-A5 at K=8 on every config served in the next round, and a trial that draws the gate's new texts (C-196).
-- **M-200 to M-202:** `copy_file` on the default list, its K=8 run with the whole list owed (design/10); `free_storage_at_site` (design/64), behind the preview flag until `delete_file`'s description says that it acts at every site, and then the gates of design/10 (C-236 to C-238).
+- **M-200 to M-203:** `copy_file` and `free_storage_at_site` on the default list by the operator's decision, their K=8 runs with the whole list owed (design/10, design/64); an input for what the user said, tried and left (design/61) (C-236 to C-239).
 - **M-170 to M-181:** lost writes, and refusals that the reader can act on (design/60, 2026-12-26): built, but for M-171, tried and rejected (C-206 to C-217). Owed: the scenarios of six tools whose descriptions changed, on the smoke pair at K=3 (design/60, "Re-check"); CPn on Bielik and Ministral; PP-A5 on Gemma 4 E4B. Open: a test with injected faults, without which no trial draws a lost answer.
 - **M-182 to M-185:** no rule that cannot be met, merged JSON metadata, no guard on deletions, and no move onto what is there (design/61, 2026-12-26): built, but for the guard, tried and left (C-218 to C-221). Owed: the metadata's final form shown to Bielik before the merge; PP-A1 to PP-A4 at K=8 on the smoke pair, and `copy_file`'s scenarios; ST1, PP-A5 and PP-P3 at K=3.
 - **M-190 to M-199:** what the whole tool list does to weak models (design/62, 2026-12-26). Built: M-190, M-193, M-194, M-198, M-199 (C-226, C-227, C-229, C-233 to C-235); owed: the scenarios of eight tools on the smoke pair at K=3, PP-A4 on Qwen4 and Qwen3.6, and Bielik with all tools on offer (design/62, "Re-check"). Open until Bielik has tried them: M-191, M-192, M-195, M-196 (C-228, C-230, C-231). Open for LFM3: a folder's rule still goes in 6 of 8 (C-233).
@@ -2377,7 +2385,7 @@ Study C's findings from its own runs with the readiness tools frozen at `4791e83
 
 ## Sources index
 
-- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-162, M-170 to M-185, M-190 to M-202, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 33).
+- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-162, M-170 to M-185, M-190 to M-203, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 33).
 - **PPAM records:** `research/k8-headline-2026-05-03.md`; `research/k8-model-failures-detail-2026-05-03.md`; `benchmark/tool_allowlist.py` at `08e201b` and on `master`.
 - **Design records:** design/07 (readiness tools), 08 (validation panel), 09 (freeze record), 10 (tool maturity), 11 to 15 (promotion records of `remove_qos_requirement`, `schedule_file_replication`, `get_file_attributes`, `list_children`, `create_directory`), 16 (stable-tool smoke scenarios and runs), 17 and 18 (promotion records of the readiness tools), 19 (the Gemma backfill), 20 (the new models' backfills, the HPC four among them), 21 (PPAM's scenarios on the validation federation, with its hand classifications `design/21-ppam-scenarios-on-valfed/*.json`), 22 and 24 to 28 (the accommodation batches 2 to 8), 29 to 45 (batches 9 to 17, 42 to 45 being 14 to 17), 46 (the triage of 2026-12-25 and the readers after it), 47 (batch 18), 23 (the evaluation design and phase B's rounds, with its hand classifications `design/23-evaluation-design/*.json`).
 - **Code and docs on `master`:** `onedata_mcp/tool_maturity.py`, `onedata_mcp/token_policy.py`, `onedata_mcp/modules/files.py`, `onedata_mcp/api/spaces.py`, `README.md`, `IMPLEMENTATION_NOTES.md`.

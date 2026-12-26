@@ -59,8 +59,8 @@ async def _file_named(space_id: str) -> str | None:
     return path if isinstance(found, dict) and found.get("type") == "REG" else None
 
 
-def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
-    """Register Onedata transfer tools with the MCP server, the preview tool with `experimental`."""
+def register_module(mcp: FastMCP) -> None:
+    """Register Onedata transfer tools with the MCP server."""
 
     @mcp.tool(name="list_space_transfers", annotations=READS)
     @reads_file_id("file")
@@ -196,21 +196,19 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             file_id_or_path, target_provider_id, check_providers=True, report=True, look=True
         )
 
-    if experimental:
-
-        @mcp.tool(
-            name="free_storage_at_site",
-            description=FREE_STORAGE_DOC,
-            # it takes data from a site, and the same call again takes no more
-            annotations=REPLACES_OR_REMOVES,
-        )
-        @writes_file_id("file_id_or_path")
-        async def mcp_free_storage_at_site(
-            file_id_or_path: str = Field(
-                description="Path of the file or directory, /<space_name>/<path>, or its file id"
-            ),
-            site: str = Field(
-                description="The site (provider) whose copy is to go: its name or its id"
-            ),
-        ) -> dict[str, Any]:
-            return await free_storage_at_site(file_id_or_path, site)
+    @mcp.tool(
+        name="free_storage_at_site",
+        description=FREE_STORAGE_DOC,
+        # it takes data from a site, and the same call again takes no more
+        annotations=REPLACES_OR_REMOVES,
+    )
+    @writes_file_id("file_id_or_path")
+    async def mcp_free_storage_at_site(
+        file_id_or_path: str = Field(
+            description="Path of the file or directory, /<space_name>/<path>, or its file id"
+        ),
+        site: str = Field(
+            description="The site (provider) whose copy is to go: its name or its id"
+        ),
+    ) -> dict[str, Any]:
+        return await free_storage_at_site(file_id_or_path, site)

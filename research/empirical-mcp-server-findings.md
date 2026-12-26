@@ -11570,17 +11570,17 @@ nearest tool, and here that was `move_file` or `set_file_metadata`.
 
 **Root cause:** a missing tool, not a description.
 
-**Fix:** `copy_file` is on the default list. `free_storage_at_site` removes one
-site's copy (design/64), behind the preview flag.
+**Fix:** `copy_file` is on the default list, and since later the same day
+`free_storage_at_site`, which removes one site's copy (design/64).
 
-**Decision:** Fixed for the copy, by the operator's decision; the K=8 run with the
-whole list is owed. The other is NOT VERIFIED, and off by default (M-202).
+**Decision:** Fixed, by the operator's decision for each; both K=8 runs with the
+whole list are owed (design/10).
 
 ---
 
 ## M-201. A transfer that says `completed` may have removed nothing
 
-**Surface:** `free_storage_at_site` (preview), built on Onedata's eviction.
+**Surface:** `free_storage_at_site`, built on Onedata's eviction.
 
 **Behaviour:** Onedata ends an eviction `completed` when the copy is still there,
 and can end it `failed` when it is gone (Onedata finding 31). A tool that passed
@@ -11608,7 +11608,7 @@ federation.
 
 ## M-202. A new tool for one site's copy draws "delete every copy"
 
-**Surface:** `free_storage_at_site` (preview) beside `delete_file` (stable).
+**Surface:** `free_storage_at_site` beside `delete_file` (stable).
 
 **Behaviour:** asked to delete files everywhere, Ministral 3 8B did so in 16 of 16
 trials without the new tool and in 22 of 33 with it, over four forms of its text
@@ -11632,5 +11632,38 @@ has to say that it acts at every site: with that, 29 of 32 over four forms, and 
 of 8 with the text and name that ship. These two were not run with `delete_file` as
 it is.
 
-**Decision:** Open until `delete_file`'s description says it; the tool stays behind
-the preview flag until then.
+**Then the sentence:** "at every site" alone left "delete all copies of" to the new
+tool. "Delete a given file or directory (recursively) by id or path: every copy of
+it, at every site." did not: of 48 trials on two small models the new tool was used
+for the deletion in 18 with the old text, 7 with "at every site" and none with this.
+That was beside a shorter text of the new tool; with all 25 tools as they ship it was
+none of 48 again, and "free this site" was right in 16 of 16.
+
+**Decision:** Fixed: `delete_file` says it, and the tool is on the default list since
+2026-12-26. The panel's run is owed (design/10).
+
+---
+
+## M-203. An input that hands on what the user said works in one wording
+
+**Surface:** `delete_file`, an optional input that was not built.
+
+**Behaviour:** the input held a condition that the user states in the request, which
+the server checks before it deletes. On the request that it was made for, two small
+models went from 0 of 8 to 7 and 8 of 8, and no plain deletion suffered. In five
+other wordings they were right in 4 of 10 each. Under another name one of them did
+not use it at all.
+
+**Why this matters:** two lessons for any probe. A result on one wording is a result
+about that wording. And the value that a model made up, where the user gave none,
+was the example in the input's description, which the test's files happened to fit:
+the test could not show that it would refuse a rightful deletion elsewhere.
+
+**How it was found:** the second probe, 2026-12-26, made because the first request
+nearly named the input.
+
+**Evidence:** design/61, section 3.
+
+**Root cause:** not known whether models can hand on such a statement in general.
+
+**Decision:** Not changed: tried and left. What a fair next try needs is in design/61.

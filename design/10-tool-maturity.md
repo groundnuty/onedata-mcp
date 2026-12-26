@@ -126,9 +126,24 @@ The coordinator's decision on the tools that changed in these rounds (design/23,
 
 If the run finds a tool-attributable failure, the rules of "Staying stable" apply to it as to any other.
 
-**`free_storage_at_site`** (design/64) came the same day, experimental and behind the preview flag. It has a condition of its own before the default list: `delete_file`'s description must say that it deletes at every site (M-202).
+### free_storage_at_site joins the default list (2026-12-26)
 
-**The hints** are those of design/54. `copy_file`: it only adds and never overwrites, so `destructiveHint` is false, and the same call again adds nothing more. `free_storage_at_site` takes data from a site, so it is marked destructive, and the same call again takes no more.
+**The operator's decision again, not a promotion by the gates above.** The tool (design/64) left the preview flag on the day it was built and is in `STABLE`, on the default list, as the 25th.
+
+**Why now.** For the same reason as `copy_file`: a request that the list cannot serve is given to a tool that does something else. The nearest tool here is `delete_file`, which removes a file at every site. With the new tool on offer, two small models took it in 53 of 60 simulated trials, and in none was data lost.
+
+**Its condition is met.** Beside it, `delete_file` had to say that it acts at every site (M-202). It says now: "Delete a given file or directory (recursively) by id or path: every copy of it, at every site."
+
+**The evidence there is:** unit tests, three live tests, and probes on a simulated federation, among them the 25 tools as they ship on two small models (design/64). No trial of the panel.
+
+**What is owed:**
+
+1. K=8 on the standing panel, at this surface, **with the whole list on offer**: a scenario that needs the tool, and deletions at every site.
+2. The refusals: the only complete copy, and a copy that a rule keeps.
+3. For `delete_file`, whose description changed by wording: a K=3 re-run on the smoke pair. No scenario's own set has the tool, so only runs with the whole list show it.
+4. An external review.
+
+**The hints of both** are those of design/54. `copy_file` only adds and never overwrites, so `destructiveHint` is false, and the same call again adds nothing more. `free_storage_at_site` takes data from a site, so it is marked destructive, and the same call again takes no more.
 
 ## The standing panel
 

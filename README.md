@@ -11,7 +11,7 @@ It talks to the Onezone and Oneprovider REST APIs of **Onedata 25.0**. One thing
 
 ## Tools
 
-The server registers 24 tools by default. **Access** `W` marks the 10 tools that change state in the federation. **Maturity** is explained [below](#maturity).
+The server registers 25 tools by default. **Access** `W` marks the 11 tools that change state in the federation. **Maturity** is explained [below](#maturity).
 
 | Tool | What it does | Access | Maturity |
 |---|---|---|---|
@@ -27,7 +27,7 @@ The server registers 24 tools by default. **Access** `W` marks the 10 tools that
 | `create_directory` | Create a directory | W | stable |
 | `copy_file` | Copy a file within a space, with its permissions and custom metadata; Onedata makes the copy itself | W | stable ([by decision](design/10-tool-maturity.md#copy_file-joins-the-default-list-2026-12-26)) |
 | `move_file` | Move or rename a file or directory within a space | W | stable |
-| `delete_file` | Delete a file, or a directory recursively | W | stable |
+| `delete_file` | Delete a file, or a directory recursively, at every site | W | stable |
 | **Metadata** | | | |
 | `get_file_metadata` | Read JSON, RDF or extended-attribute metadata | R | stable |
 | `set_file_metadata` | Write JSON, RDF or extended-attribute metadata | W | stable |
@@ -39,13 +39,14 @@ The server registers 24 tools by default. **Access** `W` marks the 10 tools that
 | `get_qos_requirement` | Read one QoS requirement | R | stable |
 | `remove_qos_requirement` | Remove a QoS requirement | W | stable |
 | `schedule_file_replication` | Copy a file's data to a given provider, then say how much of it the provider holds (it reads the provider's blocks for up to 30 s; `ONEDATA_MCP_REPLICATION_WAIT_S` may lower that) | W | stable |
+| `free_storage_at_site` | Remove the copy that one site holds of a file, or of all files in a directory, so that its space there is free; the files stay, whole at another site | W | stable ([by decision](design/10-tool-maturity.md#free_storage_at_site-joins-the-default-list-2026-12-26)) |
 | `list_space_transfers` | List the transfers in a space; given a file, only that file's, newest first, read by the server | R | stable |
 | `get_transfer` | Read one transfer: type, destination, bytes moved, timing | R | stable |
 | **Data readiness** | | | |
 | `check_readiness` | Are the declared data complete and readable at this provider, and if not, why | R | stable |
 | `ensure_readiness` | Bring the declared data here, wait, and keep them here | W | stable |
 
-The live list is whatever `tools/list` returns; `make tools-manifest` prints it as JSON. Nine more tools are available as [preview features](#choosing-which-tools-to-expose).
+The live list is whatever `tools/list` returns; `make tools-manifest` prints it as JSON. Eight more tools are available as [preview features](#choosing-which-tools-to-expose).
 
 ### Maturity
 
@@ -57,6 +58,10 @@ The classification lives in [`onedata_mcp/tool_maturity.py`](onedata_mcp/tool_ma
 ### Copying a file
 
 `copy_file` asks Onedata for the copy, so no content passes through this server and a binary file is copied as well as a text. Files over 100 MB are refused; `ONEDATA_MCP_COPY_MAX_MB` sets another limit. A copy must end within 150 s, and one cut short leaves an unfinished file, so raise the limit only for a provider known to be fast enough ([`design/39-copy-file.md`](design/39-copy-file.md)).
+
+### Freeing storage at one site
+
+`free_storage_at_site` checks first that another site holds all of every file, and refuses the call when one would be lost. It takes up to 200 files in one directory, waits until the copies are gone and answers within 50 s. The token's user needs the space privilege `space_schedule_eviction` ([`design/64-free-storage-at-site.md`](design/64-free-storage-at-site.md)). `delete_file` is the other thing: it removes a file at every site.
 
 ### Readiness tools
 
@@ -80,7 +85,7 @@ The settings below only hide tools: none changes how a tool behaves or what it s
 |---|---|
 | `ONEDATA_MCP_MATURITY` | Comma-separated tiers to expose: `stable` or `stable,experimental`. Unset exposes all tools. |
 | `ONEDATA_MCP_TOOLS` | Comma-separated explicit list of tool names. Takes precedence over `ONEDATA_MCP_MATURITY`; unknown names are ignored with a warning. |
-| A read-only Onedata token | A Oneprovider token with the `data.readonly` caveat hides the 10 `W` tools automatically. |
+| A read-only Onedata token | A Oneprovider token with the `data.readonly` caveat hides the 11 `W` tools automatically. |
 
 ```bash
 # Only the stable tools:
@@ -89,8 +94,7 @@ ONEDATA_MCP_MATURITY=stable uv run onedata-mcp
 
 **Preview features** are a separate switch from the maturity tiers. `ONEDATA_MCP_EXPERIMENTAL=1` turns them on:
 
-- nine extra tools, all experimental:
-  - `free_storage_at_site`: remove the copy that one site holds of a file, or of all files in a directory of up to 200, so that its space there is free; the files stay, whole at another site. It checks that first, waits until the copy is gone, and answers within 50 s (hidden under a read-only token; it needs the space privilege `space_schedule_eviction`; [`design/64-free-storage-at-site.md`](design/64-free-storage-at-site.md));
+- eight extra tools, all experimental:
   - `list_space_datasets`: list a space's top-level datasets;
   - `set_file_xattrs`: merge extended attributes (hidden under a read-only token);
   - `get_file_id`: resolve a path to a file id (not needed: every tool that takes a path resolves it itself);
