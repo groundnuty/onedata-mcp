@@ -6,7 +6,6 @@ Composes existing primitives — see design/02-query-by-metadata-no-harvester.md
 from typing import Any
 
 from fastmcp import FastMCP
-from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from onedata_mcp.api.metadata import (
@@ -14,12 +13,13 @@ from onedata_mcp.api.metadata import (
     DEFAULT_MAX_RESULTS,
     query_by_metadata,
 )
+from onedata_mcp.tool_hints import READS
 
 
 def register_module(mcp: FastMCP) -> None:
     """Register Onedata metadata-query tools with the MCP server."""
 
-    @mcp.tool(name="query_by_metadata", annotations=ToolAnnotations(readOnlyHint=True))
+    @mcp.tool(name="query_by_metadata", annotations=READS)
     async def mcp_query_by_metadata(
         space: str = Field(description="Onedata space name to search within"),
         predicate: str = Field(

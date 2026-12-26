@@ -7,7 +7,6 @@ from urllib.parse import urlparse
 
 from fastmcp import Context, FastMCP
 from mcp.shared.exceptions import McpError
-from mcp.types import ToolAnnotations
 from pydantic import BeforeValidator, Field, WithJsonSchema
 
 from onedata_mcp.api.files import (
@@ -57,6 +56,7 @@ from onedata_mcp.first_characters import (
 )
 from onedata_mcp.inputs import LEFT_OUT, PageToken, no_value
 from onedata_mcp.session_memory import session_memory
+from onedata_mcp.tool_hints import ADDS_ONCE, MOVES, READS, REPLACES_OR_REMOVES
 from onedata_mcp.tool_maturity import is_offered
 
 # --- `holds_whole_file` in get_file_distribution's provider entries (SF3, design/16) ----------
@@ -648,7 +648,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
 
     if experimental:
 
-        @mcp.tool(name="set_file_xattrs")
+        @mcp.tool(name="set_file_xattrs", annotations=REPLACES_OR_REMOVES)
         async def mcp_set_file_xattrs(
             file_id_or_path: str = Field(
                 description="File id or path to the file in format /<space_name>/<path_to_file>"
@@ -665,7 +665,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             """Merge file extended attributes without replacing JSON/RDF metadata."""
             return await set_file_xattrs(file_id_or_path, xattrs, look=True)
 
-        @mcp.tool(name="get_file_id", annotations=ToolAnnotations(readOnlyHint=True))
+        @mcp.tool(name="get_file_id", annotations=READS)
         async def mcp_get_file_id(
             path: str = Field(
                 description="Path to the file in format /<space_name>/<path_to_file>"
@@ -681,7 +681,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
     @mcp.tool(
         name="get_file_attributes",
         description=GET_FILE_ATTRIBUTES_DOC,
-        annotations=ToolAnnotations(readOnlyHint=True),
+        annotations=READS,
     )
     @reads_file_id("file_id_or_path")
     async def mcp_get_file_attributes(
@@ -701,7 +701,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
     @mcp.tool(
         name="list_children",
         description=LIST_CHILDREN_DOC,
-        annotations=ToolAnnotations(readOnlyHint=True),
+        annotations=READS,
     )
     @reads_file_id("parent_id_or_path")
     async def mcp_list_children(
@@ -752,7 +752,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             only=only,
         )
 
-    @mcp.tool(name="list_files_recursively", annotations=ToolAnnotations(readOnlyHint=True))
+    @mcp.tool(name="list_files_recursively", annotations=READS)
     @reads_file_id("parent_id_or_path")
     async def mcp_list_files_recursively(
         parent_id_or_path: str = Field(
@@ -839,7 +839,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             result["read_as"] = read_as  # said only when the prefix was read the other way
         return result
 
-    @mcp.tool(name="download_file", annotations=ToolAnnotations(readOnlyHint=True))
+    @mcp.tool(name="download_file", annotations=READS)
     @reads_file_id("file_id_or_path")
     async def mcp_download_file(
         file_id_or_path: str = Field(
@@ -879,7 +879,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
 
     if experimental:
 
-        @mcp.tool(name="grep_file_content", annotations=ToolAnnotations(readOnlyHint=True))
+        @mcp.tool(name="grep_file_content", annotations=READS)
         async def mcp_grep_file_content(
             file_id_or_path: str = Field(
                 description="File id or path to the file in format /<space_name>/<path_to_file>"
@@ -895,7 +895,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
             return await grep_file_content(file_id_or_path, pattern, copied_id=True)
 
-        @mcp.tool(name="copy_file", annotations=ToolAnnotations(destructiveHint=True))
+        @mcp.tool(name="copy_file", annotations=ADDS_ONCE)
         async def mcp_copy_file(
             src_path: str = Field(description="File to copy, /<space_name>/<path_to_file>"),
             dst_path: str = Field(
@@ -920,7 +920,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 remember(copied["fileId"])
             return copied
 
-    @mcp.tool(name="create_file", annotations=ToolAnnotations(destructiveHint=True))
+    @mcp.tool(name="create_file", annotations=ADDS_ONCE)
     async def mcp_create_file(
         path: str = Field(description="Path to the file in format /<space_name>/<path_to_file>"),
         content: str = Field(
@@ -991,7 +991,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             last["note"] = EMPTY_CONTENT
         return {**first, "fileId": file_id, **_content_facts(data), **last}
 
-    @mcp.tool(name="create_directory", annotations=ToolAnnotations(destructiveHint=True))
+    @mcp.tool(name="create_directory", annotations=ADDS_ONCE)
     async def mcp_create_directory(
         path: str = Field(
             description="Path of the new directory, /<space_name>/<path_to_directory>"
@@ -1017,7 +1017,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         )
         return await api_create_directory(path, create_parents=create_parents, look=True)
 
-    @mcp.tool(name="delete_file", annotations=ToolAnnotations(destructiveHint=True))
+    @mcp.tool(name="delete_file", annotations=REPLACES_OR_REMOVES)
     @writes_file_id("file_id_or_path")
     async def mcp_delete_file(
         file_id_or_path: str = Field(
@@ -1031,7 +1031,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
         return await delete_file(file_id_or_path, copied_id=True, look=True)
 
-    @mcp.tool(name="get_file_metadata", annotations=ToolAnnotations(readOnlyHint=True))
+    @mcp.tool(name="get_file_metadata", annotations=READS)
     @reads_file_id("file_id_or_path")
     async def mcp_get_file_metadata(
         file_id_or_path: str = Field(
@@ -1055,7 +1055,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
         return await get_file_metadata(file_id_or_path, metadata_types, copied_id=True)
 
-    @mcp.tool(name="set_file_metadata", annotations=ToolAnnotations(destructiveHint=True))
+    @mcp.tool(name="set_file_metadata", annotations=REPLACES_OR_REMOVES)
     @writes_file_id("file_id_or_path")
     async def mcp_set_file_metadata(
         file_id_or_path: str = Field(
@@ -1109,7 +1109,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             return {**written, "note": DIRECTORY_METADATA_NOTE}
         return written
 
-    @mcp.tool(name="get_file_distribution", annotations=ToolAnnotations(readOnlyHint=True))
+    @mcp.tool(name="get_file_distribution", annotations=READS)
     @reads_file_id("file_id_or_path")
     async def mcp_get_file_distribution(
         file_id_or_path: str = Field(
@@ -1184,7 +1184,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             return {"held_now": _held_now(result, whole), "holds_whole_file": whole, **result}
         return result
 
-    @mcp.tool(name="move_file", annotations=ToolAnnotations(destructiveHint=True))
+    @mcp.tool(name="move_file", annotations=MOVES)
     async def mcp_move_file(
         src_path: str = Field(
             description="Source logical path /<space_name>/<path_to_file> (intra-space only)"

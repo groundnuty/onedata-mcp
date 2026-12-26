@@ -1,7 +1,6 @@
 from typing import Any
 
 from fastmcp import FastMCP
-from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from onedata_mcp.api.harvesters import (
@@ -9,6 +8,7 @@ from onedata_mcp.api.harvesters import (
     list_user_harvesters,
     query_harvester_index,
 )
+from onedata_mcp.tool_hints import READS
 
 
 def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
@@ -29,7 +29,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
     if not experimental:
         return
 
-    @mcp.tool(name="list_user_harvesters", annotations=ToolAnnotations(readOnlyHint=True))
+    @mcp.tool(name="list_user_harvesters", annotations=READS)
     async def mcp_list_user_harvesters() -> list[dict[str, Any]]:
         """
         List harvesters available to the current user.
@@ -38,7 +38,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         """
         return await list_user_harvesters()
 
-    @mcp.tool(name="get_harvester_index_schema", annotations=ToolAnnotations(readOnlyHint=True))
+    @mcp.tool(name="get_harvester_index_schema", annotations=READS)
     async def mcp_get_harvester_index_schema(
         harvester_id: str = Field(description="Harvester id"),
         index_id: str = Field(description="Harvester index id"),
@@ -56,7 +56,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             "for the field names and nested shapes; build term / bool filters from "
             "those declared paths."
         ),
-        annotations=ToolAnnotations(readOnlyHint=True),
+        annotations=READS,
     )
     async def mcp_query_harvester_index_tolerant(
         harvester_id: str = Field(description="Harvester id"),

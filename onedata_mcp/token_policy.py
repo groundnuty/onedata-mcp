@@ -22,9 +22,9 @@ from onedata_mcp.utils import OnedataApiError, is_valid_url
 
 logger = logging.getLogger(__name__)
 
-# Every MCP tool that mutates Onedata state (annotated destructiveHint=True in
-# the modules). Kept in lockstep with the modules; a drift test asserts this set
-# equals the destructive-annotated tools actually registered.
+# Every MCP tool that mutates Onedata state: the ones whose hints do not say that they only read
+# (tool_hints.py). Kept in lockstep with the modules; a drift test asserts this set equals those
+# tools as actually registered.
 WRITE_TOOL_NAMES = frozenset(
     {
         # files
@@ -39,7 +39,7 @@ WRITE_TOOL_NAMES = frozenset(
         "remove_qos_requirement",
         # transfers
         "schedule_file_replication",
-        # readiness (places QoS rules; annotated destructiveHint=False, not True)
+        # readiness (places QoS rules)
         "ensure_readiness",
     }
 )

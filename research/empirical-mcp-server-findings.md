@@ -10819,6 +10819,41 @@ the arguments that `main` gives to `run`.
 **Decision:** Fixed. No surface and no answer differs from the one before the update,
 so no trial is owed.
 
+---
+
+## M-162. Hints missing or wrong: a listing taken for a write, additions for destruction
+
+**Surface:** the annotations of every tool in `tools/list`.
+
+**Behaviour:** `list_user_spaces` published no hints, and by the specification's
+defaults a tool without them writes, destroys, may not be repeated and reaches an open
+world. `create_file`, `create_directory`, `copy_file`, `add_file_qos_requirement` and
+`schedule_file_replication` said that they destroy, though they only add. No tool said
+that its world is closed, or that the same call may be made again.
+
+**Why this matters:** clients decide by them. Claude Code runs reads side by side and
+may repeat a read or an idempotent call whose answer was lost; Codex asks before a
+call that is destructive or open.
+
+**How it was found:** a review of server design at the end of 2026.
+
+**Evidence:** the texts of MCP 2025-11-25 and 2026-07-28; the two clients'
+documentation and source; design/54, section 2.
+
+**Root cause:** hints were given tool by tool, two of the four never, and nothing held
+a tool to have any.
+
+**Fix:** five kinds of tool in `onedata_mcp/tool_hints.py`, one for each; a test names
+every tool's, and another holds the write tools of the token policy to be those that do
+not only read.
+
+**Decision:** Fixed. By design/10 a change of annotations demotes a stable tool; the
+operator decided on 2026-12-26 that this correction does not, and approved the hints
+with what clients make of them (design/54, section 2). No trial is owed: no model of
+the panel sees hints.
+
+---
+
 ## M-170. A key put before a whole label, refused with the list of operators
 
 **Surface:** `add_file_qos_requirement` (stable): `storageId=geo=EU`.

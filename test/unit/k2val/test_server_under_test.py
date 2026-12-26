@@ -254,28 +254,8 @@ def test_every_ppam_set_has_a_surface_here_and_in_the_snapshot() -> None:
     for tools, name in PP_TOOL_SETS.items():
         assert RECORDED_SURFACES[tools][0] == name
         assert snapshot[tools][0] == name
-    # the six reworded descriptions (design/10, "Transition") show in the sets that hold them,
-    # since the fourth batch (design/24, M-86) download_file's and create_file's, and since the
-    # fifth (design/25, M-12) list_files_recursively's `prefix` field, and since the sixteenth
-    # (design/44, M-142) get_file_metadata's `metadata_types`, and since design/60 (M-180)
-    # move_file's and set_file_metadata's
-    reworded = {
-        "add_file_qos_requirement",
-        "get_file_distribution",
-        "get_file_qos_summary",
-        "get_transfer",
-        "list_space_providers",
-        "list_space_transfers",
-        "download_file",
-        "create_file",
-        "list_files_recursively",
-        "get_file_metadata",
-        "move_file",
-        "set_file_metadata",
-    }
-    for tools, name in PP_TOOL_SETS.items():
-        same = RECORDED_SURFACES[tools][1] == snapshot[tools][1]
-        assert same == (not tools & reworded), name
+        # every tool's hints were corrected (design/54, M-162), so no set hashes as it did
+        assert RECORDED_SURFACES[tools][1] != snapshot[tools][1], name
 
 
 def test_the_server_config(tmp_path) -> None:
