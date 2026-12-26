@@ -122,6 +122,33 @@ def test_the_hint_is_a_line_after_the_brief(x1) -> None:
         SCENARIOS["V1"].for_trial(0, hint=True)
 
 
+def test_a_run_is_with_hints_or_without(cfg, x1, tmp_path, monkeypatch) -> None:
+    from benchmark.k2val.artefact import write_trial
+    from benchmark.k2val.config import ConfigError
+    from benchmark.k2val.run import refuse_other_hints, with_hints
+    from benchmark.k2val.scenarios import SCENARIOS
+    from test.unit.k2val.test_report import art
+
+    hinted = with_hints(cfg, [x1], True)
+    assert hinted.hint and not with_hints(cfg, [x1], False).hint
+    with pytest.raises(ConfigError, match="carry no hint"):
+        with_hints(cfg, [x1, SCENARIOS["V1"]], True)
+    assert refuse_other_hints(tmp_path, {}, hinted) is None  # nothing has run
+    write_trial(art("glm", "X1", 0, "PASS"), tmp_path)  # a record that does not say: without
+    assert refuse_other_hints(tmp_path, {}, cfg) is None
+    assert "ran without hints" in refuse_other_hints(tmp_path, {}, hinted)
+    assert "ran with hints" in refuse_other_hints(tmp_path / "none", {"hint": True}, cfg)
+
+
+@pytest.mark.asyncio
+async def test_a_hinted_trial_says_so_and_its_brief_has_the_line(
+    cfg, api, clock, tmp_path, tools_app, x1
+) -> None:
+    deps = solve_deps(replace(cfg, hint=True), api, clock, tmp_path, tools_app, [x1])
+    got = await run_trial(deps, fake_conf(), x1, 0)
+    assert got.hint is True and got.brief.endswith(x1.task.hint) and got.outcome == "PASS"
+
+
 # --- the checker ---------------------------------------------------------------------------------
 
 SITES = {"owner": "pO", "local": "pL"}
