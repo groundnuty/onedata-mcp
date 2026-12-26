@@ -1,8 +1,8 @@
 """MCP tool registration for transfer operations."""
 
-from typing import Any, Literal
+from typing import Any, Literal, Optional
 
-from fastmcp import FastMCP
+from fastmcp import Context, FastMCP
 from pydantic import Field
 
 from onedata_mcp.api.files import _require_complete_id, get_file_attributes
@@ -18,6 +18,8 @@ from onedata_mcp.api.transfers import (
 )
 from onedata_mcp.copied_ids import reads_file_id, writes_file_id
 from onedata_mcp.inputs import PageToken
+from onedata_mcp.page_tokens import Listing, with_token_read_as
+from onedata_mcp.session_memory import session_memory
 from onedata_mcp.tool_hints import ADDS_AGAIN, READS, REPLACES_OR_REMOVES
 
 # list_space_transfers with neither a space nor a path to read it from (M-144)
@@ -90,6 +92,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
                 "of this file, newest first"
             ),
         ),
+        ctx: Optional[Context] = None,
     ) -> dict[str, Any]:
         """List transfer ids in a space.
 
@@ -120,12 +123,17 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             # The server finds the file's transfers, so no model reads them one by one (M-77).
             found = await transfers_of_file(resolved, file, limit=limit, page_token=page_token)
             return with_space_read_as(found, read_as)
+        # M-199: a miscopied page token is the one this session was given last
+        memory = session_memory(ctx)
+        listing = Listing("list_space_transfers", "page_token", resolved, state, limit)
+        page_token, token_read_as = listing.token(memory, page_token)
         listed = await list_space_transfers(
             resolved, state=state, limit=limit, page_token=page_token
         )
+        listing.answered(memory, listed)
         # An empty default listing says that it listed ongoing transfers only (M-64).
         noted = with_empty_listing_note(listed, state=state, page_token=page_token)
-        return with_space_read_as(noted, read_as)
+        return with_token_read_as(with_space_read_as(noted, read_as), token_read_as)
 
     @mcp.tool(name="get_transfer", annotations=READS)
     async def mcp_get_transfer(

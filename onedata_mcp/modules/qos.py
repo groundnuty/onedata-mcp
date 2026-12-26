@@ -143,34 +143,45 @@ async def _place_of(file_id: Any) -> tuple[str | None, str | None]:
     return path if isinstance(path, str) and path else None, kind
 
 
-async def _set_above(file_id: str, details: dict[str, Any]) -> dict[str, str | None]:
+async def _set_above(
+    file_id: str, details: dict[str, Any]
+) -> tuple[dict[str, str | None], list[str]]:
     """The requirements that are not set on the file itself, each with the path of the directory it
-    is set on (None: not read). One request for each such directory, however far above it is."""
+    is set on (None: not read), and those that are. One that could not be read is in neither. One
+    request for each such directory, however far above it is."""
     on = {qid: rule.get("fileId") for qid, rule in details.items() if isinstance(rule, dict)}
-    above = {q: f for q, f in on.items() if isinstance(f, str) and f.lower() != file_id.lower()}
+    on = {qid: place for qid, place in on.items() if isinstance(place, str) and place}
+    own = [qid for qid, place in on.items() if place.lower() == file_id.lower()]
+    above = {qid: place for qid, place in on.items() if qid not in own}
     places = sorted(set(above.values()))
     paths = [path for path, _ in await asyncio.gather(*map(_place_of, places))]
     by_place = dict(zip(places, paths, strict=True))
-    return {qid: by_place[place] for qid, place in above.items()}
+    return {qid: by_place[place] for qid, place in above.items()}, own
 
 
-def _set_above_said(above: dict[str, str | None], own: list[str]) -> str:
+def _set_above_said(above: dict[str, str | None], own: list[str], unread: list[str]) -> str:
     """What a summary says of the requirements that are set on directories above the file. It names
     the condition under which such a one may go, and does not guess at the user's meaning: "If only
     this file is meant, tell the user so" also stopped wishes that can be fulfilled."""
     places = {
         qid: f"the directory {path}" if path else "a directory above" for qid, path in above.items()
     }
-    if own:
-        mine = f"{own[0]} is its own and can be removed by itself."
-        if len(own) > 1:
-            mine = f"{', '.join(own)} are its own, and each can be removed by itself."
-        theirs = [
+    if own or unread:
+        said = []
+        if len(own) == 1:
+            said.append(f"{own[0]} is its own and can be removed by itself.")
+        elif own:
+            said.append(f"{', '.join(own)} are its own, and each can be removed by itself.")
+        said += [
             f"{qid} is set on {place} and covers everything in it: it cannot be taken off one file "
             "alone."
             for qid, place in places.items()
         ]
-        return " ".join([mine, *theirs])
+        said += [
+            f"Where {qid} is set could not be read, so it may cover other files too."
+            for qid in unread
+        ]
+        return " ".join(said)
     if len(places) == 1:
         [place] = places.values()
         lead = f"It is set on {place}, not here, and covers everything in that directory. Remove it"
@@ -280,11 +291,14 @@ def register_module(mcp: FastMCP) -> None:
                         base["replicas_num"] = detail["replicasNum"]
             enriched[qid] = base
         out = {**_copies_asked(enriched), **_expressions(enriched), **summary}
-        if above := await _set_above(file_id, dict(details)):  # M-198
-            for qid, rule in enriched.items():
-                where = above[qid] or "a directory above" if qid in above else "this one itself"
-                rule["set_on"] = where
-            said = _set_above_said(above, [qid for qid in enriched if qid not in above])
+        above, own = await _set_above(file_id, dict(details))  # M-198
+        if above:
+            for qid, path in above.items():
+                enriched[qid]["set_on"] = path or "a directory above"
+            for qid in own:
+                enriched[qid]["set_on"] = "this one itself"
+            unread = [qid for qid in enriched if qid not in above and qid not in own]
+            said = _set_above_said(above, own, unread)
             out["summary"] = f"{out['summary']} {said}" if "summary" in out else said
         out["requirements"] = enriched
         out["requirements_flat"] = flat

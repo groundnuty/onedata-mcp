@@ -890,6 +890,38 @@ an ordinary rename (seen). There is no conditional move.
 
 **For the MCP server:** `move_file` looks first and refuses (M-185).
 
+## 33. A page token with a wrong character may be taken, and gives another page
+
+A listing's page token that is not quite the one it gave is refused only when
+it no longer decodes (entries 22 and 29). The 14 that were taken were decoded:
+in 13 the slip had changed the name that the token holds, such as
+`acq_0010.dat` into `acq_0100.dat`, and the provider went on from there; in
+one it was in the id after the name, and an entry came twice. The answer is a
+`200`, with nothing to show that entries were left out.
+
+**Seen** in the stored trials: of 48 calls that sent back a changed token (1
+to 16 characters off, or cut to the first 72), 34 were refused and 14 taken.
+In 13 of the 14 the page can be compared with the one that the exact token
+gives:
+
+| The page before ended with | The exact token's page begins with | The changed token's page began with | Calls |
+|---|---|---|---|
+| `acq_0010.dat` | `acq_0011.dat` | `acq_0101.dat` | 5 |
+| `acq_0010.dat` | `acq_0011.dat` | `calib_runs`, after every file | 5 |
+| `acq_0020.dat` | `acq_0021.dat` | `acq_0101.dat` | 1 |
+| `acq_0100.dat` | `acq_0101.dat` | `acq_0100.dat`, once more | 1 |
+| a file | the next file | a later one | 1 |
+
+The first four rows are `GET /data/{id}/children`, the last is
+`GET /data/{id}/files`. That listing answers a token it cannot read with `400
+posix einval`; the other with a `500` (entry 22).
+
+Evidence: the stored trials of the scenario LCp, and others; findings log M-199.
+
+**For the MCP server:** a client that lets a person or a model copy the token
+cannot rely on Onedata to notice a slip. The server compares the token with
+those it gave in the session and sends the one it gave (design/62).
+
 ## Maintenance
 
 This file accretes as we discover more empirical behaviour. New entries

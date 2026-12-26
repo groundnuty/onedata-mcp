@@ -89,6 +89,8 @@ The whole task on a simulated server, 10 trials each, copies whose content is ex
 
 `create_file` takes `ends_with_newline`, an optional boolean: "(Optional) true: the file must end with a newline. The server adds it if the content came without it, as the last newline is easily lost in a tool call. For a copy: as download_file gives it." It is published as it was probed, with no null and no default. The tool's description is unchanged.
 
+**Since design/62** the last sentence is "Only for a copy: as download_file gives it. Leave it out for a new file.": models gave the input for new files too (M-194).
+
 - **`true`, and the content does not end with a newline:** one is added. `size_bytes` and `ends_with_newline` are of what was written, and the answer ends with `note`: "The content came without its last newline; it was added, as ends_with_newline asked."
 - **`true`, and it ends with one; `false`; or left out:** the content is written as it came, and the answer is as before. No newline is ever removed.
 - **Which newline.** A line feed. Where every line break in the content is a CRLF, a CRLF: a copy of such a file is exact only then. A content that ends in a lone carriage return gets the line feed, which makes the CRLF whole that lost its second half.

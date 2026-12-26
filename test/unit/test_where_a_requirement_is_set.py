@@ -32,6 +32,7 @@ class Fed(FakeFed):
         self.folder = self.add("DIR", "run", self.top)
         self.file = self.add("REG", "a.dat", self.folder)
         self.unread: set[str] = set()  # ids whose attributes cannot be read
+        self.unreadable: set[str] = set()  # requirements that cannot be read
 
     def new_id(self, prefix: str) -> str:
         made = super().new_id(prefix)
@@ -64,6 +65,11 @@ class Fed(FakeFed):
         if fid.lower() in self.unread:
             return error(403, "eacces")
         return super()._attrs(by_id.get(fid.lower(), fid), body)
+
+    def _qos_one(self, method: str, qid: str) -> Any:
+        if method == "GET" and qid in self.unreadable:
+            return error(403, "eacces")
+        return super()._qos_one(method, qid)
 
     def asked(self) -> list[str]:
         return [f"{m} {p.rsplit('/oneprovider', 1)[-1].split('/')[1]}" for m, _, p in self.requests]
@@ -181,6 +187,28 @@ async def test_a_directory_whose_path_cannot_be_read_is_still_said_to_be_above(
     answer = await _summary(app)
     assert "It is set on a directory above, not here, and covers everything" in answer["summary"]
     assert answer["requirements"][qid]["set_on"] == "a directory above"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("beside", ["folder", "own"])
+async def test_a_requirement_that_could_not_be_read_is_not_called_the_file_s_own(
+    app: FastMCP, fed: Fed, beside: str
+) -> None:
+    """Where it is set is not known then, and "can be removed by itself" would be a guess."""
+    read = fed.rule(fed.folder if beside == "folder" else fed.file)
+    unread = fed.rule(fed.folder)  # it is the folder's, and nobody can say so
+    fed.unreadable.add(unread)
+
+    answer = await _summary(app)
+
+    assert "its own" not in answer.get("summary", "")
+    assert "set_on" not in answer["requirements"][unread]
+    if beside == "folder":
+        assert answer["summary"] == (
+            f"{read} is set on the directory {FOLDER} and covers everything in it: {ALONE} "
+            f"Where {unread} is set could not be read, so it may cover other files too."
+        )
+        assert answer["requirements"][read]["set_on"] == FOLDER
 
 
 @pytest.mark.asyncio

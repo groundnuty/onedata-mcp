@@ -56,6 +56,7 @@ from onedata_mcp.first_characters import (
     start_of_text,
 )
 from onedata_mcp.inputs import LEFT_OUT, PageToken, no_value
+from onedata_mcp.page_tokens import Listing, with_token_read_as
 from onedata_mcp.session_memory import session_memory
 from onedata_mcp.tool_hints import ADDS_ONCE, MOVES, READS, REPLACES_OR_REMOVES
 from onedata_mcp.tool_maturity import is_offered
@@ -563,8 +564,8 @@ EndsWithNewline = Annotated[
             "type": "boolean",
             "description": (
                 "(Optional) true: the file must end with a newline. The server adds it if the "
-                "content came without it, as the last newline is easily lost in a tool call. For a "
-                "copy: as download_file gives it."
+                "content came without it, as the last newline is easily lost in a tool call. Only "
+                "for a copy: as download_file gives it. Leave it out for a new file."
             ),
         }
     ),
@@ -764,7 +765,12 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         )
         if limit is _ListLimit.OMITTED and only is not None:
             limit = LIST_CHILDREN_ONLY_LIMIT
-        return await list_children(
+        # M-199: a miscopied page token is the one this session was given last
+        memory = session_memory(ctx)
+        where = parent_id_or_path.strip("/")
+        listing = Listing("list_children", "token", where, attributes, int(limit), only)
+        token, token_read_as = listing.token(memory, token)
+        listed = await list_children(
             parent_id_or_path,
             attributes=attributes,
             limit=int(limit),
@@ -772,6 +778,8 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             token=token,
             only=only,
         )
+        listing.answered(memory, listed)
+        return with_token_read_as(listed, token_read_as)
 
     @mcp.tool(name="list_files_recursively", annotations=READS)
     @reads_file_id("parent_id_or_path")
@@ -835,6 +843,13 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             _checked_prefix(prefix)  # a '.' or '..' part: refused before anything else (M-12)
         original_arg = parent_id_or_path
         parent_id_or_path = await _resolve_with_mcp_root(parent_id_or_path, ctx)
+        # M-199: a miscopied page token is the one this session was given last
+        memory = session_memory(ctx)
+        where = parent_id_or_path.strip("/")
+        listing = Listing(
+            "list_files_recursively", "token", where, attributes, limit, prefix, start_after
+        )
+        token, token_read_as = listing.token(memory, token)
         result, read_as = await _listed_by_prefix(
             parent_id_or_path,
             prefix,
@@ -843,6 +858,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             token=token,
             start_after=start_after,
         )
+        listing.answered(memory, result)
         # Enrich each returned file with absolute path when the caller
         # gave us a path to begin with. We use the caller's original
         # absolute path (after MCP root resolution) as the prefix.
@@ -858,7 +874,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         result = _with_files_only_note(result)
         if read_as is not None and isinstance(result, dict):
             result["read_as"] = read_as  # said only when the prefix was read the other way
-        return result
+        return with_token_read_as(result, token_read_as)
 
     @mcp.tool(name="download_file", annotations=READS)
     @reads_file_id("file_id_or_path")

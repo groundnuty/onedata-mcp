@@ -811,15 +811,16 @@ def test_the_note_of_the_gate_off_is_the_one_for_a_newline_that_cannot_be_added(
 
 
 @pytest.mark.asyncio
-async def test_the_newline_input_is_published_as_it_was_probed(mcp: FastMCP) -> None:
+async def test_the_newline_input_is_published_for_copies_only(mcp: FastMCP) -> None:
+    """M-194: three models said true for a new file, which got a byte nobody had asked for."""
     async with Client(mcp) as client:
         tool = next(t for t in await client.list_tools() if t.name == "create_file")
     assert tool.inputSchema["properties"]["ends_with_newline"] == {
         "type": "boolean",
         "description": (
             "(Optional) true: the file must end with a newline. The server adds it if the content "
-            "came without it, as the last newline is easily lost in a tool call. For a copy: as "
-            "download_file gives it."
+            "came without it, as the last newline is easily lost in a tool call. Only for a copy: "
+            "as download_file gives it. Leave it out for a new file."
         ),
     }
     assert tool.inputSchema["required"] == ["path", "content"]
