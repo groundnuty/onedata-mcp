@@ -43,6 +43,14 @@ from benchmark.k2val.config import (
     read_federation_secrets,
     read_model_key,
 )
+from benchmark.k2val.offer import (
+    OFFERS,
+    SCENARIO,
+    refuse_other_offer,
+    refuse_scenarios,
+    run_record,
+    with_offer,
+)
 from benchmark.k2val.scenarios import SCENARIOS, parse_scenarios
 from benchmark.k2val.secrets import SecretFileError, redact, say
 
@@ -61,6 +69,13 @@ def _run_parser() -> argparse.ArgumentParser:
     p.add_argument("--models", default="", help="comma-separated config names; empty = all")
     p.add_argument("--scenarios", default=ALL_SCENARIOS, help="e.g. V1..V7 or V2,V5")
     p.add_argument("--k", type=int, default=3, help="trials per (config, scenario)")
+    p.add_argument(
+        "--offer",
+        choices=OFFERS,
+        default=SCENARIO,
+        help="the tools each scenario offers (design/52): `scenario`, its own set (the default), "
+        "or `all`, what the server under test lists by default. A run has one mode",
+    )
     p.add_argument(
         "--run-id",
         default="",
@@ -243,7 +258,12 @@ async def _tools_snapshot(
     source = _snapshot_source(server, harness)
     snapshot: dict = {"source": source}
     rows: dict[str, dict] | None
-    if server is None:
+    if cfg.default_list is not None:  # the list the pass took from the server (offer.py)
+        rows = {
+            row["name"]: {"description": row["description"], "parameters": row["inputSchema"]}
+            for row in cfg.default_list.rows
+        }
+    elif server is None:
         tools = {t.name: t for t in await app.list_tools()}
         rows = {
             n: {"description": tools[n].description, "parameters": tools[n].parameters}
@@ -447,7 +467,7 @@ PASS_KEYS = (
 )
 # recorded since run.json is written when a pass starts: an older pass has neither, and one that
 # never finished has `finished_at` null
-LATER_PASS_KEYS = ("finished_at", "gate", "small_model_gates")
+LATER_PASS_KEYS = ("finished_at", "gate", "small_model_gates", "offer")
 
 
 def _pass_entry(meta: dict) -> dict:
@@ -600,6 +620,9 @@ def run_main(argv: list[str]) -> int:
         scenarios = [SCENARIOS[s] for s in parse_scenarios(args.scenarios)]
         selected = _select(cfg, args.models)
         federation_gate, max_load5 = gate_options(args, os.environ)
+        cfg = with_offer(cfg, args.offer)  # asks the server for its list: before a leg is cleared
+        if (refusal := refuse_scenarios(cfg, scenarios)) is not None:
+            raise ConfigError(refusal)
     except (ConfigError, ValueError, OSError) as e:
         say(f"[k2val] {e}", file=sys.stderr)
         return 2
@@ -622,6 +645,9 @@ def run_main(argv: list[str]) -> int:
     run_id = args.run_id or time.strftime("%Y%m%dT%H%M%S", time.gmtime())
     run_dir = root / run_id
     if (refusal := refuse_run_id(args, run_dir)) is not None:
+        say(f"[k2val] {refusal}", file=sys.stderr)
+        return 2
+    if args.resume and (refusal := refuse_other_offer(run_dir, _read_meta(run_dir), cfg)):
         say(f"[k2val] {refusal}", file=sys.stderr)
         return 2
     harness = harness_record()
@@ -712,6 +738,8 @@ def run_main(argv: list[str]) -> int:
         "k": args.k,
         "models": [m.name for m in models],
         "scenarios": [s.id for s in scenarios],
+        # which tools they offered (design/52); a run.json without it: each scenario's own set
+        "offer": run_record(cfg),
         "skipped": skipped,
         "started_at": time.time(),
         "finished_at": None,  # until the pass ends: a killed one stays so
@@ -731,6 +759,7 @@ def run_main(argv: list[str]) -> int:
         f"[k2val] run_id={run_id}  artefacts -> {run_dir}  configs={[m.name for m in models]}  "
         f"scenarios={[s.id for s in scenarios]}  K={args.k}"
         + (f"  server={server.facts.commit[:12]}" if server is not None else "")
+        + (f"  offer=all ({len(cfg.default_list.tools)} tools)" if cfg.default_list else "")
     )
     done: set[TrialKey] = set()
     if args.resume:

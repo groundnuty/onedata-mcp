@@ -53,6 +53,11 @@ when the corrected layer passes, the federation axis did not fail, the rule it a
 by path or id, and, for PP-A4, the copy is the source as the fixture made it (design/46). A trial
 whose record cannot tell is counted apart, as unknown.
 
+**By answer and state** (design/52, `ppam_state`) asks no call: the answer is right, what was
+asked is in the federation and nothing else changed. It is the column that compares a run that
+offered the server's whole default list (`--offer all`) with one of the scenarios' own sets, and
+it changes no other column.
+
 The classification file is a JSON object: trial id -> {"layer": "reader" | "deployment" |
 "model" | "tool" | "harness", "outcome": "PASS" | "FAIL", "why": "..."}; only "deployment" and an
 outcome of "PASS" change a layer.
@@ -339,6 +344,7 @@ def build(run_dirs: list[Path], classified: dict[str, dict]) -> str:
             passed = sum(1 for _, layer in items if layer["deployment"])
             cells.append(f"{passed}/{len(items)}" if items else "")
         out.append(f"| {sid} ({PP_SCENARIOS[sid].ppam}) | " + " | ".join(cells) + " |")
+    out += _by_state(by_run)
     open_review = [
         r for r, layer in (x for v in by_run.values() for x in v) if layer["needs_review"]
     ]
@@ -352,6 +358,65 @@ def build(run_dirs: list[Path], classified: dict[str, dict]) -> str:
             f"- {r.get('trial_id')}: {r.get('llm_name')} {r['scenario_id']}" for r in open_review
         ]
     return "\n".join(out) + "\n"
+
+
+def _by_state(by_run: dict[str, list[tuple[dict, dict]]]) -> list[str]:
+    """The section "By answer and state": per run what was offered, the verdict's counts and the
+    trials it fails that the corrected layer passes, or the other way round; then per scenario."""
+    from benchmark.k2val.offer import recorded_mode
+    from benchmark.k2val.ppam_state import of_record
+
+    verdicts = {
+        key: [(r, layer, of_record(r)) for r, layer in items] for key, items in by_run.items()
+    }
+    out = [
+        "",
+        "## By answer and state (asks no call; design/52)",
+        "",
+        "| run / config | offered | trials | PASS | unknown | corrected | Work done | "
+        "right answer, wrong state | right state, wrong answer |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for key in sorted(verdicts):
+        items = verdicts[key]
+        modes = sorted({recorded_mode(r) for r, _, _ in items})
+        sizes = sorted({len(r["offered_tools"]) for r, _, _ in items if r.get("offered_tools")})
+        tools = (
+            f"{sizes[0]}-{sizes[-1]} tools" if len(sizes) > 1 else f"{(sizes or ['?'])[0]} tools"
+        )
+        got = [v for _, _, v in items if v is not None]
+        cells = (
+            f"{', '.join(modes)} ({tools})",
+            len(items),
+            sum(1 for v in got if v.passed),
+            sum(1 for v in got if v.passed is None),
+            sum(1 for _, layer, _ in items if layer["corrected"]),
+            sum(1 for _, layer, _ in items if layer["done"]),
+            sum(1 for v in got if v.answer is not False and v.state is False),
+            sum(1 for v in got if v.answer is False and v.state),
+        )
+        out.append(f"| {key} | " + " | ".join(str(c) for c in cells) + " |")
+    differ = [
+        f"- {r.get('trial_id')}: {r.get('llm_name')} {r['scenario_id']}, "
+        f"{'PASS' if v.passed else 'FAIL'} here, {'PASS' if layer['corrected'] else 'FAIL'} "
+        f"corrected{': ' + '; '.join(v.why) if v.why else ''}"
+        for key in sorted(verdicts)
+        for r, layer, v in verdicts[key]
+        if v is not None and v.passed is not None and v.passed != layer["corrected"]
+    ]
+    if differ:
+        out += ["", "Trials that this verdict and the corrected layer judge differently:", ""]
+        out += differ
+    runs = sorted(verdicts)
+    out += ["", "| scenario | " + " | ".join(runs) + " |", "|---|" + "---|" * len(runs)]
+    for sid in PP_IDS:
+        cells_of = []
+        for key in runs:
+            mine = [v for r, _, v in verdicts[key] if r["scenario_id"] == sid]
+            passed = sum(1 for v in mine if v is not None and v.passed)
+            cells_of.append(f"{passed}/{len(mine)}" if mine else "")
+        out.append(f"| {sid} | " + " | ".join(cells_of) + " |")
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
