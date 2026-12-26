@@ -383,6 +383,18 @@ def _with_name(attributes: list[str] | None) -> list[str] | None:
     return [*attributes, "name"]
 
 
+def _with_path(attributes: list[str] | None) -> list[str] | None:
+    """`attributes` with `path` among them, for list_files_recursively's entries (M-158).
+
+    Asked for `size` and `mtime` only, its entries held those two and did not say which file each
+    was: GLM-4.7-Flash gave a task up over it. As `_with_name`: no attributes (or an empty list)
+    means the default set, which has the path, and the API function's other callers keep the
+    attributes they ask for."""
+    if not attributes or "path" in attributes:
+        return attributes
+    return [*attributes, "path"]
+
+
 GET_FILE_ATTRIBUTES_DOC = (
     "Get the attributes of a file or directory, given by path or file id.\n\n"
     "Returns an object that maps each requested attribute name to its value. Without "
@@ -747,7 +759,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         result, read_as = await _listed_by_prefix(
             parent_id_or_path,
             prefix,
-            attributes=attributes,
+            attributes=_with_path(attributes),
             limit=limit,
             token=token,
             start_after=start_after,

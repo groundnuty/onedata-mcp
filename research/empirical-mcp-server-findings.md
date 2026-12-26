@@ -10664,3 +10664,40 @@ it, refused for the quotes, with the call.
 
 **Decision:** Fixed (design/50). NOT VERIFIED: not probed, and no trial has
 drawn it.
+
+---
+
+## M-158. A listing asked for sizes and times, and no entry says which file it is
+
+**Surface:** `list_files_recursively` and `list_children` (both stable),
+`attributes`.
+
+**Behaviour:** the entries held the attributes asked for and no others. Asked
+for `size` and `mtime`, they had no `path` and no `name`: a list of sizes and
+times. Onedata answers with what it is asked for.
+
+**Why this matters:** no entry can be acted on. GLM-4.7-Flash gave a task up
+over it: "the listing returned only metadata (size, mtime) without file names or
+IDs".
+
+**How it was found:** that trial, and a count over the stored trials
+(2026-12-26): 34 listings with entries, in 20 trials, had neither `path` nor
+`name`, 32 of them recursive. Of the 20 trials 17 passed, one is stored as
+needing review and two failed. The failure above is down to this; the other
+trial had set the metadata on the directory before it listed.
+
+**Evidence:** `table-glm47` PP-A2 #2; `ppam-b3-bielik` PP-A2 #6.
+
+**Root cause:** result shape: what says which entry is which came only when the
+caller asked for it.
+
+**Fix:** as `get_file_attributes` adds the name (M-33). The recursive listing's
+tool asks for `path` beside what was asked, and the path has the form it has
+without `attributes` (relative for a directory given by id). `list_children`
+asks for `name`, beside `type` (M-146). The recursive listing's API function
+keeps the caller's list, for readiness and the metadata query. No definition
+changed.
+
+**Decision:** Fixed. NOT VERIFIED: no trial has drawn it. Both tools are stable
+and the shape of their results changed, so design/10 asks for their scenarios
+on the smoke pair at K=3: owed.

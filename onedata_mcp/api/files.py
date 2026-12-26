@@ -915,11 +915,12 @@ async def list_children(
             "offset counts entries from the start of the directory."
         )
     # `only` and a page's counts go by the type: always asked for, and given back, since names
-    # alone do not say which are directories (M-146), as get_file_attributes gives the name (M-33)
-    typed = "type" in requested_attributes
+    # alone do not say which are directories (M-146), as get_file_attributes gives the name (M-33).
+    # So is the name: without it an entry does not say which one it is (M-158)
+    added = [key for key in ("type", "name") if key not in requested_attributes]
     request_body: dict[str, Any] = {
         "limit": limit,
-        "attributes": [*requested_attributes, *([] if typed else ["type"])],
+        "attributes": [*requested_attributes, *added],
     }
     if token is not None:
         request_body["token"] = token
