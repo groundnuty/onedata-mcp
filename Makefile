@@ -100,6 +100,8 @@ help:
 	@echo "                       (both also on the k2val-*-queue targets, which pass them to every run)"
 	@echo "      make k2val K2VAL_SERVER_CHECKOUT=<checkout>   every leg reaches THAT checkout's server,"
 	@echo "                       run by its own .venv (K2VAL_SERVER_PYTHON=<python> overrides; design/21)"
+	@echo "      make k2val ... K2VAL_OFFER=all   every scenario offers what the server lists by default"
+	@echo "                       (its stable tools), not its own set (design/52; k2val-scan takes it too)"
 	@echo "    k2val-surfaces     the surface hash of each of PPAM's offered sets (PANEL=1: and the"
 	@echo "                       panel's own six), as ROOT=<checkout> serves them (offline)"
 	@echo "    k2val-id-slips     how many miscopied file ids of the trials under ROOT=<artefacts> the"
@@ -476,6 +478,9 @@ K2VAL_CONFIG ?= benchmark/k2val/k2val.toml
 K2VAL_MODELS ?=
 K2VAL_SCENARIOS ?= V1..V7
 K2VAL_K ?= 3
+# The tools each scenario offers (design/52): empty or `scenario`, its own set; `all`, what the
+# server under test lists by default. A run has one mode; a CLI leg's scan is per mode.
+K2VAL_OFFER ?=
 K2VAL_RID ?=
 K2VAL_RESUME ?=
 # Where a run's artefacts go (`--artefact-root`); empty: the config's [run] artefact_root.
@@ -515,6 +520,7 @@ k2val:
 	uv run python -m benchmark.k2val.run --config $(K2VAL_CONFIG) \
 	  $(if $(K2VAL_MODELS),--models $(K2VAL_MODELS)) \
 	  --scenarios $(K2VAL_SCENARIOS) --k $(K2VAL_K) \
+	  $(if $(K2VAL_OFFER),--offer $(K2VAL_OFFER)) \
 	  $(if $(K2VAL_RID),--run-id $(K2VAL_RID)) \
 	  $(if $(K2VAL_ARTEFACT_ROOT),--artefact-root $(K2VAL_ARTEFACT_ROOT)) \
 	  $(if $(K2VAL_SERVER_CHECKOUT),--server-checkout $(K2VAL_SERVER_CHECKOUT)) \
@@ -673,6 +679,7 @@ k2val-ppam-fixture-check:
 k2val-scan:
 	uv run python -m benchmark.k2val.run scan --config $(K2VAL_CONFIG) \
 	  $(if $(K2VAL_MODELS),--models $(K2VAL_MODELS)) \
+	  $(if $(K2VAL_OFFER),--offer $(K2VAL_OFFER)) \
 	  $(if $(K2VAL_RID),--run-id $(K2VAL_RID)) \
 	  $(if $(K2VAL_ARTEFACT_ROOT),--artefact-root $(K2VAL_ARTEFACT_ROOT)) \
 	  $(if $(K2VAL_SERVER_CHECKOUT),--server-checkout $(K2VAL_SERVER_CHECKOUT)) \

@@ -49,6 +49,7 @@ from benchmark.k2val.config import (
     load_config,
     read_federation_secrets,
 )
+from benchmark.k2val.offer import OFFERS, SCENARIO, mode_of, preview_for, tools_for, with_offer
 from benchmark.k2val.scenarios import SCENARIOS, SYSTEM_PROMPT_TEMPLATE
 from benchmark.k2val.secrets import SecretFileError, say
 
@@ -60,6 +61,17 @@ SAMPLE_TOOLS = (
     "list_space_providers",
     "get_file_distribution",
     "check_readiness",
+)
+# With `--offer all`, also these reads, each of the fixture's file, directory or space: what the
+# scan of the scenarios' own sets leaves to the definitions.
+MORE_SAMPLE_TOOLS = (
+    "get_file_attributes",
+    "get_file_metadata",
+    "get_file_qos_summary",
+    "download_file",
+    "list_children",
+    "list_files_recursively",
+    "list_space_transfers",
 )
 
 
@@ -247,8 +259,9 @@ def check_allowed(sources: dict[str, str], allowed: dict[str, str], checkout: Pa
 
 
 def offered_sets(cfg: K2valConfig) -> list[frozenset[str]]:
-    """Every distinct tool set a scenario offers, in a stable order."""
-    sets = {s.offered(cfg.tools_k1, cfg.tools_k2) for s in SCENARIOS.values()}
+    """Every distinct tool set a scenario offers, in a stable order: with `--offer all`, the
+    server's default list alone, which a trial of any scenario then offers (design/52)."""
+    sets = {tools_for(cfg, s) for s in SCENARIOS.values()}
     return sorted(sets, key=sorted)
 
 
@@ -310,24 +323,34 @@ async def collect_listing(sets: Iterable[frozenset[str]], serve: Serve) -> Listi
     return listing
 
 
+def more_samples(cfg: K2valConfig) -> tuple[str, ...]:
+    return () if cfg.default_list is None else MORE_SAMPLE_TOOLS
+
+
 def _first_required(schema: dict[str, Any], fallback: str) -> str:
     required = schema.get("required") or []
     return str(required[0]) if required else fallback
 
 
 def sample_calls(
-    listing: Listing, *, space: str, sample_file: str, fixture_dir: str
+    listing: Listing, *, space: str, sample_file: str, fixture_dir: str, more: tuple[str, ...] = ()
 ) -> list[tuple[str, dict[str, Any]]]:
     """The sample calls for the sample tools the server offers, each with the argument its own
-    schema requires."""
+    schema requires; `more`: MORE_SAMPLE_TOOLS too."""
     schemas = listing.schemas()
     calls: list[tuple[str, dict[str, Any]]] = []
-    for name in SAMPLE_TOOLS:
+    for name in (*SAMPLE_TOOLS, *more):
         if name not in schemas:
             continue
         schema = schemas[name]
         if name == "list_user_spaces":
             calls.append((name, {}))
+        elif name == "list_space_transfers":
+            calls.append((name, {"space_id": space}))
+        elif name in ("list_children", "list_files_recursively"):
+            calls.append((name, {_first_required(schema, "parent_id_or_path"): fixture_dir}))
+        elif name in more:  # a read of one file
+            calls.append((name, {_first_required(schema, "file_id_or_path"): sample_file}))
         elif name == "list_space_providers":
             calls.append((name, {_first_required(schema, "space_id"): space}))
         elif name == "get_file_distribution":
@@ -358,6 +381,9 @@ def fingerprint(cfg: K2valConfig, conf: ModelConf) -> str:
         "model": [conf.name, conf.backend, conf.api_id, conf.space, conf.binary],
         "tools": [list(cfg.tools_k1), list(cfg.tools_k2)],
         "offered_sets": [sorted(s) for s in offered_sets(cfg)],
+        # the whole default list: the listing the pass took. Only then, so that a scan made of
+        # the scenarios' own sets stays valid for them
+        **({"default_list": cfg.default_list.surface_sha} if cfg.default_list else {}),
         "server": server_identity(cfg),
         "providers": [cfg.federation.local.name, cfg.federation.owner.name],
         "briefs": {k: s.brief for k, s in SCENARIOS.items()},
@@ -402,7 +428,7 @@ def latest_scan_is_clean(cfg: K2valConfig, conf: ModelConf, root: Path) -> tuple
     if not matching:
         return False, (
             "no current scan for this config and server: every scan's inputs differ (stale; "
-            "run `make k2val-scan` with the run's server, K2VAL_SERVER_CHECKOUT)"
+            "run `make k2val-scan` with the run's K2VAL_SERVER_CHECKOUT and K2VAL_OFFER)"
         )
     record = max(matching, key=lambda r: float(r.get("created_at") or 0))
     if not record.get("clean"):
@@ -427,6 +453,7 @@ def build_record(
         "scan_version": SCAN_VERSION,
         "fingerprint": fingerprint(cfg, conf),
         "server": server_identity(cfg),
+        "offer": mode_of(cfg),
         "offered_sets": len(offered_sets(cfg)),
         "sets_served": listing.served,
         "sets_not_served": listing.not_served,  # tool names only: a set the server refused
@@ -501,7 +528,11 @@ async def collect_sources(
         "ids": "\n".join([*ids, conf.space, fixture_dir, sample_file]),
     }
     calls = sample_calls(
-        listing, space=conf.space, sample_file=sample_file, fixture_dir=fixture_dir
+        listing,
+        space=conf.space,
+        sample_file=sample_file,
+        fixture_dir=fixture_dir,
+        more=more_samples(cfg),
     )
     for name, arguments in calls:
         sources[f"answer:{name}"] = await caller.call(name, arguments)
@@ -554,9 +585,10 @@ def scan_server(cfg: K2valConfig, tools: frozenset[str], scratch: Path) -> Any:
 
     if cfg.server is None:
         return McpHttpServer(cfg.path or "", tools, scratch)
-    from benchmark.k2val.server_under_test import CheckoutServer, needs_preview
+    from benchmark.k2val.server_under_test import CheckoutServer
 
-    return CheckoutServer(cfg.path or "", tools, scratch, cfg.server, preview=needs_preview(tools))
+    preview = preview_for(cfg, tools)
+    return CheckoutServer(cfg.path or "", tools, scratch, cfg.server, preview=preview)
 
 
 async def serve_listing(cfg: K2valConfig, tools: frozenset[str]) -> tuple[list[dict], str | None]:
@@ -590,7 +622,8 @@ async def _scan_one(
         owner_id = await fed.provider_id("owner")
         local_id = await fed.provider_id("local")
         sample = next(iter(fixture.files.values()))
-        samples = frozenset(name for name in SAMPLE_TOOLS if name in listing.schemas())
+        wanted = (*SAMPLE_TOOLS, *more_samples(cfg))
+        samples = frozenset(name for name in wanted if name in listing.schemas())
         ids = [owner_id, local_id, cfg.federation.owner.name, cfg.federation.local.name]
         where = {
             "fixture_dir": fixture.dir_path,
@@ -630,12 +663,19 @@ def scan_main(argv: list[str]) -> int:
     )
     p.add_argument("--server-python", default="", help="the Python of --server-checkout")
     p.add_argument("--server-allow-dirty", action="store_true")
+    p.add_argument(
+        "--offer",
+        choices=OFFERS,
+        default=SCENARIO,
+        help="scan what a run with the same --offer shows (design/52): each mode has its own scan",
+    )
     a = p.parse_args(argv)
     try:
         from benchmark.k2val.run import resolve_server
 
         cfg = load_config(a.config)
         cfg, _ = resolve_server(cfg, a)  # its checks, as for a run
+        cfg = with_offer(cfg, a.offer)
         names = [n.strip() for n in a.models.split(",") if n.strip()] or [
             m.name for m in cfg.models.values() if m.is_cli
         ]

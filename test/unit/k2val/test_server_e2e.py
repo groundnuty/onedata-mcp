@@ -362,12 +362,58 @@ async def test_the_scan_lists_a_checkouts_server_as_a_trial_is_served(tmp_path) 
     import onedata_mcp.main as master
     from benchmark.k2val.scan import serve_listing
 
-    cfg = SimpleNamespace(path=_shim_config(tmp_path), server=ServerConf(str(ROOT), sys.executable))
+    cfg = SimpleNamespace(
+        path=_shim_config(tmp_path),
+        server=ServerConf(str(ROOT), sys.executable),
+        default_list=None,
+    )
     definitions, instructions = await serve_listing(cfg, A3_SET)
 
     assert sorted(d["name"] for d in definitions) == sorted(A3_SET)
     assert all(d["description"] and d["inputSchema"] for d in definitions)
     assert instructions == master._BASE_INSTRUCTIONS  # the preview flag's reset, as in a trial
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("checkout", [True, False])
+async def test_the_whole_default_list_is_served_as_the_server_gave_it(
+    secret_files, tmp_path, checkout
+) -> None:
+    """`--offer all` (design/52): from a checkout, and from the server a Claude or CLI leg starts
+    itself, which refuses to start when its listing is not the one the pass took."""
+    from types import SimpleNamespace
+
+    from benchmark.k2val.mcp_http import McpHttpError, McpHttpServer
+    from benchmark.k2val.offer import take_default_list
+    from benchmark.k2val.scan import serve_listing
+
+    server = ServerConf(str(ROOT), sys.executable) if checkout else None
+    listed = take_default_list(SimpleNamespace(server=server))
+    path = _shim_config(tmp_path)
+    if not checkout:  # the leg's own server reads the whole panel config
+        raw = raw_config(secret_files)
+        for site in ("onezone", "local", "owner"):
+            raw["federation"][site]["host"] = NOWHERE
+        path = tmp_path / "own.toml"
+        path.write_text(_toml(raw))
+    cfg = SimpleNamespace(path=path, server=server, default_list=listed)
+    definitions, _ = await serve_listing(cfg, listed.tools)
+    assert {d["name"]: d["description"] for d in definitions} == {
+        r["name"]: r["description"] for r in listed.rows
+    }
+    if checkout:
+        return
+    for sha, starts in ((listed.surface_sha, True), ("0" * 64, False)):
+        scratch = tmp_path / sha[:8]
+        scratch.mkdir()
+        own = McpHttpServer(cfg.path, listed.tools, scratch, surface_sha=sha)
+        if starts:
+            async with own:
+                assert own.info()["surface_sha"] == sha
+        else:
+            with pytest.raises(McpHttpError, match="server's default list"):
+                async with own:
+                    pass
 
 
 @pytest.mark.asyncio

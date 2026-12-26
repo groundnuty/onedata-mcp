@@ -12,11 +12,14 @@ from __future__ import annotations
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
 from benchmark.k2val.secrets import SecretStr, read_secret_file
 from onedata_mcp.small_model_gates import GATES
+
+if TYPE_CHECKING:
+    from benchmark.k2val.offer import DefaultList
 
 LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost"})
 LOCAL_SUFFIX = ".datahub.test"
@@ -294,6 +297,9 @@ class K2valConfig:
     path: Path | None = None
     # the server under test (`[server]`, or `--server-checkout`); None: the harness's own code
     server: ServerConf | None = None
+    # what the server lists by default, when the run offers it whole (`--offer all`, offer.py;
+    # design/52); None: each scenario offers its own tools
+    default_list: DefaultList | None = None
 
 
 def _table(raw: dict[str, Any], key: str) -> dict[str, Any]:

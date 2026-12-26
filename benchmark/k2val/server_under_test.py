@@ -593,10 +593,11 @@ def attach_server_audits(calls: list[Any], records: list[Any]) -> None:
 
 
 def offline_rows(
-    checkout: Path, python: Path, tools: Iterable[str], *, preview: bool
+    checkout: Path, python: Path, tools: Iterable[str] | None, *, preview: bool
 ) -> tuple[list[dict], str]:
     """(the rows, their surface hash) of an offered set as the checkout serves it, computed
-    without a federation (`serve_checkout.py --offline-rows`)."""
+    without a federation (`serve_checkout.py --offline-rows`). `tools` None: what the server
+    lists by default (`--default-list`, design/52)."""
     import tempfile
 
     with tempfile.TemporaryDirectory(prefix="k2val-sut-rows-") as scratch:
@@ -610,7 +611,8 @@ def offline_rows(
                     "--checkout",
                     str(checkout),
                     "--tools",
-                    ",".join(sorted(tools)),
+                    ",".join(sorted(tools or ())),
+                    *(["--default-list"] if tools is None else []),
                     *(["--preview"] if preview else []),
                 ],
                 capture_output=True,

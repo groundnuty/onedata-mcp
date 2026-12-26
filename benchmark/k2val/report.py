@@ -181,6 +181,12 @@ def build_report(run_dir: Path, cfg: K2valConfig, *, run_id: str, meta: dict | N
     )
     if meta:
         w(f"- K = {meta.get('k')}; scenarios {', '.join(scenarios)}; configs {', '.join(models)}")
+    offer = meta.get("offer") or {}
+    if offer.get("mode") == "all":  # design/52; else each scenario's own set, as ever
+        w(
+            f"- offered in every scenario: the server's whole default list, "
+            f"{len(offer.get('tools') or ())} tools ({offer.get('definition_chars')} characters)"
+        )
     if served := meta.get("server_under_test"):  # design/21: a checkout's server, every leg
         w(
             f"- Server under test: the checkout at `{served.get('commit', '')[:12]}`"

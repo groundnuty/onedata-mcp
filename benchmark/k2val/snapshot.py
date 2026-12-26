@@ -22,7 +22,7 @@ import hashlib
 from dataclasses import dataclass, field
 
 from benchmark.k2val.clock import Clock
-from benchmark.k2val.federation import FedApi
+from benchmark.k2val.federation import FedApi, is_absent
 from benchmark.k2val.fixtures import BuiltFile, BuiltFixture
 
 
@@ -76,6 +76,10 @@ class Snapshot:
     # (`ppam_fixtures.read_state`: per path, existence, metadata, rules, coverage, transfers,
     # and the reads that failed in `errors`). None: not read.
     ppam: dict | None = None
+    # A run of the server's whole default list (design/52): the trial directory's metadata,
+    # rules and new transfers, for the verdict by answer and state alone (`ppam_state`). Its
+    # failed readings are its own: `errors` leaves them out. None: not read.
+    state: dict | None = None
 
     def all_local_covered(self, names: list[str] | None = None) -> bool:
         pick = names if names is not None else list(self.files)
@@ -112,6 +116,8 @@ class Snapshot:
             out["tree_error"] = self.tree_error
         if self.ppam is not None:
             out["ppam"] = self.ppam
+        if self.state is not None:
+            out["state"] = self.state
         return out
 
 
@@ -199,11 +205,24 @@ async def take_snapshot(fed: FedApi, fixture: BuiltFixture, clock: Clock) -> Sna
         from benchmark.k2val.ppam_fixtures import read_state
 
         snap.ppam = await read_state(fed, fixture)
+    if (
+        getattr(fixture, "state_watch", None) is not None
+    ):  # a run of the whole default list (design/52)
+        from benchmark.k2val.ppam_state import read_whole
+
+        snap.state = await read_whole(fed, fixture)
     return snap
 
 
 # A file the agent made with at most this many bytes has its content read (CDo checks it).
 SMALL_FILE = 1024
+
+
+async def _gone(fed: FedApi, file_id: str) -> bool:
+    try:
+        return await fed.attrs("local", file_id, ["name"]) is None
+    except Exception:  # noqa: BLE001 - not known to be gone
+        return False
 
 
 async def _take_tree(fed: FedApi, fixture: BuiltFixture, snap: Snapshot) -> None:
@@ -230,6 +249,12 @@ async def _take_tree(fed: FedApi, fixture: BuiltFixture, snap: Snapshot) -> None
             if entry.get("fileId") not in known:
                 entry["content"] = data.decode("utf-8", errors="replace")
     except Exception as e:  # noqa: BLE001 - recorded; the oracle refuses an unusable snapshot
+        # with the whole default list the agent may have deleted the directory itself: an empty
+        # tree then, which is what it left, and not a reading that failed (design/52)
+        watched = getattr(fixture, "state_watch", None) is not None
+        if watched and is_absent(e) and await _gone(fed, fixture.dir_id):
+            snap.tree = {}
+            return
         snap.tree_error = f"{type(e).__name__}: {e}"
         return
     snap.tree = tree

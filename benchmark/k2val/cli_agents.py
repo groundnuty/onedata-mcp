@@ -62,6 +62,7 @@ from benchmark.k2val.jail import (
 from benchmark.k2val.mcp_http import (
     McpHttpServer,
     bearer_header,
+    held_to,
     refused_error,
     trial_server,
     write_secret,
@@ -481,7 +482,11 @@ class CliAdapter:
         server, serving = trial_server(
             mcp_app,
             lambda: McpHttpServer(
-                self.cfg.path or "", allowed_tools, scratch, gates=self.conf.gates
+                self.cfg.path or "",
+                allowed_tools,
+                scratch,
+                gates=self.conf.gates,
+                **held_to(mcp_app),
             ),
         )
         try:

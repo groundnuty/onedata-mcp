@@ -150,12 +150,12 @@ class FakeFed:
             if obj["ticks"] >= self.replication_ticks:
                 node = self.nodes.get(obj["fileId"])
                 is_transfer = any(obj is t for t in self.transfers.values())
-                # A transfer copies to its target. A copy to the owner, which already holds the
-                # data, changes nothing. A rule is met on `replicasNum` of the storages its
-                # expression matches (`matching`): fewer than that can never meet it
-                # ("impossible"); it copies to the local provider only when it must, that is when
-                # the storages it matches beside the local one are too few (the owner's copy
-                # meets the rest).
+                # A transfer copies to its target. A copy to a provider that already holds the
+                # data changes nothing, but for the owner's to the local one. A rule is met on
+                # `replicasNum` of the storages its expression matches (`matching`): fewer than
+                # that can never meet it ("impossible"); it copies to the local provider only when
+                # it must, that is when the storages it matches beside the local one are too few
+                # (the owner's copy meets the rest).
                 if is_transfer:
                     target = obj.get("replicatingProviderId", LOCAL_ID)
                 else:
@@ -166,8 +166,14 @@ class FakeFed:
                         obj["status"] = "impossible"
                         continue
                     target = LOCAL_ID if len(others) < replicas else OWNER_ID
-                if node is not None and target == LOCAL_ID:
-                    node.blocks[LOCAL_ID] = [list(b) for b in node.blocks.get(OWNER_ID, [])]
+                if node is not None and target == LOCAL_ID and node.blocks.get(OWNER_ID):
+                    node.blocks[LOCAL_ID] = [list(b) for b in node.blocks[OWNER_ID]]
+                # PPAM's files are written at the local provider (design/21): a rule or transfer
+                # for the owner, or a rule for both, copies them there
+                both = not is_transfer and int(obj.get("replicasNum", 1)) > 1
+                to_owner = node is not None and (target == OWNER_ID or both)
+                if to_owner and not node.blocks.get(OWNER_ID):
+                    node.blocks[OWNER_ID] = [list(b) for b in node.blocks.get(LOCAL_ID, [])]
                 obj["status"] = "completed" if is_transfer else "fulfilled"
 
     # --- routing --------------------------------------------------------
@@ -196,7 +202,9 @@ class FakeFed:
         provider = {OWNER_HOST: OWNER_ID, LOCAL_HOST: LOCAL_ID}.get(host)
         path = request.url.path
         if provider == LOCAL_ID and request.method == "PUT" and path.startswith("/cdmi/"):
-            return self._cdmi_copy(path.removeprefix("/cdmi"), json.loads(request.content))
+            asked = json.loads(request.content)
+            take = self._cdmi_move if "move" in asked else self._cdmi_copy
+            return take(path.removeprefix("/cdmi"), asked)
         if provider is None or not path.startswith(API):
             self.unexpected.append(f"{request.method} {request.url}")
             return error(404)
@@ -471,6 +479,16 @@ class FakeFed:
         fid = self.new_id("file")
         self.nodes[fid] = replace(source, fid=fid, name=target.rsplit("/", 1)[1], parent=parent.fid)
         return httpx.Response(201, text=json.dumps({"objectID": fid}))
+
+    def _cdmi_move(self, target: str, body: dict) -> httpx.Response:
+        """25.0's move (`move_file`): the source by its path without the first `/`; the entry
+        keeps its id."""
+        source = self.find("/" + body["move"])
+        parent = self.find(target.rsplit("/", 1)[0])
+        if source is None or parent is None:
+            return error(404)
+        source.name, source.parent = target.rsplit("/", 1)[1], parent.fid
+        return httpx.Response(201, text="{}")
 
     def _content(self, fid: str) -> httpx.Response:
         node = self.nodes.get(fid)
