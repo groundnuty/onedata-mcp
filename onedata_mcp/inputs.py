@@ -4,6 +4,8 @@
 - An input the tool does not have (M-133). The answer was the validator's own text: two errors, a
   type name and a web address, and no word of what the tool's inputs are. Now it names them, the
   closest one, and the call with it where that is certain. The call is never sent for the caller.
+- An input that is missing or has a wrong value (M-178, design/60) had the same text. Now it is
+  named, with what it must be and what was given.
 """
 
 from __future__ import annotations
@@ -79,15 +81,72 @@ def call_shown(arguments: Mapping[str, Any]) -> str | None:
     return call if len(call) <= _CALL_SHOWN_CHARS else None
 
 
+# What an input must be, by the start of the validator's name for what is wrong; for any other, its
+# own words are used.
+_MUST_BE = {
+    "string_type": "must be a text",
+    "int_": "must be a whole number",
+    "bool_": "must be true or false",
+    "list_type": "must be a list",
+    "dict_type": "must be an object",
+    "model_type": "must be an object",
+}
+_GIVEN_SHOWN_CHARS = 80
+
+
+def _said_of(error: Mapping[str, Any]) -> str:
+    """One of the validator's errors as a sentence, without its stop."""
+    kind, message = error["type"], error["msg"]
+    # `extent[0].dataset`; a name that is a type is the validator's own, for one form of an input
+    name = "".join(
+        f"[{part}]" if isinstance(part, int) else f".{part}"
+        for part in error["loc"]
+        if isinstance(part, int) or part.isidentifier() and part not in ("str", "dict", "list")
+    ).lstrip(".")
+    if kind == "value_error":  # this server's own words, which name the input
+        return message.removeprefix("Value error, ")
+    if kind in (*_MISSING, "missing"):
+        return f"{name} is missing"
+    must = next((said for start, said in _MUST_BE.items() if kind.startswith(start)), None)
+    if must is None:
+        start, _, rest = message.partition(" should ")
+        must = f"must {rest}" if start in ("Input", "String") else f"is not accepted: {message}"
+    given = json.dumps(error["input"], ensure_ascii=False, default=str)
+    if len(given) > _GIVEN_SHOWN_CHARS:
+        given = f"{given[:_GIVEN_SHOWN_CHARS]}..."
+    return f"{name} {must}; got {given}"
+
+
+def wrong_value_message(tool: str, error: ValidationError) -> str:
+    """What to say of a call refused for an input that is missing or has a wrong value."""
+    errors = error.errors()
+    # an input of two forms fails once for each: told is the one that came further
+    depth = {e["loc"][0]: 0 for e in errors if e["loc"]}
+    for e in errors:
+        if e["loc"]:
+            depth[e["loc"][0]] = max(depth[e["loc"][0]], len(e["loc"]))
+    forms = {e["loc"][0] for e in errors if any("[" in str(part) for part in e["loc"])}
+    told = [
+        _said_of(e)
+        for e in errors
+        if not e["loc"] or e["loc"][0] not in forms or len(e["loc"]) == depth[e["loc"][0]]
+    ]
+    said = "; ".join(dict.fromkeys(one.rstrip(".") for one in told))
+    return f"{said}. Nothing was done: correct it and call {tool} again."
+
+
 def unknown_input_message(
     tool: str, parameters: Mapping[str, Any], arguments: Mapping[str, Any], error: ValidationError
 ) -> str | None:
-    """What to say of a call refused for an input the tool does not have; None for any other
-    refusal. `parameters` is the tool's published input schema."""
+    """What to say of a call refused for an input the tool does not have, or, when it has them all,
+    for what is wrong with one (`wrong_value_message`); None for an error from inside a tool.
+    `parameters` is the tool's published input schema."""
+    if not error.title.startswith("call["):
+        return None
     found = [(e["type"], str(e["loc"][0])) for e in error.errors() if len(e["loc"]) == 1]
     unknown = [name for kind, name in found if kind == "unexpected_keyword_argument"]
-    if not unknown or not error.title.startswith("call["):
-        return None
+    if not unknown:
+        return wrong_value_message(tool, error)
     inputs = parameters.get("properties", {})
     if not inputs:
         return f"{tool} takes no input: call it without {', '.join(unknown)}."
