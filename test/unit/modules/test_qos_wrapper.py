@@ -1,7 +1,8 @@
 """`remove_qos_requirement` as a model sees it: through the MCP client, errors included.
 
 The API-level error paths are in `test/unit/api/test_qos.py`; these check that the text a model
-receives tells it how to fix the call, holds no host, and that a success is an empty answer.
+receives tells it how to fix the call, holds no host, and that a success says what was removed
+(M-198; where the requirement was set is in `test_where_a_requirement_is_set.py`).
 """
 
 from __future__ import annotations
@@ -15,12 +16,13 @@ from pytest_httpx import HTTPXMock
 from onedata_mcp.modules import qos as qos_module
 from onedata_mcp.token_policy import WRITE_TOOL_NAMES
 from onedata_mcp.tool_maturity import ALL_KNOWN, FLAG_GATED
-from onedata_mcp.utils import MAX_ERROR_CHARS
+from onedata_mcp.utils import MAX_ERROR_CHARS, OnedataApiError
 from test.unit.object_ids import object_id
 
 HOST = "provider.example"
 QOS_URL = f"https://{HOST}/api/v3/oneprovider/qos_requirements"
 QID = "c84f669f9522c46976fee490d80651f0"
+FILE_OF_F = "f0"  # the id of /space/f, where a test fakes the summary
 PEER_DOMAIN = "provider-b.default.svc.cluster.local"  # a peer, not a configured host
 # Where an id is found, without naming a tool (which may not be offered alongside).
 WHERE = "QoS requirement ids are the keys of `requirements` in its QoS summary"
@@ -31,16 +33,30 @@ def qos_mcp(monkeypatch: pytest.MonkeyPatch) -> FastMCP:
     monkeypatch.setenv("ONEDATA_ONEPROVIDER_HOST", f"https://{HOST}")
     monkeypatch.setenv("ONEDATA_ONEPROVIDER_TOKEN", "token")
     monkeypatch.setenv("ONEDATA_ALLOW_INSECURE_TLS", "false")
+    look_up = qos_module._file_id_for
+
+    async def file_id_for(value: str, *args: object, **more: object) -> str:
+        """The path that the tests of a faked summary give needs no look-up."""
+        return FILE_OF_F if value == "/space/f" else await look_up(value, *args, **more)
+
+    monkeypatch.setattr(qos_module, "_file_id_for", file_id_for)
     mcp = FastMCP(name="onedata-mcp-test")
     qos_module.register_module(mcp)
     return mcp
 
 
 async def _call(mcp: FastMCP, qos_id: str):
-    async with Client(mcp) as client:
-        result = await client.call_tool(
-            "remove_qos_requirement", {"qos_id": qos_id}, raise_on_error=False
-        )
+    """A removal; what the requirement is could not be read before it."""
+
+    async def unread(_: str) -> dict:
+        raise OnedataApiError("not read")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(qos_module, "get_qos_requirement", unread)
+        async with Client(mcp) as client:
+            result = await client.call_tool(
+                "remove_qos_requirement", {"qos_id": qos_id}, raise_on_error=False
+            )
     text = "\n".join(c.text for c in result.content if hasattr(c, "text"))
     return result, text
 
@@ -63,7 +79,7 @@ async def test_the_description_follows_the_surface_rules(qos_mcp: FastMCP) -> No
     field = tool.inputSchema["properties"]["qos_id"]["description"]
     text = f"{tool.description} {field}"
 
-    assert "Returns nothing on success" in text
+    assert "Returns what was removed and where it was set" in text
     assert "parent directories" in text  # an inherited rule affects every file under it
     others = (ALL_KNOWN | FLAG_GATED) - {"remove_qos_requirement"}
     assert [name for name in others if name in text] == []
@@ -71,13 +87,13 @@ async def test_the_description_follows_the_surface_rules(qos_mcp: FastMCP) -> No
 
 
 @pytest.mark.asyncio
-async def test_a_removal_answers_nothing(qos_mcp: FastMCP, httpx_mock: HTTPXMock) -> None:
+async def test_a_removal_says_what_was_removed(qos_mcp: FastMCP, httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(method="DELETE", url=f"{QOS_URL}/{QID}", status_code=204)
 
     result, text = await _call(qos_mcp, QID)
 
     assert result.is_error is False
-    assert result.content == [] and text == ""
+    assert result.structured_content == {"removed": QID}
 
 
 @pytest.mark.asyncio
@@ -229,7 +245,7 @@ async def test_an_id_with_surrounding_whitespace_is_stripped_and_removed(
 
     result, text = await _call(qos_mcp, f" {QID}\n")
 
-    assert result.is_error is False and text == ""
+    assert result.is_error is False and result.structured_content == {"removed": QID}
 
 
 @pytest.mark.asyncio

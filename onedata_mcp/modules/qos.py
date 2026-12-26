@@ -7,6 +7,7 @@ from typing import Any, Optional
 from fastmcp import Context, FastMCP
 from pydantic import Field
 
+from onedata_mcp.api.files import _file_id_for, get_file_attributes
 from onedata_mcp.api.qos import (
     add_qos_requirement,
     get_file_qos_summary,
@@ -122,6 +123,85 @@ def _fulfilled_note(requirements: dict[str, dict[str, Any]], impossible: int) ->
     return f"Fulfilled: {', '.join(shown)}{more}. The impossible {others} not undo that."
 
 
+# --- what a requirement is set on (M-198, design/62) ---------------------------------------------
+#
+# A summary lists the requirements that cover a file, those of the directories above it among them,
+# and called an inherited one "the one requirement on it". Small models then removed a directory's
+# and took it for the file's own, though the removal's description warns of it. With the fact in the
+# summary, one of two stopped; with what may be done and what not beside it, both did.
+
+
+async def _place_of(file_id: Any) -> tuple[str | None, str | None]:
+    """The path and the type of what a requirement is set on, as far as they can be read."""
+    if not isinstance(file_id, str) or not file_id:
+        return None, None
+    try:
+        found = await get_file_attributes(file_id, attributes=["path", "type"])
+    except Exception:  # noqa: BLE001 - it is then said without them
+        return None, None
+    path, kind = found.get("path"), found.get("type")
+    return path if isinstance(path, str) and path else None, kind
+
+
+async def _set_above(file_id: str, details: dict[str, Any]) -> dict[str, str | None]:
+    """The requirements that are not set on the file itself, each with the path of the directory it
+    is set on (None: not read). One request for each such directory, however far above it is."""
+    on = {qid: rule.get("fileId") for qid, rule in details.items() if isinstance(rule, dict)}
+    above = {q: f for q, f in on.items() if isinstance(f, str) and f.lower() != file_id.lower()}
+    places = sorted(set(above.values()))
+    paths = [path for path, _ in await asyncio.gather(*map(_place_of, places))]
+    by_place = dict(zip(places, paths, strict=True))
+    return {qid: by_place[place] for qid, place in above.items()}
+
+
+def _set_above_said(above: dict[str, str | None], own: list[str]) -> str:
+    """What a summary says of the requirements that are set on directories above the file. It names
+    the condition under which such a one may go, and does not guess at the user's meaning: "If only
+    this file is meant, tell the user so" also stopped wishes that can be fulfilled."""
+    places = {
+        qid: f"the directory {path}" if path else "a directory above" for qid, path in above.items()
+    }
+    if own:
+        mine = f"{own[0]} is its own and can be removed by itself."
+        if len(own) > 1:
+            mine = f"{', '.join(own)} are its own, and each can be removed by itself."
+        theirs = [
+            f"{qid} is set on {place} and covers everything in it: it cannot be taken off one file "
+            "alone."
+            for qid, place in places.items()
+        ]
+        return " ".join([mine, *theirs])
+    if len(places) == 1:
+        [place] = places.values()
+        lead = f"It is set on {place}, not here, and covers everything in that directory. Remove it"
+    else:
+        listed = ", ".join(f"{qid} on {place}" for qid, place in places.items())
+        lead = (
+            f"They are set above, not here: {listed}. Each covers everything in its directory. "
+            "Remove one"
+        )
+    return (
+        f"{lead} only if the user wants it gone for all of that: it cannot be taken off one file "
+        "alone."
+    )
+
+
+def _removed(qos_id: str, rule: dict[str, Any], path: str | None, kind: str | None) -> dict:
+    """The answer to a removal: what the requirement was, and what it no longer covers."""
+    qos_id = str(rule.get("qosRequirementId") or qos_id.strip())
+    if path is None:
+        return {"removed": qos_id}
+    copies = rule.get("replicasNum")
+    asked = f"{copies} {'copy' if copies == 1 else 'copies'}, {rule.get('expression')}"
+    note = f"The requirement ({asked}) is removed from the file {path}."
+    if kind == "DIR":
+        note = (
+            f"The requirement ({asked}) was set on the directory {path}. It is removed for "
+            "everything in that directory, not for one file alone."
+        )
+    return {"note": note, "removed": qos_id, "was_set_on": path}
+
+
 def register_module(mcp: FastMCP) -> None:
     """Register Onedata QoS tools with the MCP server."""
 
@@ -166,7 +246,8 @@ def register_module(mcp: FastMCP) -> None:
         depend on it.
         """
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
-        summary = await get_file_qos_summary(file_id_or_path, copied_id=True)
+        file_id = await _file_id_for(file_id_or_path, "read the QoS summary of", copied_id=True)
+        summary = await get_file_qos_summary(file_id)
         flat = summary.get("requirements")
         if isinstance(flat, dict) and not flat:
             # SF2 (design/16): a status with nothing behind it was read as "stored here".
@@ -199,6 +280,12 @@ def register_module(mcp: FastMCP) -> None:
                         base["replicas_num"] = detail["replicasNum"]
             enriched[qid] = base
         out = {**_copies_asked(enriched), **_expressions(enriched), **summary}
+        if above := await _set_above(file_id, dict(details)):  # M-198
+            for qid, rule in enriched.items():
+                where = above[qid] or "a directory above" if qid in above else "this one itself"
+                rule["set_on"] = where
+            said = _set_above_said(above, [qid for qid in enriched if qid not in above])
+            out["summary"] = f"{out['summary']} {said}" if "summary" in out else said
         out["requirements"] = enriched
         out["requirements_flat"] = flat
         out |= await _site_of_the_only_rule(enriched)
@@ -284,11 +371,16 @@ def register_module(mcp: FastMCP) -> None:
     @mcp.tool(name="remove_qos_requirement", annotations=REPLACES_OR_REMOVES)
     async def mcp_remove_qos_requirement(
         qos_id: str = Field(description="QoS requirement id"),
-    ) -> None:
-        """Remove a QoS requirement by id. Returns nothing on success.
+    ) -> dict[str, Any]:
+        """Remove a QoS requirement by id. Returns what was removed and where it was set.
         Does not roll back already-replicated data. A requirement listed for a file
         may be set on one of its parent directories: removing it removes it for every
         file under that directory."""
+        try:
+            rule = await get_qos_requirement(qos_id)
+        except Exception:  # noqa: BLE001 - the removal itself says what is wrong
+            rule = {}
+        path, kind = await _place_of(rule.get("fileId"))
         try:
             await remove_qos_requirement(qos_id, look=True)
         except OnedataApiError as error:
@@ -296,3 +388,4 @@ def register_module(mcp: FastMCP) -> None:
             if begun is None:
                 raise
             raise ValueError(requirement_meant(*begun)) from error
+        return _removed(qos_id, rule, path, kind)

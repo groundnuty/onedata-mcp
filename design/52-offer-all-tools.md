@@ -2,7 +2,7 @@
 
 Status: built 2026-12-26 on `feat/offer-all-tools`. Harness only: `onedata_mcp/` is unchanged. Unit tests and stored records; no live run, no trial: NOT VERIFIED against a federation.
 
-**Since 2026-12-26 the list has 24 tools:** `copy_file` joined it (design/10). 27,737 characters, counted as below, 924 of them `copy_file`'s, which every request with the whole list carries; surface `0a88f976…`. Since design/61: 27,822, `85a75b96…`. "Today", 23 and nine writing tools below are the day of building. What changed here:
+**Since 2026-12-26 the list has 24 tools:** `copy_file` joined it (design/10). 27,737 characters, counted as below, 924 of them `copy_file`'s, which every request with the whole list carries; surface `0a88f976…`. Since design/61: 27,822, `85a75b96…`; since M-198: 27,841, `77cb3598…`. "Today", 23 and nine writing tools below are the day of building. What changed here:
 
 - **CP, CPn and CPb run with `all`.** They are refused only on a checkout whose list lacks the tool.
 - **PP-A4 can be done in one call.** PPAM's own rule asks for `download_file`, `create_file` and `set_file_metadata`, so it fails such a trial, and so do the corrected layer and "Work done", which read it. The verdict by answer and state asks for no call: read that one. PP-A4 with its own five tools is as it was.

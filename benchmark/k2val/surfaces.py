@@ -138,10 +138,11 @@ def _ppam_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, st
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # 3b3fbccc... before design/60 (add_file_qos_requirement's `expression`, M-181), which moved K2
     # (3fc1ff24...) and RC_TOOLS (37a5812a...) too; 40938143... before design/61 (its description,
-    # M-182), which moved K2 (cf183324...) and RC_TOOLS (3bc4de99...) too
+    # M-182), which moved K2 (cf183324...) and RC_TOOLS (3bc4de99...) too; 7d4ec9c3... before
+    # remove_qos_requirement said what it removed (M-198), which moved K2 (deff2bc6...) too
     frozenset(K1_TOOLS): (
         "K1",
-        "7d4ec9c3e5104919008f133b18c335b0794556276908c63f11b88418fc0abae9",
+        "0838f92b66893acbd4b1590436981567db6c4ea94eeff8273e594b23f39b0cfb",
     ),
     # both descriptions together: schedule_file_replication's (master alone: 1d8c7220...) and
     # ensure_readiness's: 84e5c03c... at rd2-k8 (M-57, M-58), a93f0621... at rd3-k8 (M-66 and its
@@ -157,7 +158,7 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # before `extent` (design/35) 690ee4a1...; since a date range is a string (design/38) as below
     frozenset(K2_TOOLS): (
         "K2",
-        "deff2bc628348b8818d3ae7a5c98c4497e5d61d253b1b784037f17a347948166",
+        "e93c84f2d8d043bbd93e312d59aaeb28dd9c42933a9cf6cb169896b74756de50",
     ),
     # c030429d... before the fourth batch (design/24: download_file's and create_file's
     # descriptions name the fields they return, M-86, and create_file's names no other tool);
