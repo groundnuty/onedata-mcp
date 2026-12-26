@@ -8,7 +8,7 @@ Status: built 2026-12-26 on `feat/first-characters`: M-159, `download_file`'s `f
 
 PPAM's D3 asks for a file's size and "the first 50 characters of its content". The file has 57, in 3 lines. `download_file` gives the content whole, and the model has to count.
 
-- **Bielik** stops at the first line break: 0 of 8 in the closing table, and 66 of its 67 judged D3 trials in the store have the wrong start.
+- **Bielik** stops at the first line break: 0 of 8 in the closing table, and 66 of its 67 D3 trials that ran, in the store, have the wrong start.
 - **Granite 4.2 8B** counts in its reasoning until its 16,000 tokens are gone: 2 of 8 without an answer.
 - **Gemma 4 31B** gave exactly 50 characters in 7 of 12 replays, and more in 5.
 

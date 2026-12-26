@@ -625,7 +625,7 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Effect for agents:** on Gemma E4B's next messages only: 68 of 72 clear against 52 of 72; both shares right in 24 of 24 against 10 of 24.
 
 #### C-195. The first 50 characters of a file, left to the model to count
-- **Problem:** `download_file` gave the content whole. Asked for its first 50 characters, 57 in 3 lines, Bielik gave the first line (66 of its 67 trials in the store), Granite 4.2 8B counted until its tokens were gone (2 of 8 in the closing table), and Gemma 4 31B gave more than 50 in 5 of 12 replays (PP-D3).
+- **Problem:** `download_file` gave the content whole. Asked for its first 50 characters, 57 in 3 lines, Bielik stopped at a line break, mostly the first (the wrong start in 66 of its 67 trials in the store), Granite 4.2 8B counted until its tokens were gone (2 of 8 in the closing table), and Gemma 4 31B gave more than 50 in 5 of 12 replays (PP-D3).
 - **Reported by:** Validation (the closing table, 2026-12-26).
 - **Root cause class:** *Missing feature*; model capability contributes.
 - **Decision:** Fixed (M-159, design/51); NOT VERIFIED: probed only.
