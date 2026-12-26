@@ -237,7 +237,12 @@ PATH_ONLY: dict[str, tuple[dict[str, Any], list[tuple[str, str]]]] = {
     ),
     "move_file": (
         {"src_path": "/Alpha/a.dat", "dst_path": "/Alpha/b.dat"},
-        [("PUT", "/cdmi/Alpha/b.dat"), ("POST", "/lookup-file-id/%2FAlpha%2Fb.dat")],
+        [  # first whether something is at dst_path (M-185): the same entry, in this federation
+            ("POST", "/lookup-file-id/%2FAlpha%2Fb.dat"),
+            ("POST", "/lookup-file-id/%2FAlpha%2Fa.dat"),
+            ("PUT", "/cdmi/Alpha/b.dat"),
+            ("POST", "/lookup-file-id/%2FAlpha%2Fb.dat"),
+        ],
     ),
     "query_by_metadata": (
         {"space": "Alpha", "predicate": "k=v"},
@@ -276,7 +281,12 @@ PATH_ONLY_UNDER_ROOT: dict[str, tuple[dict[str, Any], list[tuple[str, str]]]] = 
     ),
     "move_file": (
         {"src_path": "sub/a.dat", "dst_path": "sub/b.dat"},
-        [("PUT", "/cdmi/Alpha/sub/b.dat"), ("POST", "/lookup-file-id/%2FAlpha%2Fsub%2Fb.dat")],
+        [
+            ("POST", "/lookup-file-id/%2FAlpha%2Fsub%2Fb.dat"),
+            ("POST", "/lookup-file-id/%2FAlpha%2Fsub%2Fa.dat"),
+            ("PUT", "/cdmi/Alpha/sub/b.dat"),
+            ("POST", "/lookup-file-id/%2FAlpha%2Fsub%2Fb.dat"),
+        ],
     ),
 }
 
@@ -1168,7 +1178,17 @@ async def test_a_failed_lookup_after_an_accepted_move_says_to_check_both_paths(
 async def test_the_model_reads_the_same_after_an_accepted_move(
     server: FastMCP, httpx_mock: HTTPXMock, case: str
 ) -> None:
-    httpx_mock.add_callback(_failing(lookup=POST_MOVE[case][0]), is_reusable=True)
+    absent = {"error": {"id": "posix", "details": {"errno": "enoent"}}}
+    before = httpx.Response(400, json=absent)  # nothing is there, so it is moved (M-185)
+    failing, moved = _failing(lookup=POST_MOVE[case][0]), False
+
+    def route(request: httpx.Request) -> httpx.Response:
+        nonlocal moved
+        if request.method == "PUT":
+            moved = True
+        return failing(request) if moved else before
+
+    httpx_mock.add_callback(route, is_reusable=True)
 
     text = await _error_text(
         server, "move_file", {"src_path": "/Alpha/a.dat", "dst_path": "/Alpha/b.dat"}

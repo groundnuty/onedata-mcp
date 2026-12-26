@@ -487,6 +487,9 @@ class FakeFed:
         parent = self.find(target.rsplit("/", 1)[0])
         if source is None or parent is None:
             return error(404)
+        there = self.find(target)
+        if there is not None and there is not source:  # a file: deleted, without a word (M-185)
+            del self.nodes[there.fid]
         source.name, source.parent = target.rsplit("/", 1)[1], parent.fid
         return httpx.Response(201, text="{}")
 

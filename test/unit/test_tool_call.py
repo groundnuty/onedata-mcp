@@ -290,11 +290,12 @@ async def test_a_read_that_fails_after_a_write_is_not_said_to_have_changed_nothi
     mcp: FastMCP, httpx_mock: HTTPXMock
 ) -> None:
     """The move was made; the lookup of the moved file then fails twice."""
+    absent = {"error": {"id": "posix", "details": {"errno": "enoent"}}}
+    lookup = f"{API}/lookup-file-id/%2Fs%2Fg.txt"
+    httpx_mock.add_response(method="POST", url=lookup, status_code=400, json=absent)  # M-185
     httpx_mock.add_response(method="PUT", url=f"{CDMI}/s/g.txt", status_code=201)
     for _ in range(2):
-        httpx_mock.add_exception(
-            httpx.ReadTimeout("slow"), method="POST", url=f"{API}/lookup-file-id/%2Fs%2Fg.txt"
-        )
+        httpx_mock.add_exception(httpx.ReadTimeout("slow"), method="POST", url=lookup)
 
     is_error, text = await call(mcp, "move_file", src_path="/s/f.txt", dst_path="/s/g.txt")
 

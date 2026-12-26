@@ -69,7 +69,7 @@ So a tool without hints is taken for one that writes, destroys and reaches anywh
 | `set_file_xattrs` (preview) | none | destructive; idempotent | an attribute of the same name is replaced |
 | `delete_file` | destructive | destructive; idempotent | a repeat finds nothing to delete and fails |
 | `remove_qos_requirement` | destructive | destructive; idempotent | the same |
-| `move_file` | destructive | destructive | what was at the source path is gone. Whether an existing target is replaced has not been measured |
+| `move_file` | destructive | destructive | what was at the source path is gone. Since design/61 an existing target is refused; before, Onedata deleted it |
 
 - **The world is closed for all.** No tool takes an address, and none reaches beyond the Onezone and the Oneprovider that the deploy configured. It says nothing of who wrote what a tool returns: a shared space holds other people's files.
 - **A write that the server makes once more itself** (design/60) keeps the hints true: it does so only for writes that fail or do the same the second time, and never for a rule or a replication, the two tools that are not idempotent.

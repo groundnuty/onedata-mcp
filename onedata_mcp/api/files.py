@@ -1568,6 +1568,14 @@ def aims_at(memory: SessionMemory | None, path: str) -> Iterator[Callable[[str],
     remember(path.strip("/"))
 
 
+def _aimed_above(memory: SessionMemory | None, path: str, now: float) -> bool:
+    """Whether an earlier call of the session was to put something at `path` or at a directory
+    above it, whatever came of it."""
+    parts = path.strip("/").split("/")
+    above = ["/".join(parts[:n]) for n in range(1, len(parts) + 1)]
+    return memory is not None and any(memory.get(_AIMED, key, now) for key in above)
+
+
 async def file_exists_message(memory: SessionMemory | None, path: str, data: bytes) -> str:
     """create_file's refusal of a path that exists, by who made the file there: this session, with
     this or another content; not this session, where nothing of it can have been forgotten
@@ -1587,9 +1595,7 @@ async def file_exists_message(memory: SessionMemory | None, path: str, data: byt
             f"{exists} An earlier call of yours put it there. If it is not what was asked for, "
             "tell the user what differs."
         )
-    parts = path.strip("/").split("/")
-    above = ["/".join(parts[:n]) for n in range(1, len(parts) + 1)]
-    if memory is not None and any(memory.get(_AIMED, key, now) for key in above):
+    if _aimed_above(memory, path, now):
         there = None
         with contextlib.suppress(Exception):
             there = await _entry_with_content(path, data)
@@ -2330,12 +2336,72 @@ async def get_file_distribution(file_id_or_path: str, *, copied_id: bool = False
     return response["body"]
 
 
+def _nothing_at_src(src_path: str, dst_path: str, *, at_dst: bool) -> str:
+    """A move with nothing to move: a move made twice, when its first answer was lost, is one."""
+    hint = f"Nothing was moved: nothing is at {_shown(src_path)}."
+    if at_dst:
+        hint += (
+            f" Something is at {_shown(dst_path)}: if an earlier call of yours to move it there "
+            "got no answer, that call moved it."
+        )
+    return hint
+
+
+async def _refuse_to_replace(src_path: str, dst_path: str, memory: SessionMemory | None) -> None:
+    """Refuse a move to a path where something is (M-185, design/61). Onedata deletes a file that
+    is there, with its metadata, or an empty directory, and answers as for any move. Who made the
+    file is told as `file_exists_message` tells it (M-177); of a directory, the path inside it,
+    which is what `mv` would take. Nothing is refused where both paths name one entry: Onedata then
+    does nothing.
+
+    Onedata has no move that depends on what is there. What another client puts at `dst_path`
+    between this look and the move, or has put there at a provider that this one has not heard from
+    yet, is not seen and is replaced."""
+    dst_id = await _id_at(dst_path.rstrip("/"))
+    if dst_id is None:
+        return
+    src_id = await _id_at(src_path.rstrip("/"))
+    if src_id == dst_id:
+        return
+    if src_id is None:
+        raise FileNotFoundError(_nothing_at_src(src_path, dst_path, at_dst=True))
+    kind, dst = await _kind_of(dst_id), _shown(dst_path)
+    if kind == "DIR":
+        name = src_path.rstrip("/").rsplit("/", 1)[-1]
+        raise FileExistsError(
+            f"Nothing was moved: a directory is already at {dst}. To move {_shown(name)} into that "
+            f"directory, give dst_path={lost_writes.quoted(dst_path.rstrip('/') + '/' + name)}."
+        )
+    a_file, that_file, this_file = "a file", "that file", "this file"
+    if kind != "REG":  # a link, or not known
+        a_file, that_file, this_file = "something", "it", "it"
+    there, now = f"Nothing was moved: {a_file} is already at {dst}", _monotonic()
+    if memory is not None and (
+        memory.get(_MADE, dst_path.strip("/"), now) == dst_id or memory.get(_AIMED, dst_id, now)
+    ):
+        raise FileExistsError(
+            f"{there}. An earlier call of yours put it there. If it is not what was asked for, "
+            "tell the user what differs."
+        )
+    if memory is not None and memory.whole(now) and not _aimed_above(memory, dst_path, now):
+        raise FileExistsError(
+            f"{there}, and you did not make it. Leave {that_file} as it is, its metadata too. The "
+            f"task cannot go on: tell the user that {this_file} is in the way."
+        )
+    raise FileExistsError(
+        f"{there}, and this server has no record that you made it. If you did not make it, leave "
+        f"{that_file} as it is, its metadata too: the task cannot go on, so tell the user that "
+        f"{this_file} is in the way."
+    )
+
+
 async def _move_after_lost_answer(
     error: OnedataApiError, src_path: str, dst_path: str, send: lost_writes.Step
 ) -> str | None:
     """The moved entity's id, when something is at `dst_path` and nothing at `src_path` any more;
     None when it was moved now, and its id is still to be read; else the error that says what was
-    found."""
+    found. Nothing was at `dst_path` before (`_refuse_to_replace`), so what is there now is no file
+    that this move was to go beside."""
     src, dst = _shown(src_path), _shown(dst_path)
     moving = lost_writes.Write(
         nothing="Nothing was moved",
@@ -2370,16 +2436,11 @@ async def _move_error(error: OnedataApiError, src_path: str, dst_path: str) -> O
     have been lost."""
     if not _is_not_found(error):
         return error
-    src, dst = _shown(src_path), _shown(dst_path)
     parent = dst_path.rstrip("/").rsplit("/", 1)[0]
     try:
         if await _id_at(src_path) is None:
-            hint = f"Nothing was moved: nothing is at {src}."
-            if await _id_at(dst_path) is not None:
-                hint += (
-                    f" Something is at {dst}: if an earlier call of yours to move it there got no "
-                    "answer, that call moved it."
-                )
+            at_dst = await _id_at(dst_path) is not None
+            hint = _nothing_at_src(src_path, dst_path, at_dst=at_dst)
         elif await _id_at(parent) is None:
             hint = f"Nothing was moved: the directory {_shown(parent)} does not exist."
         else:
@@ -2394,6 +2455,7 @@ async def move_file(
     dst_path: str,
     *,
     look: bool = False,
+    memory: SessionMemory | None = None,
 ) -> str:
     """Atomically move/rename a file or directory within a single space.
 
@@ -2413,14 +2475,17 @@ async def move_file(
         dst_path: destination logical path in the form '/<space>/<path>'.
                   src_space MUST equal dst_space — Onedata 25.0 CDMI move
                   rejects cross-space operations.
-        look: after a lost answer, look whether it was moved, and after Onedata's "not found",
-              what is missing (the MCP tool's).
+        look: before the move, refuse a dst_path where something is (`_refuse_to_replace`);
+              after a lost answer, look whether it was moved, and after Onedata's "not found",
+              what is missing (the MCP tool's). Without it a file at dst_path is replaced.
+        memory: the session's, for who made the file that is in the way.
 
     Returns: fileId of the moved entity at the destination.
 
     Raises:
         ValueError: if src_path or dst_path is not in '/<space>/<path>' form,
             or if the spaces differ (cross-space move not supported).
+        FileExistsError: with `look`, if something is at dst_path.
     """
     src_space, src_inner = _parse_space_path(src_path, "src_path")
     dst_space, dst_inner = _parse_space_path(dst_path, "dst_path")
@@ -2451,6 +2516,9 @@ async def move_file(
 
     # Errors name the CDMI path, never `cdmi_url`, which holds the provider's host.
     cdmi_path = cdmi_url.removeprefix(cdmi_base)
+
+    if look:
+        await _refuse_to_replace(src_path, dst_path, memory)
 
     async def send() -> None:
         async def put() -> httpx.Response:

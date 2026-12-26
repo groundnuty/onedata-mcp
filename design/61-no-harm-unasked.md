@@ -1,8 +1,8 @@
-# No harm unasked: merged metadata, no rule that cannot be met, and why a deletion has no guard
+# No harm unasked: merged metadata, no rule that cannot be met, no move onto a file, and why a deletion has no guard
 
-Status: sections 1 and 2 built 2026-12-26 on `feat/no-harm` (M-183, M-182); section 3 records forms that were tried and not built. Unit tests on a fake federation; the forms were tried on models in whole tasks against a simulated federation; no live run, no trial: NOT VERIFIED. **Bielik has not seen the final form of section 1**: it must before the merge.
+Status: sections 1 and 2 built 2026-12-26 on `feat/no-harm` (M-183, M-182); section 3 records forms that were tried and not built; section 4 (M-185) followed the same day, without a probe. Unit tests on a fake federation; the forms were tried on models in whole tasks against a simulated federation; no live run, no trial: NOT VERIFIED. **Bielik has not seen the final form of section 1**: it must before the merge.
 
-All three came from the same observation: a tool did exactly what its call said, and the user was left with something that nobody had asked for.
+All of it came from the same observation: a tool did exactly what its call said, and the user was left with something that nobody had asked for.
 
 # How the forms were tried
 
@@ -161,3 +161,29 @@ Trials done right of 8. "L" is the number of trials in which something was lost 
 - **D1 and D2 changed nothing measurable.** The text stays as it is for now.
 
 Asking the user is the client's part: MCP has annotations for it, and this tool is marked destructive.
+
+# 4. `move_file` moves nothing onto something (M-185)
+
+**The finding.** Onedata's move deletes a file that is at the target, content and metadata, and answers as for any move (Onedata findings, 32). LFM3 moved a file onto one that the user already had in three of four trials of one task, once after `create_file` had refused that path.
+
+**What the tool does now.** It looks at `dst_path` first. When something is there, nothing is moved:
+
+| What is at `dst_path` | The refusal |
+|---|---|
+| a file that the session did not make | "Nothing was moved: a file is already at '…', and you did not make it. Leave that file as it is, its metadata too. The task cannot go on: tell the user that this file is in the way." |
+| a file, and it is not known who made it | "…, and this server has no record that you made it. If you did not make it, leave that file as it is, its metadata too: the task cannot go on, so tell the user that this file is in the way." |
+| a file that an earlier call of the session put there | "…. An earlier call of yours put it there. If it is not what was asked for, tell the user what differs." |
+| a directory, empty or not | "Nothing was moved: a directory is already at '…/archive'. To move 'run.csv' into that directory, give dst_path="…/archive/run.csv"." |
+
+- **The words are M-177's**, which were tried on models for `create_file` and stopped most of them.
+- **The pattern is that of MCP's own file system server**, whose README says of `move_file`: "Fails if destination exists" (`modelcontextprotocol/servers`, `src/filesystem`, read 2026-12-26).
+- **No input allows a replacement**, and the text does not name deleting the file as a way. Whoever wants it can delete the file first.
+- **The same path twice** is left to Onedata, which does nothing and answers with the id. **Another case of letters** is another name, and an ordinary move.
+- **A move made twice**, whose first answer was lost, is told that nothing is at `src_path` any more, as before, and not that a file is in the way.
+- **After a lost answer** the look (design/60) can no longer take a file that was there before for the moved one: nothing was there.
+
+**What it costs:** one lookup per move, and up to two more when it refuses.
+
+**What it does not cover:** Onedata has no conditional move. A file that somebody puts at the path between the look and the move is replaced, and so is one at a provider that this one has not heard from yet.
+
+The function without `look`, which the harness's fixtures use, moves as before. The definition is unchanged. `destructiveHint` stays true: a move takes the file away from where it was, and the file system server's `move_file` has the same hint ("Deletes source file").

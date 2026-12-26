@@ -108,6 +108,9 @@ class Fed(FakeFed):
         source, parent = self.find("/" + body["move"]), self.find(target.rsplit("/", 1)[0])
         if source is None or parent is None:
             return error(400)
+        there = self.find(target)
+        if there is not None and there is not source:  # as 25.0 does, without a word
+            del self.nodes[there.fid]
         source.parent, source.name = parent.fid, target.rsplit("/", 1)[1]
         return httpx.Response(201, text="{}")
 
@@ -765,19 +768,14 @@ async def test_a_file_in_the_way_of_a_directory(fed: Fed, app: FastMCP) -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("there", [True, False])
-async def test_a_move_with_something_at_both_paths_or_at_neither(
-    fed: Fed, app: FastMCP, there: bool
-) -> None:
+async def test_a_move_with_nothing_at_either_path(fed: Fed, app: FastMCP) -> None:
+    """Something at both: test_move_onto_something.py."""
     fed.faults = [(NOT, LOST["timeout"]())]
-    if there:
-        fed.add_file("b.txt", b"")
-    else:
-        del fed.nodes[fed.file]
+    del fed.nodes[fed.file]
     async with Client(app) as client:
         is_error, text = await _call(client, "move_file", {"src_path": FILE, "dst_path": MOVED})
-    seen = "something is at both paths" if there else "nothing is at either path"
-    assert is_error and f"did not answer, and {seen}, '{FILE}' and '{MOVED}'." in text
+    assert is_error and "did not answer, and nothing is at either path, " in text
+    assert f"'{FILE}' and '{MOVED}'." in text
     assert _may_have_written(text) and len(fed.sent) == 1
 
 
@@ -792,9 +790,9 @@ async def test_a_second_move_says_in_words_that_the_first_made_it(fed: Fed, app:
         await _call(client, "move_file", arguments)
         fed.blind = False
         is_error, text = await _call(client, "move_file", arguments)
-    assert is_error and text.startswith(
+    assert is_error and text == (  # and nothing was sent: something is at dst_path (M-185)
         f"Nothing was moved: nothing is at '{FILE}'. Something is at '{MOVED}': if an earlier "
-        "call of yours to move it there got no answer, that call moved it. [CDMI move failed: "
+        "call of yours to move it there got no answer, that call moved it."
     )
 
 

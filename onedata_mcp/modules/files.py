@@ -1233,7 +1233,8 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         """
         src_path = await _resolve_with_mcp_root(src_path, ctx)
         dst_path = await _resolve_with_mcp_root(dst_path, ctx)
-        with aims_at(session_memory(ctx), dst_path) as remember:
-            moved = await move_file(src_path, dst_path, look=True)
+        memory = session_memory(ctx)
+        with aims_at(memory, dst_path) as remember:
+            moved = await move_file(src_path, dst_path, look=True, memory=memory)
             remember(moved)
         return moved

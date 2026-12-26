@@ -11290,6 +11290,40 @@ and 8 / 8 / 8):
 
 ---
 
+## M-185. `move_file` onto an existing file deletes that file
+
+**Surface:** `move_file` (stable), marked destructive; Onedata's CDMI move
+(Onedata findings, 32).
+
+**Behaviour:** LFM3 1.7B moved a file onto one that the user already had, in three of
+four trials of one task. In one, `create_file` had just refused the path with
+"already exists". The answer was the moved file's id. The user's file was gone, with
+its metadata, and so was the source from its place.
+
+**Why this matters:** it is the one way in which these tools replaced a file without
+being asked and without a word. `create_file` and `copy_file` refuse the same path.
+
+**How it was found:** trials of 2026-12-26; confirmed on the live federation with two
+small files.
+
+**Evidence:** design/61, section 4; the trials are not named here.
+
+**Root cause:** the server passed on Onedata's rename, which follows POSIX.
+
+**Fix (design/61):** the tool looks first. Where something is at `dst_path`, nothing
+is moved, and the refusal says who made the file, in M-177's words, or for a
+directory the path inside it. MCP's own file system server does the same: its
+`move_file` "Fails if destination exists". The refusal names no way to replace the
+file, and there is no input for it.
+
+**Left:** Onedata has no conditional move, so a file that comes to the path between
+the look and the move is still replaced.
+
+**Decision:** Fixed. The refusal is seen in unit tests only; trials follow with the
+next round.
+
+---
+
 ## M-200. A request that no listed tool can do is given to one that does something else
 
 **Surface:** the default list: `copy_file` was behind the preview flag.
