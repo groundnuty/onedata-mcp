@@ -901,7 +901,8 @@ class _Run:
             if not isinstance(body, list):
                 raise OnedataApiError(
                     "Oneprovider's list of spaces (GET /spaces) is not a list, so no dataset's "
-                    "space can be resolved. Call again; if it persists, the provider is at fault.",
+                    "space can be resolved. Call once more; if it fails again, tell the user that "
+                    "the provider fails.",
                     response,
                 )
             self._spaces = [
@@ -1389,7 +1390,7 @@ async def _list_dataset(run: _Run, item: _Item, near: _NearBudget | None = None)
         listing.problems.append(
             f"directory '{_absolute(root, path)}' in '{item.dataset}' is not listed "
             "(no access), so files under it cannot be checked. "
-            "Declare files outside it, or get access."
+            "Leave them out, or tell the user that access to this directory is missing."
         )
     return listing
 
@@ -2021,7 +2022,7 @@ def _hold_sentence(cause: str, n: int) -> str:
         )
     if cause == "no_answer":
         return (
-            f"For {files}, the request to place a hold got no answer in time: a hold may have "
+            f"For {files}, the request to place a hold got no clear answer: a hold may have "
             "been placed, and is not listed; the next call looks for it before placing one."
         )
     if cause == "not_confirmed":
@@ -2518,7 +2519,7 @@ def _config_unavailable(waited_s: int | None = None, cap_s: float | None = None)
     if waited_s is None:
         answer["advice"] = (
             "Not ready: provider configuration unavailable, so nothing could be checked. "
-            "Call again."
+            "Call once more; if it fails again, tell the user that nothing could be checked."
         )
         return answer
     sentences = [
@@ -2582,7 +2583,7 @@ async def _place_one(run: _Run, file: FileInfo) -> tuple[str, str | None]:
 
     ("held", the new rule's id), remembered for the file; else (the cause, None), a cause of
     HOLD_CAUSES: "refused" (403, `forbidden`, `eacces`, `eperm`), "no_answer" (no answer in
-    time, or the connection failed after sending: a rule may have been made), "rejected"
+    time, the connection failed after sending, or a 5xx: a rule may have been made), "rejected"
     (another error, or an answer without an id)."""
     global _hold_plain
     templates = [HOLD_EXPRESSION_PLAIN] if _hold_plain else [HOLD_EXPRESSION, HOLD_EXPRESSION_PLAIN]
@@ -2602,7 +2603,9 @@ async def _place_one(run: _Run, file: FileInfo) -> tuple[str, str | None]:
                 return "refused", None
             if status == 400 and index + 1 < len(templates):
                 continue  # Onedata rejected the expression form: try the plain one
-            return ("no_answer" if exc.kind is not None else "rejected"), None
+            # a gateway answers a 5xx too when the hold was placed (design/60)
+            failed = exc.kind is not None or (status is not None and status >= 500)
+            return ("no_answer" if failed else "rejected"), None
         rule_id = created.get("qosRequirementId") if isinstance(created, dict) else None
         if not isinstance(rule_id, str) or not rule_id:
             return "rejected", None
