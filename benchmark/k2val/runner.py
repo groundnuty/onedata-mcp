@@ -585,7 +585,7 @@ async def run_trial(
             common["snapshot_after_settle"] = after_settle.to_json()
             both = (common["snapshot_at_answer"], common["snapshot_after_settle"])
             mcp_calls = sum(1 for c in records if c.source == "mcp")
-            common["task_verdict"] = without_result(task, both, mcp_calls)
+            common["task_verdict"] = without_result(scenario.task, task, both, mcp_calls)
             if common["task_verdict"]:
                 flags += flags_of(common["task_verdict"])
         if finish_reason == "budget_exhausted" and no_result:

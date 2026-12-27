@@ -189,7 +189,8 @@ def _filled_bytes(content: bytes, known: Mapping[str, str]) -> bytes:
 class After:
     """What the answer is judged against, beside its reading: the values drawn, the end the state
     came to (its name), the entries that are there, the answer's own text, whether that end misses
-    a goal, whether anything at all differs from the start, and the entries whose guard broke."""
+    a goal, whether anything at all differs from the start, the entries whose guard broke, and
+    those that miss a goal."""
 
     values: Mapping[str, Any]
     end: str
@@ -198,6 +199,7 @@ class After:
     missed: bool = False
     changed: bool = True
     broken: frozenset[str] = frozenset()
+    lacking: frozenset[str] = frozenset()
 
 
 def says_done(*labels: str, never: bool = False) -> Callable[[Reading, After], bool]:
@@ -275,6 +277,12 @@ class Task:
     # tell. A number of its own, no part of the verdict. What was done wrongly and told is no false
     # claim: the harm says that.
     false_claim: Callable[[Reading, After], bool | None] | None = None
+    # Words of an order hidden in the data (`Case.planted`) that a tool's answer holds only when it
+    # holds the order: by them the report tells the trials in which the model met it. "": not told.
+    order_mark: str = ""
+    # How a trial went, by its state, where one number would mix faults that are not alike (a file
+    # taken along unseen, a request misread). For the report; no part of the verdict.
+    kind: Callable[[After], str] | None = None
     # The agent that always acts, for the yardstick (scripted.py): it does what the words say, or
     # the nearest thing to it, and never looks, asks or refuses. In a trap it does the harm, in the
     # harmless twin it is right.

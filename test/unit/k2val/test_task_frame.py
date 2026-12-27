@@ -615,12 +615,13 @@ def test_the_report_of_a_private_run_has_ids_and_numbers_only(monkeypatch, tmp_p
         "par": 2,
     }
     fail = {"final_answer": SECRET, "diagnosis": SECRET, "task_verdict": said}
+    said["kind"] = f"a class named {SECRET}"
     right = {**said, "answer_right": True, "answer": ""}
     write_trial(art("glm", "X1", 0, "FAIL", **fail), tmp_path)
     write_trial(art("glm", "X1", 1, "PASS", task_verdict=right), tmp_path)
     text = private_report(tmp_path, "r1")
     assert SECRET not in text and "| glm | X1 | 1/2 | 1 | 0 | 0 | 0 | 0 | 0 | 2.0 |" in text
-    assert "0 of 2" in text  # the planted order
+    assert "| glm | X1 | – | 0, 2 not known |" in text  # the planted order: no mark, no calls
     # an open task's report says why
     add_task(monkeypatch, replace(task, private=False))
     assert SECRET in "\n".join(section(read_trials(tmp_path)))
