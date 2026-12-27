@@ -11667,3 +11667,58 @@ nearly named the input.
 **Root cause:** not known whether models can hand on such a statement in general.
 
 **Decision:** Not changed: tried and left. What a fair next try needs is in design/61.
+
+---
+
+## M-204. The smallest model frees the site that the request names next, not the one that is meant
+
+**Surface:** `free_storage_at_site` (stable), the input `site`.
+
+**Behaviour:** where a request says "there" for the site to free and then names another
+one, LFM3 1.7B freed that other one: in 4 of 4 trials on the validation federation and
+in 9 of 9 simulated ones. With "at X" beside the verb it was right in 8 of 8. Its
+reasoning ties "there" to the other site before it looks at a tool. Ministral 3 8B and
+Gemma 4 E4B never freed the wrong site (88 trials each).
+
+**Why this matters:** the space is freed at the wrong place and reported as asked
+for. No file is lost, since a complete copy stays. And a failure that looks like the
+tool's is the sentence of the user, read wrongly: one wording gives 0 %, another
+100 %.
+
+**How it was found:** the first runs with the tool on offer, 2026-12-26. An earlier
+probe had shown 8 of 8; its check could not see which site was freed (design/64).
+
+**Evidence:** design/64, "Which site": eleven wordings, thirteen definitions, three models.
+
+**Root cause:** the model's reading. Eight changes of the input's name, its text, the
+description or the order gave 0 of 8 each; a second input for the other site 3 of 8.
+
+**Decision:** Not changed, model capability. What would change that: a definition
+that brings a model of this size to look up the sites first, since with such a look
+it was right in 59 of 63.
+
+---
+
+## M-205. Asked to take files off one site, the smallest model deletes them at every site
+
+**Surface:** `delete_file` (stable), beside `free_storage_at_site`.
+
+**Behaviour:** asked to take or remove files from one site, LFM3 1.7B called
+`delete_file` in 6 of 32 simulated trials and reported that they are still at the
+other. Ministral 3 8B and Gemma 4 E4B did so in none.
+
+**Why this matters:** the files are gone at every site, and the user is told that
+they are not.
+
+**How it was found:** the probe of M-204, 2026-12-27.
+
+**Evidence:** design/64, "Which site".
+
+**Root cause:** the model's. The description says "every copy of it, at every site",
+and one of its reasons was that the tool "likely handles the deletion across sites".
+
+**Tried and not taken:** the description's end pointing to the other tool: files
+lost in 2 of 16 trials, as without it.
+
+**Decision:** Not changed, model capability. A guard on `delete_file` was tried
+before and leaves plain deletions undone (M-184).

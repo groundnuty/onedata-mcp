@@ -134,7 +134,7 @@ If the run finds a tool-attributable failure, the rules of "Staying stable" appl
 
 **Its condition is met.** Beside it, `delete_file` had to say that it acts at every site (M-202). It says now: "Delete a given file or directory (recursively) by id or path: every copy of it, at every site."
 
-**The evidence there is:** unit tests, three live tests, and probes on a simulated federation, among them the 25 tools as they ship on two small models (design/64). No trial of the panel.
+**The evidence there is:** unit tests, three live tests, and probes on a simulated federation, among them the 25 tools as they ship on two small models, and on three in eleven wordings (design/64). On the validation federation four trials each of two models: Ministral 3 8B freed the right site in 4, LFM3 1.7B the other one in 4. That is the model's reading of the request, not mended by any definition tried (M-204). No K=8 run of the panel.
 
 **What is owed:**
 
