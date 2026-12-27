@@ -57,13 +57,13 @@ Notes on the studies:
 
 ## The catalogue
 
-Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-162 and M-170 to M-185 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server, and M-200 (design/10, "copy_file joins the default list"), which has none yet. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
+Entries are grouped by theme; within a theme, by the order the problems were met (entries added after the first compilation take the next free number, C-95 on, under their theme). Every findings-log entry M-1 to M-162, M-170 to M-185, M-190 and M-193 is cited in at least one entry except M-9, which concerns a model-hosting service's API, not this server, and M-200 (design/10, "copy_file joins the default list"), which has none yet. Six Onedata entries (3, 8, 9, 10, 12, 13) are deployment notes and are not catalogued.
 
 Counted here, from the Decision fields:
 
 | Theme | Entries | Fixed since PPAM | Fixed in the PPAM snapshot | Not changed | Open |
 |---|---|---|---|---|---|
-| 1. Resolving names and paths (C-1 to C-7, C-112, C-125, C-145, C-150, C-161, C-180) | 13 | 10 | 2 | 0 | 1 |
+| 1. Resolving names and paths (C-1 to C-7, C-112, C-125, C-145, C-150, C-161, C-180, C-226, C-227) | 15 | 12 | 2 | 0 | 1 |
 | 2. Ids (C-8 to C-13, C-104, C-105, C-144, C-179, C-181) | 11 | 8 | 0 | 2 | 1 |
 | 3. Error hints (C-14 to C-19, C-114, C-118, C-137, C-148, C-169, C-212 to C-215, C-221) | 16 | 16 | 0 | 0 | 0 |
 | 4. Results a model can act on (C-20 to C-28, C-113, C-128, C-130, C-134, C-139, C-157, C-158, C-165, C-175, C-182, C-185, C-195, C-219) | 22 | 16 | 3 | 1 | 2 |
@@ -75,7 +75,7 @@ Counted here, from the Decision fields:
 | 10. Observability, security and operation (C-65 to C-70, C-177, C-197, C-208 to C-210) | 11 | 10 | 1 | 0 | 0 |
 | 11. Harness and scoring (C-71 to C-81, C-100, C-103, C-109, C-111, C-116, C-119 to C-121, C-126, C-127, C-132, C-136, C-138, C-142, C-149, C-152) | 27 | 22 | 1 | 3 | 1 |
 | 12. Onedata 25.0 behaviours that clients must handle (C-82 to C-94, C-143) | 14 | 4 | 6 | 4 | 0 |
-| **All** | **214** | **168** | **15** | **22** | **9** |
+| **All** | **216** | **170** | **15** | **22** | **9** |
 
 An entry is counted by the first word of its Decision; "Fixed in the PPAM snapshot" counts the Decisions marked "(PPAM snapshot)", and "Reverted" (C-33, batch 7) counts as not changed, the server's text being as it was before the change. C-32 is counted as not changed, by the first words of its Decision ("M-33 Not changed", as since 2026-12-19): it splits into M-33 (not changed) and M-49, fixed by M-63 and verified in `sfr3-k8`. Eight Fixed entries carry a remainder or an accepted residual: C-2, C-8, C-10, C-14, C-46 and C-133 have remainders, listed again under "Not yet done"; C-17 and C-45 have accepted residuals. Fixes that no model has yet been shown are marked NOT VERIFIED in their entries.
 
@@ -208,6 +208,24 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Change:** after a not-found, at most two lookups and one listing: when exactly one directory is a slip away from a directory on the path's way, the answer names it. Only in the tools that read (the coordinator's decision, 2026-12-24: a hint must not move a write into another directory; the operator may widen it), and never for the path's last part.
 - **Evidence:** M-125; design/40.
 - **Effect for agents:** on next messages only, the right name in 23 of 24 (LFM3, 9 before) and 23 of 24 (Bielik, DeepSeek, GLM-5.3, 12 before). A similar file named in place of an absent one was read, or given a rule, by LFM3 and GLM-5.3, which is why the last part gets no hint; for an absent directory with a similar one beside it the same is left, for reads only (design/40). NOT VERIFIED.
+
+#### C-226. `query_by_metadata`: a whole path in both inputs
+- **Problem:** given the user's path as `space` and as `path`, the tool joined the two and answered that the joined path was not found: 5 trials of Bielik with all 23 tools on offer, two of them 40 times running (PP-A2 #2, PP-P2 #1), and one of Nanbeige before.
+- **Reported by:** Validation (the runs with all tools, 2026-12-26).
+- **Root cause class:** missing guard (a form the tool could read, as C-125).
+- **Decision:** Fixed (design/62); NOT VERIFIED.
+- **Change:** `path` is read as a whole path also where the space is given as one, after the joined path is not found, and the answer says which was searched. No surface change.
+- **Evidence:** M-190; M-89, C-125; design/62.
+- **Effect for agents:** none shown yet; the stored calls, made again on a fake federation, find the files.
+
+#### C-227. `list_space_transfers`: a file's path as the space
+- **Problem:** read as its space, it drew "No transfer in this space is ongoing now", and Bielik reported that the file has no transfers, in 3 of 4 trials of PP-P4 with all 23 tools on offer. The file had two, both ended.
+- **Reported by:** Validation (the runs with all tools, 2026-12-26).
+- **Root cause class:** *Result shape*: the reading of C-112 dropped what the caller asked about.
+- **Decision:** Fixed (design/62); NOT VERIFIED.
+- **Change:** a path that names a regular file is read as the input `file`, and the answer says so; a directory is read as its space, as before. No surface change.
+- **Evidence:** M-193; M-76, M-77, C-112, C-113; design/62.
+- **Effect for agents:** none shown yet.
 
 ### 2. Ids
 
@@ -2224,6 +2242,7 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-160:** `create_file`'s `ends_with_newline` (design/51, 2026-12-26): built. Owed: CDo, PP-A4 and PP-A5 at K=8 on every config served in the next round, and a trial that draws the gate's new texts (C-196).
 - **M-170 to M-181:** lost writes, and refusals that the reader can act on (design/60, 2026-12-26): built, but for M-171, tried and rejected (C-206 to C-217). Owed: the scenarios of six tools whose descriptions changed, on the smoke pair at K=3 (design/60, "Re-check"); CPn on Bielik and Ministral; PP-A5 on Gemma 4 E4B. Open: a test with injected faults, without which no trial draws a lost answer.
 - **M-182 to M-185:** no rule that cannot be met, merged JSON metadata, no guard on deletions, and no move onto what is there (design/61, 2026-12-26): built, but for the guard, tried and left (C-218 to C-221). Owed: the metadata's final form shown to Bielik before the merge; PP-A1 to PP-A4 at K=8 on the smoke pair, and `copy_file`'s scenarios; ST1, PP-A5 and PP-P3 at K=3.
+- **M-190, M-193:** a whole path in both inputs of the metadata search, and a file's path as the space of a transfer listing (design/62, 2026-12-26): built (C-226, C-227). Owed: PP-A6, PP-P3, PP-P4 and ST4 on the smoke pair, and Bielik with all tools on offer. Open: five texts that wait for a trial on models (design/62, "To be tried").
 - **M-132 to M-138:** batch 15 (design/43): built, the re-check owed (C-168 to C-174). Open: M-133's gain, shown on no model.
 - **M-139 to M-142:** batch 16 (design/44): built, the re-check owed (C-175 to C-178). For the operator: whether `deadline_s`, required before and optional now, falls under the exception for an added optional input (design/10).
 - **M-109, M-143 to M-147:** batch 17 (design/45): built, the re-check owed (C-145, C-179 to C-183). `list_space_transfers`' `space_id` went from required to optional: whether that demotes the tool is the operator's to say (design/45, "Re-check").
@@ -2259,7 +2278,7 @@ Study C's findings from its own runs with the readiness tools frozen at `4791e83
 
 ## Sources index
 
-- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-162, M-170 to M-185, M-200, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 30 and 32).
+- **Findings logs:** `research/empirical-mcp-server-findings.md` (M-1 to M-162, M-170 to M-185, M-190, M-193, M-200, and its "Aim" section); `research/empirical-onedata-25.0-findings.md` (entries 1 to 30 and 32).
 - **PPAM records:** `research/k8-headline-2026-05-03.md`; `research/k8-model-failures-detail-2026-05-03.md`; `benchmark/tool_allowlist.py` at `08e201b` and on `master`.
 - **Design records:** design/07 (readiness tools), 08 (validation panel), 09 (freeze record), 10 (tool maturity), 11 to 15 (promotion records of `remove_qos_requirement`, `schedule_file_replication`, `get_file_attributes`, `list_children`, `create_directory`), 16 (stable-tool smoke scenarios and runs), 17 and 18 (promotion records of the readiness tools), 19 (the Gemma backfill), 20 (the new models' backfills, the HPC four among them), 21 (PPAM's scenarios on the validation federation, with its hand classifications `design/21-ppam-scenarios-on-valfed/*.json`), 22 and 24 to 28 (the accommodation batches 2 to 8), 29 to 45 (batches 9 to 17, 42 to 45 being 14 to 17), 46 (the triage of 2026-12-25 and the readers after it), 47 (batch 18), 23 (the evaluation design and phase B's rounds, with its hand classifications `design/23-evaluation-design/*.json`).
 - **Code and docs on `master`:** `onedata_mcp/tool_maturity.py`, `onedata_mcp/token_policy.py`, `onedata_mcp/modules/files.py`, `onedata_mcp/api/spaces.py`, `README.md`, `IMPLEMENTATION_NOTES.md`.

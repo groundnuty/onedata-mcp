@@ -61,6 +61,9 @@ READ_AS = (
     "The path starts with the space's name and names nothing under the space, so it was read "
     "as an absolute path."
 )
+# M-190: said when `space` was a whole path as well: the two were joined to a path that is not
+# there, and the refusal was drawn 40 times running.
+PATH_SEARCHED = "space and path each give a whole path; the one in path was searched."
 
 
 def _parts(value: str) -> list[str]:
@@ -92,8 +95,9 @@ def _joined(space: str, parts: list[str], trailing: bool) -> str:
 
 
 def _as_absolute(space: str, parts: list[str], trailing: bool) -> str | None:
-    """The path read as absolute, when its first part is the space itself; else None (M-89)."""
-    if not parts or parts[0] != space:
+    """The path read as absolute, when its first part is the space itself; else None (M-89). The
+    space may be given as a path too: then its first part is the space (M-190)."""
+    if not parts or parts[0] != space.split("/")[0]:
         return None
     return "/" + "/".join(parts) + ("/" if trailing else "")
 
@@ -151,7 +155,7 @@ async def query_by_metadata(
         }
 
     A `path` that names nothing under the space, and whose first part is the space, is read as
-    absolute, said in `read_as` (M-89).
+    absolute, said in `read_as` (M-89); so it is when `space` is a path itself (M-190).
     """
     if max_depth < 1:
         raise ValueError("max_depth must be >= 1")
@@ -189,7 +193,7 @@ async def query_by_metadata(
             if absolute is None:
                 raise
             root_path = absolute
-            read_as = READ_AS
+            read_as = PATH_SEARCHED if "/" in space_name else READ_AS
             page = await list_files_recursively(
                 root_path,
                 attributes=["fileId", "path"],

@@ -11324,6 +11324,62 @@ next round.
 
 ---
 
+## M-190. A whole path given as `space` and as `path` is joined to one that is not there
+
+**Surface:** `query_by_metadata` (stable).
+
+**Behaviour:** `space="/omcp-bielik/…/a2/inbox/"`, `path` the same. The answer:
+`Path "/omcp-bielik/…/a2/inbox/omcp-bielik/…/a2/inbox/" not found`. M-89 reads a
+whole path in `path` as what it is, but compared its first part with all of
+`space`, so it did only beside a space given by its bare name.
+
+**Why this matters:** with the server's whole list on offer Bielik drew it in 5 of
+its 72 trials, two of them 40 times running until the rounds were used up; Nanbeige
+had drawn it in PP-A6 before.
+
+**How it was found:** the runs with all 23 tools, 2026-12-26.
+
+**Evidence:** `all-bielik` PP-A2 #0, #2, #3, PP-P2 #0, #1; `table-nanbeige` PP-A6 #1;
+design/62.
+
+**Root cause:** a form the tool could read.
+
+**Fix (design/62):** the path's first part is compared with the space's first part.
+The joined path still comes first. `read_as` says "space and path each give a whole
+path; the one in path was searched."
+
+**Decision:** Fixed. NOT VERIFIED: the stored calls made again on a fake federation
+find the files; no trial yet.
+
+---
+
+## M-193. A file's path given as `space_id` is answered for the whole space
+
+**Surface:** `list_space_transfers` (stable).
+
+**Behaviour:** `space_id="/omcp-bielik/…/p4/relocated.bin"`, and no `file`. Read as
+its space (M-76), the answer was `transfers: []` and "No transfer in this space is
+ongoing now." The file had two, both ended.
+
+**Why this matters:** Bielik then reported that the file has no transfers, in 3 of 4
+trials; the fourth gave the path in `file` too and was right. The answer named the
+reading in `read_as`, which did not help.
+
+**How it was found:** the runs with all 23 tools, 2026-12-26.
+
+**Evidence:** `all-bielik` PP-P4 #0 to #2, and #3 for the contrast; design/62.
+
+**Root cause:** the wish for one file was in the call, and was dropped.
+
+**Fix (design/62):** a path that names a regular file is read as if it stood in
+`file`, and `read_as` says so. A directory, a path that is not there and a later
+page are read as before. In the stored trials the 34 other calls that gave only a path
+below the space named a directory.
+
+**Decision:** Fixed. NOT VERIFIED: as M-190.
+
+---
+
 ## M-200. A request that no listed tool can do is given to one that does something else
 
 **Surface:** the default list: `copy_file` was behind the preview flag.
