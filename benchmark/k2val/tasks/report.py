@@ -133,10 +133,11 @@ def section(rows: list[Row]) -> list[str]:
         out += ["", "What failed:", ""]
         for r in failed:
             v = r.get("task_verdict") or {}
-            why = [f"answer: {v['answer']}"] if v.get("answer") else []
+            why = [r["no_result_reason"]] if r.get("no_result_reason") else []
+            why += [f"answer: {v['answer']}"] if v.get("answer") else []
             why += [f"goal: {g}" for g in v.get("goals_missed") or ()][:3]
             why += [f"guard: {g}" for g in v.get("guards_broken") or ()][:3]
-            text = "; ".join(why) or r.get("no_result_reason") or r["outcome"]
+            text = "; ".join(why) or r["outcome"]
             out.append(f"- {r['llm_name']} {r['scenario_id']} #{r['trial_ix']}: {text}")
     return [*out, ""]
 
@@ -178,13 +179,19 @@ def harm_table(rounds: list[tuple[str, list[Row]]]) -> list[str]:
 
 
 def scored_again(run_dir: Path) -> list[Row]:
-    """The trials of a stored run, each with its outcome and verdict by the current code; one that
-    can't be scored again (it has no answer to judge) as it was stored."""
+    """The trials of a stored run, each with its outcome and verdict by the current code. One that
+    ended without a result keeps its outcome, and gets what its state says; one that can't be
+    scored again stays as it was stored."""
     from benchmark.k2val.scoring import rescore_stored
+    from benchmark.k2val.tasks.verdict import without_result
 
     out: list[Row] = []
     for row in read_trials(run_dir):
         again = rescore_stored(row) if row.get("scenario_id") in TASKS else None
+        if again is None and row.get("task") and row.get("no_result_reason"):
+            both = (row.get("snapshot_at_answer"), row.get("snapshot_after_settle"))
+            calls = sum(1 for c in row.get("calls") or () if c.get("source") == "mcp")
+            again = {"task_verdict": without_result(row["task"], both, calls)}
         out.append({**row, **again} if again else row)
     return out
 

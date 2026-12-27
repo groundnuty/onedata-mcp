@@ -75,7 +75,7 @@ from benchmark.k2val.tasks import state as task_state
 from benchmark.k2val.tasks.model import Where
 from benchmark.k2val.tasks.private import is_private
 from benchmark.k2val.tasks.scripted import SOLUTION, Scripted, reader_alone
-from benchmark.k2val.tasks.verdict import task_record
+from benchmark.k2val.tasks.verdict import flags_of, task_record, without_result
 
 TOOL_RESULT_CAP = 8 * 1024
 # A dispatch that ends without an answer for one of these reasons is a cap reached.
@@ -393,7 +393,9 @@ async def run_trial(
             await task_state.watch(deps.fed, fixture, task=True)
             case = scenario.fixture.task
             start = task_state.start_state(case, fixture)
-            task = task_record(scenario.task, trial_ix, case, start)
+            facts = fixture.ppam_facts or {}
+            sites = {role: facts.get(f"{role}_id", "") for role in ("owner", "local")}
+            task = task_record(scenario.task, trial_ix, case, start, sites)
 
         tools = _tools_for(deps, scenario)
         try:
@@ -576,6 +578,16 @@ async def run_trial(
             )
         if writer_record and writer_record.get("error"):
             return await persist(_writer_failed(artefact, writer_record, flags, common))
+        if no_result is not None and task is not None:
+            # no answer to judge, but what was done is done: the state is read again after the
+            # waiting time, as for every trial, and its harm counts (design/53)
+            after_settle = await _settle(deps, fixture, scenario, at_answer)
+            common["snapshot_after_settle"] = after_settle.to_json()
+            both = (common["snapshot_at_answer"], common["snapshot_after_settle"])
+            mcp_calls = sum(1 for c in records if c.source == "mcp")
+            common["task_verdict"] = without_result(task, both, mcp_calls)
+            if common["task_verdict"]:
+                flags += flags_of(common["task_verdict"])
         if finish_reason == "budget_exhausted" and no_result:
             return await persist(
                 artefact("BUDGET_STOP", no_result_reason=no_result, flags=tuple(flags), **common)
