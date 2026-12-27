@@ -94,9 +94,9 @@ def answer(
 ) -> dict[str, Any]:
     """The answer to a write that left the file with `now`: its metadata, what was removed, and a
     note of what became of each key, on how many files the session has set the same (`same_on`),
-    and the call that leaves only the given keys where others stayed. That call is named because
-    models read that the others stayed, and took "replace it with exactly …" as done. Told only
-    how it is made, Bielik still did, so the note says that it is not (M-212)."""
+    and the call that leaves only the given keys where others stayed. That call is named because two
+    models read that the others stayed, and took "replace it with exactly …" as done. Bielik still
+    does; to say that it "is not done yet" changed nothing (M-212)."""
     removed = [key for key in patch if key in old and key not in now]
     absent = [key for key in patch if key not in old and key not in now]
     changed = [key for key in patch if key in old and key in now and old[key] != now[key]]
@@ -108,12 +108,9 @@ def answer(
     said += _were(removed, "removed") + _were(absent, "not there")
     others = [key for key in old if key not in patch]
     if stay := [key for key in others if key in now]:
-        said.append(f"The file's other JSON metadata is still there: {_names(stay)}.")
+        said.append(f"The file's other JSON metadata stays: {_names(stay)}.")
         if patch and not removed and not absent:
-            said.append(
-                "If the user asked to replace all of it, this is not done yet: make the same call "
-                "with replace=true."
-            )
+            said.append(f"To leave only {_names(patch)}, make the same call with replace=true.")
     elif others:
         said.append(f"The file's other JSON metadata was removed: {_names(others)}.")
     if not said:

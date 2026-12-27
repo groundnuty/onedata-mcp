@@ -100,9 +100,8 @@ async def test_a_key_is_added_beside_the_others_and_the_answer_says_so(
         False,
         {
             "json": now,
-            "note": "grant was set. The file's other JSON metadata is still there: source, level. "
-            "If the user asked to replace all of it, this is not done yet: make the same call with "
-            "replace=true.",
+            "note": "grant was set. The file's other JSON metadata stays: source, level. "
+            "To leave only grant, make the same call with replace=true.",
         },
     )
     assert fed.meta == now
@@ -153,8 +152,8 @@ async def test_null_removes_a_key_and_the_others_stay(client: Client, fed: Fed) 
     assert answer == {
         "json": {"level": 18.5},
         "removed": {"source": HAD["source"]},
-        "note": "source was removed. draft was not there. The file's other JSON metadata is still "
-        "there: level.",  # and no call that would leave only what was removed
+        "note": "source was removed. draft was not there. The file's other JSON metadata stays: "
+        "level.",  # and no call that would leave only what was removed
     }
     assert fed.meta == {"level": 18.5}
 
@@ -170,7 +169,7 @@ async def test_an_empty_object_changes_nothing_and_with_replace_empties(
     client: Client, fed: Fed
 ) -> None:
     _, answer = await _set(client, "{}")
-    assert answer["note"] == "The file's other JSON metadata is still there: source, level."
+    assert answer["note"] == "The file's other JSON metadata stays: source, level."
     assert fed.meta == HAD
     _, answer = await _set(client, "{}", replace=True)
     assert answer["note"] == "The file's other JSON metadata was removed: source, level."
@@ -384,8 +383,8 @@ async def test_the_answer_counts_the_files_that_were_given_the_same(
 
     notes = [(await _set(client, '{"grant": "G-12"}', path=path))[1]["note"] for path in paths]
     assert notes == [
-        "grant was set. The file's other JSON metadata is still there: source, level. If the user "
-        "asked to replace all of it, this is not done yet: make the same call with replace=true.",
+        "grant was set. The file's other JSON metadata stays: source, level. "
+        "To leave only grant, make the same call with replace=true.",
         "grant was set. This is the 2nd file in this session on which it was set to this value.",
         "grant was set. This is the 3rd file in this session on which it was set to this value.",
         "grant was set. This is the 3rd file in this session on which it was set to this value.",
@@ -458,10 +457,9 @@ async def test_long_metadata_is_left_out_of_the_answer(client: Client, fed: Fed)
     now = {**{f"key_{i:03}": "x" * 20 for i in range(50)}, "key_000": "y" * 300, "z": 1}
     assert fed.meta == now and list(answer) == ["note"]
     assert answer["note"] == (
-        "z was set. key_000 was changed. The file's other JSON metadata is still there: "
+        "z was set. key_000 was changed. The file's other JSON metadata stays: "
         + ", ".join(f"key_{i:03}" for i in range(1, 21))
-        + ", and 29 more. If the user asked to replace all of it, this is not done yet: make the "
-        "same call with replace=true. The "
+        + ", and 29 more. To leave only key_000, z, make the same call with replace=true. The "
         f"file's JSON metadata now has 51 keys and {len(json.dumps(now))} characters; it is left "
         "out."
     )

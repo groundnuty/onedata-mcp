@@ -11904,8 +11904,16 @@ hint written for one mistake was given for another.
 `replace`, and so are `None` and `undefined`; a text, a number, true and false where
 there is something to lose. The refusal says how one key is removed, names the keys
 that are there, and not how all of it can go. `null` is no RDF either. What a call
-did remove is in the answer with its values, so that it can be set again. The note
-beside a key that was set says that a replacement "is not done yet".
+did remove is in the answer with its values, so that it can be set again.
 
-**Decision:** Fixed. The note's new words are untried on three small models that
-were not served (design/61).
+**Afterwards:** "remove one key" is right in 6 of 8, from 2, and the others were lost
+in 1, from 6: made-up keys with `replace`, which the server cannot tell from a wish.
+"Replace the metadata with exactly …" stays at 6 of 8. In the wording in which the
+old server was right 8 of 8 it is 0 of 2: nothing is lost, but the user is told that
+it was done. "Set one key, the others must stay" lost nothing and was right in only 2
+of 4, for reasons outside this tool. 12 of 32 trials are missing (design/61).
+
+**Tried and left:** a note that a replacement "is not done yet". The same two trials
+failed with it.
+
+**Decision:** Fixed, for the loss. The false "it was replaced" is open.

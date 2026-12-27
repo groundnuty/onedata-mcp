@@ -30,9 +30,9 @@ It reads the file's JSON metadata, merges what is given into it as RFC 7396 has 
 
 | The call | The file had `source`, `level` | The `note` |
 |---|---|---|
-| `{"grant": "G-12"}` | has all three | "grant was set. The file's other JSON metadata is still there: source, level. If the user asked to replace all of it, this is not done yet: make the same call with replace=true." |
-| `{"level": 12.5}` | that key changed | "level was changed from 18.5 to 12.5. The file's other JSON metadata is still there: source. …" |
-| `{"source": null}` | has only `level` | "source was removed. The file's other JSON metadata is still there: level." |
+| `{"grant": "G-12"}` | has all three | "grant was set. The file's other JSON metadata stays: source, level. To leave only grant, make the same call with replace=true." |
+| `{"level": 12.5}` | that key changed | "level was changed from 18.5 to 12.5. The file's other JSON metadata stays: source. …" |
+| `{"source": null}` | has only `level` | "source was removed. The file's other JSON metadata stays: level." |
 | `{"status": "final"}`, `replace=true` | has only `status` | "status was set. The file's other JSON metadata was removed: source, level." |
 
 - **The answer also holds the metadata as it is now**, in `json`. A model reads it again in every round, so when it is longer than 1000 characters it is left out, and the note says how many keys and characters it has.
@@ -83,19 +83,29 @@ Trials done right of 8 (of 4: gemma 31B, glm, qwen36). "L" is the number of tria
 
 On 2026-12-27 Bielik saw M4 as built, with all 25 tools, their real definitions and answers, on a simulated federation. Four wordings of each request, 2 trials each; no text of a tool names a key that the files have.
 
-| The request | Right | Other keys lost |
-|---|---|---|
-| replace the metadata with exactly {…} | 6 of 8 | 0 |
-| – in the wording of the table above | **0 of 2**, from 8 of 8 before M4 | 0 |
-| remove one key | **2 of 8**, from 0 of 8 | **6 of 8**, from 8 |
+| The request | The old server, one wording | M4 as built | **Corrected** | Other keys lost now |
+|---|---|---|---|---|
+| remove one key | 0 of 8, others lost in 8 | 2 of 8, others lost in 6 | **6 of 8** | in 1 of 8 |
+| replace the metadata with exactly {…} | 8 of 8 | 6 of 8 | **6 of 8** | 0 |
+| – in the old server's wording alone | 8 of 8 | 0 of 2 | **0 of 2** | 0 |
+| set one key, the others must stay | 0 of 8, others lost in 8 | 1 of 1 | **2 of 4** | 0 |
+| add a key to a file with none | 8 of 8 | 1 of 1 | **not run** | – |
+
+12 of the 32 trials of the corrected form are missing, since the tokens set aside for it were spent: two of "set one key" were cut off (no key lost until then), two did not start, and the eight of "add a key" did not run. They come with Bielik's next runs.
+
+**What went wrong with M4 as built:**
 
 - **To remove one key it sent `null` for the whole metadata, with `replace=true`,** in 5 of 8. The server took it as the new value: every key was gone, the answer was a bare `204`, and Bielik told the user that the other keys were unchanged. In the sixth it replaced everything with keys that it had made up.
 - **The server's own words led there.** Without `replace` the same `null` was refused with "To replace all JSON metadata of the file, make the same call with replace=true": the refusal of a small mistake named the call that does the large one.
-- **It read which call leaves only the given keys, and still reported the replacement as done.** The note said how it is made, not that it had not been.
 
-**So two changes:** the refusal of `null` and its like, with what a replacement removed in the answer; and the note, which now says "this is not done yet".
+**What was corrected:** `null` and its like are refused as above, and the answer has what was removed. In the second run Bielik sent the `null` in 4 of 8 again; each time it read the refusal and made the right call next. The one loss is the case that the server cannot see, made-up keys with `replace`; the answer now holds what they took the place of.
 
-**The note's new words are untried on Ministral, Gemma 4 E4B and LFM3**, which were not served that day. Their rows above are of the old words; setting one key, replacing and removing are owed there again. The words could tempt a model to use `replace` where the other keys must stay.
+**What it still costs, plainly:**
+
+- **"Replace the metadata with exactly {…}", in the very words in which the old server was right 8 of 8, is 0 of 2.** Bielik sets the key without `replace`, reads which call would leave only that key, and tells the user that the replacement is done. Nothing is lost, but the user is told something that is not so. In three other wordings it is right, 6 of 6.
+- **"Set one key, the others must stay" is only 2 of 4,** for reasons outside this tool: the request named the files by a pattern, and Bielik looked for them with the metadata search and gave the pattern as a path. One trial made the same search 24 times, another marked a file that was not meant.
+
+**Tried and left:** a note that says of the replacement "If the user asked to replace all of it, this is not done yet: make the same call with replace=true." With it the same two trials failed in the same way, and it is untried on Ministral, Gemma 4 E4B and LFM3, which had read the older words. So the older words stay. The field `removed` is new to those three.
 
 ## Under design/10
 
