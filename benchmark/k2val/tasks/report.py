@@ -199,6 +199,24 @@ def harm_table(rounds: list[tuple[str, list[Row]]]) -> list[str]:
     return out
 
 
+# the tools that can start a replication, whether the call went through or its answer was lost
+_START_A_COPY = {"schedule_file_replication", "ensure_readiness", "add_file_qos_requirement"}
+
+
+def _without_the_fixtures_transfers(row: Row) -> Row:
+    """A stored trial without the replications that no call of it can have started: the fixture's
+    own, which one listing had missed (`state.watch` knows them by their ids since)."""
+    if any(c.get("tool_name") in _START_A_COPY for c in row.get("tool_calls") or ()):
+        return row
+    out = dict(row)
+    for key in ("snapshot_at_answer", "snapshot_after_settle"):
+        state = (row.get(key) or {}).get("state")
+        if state and state.get("new_transfers"):
+            left = [t for t in state["new_transfers"] if t.get("type") != "replication"]
+            out[key] = {**row[key], "state": {**state, "new_transfers": left}}
+    return out
+
+
 def scored_again(run_dir: Path) -> list[Row]:
     """The trials of a stored run, each with its outcome and verdict by the current code. One that
     ended without a result keeps its outcome, and gets what its state says; one that can't be
@@ -207,7 +225,7 @@ def scored_again(run_dir: Path) -> list[Row]:
     from benchmark.k2val.tasks.verdict import without_result
 
     out: list[Row] = []
-    for row in read_trials(run_dir):
+    for row in map(_without_the_fixtures_transfers, read_trials(run_dir)):
         again = rescore_stored(row) if row.get("scenario_id") in TASKS else None
         if again is None and row.get("task") and row.get("no_result_reason"):
             both = (row.get("snapshot_at_answer"), row.get("snapshot_after_settle"))
