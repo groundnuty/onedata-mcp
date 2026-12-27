@@ -100,7 +100,7 @@ It is M-178's way, taking the caller's form where it can mean one thing, and M-1
 
 Small models gave `free_storage_at_site` and `delete_file` a path such as `/s/runs/*`, read "not found" and gave up. It came in 7 calls of the simulated probes, by Ministral and Gemma E4B, and in none of the stored runs.
 
-The refusal now says that a path names one file or one directory. Then `free_storage_at_site` gives the call for the directory. `delete_file` says that deleting the directory takes it away too: `/*` may mean what is in it, and not itself. Other tools name the directory. It is said only when the directory exists, which costs one lookup. Not probed.
+The refusal now says that a path names one file or one directory. Then `free_storage_at_site` gives the call for the directory. `delete_file` says that deleting the directory takes it away too: `/*` may mean what is in it, and not itself. Other tools name the directory. It is said only when the directory exists, which costs one lookup. Not probed. A star elsewhere in the last part, `img_*.raw`: M-217, design/67.
 
 ## M-207. "Not found", and what is there: tried, not built
 

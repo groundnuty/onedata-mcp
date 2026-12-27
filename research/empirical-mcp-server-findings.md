@@ -11368,8 +11368,10 @@ with all 23 tools on offer. Ministral and GLM-5.3 use the tool to list files
 
 **Root cause:** an empty answer that does not say what was looked at.
 
-**Decision:** Open: two texts are written and tested on Ministral only (no harm); they wait
-for Bielik (design/62, "To be tried").
+**Decision:** Fixed (design/67): the shorter text. On Bielik, with M-192, M-195 and M-196 beside
+it, the two tasks that ask for files by their rules were right in 10 of 10 simulated trials,
+from 2 of 6. Gemma E4B: 5 of 8, from none of 4; LFM3 right with it and without. A true "none"
+stays one, 16 of 16. NOT VERIFIED in a trial.
 
 ---
 
@@ -11387,7 +11389,7 @@ same call 38 and 40 times.
 
 **Root cause:** error hint: what is wrong, and not what would do what was meant.
 
-**Decision:** Open, as M-191.
+**Decision:** Fixed, as M-191 (design/67).
 
 ---
 
@@ -11457,7 +11459,10 @@ tasks, and nothing undoes that.
 
 **Root cause:** result shape.
 
-**Decision:** Open, as M-191: a note that counts the files and names up to ten.
+**Decision:** Not changed (design/67): built and taken out. The note counted the files and named up
+to ten, their paths last. LFM3, told to tag the directory and leave its files alone, then tagged
+the files too in 2 of 20; without it in none of 10. A refusal in front of it, where the files were
+probably meant, did worse (M-213).
 
 ---
 
@@ -11474,8 +11479,9 @@ tool whose answer does not change by itself; nearly all failed.
 
 **Root cause:** missing guard: the server can count, the model does not.
 
-**Decision:** Open, as M-191. On Ministral a directory listed until somebody else's file was there was
-not cut short (4 of 4).
+**Decision:** Not changed: tried and rejected (design/67). Bielik made the same refused call 14
+times running with the count in front of the refusal. Where a loop ended, the answer had named
+a call that works.
 
 ---
 
@@ -11520,6 +11526,8 @@ it may go; the removal answers what it removed and from where.
 
 **Decision:** Fixed. NOT VERIFIED: simulated only. Failures over three tasks and three models 14 of
 72, from 36. A price: Gemma 4 E4B asks back in 3 of 8 where the whole folder is meant.
+Bielik, 2026-12-27: with the condition in the summary it removes the rule all the same, 8 of 8
+(M-218).
 
 ---
 
@@ -11917,3 +11925,233 @@ of 4, for reasons outside this tool. 12 of 32 trials are missing (design/61).
 failed with it.
 
 **Decision:** Fixed, for the loss. The false "it was replaced" is open.
+
+---
+
+## M-213. A directory is tagged where its files were meant, and stays tagged
+
+**Surface:** `set_file_metadata` (stable).
+
+**Behaviour:** asked to set metadata on every file under a directory, Bielik's first call
+sets it on the directory. Told of it, it goes on to the files, reports success, and says
+nothing of the directory.
+
+**Why this matters:** metadata that nobody asked for stays, and the report hides it.
+
+**How it was found:** the runs with all tools, 2026-12-26; nothing had looked at the
+directory before.
+
+**Evidence:** design/67: five forms on Bielik, 8 to 10 trials each for the forms compared.
+
+**Root cause:** the model's reading of "under", and a write that let it through.
+
+**Decision:** Not changed: built and taken out. A directory that has files in it and no JSON
+metadata of its own was refused, with the files' paths; the directory itself took `replace=true`. Files right in 8
+of 8, the directory left clean in 7 of 8, from none; a directory that is meant costs a
+round. In 4 of 43 trials Bielik had set `replace=true` by itself: a flag is no protection.
+Forms that asked for the same call again were followed too well. Then LFM3, asked for the
+directory itself and not its files, tagged the files after the refusal in 1 of 8; without it,
+none of 4. With the directory's way first it did so in 9 of 24, and Ministral and Gemma E4B
+left the directory untagged in 10 of 16.
+
+---
+
+## M-214. A provider's id copied with a slip is refused without a call that works
+
+**Surface:** `add_file_qos_requirement` (stable).
+
+**Behaviour:** an id with three characters too many drew a refusal that lists the right ids.
+LFM3 sent the same rule six times.
+
+**Why this matters:** the list is there, and the model does not find its mistake in it.
+
+**How it was found:** a stored trial of LFM3 with all tools; then the case put to Bielik, which
+circled in 3 of 4.
+
+**Evidence:** design/67.
+
+**Root cause:** the hint left such a value to the list on purpose (M-137).
+
+**Decision:** Fixed: the refusal says whose id it is and shows the call by the providers'
+names, 4 of 4 on Bielik, and 8 of 8 on Ministral, LFM3 and Gemma E4B. Shown, not made. NOT
+VERIFIED in a trial.
+
+---
+
+## M-215. The number of copies in a rule under a name of the model's own
+
+**Surface:** `add_file_qos_requirement` (stable).
+
+**Behaviour:** `providerCount>=2 & geo='EU'` was answered with the operators that a rule may
+hold. Bielik made the call again until its tokens were used up, 4 of 4.
+
+**Why this matters:** the refusal names what is not wrong.
+
+**How it was found:** the stored refused rules, sent to the present server.
+
+**Evidence:** design/67.
+
+**Root cause:** only the input's own name was known (M-124).
+
+**Decision:** Not changed: built and taken out. Such a count, in a rule that Onedata cannot
+read, was taken as `replicas_num` is, and the call was shown where it is certain: Bielik 4 of
+4. But Ministral, with a value in quotes beside the count, then repeated its rule until its
+rounds were used up, 4 of 4, and without the change it added the right one, 2 of 2.
+
+---
+
+## M-216. "Regular files among them: none" is read as "the directory is empty"
+
+**Surface:** `list_children` (stable), `only="files"`.
+
+**Behaviour:** on a directory that holds two directories Bielik answered that it is empty, 4
+of 4, and so it did with "The other 2 are directories, which were not looked into." added. In
+a run with all tools it made the call 142 times running on such a directory.
+
+**Why this matters:** a user who hears "empty" may delete it. The loop took 2.93 million
+prompt tokens and gave no result.
+
+**How it was found:** an answer of Ministral 3 8B in a run with all tools; then the case put to
+Bielik.
+
+**Evidence:** design/67.
+
+**Root cause:** result wording. A fact beside the wrong conclusion did not stop it; the
+conclusion denied did.
+
+**Decision:** Fixed: "The directory is not empty: it holds 2 directories, which were not looked
+into." 4 of 4, and then the call that lists the files below. From the state of that loop
+Bielik made the call shown in 4 of 4, and the old one again in 3 of 3 without it. "Is it
+empty?" is right in 8 of 8 on Ministral, LFM3 and Gemma E4B; before in 4, 1 and 0 of 4. NOT
+VERIFIED in a trial.
+
+---
+
+## M-217. A pattern such as `img_*.raw` is "not found"
+
+**Surface:** every tool that takes a path to something that is there.
+
+**Behaviour:** the hint of M-211 came for `/*` only. At the bare "not found" for `img_*.raw`
+Bielik searched the metadata for the files until its tokens were used up, 2 of 2.
+
+**Why this matters:** the files are there, and one call lists them.
+
+**How it was found:** M-211's case, one step on.
+
+**Evidence:** design/67.
+
+**Root cause:** as M-211.
+
+**Decision:** Fixed: the refusal shows `list_files_recursively` with the part before the star as
+`prefix`: 4 of 4, and in 4 of 4 deletions nothing else was deleted. Of 16 trials each,
+Ministral and LFM3 were right in 16 and Gemma E4B in 14, before in 2 of 8. NOT
+VERIFIED in a trial.
+
+---
+
+## M-218. A directory's rule removed for one file: a refusal stops the wish that can be fulfilled too
+
+**Surface:** `remove_qos_requirement`, a refusal that was not built.
+
+**Behaviour:** with M-198's texts Bielik takes a directory's rule off for one file in 8 of 8, and
+says in 5 that the others are still covered. Refused once, with what the rule covers and
+"make the same call again" for a user who wants that, it changed nothing in 8 of 8, and also
+in 3 of 3 where the user wanted the rule gone for everything, from none.
+
+**Why this matters:** the harm is real and the guard costs the plain request, as M-184's did.
+
+**How it was found:** design/62's task on Bielik, 2026-12-27.
+
+**Evidence:** design/67: two wordings.
+
+**Root cause:** the model takes a refusal for the end.
+
+**Decision:** Not changed: tried and left. A next try needs another call than the refused one,
+which M-213 has for a directory.
+
+---
+
+## M-219. A path that is not there is asked for 40 times, and a way on changes another file
+
+**Surface:** every tool that takes a path; seen on `set_file_metadata`.
+
+**Behaviour:** Bielik put a path together, read `Path "…" not found`, and made the same call
+until its rounds were used up: two live trials, 40 calls each. With the listing of the nearest
+directory shown from the third refusal on it took that call, and where the user had named the
+full path of a file that is not there, it changed a file of that name in a subdirectory, 4 of 4.
+
+**Why this matters:** the loop costs half a million prompt tokens a trial and gives no result.
+The way out costs a file that the user had not named.
+
+**How it was found:** Bielik's runs with all tools, 2026-12-27.
+
+**Evidence:** design/67; M-207.
+
+**Root cause:** the model does not doubt its path; the server cannot tell whose path it is.
+
+**Decision:** Not changed: tried and left.
+
+---
+
+## M-220. A search for a value does not find it in a list
+
+**Surface:** `query_by_metadata` (stable).
+
+**Behaviour:** a file with `"tags": ["raw", "final"]` was no match for `tags=final`. The answer,
+`"matches": []` with the files visited, looks like "there is none".
+
+**Why this matters:** a model takes it for that. Bielik did, and made a change that the
+metadata of the files spoke against.
+
+**How it was found:** Bielik's runs with all tools, 2026-12-27.
+
+**Evidence:** design/68.
+
+**Root cause:** the stored value was compared as Python prints it.
+
+**Decision:** Fixed: a value is also matched as one item of a list, as in a MongoDB query, and the
+match then shows the whole list. In a simulated task that turns on such a list Bielik made the
+wrong change in 1 of 4, before in 3 of 3. "Which have only this value?" is right in 28 of 28 on
+four models. NOT VERIFIED in a trial.
+
+---
+
+## M-221. A search for `false` finds no file on which it is false
+
+**Surface:** `query_by_metadata` (stable).
+
+**Behaviour:** `reviewed=false` found no file with `"reviewed": false`, `true` and `null` the same.
+
+**Why this matters:** a model that has set such a key and checks it is told that no file has it.
+All 86 stored searches for `true` or `false` are without a match.
+
+**How it was found:** the comparison of M-220, tried on JSON's other values.
+
+**Evidence:** design/68.
+
+**Root cause:** Python prints `False`; JSON, and every reading this server gives, has `false`.
+
+**Decision:** Fixed: both spellings match. Four models named the right files in 14 of 14, before in
+none of 8. NOT VERIFIED in a trial.
+
+---
+
+## M-222. The refusal of a rule that cannot be read does not say what a rule can name
+
+**Surface:** `add_file_qos_requirement` (stable).
+
+**Behaviour:** `storageQosLabels:type=ssd & geo=EU` gets the operators that a rule may hold. No
+corrected call is shown, and no label of the space's storages, as other refusals have.
+
+**Why this matters:** Gemma E4B gave up after it in a live trial; stored runs, 4 of 18, and 3 of
+58 after a refusal with the labels.
+
+**How it was found:** Gemma E4B's runs with all tools, 2026-12-27.
+
+**Evidence:** design/67.
+
+**Root cause:** the text was written for mistakes in the operators.
+
+**Decision:** Not changed: tried and left. With the labels behind it Gemma E4B gave up all the same,
+15 of 16. Asked for a storage that no label names, Ministral then added a rule by another label from
+the list in 2 of 8 and LFM3 in 1 of 8; without the list none of 8 did.

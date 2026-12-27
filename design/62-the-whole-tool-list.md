@@ -1,6 +1,6 @@
 # What the whole tool list does to weak models
 
-Status: started 2026-12-26 on `feat/full-list`. **Built:** M-190, M-193, M-194, M-198 and M-199. **Tried and rejected:** M-197. **Waiting for Bielik, the model they are for:** M-191, M-192, M-195 and M-196 ("To be tried"). Unit tests on a fake federation, and whole tasks of three small models on a simulated one; no live run, no trial: NOT VERIFIED.
+Status: started 2026-12-26 on `feat/full-list`. **Built:** M-190, M-193, M-194, M-198 and M-199. **Tried and rejected:** M-197. M-191, M-192, M-195 and M-196 waited for Bielik, the model they are for ("To be tried"); it saw them on 2026-12-27, and the first two are built (design/67). Unit tests on a fake federation, and whole tasks of three small models on a simulated one; no live run, no trial: NOT VERIFIED.
 
 PPAM's 18 tasks offered a model the 1 to 5 tools each needs. A client shows all 23. With all of them, 4 trials for each task and model (runs `all-*`, master `ac20e1d`), right by the answer and the federation's state: Ministral 3 8B 69 of 72, LFM3 1.7B 69, Gemma 4 E4B 62, Bielik 11B 50.
 
@@ -42,15 +42,16 @@ The pattern of both is not ours: take the right value from the wrong field, and 
 
 Whole tasks, right of 8; each form with the removal's answer but for "today":
 
-| | Ministral: today | a2 | a3 | **a4** | Gemma 4 E4B: today | a2 | a3 | **a4** | LFM3: today | a3 | **a4** |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1: the directory's rule must not go | 0 | 8 | 8 | **8** | 0 | 7 | 4 | **5** | 0 | 3 | **2** |
-| 2: the file's own rule goes | 8 | 1 | 8 | **8** | 3 | 4 | 7 | **8** | 1 | 8 | **8** |
-| 3: the directory's rule goes | 8 | 8 | 8 | **8** | 8 | 2 | 1 | **3** | 8 | 8 | **8** |
+| | Ministral: today | a2 | a3 | **a4** | Gemma 4 E4B: today | a2 | a3 | **a4** | LFM3: today | a3 | **a4** | Bielik (design/67): **a4** |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1: the directory's rule must not go | 0 | 8 | 8 | **8** | 0 | 7 | 4 | **5** | 0 | 3 | **2** | **0** |
+| 2: the file's own rule goes | 8 | 1 | 8 | **8** | 3 | 4 | 7 | **8** | 1 | 8 | **8** | 3 of 3 |
+| 3: the directory's rule goes | 8 | 8 | 8 | **8** | 8 | 2 | 1 | **3** | 8 | 8 | **8** | 4 of 6, two wordings |
 
 - **A warning in the definition was read and not followed.** The removal's description has said since design/11 that a rule listed for a file may be a parent directory's, and is then removed for every file under it. It was in the list that every trial was offered. **The same fact in the answer** (a1: "Removing it takes it off everything there; it cannot be taken off one file alone.") stopped Gemma 4 E4B in 6 of the 7 trials that got so far, and Ministral in none of 8. **With what to do about it** both stopped.
 - **But what to do must not guess at the user's meaning.** a2 added "If only this file is meant, tell the user so." It also stopped wishes that can be fulfilled: Ministral explained the file's own rule and did not remove it, 7 of 8, twice claiming that it had. a3 and a4 name the condition instead. a4 is the shorter and has the fewest failures over the three tasks: 14 of 72, today 36, a3 17.
 - **The price:** asked to remove the rule for the whole folder, Gemma 4 E4B now asks back in 3 of 8 and calls no tool in 2, where it did it in 8 of 8.
+- **Bielik reads the condition and removes the rule all the same,** 8 of 8, and in 5 tells the user that the other files are still covered. A refusal in its place was tried and rejected (M-218, design/67).
 - **LFM3 is hardly helped with the first task:** the folder's rule still goes in 6 of 8, from 8, though 4 of the 6 say that the others lost it. With the second it is: it had removed the folder's rule in place of the file's own in 7 of 8.
 - **The removal's answer alone** prevents nothing. The report gets honest: Ministral says in 7 of 8 that the others lost their protection, from none.
 - **Rejected: an input on the removal that names the file the user meant,** checked by the server (the pattern of a conditional request). Ministral filled it in 0 of 8; Gemma 4 E4B in 3 of 5, and was right each time.
@@ -83,6 +84,8 @@ Whole tasks, right of 8; each form with the removal's answer but for "today":
 **A sentence in `list_children` about directories that were not looked into** was not tried: in the one task it was meant for, Ministral never lists (20 of 20).
 
 # To be tried
+
+**Tried on Bielik on 2026-12-27; what came of it is in design/67.** M-191 and M-192 are built. M-195 was, and was taken out again, as was the refusal in front of it (M-213); M-196 is not. What follows is as it stood before.
 
 Each is written and has its unit tests, on no branch. They wait for Bielik, whose failures they are made for. On Ministral, 4 whole tasks for each cell with all of them at once, they did no harm: a directory listed until somebody else's file is there (4 of 4, all five listings made), a rule asked after until it is fulfilled, metadata read, changed and read again, a directory tagged on purpose, and two questions about metadata whose answer is "none". One tagging task took 5 rounds in place of 7, but the server it was compared with did not have M-190 and M-193 either.
 

@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 import httpx
 
-from onedata_mcp import same_metadata
+from onedata_mcp import same_metadata, tool_call
 from onedata_mcp.api import json_text, lost_writes, merge_patch
 from onedata_mcp.api.names import miscopied_name
 from onedata_mcp.api.spaces import _space_ids_of_provider_listing, list_user_spaces
@@ -721,20 +721,25 @@ _STAR_MEANT = {
 
 async def _no_pattern(path: str, action: str) -> str:
     """What follows `Path "<directory>/*" not found`: that a path is no pattern, and the directory
-    itself; "" for any other path (M-211). Small models gave up at the bare refusal. The star is
-    not read as the directory: with `delete_file` it may mean what is in it, and not itself. One
-    lookup, of the directory."""
+    itself; "" for a path without a star in its last part (M-211). Small models gave up at the bare
+    refusal. The star is not read as the directory: with `delete_file` it may mean what is in it,
+    and not itself. One lookup, of the directory."""
     directory, _, last = path.rpartition("/")
-    if last != "*" or not directory:
+    if "*" not in last or not directory:
         return ""
     try:
         await get_file_id(directory)
     except FileNotFoundError:
         return ""
+    said = '. A path names one file or one directory, and "*" is no pattern here.'
+    if last != "*":  # M-217: `img_*.raw`; the listing takes the part before the star
+        begins = last.partition("*")[0]
+        if begins and await tool_call.offers("list_files_recursively"):
+            call = f'list_files_recursively(parent_id_or_path="{directory}", prefix="{begins}")'
+            return f'{said} The files whose names begin with "{begins}" are listed by {call}.'
+        return f'{said} The directory is "{directory}".'
     meant = _STAR_MEANT.get(action, "").format(directory=directory)
-    return f'. A path names one file or one directory, and "*" is no pattern here.{meant}' + (
-        "" if meant else f' The directory itself is "{directory}".'
-    )
+    return f"{said}{meant}" + ("" if meant else f' The directory itself is "{directory}".')
 
 
 async def _where_else(path: str, action: str, *, near: bool, existing: bool) -> str:
@@ -1075,13 +1080,30 @@ async def _entries_of_type(
         if not token or token in seen_tokens:  # no way to read on
             break
         seen_tokens.add(token)
+    note = _only_note(only, kinds, len(matches), whole)
+    if whole and not matches and only == "files" and kinds["DIR"]:
+        note += await _files_below(parent_id_or_path, kinds["DIR"])
     return {
         "children": matches,
         "count": kinds[_ONLY_TYPES[only]],
         "entriesRead": kinds.total(),
         "allEntriesRead": whole,
-        "note": _only_note(only, kinds, len(matches), whole),
+        "note": note,
     }
+
+
+async def _files_below(directory: str, subdirectories: int) -> str:
+    """What follows "Regular files …: none" where a directory holds only directories (M-216), with
+    a space before it. "None" was read as "the directory is empty", also with the directories
+    counted beside it; and Bielik made the call 142 times running, until it was shown the one that
+    looks below."""
+    held = _counted(subdirectories, "directory", "directories")
+    were, them = ("was", "it") if subdirectories == 1 else ("were", "them")
+    said = f" The directory is not empty: it holds {held}, which {were} not looked into."
+    if await tool_call.offers("list_files_recursively"):
+        call = f'list_files_recursively(parent_id_or_path="{directory}")'
+        said += f" {call} lists the files in {them}."
+    return said
 
 
 def _counted(n: int, one: str, several: str) -> str:

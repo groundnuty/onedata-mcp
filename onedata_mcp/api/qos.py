@@ -32,6 +32,7 @@ from onedata_mcp.api.files import (
     _file_id_parts,
     _file_id_segment,
 )
+from onedata_mcp.api.names import _edit_distance
 from onedata_mcp.api.transfers import (
     _ids_of_name,
     _may_be_a_slip,
@@ -370,7 +371,8 @@ async def _with_provider_ids(
         message = f"{_NOT_ADDED}{' '.join(problems)} {_providers_sentence(providers)}"
         instead = ""
         if not any(unknown.values()):
-            instead = await _instead(file_id, plain, replicas_num, list(unknown), providers, config)
+            args = (file_id, plain, replicas_num, list(unknown), providers, config)
+            instead = await _ids_meant(*args) or await _instead(*args)
             instead = redact_endpoints(instead, config)
             if len(instead) > _INSTEAD_CHARS:
                 instead = ""
@@ -414,6 +416,64 @@ def _once(expression: str) -> str:
         if len(once) < len(operands) and all(map(_PLAIN_OPERAND.fullmatch, once)):
             return f" {sign} ".join(once)
     return expression
+
+
+def _id_meant(
+    value: str, providers: Sequence[tuple[str | None, str]]
+) -> tuple[str | None, str] | None:
+    """The one provider whose id `value` is, copied with a slip: at most `_ID_SLIPS` characters off,
+    or its beginning, `_ID_BEGINS` of them or more. None when it may be none or several."""
+    low = value.casefold()
+    near = [
+        (name, pid)
+        for name, pid in providers
+        if len(low) >= _ID_BEGINS
+        and (
+            pid.casefold().startswith(low)
+            or _edit_distance(low, pid.casefold(), _ID_SLIPS) <= _ID_SLIPS
+        )
+    ]
+    return near[0] if len(near) == 1 else None
+
+
+_ID_SLIPS = 4  # of 38 characters: two ids of one federation differ in about 30
+_ID_BEGINS = 16
+_PLAIN_NAME = re.compile(r"[\w.-]+")
+
+
+async def _ids_meant(
+    file_id: str,
+    expression: str,
+    replicas_num: int,
+    unknown: Sequence[str],
+    providers: Sequence[tuple[str | None, str]],
+    config: OnedataConfig,
+) -> str:
+    """What to send instead of a rule whose provider ids were copied with a slip (M-214), with a
+    space before it; "" where that is not certain. LFM3 sent such a rule six times beside the list
+    of the right ids. The call names the providers, where each has a name of its own that an
+    expression can hold: a name stands for its id (M-132), and is not miscopied. As in M-127, the
+    rule shown is one that Onedata, asked to evaluate it, matched to storages enough. A write is not
+    sent with an id that the caller did not give: the call is shown, not made."""
+    meant = {value: _id_meant(value, providers) for value in unknown}
+    corrected = _corrected(expression, replicas_num)
+    if not all(meant.values()) or corrected is None or "\\" in expression:
+        return ""
+    ids = {value: provider[1] for value, provider in meant.items() if provider}
+    text, copies, _ = corrected
+    text = _PROVIDER_OPERAND.sub(lambda m: f"{m[1]}{ids.get(m[2], m[2])}", text)
+    if not await _can_be_met(file_id, text, copies, config):
+        return ""
+    names = [name for name, _ in providers]
+    own = {p: n for n, p in providers if n and _PLAIN_NAME.fullmatch(n) and names.count(n) == 1}
+    by_name = all(m[2] in own for m in _PROVIDER_OPERAND.finditer(text))
+    if by_name:
+        text = _PROVIDER_OPERAND.sub(lambda m: f"{m[1]}{own[m[2]]}", text)
+    whose = " and ".join(dict.fromkeys(name or repr(pid) for name, pid in meant.values() if pid))
+    lead = "A provider's name stands for its id, so the" if by_name else "The"
+    return f" The id of {whose} was not copied exactly. {lead} call is: " + _CALL.format(
+        text, copies
+    )
 
 
 async def _instead(

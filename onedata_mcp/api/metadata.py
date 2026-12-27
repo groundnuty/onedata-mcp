@@ -9,9 +9,11 @@ metadata. No harvester / OpenSearch dependency — see
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from onedata_mcp.api.files import get_file_metadata, list_files_recursively
+from onedata_mcp.tool_call import offers
 
 DEFAULT_MAX_DEPTH = 5
 DEFAULT_MAX_RESULTS = 50
@@ -66,6 +68,72 @@ READ_AS = (
 PATH_SEARCHED = "space and path each give a whole path; the one in path was searched."
 
 
+# --- a search for what is no metadata (M-191, M-192, design/62) -----------------------------------
+#
+# With every tool on offer, models take this one for a search over anything: `qosStatus=impossible`,
+# `path=/…/inbox/`, `true`. The empty answer was read as "there are none", and the refusal, which
+# named no other way, was drawn again and again.
+
+
+async def _other_tools(root: str | None, files: str) -> str:
+    """Which tools give what this one does not, of those that are offered: with the call that lists
+    the `files` under `root`, where it is known."""
+    ways = []
+    if await offers("list_files_recursively"):
+        call = f"list_files_recursively(parent_id_or_path={_quoted(root)})" if root else ""
+        ways.append(f"To list {files}, call {call or 'list_files_recursively'}.")
+    if await offers("get_file_qos_summary"):
+        ways.append("A file's QoS rules are read with get_file_qos_summary, one file at a time.")
+    return " ".join(ways)
+
+
+def _quoted(value: str) -> str:
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _a_or_b(names: list[str]) -> str:
+    shown = [repr(n if len(n) <= 60 else n[:60] + "…") for n in names]
+    return " or ".join([", ".join(shown[:-1]), shown[-1]] if len(shown) > 1 else shown)
+
+
+async def _never_set_note(
+    clauses: list[tuple[str, str | None]], set_keys: set[str], read: int
+) -> str | None:
+    """What an answer without a match says when a key it asked for is on none of the files read:
+    that it is on none, what this tool does not look at, and which tools do (M-191)."""
+    unset = list(dict.fromkeys(key for key, _ in clauses if key not in set_keys))
+    if not unset or not read:
+        return None
+    none = "The one file read has no" if read == 1 else f"None of the {read} files read has a"
+    their = "its" if read == 1 else "their"
+    ways = []
+    if await offers("list_files_recursively"):
+        ways.append("files are listed with list_files_recursively")
+    if await offers("get_file_qos_summary"):
+        ways.append(f"a file's QoS rules {'' if ways else 'are '}read with get_file_qos_summary")
+    way = ", ".join(ways)
+    return (
+        f"{none} JSON metadata key {_a_or_b(unset)}, so this says nothing about {their} QoS rules, "
+        "copies, names or sizes." + (f" {way[0].upper()}{way[1:]}." if way else "")
+    )
+
+
+async def _no_predicate(refused: ValueError, space: str, path: str) -> ValueError:
+    """The refusal of what is no predicate, with the tools that do what was meant (M-192)."""
+    try:
+        name, parts = _checked(space, path)
+        trailing = path.endswith("/")
+        root = _as_absolute(name, parts, trailing) or _joined(name, parts, trailing)
+    except ValueError:
+        root = None
+    said = (
+        f"Nothing was searched: {refused}. This tool finds files by the JSON metadata set on them."
+    )
+    return ValueError(
+        " ".join(filter(None, (said, await _other_tools(root, "the files under a directory"))))
+    )
+
+
 def _parts(value: str) -> list[str]:
     """The non-empty '/'-separated parts of a value: '//' and a leading or trailing '/' add none."""
     return [part for part in value.split("/") if part]
@@ -102,6 +170,44 @@ def _as_absolute(space: str, parts: list[str], trailing: bool) -> str | None:
     return "/" + "/".join(parts) + ("/" if trailing else "")
 
 
+def _is_value(value: Any, asked: str) -> bool:
+    """Whether a value is the one asked for: as Python prints it, or, for true, false and null, as
+    JSON writes them, which is how they were given and how a reading shows them (M-221)."""
+    if str(value) == asked:
+        return True
+    return (value is None or isinstance(value, bool)) and json.dumps(value) == asked
+
+
+# Of a list by which a file matched: how many of its items the match shows, and how much of a text.
+ITEMS_SHOWN, TEXT_SHOWN = 10, 40
+
+
+def _in_list(value: Any, asked: str | None) -> bool:
+    """Whether the value is a list that has the one asked for in it, as a MongoDB query for a value
+    finds it in an array (M-220). A list given whole, as Python prints it, is no such match."""
+    if asked is None or not isinstance(value, list) or _is_value(value, asked):
+        return False
+    return any(_is_value(item, asked) for item in value)
+
+
+def _lists(metadata: dict[str, Any], clauses: list[tuple[str, str | None]]) -> dict[str, Any]:
+    """The lists by which a file matched, by key. A match shows them whole, since a file with other
+    values beside the one asked for is not a file with that one alone; what is cut says so."""
+    shown = {}
+    for key, asked in clauses:
+        if not _in_list(value := metadata[key], asked):
+            continue
+        items = [
+            f"{item[: TEXT_SHOWN - 1]}…"
+            if isinstance(item, str) and len(item) > TEXT_SHOWN
+            else item
+            for item in value[:ITEMS_SHOWN]
+        ]
+        more = len(value) - len(items)
+        shown[key] = [*items, f"… and {more} more"] if more else items
+    return shown
+
+
 def _matches(metadata: Any, clauses: list[tuple[str, str | None]]) -> tuple[bool, list[str]]:
     """Return (all_clauses_matched, list_of_matched_keys).
 
@@ -114,7 +220,8 @@ def _matches(metadata: Any, clauses: list[tuple[str, str | None]]) -> tuple[bool
     for key, expected in clauses:
         if key not in metadata:
             return False, []
-        if expected is not None and str(metadata[key]) != expected:
+        value = metadata[key]
+        if expected is not None and not (_is_value(value, expected) or _in_list(value, expected)):
             return False, []
         matched.append(key)
     return True, matched
@@ -148,10 +255,12 @@ async def query_by_metadata(
 
     Returns:
         {
-          "matches": [{"path": str, "fileId": str, "matched_keys": [str]}],
+          "matches": [{"path": str, "fileId": str, "matched_keys": [str],
+                       "values": {key: list}}],  # only where a list has the value in it (M-220)
           "truncated": bool,    # True if any cap fired
           "files_visited": int, # actual count
           "read_as": str,       # only when `path` was read as an absolute path (M-89)
+          "note": str,          # only without a match, when a key asked for is on no file (M-191)
         }
 
     A `path` that names nothing under the space, and whose first part is the space, is read as
@@ -162,7 +271,10 @@ async def query_by_metadata(
     if max_results < 1:
         raise ValueError("max_results must be >= 1")
 
-    clauses = _parse_predicate(predicate)
+    try:
+        clauses = _parse_predicate(predicate)
+    except ValueError as refused:
+        raise await _no_predicate(refused, space, path) from None
     space_name, path_parts = _checked(space, path)
     trailing = path.endswith("/")
     root_path = _joined(space_name, path_parts, trailing)
@@ -170,6 +282,7 @@ async def query_by_metadata(
 
     matches: list[dict[str, Any]] = []
     files_visited = 0
+    read, set_keys = 0, set[str]()  # files whose metadata was read, and the keys on them
     truncated = False
     next_token: str | None = None
     first_page = True
@@ -219,6 +332,9 @@ async def query_by_metadata(
 
             metadata_payload = await get_file_metadata(file_id, ["json"])
             json_meta = metadata_payload.get("json")
+            read += 1
+            if isinstance(json_meta, dict):
+                set_keys.update(json_meta)
             ok, matched_keys = _matches(json_meta, clauses)
             if ok:
                 # Onedata's list_files_recursively returns paths relative
@@ -232,13 +348,10 @@ async def query_by_metadata(
                     abs_path = file_path
                 else:
                     abs_path = f"{root_path.rstrip('/')}/{file_path.lstrip('/')}"
-                matches.append(
-                    {
-                        "path": abs_path,
-                        "fileId": file_id,
-                        "matched_keys": matched_keys,
-                    }
-                )
+                match = {"path": abs_path, "fileId": file_id, "matched_keys": matched_keys}
+                if lists := _lists(json_meta, clauses):
+                    match["values"] = lists
+                matches.append(match)
                 if len(matches) >= max_results:
                     truncated = True
                     break
@@ -257,4 +370,6 @@ async def query_by_metadata(
     }
     if read_as is not None:
         result["read_as"] = read_as
+    if not matches and (note := await _never_set_note(clauses, set_keys, read)):
+        result["note"] = note
     return result
