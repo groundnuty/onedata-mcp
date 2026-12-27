@@ -11975,8 +11975,9 @@ circled in 3 of 4.
 **Root cause:** the hint left such a value to the list on purpose (M-137).
 
 **Decision:** Fixed: the refusal says whose id it is and shows the call by the providers'
-names, 4 of 4 on Bielik, and 8 of 8 on Ministral, LFM3 and Gemma E4B. Shown, not made. NOT
-VERIFIED in a trial.
+names, 4 of 4 on Bielik, and 8 of 8 on Ministral, LFM3 and Gemma E4B. Shown, not made. A live
+run of LFM3 on an older server had two forms that it did not cover, both ids joined with `&` and
+`& country=EU` behind the id; they are covered since. NOT VERIFIED in a trial.
 
 ---
 

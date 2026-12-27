@@ -465,26 +465,41 @@ async def _ids_meant(
     of the right ids. The call names the providers, where each has a name of its own that an
     expression can hold: a name stands for its id (M-132), and is not miscopied. As in M-127, the
     rule shown is one that Onedata, asked to evaluate it, matched to storages enough. A write is not
-    sent with an id that the caller did not give: the call is shown, not made."""
+    sent with an id that the caller did not give: the call is shown, not made.
+
+    A rule that cannot be met with the ids put right either has another mistake. Two providers
+    joined with `&` get M-127's call, as they do with the right ids. Where the providers alone could
+    hold the copies, it is in the rest, and the answer says how they are written, with no call."""
     meant = {value: _id_meant(value, providers) for value in unknown}
     corrected = _corrected(expression, replicas_num)
     if not all(meant.values()) or corrected is None or "\\" in expression:
         return ""
+    ids_of = [provider for provider in meant.values() if provider]
     ids = {value: provider[1] for value, provider in meant.items() if provider}
     text, copies, _ = corrected
     text = _PROVIDER_OPERAND.sub(lambda m: f"{m[1]}{ids.get(m[2], m[2])}", text)
-    if not await _can_be_met(file_id, text, copies, config):
-        return ""
+    whose = " and ".join(dict.fromkeys(name or repr(pid) for name, pid in ids_of if pid))
+    slipped = f" The id of {whose} was not copied exactly. "
     names = [name for name, _ in providers]
     own = {p: n for n, p in providers if n and _PLAIN_NAME.fullmatch(n) and names.count(n) == 1}
     by_name = all(m[2] in own for m in _PROVIDER_OPERAND.finditer(text))
-    if by_name:
-        text = _PROVIDER_OPERAND.sub(lambda m: f"{m[1]}{own[m[2]]}", text)
-    whose = " and ".join(dict.fromkeys(name or repr(pid) for name, pid in meant.values() if pid))
-    lead = "A provider's name stands for its id, so the" if by_name else "The"
-    return f" The id of {whose} was not copied exactly. {lead} call is: " + _CALL.format(
-        text, copies
-    )
+
+    def named(said: str) -> str:
+        for pid, name in own.items() if by_name else ():
+            said = said.replace(pid, name)
+        return said
+
+    if await _can_be_met(file_id, text, copies, config):
+        lead = "A provider's name stands for its id, so the" if by_name else "The"
+        return f"{slipped}{lead} call is: " + _CALL.format(named(text), copies)
+    stands = "A provider's name stands for its id. " if by_name else ""
+    if _joined_providers(text):
+        call = await _corrected_call(file_id, text, copies, config)
+        return f"{slipped}{stands}{named(call)}" if call else ""
+    alone = list(dict.fromkeys(f"providerId={pid}" for pid in ids.values()))
+    if not by_name or not await _can_be_met(file_id, " | ".join(alone), copies, config):
+        return ""
+    return f"{slipped}A provider's name stands for its id: {named(' and '.join(alone))}."
 
 
 async def _instead(

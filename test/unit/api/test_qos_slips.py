@@ -66,6 +66,7 @@ async def test_one_copy_at_the_provider_whose_id_has_the_slip(space: Space) -> N
         (f"providerId={A[:15]}", 1),  # too little of it
         ("providerId=2f91d089af9fe8ba5205b45cdeb0910fch31bf", 1),  # another space's provider
         (f"providerId={SLIP}", 2),  # one storage there: it could not be met
+        (f"providerId={SLIP} & country=EU", 2),
         (f"anyStorage \\ providerId={SLIP}", 1),  # it keeps a site out
         (f"providerId={SLIP} | providerId=somewhere", 2),  # the other is not known
     ],
@@ -79,18 +80,49 @@ async def test_no_call_where_the_id_or_the_rule_is_not_certain(
     assert "The providers that support the file's space are" in answer
 
 
+@pytest.mark.parametrize("copies", [1, 2])
+@pytest.mark.parametrize("slips", [(SLIP, B), (B, SLIP), (SLIP, B[:-1])])
+@pytest.mark.asyncio
+async def test_both_providers_at_once_get_a_copy_at_each(
+    space: Space, slips: tuple[str, str], copies: int
+) -> None:
+    """No storage belongs to two providers. With the right ids such a rule had its call already
+    (M-127); with a slip LFM3 got the list of the ids alone, and sent it again."""
+    first, second = slips
+    answer = await _answer(f"providerId={first} & providerId={second}", replicas_num=copies)
+    assert "was not copied exactly. A provider's name stands for its id. No storage bel" in answer
+    text, _, end = answer.split('For a copy at each of the two, the call is: expression="')[
+        1
+    ].partition('"')
+    assert (set(text.split(" | ")), end) == (NAMES, ", replicas_num=2.") and space.sent == []
+    assert "were read as their ids" in await _answer(text, replicas_num=2)
+
+
+@pytest.mark.asyncio
+async def test_a_rule_with_another_mistake_gets_no_call_only_how_the_provider_is_written(
+    space: Space,
+) -> None:
+    """LFM3's: no storage carries `country=EU`, and it is not left out for the caller."""
+    answer = await _answer(f"providerId={SLIP} & country=EU", replicas_num=1)
+    assert answer.endswith(
+        " The id of vistula-dc was not copied exactly. A provider's name stands for its id: "
+        "providerId=vistula-dc."
+    )
+    assert "call is" not in answer and space.sent == []
+
+
+@pytest.mark.parametrize("joined", ["&", "|"])
 @pytest.mark.asyncio
 async def test_two_providers_of_one_name_are_called_by_their_ids(
-    space: Space, monkeypatch: pytest.MonkeyPatch
+    space: Space, monkeypatch: pytest.MonkeyPatch, joined: str
 ) -> None:
     async def same(*_: object) -> list[tuple[str | None, str]]:
         return [("dc", A), ("dc", B)]
 
     monkeypatch.setattr(qos, "_providers_of_space", same)
-    answer = await _answer(f"providerId={SLIP} | providerId={B}", replicas_num=2)
-    assert answer.endswith(
-        f'The id of dc was not copied exactly. The call is: expression="{EITHER}", replicas_num=2.'
-    )
+    answer = await _answer(f"providerId={SLIP} {joined} providerId={B}", replicas_num=2)
+    assert "The id of dc was not copied exactly. " in answer
+    assert answer.endswith(f'he call is: expression="{EITHER}", replicas_num=2.')
 
 
 # --- the number of copies, under another name (M-215), with the gate CorrectCopyCount -------------

@@ -125,6 +125,7 @@ LFM3 sent a rule with three characters too many in an id six times, beside a ref
 - **By name, since an id would be copied once more** (M-132 reads a name as the id). By id where two providers have one name.
 - **Shown, not made:** a write is not sent with an id that the caller did not give. As in M-127, Onedata has matched the rule to storages enough.
 - **Bielik: 4 of 4, 21,661 tokens; before 1 of 4, three circled.**
+- **Two forms were not covered, and are since 2026-12-27.** In a live run LFM3 sent an id with three characters too many in five forms. With `|`, in brackets and alone it gets the call. Where the rule cannot be met with the right id either, it got the bare list as before: both sites joined with `&`, and one site with `& country=EU`, which no storage carries. The first now gets M-127's call after the sentence on the slip, by the names. The second gets no call, as `country=EU` may be the user's own condition: "A provider's name stands for its id: providerId=nordic-marine-dc." No model has seen either text.
 
 ## M-215. The number of copies under a name of the model's own: a gate, off by default
 
