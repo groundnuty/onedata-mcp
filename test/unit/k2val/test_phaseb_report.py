@@ -104,7 +104,7 @@ def without_in_process_record(meta: dict) -> dict:
 @pytest.fixture(autouse=True)
 def corrected_from_the_record(monkeypatch) -> None:
     """The corrected layer reads a stored trial's oracle context again; a fake record has none."""
-    monkeypatch.setattr(ppam_report, "corrected_pass", lambda row: row.get("_corrected"))
+    monkeypatch.setattr(ppam_report, "corrected_pass", lambda row, **kw: row.get("_corrected"))
 
 
 def cells(out: str, start: str) -> list[str]:

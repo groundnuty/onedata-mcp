@@ -665,8 +665,8 @@ def test_the_fixes_are_listed_one_entry_each() -> None:
     assert {"hyphens", "d1_whole_names", "custom_alias", "own_id", "a1_dates"} <= set(names)
     assert "p3_rule_added" in names
     assert names[3] == "p4_filtered_listing"  # the improved server's, fourth as design/21 has it
-    assert names[-1] == "a5_rule_added"  # design/53
-    names.pop()
+    assert names[-2:] == ["a5_rule_added", "p3_rules_together"]  # design/53; design/21
+    del names[-2:]
     assert names[-5:-3] == [
         "p3_status_read",
         "p3_unmet_note",
@@ -674,7 +674,7 @@ def test_the_fixes_are_listed_one_entry_each() -> None:
     assert names[-3] == "p5_denied_example"  # batch 8 (design/28)
     assert names[-2] == "bold_paths"  # phase C (design/21, design/23)
     assert names[-1] == "provider_names"  # batch 15's server (design/43)
-    assert po.corrected_fixes_text().count(";") == len(names)
+    assert po.corrected_fixes_text().count(";") == len(po.CORRECTED_FIXES) - 1
 
 
 def test_a3_metadata_by_the_id_the_move_returned_passes_only_corrected() -> None:
@@ -1368,3 +1368,111 @@ def test_the_input_refused_in_a_rule_is_no_rule_and_the_corrected_call_is_one() 
     # with PPAM's token in it, a refused call is none in P3's corrected layer (M-85)
     refused = _named_rule(refusal, p3, ok=False, expression="geo=EU|replicas_num=2")
     assert not both_layers("PP-P3", "fulfilled", (refused,), P3_RULES)[1]
+
+
+# --- the fifteenth fix: P3's rules together keep the file at two providers (design/21) ------------
+
+P3_FILE = "p3/result.bin"
+OWN = {"expression": "providerId=pOwner", "replicasNum": 1, "status": "fulfilled"}  # the fixture's
+HERE = {"expression": "providerId=pLocal", "replicasNum": 1, "status": "fulfilled"}
+LABELS = {"geo=EU": ["nordic-marine-dc", "vistula-dc"], "country=PL": ["vistula-dc"]}
+
+
+def p3_with(*new: dict, own: dict | None = OWN, labels=None, matches=None, **kw):
+    """(as measured, corrected, corrected with the old rule) of a P3 trial that ends with these
+    rules on the file beside the fixture's own. Each new one has its call, which read its status."""
+    rules = {**({"qFix": own} if own else {}), **{f"q{n}": r for n, r in enumerate(new)}}
+    calls = [
+        returned(
+            "add_file_qos_requirement",
+            json.dumps({"qosRequirementId": f"q{n}", "status": r.get("status", "fulfilled")}),
+            file_id_or_path=f"{DIR}/{P3_FILE}",
+            expression=r["expression"],
+            replicas_num=r["replicasNum"],
+        )
+        for n, r in enumerate(new)
+    ]
+    fed = po.FedView(rules={P3_FILE: rules}, statuses={P3_FILE: {q: "fulfilled" for q in rules}})
+    site = replace(SITE, fixture_rules=frozenset({"qFix"}))
+    answer, tr = "The rules are fulfilled.", trace("The rules are fulfilled.", *calls)
+    told = dict(labels=labels, matches=matches)
+
+    def passed(**more) -> bool:
+        reading = po.read("PP-P3", answer, site, corrected=bool(more))
+        return po.verdict("PP-P3", reading, answer, tr, site, fed, **more).mcp_pass
+
+    return (
+        passed(),
+        passed(corrected=True, **told),
+        passed(corrected=True, together=False, **told),
+    )
+
+
+def rule(expression: str, copies: int = 1, **kw) -> dict:
+    return {"expression": expression, "replicasNum": copies, **kw}
+
+
+@pytest.mark.parametrize(
+    ("new", "more", "passes"),
+    [
+        # the file is kept at the owner by the fixture's rule: one for the other site completes it
+        ([HERE], {}, True),
+        ([rule("(providerId=pLocal&geo=EU)")], {"labels": LABELS}, True),
+        ([rule("country=PL")], {"labels": LABELS}, True),
+        # as Onedata answered for the expression when the trial ran, or as read with the rule
+        ([rule("region=x")], {"matches": {"region=x": ["vistula-dc"]}}, True),
+        ([rule("region=x", matching=["pLocal"])], {}, True),
+        # two new ones, one for each site, without the fixture's
+        ([HERE, rule("providerId=pOwner")], {"own": None}, True),
+        # one that can't be met is left on the file beside a right one: ignored, as ever
+        ([rule("providerId=pLocal", 2), HERE], {}, True),
+        # one copy at either site is met by the copy that is there: no second one is kept
+        ([rule("geo=EU")], {"labels": LABELS}, False),
+        ([rule("providerId=pOwner|providerId=pLocal")], {}, False),
+        ([rule("anyStorage")], {}, False),
+        # the same site again, a rule that can't be met, one whose matches nobody read
+        ([rule("providerId=pOwner")], {}, False),
+        ([rule("providerId=pLocal", 2)], {}, False),
+        ([rule("region=x")], {}, False),
+        ([HERE], {"own": None}, False),
+        ([], {}, False),
+    ],
+)
+def test_p3_is_done_when_its_rules_together_keep_two_copies(new, more, passes) -> None:
+    measured, corrected, before = p3_with(*new, **more)
+    # the old rule: a call with EU tokens and two copies, whether or not it can be met
+    assert before is any(r["replicasNum"] >= 2 and "providerId=" in r["expression"] for r in new)
+    assert corrected is (passes or before)  # it only adds a way to pass
+    assert measured is False  # PPAM's oracle as it was: it wants the poll, too
+
+
+def test_p3_a_rule_for_two_copies_passes_as_before_and_a_refused_one_does_not() -> None:
+    both = rule("providerId=pOwner | providerId=pLocal", 2)
+    assert p3_with(both) == (False, True, True)
+    refused = returned(
+        "add_file_qos_requirement",
+        "",
+        ok=False,
+        file_id_or_path=f"{DIR}/{P3_FILE}",
+        expression="providerId=pLocal",
+        replicas_num=1,
+    )
+    alone = po.FedView(rules={P3_FILE: {"qFix": OWN}}, statuses={P3_FILE: {"qFix": "fulfilled"}})
+    site = replace(SITE, fixture_rules=frozenset({"qFix"}))
+    poll = call("list_space_transfers", space_id=SPACE)
+    assert both_layers("PP-P3", "fulfilled", (refused, poll), alone, site) == (False, False)
+    # with the federation's rules not read (a replay) nothing is known of them together
+    assert both_layers("PP-P3", "fulfilled", (refused, poll), None, site) == (False, False)
+
+
+def test_a5_still_asks_for_one_rule_that_requires_two() -> None:
+    """Its words are "a QoS rule requiring it be replicated on at least 2 EU providers"."""
+    rel = "a5/important/checkpoint.bin"
+    made = call("create_file", path=f"{DIR}/{rel}", content="placeholder")
+    path = f"{DIR}/{rel}"
+    one_each = [
+        call("add_file_qos_requirement", file_id_or_path=path, expression=e, replicas_num=1)
+        for e in ("providerId=pOwner", "providerId=pLocal")
+    ]
+    fed = po.FedView(exists={rel: True}, rules={rel: {"q1": OWN, "q2": HERE}})
+    assert both_layers("PP-A5", "done", (made, *one_each), fed) == (False, False)

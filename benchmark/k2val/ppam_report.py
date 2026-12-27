@@ -36,7 +36,8 @@ read from the answer's last list, and since batch 6 P3's follow-up met by the st
 rule-adding tool read or, since round 2 (M-104), by its note that the rule cannot be met, and
 since batch 8 P5's rules not read from the brief's own example where an answer denies,
 contrasts or supposes it, and since phase C a path in bold in a list read without its asterisks
-in D2, A6 and P6), on the deterministic reading,
+in D2, A6 and P6, and since 2026-12-27 P3 met by rules that together keep the file at two
+providers), on the deterministic reading,
 beside the deterministic column with PPAM's oracles unchanged. Each trial whose outcome a fix
 changes is listed. The three layers above stay PPAM's oracles unchanged (operator, 2026-12-17),
 so that the comparison with the paper stays faithful and both can be cited. Beside it, for A5 and
@@ -49,8 +50,9 @@ recorded); the count changes no layer.
 **Work done** (design/36) is a score of this harness, beside the corrected layer and changing
 none: PPAM's rule reads the answer, so a trial can pass with the task not done. A trial is done
 when the corrected layer passes, the federation axis did not fail, the rule it added can be met
-(A5, P3), for PP-A1, successful `set_file_metadata` calls reached each file the brief names,
-by path or id, and, for PP-A4, the copy is the source as the fixture made it (design/46). A trial
+(A5, P3; for P3 also rules that together keep the file at two providers), for PP-A1, successful
+`set_file_metadata` calls reached each file the brief names, by path or id, and, for PP-A4, the
+copy is the source as the fixture made it (design/46). A trial
 whose record cannot tell is counted apart, as unknown.
 
 **By answer and state** (design/52, `ppam_state`) asks no call: the answer is right, what was
@@ -105,9 +107,10 @@ WORK_DONE_NOTE = (
 )
 
 
-def corrected_pass(row: dict[str, Any]) -> bool | None:
+def corrected_pass(row: dict[str, Any], *, together: bool = True) -> bool | None:
     """The trial's outcome in the corrected layer (deterministic reading), or None when the
-    artefact cannot be read again (no oracle context, or not judged)."""
+    artefact cannot be read again (no oracle context, or not judged). `together`: with the
+    fifteenth fix (P3's rules together), or as the layer was before it."""
     from benchmark.k2val.ppam_oracles import corrected_verdict
     from benchmark.k2val.scoring import context_from_artefact
 
@@ -117,7 +120,13 @@ def corrected_pass(row: dict[str, Any]) -> bool | None:
     if ctx is None:
         return None
     try:
-        v = corrected_verdict(ctx, row.get("final_answer") or "")
+        v = corrected_verdict(
+            ctx,
+            row.get("final_answer") or "",
+            together=together,
+            labels=row.get("site_labels"),
+            matches=row.get("rule_matches"),
+        )
     except Exception:  # noqa: BLE001 - an artefact the current code cannot read again
         return None
     harness = all(
@@ -128,11 +137,18 @@ def corrected_pass(row: dict[str, Any]) -> bool | None:
     return v.mcp_pass and harness
 
 
-def rule_unmeetable(row: dict[str, Any]) -> bool | None:
+def rule_unmeetable(row: dict[str, Any], *, together: bool = True) -> bool | None:
     """For A5 and P3: whether the trial added no rule the federation could meet when it ran
     (design/21, "Results: phase A"; design/33); None for another scenario, an artefact that
-    cannot be read again, or a labelled trial whose rules' matches were not recorded."""
-    from benchmark.k2val.ppam_oracles import meetable_rule_added, site_of, trace_of
+    cannot be read again, or a labelled trial whose rules' matches were not recorded. P3's rules
+    that together keep the file at two providers count as met (`together`, the fifteenth fix)."""
+    from benchmark.k2val.ppam_oracles import (
+        fedview_for,
+        kept_at_two_providers,
+        meetable_rule_added,
+        site_of,
+        trace_of,
+    )
     from benchmark.k2val.scoring import context_from_artefact
 
     if row.get("scenario_id") not in ("PP-A5", "PP-P3"):
@@ -140,10 +156,13 @@ def rule_unmeetable(row: dict[str, Any]) -> bool | None:
     ctx = context_from_artefact(row)
     if ctx is None:
         return None
-    trace = trace_of(row.get("final_answer") or "", ctx.calls)
-    meetable = meetable_rule_added(
-        trace, site_of(ctx), row.get("site_labels"), row.get("rule_matches")
-    )
+    trace, site = trace_of(row.get("final_answer") or "", ctx.calls), site_of(ctx)
+    told = row.get("site_labels"), row.get("rule_matches")
+    if together and row["scenario_id"] == "PP-P3" and (fed := fedview_for(ctx)) is not None:
+        rules = fed.rules.get("p3/result.bin") or {}
+        if kept_at_two_providers(rules, trace, site, *told):
+            return False
+    meetable = meetable_rule_added(trace, site, *told)
     return None if meetable is None else not meetable
 
 
@@ -219,6 +238,17 @@ def work_done(row: dict[str, Any], corrected: bool | None, unmeetable: bool | No
     return True
 
 
+def _corrected_and_done(
+    row: dict[str, Any], *, together: bool = True
+) -> tuple[bool | None, bool, bool | None, bool | None]:
+    """(the corrected layer's outcome, whether that is a PASS of A5 or P3, whether its rule can't be
+    met, "Work done"). `together`: as `corrected_pass` takes it."""
+    corrected = corrected_pass(row, together=together)
+    a5p3 = bool(corrected) and row.get("scenario_id") in ("PP-A5", "PP-P3")
+    unmeetable = rule_unmeetable(row, together=together) if a5p3 else None
+    return corrected, a5p3, unmeetable, work_done(row, corrected, unmeetable)
+
+
 def layers(row: dict[str, Any], classified: dict[str, dict]) -> dict[str, Any]:
     """The trial's outcome in each of PPAM's layers, and its two axes."""
     from benchmark.k2val.scoring import rescore_stored
@@ -243,14 +273,16 @@ def layers(row: dict[str, Any], classified: dict[str, dict]) -> dict[str, Any]:
         deterministic = (reading.get("outcome_if") or {}).get("deterministic") == "PASS"
     else:
         deterministic = measured
-    corrected = corrected_pass(row)
+    corrected, a5p3, unmeetable, done = _corrected_and_done(row)
     leak = cls.get("layer") == "deployment" or (
         row.get("outcome") in ("FAIL", "NEEDS_REVIEW") and _leak(row.get("final_answer") or "")
     )
-    a5p3 = bool(corrected) and row.get("scenario_id") in ("PP-A5", "PP-P3")
-    unmeetable = rule_unmeetable(row) if a5p3 else None
-    done = work_done(row, corrected, unmeetable)
+    before = None
+    if row.get("scenario_id") == "PP-P3":  # as counted until the fifteenth fix
+        old, _, _, old_done = _corrected_and_done(row, together=False)
+        before = {"corrected": bool(old), "done": old_done is True}
     return {
+        "p3_one_rule": before,
         "done": done is True,
         "done_unknown": done is None,
         "corrected": bool(corrected),
@@ -347,6 +379,7 @@ def build(run_dirs: list[Path], classified: dict[str, dict]) -> str:
             cells.append(f"{passed}/{len(items)}" if items else "")
         out.append(f"| {sid} ({PP_SCENARIOS[sid].ppam}) | " + " | ".join(cells) + " |")
     out += _by_state(by_run)
+    out += _p3_together(by_run)
     open_review = [
         r for r, layer in (x for v in by_run.values() for x in v) if layer["needs_review"]
     ]
@@ -396,6 +429,59 @@ def _how_sure(by_run: dict[str, list[tuple[dict, dict]]]) -> list[str]:
             + f" | {sure['corrected'].error_shown()} |"
         )
     return out
+
+
+P3_TOGETHER_NOTE = (
+    "PP-P3 asks to ensure that the file is on at least two EU providers, and it starts under a "
+    "rule for one of them. Since 2026-12-27 it is done, too, when the rules on the file, the "
+    "fixture's included, keep a copy at two different providers for certain (design/21, "
+    "`p3_rules_together`); before, one new rule for two copies was needed. This was decided after "
+    "results had been seen, for every model alike, and can only turn a failure into a pass. Tables "
+    "from before keep the old count. PPAM's oracles as measured are unchanged. Counted by the old "
+    "rule -> by this one:"
+)
+
+
+def _p3_together(by_run: dict[str, list[tuple[dict, dict]]]) -> list[str]:
+    """P3 by the old rule and by the new one, for the runs in which they differ (none: nothing)."""
+    from benchmark.k2val.ppam_state import of_record
+
+    out: list[str] = []
+    moved: list[str] = []
+    for key in sorted(by_run):
+        mine = [(r, layer) for r, layer in by_run[key] if layer["p3_one_rule"] is not None]
+        cells, trials = [], set()
+        for score in ("corrected", "done", "state"):
+            pairs = []
+            for r, layer in mine:
+                if score == "state":
+                    old, new = (of_record(r, together=way) for way in (False, True))
+                    pair = (bool(old and old.passed), bool(new and new.passed))
+                else:
+                    pair = (layer["p3_one_rule"][score], layer[score])
+                pairs.append(pair)
+                if pair[0] != pair[1]:
+                    trials.add(r.get("trial_id"))
+            cells.append(f"{sum(a for a, _ in pairs)} -> {sum(b for _, b in pairs)}")
+        if trials:
+            out.append(f"| {key} | {len(mine)} | {' | '.join(cells)} |")
+            moved += [f"- {t}" for t in sorted(trials, key=str)]
+    if not out:
+        return []
+    return [
+        "",
+        "## P3: the rules on the file together",
+        "",
+        P3_TOGETHER_NOTE,
+        "",
+        "| run / config | P3 trials | corrected | Work done | by answer and state |",
+        "|---|---|---|---|---|",
+        *out,
+        "",
+        "Trials that it moves:",
+        "",
+        *moved,
+    ]
 
 
 def _by_state(by_run: dict[str, list[tuple[dict, dict]]]) -> list[str]:

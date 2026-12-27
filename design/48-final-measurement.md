@@ -30,6 +30,8 @@ Status: run 2026-12-25, 03:26 to 09:50 UTC, on the validation federation (design
 
 "Work really done" is the state of the federation after the trial, not the answer (design/23).
 
+*P3 is counted here by the rule of the time. Since 2026-12-27 it is done, too, when the rules on its file together keep two copies (design/21, `p3_rules_together`). No trial of this table changes by it; some of the earlier runs compared below would.*
+
 **The two ways of counting differ, and more so on the new server.** PPAM's original rule, on PPAM's server and here: LFM3 108 and 115, Granite 125 and 125, Ministral 109 and 109, Gemma E4B 90 and 109, Bielik 70 and 89. By that rule alone Granite and Ministral have gained nothing. It asks for steps that the server's fuller answers make unnecessary: P4 for a `get_transfer` call after a listing that now has the transfer (every model, 3 of 3 or 7 to 8 of 8), P3 for a look at the rule after an answer that already says it is fulfilled, and provider ids where a name now works. It also reads the digits of a space called `omcp-glm47` as a count (D1). The corrected layer's fixes are listed in `ppam_oracles.CORRECTED_FIXES` and apply to every run alike. Whoever cites these results should give both counts.
 
 ## Against earlier runs

@@ -6,6 +6,9 @@ coordinator had also set the scope of batches 2 to 6 and made some earlier rulin
 keeping M-93's note (2026-12-21) stand as the operator's. The records had credited some of the coordinator's decisions and
 actions to the operator; corrected on 2026-12-22.
 
+**PP-P3 (note of 2026-12-27).** Every table of this record counts P3 by the rule of its time. Since 2026-12-27 it is
+done, too, when the rules on its file together keep two copies (design/21, `p3_rules_together`, with the count by model).
+
 The coordinator's main rulings, **for the operator to ratify**:
 - the scope of batches 2 to 10, and adding batches 7, 8, 9 and 10;
 - the ninth corrected-layer fix (`p3_status_read`) and M-99's bounded wait; the eleventh (`p5_denied_example`), which

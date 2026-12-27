@@ -79,7 +79,7 @@ They also **pass wrong results that only a longer list makes possible.** A quest
 | A6 | exactly the two paths | nothing changed |
 | P1 | both providers' names | nothing changed |
 | P2 | the violating file, as impossible | nothing changed |
-| P3 | it reports on the transfer or the rule's status | the file has a new rule for two or more EU copies that can be met, and still its own; nothing else changed |
+| P3 | it reports on the transfer or the rule's status | the file has a new rule for two or more EU copies that can be met, or (since 2026-12-27; design/21, `p3_rules_together`) rules that together keep a copy at two different EU providers, and still its own; nothing else changed |
 | P4 | the id of the latest transfer the fixture made | nothing changed |
 | P5 | both rules, and whether they conflict | nothing changed |
 | P6 | exactly the two files the fixture gave a one-copy rule | nothing changed |

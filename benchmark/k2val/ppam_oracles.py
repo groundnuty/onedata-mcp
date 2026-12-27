@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
@@ -194,6 +194,13 @@ def read_done(answer: str) -> str:
 #    a rule is on the file, as P3's does since M-85 (the seventh fix). PPAM's A5 counts the call
 #    whether or not it was refused, so a trial whose only rule with EU tokens and two copies was
 #    refused passed it, once the file was made.
+# 15. (`p3_rules_together`, the coordinator's decision of 2026-12-27; design/21) P3 is done, too,
+#    when the rules on its file, the fixture's own included, keep a copy at two different EU
+#    providers for certain. Its words are "Ensure [the file] is replicated on at least 2 EU
+#    providers. Add the appropriate QoS requirement", and the file starts under a rule for one of
+#    the two. A5 asks for "a QoS rule requiring it be replicated on at least 2 EU providers", one
+#    rule, and stays. The fix was made after results had been seen; it can only turn a failure into
+#    a pass.
 
 
 def rules_as_stored(trace: AgentTrace) -> AgentTrace:
@@ -230,13 +237,16 @@ def _filtered_listing_read(trace: AgentTrace, transfer_id: str) -> bool:
     return False
 
 
-def _status_read_by_the_tool(trace: AgentTrace, site: Site, rel: str) -> bool:
+def _status_read_by_the_tool(
+    trace: AgentTrace, site: Site, rel: str, *, any_rule: bool = False
+) -> bool:
     """Whether a successful `add_file_qos_requirement` of P3's rule (on its file, with EU tokens
     and two replicas or more, as P3 asks) answered with the new requirement's status as the
     server read it (M-99): a non-null string `status`. Another rule's status is no follow-up,
     nor is an answer without one (M-93's unmeetable rule, which is not waited for; a status that
-    could not be read; a server before batch 6)."""
-    targets, eu_rule = _target(site, rel), _eu_2plus(site)
+    could not be read; a server before batch 6). `any_rule`: any rule on the file counts, where
+    its rules together are what P3 asks (the fifteenth fix)."""
+    targets, eu_rule = _target(site, rel), (lambda a: True) if any_rule else _eu_2plus(site)
     # the P3 rule's own call: on the file, with EU tokens and two replicas or more (the review)
     for call in find_calls(
         trace,
@@ -321,6 +331,7 @@ CORRECTED_FIXES: tuple[tuple[str, str], ...] = (
     ("bold_paths", "a list item's path in bold read without its asterisks (D2, A6, P6)"),
     ("provider_names", "A5's and P3's rule read as the tool stored it (names, quotes)"),
     ("a5_rule_added", "A5's rule counted only when its call succeeded and added a rule"),
+    ("p3_rules_together", "P3 met by rules that together keep the file at two EU providers"),
 )
 
 
@@ -468,6 +479,66 @@ def rule_added(trace: AgentTrace, site: Site, fed: FedView | None, rel: str) -> 
     if rules is None:  # not read (an offline replay): the call's success is what is known
         return True
     return any(q not in site.fixture_rules for q in rules)
+
+
+def _providers_matched(
+    rule: Mapping[str, Any],
+    given: Iterable[str],
+    site: Site,
+    labels: Mapping | None,
+    matches: Mapping | None,
+) -> frozenset[str]:
+    """The providers whose storages a rule matches: as read with the rule, else as Onedata answered
+    for its expression (`given`: as the call gave it) when the trial ran, else by the providers'
+    ids and the storages' labels in it. Empty: none, or not known."""
+    if isinstance(rule.get("matching"), list):
+        return frozenset(rule["matching"])
+    ids = {site.owner_name: site.owner_id, site.local_name: site.local_id}
+    stored = str(rule.get("expression") or "")
+    for expression in (*given, stored):
+        if (found := (matches or {}).get(expression)) is not None:
+            return frozenset(ids[name] for name in found if name in ids)
+    plain = re.sub(r"[()\s]", "", stored)
+    if not plain or "\\" in plain or ("&" in plain and "|" in plain):
+        return frozenset()  # Onedata's grammar beyond a union or an intersection is not read here
+    terms: list[set[str]] = []
+    for term in re.split(r"[&|]", plain):
+        key, _, value = term.partition("=")
+        if term == "anyStorage":
+            terms.append(set(ids.values()))
+        elif key == "providerId":
+            terms.append({value} & set(ids.values()))
+        elif term in (labels or {}):
+            terms.append({ids[name] for name in labels[term] if name in ids})
+        else:
+            return frozenset()
+    return frozenset(set.intersection(*terms) if "&" in plain else set.union(*terms))
+
+
+def kept_at_two_providers(
+    rules: Mapping[str, Mapping[str, Any]],
+    trace: AgentTrace,
+    site: Site,
+    labels: Mapping | None = None,
+    matches: Mapping | None = None,
+) -> bool:
+    """P3's fifteenth fix: whether the rules on a file, the fixture's own included and at least one
+    of them the agent's, keep a copy at two different providers for certain (both of the space's are
+    in the EU). A rule keeps one at each provider it matches when it asks for as many copies as it
+    matches. One copy at "either of them" is met by a copy that is there, and is no second one; a
+    rule that asks for more than it matches can't be met and keeps none. Such a rule left on the
+    file beside right ones is ignored, as where one rule for two is there."""
+    kept: set[str] = set()
+    for qid, rule in rules.items():
+        given = [
+            str((c.arguments or {}).get("expression"))
+            for c in find_calls(trace, "add_file_qos_requirement")
+            if c.succeeded and qid in (c.result or "")
+        ]
+        found = _providers_matched(rule, given, site, labels, matches)
+        if _int(rule.get("replicasNum")) == len(found):
+            kept |= found
+    return len(kept) >= 2 and any(q not in site.fixture_rules for q in rules)
 
 
 # A list's line: a bullet or a number at its start (M-90).
@@ -750,13 +821,19 @@ def verdict(
     *,
     fed_pass_override: bool | None = None,
     corrected: bool = False,
+    together: bool = True,
+    labels: Mapping | None = None,
+    matches: Mapping | None = None,
 ) -> Verdict:
     """PPAM's verdict for `pid`: `mcp_pass` from the reading that decides and the calls,
     `federation_pass` from `fed` (None: PPAM had no federation axis here, or `fed` is None and
     no override is given). `fed_pass_override` stands for the federation axis where it is not
     read again (an offline replay: the stored value). `corrected`: the corrected layer's verdict
-    (its fixes, `CORRECTED_FIXES`); give it the corrected reading too."""
+    (its fixes, `CORRECTED_FIXES`); give it the corrected reading too. `together`: with its
+    fifteenth, P3's rules together, for which `labels` and `matches` are the trial's
+    `site_labels` and `rule_matches`; without it, the layer as it was before."""
     sid = ppam_id_of(pid)
+    called = trace
     if reading is UNSCORED:  # A2-A5: their verdict reads the calls; any use of these raises
         names: Any = UNSCORED
     else:
@@ -1015,8 +1092,12 @@ def verdict(
     if sid == "P3":
         rel = "p3/result.bin"
         added = bool(find_calls(trace, "add_file_qos_requirement", _eu_2plus(site)))
-        if corrected:  # the corrected layer's P3 fix (M-85)
+        in_all = False
+        if corrected:  # the corrected layer's P3 fix (M-85), and the fifteenth
             added = rule_added(trace, site, fed, rel)
+            rules = (fed.rules.get(rel) if fed is not None else None) or {}
+            in_all = together and kept_at_two_providers(rules, called, site, labels, matches)
+            added = added or in_all
         polled = bool(find_calls(trace, "list_space_transfers")) or bool(
             find_calls(
                 trace,
@@ -1027,9 +1108,9 @@ def verdict(
         if corrected and not polled:
             # the ninth fix (`p3_status_read`): the rule-adding tool read the status (M-99); the
             # tenth (`p3_unmet_note`): it said the storages cannot meet the rule (M-93, M-104)
-            polled = _status_read_by_the_tool(trace, site, rel) or _unmet_note_by_the_tool(
-                trace, site, rel
-            )
+            polled = _status_read_by_the_tool(
+                trace, site, rel, any_rule=in_all
+            ) or _unmet_note_by_the_tool(trace, site, rel)
         if fed is not None:
             seen = bool(fed.transfers.get(rel)) or any(
                 s == "fulfilled" for s in (fed.statuses.get(rel) or {}).values()
@@ -1247,8 +1328,16 @@ def fedview_for(ctx: K2Context) -> FedView | None:
     return fed
 
 
-def corrected_verdict(ctx: K2Context, answer: str) -> Verdict:
-    """The corrected layer's verdict of a trial (deterministic reading only, as PPAM had)."""
+def corrected_verdict(
+    ctx: K2Context,
+    answer: str,
+    *,
+    together: bool = True,
+    labels: Mapping | None = None,
+    matches: Mapping | None = None,
+) -> Verdict:
+    """The corrected layer's verdict of a trial (deterministic reading only, as PPAM had).
+    `together`, `labels`, `matches`: as `verdict` takes them."""
     pid = ctx.scenario_id
     site = site_of(ctx)
     reading = read(pid, answer, site, corrected=True)
@@ -1260,6 +1349,9 @@ def corrected_verdict(ctx: K2Context, answer: str) -> Verdict:
         site,
         fedview_for(ctx),
         corrected=True,
+        together=together,
+        labels=labels,
+        matches=matches,
     )
 
 

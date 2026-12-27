@@ -317,6 +317,50 @@ async def test_p3_needs_a_rule_of_its_own_and_no_poll(run) -> None:
     assert passed is False and "no new rule" in why
 
 
+def one_copy(*expressions: str):
+    async def agent(use, d):
+        for expression in expressions:
+            await use(
+                "add_file_qos_requirement",
+                file_id_or_path=f"{d}/p3/result.bin",
+                expression=expression,
+                replicas_num=1,
+            )
+        await use("get_file_qos_summary", file_id_or_path=f"{d}/p3/result.bin")
+        return "The rules are fulfilled."
+
+    return agent
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("expressions", "done"),
+    [
+        ([f"providerId={LOCAL_ID}"], True),  # the fixture's own rule keeps the other copy
+        ([f"providerId={OWNER_ID}"], False),
+        (["anyStorage"], False),  # met by the copy that is there
+    ],
+)
+async def test_p3_is_done_by_its_rules_together_in_every_score(
+    run, tmp_path, expressions, done
+) -> None:
+    """The three scores of this harness agree, PPAM's as-measured one is what it was, and the report
+    shows both counts where they differ."""
+    row = await run("PP-P3", one_copy(*expressions))
+    assert said(row)[0] is done
+    layer = ppam_report.layers(row, {})
+    assert (layer["corrected"], layer["done"], layer["measured"]) == (done, done, False)
+    assert layer["p3_one_rule"] == {"corrected": False, "done": False}
+    assert ppam_state.of_record(row, together=False).passed is False
+    (run_dir,) = {p.parent for p in tmp_path.rglob("*.jsonl")}
+    text = ppam_report.build([run_dir], {})
+    assert ("## P3: the rules on the file together" in text) is done
+    if done:
+        section = text.split("## P3: the rules on the file together")[1]
+        assert "| 1 | 0 -> 1 | 0 -> 1 | 0 -> 1 |" in section
+        assert row["trial_id"] in section and "after results had been seen" in section
+
+
 # --- a reading that failed -----------------------------------------------------------------------
 
 
