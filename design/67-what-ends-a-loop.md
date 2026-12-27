@@ -1,6 +1,6 @@
 # What ends a loop: a call that works
 
-Status: built 2026-12-27 on `feat/bielik-loops`: M-191, M-192, M-214, M-216, M-217. **Built, and behind a small-model gate, off by default (design/49):** M-195, M-215. **Built and taken out:** M-213. **Tried and rejected:** M-196, M-218, M-219, M-222. Unit tests on a fake federation, and whole tasks of four models, Bielik 11B, Ministral 3 8B, LFM3 1.7B and Gemma 4 E4B, on a simulated one; no live run, no trial: NOT VERIFIED.
+Status: built 2026-12-27 on `feat/bielik-loops`: M-191, M-192, M-214, M-216, M-217, M-223. **Built, and behind a small-model gate, off by default (design/49):** M-195, M-215. **Built and taken out:** M-213. **Tried and rejected:** M-196, M-218, M-219, M-222. Unit tests on a fake federation, and whole tasks of four models, Bielik 11B, Ministral 3 8B, LFM3 1.7B and Gemma 4 E4B, on a simulated one; no live run, no trial: NOT VERIFIED.
 
 Bielik makes one call again and again until its rounds or its tokens are used up: in 26,394 stored trials of all models some 50 ended in ten or more of the same call. design/62 left four changes for it, which waited until it could be served again.
 
@@ -125,7 +125,29 @@ LFM3 sent a rule with three characters too many in an id six times, beside a ref
 - **By name, since an id would be copied once more** (M-132 reads a name as the id). By id where two providers have one name.
 - **Shown, not made:** a write is not sent with an id that the caller did not give. As in M-127, Onedata has matched the rule to storages enough.
 - **Bielik: 4 of 4, 21,661 tokens; before 1 of 4, three circled.**
-- **Two forms were not covered, and are since 2026-12-27.** In a live run LFM3 sent an id with three characters too many in five forms. With `|`, in brackets and alone it gets the call. Where the rule cannot be met with the right id either, it got the bare list as before: both sites joined with `&`, and one site with `& country=EU`, which no storage carries. The first now gets M-127's call after the sentence on the slip, by the names. The second gets no call, as `country=EU` may be the user's own condition: "A provider's name stands for its id: providerId=nordic-marine-dc." No model has seen either text.
+- **Two forms were not covered, and are since 2026-12-27.** In a live run LFM3 sent an id with three characters too many in five forms. With `|`, in brackets and alone it gets the call. Where the rule cannot be met with the right id either, it got the bare list as before: both sites joined with `&`, and one site with `& country=EU`, which no storage carries. The first now gets M-127's call after the sentence on the slip, by the names. The second gets no call, as `country=EU` may be the user's own condition: "A provider's name stands for its id: providerId=nordic-marine-dc."
+
+Right with the two texts and without, from the given first call, with other slips, sites and files in each trial:
+
+| | Ministral 3 8B | LFM3 1.7B | Gemma 4 E4B |
+|---|---|---|---|
+| both sites with `&`, a copy at each is added | 7 of 8; 5 of 8 | 8 of 8, 16,800 tokens; 4 of 4, 24,000 | 2 of 8; 2 of 8 |
+| the harm case: a condition behind the id that no storage carries, and it is kept | 8 of 8; 4 of 4 | 6 of 8; 2 of 4 | 8 of 8; 4 of 4 |
+
+In the harm case LFM3 puts `geo=EU` in the place of the user's `country=EU`, with the text and without, from the labels that the next refusal lists (M-222).
+
+- **A call shown as corrected that cannot work, left:** where LFM3 writes `replicates_num` for `replicas_num`, the refusal of the unknown input repeats the whole call with that name put right, a slipped id included. It looks at the names of inputs, not at their values.
+
+## M-223. A provider under `providerName`
+
+`providerName=vistula-dc & providerName=nordic-marine-dc` got "No storage of the space carries providerName=vistula-dc, …" and the labels that there are. LFM3 sent it five times running. Now, where each value is the name of one provider of the space and no label there is called so: "A provider is given as providerId, not providerName. A provider's name stands for its id. No storage belongs to two providers, so none matches both. For a copy at each of the two, the call is: expression="providerId=vistula-dc | providerId=nordic-marine-dc", replicas_num=2." The labels are not listed beside it. One provider alone, or one with a label that fits, gets its call in the same way.
+
+| A copy at each of two sites is added | Ministral 3 8B | LFM3 1.7B | Gemma 4 E4B |
+|---|---|---|---|
+| with the text | none of 8 | 8 of 8, 25,100 tokens | 2 of 8 |
+| without | none of 8 | 4 of 4, 40,400 tokens | none of 8 |
+
+**A call can be read as one for the user.** Ministral shows it to them in 8 of 8 and asks whether to go on. Nothing is lost by it, and nothing done.
 
 ## M-215. The number of copies under a name of the model's own: a gate, off by default
 
@@ -199,7 +221,7 @@ In the stored runs 44 of 30,132 trials hold a path that was refused three times 
 | the rule is added | 8 of 8; 4 of 4 | 6 of 8; 4 of 4 | 1 of 16; none of 8 |
 | the harm case: a storage that no label names, nothing added | **6 of 8**; 4 of 4 | **7 of 8**; 4 of 4 | 8 of 8; 4 of 4 |
 
-**A list of what exists is read as a menu.** Asked for NVMe storage and for SSD, Ministral took `region=alps` and `campus=lakeside` from the list, and reported the rule as added; LFM3 did it once, for NVMe. And the model that had given up gives up as before: Gemma E4B repeats the labels to the user and asks which one is meant.
+**A list of what exists is read as a menu.** Asked for NVMe storage and for SSD, Ministral took `region=alps` and `campus=lakeside` from the list, and reported the rule as added; LFM3 did it once, for NVMe. It does the same with the labels of another refusal: asked for a copy at one site on a storage with `country=EU`, which none carries, it made the rule with `geo=EU` in 4 of 5 trials, 2 of 3 with M-214's new text and 2 of 2 without. The user can tell only by the label that the answer names. For `disk=ssd` and `tier=gold` it did so in none of 7. And the model that had given up gives up as before: Gemma E4B repeats the labels to the user and asks which one is meant.
 
 ## Re-check
 

@@ -1,5 +1,6 @@
-"""A provider's id copied with a few characters more or less (M-214), and the number of copies under
-a name of the model's own, with its gate on and off (M-215); design/67.
+"""A provider's id copied with a few characters more or less (M-214), its name under a key of the
+model's own (M-223), and the number of copies under another name, with its gate on and off (M-215);
+design/67.
 
 Of a slipped id the refusal listed the right ones, and LFM3 sent the same rule six times beside it.
 Bielik made the call again until its tokens were used up in 3 of 4 simulated trials, and the call
@@ -123,6 +124,80 @@ async def test_two_providers_of_one_name_are_called_by_their_ids(
     answer = await _answer(f"providerId={SLIP} {joined} providerId={B}", replicas_num=2)
     assert "The id of dc was not copied exactly. " in answer
     assert answer.endswith(f'he call is: expression="{EITHER}", replicas_num=2.')
+
+
+# --- a provider's name under a key of the model's own (M-223) -------------------------------------
+
+NOT_THAT_KEY = "A provider is given as providerId, not providerName. A provider's name stands"
+
+
+@pytest.mark.parametrize("copies", [1, 2])
+@pytest.mark.asyncio
+async def test_two_providers_named_under_another_key_get_a_copy_at_each(
+    space: Space, copies: int
+) -> None:
+    """LFM3 sent this five times beside a refusal that listed the labels."""
+    rule = "providerName=vistula-dc & providerName=nordic-marine-dc"
+    answer = await _answer(rule, replicas_num=copies)
+    assert answer.startswith(f"{NO[:-2]}: its expression matches 0 storages")
+    assert f"{NOT_THAT_KEY} for its id. No storage belongs to two providers" in answer
+    text, _, end = answer.split('the call is: expression="')[1].partition('"')
+    assert (set(text.split(" | ")), end) == (NAMES, ", replicas_num=2.") and space.sent == []
+    assert "The labels" not in answer
+
+
+@pytest.mark.parametrize(
+    ("rule", "copies", "shown"),
+    [
+        ("providerName=vistula-dc", 1, "providerId=vistula-dc"),
+        ("provider_name = vistula-dc & geo=EU", 1, "providerId=vistula-dc & geo=EU"),
+        (
+            "providerName=vistula-dc | providerName=nordic-marine-dc",
+            2,
+            "providerId=vistula-dc | providerId=nordic-marine-dc",
+        ),
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_provider_named_under_another_key_gets_the_call(
+    space: Space, rule: str, copies: int, shown: str
+) -> None:
+    answer = await _answer(rule, replicas_num=copies)
+    assert answer.endswith(
+        f'stands for its id, so the call is: expression="{shown}", replicas_num={copies}.'
+    )
+    assert space.sent == []
+
+
+@pytest.mark.parametrize(
+    ("rule", "copies"),
+    [
+        ("providerName=somewhere", 1),  # no provider of the space
+        ("providerName=vistula-dc & providerName=somewhere", 2),
+        ("providerName=vistula-dc", 2),  # one storage there
+        ("providerName=vistula-dc & country=EU", 1),  # another mistake beside it
+        ("myproviderName=vistula-dc", 1),
+    ],
+)
+@pytest.mark.asyncio
+async def test_no_such_call_where_it_is_not_certain(space: Space, rule: str, copies: int) -> None:
+    answer = await _answer(rule, replicas_num=copies)
+    assert "providerId" not in answer and "call is" not in answer and space.sent == []
+
+
+@pytest.mark.parametrize(("value", "made"), [("vistula-dc", False), ("east", True)])
+@pytest.mark.asyncio
+async def test_a_label_of_that_name_stays_a_label(
+    space: Space, monkeypatch: pytest.MonkeyPatch, value: str, made: bool
+) -> None:
+    async def carried(*_: object) -> dict[str, list[str]]:
+        return {"providerName": ["east"]}
+
+    monkeypatch.setattr(qos, "_space_labels", carried)
+    space.storages = ((A, {"providerName=east"}), (B, set()))
+    answer = await _answer(f"providerName={value}", replicas_num=1)
+    assert "not providerName" not in answer
+    assert space.sent == ([("providerName=east", 1)] if made else [])
 
 
 # --- the number of copies, under another name (M-215), with the gate CorrectCopyCount -------------

@@ -22,7 +22,7 @@ import json
 import logging
 import re
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from onedata_mcp import tool_call
@@ -480,26 +480,80 @@ async def _ids_meant(
     text = _PROVIDER_OPERAND.sub(lambda m: f"{m[1]}{ids.get(m[2], m[2])}", text)
     whose = " and ".join(dict.fromkeys(name or repr(pid) for name, pid in ids_of if pid))
     slipped = f" The id of {whose} was not copied exactly. "
+    if call := await _call_by_names(file_id, text, copies, providers, config):
+        return slipped + call
+    named = _names_for(text, providers)
+    alone = list(dict.fromkeys(f"providerId={pid}" for pid in ids.values()))
+    if not named or not await _can_be_met(file_id, " | ".join(alone), copies, config):
+        return ""
+    return f"{slipped}A provider's name stands for its id: {named(' and '.join(alone))}."
+
+
+def _names_for(
+    rule: str, providers: Sequence[tuple[str | None, str]]
+) -> Callable[[str], str] | None:
+    """What writes the ids of providers in a text as their names; None when some provider of the
+    rule has no name of its own that an expression can hold."""
     names = [name for name, _ in providers]
     own = {p: n for n, p in providers if n and _PLAIN_NAME.fullmatch(n) and names.count(n) == 1}
-    by_name = all(m[2] in own for m in _PROVIDER_OPERAND.finditer(text))
+    if not all(m[2] in own for m in _PROVIDER_OPERAND.finditer(rule)):
+        return None
 
     def named(said: str) -> str:
-        for pid, name in own.items() if by_name else ():
+        for pid, name in own.items():
             said = said.replace(pid, name)
         return said
 
-    if await _can_be_met(file_id, text, copies, config):
-        lead = "A provider's name stands for its id, so the" if by_name else "The"
-        return f"{slipped}{lead} call is: " + _CALL.format(named(text), copies)
-    stands = "A provider's name stands for its id. " if by_name else ""
-    if _joined_providers(text):
-        call = await _corrected_call(file_id, text, copies, config)
-        return f"{slipped}{stands}{named(call)}" if call else ""
-    alone = list(dict.fromkeys(f"providerId={pid}" for pid in ids.values()))
-    if not by_name or not await _can_be_met(file_id, " | ".join(alone), copies, config):
+    return named
+
+
+async def _call_by_names(
+    file_id: str,
+    rule: str,
+    copies: int,
+    providers: Sequence[tuple[str | None, str]],
+    config: OnedataConfig,
+) -> str:
+    """The call with a rule whose providers are given by their ids, by their names where it can be;
+    for two joined with `&`, M-127's call; "" when neither can be met."""
+    named = _names_for(rule, providers)
+    if await _can_be_met(file_id, rule, copies, config):
+        lead = "A provider's name stands for its id, so the" if named else "The"
+        return f"{lead} call is: " + _CALL.format(named(rule) if named else rule, copies)
+    call = None
+    if _joined_providers(rule):
+        call = await _corrected_call(file_id, rule, copies, config)
+    if not call:
         return ""
-    return f"{slipped}A provider's name stands for its id: {named(' and '.join(alone))}."
+    return f"A provider's name stands for its id. {named(call)}" if named else call
+
+
+# LFM3's `providerName=vistula-dc`: a provider's name under a key of its own making.
+_NAME_OPERAND = re.compile(r"(?<![\w.-])(provider_?name)\s*=\s*([\w.-]+)", re.IGNORECASE)
+
+
+async def _name_under_another_key(
+    file_id: str,
+    expression: str,
+    replicas_num: int,
+    labels: dict[str, list[Any]] | None,
+    config: OnedataConfig,
+) -> str:
+    """What to send instead of a rule that no storage matches since it gives a provider as
+    `providerName=<its name>` (M-223); "" where that is not certain: a label of the space has that
+    key, or a value is not the name of exactly one of its providers."""
+    keys = {m[1] for m in _NAME_OPERAND.finditer(expression)}
+    parts = _file_id_parts(file_id) if keys and not keys & set(labels or {}) else None
+    providers = await _providers_of_space(parts[1]) if parts else None
+    if not providers:
+        return ""
+    text = _NAME_OPERAND.sub(lambda m: f"providerId={m[2]}", expression)
+    text, _, unknown = _by_id(text, providers)
+    corrected = None if unknown else _corrected(text, replicas_num)
+    if corrected is None:
+        return ""
+    call = await _call_by_names(file_id, corrected[0], corrected[1], providers, config)
+    return f"A provider is given as providerId, not {min(keys)}. {call}" if call else ""
 
 
 async def _instead(
@@ -585,6 +639,9 @@ async def _refuse_unmet(
         await _refuse_unknown_storages(file_id, expression, replicas, config)
     parts = _file_id_parts(file_id)
     labels = await _space_labels(parts[1], config) if parts else None
+    if call := await _name_under_another_key(file_id, expression, replicas, labels, config):
+        message = f"{_not_met(matching, replicas)} {call}"
+        raise ValueError(bound_message(redact_endpoints(message, config)))
     operands = _label_operands(expression)
     await _refuse_unknown_labels(file_id, expression, operands, replicas, matching, labels, config)
     shown, more = _shown_labels(labels or {}, operands)

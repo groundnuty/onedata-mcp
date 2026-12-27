@@ -11977,7 +11977,8 @@ circled in 3 of 4.
 **Decision:** Fixed: the refusal says whose id it is and shows the call by the providers'
 names, 4 of 4 on Bielik, and 8 of 8 on Ministral, LFM3 and Gemma E4B. Shown, not made. A live
 run of LFM3 on an older server had two forms that it did not cover, both ids joined with `&` and
-`& country=EU` behind the id; they are covered since. NOT VERIFIED in a trial.
+`& country=EU` behind the id; they are covered since, seen by the three small models. NOT VERIFIED
+in a trial.
 
 ---
 
@@ -12070,8 +12071,8 @@ in 3 of 3 where the user wanted the rule gone for everything, from none.
 
 **Root cause:** the model takes a refusal for the end.
 
-**Decision:** Not changed: tried and left. A next try needs another call than the refused one,
-which M-213 has for a directory.
+**Decision:** Not changed: tried and left. A next try needs another call than the refused one;
+for a directory's metadata that was tried too, and left (M-213).
 
 ---
 
@@ -12159,3 +12160,25 @@ corrected call is shown, and no label of the space's storages, as other refusals
 **Decision:** Not changed: tried and left. With the labels behind it Gemma E4B gave up all the same,
 15 of 16. Asked for a storage that no label names, Ministral then added a rule by another label from
 the list in 2 of 8 and LFM3 in 1 of 8; without the list none of 8 did.
+
+---
+
+## M-223. A provider given as `providerName=<name>` is told of labels
+
+**Surface:** `add_file_qos_requirement` (stable).
+
+**Behaviour:** `providerName=vistula-dc & providerName=nordic-marine-dc` was refused as a label
+that no storage carries, with the labels that there are.
+
+**Why this matters:** LFM3 sent it five times running in a live trial. What is meant is certain.
+
+**How it was found:** LFM3's runs with all tools, 2026-12-27.
+
+**Evidence:** design/67; M-132, M-138.
+
+**Root cause:** a name is read as an id only under `providerId`.
+
+**Decision:** Fixed: where each value is the name of one provider of the space, and no label there
+is called so, the refusal shows the call with `providerId`. Shown, not made. LFM3 8 of 8 at 25,100
+prompt tokens a trial, before 4 of 4 at 40,400; Gemma E4B 2 of 8, before none of 8; Ministral none
+of 8 either way, it shows the call to the user. NOT VERIFIED in a trial.
