@@ -261,6 +261,7 @@ async def _transfers(
     for target in spec.transfer_targets:
         tid = await fed.replicate("local", fid, ids[target])
         made.append(tid)
+        fixture.started.add(tid)
 
         async def listed(tid: str = tid) -> bool:
             return tid in await fed.ended_transfers("local", space_id, TRANSFERS_LISTED_WITHIN)

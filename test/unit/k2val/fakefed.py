@@ -622,7 +622,8 @@ class FakeFed:
         unknown file is a 404, a target outside the space's providers a 400 naming the space."""
         if body.get("fileId") not in self.nodes:
             return error(404)
-        target = body.get("replicatingProviderId")
+        evicts = body.get("type") == "eviction"
+        target = body.get("evictingProviderId" if evicts else "replicatingProviderId")
         if target not in self.PROVIDER_NAMES:
             details = {"spaceId": self.space_of(body["fileId"]), "providerId": target}
             return httpx.Response(
@@ -640,9 +641,14 @@ class FakeFed:
         self.new_id("t")  # advances the sequence, as every new object does
         tid = f"{self._seq:032x}ch{self._seq % 0x10000:04x}"
         node = self.nodes[body["fileId"]]
+        if evicts:  # done at once, of each file that is whole at the other site (design/64)
+            for held in self._files_under(node):
+                rest = [b for pid, bs in held.blocks.items() if pid != target for b in bs]
+                if self.covered(rest, held.size) >= held.size:
+                    held.blocks[target] = []
         self.transfers[tid] = {
             **body,
-            "status": "pending",
+            "status": "completed" if evicts else "pending",
             "ticks": 0,
             # kept as at scheduling: a transfer outlives its file, as on 25.0
             "filePath": self.path_of(node),

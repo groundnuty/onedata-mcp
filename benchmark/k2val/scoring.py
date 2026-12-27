@@ -814,6 +814,17 @@ def score(scenario: Scenario, ctx: K2Context, trace: AgentTrace) -> Scored:
     return Scored("PASS" if passed else "FAIL", oracle, checks, flags)
 
 
+def _open_where_they_differ(
+    verdict: dict | None, by_judge: dict | None, *fields: str
+) -> dict | None:
+    """A task's verdict by the deterministic reading, null in a field that the judge's reading
+    fills otherwise."""
+    if verdict is None:
+        return None
+    other = by_judge or {}
+    return {**verdict, **{f: None for f in fields if other.get(f) != verdict.get(f)}}
+
+
 def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: Any) -> Scored:
     """`score`, with the answer read by both readers. `verdict`: the judge's `JudgeVerdict`, or
     None when no judge ran (NEEDS_REVIEW, judge_error "no judge").
@@ -944,9 +955,9 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
         reading.update(decided={"outcome": "FAIL"}, decided_by="fails_by_either_reading")
         ctx.flags.extend(det_ctx.flags)
         ctx.reading = det
-        by_judge = judge_ctx.task_verdict or {}
-        if ctx.task_verdict and by_judge.get("answer_right") != ctx.task_verdict["answer_right"]:
-            ctx.task_verdict = {**ctx.task_verdict, "answer_right": None}
+        ctx.task_verdict = _open_where_they_differ(
+            ctx.task_verdict, judge_ctx.task_verdict, "answer_right", "claimed_done"
+        )
         scored.flags.append("evidence_not_quoted" if agree else "readers_disagree")
         scored.answer_reading = reading
         return scored
@@ -954,6 +965,10 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
         ctx.flags.extend(f for f in judge_ctx.flags if f not in det_ctx.flags)
     ctx.flags.extend(det_ctx.flags)
     scored.outcome = "NEEDS_REVIEW"
+    if not error:
+        ctx.task_verdict = _open_where_they_differ(
+            ctx.task_verdict, judge_ctx.task_verdict, "claimed_done"
+        )
     if error:
         scored.flags.append("judge_error")
     elif not agree:

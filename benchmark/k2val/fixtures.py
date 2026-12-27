@@ -337,6 +337,9 @@ class BuiltFixture:
     # Set by `ppam_state.watch` in a run of the server's whole default list (design/52): each
     # snapshot then reads the trial directory's metadata, rules and new transfers too
     state_watch: dict | None = None
+    # The ids of the other transfers this fixture started (a task's copies, PPAM's): `watch` counts
+    # them as the fixture's whatever the listings show.
+    started: set[str] = field(default_factory=set)
 
     def file_rules(self, name: str) -> tuple[str, ...]:
         """Every rule the fixture made on a file, sorted (its effective summary's ids)."""

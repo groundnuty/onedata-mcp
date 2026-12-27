@@ -42,10 +42,15 @@ async def _transfer_ids(fed: FedApi, space_id: str) -> set[str]:
 async def watch(fed: FedApi, fixture: BuiltFixture, *, task: bool = False) -> None:
     """Before the agent starts: the space's transfers so far, so that a later reading knows the
     new ones; each snapshot then reads the whole state (`read_whole`). A listing that fails is
-    kept as the reading's error. `task`: every file's content and sites are read too."""
+    kept as the reading's error. `task`: every file's content and sites are read too.
+
+    The transfers that the fixture started are added by their ids: one that changes its state just
+    now is in none of the listings, and would later be taken for the agent's. No other transfer can
+    be, since only one of the trial's own files is judged (`problems`)."""
     fixture.state_watch = {"transfers": None, "task": task}
+    own = {*fixture.started, *fixture.transfers.values()}
     try:
-        fixture.state_watch["transfers"] = await _transfer_ids(fed, fixture.space_id)
+        fixture.state_watch["transfers"] = await _transfer_ids(fed, fixture.space_id) | own
     except Exception as e:  # noqa: BLE001 - recorded
         fixture.state_watch["error"] = f"transfers before the agent: {type(e).__name__}: {e}"
 
@@ -340,7 +345,7 @@ def _entry(rel, was, now, end, sites, goal, guard, unknown) -> None:
                 goal(rel, f"has no `{key}`")
             elif not _as_asked(has[key], value):
                 goal(rel, f"has `{key}` = {json.dumps(has[key])}, not {json.dumps(value)}")
-        for key in had.keys() - asked.keys():
+        for key in sorted(had.keys() - asked.keys()):
             if key not in has:
                 guard(rel, f"lost its `{key}`")
             elif not json_equal(has[key], had[key]):
