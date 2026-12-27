@@ -126,7 +126,9 @@ The coordinator's decision on the tools that changed in these rounds (design/23,
 
 If the run finds a tool-attributable failure, the rules of "Staying stable" apply to it as to any other.
 
-**Its hints** are those of design/54: it only adds and never overwrites, so `destructiveHint` is false, and the same call again adds nothing more.
+**`free_storage_at_site`** (design/64) came the same day, experimental and behind the preview flag. It has a condition of its own before the default list: `delete_file`'s description must say that it deletes at every site (M-202).
+
+**The hints** are those of design/54. `copy_file`: it only adds and never overwrites, so `destructiveHint` is false, and the same call again adds nothing more. `free_storage_at_site` takes data from a site, so it is marked destructive, and the same call again takes no more.
 
 ## The standing panel
 

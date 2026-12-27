@@ -111,7 +111,7 @@ def _create_onedata_mcp_server() -> FastMCP:
     qos.register_module(mcp)
     readiness.register_module(mcp)
     spaces.register_module(mcp, experimental=experimental)
-    transfers.register_module(mcp)
+    transfers.register_module(mcp, experimental=experimental)
 
     # Operational safety: when the Oneprovider token is read-only
     # (data.readonly caveat), prune the mutating tools from the surface so a

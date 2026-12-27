@@ -35,7 +35,7 @@ from onedata_mcp.small_model_gates import GATES_ENV
 MODULE_NAMES = ("files", "harvesters", "metadata", "qos", "readiness", "spaces", "transfers")
 # the modules main gives the preview flag to (`register_module(mcp, experimental=...)`; a drift
 # test reads main): registered here as main registers them with the flag on
-PREVIEW_MODULES = ("files", "harvesters", "spaces")
+PREVIEW_MODULES = ("files", "harvesters", "spaces", "transfers")
 
 _ENV_FROM_HOSTS = {
     "ONEDATA_ONEPROVIDER_HOST": "ONEDATA_ONEPROVIDER_HOST (effective)",

@@ -6,6 +6,7 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from onedata_mcp.api.files import _require_complete_id, get_file_attributes
+from onedata_mcp.api.site_storage import free_storage_at_site
 from onedata_mcp.api.spaces import SPACE_ID_DOC, resolve_space_argument, with_space_read_as
 from onedata_mcp.api.transfers import (
     get_transfer,
@@ -17,12 +18,22 @@ from onedata_mcp.api.transfers import (
 )
 from onedata_mcp.copied_ids import reads_file_id, writes_file_id
 from onedata_mcp.inputs import PageToken
-from onedata_mcp.tool_hints import ADDS_AGAIN, READS
+from onedata_mcp.tool_hints import ADDS_AGAIN, READS, REPLACES_OR_REMOVES
 
 # list_space_transfers with neither a space nor a path to read it from (M-144)
 SPACE_NEEDED = (
     "space_id is needed here: the space's name (the first part of a path /<space_name>/…), its id, "
     "or a path in it. It may be left out only when file is a path, /<space_name>/<path>."
+)
+
+# To the letter as it was probed (design/64): what it is not for keeps small models from answering
+# "delete every copy" with it.
+FREE_STORAGE_DOC = (
+    "Free the space that a file, or all files in a directory, take up at one site. Only the copies "
+    "at that site are removed: the files stay, with their copies at the other sites. It deletes no "
+    "file, so it is not for files that are to be gone at every site. Nothing is removed unless "
+    "another site holds all of each file.\n\nReturns how much was freed, and which sites hold the "
+    "files in full."
 )
 
 # M-193: a file's own path given as space_id. Read as its space, the answer was "No transfer in
@@ -46,8 +57,8 @@ async def _file_named(space_id: str) -> str | None:
     return path if isinstance(found, dict) and found.get("type") == "REG" else None
 
 
-def register_module(mcp: FastMCP) -> None:
-    """Register Onedata transfer tools with the MCP server."""
+def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
+    """Register Onedata transfer tools with the MCP server, the preview tool with `experimental`."""
 
     @mcp.tool(name="list_space_transfers", annotations=READS)
     @reads_file_id("file")
@@ -176,3 +187,22 @@ def register_module(mcp: FastMCP) -> None:
         return await schedule_file_replication(
             file_id_or_path, target_provider_id, check_providers=True, report=True, look=True
         )
+
+    if experimental:
+
+        @mcp.tool(
+            name="free_storage_at_site",
+            description=FREE_STORAGE_DOC,
+            # it takes data from a site, and the same call again takes no more
+            annotations=REPLACES_OR_REMOVES,
+        )
+        @writes_file_id("file_id_or_path")
+        async def mcp_free_storage_at_site(
+            file_id_or_path: str = Field(
+                description="Path of the file or directory, /<space_name>/<path>, or its file id"
+            ),
+            site: str = Field(
+                description="The site (provider) whose copy is to go: its name or its id"
+            ),
+        ) -> dict[str, Any]:
+            return await free_storage_at_site(file_id_or_path, site)

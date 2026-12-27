@@ -115,6 +115,7 @@ def test_the_user_is_a_member_of_every_space_with_the_panel_rights() -> None:
         "space_manage_qos",
         "space_view_transfers",
         "space_schedule_replication",
+        "space_schedule_eviction",
     }
 
 

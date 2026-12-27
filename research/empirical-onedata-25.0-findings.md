@@ -798,9 +798,69 @@ their privileges first; `POST /transfers` makes replicas, not files.
 **For the MCP server:** `copy_file` (design/39) limits the size, gives the
 request 150 s, and reads the target after any failure.
 
-## 32. A move onto an existing file deletes that file, and answers as any move does
+## 31. An eviction says `completed` whether or not anything was removed
 
-(31 is another branch's.)
+`POST /transfers` with `{"type": "eviction", "dataSourceType": "file", "fileId",
+"evictingProviderId"}` answers 201 with a `transferId`. **The transfer's status
+proves nothing.** Only the blocks at the site (`GET /data/{id}/distribution`) do.
+
+Measured on 2026-12-26 on the two-provider validation federation, both providers
+on one host, files of 1 MB unless said; read beside it in op-worker's tag `25.0`
+(`replica_eviction_worker`, `replica_deletion_master`, `replica_finder`,
+`transfer_changes`).
+
+| Asked for, at the site of the request | `transferStatus` | `filesEvicted` | At the site afterwards |
+|---|---|---|---|
+| whole at both sites, copied 14 s before or earlier | `completed` | 1 | nothing |
+| the same, 0 to 7 s after the replication ended | `completed` | 0 | **everything** |
+| the only copy | `completed` | 0 | everything |
+| each site holds another half | `completed` | 0 | its half |
+| nothing is there | `completed` | 0 | nothing |
+| a rule on the file, `providerId=<this site>` | `completed` | 0 | everything |
+| the same rule on the directory above | `completed` | 0 | everything |
+| a rule `geo=EU`, 1 copy, that either site meets | `completed` | 0 | everything; at the other site the same request removed the copy |
+| **both sites hold the same half**, and no site the other | `completed` | 1 | **nothing** |
+| a directory: 2 files whole at both sites, 1 only here, 1 only there, 1 with a rule, 1 empty | `completed` | 2 of 6 | the two gone, the rest as it was |
+| twice at once | one `completed`, one **`failed`** (`filesFailed` 1) | 1, 0 | nothing |
+
+`filesFailed` was 0 but for the last. What is skipped is counted in
+`filesProcessed` alone.
+
+**Why.** The site looks for another one whose version of the file is as new as
+its own and that holds the blocks it holds itself; with none it counts the file
+as processed. So the "complete replica" of the API's text is not asked for. A
+rule is looked at next: a storage that Onedata has assigned to one, the file's
+own or inherited, keeps its copy, and the request is counted as cancelled. By the
+source a file that is open is skipped in the same way (not measured).
+
+**After a replication** the two sites' versions differ until their metadata have
+been synchronised. Two series, asked again every 3 s: nothing at 0.2, 3.8 and
+6.9 s (0.1, 3.2 and 6.0 s), removed when asked at 9.8 s (9.5 s). A replication
+asked for right after a file was made, before the other site has seen it, did
+nothing either (seen once, not looked into).
+
+**How long.** One that does nothing ends in 0.1 to 1.7 s. One that works: 8 to
+15 s for the site asked (ten cases; 40 MB in 9 s, four files of 20 KB in 10 s, 60
+files of 1 KB in about 15 s), 13 to 15 s until the other site's copy was gone and
+18 to 21 s until its transfer read `completed`. The other site is asked for its
+consent through the synchronised database, so the time does not follow the size.
+The blocks show the end at once, at both providers, a little before the status.
+A directory's own `physicalSize` followed at once too.
+
+**A read brings it back.** `GET /data/{id}/content` at the freed site copied the
+whole file there again (a 1 MB and a 20 KB file, whole within 2 s). The content
+read through the other site, attributes, JSON metadata and the distribution did
+not.
+
+**Refusals.** Without the privilege `space_schedule_eviction`: `403 forbidden`,
+which does not name it. A provider's name as the id, or an unknown id: `400
+spaceNotSupportedBy`. An unknown file id: `403`.
+
+**For the MCP server:** `free_storage_at_site` (design/64) checks every file
+before, judges by the blocks, and tries again. **For the harness:** read the
+blocks before the content, and the content through the site that keeps it.
+
+## 32. A move onto an existing file deletes that file, and answers as any move does
 
 Checked live on 2026-12-26 in the validation federation's space for live
 tests, with two small files, and read in the source of op-worker

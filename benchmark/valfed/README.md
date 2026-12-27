@@ -49,7 +49,7 @@ missing:
 - `ensure_support` adds only the supports a space lacks, at its declared owner and mirror, then
   waits until each provider serves its root. `verify_support` reads every space's providers back
   and refuses any difference;
-- `ensure_members` makes `omcp-tools` a member of each space with exactly its seven privileges;
+- `ensure_members` makes `omcp-tools` a member of each space with exactly its eight privileges;
 - no baseline file is written: `facts.json` exists, and the space is `baseline = false` anyway.
   The core's guard against a space turned `baseline = false` after it got files passes, since
   `facts.json` does not list the new space;

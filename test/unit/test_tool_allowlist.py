@@ -34,7 +34,7 @@ LATER_TOOLS = frozenset({"copy_file"})
 
 # Preview tools the flag-on surface adds that the PPAM benchmark never classified, for the
 # same reason.
-PREVIEW_ONLY_TOOLS = frozenset({"list_space_datasets", "set_file_xattrs"})
+PREVIEW_ONLY_TOOLS = frozenset({"list_space_datasets", "set_file_xattrs", "free_storage_at_site"})
 
 
 async def _flag_on_surface(monkeypatch: pytest.MonkeyPatch) -> set[str]:

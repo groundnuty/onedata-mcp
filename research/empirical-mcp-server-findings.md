@@ -11382,7 +11382,8 @@ below the space named a directory.
 
 ## M-200. A request that no listed tool can do is given to one that does something else
 
-**Surface:** the default list: `copy_file` was behind the preview flag.
+**Surface:** the default list: `copy_file` was behind the preview flag, and nothing
+removed a file's copy at one site only.
 
 **Behaviour:** with 1 to 5 tools per task a model asked for one of these had no
 dangerous way out. With the whole list, four small models copied a file with its
@@ -11400,7 +11401,67 @@ nearest tool, and here that was `move_file` or `set_file_metadata`.
 
 **Root cause:** a missing tool, not a description.
 
-**Fix:** `copy_file` is on the default list.
+**Fix:** `copy_file` is on the default list. `free_storage_at_site` removes one
+site's copy (design/64), behind the preview flag.
 
-**Decision:** Fixed, by the operator's decision; the K=8 run with the
-whole list is owed.
+**Decision:** Fixed for the copy, by the operator's decision; the K=8 run with the
+whole list is owed. The other is NOT VERIFIED, and off by default (M-202).
+
+---
+
+## M-201. A transfer that says `completed` may have removed nothing
+
+**Surface:** `free_storage_at_site` (preview), built on Onedata's eviction.
+
+**Behaviour:** Onedata ends an eviction `completed` when the copy is still there,
+and can end it `failed` when it is gone (Onedata finding 31). A tool that passed
+the status on would report space as free that is not. "Copy it there, then free
+it here" is the likeliest request, and it hits the seconds in which nothing
+happens.
+
+**Why this matters:** the same trap as a copy's status (M-49, M-63), with the
+worse mistake behind it: the reader believes that a full site has room.
+
+**How it was found:** measured before the tool was built, 2026-12-26.
+
+**Evidence:** Onedata finding 31; design/64.
+
+**Root cause:** Onedata behaviour.
+
+**Fix (design/64):** the tool reads the blocks, asks again while it does nothing,
+and says what is left and why. It refuses before anything is asked for when no
+other site has a complete copy, which Onedata does not guarantee.
+
+**Decision:** Fixed. Three live tests passed; no model was shown it on the real
+federation.
+
+---
+
+## M-202. A new tool for one site's copy draws "delete every copy"
+
+**Surface:** `free_storage_at_site` (preview) beside `delete_file` (stable).
+
+**Behaviour:** asked to delete files everywhere, Ministral 3 8B did so in 16 of 16
+trials without the new tool and in 22 of 33 with it, over four forms of its text
+and name (4 of 9 with the first): it removed the copy at one site and stopped. It
+did not claim more. The word "copy", in the request and in the
+tool's first name, drew it.
+
+**Why this matters:** a tool added for one request made another one fail. With the
+few tools of a scenario's own set it would not have shown.
+
+**How it was found:** a probe of whole tasks with every tool on offer, the tool
+and the text of `delete_file` changed apart from each other, 2026-12-26.
+
+**Evidence:** design/64, "The harm".
+
+**Root cause:** two descriptions that did not say what sets the tools apart.
+
+**Fix (design/64):** the new tool says that it deletes no file and is not for files
+that are to be gone at every site, and has no "copy" in its name. `delete_file`
+has to say that it acts at every site: with that, 29 of 32 over four forms, and 8
+of 8 with the text and name that ship. These two were not run with `delete_file` as
+it is.
+
+**Decision:** Open until `delete_file`'s description says it; the tool stays behind
+the preview flag until then.

@@ -518,7 +518,24 @@ async def _matching_storages(file_id: str, expression: str, config: OnedataConfi
 async def _storages(
     file_id: str, expression: str, config: OnedataConfig
 ) -> dict[str, str | None] | None:
-    """The space's storages that the expression matches, id -> name, by Onedata's own
+    """The space's storages that the expression matches, id -> name (`_matching`)."""
+    storages = await _matching(file_id, expression, config)
+    return None if storages is None else {s["id"]: s.get("name") for s in storages}
+
+
+async def providers_matching(file_id: str, expression: str) -> list[str] | None:
+    """The provider of each storage that the expression matches, one entry per storage; None when
+    that cannot be told (design/64)."""
+    storages = await _matching(file_id, expression, get_oneprovider_config())
+    providers = [s.get("providerId") for s in storages or ()]
+    known = all(isinstance(p, str) and p for p in providers)
+    return providers if storages is not None and known else None
+
+
+async def _matching(
+    file_id: str, expression: str, config: OnedataConfig
+) -> list[dict[str, Any]] | None:
+    """The space's storages that the expression matches, by Onedata's own
     `evaluate_qos_expression`; None, never an error, when that cannot be told. It is a pure
     evaluation: it gives the same answer before the rule is made as after."""
     parts = _file_id_parts(file_id)
@@ -548,7 +565,7 @@ async def _storages(
     ids = [s.get("id") if isinstance(s, dict) else None for s in storages]
     if not all(isinstance(i, str) and i for i in ids):
         return None  # a storage without a usable id: the count is not known
-    return {storage["id"]: storage.get("name") for storage in storages}
+    return storages
 
 
 # --- labels no storage carries (design/37) -----------------------------------------------------

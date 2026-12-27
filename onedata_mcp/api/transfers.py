@@ -1274,6 +1274,14 @@ def _unsupported_space_lead(
     )
 
 
+def _permission_refused(error: OnedataApiError) -> bool:
+    """A 403, or a 4xx whose body says forbidden. The same body on a 5xx is not one."""
+    status, error_id, errno, _ = _error_parts(error)
+    return status == 403 or (
+        _is_client_error(status) and (error_id == "forbidden" or errno in {"eacces", "eperm"})
+    )
+
+
 def _permission_hint(
     shown_file: str, error: OnedataApiError, *, copied_id: bool = False
 ) -> str | None:
@@ -1281,10 +1289,7 @@ def _permission_hint(
     `copied_id`: the file was given as an id. It passed the check on a whole id, so it is one
     Onedata wrote; the refusal comes first, then what to do if it is another file's (the note
     for the id's space follows, `_replication_error_hint`)."""
-    status, error_id, errno, _ = _error_parts(error)
-    if status == 403 or (
-        _is_client_error(status) and (error_id == "forbidden" or errno in {"eacces", "eperm"})
-    ):
+    if _permission_refused(error):
         if copied_id:
             return (
                 f"Not allowed to schedule a replication of {shown_file}: the token may not "

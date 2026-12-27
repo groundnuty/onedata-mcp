@@ -45,7 +45,7 @@ The server registers 24 tools by default. **Access** `W` marks the 10 tools that
 | `check_readiness` | Are the declared data complete and readable at this provider, and if not, why | R | stable |
 | `ensure_readiness` | Bring the declared data here, wait, and keep them here | W | stable |
 
-The live list is whatever `tools/list` returns; `make tools-manifest` prints it as JSON. Eight more tools are available as [preview features](#choosing-which-tools-to-expose).
+The live list is whatever `tools/list` returns; `make tools-manifest` prints it as JSON. Nine more tools are available as [preview features](#choosing-which-tools-to-expose).
 
 ### Maturity
 
@@ -89,7 +89,8 @@ ONEDATA_MCP_MATURITY=stable uv run onedata-mcp
 
 **Preview features** are a separate switch from the maturity tiers. `ONEDATA_MCP_EXPERIMENTAL=1` turns them on:
 
-- eight extra tools, all experimental:
+- nine extra tools, all experimental:
+  - `free_storage_at_site`: remove the copy that one site holds of a file, or of all files in a directory of up to 200, so that its space there is free; the files stay, whole at another site. It checks that first, waits until the copy is gone, and answers within 50 s (hidden under a read-only token; it needs the space privilege `space_schedule_eviction`; [`design/64-free-storage-at-site.md`](design/64-free-storage-at-site.md));
   - `list_space_datasets`: list a space's top-level datasets;
   - `set_file_xattrs`: merge extended attributes (hidden under a read-only token);
   - `get_file_id`: resolve a path to a file id (not needed: every tool that takes a path resolves it itself);

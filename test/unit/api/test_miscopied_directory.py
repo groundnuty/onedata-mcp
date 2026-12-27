@@ -267,6 +267,7 @@ GIVEN: dict[str, Any] = {
     "pattern": "x",
     "predicate": "a=b",
     "target_provider_id": "b" * 32,
+    "site": "b" * 32,
     "xattrs": {"a": "b"},
 }
 TAKES_A_PATH = {"file_id_or_path", "parent_id_or_path", "src_path", "file", "path", "extent"}
@@ -287,8 +288,9 @@ async def test_a_tool_gives_the_name_exactly_when_it_is_declared_to_only_read(
     _serve(httpx_mock, Fed(FILE))
     server = FastMCP(name="onedata-mcp-test")
     file_tools.register_module(server, experimental=True)
-    for module in (metadata_tools, qos_tools, readiness_tools, transfer_tools):
+    for module in (metadata_tools, qos_tools, readiness_tools):
         module.register_module(server)
+    transfer_tools.register_module(server, experimental=True)
     said, reads, writes = set(), set(), set()
     async with Client(server) as client:
         for tool in await client.list_tools():

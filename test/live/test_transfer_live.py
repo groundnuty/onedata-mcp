@@ -42,6 +42,11 @@ the transfer's status. What it settles (unit tests use fakes; the swagger gives 
   how long the call took). The timeline tests above set its wait to 0, so that they time the
   copy, not the tool's wait. Not run in the change that adds this check.
 
+free_storage_at_site (design/64) has its tests at the end: a directory of four small files that
+both sites hold, one freed right after it was copied, the only copy, and a rule. Whether a copy is
+gone is judged by the block map, as above, and the files' content is read through the other site: a
+read at the freed one would copy it back. They need the space privilege space_schedule_eviction.
+
 The timings are of one transfer on an idle federation. SR1's file size is calibrated on the
 first live run, under panel-like load (design/12, gate 3). Not run in the change that adds this
 test: the federation was on hold. Its results go into
@@ -142,7 +147,7 @@ def fed() -> FedApi:
 @pytest.fixture
 def transfer_mcp() -> FastMCP:
     mcp = FastMCP(name="onedata-mcp-live-transfer")
-    transfers_module.register_module(mcp)
+    transfers_module.register_module(mcp, experimental=True)
     spaces_module.register_module(mcp)
     return mcp
 
@@ -509,3 +514,104 @@ async def test_a_transfer_id_that_names_nothing_or_cannot_be_one(transfer_mcp: F
     result, text = await _call(transfer_mcp, "get_transfer", {"transfer_id": malformed})
     assert result.is_error is True
     assert f"{malformed!r} is not a valid Onedata transfer id" in text, text
+
+
+# =============================================================================================
+# free_storage_at_site (design/64)
+# =============================================================================================
+
+
+@pytest_asyncio.fixture
+async def both(fed: FedApi, space: str, probes: list[str]):
+    """Makes a directory of `n` files at the agent's site, each copied to the other one."""
+
+    async def make(n: int, *, copied: bool = True) -> tuple[str, dict[str, str]]:
+        root = await fed.lookup("owner", f"/{space}")
+        name = f"free-live-probe-{int(time.time())}-{secrets.token_hex(3)}"
+        directory = await fed.mkdir("local", root, name)
+        probes.append(directory)
+        files = {}
+        for i in range(n):
+            fid = files[f"step_{i}.dat"] = await fed.create_reg("local", directory, f"step_{i}.dat")
+            await fed.put("local", fid, secrets.token_bytes(20_000 + i), 0)
+        owner = await fed.provider_id("owner")
+
+        async def seen_there() -> bool:  # a copy asked for before does nothing
+            seen = [await fed.attrs("owner", fid, ["size"]) for fid in files.values()]
+            return [(a or {}).get("size") for a in seen] == [20_000 + i for i in range(n)]
+
+        await fed.wait_until(seen_there, timeout_s=SEES_TIMEOUT_S, what="the other site sees them")
+        if copied:
+            for fid in files.values():
+                await fed.replicate("local", fid, owner)
+
+            async def whole_at_both() -> bool:
+                dists = [await fed.distribution("local", fid) for fid in files.values()]
+                return all(d.covers(owner) for d in dists)
+
+            await fed.wait_until(whole_at_both, timeout_s=SEES_TIMEOUT_S, what="both hold them")
+        return f"/{space}/{name}", files
+
+    return make
+
+
+async def _held(fed: FedApi, files: dict[str, str], role: str) -> list[int]:
+    site = await fed.provider_id(role)
+    dists = [await fed.distribution("local", fid) for fid in files.values()]
+    assert all(d.readable(site) for d in dists)
+    return [d.bytes_of(site) for d in dists]
+
+
+async def _free(mcp: FastMCP, what: str, site: str) -> tuple[bool, str, dict]:
+    start = time.monotonic()
+    result, text = await _call(mcp, "free_storage_at_site", {"file_id_or_path": what, "site": site})
+    print(f"free_storage_at_site after {time.monotonic() - start:.1f} s: {text}")
+    return result.is_error, text, {} if result.is_error else _payload(result, text)
+
+
+@pytest.mark.asyncio
+async def test_the_files_of_a_directory_are_freed_here_and_stay_whole_there(
+    transfer_mcp: FastMCP, fed: FedApi, both
+) -> None:
+    """The copies have been in place for a while, as in a user's space."""
+    path, files = await both(4)
+    content = {name: await fed.content("owner", fid) for name, fid in files.items()}
+    await asyncio.sleep(15)
+    is_error, _, answer = await _free(transfer_mcp, path, await fed.provider_id("local"))
+    assert not is_error and answer["freed_files"] == 4
+    assert await _held(fed, files, "local") == [0] * 4
+    assert answer["freed_bytes"] == sum(map(len, content.values()))
+    assert {name: await fed.content("owner", fid) for name, fid in files.items()} == content
+    is_error, _, again = await _free(transfer_mcp, path, answer["site"])  # by its name; idempotent
+    assert not is_error and again["freed_files"] == 0
+    assert again["complete_copies_at"] == answer["complete_copies_at"] != [answer["site"]]
+
+
+@pytest.mark.asyncio
+async def test_a_copy_just_made_is_freed_too_by_trying_again(
+    transfer_mcp: FastMCP, fed: FedApi, both
+) -> None:
+    path, files = await both(1)
+    is_error, _, answer = await _free(transfer_mcp, path, await fed.provider_id("local"))
+    assert not is_error and answer["freed_files"] == 1
+    assert await _held(fed, files, "local") == [0]
+
+
+@pytest.mark.asyncio
+async def test_the_only_copy_and_one_that_a_rule_holds_stay(
+    transfer_mcp: FastMCP, fed: FedApi, both
+) -> None:
+    here = await fed.provider_id("local")
+    path, files = await both(1, copied=False)
+    is_error, text, _ = await _free(transfer_mcp, path, here)
+    assert is_error and "has the only complete copy" in text
+    path, ruled = await both(1)
+    (fid,) = ruled.values()
+    rule = await fed.add_qos("local", fid, f"providerId={here}")
+    try:
+        await asyncio.sleep(12)
+        is_error, text, _ = await _free(transfer_mcp, path, here)
+    finally:
+        await fed.delete_qos("local", rule)
+    assert is_error and rule in text and "placement rule holds the copy" in text
+    assert [await _held(fed, f, "local") for f in (files, ruled)] == [[20_000], [20_000]]

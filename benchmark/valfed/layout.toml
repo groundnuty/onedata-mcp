@@ -212,6 +212,7 @@ privileges = [
     "space_manage_qos",
     "space_view_transfers",
     "space_schedule_replication",
+    "space_schedule_eviction",  # free_storage_at_site (design/64)
 ]
 spaces = [
     "omcp-live",
