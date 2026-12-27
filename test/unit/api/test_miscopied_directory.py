@@ -451,7 +451,7 @@ async def test_a_star_is_no_pattern(
     assert fed.requests == ["lookup /s/runs/*", "lookup /s/runs"]  # and nothing was changed
 
 
-@pytest.mark.parametrize("asked", ["/s/gone/*", "/s/runs/*.dat", "/s/runs/a*", "/*"])
+@pytest.mark.parametrize("asked", ["/s/gone/*", "/s/gone/a*.dat", "/*", "/a*", "/s/*/a.dat"])
 @pytest.mark.asyncio
 async def test_no_word_on_a_star_where_the_directory_is_not_known(
     httpx_mock: HTTPXMock, asked: str
@@ -460,6 +460,43 @@ async def test_no_word_on_a_star_where_the_directory_is_not_known(
     assert await _message(files.get_file_attributes(asked, copied_id=True)) == (
         f'Path "{asked}" not found'
     )
+
+
+@pytest.mark.parametrize("offered", [True, False])
+@pytest.mark.parametrize("name", ["img_*.raw", "img_*"])
+@pytest.mark.asyncio
+async def test_a_pattern_gets_the_call_that_lists_what_begins_so(
+    httpx_mock: HTTPXMock, monkeypatch: pytest.MonkeyPatch, name: str, offered: bool
+) -> None:
+    """M-217: at the bare "not found" Bielik searched the metadata until its tokens were used up."""
+
+    async def offers(tool: str) -> bool:
+        return offered and tool == "list_files_recursively"
+
+    monkeypatch.setattr(files.tool_call, "offers", offers)
+    fed = _serve(httpx_mock, Fed("/s/runs/img_1.raw"))
+    path = f"/s/runs/{name}"
+    then = (
+        ' The files whose names begin with "img_" are listed by '
+        'list_files_recursively(parent_id_or_path="/s/runs", prefix="img_").'
+        if offered
+        else ' The directory is "/s/runs".'
+    )
+    for call in (
+        files.set_file_metadata_and_kind(path, "json", "{}", copied_id=True),
+        files.delete_file(path, copied_id=True),
+    ):
+        assert await _message(call) == STAR.replace("*", name, 1) + then
+    assert set(fed.requests) == {f"lookup {path}", "lookup /s/runs"}  # nothing was changed
+
+
+@pytest.mark.asyncio
+async def test_a_pattern_that_begins_with_its_star_gets_the_directory(
+    httpx_mock: HTTPXMock,
+) -> None:
+    _serve(httpx_mock, Fed("/s/runs/img_1.raw"))
+    message = await _message(files.get_file_attributes("/s/runs/*.raw", copied_id=True))
+    assert message == STAR.replace("*", "*.raw", 1) + ' The directory is "/s/runs".'
 
 
 @pytest.mark.asyncio

@@ -950,7 +950,14 @@ async def test_a_quoted_provider_that_is_not_all_that_is_wrong(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("value", [f"'{A}", f"{A}'", f"'{A}\"", f"''{A}''", "'vistula-dc", "''"])
 async def test_an_odd_quote_is_no_provider_as_before(labelled: Space, value: str) -> None:
-    assert await _answer(f"providerId={value}", replicas_num=1) == _unknown(value)
+    """Around a whole id it is a slip in its copy, and the call is shown (M-214)."""
+    said = _unknown(value)
+    if A in value:
+        said += (
+            " The id of vistula-dc was not copied exactly. A provider's name stands for its id, so "
+            'the call is: expression="providerId=vistula-dc", replicas_num=1.'
+        )
+    assert await _answer(f"providerId={value}", replicas_num=1) == said
 
 
 # --- with the tool's own input in it too (M-124) ----------------------------------------------

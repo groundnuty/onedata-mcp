@@ -137,9 +137,53 @@ async def test_a_directory_of_directories_only(httpx_mock: HTTPXMock) -> None:
 
     assert names(found) == ["a", "b", "c"] and found["count"] == 3
     assert none["children"] == [] and none["count"] == 0 and none["allEntriesRead"] is True
-    assert (
-        none["note"] == "Read all of this directory's entries (3). Regular files among them: none."
+    assert none["note"] == (  # M-216: "none" alone was read as "the directory is empty"
+        "Read all of this directory's entries (3). Regular files among them: none. The directory "
+        "is not empty: it holds 3 directories, which were not looked into."
     )
+
+
+@pytest.mark.parametrize(("subdirectories", "them"), [(("a", "b"), "them"), (("a",), "it")])
+@pytest.mark.asyncio
+async def test_where_it_is_offered_the_call_that_looks_below_is_shown(
+    httpx_mock: HTTPXMock,
+    monkeypatch: pytest.MonkeyPatch,
+    subdirectories: tuple[str, ...],
+    them: str,
+) -> None:
+    """Without it Bielik made the call for the files 142 times running."""
+
+    async def offers(tool: str) -> bool:
+        return tool == "list_files_recursively"
+
+    monkeypatch.setattr(files.tool_call, "offers", offers)
+    Directory(httpx_mock, dirs(*subdirectories))
+    assert (await only("files"))["note"].endswith(
+        f'not looked into. list_files_recursively(parent_id_or_path="{DIR}") lists the files in '
+        f"{them}."
+    )
+    assert "list_files" not in (await only("directories"))["note"]
+
+
+@pytest.mark.parametrize(
+    ("entries", "said"),
+    [
+        (
+            dirs("a"),
+            " The directory is not empty: it holds 1 directory, which was not looked into.",
+        ),
+        ([], ""),  # it is empty
+        ([entry("l", "SYMLNK")], ""),
+        ([*dirs("a"), *regs(1)], ""),  # the files are the answer
+    ],
+)
+@pytest.mark.asyncio
+async def test_not_empty_is_said_only_where_directories_are_all_there_is(
+    httpx_mock: HTTPXMock, entries: list[dict], said: str
+) -> None:
+    Directory(httpx_mock, entries)
+    note = (await only("files"))["note"]
+    assert (said in note) if said else ("not empty" not in note)
 
 
 @pytest.mark.asyncio
