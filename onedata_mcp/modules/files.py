@@ -9,6 +9,7 @@ from fastmcp import Context, FastMCP
 from mcp.shared.exceptions import McpError
 from pydantic import BeforeValidator, Field, WithJsonSchema
 
+from onedata_mcp.api import json_text
 from onedata_mcp.api.files import (
     _ID_HEADER_ZEROS,
     _ID_PAYLOAD_STARTS,
@@ -1136,11 +1137,16 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
             raise ValueError("Nothing was changed: RDF metadata is RDF/XML, and this is JSON.")
         if normalized == "xattrs" and replace:
             raise ValueError(XATTRS_STAY)
+        read_as = None
+        if normalized == "json":  # M-209: refused before any request, or read as what it can mean
+            metadata, read_as = json_text.read(metadata)
         file_id_or_path = await _resolve_with_mcp_root(file_id_or_path, ctx)
         if normalized == "json":
             written, kind = await set_json_metadata(
                 file_id_or_path, metadata, replace=bool(replace), copied_id=True, look=True
             )
+            if read_as and isinstance(written, dict):
+                written = {**written, "read_as": read_as}
         else:
             written, kind = await set_file_metadata_and_kind(
                 file_id_or_path, normalized, metadata, copied_id=True, look=True

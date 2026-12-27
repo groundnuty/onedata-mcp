@@ -2239,7 +2239,7 @@ async def set_json_metadata(
     key is set or none is. Onedata has no conditional write of metadata: a key that somebody else
     sets between the two is lost. What is not a JSON object cannot be merged; where the file has
     other metadata it is refused, unless `replace` asks for it. A text that is no JSON is sent, for
-    Onedata to refuse."""
+    Onedata to refuse; the MCP tool has read it first (`json_text`)."""
     file_id = await _file_id_for(
         file_id_or_path, "set the metadata of", copied_id=copied_id, near=False
     )
@@ -2264,7 +2264,18 @@ async def set_json_metadata(
             f"Nothing was changed: {what} is not a JSON object, so it cannot be merged. To replace "
             "all JSON metadata of the file, make the same call with replace=true."
         )
-    return await _put_metadata(file_id, "json", metadata, look=look), await _kind_of(file_id)
+    try:  # a list, a text or a number: whether it may be metadata is Onedata's to say
+        return await _put_metadata(file_id, "json", metadata, look=look), await _kind_of(file_id)
+    except OnedataApiError as e:
+        if e.error_id != "badValueJSON":
+            raise
+        raise _with_hint(_REFUSED_AS_JSON, e) from e
+
+
+_REFUSED_AS_JSON = (
+    "Nothing was changed: Onedata refused this as JSON metadata. Give a JSON object: its keys in "
+    "double quotes, each with its value, between { and }."
+)
 
 
 async def _metadata_after_lost_answer(

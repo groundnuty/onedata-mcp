@@ -77,8 +77,10 @@ async def client(fed: Fed) -> AsyncIterator[Client]:
         yield client
 
 
-async def _set(client: Client, metadata: Any, kind: str = "json", **more: Any) -> tuple[bool, Any]:
-    arguments = {"file_id_or_path": FILE, "metadata_type": kind, "metadata": metadata, **more}
+async def _set(
+    client: Client, metadata: Any, kind: str = "json", path: str = FILE, **more: Any
+) -> tuple[bool, Any]:
+    arguments = {"file_id_or_path": path, "metadata_type": kind, "metadata": metadata, **more}
     result = await client.call_tool("set_file_metadata", arguments, raise_on_error=False)
     text = result.content[0].text
     if result.is_error:
@@ -231,11 +233,43 @@ async def test_a_list_goes_onto_a_file_with_none(client: Client, fed: Fed, old: 
     assert fed.meta == [1, 2]
 
 
+# --- what is no JSON (M-209) ----------------------------------------------------------------------
+
+
 @pytest.mark.asyncio
-async def test_a_text_that_is_no_json_is_left_to_onedata(client: Client, fed: Fed) -> None:
-    fed.faults = {"PUT": error(400, "einval")}
-    is_error, _ = await _set(client, "{status: final}")
-    assert is_error and fed.sent == [("PUT", "{status: final}")]
+async def test_a_pair_with_one_reading_is_merged_as_an_object(client: Client, fed: Fed) -> None:
+    now = {**HAD, "grant": "G-12"}
+    is_error, answer = await _set(client, "grant=G-12")
+    assert (is_error, fed.meta, answer["json"]) == (False, now, now)
+    assert answer["read_as"] == 'metadata was not JSON: it was read as {"grant": "G-12"}.'
+    is_error, answer = await _set(client, '{"grant": "G-12"}')
+    assert "read_as" not in answer
+
+
+@pytest.mark.parametrize("text", ["done=true", "command=limit=5", "{status: final}", '{"a": 1'])
+@pytest.mark.asyncio
+async def test_what_may_mean_two_things_is_refused_before_any_request(
+    client: Client, fed: Fed, text: str
+) -> None:
+    is_error, said = await _set(client, text)
+    assert is_error and said.startswith("Nothing was changed: metadata ")
+    assert fed.requests == [] and fed.meta == HAD
+
+
+@pytest.mark.parametrize("kind", ["rdf", "xattrs"])
+@pytest.mark.asyncio
+async def test_other_metadata_is_sent_as_it_comes(client: Client, fed: Fed, kind: str) -> None:
+    await _set(client, "grant=G-12", kind=kind)
+    assert fed.sent == [("PUT", "grant=G-12")]
+
+
+@pytest.mark.asyncio
+async def test_onedata_s_refusal_of_other_json_is_said_in_words(client: Client, fed: Fed) -> None:
+    fed.by_path(FILE).meta = None
+    fed.faults = {"PUT": httpx.Response(400, json={"error": {"id": "badValueJSON"}})}
+    is_error, said = await _set(client, "[1, 2]")
+    assert is_error and fed.sent[-1] == ("PUT", "[1, 2]")
+    assert said.startswith("Nothing was changed: Onedata refused this as JSON metadata. Give a ")
 
 
 # --- a failure loses nothing ----------------------------------------------------------------------
