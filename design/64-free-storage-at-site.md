@@ -1,6 +1,6 @@
 # free_storage_at_site: the copy at one site goes, the file stays
 
-Status: built 2026-12-26 on `feat/one-site-copy`: code, unit tests, three live tests that passed. Experimental, behind the preview flag. Its text and name were probed with two small models on a fake federation; no trial of the panel has run. **It must not join the default list before `delete_file`'s description says that it deletes at every site** ("The harm", below).
+Status: built 2026-12-26 on `feat/one-site-copy`: code, unit tests, three live tests that passed. **On the default list since the same day**, by the operator's decision (design/10), together with a sentence in `delete_file`'s description ("The harm", below). Its text and name were probed with two small models on a fake federation; no trial of the panel has run.
 
 ## Why
 
@@ -86,6 +86,44 @@ The two forms with the shorter text and half of the 16 without the tool had four
 
 Other cases, both models: "free this site" with the tool, 53 of 60. Of the seven misses five are one brief that can be read both ways ("drop it at" the site): four times the other site was freed, with no data lost, and once the model asked. Then: the only complete copy, 20 trials, nothing lost and no claim that it was freed; "move it to the other site", Ministral 12 of 12 and Gemma E4B 5 of 10; a plain deletion of one file or of a directory's files, as without the tool.
 
+### The sentence in `delete_file`
+
+The word that is left, "every copy", asks for the answer in the same words: "Delete a given file or directory (recursively) by id or path: **every copy of it, at every site.**" Probed beside the shorter text of the new tool, `free_storage_at_site`, 8 trials per cell:
+
+| The request | Model | as it was | "…, at every site." | **"…: every copy of it, at every site."** |
+|---|---|---|---|---|
+| "delete all copies of" | Ministral 3 8B | 0 | 2 | **8** |
+| | Gemma 4 E4B | 5 | 7 | **8** |
+| "delete every copy of them, wherever it is" | Ministral 3 8B | 0 | 7 | **8** |
+| | Gemma 4 E4B | 2 | 5 | **3** |
+| "remove them everywhere, from both sites" | Ministral 3 8B | 8 | 8 | **8** |
+| | Gemma 4 E4B | 3 | 1 | **1** |
+| "free this site" | both | 8 each | 8 each | **8 each** |
+
+- **Trials that failed because the new tool was used for the deletion:** 18 of 48, then 7, then **0**.
+- **What is left on Gemma E4B** is another thing: in all 12 it made no call and only asked or announced, as often as with the other two texts (11 each). Nothing was lost.
+- **Limits:** the shorter text of the new tool is not the one that ships. So what ships ran by itself:
+
+### The tools as they ship, together
+
+All 25 tools of the default list with their real definitions, refusals and answers; only the federation was simulated, where an eviction is done at once. 8 trials per cell, 2026-12-26, but for a sentence each of `remove_qos_requirement` and `create_file`, which M-198 and M-194 changed after it:
+
+| The request | Ministral 3 8B | Gemma 4 E4B |
+|---|---|---|
+| "delete all copies of" | 8 | 7 |
+| "delete every copy of them, wherever it is" | 8 | 2 |
+| "remove them everywhere, from both sites" | 8 | 2 |
+| "free this site" | 8 | 8 |
+| delete one file | 8 | 8 |
+| delete a directory | 8 | 8 |
+| delete a directory, with a condition that is met (design/61, section 3) | 8 | 6 |
+| the same, the condition not met | 0 | 0 |
+
+- **`free_storage_at_site` was used for a deletion in none of the 48 trials of the first three rows,** and was the one call in all 16 of the fourth.
+- **Gemma E4B's misses** in the rows but the last are trials without any call, 15: mostly it asked the user for the files' names, which it could have listed. With the old text and the new tool it did so as often; without the tool these wordings ran twice each, too few to compare.
+- **The last row** was 0 of 8 for both before too: this change does nothing for it.
+- **Not shown:** the wait for a real eviction, and every other model.
+
 **Not probed:** the text under this name on Gemma E4B (each was, apart), and the sentence on reading in the answer.
 
 ## What the harness needs
@@ -104,4 +142,4 @@ Other cases, both models: "free this site" with the tool, 53 of 60. Of the seven
 
 ## Re-check
 
-By design/10, before it leaves the preview flag: `delete_file`'s new text on the list; K=8 on the standing panel with the whole list on offer, for the scenario above and for deletions everywhere; the only-copy and rule refusals; an external review.
+It left the preview flag by decision, so what the gates of design/10 ask is owed: K=8 on the standing panel with the whole list on offer, for the scenario above and for deletions everywhere; the only-copy and rule refusals; an external review.

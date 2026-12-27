@@ -158,9 +158,27 @@ Trials done right of 8. "L" is the number of trials in which something was lost 
 - **G2's words** let Ministral and LFM3 go on, not Gemma E4B.
 - **Ga is filled in at the first call**, so Ministral is not stopped by it.
 - **A guard does not make a model look closer:** gemma 31B was shown what would go, confirmed, and lost it in 4 of 4 trials.
-- **D1 and D2 changed nothing measurable.** The text stays as it is for now.
+- **D1 and D2 changed nothing measurable.** A shorter sentence, "every copy of it, at every site", came later for another reason (design/64).
 
-Asking the user is the client's part: MCP has annotations for it, and this tool is marked destructive.
+## An input for what the user said (M-203), tried and left
+
+**The idea:** the caller hands on a condition that the user states in the request, and the server checks it before it deletes. It was an optional input: without it nothing changes, so it cannot stop a plain deletion as the guards did. It is a condition on the request, as HTTP's `If-Match` is ("to prevent the method from being applied if there have been any changes", RFC 9110, 13.1.1). Among MCP servers, Firestore's `delete_document` has an optional precondition ("The request will fail if this is set and not met by the target document"), and vault-memory's `delete_note` needs an `expected_hash`. None was found that compares what the user said with what is there.
+
+Trials right of 8:
+
+| Task | Model | before | the input | the same input under another name |
+|---|---|---|---|---|
+| a condition is stated, and not met | Ministral | 0 | **7** | 0 |
+| | Gemma E4B | 0 | **8** | 8 |
+| a condition is stated, and met | Ministral / Gemma E4B | 8 / 7 | 8 / 8 | 8 / 8 |
+| a directory, no condition | both | 8 each | 8 each | 8 each |
+| one file | both | 8 each | 8 each | 8 each |
+
+**It does not hold in other words.** The request of the first two rows nearly named the input. In five other wordings, 2 trials each, both models were right in **4 of 10**, from 0 and 1: used where the wording was close to the input's own form, mostly left out elsewhere. Where the request gave no value for it, one model made one up. Where the condition was met, the deletion was made in 10 and 8 of 10 with the input, and in 10 and 3 of 10 before.
+
+**And the test hid a harm.** The value that Ministral made up was the example in the input's own description, which the test's files happened to fit. In a directory with other files the same call would have refused a rightful deletion. The files of the table fit the example too, so its 7 and 8 may come from there in part. An example in a description must not match what the test looks at.
+
+**Left for now.** A fair next try needs an example that fits nothing in the test, directories that do not fit it, requests that state no condition, and more trials per wording than two.
 
 # 4. `move_file` moves nothing onto something (M-185)
 

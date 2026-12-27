@@ -107,7 +107,7 @@ def test_another_checkouts_standard_list_may_hold_what_is_a_preview_tool_here(
 
 def test_the_guard_places_the_writes_of_every_writing_tool_of_the_list(listed) -> None:
     writers = listed.tools & WRITE_TOOL_NAMES
-    assert len(writers) == 10
+    assert len(writers) == 11
     assert writers <= {*WRITE_TARGET_ARGS, *SPECIAL_WRITE_TOOLS}
     assert {r["name"] for r in listed.rows if offer._writes(r)} == writers
     # the arguments that name the target are the ones the tool has
@@ -344,7 +344,7 @@ def test_the_run_command_records_the_mode_and_refuses_the_other(
     plan = ("--scenarios", "V4", "--k", "1", "--run-id")
     assert panel.go(*plan, "wide", "--offer", "all") == 0
     meta = json.loads((panel.root / "wide" / "run.json").read_text())
-    assert meta["offer"]["mode"] == ALL and len(meta["offer"]["tools"]) == 24
+    assert meta["offer"]["mode"] == ALL and len(meta["offer"]["tools"]) == 25
     snapshot = json.loads((panel.root / "wide" / "tools_snapshot.json").read_text())
     assert set(snapshot["tools"]) == set(listed.tools)
     assert panel.go(*plan, "wide", "--resume") == 2

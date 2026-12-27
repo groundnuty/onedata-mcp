@@ -69,7 +69,7 @@ So a tool without hints is taken for one that writes, destroys and reaches anywh
 | `set_file_xattrs` (preview) | none | destructive; idempotent | an attribute of the same name is replaced |
 | `delete_file` | destructive | destructive; idempotent | a repeat finds nothing to delete and fails |
 | `remove_qos_requirement` | destructive | destructive; idempotent | the same |
-| `free_storage_at_site` (preview, design/64; later the same day) | | destructive; idempotent | it takes data from a site, though the file stays. The same call again takes no more |
+| `free_storage_at_site` (design/64; later the same day) | | destructive; idempotent | it takes data from a site, though the file stays. The same call again takes no more |
 | `move_file` | destructive | destructive | what was at the source path is gone. Since design/61 an existing target is refused; before, Onedata deleted it |
 
 - **The world is closed for all.** No tool takes an address, and none reaches beyond the Onezone and the Oneprovider that the deploy configured. It says nothing of who wrote what a tool returns: a shared space holds other people's files.

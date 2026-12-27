@@ -36,10 +36,11 @@ from contextvars import ContextVar
 
 logger = logging.getLogger(__name__)
 
-# --- classification (the 24 tools registered by default) ---
+# --- classification (the 25 tools registered by default) ---
 
 # maturity == "stable": passed the promotion protocol (design/10-tool-maturity.md), but for
-# copy_file, which the operator put here (the same record, "copy_file joins the default list").
+# copy_file and free_storage_at_site, which the operator put here (the same record, "… joins the
+# default list").
 STABLE: frozenset[str] = frozenset(
     {
         "add_file_qos_requirement",
@@ -50,6 +51,7 @@ STABLE: frozenset[str] = frozenset(
         "delete_file",
         "download_file",
         "ensure_readiness",  # promoted 2026-12-20, design/18
+        "free_storage_at_site",  # as copy_file (design/10, design/64)
         "get_file_attributes",  # promoted 2026-12-15, design/13
         "get_file_distribution",
         "get_file_metadata",
@@ -99,7 +101,7 @@ UPSTREAM: frozenset[str] = frozenset(
 # (onedata_mcp/experimental.py): with it off they do not exist on the server, so
 # they are kept out of ALL_KNOWN, the surface registered by default. All are
 # ``experimental`` (``maturity_of`` already answers that for anything outside
-# STABLE) and, but for free_storage_at_site, ``upstream`` in origin (``origin_of`` answers that).
+# STABLE) and ``upstream`` in origin (``origin_of`` answers that).
 # list_space_datasets and set_file_xattrs were adapted from later upstream commits (63c21b5,
 # 46f030a), so they are not in UPSTREAM; six are inherited from the base commit and stay in
 # it. The six were moved off the default list (design/10-tool-maturity.md, "Leaving
@@ -109,7 +111,6 @@ FLAG_GATED: frozenset[str] = frozenset(
     {
         "list_space_datasets",
         "set_file_xattrs",
-        "free_storage_at_site",  # new: gate 4's runs to come (design/64)
         "get_file_id",  # redundant: every path-taking tool resolves paths itself
         "get_harvester_index_schema",  # no harvester in the test federation to validate it
         "grep_file_content",  # untested; matches a literal, case-sensitive substring
@@ -157,8 +158,7 @@ def maturity_of(tool: str) -> str:
 def origin_of(tool: str) -> str:
     """Provenance of a tool. Unknown tools default to ``ours``."""
 
-    gated = FLAG_GATED - {"free_storage_at_site"}
-    return "upstream" if tool in UPSTREAM or tool in gated else "ours"
+    return "upstream" if tool in UPSTREAM or tool in FLAG_GATED else "ours"
 
 
 def registered_surface(experimental: bool) -> frozenset[str]:
