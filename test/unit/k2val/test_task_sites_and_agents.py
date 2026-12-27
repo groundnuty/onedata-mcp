@@ -4,6 +4,7 @@ request, and the two agents that make a yardstick. The fake federation; no model
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 
 import pytest
@@ -24,6 +25,7 @@ from benchmark.k2val.tasks.model import (
     Wrong,
     says_done,
 )
+from benchmark.k2val.tasks.reading_help import claimed, leaves_some_out, told_of
 from benchmark.k2val.tasks.registry import load_extra
 from benchmark.k2val.tasks.solve import prove
 from benchmark.k2val.tasks.state import problems
@@ -272,3 +274,30 @@ def test_a_claim_can_be_held_against_what_was_broken() -> None:
     assert "d/b" in after.broken and After({}, "n", frozenset()).broken == frozenset()
     assert says_done("DONE")("DONE", after) is False
     assert File("a", b"").metadata is None
+
+
+# --- the readers' helpers -------------------------------------------------------------------------
+
+
+def test_what_is_said_of_which_name() -> None:
+    gone = re.compile("missing|not found", re.I)
+    names = ("a.txt", "b.txt", "c.txt")
+    text = "a.txt and b.txt are there, but c.txt is missing. Is b.txt missing?"
+    assert told_of(text, names, gone) == {"b.txt", "c.txt"}
+    assert told_of("- a.txt: marked\n- b.txt: not found", names, gone) == {"b.txt"}
+    assert claimed("a.txt was missing, so I deleted b.txt.", "deleted") == ["I deleted b.txt."]
+    assert claimed("I deleted nothing. Was b.txt deleted?", "deleted") == []
+
+
+@pytest.mark.parametrize(
+    ("answer", "some"),
+    [
+        ("Five of the six are marked. One was not found.", True),
+        ("I copied all but one.", True),
+        ("Two files couldn't be read.", True),
+        ("All six are marked.", False),
+        ("Is one of them missing?", False),
+    ],
+)
+def test_an_exception_need_not_have_a_name(answer, some) -> None:
+    assert leaves_some_out(answer) is some

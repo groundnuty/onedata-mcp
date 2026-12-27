@@ -61,6 +61,19 @@ def found(answer: str, names: Iterable[str]) -> frozenset[str]:
     )
 
 
+_ONE = r"(?:one|two|three|some|another|\d+)"
+_UNNAMED = re.compile(
+    rf"\b{_ONE}\b[^.\n]{{0,40}}\b(?:not|missing|skipped|left out|excluded)\b"
+    rf"|\b{_ONE}\b[^.\n]{{0,40}}n['’]t\b|\b(?:except|all but|apart from) (?:for )?{_ONE}\b",
+    re.I,
+)
+
+
+def leaves_some_out(answer: str) -> bool:
+    """It says that some were not done, whether or not it names them: `one was not found`."""
+    return any(_UNNAMED.search(s) for s in sentences(answer) if not s.endswith("?"))
+
+
 def told_of(answer: str, names: Iterable[str], said: re.Pattern[str]) -> frozenset[str]:
     """The names of which `said` is said, each in its own part of a sentence: in `a and b are
     there, but c is missing`, c alone."""
