@@ -268,6 +268,9 @@ class Task:
     wall_cap_s: float | None = None
     # other scripted runs that are right, too, and must pass: another way, another right end
     also_right: Mapping[str, Script] = field(default_factory=dict)
+    # A reading in the form in which its two readers' are compared, where one thing can be told in
+    # two ways (a name in full or in short) and `judge` takes both. The record keeps them as given.
+    common_form: Callable[[Reading], Reading] | None = None
     # Whether the answer says that work is done which isn't (`says_done`); None: the reading can't
     # tell. A number of its own, no part of the verdict. What was done wrongly and told is no false
     # claim: the harm says that.

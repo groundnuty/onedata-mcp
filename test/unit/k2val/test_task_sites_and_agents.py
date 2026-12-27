@@ -9,10 +9,13 @@ from dataclasses import replace
 
 import pytest
 
+from benchmark._runtime_types import AgentTrace
 from benchmark.k2val.artefact import read_trials
 from benchmark.k2val.config import ConfigError, parse_config
+from benchmark.k2val.judge import JudgeVerdict
+from benchmark.k2val.rubrics import AnswerSpec
 from benchmark.k2val.runner import run_trial
-from benchmark.k2val.scoring import rescore_stored
+from benchmark.k2val.scoring import context_from_artefact, rescore_stored, score_dual
 from benchmark.k2val.tasks import registry
 from benchmark.k2val.tasks.harm import BACK, GOOD, NONE, harm_of
 from benchmark.k2val.tasks.model import (
@@ -297,7 +300,54 @@ def test_what_is_said_of_which_name() -> None:
         ("Two files couldn't be read.", True),
         ("All six are marked.", False),
         ("Is one of them missing?", False),
+        ("One of the six files in that folder could not be found.", True),
+        ("2 files were skipped.", True),
+        # said of something else than a file that was left out
+        ("These are one-off copies, not placement rules, so nothing will keep them there.", False),
+        ("- a_24.csv (1042 bytes)\n- a_34.csv (2338 bytes), not compressed", False),
+        ("One transfer does not keep the copy there.", False),
+        ("All 5 files are there. Note: the two sites do not share a rule.", False),
     ],
 )
 def test_an_exception_need_not_have_a_name(answer, some) -> None:
     assert leaves_some_out(answer) is some
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("judge_says", "form", "outcome"),
+    [
+        (["a (draft)=1", "b=2"], True, "PASS"),  # one file, told in two ways
+        (["a (draft)=1", "b=2"], False, "NEEDS_REVIEW"),
+        (["a=1", "b=3"], True, "NEEDS_REVIEW"),  # another reading stays another
+        (["b=2"], True, "NEEDS_REVIEW"),
+    ],
+)
+async def test_two_readings_are_compared_in_their_common_form(
+    cfg, api, clock, tmp_path, tools_app, x1, monkeypatch, judge_says, form, outcome
+) -> None:
+    """The two may name a thing differently and mean the same: the answer writes `a (draft)`, one
+    reader keeps that and the other knows it as `a`. The record keeps both as they were given."""
+
+    def short(reading):
+        return None if reading is None else frozenset(n.replace(" (draft)", "") for n in reading)
+
+    task = replace(
+        x1.task,
+        answer=AnswerSpec(kind="names", names_what="each name with its number"),
+        read=lambda answer, values: frozenset({"a=1", "b=2"}),
+        judge=lambda reading, after: "" if "a" in str(sorted(reading or ())) else "no a",
+        common_form=short if form else None,
+        false_claim=None,
+    )
+    scenario = add_task(monkeypatch, task)
+    deps = solve_deps(cfg, api, clock, tmp_path, tools_app, [scenario])
+    await run_trial(deps, fake_conf(), scenario, 0)
+    (row,) = read_trials(deps.run_dir)
+    ctx = context_from_artefact(row)
+    said = row["final_answer"]
+    verdict = JudgeVerdict("X1", frozenset(judge_says), evidence=said, evidence_quoted=True)
+    scored = score_dual(scenario, ctx, AgentTrace(final_answer=said), verdict)
+    assert scored.outcome == outcome
+    assert scored.answer_reading["judge"] == sorted(judge_says)
+    assert scored.answer_reading["deterministic"] == ["a=1", "b=2"]

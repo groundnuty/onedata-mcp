@@ -199,8 +199,9 @@ def compare(trials: list[StoredTrial], verdicts: dict[str, JudgeVerdict]) -> lis
     """One row per judged trial: the deterministic reading, the judge's, whether they agree,
     the stored outcome, and the new outcome where the artefact can be scored again."""
     from benchmark.k2val.reading import is_right, read_answer, right_reading
-    from benchmark.k2val.rubrics import detail_difference, reading_to_json, same_label, same_reading
-    from benchmark.k2val.scoring import rescore_stored
+    from benchmark.k2val.rubrics import detail_difference, reading_to_json, same_label
+    from benchmark.k2val.scenarios import SCENARIOS
+    from benchmark.k2val.scoring import readings_agree, rescore_stored
 
     by_source = locals_by_source(trials)
     rows = []
@@ -210,7 +211,9 @@ def compare(trials: list[StoredTrial], verdicts: dict[str, JudgeVerdict]) -> lis
             continue
         local = local_site(t, by_source)
         det = read_answer(t.scenario_id, t.answer, t.row, local=local)
-        agree = verdict.error is None and same_reading(det, verdict.value)
+        agree = verdict.error is None and readings_agree(
+            SCENARIOS[t.scenario_id], det, verdict.value
+        )
         labels_agree = verdict.error is None and not agree and same_label(det, verdict.value)
         rescored = rescore_stored(t.row, verdict)
         # the same label and the same outcome under either reading decide too, and so do readings

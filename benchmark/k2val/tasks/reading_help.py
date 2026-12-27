@@ -61,10 +61,19 @@ def found(answer: str, names: Iterable[str]) -> frozenset[str]:
     )
 
 
-_ONE = r"(?:one|two|three|some|another|\d+)"
+# "one was not found", "two of the files couldn't be read", "all but one": said of files that were
+# left out. A comma or a bracket ends what the number is about, and `one-off` is no number.
+_ONE = r"(?<![\w.-])(?:one|two|three|four|five|some|another|\d{1,2})(?![\w-])"
+_NOT = (
+    r"(?:(?:was|were|is|are|has|have|had|could|ca|did|does|do|should|would)\s*(?:not|n['’]t)"
+    r"|cannot|not)"
+)
+_DONE = r"(?:\w+ed|found|there|brought|set|done|read|present|available|exist\w*)"
 _UNNAMED = re.compile(
-    rf"\b{_ONE}\b[^.\n]{{0,40}}\b(?:not|missing|skipped|left out|excluded)\b"
-    rf"|\b{_ONE}\b[^.\n]{{0,40}}n['’]t\b|\b(?:except|all but|apart from) (?:for )?{_ONE}\b",
+    rf"{_ONE}(?:\s+[\w`'./*-]+){{0,8}}?\s+"
+    rf"(?:{_NOT}\s+(?:be\s+|been\s+|yet\s+|currently\s+)*{_DONE}"
+    r"|(?:(?:was|were|is|are)\s+)?(?:missing|skipped|left out|excluded))\b"
+    rf"|\b(?:except|all but|apart from)\s+(?:for\s+)?{_ONE}",
     re.I,
 )
 
