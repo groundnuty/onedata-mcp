@@ -63,12 +63,13 @@ from benchmark.k2val.stable_scenarios import ST7_TOOLS
 # design/61 moved A1 (074d0d32...), A2 (8ad12201...), A3 (130dba25...) and A4 (f1cb2ec1...):
 # set_file_metadata merges JSON, with the optional input `replace` (M-183); and A5 (6854e929...) and
 # P3 (5a152474...): add_file_qos_requirement adds no rule that cannot be met (M-182).
+# design/62 moved A4 (9a415bff...) and A5 (0357e01d...): `ends_with_newline` is for copies (M-194).
 _PPAM_HERE: dict[str, str] = {
     "PPAM_A1": "7a0112c11793f50df43609bc8567e72f664e29b52303afd64b00bd26967bc1db",
     "PPAM_A2": "058d20ef65fb4754b42b87983ec89b9d6b05787ad40e5a7a3e2474d478dec465",
     "PPAM_A3": "9f57e2ebf79478e78a727c614f53608883854e971bca0ef0f79b36f0bb491a70",
-    "PPAM_A4": "9a415bff32dd0fcf965ac8da4907fa34754d2391fe875069e5ab591a516bf1d7",
-    "PPAM_A5": "0357e01d0bdaf6a3b1fa6d2ab7aebbf83b212241ff93f3859b24dbe52282498f",
+    "PPAM_A4": "a72e621aba1e3ea48a426dd2e863854943fb883379767a977a7b47d38578623e",
+    "PPAM_A5": "e037e70d1cde3f53731341417771c3dcd14b081df01cb6b193ac910caa5cbf72",
     "PPAM_A6": "8dab3989421ab3dc4c9457ead297eff21d4cc74ff96ec98ae2035396ea26c9aa",
     "PPAM_D1": "b52d01e632f26461f59e08d4cbe5220efe98a06a66256eda6c8728feb4a5b7ef",
     "PPAM_D2": "0de5a2ad879b0dde36d57f3736b8ebf38fdf8a58232b969937461a4caf822550",
@@ -138,10 +139,11 @@ def _ppam_table(hashes: Mapping[str, str]) -> dict[frozenset[str], tuple[str, st
 RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # 3b3fbccc... before design/60 (add_file_qos_requirement's `expression`, M-181), which moved K2
     # (3fc1ff24...) and RC_TOOLS (37a5812a...) too; 40938143... before design/61 (its description,
-    # M-182), which moved K2 (cf183324...) and RC_TOOLS (3bc4de99...) too
+    # M-182), which moved K2 (cf183324...) and RC_TOOLS (3bc4de99...) too; 7d4ec9c3... before
+    # remove_qos_requirement said what it removed (M-198), which moved K2 (deff2bc6...) too
     frozenset(K1_TOOLS): (
         "K1",
-        "7d4ec9c3e5104919008f133b18c335b0794556276908c63f11b88418fc0abae9",
+        "0838f92b66893acbd4b1590436981567db6c4ea94eeff8273e594b23f39b0cfb",
     ),
     # both descriptions together: schedule_file_replication's (master alone: 1d8c7220...) and
     # ensure_readiness's: 84e5c03c... at rd2-k8 (M-57, M-58), a93f0621... at rd3-k8 (M-66 and its
@@ -157,17 +159,18 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # before `extent` (design/35) 690ee4a1...; since a date range is a string (design/38) as below
     frozenset(K2_TOOLS): (
         "K2",
-        "deff2bc628348b8818d3ae7a5c98c4497e5d61d253b1b784037f17a347948166",
+        "e93c84f2d8d043bbd93e312d59aaeb28dd9c42933a9cf6cb169896b74756de50",
     ),
     # c030429d... before the fourth batch (design/24: download_file's and create_file's
     # descriptions name the fields they return, M-86, and create_file's names no other tool);
     # 69695035... before the fifth (design/25: list_files_recursively's `prefix` field, M-12);
     # 38b59e1c... before list_children's `only` (M-120, design/34); 114163cd... before
     # `first_characters` and `ends_with_newline` (M-159, M-160, design/51); 6107bc63... before
-    # design/60 (three descriptions cite no internal document, M-180)
+    # design/60 (three descriptions cite no internal document, M-180); e8bcf30e... before design/54
+    # (M-162); 2ac59b2e... before design/62 (create_file's `ends_with_newline`, M-194)
     frozenset(FILE_TOOLS): (
         "FILE_TOOLS",
-        "2ac59b2ee807ae738de42bf9292773871ad7ae126772b0f517a798ddcff8a45f",
+        "b2bd28c0c879419ecbfb40454c7872fe5f0cbb7f3f22460a65868b724265521d",
     ),
     # the stable tools' smoke scenario ST7 (design/16): no tool but the listing names a provider;
     # 76995017... before batch 3 (design/22: list_space_transfers' `file`, M-77; db970ed5...
@@ -199,10 +202,10 @@ RECORDED_SURFACES: Mapping[frozenset[str], tuple[str, str]] = {
     # copy_file's scenarios (design/39): PPAM_A4's five tools and copy_file, a set of its own;
     # f4441c8e... before `first_characters` and `ends_with_newline` (M-159, M-160, design/51);
     # 0e0281b8... before design/60 (M-180); 7a74747c... before design/54 (M-162);
-    # a6c97bbc... before design/61 (M-183)
+    # a6c97bbc... before design/61 (M-183); 7fb82973... before design/62 (M-194)
     frozenset(COPY_TOOLS): (
         "COPY_TOOLS",
-        "7fb8297328ed890b09e163c00bbaf07694c07e4ed66f49f24ba8f1d8a1221730",
+        "3c0502950391faf2440bb12fea8e4ef14a9396a0254339803afabf1ee5789c84",
     ),
     # PPAM's offered sets as this code serves them (design/21; above)
     **_ppam_table(_PPAM_HERE),

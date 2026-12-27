@@ -312,7 +312,7 @@ The full curated surface (`HEADLINE` allowlist used in the PPAM 2026 paper):
 | `list_user_spaces`         | Discover all Onedata spaces available to the agent.     |
 | `list_files_recursively`   | Recursive listing of a subtree, paginated.              |
 | `download_file`            | Read a file's content, with its `size_bytes` and `ends_with_newline`. With `first_characters`, only that many characters from the start of a text, counted by the server. |
-| `create_file`              | Create a file (with optional `create_parents`); returns `{fileId, size_bytes, ends_with_newline}` of the content written (the bare file id before design/24). With `ends_with_newline` true, the server adds a last newline that the content came without, and says so in `note`. An existing path is refused, and nothing is ever replaced. A file that the same client session made at it with this tool less than ten minutes ago is completed when it holds the beginning of the content sent, and the answer says so in `completed` (design/42). |
+| `create_file`              | Create a file (with optional `create_parents`); returns `{fileId, size_bytes, ends_with_newline}` of the content written (the bare file id before design/24). With `ends_with_newline` true, meant for copies, the server adds a last newline that the content came without, and says so in `note`. An existing path is refused, and nothing is ever replaced. A file that the same client session made at it with this tool less than ten minutes ago is completed when it holds the beginning of the content sent, and the answer says so in `completed` (design/42). |
 | `move_file`                | Atomic intra-space move (rename or directory-move).     |
 | `delete_file`              | Delete a file or directory.                             |
 
@@ -340,7 +340,7 @@ The full curated surface (`HEADLINE` allowlist used in the PPAM 2026 paper):
 
 | Tool                            | What it does                                                       |
 |---------------------------------|---------------------------------------------------------------------|
-| `get_file_qos_summary`          | Active requirements + statuses + inheritance for a file or dir.    |
+| `get_file_qos_summary`          | Active requirements and their statuses for a file or directory. One that is set on a directory above says so, with the directory's path (`set_on`) and what removing it would do. |
 | `get_qos_requirement`           | Single rule's expression, replicas count, status.                  |
 | `add_file_qos_requirement`      | Declare a placement policy; returns the rule's ID and its status, read once it is no longer pending or after at most 30 s (a rule the space's storages cannot meet is refused, and none is made). |
 

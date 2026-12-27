@@ -11353,6 +11353,44 @@ find the files; no trial yet.
 
 ---
 
+## M-191. A metadata search for what is no metadata answers `matches: []`
+
+**Surface:** `query_by_metadata` (stable).
+
+**Behaviour:** asked for `effectiveQosReplicas=1` or `qosStatus=impossible`, keys that nobody
+ever set, it answers `matches: []`.
+
+**Why this matters:** Bielik read it as "there are none", in 4 of its 8 trials of PP-P2 and PP-P6
+with all 23 tools on offer. Ministral and GLM-5.3 use the tool to list files
+(`path='/…/inbox/'`).
+
+**Evidence:** `all-bielik` PP-P2 #3, PP-P6 #0, #2, #3; design/62.
+
+**Root cause:** an empty answer that does not say what was looked at.
+
+**Decision:** Open: two texts are written and tested on Ministral only (no harm); they wait
+for Bielik (design/62, "To be tried").
+
+---
+
+## M-192. The refusal of what is no predicate names no other tool
+
+**Surface:** `query_by_metadata` (stable).
+
+**Behaviour:** a predicate of `true`, or `effectiveQosRequiresOnly1Replica`, is refused with
+the form a predicate must have.
+
+**Why this matters:** the caller wanted a list of files, or the rules of files. Bielik sent the
+same call 38 and 40 times.
+
+**Evidence:** `all-bielik` PP-A1 #1, PP-P6 #1; design/62.
+
+**Root cause:** error hint: what is wrong, and not what would do what was meant.
+
+**Decision:** Open, as M-191.
+
+---
+
 ## M-193. A file's path given as `space_id` is answered for the whole space
 
 **Surface:** `list_space_transfers` (stable).
@@ -11377,6 +11415,137 @@ page are read as before. In the stored trials the 34 other calls that gave only 
 below the space named a directory.
 
 **Decision:** Fixed. NOT VERIFIED: as M-190.
+
+---
+
+## M-194. `ends_with_newline` adds a byte to a new file that nobody asked for
+
+**Surface:** `create_file` (stable), the optional input of M-160.
+
+**Behaviour:** `true` for a new file whose content was given as `placeholder`: 12 bytes.
+
+**Why this matters:** the input was made for copies whose last newline is lost in the tool-call
+format. In the stored trials it was `true` for a new file three times, each time
+wrong (LFM3, DeepSeek V4.1, Qwen3.8), and PPAM's check passed all three. With
+all 23 tools LFM3 does it in 5 of 21 simulated trials.
+
+**Evidence:** `all-lfm3` PP-A5 #3, `closing-deepseek41` PP-A5 #5, `closing-qwen38` PP-A5 #2;
+design/62.
+
+**Root cause:** input description, brought in with M-160.
+
+**Fix:** its last sentence is "Only for a copy: as download_file gives it. Leave it out for
+a new file." LFM3: 0 of 16. Ministral uses it as before for copies, and for a new
+file that is to end with a newline.
+
+**Decision:** Fixed; the re-check is owed, on Qwen4 and Qwen3.6 above all, whose copies need
+the input.
+
+---
+
+## M-195. Told that a directory was tagged and not its files, a model searches for the files
+
+**Surface:** `set_file_metadata` on a directory (stable), the note of M-92 and M-122.
+
+**Behaviour:** the note says to set it on each file by its own path, and not which they are.
+
+**Why this matters:** with all tools on offer Bielik looked for them with the metadata search, in 6
+of 8 trials. Its first call tags the directory in every one of its 40 stored trials of the two
+tasks, and nothing undoes that.
+
+**Evidence:** `all-bielik` PP-A1, PP-A2; design/62.
+
+**Root cause:** result shape.
+
+**Decision:** Open, as M-191: a note that counts the files and names up to ten.
+
+---
+
+## M-196. The same call again, up to 40 times
+
+**Surface:** every tool.
+
+**Behaviour:** a refusal or an answer is repeated as often as it is asked for.
+
+**Why this matters:** of 26,394 stored trials some 50 ended in ten or more of the same call running, to a
+tool whose answer does not change by itself; nearly all failed.
+
+**Evidence:** design/62; M-172 for calls that get no answer.
+
+**Root cause:** missing guard: the server can count, the model does not.
+
+**Decision:** Open, as M-191. On Ministral a directory listed until somebody else's file was there was
+not cut short (4 of 4).
+
+---
+
+## M-197. The path of a metadata search loses its middle
+
+**Surface:** `query_by_metadata` (stable), `path`: "Subtree under the space to search".
+
+**Behaviour:** Gemma 4 E4B gives `space` and the last directory of the user's path. The refusal
+says how to give it, and the model gives up: 16 of 16 stored trials.
+
+**Evidence:** `all-gemma-e4b` PP-A6 #1, #3; design/62, "Rejected".
+
+**Root cause:** two inputs for one path.
+
+**Decision:** Not changed. Three descriptions were tried. The first helped Gemma 4 E4B (11 of
+12, from 7) and made Ministral's first call wrong in 8 of 8, from none; the two
+others did that in 8 and in 4 of 8.
+
+---
+
+## M-198. A directory's rule is shown as the file's, and removed for all of them
+
+**Surface:** `get_file_qos_summary`, `remove_qos_requirement` (stable).
+
+**Behaviour:** of a rule inherited from a directory the summary said "The one requirement on it
+asks for 2 copies." Only `get_qos_requirement` showed the id of what it is set on. The
+removal answered nothing. Its description warned that such a rule goes for every
+file under the directory.
+
+**Why this matters:** Ministral and Gemma 4 E4B removed a directory's rule, taking it for one file's
+own, in 8 of 8 trials of one task, and reported the other files as still covered. LFM3, asked for the file's own rule, removed the folder's in 7 of 8
+simulated trials.
+
+**How it was found:** trials of 2026-12-26.
+
+**Evidence:** design/62; the trials are not named here.
+
+**Root cause:** result shape: the server knows whose the rule is.
+
+**Fix:** the summary names the directory, what the rule covers, and the condition under which
+it may go; the removal answers what it removed and from where.
+
+**Decision:** Fixed. NOT VERIFIED: simulated only. Failures over three tasks and three models 14 of
+72, from 36. A price: Gemma 4 E4B asks back in 3 of 8 where the whole folder is meant.
+
+---
+
+## M-199. A page token copied with a slip
+
+**Surface:** `list_children`, `list_files_recursively`, `list_space_transfers` (stable).
+
+**Behaviour:** a changed token is refused, by `list_files_recursively` with Onedata's own `400
+einval` and no next step, or taken, and then the page is another one (Onedata
+finding 33).
+
+**Why this matters:** 48 stored calls, of eight models. In 11 of the 14 that were taken, 80 or more files were
+left out, and nothing showed it.
+
+**How it was found:** trials of Ministral, 2026-12-26.
+
+**Evidence:** LCp in the stored runs, and others; design/62; M-110.
+
+**Root cause:** missing guard: the server knows the tokens it gave.
+
+**Fix:** the token that the last page gave is sent in place of one that can only be its copy, and
+`read_as` says so. Never where another listing is open, where another input differs, or
+in place of a token that was given. All three listings have the hint that `list_children`
+had.
+
+**Decision:** Fixed. NOT VERIFIED: no trial yet. Of the 48 calls 38 would have been put right.
 
 ---
 

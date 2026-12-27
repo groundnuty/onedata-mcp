@@ -978,7 +978,7 @@ async def _children_page(
         status = (e.response or {}).get("status_code") if isinstance(e.response, dict) else None
         if token is not None and isinstance(status, int) and status >= 500:
             # Onedata 25.0 answers a made-up, cut or stale page token with a 500.
-            raise _with_hint(_FAILED_ON_TOKEN, e) from e
+            raise _with_hint(FAILED_ON_TOKEN, e) from e
         if refused := _attribute_refusal(e):
             raise refused from e
         replacement = await _file_error(e, parent_id_or_path, "list", copied_id=True)
@@ -1090,7 +1090,7 @@ def _only_note(only: Only, kinds: Counter[Any], shown: int, whole: bool) -> str:
 
 
 _MORE = "More entries follow: call again with token set to nextPageToken."
-_FAILED_ON_TOKEN = (
+FAILED_ON_TOKEN = (
     "The provider failed on this page token: it must be sent back exactly as the previous page's "
     "nextPageToken gave it, or left out to start again."
 )
@@ -1101,6 +1101,13 @@ _LAST_PAGE_TOKEN = (
     "listing had already ended there and there is nothing more to list. To start over, list "
     "again without a token."
 )
+
+
+def refused_the_token(error: OnedataApiError) -> bool:
+    """Whether a listing that was sent a page token failed as on one it cannot read: 25.0 answers
+    the recursive listing's with `400 einval`, another listing's with a 500."""
+    status = (error.response or {}).get("status_code") if isinstance(error.response, dict) else None
+    return _errno_is(error, "einval") or (isinstance(status, int) and status >= 500)
 
 
 def last_page_without_token(body: Any) -> Any:
@@ -1242,6 +1249,8 @@ async def list_files_recursively(
             raise await _file_error(
                 e, parent_id_or_path, "list", copied_id=copied_id, accepts_id=accepts_id
             ) from e
+        if token is not None and refused_the_token(e):  # M-199: Onedata's JSON alone, before
+            raise _with_hint(FAILED_ON_TOKEN, e) from e
         raise
     # a last page without its token (M-53), as list_children's
     return last_page_without_token(_strip_deprecated_fields_in_list(response["body"], "files"))

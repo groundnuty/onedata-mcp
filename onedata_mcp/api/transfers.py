@@ -28,13 +28,16 @@ from typing import Any, Literal
 from onedata_mcp import tool_call
 from onedata_mcp.api import lost_writes
 from onedata_mcp.api.files import (
+    FAILED_ON_TOKEN,
     MiscopiedFileId,
     _file_id_for,
     _file_id_parts,
     _id_space_note,
     _incomplete_file_id_message,
+    _with_hint,
     get_file_attributes,
     get_file_distribution,
+    refused_the_token,
 )
 from onedata_mcp.api.names import nearest_name
 from onedata_mcp.api.spaces import resolve_space_id_or_name
@@ -86,12 +89,12 @@ async def list_space_transfers(
     params: dict[str, Any] = {"state": state, "limit": limit}
     if page_token:
         params["page_token"] = page_token
-    response = await request(
-        config,
-        "GET",
-        f"/spaces/{space_segment}/transfers",
-        params=params,
-    )
+    try:
+        response = await request(config, "GET", f"/spaces/{space_segment}/transfers", params=params)
+    except OnedataApiError as e:
+        if page_token and refused_the_token(e):  # M-199
+            raise _with_hint(FAILED_ON_TOKEN, e) from e
+        raise
     return response["body"]
 
 

@@ -235,6 +235,9 @@ async def test_a_removal_of_a_cut_id_states_no_fact_about_it(
     httpx_mock.add_response(
         method="DELETE", url=f"{QOS_URL}/{RULE_CUT}", status_code=404, json=NOT_FOUND
     )
+    httpx_mock.add_response(  # read before the removal, to say what was removed (M-198)
+        method="GET", url=f"{QOS_URL}/{RULE_CUT}", status_code=404, json=NOT_FOUND
+    )
     httpx_mock.add_response(method="GET", url=f"{BASE}/spaces", json=[])  # no ending to try (M-145)
 
     text = await _error(mcp, "remove_qos_requirement", {"qos_id": RULE_CUT})
