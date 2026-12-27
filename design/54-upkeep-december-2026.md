@@ -65,11 +65,11 @@ So a tool without hints is taken for one that writes, destroys and reaches anywh
 | `ensure_readiness` | adds | adds; idempotent | it places a hold where there is none, and reads back the one that is there. After a restart, a file whose look-up does not end in time gets a second one |
 | `add_file_qos_requirement` | destructive | adds | every call makes one more requirement (M-128) |
 | `schedule_file_replication` | destructive | adds | every call schedules one more transfer |
-| `set_file_metadata` | destructive | destructive; idempotent | "This operation will replace the previous JSON metadata if any" (the Oneprovider reference) |
+| `set_file_metadata` | destructive | destructive; idempotent | a key given takes the place of its old value or, as `null`, removes it; with `replace`, and for RDF, all goes. JSON is merged since design/61, which adds only where the key is new, and a hint must be true of every input. The same call again leaves what the first left: JSON Merge Patch applied twice is as applied once |
 | `set_file_xattrs` (preview) | none | destructive; idempotent | an attribute of the same name is replaced |
 | `delete_file` | destructive | destructive; idempotent | a repeat finds nothing to delete and fails |
 | `remove_qos_requirement` | destructive | destructive; idempotent | the same |
-| `move_file` | destructive | destructive | what was at the source path is gone. Whether an existing target is replaced has not been measured |
+| `move_file` | destructive | destructive | what was at the source path is gone. Since design/61 an existing target is refused; before, Onedata deleted it |
 
 - **The world is closed for all.** No tool takes an address, and none reaches beyond the Onezone and the Oneprovider that the deploy configured. It says nothing of who wrote what a tool returns: a shared space holds other people's files.
 - **A write that the server makes once more itself** (design/60) keeps the hints true: it does so only for writes that fail or do the same the second time, and never for a rule or a replication, the two tools that are not idempotent.

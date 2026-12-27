@@ -163,15 +163,14 @@ async def test_impossible_right_away_ends_the_wait(
 
 
 @pytest.mark.asyncio
-async def test_a_rule_m93_counts_unmeetable_is_not_waited_for(
+async def test_a_rule_that_cannot_be_met_is_not_made_nor_waited_for(
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock, clock: Clock
 ) -> None:
-    """One note, a non-racy fact: the count, not a status that would read pending first."""
-    _created(httpx_mock)
+    """M-182: the count is known before the rule is, and no status would say more."""
     _evaluated(httpx_mock, 0)
     reads = _script(monkeypatch, clock, _status("pending"))
-    result = await _add("geo=EU", replicas=2)
-    assert result == {"qosRequirementId": QID, "note": qos.unmet_note(0, 2)}
+    with pytest.raises(ValueError, match="matches 0 storages of the space, and it asks for 2"):
+        await _add("geo=EU", replicas=2)
     assert reads.started == [] and clock.sleeps == []
 
 
@@ -321,6 +320,7 @@ async def test_a_failed_creation_raises_as_before_and_reads_nothing(
         status_code=400,
         json={"error": {"id": "badValueQosExpression", "description": "bad"}},
     )
+    _evaluated(httpx_mock, 1)
     reads = _script(monkeypatch, clock, _status("fulfilled"))
     with pytest.raises(qos.OnedataApiError):
         await _add("cloud==EU")
@@ -505,6 +505,7 @@ async def test_a_creation_answer_that_is_not_an_object_is_returned_as_it_is(
     monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock, clock: Clock
 ) -> None:
     httpx_mock.add_response(method="POST", url=f"{BASE}/qos_requirements", json=["q"])
+    _evaluated(httpx_mock, 1)
     reads = _script(monkeypatch, clock, _status("fulfilled"))
     assert await _add() == ["q"]
     assert reads.started == []

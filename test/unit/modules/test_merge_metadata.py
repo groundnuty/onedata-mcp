@@ -1,0 +1,321 @@
+"""`set_file_metadata` merges JSON metadata into what the file has (M-183, design/61).
+
+Onedata's PUT replaces all of it. Asked to set one key and to keep the others, models that had not
+read them first took them away and said that they were kept. The form is JSON Merge Patch's (RFC
+7396): what is not named stays, `null` removes. The answer names the call that leaves only the given
+keys: without it, two models took "replace it with exactly …" as done.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import AsyncIterator
+from typing import Any
+
+import httpx
+import pytest
+import pytest_asyncio
+from fastmcp import Client, FastMCP
+from pytest_httpx import HTTPXMock
+
+from onedata_mcp.api import merge_patch
+from onedata_mcp.modules import files as files_module
+from onedata_mcp.tool_call import ToolCalls
+from test.unit.k2val.fakefed import FakeFed, Node, error
+
+HAD = {"source": "lamp 2", "level": 18.5}
+FILE, OTHER = "/sp/d/data_1.bin", "/sp/d"
+
+
+class Fed(FakeFed):
+    """One file with metadata; it keeps the requests about metadata, and answers those that `faults`
+    names (`GET` or `PUT`) with the response or the exception there."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        parent = Node(self.new_id("dir"), "d", self.add_space("sp"), "DIR")
+        file = Node(self.new_id("file"), "data_1.bin", parent.fid, "REG", meta=dict(HAD))
+        self.nodes |= {parent.fid: parent, file.fid: file}
+        self.sent: list[tuple[str, Any]] = []
+        self.faults: dict[str, Any] = {}
+
+    async def __call__(self, request: httpx.Request) -> httpx.Response:
+        if "/metadata/" in request.url.path:
+            self.sent.append((request.method, request.content.decode() or None))
+            if fault := self.faults.get(request.method):
+                if isinstance(fault, Exception):
+                    raise fault
+                return fault
+            if request.url.path.endswith(("/xattrs", "/rdf")):
+                return httpx.Response(204)
+        return await super().__call__(request)
+
+    @property
+    def meta(self) -> Any:
+        return self.by_path(FILE).meta
+
+
+@pytest.fixture
+def fed(monkeypatch: pytest.MonkeyPatch, httpx_mock: HTTPXMock) -> Fed:
+    for name in [n for n in os.environ if n.startswith(("ONEDATA_MCP", "MCP_"))]:
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("ONEDATA_ONEPROVIDER_HOST", "https://local.k2val.datahub.test")
+    monkeypatch.setenv("ONEDATA_ONEPROVIDER_TOKEN", "token-p")
+    monkeypatch.setenv("ONEDATA_ALLOW_INSECURE_TLS", "false")
+    fed = Fed()
+    httpx_mock.add_callback(fed, is_reusable=True, is_optional=True)
+    return fed
+
+
+@pytest_asyncio.fixture
+async def client(fed: Fed) -> AsyncIterator[Client]:
+    app = FastMCP(name="onedata-mcp-test")
+    app.add_middleware(ToolCalls())
+    files_module.register_module(app)
+    async with Client(app) as client:
+        yield client
+
+
+async def _set(client: Client, metadata: Any, kind: str = "json", **more: Any) -> tuple[bool, Any]:
+    arguments = {"file_id_or_path": FILE, "metadata_type": kind, "metadata": metadata, **more}
+    result = await client.call_tool("set_file_metadata", arguments, raise_on_error=False)
+    text = result.content[0].text
+    if result.is_error:
+        return True, text.removeprefix("Error calling tool 'set_file_metadata': ")
+    return False, json.loads(text)
+
+
+# --- what stays, what is set, what goes -----------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_key_is_added_beside_the_others_and_the_answer_says_so(
+    client: Client, fed: Fed
+) -> None:
+    now = {**HAD, "grant": "G-12"}
+    assert await _set(client, '{"grant": "G-12"}') == (
+        False,
+        {
+            "json": now,
+            "note": "grant was set. The file's other JSON metadata stays: source, level. "
+            "To leave only grant, make the same call with replace=true.",
+        },
+    )
+    assert fed.meta == now
+    # one read, then everything in one write: every key is set or none is
+    assert [method for method, _ in fed.sent] == ["GET", "PUT"]
+    assert json.loads(fed.sent[1][1]) == now
+
+
+@pytest.mark.asyncio
+async def test_a_file_with_none_gets_what_is_given(client: Client, fed: Fed) -> None:
+    fed.by_path(FILE).meta = None
+    _, answer = await _set(client, '{"a": 1, "b": [2, null]}')
+    assert answer == {"json": {"a": 1, "b": [2, None]}, "note": "a, b were set."}
+    assert fed.meta == {"a": 1, "b": [2, None]}
+
+
+@pytest.mark.asyncio
+async def test_a_changed_key_is_shown_as_it_was(client: Client, fed: Fed) -> None:
+    _, answer = await _set(client, '{"level": 12.5, "source": "lamp 2"}')
+    assert answer["note"] == (
+        "source was set. level was changed from 18.5 to 12.5."
+    )  # nothing else is there, so no other call is named
+    assert fed.meta == {"source": "lamp 2", "level": 12.5}
+
+
+@pytest.mark.parametrize("yes", [True, "true"])
+@pytest.mark.asyncio
+async def test_replace_leaves_only_what_is_given(client: Client, fed: Fed, yes: Any) -> None:
+    _, answer = await _set(client, '{"status": "final"}', replace=yes)
+    assert answer == {
+        "json": {"status": "final"},
+        "note": "status was set. The file's other JSON metadata was removed: source, level.",
+    }
+    assert fed.meta == {"status": "final"}
+
+
+@pytest.mark.parametrize("no", [False, "false", None, "", "null"])
+@pytest.mark.asyncio
+async def test_without_replace_the_others_stay(client: Client, fed: Fed, no: Any) -> None:
+    await _set(client, '{"status": "final"}', replace=no)
+    assert fed.meta == {**HAD, "status": "final"}
+
+
+@pytest.mark.asyncio
+async def test_null_removes_a_key_and_the_others_stay(client: Client, fed: Fed) -> None:
+    _, answer = await _set(client, '{"source": null, "draft": null}')
+    assert answer == {
+        "json": {"level": 18.5},
+        "note": "source was removed. draft was not there. The file's other JSON metadata stays: "
+        "level.",  # and no call that would leave only what was removed
+    }
+    assert fed.meta == {"level": 18.5}
+
+
+@pytest.mark.asyncio
+async def test_with_replace_a_null_is_a_value(client: Client, fed: Fed) -> None:
+    await _set(client, '{"status": null}', replace=True)
+    assert fed.meta == {"status": None}
+
+
+@pytest.mark.asyncio
+async def test_an_empty_object_changes_nothing_and_with_replace_empties(
+    client: Client, fed: Fed
+) -> None:
+    _, answer = await _set(client, "{}")
+    assert answer["note"] == "The file's other JSON metadata stays: source, level."
+    assert fed.meta == HAD
+    _, answer = await _set(client, "{}", replace=True)
+    assert answer["note"] == "The file's other JSON metadata was removed: source, level."
+    assert fed.meta == {}
+    assert (await _set(client, "{}"))[1] == {"json": {}, "note": "Nothing was changed."}
+
+
+# RFC 7396, appendix A: original, patch, result
+APPENDIX_A = [
+    ({"a": "b"}, {"a": "c"}, {"a": "c"}),
+    ({"a": "b"}, {"b": "c"}, {"a": "b", "b": "c"}),
+    ({"a": "b"}, {"a": None}, {}),
+    ({"a": "b", "b": "c"}, {"a": None}, {"b": "c"}),
+    ({"a": ["b"]}, {"a": "c"}, {"a": "c"}),
+    ({"a": "c"}, {"a": ["b"]}, {"a": ["b"]}),
+    ({"a": {"b": "c"}}, {"a": {"b": "d", "c": None}}, {"a": {"b": "d"}}),
+    ({"a": [{"b": "c"}]}, {"a": [1]}, {"a": [1]}),
+    (["a", "b"], ["c", "d"], ["c", "d"]),
+    ({"a": "b"}, ["c"], ["c"]),
+    ({"a": "foo"}, None, None),
+    ({"a": "foo"}, "bar", "bar"),
+    ({"e": None}, {"a": 1}, {"e": None, "a": 1}),
+    ([1, 2], {"a": "b", "c": None}, {"a": "b"}),
+    ({}, {"a": {"bb": {"ccc": None}}}, {"a": {"bb": {}}}),
+]
+
+
+@pytest.mark.parametrize(("old", "patch", "now"), APPENDIX_A)
+def test_the_merge_is_rfc_7396s(old: Any, patch: Any, now: Any) -> None:
+    before = json.dumps(old)
+    assert merge_patch.merged(old, patch) == now and json.dumps(old) == before
+    # so the tool may say `idempotentHint` (design/54)
+    assert merge_patch.merged(now, patch) == now
+
+
+# --- what cannot be merged ------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("old", "given", "what"),
+    [(HAD, "[1, 2]", "what you gave"), (["a"], '{"b": 1}', "what the file has")],
+)
+@pytest.mark.asyncio
+async def test_what_is_no_object_is_not_merged_and_nothing_goes(
+    client: Client, fed: Fed, old: Any, given: str, what: str
+) -> None:
+    fed.by_path(FILE).meta = old
+    is_error, text = await _set(client, given)
+    assert is_error and text == (
+        f"Nothing was changed: {what} is not a JSON object, so it cannot be merged. To replace all "
+        "JSON metadata of the file, make the same call with replace=true."
+    )
+    assert fed.meta == old
+    assert (await _set(client, given, replace=True))[0] is False
+    assert fed.meta == json.loads(given)
+
+
+@pytest.mark.parametrize("old", [None, {}])
+@pytest.mark.asyncio
+async def test_a_list_goes_onto_a_file_with_none(client: Client, fed: Fed, old: Any) -> None:
+    fed.by_path(FILE).meta = old
+    assert await _set(client, "[1, 2]") == (False, {"status_code": 204, "body": ""})
+    assert fed.meta == [1, 2]
+
+
+@pytest.mark.asyncio
+async def test_a_text_that_is_no_json_is_left_to_onedata(client: Client, fed: Fed) -> None:
+    fed.faults = {"PUT": error(400, "einval")}
+    is_error, _ = await _set(client, "{status: final}")
+    assert is_error and fed.sent == [("PUT", "{status: final}")]
+
+
+# --- a failure loses nothing ----------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_what_the_file_has_unread_nothing_is_written(client: Client, fed: Fed) -> None:
+    fed.faults = {"GET": error(403, "eacces")}
+    is_error, _ = await _set(client, '{"a": 1}')
+    assert is_error and [method for method, _ in fed.sent] == ["GET"] and fed.meta == HAD
+    # with replace there is nothing to keep, so nothing to wait for
+    is_error, answer = await _set(client, '{"a": 1}', replace=True)
+    assert (is_error, fed.meta) == (False, {"a": 1})
+    assert answer == {"json": {"a": 1}, "note": "a was set."}
+
+
+@pytest.mark.asyncio
+async def test_a_read_with_no_answer_says_that_nothing_was_changed(
+    client: Client, fed: Fed
+) -> None:
+    fed.faults = {"GET": httpx.ReadTimeout("slow")}
+    is_error, text = await _set(client, '{"a": 1}')
+    assert is_error and " Nothing was changed. Make the same call once more." in text
+    assert fed.meta == HAD
+
+
+# --- a long one, xattrs, RDF, a directory ---------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_long_metadata_is_left_out_of_the_answer(client: Client, fed: Fed) -> None:
+    """A model reads the answer again in every round."""
+    fed.by_path(FILE).meta = {f"key_{i:03}": "x" * 20 for i in range(50)}
+    _, answer = await _set(client, json.dumps({"key_000": "y" * 300, "z": 1}))
+    now = {**{f"key_{i:03}": "x" * 20 for i in range(50)}, "key_000": "y" * 300, "z": 1}
+    assert fed.meta == now and list(answer) == ["note"]
+    assert answer["note"] == (
+        "z was set. key_000 was changed. The file's other JSON metadata stays: "
+        + ", ".join(f"key_{i:03}" for i in range(1, 21))
+        + ", and 29 more. To leave only key_000, z, make the same call with replace=true. The "
+        f"file's JSON metadata now has 51 keys and {len(json.dumps(now))} characters; it is left "
+        "out."
+    )
+
+
+@pytest.mark.asyncio
+async def test_xattrs_and_rdf_are_as_before(client: Client, fed: Fed) -> None:
+    written = (False, {"status_code": 204, "body": ""})
+    assert await _set(client, '{"k": "1"}', "xattrs") == written
+    assert await _set(client, "<rdf/>", "rdf") == written
+    assert await _set(client, "<rdf/>", "rdf", replace=True) == written
+    assert [method for method, _ in fed.sent] == ["PUT"] * 3
+    is_error, text = await _set(client, '{"k": "1"}', "xattrs", replace=True)
+    assert is_error and text == (
+        "Nothing was changed: replace is for JSON metadata. Xattrs that you do not give stay as "
+        "they are."
+    )
+
+
+@pytest.mark.asyncio
+async def test_on_a_directory_that_is_said_first(client: Client, fed: Fed) -> None:
+    arguments = {"file_id_or_path": OTHER, "metadata_type": "custom", "metadata": '{"a": 1}'}
+    answer = (await client.call_tool("set_file_metadata", arguments)).structured_content
+    assert answer == {
+        "json": {"a": 1},
+        "note": f"{files_module.DIRECTORY_METADATA_NOTE} a was set.",
+    }
+
+
+@pytest.mark.asyncio
+async def test_the_published_definition_is_the_one_tried_on_models(client: Client) -> None:
+    tool = next(t for t in await client.list_tools() if t.name == "set_file_metadata")
+    assert " ".join((tool.description or "").split()) == (
+        "Set metadata for a given file id or path by metadata type. JSON is merged into what the "
+        "file has: keys that you do not give stay as they are, and a key given as null is removed. "
+        "Xattrs that you do not give stay as they are. RDF is replaced as a whole."
+    )
+    assert tool.inputSchema["properties"]["replace"] == {
+        "type": "boolean",
+        "description": "(Optional) true: all JSON metadata of the file is replaced with what you "
+        "give; its other keys are removed.",
+    }
+    assert "replace" not in tool.inputSchema["required"]

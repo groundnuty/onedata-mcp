@@ -7072,7 +7072,8 @@ against round 1's 219. On the other families it moved rules toward
 ones the federation can meet; Gemma's P3 stopped without the poll, the
 oracle's by the operator's decision (M-104, the corrected layer's
 tenth fix); and it drew a new loop in two of Bielik's A5 trials
-(M-105). Kept (the operator, 2026-12-21). Before it:
+(M-105). Kept (the operator, 2026-12-21). **Replaced on 2026-12-26: such a
+rule is no longer made (M-182).** Before it:
 not changed, model capability; the summaries answered accurately each
 time, and no tool change stops a polling loop.
 
@@ -11169,6 +11170,157 @@ user's spaces since design/37.
 of your spaces (storageQosLabels)." It names no tool (M-81).
 
 **Decision:** Fixed; the re-check is owed.
+
+---
+
+## M-182. A rule that the storages cannot meet was made all the same
+
+**Surface:** `add_file_qos_requirement` (stable), after M-93's note.
+
+**Behaviour:** the tool made the rule and said in a note that it cannot be met. The
+note was drawn 1,028 times in 495 stored trials. The rule stayed on the file as
+`impossible`, beside the right one where the model made that next, and the file's
+summary then read `impossible` as a whole (M-119, M-128).
+
+**Why this matters:** a user who asks for "two copies in Poland", where one storage
+is, is told that it cannot be met, and is left with the rule on the file.
+
+**How it was found:** the audit of 2026-12-26; the operator agreed the same day.
+
+**Evidence:** design/61, section 2.
+
+**Root cause:** M-93's decision ("state the fact"), taken when no count was made
+before the rule.
+
+**Fix (design/61):** counted first, and refused: how many storages match, how many
+copies were asked for, how Onedata counts them, the labels, and the corrected call
+where one is certain. As before when the count fails. A rule that only a later site
+could meet can no longer be made with this tool.
+
+**Tried and rejected:** a last sentence, "If none of them is what the user asked
+for, do not add another requirement instead: tell the user that this one cannot be
+met." With and without it Ministral 3 8B and Gemma 4 E4B left no rule behind and
+told the user in 32 of 32 trials; with it LFM3 gave up once in 24 next messages.
+
+**Scoring:** no stored verdict moves; the 31 trials that pass by M-104's fix keep
+the note they were given.
+
+**Decision:** Fixed, by the operator's decision of 2026-12-26, which replaces that
+of 2026-12-19 (M-93); the re-check is owed.
+
+---
+
+## M-183. Setting one metadata key took all the others away, without a word
+
+**Surface:** `set_file_metadata` (stable), type `json`; Onedata 25.0's
+`PUT /data/{id}/metadata/json`, which replaces the file's whole JSON metadata.
+
+**Behaviour:** asked to set one key and to keep what else the files' metadata held,
+Ministral 3 8B lost it in 7 of 8 whole tasks on a simulated federation, Bielik in 8
+of 8, LFM3 in 2 and Gemma 4 E4B in 1. None of the losing calls was wrong for the
+tool as it was. The answer was `{"status_code": 204, "body": ""}`, and the models
+told the user that all had been kept.
+
+**Why this matters:** another person's data is gone, and nobody is told. The stored
+trials hardly show it: in 9,733 writes, none took away keys that the model had read
+before, and three (in two PP-A4 trials) left out one that its own earlier call had
+set.
+
+**How it was found:** whole tasks on a simulated federation (2026-12-26); confirmed on
+a live one.
+
+**Evidence:** design/61, section 1, with every form tried.
+
+**Root cause:** the server passed on a replacement that its description called
+"set".
+
+**Fix (design/61):** JSON is merged as RFC 7396 (JSON Merge Patch) has it: what is
+not named stays, `null` removes. The answer has the metadata as it is now, what
+became of each key, and the call that leaves only the given ones. A new optional
+input, `replace`, asks for the old behaviour.
+
+**Tried and rejected** (trials right of 8, Ministral / Gemma E4B / LFM3 / Bielik):
+
+- *replace as before and show what is gone, with the call that puts it back* (R):
+  other keys still lost in 5, 3, 0 and 5 trials;
+- *merge, and say what was kept* (M): "replace the metadata with exactly …" 8 / 8 /
+  0 / 0, from 8 each: the answer named no next call;
+- *merge, naming that call, without `null`* (M2): "remove one key" 1 / 8, from 8 / 5;
+- *refuse until the caller says whether the others stay* (M3): "remove one key" 1 /
+  0.
+
+**Decision:** Fixed, by the operator's wish; the default of a stable tool changes,
+so its scenarios are owed (design/61). NOT VERIFIED, and Bielik has yet to see the
+final form.
+
+---
+
+## M-184. A guard on `delete_file` keeps data on some models and leaves plain deletions undone on others
+
+**Surface:** `delete_file` (stable), marked destructive. It answers nothing.
+
+**Behaviour:** it removes a file at every site, for good, and models also call it
+where that loses what the user meant to keep. A description that says what goes, an
+answer that says so, and three forms of a guard were tried on whole tasks
+(2026-12-26).
+
+**Why this matters:** the guards that stop the loss also stop the user who has just
+asked for a deletion.
+
+**How it was found:** probes; the forms follow Notion's `allow_deleting_content`,
+MainWP's confirmation and the file system server's refusal of a directory that is
+not empty.
+
+**Evidence:** design/61, section 3, with the table.
+
+**Root cause:** none in this server: Onedata has one deletion, of the whole file.
+
+**Tried and not taken** (trials right of 8, Ministral / Gemma E4B / LFM3; first
+a request that a deletion answers with a loss, then a plain one; before: 1 / 7 / 7
+and 8 / 8 / 8):
+
+- *D2, the description and the answer say that it goes at every site, for good:* 0 /
+  8 / 6 and 8 / 8 / 8, no difference that can be told from chance;
+- *G, refused until the call repeats what would go:* 8 / 8 / 8 and **0 / 0 / 0**;
+- *Ga, refused without `everywhere=true`:* 0 / 8 / 8 and 8 / **1 / 2**;
+- *G2, the first call says what would go and to "delete it now, without asking the
+  user again":* 7 / 7 / 7 and 8 / **0** / 8.
+
+**Decision:** Not changed. No guard is built, and the text stays for now.
+
+---
+
+## M-185. `move_file` onto an existing file deletes that file
+
+**Surface:** `move_file` (stable), marked destructive; Onedata's CDMI move
+(Onedata findings, 32).
+
+**Behaviour:** LFM3 1.7B moved a file onto one that the user already had, in three of
+four trials of one task. In one, `create_file` had just refused the path with
+"already exists". The answer was the moved file's id. The user's file was gone, with
+its metadata, and so was the source from its place.
+
+**Why this matters:** it is the one way in which these tools replaced a file without
+being asked and without a word. `create_file` and `copy_file` refuse the same path.
+
+**How it was found:** trials of 2026-12-26; confirmed on the live federation with two
+small files.
+
+**Evidence:** design/61, section 4; the trials are not named here.
+
+**Root cause:** the server passed on Onedata's rename, which follows POSIX.
+
+**Fix (design/61):** the tool looks first. Where something is at `dst_path`, nothing
+is moved, and the refusal says who made the file, in M-177's words, or for a
+directory the path inside it. MCP's own file system server does the same: its
+`move_file` "Fails if destination exists". The refusal names no way to replace the
+file, and there is no input for it.
+
+**Left:** Onedata has no conditional move, so a file that comes to the path between
+the look and the move is still replaced.
+
+**Decision:** Fixed. The refusal is seen in unit tests only; trials follow with the
+next round.
 
 ---
 

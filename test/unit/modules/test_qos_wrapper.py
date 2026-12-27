@@ -610,21 +610,13 @@ PROVIDERS = [
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("copies", "answer"),
-    [
-        (1, {"status": "fulfilled", "note": "Its status, read "}),
-        (2, {"note": "This requirement cannot be met: its expression matches 1 storage"}),
-    ],
-)
+@pytest.mark.parametrize("copies", [1, 2])
 async def test_adding_a_rule_by_a_providers_name_goes_through_and_says_so_last(
-    qos_mcp: FastMCP, httpx_mock: HTTPXMock, copies: int, answer: dict[str, str]
+    qos_mcp: FastMCP, httpx_mock: HTTPXMock, copies: int
 ) -> None:
-    """M-132 (design/43), as the model gets it through the tool: met, and not to be met."""
+    """M-132 (design/43), as the model gets it through the tool; and two copies at the one
+    provider, which cannot be met, so no rule is made (M-182)."""
     httpx_mock.add_response(method="GET", url=SPACE_URL, json={"providers": PROVIDERS})
-    httpx_mock.add_response(
-        method="POST", url=QOS_URL, json={"qosRequirementId": QID}, status_code=201
-    )
     httpx_mock.add_response(
         method="POST",
         url=f"{SPACE_URL}/evaluate_qos_expression",
@@ -632,6 +624,9 @@ async def test_adding_a_rule_by_a_providers_name_goes_through_and_says_so_last(
         json={"matchingStorageBackends": [{"id": "st1"}]},
     )
     if copies == 1:
+        httpx_mock.add_response(
+            method="POST", url=QOS_URL, json={"qosRequirementId": QID}, status_code=201
+        )
         httpx_mock.add_response(method="GET", url=f"{QOS_URL}/{QID}", json={"status": "fulfilled"})
 
     async with Client(qos_mcp) as client:
@@ -642,14 +637,17 @@ async def test_adding_a_rule_by_a_providers_name_goes_through_and_says_so_last(
                 "expression": "providerId=provider-a",
                 "replicas_num": copies,
             },
+            raise_on_error=False,
         )
 
+    if copies == 2:
+        assert result.is_error and "its expression matches 1 storage" in result.content[0].text
+        return
     body = result.structured_content
     assert list(body)[-1] == "read_as" and body["read_as"] == (
         'expression="providerId=pLocal0123456789abcdef": the provider\'s name was read as its id.'
     )
-    assert body.get("status") == answer.get("status")
-    assert body["note"].startswith(answer["note"])
+    assert body["status"] == "fulfilled" and body["note"].startswith("Its status, read ")
 
 
 @pytest.mark.asyncio
@@ -660,8 +658,7 @@ async def test_adding_a_rule_by_a_providers_id_goes_through(
     httpx_mock.add_response(
         method="POST", url=QOS_URL, json={"qosRequirementId": QID}, status_code=201
     )
-    # since M-93 (design/25) the rule's expression is evaluated after it is made: one storage
-    # matches, one copy asked, so nothing is added
+    # the rule's expression is evaluated first (M-93, M-182): one storage matches, one copy asked
     httpx_mock.add_response(
         method="POST",
         url=f"{SPACE_URL}/evaluate_qos_expression",

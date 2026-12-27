@@ -106,6 +106,8 @@ async def test_an_expression_onedata_refuses_is_answered_in_plain_words(
     """One whose mistake the tool cannot correct; the others are in test_qos_corrected_call.py."""
     if "providerId=" in expression:
         _space_lists(httpx_mock)  # the ids are the space's: the provider check passes them
+    # the count before the rule (M-182), which Onedata refuses for the same mistake
+    httpx_mock.add_response(method="POST", url=EVALUATE_URL, status_code=400, json=REFUSED)
     httpx_mock.add_response(method="POST", url=QOS_URL, status_code=400, json=REFUSED)
 
     text = await _tool_error(expression)

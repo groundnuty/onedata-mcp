@@ -798,6 +798,38 @@ their privileges first; `POST /transfers` makes replicas, not files.
 **For the MCP server:** `copy_file` (design/39) limits the size, gives the
 request 150 s, and reads the target after any failure.
 
+## 32. A move onto an existing file deletes that file, and answers as any move does
+
+(31 is another branch's.)
+
+Checked live on 2026-12-26 in the validation federation's space for live
+tests, with two small files, and read in the source of op-worker
+(`src/modules/fslogic/operations/rename_req.erl`, branch `release/25.0` at
+`a5e1bd3`, `rename_into_different_place_within_posix_space`).
+
+`PUT /cdmi/{space}/{path}` with `{"move": …}`, where a file is at the path:
+
+- **Seen:** `201`. The moved file is at the path with its own id. The content,
+  the JSON metadata and the id of the file that was there are gone. Nothing in
+  the answer says so. CDMI's *copy* refuses the same path (`400 eexist`, 30).
+
+What is at the path, and what is moved:
+
+| Moved | There | What happens | From |
+|---|---|---|---|
+| a file | a file | it is deleted, and the moved file takes its place | seen |
+| a file | a directory | `eisdir`; it is never moved into it | source |
+| a directory | a file | `enotdir` | source |
+| a directory | an empty directory | it is deleted and replaced | source |
+| a directory | one that is not empty | `enotempty` | source |
+| anything | itself, the same path | success, and nothing is done | seen |
+| a directory | a path inside itself | `einval` | source |
+
+`report.txt` and `report.TXT` are two names, so a move from one to the other is
+an ordinary rename (seen). There is no conditional move.
+
+**For the MCP server:** `move_file` looks first and refuses (M-185).
+
 ## Maintenance
 
 This file accretes as we discover more empirical behaviour. New entries

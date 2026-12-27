@@ -471,17 +471,41 @@ async def _instead(
     return f' {lead} expression="{text}", replicas_num={copies}.'
 
 
-def unmet_note(matching: int, replicas: int) -> str:
-    """The note on a new rule that fewer storages match than the copies it asks for (M-93), with
-    how 25.0 counts them: distinct storages, each matched by the whole expression (M-119). It
-    names no tool."""
+def _not_met(matching: int, replicas: int) -> str:
+    """How a refusal opens for a rule that fewer storages match than the copies it asks for."""
     storages = "storage" if matching == 1 else "storages"
     copies = "copy" if replicas == 1 else "copies"
     return (
-        f"This requirement cannot be met: its expression matches {matching} {storages} of the "
-        f"space, and it asks for {replicas} {copies}. Each copy needs a different storage, and a "
-        "storage counts only if it matches the whole expression."
+        f"No QoS requirement was added: its expression matches {matching} {storages} of the "
+        f"space, and it asks for {replicas} {copies}."
     )
+
+
+# How 25.0 counts them: distinct storages, each matched by the whole expression (M-119).
+_HOW_COUNTED = (
+    "Each copy needs a different storage, and a storage counts only if it matches the whole "
+    "expression."
+)
+
+
+async def _refuse_unmet(
+    file_id: str, expression: str, replicas: int, matching: int, config: OnedataConfig
+) -> None:
+    """Refuse a rule that the space's storages, as Onedata counted them, cannot meet (M-182,
+    design/61): with the value that is no storage's id or no label, and the corrected call where
+    that is certain (`_refuse_unknown_storages`, `_refuse_unknown_labels`); else with how the
+    storages are counted and the labels they carry. Always raises."""
+    if _STORAGE_OPERAND.search(expression):
+        await _refuse_unknown_storages(file_id, expression, replicas, config)
+    parts = _file_id_parts(file_id)
+    labels = await _space_labels(parts[1], config) if parts else None
+    operands = _label_operands(expression)
+    await _refuse_unknown_labels(file_id, expression, operands, replicas, matching, labels, config)
+    shown, more = _shown_labels(labels or {}, operands)
+    message = f"{_not_met(matching, replicas)} {_HOW_COUNTED}"
+    if shown:
+        message += f" {_labels_sentence(shown, more)}"
+    raise ValueError(bound_message(redact_endpoints(message, config)))
 
 
 async def _matching_storages(file_id: str, expression: str, config: OnedataConfig) -> int | None:
@@ -858,15 +882,15 @@ async def _refuse_unknown_labels(
     expression: str,
     operands: list[tuple[str, str]],
     replicas: int,
+    matching: int,
+    labels: dict[str, list[Any]] | None,
     config: OnedataConfig,
 ) -> None:
-    """Refuse, before any rule is created, an expression that matches no storage (the caller's
-    count) and names a label that no storage of the space carries, listing the labels they do
-    carry. Nothing is refused when the labels cannot be read, when there is none that could be
-    listed, or when every label asked for is carried. When the value given is another label's,
-    the refusal says so and shows the call with it (`_with_its_label`, M-150)."""
-    parts = _file_id_parts(file_id)
-    labels = await _space_labels(parts[1], config) if parts else None
+    """Refuse an expression that cannot be met (`matching`, the caller's count) and names a label
+    that no storage of the space carries, listing the `labels` they do carry. Nothing is refused
+    when the labels cannot be read, when there is none that could be listed, or when every label
+    asked for is carried. When the value given is another label's, the refusal says so and shows
+    the call with it (`_with_its_label`, M-150)."""
     if not labels:
         return
     unknown = [(k, v) for k, v in operands if not _carried(labels, k, v)]
@@ -885,10 +909,8 @@ async def _refuse_unknown_labels(
     asked = ", ".join(_asked_label(k, v) for k, v in unknown[:_ASKED_SHOWN_MAX])
     if len(unknown) > _ASKED_SHOWN_MAX:
         asked += f", and {len(unknown) - _ASKED_SHOWN_MAX} more"
-    copies = "copy" if replicas == 1 else "copies"
     message = (
-        "No QoS requirement was added: its expression matches 0 storages of the space, and it "
-        f"asks for {replicas} {copies}. No storage of the space carries {asked}. "
+        f"{_not_met(matching, replicas)} No storage of the space carries {asked}. "
         f"{_labels_sentence(shown, more)}"
     )
     raise ValueError(bound_message(redact_endpoints(message, config)))
@@ -1099,18 +1121,16 @@ async def add_qos_requirement(
             request.
         copied_id: refuse first an id that Onedata's encoder could not have written
             (`files._require_complete_id`); set by the MCP tool, whose id a model copied.
-        state_unmet: add `note` (`unmet_note`) when fewer storages match the expression than
-            `replicas_num`; the rule is created all the same (M-93, MCP tool only). One case
-            creates none and raises ValueError: the expression matches no storage and names a
-            label that no storage of the space carries (`_refuse_unknown_labels`, design/37). It
+        state_unmet: refuse, with ValueError and before anything is created, a rule that fewer
+            storages match than `replicas_num` (`_refuse_unmet`, M-182, MCP tool only); one whose
+            storages cannot be counted is created as without it. It
             also has a rule that Onedata cannot read, or that holds `replicas_num`, refused with
             the corrected call where there is a certain one (`_corrected_call`, M-127;
             `_input_in_the_rule`, M-156). With the small-model gate UnquoteRuleValues on, a rule
             that Onedata cannot read only for the quotes around its values, a label's or a
             provider's, is made without them (M-152, M-157).
         report_status: add the rule's `status`, `checked_after_s` and `note`
-            (`status_after_creation`), unless `state_unmet` found it cannot be met (M-99, MCP
-            tool only).
+            (`status_after_creation`, M-99, MCP tool only).
         look: when the answer to the creation is lost, look whether the rule is there (`_add`,
             M-173, MCP tool only).
 
@@ -1144,20 +1164,13 @@ async def add_qos_requirement(
     if check_providers:
         expression, names = await _with_provider_ids(file_id, expression, replicas_num, config)
     named = {"read_as": read_as(expression, names)} if names else {}
-    # An expression with a label or a storage's id is counted before the rule exists, so that it
-    # can be refused; any other is counted after, as before.
-    operands = _label_operands(expression) if state_unmet else []
-    storage_ids = state_unmet and _STORAGE_OPERAND.search(expression) is not None
-    counted_before = bool(operands) or storage_ids
-    matching, spent_s = None, 0.0
-    if counted_before:
+    spent_s = 0.0
+    if state_unmet:
         began = _monotonic()
         matching = await _matching_storages(file_id, expression, config)
-        if storage_ids and matching is not None and matching < replicas_num:
-            await _refuse_unknown_storages(file_id, expression, replicas_num, config)
+        if matching is not None and matching < replicas_num:
+            await _refuse_unmet(file_id, expression, replicas_num, matching, config)
         spent_s = _monotonic() - began
-        if matching == 0 and operands:
-            await _refuse_unknown_labels(file_id, expression, operands, replicas_num, config)
     rule = {"expression": expression, "replicasNum": replicas_num, "fileId": file_id}
     file = file_id_or_path if look else None
     # Taken before it is sent, so that a lost answer and the look for it come off the wait below
@@ -1172,7 +1185,7 @@ async def add_qos_requirement(
         # quotes around a value were all that Onedata could not read (M-152, M-157)
         only_quotes = plain and found is not None and found >= replicas_num
         if only_quotes and gate_on(UNQUOTE_RULE_VALUES):
-            rule["expression"], counted_before, matching = plain, True, found
+            rule["expression"] = plain
             created_at = _monotonic()
             body = await _add(rule, config, file)
             named = {"read_as": read_as(plain, names, unquoted=replicas_num)}
@@ -1185,12 +1198,6 @@ async def add_qos_requirement(
             if call:
                 message = f"{_NOT_ADDED}Onedata could not read this QoS expression: {call}"
             raise OnedataApiError(bound_message(message), response=error.response) from error
-    if state_unmet and isinstance(body, dict):
-        if not counted_before:
-            matching = await _matching_storages(file_id, expression, config)
-        if matching is not None and matching < replicas_num:
-            # a fact that does not race the requirement's processing; no wait follows (M-99)
-            return {**body, "note": unmet_note(matching, replicas_num), **named}
     qos_id = body.get("qosRequirementId") if isinstance(body, dict) else None
     if report_status and isinstance(qos_id, str) and qos_id:
         return {**body, **await status_after_creation(qos_id, created_at, spent_s), **named}

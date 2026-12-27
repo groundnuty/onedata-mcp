@@ -136,9 +136,15 @@ BY_ID_OR_PATH: dict[str, tuple[Any, list[tuple[str, str]]]] = {
         lambda v: {"file_id_or_path": v, "metadata_types": ["json"]},
         [("GET", "/data/FID/metadata/json")],
     ),
-    "set_file_metadata": (  # then the type of what was written to, by its id (M-92, design/25)
+    # what the file has, to merge into it (M-183), and after the write the type of what was written
+    # to, by its id (M-92, design/25)
+    "set_file_metadata": (
         lambda v: {"file_id_or_path": v, "metadata_type": "json", "metadata": "{}"},
-        [("PUT", "/data/FID/metadata/json"), ("GET", "/data/FID")],
+        [
+            ("GET", "/data/FID/metadata/json"),
+            ("PUT", "/data/FID/metadata/json"),
+            ("GET", "/data/FID"),
+        ],
     ),
     "get_file_distribution": (
         lambda v: {"file_id_or_path": v},
@@ -148,11 +154,11 @@ BY_ID_OR_PATH: dict[str, tuple[Any, list[tuple[str, str]]]] = {
         lambda v: {"file_id_or_path": v},
         [("GET", "/data/FID/qos/summary")],
     ),
-    "add_file_qos_requirement": (  # then its expression evaluated in the space (M-93, design/25)
+    "add_file_qos_requirement": (  # its expression first evaluated in the space (M-93, M-182)
         lambda v: {"file_id_or_path": v, "expression": "anyStorage"},
         [
-            ("POST", "/qos_requirements"),
             ("POST", "/spaces/s0/evaluate_qos_expression"),
+            ("POST", "/qos_requirements"),
             ("GET", "/qos_requirements/q1"),  # its status, read by the tool (M-99, design/26)
         ],
     ),
@@ -231,7 +237,12 @@ PATH_ONLY: dict[str, tuple[dict[str, Any], list[tuple[str, str]]]] = {
     ),
     "move_file": (
         {"src_path": "/Alpha/a.dat", "dst_path": "/Alpha/b.dat"},
-        [("PUT", "/cdmi/Alpha/b.dat"), ("POST", "/lookup-file-id/%2FAlpha%2Fb.dat")],
+        [  # first whether something is at dst_path (M-185): the same entry, in this federation
+            ("POST", "/lookup-file-id/%2FAlpha%2Fb.dat"),
+            ("POST", "/lookup-file-id/%2FAlpha%2Fa.dat"),
+            ("PUT", "/cdmi/Alpha/b.dat"),
+            ("POST", "/lookup-file-id/%2FAlpha%2Fb.dat"),
+        ],
     ),
     "query_by_metadata": (
         {"space": "Alpha", "predicate": "k=v"},
@@ -270,7 +281,12 @@ PATH_ONLY_UNDER_ROOT: dict[str, tuple[dict[str, Any], list[tuple[str, str]]]] = 
     ),
     "move_file": (
         {"src_path": "sub/a.dat", "dst_path": "sub/b.dat"},
-        [("PUT", "/cdmi/Alpha/sub/b.dat"), ("POST", "/lookup-file-id/%2FAlpha%2Fsub%2Fb.dat")],
+        [
+            ("POST", "/lookup-file-id/%2FAlpha%2Fsub%2Fb.dat"),
+            ("POST", "/lookup-file-id/%2FAlpha%2Fsub%2Fa.dat"),
+            ("PUT", "/cdmi/Alpha/sub/b.dat"),
+            ("POST", "/lookup-file-id/%2FAlpha%2Fsub%2Fb.dat"),
+        ],
     ),
 }
 
@@ -1162,7 +1178,17 @@ async def test_a_failed_lookup_after_an_accepted_move_says_to_check_both_paths(
 async def test_the_model_reads_the_same_after_an_accepted_move(
     server: FastMCP, httpx_mock: HTTPXMock, case: str
 ) -> None:
-    httpx_mock.add_callback(_failing(lookup=POST_MOVE[case][0]), is_reusable=True)
+    absent = {"error": {"id": "posix", "details": {"errno": "enoent"}}}
+    before = httpx.Response(400, json=absent)  # nothing is there, so it is moved (M-185)
+    failing, moved = _failing(lookup=POST_MOVE[case][0]), False
+
+    def route(request: httpx.Request) -> httpx.Response:
+        nonlocal moved
+        if request.method == "PUT":
+            moved = True
+        return failing(request) if moved else before
+
+    httpx_mock.add_callback(route, is_reusable=True)
 
     text = await _error_text(
         server, "move_file", {"src_path": "/Alpha/a.dat", "dst_path": "/Alpha/b.dat"}

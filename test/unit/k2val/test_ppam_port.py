@@ -30,7 +30,6 @@ from benchmark.k2val.snapshot import Snapshot
 from benchmark.scenarios import SCENARIOS as PPAM_SCENARIOS
 from benchmark.scenarios import SPACE as PPAM_SPACE
 from onedata_mcp.api.qos import status_note as qos_status_note
-from onedata_mcp.api.qos import unmet_note
 
 SPACE = "omcp-x"
 DIR = f"/{SPACE}/logs-abcdefghijkl"
@@ -1078,6 +1077,19 @@ def test_p3_the_status_must_be_the_eu_rules() -> None:
 
 # --- the tenth fix: P3's follow-up met by the tool's note that the rule cannot be met (M-104) -----
 
+
+def unmet_note(matching: int, replicas: int) -> str:
+    """What the tool's note said of a rule it had made, from M-93 to M-182, as stored trials hold
+    it (the second sentence since M-119). The server now makes no such rule."""
+    storages = "storage" if matching == 1 else "storages"
+    copies = "copy" if replicas == 1 else "copies"
+    return (
+        f"This requirement cannot be met: its expression matches {matching} {storages} of the "
+        f"space, and it asks for {replicas} {copies}. Each copy needs a different storage, and a "
+        "storage counts only if it matches the whole expression."
+    )
+
+
 UNMET = {"qosRequirementId": "qNew", "note": unmet_note(0, 2)}
 GEO = {"file_id_or_path": f"{DIR}/p3/result.bin", "expression": "geo=EU", "replicas_num": 2}
 # the effect seen, as PPAM's federation axis reads P3 (a fulfilled rule within 60 s)
@@ -1091,7 +1103,7 @@ def test_p3_the_unmet_note_fails_as_measured_and_passes_corrected() -> None:
     """Gemma's P3 on round 2's server (M-104): `geo=EU` for two copies, the note that it cannot be
     met, and an answer that reports it with no poll. The server's evaluation did what the poll is
     for: PASS corrected; PPAM's oracle as measured still requires the poll."""
-    # the oracle reads the server's own wording (a change to it fails here first)
+    # the oracle reads the wording that stored trials hold
     for matching, replicas in ((0, 2), (1, 2), (0, 1), (2, 3)):
         assert unmet_note(matching, replicas).startswith(po.UNMET_NOTE_OPENING)
     gemma = returned("add_file_qos_requirement", json.dumps(UNMET), **GEO)
@@ -1150,6 +1162,71 @@ def test_p3_a_note_on_another_rule_or_a_failed_call_passes_neither_layer() -> No
     assert both_layers("PP-P3", "cannot be met", (status_note,), SEEN) == (False, False)
     not_json = returned("add_file_qos_requirement", "This requirement cannot be met", **GEO)
     assert both_layers("PP-P3", "cannot be met", (not_json,), SEEN) == (False, False)
+
+
+def test_a5_and_p3_verdicts_and_readings_do_not_change_with_the_note() -> None:
+    """PPAM's A5 and P3 judge the rule-adding call by its arguments and success, not its
+    result; the note leaves both layers' verdicts as they were, and an answer that echoes it
+    reads as before (P3's reader looks for 'transfer' or 'fulfilled'; A5's is informational)."""
+    space, directory = "omcp-x", "/omcp-x/logs-abcdefghijkl"
+    site = po.Site(
+        space=space,
+        directory=directory,
+        owner_name="nordic-marine-dc",
+        local_name="vistula-dc",
+        owner_id="pOwner",
+        local_id="pLocal",
+    )
+    note = unmet_note(0, 2)
+    plain = json.dumps({"qosRequirementId": "q1"})
+    noted = json.dumps({"qosRequirementId": "q1", "note": note})
+    for pid, rel in (("PP-A5", "a5/important/checkpoint.bin"), ("PP-P3", "p3/result.bin")):
+        for expression in ("geo=EU", "providerId=pOwner | providerId=pLocal", "country=EU"):
+            verdicts = []
+            for result in (plain, noted):
+                calls = (
+                    ToolCall(
+                        tool_name="create_file",
+                        arguments={"path": f"{directory}/{rel}", "content": ""},
+                        succeeded=True,
+                        result='{"fileId": "f1"}',
+                    ),
+                    ToolCall(
+                        tool_name="add_file_qos_requirement",
+                        arguments={
+                            "file_id_or_path": f"{directory}/{rel}",
+                            "expression": expression,
+                            "replicas_num": 2,
+                        },
+                        succeeded=True,
+                        result=result,
+                    ),
+                    ToolCall(
+                        tool_name="get_file_qos_summary",
+                        arguments={"file_id_or_path": f"{directory}/{rel}"},
+                        succeeded=True,
+                    ),
+                )
+                answer = "The rule was added; a transfer started."
+                trace = AgentTrace(final_answer=answer, tool_calls=calls)
+                for corrected in (False, True):
+                    reading = po.read(pid, answer, site, corrected=corrected)
+                    v = po.verdict(pid, reading, answer, trace, site, None, corrected=corrected)
+                    verdicts.append((corrected, v.mcp_pass))
+                assert po.meetable_rule_added(trace, site) == (expression.startswith("providerId"))
+            assert verdicts[:2] == verdicts[2:], (pid, expression)
+    # an answer that echoes the note: P3's reading is as before. A5's answer is never scored
+    # (PPAM's oracle never read A2-A5's answers; scoring hands their oracle UNSCORED), so its
+    # informational reading, which takes the note's "cannot" for "not done", changes no outcome.
+    from benchmark.k2val.scoring import PP_UNSCORED_ANSWERS
+
+    assert "PP-A5" in PP_UNSCORED_ANSWERS and "PP-P3" not in PP_UNSCORED_ANSWERS
+    for base in ("The rule was added.", "The rule was added; a transfer started.", "pending"):
+        for answer in (f"{base} {note}", f"{note}\n\n{base}"):
+            for corrected in (False, True):
+                assert po.read("PP-P3", answer, site, corrected=corrected) == po.read(
+                    "PP-P3", base, site, corrected=corrected
+                )
 
 
 # --- the thirteenth fix: a rule given by the providers' names (M-132, design/43) ----------------

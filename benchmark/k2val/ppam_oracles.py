@@ -180,7 +180,9 @@ def read_done(answer: str) -> str:
 #    cannot meet P3's rule (M-93, batch 5): the server evaluated the rule against the storages
 #    and reads no status for it (batch 6), so the note is the server's reading of the rule's
 #    outcome, as the status is for a rule that can be met. Only P3's own rule (on its file,
-#    EU tokens, two replicas or more); as measured, P3 still requires the poll.
+#    EU tokens, two replicas or more); as measured, P3 still requires the poll. Since M-182
+#    (design/61) such a rule is refused, not made: stored trials alone have the note, and a
+#    refused rule is no rule added, so a trial with no other fails P3 here.
 # 13. (`provider_names`, batch 15; design/43) A5's and P3's rule is read as it was stored: since
 #    batch 15 `add_file_qos_requirement` takes a provider's name in `providerId=`, stores its id
 #    and says so (`read_as`, M-132). PPAM's `EU_TOKENS` hold the ids only, so as measured a rule
@@ -247,8 +249,8 @@ def _status_read_by_the_tool(trace: AgentTrace, site: Site, rel: str) -> bool:
     return False
 
 
-# The opening of the note `add_file_qos_requirement` gives a rule fewer storages match than the
-# copies it asks for (`onedata_mcp.api.qos.unmet_note`; a test pins the two together).
+# The opening of the note `add_file_qos_requirement` gave a rule fewer storages match than the
+# copies it asks for, from M-93 to M-182, as stored trials hold it.
 UNMET_NOTE_OPENING = "This requirement cannot be met:"
 
 

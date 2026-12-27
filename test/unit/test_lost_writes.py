@@ -108,6 +108,9 @@ class Fed(FakeFed):
         source, parent = self.find("/" + body["move"]), self.find(target.rsplit("/", 1)[0])
         if source is None or parent is None:
             return error(400)
+        there = self.find(target)
+        if there is not None and there is not source:  # as 25.0 does, without a word
+            del self.nodes[there.fid]
         source.parent, source.name = parent.fid, target.rsplit("/", 1)[1]
         return httpx.Response(201, text="{}")
 
@@ -633,13 +636,11 @@ async def test_a_rule_is_known_in_the_form_onedata_gives_it_back(
 
 
 @pytest.mark.asyncio
-async def test_a_rule_that_cannot_be_met_keeps_its_note(fed: Fed, app: FastMCP) -> None:
-    fed.faults = [(MADE, LOST["timeout"]())]
+async def test_a_rule_that_cannot_be_met_is_never_sent(fed: Fed, app: FastMCP) -> None:
     async with Client(app) as client:
-        _, text = await _add(client, replicas_num=3)
-    note = json.loads(text)["note"]
-    assert note.startswith("The provider did not answer, so the server looked: ")
-    assert qos.unmet_note(2, 3) in note
+        is_error, text = await _add(client, replicas_num=3)
+    assert is_error and "No QoS requirement was added: its expression matches 2 storages" in text
+    assert not fed.rules
 
 
 async def _replicate(client: Client, file: str = FILE) -> tuple[bool, str]:
@@ -767,19 +768,14 @@ async def test_a_file_in_the_way_of_a_directory(fed: Fed, app: FastMCP) -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("there", [True, False])
-async def test_a_move_with_something_at_both_paths_or_at_neither(
-    fed: Fed, app: FastMCP, there: bool
-) -> None:
+async def test_a_move_with_nothing_at_either_path(fed: Fed, app: FastMCP) -> None:
+    """Something at both: test_move_onto_something.py."""
     fed.faults = [(NOT, LOST["timeout"]())]
-    if there:
-        fed.add_file("b.txt", b"")
-    else:
-        del fed.nodes[fed.file]
+    del fed.nodes[fed.file]
     async with Client(app) as client:
         is_error, text = await _call(client, "move_file", {"src_path": FILE, "dst_path": MOVED})
-    seen = "something is at both paths" if there else "nothing is at either path"
-    assert is_error and f"did not answer, and {seen}, '{FILE}' and '{MOVED}'." in text
+    assert is_error and "did not answer, and nothing is at either path, " in text
+    assert f"'{FILE}' and '{MOVED}'." in text
     assert _may_have_written(text) and len(fed.sent) == 1
 
 
@@ -794,9 +790,9 @@ async def test_a_second_move_says_in_words_that_the_first_made_it(fed: Fed, app:
         await _call(client, "move_file", arguments)
         fed.blind = False
         is_error, text = await _call(client, "move_file", arguments)
-    assert is_error and text.startswith(
+    assert is_error and text == (  # and nothing was sent: something is at dst_path (M-185)
         f"Nothing was moved: nothing is at '{FILE}'. Something is at '{MOVED}': if an earlier "
-        "call of yours to move it there got no answer, that call moved it. [CDMI move failed: "
+        "call of yours to move it there got no answer, that call moved it."
     )
 
 

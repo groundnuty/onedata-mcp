@@ -5,8 +5,9 @@ PPAM's A2 asks to tag every file under a directory. Bielik-11B-v3.2 made one cal
 directory itself, in all 15 of its valid A2 trials (and the same in A1's 16), got Onedata's
 `{"status_code": 204, "body": ""}` and answered "done": the files had nothing. After a write the
 server now reads the target's type, and when it is a directory the answer says so beside the
-same fields: a fact the server checked, naming no tool and no step. A regular file's answer is
-unchanged, and a type that cannot be read leaves the answer as it was: the write happened.
+same fields: a fact the server checked, naming no tool and no step. A regular file's answer
+does not say it, nor one whose type cannot be read: the write happened. Since M-183 the answer
+also says what became of each key (test_merge_metadata.py), after this note.
 """
 
 from __future__ import annotations
@@ -27,7 +28,11 @@ from test.unit.object_ids import file_id
 INBOX = "/omcp-bielik/logs-x/a2/inbox"
 MSG = f"{INBOX}/msg00.txt"
 FILE_ID = file_id("0cb444f249735948f20eaf93a2dfe54bch3e33", "s0")
-WRITTEN = {"status_code": 204, "body": ""}
+WRITTEN = {"json": {"reviewed": False}, "note": "reviewed was set."}
+ON_A_DIRECTORY = {
+    **WRITTEN,
+    "note": f"{files_module.DIRECTORY_METADATA_NOTE} {WRITTEN['note']}",
+}
 
 
 @pytest.fixture(autouse=True)
@@ -47,8 +52,8 @@ def files_mcp() -> FastMCP:
 
 
 class Fed:
-    """Paths -> (id, type). A PUT of metadata answers 204, or `put_answer`; a read of `type`
-    answers the type, or `type_answer` in its place (a failure)."""
+    """Paths -> (id, type). A PUT of metadata answers 204, or `put_answer`; a read of it, that
+    there is none; a read of `type` answers the type, or `type_answer` in its place (a failure)."""
 
     def __init__(
         self,
@@ -75,6 +80,10 @@ class Fed:
             )
         if request.method == "PUT" and "/metadata/" in rel:
             return self.put_answer or httpx.Response(204)
+        if request.method == "GET" and rel.endswith("/metadata/json"):
+            return httpx.Response(
+                400, json={"error": {"id": "posix", "details": {"errno": "enodata"}}}
+            )
         if request.method == "GET" and rel.startswith("/data/"):
             if self.type_answer is not None:
                 return self.type_answer
@@ -120,18 +129,19 @@ async def test_bielik_s_call_on_the_directory_says_so(
     httpx_mock.add_callback(fed, is_reusable=True)
     result = await _set(files_mcp, target)
     assert not result.is_error
-    assert _answer(result) == {**WRITTEN, "note": files_module.DIRECTORY_METADATA_NOTE}
-    # the write first, as before; then the type of what was written to, by its id (no second
-    # lookup, which could name another entry by then)
+    assert _answer(result) == ON_A_DIRECTORY
+    # the read that a merge needs, the write, then the type of what was written to, by its id (no
+    # second lookup, which could name another entry by then)
     assert fed.requests == [
         f"POST /lookup-file-id/{target.replace('/', '%2F')}",
+        "GET /data/dirInbox/metadata/json",
         "PUT /data/dirInbox/metadata/json",
         "GET /data/dirInbox",
     ]
 
 
 @pytest.mark.asyncio
-async def test_a_regular_file_s_answer_is_unchanged(
+async def test_a_regular_file_s_answer_does_not_say_so(
     httpx_mock: HTTPXMock, files_mcp: FastMCP
 ) -> None:
     fed = Fed(_a2())
@@ -148,7 +158,7 @@ async def test_a_directory_given_by_id_says_so_too(
     fed = Fed({"/omcp-bielik/d": (FILE_ID, "DIR")})
     httpx_mock.add_callback(fed, is_reusable=True)
     result = await _set(files_mcp, FILE_ID, metadata_type="json")
-    assert _answer(result) == {**WRITTEN, "note": files_module.DIRECTORY_METADATA_NOTE}
+    assert _answer(result) == ON_A_DIRECTORY
     assert not [r for r in fed.requests if "lookup" in r]
 
 
@@ -180,7 +190,7 @@ async def test_a_failed_write_raises_as_before_and_reads_no_type(
     httpx_mock.add_callback(fed, is_reusable=True)
     result = await _set(files_mcp, INBOX)
     assert result.is_error
-    assert not [r for r in fed.requests if r.startswith("GET")]
+    assert not [r for r in fed.requests if r.startswith("GET") and "metadata" not in r]
 
 
 @pytest.mark.asyncio
@@ -193,9 +203,9 @@ async def test_a_refused_metadata_type_makes_no_request(
 
 
 @pytest.mark.asyncio
-async def test_the_description_does_not_change(files_mcp: FastMCP) -> None:
-    """The note is present only when it applies, like `read_as`: the description, which does
-    not list the answer's fields, is left as it was, and no surface moves."""
+async def test_the_description_does_not_name_directories(files_mcp: FastMCP) -> None:
+    """The note is present only when it applies, like `read_as`: the description does not list the
+    answer's fields."""
     async with Client(files_mcp) as client:
         tools = {t.name: t for t in await client.list_tools()}
     description = tools["set_file_metadata"].description or ""

@@ -321,7 +321,7 @@ The full curated surface (`HEADLINE` allowlist used in the PPAM 2026 paper):
 | Tool                       | What it does                                            |
 |----------------------------|---------------------------------------------------------|
 | `get_file_metadata`        | Read JSON / RDF / xattrs custom metadata for a file.    |
-| `set_file_metadata`        | Replace JSON / RDF / xattrs custom metadata.            |
+| `set_file_metadata`        | Set JSON metadata and xattrs key by key; `replace` for all JSON; RDF as a whole. |
 | `query_by_metadata`        | Bounded recursive predicate search (no harvester needed). |
 
 ### Provider topology (R3)
@@ -342,7 +342,7 @@ The full curated surface (`HEADLINE` allowlist used in the PPAM 2026 paper):
 |---------------------------------|---------------------------------------------------------------------|
 | `get_file_qos_summary`          | Active requirements + statuses + inheritance for a file or dir.    |
 | `get_qos_requirement`           | Single rule's expression, replicas count, status.                  |
-| `add_file_qos_requirement`      | Declare a placement policy; returns the rule's ID and its status, read once it is no longer pending or after at most 30 s (not read for a rule the space's storages cannot meet). |
+| `add_file_qos_requirement`      | Declare a placement policy; returns the rule's ID and its status, read once it is no longer pending or after at most 30 s (a rule the space's storages cannot meet is refused, and none is made). |
 
 ### Transfers (R6)
 
