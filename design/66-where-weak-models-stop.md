@@ -2,7 +2,7 @@
 
 Status: built 2026-12-26 and 27 on `feat/round2`: M-206, M-208 to M-211. **Tried and rejected:** M-207. Unit tests on a fake federation, and whole tasks of three small models on a simulated one; no live run, no trial: NOT VERIFIED.
 
-After the changes of design/61 and 62, Ministral 3 8B, LFM3 1.7B and Gemma 4 E4B seldom lose anything any more. What was left in their trials was work that stopped early: at the first page of a listing, at a refusal, or with a wrong number at the end.
+In the trials that the changes of design/61 and 62 were made on, Ministral 3 8B and Gemma 4 E4B now lose something far less often, LFM3 1.7B somewhat less often. Whether that holds for other work is not shown here. What was left in those trials was mostly work that stopped early: at the first page of a listing, at a refusal, or with a wrong number at the end.
 
 ## How it was tried
 
