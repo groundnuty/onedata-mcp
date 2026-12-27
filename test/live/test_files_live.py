@@ -325,13 +325,14 @@ async def test_a_directory_longer_than_one_page_is_listed_with_the_token(
         result, text = await _call(files_mcp, "create_directory", {"path": f"{base}/{name}"})
         assert result.is_error is False, text
 
-    result, text = await _call(files_mcp, "list_children", {"parent_id_or_path": base})
+    ten = {"parent_id_or_path": base, "limit": 10}  # without `limit` a page holds 100 (M-210)
+    result, text = await _call(files_mcp, "list_children", ten)
     first = _payload(result, text)
-    print(f"first page (default limit): {[c['name'] for c in first['children']]}")
+    print(f"first page of ten: {[c['name'] for c in first['children']]}")
     print(f"isLast {first['isLast']}, nextPageToken given: {bool(first['nextPageToken'])}")
     assert len(first["children"]) == 10 and first["isLast"] is False
 
-    entries, pages = await _all_pages(files_mcp, base)
+    entries, pages = await _all_pages(files_mcp, base, limit=10)
     names = [e["name"] for e in entries]
     print(f"all entries in order, {pages} pages: {names}")
     assert sorted(names) == sorted(

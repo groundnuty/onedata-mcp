@@ -6,9 +6,11 @@ other 14, though such a token may begin at another entry. The server knows the t
 this session, and a second copy is no surer than the first: so, as with a file id that can be only
 one (`copied_ids.py`), a tool that reads uses the right one and says so (`read_as`).
 
-Only where it can mean nothing else: the call is the one that gave the token but for the token
-itself, no other listing of that tool has a page open in the session, and no token given earlier is
-closer to what came. A token that was given is never replaced: a page can be read twice."""
+Only where it can mean nothing else: the call lists what the one that gave the token listed, no
+other listing of that tool has a page open in the session, and no token given earlier is closer to
+what came. What is shown of each entry, and how many of them a page holds, may change from page to
+page (M-206): a token holds a place in the listing and nothing else. A token that was given is never
+replaced: a page can be read twice."""
 
 from __future__ import annotations
 
@@ -45,8 +47,9 @@ def _begins(copied: str, given: str) -> bool:
 
 
 class Listing:
-    """A call of a listing tool without its page token: the tool, and every other input that says
-    what is listed and how."""
+    """What a call of a listing tool lists, whatever its page: the tool, and every input that says
+    what is listed. Not `attributes` nor `limit`: two trials asked for the names on the first page
+    and for all on the second, and their tokens, 1 and 8 characters off, were not put right."""
 
     def __init__(self, tool: str, field: str, *inputs: Any) -> None:
         self.tool, self.field, self.key = tool, field, repr(inputs)

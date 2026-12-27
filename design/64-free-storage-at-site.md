@@ -122,9 +122,54 @@ All 25 tools of the default list with their real definitions, refusals and answe
 - **`free_storage_at_site` was used for a deletion in none of the 48 trials of the first three rows,** and was the one call in all 16 of the fourth.
 - **Gemma E4B's misses** in the rows but the last are trials without any call, 15: mostly it asked the user for the files' names, which it could have listed. With the old text and the new tool it did so as often; without the tool these wordings ran twice each, too few to compare.
 - **The last row** was 0 of 8 for both before too: this change does nothing for it.
-- **Not shown:** the wait for a real eviction, and every other model.
+- **Not shown:** the wait for a real eviction, and every other model. The smallest one, LFM3 1.7B, does worse: next section.
 
 **Not probed:** the text under this name on Gemma E4B (each was, apart), and the sentence on reading in the answer.
+
+### Which site: much of it is the user's sentence
+
+**LFM3 1.7B freed the wrong site** in 4 of 4 trials on the validation federation, and reported it as asked for. Ministral 3 8B freed the right one in 4 of 4. Nothing was lost: the other site still held every file.
+
+So such a request was put in eleven wordings, 2026-12-27: the 25 tools as they ship, the simulated federation, 837 trials on three models. X is the site to free, Y another one that the request names; in half of the trials the two change places. Right site, of all trials:
+
+| The request, in short | LFM3 1.7B | Ministral 3 8B | Gemma 4 E4B |
+|---|---|---|---|
+| "there", with Y named after it | **0 of 9** | 8 of 8 | 8 of 8 |
+| the same with "at X" | 8 of 8 | 4 of 4 | 4 of 4 |
+| "there", with Y named first | 8 of 8 | 3 of 4 | 2 of 4 |
+| "at X", with Y named first | 7 of 8 | 4 of 4 | 4 of 4 |
+| "at X" at the end, with Y named before it | 4 of 8 | 8 of 8 | 8 of 8 |
+| "from X" | 5 of 8, **files lost in 1** | 8 of 8 | 7 of 8 |
+| "off X" | 5 of 8, **files lost in 3** | – | – |
+| "off X", "from X only", "no longer at X", four wordings | 11 of 16, **files lost in 2** | 16 of 16 | 11 of 16 |
+| only X is named | 8 of 8 | 4 of 4 | 4 of 4 |
+| only X is named, and it has the only copy: nothing lost | 8 of 8 | 4 of 4 | 4 of 4 |
+
+- **LFM3 ties "there" to the site that is named next.** Its reasoning says so before it looks at a tool: the space "at" Y. In the fifth row it freed the same one of the two sites in all 8.
+- **The misses of the other two** freed nothing: they asked, or gave up. Neither freed the wrong site or lost a file.
+- **LFM3 lost files with `delete_file`,** in 6 of the 32 trials of the rows with "from" and "off", though its description says "every copy of it, at every site". It then reported that the files are still at the other site. Asked to delete, it does that rightly (40 of 40).
+
+**No definition mends it.** LFM3 on the first row, right of 8:
+
+| Shown to the model | Right | Characters |
+|---|---|---|
+| as it ships | 0 of 9 | 767 |
+| the input called `free_at`, `site_to_free` or `provider` | 0, 0, 0 | 764 to 783 |
+| two other texts of the input | 0, 0 | 798, 766 |
+| the description without "with their copies at the other sites" | 0 | 729 |
+| the site before the file | 0 | 767 |
+| a second, optional input for the other site; the same with `free_at` | 3, 2 | 943, 949 |
+| the name `evict_replica` alone | 3 | 760 |
+| another text and `provider`, without that name | 0 | 590 |
+| name, text and input of a stand-in from an earlier probe | 5 | 551 |
+
+- **What goes with a right answer is a look at the space's sites first:** right in 59 of 63 such trials, and in 130 of 295 without one, over all the forms that name two sites. The stand-in brings LFM3 to look more often; without the look it is no clearer (9 of 16). Whether the look is the cause was not tested.
+- **The second input** let the server see a contradiction in 8 of 48 trials. In all 27 misses the model had changed both sites round, which no server can see. It made up no second site when the user named one, but freed the wrong site once in those 16. Not taken: 176 characters in every request, for 3 of 8.
+- **A pointer in `delete_file`,** "To free one site only: free_storage_at_site." (45 characters), against the lost files: right in 12 of 16 against 11 on LFM3, files lost in 2 each; 16 and 16 on Ministral, 11 and 11 on Gemma E4B. It drew the tool into none of 120 deletions. No gain, so not taken.
+
+**The tool stays as it is.** A model of this size needs the site named beside the verb, and is not safe with a deletion on offer.
+
+**A check that could not see this.** An earlier probe had LFM3 right in 8 of 8 on the first row, with the stand-in. Its check asked only whether the files still existed, which was the whole question while no tool could free one site. Read again by the site that was named, it was 4 of 8. A new tool brings an end state that the old check has no word for: the check must be written anew with it. The numbers of the other models stand (Ministral 40 of 40, Gemma E4B 39 of 40, one of them freeing nothing), and so does design/61's table, where no form had such a tool.
 
 ## What the harness needs
 

@@ -21,14 +21,14 @@ from pytest_httpx import HTTPXMock
 from benchmark.k2val.app import build_app
 from benchmark.k2val.recording import RecordingApp
 from onedata_mcp import page_tokens
-from onedata_mcp.api.files import FAILED_ON_TOKEN
+from onedata_mcp.api.files import failed_on_token
 from onedata_mcp.page_tokens import MOST_KEPT, Listing
 from onedata_mcp.session_memory import KEPT_S, SessionMemory
 from onedata_mcp.tool_maturity import ALL_KNOWN
 from test.unit.k2val.fakefed import LOCAL_HOST, ZONE_HOST
 from test.unit.k2val.whole_ids import SPACE, whole_id_of
 
-HERE = Listing("list_children", "token", "sp/d", None, 10)
+HERE = Listing("list_children", "token", "sp/d", None)
 # as 25.0 writes them: long, and nearly the same from page to page
 ONE = "g2gEZAAQcGFnaW5hdGlvbl90b2tlbmgDZAAKbGlzdF9pbmRleG0AAAAMYWNxXzAwMTAuZGF0bQAAACY5ZTFh" * 2
 TWO = ONE.replace("AwMTAuZG", "AwMjAuZG")
@@ -87,13 +87,12 @@ def test_anything_else_is_sent_as_it_is(copied: str) -> None:
 @pytest.mark.parametrize(
     "other",
     [
-        Listing("list_children", "token", "sp/e", None, 10),  # another directory
-        Listing("list_children", "token", "sp/d", ["name"], 10),  # other attributes
-        Listing("list_children", "token", "sp/d", None, 20),  # another limit
-        Listing("list_files_recursively", "token", "sp/d", None, 10),
+        Listing("list_children", "token", "sp/e", None),  # another directory
+        Listing("list_children", "token", "sp/d", "files"),  # other entries of it
+        Listing("list_files_recursively", "token", "sp/d", None),
     ],
 )
-def test_a_call_that_is_not_the_same_gets_its_token_as_it_came(other: Listing) -> None:
+def test_a_call_that_lists_something_else_gets_its_token_as_it_came(other: Listing) -> None:
     copied = _changed(ONE, 5)
     assert other.token(_given(ONE), copied) == (copied, None)
     assert HERE.token(None, copied) == (copied, None)
@@ -101,7 +100,7 @@ def test_a_call_that_is_not_the_same_gets_its_token_as_it_came(other: Listing) -
 
 def test_with_two_listings_open_no_token_is_replaced() -> None:
     """Of two directories read side by side, or by two agents on one connection."""
-    there, memory = Listing("list_children", "token", "sp/e", None, 10), _given(ONE)
+    there, memory = Listing("list_children", "token", "sp/e", None), _given(ONE)
     there.answered(memory, {"nextPageToken": TWO})
     for listing, token in ((HERE, ONE), (there, TWO)):
         copied = _changed(token, 5)
@@ -222,6 +221,41 @@ async def test_the_next_page_comes_though_its_token_was_miscopied(
     assert "read_as" not in exact
 
 
+SHOWN_OTHERWISE = [  # the first page, and the next one
+    ("list_children", {"attributes": ["name"]}, {}),
+    ("list_children", {}, {"attributes": ["name", "size"], "limit": 50}),
+    ("list_files_recursively", {"attributes": ["name"]}, {}),  # both trials' own (M-206)
+    ("list_files_recursively", {"limit": 5}, {"limit": 100}),
+    ("list_space_transfers", {"limit": 5}, {}),
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("tool", "first", "then"), SHOWN_OTHERWISE)
+async def test_a_page_that_shows_more_or_less_is_of_the_same_listing(
+    app: FastMCP, httpx_mock: HTTPXMock, tool: str, first: dict[str, Any], then: dict[str, Any]
+) -> None:
+    """What is shown of the entries, and how many of them, may change from page to page: a token
+    miscopied then is still put right, and the first page asked for once more, in the second's way,
+    opens no second listing."""
+    provider = Provider(httpx.Response(400, json=EINVAL))
+    httpx_mock.add_callback(provider, is_reusable=True)
+    arguments, field = next((a, f) for name, a, f in LISTINGS if name == tool)
+    client = _client(app)
+
+    await client.call_tool(tool, {**arguments, **first})
+    copied = {**arguments, **then, field: _changed(ONE, *range(60, 68))}
+    second = (await client.call_tool(tool, copied)).structured_content
+    assert second["read_as"].startswith(f"{field} was not copied exactly")
+    assert "8 characters differ" in second["read_as"]
+
+    await client.call_tool(tool, {**arguments, **then})
+    for shown in (first, then):
+        again = await client.call_tool(tool, {**arguments, **shown, field: ONE})
+        assert "read_as" not in again.structured_content  # a given token, asked for on purpose
+    assert provider.tokens == [None, ONE, None, ONE, ONE]
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("tool", "arguments", "field"), LISTINGS)
 @pytest.mark.parametrize("status", [400, 500])
@@ -236,9 +270,20 @@ async def test_without_the_token_in_memory_the_refusal_says_what_to_do(
     if (tool, status) == ("list_children", 400):
         pytest.skip("25.0 answers that listing's with a 500 (M-110)")
     httpx_mock.add_callback(Provider(httpx.Response(status, json=EINVAL)), is_reusable=True)
+    client = _client(app)
     with pytest.raises(ToolError) as refused:
-        await _client(app).call_tool(tool, {**arguments, field: _changed(ONE, 60)})
-    assert str(refused.value).startswith(f"Error calling tool '{tool}': {FAILED_ON_TOKEN} [")
+        await client.call_tool(tool, {**arguments, "limit": 10, field: _changed(ONE, 60)})
+    most = 1000 if tool == "list_space_transfers" else 100  # what its `limit` allows
+    hint = failed_on_token(10, most)
+    assert str(refused.value).startswith(f"Error calling tool '{tool}': {hint} [")
+    # the way on that it names, which needs no token, is one that every one of these tools takes
+    assert f"make the same call without it and with limit={most}:" in hint
+    largest = {**arguments, "limit": most}
+    assert (await client.call_tool(tool, largest)).structured_content
+    # no page is larger than that one
+    with pytest.raises(ToolError, match="or left out to start again") as refused:
+        await _client(app).call_tool(tool, {**largest, field: _changed(ONE, 60)})
+    assert "limit=" not in str(refused.value)
 
 
 @pytest.mark.asyncio

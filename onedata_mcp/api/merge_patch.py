@@ -46,6 +46,11 @@ def _were(keys: list[str], what: str) -> list[str]:
     return [f"{_names(keys)} {'was' if len(keys) == 1 else 'were'} {what}."] if keys else []
 
 
+def _ordinal(n: int) -> str:
+    ending = "th" if n % 100 in (11, 12, 13) else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{ending}"
+
+
 def _changed(key: str, before: Any, after: Any) -> str:
     old, new = _text(before), _text(after)
     if max(len(old), len(new)) > VALUE_CHARS:
@@ -53,16 +58,21 @@ def _changed(key: str, before: Any, after: Any) -> str:
     return f"{_names([key])} was changed from {old} to {new}."
 
 
-def answer(old: dict[str, Any], patch: dict[str, Any], now: dict[str, Any]) -> dict[str, Any]:
+def answer(
+    old: dict[str, Any], patch: dict[str, Any], now: dict[str, Any], *, same_on: int | None = None
+) -> dict[str, Any]:
     """The answer to a write that left the file with `now`: its metadata, and a note of what became
-    of each key, with the call that leaves only the given ones where others stayed. That call is
-    named because two models read that the others stayed, and took "replace it with exactly …" as
-    done."""
+    of each key, on how many files the session has set the same (`same_on`), and the call that
+    leaves only the given keys where others stayed. That call is named because two models read that
+    the others stayed, and took "replace it with exactly …" as done."""
     removed = [key for key in patch if key in old and key not in now]
     absent = [key for key in patch if key not in old and key not in now]
     changed = [key for key in patch if key in old and key in now and old[key] != now[key]]
     was_set = [key for key in patch if key in now and key not in changed]
     said = _were(was_set, "set") + [_changed(key, old[key], now[key]) for key in changed]
+    if said and same_on is not None and same_on > 1:
+        it = "it was set to this value" if len(was_set + changed) == 1 else "these values were set"
+        said.append(f"This is the {_ordinal(same_on)} file in this session on which {it}.")
     said += _were(removed, "removed") + _were(absent, "not there")
     others = [key for key in old if key not in patch]
     if stay := [key for key in others if key in now]:

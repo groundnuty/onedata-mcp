@@ -28,13 +28,13 @@ from typing import Any, Literal
 from onedata_mcp import tool_call
 from onedata_mcp.api import lost_writes
 from onedata_mcp.api.files import (
-    FAILED_ON_TOKEN,
     MiscopiedFileId,
     _file_id_for,
     _file_id_parts,
     _id_space_note,
     _incomplete_file_id_message,
     _with_hint,
+    failed_on_token,
     get_file_attributes,
     get_file_distribution,
     refused_the_token,
@@ -59,6 +59,9 @@ logger = logging.getLogger(__name__)
 TransferState = Literal["waiting", "ongoing", "ended"]
 
 
+LISTED_MOST = 1000  # transfer ids on one page
+
+
 async def list_space_transfers(
     space_id: str,
     *,
@@ -81,8 +84,8 @@ async def list_space_transfers(
           "nextPageToken": "<token>" | null
         }
     """
-    if not 1 <= limit <= 1000:
-        raise ValueError("limit must be between 1 and 1000")
+    if not 1 <= limit <= LISTED_MOST:
+        raise ValueError(f"limit must be between 1 and {LISTED_MOST}")
 
     config = get_oneprovider_config()
     space_segment = id_segment(space_id, "space id")
@@ -93,7 +96,7 @@ async def list_space_transfers(
         response = await request(config, "GET", f"/spaces/{space_segment}/transfers", params=params)
     except OnedataApiError as e:
         if page_token and refused_the_token(e):  # M-199
-            raise _with_hint(FAILED_ON_TOKEN, e) from e
+            raise _with_hint(failed_on_token(limit, LISTED_MOST), e) from e
         raise
     return response["body"]
 

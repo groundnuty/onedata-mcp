@@ -125,7 +125,7 @@ def register_module(mcp: FastMCP) -> None:
             return with_space_read_as(found, read_as)
         # M-199: a miscopied page token is the one this session was given last
         memory = session_memory(ctx)
-        listing = Listing("list_space_transfers", "page_token", resolved, state, limit)
+        listing = Listing("list_space_transfers", "page_token", resolved, state)
         page_token, token_read_as = listing.token(memory, page_token)
         listed = await list_space_transfers(
             resolved, state=state, limit=limit, page_token=page_token

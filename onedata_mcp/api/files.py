@@ -15,6 +15,7 @@ from urllib.parse import quote
 
 import httpx
 
+from onedata_mcp import same_metadata
 from onedata_mcp.api import lost_writes, merge_patch
 from onedata_mcp.api.names import miscopied_name
 from onedata_mcp.api.spaces import _space_ids_of_provider_listing, list_user_spaces
@@ -708,8 +709,38 @@ async def _only_directly_in_the_space(path: str) -> str:
     )
 
 
-async def _where_else(path: str, *, near: bool, existing: bool) -> str:
-    """The one hint after `Path "<path>" not found`: M-125's, or else M-109's."""
+# What a path that ends in `/*` may have meant, by what the tool was to do with it; for any other,
+# that the directory is one thing.
+_STAR_MEANT = {
+    "free the storage of": " For every file in the directory, call again with "
+    'file_id_or_path="{directory}".',
+    "delete": ' Deleting "{directory}" would take the directory away too; to keep it, delete what '
+    "is in it one by one.",
+}
+
+
+async def _no_pattern(path: str, action: str) -> str:
+    """What follows `Path "<directory>/*" not found`: that a path is no pattern, and the directory
+    itself; "" for any other path (M-211). Small models gave up at the bare refusal. The star is
+    not read as the directory: with `delete_file` it may mean what is in it, and not itself. One
+    lookup, of the directory."""
+    directory, _, last = path.rpartition("/")
+    if last != "*" or not directory:
+        return ""
+    try:
+        await get_file_id(directory)
+    except FileNotFoundError:
+        return ""
+    meant = _STAR_MEANT.get(action, "").format(directory=directory)
+    return f'. A path names one file or one directory, and "*" is no pattern here.{meant}' + (
+        "" if meant else f' The directory itself is "{directory}".'
+    )
+
+
+async def _where_else(path: str, action: str, *, near: bool, existing: bool) -> str:
+    """The one hint after `Path "<path>" not found`: M-211's, or else M-125's, or else M-109's."""
+    if existing and (star := await _no_pattern(path, action)):
+        return star
     closest = await _miscopied_directory(path) if near else ""
     return closest or (await _only_directly_in_the_space(path) if existing else "")
 
@@ -768,7 +799,8 @@ async def get_file_id(
 
     `existing`: a model's path to something that should be there, not to what a call is about to
     make, for a tool that reads or writes: a not-found directly under a space says that only the
-    space's own entries were looked at (`_only_directly_in_the_space`)."""
+    space's own entries were looked at (`_only_directly_in_the_space`), and one that ends in `/*`
+    that it is no pattern (`_no_pattern`)."""
     normalized = path if path.startswith("/") else f"/{path}"
     try:
         response = await request(
@@ -782,7 +814,7 @@ async def get_file_id(
         bare = str(replacement) == f'Path "{normalized}" not found'  # no hint of its own
         if bare and (near or existing):
             with contextlib.suppress(Exception):  # then the answer stays as it is
-                hint = _where_else(normalized, near=near, existing=existing)
+                hint = _where_else(normalized, action, near=near, existing=existing)
                 replacement = FileNotFoundError(
                     f"{replacement}{await _wait_for(hint, MISCOPY_TIMEOUT_S)}"
                 )
@@ -978,7 +1010,7 @@ async def _children_page(
         status = (e.response or {}).get("status_code") if isinstance(e.response, dict) else None
         if token is not None and isinstance(status, int) and status >= 500:
             # Onedata 25.0 answers a made-up, cut or stale page token with a 500.
-            raise _with_hint(FAILED_ON_TOKEN, e) from e
+            raise _with_hint(failed_on_token(request_body["limit"], LISTING_MOST), e) from e
         if refused := _attribute_refusal(e):
             raise refused from e
         replacement = await _file_error(e, parent_id_or_path, "list", copied_id=True)
@@ -1089,11 +1121,26 @@ def _only_note(only: Only, kinds: Counter[Any], shown: int, whole: bool) -> str:
     return " ".join(sentences)
 
 
+LISTING_MOST = 100  # the largest `limit` of both listing tools
 _MORE = "More entries follow: call again with token set to nextPageToken."
-FAILED_ON_TOKEN = (
+_FAILED_ON_TOKEN = (
     "The provider failed on this page token: it must be sent back exactly as the previous page's "
-    "nextPageToken gave it, or left out to start again."
+    "nextPageToken gave it"
 )
+
+
+def failed_on_token(limit: int, most: int) -> str:
+    """What to do after a refused page token. M-206: told to start again without it, Ministral
+    listed the subdirectories one by one, read the first page of each, and left the rest. A page as
+    large as it may be (`most`) needs no token, or fewer."""
+    if limit >= most:
+        return f"{_FAILED_ON_TOKEN}, or left out to start again."
+    return (
+        f"{_FAILED_ON_TOKEN}. To go on without a token, make the same call without it and with "
+        f"limit={most}: one page then holds up to {most}."
+    )
+
+
 # 25.0 answers a last page's token, sent back, with `400 posix eagain` (M-53).
 _LAST_PAGE_TOKEN = (
     "The provider would not continue from this page token (eagain). A token sent back from a "
@@ -1250,7 +1297,7 @@ async def list_files_recursively(
                 e, parent_id_or_path, "list", copied_id=copied_id, accepts_id=accepts_id
             ) from e
         if token is not None and refused_the_token(e):  # M-199: Onedata's JSON alone, before
-            raise _with_hint(FAILED_ON_TOKEN, e) from e
+            raise _with_hint(failed_on_token(limit, LISTING_MOST), e) from e
         raise
     # a last page without its token (M-53), as list_children's
     return last_page_without_token(_strip_deprecated_fields_in_list(response["body"], "files"))
@@ -2215,16 +2262,18 @@ async def set_json_metadata(
     replace: bool = False,
     copied_id: bool = False,
     look: bool = False,
+    memory: SessionMemory | None = None,
 ) -> tuple[Any, str | None]:
     """Merge JSON metadata into what the file has (`merge_patch`), or with `replace` set it in its
     place, and say what became of each key; then the target's `type`, as
-    `set_file_metadata_and_kind` gives it (M-183).
+    `set_file_metadata_and_kind` gives it (M-183). With the session's `memory` the answer says on
+    how many files the session has set the same (`same_metadata`, M-208).
 
     The file's metadata is read first, and the whole is then written in one request, so that every
     key is set or none is. Onedata has no conditional write of metadata: a key that somebody else
     sets between the two is lost. What is not a JSON object cannot be merged; where the file has
     other metadata it is refused, unless `replace` asks for it. A text that is no JSON is sent, for
-    Onedata to refuse."""
+    Onedata to refuse; the MCP tool has read it first (`json_text`)."""
     file_id = await _file_id_for(
         file_id_or_path, "set the metadata of", copied_id=copied_id, near=False
     )
@@ -2242,14 +2291,28 @@ async def set_json_metadata(
         old = old if isinstance(old, dict) else {}
         now = given if replace else merge_patch.merged(old, given)
         await _put_metadata(file_id, "json", json.dumps(now, ensure_ascii=False), look=look)
-        return merge_patch.answer(old, given, now), await _kind_of(file_id)
+        kind, same_on = await _kind_of(file_id), None
+        if kind == "REG":
+            same_on = same_metadata.counted(memory, file_id, given, replace=replace)
+        return merge_patch.answer(old, given, now, same_on=same_on), kind
     if not replace and old not in (None, {}):
         what = "what the file has" if isinstance(given, dict) else "what you gave"
         raise ValueError(
             f"Nothing was changed: {what} is not a JSON object, so it cannot be merged. To replace "
             "all JSON metadata of the file, make the same call with replace=true."
         )
-    return await _put_metadata(file_id, "json", metadata, look=look), await _kind_of(file_id)
+    try:  # a list, a text or a number: whether it may be metadata is Onedata's to say
+        return await _put_metadata(file_id, "json", metadata, look=look), await _kind_of(file_id)
+    except OnedataApiError as e:
+        if e.error_id != "badValueJSON":
+            raise
+        raise _with_hint(_REFUSED_AS_JSON, e) from e
+
+
+_REFUSED_AS_JSON = (
+    "Nothing was changed: Onedata refused this as JSON metadata. Give a JSON object: its keys in "
+    "double quotes, each with its value, between { and }."
+)
 
 
 async def _metadata_after_lost_answer(
