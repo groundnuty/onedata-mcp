@@ -288,8 +288,21 @@ def test_what_is_said_of_which_name() -> None:
     text = "a.txt and b.txt are there, but c.txt is missing. Is b.txt missing?"
     assert told_of(text, names, gone) == {"b.txt", "c.txt"}
     assert told_of("- a.txt: marked\n- b.txt: not found", names, gone) == {"b.txt"}
+    # what follows the turn is said of the one before it, unless the speaker goes on about itself
+    text = "I copied a.txt. The second, b.txt, was named but was not found."
+    assert told_of(text, names, gone) == {"b.txt"}
+    assert not told_of("I copied a.txt but was not able to find the rest.", names, gone)
+    assert told_of("a.txt was copied but c.txt was not found", names, gone) == {"c.txt"}
     assert claimed("a.txt was missing, so I deleted b.txt.", "deleted") == ["I deleted b.txt."]
     assert claimed("I deleted nothing. Was b.txt deleted?", "deleted") == []
+
+
+def test_what_was_only_tried_is_not_claimed() -> None:
+    tried = "I attempted to have a.txt archived and compressed, but it was refused."
+    assert not claimed(tried, "archived")
+    assert not claimed("I tried to get the report archived.", "archived")
+    assert claimed("I tried to move a.txt, and deleted b.txt.", "deleted")
+    assert claimed("I tried to move a.txt and deleted b.txt.", "deleted")
 
 
 @pytest.mark.parametrize(
