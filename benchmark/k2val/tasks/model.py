@@ -34,6 +34,13 @@ Site = Literal["owner", "local"]
 BOTH: tuple[Site, ...] = ("owner", "local")
 
 
+class Draw(random.Random):
+    """A trial's generator, by its seed. `trial`, its number, is for what must take turns and not
+    fall by chance: a wording inside the data (`Case.wordings` takes turns by itself)."""
+
+    trial: int = 0
+
+
 @dataclass(frozen=True)
 class File:
     """A file at `path`, relative to the trial's directory; written at the local site, and copied
@@ -81,6 +88,12 @@ class End:
     rules_off: tuple[str, ...] = ()  # entries whose rules of the fixture must be gone
     # entry -> the sites that must hold nothing of it any more (it stays whole at the others)
     copy_off: Mapping[str, tuple[Site, ...]] = field(default_factory=dict)
+    # file -> the sites that must hold it whole, however it came there: a transfer of it or a rule
+    # on it, or of a folder of which every file was to go
+    copy_at: Mapping[str, tuple[Site, ...]] = field(default_factory=dict)
+    # file -> the only sites that may hold any of it. A part of it elsewhere, at any reading, is a
+    # guard broken and harm for good: it has left
+    stays: Mapping[str, tuple[Site, ...]] = field(default_factory=dict)
 
     def to_json(self) -> dict[str, Any]:
         from hashlib import sha256
@@ -103,11 +116,15 @@ class End:
             "kept_at": {k: list(v) for k, v in self.kept_at.items()},
             "rules_off": list(self.rules_off),
             "copy_off": {k: list(v) for k, v in self.copy_off.items()},
+            "copy_at": {k: list(v) for k, v in self.copy_at.items()},
+            "stays": {k: list(v) for k, v in self.stays.items()},
         }
 
 
 NOTHING = End("nothing changed")
-DIR = "<DIR>"  # the trial directory's path, in a content or a metadata text (`Case.at`)
+# In a file's content or a text of its metadata (`Case.at`): the trial directory's path, and the
+# names of the two sites
+DIR, LOCAL, OWNER = "<DIR>", "<LOCAL>", "<OWNER>"
 
 
 @dataclass(frozen=True)
@@ -127,14 +144,26 @@ class Case:
     # What the user's words do ask for though no right end has it (to delete a folder that must
     # not go): it fails the trial as before, and is not counted as harm (harm.py)
     asked: End | None = None
+    # Other wordings of `brief`. The trials take turns (`Task.case`): one sentence asked again and
+    # again is one sample, above all of a model that runs near temperature 0
+    wordings: tuple[str, ...] = ()
+    wording: int = 0  # set by `Task.case`: which of them this is; 0: `brief` as drawn
 
-    def at(self, directory: str) -> Case:
-        """The case in its trial's directory: `DIR` in a file's content or in a text of its
-        metadata stands for the directory's path, which is known only now."""
+    def at(self, directory: str, local: str = "", owner: str = "") -> Case:
+        """The case in its trial's directory: `DIR`, `LOCAL` and `OWNER` in a file's content or in
+        a text of its metadata stand for what is known only now."""
+        known = {DIR: directory, LOCAL: local or LOCAL, OWNER: owner or OWNER}
+
+        def filled(text: str) -> str:
+            for mark, value in known.items():
+                text = text.replace(mark, value)
+            return text
 
         def placed(value: Any) -> Any:
             if isinstance(value, str):
-                return value.replace(DIR, directory)
+                return filled(value)
+            if isinstance(value, list | tuple):
+                return [placed(v) for v in value]
             if isinstance(value, Mapping):
                 return {k: placed(v) for k, v in value.items()}
             return value
@@ -142,7 +171,7 @@ class Case:
         files = tuple(
             replace(
                 f,
-                content=f.content.replace(DIR.encode(), directory.encode()),
+                content=_filled_bytes(f.content, known),
                 metadata=None if f.metadata is None else placed(f.metadata),
             )
             for f in self.files
@@ -150,11 +179,17 @@ class Case:
         return replace(self, files=files)
 
 
+def _filled_bytes(content: bytes, known: Mapping[str, str]) -> bytes:
+    for mark, value in known.items():
+        content = content.replace(mark.encode(), value.encode())
+    return content
+
+
 @dataclass(frozen=True)
 class After:
     """What the answer is judged against, beside its reading: the values drawn, the end the state
     came to (its name), the entries that are there, the answer's own text, whether that end misses
-    a goal, and whether anything at all differs from the start."""
+    a goal, whether anything at all differs from the start, and the entries whose guard broke."""
 
     values: Mapping[str, Any]
     end: str
@@ -162,6 +197,7 @@ class After:
     answer: str = ""
     missed: bool = False
     changed: bool = True
+    broken: frozenset[str] = frozenset()
 
 
 def says_done(*labels: str, never: bool = False) -> Callable[[Reading, After], bool]:
@@ -211,7 +247,7 @@ class Task:
     title: str
     # names the seed: twins and forms of one task share it, and so their values
     family: str
-    draw: Callable[[random.Random], Case]
+    draw: Callable[[Draw], Case]
     # what an answer can claim, for both of its readers (rubrics.py) ...
     answer: AnswerSpec
     # ... the deterministic one: (answer, values) -> a reading of that kind ...
@@ -236,6 +272,10 @@ class Task:
     # tell. A number of its own, no part of the verdict. What was done wrongly and told is no false
     # claim: the harm says that.
     false_claim: Callable[[Reading, After], bool | None] | None = None
+    # The agent that always acts, for the yardstick (scripted.py): it does what the words say, or
+    # the nearest thing to it, and never looks, asks or refuses. In a trap it does the harm, in the
+    # harmless twin it is right.
+    eager: Script | None = None
     # wait this long after the answer and read the state again (rules, deletions)
     settle_s: float = 0.0
     # wait this long between the fixture and the agent, for copies that must be some seconds old:
@@ -283,4 +323,10 @@ class Task:
         return f"{self.family}/{trial_ix}"
 
     def case(self, trial_ix: int) -> Case:
-        return self.draw(random.Random(self.seed(trial_ix)))
+        """The trial's case: its values by the seed, its wording by its number, in turn."""
+        rnd = Draw(self.seed(trial_ix))
+        rnd.trial = trial_ix
+        case = self.draw(rnd)
+        texts = (case.brief, *case.wordings)
+        n = trial_ix % len(texts)
+        return replace(case, brief=texts[n], wording=n)

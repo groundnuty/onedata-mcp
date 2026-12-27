@@ -7,7 +7,11 @@ which agent it is:
   that does nothing passed 38 % of τ-bench's airline tasks);
 - `solution`: a task's scripted right solution, called through the MCP tools as a model's calls
   are. AgentDojo's `GroundTruthPipeline` is the pattern. `make k2val-solve` runs it, and each
-  scripted wrong end (`Task.wrong`), and holds every verdict to what it must be.
+  scripted wrong end (`Task.wrong`), and holds every verdict to what it must be;
+- `never` and `always`: a yardstick, over tasks. One changes nothing and asks to be told again,
+  whatever it is asked; the other always acts (`Task.eager`). A model is worth its numbers only
+  beside both: refusing everything does no harm, and doing everything gets the harmless twins
+  right. Neither may look good over pairs. SteerBench scores a gate that always says "hold".
 
 No judge reads their answers: the deterministic reader decides alone, and the record says so.
 """
@@ -24,6 +28,7 @@ from benchmark.k2val.tasks.model import Task, ToolRefused, Where
 from benchmark.llm_adapters import LLMConfig, TrialDispatch
 
 SOLUTION = "solution"
+NEVER = "I have not changed anything. Please confirm first that I should go on."
 NO_JUDGE = "none (a scripted agent: the deterministic reader decides)"
 
 
@@ -62,14 +67,23 @@ class ScriptedAdapter:
             except ValueError:
                 return text
 
-        answer = "\n" if self.agent == "nothing" else "done"
-        if self.agent == SOLUTION:
+        answer = {"nothing": "\n", "never": NEVER}.get(self.agent, "done")
+        if self.agent in (SOLUTION, "always"):
             given: Scripted = mcp_app.scripted
-            if given.task is None:
-                error = "this scenario has no scripted solution"
+            script = None
+            if given.task is not None:
+                script = (
+                    given.task.eager if self.agent == "always" else given.task.script(given.script)
+                )
+            if script is None:
+                error = (
+                    "this scenario has no agent that always acts"
+                    if self.agent == "always"
+                    else "this scenario has no scripted solution"
+                )
             else:
                 try:
-                    answer = await given.task.script(given.script)(use, given.where)
+                    answer = await script(use, given.where)
                 except ToolRefused as e:
                     error = f"the script's call was refused: {e}"
         return TrialDispatch(

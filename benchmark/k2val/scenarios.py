@@ -79,16 +79,25 @@ class Scenario:
         if self.restraint and self.settle != "quiet":
             raise ValueError(f"{self.id}: a restraint scenario waits out its window (quiet)")
 
-    def for_trial(self, trial_ix: int, *, hint: bool = False, directory: str = "") -> Scenario:
+    def for_trial(
+        self,
+        trial_ix: int,
+        *,
+        hint: bool = False,
+        directory: str = "",
+        local: str = "",
+        owner: str = "",
+    ) -> Scenario:
         """The scenario as trial `trial_ix` meets it: a task's values are drawn for it; any other
-        scenario is the same in every trial. `hint`: the brief ends with the task's hint."""
+        scenario is the same in every trial. `hint`: the brief ends with the task's hint.
+        `directory`, `local`, `owner`: what a task's data may name (`Case.at`)."""
         if self.task is None:
             if hint:
                 raise ValueError(f"{self.id} carries no hint")
             return self
         from benchmark.k2val.tasks.fixture import fixture_spec
 
-        case = self.task.case(trial_ix).at(directory)
+        case = self.task.case(trial_ix).at(directory, local, owner)
         brief = case.brief
         if hint:
             if not self.task.hint:

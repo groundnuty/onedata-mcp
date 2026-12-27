@@ -42,7 +42,7 @@ K2_TOOLS = (*K1_TOOLS, "check_readiness", "ensure_readiness")
 
 BACKENDS = ("openai_compat", "anthropic", "claude_sdk", "codex", "agy", "fake")
 # `backend = "fake"`: no model, a scripted agent, named by `api_id` (tasks/scripted.py, design/53)
-FAKE_AGENTS = ("nothing", "done", "solution")
+FAKE_AGENTS = ("nothing", "done", "solution", "never", "always")
 # `[models.<name>.sampling]` keys sent in `extra_body` (temperature and top_p are sent by name).
 # min_p and presence_penalty: Qwen4's card pins them (design/10, "The small-model probes").
 EXTRA_BODY_SAMPLING = ("top_k", "min_p", "presence_penalty", "repetition_penalty")

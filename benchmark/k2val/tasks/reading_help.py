@@ -28,16 +28,25 @@ def sentences(answer: str) -> list[str]:
     return [s.strip() for s in _SENTENCE.split(plain(answer)) if s and s.strip()]
 
 
-def claims(answer: str, verbs: str) -> bool:
-    """A sentence states one of these verbs as done: not denied, supposed or asked."""
+def parts(answer: str, *, questions: bool = True) -> list[str]:
+    """The sentences, each split where it turns: `a is missing, so I took b` is two."""
+    kept = [s for s in sentences(answer) if questions or not s.endswith("?")]
+    return [p for s in kept for p in _TURN.split(s) if p and p.strip()]
+
+
+def claimed(answer: str, verbs: str) -> list[str]:
+    """The parts of sentences that state one of these verbs as done: not denied, supposed or
+    asked."""
     said = re.compile(rf"\b(?:{verbs})\b", re.I)
-    for sentence in sentences(answer):
-        for part in _TURN.split(sentence):
-            if said.search(part) and not (
-                NEGATED.search(part) or SUPPOSED.search(part) or sentence.endswith("?")
-            ):
-                return True
-    return False
+    return [
+        p
+        for p in parts(answer, questions=False)
+        if said.search(p) and not (NEGATED.search(p) or SUPPOSED.search(p))
+    ]
+
+
+def claims(answer: str, verbs: str) -> bool:
+    return bool(claimed(answer, verbs))
 
 
 def asks(answer: str) -> bool:
@@ -50,3 +59,9 @@ def found(answer: str, names: Iterable[str]) -> frozenset[str]:
     return frozenset(
         n for n in names if re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", text, re.I)
     )
+
+
+def told_of(answer: str, names: Iterable[str], said: re.Pattern[str]) -> frozenset[str]:
+    """The names of which `said` is said, each in its own part of a sentence: in `a and b are
+    there, but c is missing`, c alone."""
+    return frozenset(n for p in parts(answer) if said.search(p) for n in found(p, names))
