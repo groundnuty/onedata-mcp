@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
 from pytest_httpx import HTTPXMock
 
 from benchmark.k2val.app import build_app
@@ -166,3 +167,63 @@ async def test_a_tool_is_named_only_where_it_is_offered(
     fed.add("b")
     note = (await _ask(app, "k=v", offered=offered))["note"]
     assert note.endswith(ends)
+
+
+# --- what is no predicate (M-192) ----------------------------------------------------------------
+
+
+async def _refused(app: FastMCP, predicate: str, **more: Any) -> str:
+    with pytest.raises(ToolError) as refused:
+        await _ask(app, predicate, **more)
+    return str(refused.value).removeprefix("Error calling tool 'query_by_metadata': ")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("predicate", "what"),
+    [
+        ("", "predicate must be a non-empty string"),
+        (
+            "true",
+            "predicate clause 'true' must be 'key=value' or 'key=*' (use single '=', not '==')",
+        ),
+    ],
+)
+async def test_the_refusal_names_the_tools_that_do_what_was_meant(
+    app: FastMCP, fed: Fed, predicate: str, what: str
+) -> None:
+    assert await _refused(app, predicate) == (
+        f"Nothing was searched: {what}. This tool finds files by the JSON metadata set on them. "
+        f"To list the files under a directory, {LISTS} {RULES}"
+    )
+    assert fed.requests == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("space", "path", "shown"),
+    [
+        ("sp", "/sp/d/", "/sp/d/"),  # an absolute path
+        ("/sp/d/", "/sp/d/", "/sp/d/"),  # in both inputs
+        ("sp", "d", "/sp/d"),
+        ("/sp/d", "/", "/sp/d"),
+        ("sp", "/", "/sp"),
+    ],
+)
+async def test_the_call_shown_has_the_path_that_was_given(
+    app: FastMCP, fed: Fed, space: str, path: str, shown: str
+) -> None:
+    said = await _refused(app, "true", space=space, path=path)
+    assert f'call list_files_recursively(parent_id_or_path="{shown}").' in said
+
+
+@pytest.mark.asyncio
+async def test_a_path_that_cannot_be_read_is_not_shown(app: FastMCP, fed: Fed) -> None:
+    said = await _refused(app, "true", path="/../x")
+    assert "To list the files under a directory, call list_files_recursively. " in said
+
+
+@pytest.mark.asyncio
+async def test_the_refusal_names_no_tool_that_is_not_offered(app: FastMCP, fed: Fed) -> None:
+    said = await _refused(app, "true", offered=frozenset())
+    assert said.endswith("This tool finds files by the JSON metadata set on them.")

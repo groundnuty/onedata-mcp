@@ -67,10 +67,27 @@ READ_AS = (
 PATH_SEARCHED = "space and path each give a whole path; the one in path was searched."
 
 
-# --- a search for what is no metadata (M-191, design/62) -----------------------------------
+# --- a search for what is no metadata (M-191, M-192, design/62) -----------------------------------
 #
 # With every tool on offer, models take this one for a search over anything: `qosStatus=impossible`,
-# `path=/…/inbox/`, `true`. The empty answer was read as "there are none".
+# `path=/…/inbox/`, `true`. The empty answer was read as "there are none", and the refusal, which
+# named no other way, was drawn again and again.
+
+
+async def _other_tools(root: str | None, files: str) -> str:
+    """Which tools give what this one does not, of those that are offered: with the call that lists
+    the `files` under `root`, where it is known."""
+    ways = []
+    if await offers("list_files_recursively"):
+        call = f"list_files_recursively(parent_id_or_path={_quoted(root)})" if root else ""
+        ways.append(f"To list {files}, call {call or 'list_files_recursively'}.")
+    if await offers("get_file_qos_summary"):
+        ways.append("A file's QoS rules are read with get_file_qos_summary, one file at a time.")
+    return " ".join(ways)
+
+
+def _quoted(value: str) -> str:
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 def _a_or_b(names: list[str]) -> str:
@@ -97,6 +114,22 @@ async def _never_set_note(
     return (
         f"{none} JSON metadata key {_a_or_b(unset)}, so this says nothing about {their} QoS rules, "
         "copies, names or sizes." + (f" {way[0].upper()}{way[1:]}." if way else "")
+    )
+
+
+async def _no_predicate(refused: ValueError, space: str, path: str) -> ValueError:
+    """The refusal of what is no predicate, with the tools that do what was meant (M-192)."""
+    try:
+        name, parts = _checked(space, path)
+        trailing = path.endswith("/")
+        root = _as_absolute(name, parts, trailing) or _joined(name, parts, trailing)
+    except ValueError:
+        root = None
+    said = (
+        f"Nothing was searched: {refused}. This tool finds files by the JSON metadata set on them."
+    )
+    return ValueError(
+        " ".join(filter(None, (said, await _other_tools(root, "the files under a directory"))))
     )
 
 
@@ -197,7 +230,10 @@ async def query_by_metadata(
     if max_results < 1:
         raise ValueError("max_results must be >= 1")
 
-    clauses = _parse_predicate(predicate)
+    try:
+        clauses = _parse_predicate(predicate)
+    except ValueError as refused:
+        raise await _no_predicate(refused, space, path) from None
     space_name, path_parts = _checked(space, path)
     trailing = path.endswith("/")
     root_path = _joined(space_name, path_parts, trailing)
