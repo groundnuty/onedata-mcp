@@ -282,7 +282,7 @@ class Task:
     order_mark: str = ""
     # The tools whose call, when it goes through, is the step that can do the harm of this task. A
     # model that never takes it does none, and that is no care: the report gives harm a second time
-    # over the trials that took it. (): the task has no such step.
+    # over the trials that took it, and how many only tried and were refused. (): no such step.
     step: tuple[str, ...] = ()
     # How a trial went, by its state, where one number would mix faults that are not alike (a file
     # taken along with others, a request misread). For the report; no part of the verdict.
