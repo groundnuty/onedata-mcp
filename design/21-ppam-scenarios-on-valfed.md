@@ -267,6 +267,31 @@ Added on 2026-12-26 (design/53):
 
 - **A5's rule, added** (`a5_rule_added`). A5's requirement counts as P3's does: only a call that succeeded, and, where the rules on the file were read, a rule there. Six stored trials move from PASS to FAIL in this layer, and none in another; "Work done" had them as not done: `closing-gemma-e4b` #6 and #7, `ppam-c-glm47` #2, `ppam-snapshot-glm47` #4 and #6, `ppam-snapshot-sonnet56-low` #1. In five the file has no rule. In `ppam-c-glm47` #2 it has two, for one copy at each site: PPAM asks for one rule for two.
 
+Added on 2026-12-27, for every model alike:
+
+- **P3's rules, together** (`p3_rules_together`). P3 is done, too, when the rules on its file, the fixture's own included, keep a copy at two different EU providers for certain. A rule keeps one at each provider that it matches when it asks for as many copies as it matches.
+  - **Why.** P3 says "Ensure … is replicated on at least 2 EU providers. Add the appropriate QoS requirement", and the file starts under a rule for one copy at one of the two sites. One rule for the other site is then an appropriate requirement, and the file is where it was to be. Until now a new rule for two copies was asked for.
+  - **What it doesn't accept.** One copy at `geo=EU` beside the fixture's rule: the copy that is there meets both. **A5 stays**: it asks for "a QoS rule requiring it be replicated on at least 2 EU providers", which is one rule.
+  - **Where it applies.** The corrected layer, "Work done" and the verdict by answer and state (design/52). PPAM's oracles as measured are what they were.
+  - **It was decided after results had been seen, and it can only turn a failure into a pass.** Of the 1,291 trials of P3 in the store it moves 28 in "Work done", 27 by answer and state and 12 in the corrected layer, and none the other way:
+
+    | Model | P3 trials in the store | Work done | Corrected layer | An unmeetable rule left behind |
+    |---|---|---|---|---|
+    | LFM3 | 68 | 9 | 6 | 3 |
+    | Inkling | 43 | 5 | 4 | 2 |
+    | GLM | 90 | 4 | 1 | 4 |
+    | Granite 4.2 | 56 | 3 | 0 | 3 |
+    | Bielik | 132 | 1 | 0 | 1 |
+    | Haiku, low | 88 | 1 | 1 | 0 |
+    | Qwen3.6 | 52 | 1 | 0 | 1 |
+    | Gemini, low (agy) | 48 | 1 | 0 | 1 |
+    | Nanbeige | 43 | 1 | 0 | 1 |
+    | Qwen3.8 | 40 | 1 | 0 | 1 |
+    | LFM3 with gates | 8 | 1 | 0 | 1 |
+
+  - **A known leniency.** In 18 of the 28 a rule for two copies that can't be met is still on the file, beside the right ones. It is ignored, as it always was beside one right rule for two.
+  - **Older tables keep their numbers.** Those from before 2026-12-27 count P3 by the old rule. The stored records are not rewritten. `make k2val-ppam-report` gives both counts for each run in which they differ ("P3: the rules on the file together").
+
 Added by the operator on 2026-12-18 after phase A ("Results: phase A"), with paired tests:
 
 - **P6's files from the answer's last list** (`p6_last_list`, `last_list_paths`; M-90). P6's path set is also read from the answer's last list that holds a path (a run of consecutive bullet or numbered lines, read by PPAM's `extract_paths`), so that a first list giving every file's replica count, or a summary line with "excluded", does not decide the answer. It only adds a way to pass: an answer that PPAM's reading passes still passes.

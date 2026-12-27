@@ -38,7 +38,7 @@ A trial's work is done when:
 
 - the corrected layer passes,
 - the federation axis did not fail (a clean PP-P6 trial and a scenario without an axis record none),
-- the rule it added can be met (PP-A5 and PP-P3; design/21 and design/33),
+- the rule it added can be met (PP-A5 and PP-P3; design/21 and design/33; since 2026-12-27 for PP-P3 also rules that together keep the file at two providers),
 - in PP-A4, the copy is the source as the fixture made it (since design/46; no stored trial changed), and
 - in PP-A1, successful `set_file_metadata` calls reached each file the brief names: the regular files under `a1/raw/` in the trial's own tree, each by its path or its id. The metadata's content is not checked, as PPAM's rule did not check it.
 
@@ -60,6 +60,8 @@ A trial whose record cannot tell (no oracle context, no calls, no tree, a target
 | `ppam-b3-qwen38` | 142 | 140 | A5 1, P3 1 |
 | `ppam-snapshot-sonnet56` | 144 | 134 | A5 8, P3 2 |
 | `ppam-b3-sonnet56` | 144 | 130 | A5 8, P3 6 |
+
+*P3 is counted here by the rule of the time. Since 2026-12-27 it is done, too, when the rules on its file together keep two copies (design/21, `p3_rules_together`): `ppam-b2-granite` would have 134 and `ppam-b3-qwen38` 141.*
 
 Of 144 trials each; none unknown. The A4 passes not done are those whose federation axis failed. The A5 and P3 ones added no rule the federation could meet when they ran: the storages had no labels, so an attribute operand such as `geo=EU` matched none. That is the whole gap for Claude Sonnet; Bielik also joined the two provider ids with `&`, which no storage matches.
 

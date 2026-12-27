@@ -291,7 +291,7 @@ def test_without_labels_a_rule_is_judged_as_before(labels) -> None:
 
 @pytest.fixture
 def corrected_from_the_record(monkeypatch) -> None:
-    monkeypatch.setattr(ppam_report, "corrected_pass", lambda row: row.get("_corrected"))
+    monkeypatch.setattr(ppam_report, "corrected_pass", lambda row, **kw: row.get("_corrected"))
 
 
 def _labelled(row: dict, labels: dict | None) -> dict:

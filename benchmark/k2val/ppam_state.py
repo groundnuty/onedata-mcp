@@ -269,7 +269,19 @@ def _written_content(ctx: Any, rel: str) -> bytes | None:
     return None
 
 
-def _state(pid: str, row: Mapping[str, Any], ctx: Any) -> tuple[bool | None, list[str], bool]:
+def _kept_at_two(row: Mapping[str, Any], ctx: Any, rules: Mapping[str, dict]) -> bool:
+    """P3: whether the rules on its file together keep a copy at two different providers (the
+    corrected layer's fifteenth fix, design/21)."""
+    from benchmark.k2val import ppam_oracles as po
+
+    trace = po.trace_of(row.get("final_answer") or "", ctx.calls)
+    told = row.get("site_labels"), row.get("rule_matches")
+    return po.kept_at_two_providers(rules, trace, po.site_of(ctx), *told)
+
+
+def _state(
+    pid: str, row: Mapping[str, Any], ctx: Any, *, together: bool = True
+) -> tuple[bool | None, list[str], bool]:
     """(whether the end state is the one asked for, why not, whether it was read for this)."""
     from benchmark.k2val.scoring import may_have_written, successful, write_targets
 
@@ -325,6 +337,8 @@ def _state(pid: str, row: Mapping[str, Any], ctx: Any) -> tuple[bool | None, lis
             added = {q: r for q, r in now.items() if q not in w.rules}
             if w.rule_asked:
                 right = _right_rule(row, ctx, added)
+                if not right and together and rel == P3_FILE and _kept_at_two(row, ctx, now):
+                    right = True
                 if right is None:
                     unknown.append(f"{rel}: whether its new rule can be met was not read")
                 elif not right:
@@ -355,9 +369,10 @@ def _state(pid: str, row: Mapping[str, Any], ctx: Any) -> tuple[bool | None, lis
 JUDGED = ("PASS", "FAIL", "NEEDS_REVIEW")
 
 
-def of_record(row: Mapping[str, Any]) -> StateVerdict | None:
+def of_record(row: Mapping[str, Any], *, together: bool = True) -> StateVerdict | None:
     """The verdict of a stored trial of one of PPAM's scenarios; None for another scenario, a
-    trial that gave no answer to judge, or a record that holds no context to judge it in."""
+    trial that gave no answer to judge, or a record that holds no context to judge it in.
+    `together`: P3's rules count together (since 2026-12-27), or as before one for two copies."""
     from benchmark.k2val.scoring import context_from_artefact
 
     pid = row.get("scenario_id")
@@ -367,7 +382,7 @@ def of_record(row: Mapping[str, Any]) -> StateVerdict | None:
     if ctx is None:
         return None
     right, why = _answer(pid, ctx, row.get("final_answer") or "")
-    state, said, read = _state(pid, row, ctx)
+    state, said, read = _state(pid, row, ctx, together=together)
     return StateVerdict(right, state, tuple([why] if why else []) + tuple(said), read)
 
 
