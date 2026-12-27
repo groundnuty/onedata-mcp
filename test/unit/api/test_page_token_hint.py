@@ -21,7 +21,8 @@ DIR_PATH = "/omcp-granite/logs-kkmfcdehbmae"
 CUT = "g2gEZAAQcGFnaW5hdGlvbl90b2tlbmgDZAAKbGlzdF9pbmRleG0AAAAMYWNxXzAwMTAuZGF0"
 HINT = (
     "The provider failed on this page token: it must be sent back exactly as the previous page's "
-    "nextPageToken gave it, or left out to start again."
+    "nextPageToken gave it. To go on without a token, make the same call without it and with "
+    "limit=100: one page then holds up to 100."
 )
 # Onedata 25.0's answer to a token it cannot decode, as recorded (LCp #0)
 SERVER_ERROR = {
@@ -65,7 +66,7 @@ async def test_a_5xx_on_a_page_token_gets_the_one_sentence(
     async with Client(mcp) as client:
         result = await client.call_tool(
             "list_children",
-            {"parent_id_or_path": DIR_PATH, "token": token},
+            {"parent_id_or_path": DIR_PATH, "token": token, "limit": 10},
             raise_on_error=False,
         )
 

@@ -774,7 +774,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         # M-199: a miscopied page token is the one this session was given last
         memory = session_memory(ctx)
         where = parent_id_or_path.strip("/")
-        listing = Listing("list_children", "token", where, attributes, int(limit), only)
+        listing = Listing("list_children", "token", where, only)
         token, token_read_as = listing.token(memory, token)
         listed = await list_children(
             parent_id_or_path,
@@ -852,9 +852,7 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         # M-199: a miscopied page token is the one this session was given last
         memory = session_memory(ctx)
         where = parent_id_or_path.strip("/")
-        listing = Listing(
-            "list_files_recursively", "token", where, attributes, limit, prefix, start_after
-        )
+        listing = Listing("list_files_recursively", "token", where, prefix, start_after)
         token, token_read_as = listing.token(memory, token)
         result, read_as = await _listed_by_prefix(
             parent_id_or_path,

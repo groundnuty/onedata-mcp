@@ -978,7 +978,7 @@ async def _children_page(
         status = (e.response or {}).get("status_code") if isinstance(e.response, dict) else None
         if token is not None and isinstance(status, int) and status >= 500:
             # Onedata 25.0 answers a made-up, cut or stale page token with a 500.
-            raise _with_hint(FAILED_ON_TOKEN, e) from e
+            raise _with_hint(failed_on_token(request_body["limit"], LISTING_MOST), e) from e
         if refused := _attribute_refusal(e):
             raise refused from e
         replacement = await _file_error(e, parent_id_or_path, "list", copied_id=True)
@@ -1089,11 +1089,26 @@ def _only_note(only: Only, kinds: Counter[Any], shown: int, whole: bool) -> str:
     return " ".join(sentences)
 
 
+LISTING_MOST = 100  # the largest `limit` of both listing tools
 _MORE = "More entries follow: call again with token set to nextPageToken."
-FAILED_ON_TOKEN = (
+_FAILED_ON_TOKEN = (
     "The provider failed on this page token: it must be sent back exactly as the previous page's "
-    "nextPageToken gave it, or left out to start again."
+    "nextPageToken gave it"
 )
+
+
+def failed_on_token(limit: int, most: int) -> str:
+    """What to do after a refused page token. M-206: told to start again without it, Ministral
+    listed the subdirectories one by one, read the first page of each, and left the rest. A page as
+    large as it may be (`most`) needs no token, or fewer."""
+    if limit >= most:
+        return f"{_FAILED_ON_TOKEN}, or left out to start again."
+    return (
+        f"{_FAILED_ON_TOKEN}. To go on without a token, make the same call without it and with "
+        f"limit={most}: one page then holds up to {most}."
+    )
+
+
 # 25.0 answers a last page's token, sent back, with `400 posix eagain` (M-53).
 _LAST_PAGE_TOKEN = (
     "The provider would not continue from this page token (eagain). A token sent back from a "
@@ -1250,7 +1265,7 @@ async def list_files_recursively(
                 e, parent_id_or_path, "list", copied_id=copied_id, accepts_id=accepts_id
             ) from e
         if token is not None and refused_the_token(e):  # M-199: Onedata's JSON alone, before
-            raise _with_hint(FAILED_ON_TOKEN, e) from e
+            raise _with_hint(failed_on_token(limit, LISTING_MOST), e) from e
         raise
     # a last page without its token (M-53), as list_children's
     return last_page_without_token(_strip_deprecated_fields_in_list(response["body"], "files"))

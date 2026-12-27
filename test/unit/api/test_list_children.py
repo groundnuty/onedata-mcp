@@ -869,7 +869,7 @@ async def test_a_server_error_on_a_page_token_says_how_to_start_over(httpx_mock:
         await files.list_children(DIR, limit=10, offset=0, token="garbage")
 
     text = str(caught.value)
-    assert "exactly as the previous page's nextPageToken gave it, or left out" in text
+    assert "exactly as the previous page's nextPageToken gave it. To go on without" in text
     assert "internalServerError" in text
 
 
