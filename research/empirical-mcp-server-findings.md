@@ -11722,3 +11722,154 @@ lost in 2 of 16 trials, as without it.
 
 **Decision:** Not changed, model capability. A guard on `delete_file` was tried
 before and leaves plain deletions undone (M-184).
+
+---
+
+## M-206. A page token is not put right when the next page shows other attributes
+
+**Surface:** `list_children`, `list_files_recursively`, `list_space_transfers` (stable).
+
+**Behaviour:** two trials asked for the names on the first page and for all attributes
+on the next. Their tokens, 1 and 8 characters off, were passed on as they came and
+refused, though M-199 allows for more. Told to leave the token out and start again,
+both listed the subdirectories one by one, read the first page of each, and left the
+rest of the files.
+
+**Why this matters:** the repair was there and did not reach the case. And the way on
+that the refusal named led to a part taken for the whole.
+
+**How it was found:** the second runs of the tasks with all tools, 2026-12-26; then
+both trials' calls made again on the code.
+
+**Evidence:** design/66. In the stored runs 9 of 54 slips came with another
+`attributes` or `limit`; the right token was the last one given in all 9.
+
+**Root cause:** M-199 took every input but the token for part of "the same call". A
+token holds a place in the listing, and nothing of what is shown there.
+
+**Decision:** Fixed: a listing is told by what is listed. Where the page was smaller
+than it may be, the refusal gives a call that needs no token. NOT VERIFIED in a trial.
+
+---
+
+## M-207. "Not found" for a path that a model put together ends the task
+
+**Surface:** every tool that takes a path; tried on `get_file_attributes`.
+
+**Behaviour:** a small model asks for a path that it has put together itself, reads
+`Path "…" not found`, and tells the user that the file does not exist. It lies in a
+subdirectory.
+
+**Why this matters:** the user hears that something is missing which is there.
+
+**How it was found:** the second runs of the tasks with all tools, 2026-12-26.
+
+**Evidence:** design/66: six texts on Ministral 3 8B.
+
+**Root cause:** the refusal is true and says nothing of what was not looked at. The
+server cannot tell a path that the user gave from one that the model made up.
+
+**Tried and not taken:** what the directory holds (no effect); that only the
+directory itself was looked at, with the tool that looks further. With that the model
+found the file in 8 of 8, and in all 16 trials of the harm case it changed a file that
+the user had not named. With conditions in the text it asked more often, and did the
+harm in 5 of 12 and 4 of 10.
+
+**Decision:** Not changed, model capability. What would change that: a sign by which
+the server knows the user's own path. A lesson for any probe: the text that held was
+right in 8 of 8 on one set of names, and not on six.
+
+---
+
+## M-208. Small models miscount the files that they have marked
+
+**Surface:** `set_file_metadata` (stable), its result.
+
+**Behaviour:** with the metadata set on every file, the number in the answer was
+right in 13 of 29 simulated trials of three small models.
+
+**Why this matters:** the work is done and the report is wrong, so the user looks for
+files that are not missing, or trusts a number that hides some.
+
+**How it was found:** the second runs of the tasks with all tools, 2026-12-26.
+
+**Evidence:** design/66: four forms of the number and none, three models, 145 trials.
+
+**Root cause:** a model counts its own calls from memory. The server saw them.
+
+**Decision:** Fixed: from the second file on the answer says "This is the 12th file in
+this session on which it was set to this value": 25 of 29. It counts the same keys and
+values, by the file's id, and is silent when it may have forgotten something. Another
+wording did as well on two models and gave the third nothing. The known price: asked
+how many files a directory has, a model may give this number; it was wrong there
+without it too. NOT VERIFIED in a trial.
+
+---
+
+## M-209. Metadata that is no JSON is refused by Onedata, once for every file
+
+**Surface:** `set_file_metadata` (stable), `metadata`.
+
+**Behaviour:** 78 stored calls gave a text that is no JSON: 68 `key=value`, 8 an
+object without its last brace, a placeholder and an empty text. Each drew Onedata's
+`badValueJSON`, with no word on the right form.
+
+**Why this matters:** one model made such a call for every file in one round and ran
+into its output limit in the next, with nothing set.
+
+**How it was found:** the second runs of the tasks with all tools, 2026-12-26.
+
+**Evidence:** design/66: 72 simulated trials of LFM3.
+
+**Root cause:** the server passed the text on unread.
+
+**Decision:** Fixed: a text that can mean one object is read as that, and `read_as`
+says so; where a value may be a number, true, false or a text, or holds another
+separator, both readings are shown and nothing is sent. Not taken: refusing every such
+text with the right call, which cost a round and twice the tokens. NOT VERIFIED in a
+trial.
+
+---
+
+## M-210. Ten entries on a page are taken for all of them
+
+**Surface:** `list_children` and `list_files_recursively` (stable), `limit`.
+
+**Behaviour:** without `limit` a page held ten entries, and its last words were that
+more may follow. In the stored runs 48 of 296 such listings ended there. With 30 files
+Gemma 4 E4B never set the metadata on more than 8 files and called it done; Ministral
+3 8B and LFM3 1.7B read on, at a round and a long token for every ten files.
+
+**Why this matters:** a part is reported as the whole.
+
+**How it was found:** the second runs of the tasks with all tools, 2026-12-26.
+
+**Evidence:** design/66, with rounds and tokens for each model.
+
+**Root cause:** the default. It saved tokens in the answer and spent them in rounds.
+
+**Decision:** Fixed: a page holds 100. An answer of ten entries or fewer is the same
+as before. 100 entries are about 18,000 characters, and 38,000 with paths of 244
+characters. Open: past the first hundred Gemma 4 E4B still stops; three other texts
+for "more follow" did not change that. NOT VERIFIED in a trial.
+
+---
+
+## M-211. A path that ends in a star is "not found"
+
+**Surface:** every tool that takes a path to something that is there.
+
+**Behaviour:** `/s/runs/*` given to `free_storage_at_site` and to `delete_file`, seven
+times in simulated trials of two small models. They read "not found" and gave up.
+
+**Why this matters:** the directory is there, and one tool takes it whole.
+
+**How it was found:** the probes of M-184 and M-204, 2026-12-26 and 27.
+
+**Evidence:** design/66. None of the stored runs holds such a path.
+
+**Root cause:** a shell's habit, and a refusal without a next step.
+
+**Decision:** Fixed: the refusal says that a path is no pattern and names the
+directory. It is not read as the directory: for `delete_file` the two differ. Not
+probed.

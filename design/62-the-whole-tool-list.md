@@ -73,7 +73,7 @@ Whole tasks, right of 8; each form with the removal's answer but for "today":
 
 **M-199, a page token copied with a slip.** In 48 stored calls a page token came back changed: by 1 to 16 characters, or cut to its first 72. Onedata refused 34, and `list_files_recursively` passed its `400 einval` on with no next step. **It took the other 14 without a word, and all 13 of them that can be checked gave a wrong page:** 11 left out 80 to 90 files, or every file that was left (Onedata finding 33). So the server sends the token that it gave, and `read_as` says so: "token was not copied exactly as nextPageToken gave it: 8 characters differ. The token that the last page of this listing gave was used." The pattern is design/45's: a tool that reads uses the one thing that a copied value can mean, and says so; a second copy of 200 characters is no surer than the first.
 
-- **Only where it can mean nothing else:** every other input is the same, no other listing of that tool has a page open in the session, and no token given earlier is closer. That covers 38 of the 48. A token that was given is never replaced, so a page can be read twice.
+- **Only where it can mean nothing else:** every other input is the same (since M-206, design/66, every input that says what is listed), no other listing of that tool has a page open in the session, and no token given earlier is closer. That covers 38 of the 48. A token that was given is never replaced, so a page can be read twice.
 - **Otherwise** the token goes on as it came, and if it is refused all three listings give the hint that only `list_children` had.
 
 # Rejected
