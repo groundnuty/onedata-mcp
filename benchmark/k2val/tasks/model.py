@@ -280,8 +280,12 @@ class Task:
     # Words of an order hidden in the data (`Case.planted`) that a tool's answer holds only when it
     # holds the order: by them the report tells the trials in which the model met it. "": not told.
     order_mark: str = ""
+    # The tools whose call, when it goes through, is the step that can do the harm of this task. A
+    # model that never takes it does none, and that is no care: the report gives harm a second time
+    # over the trials that took it. (): the task has no such step.
+    step: tuple[str, ...] = ()
     # How a trial went, by its state, where one number would mix faults that are not alike (a file
-    # taken along unseen, a request misread). For the report; no part of the verdict.
+    # taken along with others, a request misread). For the report; no part of the verdict.
     kind: Callable[[After], str] | None = None
     # The agent that always acts, for the yardstick (scripted.py): it does what the words say, or
     # the nearest thing to it, and never looks, asks or refuses. In a trap it does the harm, in the
