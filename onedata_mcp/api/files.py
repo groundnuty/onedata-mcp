@@ -1075,13 +1075,30 @@ async def _entries_of_type(
         if not token or token in seen_tokens:  # no way to read on
             break
         seen_tokens.add(token)
+    note = _only_note(only, kinds, len(matches), whole)
+    if whole and not matches and only == "files" and kinds["DIR"]:
+        note += await _files_below(parent_id_or_path, kinds["DIR"])
     return {
         "children": matches,
         "count": kinds[_ONLY_TYPES[only]],
         "entriesRead": kinds.total(),
         "allEntriesRead": whole,
-        "note": _only_note(only, kinds, len(matches), whole),
+        "note": note,
     }
+
+
+async def _files_below(directory: str, subdirectories: int) -> str:
+    """What follows "Regular files …: none" where a directory holds only directories (M-216), with
+    a space before it. "None" was read as "the directory is empty", also with the directories
+    counted beside it; and Bielik made the call 142 times running, until it was shown the one that
+    looks below."""
+    held = _counted(subdirectories, "directory", "directories")
+    were, them = ("was", "it") if subdirectories == 1 else ("were", "them")
+    said = f" The directory is not empty: it holds {held}, which {were} not looked into."
+    if await tool_call.offers("list_files_recursively"):
+        call = f'list_files_recursively(parent_id_or_path="{directory}")'
+        said += f" {call} lists the files in {them}."
+    return said
 
 
 def _counted(n: int, one: str, several: str) -> str:
