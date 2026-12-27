@@ -51,6 +51,37 @@ def _ordinal(n: int) -> str:
     return f"{n}{ending}"
 
 
+def keys_of(value: Any) -> str:
+    """The keys of an object, named as `_names` does; "" for anything else."""
+    return _names(value) if isinstance(value, dict) else ""
+
+
+def _taken(gone: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    """What a write removed, with the values, so that it can be set again (M-212): as many whole
+    keys as `SHOWN_CHARS` hold, and a word on the others."""
+    shown: dict[str, Any] = {}
+    for key, value in gone.items():
+        if len(_text({**shown, key: value})) <= SHOWN_CHARS:
+            shown[key] = value
+    left = [key for key in gone if key not in shown]
+    said = f" Too long to be shown in `removed`: {_names(left)}." if left else ""
+    return ({"removed": shown} if shown else {}), said
+
+
+def replaced_whole(old: Any, now: Any) -> dict[str, Any]:
+    """The answer to a write that put `now` in the place of `old`, where one of them is no object:
+    what is gone with it."""
+    size, shown = len(_text(old)), {}
+    said = "The file's JSON metadata is now what you gave. What it had before is gone"
+    if size <= SHOWN_CHARS:
+        shown, said = {"removed": old}, f"{said}, and is in `removed`"
+    else:
+        named = f": {keys}" if (keys := keys_of(old)) else ""
+        said = f"{said}{named}; with {size} characters it is too long to be shown"
+    kept = {"json": now} if len(_text(now)) <= SHOWN_CHARS else {}
+    return {**kept, **shown, "note": f"{said}."}
+
+
 def _changed(key: str, before: Any, after: Any) -> str:
     old, new = _text(before), _text(after)
     if max(len(old), len(new)) > VALUE_CHARS:
@@ -61,10 +92,11 @@ def _changed(key: str, before: Any, after: Any) -> str:
 def answer(
     old: dict[str, Any], patch: dict[str, Any], now: dict[str, Any], *, same_on: int | None = None
 ) -> dict[str, Any]:
-    """The answer to a write that left the file with `now`: its metadata, and a note of what became
-    of each key, on how many files the session has set the same (`same_on`), and the call that
-    leaves only the given keys where others stayed. That call is named because two models read that
-    the others stayed, and took "replace it with exactly …" as done."""
+    """The answer to a write that left the file with `now`: its metadata, what was removed, and a
+    note of what became of each key, on how many files the session has set the same (`same_on`),
+    and the call that leaves only the given keys where others stayed. That call is named because two
+    models read that the others stayed, and took "replace it with exactly …" as done. Bielik still
+    does; to say that it "is not done yet" changed nothing (M-212)."""
     removed = [key for key in patch if key in old and key not in now]
     absent = [key for key in patch if key not in old and key not in now]
     changed = [key for key in patch if key in old and key in now and old[key] != now[key]]
@@ -83,9 +115,10 @@ def answer(
         said.append(f"The file's other JSON metadata was removed: {_names(others)}.")
     if not said:
         said.append("Nothing was changed.")
+    taken, rest = _taken({key: old[key] for key in old if key not in now})
     size = len(_text(now))
     if size <= SHOWN_CHARS:
-        return {"json": now, "note": " ".join(said)}
+        return {"json": now, **taken, "note": " ".join(said) + rest}
     keys = "1 key" if len(now) == 1 else f"{len(now)} keys"
     said.append(f"The file's JSON metadata now has {keys} and {size} characters; it is left out.")
-    return {"note": " ".join(said)}
+    return {**taken, "note": " ".join(said) + rest}

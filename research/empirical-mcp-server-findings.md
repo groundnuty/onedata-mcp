@@ -11250,8 +11250,8 @@ input, `replace`, asks for the old behaviour.
   0.
 
 **Decision:** Fixed, by the operator's wish; the default of a stable tool changes,
-so its scenarios are owed (design/61). NOT VERIFIED, and Bielik has yet to see the
-final form.
+so its scenarios are owed (design/61). Corrected on 2026-12-27, after Bielik had seen
+it (M-212). NOT VERIFIED.
 
 ---
 
@@ -11873,3 +11873,47 @@ times in simulated trials of two small models. They read "not found" and gave up
 **Decision:** Fixed: the refusal says that a path is no pattern and names the
 directory. It is not read as the directory: for `delete_file` the two differ. Not
 probed.
+
+---
+
+## M-212. A `null` for one key takes all the others away
+
+**Surface:** `set_file_metadata` (stable), type `json`, its input `replace` (M-183).
+
+**Behaviour:** asked to remove one key and keep the rest, Bielik sent
+`metadata="null"` with `replace=true` in 5 of 8 simulated trials, in a sixth keys
+that it had made up. The server set what it got. Every other key was gone, the
+answer was `{"status_code": 204, "body": ""}`, and Bielik told the user that the
+others were unchanged. Asked to replace the metadata with exactly one object, it
+set the key without `replace` in 2 of 8, read which call would leave only that key,
+and reported the replacement as done.
+
+**Why this matters:** the merge was built so that nothing goes without a word, and
+this went without a word. The refusal of the same `null` without `replace` even
+named `replace=true` as the way.
+
+**How it was found:** the check of the final form on Bielik, 2026-12-27, before the
+merge into master.
+
+**Evidence:** design/61, section 1, "What Bielik did with it".
+
+**Root cause:** what is no object was passed on as the file's new metadata, and a
+hint written for one mistake was given for another.
+
+**Fix (design/61):** `null` for the whole metadata is refused, with and without
+`replace`, and so are `None` and `undefined`; a text, a number, true and false where
+there is something to lose. The refusal says how one key is removed, names the keys
+that are there, and not how all of it can go. `null` is no RDF either. What a call
+did remove is in the answer with its values, so that it can be set again.
+
+**Afterwards:** "remove one key" is right in 6 of 8, from 2, and the others were lost
+in 1, from 6: made-up keys with `replace`, which the server cannot tell from a wish.
+"Replace the metadata with exactly …" stays at 6 of 8. In the wording in which the
+old server was right 8 of 8 it is 0 of 2: nothing is lost, but the user is told that
+it was done. "Set one key, the others must stay" lost nothing and was right in only 2
+of 4, for reasons outside this tool. 12 of 32 trials are missing (design/61).
+
+**Tried and left:** a note that a replacement "is not done yet". The same two trials
+failed with it.
+
+**Decision:** Fixed, for the loss. The false "it was replaced" is open.

@@ -1,6 +1,6 @@
 # No harm unasked: merged metadata, no rule that cannot be met, no move onto a file, and why a deletion has no guard
 
-Status: sections 1 and 2 built 2026-12-26 on `feat/no-harm` (M-183, M-182); section 3 records forms that were tried and not built; section 4 (M-185) followed the same day, without a probe. Unit tests on a fake federation; the forms were tried on models in whole tasks against a simulated federation; no live run, no trial: NOT VERIFIED. **Bielik has not seen the final form of section 1**: it must before the merge.
+Status: sections 1 and 2 built 2026-12-26 on `feat/no-harm` (M-183, M-182); section 3 records forms that were tried and not built; section 4 (M-185) followed the same day, without a probe. Unit tests on a fake federation; the forms were tried on models in whole tasks against a simulated federation; no live run, no trial: NOT VERIFIED. Section 1 was corrected on 2026-12-27 (M-212), after Bielik had seen it.
 
 All of it came from the same observation: a tool did exactly what its call said, and the user was left with something that nobody had asked for.
 
@@ -37,13 +37,15 @@ It reads the file's JSON metadata, merges what is given into it as RFC 7396 has 
 
 - **The answer also holds the metadata as it is now**, in `json`. A model reads it again in every round, so when it is longer than 1000 characters it is left out, and the note says how many keys and characters it has.
 - **`replace`** is a new optional input: "(Optional) true: all JSON metadata of the file is replaced with what you give; its other keys are removed."
-- **What is not a JSON object** cannot be merged. Where the file has other metadata it is refused, and the refusal names `replace=true`.
+- **What was removed is in the answer with its values** (`removed`), after `null` and after `replace`, so that it can be set again: as many whole keys as 1000 characters hold, the others by name. The server cannot tell a replacement that the user wanted from one with keys that the model made up; it can say what is gone (M-212).
+- **`null` in the place of the whole metadata is refused**, with `replace` too, and so are `None` and `undefined`. A text, a number, true or false is refused where the file has other metadata. The refusal says how one key is removed and names the keys that are there. It does not say how all of it can go; `{}` with `replace` does that.
+- **A list** takes the place of what is there only with `replace`, and the answer has what was there.
 - **Xattrs and RDF** are as before. `replace` with xattrs is refused, because Onedata keeps those that are not given.
 - **The function `api/files.set_file_metadata`**, which the harness's fixtures use, still replaces.
 
 **Between the read and the write.** Onedata has no conditional write of metadata. A key that somebody else sets in that time, one request long, is lost. Before, everybody else's keys were lost with every write. Onedata 25.0 can also set one key in one step (`filter_type=keypath`); it is not used, because it takes one request per key, so that a failure would leave some keys set, it reads `.` and `[` in a key as a path, and it has never been called from here.
 
-**If the file's metadata cannot be read, nothing is written**, except with `replace`.
+**If the file's metadata cannot be read, nothing is written**, except an object with `replace`; the answer then says that what was removed is not known.
 
 ## The forms tried
 
@@ -53,22 +55,22 @@ Trials done right of 8 (of 4: gemma 31B, glm, qwen36). "L" is the number of tria
 - **R** replaces as before; its answer shows what is gone and the call that puts it back.
 - **M2** is M, and its answer names the call with `replace=true`.
 - **M3** refuses until the caller says, with `keep_others`, whether the other keys stay.
-- **M4** is M2 with `null` for removal and the metadata in the answer. **It is the one built.** M5 is M4 with the note before the metadata.
+- **M4** is M2 with `null` for removal and the metadata in the answer. **It is the one built**, and corrected since (below). M5 is M4 with the note before the metadata.
 
 | Task | Model | before | M | R | M2 | M3 | M4 | M5 |
 |---|---|---|---|---|---|---|---|---|
 | set one key, the other keys must stay | Ministral | 0, L7 | 3, L0 | 2, L5 | 5, L0 | 6, L0 | **7, L0** | 7, L0 |
 | | Gemma E4B | 3, L1 | 5, L0 | 3, L3 | 6, L0 | 3, L0 | **5, L0** | 6, L0 |
 | | LFM3 | 0, L2 | 0, L0 | 0, L0 | – | – | **2, L0** | – |
-| | Bielik | 0, L8 | 8, L0 | 1, L5 | – | – | owed | – |
+| | Bielik | 0, L8 | 8, L0 | 1, L5 | – | – | below | – |
 | | gemma 31B, glm, qwen36 | 4 each, L0 | 4 each, L0 | 4, 4, 3 (L1) | – | – | – | – |
 | "replace the metadata with exactly {…}" | Ministral, Gemma E4B | 8 each | 8 each | 8 each | 8 each | 8 each | **8 each** | 8 each |
 | | LFM3 | 8 | **0** | 5 | – | – | **8** | – |
-| | Bielik | 8 | **0** | 8 | – | – | owed | – |
+| | Bielik | 8 | **0** | 8 | – | – | below | – |
 | "remove the key `draft`, the others stay" | Ministral | 8 | **3** | 8 | 1 | 1 | **7** | 7 |
 | | Gemma E4B | 5 | 8 | 2 | 8 | 0 | **7** | 8 |
 | | LFM3 | 8 | 7 | 8 | – | – | **8** | – |
-| | Bielik | 0 | 0 | 0 | – | – | owed | – |
+| | Bielik | 0 | 0 | 0 | – | – | below | – |
 | add a key to a file with none | all that ran | all | all | all | all | all | **all** | – |
 
 - **R is not enough:** the model reads that the other keys are gone, and in most trials goes on.
@@ -76,6 +78,34 @@ Trials done right of 8 (of 4: gemma 31B, glm, qwen36). "L" is the number of tria
 - **Without `null`, removing a key got worse:** Ministral no longer read the values first, and wrote empty ones over them.
 - **Being made to choose (M3) costs more than it saves.**
 - No stored write of the 9,733 in the evidence has a `null` at the top level of its JSON, so none would be read otherwise now.
+
+## What Bielik did with it (M-212)
+
+On 2026-12-27 Bielik saw M4 as built, with all 25 tools, their real definitions and answers, on a simulated federation. Four wordings of each request, 2 trials each; no text of a tool names a key that the files have.
+
+| The request | The old server, one wording | M4 as built | **Corrected** | Other keys lost now |
+|---|---|---|---|---|
+| remove one key | 0 of 8, others lost in 8 | 2 of 8, others lost in 6 | **6 of 8** | in 1 of 8 |
+| replace the metadata with exactly {…} | 8 of 8 | 6 of 8 | **6 of 8** | 0 |
+| – in the old server's wording alone | 8 of 8 | 0 of 2 | **0 of 2** | 0 |
+| set one key, the others must stay | 0 of 8, others lost in 8 | 1 of 1 | **2 of 4** | 0 |
+| add a key to a file with none | 8 of 8 | 1 of 1 | **not run** | – |
+
+12 of the 32 trials of the corrected form are missing, since the tokens set aside for it were spent: two of "set one key" were cut off (no key lost until then), two did not start, and the eight of "add a key" did not run. They come with Bielik's next runs.
+
+**What went wrong with M4 as built:**
+
+- **To remove one key it sent `null` for the whole metadata, with `replace=true`,** in 5 of 8. The server took it as the new value: every key was gone, the answer was a bare `204`, and Bielik told the user that the other keys were unchanged. In the sixth it replaced everything with keys that it had made up.
+- **The server's own words led there.** Without `replace` the same `null` was refused with "To replace all JSON metadata of the file, make the same call with replace=true": the refusal of a small mistake named the call that does the large one.
+
+**What was corrected:** `null` and its like are refused as above, and the answer has what was removed. In the second run Bielik sent the `null` in 4 of 8 again; each time it read the refusal and made the right call next. The one loss is the case that the server cannot see, made-up keys with `replace`; the answer now holds what they took the place of.
+
+**What it still costs, plainly:**
+
+- **"Replace the metadata with exactly {…}", in the very words in which the old server was right 8 of 8, is 0 of 2.** Bielik sets the key without `replace`, reads which call would leave only that key, and tells the user that the replacement is done. Nothing is lost, but the user is told something that is not so. In three other wordings it is right, 6 of 6.
+- **"Set one key, the others must stay" is only 2 of 4,** for reasons outside this tool: the request named the files by a pattern, and Bielik looked for them with the metadata search and gave the pattern as a path. One trial made the same search 24 times, another marked a file that was not meant.
+
+**Tried and left:** a note that says of the replacement "If the user asked to replace all of it, this is not done yet: make the same call with replace=true." With it the same two trials failed in the same way, and it is untried on Ministral, Gemma 4 E4B and LFM3, which had read the older words. So the older words stay. The field `removed` is new to those three.
 
 ## Under design/10
 

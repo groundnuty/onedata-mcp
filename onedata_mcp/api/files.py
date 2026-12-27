@@ -16,7 +16,7 @@ from urllib.parse import quote
 import httpx
 
 from onedata_mcp import same_metadata
-from onedata_mcp.api import lost_writes, merge_patch
+from onedata_mcp.api import json_text, lost_writes, merge_patch
 from onedata_mcp.api.names import miscopied_name
 from onedata_mcp.api.spaces import _space_ids_of_provider_listing, list_user_spaces
 from onedata_mcp.config import get_oneprovider_config
@@ -2271,9 +2271,14 @@ async def set_json_metadata(
 
     The file's metadata is read first, and the whole is then written in one request, so that every
     key is set or none is. Onedata has no conditional write of metadata: a key that somebody else
-    sets between the two is lost. What is not a JSON object cannot be merged; where the file has
-    other metadata it is refused, unless `replace` asks for it. A text that is no JSON is sent, for
-    Onedata to refuse; the MCP tool has read it first (`json_text`)."""
+    sets between the two is lost. A text that is no JSON is sent, for Onedata to refuse; the MCP
+    tool has read it first (`json_text`).
+
+    What is not a JSON object cannot be merged, and in the place of the file's metadata it takes
+    all of it away. So `null` is refused, and so are a text, a number, true and false where there is
+    something to lose, with `replace` too: asked to remove one key, Bielik sent `null` with
+    `replace`, and every key was gone (M-212). A list takes the place of what is there only with
+    `replace`. `{}` with `replace` is the way to have none."""
     file_id = await _file_id_for(
         file_id_or_path, "set the metadata of", copied_id=copied_id, near=False
     )
@@ -2281,34 +2286,57 @@ async def set_json_metadata(
         given = json.loads(metadata)
     except ValueError:
         return await _put_metadata(file_id, "json", metadata, look=look), None
+    unread = False
     try:
         old = (await get_file_metadata(file_id, ["json"]))["json"]
     except OnedataApiError:
-        if not replace:
+        if not replace or not isinstance(given, dict):
             raise
-        old = None  # not known, and nothing of it is to be kept
-    if isinstance(given, dict) and (replace or old is None or isinstance(old, dict)):
-        old = old if isinstance(old, dict) else {}
+        old, unread = None, True  # nothing of it is to be kept
+    has = f" The file has: {keys}." if (keys := merge_patch.keys_of(old)) else ""
+    if given is None:
+        raise ValueError(_ALL_WOULD_GO + has if old is not None else _NULL_AND_NONE)
+    if isinstance(given, dict) and (old is None or isinstance(old, dict)):
+        old = old or {}
         now = given if replace else merge_patch.merged(old, given)
         await _put_metadata(file_id, "json", json.dumps(now, ensure_ascii=False), look=look)
         kind, same_on = await _kind_of(file_id), None
         if kind == "REG":
             same_on = same_metadata.counted(memory, file_id, given, replace=replace)
-        return merge_patch.answer(old, given, now, same_on=same_on), kind
-    if not replace and old not in (None, {}):
+        answer = merge_patch.answer(old, given, now, same_on=same_on)
+        if unread:
+            answer["note"] += _GONE_UNREAD
+        return answer, kind
+    there = old not in (None, {}, [])
+    if there and not isinstance(given, dict | list):
+        shown = json_text.shown(json.dumps(given, ensure_ascii=False))
+        raise ValueError(f"{json_text.NOT_AN_OBJECT.format(given=shown)}{has}")
+    if there and not replace:
         what = "what the file has" if isinstance(given, dict) else "what you gave"
         raise ValueError(
-            f"Nothing was changed: {what} is not a JSON object, so it cannot be merged. To replace "
-            "all JSON metadata of the file, make the same call with replace=true."
+            f"Nothing was changed: {what} is not a JSON object, so it cannot be merged.{has} If "
+            "the user asked to replace all JSON metadata of the file, make the same call with "
+            "replace=true."
         )
     try:  # a list, a text or a number: whether it may be metadata is Onedata's to say
-        return await _put_metadata(file_id, "json", metadata, look=look), await _kind_of(file_id)
+        written = await _put_metadata(file_id, "json", metadata, look=look)
+        if there and isinstance(written, dict):
+            written = merge_patch.replaced_whole(old, given)
+        return written, await _kind_of(file_id)
     except OnedataApiError as e:
         if e.error_id != "badValueJSON":
             raise
         raise _with_hint(_REFUSED_AS_JSON, e) from e
 
 
+# M-212. It does not say how all of it can be removed: the refusal before this one did, and what was
+# to lose one key would have lost the rest.
+_ALL_WOULD_GO = (
+    "Nothing was changed: metadata is null, and with it all JSON metadata of the file would go. To "
+    "remove one key, give that key as null and leave replace out: metadata='{\"<key>\": null}'."
+)
+_NULL_AND_NONE = "Nothing was changed: metadata is null, and the file has no JSON metadata."
+_GONE_UNREAD = " What the file had before could not be read, so what was removed is not known."
 _REFUSED_AS_JSON = (
     "Nothing was changed: Onedata refused this as JSON metadata. Give a JSON object: its keys in "
     "double quotes, each with its value, between { and }."

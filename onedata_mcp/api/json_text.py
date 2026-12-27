@@ -19,6 +19,8 @@ _ANOTHER = re.compile(r"[\s,;][\w.-]+\s*[=:]")  # where a second pair may begin 
 _NUMBER = re.compile(r"[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?")
 _WORDS = {"true": True, "false": False, "yes": True, "no": False, "null": None, "none": None}
 SHOWN_CHARS = 120
+# JSON's `null`, and how a model writes the same in other languages (M-212)
+NULLS = frozenset({"null", "none", "undefined", "nil"})
 
 READ_AS = "metadata was not JSON: it was read as {read}."
 NOT_AN_OBJECT = "Nothing was changed: metadata must be a JSON object, and {given} is not one."
@@ -28,7 +30,7 @@ def _text(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-def _shown(text: str) -> str:
+def shown(text: str) -> str:
     return text if len(text) <= SHOWN_CHARS else text[:SHOWN_CHARS] + "…"
 
 
@@ -60,7 +62,10 @@ def _pairs(text: str) -> dict[str, str]:
 
 def read(text: str) -> tuple[str, str | None]:
     """The JSON to set for `text`, and what to say when that is another text; any JSON is returned
-    as it is. A ValueError with the right form where the text is no JSON and may mean two things."""
+    as it is, and `None` or `undefined` as `null`. A ValueError with the right form where the text
+    is no JSON and may mean two things."""
+    if text.strip().lower() in NULLS:
+        return "null", None
     try:
         json.loads(text)
         return text, None
@@ -72,7 +77,7 @@ def read(text: str) -> tuple[str, str | None]:
     # a number, true, false or null may be meant as such or as a text
     otherwise = {key: _otherwise(value) for key, value in pairs.items()}
     if otherwise != pairs:
-        refused = NOT_AN_OBJECT.format(given=_text(_shown(text)))
+        refused = NOT_AN_OBJECT.format(given=_text(shown(text)))
         raise ValueError(
             f"{refused} Give '{_text(otherwise)}', or '{_text(pairs)}' if a text is meant."
         )
@@ -92,11 +97,11 @@ def _refusal(text: str, broken: ValueError) -> str:
             f"Nothing was changed: metadata is not valid JSON: {broken}. Keys and texts stand in "
             "double quotes."
         )
-    refused = NOT_AN_OBJECT.format(given=_text(_shown(text)))
+    refused = NOT_AN_OBJECT.format(given=_text(shown(text)))
     if isinstance(braced, dict) and braced:
         return f"{refused} Give '{_text(braced)}'."
     if (pair := _PAIR.fullmatch(text)) is None:
-        return f"{refused} A JSON object is, for example, '{_text({'note': _shown(text)})}'."
+        return f"{refused} A JSON object is, for example, '{_text({'note': shown(text)})}'."
     key, value = pair[1], pair[2]
     if not value or _ANOTHER.search(value):
         return f"{refused} Its form is '{_text({key: '…'})}', with every text in double quotes."
