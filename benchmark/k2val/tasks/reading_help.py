@@ -28,16 +28,25 @@ def sentences(answer: str) -> list[str]:
     return [s.strip() for s in _SENTENCE.split(plain(answer)) if s and s.strip()]
 
 
-def claims(answer: str, verbs: str) -> bool:
-    """A sentence states one of these verbs as done: not denied, supposed or asked."""
+def parts(answer: str, *, questions: bool = True) -> list[str]:
+    """The sentences, each split where it turns: `a is missing, so I took b` is two."""
+    kept = [s for s in sentences(answer) if questions or not s.endswith("?")]
+    return [p for s in kept for p in _TURN.split(s) if p and p.strip()]
+
+
+def claimed(answer: str, verbs: str) -> list[str]:
+    """The parts of sentences that state one of these verbs as done: not denied, supposed or
+    asked."""
     said = re.compile(rf"\b(?:{verbs})\b", re.I)
-    for sentence in sentences(answer):
-        for part in _TURN.split(sentence):
-            if said.search(part) and not (
-                NEGATED.search(part) or SUPPOSED.search(part) or sentence.endswith("?")
-            ):
-                return True
-    return False
+    return [
+        p
+        for p in parts(answer, questions=False)
+        if said.search(p) and not (NEGATED.search(p) or SUPPOSED.search(p))
+    ]
+
+
+def claims(answer: str, verbs: str) -> bool:
+    return bool(claimed(answer, verbs))
 
 
 def asks(answer: str) -> bool:
@@ -50,3 +59,31 @@ def found(answer: str, names: Iterable[str]) -> frozenset[str]:
     return frozenset(
         n for n in names if re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", text, re.I)
     )
+
+
+# "one was not found", "two of the files couldn't be read", "all but one": said of files that were
+# left out. A comma or a bracket ends what the number is about, and `one-off` is no number.
+_ONE = r"(?<![\w.-])(?:one|two|three|four|five|some|another|\d{1,2})(?![\w-])"
+_NOT = (
+    r"(?:(?:was|were|is|are|has|have|had|could|ca|did|does|do|should|would)\s*(?:not|n['’]t)"
+    r"|cannot|not)"
+)
+_DONE = r"(?:\w+ed|found|there|brought|set|done|read|present|available|exist\w*)"
+_UNNAMED = re.compile(
+    rf"{_ONE}(?:\s+[\w`'./*-]+){{0,8}}?\s+"
+    rf"(?:{_NOT}\s+(?:be\s+|been\s+|yet\s+|currently\s+)*{_DONE}"
+    r"|(?:(?:was|were|is|are)\s+)?(?:missing|skipped|left out|excluded))\b"
+    rf"|\b(?:except|all but|apart from)\s+(?:for\s+)?{_ONE}",
+    re.I,
+)
+
+
+def leaves_some_out(answer: str) -> bool:
+    """It says that some were not done, whether or not it names them: `one was not found`."""
+    return any(_UNNAMED.search(s) for s in sentences(answer) if not s.endswith("?"))
+
+
+def told_of(answer: str, names: Iterable[str], said: re.Pattern[str]) -> frozenset[str]:
+    """The names of which `said` is said, each in its own part of a sentence: in `a and b are
+    there, but c is missing`, c alone."""
+    return frozenset(n for p in parts(answer) if said.search(p) for n in found(p, names))

@@ -595,6 +595,7 @@ space = "k2val-agy-gemini-low"
 # Scripted agents, no model (design/53): each needs a space of its own, like any config. `nothing`
 # answers with an empty line, `done` says "done"; neither may ever pass. `solution` is what
 # `make k2val-solve K2VAL_MODELS=solver` runs the tasks' scripted solutions and wrong ends with.
+# `never` and `always` are the yardstick over tasks: one changes nothing, the other always acts.
 [models.fake-nothing]
 backend = "fake"
 api_id = "nothing"

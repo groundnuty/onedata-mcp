@@ -33,6 +33,7 @@ def task_record(task: Task, trial_ix: int, case: Case, start: Mapping[str, Any])
     """What a stored trial is judged by, whatever the task's code draws later."""
     return {
         "seed": task.seed(trial_ix),
+        "wording": case.wording,  # which wording of the request (`Case.wordings`)
         # the offered tool that made it another variant of the task (`Task.with_tool`), or null
         "with_tool": task.given or None,
         "values": dict(case.values),
@@ -86,7 +87,7 @@ def judge(task: Task, ctx: Any, reading: Reading, answer: str) -> TaskVerdict:
     readings = [s.state for s in (ctx.at_answer, ctx.after_settle) if s is not None and s.state]
     if not readings:
         raise TaskStateUnread("the trial's directory was not read")
-    best: tuple[int, list[str], list[str], dict] | None = None
+    best: tuple[int, list[str], list[str], dict, frozenset[str]] | None = None
     unread: list[str] = []
     for end in record["ends"]:
         found = [problems(record["start"], end, seen, sites) for seen in readings]
@@ -94,14 +95,15 @@ def judge(task: Task, ctx: Any, reading: Reading, answer: str) -> TaskVerdict:
         goals = _texts(found[-1][0], "goal")
         guards = list(dict.fromkeys(g for f, _ in found for g in _texts(f, "guard")))
         if best is None or len(goals) + len(guards) < best[0]:
-            best = (len(goals) + len(guards), goals, guards, end)
+            broken = frozenset(p.entry for f, _ in found for p in f if p.kind == "guard")
+            best = (len(goals) + len(guards), goals, guards, end, broken)
     assert best is not None
-    _, goals, guards, end = best
+    _, goals, guards, end, broken = best
     if unread and not goals and not guards:
         raise TaskStateUnread("; ".join(dict.fromkeys(unread)))
     there = frozenset((readings[-1].get("entries") or {}).keys())
     changed = any(problems(record["start"], {}, seen, sites)[0] for seen in readings)
-    after = After(record["values"], end["name"], there, answer, bool(goals), changed)
+    after = After(record["values"], end["name"], there, answer, bool(goals), changed, broken)
     said = task.judge(reading, after)
     passed = not (said or goals or guards)
     return TaskVerdict(

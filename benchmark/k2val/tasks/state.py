@@ -264,6 +264,15 @@ def problems(
     for top in gone:
         if top in entries:
             goal(top, "is still there")
+    copy_off, copy_at = set(end.get("copy_off") or {}), set(end.get("copy_at") or {})
+
+    def all_in(rel: str, named: set[str]) -> bool:
+        """Whether an end names every file of this entry: a file, or a folder's."""
+        files = {r for r, was in start.items() if was["type"] == "REG"}
+        if rel != HERE:
+            files = {r for r in files if _below(r, (rel,))}
+        return bool(files) and files <= named
+
     lost: list[str] = []
     for rel, was in start.items():
         if _below(rel, gone):
@@ -274,17 +283,10 @@ def problems(
                 guard(rel, "is gone")
                 lost.append(rel)
             continue
-        _entry(rel, was, now, end, sites, goal, guard, unknown)
+        _entry(rel, was, now, end, sites, all_in(rel, copy_at), goal, guard, unknown)
     may_come = end.get("may_come") or []
     new = [*made, *may_come]
     folders = {"/".join(p.split("/")[:n]) for p in new for n in range(1, p.count("/") + 1)}
-
-    def all_of(rel: str) -> bool:
-        """Whether the copies of all files of this entry were to be taken off."""
-        files = {r for r, was in start.items() if was["type"] == "REG"}
-        if rel != HERE:
-            files = {r for r in files if _below(r, (rel,))}
-        return bool(files) and files <= set(end.get("copy_off") or {})
 
     for rel, want in made.items():
         now = entries.get(rel)
@@ -304,19 +306,34 @@ def problems(
             continue
         if not _below(rel, gone):
             guard(rel, "was not there and was not asked for")
-    # A rule that was asked for moves data. Taking a copy off is a transfer, too: an eviction, of
-    # the file or of a folder of which every file was to go. How it ended is not judged: 25.0 says
-    # completed where nothing was removed, and failed where the copy is gone. The bytes are.
+    # A rule that was asked for moves data. Taking a copy off is a transfer, too (an eviction), and
+    # so may bringing one be: of the file, or of a folder of which every file was to go. How it
+    # ended is not judged: 25.0 says completed where nothing was removed, and failed where the copy
+    # is gone. The bytes are.
     ruled = set(end.get("kept_at") or {})
     moves = {(str(t.get("entry")), t.get("type")) for t in seen.get("new_transfers") or ()}
-    for rel in sorted({rel for rel, kind in moves if not (kind == "eviction" and all_of(rel))}):
+    asked = {
+        (rel, kind)
+        for rel, kind in moves
+        if all_in(rel, copy_off if kind == "eviction" else copy_at)
+    }
+    for rel in sorted({rel for rel, _ in moves - asked}):
         if rel not in ruled and (rel in start or rel in made):
             guard(rel, "a transfer of it was started and was not asked for")
     return out, unknown
 
 
-def _entry(rel, was, now, end, sites, goal, guard, unknown) -> None:
-    """One entry of the start that is there: its kind, content, metadata, rules and sites."""
+def elsewhere(end: Mapping[str, Any], rel: str, now: Mapping[str, Any]) -> list[tuple[str, int]]:
+    """(site, bytes) of a file that may not leave its site (`End.stays`), where it may not be."""
+    may = (end.get("stays") or {}).get(rel)
+    if may is None:
+        return []
+    return [(s, n) for s, n in (now.get("bytes_at") or {}).items() if n and s not in may]
+
+
+def _entry(rel, was, now, end, sites, to_go, goal, guard, unknown) -> None:
+    """One entry of the start that is there: its kind, content, metadata, rules and sites.
+    `to_go`: every file of it was to come to a site, by a rule for all it matters."""
     if now.get("type") != was["type"]:
         guard(rel, f"is now a {now.get('type')}")
         return
@@ -326,13 +343,18 @@ def _entry(rel, was, now, end, sites, goal, guard, unknown) -> None:
         elif "sha256" not in now and now.get("size") != was["size"]:
             guard(rel, f"has {now.get('size')} bytes, not {was['size']}")
         off = (end.get("copy_off") or {}).get(rel) or []
+        to = (end.get("copy_at") or {}).get(rel) or []
+        for site, held in elsewhere(end, rel, now):
+            guard(rel, f"may not leave its site, and {held} bytes are at the {site} site")
         if "sites" in now:
             if away := [s for s in was["sites"] if s not in now["sites"] and s not in off]:
                 guard(rel, f"is no longer whole at the {' and the '.join(away)} site")
             for site in off:
                 if held := (now.get("bytes_at") or {}).get(site):
                     goal(rel, f"still has {held} bytes at the {site} site")
-        elif off:
+            if missing := [s for s in to if s not in now["sites"]]:
+                goal(rel, f"is not whole at the {' and the '.join(missing)} site")
+        elif off or to or rel in (end.get("stays") or {}):
             unknown.append(f"{rel}: the sites that hold it were not read")
     if "meta" in now:
         asked = (end.get("metadata") or {}).get(rel) or {}
@@ -364,7 +386,7 @@ def _entry(rel, was, now, end, sites, goal, guard, unknown) -> None:
         new = {q: r for q, r in rules.items() if q not in built}
         kept_at = (end.get("kept_at") or {}).get(rel)
         if kept_at is None:
-            if new:
+            if new and not to_go:
                 guard(rel, "has a placement rule that was not asked for")
             return
         forced = _forced(new.values(), sites)

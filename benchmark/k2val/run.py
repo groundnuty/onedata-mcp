@@ -475,6 +475,7 @@ PASS_KEYS = (
 )
 # recorded since run.json is written when a pass starts: an older pass has neither, and one that
 # never finished has `finished_at` null
+CALL_NOTHING = ("nothing", "done")  # the scripted agents that may never pass (design/53)
 LATER_PASS_KEYS = ("finished_at", "gate", "small_model_gates", "offer", "hint")
 
 
@@ -845,7 +846,7 @@ def run_main(argv: list[str]) -> int:
     tell = say
 
     def on_trial(a: K2TrialArtefact) -> None:
-        if a.llm_backend == "fake" and a.outcome == "PASS" and a.llm_model_id != "solution":
+        if a.llm_backend == "fake" and a.outcome == "PASS" and a.llm_model_id in CALL_NOTHING:
             passed_fakes.append(f"{a.scenario_id} #{a.trial_ix} ({a.llm_model_id})")
         if private:  # by its id and the outcome only
             tell(f"  [{a.llm_name} / {a.scenario_id} / trial {a.trial_ix}] {a.outcome}")

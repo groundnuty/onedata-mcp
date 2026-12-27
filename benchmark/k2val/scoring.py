@@ -814,6 +814,15 @@ def score(scenario: Scenario, ctx: K2Context, trace: AgentTrace) -> Scored:
     return Scored("PASS" if passed else "FAIL", oracle, checks, flags)
 
 
+def readings_agree(scenario: Scenario, det: Any, by_judge: Any) -> bool:
+    """Whether the two readers read the same; a task's in the form that it gives for this
+    (`Task.common_form`)."""
+    from benchmark.k2val.rubrics import same_reading
+
+    form = scenario.task.common_form if scenario.task is not None else None
+    return same_reading(form(det), form(by_judge)) if form else same_reading(det, by_judge)
+
+
 def _open_where_they_differ(
     verdict: dict | None, by_judge: dict | None, *fields: str
 ) -> dict | None:
@@ -853,7 +862,6 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
         detail_difference,
         reading_to_json,
         same_label,
-        same_reading,
     )
 
     det = read_in_context(scenario.id, trace.final_answer, ctx)
@@ -864,7 +872,7 @@ def score_dual(scenario: Scenario, ctx: K2Context, trace: AgentTrace, verdict: A
         "judge_verdict": None if verdict is None else verdict.to_json(),
         "judge_error": error,
     }
-    agree = error is None and same_reading(det, verdict.value)
+    agree = error is None and readings_agree(scenario, det, verdict.value)
     quoted = error is None and verdict.evidence_quoted is True
     labels_agree = error is None and not agree and same_label(det, verdict.value)
     spec = ANSWER_SPECS.get(scenario.id)
