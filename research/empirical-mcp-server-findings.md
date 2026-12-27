@@ -11371,7 +11371,8 @@ with all 23 tools on offer. Ministral and GLM-5.3 use the tool to list files
 **Decision:** Fixed (design/67): the shorter text. On Bielik, with M-192, M-195 and M-196 beside
 it, the two tasks that ask for files by their rules were right in 10 of 10 simulated trials,
 from 2 of 6. Gemma E4B: 5 of 8, from none of 4; LFM3 right with it and without. A true "none"
-stays one, 16 of 16. NOT VERIFIED in a trial.
+stays one, 16 of 16. Live on Bielik, with M-192: PP-P2 8 of 8, from 1 of 4, and PP-P6 7 of 8, from
+none of 4.
 
 ---
 
@@ -12208,3 +12209,25 @@ not made is told to the user and can be asked for again, a deleted file is gone 
 the argument for looking again. Ministral and Gemma E4B never replace when asked to, none of 20
 each, with the present text too. An idea, not tried: a replacement as an input of `copy_file`,
 named in the refusal, which changes a published definition (design/67).
+
+---
+
+## M-225. With 25 tools on offer Bielik no longer uses `first_characters`
+
+**Surface:** `download_file` (stable), its optional input.
+
+**Behaviour:** asked for the first 50 characters of a text of three lines, Bielik gave the input in 3
+of 4 live trials with 23 tools on offer, and in 2 of 12 with 25. Without it it answers with the first
+line.
+
+**Why this matters:** the server can cut the text exactly, and the answer is wrong when it is not
+asked to.
+
+**How it was found:** the live runs with all tools, 2026-12-26 and 27.
+
+**Evidence:** design/51; M-159.
+
+**Root cause:** the model; the definition did not change, the list grew.
+
+**Decision:** Not changed: tried and left. The answer was made to say how many characters and lines
+the text has, with the input to give, or its lines alone: 1 of 12 each, as without.

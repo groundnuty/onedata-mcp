@@ -25,6 +25,20 @@ A simulated server, from the task's first message, 12 trials each. Right means t
 
 Both used the input in 12 of 12. So the cut alone is enough for Gemma and not for Bielik, which stops at a line break of the cut text, too, until it is told that there are three lines and that all of it is to be given.
 
+## With a longer list on offer: tried, and left (M-225, 2026-12-27)
+
+With 23 tools on offer Bielik used the input in 3 of 4 live trials of D3, with 25 in 2 of 12. Each time it was right with it and gave the first line without it. LFM3 went from 2 of 4 to none of 8, and is right all the same. Ministral and Gemma E4B use it every time. The definition is the same, so it is taken for one more case of what a longer list does to weak models (design/62).
+
+So the answer without the input was made to point to it, where a text has several lines. From that first call, with other texts, names and numbers in each trial, 12 each on Bielik:
+
+| The answer | exactly the characters asked for | tokens a trial |
+|---|---|---|
+| as it is | 1 of 12 | 11,300 |
+| and `"note": "The text has 57 characters in 3 lines. Its first n characters: first_characters=n."` | 1 of 12 | 11,300 |
+| and `"lines": 3` before the content | 1 of 12 | 11,300 |
+
+**It is the same trial each time, and the only one that called again.** The others count for themselves, and give the first line, the first two, or all of it. Here the shown call ends nothing, since nothing has failed: the model has the text, and takes the task for done. No harm cells were run, and nothing was built.
+
 ## What was built
 
 `first_characters`, an optional integer: "(Optional) Return only this many characters from the start of the text. The server counts them, line breaks included." The property is published as it was probed: no null, no default, no bound. The tool's description is unchanged, as in the probe.

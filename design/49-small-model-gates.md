@@ -57,7 +57,7 @@ Both were built for every model first. One small model lost by each, so they are
 | Model | Gate | On, and off |
 |---|---|---|
 | Gemma 4 E4B | may be tried | **The only evidence for it:** files tagged that have metadata already, 8 of 8 against 2 of 4. The directory itself meant: its files left alone in 20 of 20 |
-| Bielik-11B v3.2 | off, or to save tokens | Every file under a directory tagged: 8 of 10 against 7 of 10. One task of the two took 34,000 prompt tokens a trial against 79,000. The directory itself meant: 3 of 3 |
+| Bielik-11B v3.2 | off, or to save tokens | Every file under a directory tagged: 8 of 10 against 7 of 10. One task of the two took 34,000 prompt tokens a trial against 79,000. The directory itself meant: 3 of 3. Live, without it, six of eight trials of that task stopped once the directory was tagged (design/67); with it none has been run |
 | Ministral-3-8B | off | Right either way: files 8 of 8 against 4 of 4, the directory 20 of 20 against 10 of 10 |
 | **LFM3-1.7B** | **never** | Told to tag the directory and leave its files alone, it tagged them too in **2 of 20, against none of 10.** Files right either way |
 

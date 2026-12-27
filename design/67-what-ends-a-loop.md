@@ -1,6 +1,6 @@
 # What ends a loop: a call that works
 
-Status: built 2026-12-27 on `feat/bielik-loops`: M-191, M-192, M-214, M-216, M-217, M-223. **Built, and behind a small-model gate, off by default (design/49):** M-195, M-215. **Built and taken out:** M-213. **Tried and rejected:** M-196, M-218, M-219, M-222, M-224. Unit tests on a fake federation, and whole tasks of four models, Bielik 11B, Ministral 3 8B, LFM3 1.7B and Gemma 4 E4B, on a simulated one; no live run, no trial: NOT VERIFIED.
+Status: built 2026-12-27 on `feat/bielik-loops`: M-191, M-192, M-214, M-216, M-217, M-223. **Built, and behind a small-model gate, off by default (design/49):** M-195, M-215. **Built and taken out:** M-213. **Tried and rejected:** M-196, M-218, M-219, M-222, M-224. Unit tests on a fake federation, and whole tasks of four models, Bielik 11B, Ministral 3 8B, LFM3 1.7B and Gemma 4 E4B, on a simulated one. **Live on Bielik since 2026-12-27:** M-191 and M-192, by P2 and P6 (below). The rest is NOT VERIFIED in a trial.
 
 Bielik makes one call again and again until its rounds or its tokens are used up: in 26,394 stored trials of all models some 50 ended in ten or more of the same call. design/62 left four changes for it, which waited until it could be served again.
 
@@ -12,7 +12,24 @@ As in design/66: the server's own code with all 25 tools, sorted by name, over a
 
 ## Before, on the validation federation
 
-Four trials for each of PPAM's tasks, all 25 tools, the server as it was before these changes. Bielik was right by the answer and the federation's state in **1 of 16** trials of A1, A2, P2 and P6: in A1 the directory stayed tagged in every one, in P6 it said "there are none" in every one. Two trials of A2 circled through all 40 rounds and took 1.08 of the 2.84 million prompt tokens of the whole run, 73 trials. The same after the changes is owed.
+Four trials for each of PPAM's tasks, all 25 tools, the server as it was before these changes. Bielik was right by the answer and the federation's state in **1 of 16** trials of A1, A2, P2 and P6: in A1 the directory stayed tagged in every one, in P6 it said "there are none" in every one. Two trials of A2 circled through all 40 rounds and took 1.08 of the 2.84 million prompt tokens of the whole run, 73 trials.
+
+## After, on the validation federation
+
+The same tasks on 2026-12-27, eight trials each, with M-191, M-192, M-214, M-216, M-217, M-220 and M-221, and beside them what the simulator had said of the server that ships (without M-195; P2 and P6 with M-195 and M-196 beside):
+
+| Bielik | live before | live after | simulated before | simulated after |
+|---|---|---|---|---|
+| P2: the files with a rule that cannot be met | 1 of 4 | **8 of 8** | 2 of 3 | 5 of 5 |
+| P6: the files whose rules ask for one copy | 0 of 4 | **7 of 8** | 0 of 3 | 5 of 5 |
+| A1: metadata on five files, the files right | 2 of 4 | **8 of 8** | 2 of 3 | 4 of 5 |
+| A2: the same on four files | 0 of 4 | 2 of 8 | 0 of 3 | 3 of 5 |
+| A2, prompt tokens for each trial | 279,000 | 36,000 | 158,000, cut off | 79,000 |
+
+- **No trial circled into its limit;** before, two of A2's four did.
+- **The directory is tagged too** in every trial of A1 and in A2's two right ones.
+- **What is left of A2:** the other six stop after the first call and say that only the directory was tagged. The simulator was kinder here, 3 of 5.
+- **What the two runs do not show:** which change did it. Between them the server got all of the above; the simulator's cells are for that.
 
 ## The four that waited (design/62)
 
@@ -71,7 +88,7 @@ A second round, for what the first had not shown: M-213 stood in front of M-195'
 **LFM3 followed it where it was not to.** The user had the directory itself tagged, "its files stay as they are" in one trial, "do not change the files' metadata" in the other. LFM3 tagged the directory, read the note, and set the same on each file, 2 of 12 with varied wording, none of 8 with the old one. The code before did so in none of 10. Its note says that the files were not tagged and how it is done, and names none.
 
 - **What is lost where the gate is off:** Gemma E4B's gain on files that have metadata already, 8 of 8 against 2 of 4.
-- **Bielik does as well without it.** A1 and A2, five trials each, with M-191 and M-192 both times:
+- **Bielik does as well without it, simulated.** A1 and A2, five trials each, with M-191 and M-192 both times:
 
 | | without M-195 | with it |
 |---|---|---|
@@ -241,4 +258,4 @@ In the stored runs 44 of 30,132 trials hold a path that was refused three times 
 ## Re-check
 
 - **By design/10,** changed hints and results: K=3 on the smoke pair, the scenarios of `query_by_metadata`, `set_file_metadata`, `add_file_qos_requirement`, `list_children` and of the tools that take a path. No published definition changes.
-- **PP-A1, A2, P2 and P6 on Bielik** with the whole list on offer.
+- **PP-A1, A2, P2 and P6 on Bielik** with the whole list on offer: done on 2026-12-27 (above).
