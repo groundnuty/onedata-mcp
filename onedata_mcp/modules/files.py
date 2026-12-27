@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 from collections.abc import Callable
@@ -59,6 +60,8 @@ from onedata_mcp.first_characters import (
 from onedata_mcp.inputs import LEFT_OUT, PageToken, no_value
 from onedata_mcp.page_tokens import Listing, with_token_read_as
 from onedata_mcp.session_memory import session_memory
+from onedata_mcp.small_model_gates import NAME_DIRECTORY_FILES, gate_on
+from onedata_mcp.tool_call import offers
 from onedata_mcp.tool_hints import ADDS_ONCE, MOVES, READS, REPLACES_OR_REMOVES
 from onedata_mcp.tool_maturity import is_offered
 
@@ -493,6 +496,53 @@ DIRECTORY_METADATA_NOTE = (
     "This is a directory: the metadata was set on the directory itself, not on the files in it. "
     "To set it on the files, set it on each file by its own path."
 )
+# M-195, behind the gate NameDirectoryFiles: with every tool on offer the same model then looked for
+# the files with the metadata search, up to 40 times. So the server counts the files, and names them
+# where they are few. LFM3 set the metadata on files so named that it was to leave alone.
+FILES_NAMED = 10
+FILES_COUNTED = 100  # one page of the listing
+LOOK_S = 5.0  # for that look: the write is done, and its answer must not wait long
+
+
+async def _files_in(directory: str) -> tuple[str, str] | None:
+    """How many files are in a directory ("5 files"), and how to set metadata on them: by their
+    paths where they are few, else by the call that lists them; ("", "") when there are none, and
+    None when they cannot be listed."""
+    try:
+        async with asyncio.timeout(LOOK_S):
+            page = await list_files_recursively(directory, attributes=["path"], limit=FILES_COUNTED)
+        paths = [str(entry["path"]) for entry in page["files"]]
+    except Exception:  # noqa: BLE001 - what is said of the files must not fail the call
+        return None
+    if not paths:
+        return "", ""
+    if (more := bool(page.get("nextPageToken"))) or len(paths) > FILES_NAMED or directory[0] != "/":
+        how = "To set it on the files, set it on each file by its own path."
+        if await offers("list_files_recursively"):
+            how += f' list_files_recursively(parent_id_or_path="{directory}") lists them.'
+        return f"{'more than ' if more else ''}{len(paths)} files", how
+    named = ", ".join(p if p.startswith("/") else f"{directory.rstrip('/')}/{p}" for p in paths)
+    if len(paths) == 1:
+        return "one file", f"To set it on the file, set it by the file's path: {named}"
+    return (
+        f"{len(paths)} files",
+        f"To set it on the files, set it on each of them by its own path: {named}",
+    )
+
+
+async def _about_a_directory(directory: str) -> tuple[str, str]:
+    """DIRECTORY_METADATA_NOTE in two parts, with the files that are in the directory; as it was
+    when they cannot be listed: the write happened."""
+    if (files := await _files_in(directory)) is None:
+        return DIRECTORY_METADATA_NOTE, ""
+    count, how = files
+    if not count:
+        return f"{_WITHOUT_FILES} the metadata was set on the directory itself.", ""
+    return f"{_ON_IT} {count} in it.", how
+
+
+_WITHOUT_FILES = "This is a directory without files:"
+_ON_IT = "This is a directory: the metadata was set on the directory itself, not on the"
 
 
 # M-11: create_file's refusal of what looks like a directory. The sentence after it names a tool, so
@@ -1146,6 +1196,9 @@ def register_module(mcp: FastMCP, *, experimental: bool = False) -> None:
         # M-92: on a directory, say whose metadata was set
         if isinstance(written, dict) and kind == "DIR":
             note = f"{DIRECTORY_METADATA_NOTE} {written.get('note', '')}".rstrip()
+            if gate_on(NAME_DIRECTORY_FILES):
+                what, how = await _about_a_directory(file_id_or_path)
+                note = " ".join(part for part in (what, written.get("note", ""), how) if part)
             return {**written, "note": note}
         return written
 

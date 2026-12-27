@@ -41,7 +41,7 @@ from onedata_mcp.api.transfers import (
 )
 from onedata_mcp.api.waiting import reads_until, wait_from_env
 from onedata_mcp.config import OnedataConfig, get_oneprovider_config
-from onedata_mcp.small_model_gates import UNQUOTE_RULE_VALUES, gate_on
+from onedata_mcp.small_model_gates import CORRECT_COPY_COUNT, UNQUOTE_RULE_VALUES, gate_on
 from onedata_mcp.utils import (
     MAX_ERROR_CHARS,
     OnedataApiError,
@@ -80,6 +80,14 @@ async def get_file_qos_summary(file_id_or_path: str, *, copied_id: bool = False)
 _REPLICAS_OPERAND = re.compile(
     r"(?<![\w.-])replicas?(?:_?num)?\s*([<>=]+)\s*(\d+)(?![\w.])", re.IGNORECASE
 )
+# The same under a name that a model made up: `providerCount>=2`, `replicates_num = 2` (M-215). It
+# may be a label's key, so it counts only in a rule that Onedata could not read. Behind the gate
+# CorrectCopyCount: Ministral, shown the call twice, repeated its own (design/67).
+_COPIES_BY_ANOTHER_NAME = re.compile(
+    r"(?<![\w.-])(?:provider_?count|replicates_?num|num_?replicas|replica_?count|num_?copies|copies)"
+    r"(\s*[<>=]+\s*\d+)(?![\w.])",
+    re.IGNORECASE,
+)
 # The number of copies written after a provider's id: `providerId=<id> = 2`, `<id> = 2`.
 _COPIES_AFTER_ID = re.compile(
     r"(\bproviderId\s*=\s*[\w.-]+|\b[0-9a-f]{32}(?:ch[0-9a-f]{4})?)\s*==?\s*(\d+)(?![\w.-])"
@@ -94,6 +102,9 @@ _CALL = 'expression="{}", replicas_num={}.'
 _NONE_OF_TWO = "No storage belongs to two providers, so none matches both."
 _WHOLE_ID = re.compile(r"[0-9a-f]{32}(?:ch[0-9a-f]{4})?")
 _REPLICAS_IS_AN_INPUT = "replicas_num is an input of this tool, not part of the expression"
+_COPIES_ARE_AN_INPUT = (
+    "The number of copies is replicas_num, an input of this tool, not part of the expression"
+)
 _LEAVE_IT_OUT = (
     f"{_NOT_ADDED}{_REPLICAS_IS_AN_INPUT}: leave it out of the expression and give the number of "
     "copies as replicas_num."
@@ -1271,6 +1282,12 @@ async def add_qos_requirement(
                 call = _UNQUOTED_CALL.format(text=plain, copies=replicas_num)
             else:
                 call = await _corrected_call(file_id, expression, replicas_num, config)
+            counted = _COPIES_BY_ANOTHER_NAME.sub(r"replicas_num\1", expression)
+            if not call and counted != expression and gate_on(CORRECT_COPY_COUNT):
+                # M-215: as if the count had the input's own name
+                said = await _input_in_the_rule(file_id, counted, replicas_num, config)
+                said = said.replace(_REPLICAS_IS_AN_INPUT, _COPIES_ARE_AN_INPUT)
+                raise OnedataApiError(said, response=error.response) from error
             message = INVALID_EXPRESSION
             if call:
                 message = f"{_NOT_ADDED}Onedata could not read this QoS expression: {call}"

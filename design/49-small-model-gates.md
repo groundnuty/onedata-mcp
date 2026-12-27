@@ -1,6 +1,6 @@
 # Small-model optimization gates
 
-Status: built 2026-12-25 on `feat/small-model-gates`. Unit tests; no live run, no trial. No published definition changes. The texts shown with the gates off, the default, were probed (below) and are NOT VERIFIED: no trial has drawn them.
+Status: built 2026-12-25 on `feat/small-model-gates`; `NameDirectoryFiles` and `CorrectCopyCount` on 2026-12-27 on `feat/loop-gates`. Unit tests; no live run, no trial. No published definition changes. The texts shown with the gates off, the default, were probed (below) and are NOT VERIFIED: no trial has drawn them.
 
 ## The decision
 
@@ -22,9 +22,11 @@ So a behaviour that does something other than what was literally sent, and that 
 |---|---|---|---|---|
 | `CompleteOwnFile` | a second `create_file` adds the missing end to a file the same session wrote | a tool-call format that loses a content's last newline; a file made empty first | off | M-130 |
 | `UnquoteRuleValues` | `add_file_qos_requirement` leaves out the quotes around a label's value, or a provider's id or name, in a rule | a model that writes the quotes again when told not to | off | M-152, M-157 |
+| `NameDirectoryFiles` | `set_file_metadata` on a directory counts the files in it, which were not set, and names up to ten by their paths | a model that stops or asks when told that only the directory was set | off | M-195 |
+| `CorrectCopyCount` | `add_file_qos_requirement` answers a rule that counts the copies under a made-up name (`providerCount>=2`, `num_copies>=2`) with the corrected call | a model that repeats such a rule when the refusal names the operators | off | M-215 |
 
 - **Read when a tool runs,** not at import, as the other settings are.
-- **A mistake stops the server at start:** an unknown name, no value, a value other than `true` or `false`, a gate that is both. All mistakes at once, and the known gates: "ONEDATA_MCP_SMALL_MODEL_GATES: 'CompleteFile' is no gate. It is a comma-separated list of \<gate>=true or \<gate>=false, such as CompleteOwnFile=true. The gates are: CompleteOwnFile, UnquoteRuleValues." `1` and `True` are refused too.
+- **A mistake stops the server at start:** an unknown name, no value, a value other than `true` or `false`, a gate that is both. All mistakes at once, and the known gates: "ONEDATA_MCP_SMALL_MODEL_GATES: 'CompleteFile' is no gate. It is a comma-separated list of \<gate>=true or \<gate>=false, such as CompleteOwnFile=true. The gates are: CompleteOwnFile, UnquoteRuleValues, NameDirectoryFiles, CorrectCopyCount." `1` and `True` are refused too.
 - **The start log says which are on:** "Small-model gates on: CompleteOwnFile, UnquoteRuleValues", or "none".
 - **Not the preview flag,** whose features are not finished, **and not a maturity tier.** A tool's tier is that of its default behaviour, the gates off.
 - **A model is never told of a gate.** What it reads of a tool is the same either way.
@@ -32,6 +34,8 @@ So a behaviour that does something other than what was literally sent, and that 
 ## Which gates for which model
 
 "Full trials" are PPAM's A4 (a copy written back) and A5 and P3 (rules). In design/48's measurement, "the final one" below, both behaviours were always on: M-130 in every tree, M-152 from batch 18. On earlier servers, PPAM's included, more first writes were short: `download_file` stated the final newline after the content (M-131), or not at all.
+
+`NameDirectoryFiles` and `CorrectCopyCount` have tables of their own, in the next section.
 
 | Model | `CompleteOwnFile` | `UnquoteRuleValues` | Evidence |
 |---|---|---|---|
@@ -43,6 +47,34 @@ So a behaviour that does something other than what was literally sent, and that 
 | Ministral-3-8B, Gemma 4 E4B, Gemma 4 31B, GLM-5.3-Flash, DeepSeek V4.1-Flash | off | off | Nothing to mend in the final measurement: every first write of A4 was whole, no quotes. On earlier servers 3 of Ministral's 24 were short, and none of the others' |
 
 No other config was measured with either; of those, Nanbeige (4 of 35) and GLM-4.7 (2 of 16) wrote short copies on earlier servers. Few trials stand behind each "on": 2 of 3 and 1 of 8.
+
+## The two of 2026-12-27: help for some, harm for one
+
+Both were built for every model first. One small model lost by each, so they are gates, off by default (design/67). All numbers are of a simulated federation, with the behaviour on and off; **no trial with either gate has been run.** No other model was measured.
+
+**`NameDirectoryFiles`**
+
+| Model | Gate | On, and off |
+|---|---|---|
+| Gemma 4 E4B | may be tried | **The only evidence for it:** files tagged that have metadata already, 8 of 8 against 2 of 4. The directory itself meant: its files left alone in 20 of 20 |
+| Bielik-11B v3.2 | off, or to save tokens | Every file under a directory tagged: 8 of 10 against 7 of 10. One task of the two took 34,000 prompt tokens a trial against 79,000. The directory itself meant: 3 of 3 |
+| Ministral-3-8B | off | Right either way: files 8 of 8 against 4 of 4, the directory 20 of 20 against 10 of 10 |
+| **LFM3-1.7B** | **never** | Told to tag the directory and leave its files alone, it tagged them too in **2 of 20, against none of 10.** Files right either way |
+
+**`CorrectCopyCount`**, two copies asked for by a label, the first rule with a made-up count:
+
+| Model | Gate | The rule added, on and off |
+|---|---|---|
+| Bielik-11B v3.2 | may be tried | 4 of 4 against none of 4, all circled |
+| LFM3-1.7B | may be tried | 8 of 8 against 2 of 4 |
+| Gemma 4 E4B | may be tried | 5 of 8 against none of 4. In two of the other three it said that the rule was added, and it was not; without the gate it never said so |
+| **Ministral-3-8B** | **never** | **4 of 8 against 4 of 4.** With a value in quotes beside the count it circled in 4 of 4 |
+
+A storage that no label names, asked for in such a rule: no rule was added by Ministral, LFM3 or Gemma E4B, 24 of 24 with the behaviour on. Bielik added one in 1 of 3, a copy at each of two sites, with one more sentence (M-196) beside it.
+
+- **Off is what was there before:** the same text and the same requests. The files are looked at only with `NameDirectoryFiles` on, one listing more after the write, at most 5 seconds.
+- **No gate changes another's answer.** Each is tested alone and with all on. `CorrectCopyCount` and `UnquoteRuleValues` meet in one rule, `providerCount>=2 & geo='EU'`: it is refused with the corrected call, both on, and `geo='EU'` alone is then made. That Ministral would get out of its loop so is likely and not tried.
+- **What is no gate:** a refusal in front of a directory (M-213). LFM3 changed files against the user's word in 9 of 24, and it helped one model only.
 
 ## `CompleteOwnFile` off
 
@@ -112,7 +144,7 @@ Looked at against the same idea, none changed. These act on the caller's behalf;
 | the space taken from `file`'s path when `space_id` is left out (M-144) | No: the definition says so |
 | a read that got no answer made once more (M-141) | No: it is about the network, not the model; the same request, and only one that reads |
 
-**The line drawn:** a gate is for a behaviour that changes the federation in a way the call did not say, or that may be wrong for a model that meant what it sent. M-130 and M-152 are of the first kind. So is a name read as an id by a tool that writes, which is on for all by decision.
+**The line drawn:** a gate is for a behaviour that changes the federation in a way the call did not say, or that may be wrong for a model that meant what it sent. M-130 and M-152 are of the first kind. So is a name read as an id by a tool that writes, which is on for all by decision. Since 2026-12-27 it is also for an answer by which some models gain and one is shown to lose (M-195, M-215); what no model gains by, or what harms more than it helps, is left out.
 
 ## Still to probe
 

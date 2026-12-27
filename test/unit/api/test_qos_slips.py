@@ -1,21 +1,24 @@
-"""A provider's id copied with a few characters more or less (M-214, design/67).
+"""A provider's id copied with a few characters more or less (M-214), and the number of copies under
+a name of the model's own, with its gate on and off (M-215); design/67.
 
-The refusal listed the right ids, and LFM3 sent the same rule six times beside it. Bielik made the
-call again until its tokens were used up in 3 of 4 simulated trials, and the call shown here in 4 of
-4."""
+Of a slipped id the refusal listed the right ones, and LFM3 sent the same rule six times beside it.
+Bielik made the call again until its tokens were used up in 3 of 4 simulated trials, and the call
+shown here in 4 of 4."""
 
 from __future__ import annotations
 
 import pytest
 
 from onedata_mcp.api import qos
+from onedata_mcp.small_model_gates import GATES, GATES_ENV, written
 from test.unit.api import test_qos_corrected_call as rules
-from test.unit.api.test_qos_corrected_call import EITHER, NO, A, B, Space, _answer
+from test.unit.api.test_qos_corrected_call import EITHER, NO, TODAY, A, B, Space, _answer
 
 space, _env = rules.space, rules._env  # the fixtures of the corrected calls
 
 SLIP = A[:21] + "cdc" + A[21:]  # as LFM3 copied one: three characters twice
 NAMES = {"providerId=vistula-dc", "providerId=nordic-marine-dc"}
+LABELS = {"country": ["DK", "PL"], "geo": ["EU"]}
 
 
 def _says(who: str) -> str:
@@ -88,3 +91,70 @@ async def test_two_providers_of_one_name_are_called_by_their_ids(
     assert answer.endswith(
         f'The id of dc was not copied exactly. The call is: expression="{EITHER}", replicas_num=2.'
     )
+
+
+# --- the number of copies, under another name (M-215), with the gate CorrectCopyCount -------------
+
+COUNTED = "CorrectCopyCount"
+
+
+@pytest.fixture(params=[(COUNTED,), tuple(GATES)], ids=["its gate", "every gate"])
+def gate(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """On, alone and with all the others: they do not change its answer."""
+    monkeypatch.setenv(GATES_ENV, written(request.param))
+
+
+@pytest.fixture
+def labels(space: Space, monkeypatch: pytest.MonkeyPatch) -> Space:
+    async def carried(*_: object) -> dict[str, list[str]]:
+        return LABELS
+
+    monkeypatch.setattr(qos, "_space_labels", carried)
+    return space
+
+
+@pytest.mark.parametrize("on", [(), tuple(set(GATES) - {COUNTED})], ids=["none", "the others"])
+@pytest.mark.parametrize("expression", ["providerCount>=2 & geo='EU'", "storage='ssd' & copies>=2"])
+@pytest.mark.asyncio
+async def test_with_the_gate_off_the_operators_are_named(
+    labels: Space, monkeypatch: pytest.MonkeyPatch, on: tuple[str, ...], expression: str
+) -> None:
+    """Ministral, shown the corrected call twice, repeated its own rule."""
+    monkeypatch.setenv(GATES_ENV, written(on))
+    assert await _answer(expression, replicas_num=2) == TODAY
+
+
+@pytest.mark.usefixtures("gate")
+@pytest.mark.parametrize(
+    "count", ["providerCount>=2", "replicates_num >= 2", "num_copies>=2", "copies >= 2"]
+)
+@pytest.mark.asyncio
+async def test_the_number_of_copies_under_another_name_is_taken_out(
+    labels: Space, count: str
+) -> None:
+    for expression in (f"{count} & geo='EU'", f"geo=EU & {count}"):
+        answer = await _answer(expression, replicas_num=2)
+        assert answer.startswith(f"{NO}The number of copies is replicas_num, an input of this tool")
+        assert answer.endswith('the call is: expression="geo=EU", replicas_num=2.')
+
+
+@pytest.mark.usefixtures("gate")
+@pytest.mark.asyncio
+async def test_what_is_left_of_it_is_no_label_so_the_labels_are_named(labels: Space) -> None:
+    answer = await _answer("storage='ssd' & copies>=2", replicas_num=2)
+    assert "country=DK, country=PL, geo=EU" in answer and "the call is" not in answer
+
+
+@pytest.mark.usefixtures("gate")
+@pytest.mark.asyncio
+async def test_a_rule_that_onedata_reads_is_not_taken_for_a_count(labels: Space) -> None:
+    """`copies` may be a label's key."""
+    labels.storages = ((A, {"copies=2"}), (B, {"copies=2"}))
+    assert "replicas_num" not in await _answer("copies=2", replicas_num=2)
+    assert labels.sent == [("copies=2", 2)]
+
+
+@pytest.mark.usefixtures("gate")
+@pytest.mark.asyncio
+async def test_without_a_count_the_operators_are_named_as_before(space: Space) -> None:
+    assert await _answer("geo~EU", replicas_num=2) == TODAY

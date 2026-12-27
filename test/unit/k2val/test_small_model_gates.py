@@ -32,7 +32,7 @@ from test.unit.k2val.test_runner import FakeToolApp, make_deps, static
 ROOT = Path(__file__).resolve().parents[3]
 COMPLETE, UNQUOTE = "CompleteOwnFile", "UnquoteRuleValues"
 BOTH = (COMPLETE, UNQUOTE)
-KNOWN = "the gates are: CompleteOwnFile, UnquoteRuleValues"
+KNOWN = "the gates are: CompleteOwnFile, UnquoteRuleValues, NameDirectoryFiles, CorrectCopyCount"
 ANSWER = "Not ready: at another provider."  # a PASS of V4
 
 

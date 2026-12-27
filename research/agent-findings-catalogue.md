@@ -768,9 +768,9 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** `set_file_metadata`'s note says to tag each file by its own path, not which files there are. Bielik looked for them with the metadata search in 6 of 8 trials.
 - **Reported by:** Validation (the runs with all tools, 2026-12-26).
 - **Root cause class:** *Result shape*.
-- **Decision:** Not changed: built and taken out (design/67). The note counted the files and named up to ten. LFM3, told to leave the files alone, then tagged them too in 2 of 20 simulated trials, without it in none of 10.
+- **Decision:** Not changed by default: behind the small-model gate `NameDirectoryFiles`, off (design/49, design/67). With it the note counts the files and names up to ten. Built for every model first: LFM3, told to leave the files alone, then tagged them too in 2 of 20 simulated trials, without it in none of 10.
 - **Evidence:** M-195; M-92, M-122, C-128; design/62, design/67.
-- **Effect for agents:** none.
+- **Effect for agents:** none by default.
 
 #### C-244. Asked on how many files it set something, a small model counts its own calls and miscounts
 - **Problem:** the right metadata on every file, and a wrong number in the answer: 13 of 29 right in simulated trials of three models.
@@ -1274,9 +1274,9 @@ An entry is counted by the first word of its Decision; "Fixed in the PPAM snapsh
 - **Problem:** `providerCount>=2 & geo='EU'` was answered with the operators a rule may hold, which is not what is wrong. Bielik circled in 4 of 4.
 - **Reported by:** Validation (runs with all tools and probes on Bielik, 2026-12-26 and 27).
 - **Root cause class:** *Error hint*.
-- **Decision:** Not changed: built and taken out (design/67). Such a count was taken as `replicas_num` is, with the corrected call where it is certain. Bielik 4 of 4; but Ministral, where a value stood in quotes beside the count, then circled in 4 of 4, and was right in 2 of 2 without it.
+- **Decision:** Not changed by default: behind the small-model gate `CorrectCopyCount`, off (design/49, design/67). With it such a count is taken as `replicas_num` is, with the corrected call where it is certain. Built for every model first: Bielik 4 of 4; but Ministral, where a value stood in quotes beside the count, then circled in 4 of 4, and was right in 2 of 2 without it.
 - **Evidence:** M-215; M-124, M-156.
-- **Effect for agents:** none.
+- **Effect for agents:** none by default.
 
 #### C-258. The refusal of a rule that cannot be read names no label
 - **Problem:** `storageQosLabels:type=ssd & geo=EU` gets the operators a rule may hold, not the labels it can name. Gemma E4B gave up after it.
@@ -2504,13 +2504,13 @@ These are the design rules the decisions add up to. Rules 1 to 4 are the Aim rul
 - **M-159:** `download_file`'s `first_characters` (design/51, 2026-12-26): built. Owed by design/10, as for any added optional input: PP-D3 and PP-A4 at K=8 on every config served in the next round; and the live test of a file read in part (C-195).
 - **M-160:** `create_file`'s `ends_with_newline` (design/51, 2026-12-26): built. Owed: CDo, PP-A4 and PP-A5 at K=8 on every config served in the next round, and a trial that draws the gate's new texts (C-196).
 - **M-204, M-205:** which site LFM3 frees, and its deletions in place of that (design/64): tried and not changed (C-240, C-241). Open: whether a look at the sites first is the cause of the right answers that go with it.
-- **M-213 to M-219:** what ends a loop (design/67, 2026-12-27). Built: M-214, M-216, M-217 (C-250, C-252, C-253), with M-191 and M-192 of design/62 (C-228). Tried or built, and left: M-195, M-196, M-213, M-215, M-218, M-219, M-222 (C-230, C-231, C-249, C-251, C-254, C-255, C-258). Owed: the smoke pair at K=3 for the changed results and hints, and PP-A1, A2, P2 and P6 on Bielik.
+- **M-213 to M-219:** what ends a loop (design/67, 2026-12-27). Built: M-214, M-216, M-217 (C-250, C-252, C-253), with M-191 and M-192 of design/62 (C-228). Small-model gates, off by default: M-195, M-215 (C-230, C-251; design/49). Tried or built, and left: M-196, M-213, M-218, M-219, M-222 (C-231, C-249, C-254, C-255, C-258). Owed: the smoke pair at K=3 for the changed results and hints, and PP-A1, A2, P2 and P6 on Bielik.
 - **M-220 and M-221:** what a metadata search matches (design/68, 2026-12-27). Built (C-256, C-257). Owed: the smoke pair and the scenarios of `query_by_metadata` at K=3.
 - **M-206 to M-211:** where weak models stop (design/66, 2026-12-27). Built: M-206, M-208 to M-211 (C-242 to C-246). Tried and left: M-207 (C-247). Owed: K=8 on the scenarios of both listings for the new default; the smoke pair at K=3 for the changed results and hints. Open: a page beyond the first hundred, which Gemma 4 E4B does not ask for; Bielik, which was not served.
 - **M-200 to M-203:** `copy_file` and `free_storage_at_site` on the default list by the operator's decision, their K=8 runs with the whole list owed (design/10, design/64); an input for what the user said, tried and left (design/61) (C-236 to C-239).
 - **M-170 to M-181:** lost writes, and refusals that the reader can act on (design/60, 2026-12-26): built, but for M-171, tried and rejected (C-206 to C-217). Owed: the scenarios of six tools whose descriptions changed, on the smoke pair at K=3 (design/60, "Re-check"); CPn on Bielik and Ministral; PP-A5 on Gemma 4 E4B. Open: a test with injected faults, without which no trial draws a lost answer.
 - **M-182 to M-185:** no rule that cannot be met, merged JSON metadata, no guard on deletions, and no move onto what is there (design/61, 2026-12-26): built, but for the guard, tried and left (C-218 to C-221). The first corrected on 2026-12-27, after Bielik had seen it (M-212, C-248). Open: a replacement that Bielik reports and did not make. Owed: the 12 trials of Bielik that were not run; PP-A1 to PP-A4 at K=8 on the smoke pair, and `copy_file`'s scenarios; ST1, PP-A5 and PP-P3 at K=3.
-- **M-190 to M-199:** what the whole tool list does to weak models (design/62, 2026-12-26). Built: M-190, M-193, M-194, M-198, M-199 (C-226, C-227, C-229, C-233 to C-235); owed: the scenarios of eight tools on the smoke pair at K=3, PP-A4 on Qwen4 and Qwen3.6, and Bielik with all tools on offer (design/62, "Re-check"). M-191 and M-192 came with design/67, M-195 and M-196 were left there (C-228, C-230, C-231). Open for LFM3: a folder's rule still goes in 6 of 8 (C-233).
+- **M-190 to M-199:** what the whole tool list does to weak models (design/62, 2026-12-26). Built: M-190, M-193, M-194, M-198, M-199 (C-226, C-227, C-229, C-233 to C-235); owed: the scenarios of eight tools on the smoke pair at K=3, PP-A4 on Qwen4 and Qwen3.6, and Bielik with all tools on offer (design/62, "Re-check"). M-191 and M-192 came with design/67, M-195 as a small-model gate (design/49), and M-196 was left (C-228, C-230, C-231). Open for LFM3: a folder's rule still goes in 6 of 8 (C-233).
 - **M-132 to M-138:** batch 15 (design/43): built, the re-check owed (C-168 to C-174). Open: M-133's gain, shown on no model.
 - **M-139 to M-142:** batch 16 (design/44): built, the re-check owed (C-175 to C-178). For the operator: whether `deadline_s`, required before and optional now, falls under the exception for an added optional input (design/10).
 - **M-109, M-143 to M-147:** batch 17 (design/45): built, the re-check owed (C-145, C-179 to C-183). `list_space_transfers`' `space_id` went from required to optional: whether that demotes the tool is the operator's to say (design/45, "Re-check").

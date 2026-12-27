@@ -1,6 +1,6 @@
 # What the whole tool list does to weak models
 
-Status: started 2026-12-26 on `feat/full-list`. **Built:** M-190, M-193, M-194, M-198 and M-199. **Tried and rejected:** M-197. M-191, M-192, M-195 and M-196 waited for Bielik, the model they are for ("To be tried"); it saw them on 2026-12-27, and the first two are built (design/67). Unit tests on a fake federation, and whole tasks of three small models on a simulated one; no live run, no trial: NOT VERIFIED.
+Status: started 2026-12-26 on `feat/full-list`. **Built:** M-190, M-193, M-194, M-198 and M-199. **Tried and rejected:** M-197. M-191, M-192, M-195 and M-196 waited for Bielik, the model they are for ("To be tried"); it saw them on 2026-12-27, and the first two are built (design/67); M-195 is a small-model gate, off by default (design/49). Unit tests on a fake federation, and whole tasks of three small models on a simulated one; no live run, no trial: NOT VERIFIED.
 
 PPAM's 18 tasks offered a model the 1 to 5 tools each needs. A client shows all 23. With all of them, 4 trials for each task and model (runs `all-*`, master `ac20e1d`), right by the answer and the federation's state: Ministral 3 8B 69 of 72, LFM3 1.7B 69, Gemma 4 E4B 62, Bielik 11B 50.
 
@@ -85,7 +85,7 @@ Whole tasks, right of 8; each form with the removal's answer but for "today":
 
 # To be tried
 
-**Tried on Bielik on 2026-12-27; what came of it is in design/67.** M-191 and M-192 are built. M-195 was, and was taken out again, as was the refusal in front of it (M-213); M-196 is not. What follows is as it stood before.
+**Tried on Bielik on 2026-12-27; what came of it is in design/67.** M-191 and M-192 are built. M-195 is a small-model gate, off by default (design/49); the refusal in front of it (M-213) was built and taken out, and M-196 is not built. What follows is as it stood before.
 
 Each is written and has its unit tests, on no branch. They wait for Bielik, whose failures they are made for. On Ministral, 4 whole tasks for each cell with all of them at once, they did no harm: a directory listed until somebody else's file is there (4 of 4, all five listings made), a rule asked after until it is fulfilled, metadata read, changed and read again, a directory tagged on purpose, and two questions about metadata whose answer is "none". One tagging task took 5 rounds in place of 7, but the server it was compared with did not have M-190 and M-193 either.
 

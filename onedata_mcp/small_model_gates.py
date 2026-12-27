@@ -2,7 +2,8 @@
 and the kubelet's feature gates (design/49).
 
 A gate is a finished behaviour that suits some models and not all: with it on, a tool does for its
-caller something other than what was literally sent, and says so. That is why it is neither
+caller something other than what was literally sent, and says so, or its answer shows a call that
+some models are helped by and others make where they should not. That is why it is neither
 ``ONEDATA_MCP_EXPERIMENTAL`` (features that are not finished, `experimental.py`) nor a maturity
 tier (how well a tool is validated, `tool_maturity.py`). Which gates suit which model, and on what
 evidence, is in design/49. No gate changes a published definition.
@@ -24,6 +25,8 @@ GATES_ENV = "ONEDATA_MCP_SMALL_MODEL_GATES"
 
 COMPLETE_OWN_FILE = "CompleteOwnFile"
 UNQUOTE_RULE_VALUES = "UnquoteRuleValues"
+NAME_DIRECTORY_FILES = "NameDirectoryFiles"
+CORRECT_COPY_COUNT = "CorrectCopyCount"
 
 
 @dataclass(frozen=True)
@@ -49,6 +52,20 @@ GATES: dict[str, Gate] = {
             changes="add_file_qos_requirement leaves out the quotes around a label's value, or a "
             "provider's id or name, in a rule",
             finding="M-152",
+        ),
+        Gate(
+            NAME_DIRECTORY_FILES,
+            default=False,
+            changes="set_file_metadata on a directory counts the files in it, which were not set, "
+            "and names up to ten",
+            finding="M-195",
+        ),
+        Gate(
+            CORRECT_COPY_COUNT,
+            default=False,
+            changes="add_file_qos_requirement answers a rule that counts the copies under a "
+            "made-up name with the corrected call",
+            finding="M-215",
         ),
     )
 }

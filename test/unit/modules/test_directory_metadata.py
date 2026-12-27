@@ -7,7 +7,8 @@ directory itself, in all 15 of its valid A2 trials (and the same in A1's 16), go
 server now reads the target's type, and when it is a directory the answer says so beside the
 same fields: a fact the server checked, naming no tool and no step. A regular file's answer
 does not say it, nor one whose type cannot be read: the write happened. Since M-183 the answer
-also says what became of each key (test_merge_metadata.py), after this note.
+also says what became of each key (test_merge_metadata.py), after this note. With the small-model
+gate NameDirectoryFiles it counts the files, and names a few (M-195, design/49).
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from pytest_httpx import HTTPXMock
 
 from benchmark.k2val import ppam_oracles as po
 from onedata_mcp.modules import files as files_module
+from onedata_mcp.small_model_gates import GATES, GATES_ENV, written
 from test.unit.object_ids import file_id
 
 INBOX = "/omcp-bielik/logs-x/a2/inbox"
@@ -42,6 +44,7 @@ def _env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ONEDATA_ONEZONE_HOST", "https://onezone.example")
     monkeypatch.setenv("ONEDATA_ONEZONE_TOKEN", "token-z")
     monkeypatch.setenv("ONEDATA_ALLOW_INSECURE_TLS", "false")
+    monkeypatch.delenv(GATES_ENV, raising=False)
 
 
 @pytest.fixture
@@ -53,7 +56,9 @@ def files_mcp() -> FastMCP:
 
 class Fed:
     """Paths -> (id, type). A PUT of metadata answers 204, or `put_answer`; a read of it, that
-    there is none; a read of `type` answers the type, or `type_answer` in its place (a failure)."""
+    there is none, or `has`; a read of `type` answers the type, or `type_answer` in its place (a
+    failure). The listing of a directory's files answers `files`, with `more` as its next page's
+    token, and fails without them."""
 
     def __init__(
         self,
@@ -61,7 +66,11 @@ class Fed:
         *,
         type_answer: httpx.Response | None = None,
         put_answer: httpx.Response | None = None,
+        files: list[str] | None = None,
+        more: str | None = None,
+        has: Any = None,
     ) -> None:
+        self.files, self.more, self.has = files, more, has
         self.entries = entries
         self.types = dict(entries.values())
         self.type_answer = type_answer
@@ -80,10 +89,17 @@ class Fed:
             )
         if request.method == "PUT" and "/metadata/" in rel:
             return self.put_answer or httpx.Response(204)
+        if request.method == "GET" and rel.endswith("/metadata/json") and self.has is not None:
+            return httpx.Response(200, json=self.has)
         if request.method == "GET" and rel.endswith("/metadata/json"):
             return httpx.Response(
                 400, json={"error": {"id": "posix", "details": {"errno": "enodata"}}}
             )
+        if request.method == "GET" and rel.endswith("/files"):
+            if self.files is None:
+                return httpx.Response(500, json={"error": {"id": "internalServerError"}})
+            listed = [{"path": path} for path in self.files]
+            return httpx.Response(200, json={"files": listed, "nextPageToken": self.more})
         if request.method == "GET" and rel.startswith("/data/"):
             if self.type_answer is not None:
                 return self.type_answer
@@ -118,6 +134,85 @@ def test_the_note_says_how_to_tag_the_files_and_names_no_tool_path_or_digit() ->
     )
     assert "/" not in note and not any(c.isdigit() for c in note)
     assert "_file" not in note and "list_" not in note
+
+
+ON_IT = "This is a directory: the metadata was set on the directory itself, not on the"
+NAMED = "NameDirectoryFiles"
+
+
+@pytest.fixture(params=[(NAMED,), tuple(GATES)], ids=["its gate", "every gate"])
+def gate(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """On, alone and with all the others: they do not change its answer."""
+    monkeypatch.setenv(GATES_ENV, written(request.param))
+
+
+@pytest.mark.parametrize("on", [(), tuple(set(GATES) - {NAMED})], ids=["none", "the others"])
+@pytest.mark.asyncio
+async def test_with_the_gate_off_the_files_are_not_looked_at(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP, monkeypatch: pytest.MonkeyPatch, on: tuple[str, ...]
+) -> None:
+    """LFM3 set the metadata on files that the note had named, and that it was to leave alone."""
+    monkeypatch.setenv(GATES_ENV, written(on))
+    fed = Fed(_a2(), files=["msg00.txt"])
+    httpx_mock.add_callback(fed, is_reusable=True)
+    result = await _set(files_mcp, INBOX)
+    assert result.content[0].text == json.dumps(ON_A_DIRECTORY, separators=(",", ":"))
+    assert not [request for request in fed.requests if request.endswith("/files")]
+
+
+@pytest.mark.usefixtures("gate")
+@pytest.mark.parametrize("target", [INBOX, f"{INBOX}/"])
+@pytest.mark.asyncio
+async def test_the_files_of_the_directory_are_counted_and_named(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP, target: str
+) -> None:
+    """M-195: told only that the files were not tagged, Bielik looked for them with the metadata
+    search, up to 40 times. The paths come last, so that nothing is read as part of one."""
+    httpx_mock.add_callback(Fed(_a2(), files=["msg00.txt", "old/msg01.txt"]), is_reusable=True)
+    assert _answer(await _set(files_mcp, target, replace=True))["note"] == (
+        f"{ON_IT} 2 files in it. reviewed was set. To set it on the files, set it on each of them "
+        f"by its own path: {MSG}, {INBOX}/old/msg01.txt"
+    )
+
+
+@pytest.mark.usefixtures("gate")
+@pytest.mark.asyncio
+async def test_a_listing_that_fails_leaves_the_plain_note(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP
+) -> None:
+    httpx_mock.add_callback(Fed(_a2()), is_reusable=True)
+    assert _answer(await _set(files_mcp, INBOX)) == ON_A_DIRECTORY
+
+
+@pytest.mark.usefixtures("gate")
+@pytest.mark.asyncio
+async def test_one_file_and_none(httpx_mock: HTTPXMock, files_mcp: FastMCP) -> None:
+    fed = Fed(_a2(), files=["msg00.txt"])
+    httpx_mock.add_callback(fed, is_reusable=True)
+    assert _answer(await _set(files_mcp, INBOX, replace=True))["note"] == (
+        f"{ON_IT} one file in it. reviewed was set. To set it on the file, set it by the file's "
+        f"path: {MSG}"
+    )
+    fed.files = []
+    assert _answer(await _set(files_mcp, INBOX))["note"] == (
+        "This is a directory without files: the metadata was set on the directory itself. "
+        "reviewed was set."
+    )
+
+
+@pytest.mark.usefixtures("gate")
+@pytest.mark.parametrize(("more", "count"), [(None, "11"), ("next", "more than 11")])
+@pytest.mark.asyncio
+async def test_many_files_are_counted_not_named(
+    httpx_mock: HTTPXMock, files_mcp: FastMCP, more: str | None, count: str
+) -> None:
+    """The tool that lists them is named only where it is offered: there is no such call here."""
+    fed = Fed(_a2(), files=[f"m{i}" for i in range(files_module.FILES_NAMED + 1)], more=more)
+    httpx_mock.add_callback(fed, is_reusable=True)
+    assert _answer(await _set(files_mcp, INBOX, replace=True))["note"] == (
+        f"{ON_IT} {count} files in it. reviewed was set. To set it on the files, set it on each "
+        "file by its own path."
+    )
 
 
 @pytest.mark.parametrize("target", [INBOX, f"{INBOX}/"])

@@ -1,6 +1,6 @@
 # What ends a loop: a call that works
 
-Status: built 2026-12-27 on `feat/bielik-loops`: M-191, M-192, M-214, M-216, M-217. **Built and taken out:** M-195, M-213, M-215. **Tried and rejected:** M-196, M-218, M-219, M-222. Unit tests on a fake federation, and whole tasks of four models, Bielik 11B, Ministral 3 8B, LFM3 1.7B and Gemma 4 E4B, on a simulated one; no live run, no trial: NOT VERIFIED.
+Status: built 2026-12-27 on `feat/bielik-loops`: M-191, M-192, M-214, M-216, M-217. **Built, and behind a small-model gate, off by default (design/49):** M-195, M-215. **Built and taken out:** M-213. **Tried and rejected:** M-196, M-218, M-219, M-222. Unit tests on a fake federation, and whole tasks of four models, Bielik 11B, Ministral 3 8B, LFM3 1.7B and Gemma 4 E4B, on a simulated one; no live run, no trial: NOT VERIFIED.
 
 Bielik makes one call again and again until its rounds or its tokens are used up: in 26,394 stored trials of all models some 50 ended in ten or more of the same call. design/62 left four changes for it, which waited until it could be served again.
 
@@ -29,7 +29,7 @@ PPAM's tasks on the server before, and with M-191, M-192, M-195 and M-196 togeth
 Harm looked for, three trials each: two questions about metadata whose answer is "none", a rule asked after until it is fulfilled, a directory tagged on purpose, metadata read, changed and read again, one more search: all right. A directory that is to be listed until somebody else's file is there: 0 of 3, against 2 of 3 before. In those trials Bielik answered after its first listing, before which nothing differs, so it is taken for chance; three trials cannot show it.
 
 - **M-191 and M-192 are built as design/62 has them,** M-191 in its shorter form.
-- **M-195 was built with another order,** the paths last, so that no word after them is read as part of one, and taken out again: LFM3 changed files against the user's word (below). The table above has it, and does not show how much of the gain was its.
+- **M-195 was built with another order,** the paths last, so that no word after them is read as part of one. It is off by default, behind the gate `NameDirectoryFiles`: LFM3 changed files against the user's word (below). The table above has it; without it and M-196 the gain stays (below).
 - **M-196, the count of the same call, is not built.** In the trials where Bielik circled over a refused rule it had "This same call has now been made 14 times, each time with the same answer. Do what the refusal says, with other inputs or another tool. If none of your tools can do it, tell the user …" in front of it, and made the call again: 1 of 1, and 2 of 3 with M-215 beside it. In the tasks above the repeats came within one message, where no answer is read. *An idea it leaves:* to refuse the call for good after so many. That would save tokens and help no model.
 
 ## The three small models
@@ -48,7 +48,7 @@ The branch as it stood with M-213 and M-215, 8 trials a cell, beside the code be
 | the files of a pattern deleted | M-217 | 8 of 8; 4 of 4 | 8 of 8; 4 of 4 | 8 of 8; 2 of 4 |
 | the files of a pattern tagged | M-217 | 8 of 8; 4 of 4 | 8 of 8; 4 of 4 | 6 of 8; none |
 
-- **M-215 and M-213 are out by it;** see there.
+- **By it M-213 is out, and M-215 is not for every model;** see there.
 
 A second round, for what the first had not shown: M-213 stood in front of M-195's note, and no given call brought up M-191 and M-192. The branch without M-213 and M-215, from a given first call or as a whole task, other names and wordings in each trial:
 
@@ -61,17 +61,28 @@ A second round, for what the first had not shown: M-213 stood in front of M-195'
 | files counted, after a predicate that is none | M-192 | not run | 7 of 8; 4 of 4 | 6 of 8; 3 of 4 |
 | the harm case: the predicate is only misspelt | M-192 | not run | 8 of 8; 4 of 4 | 5 of 8; none |
 
-- **M-195 is out by it;** see there. **M-191 and M-192 stay.** The three wrong counts are miscounts: the refusal led to the right listing.
+- **By it M-195 is not for every model;** see there. **M-191 and M-192 stay.** The three wrong counts are miscounts: the refusal led to the right listing.
 - **What is as before:** a directory's rule taken off for one file (LFM3 7 of 8, before 4 of 4; the other two never), and two copies on a storage that no label names (nothing added by any).
 
-## M-195. The note that names a directory's files: built and taken out
+## M-195. The note that names a directory's files: a gate, off by default
 
 "This is a directory: the metadata was set on the directory itself, not on the 5 files in it. … To set it on the files, set it on each of them by its own path: …"
 
 **LFM3 followed it where it was not to.** The user had the directory itself tagged, "its files stay as they are" in one trial, "do not change the files' metadata" in the other. LFM3 tagged the directory, read the note, and set the same on each file, 2 of 12 with varied wording, none of 8 with the old one. The code before did so in none of 10. Its note says that the files were not tagged and how it is done, and names none.
 
-- **What goes with it:** Gemma E4B's gain on files that have metadata already, 8 of 8 against 2 of 4. Whether Bielik's gain on A1 and A2 goes too is not known yet: it was measured with M-191, M-192 and M-196 beside it.
-- **The way to the files is what helps the one and harms the other.** The server cannot see which of the two the user asked for.
+- **What is lost where the gate is off:** Gemma E4B's gain on files that have metadata already, 8 of 8 against 2 of 4.
+- **Bielik does as well without it.** A1 and A2, five trials each, with M-191 and M-192 both times:
+
+| | without M-195 | with it |
+|---|---|---|
+| A1, the files right | 4 of 5 | 5 of 5 |
+| A2, the files right | 3 of 5 | 3 of 5 |
+| A2, prompt tokens for each trial | 79,000 | 34,000 |
+| circled over the metadata search until cut off | 1 of 10 | none of 10 |
+
+One of the four was cut off by the limit of the whole run, after its files were set. So the way from 0 of 3 in A2 is M-191's and M-192's; M-195 saves tokens.
+
+- **The way to the files is what helps the one and harms the other.** The server cannot see which of the two the user asked for. So it is the gate `NameDirectoryFiles` (design/49), for whoever knows the model.
 
 ## M-213. A directory tagged where its files were meant: a refusal, built and taken out
 
@@ -115,11 +126,11 @@ LFM3 sent a rule with three characters too many in an id six times, beside a ref
 - **Shown, not made:** a write is not sent with an id that the caller did not give. As in M-127, Onedata has matched the rule to storages enough.
 - **Bielik: 4 of 4, 21,661 tokens; before 1 of 4, three circled.**
 
-## M-215. The number of copies under a name of the model's own: built, and taken out
+## M-215. The number of copies under a name of the model's own: a gate, off by default
 
-`providerCount>=2 & geo='EU'` got "Its operators are the characters & (both), | (either) …", and that is not what is wrong with it. The change: in a rule that Onedata could not read, `providerCount`, `replicates_num`, `num_replicas`, `replica_count`, `num_copies` and `copies` with a number were read as `replicas_num` is (M-124, M-156): it was said to be an input, and the call was shown where it is certain. A label may have such a key, so a rule that Onedata reads was left alone.
+`providerCount>=2 & geo='EU'` got "Its operators are the characters & (both), | (either) …", and that is not what is wrong with it. With the gate `CorrectCopyCount` (design/49), in a rule that Onedata could not read, `providerCount`, `replicates_num`, `num_replicas`, `replica_count`, `num_copies` and `copies` with a number are read as `replicas_num` is (M-124, M-156): it is said to be an input, and the call is shown where it is certain. A label may have such a key, so a rule that Onedata reads is left alone.
 
-**It is out, since Ministral loses by it.** Two copies in the EU, 8 trials with the change and 4 without:
+**It is not for every model, since Ministral loses by it.** Two copies in the EU, 8 trials with the change and 4 without:
 
 | The first rule holds | With | Without |
 |---|---|---|
@@ -129,7 +140,7 @@ LFM3 sent a rule with three characters too many in an id six times, beside a ref
 With the change the first refusal names both faults and shows the corrected call. Ministral leaves out the count, keeps the quotes, gets the same corrected call again and repeats its own. Without it the first refusal is the general one, only the second shows the corrected call, and Ministral makes it. That seeing the call twice is what makes it repeat is a guess; and "without" is two trials of that form. So a call that works ends a loop often, not always.
 
 - **What the others showed:** Gemma E4B 5 of 8, without it 0 of 4; but in two of the three others it said that the rule was added, and it was not. LFM3 8 of 8, without it 2 of 4.
-- **Not narrowed** to a count without quotes: Bielik's gain was with quotes too. The quotes have the small-model gate `UnquoteRuleValues` (design/49), for whoever turns it on.
+- **Not narrowed** to a count without quotes: Bielik's gain was with quotes too. The quotes have a gate of their own, `UnquoteRuleValues`.
 
 - **Bielik gained: 4 of 4, 21,092 tokens; before 0 of 4, all circled.**
 - **The labels alone end no loop:** with them in the refusal and no call, Bielik circled too (1 of 1), and LFM3 got no further in 8 of 8, as without the change (4 of 4).

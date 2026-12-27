@@ -11459,10 +11459,12 @@ tasks, and nothing undoes that.
 
 **Root cause:** result shape.
 
-**Decision:** Not changed (design/67): built and taken out. The note counted the files and named up
-to ten, their paths last. LFM3, told to tag the directory and leave its files alone, then tagged
-the files too in 2 of 20; without it in none of 10. A refusal in front of it, where the files were
-probably meant, did worse (M-213).
+**Decision:** Not changed by default: behind the small-model gate `NameDirectoryFiles`, off
+(design/49, design/67). With it the note counts the files and names up to ten, their paths last. It
+was built for every model first: LFM3, told to tag the directory and leave its files alone, then
+tagged the files too in 2 of 20; without it in none of 10. Bielik had the files right in 7 of 10
+without it and in 8 of 10 with it. A refusal in front of it, where the files were probably meant,
+did worse (M-213).
 
 ---
 
@@ -11993,10 +11995,11 @@ hold. Bielik made the call again until its tokens were used up, 4 of 4.
 
 **Root cause:** only the input's own name was known (M-124).
 
-**Decision:** Not changed: built and taken out. Such a count, in a rule that Onedata cannot
-read, was taken as `replicas_num` is, and the call was shown where it is certain: Bielik 4 of
-4. But Ministral, with a value in quotes beside the count, then repeated its rule until its
-rounds were used up, 4 of 4, and without the change it added the right one, 2 of 2.
+**Decision:** Not changed by default: behind the small-model gate `CorrectCopyCount`, off
+(design/49, design/67). With it such a count, in a rule that Onedata cannot read, is taken as
+`replicas_num` is, and the call is shown where it is certain: Bielik 4 of 4. It was built for every
+model first: Ministral, with a value in quotes beside the count, then repeated its rule until its
+rounds were used up, 4 of 4, and without it added the right one, 2 of 2.
 
 ---
 

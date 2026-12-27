@@ -1,6 +1,7 @@
 """The small-model optimization gates (design/49): named switches, off by default, in the form of
 the kubelet's feature gates. What each gate changes is tested beside its tool
-(`modules/test_complete_own_file.py`, `api/test_qos_corrected_call.py`)."""
+(`modules/test_complete_own_file.py`, `modules/test_directory_metadata.py`,
+`api/test_qos_corrected_call.py`, `api/test_qos_slips.py`)."""
 
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ from onedata_mcp.modules import files, qos
 
 ROOT = Path(__file__).resolve().parents[2]
 BOTH = "CompleteOwnFile=true,UnquoteRuleValues=true"
+KNOWN = "CompleteOwnFile, UnquoteRuleValues, NameDirectoryFiles, CorrectCopyCount"
 
 
 @pytest.fixture(autouse=True)
@@ -29,7 +31,7 @@ def _none(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_every_gate_is_off_by_default_and_says_what_it_changes_and_why() -> None:
-    assert list(gates.GATES) == ["CompleteOwnFile", "UnquoteRuleValues"]
+    assert ", ".join(gates.GATES) == KNOWN
     for name, gate in gates.GATES.items():
         assert gate.name == name and re.fullmatch(r"([A-Z][a-z]+)+", name)
         assert gate.default is False
@@ -93,13 +95,14 @@ def test_anything_else_is_refused_with_the_known_gates(
         gates.gates_on()
     assert str(caught.value) == (
         f"ONEDATA_MCP_SMALL_MODEL_GATES: {said}. It is a comma-separated list of <gate>=true or "
-        "<gate>=false, such as CompleteOwnFile=true. The gates are: CompleteOwnFile, "
-        "UnquoteRuleValues."
+        f"<gate>=false, such as CompleteOwnFile=true. The gates are: {KNOWN}."
     )
 
 
 def test_what_is_written_is_read_back() -> None:
-    assert gates.written(gates.GATES) == BOTH and gates.parse(BOTH) == set(gates.GATES)
+    value = gates.written(gates.GATES)
+    assert set(value.split(",")) == {f"{name}=true" for name in gates.GATES}
+    assert gates.parse(value) == set(gates.GATES)
     assert gates.written([]) == ""
 
 
@@ -159,7 +162,7 @@ def test_a_wrong_value_stops_the_server_at_start() -> None:
     assert started.returncode != 0
     last = started.stderr.strip().splitlines()[-1]
     assert last.startswith("ValueError: ONEDATA_MCP_SMALL_MODEL_GATES: 'CompleteFile' is no gate")
-    assert last.endswith("The gates are: CompleteOwnFile, UnquoteRuleValues.")
+    assert last.endswith(f"The gates are: {KNOWN}.")
 
 
 # --- what a model is offered ----------------------------------------------------------------------
@@ -175,5 +178,5 @@ async def test_no_gate_changes_a_published_definition(monkeypatch: pytest.Monkey
         return [(t.name, t.description, t.parameters, t.annotations) for t in tools]
 
     off = await listed()
-    monkeypatch.setenv(gates.GATES_ENV, BOTH)
+    monkeypatch.setenv(gates.GATES_ENV, gates.written(gates.GATES))
     assert await listed() == off

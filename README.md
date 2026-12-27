@@ -109,12 +109,14 @@ Off by default; with it off, the tool list is exactly the one above. A preview t
 
 ## Small-model gates
 
-A few finished behaviours help some models, mostly small ones, and do not suit all: a tool then does something other than what was literally sent, and says so in its answer. Each is a named gate, off by default, in the way of the kubelet's feature gates. They are separate from the preview features, which are not finished, and from the maturity tiers, and they change no tool's definition.
+A few finished behaviours help some models, mostly small ones, and do not suit all: a tool then does something other than what was literally sent, and says so in its answer, or its answer shows a step that some models take where they should not. Each is a named gate, off by default, in the way of the kubelet's feature gates. They are separate from the preview features, which are not finished, and from the maturity tiers, and they change no tool's definition.
 
 | Gate | What it changes | What it is for | Default |
 |---|---|---|---|
 | `CompleteOwnFile` | a second `create_file` for a file that the same session has just written adds the end that is missing; off, a path that exists is refused | models that at times leave out a text's last newline, or that make a file empty first; one that always loses it can say `ends_with_newline` instead | off |
 | `UnquoteRuleValues` | `add_file_qos_requirement` makes a rule with quotes around a label's value or a provider's id or name, such as `geo='EU'` or `providerId='<id>'`, which Onedata cannot read, without the quotes; off, it is refused with the corrected call | a model that writes the quotes again when told not to | off |
+| `NameDirectoryFiles` | `set_file_metadata` on a directory says how many files are in it, which were not set, and names up to ten; off, it says that the files were not set | a model that stops, or asks, when it is told that only the directory was set. Not for one that then sets the files although the directory was meant | off |
+| `CorrectCopyCount` | `add_file_qos_requirement` answers a rule that counts the copies under a made-up name, such as `providerCount>=2 & geo=EU`, with the corrected call; off, it names the operators that a rule may hold | a model that repeats such a rule when only the operators are named | off |
 
 ```bash
 ONEDATA_MCP_SMALL_MODEL_GATES=CompleteOwnFile=true,UnquoteRuleValues=true uv run onedata-mcp
