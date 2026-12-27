@@ -28,7 +28,7 @@ def test_json_is_passed_on_as_it_is(text: str) -> None:
         ("batch=B-7, site=north hall", {"batch": "B-7", "site": "north hall"}),
         ("batch: B-7\nsite: north", {"batch": "B-7", "site": "north"}),
         ("taken=2026-01-05", {"taken": "2026-01-05"}),
-        ("run.id=007", {"run.id": "007"}),  # no number in JSON
+        ("version=1.2.3", {"version": "1.2.3"}),
         ("size=5 GB", {"size": "5 GB"}),
         ("page: http://x.example/a", {"page": "http://x.example/a"}),
     ],
@@ -52,6 +52,9 @@ NOT_ONE = "Nothing was changed: metadata must be a JSON object, and {} is not on
             "runs: 12, batch: B-7",
             ['{"runs": 12, "batch": "B-7"}', '{"runs": "12", "batch": "B-7"}'],
         ),
+        ("run=007", ['{"run": 7}', '{"run": "007"}']),
+        ("gain=.5", ['{"gain": 0.5}', '{"gain": ".5"}']),
+        ("shift=+5", ['{"shift": 5}', '{"shift": "+5"}']),
         ("done=yes", ['{"done": true}', '{"done": "yes"}']),
         # a value with a sign that may have another meaning
         ("command=limit=5", ['{"command": "limit=5"}']),

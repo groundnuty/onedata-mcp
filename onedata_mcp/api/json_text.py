@@ -16,6 +16,7 @@ _BETWEEN = re.compile(r"\s*[,\n]\s*")
 # a value that may be meant otherwise than as the text it is
 _NOT_PLAIN = re.compile(r"[\"'`{}\[\]\\<>=]|:(?=\s)|^$|^-?(?i:nan|inf|infinity)$")
 _ANOTHER = re.compile(r"[\s,;][\w.-]+\s*[=:]")  # where a second pair may begin in a value
+_NUMBER = re.compile(r"[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?")
 _WORDS = {"true": True, "false": False, "yes": True, "no": False, "null": None, "none": None}
 SHOWN_CHARS = 120
 
@@ -39,6 +40,16 @@ def _json(text: str) -> Any:
         return text
 
 
+def _otherwise(value: str) -> Any:
+    """What a plain text may mean besides itself: a number, also where JSON would not have it so
+    (`.5`, `007`), true, false or null; the text itself when nothing else."""
+    if value.lower() in _WORDS:
+        return _WORDS[value.lower()]
+    if _NUMBER.fullmatch(value):
+        return int(value) if value.lstrip("+-").isdigit() else float(value)
+    return _json(value)
+
+
 def _pairs(text: str) -> dict[str, str]:
     """`key=value` or `key: value`, alone or several divided by commas or lines; empty for any
     other text, and where a key comes twice."""
@@ -59,7 +70,7 @@ def read(text: str) -> tuple[str, str | None]:
     if not pairs or any(_NOT_PLAIN.search(value) for value in pairs.values()):
         raise ValueError(refusal)
     # a number, true, false or null may be meant as such or as a text
-    otherwise = {k: _WORDS.get(v.lower(), _json(v)) for k, v in pairs.items()}
+    otherwise = {key: _otherwise(value) for key, value in pairs.items()}
     if otherwise != pairs:
         refused = NOT_AN_OBJECT.format(given=_text(_shown(text)))
         raise ValueError(
